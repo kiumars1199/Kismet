@@ -1,7 +1,7 @@
 // Server-side filtering, sorting, grouping and facets (docs/04 § Server filtering).
 // Missing fields (volume_24h, created_at, competitive, ...) count as "no value": a min/max filter on them
 // excludes the row and sorting puts them last in either direction. Values are never invented.
-import { ladder } from "@/lib/data/edge";
+import { ladder, ladderOn } from "@/lib/data/edge";
 import type { Store } from "@/lib/data/store";
 import { parse, toFilterState, type Chip, type ParsedQuery } from "@/lib/search/parse";
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
@@ -268,8 +268,9 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     }));
     rows.sort((a, b) => score.get(b)! - score.get(a)! || cmp(a, b));
   } else rows.sort(cmp);
-  // T-cov3, ladder on (ld=1): Best bets keeps one bet per event (its top by rank) and counts the rest (moreInEvent); the event view keeps all
-  const listed = f.view === "flags" && f.ladder ? ladder(rows) : rows;
+  // T-cov3, ladder on (ld=1 AND the server flag KISMET_LADDER=1, lib/data/edge.ts ladderOn): Best bets keeps one bet per
+  // event (its top by rank) and counts the rest (moreInEvent); the event view keeps all. ld=1 alone does nothing.
+  const listed = f.view === "flags" && f.ladder && ladderOn() ? ladder(rows) : rows;
   const base = {
     total: listed.length, page: f.page, page_size: f.page_size, facets,
     ...(plan?.parsed ? { parsed: plan.parsed, search: { chips: plan.parsed.chips } } : {}),

@@ -1,7 +1,7 @@
 // T-cov3: ladders. With the ladder on (ld=1), Best bets keeps one bet per event (its top by rank) plus moreInEvent, so a
 // card can say "+N more in this event"; the event view keeps every bet. The flat list and the grouped page agree. Off by
 // default until engine/precompute.py counts mirror it (counts.json, top.json) and the cards show "+N more".
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StoreMarket } from "@/lib/types";
 
 vi.mock("@/lib/auth/server", async (orig) => ({ ...(await orig<typeof import("@/lib/auth/server")>()), authEnabled: () => false, getUser: async () => null }));
@@ -29,6 +29,10 @@ describe("ladder()", () => {
 });
 
 const LD = { ladder: true } as const;
+
+// the ladder is a server flag (KISMET_LADDER=1, lib/data/edge.ts ladderOn): on for every test below unless it says otherwise
+beforeEach(() => void vi.stubEnv("KISMET_LADDER", "1"));
+afterEach(() => void vi.unstubAllEnvs());
 
 describe("Best bets with the ladder on is a ladder of the store's ranked list", async () => {
   const store = buildStore(await loadRaw());
@@ -91,5 +95,33 @@ describe("Best bets with the ladder on is a ladder of the store's ranked list", 
     expect(serialize(bestBetsQuery(LD)).get("ld")).toBe("1");
     expect(parse(new URLSearchParams("view=flags&ld=1")).ladder).toBe(true);
     expect(parse(new URLSearchParams("view=flags")).ladder).toBe(false);
+  });
+});
+
+describe("ld=1 needs the server flag (KISMET_LADDER=1)", async () => {
+  const store = buildStore(await loadRaw());
+  const flat = (env: string | undefined) => {
+    if (env === undefined) vi.unstubAllEnvs(); else vi.stubEnv("KISMET_LADDER", env);
+    return bestBetsRows(store, LD);
+  };
+  it("without the flag, ld=1 changes nothing: every bet listed, no moreInEvent", () => {
+    const base = bestBetsRows(store);
+    for (const env of [undefined, "", "0", "true"]) {
+      const rows = flat(env);
+      expect(rows.map((r) => [r.market.id, r.side.side_index]), `KISMET_LADDER=${env}`).toEqual(base.map((r) => [r.market.id, r.side.side_index]));
+      expect(rows.every((r) => r.moreInEvent === undefined)).toBe(true);
+    }
+  });
+  it("a visitor's URL cannot set it: ld=1 parses, the page is still unladdered", () => {
+    vi.unstubAllEnvs();
+    const q = parse(new URLSearchParams("view=flags&ld=1"));
+    expect(q.ladder).toBe(true);
+    const page = apply(store, { ...q, group_by_event: false, page: 1, page_size: 500 });
+    expect(page.rows.every((r) => r.moreInEvent === undefined)).toBe(true);
+    expect(page.total).toBe(apply(store, { ...q, ladder: false, group_by_event: false, page: 1, page_size: 500 }).total);
+  });
+  it("with the flag on, the same ask ladders the list", () => {
+    expect(flat("1").every((r) => r.moreInEvent !== undefined)).toBe(true);
+    expect(flat("1").length).toBeLessThan(bestBetsRows(store).length);
   });
 });

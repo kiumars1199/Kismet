@@ -45,6 +45,11 @@ export function edgeList(store: Pick<Store, "flags">): StoreMarket[] {
   return v;
 }
 
+/** T-cov3: the ladder is a server-side switch, off unless KISMET_LADDER=1. `ld=1` in a URL only asks for it; apply() honours
+ *  the ask only while this is on, so no visitor can turn it on. It stays off until engine/precompute.py counts (counts.json,
+ *  top.json) mirror the ladder, or the list and the counts beside it would disagree. */
+export const ladderOn = () => process.env.KISMET_LADDER === "1";
+
 /** T-cov3: ladders. An event often lists several bets (rungs of one price ladder, sides of one game); the Best bets
  *  list keeps one per event, the event's top bet by rank (byRank: best return, then the earlier close, then id; the
  *  same whatever the page's sort), and says how many more the event has, so a card can offer "+N more in this event".
