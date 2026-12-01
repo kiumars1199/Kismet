@@ -30,6 +30,10 @@ class OddsSnapshot:
     ts: int                        # when the price was quoted
     closing: bool = False          # closing line: never usable as a buy-time snapshot
 
+    def __post_init__(self):
+        if len(self.outcomes) != len(self.decimal_odds):
+            raise ValueError("outcomes and decimal_odds differ in length")
+
 
 @dataclass(frozen=True)
 class FairPoint:
@@ -42,7 +46,11 @@ class FairPoint:
     side: str
     prob: float
     ts: int
-    detail: dict = field(default_factory=dict)   # e.g. {"z": 0.02, "books": 1, "stale_s": 1800}
+    detail: dict = field(default_factory=dict, hash=False, compare=False)   # e.g. {"z": 0.02, "books": 1, "stale_s": 1800}
+
+    def __post_init__(self):
+        if not 0 <= self.prob <= 1:
+            raise ValueError("prob must be in [0, 1]")
 
 
 @dataclass(frozen=True)
@@ -70,6 +78,12 @@ class BuyPrice:
     fee: float                     # per share at this price, from the market's own fee rate
     size: Optional[float] = None
     kind: Literal["kalshi_ask_close", "kalshi_ask_high", "pm_buy_trade"] = "pm_buy_trade"
+
+    def __post_init__(self):
+        if not 0 <= self.price <= 1 or not 0 <= self.fee <= 1:
+            raise ValueError("price and fee must be in [0, 1]")
+        if (self.venue == "kalshi") != self.kind.startswith("kalshi"):
+            raise ValueError(f"kind {self.kind} does not fit venue {self.venue}")
 
 
 def edge(fair: float, buy: BuyPrice) -> float:
