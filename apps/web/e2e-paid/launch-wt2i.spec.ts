@@ -3,7 +3,8 @@
 // the /check limit page isn't padded with a screenful of empty space; and three tap targets are >= 44 px.
 import { expect, test, type Page } from "./fixtures";
 
-async function signUpWithTopics(page: Page, email: string, topics: RegExp[]) {
+/** `pick`: the picker tiles to click, or a function that chooses them once the account exists (it may read this user's data). */
+async function signUpWithTopics(page: Page, email: string, pick: RegExp[] | ((page: Page) => Promise<RegExp[]>)) {
   await page.goto("/login");
   await expect(async () => {
     await page.getByRole("tab", { name: "Email link" }).click();
@@ -16,6 +17,7 @@ async function signUpWithTopics(page: Page, email: string, topics: RegExp[]) {
   const { url } = await (await page.request.get(`/e2e-mock/supabase/_inbox?email=${encodeURIComponent(email)}`)).json();
   await page.goto(url);
   await page.waitForURL(/\/onboarding/, { timeout: 60_000 });
+  const topics = typeof pick === "function" ? await pick(page) : pick;
   for (const t of topics) {   // one at a time, each confirmed: a click before the picker is ready, or two in a row, can save fewer topics than were clicked
     const b = page.getByRole("button", { name: t });
     await expect(async () => {
@@ -65,6 +67,29 @@ async function menuWorks(page: Page, h: number, where: string) {
   await expect(panel).toBeHidden();
 }
 const THREE = [/^NFL/, /^Soccer/, /^College basketball/];
+const THREE_IDS = ["sports.nfl", "sports.soccer", "sports.ncaab"];
+
+type Flags = { rows: unknown[]; free_fallback?: boolean; facets: { topics: Record<string, number> } };
+/** Free's Best bets are a random daily sample per user (lib/data/respond.ts freeSample, keyed by the user id). When none of the
+ *  sample is in the saved topics, fav=1 answers with the unfiltered sample and the bar reads "Everything" on purpose (T-wt2b,
+ *  covered by wt2-first-screen.spec.ts). With NFL, Soccer and College basketball that happens for about 1 new user in 10 on the
+ *  e2e data, and the "Your topics (3)" check failed for that user. The check is about saved topics the list is filtered by, so
+ *  pick three this user's sample has a bet in, found from the data: the usual three, or, when none of them is in the sample, the
+ *  first two plus a picker topic that is. */
+async function threeInSample(page: Page): Promise<RegExp[]> {
+  const flags = async (q = "") => (await (await page.request.get(`/api/flags${q}`)).json()) as Flags;
+  if (!(await flags(`?t=${THREE_IDS.join(",")}&fav=1`)).free_fallback) return THREE;
+  await page.locator("button[aria-describedby]").first().waitFor({ timeout: 60_000 });   // the topic picker
+  const byCount = Object.entries((await flags()).facets.topics).filter(([id, n]) => n > 0 && !THREE_IDS.includes(id)).sort((a, b) => b[1] - a[1]);
+  for (const [id] of byCount) {
+    const tile = page.locator(`button[aria-describedby$="-${id}"]`);   // TopicsPicker: each tile's description id ends in its topic id
+    if (!(await tile.count()) || !(await flags(`?t=${id}`)).rows.length) continue;   // not a tile (a category, a sub-topic), or none of the sample
+    const label = (await tile.locator("span").first().innerText()).trim();
+    console.log(`none of NFL, Soccer, College basketball is in this user's Free sample: saving NFL, Soccer, ${label}`);
+    return [...THREE.slice(0, 2), new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`)];
+  }
+  throw new Error("none of this user's Free sample is in a topic the picker offers");
+}
 
 const installCls = (page: Page) => page.addInitScript(() => {
   const w = window as unknown as { __cls: number; __src: string[] };
@@ -87,7 +112,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
 
     test("/markets?q=texans and /?view=flags&fav=1: CLS <= 0.02; the bar says Your topics (3)", async ({ page }) => {
       test.setTimeout(240_000);
-      await signUpWithTopics(page, `wt2i-${w}-${Date.now()}@example.com`, THREE);
+      await signUpWithTopics(page, `wt2i-${w}-${Date.now()}@example.com`, threeInSample);
       await installCls(page);
       // twice: the first visit after sign-up has the profile in the browser already; a reload must be as still as the first load
       for (let i = 0; i < 2; i++) {
