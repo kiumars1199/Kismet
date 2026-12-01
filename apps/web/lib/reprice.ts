@@ -68,9 +68,18 @@ export interface RepriceCtx {
   priceRange: [number, number];    // meta.rule.price_range (tier best)
   z: number;                       // meta.rule.confidence_z
   minEdge: number;                 // meta.rule.min_edge
+  maxLift?: number | null;         // meta.rule.max_lift (engine/model.py cap_longshots); null = no cap
 }
 
-export function ctxOf(store: { model?: ModelFile; meta?: { rule?: { min_edge?: number; confidence_z?: number; price_range?: number[] } } }): RepriceCtx {
+/** engine/model.py cap_longshots: the model stays within maxLift x min(p, 1 - p) of the price (Celta at 4.8c read 29%). */
+export const LONGSHOT_MAX_LIFT = 0.35;
+export const capLongshots = (q: number, p: number, maxLift: number | null): number => {
+  if (maxLift === null) return q;
+  const room = maxLift * Math.min(p, 1 - p);
+  return Math.min(p + room, Math.max(p - room, q));
+};
+
+export function ctxOf(store: { model?: ModelFile; meta?: { rule?: { min_edge?: number; confidence_z?: number; price_range?: number[]; max_lift?: number | null } } }): RepriceCtx {
   const rule = store.meta?.rule;
   const pr = rule?.price_range;
   return {
@@ -78,6 +87,7 @@ export function ctxOf(store: { model?: ModelFile; meta?: { rule?: { min_edge?: n
     priceRange: pr && pr.length === 2 ? [pr[0]!, pr[1]!] : [0.05, 0.95],
     z: rule?.confidence_z ?? 1.28,
     minEdge: rule?.min_edge ?? MIN_EDGE,
+    maxLift: rule?.max_lift === undefined ? LONGSHOT_MAX_LIFT : rule.max_lift,
   };
 }
 
@@ -103,7 +113,9 @@ export function predictAt(ctx: RepriceCtx, m: Pick<StoreMarket, "niche" | "marke
   let v = 0;
   for (let i = 0; i < X.length; i++) for (let j = 0; j < X.length; j++) v += X[i]! * node.cov[i]![j]! * X[j]!;
   const sig = (z: number) => 1 / (1 + Math.exp(-z));
-  return { q: sig(eta), lo: sig(eta - ctx.z * Math.sqrt(Math.max(0, v))) };
+  const lift = ctx.maxLift === undefined ? LONGSHOT_MAX_LIFT : ctx.maxLift;   // a hand-built ctx (tests) gets the default
+  const q = capLongshots(sig(eta), p, lift);
+  return { q, lo: Math.min(q, capLongshots(sig(eta - ctx.z * Math.sqrt(Math.max(0, v))), p, lift)) };
 }
 
 /** The side at a live quote, same formulas as the engine (engine/scan.py, lib/execution.ts check()). The side's own

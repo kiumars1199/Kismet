@@ -37,6 +37,28 @@ def sigmoid(z):
     return 1 / (1 + np.exp(-z))
 
 
+def monotone(theta):
+    """A cheaper bet never wins more often than a pricier one: the curve's slope (in logit) is positive on every
+    segment. Segment slopes are the running sums of theta[1:] (x, then each knot's relu adds its own slope)."""
+    return bool((np.cumsum(np.asarray(theta, dtype=float)[1:]) > 0).all())
+
+
+LONGSHOT = {"max_lift": 0.35}
+
+
+def cap_longshots(q, p, cap=None):
+    """Owner, Dec 1 2026: the model may differ from the market by at most `max_lift` x the cheaper side's price, so a
+    long shot stays near its price: 5c can be 3.25c to 6.75c, never 29% (Celta at 4.8c: soccer moneyline a week out,
+    fitted on stale early-week prices), and 88c stays within 83.8c to 92.2c. The room grows with min(p, 1 - p), so both
+    bounds rise with the price: a monotone curve stays monotone after the cap. `cap` None = LONGSHOT; {} = off."""
+    cap = LONGSHOT if cap is None else cap
+    if not cap:
+        return q
+    p = np.asarray(p, dtype=float)
+    room = cap.get("max_lift", 0.35) * np.minimum(p, 1 - p)
+    return np.clip(q, p - room, p + room)
+
+
 def fit_node(X, y, w, mu, lam, ev):
     th = mu.copy()
     I = np.eye(len(mu))
@@ -109,7 +131,7 @@ class Model:
         best = None
         for k in self.keys(h, cat, niche, mt):
             nd = self.nodes.get(k)
-            if nd is None:
+            if nd is None or not monotone(nd["theta"]):   # a curve that pays long shots more than favorites is a bad fit
                 continue
             if best is None or (nd["neff"] >= self.cfg.min_node_neff
                                 and nd["events"] >= self.cfg.min_node_events):
@@ -126,7 +148,10 @@ class Model:
         eta = X @ nd["theta"]
         se = np.sqrt(np.einsum("ij,jk,ik->i", X, nd["cov"], X))
         z = self.cfg.flag_confidence_z if z is None else z
-        return sigmoid(eta), sigmoid(eta - z * se), k, nd
+        p = np.atleast_1d(np.asarray(p, dtype=float))
+        cap = self.cfg.get("longshot_cap") if "longshot_cap" in self.cfg else None
+        q = cap_longshots(sigmoid(eta), p, cap)
+        return q, np.minimum(cap_longshots(sigmoid(eta - z * se), p, cap), q), k, nd
 
     def predict_bets(self, b, z=None):
         """Predict for every bet in b. Returns q, q_lo, node_level (0-3)."""
@@ -159,7 +184,7 @@ class Model:
                         market_type=self.vocab["mt"][k[3]])
         nodes = []
         for k, nd in self.nodes.items():
-            curve = {f"{p:.2f}": round(float(sigmoid(basis([p])[0] @ nd["theta"])), 4)
+            curve = {f"{p:.2f}": round(float(cap_longshots(sigmoid(basis([p])[0] @ nd["theta"]), p, self.cfg.get("longshot_cap") if "longshot_cap" in self.cfg else None)), 4)
                      for p in np.round(np.arange(0.05, 0.96, 0.05), 2)}
             nodes.append(dict(**name(k), theta=[round(float(t), 5) for t in nd["theta"]],
                               cov=[[float(c) for c in row] for row in nd["cov"]],
