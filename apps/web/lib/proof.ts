@@ -13,6 +13,11 @@ const ok = (x: unknown): x is number => typeof x === "number" && Number.isFinite
 
 /** T-hon1 (docs/launch/decisions.md, Dec 1): said wherever backtest figures still appear. */
 export const BACKTEST_CAVEAT = "Our backtest used prices you couldn't actually get; the live record is the real one.";
+/** Model audit (#164, docs/03 "Dec 1"): a backtest run under the new rule carries `tradable.of` (it scored only rows a
+ *  bettor could have bought, charged their spread). A run without it, including an `even_weeks` run the store serves
+ *  as the backtest, is the old rule (book mids, before the leak fix): its returns are never a headline, only figures
+ *  behind BACKTEST_CAVEAT. Truthy check, like engine/scan.py. */
+export const oldRule = (b: Pick<BacktestFile, "tradable"> | null | undefined): boolean => !b?.tradable?.of;
 /** backtest.json's top-level run fields (typed loosely in BacktestFile). */
 type Span = { [k: string]: unknown };
 

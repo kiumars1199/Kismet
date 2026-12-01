@@ -13,7 +13,7 @@ import {
   biggestGroup, intlOnlyNote, liveHeadline, paysHeadline, ratedHigher, samePayoutHeadline, samePayoutRows,
   testHeadline, usHeadline, weeksHeadline, type Headline,
 } from "@/components/results/summary";
-import { BACKTEST_CAVEAT, liveBase, liveReturn, evenNote, siteProof, sinceDay, testSpan, testWeeks, usEvents } from "@/lib/proof";
+import { BACKTEST_CAVEAT, liveBase, liveReturn, evenNote, oldRule, siteProof, sinceDay, testSpan, testWeeks, usEvents } from "@/lib/proof";
 import { loadLiveBands, type LiveBands } from "@/lib/liveBands";
 import { DASH, edge, exactCount, formatCount, pct, ret } from "@/lib/format";
 import { TAXONOMY } from "@/lib/taxonomy";
@@ -60,11 +60,13 @@ export default async function Page() {
   const us = usHeadline(ledger);
   const live = liveHeadline(ledger, since ? sinceDay(since) : null);
   const intl = intlOnlyNote(ledger);
-  const test = testHeadline(r?.taker, span);
+  // model audit (#164): a backtest without `tradable.of` is the old rule; none of its returns is a headline (Details only)
+  const old = oldRule(b);
+  const test = testHeadline(r?.taker, span, old);
   const weeks = weeksHeadline(folds);
-  const rated = ratedHigher(buckets);
-  const catHead = biggestGroup(cats, "Categories");
-  const hHead = biggestGroup(horizons, "Timings");
+  const rated = ratedHigher(buckets, old);
+  const catHead = old ? null : biggestGroup(cats, "Categories");
+  const hHead = old ? null : biggestGroup(horizons, "Timings");
   const pays = paysHeadline(r?.by_pays?.best);
 
   return (
@@ -133,7 +135,7 @@ export default async function Page() {
         </div>
       </section>
 
-      <Section id="weeks" title="Backtest week by week" head={{ value: weeks.value, tone: "flat", sentence: weeks.sentence }}>
+      <Section id="weeks" title="Backtest week by week" head={old ? null : { value: weeks.value, tone: "flat", sentence: weeks.sentence }}>
         <FoldCharts rows={folds} />
         <Details summary="Show weeks as a table">
           <Table head={["Week of", "Bets", "Return"]} rows={folds.map((f) => [f.week, <Count key="n" n={f.bets} />, f.retText])} />
