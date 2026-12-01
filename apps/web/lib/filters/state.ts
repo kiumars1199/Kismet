@@ -2,6 +2,7 @@
 import "@/lib/zod-jitless";
 import { z } from "zod";
 import { Category, MarketType, Verdict } from "@/lib/schemas";
+import { EDGE_VERDICTS } from "@/lib/data/edge";
 
 export const SortKey = z.enum([
   "edge", "edge_low", "realistic_edge", "roi", "win_prob", "price", "closes",
@@ -67,8 +68,8 @@ export const tierOf = (f: Pick<FilterState, "tier" | "pays_min" | "pays_max" | "
 
 export const defaultState = (): FilterState => FilterState.parse({});
 
-/** Best bets = flags whose price check isn't "not worth it". */
-export const BEST_BETS_VERDICTS: z.infer<typeof Verdict>[] = ["worth it", "thin"];
+/** Best bets = flags whose price check isn't "not worth it" (the list lives in lib/data/edge.ts, client-safe). */
+export const BEST_BETS_VERDICTS: z.infer<typeof Verdict>[] = [...EDGE_VERDICTS];
 
 /** Best bets "Closing soon" strip: the same query on the server's first page (lib/data/respond.ts firstPage) and in
  *  the browser (BestBets), so the server-rendered strip is the one the client would fetch. */

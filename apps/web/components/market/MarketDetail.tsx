@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { fetchBook, fetchMarket, type BookResponse, type MarketResponse } from "@/lib/api";
 import { useWhen } from "./When";
 import { ago, cleanEventLine, basis, edge, money, pct, points, price, ret, sideEdge, formatCount, LONG_SHOT_LINE } from "@/lib/format";
-import { betFigures, betQuote, edgeAbove0, PTS_HELP, RETURN_HELP_ONE, RETURN_LABEL_LONG, RETURNS_FAQ } from "@/lib/betFigures";
+import { betFigures, betQuote, PTS_HELP, RETURN_HELP_ONE, RETURN_LABEL_LONG, RETURNS_FAQ } from "@/lib/betFigures";
 import { useProfile } from "@/lib/repo/hooks";
 import { useEntitlements } from "@/lib/entitlements";
 import type { Execution, Side, StoreMarket } from "@/lib/types";
@@ -173,7 +173,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
           <span title={f.feeHelp}>Pays {f.pays}</span> <span className="font-sans text-base font-medium text-accent-soft">after the fee · <span className="whitespace-nowrap" title={`Won ${f.winPct} of the time in similar past bets`}>wins about {f.wins}</span></span>
         </p>
         <p data-testid="verdict" className={`text-[13px] ${f.verdict.tone === "up" ? "text-accent-softer" : VERDICT_TONE[f.verdict.tone]}`}>{f.verdict.text} <span className="font-semibold" title={PTS_HELP}>({f.pts})</span></p>
-        {s.win_prob < 0.25 && <p data-testid="long-shot-line" className="mt-2 text-[13px] leading-relaxed text-text">{edgeAbove0(s) ? LONG_SHOT_LINE : "Most of the time this loses."}</p>}
+        {s.win_prob < 0.25 && <p data-testid="long-shot-line" className="mt-2 text-[13px] leading-relaxed text-text">{f.verdict.tone === "up" ? LONG_SHOT_LINE : "Most of the time this loses."}</p>}
         <div className="mt-2 flex items-baseline gap-2.5">
           <div data-testid="bet-return" className={`font-heading text-[30px] font-bold leading-none tracking-tight ${(f.ret.roi ?? 0) >= 0 ? "text-accent-soft" : "text-negative"}`} title={f.quote.math ?? basis(m, s)}>
             {f.ret.text}
@@ -224,7 +224,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
       )}
 
       <section className={card} aria-labelledby="why">
-        <h3 id="why" className="mb-3 font-sans text-sm font-semibold">{edgeAbove0(s) ? "Why it's a good price" : "How the price compares"}</h3>
+        <h3 id="why" className="mb-3 font-sans text-sm font-semibold">{f.verdict.tone === "up" ? "Why it's a good price" : "How the price compares"}</h3>
         <OddsBars big market={s.ask} won={s.win_prob} labels={["Market's odds", "How often similar bets won"]} basis={basis(m, s)} />
         <p className="mt-3 text-[13px] leading-relaxed text-soft">
           Based on <Count n={s.model_events} /> past {topicLabel(m)} events ({m.market_type}, about {m.horizon_h} h before close

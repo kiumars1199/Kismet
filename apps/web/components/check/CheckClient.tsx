@@ -16,7 +16,7 @@ import { chancePct, pricePct } from "@/lib/chance";
 import { effectivePrice, fillText } from "@/lib/check/price";
 import { INTL_ONLY, US_SMALL_PRINT } from "@/lib/card";
 import { paysAfterFee } from "@/lib/check/pays";
-import { gapPts } from "@/lib/betFigures";
+import { gapPts, NOT_A_PICK } from "@/lib/betFigures";
 import { LogBetButton } from "@/components/journal/LogBetButton";
 import { HowToBet } from "./HowToBet";
 
@@ -181,6 +181,10 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
                 <span className="text-sm text-muted">out of 100</span>
               </div>
               {r.edge !== null && !r.error && <p data-testid="chk-netedge" className="mt-1 text-[13px] text-soft">After the fee: {pts(r.edge)} of win chance over the price.</p>}
+              {/* T-cov2: the same has-an-edge answer as the bet's card (lib/data/edge.ts), for the side the server checked */}
+              {side === data.side && (data.has_edge || (r.edge !== null && r.edge > 0)) && (
+                <p data-testid="chk-pick" className="mt-1 text-[13px] text-soft">{data.has_edge ? "On today's Best bets at the listed price." : `${NOT_A_PICK}.`}</p>
+              )}
               <p data-testid="check-formula" className="mt-2 text-[13px] leading-relaxed text-muted">{SCORE_FORMULA}</p>
               {r.payout !== null && !r.error && (
                 <p className="mt-2 text-[13px] text-soft">A {payoutMoney(r.stake)} bet brings back {payoutMoney(r.payout)} if it wins{r.profit !== null ? `; estimated return ${r.profit >= 0 ? "+" : "−"}${payoutMoney(Math.abs(r.profit))} on average` : ""}. Any single bet can lose.</p>
