@@ -16,7 +16,7 @@ deploy; `LAUNCH_TODO.md` covers owner-only steps; `AUDIT.md` holds the final aud
 ## Free-data request log (per source, per month; stop before the limit)
 | Month | OddsPapi (250, stop 230) | The Odds API (500 credits, stop 450) | Kalshi | Polymarket | NOAA | Coinbase/Kraken |
 |---|---|---|---|---|---|---|
-| 2026-12 | 1 | 0 | no quota | no quota | no quota | no quota |
+| 2026-12 | 16 | 0 | no quota | no quota | no quota | no quota |
 
 ## How to run
 See `SETUP.md` §0. Short version: `python3 -m engine scan`, then `cd apps/web && pnpm i --frozen-lockfile && pnpm dev`.

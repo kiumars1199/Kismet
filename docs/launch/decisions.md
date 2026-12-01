@@ -4,8 +4,8 @@ Lead log for the launch-readiness run (model → coverage → UI v2 → admin sh
 
 ## Dec 1 — Q: zero-cost data only
 - Never sign up for or recommend a paid plan. This replaces the "budget check first" step.
-- Backtest sources: football-data.co.uk (soccer, Pinnacle collection-time and closing odds, 2005/06 on, free CSVs);
-  free US archives (NFL/NBA/NHL opening and closing lines: aussportsbetting.com, sportsbookreviewsonline.com);
+- Backtest sources: football-data.co.uk (soccer, free CSVs from 2005/06; Pinnacle collection-time `PS*` and closing `PSC*` columns only in the seasons that carry them, so check each file);
+  free US archives for NFL/NBA/NHL lines: **none usable yet** (aussportsbetting.com answers a Cloudflare 403 here; sportsbookreviewsonline.com is gone, 404);
   OddsPapi free historical endpoint for gaps only (250 requests/month, one request = one fixture board).
 - Live sources: OddsPapi batched by league (one call per league, about once a day, pre-game only); The Odds API free
   tier (500 credits/month) as backup; Kalshi vs Polymarket cross-prices as an extra signal; NOAA (api.weather.gov)
@@ -15,7 +15,7 @@ Lead log for the launch-readiness run (model → coverage → UI v2 → admin sh
 - Each source's commercial-use terms are recorded below as the lanes check them. A source that can't be used once
   Kismet charges is flagged and kept out of the live product.
 
-### Source terms (filled in as checked)
+### Source terms (filled in as checked; full clauses in `match-report.md` §terms)
 | Source | Use | Commercial use once Kismet charges | Clause |
 |---|---|---|---|
 | football-data.co.uk | backtest | **No.** Research and calibration only; nothing from it feeds the paid product. | "intended for private individuals only, NOT commercial" (football-data.co.uk/data.php) |
