@@ -2,6 +2,34 @@
 
 Lead log for the launch-readiness run (model → coverage → UI v2 → admin share). Newest first.
 
+## Dec 1 — Q: fair-value model replaces the price-only model; launch held
+- Hold the launch rather than ship a product with no picks. Stop re-fitting the old model.
+- Fair value comes from:
+  - sharp sportsbook odds (OddsPapi), de-vigged with Shin, with power as a cross-check;
+  - crypto spot price and volatility;
+  - weather forecasts.
+- Each venue market is matched to the sportsbook event, market and line.
+- Honest backtest:
+  - Edge = fair − real buy price (Kalshi candle ask, or a Polymarket BUY trade) − fee.
+  - Walk-forward, 7-day embargo.
+  - Reported by sport × payout × edge size.
+- Validation rule: ≥100 flags, event-clustered t ≥ 2, positive, out of sample.
+- The shown chance is the fair value.
+- Combos only from validated legs, priced with Kalshi's combo pricing.
+- UI v2 continues in parallel.
+- The session ended in a handoff before the new lanes started (`handoff.md`).
+
+## Dec 1 — Q adds payout-range coverage and an in-game guardrail
+- Coverage by payout range (1.1–1.5x, 1.5–3x, 3–5x, 5x+): T-pay1 reports seen/scored/edge per range and the causes.
+  It fixes pipeline or filter causes only, never a gate the evidence backs.
+- Pre-game model vs in-game price is a fake edge. T-grd1 measures in-play ledger bets and hides in-progress events
+  unless a live-state estimate backtests well. Every hidden bet is logged with its reason
+  (`output/guardrail_log.jsonl`) and graded. A news check is built only if a reachable timestamped source backtests well.
+- #164 merged: the backtest scores only buyable rows, and the scan fails closed (no Best bets, no edge tier, no
+  US-native picks when nothing validates). Production will show zero picks until a model passes.
+- T-mdl2: book logging plus a shadow ledger for new estimators (crypto spot+vol, weather forecasts, the shrunk model).
+  Never shown. An estimator graduates after ≥200 graded shadow picks over ≥3 weeks with event-clustered t ≥ 2 at the ask.
+
 ## Dec 1 — The live record overrides the backtest
 - The published live ledger (branch `live`, Dec 1 07:08Z) has 5,320 unique graded picks since Nov 17 (first flag per
   market and side, Polymarket intl). We predicted a 85.4% win rate. They won 74.7% at an average ask of 76.9%.
