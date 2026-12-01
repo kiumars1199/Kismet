@@ -91,7 +91,7 @@ test("onboarding: sport counts are open markets, not picks", async ({ page }) =>
 test("/about: the hero says no bet passes, counts zero best bets, and claims no return", async ({ page }) => {
   const errors = await open(page, "/about");
   await expect(page.getByTestId("no-picks").first()).toContainText(NO_PICKS);
-  await expect(page.locator("dl").first()).toContainText(/0\s*best bets right now/);
+  await expect(page.locator("dl").first()).toContainText(/best bets right now\s*0(?!\d)/);   // dt then dd in the DOM (flex-col-reverse shows the number on top)
   await expect(page.getByTestId("bet-card")).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText(CLAIMS);
   expect(errors).toEqual([]);
