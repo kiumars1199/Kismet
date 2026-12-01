@@ -266,6 +266,7 @@ Problems:
   Verified live after deploy: "barcelona" in /check/combo lists Barcelona markets (a plain headless browser is still refused, correctly, as a bot). Vercel runtime logs not checked from here.
 - #157 T-nav1 merged Dec 1 as 252e8336 (CI 10/10 green): "Check a bet" sits after All markets, glowing, in the header and the phone tab bar. Verified live (glow class in kismetodds.com HTML); Vercel runtime logs not checked from here (no access).
 - #158 T-eng1 merged Dec 1 as 1c423fb8 (CI 11/11 green): engine curves must rise with price, and the model can move at most 35% of min(p,1-p) away from the market; web live re-pricing mirrors it. Deploy success; refit lands on the next scheduled refresh. Vercel runtime logs not checked from here (no access).
+- #160 T-us1 merged Dec 1 as b48fffab (CI 11/11 green): "On Polymarket US" is off by default; turning it on is the user's choice. Also fixed a 20px "All N markets" link on market pages (now 44px). Vercel runtime logs not checked from here (no access).
 
 ## Fixed log
 - F7: passed review (pre-merge PASS + post-merge PASS on cd9f672; evidence review/f07/).
