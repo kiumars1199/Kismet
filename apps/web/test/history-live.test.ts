@@ -73,7 +73,9 @@ describe("/api/markets/[id]/history with a live fallback", () => {
   });
 
   it("an empty interval=max answer falls back to the last 14 days; a market the engine file holds makes no CLOB call", async () => {
-    stubClob((u) => Response.json(u.includes("interval=max") ? { history: [] } : clobBody(300)));
+    // the 14-day answer ends at the fixture scan, not at today: a series ending today has no point at or before the scan (the
+    // tier cut) once today is more than 300 h past it, which made this test fail from Nov 29 on
+    stubClob((u) => Response.json(u.includes("interval=max") ? { history: [] } : { history: raw(300, 3600, 1794873437 - 299 * 3600) }));
     const b = (await (await call("7078474")).json()) as { points: unknown[] };
     expect(calls.length).toBe(2);
     expect(calls[1]).toMatch(/startTs=\d+&endTs=\d+/);
