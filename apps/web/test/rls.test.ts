@@ -117,10 +117,13 @@ describe("RLS (supabase/migrations)", () => {
       invite_codes: `insert into invite_codes (user_id, code) values ('${A}', 'aaaa1111')`,
       invites: `insert into invites (inviter_id, invitee_id, code, status) values ('${A}', '${B}', 'aaaa1111', 'verified')`,
       invite_rewards: `insert into invite_rewards (inviter_id, outcome) values ('${A}', 'granted')`,
+      campaign_links: `insert into campaign_links (id, slug, name, created_by) values ('00000000-0000-4000-8000-0000000000c1', 'purdue', 'Purdue', '${A}')`,
+      campaign_scans: `insert into campaign_scans (link_id) values ('00000000-0000-4000-8000-0000000000c1')`,
+      campaign_signups: `insert into campaign_signups (user_id, link_id) values ('${A}', '00000000-0000-4000-8000-0000000000c1')`,
     };
     for (const sql of Object.values(seed)) await db.exec(sql);
     const tables = (await db.query<{ tablename: string }>("select tablename from pg_tables where schemaname = 'public'")).rows.map((r) => r.tablename);
-    expect(tables.sort()).toEqual(["admin_audit_log", "alert_events", "alert_rules", "app_settings", "dashboards", "digest_emails", "drawer_reveals",
+    expect(tables.sort()).toEqual(["admin_audit_log", "alert_events", "alert_rules", "app_settings", "campaign_links", "campaign_scans", "campaign_signups", "dashboards", "digest_emails", "drawer_reveals",
       "funnel_events", "invite_codes", "invite_rewards", "invites", "journal", "lifecycle_emails", "plan_grants", "presets", "profiles", "push_subscriptions", "stripe_events", "subscriptions", "watchlist"]);   // a new table must be added here, and to seed
 
     for (const t of tables) {
@@ -129,7 +132,7 @@ describe("RLS (supabase/migrations)", () => {
       expect(await as("anon", null, `select * from ${t}`), `anon ${t}`).toEqual([]);
       const seen = await as<Record<string, unknown>>("authenticated", B, `select * from ${t}`);
       expect(seen.filter((r) => r.user_id !== B), `B reads ${t}`).toEqual([]);
-      if (["stripe_events", "admin_audit_log", "app_settings", "plan_grants", "funnel_events", "lifecycle_emails", "digest_emails"].includes(t)) expect(seen, `${t}: service role only`).toEqual([]);
+      if (["stripe_events", "admin_audit_log", "app_settings", "plan_grants", "funnel_events", "lifecycle_emails", "digest_emails", "campaign_links", "campaign_scans", "campaign_signups"].includes(t)) expect(seen, `${t}: service role only`).toEqual([]);
       await as("authenticated", B, `delete from ${t}`).catch(() => {});
       const after = Number((await db.query<{ n: number }>(`select count(*)::int as n from ${t}`)).rows[0].n);
       expect(after, `B deletes from ${t}`).toBe(total);
@@ -164,7 +167,7 @@ describe("RLS (supabase/migrations)", () => {
       select p.proname as name, p.proconfig as config,
         has_function_privilege('anon', p.oid, 'execute') as anon, has_function_privilege('authenticated', p.oid, 'execute') as auth
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef`)).rows;
-    expect(fns.map((f) => f.name).sort()).toEqual(["admin_activation", "admin_funnel", "admin_grant_plan", "admin_metrics", "admin_mrr", "admin_overview", "admin_revoke_grant", "admin_revoke_sessions",
+    expect(fns.map((f) => f.name).sort()).toEqual(["admin_activation", "admin_campaign_links", "admin_funnel", "admin_grant_plan", "admin_metrics", "admin_mrr", "admin_overview", "admin_revoke_grant", "admin_revoke_sessions",
       "admin_user_detail", "admin_users", "apply_pending_plan_grant", "claim_push_subscription", "enforce_session_limit", "grant_invite_reward", "handle_new_user"]);
     for (const f of fns) {
       expect(f.config, f.name).toContain("search_path=\"\"");
