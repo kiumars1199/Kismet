@@ -227,13 +227,13 @@ The scripts are in `scripts/model-audit/` (python3 + numpy). `REPO` is the repo 
 6. `python3 pipeline/fetch_closed.py --days 160 --window-days 10 --per-window 50` with its data dir at `W/data`, then `python3 scripts/model-audit/price_all.py REPO W/data`: whole events, priced the pipeline's way.
 7. `python3 scripts/model-audit/wf.py REPO W --name v0` (old rule), then `--name v1 --embargo --tradable` (corrected). Add `--embargo` alone for the embargo check in §3. Then `bands.py REPO W v0 v1` prints the band tables.
 8. `shrink.py REPO W v1` fits k and prints the gate. `prod_model.py REPO W` scores production's `model.json` on tradable rows (§3.3). `engine_path.py REPO W` runs the committed `backtest.run`.
-9. §9's tables come from `payout.py` in the T-pay1 PR body (modes `seen`, `scored`, `ledger`, `backtest`).
+9. §10's tables come from `scripts/model-audit/payout.py` (modes `seen`, `scored`, `ledger`, `backtest`).
    - Step 2 needs a fix first: Gamma's `/markets/{id}` stopped returning `events`, so `backfill_ev.py` now maps 0 ids.
    - Ask `/markets?id=…&id=…&closed=true` in batches of 50 instead. That maps 2,291 of 2,291.
 
 The live ledger keeps growing, so the §1 numbers move a little on a rerun. On Dec 1 afternoon it was 5,320 rows, all −3.0 (t −5.38), weather −4.8 (t −6.02).
 
-## 9. Coverage by payout range
+## 10. Coverage by payout range
 
 This section is documentation only. Q has retired the price-only model, and the sportsbook fair-value lane reports
 its own backtest by payout range. This is the record of why the old model rarely showed high-payout bets.
