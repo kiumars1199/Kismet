@@ -204,17 +204,24 @@ The per-band ledger leg is proposed as a follow-up. Until then it changes nothin
 
 - **History can't recover asks.** The real fix is to log bid/ask on every scan (`markets.json` already has them) and
   backtest on logged books once a few months exist. Until then the backtest can only abstain outside tight segments.
-- Not reachable from this environment: `data-api.polymarket.com` (403 at the proxy), so no trade prints, and
-  Open-Meteo (no route).
+- Not reachable from this environment: `data-api.polymarket.com` (403 at the proxy on Dec 1 morning; that evening
+  v1 answered 410, "retired, use /v2/"), so no trade prints. Open-Meteo had no route on Dec 1 morning, but answered 200
+  that evening (§9.5).
 - Next (T-mdl2):
   - Log bid/ask books on every scan, for the future backtest.
   - A shadow ledger.
   - Per-topic estimators (crypto lognormal from spot and realized vol; weather from a forecast source if reachable), run hidden and graded live, never shown.
-- **News guardrail: deferred.** It could only be judged by a backtest showing it would have caught losers.
+- **News guardrail: a hook, switched off (§9).** It ships only once a backtest shows it would have caught losers.
   - There is nothing to protect yet: zero picks ship.
   - The ledger's losses show in every price band of sports and weather (§1), so a filter on a few news-driven events would not explain them.
-  - The evidence it would need (timestamped news against flag times) is not in any data we hold.
-  - It is revisited once a shadow ledger exists to test it on.
+  - **What it needs:** injury, lineup, ejection and delay news with a published timestamp on each item, covering
+    flag times back to Nov 17. The candidate is ESPN's public API at `site.api.espn.com`
+    (`/apis/site/v2/sports/{sport}/{league}/news` and `/scoreboard`). The proxy here refuses it, and `news.google.com`
+    too. Without an archive, the backtest can only start the day the host is allowed: log each scan's headlines, then
+    grade them against the shadow ledger.
+  - The hook is in `engine/guardrail.py`: `NEWS_SOURCES`, config `guardrail: {"news": true, "news_source": …}`, log reason
+    `news:<kind>`. Its one source, `gamma_status` (Gamma's event `period` is CAN, PPD, POST, ABD, SUS or DEL), is
+    reachable but has no evidence behind it (§9.5), so it stays off.
 
 ## 8. Reproducing these numbers
 
@@ -229,3 +236,161 @@ The scripts are in `scripts/model-audit/` (python3 + numpy). `REPO` is the repo 
 8. `shrink.py REPO W v1` fits k and prints the gate. `prod_model.py REPO W` scores production's `model.json` on tradable rows (§3.3). `engine_path.py REPO W` runs the committed `backtest.run`.
 
 The live ledger keeps growing, so the §1 numbers move a little on a rerun. On Dec 1 afternoon it was 5,320 rows, all −3.0 (t −5.38), weather −4.8 (t −6.02).
+
+## 9. In-progress games (guardrail, T-grd1)
+
+**Question (Q):** a pre-game model compared against an in-game price is a fake edge. How often did that happen, and
+did it lose?
+
+**Answer:**
+- It never happened in the ledger.
+- The backtest has almost none of it: 32 rows in 135,870.
+- The scan now hides in-progress games anyway, because on Dec 1 one live case got past the clock rule.
+
+### 9.1 The ledger
+
+**Data.** The `live` branch `ledger.jsonl` (Dec 1 evening):
+- 10,972 rows; 6,163 first flags per market and side (international); 5,320 graded.
+- For every market, Gamma `/markets?id=…&closed=…` gives the event's `startTime`, `live`, `ended`, `period`, `score`
+  and `finishedTimestamp`.
+
+**Rule.** A flag is in play when `flagged_at` ≥ the market's `gameStartTime`. For game markets without one, the event's
+`startTime` is used. t is event-clustered.
+
+| At flag time | Bets | Graded | Events | Predicted | Won | Ask | Realized | t |
+|---|---|---|---|---|---|---|---|---|
+| **In play** | **0** | 0 | – | – | – | – | – | – |
+| Pre-game (sports with a start time) | 3,769 | 3,322 | 1,328 | 85.7% | 75.7% | 76.9% | −2.0 | −2.67 |
+| Sports, no start time | 48 | 26 | 14 | 65.9% | 57.7% | 57.4% | −0.4 | −0.05 |
+| Not a game (weather, politics, …) | 2,345 | 1,972 | 899 | 85.2% | 73.4% | 77.2% | −4.7 | −5.92 |
+| All | 6,163 | 5,320 | 2,241 | 85.4% | 74.7% | 76.9% | −3.0 | −5.38 |
+
+**Checks:**
+- Using the event's `startTime` for every sports market changes nothing. No sports market's `gameStartTime` differs
+  from its event's start by more than 10 minutes.
+- No flag came less than 1 hour before kickoff. The scan skips anything under 0.5 h to close and runs on a cadence.
+
+**Pre-game sports by lead time** (reported, not acted on). The 1–3 h cell has only 20 events, and the cut was not chosen in advance.
+
+| Lead time | Realized | Detail |
+|---|---|---|
+| 1–3 h | +12.7 | 65 bets, 20 events, t 2.47 |
+| 3–12 h | +0.1 | |
+| 12–48 h | −2.2 | |
+| 48 h+ | −3.3 | |
+
+**Flags after the game finished.** Only 25 sports rows were flagged after Gamma's `finishedTimestamp`, all on Singapore
+vs Brazil (Nov 17). That game was cancelled (`period` CAN), and its timestamp is a 00:00 placeholder. Its 17 graded
+first flags made **+2.1**: they won.
+
+**Why zero.** `scan.py` measures time to close as `min(endDate, gameStartTime) − now` and scores nothing under 0.5 h.
+So a market with a `gameStartTime` leaves the scan 30 minutes before kickoff and doesn't come back. Every sports
+market in the ledger had a start time.
+
+### 9.2 The backtest
+
+`fetch_closed.market_rows` sets `ref = min(closedTime, endDate, gameStartTime)`. History horizons are taken 1, 6, 24,
+72 and 168 h before that. So a game market's history rows are pre-game by construction.
+
+Each sample's rows were checked against the event's `startTime` and the market's `gameStartTime`.
+
+**Time-stratified sample.** 365 days in 30-day windows, 12 events per sports tag per window, 11 sports tags. That
+gives 27,174 markets and 135,870 row-horizons, Nov 2025 to Dec 2026.
+- **32 row-horizons are in play** (all at 1 h or 6 h):
+  - 30 are Steelers vs Browns "Will the announcers say X during the game?" markets. They have no `gameStartTime`, and
+    `closedTime` falls mid-game, when the word is said.
+  - 2 are a Celta Vigo moneyline whose `closedTime` came before a later `gameStartTime`.
+- Every month from Dec 2025 on has at most 2 game markets without a `gameStartTime`.
+- Rows whose ref is `closedTime` alone are futures and other non-game markets.
+
+**Newest-60-days sample.** 150 events per tag across all 27 tags, 113,747 markets. **0** in-play rows.
+
+The 32 rows are 0.02% of the sample, too few to score. Hiding in-play games changes nothing measurable in the backtest.
+
+### 9.3 Today's open markets (Dec 1, 20:02 UTC)
+
+53,997 open markets were accepting orders (300 events per tag).
+- 2,841 are in progress by Gamma's status.
+- 2,795 of those are already dropped by the clock.
+- **46 get through.** All are one event, *FK Kharkiv vs FK Karpaty Lviv – More Markets*: `live: true`, `period: SUS`,
+  score 1–2, start moved to Dec 9.
+
+The game was suspended mid-play and rescheduled. The spreads price a game at 1–2; the model would price 0–0 a week out.
+That is the fake edge Q described, and only the event status catches it.
+
+### 9.4 Decision: hide (option b)
+
+**(a) Feed live state into the estimate: rejected.** Gamma serves only the current `score`, `period` and `elapsed`,
+not their history. No score history is reachable from here, so a live-state model has nothing to fit or backtest on.
+
+**(b) Hide in-progress bets until they settle: shipped** in `engine/guardrail.py`.
+
+`is_in_progress(event, market, now)` returns `(bool, evidence)`. It is true when any of these holds:
+- the event is `live`, which includes a suspended game;
+- the event has `ended` but is not settled;
+- the game's start has passed. The start is the market's `gameStartTime`. For game markets without one (`gameId` or
+  `sportsMarketType` set), it is the event's `startTime`.
+- a sports-tagged event without game fields counts from its `startTime` for 12 h. This covers the mention markets.
+
+Notes on detection:
+- It checks the clock itself, so the shadow ledger can call it directly.
+- A non-game event's `startTime` is ignored: 4,754 weather ledger rows were flagged after it.
+
+**In the scan.**
+- The scan notes each scored row's status and drops hidden rows before tiering.
+- They reach none of `markets.json`, `flags.json`, `events.json`, the ledger or the same-payout pool.
+- Started games were already missing from those files, so the data contract doesn't change.
+
+**Kalshi.** The engine scores no Kalshi market. A Kalshi price only appears next to a Polymarket row (`venues.json`), so
+hiding the row hides the price too. `api.elections.kalshi.com` is refused by the proxy here anyway.
+
+**Guardrail log** (`output/guardrail_log.jsonl`). It gets every hidden bet that would otherwise have been a pick.
+- What counts as a pick:
+  - tier best or edge, judged before the validation gate, with the gate's state kept as `gate_open`. While zero picks
+    ship, the log still fills with candidates;
+  - shadow picks, logged through `guardrail.entry`/`append` with `source: "shadow"`.
+- Each row holds:
+  - the bet: id, side, question, ask, fee, win_prob, edge, token;
+  - why: reason (`in_progress` or `news:<kind>`), evidence (start, why, Gamma status) and ts.
+- A bet is logged once per market, side, reason and source.
+- `python -m engine grade` settles the log with the ledger's grader. It writes `output/guardrail_summary.json`: counts
+  and the graded record (won, avg pnl, events, clustered t) by reason, split by gate state, tier and source.
+- A hidden set that loses confirms the guard. One that wins means it is hiding real edges.
+- `refresh.yml` carries the log forward from the `live` branch, like the ledger. On Railway it lives on the volume.
+
+### 9.5 News guardrail (T-grd2): not shipped
+
+**Large pre-game gaps.** Sports pre-game bets by predicted edge:
+
+| Predicted edge | Realized | t |
+|---|---|---|
+| 2–5 | −0.9 | −0.91 |
+| 5–10 | −2.1 | −1.65 |
+| 10–15 | −3.0 | −1.46 |
+| 15+ | −3.4 | −1.55 |
+
+The bigger the gap, the worse it does, but every band loses. That points to the model's overconfidence (§3), not to
+stale news. Whether news explains the 15+ band can't be tested here: no timestamped news source is reachable.
+
+**Game status.** The one status signal the ledger has a history of is cancellations: 17 graded, +2.1. Hiding them would
+have hidden winners.
+
+**Reachable from here (Dec 1 evening):**
+- `gamma-api.polymarket.com`: status and score, current values only.
+- `clob.polymarket.com`.
+- `api.open-meteo.com`: weather forecasts, not news.
+
+**Not reachable:**
+- `site.api.espn.com` and `news.google.com`: refused by the proxy.
+- `api.elections.kalshi.com`: refused by the proxy.
+- `data-api.polymarket.com`: v1 is retired (410).
+
+So the hook ships switched off, and §7 says what it needs. There is no T-grd2 PR.
+
+### 9.6 Reproducing
+
+The scripts are in `scripts/guardrail/`. `W` holds `live/ledger.jsonl` and `live/control.jsonl` from the `live` branch.
+1. `fetch_meta.py W` pulls Gamma's market and event status for every ledger id.
+2. `inplay_ledger.py W` prints §9.1.
+3. `bt_inplay.py REPO OUT 365 12` prints §9.2.
+4. `open_now.py REPO` prints §9.3.
