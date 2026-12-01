@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { AvailabilityProvider } from "@/components/venues/VenueAvailability";
 import { requestAvailability } from "@/lib/venues/state-server";
-import { Inter, Inter_Tight } from "next/font/google";
+import localFont from "next/font/local";
 import { Header } from "@/components/shell/Header";
 import { Footer } from "@/components/shell/Footer";
 import { MobileNav } from "@/components/shell/MobileNav";
@@ -23,10 +23,10 @@ import "./globals.css";
 
 const PauseScreen = dynamic(() => import("@/components/account/PauseScreen").then((m) => m.PauseScreen));   // only while paused
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-// UI v2 (docs/design/ui-v2 § Type): Inter for body, Inter Tight 600–800 for headings and big numbers. next/font self-hosts
-// both (no Google <link>: the CSP allows no third-party styles).
-const interTight = Inter_Tight({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--font-inter-tight", display: "swap" });
+const inter = localFont({ src: "./fonts/Inter-latin.woff2", weight: "100 900", variable: "--font-inter", display: "swap" });
+// UI v2 (docs/design/ui-v2 § Type): Inter for body, Inter Tight 600–800 for headings and big numbers. self-hosted latin woff2 via next/font/local
+// (the CI build failed fetching Google Fonts; the CSP allows no third-party styles anyway).
+const interTight = localFont({ src: "./fonts/InterTight-latin.woff2", weight: "600 800", variable: "--font-inter-tight", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
