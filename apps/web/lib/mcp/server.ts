@@ -20,7 +20,7 @@ import { BEST_BETS_VERDICTS, FilterState } from "@/lib/filters/state";
 import { Category } from "@/lib/schemas";
 import { basis, betLine, closesLine, edge, formatCount, money, pct, price, ret, testedLine } from "@/lib/format";
 import { betFigures, RETURN_LABEL_LONG, sideRecord } from "@/lib/betFigures";
-import { BACKTEST_CAVEAT, HIT_RATE_VS_PROFIT, evenNote, liveBase, siteProof } from "@/lib/proof";
+import { BACKTEST_CAVEAT, HIT_RATE_VS_PROFIT, evenNote, liveBase, oldRule, siteProof } from "@/lib/proof";
 import { loadLiveBands } from "@/lib/liveBands";
 import { PAYS_READ_TEXT, fmtRecord, paysRows, recordRows, tiles } from "@/lib/trackRecord";
 import { siteUrl } from "@/lib/site";
@@ -219,16 +219,21 @@ export async function trackRecord(_args: unknown, _me: Me, store: Store): Promis
       ...bands.bands.map((x) => `    ${x.label}: ${formatCount(x.bets)} bets, predicted ${pct(x.predicted)}, won ${pct(x.won)}, ${edge(x.perBet)} per $1 share`)] : []),
     `  ${HIT_RATE_VS_PROFIT}`,
     "",
-    `${BACKTEST_CAVEAT} Backtest (each week judged only on what came before):`,
-    ...(evenNote(b) ? [`  ${evenNote(b)}`] : []),   // Nov 21: which history the figures come from
-    ...tiles(b).map((t) => `  ${t.label}: ${t.text} (every bet, no filter: ${t.baseline})`),
-    "",
-    "By payout (1 ÷ price):",
-    ...paysRows(r).filter((p) => p.main).map((p) => `  ${p.key}: ${PAYS_READ_TEXT[p.read]} (${fmtRecord(p.main).bets} bets, ${ret(p.main!.roi_pct)})`),
-    "",
-    "By category:",
-    ...recordRows(r?.by_category).slice(0, 9).map((c) => `  ${c.key}: ${c.f.bets} bets, won ${c.f.won}, ${c.f.ret} return`),
-    "",
+    // T-hon1: while the backtest is the old rule (no `tradable.of`) nothing validates, so none of its returns is printed
+    ...(oldRule(b)
+      ? [`${BACKTEST_CAVEAT} Our backtest was run under the old rule, so we show none of its returns until a new run holds up.`, ""]
+      : [
+        `${BACKTEST_CAVEAT} Backtest (each week judged only on what came before):`,
+        ...(evenNote(b) ? [`  ${evenNote(b)}`] : []),   // Nov 21: which history the figures come from
+        ...tiles(b).map((t) => `  ${t.label}: ${t.text} (every bet, no filter: ${t.baseline})`),
+        "",
+        "By payout (1 ÷ price):",
+        ...paysRows(r).filter((p) => p.main).map((p) => `  ${p.key}: ${PAYS_READ_TEXT[p.read]} (${fmtRecord(p.main).bets} bets, ${ret(p.main!.roi_pct)})`),
+        "",
+        "By category:",
+        ...recordRows(r?.by_category).slice(0, 9).map((c) => `  ${c.key}: ${c.f.bets} bets, won ${c.f.won}, ${c.f.ret} return`),
+        "",
+      ]),
     `Full charts: ${siteUrl()}/track-record`,
   ]);
 }

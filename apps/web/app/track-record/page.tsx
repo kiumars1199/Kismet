@@ -67,7 +67,7 @@ export default async function Page() {
   const rated = ratedHigher(buckets, old);
   const catHead = old ? null : biggestGroup(cats, "Categories");
   const hHead = old ? null : biggestGroup(horizons, "Timings");
-  const pays = paysHeadline(r?.by_pays?.best);
+  const pays = old ? null : paysHeadline(r?.by_pays?.best);
 
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-12 pb-8">
@@ -135,12 +135,14 @@ export default async function Page() {
         </div>
       </section>
 
-      <Section id="weeks" title="Backtest week by week" head={old ? null : { value: weeks.value, tone: "flat", sentence: weeks.sentence }}>
-        <FoldCharts rows={folds} />
-        <Details summary="Show weeks as a table">
-          <Table head={["Week of", "Bets", "Return"]} rows={folds.map((f) => [f.week, <Count key="n" n={f.bets} />, f.retText])} />
-        </Details>
-      </Section>
+      {!old && (
+        <Section id="weeks" title="Backtest week by week" head={{ value: weeks.value, tone: "flat", sentence: weeks.sentence }}>
+          <FoldCharts rows={folds} />
+          <Details summary="Show weeks as a table">
+            <Table head={["Week of", "Bets", "Return"]} rows={folds.map((f) => [f.week, <Count key="n" n={f.bets} />, f.retText])} />
+          </Details>
+        </Section>
+      )}
 
       <Section id="edges" title={`In the backtest: ${rated.title.replace(/^./, (c) => c.toLowerCase())}`} note={rated.sentence}>
         <EdgeChart rows={buckets} />
@@ -151,16 +153,18 @@ export default async function Page() {
         </Details>
       </Section>
 
-      <div className="grid gap-12 lg:grid-cols-2 lg:gap-8">
-        <Section id="cats" title="By category" head={catHead}>
-          <SimpleTable first="Category" rows={cats} />
-          <Details summary="Details"><RecordTable first="Category" rows={cats} /></Details>
-        </Section>
-        <Section id="close" title="By time before close" head={hHead}>
-          <SimpleTable first="Placed" rows={horizons} />
-          <Details summary="Details"><RecordTable first="Placed" rows={horizons} /></Details>
-        </Section>
-      </div>
+      {!old && (
+        <div className="grid gap-12 lg:grid-cols-2 lg:gap-8">
+          <Section id="cats" title="By category" head={catHead}>
+            <SimpleTable first="Category" rows={cats} />
+            <Details summary="Details"><RecordTable first="Category" rows={cats} /></Details>
+          </Section>
+          <Section id="close" title="By time before close" head={hHead}>
+            <SimpleTable first="Placed" rows={horizons} />
+            <Details summary="Details"><RecordTable first="Placed" rows={horizons} /></Details>
+          </Section>
+        </div>
+      )}
 
       <Section id="pays" title="By payout" head={pays}>
         <Details summary="Details">

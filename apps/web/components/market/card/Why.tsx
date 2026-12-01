@@ -141,18 +141,21 @@ export function Why({ r, livePrice, nonPick }: { r: ApiRow; livePrice?: ReactNod
                 <span className="block text-xs text-muted">Price {pct(q.ask)} plus {v.kind === "us" ? "Polymarket US's" : "Polymarket's"} {costPct(q.fee, q.ask)} fee</span></>}
             {livePrice}
           </Line>
-          <Line label="Estimated return" testid="why-est">
-            <span data-testid="why-return">{q.paysText === null ? "No Polymarket US price right now" : q.retText}</span>
-            <span className="block text-xs text-muted">
-              {q.math ? <span data-testid="why-math">{q.math}. </span> : banded ? "Free shows a range. " : null}
-              {ESTIMATE_HELP} Based on {pastBets(s.model_neff)} in {basisWords(m, s)}.
-            </span>
-          </Line>
+          {/* T-hon1: a closest game that did not pass our checks shows no estimated return, here or on the card face */}
+          {!nonPick && (
+            <Line label="Estimated return" testid="why-est">
+              <span data-testid="why-return">{q.paysText === null ? "No Polymarket US price right now" : q.retText}</span>
+              <span className="block text-xs text-muted">
+                {q.math ? <span data-testid="why-math">{q.math}. </span> : banded ? "Free shows a range. " : null}
+                {ESTIMATE_HELP} Based on {pastBets(s.model_neff)} in {basisWords(m, s)}.
+              </span>
+            </Line>
+          )}
           <Line label="Similar past bets in testing" testid="why-tested">
             {tested
               ? <span data-testid="band-record">{group}: {tested.text}</span>
               : <span className="text-muted">Loading…</span>}
-            {clash && <span data-testid="band-clash" className="block text-xs text-warning">Bets like this lost money in testing, so treat the estimated return above with caution.</span>}
+            {clash && !nonPick && <span data-testid="band-clash" className="block text-xs text-warning">Bets like this lost money in testing, so treat the estimated return above with caution.</span>}
           </Line>
           <Line label="Live record so far" testid="why-live">
             {m.tier === "edge"
