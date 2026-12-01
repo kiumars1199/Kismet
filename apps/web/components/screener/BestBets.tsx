@@ -212,7 +212,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
         {/* P9: Free sees the day's sample, so the headline says "10 of 34", not a count it can't open */}
         <BestBetsHeading total={busy && data?.total === 0 ? undefined : total} shown={rows.length} sample={sample} daily={daily} fallback={data?.free_fallback} topicTotal={data?.free_fallback_topic_total} topic={topic} yours={!!state.favorites_only} emptyTitle={zeroNow ? emptyTitle : undefined} emptyBody={emptyNode} belowButton={!error && data && emptySample && !busy ? <LockedBets total={data.total} shown={0} daily={daily ?? 0} topic={topic} /> : undefined} onShowAll={() => { set({ topics: undefined, categories: undefined, favorites_only: undefined }); }}>
         <p className="max-w-[760px] text-sm leading-normal text-muted">
-          Each one is priced below the win chance our history gives it, after the fee. Any single bet can lose.
+          Each one costs less than the win chance our history gives it, after the fee. Any single bet can lose.
           {/* P9: when the stale banner shows, it carries the scan age; saying it here too was the third stale notice */}
           {scanned && freshness(scanned) === "fresh" && <span className="whitespace-nowrap"> Updated <Ago at={scanned} />.</span>}{" "}
           {/* On a phone the link is always on its own line. Inline, it sat on the last text line only when it happened to fit, so a font or CSS
