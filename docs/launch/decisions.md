@@ -18,13 +18,13 @@ Lead log for the launch-readiness run (model → coverage → UI v2 → admin sh
 ### Source terms (filled in as checked)
 | Source | Use | Commercial use once Kismet charges | Clause |
 |---|---|---|---|
-| football-data.co.uk | backtest | pending | |
-| aussportsbetting.com | backtest | pending | |
-| sportsbookreviewsonline.com | backtest | pending | |
-| OddsPapi free tier | live + gaps | pending | |
-| The Odds API free tier | live backup | pending | |
-| Kalshi API | prices | pending | |
-| Polymarket API | prices | pending | |
+| football-data.co.uk | backtest | **No.** Research and calibration only; nothing from it feeds the paid product. | "intended for private individuals only, NOT commercial" (football-data.co.uk/data.php) |
+| aussportsbetting.com | backtest | **Unknown.** Cloudflare blocks this environment; terms unread, not used. | |
+| sportsbookreviewsonline.com | backtest | **Unusable.** Site returns 404. | |
+| OddsPapi free tier | live + gaps | **Probably yes** for derived fair chances; never show their odds. Get a written OK before launch. | "You may not resell, repackage, or redistribute our data as a standalone product." (oddspapi.io/en/legal/terms) |
+| The Odds API free tier | live backup | **Unknown.** Terms unread; off until read. | |
+| Kalshi API | prices | **No without a written data agreement** (already the plan, docs/16 §2). Fetched for research only (`--research` or `KALSHI_DATA_PERMISSION`). | Developer Agreement 3.1: no "collecting, caching, aggregating, or storing data … except for … your own trading" |
+| Polymarket API | prices | **Unclear; get a written OK.** Terms bar scraping and API use by market-data distributors "unless otherwise agreed to in writing". | polymarket.com/tos |
 | NOAA api.weather.gov | weather | pending | |
 | Coinbase / Kraken public data | crypto | pending | |
 
