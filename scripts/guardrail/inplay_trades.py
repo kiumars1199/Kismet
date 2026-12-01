@@ -1,4 +1,5 @@
-"""model-audit 9.4: hide vs show in-play, scored at real Polymarket BUY prices (data-api v2 trades), not mids.
+"""UNFINISHED, STOPPED EXPERIMENT (model-audit 9.4): never completed, no result from it is cited anywhere. It was stopped at
+market 0 of 510, so do not rely on it or quote its output. Hide vs show in-play, scored at real Polymarket BUY prices (data-api v2 trades), not mids.
 
 For recently settled game markets with a gameStartTime:
   pre-game estimate = BUY-trade VWAP of each outcome in the last 2 h before kickoff (the closing line: what a
