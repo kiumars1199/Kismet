@@ -114,7 +114,9 @@ def scan_keeping_prev(cfg, run=None):
 def main():
     ap = argparse.ArgumentParser(prog="python -m engine")
     ap.add_argument("--config", default="config/demo.json")
-    ap.add_argument("cmd", choices=["update", "fit", "backtest", "backtest-even", "attach-even", "scan", "all", "grade", "kalshi", "history", "pmindex"])
+    ap.add_argument("cmd", choices=["update", "fit", "backtest", "backtest-even", "attach-even", "scan", "all", "grade", "kalshi", "history", "pmindex", "fair"])
+    ap.add_argument("--research", action="store_true", help="fair: also read Kalshi (analysis runs only)")
+    ap.add_argument("--report", default=None, help="fair: write the match report markdown here")
     a = ap.parse_args()
     cfg = config.load(a.config)
     if a.cmd in ("update", "all"):
@@ -143,6 +145,9 @@ def main():
     if a.cmd in ("pmindex", "all"):   # F3 fix: every open Polymarket market, for search (own step after the scan upload)
         from . import pm_index
         pm_index.run(cfg)
+    if a.cmd == "fair":
+        from .fair import run as fair_run
+        fair_run.run(cfg, research=a.research, report_path=a.report)
     if a.cmd == "grade":
         from . import ledger
         ledger.grade(cfg)
