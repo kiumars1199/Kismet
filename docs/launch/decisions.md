@@ -2,6 +2,32 @@
 
 Lead log for the launch-readiness run (model → coverage → UI v2 → admin share). Newest first.
 
+## Dec 1 — Q: zero-cost data only
+- Never sign up for or recommend a paid plan. This replaces the "budget check first" step.
+- Backtest sources: football-data.co.uk (soccer, Pinnacle collection-time and closing odds, 2005/06 on, free CSVs);
+  free US archives (NFL/NBA/NHL opening and closing lines: aussportsbetting.com, sportsbookreviewsonline.com);
+  OddsPapi free historical endpoint for gaps only (250 requests/month, one request = one fixture board).
+- Live sources: OddsPapi batched by league (one call per league, about once a day, pre-game only); The Odds API free
+  tier (500 credits/month) as backup; Kalshi vs Polymarket cross-prices as an extra signal; NOAA (api.weather.gov)
+  for weather; Coinbase and Kraken public feeds for crypto. Open-Meteo is out (non-commercial licence).
+- Request counts per source per month are logged in STATUS.md. Each fetcher stops before its limit
+  (OddsPapi at 230, The Odds API at 450).
+- Each source's commercial-use terms are recorded below as the lanes check them. A source that can't be used once
+  Kismet charges is flagged and kept out of the live product.
+
+### Source terms (filled in as checked)
+| Source | Use | Commercial use once Kismet charges | Clause |
+|---|---|---|---|
+| football-data.co.uk | backtest | pending | |
+| aussportsbetting.com | backtest | pending | |
+| sportsbookreviewsonline.com | backtest | pending | |
+| OddsPapi free tier | live + gaps | pending | |
+| The Odds API free tier | live backup | pending | |
+| Kalshi API | prices | pending | |
+| Polymarket API | prices | pending | |
+| NOAA api.weather.gov | weather | pending | |
+| Coinbase / Kraken public data | crypto | pending | |
+
 ## Dec 1 — Q: fair-value model replaces the price-only model; launch held
 - Hold the launch rather than ship a product with no picks. Stop re-fitting the old model.
 - Fair value comes from:
