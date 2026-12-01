@@ -268,6 +268,7 @@ Problems:
 - #158 T-eng1 merged Dec 1 as 1c423fb8 (CI 11/11 green): engine curves must rise with price, and the model can move at most 35% of min(p,1-p) away from the market; web live re-pricing mirrors it. Deploy success; refit lands on the next scheduled refresh. Vercel runtime logs not checked from here (no access).
 - #160 T-us1 merged Dec 1 as b48fffab (CI 11/11 green): "On Polymarket US" is off by default; turning it on is the user's choice. Also fixed a 20px "All N markets" link on market pages (now 44px). Vercel runtime logs not checked from here (no access).
 - #161 T-par1 merged Dec 1 as ebaf2b79 (CI 11/11 green): picking a payout (e.g. 2–3x) on Best bets shows 3 parlays of different games that pay it; Pro and Premium only, Free sees an upgrade card; pricing leads with parlays. Vercel runtime logs not checked from here (no access).
+- #162 T-emp1 merged Dec 1 (CI 11/11 green): when no best bet matches, Best bets shows the closest games (same filters, or just under/over the picked payout) instead of only "no bets". Vercel runtime logs not checked from here (no access).
 
 ## Fixed log
 - F7: passed review (pre-merge PASS + post-merge PASS on cd9f672; evidence review/f07/).
