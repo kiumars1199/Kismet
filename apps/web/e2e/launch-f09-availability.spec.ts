@@ -11,7 +11,7 @@ test("no state chosen: 'Check your state' above each bet button, linking to Sett
   const buttons = await page.getByTestId("venue-button").count();
   expect(buttons).toBeGreaterThan(0);
   expect(await page.locator('[data-testid="venue-availability"] + [data-testid="venue-button"]').count()).toBe(buttons);
-  const first = page.getByTestId("venue-availability").first();
+  const first = page.locator('[data-testid="venue-availability"]:has(+ [data-testid="venue-button"])').first();
   await expect(first).toHaveText("Check your state");
   await expect(first.getByRole("link")).toHaveAttribute("href", /^\/state\?next=%2F/);
 });

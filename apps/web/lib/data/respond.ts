@@ -15,7 +15,7 @@ import { delayMin, rowCap } from "@/lib/settings-core";
 import { apply, nowFor, openOnly } from "@/lib/filters/apply";
 import { parse, serialize } from "@/lib/filters/url";
 import { RELAX_STEPS, relax, relaxedNote, type ParsedQuery } from "@/lib/search/parse";
-import { BEST_BETS_VERDICTS, CLOSING_SOON, tierOf, type FilterState } from "@/lib/filters/state";
+import { BEST_BETS_VERDICTS, CLOSING_SOON, defaultState, tierOf, type FilterState } from "@/lib/filters/state";
 import { DELAYED_PENDING, delayedPendingLine, type EventResponse, type MarketResponse, type MarketsResponse } from "@/lib/api";
 import type { LedgerStats, StoreMarket } from "@/lib/types";
 import { proofLine, type Proof } from "@/lib/proof";
@@ -200,10 +200,10 @@ function fnv(s: string): number {
  *  uses), so the default page shows exactly 10 whenever 10 exist. Consistent sampling: each bet ranks by
  *  hash(key + day + id) and the lowest N win, so a new scan only swaps the bets that closed or appeared. Fixed, never
  *  the admin free_rows setting: that one is rows per list request. */
-export function freeSample(store: Store, key: string, now = Date.now()): Set<string> {
+export function freeSample(store: Store, key: string, now = Date.now(), us = defaultState().us): Set<string> {
   const seed = `${key}|${new Date(now).toISOString().slice(0, 10)}|`;
   return new Set(
-    bestBetsRows(store, { us: freeUsOn(store) })
+    bestBetsRows(store, { us: us && freeUsOn(store) })
       .map((r) => [fnv(seed + r.market.id), r.market.id] as const)
       .sort((a, b) => a[0] - b[0])
       .slice(0, FREE_BEST_BETS_A_DAY)
@@ -215,8 +215,9 @@ export function freeSample(store: Store, key: string, now = Date.now()): Set<str
  *  leaves the server, ungrouped (a game group would carry the other bets in it). `free_daily` marks the page as the
  *  Free sample, so the client draws the locked cards from the server's answer, never from its own guess of the tier. */
 function freeFlagsPage(store: Store, f: FilterState, key: string, fallback = false): MarketsResponse {
-  const page = marketsPage(store, { ...f, us: f.us && freeUsOn(store), page: 1, page_size: Number.MAX_SAFE_INTEGER, group_by_event: false });
-  const keep = freeSample(store, key);
+  const us = f.us && freeUsOn(store);   // the sample comes from the set the list shows: US only when the user turned it on
+  const page = marketsPage(store, { ...f, us, page: 1, page_size: Number.MAX_SAFE_INTEGER, group_by_event: false });
+  const keep = freeSample(store, key, Date.now(), us);
   const rows = page.rows.filter((r) => keep.has(r.market.id));
   // First screen after onboarding (fav=1, "Your topics"): when none of the day's sample is in the chosen topics, answer with
   // that user's own unfiltered sample instead (same freeSample, nothing from positions or history), marked so the page says so.

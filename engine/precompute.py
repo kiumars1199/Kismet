@@ -42,9 +42,14 @@ def on_list(r, now):
             and _num(r.get("closes_at")) and r["closes_at"] > now)
 
 
+# Mirrors apps/web lib/filters/state.ts: "On Polymarket US" is off by default (owner, Dec 1: most bets aren't on it).
+US_DEFAULT = False
+
+
 def us_active(meta):
-    """Mirrors apps/web lib/filters/us.ts usActive: the "On Polymarket US" default bites only when the scan priced US."""
-    return (meta.get("us") or {}).get("ok") is True
+    """Mirrors apps/web lib/filters/us.ts usActive for the default view: the "On Polymarket US" filter bites only when
+    it is on by default and the scan priced US. Off by default, so the default lists and counts are international."""
+    return US_DEFAULT and (meta.get("us") or {}).get("ok") is True
 
 
 def on_us(r, min_edge):

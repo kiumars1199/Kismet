@@ -129,7 +129,7 @@ don't redo it: merge that PR into `final` before any lane touches `engine/` or t
    - Check: e2e asserts no card's primary button points to polymarket.com when `us` exists, and none exists when
      `us` is null.
 2. **Lists (lane B).**
-   - New filter "On Polymarket US", **default on** for every tier. Best bets with it on = `us` present and
+   - New filter "On Polymarket US", **default off** for every tier (owner, Dec 1, 2026: "always keep it off"; it was on). Best bets with it on = `us` present and
      `us.edge ≥ meta.rule.min_edge`, ranked by US return.
    - The Free daily 10 are drawn from that set when it has ≥ 10.
    - Counts and headlines use the same set.

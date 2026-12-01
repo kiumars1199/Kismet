@@ -56,8 +56,9 @@ describe("API contract (fixture store)", () => {
     const b = await json<MarketsResponse>(flags(req("/api/flags?view=markets&g=0&us=0")));
     expect(b.total).toBe(150);
     expect(b.rows.every((r) => r.market.execution)).toBe(true);
-    // T-302: "On Polymarket US" is on unless us=0: only bets placeable on Polymarket US above min_edge
-    const us = await json<MarketsResponse>(flags(req("/api/flags?view=markets&g=0")));
+    expect((await json<MarketsResponse>(flags(req("/api/flags?view=markets&g=0")))).total).toBe(150);   // off by default (owner, Dec 1)
+    // T-302: "On Polymarket US" with us=1: only bets placeable on Polymarket US above min_edge
+    const us = await json<MarketsResponse>(flags(req("/api/flags?view=markets&g=0&us=1")));
     expect(us.total).toBe(34);
     expect(us.rows.every((r) => r.market.us?.ask != null && r.market.us.edge! >= 0.02)).toBe(true);
   });
