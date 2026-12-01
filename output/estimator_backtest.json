@@ -1,0 +1,615 @@
+{
+ "generated": "2026-12-01T21:10:05Z",
+ "rules": {
+  "min_edge_pts": 2.0,
+  "embargo_days": 7,
+  "holdout_fraction": 0.25,
+  "gate1": {
+   "min_picks": 100,
+   "min_t": 2.0
+  },
+  "payout_bands": [
+   "1.1-1.5x",
+   "1.5-3x",
+   "3-5x",
+   "5x+"
+  ],
+  "edge_bands": [
+   "2-5",
+   "5-10",
+   "10+"
+  ]
+ },
+ "cells_tested": 24,
+ "expected_false_passes": 0.55,
+ "gate1_passing": [],
+ "topics": {
+  "crypto": {
+   "rows": 13976,
+   "cut_ts": 1787458857,
+   "cut": "2026-08-23",
+   "span": [
+    "2025-11-30",
+    "2026-11-19"
+   ],
+   "dev_rows": 10558,
+   "oos_rows": 3056,
+   "method": {
+    "dev_log_loss": {
+     "lognormal": 0.15198,
+     "student-t5": 0.14736
+    },
+    "chosen": "student-t5"
+   },
+   "other_method_oos": {
+    "lognormal": {
+     "picks": 194,
+     "events": 34,
+     "pts_per_bet": 3.91,
+     "win_rate": 0.567,
+     "avg_price": 0.5203,
+     "avg_pred_edge_pts": 5.07,
+     "t": 1.8
+    }
+   },
+   "in_sample": {
+    "rows": 10558,
+    "all": {
+     "picks": 589,
+     "events": 109,
+     "pts_per_bet": -0.45,
+     "win_rate": 0.6537,
+     "avg_price": 0.654,
+     "avg_pred_edge_pts": 4.88,
+     "t": -0.37
+    },
+    "cells": {
+     "1.1-1.5x | edge 2-5": {
+      "picks": 117,
+      "events": 61,
+      "pts_per_bet": 2.64,
+      "win_rate": 0.8547,
+      "avg_price": 0.8229,
+      "avg_pred_edge_pts": 3.4,
+      "t": 0.83
+     },
+     "1.1-1.5x | edge 5-10": {
+      "picks": 103,
+      "events": 54,
+      "pts_per_bet": 0.07,
+      "win_rate": 0.8058,
+      "avg_price": 0.7998,
+      "avg_pred_edge_pts": 6.76,
+      "t": 0.02
+     },
+     "1.1-1.5x | edge 10+": {
+      "picks": 25,
+      "events": 18,
+      "pts_per_bet": 6.49,
+      "win_rate": 0.84,
+      "avg_price": 0.7696,
+      "avg_pred_edge_pts": 12.04,
+      "t": 0.96
+     },
+     "1.5-3x | edge 2-5": {
+      "picks": 54,
+      "events": 40,
+      "pts_per_bet": -3.68,
+      "win_rate": 0.4815,
+      "avg_price": 0.5117,
+      "avg_pred_edge_pts": 3.15,
+      "t": -0.6
+     },
+     "1.5-3x | edge 5-10": {
+      "picks": 28,
+      "events": 22,
+      "pts_per_bet": -6.34,
+      "win_rate": 0.4643,
+      "avg_price": 0.5193,
+      "avg_pred_edge_pts": 6.92,
+      "t": -0.78
+     },
+     "1.5-3x | edge 10+": {
+      "picks": 6,
+      "events": 5,
+      "pts_per_bet": -26.01,
+      "win_rate": 0.3333,
+      "avg_price": 0.585,
+      "avg_pred_edge_pts": 11.71,
+      "t": -1.65
+     },
+     "3-5x | edge 2-5": {
+      "picks": 7,
+      "events": 6,
+      "pts_per_bet": -11.67,
+      "win_rate": 0.1429,
+      "avg_price": 0.2524,
+      "avg_pred_edge_pts": 3.34,
+      "t": -1.01
+     },
+     "3-5x | edge 5-10": {
+      "picks": 10,
+      "events": 10,
+      "pts_per_bet": 6.38,
+      "win_rate": 0.3,
+      "avg_price": 0.229,
+      "avg_pred_edge_pts": 6.82,
+      "t": 0.44
+     },
+     "3-5x | edge 10+": {
+      "picks": 3,
+      "events": 3,
+      "pts_per_bet": -27.37,
+      "win_rate": 0.0,
+      "avg_price": 0.2737,
+      "avg_pred_edge_pts": 12.25,
+      "t": -14.56
+     },
+     "5x+ | edge 2-5": {
+      "picks": 66,
+      "events": 32,
+      "pts_per_bet": -3.28,
+      "win_rate": 0.0303,
+      "avg_price": 0.0612,
+      "avg_pred_edge_pts": 3.22,
+      "t": -1.85
+     },
+     "5x+ | edge 5-10": {
+      "picks": 26,
+      "events": 17,
+      "pts_per_bet": -4.92,
+      "win_rate": 0.0385,
+      "avg_price": 0.0853,
+      "avg_pred_edge_pts": 7.35,
+      "t": -1.34
+     },
+     "5x+ | edge 10+": {
+      "picks": 7,
+      "events": 6,
+      "pts_per_bet": 16.43,
+      "win_rate": 0.2857,
+      "avg_price": 0.1187,
+      "avg_pred_edge_pts": 12.91,
+      "t": 1.16
+     }
+    },
+    "brier_fair": 0.0432,
+    "brier_price": 0.04252,
+    "log_loss_fair": 0.14736
+   },
+   "out_of_sample": {
+    "rows": 3056,
+    "all": {
+     "picks": 161,
+     "events": 34,
+     "pts_per_bet": 1.98,
+     "win_rate": 0.5963,
+     "avg_price": 0.5681,
+     "avg_pred_edge_pts": 4.96,
+     "t": 0.82
+    },
+    "cells": {
+     "1.1-1.5x | edge 2-5": {
+      "picks": 19,
+      "events": 12,
+      "pts_per_bet": -6.88,
+      "win_rate": 0.7895,
+      "avg_price": 0.8495,
+      "avg_pred_edge_pts": 3.01,
+      "t": -0.6
+     },
+     "1.1-1.5x | edge 5-10": {
+      "picks": 15,
+      "events": 8,
+      "pts_per_bet": 3.5,
+      "win_rate": 0.8667,
+      "avg_price": 0.8218,
+      "avg_pred_edge_pts": 6.96,
+      "t": 0.46
+     },
+     "1.1-1.5x | edge 10+": {
+      "picks": 5,
+      "events": 4,
+      "pts_per_bet": 27.78,
+      "win_rate": 1.0,
+      "avg_price": 0.7078,
+      "avg_pred_edge_pts": 12.25,
+      "t": 30.41
+     },
+     "1.5-3x | edge 2-5": {
+      "picks": 23,
+      "events": 19,
+      "pts_per_bet": 13.75,
+      "win_rate": 0.6522,
+      "avg_price": 0.4979,
+      "avg_pred_edge_pts": 3.57,
+      "t": 1.55
+     },
+     "1.5-3x | edge 5-10": {
+      "picks": 8,
+      "events": 7,
+      "pts_per_bet": 31.67,
+      "win_rate": 0.75,
+      "avg_price": 0.4171,
+      "avg_pred_edge_pts": 6.21,
+      "t": 2.2
+     },
+     "1.5-3x | edge 10+": {
+      "picks": 6,
+      "events": 6,
+      "pts_per_bet": 14.7,
+      "win_rate": 0.6667,
+      "avg_price": 0.5028,
+      "avg_pred_edge_pts": 12.99,
+      "t": 0.83
+     },
+     "3-5x | edge 2-5": {
+      "picks": 4,
+      "events": 4,
+      "pts_per_bet": -23.54,
+      "win_rate": 0.0,
+      "avg_price": 0.2233,
+      "avg_pred_edge_pts": 3.32,
+      "t": -24.17
+     },
+     "3-5x | edge 5-10": {
+      "picks": 1,
+      "events": 1,
+      "pts_per_bet": -27.35,
+      "win_rate": 0.0,
+      "avg_price": 0.26,
+      "avg_pred_edge_pts": 5.35,
+      "t": 0.0
+     },
+     "3-5x | edge 10+": {
+      "picks": 1,
+      "events": 1,
+      "pts_per_bet": -27.14,
+      "win_rate": 0.0,
+      "avg_price": 0.258,
+      "avg_pred_edge_pts": 18.03,
+      "t": 0.0
+     },
+     "5x+ | edge 2-5": {
+      "picks": 20,
+      "events": 13,
+      "pts_per_bet": -0.34,
+      "win_rate": 0.05,
+      "avg_price": 0.0502,
+      "avg_pred_edge_pts": 3.08,
+      "t": -0.08
+     },
+     "5x+ | edge 5-10": {
+      "picks": 15,
+      "events": 8,
+      "pts_per_bet": -5.71,
+      "win_rate": 0.0,
+      "avg_price": 0.0535,
+      "avg_pred_edge_pts": 7.25,
+      "t": -13.14
+     },
+     "5x+ | edge 10+": {
+      "picks": 4,
+      "events": 3,
+      "pts_per_bet": -11.66,
+      "win_rate": 0.0,
+      "avg_price": 0.1098,
+      "avg_pred_edge_pts": 11.31,
+      "t": -6.11
+     }
+    },
+    "brier_fair": 0.04183,
+    "brier_price": 0.04184,
+    "log_loss_fair": 0.13516
+   },
+   "gate1": {
+    "1.1-1.5x | edge 2-5": false,
+    "1.1-1.5x | edge 5-10": false,
+    "1.1-1.5x | edge 10+": false,
+    "1.5-3x | edge 2-5": false,
+    "1.5-3x | edge 5-10": false,
+    "1.5-3x | edge 10+": false,
+    "3-5x | edge 2-5": false,
+    "3-5x | edge 5-10": false,
+    "3-5x | edge 10+": false,
+    "5x+ | edge 2-5": false,
+    "5x+ | edge 5-10": false,
+    "5x+ | edge 10+": false
+   }
+  },
+  "weather": {
+   "rows": 2589,
+   "cut_ts": 1790523900,
+   "cut": "2026-09-27",
+   "span": [
+    "2026-03-31",
+    "2026-11-26"
+   ],
+   "dev_rows": 2166,
+   "oos_rows": 423,
+   "error_model": {
+    "pairs_fit": 340,
+    "pooled_bias": -0.32,
+    "pooled_spread": 2.39,
+    "spread_by_lead_bucket": {
+     "0": 2.2,
+     "1": 2.32,
+     "2": 2.38,
+     "3": 2.75
+    },
+    "bias_by_station": {
+     "KAUS": -0.11,
+     "KDEN": -1.36,
+     "KMDW": -0.23,
+     "KMIA": 0.51,
+     "KNYC": -1.25,
+     "KPHL": 0.07
+    }
+   },
+   "in_sample": {
+    "rows": 1062,
+    "all": {
+     "picks": 239,
+     "events": 13,
+     "pts_per_bet": -3.22,
+     "win_rate": 0.2636,
+     "avg_price": 0.2871,
+     "avg_pred_edge_pts": 10.85,
+     "t": -1.95
+    },
+    "cells": {
+     "1.1-1.5x | edge 2-5": {
+      "picks": 15,
+      "events": 7,
+      "pts_per_bet": -20.14,
+      "win_rate": 0.6,
+      "avg_price": 0.79,
+      "avg_pred_edge_pts": 3.07,
+      "t": -2.15
+     },
+     "1.1-1.5x | edge 5-10": {
+      "picks": 11,
+      "events": 8,
+      "pts_per_bet": -19.64,
+      "win_rate": 0.5455,
+      "avg_price": 0.7282,
+      "avg_pred_edge_pts": 6.95,
+      "t": -1.28
+     },
+     "1.1-1.5x | edge 10+": {
+      "picks": 2,
+      "events": 2,
+      "pts_per_bet": 26.6,
+      "win_rate": 1.0,
+      "avg_price": 0.72,
+      "avg_pred_edge_pts": 14.41,
+      "t": 9.7
+     },
+     "1.5-3x | edge 2-5": {
+      "picks": 1,
+      "events": 1,
+      "pts_per_bet": 33.41,
+      "win_rate": 1.0,
+      "avg_price": 0.65,
+      "avg_pred_edge_pts": 4.73,
+      "t": 0.0
+     },
+     "1.5-3x | edge 5-10": {
+      "picks": 12,
+      "events": 9,
+      "pts_per_bet": -4.07,
+      "win_rate": 0.5833,
+      "avg_price": 0.6075,
+      "avg_pred_edge_pts": 8.04,
+      "t": -0.32
+     },
+     "1.5-3x | edge 10+": {
+      "picks": 46,
+      "events": 12,
+      "pts_per_bet": 2.76,
+      "win_rate": 0.5652,
+      "avg_price": 0.5207,
+      "avg_pred_edge_pts": 20.53,
+      "t": 0.38
+     },
+     "3-5x | edge 2-5": {
+      "picks": 5,
+      "events": 5,
+      "pts_per_bet": -2.16,
+      "win_rate": 0.2,
+      "avg_price": 0.21,
+      "avg_pred_edge_pts": 3.1,
+      "t": -0.12
+     },
+     "3-5x | edge 5-10": {
+      "picks": 4,
+      "events": 4,
+      "pts_per_bet": 3.62,
+      "win_rate": 0.25,
+      "avg_price": 0.2025,
+      "avg_pred_edge_pts": 8.12,
+      "t": 0.17
+     },
+     "3-5x | edge 10+": {
+      "picks": 4,
+      "events": 4,
+      "pts_per_bet": -0.01,
+      "win_rate": 0.25,
+      "avg_price": 0.2375,
+      "avg_pred_edge_pts": 22.05,
+      "t": -0.0
+     },
+     "5x+ | edge 2-5": {
+      "picks": 38,
+      "events": 12,
+      "pts_per_bet": -5.87,
+      "win_rate": 0.0,
+      "avg_price": 0.0553,
+      "avg_pred_edge_pts": 3.34,
+      "t": -9.14
+     },
+     "5x+ | edge 5-10": {
+      "picks": 50,
+      "events": 13,
+      "pts_per_bet": -3.21,
+      "win_rate": 0.04,
+      "avg_price": 0.0678,
+      "avg_pred_edge_pts": 7.22,
+      "t": -1.16
+     },
+     "5x+ | edge 10+": {
+      "picks": 47,
+      "events": 13,
+      "pts_per_bet": -1.4,
+      "win_rate": 0.0638,
+      "avg_price": 0.0732,
+      "avg_pred_edge_pts": 16.18,
+      "t": -0.42
+     }
+    },
+    "brier_fair": 0.12158,
+    "brier_price": 0.09434,
+    "log_loss_fair": 0.38331
+   },
+   "out_of_sample": {
+    "rows": 423,
+    "all": {
+     "picks": 85,
+     "events": 4,
+     "pts_per_bet": -2.0,
+     "win_rate": 0.2824,
+     "avg_price": 0.2935,
+     "avg_pred_edge_pts": 14.29,
+     "t": -0.83
+    },
+    "cells": {
+     "1.1-1.5x | edge 2-5": {
+      "picks": 5,
+      "events": 4,
+      "pts_per_bet": 23.33,
+      "win_rate": 1.0,
+      "avg_price": 0.754,
+      "avg_pred_edge_pts": 2.75,
+      "t": 9.0
+     },
+     "1.1-1.5x | edge 5-10": {
+      "picks": 1,
+      "events": 1,
+      "pts_per_bet": 17.92,
+      "win_rate": 1.0,
+      "avg_price": 0.81,
+      "avg_pred_edge_pts": 7.84,
+      "t": 0.0
+     },
+     "1.1-1.5x | edge 10+": {
+      "picks": 3,
+      "events": 3,
+      "pts_per_bet": 26.6,
+      "win_rate": 1.0,
+      "avg_price": 0.72,
+      "avg_pred_edge_pts": 21.19,
+      "t": 11.65
+     },
+     "1.5-3x | edge 2-5": {
+      "picks": 2,
+      "events": 2,
+      "pts_per_bet": 37.34,
+      "win_rate": 1.0,
+      "avg_price": 0.61,
+      "avg_pred_edge_pts": 2.37,
+      "t": 17.88
+     },
+     "1.5-3x | edge 5-10": {
+      "picks": 3,
+      "events": 2,
+      "pts_per_bet": 35.04,
+      "win_rate": 1.0,
+      "avg_price": 0.6333,
+      "avg_pred_edge_pts": 7.33,
+      "t": 227.28
+     },
+     "1.5-3x | edge 10+": {
+      "picks": 19,
+      "events": 4,
+      "pts_per_bet": -26.23,
+      "win_rate": 0.2632,
+      "avg_price": 0.5084,
+      "avg_pred_edge_pts": 23.38,
+      "t": -4.13
+     },
+     "3-5x | edge 2-5": {
+      "picks": 2,
+      "events": 2,
+      "pts_per_bet": 26.8,
+      "win_rate": 0.5,
+      "avg_price": 0.22,
+      "avg_pred_edge_pts": 3.12,
+      "t": 0.77
+     },
+     "3-5x | edge 5-10": {
+      "picks": 2,
+      "events": 1,
+      "pts_per_bet": 25.77,
+      "win_rate": 0.5,
+      "avg_price": 0.23,
+      "avg_pred_edge_pts": 6.55,
+      "t": 0.0
+     },
+     "3-5x | edge 10+": {
+      "picks": 1,
+      "events": 1,
+      "pts_per_bet": -22.16,
+      "win_rate": 0.0,
+      "avg_price": 0.21,
+      "avg_pred_edge_pts": 48.22,
+      "t": 0.0
+     },
+     "5x+ | edge 2-5": {
+      "picks": 14,
+      "events": 4,
+      "pts_per_bet": -5.24,
+      "win_rate": 0.0,
+      "avg_price": 0.0493,
+      "avg_pred_edge_pts": 3.3,
+      "t": -5.05
+     },
+     "5x+ | edge 5-10": {
+      "picks": 10,
+      "events": 4,
+      "pts_per_bet": -5.11,
+      "win_rate": 0.0,
+      "avg_price": 0.048,
+      "avg_pred_edge_pts": 7.76,
+      "t": -4.67
+     },
+     "5x+ | edge 10+": {
+      "picks": 21,
+      "events": 4,
+      "pts_per_bet": -1.77,
+      "win_rate": 0.0476,
+      "avg_price": 0.0614,
+      "avg_pred_edge_pts": 21.65,
+      "t": -0.48
+     }
+    },
+    "brier_fair": 0.13384,
+    "brier_price": 0.08251,
+    "log_loss_fair": 0.40788
+   },
+   "gate1": {
+    "1.1-1.5x | edge 2-5": false,
+    "1.1-1.5x | edge 5-10": false,
+    "1.1-1.5x | edge 10+": false,
+    "1.5-3x | edge 2-5": false,
+    "1.5-3x | edge 5-10": false,
+    "1.5-3x | edge 10+": false,
+    "3-5x | edge 2-5": false,
+    "3-5x | edge 5-10": false,
+    "3-5x | edge 10+": false,
+    "5x+ | edge 2-5": false,
+    "5x+ | edge 5-10": false,
+    "5x+ | edge 10+": false
+   }
+  }
+ }
+}
