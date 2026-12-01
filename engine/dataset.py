@@ -62,10 +62,11 @@ def load(cfg):
     # Real prices of mutually exclusive outcomes sum to about 1; a sum well above 1 means the history prices are mids of
     # empty books (exact-score lines at 0.25 each). The sample may hold only some siblings, so the sum is a lower
     # bound: "too high" is still proof, "fine" is not.
-    ysum = {}
+    ysum, counted = {}, set()
     for s in snaps:
         m = markets.get(s["id"])
-        if m and m.get("neg_risk"):
+        if m and m.get("neg_risk") and (s["id"], s["h"]) not in counted:  # first snapshot per (id, h), as below
+            counted.add((s["id"], s["h"]))
             k = (m["event_id"], s["h"])
             ysum[k] = ysum.get(k, 0.0) + s["p"]
     for s in snaps:

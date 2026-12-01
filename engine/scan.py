@@ -187,6 +187,11 @@ def run(cfg, log=print):
         bt = json.load(open(cfg.path("output", "backtest.json")))
         has_bt = isinstance(bt.get("results"), dict)
         r = bt["results"].get(str(bt.get("chosen_half_life_days")))
+        # model audit: when the config scores tradable rows only, a backtest.json without that marker was written by
+        # the old rule (it scored wide books nobody could buy). It counts as having run and validates nothing, so
+        # the gate holds from the first scan after a deploy, not from the next daily backtest.
+        if cfg.tradable and not (bt.get("tradable") or {}).get("of"):
+            has_bt, r = True, None
         if r:
             for c, sc in r["by_category"].items():
                 record[c] = dict(flags=sc.get("flags", 0), pnl_cents=sc.get("pnl_cents_per_share"),
@@ -261,7 +266,11 @@ def run(cfg, log=print):
         rows += native
     us_meta["native"] = len(native)
     flags = [r for r in rows if is_flag(r)]
-    edge = [r for r in rows if not is_flag(r) and is_edge(cfg, r)]
+    # model audit: fail closed. Tier "edge" is unvalidated by design, so it is only offered while the walk-forward
+    # test backs something; a backtest that ran and validated nothing means no bet is called a pick anywhere
+    # (no Best, no edge tier; combos, top.json and the ledger read these tiers, US-native rows go through is_flag)
+    gate_open = not has_bt or any(r.get("validated") for r in rows)
+    edge = [r for r in rows if gate_open and not is_flag(r) and is_edge(cfg, r)]
     # check every flag against the live order book (ask vs mid, depth, capacity)
     from pipeline.common import FEE_RATE
     from .execution import enrich

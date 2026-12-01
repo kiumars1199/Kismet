@@ -101,15 +101,30 @@ is 0.0. It is off by more than 3¢ on only 2% of sides.
 
 - `backtest.tradable()` scores a history row only if its segment (niche, market type, horizon) had a tight live
   book:
-  - At least 15 quotes in `spreads.json`, with a 90th-percentile spread ≤ 4¢.
+  - At least 15 quotes, with a 90th-percentile spread ≤ 4¢.
   - For neg-risk events, sibling Yes prices summing to ≤ 1.15.
   - The row is charged the segment's **mean** half-spread (floor 0.5¢).
   - Training still uses every row, as production does.
-  - The thresholds were set before any outcome was looked at and are frozen.
+- **The segments are pinned.** `config/demo.json` → `tradable.segments` lists the 13 segments and their mean
+  half-spreads, taken from one live `markets.json` (scanned 2026-12-01 07:04 UTC; spreads only, no outcomes).
+  - The backtest uses that list, not the last scan's `spreads.json`, so the tested set doesn't drift with the time of day.
+  - Changing it is a reviewed config change. Without `segments`, the same rule applies to the last scan.
+  - The thresholds (4¢ p90, n ≥ 15, Yes-sum ≤ 1.15) were set before any outcome was looked at.
 - `walk_forward.embargo_days = 7`.
-- The scan writes `"niche|type|horizon"` segments (with `mean`, `p90`) to `spreads.json`.
-- **Fail closed.** Once a backtest has run, Best bets need its validation. The existing rule is ≥ 100 flags, t ≥ 2 and a profit per category and horizon. A backtest that validated nothing now means no Best bets, instead of the old fallback to "unvalidated".
-- `dataset.load` carries `nr` (neg-risk) and `ysum` (sibling Yes-sum, a lower bound when the sample lacks siblings).
+- The scan also writes `"niche|type|horizon"` segments (with `mean`, `p90`) to `spreads.json`, so the pinned list can be reviewed against live books.
+- **Fail closed, everywhere.** Once a backtest has run, nothing is called a pick unless that backtest validates it. The rule is the existing one: ≥ 100 flags, t ≥ 2 and a profit per category and horizon.
+  - A backtest that validated nothing means no Best bets (before, the scan fell back to "unvalidated").
+  - It also means **no "More bets with an edge" tier.** That tier is unvalidated by design, so it is offered only while the backtest validates something.
+  - US-native rows go through the same rule.
+  - Combos (Best legs only), `top.json` and the flag ledger read these two tiers, so they are empty too.
+  - User alerts fire on the user's own filters over markets. They are analytics, not picks, and there is no engine-side pick alert.
+- **The gate holds from the first scan after deploy.** With `tradable` on, a `backtest.json` without the `tradable` marker (any run from the old rule) counts as having run and validates nothing. The scan does not keep yesterday's leaky validation until the next daily backtest.
+- `dataset.load` carries `nr` (neg-risk) and `ysum` (sibling Yes-sum, first snapshot per market and horizon; a lower bound when the sample lacks siblings).
+- **Even-weeks job fix (pipeline).**
+  - The scheduler deletes `data/even/markets.jsonl` after each run.
+  - `fetch_closed` writes no new rows once every window is checkpointed.
+  - So `fetch_prices --extend` crashed on the missing file, every day from Nov 29 (Railway logs). The site's headline stayed on the Nov 21 run.
+  - A missing file now means "nothing new", and the job reruns the backtest on the existing even sample.
 
 **Corrected backtest by band.** The committed engine path on the whole-event sample: `backtest.run`, demo config,
 per-horizon spreads from one live scan, 17 weekly folds.
@@ -119,16 +134,24 @@ per-horizon spreads from one live scan, 17 weekly folds.
 | 90 | 10,416 of 961,688 (1.1%) | 28 | – | 8.0→2.2 (28) | – | – | +2.2 | 0.27 |
 | none | same | 48 | 4.6→17.3 (1) | 7.6→3.3 (47) | – | – | +3.6 | 0.65 |
 
-All flags are sports. Nothing reaches 100 flags or t 2, so nothing validates, so production shows **zero Best
-bets** after its next backtest. This also applies to the `even_weeks` headline, which runs the same code.
+All flags are sports. Nothing reaches 100 flags or t 2, so nothing validates. Production shows **zero picks**: no
+Best bets and no edge tier, from the first scan after deploy (see above). The `even_weeks` headline runs the same
+code and is replaced when the weekly even job next succeeds.
 
-If the backtest runs before a scan has written per-horizon keys, nothing is tradable and nothing is tested. The
-result is the same, so the deploy order doesn't matter.
-
-**Coverage, plainly.** Tradable segments are 13, all crypto, soccer (moneyline, 6/24/72h; props 24h) and NHL totals
-24h. That is 1.1% of history rows. They hold 444 of the 5,311 ledger bets, and no weather market is in any of them.
-The corrected backtest does not reproduce the live loss on the other 92%. It **abstains** there, because history
-has no buyable price for them.
+**Coverage, plainly.**
+- The 13 pinned segments are:
+  - crypto (bitcoin, ethereum, xrp, crypto);
+  - soccer moneyline at 6/24/72h and soccer props at 24h;
+  - NHL totals at 24h.
+- They cover 1.1% of history rows, and 444 of the 5,311 ledger bets.
+- **With today's live books, nothing else can pass the 4¢ p90 rule.** That includes weather, NBA, NFL, college
+  football and basketball, tennis, esports, UFC, boxing, F1, and every other sports market type or horizon.
+  - Best p90 spread in any segment with ≥ 15 quotes: weather 20¢, NBA 10¢, NFL 12¢, CFB 6.6¢, tennis 7¢, NCAAB 19.5¢.
+- For those markets, which are most of what live bets on (92% of ledger bets, all weather), the corrected backtest
+  **cannot validate**: history has no asks there, only mids of wide books.
+  - It abstains; it does not reproduce the live loss there.
+  - **There, the live ledger is the only evidence, and it is negative.** Weather is −4.7 per bet (t −5.88). NBA, the largest sports niche outside the pinned list, is −16.7 on 53 bets.
+- The "−8.6 on tradable rows" in §3 rests on **21 flags** (t −1.01). It shows where the old profit was not; it does not measure anything by itself.
 
 ## 5. Shrinking toward the market, and the gate
 
@@ -153,16 +176,20 @@ thresholds (≥ 100 flags, clustered t ≥ 2, realized > 0):
 1. The corrected walk-forward.
 2. The live ledger in tradable segments.
 
-A missing file or band means hide. Today no band passes either leg. What ships here enforces the walk-forward leg
-per category and horizon: the backtest scores tradable rows only, and the scan fails closed on that validation.
-The per-band ledger leg is proposed as the next PR. Until then it changes nothing, since there are zero picks
-either way.
+A missing file or band means hide. Today no band passes either leg.
+
+What ships here enforces the walk-forward leg per category and horizon, for both tiers:
+- The backtest scores tradable rows only.
+- The scan fails closed on that validation.
+- An old-rule `backtest.json` validates nothing.
+
+The per-band ledger leg is proposed as a follow-up. Until then it changes nothing, since there are zero picks either way.
 
 ## 6. Holdout discipline
 
 - **Time holdout:** folds from Nov 17 00:00 UTC (the ledger's first day) on. Nothing was tuned on them.
 - **What was fixed before outcomes were seen:**
-  - Tradable segments come from one live `markets.json`: spreads only, no results.
+  - Tradable segments come from one live `markets.json`: spreads only, no results. They are pinned in config.
   - The thresholds were 4¢ p90, n ≥ 15 and Yes-sum ≤ 1.15.
   - The bands are 2/5/10/15.
 - k was fit on pre-holdout folds only. The gate reads the holdout and the ledger, which were not used to choose anything.
@@ -178,6 +205,24 @@ either way.
   backtest on logged books once a few months exist. Until then the backtest can only abstain outside tight segments.
 - Not reachable from this environment: `data-api.polymarket.com` (403 at the proxy), so no trade prints, and
   Open-Meteo (no route).
-- After the check-in:
-  - Per-topic estimators: crypto lognormal from spot and realized vol, and weather from Open-Meteo where reachable.
-  - The news guardrail, built only if a backtest shows it would have caught losers.
+- Next (T-mdl2):
+  - Log bid/ask books on every scan, for the future backtest.
+  - A shadow ledger.
+  - Per-topic estimators (crypto lognormal from spot and realized vol; weather from a forecast source if reachable), run hidden and graded live, never shown.
+- **News guardrail: deferred.** It could only be judged by a backtest showing it would have caught losers.
+  - There is nothing to protect yet: zero picks ship.
+  - The ledger's losses show in every price band of sports and weather (§1), so a filter on a few news-driven events would not explain them.
+  - The evidence it would need (timestamped news against flag times) is not in any data we hold.
+  - It is revisited once a shadow ledger exists to test it on.
+
+## 8. Reproducing these numbers
+
+The scripts are in `scripts/model-audit/` (python3 and numpy; each takes the repo root and a work dir). Run them in this order:
+1. Put the `live` branch's `ledger.jsonl`, `markets.json`, `spreads.json`, `backtest.json` and `model.json` in `<work>/live/`.
+2. `backfill_ev.py` maps ledger markets to Gamma event ids (`raw/event_ids.json`).
+3. `ledger_stats.py` gives the §1 tables (first-flag dedupe, event-clustered t).
+4. `fetch_ledger_hist.py` then `ledger_ds.py` give the ledger with the book mid at flag time.
+5. `ledger_at_mid.py` scores the ledger at the ask and at the old backtest's cost rule (§3.1).
+6. Run `pipeline/fetch_closed.py --days 160 --window-days 10 --per-window 50` into `<work>/data`, then `price_all.py` (whole events, pipeline pricing).
+7. Run the walk-forward variants: `wf.py --name v0` (old rule), then `--embargo`, then `--embargo --tradable`. `bands.py` prints the band tables, before and after.
+8. `shrink.py` fits k and prints the gate. `prod_model.py` scores production's `model.json` on tradable rows (§3.3). `engine_path.py` runs the committed `backtest.run`.

@@ -104,7 +104,8 @@ def test_dataset_sums_neg_risk_siblings(tmp_path):
     (d / "sample.jsonl").write_text("\n".join(json.dumps(m) for m in
                                               [mk(1, "e1", True, 0), mk(2, "e1", True, 1), mk(3, "e2", False, 0)]))
     (d / "snapshots.jsonl").write_text("\n".join(json.dumps(s) for s in [
-        dict(id="1", h=24, p=0.25), dict(id="2", h=24, p=0.25), dict(id="1", h=6, p=0.1), dict(id="3", h=24, p=0.4)]))
+        dict(id="1", h=24, p=0.25), dict(id="2", h=24, p=0.25), dict(id="1", h=6, p=0.1), dict(id="3", h=24, p=0.4),
+        dict(id="1", h=24, p=0.3)]))  # a repeated (id, h) snapshot: ignored here, and must not inflate the sum
     b = dataset.load(Config(data_dir=str(d), output_dir=str(tmp_path)))
     got = {(int(m), int(h), int(s)): (bool(nr), round(float(ys), 4))
            for m, h, s, nr, ys in zip(b.mid, b.h, b.side, b.nr, b.ysum)}
@@ -117,6 +118,58 @@ def test_a_backtest_that_validated_nothing_means_no_best_bets(tmp_path, monkeypa
     """Before any backtest, Best bets show unvalidated. Once one has run, an empty record (nothing tradable held up)
     must not fall back to that: it means zero Best bets."""
     from engine.tests.test_us_native import run_scan
+    import os
+    from pipeline.common import jl_read
+    # with no backtest yet the same fixture gives one Best bet (test_us_native.test_scan_run_flag_on_...)
     json.dump({"results": {}, "chosen_half_life_days": 90}, open(tmp_path / "backtest.json", "w"))
     cfg, meta = run_scan(tmp_path, monkeypatch, on=True)
-    assert meta["markets_scanned"] == 4 and meta["tiers"].get("best", 0) == 0
+    # every row here is US-native: they go through the same rule as the international venue
+    assert meta["markets_scanned"] == 4 and meta["tiers"] == {"best": 0, "edge": 0}
+    assert json.load(open(cfg.path("output", "flags.json")))["flags"] == []  # combos and alerts read these
+    led = cfg.path("output", "ledger.jsonl")
+    assert not os.path.exists(led) or jl_read(led) == []
+    top = cfg.path("output", "top.json")
+    assert not os.path.exists(top) or not json.load(open(top)).get("rows")
+
+
+def test_a_backtest_that_validated_something_keeps_the_edge_tier(tmp_path, monkeypatch):
+    from engine import scan
+    from engine.tests.test_us_native import run_scan
+    json.dump({"results": {}, "chosen_half_life_days": 90}, open(tmp_path / "backtest.json", "w"))
+    monkeypatch.setattr(scan, "is_validated", lambda *a: True)  # us_native imports it from scan at call time
+    _, meta = run_scan(tmp_path, monkeypatch, on=True)
+    assert meta["tiers"]["best"] + meta["tiers"]["edge"] > 0
+
+
+def _old_schema_backtest_that_validates_everything(path):
+    good = {"flags": 500, "pnl_cents_per_share": 5.0, "t_stat": 4.0}
+    cats = ["sports", "crypto", "finance", "tech", "politics", "culture", "weather", "geopolitics", "economy", "other"]
+    json.dump({"chosen_half_life_days": 90, "results": {"90": {
+        "by_category": {c: good for c in cats}, "by_horizon": {str(h): good for h in (1, 6, 24, 72, 168)}}}},
+        open(path, "w"))
+
+
+def test_an_old_rule_backtest_still_validates_without_the_tradable_config(tmp_path, monkeypatch):
+    from engine.tests.test_us_native import run_scan
+    _old_schema_backtest_that_validates_everything(tmp_path / "backtest.json")
+    _, meta = run_scan(tmp_path, monkeypatch, on=True)
+    assert meta["tiers"]["best"] >= 1
+
+
+def test_an_old_rule_backtest_validates_nothing_once_the_config_scores_tradable_rows(tmp_path, monkeypatch):
+    """Deploy order: the first scan after the fix reads yesterday's backtest.json (no `tradable` marker). It must fail
+    closed then, not keep the old validation until the next daily backtest."""
+    from engine.config import Config
+    from engine.tests.test_us_native import run_scan
+    monkeypatch.setattr(Config, "tradable", {"max_p90_spread": 0.04}, raising=False)
+    _old_schema_backtest_that_validates_everything(tmp_path / "backtest.json")
+    _, meta = run_scan(tmp_path, monkeypatch, on=True)
+    assert meta["tiers"] == {"best": 0, "edge": 0}
+
+
+def test_pinned_segments_override_the_last_scan(tmp_path):
+    b = _two_segments(tmp_path)  # spreads.json there says soccer|moneyline|24 is tight and nba|moneyline|24 wide
+    c = cfg(tmp_path, tradable={"max_yes_sum": 1.15, "segments": {"nba|moneyline|24": 0.012}})
+    mask, half = backtest.tradable(c, b)
+    assert mask.tolist() == [False, False, True, False]  # the pinned list alone decides, whatever the last scan saw
+    assert half[2] == 0.012

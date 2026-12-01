@@ -239,8 +239,11 @@ run; the production-history run stays reachable as `concentrated` for the method
 Dec 1 (model audit, `docs/launch/model-audit.md`): top-level `embargo_days` (training stops this many days before
 each fold, so no outcome after a 168h test bet's entry is learned) and `tradable` (`null` when off, else the config
 block plus `rows`, `of`): only history rows whose segment had a tight live book are scored, charged that segment's
-mean half-spread. A backtest whose `results` validate nothing means **no Best bets** (the scan no longer falls back to
-"unvalidated" once a backtest has run). `spreads.json` adds `"niche|type|horizon"` keys
+mean half-spread. Segments come from config `tradable.segments` (pinned `"niche|type|horizon"` → mean half-spread,
+provenance in `segments_source`) or, without it, from the last `spreads.json`. A backtest whose `results` validate
+nothing means **no picks**: no Best bets and no tier "edge" (the scan no longer falls back to "unvalidated" once a
+backtest has run). With `tradable` configured, a `backtest.json` lacking `tradable.of` (old rule) counts as run and
+validating nothing, so the gate holds from the first scan after deploy. `spreads.json` adds `"niche|type|horizon"` keys
 (`n, median, p75, mean, p90`; quoted markets priced 5-95¢) beside the existing `"niche|type"` keys (`n, median, p75`).
 `flags.json` holds both tiers, Best bets first; `ledger.jsonl` records tier "best" only.
 

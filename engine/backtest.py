@@ -63,13 +63,21 @@ def tradable(cfg, b):
     segment (niche, type, horizon) had a tight book in the live scans (output/spreads.json "niche|type|h": at least
     `min_n` quotes, 90th-percentile spread <= `max_p90_spread`), and, for a neg-risk event, its sibling Yes prices
     don't sum above `max_yes_sum` (a sum of 7 means the prices are placeholders). The cost there is the segment's
-    MEAN half-spread, never below the taker_slippage floor. Returns (mask, half_spread) over b."""
+    MEAN half-spread, never below the taker_slippage floor. Returns (mask, half_spread) over b.
+
+    `segments` (pinned, the default config): {"niche|type|h": mean half-spread} frozen from one dated live scan, so
+    the tested set doesn't drift with the time of day of the last scan. Without it, the rule above is applied to
+    the last scan's spreads.json."""
     t = cfg.tradable
     if not t:
         return None, None
     import os
-    p = cfg.path("output", "spreads.json")
-    sp = json.load(open(p)) if os.path.exists(p) else {}
+    pinned = t.get("segments")
+    if pinned is not None:
+        sp = {k: dict(n=t.get("min_n", 15), p90=0.0, mean=2 * v) for k, v in pinned.items()}
+    else:
+        p = cfg.path("output", "spreads.json")
+        sp = json.load(open(p)) if os.path.exists(p) else {}
     mask, half = np.zeros(b.n, bool), np.full(b.n, np.nan)
     for ni, niche in enumerate(b.vocab["niche"]):
         for ti, mt in enumerate(b.vocab["mt"]):
