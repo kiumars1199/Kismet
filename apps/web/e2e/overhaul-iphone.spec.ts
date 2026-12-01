@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { checkPage } from "./iphone/iphone";
 
 const PAGES = ["/", "/bets", "/markets", "/combos", "/watchlist", "/journal", "/alerts", "/settings", "/account", "/tools",
-  "/dashboards", "/kalshi", "/onboarding", "/pricing", "/about", "/track-record", "/status", "/contact", "/terms", "/privacy",
+  "/dashboards", "/onboarding", "/pricing", "/about", "/track-record", "/status", "/contact", "/terms", "/privacy",
   "/disclaimer", "/refunds", "/maintenance", "/no-such-page"];
 
 for (const url of PAGES) test(`iPhone ${url}`, async ({ page }, info) => {

@@ -281,12 +281,13 @@ for (const { w, h } of SIZES) {
     await holdBets(page, 4_000);
     await bestBetsTab(page, w).click();
     await expect(page.locator("[data-skeleton]").first()).toBeVisible({ timeout: 1_000 });
-    const markets = (w < 768 ? page.locator('nav[aria-label="Main"] a[href="/markets"]').last() : page.locator('nav[aria-label="Main"] a[href="/markets"]').first());
-    await markets.click();
-    await expect(page).toHaveURL(/\/markets/, { timeout: 30_000 });
-    await expect(page.getByRole("heading", { level: 1, name: "All markets" })).toBeVisible({ timeout: 30_000 });
+    // UI v2: All markets left the tab bar (it is in the footer), so the other tab is Combos
+    const combos = (w < 768 ? page.locator('nav[aria-label="Main"] a[href="/combos"]').last() : page.locator('nav[aria-label="Main"] a[href="/combos"]').first());
+    await combos.click();
+    await expect(page).toHaveURL(/\/combos/, { timeout: 30_000 });
+    await expect(page.getByRole("heading", { level: 1, name: "Combos" })).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(4_500);   // past the held /bets response: it must not take over
-    await expect(page).toHaveURL(/\/markets/);
-    await expect(page.getByRole("heading", { level: 1, name: "All markets" })).toBeVisible();
+    await expect(page).toHaveURL(/\/combos/);
+    await expect(page.getByRole("heading", { level: 1, name: "Combos" })).toBeVisible();
   });
 }

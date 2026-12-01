@@ -18,7 +18,7 @@ describe("signedOutAccess (lib/auth/public-paths.ts)", () => {
 
   it("the app pages need an account: sign-up, or log-in for the OAuth consent pages", () => {
     for (const p of ["/bets", "/markets", "/watchlist", "/journal", "/tools", "/tools/kelly", "/alerts", "/dashboards", "/settings",
-      "/account", "/onboarding", "/combos", "/kalshi", "/ext/connect", "/bets/x", "/dashboards/abc"])
+      "/account", "/onboarding", "/combos", "/ext/connect", "/bets/x", "/dashboards/abc"])
       expect(signedOutAccess(p), p).toBe("signup");
     expect(signedOutAccess("/oauth/authorize")).toBe("login");
     expect(signedOutAccess("/oauth")).toBe("login");

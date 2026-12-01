@@ -26,12 +26,13 @@ async function signIn(page: Page, email: string) {
   }).toPass({ timeout: 90_000 });
 }
 
-// Combos and Kalshi (live since Nov 21, owner decision; KALSHI_DATA_PERMISSION=true in playwright.paid.config.ts).
-// Signed out: the account wall. A signed-in Free customer: the Kalshi page and its nav link (no Beta pill); no Combos
-// link, /combos shows the Premium upgrade, the combos API answers none and the Kalshi combo check is off (Premium only).
+// Combos and Kalshi data (live since Nov 21, owner decision; KALSHI_DATA_PERMISSION=true in playwright.paid.config.ts).
+// UI v2: Combos is one of the 4 tabs for everyone, and the Kalshi page is gone (/kalshi redirects to /); Kalshi data
+// stays in search and /api/kalshi. Signed out: the account wall. A signed-in Free customer: /combos shows the Premium
+// upgrade, the combos API answers none and the Kalshi combo check is off (Premium only).
 async function expectLaunched(page: Page, signedOut = false) {
   if (signedOut) {   // T-276: signed out, these pages are behind the account wall like every app page, and their APIs are 401
-    for (const p of ["/combos", "/kalshi"]) {
+    for (const p of ["/combos"]) {
       await page.goto(p);
       await expect(page).toHaveURL(new RegExp(`/signup\\?next=%2F${p.slice(1)}$`));
     }
@@ -41,15 +42,14 @@ async function expectLaunched(page: Page, signedOut = false) {
     expect((await (await page.request.get("/api/me")).json()).beta).toBeFalsy();
     return;
   }
-  expect((await page.goto("/kalshi"))?.status(), "/kalshi").toBe(200);
-  await expect(page.getByRole("heading", { name: "Kalshi markets", level: 1 })).toBeVisible();
-  await expect(page.getByTestId("beta-banner")).toHaveCount(0);
+  await page.goto("/kalshi");
+  await expect(page).toHaveURL(/\/$/);   // UI v2: no Kalshi page
   expect((await page.goto("/combos"))?.status(), "/combos").toBe(200);
   await expect(page.getByTestId("combos-upgrade")).toBeVisible();
+  await expect(page.getByTestId("beta-banner")).toHaveCount(0);
   const nav = page.locator("header").getByRole("navigation", { name: "Main" });
-  await expect(nav.getByRole("link", { name: /^Kalshi/ })).toBeVisible({ timeout: 15_000 });   // once /api/me answers
-  await expect(nav.getByRole("link", { name: /^Kalshi/ }).getByTestId("beta-badge")).toHaveCount(0);
-  await expect(nav.getByRole("link", { name: /^Combos/ })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: /^Combos/ })).toBeVisible({ timeout: 15_000 });   // a v2 tab for every plan
+  await expect(nav.getByRole("link", { name: /^Kalshi/ })).toHaveCount(0);
   expect((await (await page.request.get("/api/combos?pays=2")).json()).groups).toEqual([]);
   expect((await page.request.get("/api/kalshi")).status()).toBe(200);
   expect((await (await page.request.get("/api/combos/kalshi")).json()).enabled).toBe(false);
@@ -81,10 +81,11 @@ test("admin: sees /admin with a user count, flips the banner and everyone sees i
   await signIn(page, ADMIN);
   await expect(page.getByRole("link", { name: "Admin panel" })).toBeVisible();
 
-  // Premium plan: Combos and Kalshi in the nav and on their pages, no Beta marker anywhere (live since Nov 21)
+  // Premium plan: Combos in the nav and on its page, no Beta marker anywhere (live since Nov 21). UI v2: no Kalshi page.
   expect(await (await page.request.get("/api/me")).json()).toMatchObject({ beta: true, tier: "premium", nav: ["combos", "kalshi"] });
   const nav = page.locator("header").getByRole("navigation", { name: "Main" });
-  for (const [label, path] of [["Combos", "/combos"], ["Kalshi", "/kalshi"]] as const) {
+  await expect(nav.getByRole("link", { name: /^Kalshi/ })).toHaveCount(0);
+  for (const [label, path] of [["Combos", "/combos"]] as const) {
     const link = nav.getByRole("link", { name: new RegExp(`^${label}`) });
     await expect(link).toBeVisible({ timeout: 15_000 });   // these links appear once /api/me answers after each page load
     await expect(link.getByTestId("beta-badge")).toHaveCount(0);

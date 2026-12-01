@@ -170,7 +170,8 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
   // §G2: the "On Polymarket US" chip exists once the scan carries US quotes (older scans: the filter is a no-op)
   // T-wt2d: with no rows yet to tell (an empty list before /api/meta answers) the chip is assumed: on a phone it wraps the
   // "Save this view" row, so adding it a few seconds in moved the page 52 px (CLS 0.015 on a new Pro user's empty landing).
-  const usOn = meta ? meta.meta.us?.ok === true : rows.length === 0 || rows.some((r) => !!r.market.us);
+  // #169 CLS: unknown until /api/meta answers, the chip is assumed (a scan without US quotes is the rare case): its late arrival wrapped the whole chip row (0.013 at 390)
+  const usOn = meta ? meta.meta.us?.ok === true : true;
   const win = useMemo(() => ({ today: windowFor("today", scanned), week: windowFor("week", scanned) }), [scanned]);
   const yoursOnly = !!state.favorites_only || !!state.topics?.length;   // narrowed to the topics the user chose
   const topic = state.topics?.length === 1 ? TAXONOMY[state.topics[0]!]?.label : state.categories?.length === 1 ? TAXONOMY[state.categories[0]!]?.label : undefined;

@@ -2,9 +2,10 @@
 // as static TTF instances (Space Grotesk Bold, Inter Regular; Latin subset, cut from the next/font files).
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { STAR } from "@/components/shell/brand";
 
 export const TAGLINE = "Good-value bets on Polymarket.";
-export const C = { bg: "#070a09", surface: "#0c120f", border: "#1a2520", text: "#e6efe9", muted: "#a9bab1", accent: "#10b981", onAccent: "#04140d", soft: "#d1fae5" };
+export const C = { bg: "#0A0D12", surface: "#121821", border: "#212A36", text: "#F2F6FA", muted: "#A0AAB8", accent: "#8CCBFF", onAccent: "#06121D", soft: "#D6EDFF" };   // UI v2 "Ice" (docs/design/ui-v2)
 
 // withDefault: keep next/og's own Noto Sans first (the default face), for cards whose body text predates the brand fonts.
 // Read once per server process and reused: every share image used to re-read ~0.5 MB of font files, and the dev server
@@ -38,8 +39,8 @@ export function Wordmark({ size = 44 }: { size?: number }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: size * 0.36, fontFamily: "Space Grotesk", fontWeight: 700, fontSize: size, letterSpacing: "-0.01em", color: C.text }}>
       <svg width={size * 1.3} height={size * 1.3} viewBox="0 0 32 32">
-        <rect width="32" height="32" rx="8" fill={C.accent} />
-        <path fill={C.onAccent} d="M9.15 25V7H12.55V14.15H13.01L18.85 7H23.19L15.68 15.87L23.45 25H18.97L13.01 17.7H12.55V25Z" />
+        <rect width="32" height="32" rx="10" fill={C.accent} />
+        <path fill={C.onAccent} transform="translate(6.75 6.75) scale(0.77)" d={STAR} />
       </svg>
       Kismet
     </div>

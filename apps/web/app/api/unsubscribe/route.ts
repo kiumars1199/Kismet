@@ -11,9 +11,9 @@ export const dynamic = "force-dynamic";
 const page = (body: string, status = 200) =>
   new Response(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Unsubscribe · Kismet</title></head>
-<body style="margin:0;background:#0b0f0d;color:#e6ece9;font-family:system-ui,sans-serif"><main style="max-width:480px;margin:0 auto;padding:48px 16px">
-<p style="color:#10b981;font-weight:600">Kismet</p>${body}
-<footer style="margin-top:48px;font-size:12px;color:#8a9a93">${DISCLAIMER}</footer></main></body></html>`,
+<body style="margin:0;background:#0A0D12;color:#F2F6FA;font-family:system-ui,sans-serif"><main style="max-width:480px;margin:0 auto;padding:48px 16px">
+<p style="color:#8CCBFF;font-weight:600">Kismet</p>${body}
+<footer style="margin-top:48px;font-size:12px;color:#8A95A5">${DISCLAIMER}</footer></main></body></html>`,
     { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } },
   );
 
@@ -56,11 +56,11 @@ export function GET(req: Request): Response {
   if (!c) return invalid();
   if (c.k === "digest") {
     return page(`<h1>Stop the morning digest?</h1><p>You will no longer get the daily bets email. Alert emails and in-app alerts are not affected.</p>
-<form method="post"><button type="submit" style="background:#10b981;color:#000;border:0;border-radius:12px;padding:10px 16px;font-weight:600;cursor:pointer">Unsubscribe</button></form>`);
+<form method="post"><button type="submit" style="background:#8CCBFF;color:#06121D;border:0;border-radius:12px;padding:10px 16px;font-weight:600;cursor:pointer">Unsubscribe</button></form>`);
   }
   const what = c.r ? "this alert" : "all alert emails";
   return page(`<h1>Stop ${what}?</h1><p>You will no longer get ${what} by email. In-app alerts stay on.</p>
-<form method="post"><button type="submit" style="background:#10b981;color:#000;border:0;border-radius:12px;padding:10px 16px;font-weight:600;cursor:pointer">Unsubscribe</button></form>`);
+<form method="post"><button type="submit" style="background:#8CCBFF;color:#06121D;border:0;border-radius:12px;padding:10px 16px;font-weight:600;cursor:pointer">Unsubscribe</button></form>`);
 }
 
 export async function POST(req: Request): Promise<Response> {
