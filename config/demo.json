@@ -27,5 +27,15 @@
   "scan_events_per_tag": 500,
   "update_lookback_days": 3,
 
-  "walk_forward": { "test_days": 7, "folds": 52 }
+  "walk_forward": { "test_days": 7, "folds": 52, "embargo_days": 7 },
+  "tradable": {
+    "max_p90_spread": 0.04, "min_n": 15, "max_yes_sum": 1.15,
+    "segments_source": "live markets.json scanned 2026-12-01 07:04 UTC; segment mean half-spreads (docs/launch/model-audit.md)",
+    "segments": {
+      "bitcoin|multi-outcome|72": 0.0082, "bitcoin|yes/no|72": 0.0056, "bitcoin|yes/no|168": 0.009,
+      "crypto|yes/no|24": 0.01, "ethereum|yes/no|168": 0.0116, "nhl|totals|24": 0.0104,
+      "soccer|moneyline|6": 0.0062, "soccer|moneyline|24": 0.0075, "soccer|moneyline|72": 0.0066,
+      "soccer|props|24": 0.0147, "xrp|yes/no|1": 0.0087, "xrp|yes/no|6": 0.0071, "xrp|yes/no|24": 0.0097
+    }
+  }
 }
