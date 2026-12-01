@@ -15,7 +15,7 @@ import type { ApiGroup, ApiRow, MarketsResponse } from "@/lib/api";
 import { cardVenue, plainTitle, priceText, sideLabel } from "@/lib/card";
 import type { FilterState } from "@/lib/filters/state";
 import { formatCount } from "@/lib/format";
-import { REFRESH_WORDS, freshness } from "@/lib/freshness";
+import { freshness } from "@/lib/freshness";
 import { savePresetFromState } from "@/lib/presets";
 import { usePublishScan } from "@/lib/scanClock";
 import { timeWindow } from "@/lib/search/parse";
@@ -35,6 +35,7 @@ import { BestBetsHeading } from "./BestBetsHeading";
 import { EmptyState, ErrorState, StaleBanner } from "./States";
 import { useDesktop } from "./useDesktop";
 import { LockedBets } from "./LockedBets";
+import { Closest } from "./Closest";
 import { Parlays } from "./Parlays";
 import { todayHeading } from "@/lib/format";
 import { FilterBar, barValues } from "./FilterBar";
@@ -182,7 +183,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
     <EmptyState
       tourTarget compact
       title={emptyTitle}
-      line={`No bet with these filters is good value right now. ${topic || yoursOnly ? "Widen your topics, or see all best bets. " : ""}Prices refresh ${REFRESH_WORDS}.`}
+      line={`No bet with these filters is good value right now. ${topic || yoursOnly ? "Widen your topics, or see all best bets. " : ""}The closest games are below.`}   // owner, Dec 1 2026: never just "no bets" (Closest)
       onReset={reset}
       resetLabel={topic || yoursOnly ? "See all best bets" : "Reset filters"}
       link={topic || yoursOnly
@@ -251,7 +252,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
         <ul className={LIST(desktop)} aria-busy="true" aria-label="Loading best bets">
           {Array.from({ length: desktop ? 8 : 4 }, (_, i) => <li key={i} className="flex"><CardSkeleton /></li>)}
         </ul>
-      ) : data.total === 0 ? <Parlays state={state} /> /* the empty state sits right under the h1 (BestBetsHeading emptyBody), in the first view; parlays may still pay the range */ : (
+      ) : data.total === 0 ? <><Parlays state={state} /><Closest state={state} /></> /* the empty note sits right under the h1 (BestBetsHeading emptyBody); parlays may still pay the range, and the closest games follow (owner, Dec 1 2026: never just "no bets") */ : (
         <>
         {/* #45: the old list stays only as a dim backdrop that can't be used; a visible label says it is being replaced */}
         {busy && <p role="status" data-testid="bets-updating" className="sticky top-16 z-20 mx-auto -mb-2 rounded-full border border-border bg-surface px-4 py-1.5 text-sm font-medium text-text shadow">Updating bets…</p>}
