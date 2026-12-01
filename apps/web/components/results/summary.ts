@@ -58,7 +58,7 @@ export function intlOnlyNote(l: LedgerSummary | null | undefined): string | null
 
 /** What an old-rule backtest (lib/proof oldRule) says in place of its return. */
 export const OLD_RULE_SENTENCE =
-  "This backtest ran under our old rule, before we fixed how it priced bets, so we don't lead with its return. Its numbers are in Details, under the note above.";
+  "This backtest ran under our old rule, before we fixed how it priced bets, so we show none of its returns until a new run holds up.";
 
 /** The testing card: the chosen walk-forward taker record. `old` (lib/proof oldRule): no return as the headline. */
 export function testHeadline(r: BacktestRecord | null | undefined, span: string | null, old = false): Headline {

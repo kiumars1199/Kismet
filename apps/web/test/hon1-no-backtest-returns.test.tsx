@@ -39,6 +39,9 @@ const { default: Page } = await import("@/app/track-record/page");
 const { BetCard } = await import("@/components/market/BetCard");
 const { getStore } = await import("@/lib/data/store");
 const { trackRecord } = await import("@/lib/mcp/server");
+const { getResults } = await import("@/lib/data/top");
+const { chosenResult } = await import("@/lib/data/model");
+const { edge, formatCount, ret } = await import("@/lib/format");
 
 const html = async () => renderToStaticMarkup((await Page()) as ReactElement);
 
@@ -61,6 +64,14 @@ describe("/track-record under the old-rule backtest", () => {
     const out = await html();
     for (const id of ["weeks-h", "cats-h", "close-h", "edges-h", "pays-h"]) expect(out, id).toContain(`id="${id}"`);
     expect(out).toContain("Per $1 share");
+    // S6's equality, for a run marked `tradable.of`: the tiles show the file's own numbers
+    const tile = (k: string) => out.match(new RegExp(`data-testid="tile-${k}".*?data-testid="tile-value"[^>]*>([^<]*)<`, "s"))?.[1];
+    const r = chosenResult((await getResults()).backtest)!.taker!;
+    expect(tile("bets")).toBe(formatCount(r.flags));
+    expect(tile("ret")).toBe(ret(r.roi_pct));
+    expect(tile("cents")).toBe(edge(r.pnl_cents_per_share! / 100));
+    expect(tile("t")).toBe(r.t_stat!.toFixed(1));
+    expect(tile("events")).toBe(formatCount(r.events));
     bt.newRule = false;
   });
 });

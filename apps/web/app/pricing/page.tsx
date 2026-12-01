@@ -1,6 +1,7 @@
 // Pricing (T-28, F-20): tier cards, feature table (docs/01 § Tiers, in display language), FAQ.
 import Link from "next/link";
-import { Faq, Plans } from "@/components/pricing/Plans";
+import { Plans } from "@/components/pricing/Plans";
+import { Faq } from "@/components/pricing/Faq";
 import { ProofLine } from "@/components/results/ProofLine";
 import { getResults } from "@/lib/data/top";
 import { HIT_RATE_VS_PROFIT, SAME_FOR_EVERYONE, hitRateLive, proofSummary, siteProof, withLiveHitRate } from "@/lib/proof";

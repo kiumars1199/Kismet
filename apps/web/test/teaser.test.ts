@@ -23,7 +23,7 @@ vi.mock("@/components/market/BetCard", () => ({
   BetCard: ({ r }: { r: ApiRow }) => createElement("article", { "data-row": "", "data-market-id": r.market.id }, r.market.question),
 }));
 vi.mock("@/components/pricing/Plans", async (orig) => ({
-  ...(await orig<typeof import("@/components/pricing/Plans")>()),   // the real Faq (T-290 reads the FAQ text)
+  ...(await orig<typeof import("@/components/pricing/Plans")>()),
   Plans: () => createElement("div", { "data-plans": "" }),
 }));
 
