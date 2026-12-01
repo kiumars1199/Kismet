@@ -75,14 +75,20 @@ def test_scan_rotates_top_and_counts(tmp_path):
     assert json.load(open(os.path.join(d, "counts-prev.json")))["scanned_at"] == 200
 
 
-def test_counts_use_the_us_set_when_the_scan_priced_us():
-    """§G2: with meta.us.ok the one Best bets count is the "On Polymarket US" set; top.json stays the full list."""
+def test_counts_are_every_venue_by_default_and_the_us_set_only_when_us_is_on(monkeypatch):
+    """§G2: "On Polymarket US" is off by default (owner, Dec 1), so the one Best bets count and the order are the
+    international list even when meta.us.ok. With the default on, the count is the US set ranked by US return."""
     from engine import precompute
     base = dict(tier="best", execution=dict(verdict="worth it"), closes_at=200, category="sports")
     flags = [dict(base, id="a", best=dict(win_prob=0.8, roi_pct=5), us=dict(ask=0.7, edge=0.05, roi_pct=9)),
              dict(base, id="b", best=dict(win_prob=0.8, roi_pct=8), us=dict(ask=0.7, edge=0.01, roi_pct=1)),
              dict(base, id="c", best=dict(win_prob=0.8, roi_pct=7), us=None)]
     ff = dict(meta=dict(scanned_at=100, rule=dict(min_edge=0.02), us=dict(ok=True)), flags=flags)
+    assert precompute.US_DEFAULT is False
+    rows = precompute.top_rows(ff)
+    assert [r["market"]["id"] for r in rows] == ["b", "c", "a"]
+    assert precompute.counts(ff, rows)["best_bets"]["total"] == 3
+    monkeypatch.setattr(precompute, "US_DEFAULT", True)
     rows = precompute.top_rows(ff)
     assert [r["market"]["id"] for r in rows] == ["a", "c", "b"]   # US return ranks US rows (a 9 > c 7 > b 1)
     assert precompute.counts(ff, rows)["best_bets"]["total"] == 1

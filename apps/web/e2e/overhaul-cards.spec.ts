@@ -98,23 +98,24 @@ test("/bets reads plainly: no banned words, Today's top 5 then More bets", async
   expect(await page.locator("dialog[aria-label=Filters]").innerText()).not.toContain("Min price gap");
 });
 
-test("'On Polymarket US' is on by default; turning it off includes international bets", async ({ page, request }) => {
-  const on = await (await request.get("/api/flags")).json();
-  const off = await (await request.get("/api/flags?us=0")).json();
+test("'On Polymarket US' is off by default (owner, Dec 1); turning it on narrows to US bets, and Apply keeps it off", async ({ page, request }) => {
+  const off = await (await request.get("/api/flags")).json();
+  const on = await (await request.get("/api/flags?us=1")).json();
   expect(off.total).toBeGreaterThan(on.total);
   await page.goto("/");
   const chip = page.getByTestId("us-chip");
   await expect(chip).toHaveText("On Polymarket US");
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(`${off.total} bets`);
+  await page.getByRole("button", { name: /^More filters/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Filters" });
+  await expect(sheet.getByRole("checkbox", { name: "On Polymarket US only" })).not.toBeChecked();
+  await page.keyboard.press("Escape");
+  await chip.click();
+  await expect(page).toHaveURL(/[?&]us=1/);
   await expect(chip).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(`${on.total} bets`);
   for (const v of await page.locator("article[data-testid=bet-card]").evaluateAll((els) => els.map((e) => e.getAttribute("data-venue")))) expect(v).toBe("us");
-  await chip.click();
-  await expect(page).toHaveURL(/[?&]us=0/);
-  await expect(chip).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(`${off.total} bets`);
-  // also in the filter sheet
-  await page.getByRole("button", { name: /^More filters/ }).click();
-  await expect(page.getByRole("dialog", { name: "Filters" }).getByRole("checkbox", { name: "On Polymarket US only" })).not.toBeChecked();
 });
 
 // Mark's filter bar (Nov 20): Sport · Multiplier · Date apply together on Apply; the count and Sort sit under it.
@@ -132,6 +133,7 @@ test("filter bar: three dropdowns land in the URL on Apply, and stay after a rel
   await expect(page).toHaveURL(/x0=1\.5/);
   await expect(page).toHaveURL(/x1=2/);
   await expect(page).toHaveURL(/cw=/);
+  await expect(page.getByTestId("us-chip")).toHaveAttribute("aria-pressed", "false");   // owner, Dec 1: Apply never turns "On Polymarket US" on
   // the bar shows them, so no duplicate pills
   await expect(page.getByLabel("Applied filters").getByRole("link", { name: /Closes|Pays|Soccer/ })).toHaveCount(0);
   await page.reload();

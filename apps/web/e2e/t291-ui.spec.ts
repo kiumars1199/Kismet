@@ -39,9 +39,9 @@ test("Best bets: a filter change keeps the current list, dimmed and busy, until 
 
   let release: () => void = () => {};
   const gate = new Promise<void>((r) => (release = r));
-  await page.route(/\/api\/flags\?.*us=0/, async (route) => { await gate; await route.continue(); });
-  await page.getByTestId("us-chip").click();
-  await expect(page).toHaveURL(/us=0/);
+  await page.route(/\/api\/flags\?.*us=1/, async (route) => { await gate; await route.continue(); });
+  await page.getByTestId("us-chip").click();   // off by default (owner, Dec 1): the click turns it on
+  await expect(page).toHaveURL(/us=1/);
 
   // still the old list, marked busy, no skeleton
   await expect(list).toHaveAttribute("aria-busy", "true");
