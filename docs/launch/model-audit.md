@@ -227,5 +227,176 @@ The scripts are in `scripts/model-audit/` (python3 + numpy). `REPO` is the repo 
 6. `python3 pipeline/fetch_closed.py --days 160 --window-days 10 --per-window 50` with its data dir at `W/data`, then `python3 scripts/model-audit/price_all.py REPO W/data`: whole events, priced the pipeline's way.
 7. `python3 scripts/model-audit/wf.py REPO W --name v0` (old rule), then `--name v1 --embargo --tradable` (corrected). Add `--embargo` alone for the embargo check in §3. Then `bands.py REPO W v0 v1` prints the band tables.
 8. `shrink.py REPO W v1` fits k and prints the gate. `prod_model.py REPO W` scores production's `model.json` on tradable rows (§3.3). `engine_path.py REPO W` runs the committed `backtest.run`.
+9. §9's tables come from `payout.py` in the T-pay1 PR body (modes `seen`, `scored`, `ledger`, `backtest`).
+   - Step 2 needs a fix first: Gamma's `/markets/{id}` stopped returning `events`, so `backfill_ev.py` now maps 0 ids.
+   - Ask `/markets?id=…&id=…&closed=true` in batches of 50 instead. That maps 2,291 of 2,291.
 
 The live ledger keeps growing, so the §1 numbers move a little on a rerun. On Dec 1 afternoon it was 5,320 rows, all −3.0 (t −5.38), weather −4.8 (t −6.02).
+
+## 9. Coverage by payout range
+
+This section is documentation only. Q has retired the price-only model, and the sportsbook fair-value lane reports
+its own backtest by payout range. This is the record of why the old model rarely showed high-payout bets.
+
+**Long shots rarely showed an edge because the model rated most of them below their price.**
+- Nothing in the ledger or the backtest says long shots beat their price.
+- The cap and the price floor that drop the rest are backed by both.
+- No payout-specific cause is a pipeline or filter artifact.
+- Showing more long shots would have shown bets that lost.
+
+**Method.**
+- Payout = 1 / ask. Ranges are [lo, hi) on `round(1 / ask, 9)`, as `engine.backtest.pays_band`.
+- **The unit is a side.** A two-outcome market offers a cheap bet and a dear bet, and they land in different ranges.
+- **Scored onward:** the published scan on `live` (67248b4f, 07:04 UTC Dec 1), the same one coverage.md uses. It ran before #158 and #164.
+- **"Old rule" columns** re-predict every side with that scan's `model.json` under the code just before #164: #158's monotone-node rule and longshot cap, then `is_best`, the per-event cap of 2, and tier edge with the published book check.
+  - With the cap off, the replay gives the published win chance on all 22,750 sides whose node #158 keeps.
+  - The other 4,310 sides sat on nodes #158 now skips as non-monotone. 4,147 of them get a different chance.
+  - The replay can't see the ledger's held per-event slots, which can take Best slots in an event. That effect is not measured.
+  - The published scan had 4,612 markets with an edge above 0 (coverage.md). The replay without the cap has 4,885, because of the monotone-node change.
+- **Seen:** a fresh Gamma pull with the scan's own fetch (Dec 1 20:12 UTC, 72,138 markets). `markets.json` holds only scored rows, so drops before scoring come from a later snapshot. Read them as shares.
+  - The pull has 33,378 sides it would score. The 07:04 scan scored 27,060.
+  - The model has a node for every one of them, so the gap is the time of day (more games inside the window by evening), not a drop.
+- **Under #164 every range shows zero picks,** because nothing validates.
+
+### Headline (sides)
+
+| Payout | Seen | In the model window | Scored | Model edge > 0 (no cap) | Tier best, old rule | Tier edge, old rule | Published best / edge (pre-#158) |
+|---|---|---|---|---|---|---|---|
+| 1.1–1.5x | 11,570 | 46.1% | 4,408 | 1,862 (2,062) | **303** | 1,021 | 333 / 1,072 |
+| 1.5–3x | 14,272 | 64.8% | 7,710 | 944 (944) | **139** | 391 | 66 / 460 |
+| 3–5x | 4,677 | 48.0% | 1,698 | 11 (26) | **0** | 3 | 0 / 11 |
+| 5x+ | 20,795 | 24.7% | 3,966 | 237 (849) | **5** | 1 | 7 / 363 |
+| · 5–10x | 5,342 | 35.1% | 1,486 | 30 (238) | 3 | 1 | 3 / 240 |
+| · 10–20x | 5,149 | 32.0% | 965 | 27 (77) | 2 | 0 | 4 / 115 |
+| · 20x+ | 10,304 | 15.6% | 1,515 | 180 (534) | 0 | 0 | 0 / 8 |
+| under 1.1x | 33,040 | 34.6% | 9,278 | 725 (1,004) | 30 | 28 | 68 / 231 |
+
+- "Model edge > 0" is after the fee at the ask, with the cap; without the cap in brackets.
+- The tier columns add up to 477 best and 1,444 edge.
+- Another 29,961 markets (59,922 sides) had no two-sided book, so they have no payout.
+- Before scoring, the only drop is the window: closes in 0.5 h to 10 days.
+- No seen side lacked a model for its category or type, or a model node (checked with `model.predict`).
+
+### Drop reasons (scored sides, old rule)
+
+Each side gets one reason, in the engine's order. The model's own view comes first, before the cap. Then the cap
+(#158) acts as a gate.
+
+| Payout | Price filter | Model below price | Gap 0–2 pts | Spread | Fee | Longshot cap | History (`edge_low`) | Unproven | Per-event cap | Best |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1.1–1.5x | 10 (0.2%) | 789 (17.9%) | 356 (8.1%) | **1,444 (32.8%)** | 125 (2.8%) | 272 (6.2%) | 545 (12.4%) | 56 (1.3%) | 508 (11.5%) | 303 (6.9%) |
+| 1.5–3x | 678 (8.8%) | **4,952 (64.2%)** | 607 (7.9%) | 669 (8.7%) | 174 (2.3%) | 0 | 211 (2.7%) | 14 (0.2%) | 266 (3.5%) | 139 (1.8%) |
+| 3–5x | 0 | **1,526 (89.9%)** | 24 (1.4%) | 140 (8.2%) | 4 (0.2%) | 1 (0.1%) | 3 (0.2%) | 0 | 0 | 0 |
+| 5x+ | **1,773 (44.7%)** | **1,735 (43.7%)** | 150 (3.8%) | 77 (1.9%) | 31 (0.8%) | 194 (4.9%) | 1 | 0 | 0 | 5 (0.1%) |
+| · 5–10x | 0 | **1,155 (77.7%)** | 76 (5.1%) | 57 (3.8%) | 29 (2.0%) | 165 (11.1%) | 1 | 0 | 0 | 3 |
+| · 10–20x | 258 (26.7%) | **580 (60.1%)** | 74 (7.7%) | 20 (2.1%) | 2 | 29 (3.0%) | 0 | 0 | 0 | 2 |
+| · 20x+ | **1,515 (100%)** | – | – | – | – | – | – | – | – | 0 |
+
+The price filter also drops mids within 0.5 pts of 50¢. That is all 678 of the 1.5–3x drops.
+
+Outside the window before scoring (fresh pull, share of seen sides):
+
+| | 1.1–1.5x | 1.5–3x | 3–5x | 5x+ | of which 20x+ |
+|---|---|---|---|---|---|
+| closes in more than 10 days | 49.1% | 29.3% | 47.2% | **68.4%** | 75.4% |
+| closes in under 0.5 h, or already started | 4.8% | 6.0% | 4.7% | 7.0% | 9.0% |
+
+### Why higher payouts rarely show an edge
+
+1. **The model rated long shots below their price. This was the main cause, and a real lack of edge.**
+   - It is the reason for 89.9% of scored 3–5x sides, 77.7% at 5–10x and 60.1% at 10–20x. At 1.1–1.5x it is 17.9%.
+   - The mean gap (model minus mid, before the cap) is +6.0 pts at 1.1–1.5x, −4.6 at 1.5–3x and −7.7 at 3–5x.
+   - The model is fitted on both sides of every market, so a curve that lifts the 80¢ side lowers the 20¢ side. The favourite lift of §3 is the same error as this long-shot discount.
+   - **No sign that long shots beat their price.**
+     - The ledger's picks won 74.8% at a 73.1¢ mid (§3.1). So the side opposite each pick won 25.2% at a 26.9¢ mid. That is −1.7 pts before the spread and fee, from a selected sample with no t.
+     - On tradable history rows (§5), the market was about right: 74.9% won at a 73.0 mid, and 71.9% at 71.1.
+   - **The model's size was wrong.** It put the sides opposite the ledger's picks at 14.6% (1 − 85.4%), about 10 pts too low. That is the §1 overconfidence seen from the other side.
+   - Corrected toward the market (§5, k ≈ 0), the price is the estimate. A long shot's edge is then minus the spread and fee.
+   - So a calibrated model has no favourite picks. It does not gain long-shot ones.
+2. **The long shots the model did like lost.**
+   - Ledger, 5x+ (picks from before #158): 104 bets on 72 events. Predicted 16.5%, won 9.6%, at a 10.6¢ ask. That is −1.4 pts per bet (t −0.47), or about −13% of the stake.
+   - Backtest `by_pays`, old rule (`live` backtest.json). It is leaky: it scored wide-book mids (§3), which flatters every band.
+     - Tier best has **no flag at 2x or more**: the cautious estimate (`edge_low`) never clears the cost there.
+     - Tier edge, predicted → won, then pts and t:
+       - 2–3x: 39.7% → 36.0%, −0.9 (t −0.29)
+       - 3–5x: 31.3% → 28.9%, +0.8 (t 0.48)
+       - 5–10x: 19.4% → 16.4%, −0.1 (t −0.07)
+       - 10x+: 11.7% → 5.4%, −3.9 (t −1.70)
+     - Even with the leak's help, no band at 2x or more made money with any confidence, and every one won less than predicted. Below 2x the same leak shows +4 to +14.
+   - So the gates that hold these back are right.
+3. **The longshot cap (#158) holds.**
+   - It removes the edge on 165 of 1,486 sides at 5–10x (11.1%) and on 272 at 1.1–1.5x (6.2%).
+   - Its room is 0.35 × the cheaper side's price, the same for both sides of a market. So it can't favour favourites over long shots.
+   - It rules out a 2-pt edge below about 8¢. At a 0.5¢ half-spread and the sports fee, the largest possible edge is 1.0 pts at 5¢, 1.6 at 7¢ and 2.6 at 10¢.
+   - Item 2 is the evidence that it should stay.
+4. **The price filter holds.** `price_min` 5% on the mid drops all 1,515 sides at 20x+ and 258 of the 965 at 10–20x. Tier edge's floor is 3%. In the backtest, 10x+ won 5.4% against a predicted 11.7%.
+5. **The model window is a limit of scope, not a bug.**
+   - 68% of 5x+ sides close more than 10 days out, against 29% at 1.5–3x.
+   - Another 7% close in under 0.5 h or have started.
+   - The model has no horizon past 168 h, so these are never scored.
+   - A long-dated model would need its own walk-forward test before it showed anything.
+6. **Fee drag is not a cause.**
+   - The fee per share is r·p·(1 − p), so in points it is smallest at the tails. The mean is 0.37 pts at 5x+ and 0.98 at 3–5x, against 1.27 at 1.5–3x.
+   - As a share of the stake it is larger at long odds: r·(1 − p) is 4.5% at 10¢ against 1% at 80¢ for sports. But the edge rule is in points.
+   - Fee alone drops 0.2–2.8% of sides in any range.
+   - These figures use the code's fee table, which overcharges weather and crypto (see the last subsection). The real fee is lower still, so the conclusion only gets stronger.
+7. **Thin history (`edge_low`) barely matters at 3x+ in the live scan** (0.2%), because earlier gates drop those sides first. It drops 12.4% of sides at 1.1–1.5x. In the backtest it is what keeps tier best empty at 2x+ (item 2).
+8. **The spread is smaller at long odds.**
+   - It drops 8.2% of sides at 3–5x and 1.9% at 5x+, against 32.8% at 1.1–1.5x.
+   - In points, cheap sides have tighter books: mean ask − mid is 5.5¢ at 3–5x and 2.0¢ at 5x+, against 13.3¢ at 1.1–1.5x.
+9. **The 4¢ tradable rule (#164) does not target payouts.**
+   - It is a backtest rule, applied per category and horizon, not per payout.
+   - The 13 pinned segments hold 626 of the live 3x+ sides.
+   - Today nothing validates, so every range is zero, not long shots in particular.
+10. **The web filters reach every long shot. That is the product rule, not an artifact.**
+    - The default 40% chance floor (`win_prob_floor_default`) hides long shots: 9 old-rule tiered rows, all at 3x+. With the cap off it would be 227.
+    - Choosing a Pays band of 2x or more lifts the floor (`lib/filters/apply.ts` `liftsFloor`) and searches both tiers (`state.ts` `tierOf`). So each of them is one tap away.
+
+### The live ledger by payout range
+
+First flag per market and side, graded, international venue. t is event-clustered, as in §1.
+
+| Payout | Graded | Events | Predicted | Won | Ask | Predicted edge | Realized pts/bet | t |
+|---|---|---|---|---|---|---|---|---|
+| under 1.1x | 1,099 | 507 | 96.8% | 91.4% | 92.7% | +3.7 | **−1.6** | −2.13 |
+| 1.1–1.5x | 3,252 | 1,838 | 87.2% | 74.9% | 77.7% | +8.7 | **−3.6** | −4.79 |
+| 1.5–3x | 865 | 661 | 72.6% | 60.6% | 62.2% | +9.3 | **−2.8** | −1.64 |
+| 3–5x | 0 | – | – | – | – | – | – | – |
+| 5x+ | 104 | 72 | 16.5% | 9.6% | 10.6% | +5.5 | **−1.4** | −0.47 |
+| · 5–10x | 54 | 52 | 17.7% | 13.0% | 12.9% | +4.2 | −0.5 | −0.11 |
+| · 10–20x | 50 | 47 | 15.3% | 6.0% | 8.0% | +6.9 | −2.4 | −0.56 |
+| all | 5,320 | 2,241 | 85.4% | 74.7% | 76.9% | +7.7 | **−3.0** | −5.38 |
+
+- **Every range loses.** The model's predicted win rate is 5–12 pts too high in each.
+- At 5x+ it predicted 1.7 times the win rate it got.
+- The 5x+ rows are too few to read a t from (72 events), but nothing in them points the other way.
+
+### What changes
+
+**Nothing in code.**
+- No gate is relaxed and no filter is changed.
+- Every cause above is either a real lack of edge (items 1–2) or a gate the evidence backs: items 3, 4 and 7, and #164's validation.
+- The price-only model is retired, so its pipeline gets no changes.
+
+### Found on the way: the fee table is out of date (not fixed here)
+
+`pipeline/common.py` `FEE_RATE` (copied in `apps/web/lib/execution.ts`), compared with Polymarket's fee page today
+(docs.polymarket.com/trading/fees, fee = C × rate × p × (1 − p)) and with each market's Gamma `feeSchedule` in the 20:03 pull (counts from that pull; the 20:12 pull matches):
+
+| Category | Code | Polymarket now | Gamma `feeSchedule.rate` (markets) |
+|---|---|---|---|
+| sports | 0.05 | 0.05 | 0.05 on 46,462 of 47,038 |
+| weather | 0.05 | **0.01** | 0.01 on 2,573 of 2,606 |
+| crypto | 0.07 | **0.01** (BTC 5- and 15-minute up/down: 0.05) | 0.01 on 2,777 of 2,863 |
+| culture | 0.05 | **0.01** | 0.01 on 4,304 of 4,379 |
+| politics | 0.04 | 0.05 elections, 0.01 other | 0.05 on 4,856, 0.01 on 1,556 |
+| finance | 0.04 | 0.05 (economics 0.01) | 0.05 on 1,680, 0.01 on 1,246 |
+| tech | 0.04 | 0.05 | 0.05 on 1,933, 0.01 on 902, 0 on 580 |
+
+- **Weather is charged five times its fee.**
+  - The 194 closed weather ledger markets Gamma returned all carry rate 0.01 today. Whether 0.01 also applied in November is not recorded.
+  - At the documented rate the weather ledger is −4.1 pts per bet (t −5.18), not −4.8 (t −6.02). It is still strongly negative.
+  - Weather markets with an edge of 2¢ or more go from 321 to 334.
+  - Sports, most of the ledger, is unchanged.
+- **It does not explain the payout pattern:** in points the fee is small at the tails at any rate.
+- **The new fair-value model should take each market's `feeSchedule.rate`,** falling back to the documented table, rather than inherit `FEE_RATE`.
