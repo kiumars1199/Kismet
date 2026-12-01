@@ -122,7 +122,7 @@ export default async function Page() {
           <Card testId="test-card" kicker="Testing on past weeks" head={test}>
             <Details summary="Details">
               <div className="flex flex-col gap-3">
-                <Tiles tiles={tiles(b)} />
+                {!old && <Tiles tiles={tiles(b)} />}
                 <p className="text-xs leading-relaxed text-muted">
                   &ldquo;Every bet, no filter&rdquo; buys every side of every market in the same weeks: what the fee and the spread cost
                   without a filter. Confidence (t-stat): how far the result sits from zero given its noise; above 2 is unlikely to be
@@ -144,14 +144,16 @@ export default async function Page() {
         </Section>
       )}
 
-      <Section id="edges" title={`In the backtest: ${rated.title.replace(/^./, (c) => c.toLowerCase())}`} note={rated.sentence}>
-        <EdgeChart rows={buckets} />
-        <Details summary="Details">
-          <p className="mb-2 text-xs text-muted">Bets grouped by the edge the model predicted, in cents per $1 share, next to what each group actually earned in testing.</p>
-          <Table head={["Predicted edge", "Bets", "Predicted", "Actually earned"]}
-            rows={buckets.map((x) => [x.bucket, <Count key="n" n={x.bets} />, edge(x.predicted / 100), edge(x.realized / 100)])} />
-        </Details>
-      </Section>
+      {!old && (
+        <Section id="edges" title={`In the backtest: ${rated.title.replace(/^./, (c) => c.toLowerCase())}`} note={rated.sentence}>
+          <EdgeChart rows={buckets} />
+          <Details summary="Details">
+            <p className="mb-2 text-xs text-muted">Bets grouped by the edge the model predicted, in cents per $1 share, next to what each group actually earned in testing.</p>
+            <Table head={["Predicted edge", "Bets", "Predicted", "Actually earned"]}
+              rows={buckets.map((x) => [x.bucket, <Count key="n" n={x.bets} />, edge(x.predicted / 100), edge(x.realized / 100)])} />
+          </Details>
+        </Section>
+      )}
 
       {!old && (
         <div className="grid gap-12 lg:grid-cols-2 lg:gap-8">
@@ -166,15 +168,17 @@ export default async function Page() {
         </div>
       )}
 
-      <Section id="pays" title="By payout" head={pays}>
-        <Details summary="Details">
-          <p className="mb-2 text-xs text-muted">
-            Every tested bet grouped by what it paid per $1. Lower-confidence bets are the extra ones you see when you choose a payout.
-            The verdict uses whichever group tested more bets, and calls a result only when it is too big to be luck.
-          </p>
-          <PaysTable rows={paysRows(r)} />
-        </Details>
-      </Section>
+      {!old && (
+        <Section id="pays" title="By payout" head={pays}>
+          <Details summary="Details">
+            <p className="mb-2 text-xs text-muted">
+              Every tested bet grouped by what it paid per $1. Lower-confidence bets are the extra ones you see when you choose a payout.
+              The verdict uses whichever group tested more bets, and calls a result only when it is too big to be luck.
+            </p>
+            <PaysTable rows={paysRows(r)} />
+          </Details>
+        </Section>
+      )}
 
       <Section id="calibration" title="Are the win chances honest?"
         note="How often past bets at each price actually won. On the dashed line means the price was right; above it, bets won more often than the price said.">

@@ -48,13 +48,19 @@ describe("/track-record under the old-rule backtest", () => {
     const out = await html();
     for (const id of ["weeks-h", "cats-h", "close-h"]) expect(out, id).not.toContain(`id="${id}"`);
     expect(out).not.toContain("Show weeks as a table");
+    // the tiles (Average return, Per $1 share), the edge chart's "Actually earned" and the payout table's ROI
+    expect(out).not.toContain("Average return");
+    expect(out).not.toContain("Per $1 share");
+    for (const id of ["edges-h", "pays-h"]) expect(out, id).not.toContain(`id="${id}"`);
+    expect(out).not.toContain("Actually earned");
     const pays = out.slice(out.indexOf('id="pays-h"'));
     expect(pays.slice(0, pays.indexOf("</section>"))).not.toContain('data-testid="headline"');
   });
   it("shows them again once a new-rule run (tradable.of) exists", async () => {
     bt.newRule = true;
     const out = await html();
-    for (const id of ["weeks-h", "cats-h", "close-h"]) expect(out, id).toContain(`id="${id}"`);
+    for (const id of ["weeks-h", "cats-h", "close-h", "edges-h", "pays-h"]) expect(out, id).toContain(`id="${id}"`);
+    expect(out).toContain("Per $1 share");
     bt.newRule = false;
   });
 });
