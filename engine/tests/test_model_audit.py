@@ -128,8 +128,9 @@ def test_a_backtest_that_validated_nothing_means_no_best_bets(tmp_path, monkeypa
     assert json.load(open(cfg.path("output", "flags.json")))["flags"] == []  # combos and alerts read these
     led = cfg.path("output", "ledger.jsonl")
     assert not os.path.exists(led) or jl_read(led) == []
-    top = cfg.path("output", "top.json")
-    assert not os.path.exists(top) or not json.load(open(top)).get("rows")
+    from engine import precompute
+    precompute.write(os.path.dirname(cfg.path("output", "flags.json")), log=lambda *_: None)  # as the scheduler does
+    assert json.load(open(cfg.path("output", "top.json")))["rows"] == []
 
 
 def test_a_backtest_that_validated_something_keeps_the_edge_tier(tmp_path, monkeypatch):
@@ -137,8 +138,10 @@ def test_a_backtest_that_validated_something_keeps_the_edge_tier(tmp_path, monke
     from engine.tests.test_us_native import run_scan
     json.dump({"results": {}, "chosen_half_life_days": 90}, open(tmp_path / "backtest.json", "w"))
     monkeypatch.setattr(scan, "is_validated", lambda *a: True)  # us_native imports it from scan at call time
-    _, meta = run_scan(tmp_path, monkeypatch, on=True)
-    assert meta["tiers"]["best"] + meta["tiers"]["edge"] > 0
+    cfg, meta = run_scan(tmp_path, monkeypatch, on=True)
+    assert meta["tiers"] == {"best": 1, "edge": 1}  # the same fixture that gives zero of each when nothing validates
+    # so the empty flags.json above is the gate (top.json, combos and the ledger are all built from it)
+    assert len(json.load(open(cfg.path("output", "flags.json")))["flags"]) == 2
 
 
 def _old_schema_backtest_that_validates_everything(path):

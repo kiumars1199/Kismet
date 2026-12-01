@@ -2,7 +2,7 @@
 
 The live record loses money in every edge band. The backtest that let those bets through was scoring rows
 nobody could buy. Corrected, the backtest finds no edge the model can claim, and the shrunk model makes no picks.
-**The honest result today is zero Best bets.** This PR makes the engine say so.
+**The honest result today is zero picks (no Best bets, no edge tier).** This PR makes the engine say so.
 
 Follows `docs/research/live-vs-backtest.md` (Nov 20). That note found the model's win chances too high live but
 could not say why. This one does.
@@ -123,7 +123,7 @@ is 0.0. It is off by more than 3¢ on only 2% of sides.
 - **Even-weeks job fix (pipeline).**
   - The scheduler deletes `data/even/markets.jsonl` after each run.
   - `fetch_closed` writes no new rows once every window is checkpointed.
-  - So `fetch_prices --extend` crashed on the missing file, every day from Nov 29 (Railway logs). The site's headline stayed on the Nov 21 run.
+  - So `fetch_prices --extend` crashed on the missing file, daily from about Nov 28–29 (Railway logs). The site's headline stayed on the Nov 21 run.
   - A missing file now means "nothing new", and the job reruns the backtest on the existing even sample.
 
 **Corrected backtest by band.** The committed engine path on the whole-event sample: `backtest.run`, demo config,
@@ -147,6 +147,7 @@ code and is replaced when the weekly even job next succeeds.
 - **With today's live books, nothing else can pass the 4¢ p90 rule.** That includes weather, NBA, NFL, college
   football and basketball, tennis, esports, UFC, boxing, F1, and every other sports market type or horizon.
   - Best p90 spread in any segment with ≥ 15 quotes: weather 20¢, NBA 10¢, NFL 12¢, CFB 6.6¢, tennis 7¢, NCAAB 19.5¢.
+  - The closest miss is economy multi-outcome at 168h: p90 4.02¢ on 30 quotes, so it is out. The rule as coded (`scripts/model-audit/wf.py`) gives exactly the 13 pinned segments.
 - For those markets, which are most of what live bets on (92% of ledger bets, all weather), the corrected backtest
   **cannot validate**: history has no asks there, only mids of wide books.
   - It abstains; it does not reproduce the live loss there.
@@ -217,12 +218,14 @@ The per-band ledger leg is proposed as a follow-up. Until then it changes nothin
 
 ## 8. Reproducing these numbers
 
-The scripts are in `scripts/model-audit/` (python3 and numpy; each takes the repo root and a work dir). Run them in this order:
-1. Put the `live` branch's `ledger.jsonl`, `markets.json`, `spreads.json`, `backtest.json` and `model.json` in `<work>/live/`.
-2. `backfill_ev.py` maps ledger markets to Gamma event ids (`raw/event_ids.json`).
-3. `ledger_stats.py` gives the §1 tables (first-flag dedupe, event-clustered t).
-4. `fetch_ledger_hist.py` then `ledger_ds.py` give the ledger with the book mid at flag time.
-5. `ledger_at_mid.py` scores the ledger at the ask and at the old backtest's cost rule (§3.1).
-6. Run `pipeline/fetch_closed.py --days 160 --window-days 10 --per-window 50` into `<work>/data`, then `price_all.py` (whole events, pipeline pricing).
-7. Run the walk-forward variants: `wf.py --name v0` (old rule), then `--embargo`, then `--embargo --tradable`. `bands.py` prints the band tables, before and after.
-8. `shrink.py` fits k and prints the gate. `prod_model.py` scores production's `model.json` on tradable rows (§3.3). `engine_path.py` runs the committed `backtest.run`.
+The scripts are in `scripts/model-audit/` (python3 + numpy). `REPO` is the repo root. `W` is a work dir holding `live/`, `raw/`, `data/` and `wf_out/`.
+1. Copy the `live` branch's `ledger.jsonl`, `markets.json`, `spreads.json`, `backtest.json` and `model.json` into `W/live/`.
+2. `python3 scripts/model-audit/backfill_ev.py REPO W`: Gamma event ids for ledger rows that lack one (`W/raw/event_ids.json`).
+3. `python3 scripts/model-audit/ledger_stats.py W/live/ledger.jsonl`: the §1 tables (first flag per market and side, event-clustered t).
+4. `python3 scripts/model-audit/fetch_ledger_hist.py REPO W N` (N = markets to sample; all were used), then `ledger_ds.py REPO W`: the ledger with the book mid at flag time.
+5. `python3 scripts/model-audit/ledger_at_mid.py REPO W`: the ledger at the ask and at the old backtest's cost rule (§3.1).
+6. `python3 pipeline/fetch_closed.py --days 160 --window-days 10 --per-window 50` with its data dir at `W/data`, then `python3 scripts/model-audit/price_all.py REPO W/data`: whole events, priced the pipeline's way.
+7. `python3 scripts/model-audit/wf.py REPO W --name v0` (old rule), then `--name v1 --embargo --tradable` (corrected). Add `--embargo` alone for the embargo check in §3. Then `bands.py REPO W v0 v1` prints the band tables.
+8. `shrink.py REPO W v1` fits k and prints the gate. `prod_model.py REPO W` scores production's `model.json` on tradable rows (§3.3). `engine_path.py REPO W` runs the committed `backtest.run`.
+
+The live ledger keeps growing, so the §1 numbers move a little on a rerun. On Dec 1 afternoon it was 5,320 rows, all −3.0 (t −5.38), weather −4.8 (t −6.02).
