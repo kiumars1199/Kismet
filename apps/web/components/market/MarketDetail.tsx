@@ -16,7 +16,10 @@ import { useEntitlements } from "@/lib/entitlements";
 import type { Execution, Side, StoreMarket } from "@/lib/types";
 import { ShareSheet } from "@/components/share/ShareSheet";
 import { WatchStar } from "@/components/watch/WatchStar";
-import { DrawerExtras } from "./DrawerExtras";
+import { DrawerExtras, DrawerHistory, DrawerVenues } from "./DrawerExtras";
+import { HowToPlace, IceHero, TrackLink } from "./IceDetail";
+import { Why } from "./card/Why";
+import { LogBetButton } from "@/components/journal/LogBetButton";
 // Recharts (~390 KB) loads only when a drawer opens, not with Best bets; the placeholder keeps the chart's height.
 const CurveChart = dynamic(() => import("./CurveChart").then((m) => m.CurveChart), { ssr: false, loading: () => <div className="h-[236px]" /> });
 import { InfoTip, OddsBars, Skeleton, Val } from "./bits";
@@ -162,7 +165,23 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
         </div>
       }
     >
+      <IceHero m={m} s={s} />
+      <DrawerHistory market={m} />
+      <Why r={{ market: m as StoreMarket, side: s }} />
+      <TrackRecord data={data} pro={pro} />
+      <TrackLink />
+      <HowToPlace m={m} s={s} />
+      <DrawerVenues market={m} />
       <Actions m={m} s={s} reserve={reserve} />
+      <LogBetButton market={m} side={s} className="w-full" />
+
+      {/* Every number's basis one tap away (CLAUDE.md rule 3): the pro sections of the old drawer live here */}
+      <details data-testid="more-numbers" className="group flex flex-col gap-4">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-[14px] border border-border px-4 text-[15px] font-semibold text-text hover:bg-raised">
+          More numbers
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
+        </summary>
+        <div className="mt-4 flex flex-col gap-4">
 
       <section aria-label="Headline" className="rounded-inner border border-accent-border bg-accent-bg p-[18px]">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -236,7 +255,6 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
 
       <StakeSection x={x} live={!!liveX} fetchedAt={live.book?.fetched_at} error={live.error} bookState={bookState} scanAt={scanX && !liveX ? true : false} onStake={setStake} stake={stake} />
 
-      <TrackRecord data={data} pro={pro} />
       <Warnings m={m} s={s} x={x} />
 
       <details className={`${card} text-[13px] text-soft`}>
@@ -277,6 +295,8 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
           {data.event_markets.length > 8 && <Link href={`/event/${m.event_id}`} className="mt-2 inline-flex min-h-11 items-center text-[13px] text-accent-hover">All {formatCount(data.event_markets.length + 1)} markets in this event</Link>}
         </section>
       )}
+        </div>
+      </details>
     </Frame>
   );
 }
@@ -319,7 +339,7 @@ function Actions({ m, s, reserve }: { m: StoreMarket; s: Side; reserve: ActionRe
         ? <VenueLink m={m} className="flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-input bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover" />
         : primaryVenue(m, s)
           ? <div className="flex flex-col gap-1">
-              <VenueButton m={m} s={s} className="w-full" />
+              <VenueButton m={m} s={s} className="min-h-12 w-full sm:min-h-11" />
               {m.us && m.us.ask != null && <p data-testid="us-price" className="text-center text-xs text-muted">Pays {betQuote(m, m.best).paysText} on Polymarket US · {US_SMALL_PRINT}</p>}
             </div>
           : <div className="flex flex-col gap-1">

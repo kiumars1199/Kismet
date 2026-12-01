@@ -22,7 +22,7 @@ async function check(page: Page, path: string, live = false) {
   if (live) {
     await page.waitForLoadState("load");
     const detail = path.includes("?m=") ? page.getByRole("dialog") : page.locator("main");
-    await expect(detail.getByTestId("one-bet").first()).toBeVisible({ timeout: 30_000 });
+    await expect(detail.getByTestId("ice-hero").first()).toBeVisible({ timeout: 30_000 });   // v2: the hero is the first thing the detail paints (the headline moved under "More numbers")
     await expect(page.getByText("Loading the live order book…")).toHaveCount(0, { timeout: 30_000 });
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   } else await page.waitForLoadState("networkidle");

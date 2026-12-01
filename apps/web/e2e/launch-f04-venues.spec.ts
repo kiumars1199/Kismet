@@ -38,7 +38,7 @@ test("a market on one venue has no block", async ({ page }) => {
 // Review fixes: the block never disagrees with the card (same numbers), and its basis is one tap away.
 test("6674492: the card says international only, so the block lists Polymarket US as Not listed", async ({ page }) => {
   await page.goto("/m/6674492");
-  await expect(page.getByText("International only, not on Polymarket US").first()).toBeVisible();
+  await expect(page.getByTestId("intl-only")).toHaveText("International only, not on Polymarket US");   // v2: the label above the bet area in the bet detail
   const block = page.getByTestId("venues-block");
   await expect(block.locator('li[data-venue="us"]')).toContainText("Not listed");
   await expect(block.locator('li[data-venue="polymarket"]')).toContainText("1.45x");

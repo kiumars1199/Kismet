@@ -9,7 +9,7 @@ import { Ago } from "@/components/clock";
 import { useWhen } from "@/components/market/When";
 import { drawerHref, useOpenDrawer } from "@/components/market/drawer";
 import { fetchFlags, type ApiRow } from "@/lib/api";
-import { plainTitle, sideLabel } from "@/lib/card";
+import { cardVenue, plainTitle, sideLabel } from "@/lib/card";
 import type { FilterState } from "@/lib/filters/state";
 import { BY_CHANCE, BY_PAYOUT, RANGES, betsText, byPayout, rangeOf, rangePatch, rowFigures, sportChips, sportLabel, type Range } from "@/lib/ice-home";
 
@@ -82,7 +82,7 @@ export function SortSelect({ state, set }: { state: FilterState; set: Change }) 
       <span className="sr-only">Sort bets by</span>
       <select value={pay ? "pays" : "chance"} aria-label="Sort bets by" data-testid="ice-sort"
         onChange={(e) => set(e.target.value === "pays" ? { sort: BY_PAYOUT, pays_min: undefined, pays_max: undefined } : { ...rangePatch(RANGES[0]) })}
-        className="appearance-none bg-transparent pr-5 text-[13px] font-semibold text-text focus:outline-none">
+        className="min-h-11 cursor-pointer appearance-none bg-transparent pr-5 text-[13px] font-semibold text-text focus:outline-none">
         <option value="chance">Highest chance</option>
         <option value="pays">Highest payout</option>
       </select>
@@ -100,26 +100,26 @@ export function IceRow({ r, top, payoutFirst }: { r: ApiRow; top?: boolean; payo
   const lead = payoutFirst ? { big: f.pays, small: "payout" } : { big: f.chance, small: `price ${f.price}` };
   const trail = payoutFirst ? { big: f.chance, small: `price ${f.price}` } : { big: f.pays, small: "payout" };
   return (
-    <article data-testid="bet-card" data-row data-market-id={r.market.id} data-top={top ? "1" : undefined}
+    <article data-testid="bet-card" data-row data-market-id={r.market.id} data-venue={cardVenue(r.market, r.side).kind} data-tier={r.market.tier ?? undefined} data-top={top ? "1" : undefined}
       className={`relative flex flex-col gap-2.5 rounded-[18px] border bg-surface p-4 ${top ? "border-accent" : "border-border"}`}>
-      {top && <span className="self-start rounded-full bg-accent px-2 py-[3px] text-[11px] font-extrabold tracking-[0.08em] text-on-accent">TOP PICK</span>}
+      {top && <span data-slot="top" className="self-start rounded-full bg-accent px-2 py-[3px] text-[11px] font-extrabold tracking-[0.08em] text-on-accent">TOP PICK</span>}
       <div className="flex min-h-11 items-center gap-3.5">
         <span className="flex w-[74px] flex-none flex-col items-start">
           <span data-slot={payoutFirst ? "pays" : "chance"} className={`${tight} text-[30px] font-extrabold leading-none text-accent`}>{lead.big}</span>
-          <span className="mt-1 text-xs text-faint">{lead.small}</span>
+          <span data-slot="caption" className="mt-1 text-xs text-faint">{lead.small}</span>
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
           <h3 data-slot="title" className={`${tight} text-base font-bold leading-tight text-text`}>
             {/* the title is the link; its ::after stretches over the whole row, so the row is one big tap target */}
             <a href={drawerHref(r.market.id, r.side.side_index)} title={r.market.question}
               onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); open(r.market.id, r.side.side_index); }}
-              className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{plainTitle(r.market, r.side)}</a>
+              className="flex min-h-11 items-center after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{plainTitle(r.market, r.side)}</a>
           </h3>
-          <span className="text-[13px] text-muted">{sideLabel(r.side)} · {sportLabel(r.market)} · {when.game}</span>
+          <span data-slot="side" className="text-[13px] text-muted">{sideLabel(r.side)} · {sportLabel(r.market)} · {when.game}</span>
         </span>
         <span className="flex-none text-right">
           <span data-slot={payoutFirst ? "chance" : "pays"} className={`${tight} block text-xl font-bold text-text`}>{trail.big}</span>
-          <span className="text-xs text-faint">{trail.small}</span>
+          <span data-slot="caption" className="text-xs text-faint">{trail.small}</span>
         </span>
       </div>
     </article>

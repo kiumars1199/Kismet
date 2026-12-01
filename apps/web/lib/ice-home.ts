@@ -1,6 +1,7 @@
 // UI v2 home (docs/design/ui-v2 Main, A-HomeByPayout, Empty): the pure parts. Payout ranges, the default view, the one
 // "chance we show" accessor and the sport label on a row. No React, so it is unit-tested (test/ice-home.test.ts).
 import { betQuote } from "@/lib/betFigures";
+import { chancePct } from "@/lib/chance";
 import type { FilterState } from "@/lib/filters/state";
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
 import type { Market, Side } from "@/lib/types";
@@ -34,8 +35,7 @@ export const HOME_DEFAULT_KEYS = ["x0", "x1", "s"] as const;
 export const shownChance = (s: Pick<Side, "win_prob">) => s.win_prob;
 
 /** "81%": a chance or price as a whole percent. Never cents. */
-export const wholePct = (p: number | null | undefined) =>
-  typeof p !== "number" || !Number.isFinite(p) ? "—" : p > 0 && p < 0.005 ? "<1%" : p < 1 && p >= 0.995 ? ">99%" : `${Math.round(p * 100)}%`;
+export const wholePct = chancePct;
 
 /** What a row prints: chance, price, payout. All from the data contract (side.win_prob, the venue price, betQuote). */
 export function rowFigures(m: Pick<Market, "us" | "best">, s: Side) {

@@ -9,7 +9,9 @@
 // strip and results ticker are gone: "Bigger payouts" is a chip (best bets that win less often), lower-confidence
 // bets come in through a payout filter (tierOf), Combos has its own page, results are one link away.
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { timeWindow } from "@/lib/search/parse";
+import { FilterBar } from "./FilterBar";
 import type { ApiGroup, ApiRow, MarketsResponse } from "@/lib/api";
 import { cardVenue, plainTitle, priceText, sideLabel } from "@/lib/card";
 import { formatCount } from "@/lib/format";
@@ -27,12 +29,15 @@ import { ErrorState, StaleBanner } from "./States";
 import { Closest } from "./Closest";
 import { Parlays } from "./Parlays";
 import { LockedBets } from "./LockedBets";
+import { defaultState } from "@/lib/filters/state";
 import { useMeta, useScreener } from "./useScreener";
 import { IceEmpty, IceRow, PayoutTabs, SortSelect, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
 import { HOME_DEFAULTS, HOME_DEFAULT_KEYS, RANGES, byPayout, rangeOf } from "@/lib/ice-home";
 
 const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
 const HOME_DEFAULTS_ARG = { patch: HOME_DEFAULTS, keys: HOME_DEFAULT_KEYS };   // module const: a stable reference
+const H = 3_600_000;
+const r2 = (x: number) => Math.round(x * 100) / 100;
 const nf = formatCount;   // docs/18 §4: counts short, rounded down
 
 /** 44px chip (R2: tap targets), the same look as the other pills. */
@@ -82,6 +87,16 @@ function MoreInGame({ slot }: { slot: Slot }) {
   );
 }
 
+/** Closing windows in the viewer's timezone, stored as hours from the scan (what the data measures from); the same
+ *  arithmetic as the Closes pill on All markets (components/search/FilterPills.tsx). */
+function windowFor(kind: "today" | "week", scannedAt: number | undefined) {
+  if (!scannedAt) return { closes_after_h: undefined, closes_within_h: kind === "today" ? 24 : 168 };
+  const scan = scannedAt * 1000;
+  const w = timeWindow(kind, Math.max(scan, Date.now()), Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const after = (w.from - scan) / H;
+  return { closes_after_h: after > 0.05 ? r2(after) : undefined, closes_within_h: r2((w.to - scan) / H) };
+}
+
 /** initial: the server's /api/flags page 1 for this URL, so the cards and the headline count are final on first
  *  paint (no client fetch, no LCP change). */
 export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?: MarketsResponse; scanned_at?: number } }) {
@@ -129,7 +144,9 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
     }
   };
 
+  const win = useMemo(() => ({ today: windowFor("today", scanned), week: windowFor("week", scanned) }), [scanned]);
   const pay = byPayout(state);
+  const isHomeDefault = state.pays_min === HOME_DEFAULTS.pays_min && state.pays_max === HOME_DEFAULTS.pays_max && state.sort.key === "win_prob" && state.sort.dir === "desc";   // the opening view reads as "nothing on"
   const counts = useRangeCounts(state, scanned);
   const allEmpty = !!data && data.total === 0 && (pay || counts.every((c) => c === 0));
   const flat = slots;   // one row per game (the best bet in it); the rest sit under "+N more in this game"
@@ -149,7 +166,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
         <SortSelect state={state} set={set} />
       </div>
       <StaleBanner scannedAt={scanned} />
-      <AppliedPills state={state} mode="flags" onChange={set} onReset={reset} omit={(k) => k === "pays" || k.startsWith("categories:") || k.startsWith("topics:")} />
+      <AppliedPills state={state} mode="flags" onChange={set} onReset={reset} omit={(k) => k === "pays" || k.startsWith("categories:") || k.startsWith("topics:") || k === "cw" || k === "ca" || k === "cf" || k === "ct"} />
 
       {error && !data ? (
         <ErrorState onRetry={sc.retry} what="best bets" error={error} />
@@ -191,6 +208,18 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
         </>
       )}
 
+      {/* Mark's filter bar (Nov 20, Nov 22): every sport and topic, a payout band and a date or date range. The v2 home leads with the
+          payout tabs and sport chips; the full bar stays one tap away, so nothing the bar could do is lost. */}
+      <details data-testid="all-filters" className="group rounded-[14px] border border-border">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 text-[15px] font-semibold text-text">
+          Sport, payout and date
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
+        </summary>
+        <div className="px-3 pb-3">
+          <FilterBar state={state} facets={sc.facets} win={win} total={data?.total} shown={sample ? rows.length : undefined} fallback={!!data?.free_fallback} onChange={set} />
+        </div>
+      </details>
+
       <div role="group" aria-label="More filters" className="flex flex-wrap items-center gap-2">
         {usOn && (
           <button type="button" aria-pressed={state.us} data-testid="us-chip" className={chip(state.us)}
@@ -203,7 +232,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
         <SavedViews onApply={set} className="inline-flex min-h-11 flex-none items-center whitespace-nowrap px-2 text-[13px] text-muted hover:text-text" />
         <span role="status" className="text-[13px] text-accent-softer empty:hidden">{saved?.ok ? saved.msg : ""}</span>
       </div>
-      <SaveViewDialog open={saving} title="Save this view" name={suggestViewName(state)} error={saved && !saved.ok ? saved.msg : null} onSubmit={save} onClose={() => setSaving(false)} />
+      <SaveViewDialog open={saving} title="Save this view" name={suggestViewName(isHomeDefault ? { ...state, pays_min: undefined, pays_max: undefined, sort: defaultState().sort } : state)} error={saved && !saved.ok ? saved.msg : null} onSubmit={save} onClose={() => setSaving(false)} />
       <p className="text-[13px] text-faint">
         Each one has won more often in the past than its price suggests, after the fee.{" "}
         <Link href="/track-record" className="inline-flex min-h-11 items-center text-accent-hover underline-offset-4 hover:underline">See how we track results</Link>

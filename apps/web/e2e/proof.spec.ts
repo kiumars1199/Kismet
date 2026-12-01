@@ -1,5 +1,6 @@
 // T-290: wherever the walk-forward test's return appears, the live record is printed beside it, with the basis on hover.
 import { expect, test } from "@playwright/test";
+import { openRow } from "./ice";
 import fixture from "../test/fixtures/backtest.json";
 import { ret } from "../lib/format";
 
@@ -50,10 +51,10 @@ test("drawer: the category's test record has its live record beside it", async (
 
 test("group records with no live counterpart say so: lower-confidence band and combos", async ({ page }) => {
   await page.goto("/?x0=10&us=0");
-  const card = page.locator("[data-tier=edge]").filter({ hasText: "Harbor City" }).first();
-  await card.getByText("Why this bet?").click();
-  await expect(card.getByTestId("band-record")).toBeVisible();
-  await expect(card.getByTestId("band-live")).toHaveAttribute("title", "No live record for lower-confidence bets yet: the live record tracks single best bets only.");
+  const d = await openRow(page, page.locator("[data-tier=edge]").filter({ hasText: "Harbor City" }).first());
+  await d.getByText("Why this bet?").click();
+  await expect(d.getByTestId("why").getByTestId("band-record")).toBeVisible();
+  await expect(d.getByTestId("why").getByTestId("band-live")).toHaveAttribute("title", "No live record for lower-confidence bets yet: the live record tracks single best bets only.");
   await page.goto("/combos");
   await expect(page.getByText("No live record for combos yet: the live record tracks single best bets only.").first()).toBeVisible();
 });
