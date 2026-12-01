@@ -330,7 +330,9 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
               <span role="status" data-testid="combo-copied" className="text-[13px] text-accent-softer empty:hidden">{copied}</span>
             </div>
           )}
-          <p data-testid="combo-legs-allowed" className="text-[12px] text-muted">{!tier ? `${MIN_COMBO_LEGS} legs or more.` : tier === "premium" ? `${MIN_COMBO_LEGS} legs or more, no limit on Premium.` : `${MIN_COMBO_LEGS} to ${maxLegs} legs on ${tier === "pro" ? "Pro" : "Free"}.`} Bet only what you can afford to lose.</p>
+          {/* the same words for every plan and before the account is known: plan-specific text here changed length when /api/me
+              landed and wrapped at 390, which moved the page. The plan's limit shows when it is reached (note, limit box) and on /pricing. */}
+          <p className="text-[12px] text-muted">{MIN_COMBO_LEGS} legs or more. Bet only what you can afford to lose.</p>
         </div>
       </section>
       </div>

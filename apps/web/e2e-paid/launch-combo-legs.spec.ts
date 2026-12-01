@@ -47,7 +47,6 @@ test("Free: 4 legs is refused without spending the day's check, 3 legs scores; P
   await expect(page.getByTestId("combo-leg")).toHaveCount(4, { timeout: 30_000 });
   await expect(page.getByTestId("combo-leg-limit")).toContainText("This combo has 4 legs. Free checks combos of up to 3 legs.");
   await expect(page.getByTestId("combo-check-btn")).toHaveCount(0);
-  await expect(page.getByTestId("combo-legs-allowed")).toContainText("2 to 3 legs on Free.");
 
   await page.goto("/pricing");
   await expect(page.getByRole("row", { name: /Legs per combo/ })).toContainText("Up to 3");
@@ -60,7 +59,7 @@ test("Free: 4 legs is refused without spending the day's check, 3 legs scores; P
   expect(await five.json()).toMatchObject({ code: "leg_limit", max: 4 });
 });
 
-test("Premium: a 6-leg combo scores, and the page says there is no leg limit", async ({ page }) => {
+test("Premium: a 6-leg combo scores, and the page offers the check with no limit box", async ({ page }) => {
   test.setTimeout(300_000);
   await ownDevice(page);
   await signIn(page, `legs-premium-${Date.now()}@example.com`);
@@ -72,6 +71,7 @@ test("Premium: a 6-leg combo scores, and the page says there is no leg limit", a
   expect((await combo(page, ids)).status()).toBe(200);
   await page.goto(`/check/combo?legs=${ids.map((m) => `${m}:0`).join(",")}`);
   await expect(page.getByTestId("combo-leg")).toHaveCount(6, { timeout: 30_000 });
-  await expect(page.getByTestId("combo-legs-allowed")).toContainText("no limit on Premium");
+  await page.getByTestId("combo-check-btn").click();
+  await expect(page.getByTestId("combo-score")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("combo-leg-limit")).toHaveCount(0);
 });
