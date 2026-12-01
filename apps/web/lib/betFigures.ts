@@ -56,7 +56,7 @@ export const NOT_A_PICK = "Not a Best bet: our checks don't back this price";
 /** The price verdict, from the same quantities as the points beside it: the gap (pts) and the edge after the fee.
  *  `pick`: whether the bet has an edge by the one rule (lib/data/edge.ts sideHasEdge); false turns a positive edge into
  *  NOT_A_PICK. Leave it out only for a side with no market row behind it. */
-export function verdict(s: S, pick?: boolean): { text: string; tone: VerdictTone } {
+export function verdict(s: S, pick?: boolean | null): { text: string; tone: VerdictTone } {
   if (edgeAbove0(s)) return pick === false ? { text: NOT_A_PICK, tone: "thin" } : { text: "Better price than usual", tone: "up" };
   const g = gapRange(s);
   if (g && g[1] > 0) return { text: "Won more often than the price, not by enough to cover the fee", tone: "thin" };
@@ -64,13 +64,13 @@ export function verdict(s: S, pick?: boolean): { text: string; tone: VerdictTone
 }
 
 /** Chance label (docs/06 bands) only when the edge is above zero: "Leans your way" on a bet priced too high misleads. */
-export function sideChance(s: Pick<Side, "edge" | "ranges" | "win_prob">): Chance | null {
-  return edgeAbove0(s) ? chance(s.win_prob) : null;
+export function sideChance(s: Pick<Side, "edge" | "ranges" | "win_prob">, pick?: boolean | null): Chance | null {
+  return pick === false || !edgeAbove0(s) ? null : chance(s.win_prob);
 }
 /** Sample-size label; "Strong record" only on a bet whose edge is above zero ("Thin record" is a caution and stays). */
-export function sideRecord(s: Pick<Side, "edge" | "ranges" | "model_neff">): RecordLabel | null {
+export function sideRecord(s: Pick<Side, "edge" | "ranges" | "model_neff">, pick?: boolean | null): RecordLabel | null {
   const r = recordLabel(s.model_neff);
-  return r === "Strong record" && !edgeAbove0(s) ? null : r;
+  return r === "Strong record" && (pick === false || !edgeAbove0(s)) ? null : r;
 }
 
 /** The one return a bet shows: card, drawer, table, MCP. The estimated return after the fee at the price the card
@@ -182,10 +182,11 @@ export interface BetFigures {
 export function betFigures(s: Side, opts: { market?: (Pick<Market, "us" | "best"> & Pick<StoreMarket, "tier" | "execution">) | null; ask?: number; fee?: number; stake?: number } = {}): BetFigures {
   const q = betQuote(opts.market, s, { ask: opts.ask, fee: opts.fee });
   const at = atQuote(s, q);
-  const ask = ok(q.ask) ? q.ask : s.ask;
+  const ask = at.ask;
   const stake = ok(opts.stake) && opts.stake > 0 ? opts.stake : STAKE;
   const payout = q.pays === null ? null : stake * q.pays;
   const payoutText = payout === null ? "—" : dollars(payout);
+  const pick = opts.market && sideHasEdge(opts.market, s);
   const where = q.venue === "us" ? "Polymarket US's" : "Polymarket's";
   const feeHelp = `${q.paysText ?? "—"} is the payout after the fee: $1 ÷ (price ${pct(ask)} + fee). ${where} fee here is ${costPct(q.fee, ask)} of the price, so ${money(stake)} buys ${payout === null ? "—" : payout.toFixed(1)} shares; each pays $1 if it wins. If it loses, you lose the stake.`;
   return {
@@ -195,9 +196,9 @@ export function betFigures(s: Side, opts: { market?: (Pick<Market, "us" | "best"
     wins: winsAbout(s.win_prob),
     winPct: pct(s.win_prob),
     pts: gapPts(at),
-    verdict: verdict(at, opts.market ? sideHasEdge(opts.market, s) : undefined),
-    chance: sideChance(at),
-    record: sideRecord(at),
+    verdict: verdict(at, pick),
+    chance: sideChance(at, pick),
+    record: sideRecord(at, pick),
     ret: { roi: q.roi, text: q.retText, realistic: false },
     stake,
     stakeText: money(stake),

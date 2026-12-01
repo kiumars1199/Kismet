@@ -2,9 +2,9 @@
 // and /?view=flags&fav=1 with CLS <= 0.02 at 390 and 1440; the saved-topics bar label reads "Your topics (3)" on fav=1 with no t=;
 // the /check limit page isn't padded with a screenful of empty space; and three tap targets are >= 44 px.
 import { expect, test, type Page } from "./fixtures";
+import { TAXONOMY_TREE } from "../lib/taxonomy";
 
-/** `pick`: the picker tiles to click, or a function that chooses them once the account exists (it may read this user's data). */
-async function signUpWithTopics(page: Page, email: string, pick: RegExp[] | ((page: Page) => Promise<RegExp[]>)) {
+async function signUpWithTopics(page: Page, email: string, topics: RegExp[] | ((page: Page) => Promise<RegExp[]>)) {
   await page.goto("/login");
   await expect(async () => {
     await page.getByRole("tab", { name: "Email link" }).click();
@@ -17,8 +17,7 @@ async function signUpWithTopics(page: Page, email: string, pick: RegExp[] | ((pa
   const { url } = await (await page.request.get(`/e2e-mock/supabase/_inbox?email=${encodeURIComponent(email)}`)).json();
   await page.goto(url);
   await page.waitForURL(/\/onboarding/, { timeout: 60_000 });
-  const topics = typeof pick === "function" ? await pick(page) : pick;
-  for (const t of topics) {   // one at a time, each confirmed: a click before the picker is ready, or two in a row, can save fewer topics than were clicked
+  for (const t of typeof topics === "function" ? await topics(page) : topics) {   // one at a time, each confirmed: a click before the picker is ready, or two in a row, can save fewer topics than were clicked
     const b = page.getByRole("button", { name: t });
     await expect(async () => {
       if ((await b.getAttribute("aria-pressed")) !== "true") await b.click();
@@ -66,29 +65,34 @@ async function menuWorks(page: Page, h: number, where: string) {
   await page.mouse.click(2, Math.floor(h / 2));   // outside click (the page gutter)
   await expect(panel).toBeHidden();
 }
-const THREE = [/^NFL/, /^Soccer/, /^College basketball/];
-const THREE_IDS = ["sports.nfl", "sports.soccer", "sports.ncaab"];
+const SERVICE = { authorization: "Bearer e2e-service", apikey: "e2e-service" };
+const savedTopics = async (page: Page) => {
+  const id = (await (await page.request.get("/api/me")).json()).user.id as string;
+  const rows = await (await page.request.get(`/e2e-mock/supabase/rest/v1/profiles?user_id=eq.${id}&select=favorite_topics`, { headers: SERVICE })).json();
+  return (rows[0]?.favorite_topics ?? []) as string[];
+};
 
-type Flags = { rows: unknown[]; free_fallback?: boolean; facets: { topics: Record<string, number> } };
-/** Free's Best bets are a random daily sample per user (lib/data/respond.ts freeSample, keyed by the user id). When none of the
- *  sample is in the saved topics, fav=1 answers with the unfiltered sample and the bar reads "Everything" on purpose (T-wt2b,
- *  covered by wt2-first-screen.spec.ts). With NFL, Soccer and College basketball that happens for about 1 new user in 10 on the
- *  e2e data, and the "Your topics (3)" check failed for that user. The check is about saved topics the list is filtered by, so
- *  pick three this user's sample has a bet in, found from the data: the usual three, or, when none of them is in the sample, the
- *  first two plus a picker topic that is. */
-async function threeInSample(page: Page): Promise<RegExp[]> {
-  const flags = async (q = "") => (await (await page.request.get(`/api/flags${q}`)).json()) as Flags;
-  if (!(await flags(`?t=${THREE_IDS.join(",")}&fav=1`)).free_fallback) return THREE;
-  await page.locator("button[aria-describedby]").first().waitFor({ timeout: 60_000 });   // the topic picker
-  const byCount = Object.entries((await flags()).facets.topics).filter(([id, n]) => n > 0 && !THREE_IDS.includes(id)).sort((a, b) => b[1] - a[1]);
-  for (const [id] of byCount) {
-    const tile = page.locator(`button[aria-describedby$="-${id}"]`);   // TopicsPicker: each tile's description id ends in its topic id
-    if (!(await tile.count()) || !(await flags(`?t=${id}`)).rows.length) continue;   // not a tile (a category, a sub-topic), or none of the sample
-    const label = (await tile.locator("span").first().innerText()).trim();
-    console.log(`none of NFL, Soccer, College basketball is in this user's Free sample: saving NFL, Soccer, ${label}`);
-    return [...THREE.slice(0, 2), new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`)];
+/** The onboarding picker's tiles (level-2 topics, and the categories with none), as TopicsPicker builds them. */
+const PICKER = TAXONOMY_TREE.flatMap((c) => (c.children ? c.children.filter((t) => !t.id.endsWith(".other")) : c.id === "other" ? [] : [c]));
+const tile = (label: string) => new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`);
+/** The walk-through's three topics (NFL, Soccer, College basketball). Free's Best bets are a random daily sample per account
+ *  (lib/data/respond.ts freeSample), and when none of it is in the saved topics the first screen falls back to the unfiltered
+ *  sample and the bar reads Everything by design (T-wt2b, e2e-paid/wt2-first-screen.spec.ts). This test is about the
+ *  "Your topics (3)" label and CLS, so if this account's sample has none of the three, the last one is swapped for a topic that
+ *  is in it (found from the data, as wt2-first-screen finds an empty one). Still three topics, still picked by tapping. */
+const WALK = ["sports.nfl", "sports.soccer", "sports.ncaab"];
+const THREE = [/^NFL/, /^Soccer/, /^College basketball/];   // the walk-through three, for the /markets-only CLS tests (no sample involved)
+async function threeTopics(page: Page): Promise<RegExp[]> {
+  const sampled = async (t: string) => ((await (await page.request.get(`/api/flags?t=${encodeURIComponent(t)}`)).json()) as { rows: unknown[] }).rows.length > 0;
+  const ids = [...WALK];
+  if (!(await sampled(WALK.join(",")))) {
+    let swap: string | undefined;
+    for (const t of PICKER) if (!WALK.includes(t.id) && (await sampled(t.id))) { swap = t.id; break; }
+    expect(swap, "a picker topic with a bet in this account's Free sample").toBeDefined();
+    ids[2] = swap!;
   }
-  throw new Error("none of this user's Free sample is in a topic the picker offers");
+  console.log(`wt2i topics: ${ids.join(", ")}${ids[2] === WALK[2] ? "" : " (sample had none of the walk-through three)"}`);
+  return ids.map((id) => tile(PICKER.find((t) => t.id === id)!.label));
 }
 
 const installCls = (page: Page) => page.addInitScript(() => {
@@ -112,7 +116,8 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
 
     test("/markets?q=texans and /?view=flags&fav=1: CLS <= 0.02; the bar says Your topics (3)", async ({ page }) => {
       test.setTimeout(240_000);
-      await signUpWithTopics(page, `wt2i-${w}-${Date.now()}@example.com`, threeInSample);
+      await signUpWithTopics(page, `wt2i-${w}-${Date.now()}@example.com`, threeTopics);
+      expect(await savedTopics(page), "all three topics saved").toHaveLength(3);
       await installCls(page);
       // twice: the first visit after sign-up has the profile in the browser already; a reload must be as still as the first load
       for (let i = 0; i < 2; i++) {
@@ -129,6 +134,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
       await expect(page.getByTestId("bar-sport")).toBeVisible();
       await skipTour(page);
       await settle(page);
+      await expect(page.locator("h1[data-free-fallback]"), "the sample has a bet in the saved topics, so no fallback").toHaveCount(0);
       await expect(page.getByTestId("bar-sport").locator("option:checked")).toHaveText("Your topics (3)");
       await expect(page.getByTestId("bar-sport")).not.toHaveValue("");
       const v = await clsOf(page);
