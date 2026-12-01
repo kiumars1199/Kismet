@@ -29,7 +29,7 @@ Nothing else was merged in this session. No open PR was both green and independe
 | [#169](https://github.com/kiumars1199/kismet/pull/169) T-ui1 Ice tokens, v2 shell, 4 tabs, /kalshi redirect | **ui-v2** | Head 10cfc67c, CI running. It includes #171's commit (merged, not rebased). `ui-v2` was fast-forwarded to final f8c03e37. It also edits CLAUDE.md rule 7 to the Ice accent. | Review, merge into `ui-v2`, then T-ui2+. |
 | [#170](https://github.com/kiumars1199/kismet/pull/170) T-mdl2a book log | final | CI running | Keep. It is the private live price log Q wants kept as confirmation. |
 | [#171](https://github.com/kiumars1199/kismet/pull/171) Fix wt2i topics fixture | final | CI running | Merge first. It unblocks #166 and others. |
-| [#172](https://github.com/kiumars1199/kismet/pull/172) T-grd1 hide in-progress games + guardrail log | final | CI running | Review, merge. Exposes `engine.guardrail.is_in_progress`. |
+| [#172](https://github.com/kiumars1199/kismet/pull/172) T-grd1 hide in-progress games + guardrail log | final | Head 1e02f3ed, rebased, 234 tests pass. The model-audit §9 text and the PR body are out of date (old `is_in_progress` signature, "0 in play"). | Update §9, review, merge. |
 
 Merge order: #171 → #165 → #167 → #168 → #172 → #170 → #166. #169 merges into `ui-v2`.
 
@@ -74,7 +74,11 @@ Search used the raw edge > 0. #165 makes `lib/data/edge.ts hasEdge` the only rul
 - One suspended soccer game (46 markets) slipped past the clock rule. Only the event status catches it.
 - Decision: hide in-progress games. Live state can't be backtested, because Gamma has no score history.
 - Hidden bets are logged with a reason to `output/guardrail_log.jsonl`.
-- The news check is not built: no timestamped source that backtests.
+- The news hook is built but off: no timestamped news source is reachable (site.api.espn.com is refused).
+- Hide vs live state was never tested empirically. `scripts/guardrail/inplay_trades.py` was stopped at market 0 of 510.
+- Hiding via `ended` also hides cancelled games. Their ledger bets made +2.1 pts per bet, but on only 17 graded.
+- `output/guardrail_log.jsonl` stays empty until the first production scan after #172 merges.
+- `refresh.yml` doesn't carry control.jsonl forward between runs. This predates #172.
 
 **Crypto and weather (model-lane-2, parked).**
 - Crypto daily ladders resolve on the Binance 1-minute close at 12:00 ET. Hourly markets read "above X on <date>, 3PM ET".
