@@ -238,9 +238,9 @@ def test_scan_run_flag_off_adds_nothing(tmp_path, monkeypatch):
 
 
 def test_scan_run_flag_on_scores_native_rows_end_to_end(tmp_path, monkeypatch):
-    # a missing backtest.json now means no picks (T-fc1), so this run has a backtest under which the row validates
-    json.dump({"results": {}, "chosen_half_life_days": 90}, open(tmp_path / "backtest.json", "w"))
-    monkeypatch.setattr(scan, "is_validated", lambda *a: True)
+    # a missing backtest.json now means no picks (T-fc1), so this run has a backtest under which the rows validate
+    from engine.tests.test_fail_closed import validating_backtest
+    validating_backtest(tmp_path / "backtest.json")
     cfg, meta = run_scan(tmp_path, monkeypatch, on=True)
     assert meta["us"]["native"] == 4 and meta["markets_scanned"] == 4  # the "twin" too: no intl row matched it
     mk = json.load(open(cfg.path("output", "markets.json")))["markets"]

@@ -120,13 +120,13 @@ def under_edge_cap(cfg, edge):
     return cap is None or edge < cap
 
 
-def is_best(cfg, r, has_record=True):
+def is_best(cfg, r):
     """Tier "best": price in range, edge after fee >= min (and under the optional cap), still > 0 on the
-    pessimistic estimate, and validated by the walk-forward test (when one has run)."""
+    pessimistic estimate, and validated by the walk-forward test. No readable backtest means nothing validates, so no pick."""
     s = r["best"]
     return (cfg.price_min <= s["mid"] < cfg.price_max and abs(s["mid"] - 0.5) >= 0.005
             and s["edge"] >= cfg.flag_min_edge and under_edge_cap(cfg, s["edge"]) and s["edge_low"] > 0
-            and (r["validated"] or not has_record))
+            and r["validated"])
 
 
 def attach_us(rows, log=print, fetch=None):
@@ -249,7 +249,7 @@ def run(cfg, log=print):
     def is_flag(r):
         # model audit: an empty record (nothing tradable held up, or no readable backtest) means no Best bets,
         # never "show them unvalidated"
-        return is_best(cfg, r, True)
+        return is_best(cfg, r)
 
     from . import us_native
     us_cache = {}
