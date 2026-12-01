@@ -8,9 +8,20 @@ import { paysAfterFee } from "./pays";
 import type { CheckBase } from "./compute";
 import { cleanEventLine } from "@/lib/format";
 import { score } from "./score";
+import { quota, type Tier } from "@/lib/entitlements";
 
 export const MIN_COMBO_LEGS = 2;
-export const MAX_COMBO_LEGS = 10;
+/** The hard ceiling on any combo (URL, tab storage, request body): far above any real parlay. Plans allow fewer (comboLegsFor). */
+export const MAX_COMBO_LEGS = 50;
+
+/** Legs per combo on a plan (owner, Dec 1): Free 3, Pro 4, Premium no limit (the ceiling above). */
+export const comboLegsFor = (tier: Tier): number => Math.min(quota(tier, "combo_legs"), MAX_COMBO_LEGS);
+
+/** One line on what the plan allows, for the page and the server's refusal. */
+export function legLimitText(tier: Tier): string {
+  if (tier === "premium") return "Premium has no leg limit.";
+  return `${tier === "pro" ? "Pro" : "Free"} checks combos of up to ${comboLegsFor(tier)} legs. ${tier === "free" ? `Pro: up to ${comboLegsFor("pro")}. ` : ""}Premium: no limit.`;
+}
 
 /** Legs from one event move together, so the combined chance (a product) is likely off and a score on it would mislead: no score. */
 export const NOT_SCORED_SAME_EVENT = "Not scored: legs from the same event";
@@ -95,10 +106,10 @@ export function checkCombo(legs: ComboLeg[]): ComboCheck {
   return { error: null, noModel: null, numbers, sameEvent, scoreNote: sameEvent.length ? NOT_SCORED_SAME_EVENT : null, drop };
 }
 
-/** Adds a leg: refused when it's already there (same market, either side) or the combo is full. */
-export function addLeg(legs: ComboLeg[], leg: ComboLeg): { legs: ComboLeg[]; refused: "duplicate" | "full" | null } {
+/** Adds a leg: refused when it's already there (same market, either side) or the combo is full (`max`: the plan's legs). */
+export function addLeg(legs: ComboLeg[], leg: ComboLeg, max = MAX_COMBO_LEGS): { legs: ComboLeg[]; refused: "duplicate" | "full" | null } {
   if (legs.some((l) => l.marketId === leg.marketId)) return { legs, refused: "duplicate" };
-  if (legs.length >= MAX_COMBO_LEGS) return { legs, refused: "full" };
+  if (legs.length >= Math.min(max, MAX_COMBO_LEGS)) return { legs, refused: "full" };
   return { legs: [...legs, leg], refused: null };
 }
 

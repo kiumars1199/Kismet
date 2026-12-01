@@ -92,13 +92,13 @@ test("Copy link puts every leg in the URL; opening it loads the legs and scores 
   await other.context().close();
 });
 
-test("a link with bad or too many legs is cleaned: bad ids and sides dropped, at most 10", async ({ page }) => {
+test("a link with bad or too many legs is cleaned: bad ids and sides dropped, at most MAX_COMBO_LEGS", async ({ page }) => {
   const all = distinct(await rows(page), 2);
   await page.goto(`/check/combo?legs=${legsQuery(all)},nope!:1,${all[0]!.market.id}:7,%3Cb%3E:0`);
   await expect(page.getByTestId("combo-leg")).toHaveCount(2, { timeout: 30_000 });
-  await page.goto(`/check/combo?legs=${Array.from({ length: 14 }, (_, i) => `x${i}:0`).join(",")}`);
+  await page.goto(`/check/combo?legs=${Array.from({ length: 54 }, (_, i) => `x${i}:0`).join(",")}`);
   await expect(page.getByTestId("combo-note")).toBeVisible();
-  expect(await page.getByTestId("combo-leg").count()).toBeLessThanOrEqual(10);
+  expect(await page.getByTestId("combo-leg").count()).toBeLessThanOrEqual(50);
 });
 
 // 4. ?m= is consumed: the URL becomes the legs, a reload keeps them, and a removed leg stays removed.

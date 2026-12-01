@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
-import { checkCombo, legLine, MAX_COMBO_LEGS, MIN_COMBO_LEGS, sameEvents, sameEventAdvice, type ComboLeg } from "@/lib/check/combo";
+import { checkCombo, comboLegsFor, legLimitText, legLine, MAX_COMBO_LEGS, MIN_COMBO_LEGS, sameEvents, sameEventAdvice, type ComboLeg } from "@/lib/check/combo";
 import { addStored, comboUrl, parseLegsParam, readStored, writeStored } from "@/lib/check/comboLegs";
 import { COMBO_CHECK_FREE_NOTE, COMBO_LIMIT_USED } from "@/lib/check/copy";
 import { useMe } from "@/lib/me";
@@ -43,6 +43,10 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
   const [touch, setTouch] = useState(false);   // a touch device: the link button opens the share sheet
   const pendingCheck = useRef<Listed[] | null>(null);   // a shared link asked for a score; Pro and Premium get it without a tap
   const me = useMe();
+  const tier = me?.tier;
+  const maxLegs = tier ? comboLegsFor(tier) : MAX_COMBO_LEGS;   // the plan's legs (Free 3, Pro 4, Premium no limit); the server enforces it too
+  const planRef = useRef({ tier, maxLegs });   // read by add(), which the ?m= effect calls once
+  planRef.current = { tier, maxLegs };
   const trayLegs = useCombo((c) => c.legs.length);   // Premium's combo tray is fixed to the bottom of the screen: leave room under the page for it
   const legsRef = useRef(legs);
   legsRef.current = legs;
@@ -79,7 +83,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
     const list = pendingCheck.current;
     if (!loaded || !list || !me) return;
     pendingCheck.current = null;
-    if (me.tier === "pro" || me.tier === "premium") void checkNow(list);
+    if ((me.tier === "pro" || me.tier === "premium") && list.length <= comboLegsFor(me.tier)) void checkNow(list);
   }, [loaded, me]);   // eslint-disable-line react-hooks/exhaustive-deps
   // the search dropdown closes on Escape or a tap outside it
   useEffect(() => {
@@ -115,9 +119,10 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
       // id is a duplicate (addStored below).
       const asked = body.link ? parseLink(body.link) : null;
       if (asked && asked.parts.length === 1 && asked.venue === "polymarket" && cur.some((x) => x.eventId === l.eventId)) return setNote("That bet is already in your combo.");
-      const r2 = addStored(cur, l);
+      const plan = planRef.current;
+      const r2 = addStored(cur, l, plan.maxLegs);
       if (r2.refused === "duplicate") return setNote("That bet is already in your combo.");
-      if (r2.refused === "full") return setNote(`A combo holds at most ${MAX_COMBO_LEGS} legs.`);
+      if (r2.refused === "full") return setNote(plan.tier && plan.tier !== "premium" ? legLimitText(plan.tier) : `A combo holds at most ${MAX_COMBO_LEGS} legs.`);
       legsRef.current = r2.legs; setLegs(r2.legs); setText(""); setIncoming(false);
     } catch { setNote("Couldn't reach Kismet. Check your connection and try again."); }
     finally { setBusy(false); }   // a refusal (404, network, duplicate, full) keeps the room it held: giving it back would move the page
@@ -143,6 +148,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
       const r = await fetch("/api/check/combo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ legs: list.map((l) => ({ m: l.marketId, side: l.side })) }) });
       if (mine !== seq.current) return;
       if (r.status === 429) { setLimit(true); setScored(null); return; }   // the legs keep the numbers they already have (known)
+      if (r.status === 403) { const e = (await r.json().catch(() => null)) as { error?: string } | null; setNote(e?.error ?? "Your plan can't check this many legs."); return; }
       if (!r.ok) { setNote("Couldn't score this combo. Try again in a moment."); return; }
       const out = ((await r.json()) as ComboLegsResponse).legs;
       const map = new Map<string, { base: ComboLeg["base"]; basis: string }>();
@@ -159,6 +165,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
   const n = ready ? c.numbers : null;
   const dropLeg = c.drop ? legs[c.drop.index] : null;
   const sameNow = legs.length >= MIN_COMBO_LEGS ? sameEvents(legs) : [];
+  const over = !!tier && legs.length > maxLegs;   // e.g. a Premium link opened on Free: shown, not scored, until legs are removed or the plan allows them
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -262,7 +269,13 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
             <Link href="/pricing" className="inline-flex min-h-11 flex-none items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See plans</Link>
           </div>
         )}
-        {legs.length >= MIN_COMBO_LEGS && !ready && !limit && (
+        {over && !limit && (
+          <div data-testid="combo-leg-limit" className="flex flex-col items-start gap-3 rounded-input border border-accent-border bg-bg p-4 md:flex-row md:items-center md:justify-between">
+            <p className="text-sm text-soft">This combo has {legs.length} legs. {legLimitText(tier!)} Remove {legs.length - maxLegs} {legs.length - maxLegs === 1 ? "leg" : "legs"} to check it.</p>
+            <Link href="/pricing" className="inline-flex min-h-11 flex-none items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See plans</Link>
+          </div>
+        )}
+        {legs.length >= MIN_COMBO_LEGS && !ready && !limit && !over && (
           <div className="flex flex-col items-start gap-2">
             <p data-testid="combo-msg" className="text-sm text-soft">{scoring ? "Scoring your combo…" : "Ready when you are."}</p>
             <p data-testid="combo-free-note" className="min-h-10 text-[13px] text-muted sm:min-h-5">{me?.tier === "free" && !scoring ? COMBO_CHECK_FREE_NOTE : ""}</p>
@@ -317,7 +330,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
               <span role="status" data-testid="combo-copied" className="text-[13px] text-accent-softer empty:hidden">{copied}</span>
             </div>
           )}
-          <p className="text-[12px] text-muted">{MIN_COMBO_LEGS} to {MAX_COMBO_LEGS} legs. Bet only what you can afford to lose.</p>
+          <p data-testid="combo-legs-allowed" className="text-[12px] text-muted">{!tier ? `${MIN_COMBO_LEGS} legs or more.` : tier === "premium" ? `${MIN_COMBO_LEGS} legs or more, no limit on Premium.` : `${MIN_COMBO_LEGS} to ${maxLegs} legs on ${tier === "pro" ? "Pro" : "Free"}.`} Bet only what you can afford to lose.</p>
         </div>
       </section>
       </div>

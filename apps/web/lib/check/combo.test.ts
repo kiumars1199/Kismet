@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { combo } from "@/lib/combos";
-import { addLeg, checkCombo, legLine, MAX_COMBO_LEGS, NOT_SCORED_SAME_EVENT, sameEventAdvice, type ComboLeg } from "./combo";
+import { addLeg, checkCombo, comboLegsFor, legLimitText, legLine, MAX_COMBO_LEGS, NOT_SCORED_SAME_EVENT, sameEventAdvice, type ComboLeg } from "./combo";
 import { score } from "./score";
 import { paysAfterFee } from "./pays";
 
@@ -100,13 +100,31 @@ describe("checkCombo", () => {
 });
 
 describe("addLeg", () => {
-  it("refuses a duplicate market (either side) and an 11th leg", () => {
+  it("refuses a duplicate market (either side) and a leg past the ceiling", () => {
     const a = leg("1", 0.5, 0, 0.6);
     expect(addLeg([a], { ...a, side: 1, key: "1:1" }).refused).toBe("duplicate");
     let legs: ComboLeg[] = [];
-    for (let i = 0; i < MAX_COMBO_LEGS; i++) legs = addLeg(legs, leg(String(i), 0.5, 0, 0.6)).legs;
-    expect(legs).toHaveLength(10);
+    for (let i = 0; i < MAX_COMBO_LEGS + 5; i++) legs = addLeg(legs, leg(String(i), 0.5, 0, 0.6)).legs;
+    expect(legs).toHaveLength(MAX_COMBO_LEGS);
     expect(addLeg(legs, leg("x", 0.5, 0, 0.6))).toEqual({ legs, refused: "full" });
+  });
+  it("refuses a leg past the plan's max", () => {
+    let legs: ComboLeg[] = [];
+    for (let i = 0; i < 3; i++) legs = addLeg(legs, leg(String(i), 0.5, 0, 0.6), 3).legs;
+    expect(addLeg(legs, leg("x", 0.5, 0, 0.6), 3)).toEqual({ legs, refused: "full" });
+    expect(addLeg(legs, leg("x", 0.5, 0, 0.6), 4).refused).toBeNull();
+  });
+});
+
+describe("legs per plan (owner, Dec 1)", () => {
+  it("Free 3, Pro 4, Premium up to the ceiling only", () => {
+    expect([comboLegsFor("free"), comboLegsFor("pro"), comboLegsFor("premium")]).toEqual([3, 4, MAX_COMBO_LEGS]);
+    expect(MAX_COMBO_LEGS).toBeGreaterThanOrEqual(20);
+  });
+  it("says what the plan allows", () => {
+    expect(legLimitText("free")).toBe("Free checks combos of up to 3 legs. Pro: up to 4. Premium: no limit.");
+    expect(legLimitText("pro")).toBe("Pro checks combos of up to 4 legs. Premium: no limit.");
+    expect(legLimitText("premium")).toBe("Premium has no leg limit.");
   });
 });
 
