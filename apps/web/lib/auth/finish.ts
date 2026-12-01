@@ -5,6 +5,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { isAdminEmail } from "@/lib/admin/core";
 import { adminEnabled, supabaseAdmin } from "@/lib/auth/server";
 import { recordInviteFromCookie, settleInvitesOnSignIn } from "@/lib/invites/signin";
+import { recordCampaignFromCookie } from "@/lib/campaigns/signin";
 import { onFirstSignIn } from "@/lib/email/lifecycle";
 import { DEMO_MODE } from "@/lib/config";
 import { syncTopicsCookie } from "@/lib/repo/server";
@@ -33,6 +34,7 @@ export async function finishSignIn(supabase: SupabaseClient, user: User, next: s
     const { error: saveErr } = await supabaseAdmin().from("profiles").update({ accepted_terms_at: at }).eq("user_id", user.id);
     if (saveErr) return out("unavailable");
     await recordInviteFromCookie(user);   // F13: a sign-up that came through /invite/<code>
+    await recordCampaignFromCookie(user);   // T-adm1: and/or through a campaign link /j/<slug> (both count; never throws)
     await onFirstSignIn(user);   // T-299/T-300: funnel "signup_done" (+ welcome email); awaited, never throws
   }
   await settleInvitesOnSignIn(user);   // F13: a pending invite whose email is now confirmed counts; a deferred reward is asked for again

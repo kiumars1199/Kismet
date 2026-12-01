@@ -344,6 +344,20 @@ async function rpc(req: Request, fn: string) {
     Object.assign(s, { comp_tier: "premium", comp_expires_at: end });
     return json({ granted: true, comp_until: end, verified: n });
   }
+  if (fn === "admin_campaign_links") {   // T-adm1: 20261201000000_campaign_links.sql over the mock tables
+    const today = Date.parse(String(a.p_today));
+    const scans = table("campaign_scans"), signups = table("campaign_signups");
+    const counts = (rows: Row[], id: unknown) => {
+      const mine = rows.filter((r) => r.link_id === id);
+      return [mine.filter((r) => Date.parse(String(r.created_at)) >= today).length, mine.length];
+    };
+    const links = [...table("campaign_links")].sort((x, y) =>
+      Number(x.archived_at != null) - Number(y.archived_at != null) || String(y.created_at).localeCompare(String(x.created_at)));
+    return json(links.map((l) => {
+      const [scans_today, scans_total] = counts(scans, l.id), [signups_today, signups_total] = counts(signups, l.id);
+      return { id: l.id, slug: l.slug, name: l.name, created_at: l.created_at, archived_at: l.archived_at ?? null, scans_today, scans_total, signups_today, signups_total };
+    }));
+  }
   return json({ message: `mock: rpc ${fn} not implemented` }, 404);
 }
 

@@ -8,6 +8,7 @@ import { band } from "@/lib/data/gate";
 import { can, type Tier } from "@/lib/entitlements";
 import type { ComboBacktestRecord } from "@/lib/types";
 import { nowFor } from "@/lib/filters/apply";
+import { edgeList } from "./edge";
 import type { Store } from "./store";
 
 export interface SuggestedCombo extends Combo { items: Leg[]; ret_range?: [number | null, number | null] }
@@ -39,9 +40,8 @@ function allCombos(store: Store): ComboGroup[] {
   const now = nowFor(store);
   // one leg per event (its best-return side), so every combo is across different events
   const perEvent = new Map<string, Leg & { roi: number }>();
-  for (const m of store.flags) {
-    const v = m.execution?.verdict;
-    if ((m.tier ?? "best") !== "best" || (v !== "worth it" && v !== "thin") || !legOk(m, m.closes_at, now)) continue;
+  for (const m of edgeList(store)) {   // T-cov2: the one ranked list of bets with an edge (lib/data/edge.ts)
+    if (!legOk(m, m.closes_at, now)) continue;
     const s = m.best;
     const cur = perEvent.get(m.event_id);
     if (!cur || s.roi_pct > cur.roi) perEvent.set(m.event_id, { ...legOf(m, s), roi: s.roi_pct });
