@@ -23,7 +23,7 @@ export function LockedBets({ total, shown, daily, topic }: { total: number; show
         ? topic
           ? `None of today's ${daily} free bets are in ${topic}. Pro shows the ${plural(total, "bet")} in ${topic}, live.`
           : `None of today's ${daily} free bets match these filters. Pro shows the ${plural(total, "bet")} that ${total === 1 ? "matches" : "match"}, live.`
-        : `Free shows ${FREE_BEST_BETS_A_DAY} of today's best bets, picked at random each day, with delayed prices. Pro shows every one, live.`}
+        : `Free shows ${FREE_BEST_BETS_A_DAY} of today's best bets, picked at random each day, with delayed prices. Pro shows every one, live, and builds parlays that pay the multiplier you pick.`}
     </p>
   );
   const lock = (
