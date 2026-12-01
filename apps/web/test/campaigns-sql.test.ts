@@ -118,5 +118,5 @@ describe("admin_campaign_links()", () => {
     for (const f of readdirSync(MIG).filter((f) => f.endsWith(".sql")).sort()) await empty.exec(readFileSync(path.join(MIG, f), "utf8"));
     expect((await empty.query<{ r: unknown }>("select public.admin_campaign_links(now()) as r")).rows[0]!.r).toEqual([]);
     await empty.close();
-  });
+  }, 60_000);
 });

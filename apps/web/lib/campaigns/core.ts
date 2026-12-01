@@ -1,6 +1,7 @@
 // T-adm1 campaign links (/admin/share, /j/<slug>), the pure parts: slug rules, cookie names, the scan decision and the
 // start of "today" in the admin's zone. Server wiring: lib/campaigns/server.ts; tables:
 // supabase/migrations/20261201000000_campaign_links.sql. No Node or Next imports (tests and client code use it).
+import "@/lib/zod-jitless";
 import { z } from "zod";
 
 /** 2-32 chars: lowercase letters and digits, single hyphens inside (the migration's check constraint). */

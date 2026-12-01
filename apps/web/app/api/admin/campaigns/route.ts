@@ -18,7 +18,7 @@ const other = adminOnly405("GET, POST");
 export const PUT = other, PATCH = other, DELETE = other, OPTIONS = other;
 
 const Body = z.discriminatedUnion("action", [
-  CampaignInput.extend({ action: z.literal("create") }).strict(),
+  z.object({ ...CampaignInput.shape, action: z.literal("create") }).strict(),
   z.object({ action: z.literal("archive"), id: z.uuid() }).strict(),
 ]);
 
