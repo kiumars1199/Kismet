@@ -260,6 +260,8 @@ Problems:
   Vercel runtime logs not checked from here (no connector, site blocked from the container). Note: CI's headless Chromium reports notifications as denied for every site; e2e that needs "off" stubs the permission.
 - #149 T-f15b merged Nov 27 as 2cf6c985 (CI 12/12 green, Vercel and Railway deploys succeeded): /admin MRR counts a yearly plan at its yearly price ÷ 12, and both MRR cards use one number (admin_mrr()); the webhook now stores subscriptions.billing_interval.
   **Q: apply migration 20261127000000_subscription_interval.sql in Supabase**; until then /admin falls back to the old monthly-price estimate. Vercel runtime logs not checked from here.
+- #154 T-cl1 merged Dec 1 as eed7c3e6 (CI 12/12 green after one re-run of a flaky /watchlist CLS test in e2e-paid (3); Vercel deploy succeeded): the combo checker limits legs by plan per the owner (Dec 1): Free 3, Pro 4, Premium no limit (50 safety cap). Over the limit, the API returns 403 leg_limit and the page explains why.
+  Also fixed test/history-live.test.ts, which had failed on every branch since Nov 29 (its series was tied to Date.now()). Vercel runtime logs not checked from here.
 
 ## Fixed log
 - F7: passed review (pre-merge PASS + post-merge PASS on cd9f672; evidence review/f07/).
