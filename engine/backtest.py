@@ -51,9 +51,53 @@ def slippage(cfg, b):
     return slip
 
 
-def flag_mask(cfg, b, q, lo, maker=False, tight=False):
+def tradable(cfg, b):
+    """Model audit (docs/launch/model-audit.md): which history rows had a price you could actually buy at, and what
+    crossing the spread cost there. Off (None, None) unless the config has a `tradable` block.
+
+    A history price is the book MIDPOINT. In a wide book (most sports lines days out: median spread 25-38c) the mid is
+    not a price anyone can buy at, and it sits closer to 50c than the truth. The old backtest scored those rows (at
+    mid + half the niche's median spread), so its record came from bets nobody could place, and the lift the model
+    learned there is wrong in the books the live scan can buy (the live ledger loses as much at the mid as at the
+    ask). A row is tradable when its
+    segment (niche, type, horizon) had a tight book in the live scans (output/spreads.json "niche|type|h": at least
+    `min_n` quotes, 90th-percentile spread <= `max_p90_spread`), and, for a neg-risk event, its sibling Yes prices
+    don't sum above `max_yes_sum` (a sum of 7 means the prices are placeholders). The cost there is the segment's
+    MEAN half-spread, never below the taker_slippage floor. Returns (mask, half_spread) over b.
+
+    `segments` (pinned, the default config): {"niche|type|h": mean half-spread} frozen from one dated live scan, so
+    the tested set doesn't drift with the time of day of the last scan. Without it, the rule above is applied to
+    the last scan's spreads.json."""
+    t = cfg.tradable
+    if not t:
+        return None, None
+    import os
+    pinned = t.get("segments")
+    if pinned is not None:
+        sp = {k: dict(n=t.get("min_n", 15), p90=0.0, mean=2 * v) for k, v in pinned.items()}
+    else:
+        p = cfg.path("output", "spreads.json")
+        sp = json.load(open(p)) if os.path.exists(p) else {}
+    mask, half = np.zeros(b.n, bool), np.full(b.n, np.nan)
+    for ni, niche in enumerate(b.vocab["niche"]):
+        for ti, mt in enumerate(b.vocab["mt"]):
+            for h in np.unique(b.h):
+                s = sp.get(f"{niche}|{mt}|{int(h)}")
+                if not s or s.get("p90") is None or s["n"] < t.get("min_n", 15) or s["p90"] > t.get("max_p90_spread", 0.04):
+                    continue
+                sel = (b.niche == ni) & (b.mt == ti) & (b.h == h)
+                mask[sel] = True
+                half[sel] = max(float(cfg.taker_slippage), s["mean"] / 2)
+    nr = getattr(b, "nr", None)
+    if nr is not None:
+        mask &= ~(nr & (b.ysum > t.get("max_yes_sum", 1.15)))
+    return mask, half
+
+
+def flag_mask(cfg, b, q, lo, maker=False, tight=False, slip=None):
     fee = 0 if maker else b.fee_rate * b.p * (1 - b.p)
-    slip = 0 if maker else (cfg.taker_slippage if tight else slippage(cfg, b))
+    if slip is None or maker or tight:
+        slip = 0 if maker else (cfg.taker_slippage if tight else slippage(cfg, b))
     cost = b.p + fee + slip
     ok = (b.p >= cfg.price_min) & (b.p < cfg.price_max) & ~np.isnan(q)
     if cfg.flag_max_edge is not None:  # T-296: same optional edge cap as the live rule (scan.under_edge_cap)
@@ -186,6 +230,13 @@ def combo_backtest(y, q, cost, ts, ev, legs, per_day=20, seed=7):
 def run(cfg, b, half_lives=None, log=print):
     half_lives = half_lives if half_lives is not None else cfg.half_life_grid
     wf = cfg.walk_forward
+    # Model audit: a test bet is entered h hours before it resolves, up to 7 days before its fold starts. Training
+    # only on markets resolved `embargo_days` before the fold keeps every outcome the model learns from in the past
+    # of every entry it is tested on.
+    emb = float(wf.get("embargo_days", 0)) * DAY
+    trad, half = tradable(cfg, b)
+    if trad is not None:
+        log(f"tradable rows: {int(trad.sum())} of {b.n} ({trad.mean():.1%})" if b.n else "tradable rows: 0")
     end = b.ts.max() - cfg.settle_days * DAY
     starts = [end - (i + 1) * wf["test_days"] * DAY for i in reversed(range(wf["folds"]))]
     results, combos, tested = {}, {}, 0
@@ -194,14 +245,16 @@ def run(cfg, b, half_lives=None, log=print):
         allt, alltc, allq, alle = [], [], [], []
         fold_rows = []
         for s in starts:
-            train = b.ts < s
+            train = b.ts < s - emb
             test = (b.ts >= s) & (b.ts < s + wf["test_days"] * DAY)
+            if trad is not None:
+                test &= trad  # scored only where the history price was one you could buy at
             if train.sum() < 1000 or test.sum() == 0:
                 continue
             m = Model(cfg, b.vocab, hl).fit(b.take(train), asof=s)
             tb = b.take(test)
             q, lo, _ = m.predict_bets(tb)
-            fm, cost = flag_mask(cfg, tb, q, lo)
+            fm, cost = flag_mask(cfg, tb, q, lo, slip=None if trad is None else half[test])
             mm, mcost = flag_mask(cfg, tb, q, lo, maker=True)
             tm, tcost = flag_mask(cfg, tb, q, lo, tight=True)
             k = cfg.get("max_best_per_event", 2)  # Best bets per game, as the live scan picks them
@@ -255,7 +308,8 @@ def run(cfg, b, half_lives=None, log=print):
     # tested_bets: every bet scored out of sample (all folds, any price); the same for each half-life
     ran = max((len(r["folds"]) for r in results.values()), default=0)
     return dict(test_days=wf["test_days"], folds=len(starts), folds_run=ran, results=results,
-                tested_bets=tested, combos_by_half_life=combos)
+                tested_bets=tested, combos_by_half_life=combos, embargo_days=emb / DAY,
+                tradable=(None if trad is None else dict(cfg.tradable, rows=int(trad.sum()), of=int(b.n))))
 
 
 def pick_half_life(bt, min_flags=300):

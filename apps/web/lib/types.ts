@@ -183,6 +183,10 @@ export interface BacktestFile {
   even_weeks?: EvenWeeksRun;
   /** Set by the store when it serves `even_weeks`: the production-history run it replaced (no `even_weeks`). */
   concentrated?: BacktestFile;
+  /** Model audit (docs/launch/model-audit.md): training stops this many days before each fold. */
+  embargo_days?: number;
+  /** Model audit: only rows with a tight live book were scored (null/absent: every row). */
+  tradable?: { max_p90_spread?: number; min_n?: number; max_yes_sum?: number; rows: number; of: number } | null;
   [k: string]: unknown;
 }
 export interface EvenWeeksRun extends BacktestFile {
