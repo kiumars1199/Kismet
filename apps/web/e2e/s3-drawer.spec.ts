@@ -24,7 +24,7 @@ test("S3 drawer: price check, stake table, curve, custom stake", async ({ page }
   const stakes = drawer.getByRole("table");
   await expect(stakes.getByRole("columnheader", { name: "You bet" })).toBeVisible();
   await expect(stakes.locator("tbody tr")).toHaveCount(4);
-  await expect(drawer.getByRole("img", { name: /^Chart:/ })).toBeVisible();
+  await expect(drawer.getByRole("img", { name: /^Chart: at a/ })).toBeVisible();
 
   await drawer.getByLabel("Your own stake").fill("250");
   await drawer.getByRole("button", { name: "Check", exact: true }).click();
