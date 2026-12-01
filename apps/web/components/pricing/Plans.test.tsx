@@ -91,7 +91,7 @@ describe("plan cards: Combos and Kalshi follow the entitlements", () => {
       const items = [...card.querySelectorAll("li")].map((li) => li.textContent ?? "");
       const combos = items.filter((t) => /^Combos/.test(t));
       expect(combos.length, tier).toBe(can(tier, "combos") ? 1 : 0);
-      expect(items.some((t) => /^Kalshi markets/.test(t)) || items.includes("Everything in Pro"), tier).toBe(true);
+      expect(items.some((t) => /^Kalshi markets/.test(t)) || items.includes("Everything in Pro, built parlays included"), tier).toBe(true);
       for (const t of [...combos, ...items.filter((x) => /Kalshi/.test(x))]) expect(t, tier).not.toMatch(/coming soon/i);
     }
   });

@@ -35,6 +35,7 @@ import { BestBetsHeading } from "./BestBetsHeading";
 import { EmptyState, ErrorState, StaleBanner } from "./States";
 import { useDesktop } from "./useDesktop";
 import { LockedBets } from "./LockedBets";
+import { Parlays } from "./Parlays";
 import { todayHeading } from "@/lib/format";
 import { FilterBar, barValues } from "./FilterBar";
 import { queryFor, useMeta, useScreener } from "./useScreener";
@@ -250,7 +251,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
         <ul className={LIST(desktop)} aria-busy="true" aria-label="Loading best bets">
           {Array.from({ length: desktop ? 8 : 4 }, (_, i) => <li key={i} className="flex"><CardSkeleton /></li>)}
         </ul>
-      ) : data.total === 0 ? null /* the empty state sits right under the h1 (BestBetsHeading emptyBody), in the first view */ : (
+      ) : data.total === 0 ? <Parlays state={state} /> /* the empty state sits right under the h1 (BestBetsHeading emptyBody), in the first view; parlays may still pay the range */ : (
         <>
         {/* #45: the old list stays only as a dim backdrop that can't be used; a visible label says it is being replaced */}
         {busy && <p role="status" data-testid="bets-updating" className="sticky top-16 z-20 mx-auto -mb-2 rounded-full border border-border bg-surface px-4 py-1.5 text-sm font-medium text-text shadow">Updating bets…</p>}
@@ -261,6 +262,9 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
           {error && <ErrorState onRetry={sc.retry} what="best bets" error={error} />}
           {!emptySample && <h2 id="top-h" className="text-xl font-semibold">{todayHeading(Math.min(TOP, slots.length))}</h2>}
           {!emptySample && <Cards slots={slots.slice(0, TOP)} desktop={desktop} label="top-h" />}
+          {/* owner, Dec 1 2026: with a payout range chosen, built parlays that pay it, right after the top single bets
+              (below them, so the cards never move when the parlays land) */}
+          <Parlays state={state} />
           {slots.length > TOP && (
             <>
               <h2 id="more-h" className="mt-2 text-xl font-semibold">More bets</h2>

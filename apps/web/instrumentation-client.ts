@@ -25,6 +25,7 @@ if (process.env.NEXT_PUBLIC_BOTID === "1") {
       { path: "/api/events/*", method: "GET" },
       { path: "/api/suggest", method: "GET" },
       { path: "/api/combos", method: "GET" },
+      { path: "/api/parlays", method: "GET" },
       { path: "/api/book", method: "GET" },
       { path: "/api/check", method: "POST" },
       { path: "/api/check/search", method: "GET" },
