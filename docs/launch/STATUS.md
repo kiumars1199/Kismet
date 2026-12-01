@@ -264,6 +264,7 @@ Problems:
   Also fixed test/history-live.test.ts, which had failed on every branch since Nov 29 (its series was tied to Date.now()). Vercel runtime logs not checked from here.
 - #156 T-bot1 merged Dec 1 as 7740b820 (CI 11/11 green, Vercel deploy succeeded): /api/check, /check/search, /check/leg and /check/combo were missing from the browser BotID protect list, so on production every checker search answered 403 ("Search is unavailable right now") since the checker shipped. New unit test: every guarded route must be on the list.
   Verified live after deploy: "barcelona" in /check/combo lists Barcelona markets (a plain headless browser is still refused, correctly, as a bot). Vercel runtime logs not checked from here.
+- #157 T-nav1 merged Dec 1 as 252e8336 (CI 10/10 green): "Check a bet" sits after All markets, glowing, in the header and the phone tab bar. Verified live (glow class in kismetodds.com HTML); Vercel runtime logs not checked from here (no access).
 
 ## Fixed log
 - F7: passed review (pre-merge PASS + post-merge PASS on cd9f672; evidence review/f07/).
