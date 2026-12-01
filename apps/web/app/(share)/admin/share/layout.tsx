@@ -7,7 +7,7 @@ import localFont from "next/font/local";
 import { requireAdmin } from "@/lib/admin/server";
 
 // self-hosted (next/font/google failed to fetch in CI)
-const interTight = localFont({ src: "../../../fonts/InterTight-latin.woff2", weight: "600 800", variable: "--font-inter-tight", display: "swap" });
+const interTight = localFont({ src: "../../../_fonts/InterTight-latin.woff2", weight: "600 800", variable: "--font-inter-tight", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Admin · Share",
