@@ -31,23 +31,38 @@ def game(start, **ev):
 # ---- detection ----
 
 def test_a_started_game_is_in_progress():
-    ip, ev = guardrail.is_in_progress(*game(NOW - 600), now=NOW)
+    ip, ev = guardrail.is_in_progress(*game(NOW - 600)[::-1], now=NOW)
     assert ip and ev["why"] == "started" and ev["start"] == NOW - 600
 
 
+def test_market_alone_with_its_embedded_event():
+    """Gamma /markets rows embed their event (`events[0]`): the backtest and topic lanes pass just the market."""
+    e, m = game(NOW - 600, live=True, period="2H")
+    assert guardrail.is_in_progress(dict(m, events=[e]), now=NOW)[0]
+    assert guardrail.is_in_progress(dict(m, events=[e]))[0]  # now defaults to the clock
+    assert guardrail.is_in_progress(dict(game(NOW + 3600)[1], events=[game(NOW + 3600)[0]]), now=NOW) == (False, None)
+
+
 def test_a_game_not_started_is_not():
-    assert guardrail.is_in_progress(*game(NOW + 3600), now=NOW) == (False, None)
+    assert guardrail.is_in_progress(*game(NOW + 3600)[::-1], now=NOW) == (False, None)
 
 
 def test_live_wins_over_a_future_start():
     """Gamma keeps `live` on a game suspended mid-play and moved to a later date (period SUS, start in the future):
     the price knows the score, the model doesn't."""
-    ip, ev = guardrail.is_in_progress(*game(NOW + 8 * 86400, live=True, period="SUS", score="1-2"), now=NOW)
+    ip, ev = guardrail.is_in_progress(*game(NOW + 8 * 86400, live=True, period="SUS", score="1-2")[::-1], now=NOW)
     assert ip and ev["why"] == "live" and ev["status"] == {"live": True, "period": "SUS", "score": "1-2"}
 
 
+def test_suspended_mid_play_with_live_off():
+    """Rayo Vallecano vs Athletic: suspended Oct 10, replay Dec 9; Gamma shows live false, period SUS."""
+    ip, ev = guardrail.is_in_progress(*game(NOW + 8 * 86400, live=False, ended=False, period="SUS", score="0-0")[::-1], now=NOW)
+    assert ip and ev["why"] == "suspended"
+    assert guardrail.is_in_progress(*game(NOW + 86400, live=False, period="POST")[::-1], now=NOW) == (False, None)  # never started
+
+
 def test_ended_but_not_settled():
-    ip, ev = guardrail.is_in_progress(*game(NOW + 60, ended=True, live=False, period="FT"), now=NOW)
+    ip, ev = guardrail.is_in_progress(*game(NOW + 60, ended=True, live=False, period="FT")[::-1], now=NOW)
     assert ip and ev["why"] == "ended"
 
 
@@ -55,16 +70,16 @@ def test_a_non_game_event_start_time_says_nothing():
     """Weather days and elections have an event startTime in the past for their whole life."""
     e = dict(id="w", startTime=ISO(NOW - 3 * 86400), tags=[{"slug": "weather"}])
     m = dict(id="w1", endDate=ISO(NOW + 86400))
-    assert guardrail.is_in_progress(e, m, NOW) == (False, None)
+    assert guardrail.is_in_progress(m, e, NOW) == (False, None)
     # a sports future (no game fields) started long ago: not a game in progress either
     e2 = dict(id="f", startTime=ISO(NOW - 265 * 3600), tags=SPORTS)
-    assert guardrail.is_in_progress(e2, dict(id="f1"), NOW) == (False, None)
+    assert guardrail.is_in_progress(dict(id="f1"), e2, NOW) == (False, None)
 
 
 def test_a_sports_mention_market_during_the_game():
     """'Will the announcers say X during the game?' has no gameStartTime; the event's start is kickoff."""
     e = dict(id="n", startTime=ISO(NOW - 2 * 3600), tags=[{"slug": "nfl"}])
-    ip, ev = guardrail.is_in_progress(e, dict(id="n1"), NOW)
+    ip, ev = guardrail.is_in_progress(dict(id="n1"), e, NOW)
     assert ip and ev["why"] == "event started"
 
 
@@ -100,10 +115,12 @@ def test_hide_logs_would_be_picks_once(tmp_path):
 
 def test_shadow_entries_share_the_log(tmp_path):
     cfg = Config(output_dir=str(tmp_path))
-    ev = guardrail.is_in_progress(*game(NOW - 60), now=NOW)[1]
+    ev = guardrail.is_in_progress(*game(NOW - 60)[::-1], now=NOW)[1]
     assert guardrail.append(cfg, [guardrail.entry(row(), guardrail.IN_PROGRESS, ev, NOW, source="shadow")]) == 1
     assert guardrail.append(cfg, [guardrail.entry(row(), guardrail.IN_PROGRESS, ev, NOW, tier="best")]) == 1
     assert guardrail.append(cfg, [guardrail.entry(row(), guardrail.IN_PROGRESS, ev, NOW, source="shadow")]) == 0
+    s = json.load(open(guardrail.summary_path(cfg)))["by_reason"]["in_progress"]
+    assert s["by_tier"] == {"-": 1, "best": 1} and s["by_source"]["shadow"]["entries"] == 1
 
 
 def test_news_hook_is_off_by_default(tmp_path):
@@ -117,7 +134,7 @@ def test_news_hook_is_off_by_default(tmp_path):
 
 def test_grade_settles_the_log_like_the_ledger(tmp_path):
     cfg = Config(output_dir=str(tmp_path))
-    ev = guardrail.is_in_progress(*game(NOW - 60), now=NOW)[1]
+    ev = guardrail.is_in_progress(*game(NOW - 60)[::-1], now=NOW)[1]
     guardrail.append(cfg, [guardrail.entry(row(), "in_progress", ev, NOW, tier="best", gate_open=True),
                            guardrail.entry(row("m9", ask=0.7), "in_progress", ev, NOW, tier="edge", gate_open=True)])
     mk = {"m1": dict(closed=True, outcomePrices='["0", "1"]', closedTime="2027-01-15 00:00:00+00"),

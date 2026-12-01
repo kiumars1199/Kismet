@@ -273,6 +273,7 @@ def run(cfg, log=print):
     # (no Best, no edge tier; combos, top.json and the ledger read these tiers, US-native rows go through is_flag)
     gate_open = not has_bt or any(r.get("validated") for r in rows)
     rows = guard.hide(rows, lambda r: "best" if is_flag(r) else "edge" if is_edge(cfg, r) else None, gate_open)
+    gate_open = not has_bt or any(r.get("validated") for r in rows)  # a hidden row validates nothing
     flags = [r for r in rows if is_flag(r)]
     edge = [r for r in rows if gate_open and not is_flag(r) and is_edge(cfg, r)]
     # check every flag against the live order book (ask vs mid, depth, capacity)

@@ -27,6 +27,7 @@ cancelled per Gamma's event period) exists, and the ledger gives no evidence for
 """
 import math
 import os
+import time
 
 import numpy as np
 
@@ -36,6 +37,9 @@ from .jsonio import dump_atomic
 
 IN_PROGRESS = "in_progress"
 STATUS_KEYS = ("live", "ended", "period", "score", "elapsed")
+# Gamma event `period` of a game stopped mid-play. Its gameStartTime moves to the replay date, so the clock reads
+# pre-game while the book prices the score so far (Rayo Vallecano vs Athletic, Oct 10 -> Dec 9: live false, SUS).
+HALTED = {"SUS", "ABD", "INT"}
 
 
 def log_path(cfg):
@@ -65,17 +69,22 @@ def game_start(e, m):
     return parse_ts(e.get("startTime")) if is_game(e, m) else None
 
 
-def is_in_progress(e, m, now):
+def is_in_progress(market, event=None, now=None):
     """(True, evidence) when the game this market is on has started and not settled, else (False, None).
 
-    e, m = the Gamma event and market dicts (as /events returns them). For the shadow ledger and any other caller:
-    it checks the clock itself, so it does not rely on the scan's horizon filter."""
-    e, m = e or {}, m or {}
+    market = a Gamma market dict; event = its Gamma event, or None to use the one Gamma /markets embeds
+    (market["events"][0]). now = unix seconds (default: the clock). For the shadow ledger, the backtest and the topic
+    lanes: it checks the clock itself, so it does not rely on the scan's horizon filter."""
+    m = market or {}
+    e = event if event is not None else ((m.get("events") or [None])[0] or {})
+    now = time.time() if now is None else now
     start = game_start(e, m)
     if e.get("live"):
         why = "live"
     elif e.get("ended"):
         why = "ended"
+    elif str(e.get("period") or "").upper() in HALTED:
+        why = "suspended"
     elif start is not None and start <= now:
         why = "started"
     elif start is None and _sports_event(e) and 0 <= now - (parse_ts(e.get("startTime")) or now + 1) < SPORTS_EVENT_WINDOW_S:
@@ -125,7 +134,7 @@ class Guard:
         self.hidden = {}  # row id -> (reason, evidence)
 
     def note(self, row, e, m):
-        ip, ev = is_in_progress(e, m, self.now)
+        ip, ev = is_in_progress(m, e, self.now)
         hit = (IN_PROGRESS, ev) if ip else news_check(self.cfg, row, e, m, self.now)
         if hit:
             self.hidden[row["id"]] = hit
@@ -208,7 +217,8 @@ def summarize(entries, now=None):
     for reason in sorted({e["reason"] for e in entries}):
         es = [e for e in entries if e["reason"] == reason]
         r = _record(es)
-        r["by_tier"] = {t: len([e for e in es if e.get("tier") == t]) for t in sorted({e.get("tier") or "-" for e in es})}
+        r["by_tier"] = {t: len([e for e in es if (e.get("tier") or "-") == t])
+                        for t in sorted({e.get("tier") or "-" for e in es})}
         r["gate_open"] = _record([e for e in es if e.get("gate_open")])
         r["gate_closed"] = _record([e for e in es if e.get("gate_open") is False])
         r["by_source"] = {s: _record([e for e in es if e.get("source", "scan") == s])
