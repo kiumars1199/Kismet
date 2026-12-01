@@ -5,6 +5,7 @@ from collections import Counter
 
 from engine.honest_backtest import core, footballdata, teams
 from pipeline.buyprices import kalshi
+from pipeline.buyprices.cache import RateLimited
 
 # football-data division -> Kalshi series. Divisions with no Kalshi series just yield no markets.
 LEAGUES = {
@@ -24,7 +25,7 @@ def group_events(markets):
     return ev
 
 
-def run_league(client, div, series, cache_dir, max_games=None, closing=False, log=print, cov=None):
+def run_league(client, div, series, cache_dir, max_games=None, closing=False, log=print, cov=None, stride=1):
     cov = cov if cov is not None else Counter()
     fixtures = [f for s in SEASONS for f in footballdata.load(s, div, cache_dir) if f.collect]
     fee_type, fee_mult = kalshi.series_fee(client, series)
@@ -34,8 +35,9 @@ def run_league(client, div, series, cache_dir, max_games=None, closing=False, lo
     by_event = {}
     for m, hist in markets:
         by_event.setdefault(m["event_ticker"], []).append((m, hist))
-    picks, games = [], 0
-    for et, group in sorted(by_event.items()):
+    picks, games, k_seen = [], 0, 0
+    ordered = sorted(by_event.items(), key=lambda kv: (teams.ticker_date(kv[0]) or 0, kv[0]))
+    for et, group in ordered:
         if max_games is not None and games >= max_games:
             break
         cov["kalshi_events_listed"] += 1
@@ -59,49 +61,62 @@ def run_league(client, div, series, cache_dir, max_games=None, closing=False, lo
             cov["events_result_disagrees_with_csv"] += 1
             continue
         cov["events_matched"] += 1
+        k_seen += 1
+        if (k_seen - 1) % stride:      # budget: every Nth matched game in date order (chosen without looking at prices or outcomes)
+            continue
         games += 1
+        n_before = len(picks)
         fair = core.fair_points(fx.collect)
         fair_close = core.fair_points(fx.close) if fx.close and closing else None
-        for m, hist in group:
-            out = outs[m["ticker"]]
-            cov["markets_matched"] += 1
-            cs = kalshi.candlesticks(client, series, m["ticker"], fx.collect.ts - WINDOW_PAD_S, fx.start_ts, 60, hist)
-            any_buy = False
-            for side in ("yes", "no"):
-                buys = [b for b in kalshi.buy_prices(m["ticker"], side, cs, fee_type, fee_mult) if b.ts >= fx.collect.ts]
-                highs = kalshi.buy_prices(m["ticker"], side, cs, fee_type, fee_mult, high=True)
-                any_buy |= any(b.ts <= fx.start_ts for b in buys)
-                prob = fair[out].prob if side == "yes" else 1 - fair[out].prob
-                won = int(truth[out] == (side == "yes"))
-                p = core.find_pick(prob, fair[out], buys, highs, fx.start_ts, "collect", sport="soccer", league=div,
-                                   event_key=fx.key, market_id=m["ticker"], side=side, won=won)
-                if p:
-                    picks.append(p)
-            cov["markets_with_buyable_price"] += int(any_buy)
-            if fair_close:
-                cc = kalshi.candlesticks(client, series, m["ticker"], fx.start_ts - core.CLOSING_WINDOW_S - 60, fx.start_ts, 1, hist)
+        try:
+            for m, hist in group:
+                out = outs[m["ticker"]]
+                cov["markets_matched"] += 1
+                cs = kalshi.candlesticks(client, series, m["ticker"], fx.collect.ts - WINDOW_PAD_S, fx.start_ts, 60, hist)
+                any_buy = False
                 for side in ("yes", "no"):
-                    buys = kalshi.buy_prices(m["ticker"], side, cc, fee_type, fee_mult)
-                    highs = kalshi.buy_prices(m["ticker"], side, cc, fee_type, fee_mult, high=True)
-                    prob = fair_close[out].prob if side == "yes" else 1 - fair_close[out].prob
+                    buys = [b for b in kalshi.buy_prices(m["ticker"], side, cs, fee_type, fee_mult) if b.ts >= fx.collect.ts]
+                    highs = kalshi.buy_prices(m["ticker"], side, cs, fee_type, fee_mult, high=True)
+                    any_buy |= any(b.ts <= fx.start_ts for b in buys)
+                    prob = fair[out].prob if side == "yes" else 1 - fair[out].prob
                     won = int(truth[out] == (side == "yes"))
-                    p = core.find_pick(prob, fair_close[out], buys, highs, fx.start_ts, "closing", sport="soccer", league=div,
+                    p = core.find_pick(prob, fair[out], buys, highs, fx.start_ts, "collect", sport="soccer", league=div,
                                        event_key=fx.key, market_id=m["ticker"], side=side, won=won)
                     if p:
                         picks.append(p)
+                cov["markets_with_buyable_price"] += int(any_buy)
+                if fair_close:
+                    cc = kalshi.candlesticks(client, series, m["ticker"], fx.start_ts - core.CLOSING_WINDOW_S - 60, fx.start_ts, 1, hist)
+                    for side in ("yes", "no"):
+                        buys = kalshi.buy_prices(m["ticker"], side, cc, fee_type, fee_mult)
+                        highs = kalshi.buy_prices(m["ticker"], side, cc, fee_type, fee_mult, high=True)
+                        prob = fair_close[out].prob if side == "yes" else 1 - fair_close[out].prob
+                        won = int(truth[out] == (side == "yes"))
+                        p = core.find_pick(prob, fair_close[out], buys, highs, fx.start_ts, "closing", sport="soccer", league=div,
+                                           event_key=fx.key, market_id=m["ticker"], side=side, won=won)
+                        if p:
+                            picks.append(p)
+        except RateLimited as e:
+            del picks[n_before:]
+            cov["events_dropped_rate_limited"] += 1
+            log(f"{div}: event {et} dropped (rate limited); rerun resumes from cache")
         if games % 10 == 0:
             log(f"{div}: {games} games, {len(picks)} picks so far")
     return picks
 
 
-def run(client, cache_dir, divs=None, max_games=None, closing=False, log=print):
+def run(client, cache_dir, divs=None, max_games=None, closing=False, log=print, stride=1):
     divs = divs or list(LEAGUES)
     picks, cov = [], Counter()
     per = {}
     for div in divs:
         c = Counter()
         try:
-            ps = run_league(client, div, LEAGUES[div], cache_dir, max_games, closing, log, c)
+            for _ in range(4):            # rate-limited events are dropped, then retried from the disk cache
+                c = Counter()
+                ps = run_league(client, div, LEAGUES[div], cache_dir, max_games, closing, log, c, stride)
+                if not c["events_dropped_rate_limited"]:
+                    break
         except Exception as e:                    # one league failing (rate limit, no series) must not lose the rest
             log(f"{div}: FAILED {e}")
             c["failed"] = 1
@@ -140,13 +155,15 @@ def to_markdown(out, cov):
     return "\n".join(L) + "\n"
 
 
-def write(rep, cov, per, picks, out_dir, data_dir):
+def write(rep, cov, per, picks, out_dir, data_dir, tag=""):
+    """tag: a suffix so two runs (kalshi, polymarket) can write side by side; cli.rebuild merges them."""
     os.makedirs(out_dir, exist_ok=True)
-    with open(os.path.join(out_dir, "honest_backtest.json"), "w") as f:
+    with open(os.path.join(out_dir, f"honest_backtest{tag}.json"), "w") as f:
         json.dump(dict(report=rep, coverage=cov, coverage_by_league=per), f, indent=1)
-    with open(os.path.join(out_dir, "honest_backtest.md"), "w") as f:
+    with open(os.path.join(out_dir, f"honest_backtest{tag}.md"), "w") as f:
         f.write(to_markdown(rep, cov))
-    os.makedirs(data_dir, exist_ok=True)
-    with open(os.path.join(data_dir, "picks.jsonl"), "w") as f:
-        for p in picks:
-            f.write(json.dumps(p.__dict__) + "\n")
+    if picks:
+        os.makedirs(data_dir, exist_ok=True)
+        with open(os.path.join(data_dir, f"picks{tag}.jsonl"), "w") as f:
+            for p in picks:
+                f.write(json.dumps(p.__dict__) + "\n")

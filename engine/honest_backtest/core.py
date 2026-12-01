@@ -119,7 +119,7 @@ def stats(picks, high=False):
     pnl = np.array([(p.pnl_high if high and p.pnl_high is not None else p.pnl) for p in picks])
     evs = {}
     ev = np.array([evs.setdefault(p.event_key, len(evs)) for p in picks])
-    return dict(picks=n, events=len(evs), pts=round(float(pnl.mean() * 100), 2), t=round(clustered_t(pnl, ev), 2),
+    return dict(picks=n, events=len(evs), pts=round(float(pnl.mean() * 100), 2), t=(round(clustered_t(pnl, ev), 2) if len(evs) >= 2 else None),
                 win_rate=round(float(np.mean([p.won for p in picks])), 4), avg_price=round(float(np.mean([p.price for p in picks])), 4),
                 avg_claimed_edge=round(float(np.mean([p.edge for p in picks]) * 100), 2))
 
