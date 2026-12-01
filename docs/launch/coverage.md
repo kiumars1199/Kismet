@@ -50,8 +50,8 @@ and scored (38,560 → 13,530; see "What isn't published").
 ## By topic
 
 Topic is the engine's niche (pipeline/common.py `NICHE_TAGS`). "Seen" is the spreads.json proxy per niche, all
-market types, and counts some markets under more than one category; `elections` appears in both politics and
-geopolitics. "edge > 0" is what All markets painted as "Better price than usual" before T-cov2.
+market types. spreads.json keys "seen" by niche only, so the 3,118 `elections` markets are counted once, on the
+politics / elections row; the geopolitics / elections row points there instead of counting them again. "edge > 0" is what All markets painted as "Better price than usual" before T-cov2.
 
 | topic | seen | scored | edge > 0 | tier edge | tier best | **listed** | price | no edge | spread | fee | history | unproven | capped | check | <40% |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -71,7 +71,7 @@ geopolitics. "edge > 0" is what All markets painted as "Better price than usual"
 | sports / cricket | 56 | 22 | 1 | 0 | 0 | **0** | 4 | 11 | 7 | 0 | 0 | 0 | 0 | 0 | 0 |
 | sports / mlb | 54 | 0 | | | | **0** | | | | | | | | | |
 | weather | 1,276 | 1,041 | 575 | 130 | 189 | **189** | 465 | 16 | 223 | 18 | 6 | 0 | 124 | 0 | 0 |
-| politics / elections | 3,118 | 23 | 19 | 1 | 5 | **4** | 14 | 0 | 3 | 0 | 1 | 0 | 0 | 1 | 0 |
+| politics / elections | 3,118 (all elections) | 23 | 19 | 1 | 5 | **4** | 14 | 0 | 3 | 0 | 1 | 0 | 0 | 1 | 0 |
 | politics / politics | 324 | 6 | 4 | 2 | 0 | **0** | 2 | 0 | 1 | 1 | 2 | 0 | 0 | 0 | 0 |
 | crypto / bitcoin | 327 | 203 | 121 | 54 | 0 | **0** | 104 | 21 | 17 | 7 | 23 | 31 | 0 | 0 | 0 |
 | crypto / ethereum | 242 | 176 | 99 | 34 | 0 | **0** | 106 | 11 | 18 | 7 | 16 | 18 | 0 | 0 | 0 |
@@ -83,11 +83,13 @@ geopolitics. "edge > 0" is what All markets painted as "Better price than usual"
 | finance / fed | 84 | 10 | 10 | 1 | 0 | **0** | 9 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
 | culture | 2,937 | 586 | 249 | 113 | 0 | **0** | 242 | 107 | 116 | 8 | 105 | 8 | 0 | 0 | 0 |
 | tech | 2,763 | 146 | 51 | 26 | 0 | **0** | 57 | 11 | 51 | 1 | 26 | 0 | 0 | 0 | 0 |
-| geopolitics | 1,164 (+ elections) | 16 | 14 | 6 | 0 | **0** | 8 | 2 | 1 | 0 | 3 | 2 | 0 | 0 | 0 |
+| geopolitics / geopolitics | 1,164 | 8 | 7 | 3 | 0 | **0** | 3 | 2 | 1 | 0 | 2 | 0 | 0 | 0 | 0 |
+| geopolitics / elections | (in politics / elections) | 8 | 7 | 3 | 0 | **0** | 5 | 0 | 0 | 0 | 1 | 2 | 0 | 0 | 0 |
 
 ## Why non-soccer sports are near zero
 
-NFL, NBA, NHL, CFB, tennis and UFC have 5,135 scored markets and 60 Best bets between them. Soccer has 1,666 scored
+NFL, NBA, NCAAB, NHL, CFB, tennis and UFC have 7,424 scored markets and 83 Best bets between them (NCAAB: 2,289
+and 23). Soccer has 1,666 scored
 and 172 Best bets. Three gates do it, and the table shows which one bites for each sport:
 
 1. **Spread** (NBA 993, NCAAB 1,377, NFL 671, CFB 281, UFC 154). The scan scores the mid but prices the edge at the

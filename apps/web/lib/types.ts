@@ -206,7 +206,7 @@ export interface Derived {
   is_live: boolean;                         // hours_to_close <= 0
   recurring: boolean;
 }
-export type StoreMarket = Market & { derived: Derived; execution?: Execution; tier?: FlagTier };   // tier: flags only
+export type StoreMarket = Market & { derived: Derived; execution?: Execution; tier?: FlagTier; has_edge?: boolean };   // tier: flags only; has_edge: lib/data/edge.ts (T-cov2)
 
 // output/top.json, top-<category>.json, counts.json (T-295, docs/03 § Precomputed files): written after each scan
 // (engine/precompute.py), rotated to *-prev.json / *-prev2.json like flags.json. Exact numbers: the server gates them.
