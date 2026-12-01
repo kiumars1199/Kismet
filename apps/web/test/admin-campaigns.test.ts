@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // next/font only works inside the Next compiler; the share layout's Inter Tight is just a class name here.
-vi.mock("next/font/google", () => ({ Inter_Tight: () => ({ variable: "font-inter-tight", className: "inter-tight" }) }));
+vi.mock("next/font/local", () => ({ default: () => ({ variable: "font-inter-tight", className: "inter-tight" }) }));
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
 const owner = { id: "00000000-0000-4000-8000-000000000001", email: "owner@example.com", verified: true };
