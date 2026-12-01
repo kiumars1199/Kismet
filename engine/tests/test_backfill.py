@@ -84,3 +84,14 @@ def test_update_never_requests_offset_past_gamma_limit(tmp_path, monkeypatch):
     c = cfg(tmp_path, data_dir=str(tmp_path), update_lookback_days=3)
     want = sum(e >= now - 33 * DAY for e in ends)  # 30-day default + 3-day lookback
     assert want > 2100 and update.run(c, log=lambda *a: None) == want
+
+
+def test_extend_without_new_markets_keeps_the_sample(tmp_path, monkeypatch):
+    """Dec 1: the scheduler deletes data/even/markets.jsonl after each even-weeks run and fetch_closed writes none when
+    every window is checkpointed, so the weekly rerun must treat a missing file as nothing new (it crashed from Nov 28,
+    leaving the site on a stale even-weeks backtest)."""
+    sample = tmp_path / "sample.jsonl"
+    sample.write_text(json.dumps(dict(id="1", niche="nba", ref_ts=0)) + "\n")
+    monkeypatch.setattr(fetch_prices, "SAMPLE", str(sample))
+    monkeypatch.setattr(fetch_prices, "MARKETS", str(tmp_path / "markets.jsonl"))
+    assert [r["id"] for r in fetch_prices.extend_sample(300)] == ["1"]

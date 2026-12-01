@@ -57,6 +57,11 @@ def extend_sample(per_niche_month, seed=7):
         count[k] = count.get(k, 0) + 1
     rnd = random.Random(seed)
     res, seen_n = {}, {}  # reservoir sample per (niche, month): memory stays bounded
+    if not os.path.exists(MARKETS):
+        # Dec 1: the scheduler deletes markets.jsonl after a run, and fetch_closed writes none when every window is
+        # already checkpointed; that is "nothing new", not an error (the even-weeks job failed on it from Nov 28)
+        print("no markets.jsonl: sample unchanged", flush=True)
+        return jl_read(SAMPLE)
     with open(MARKETS) as f:
         for line in f:
             try:
