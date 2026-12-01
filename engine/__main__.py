@@ -114,7 +114,11 @@ def scan_keeping_prev(cfg, run=None):
 def main():
     ap = argparse.ArgumentParser(prog="python -m engine")
     ap.add_argument("--config", default="config/demo.json")
-    ap.add_argument("cmd", choices=["update", "fit", "backtest", "backtest-even", "attach-even", "scan", "all", "grade", "kalshi", "history", "pmindex"])
+    ap.add_argument("cmd", choices=["update", "fit", "backtest", "backtest-even", "attach-even", "scan", "all", "grade", "kalshi", "history", "pmindex", "honest-backtest"])
+    ap.add_argument("--max-games", type=int, default=None)
+    ap.add_argument("--divs", default=None, help="honest-backtest: football-data divisions, e.g. E0,SP1")
+    ap.add_argument("--venues", default="kalshi,polymarket")
+    ap.add_argument("--closing", action="store_true", help="honest-backtest: also the closing-line diagnostic")
     a = ap.parse_args()
     cfg = config.load(a.config)
     if a.cmd in ("update", "all"):
@@ -143,6 +147,9 @@ def main():
     if a.cmd in ("pmindex", "all"):   # F3 fix: every open Polymarket market, for search (own step after the scan upload)
         from . import pm_index
         pm_index.run(cfg)
+    if a.cmd == "honest-backtest":
+        from .honest_backtest import cli
+        cli.main(cfg, a.max_games, a.divs.split(",") if a.divs else None, a.closing, tuple(a.venues.split(",")))
     if a.cmd == "grade":
         from . import ledger
         ledger.grade(cfg)
