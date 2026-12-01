@@ -146,6 +146,8 @@ def main():
     if a.cmd == "grade":
         from . import ledger
         ledger.grade(cfg)
+        from . import shadow  # T-mdl2b: shadow picks and estimates, graded the same way (shadow_summary.json)
+        shadow.grade(cfg)
 
 
 if __name__ == "__main__":

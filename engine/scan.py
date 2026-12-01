@@ -201,7 +201,8 @@ def run(cfg, log=print):
                                        t=sc.get("t_stat", 0))
     except (FileNotFoundError, KeyError, ValueError):
         pass
-    for e, m, cat, niche, tags in fetch_open(cfg, log):
+    opened = fetch_open(cfg, log)
+    for e, m, cat, niche, tags in opened:
         outs = json.loads(m.get("outcomes") or "[]")
         bid, ask = m.get("bestBid"), m.get("bestAsk")
         refs = [parse_ts(m.get(k)) for k in ("endDate", "gameStartTime")]
@@ -322,6 +323,8 @@ def run(cfg, log=print):
     dump_atomic(cfg.path("output", "flags.json"), dict(meta=meta, flags=flags), indent=1)
     # track record = Best bets only; plus one random same-payout bet per new pick (control.jsonl)
     log(f"ledger: {ledger.append(cfg, best_flags, now, rows=rows)} new rows")
+    from . import shadow  # T-mdl2b: hidden estimators, logged and graded, never shown (writes shadow files only)
+    shadow.run(cfg, opened, rows, now, log)
     # slug -> event index, so the extension can look up a Polymarket page by its URL slug
     # (polymarket.com pages only: US-native rows have no international page)
     events = {}

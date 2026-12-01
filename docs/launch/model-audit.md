@@ -229,3 +229,20 @@ The scripts are in `scripts/model-audit/` (python3 + numpy). `REPO` is the repo 
 8. `shrink.py REPO W v1` fits k and prints the gate. `prod_model.py REPO W` scores production's `model.json` on tradable rows (§3.3). `engine_path.py REPO W` runs the committed `backtest.run`.
 
 The live ledger keeps growing, so the §1 numbers move a little on a rerun. On Dec 1 afternoon it was 5,320 rows, all −3.0 (t −5.38), weather −4.8 (t −6.02).
+
+## 9. Shadow evidence and how an estimator graduates (T-mdl2)
+
+What is logged: every scan appends the books it saw to `data/books/` (T-mdl2a: best bid/ask, mid, and depth near the
+top on a budgeted sample; never uploaded), and hidden estimators write their picks to `output/shadow_ledger.jsonl`
+(the first time each estimator picks a market side, at the ask, after fee) and every estimate, once per market and
+horizon, to `data/shadow/estimates.jsonl`. The hourly `grade` job settles both exactly like the live ledger and writes
+`output/shadow_summary.json`: per estimator, picks by predicted-edge band (2–5/5–10/10–15/15+) with t clustered by
+event (crypto: by expiry date, since a strike ladder and BTC/ETH/SOL share one price path), by category, Brier and log
+loss against the market mid with a cluster-bootstrap interval, and the checks below. The estimators are `crypto`
+(lognormal from Coinbase spot and 7-day realized vol, Kraken fallback), `model` (the production model's raw picks)
+and `model_shrunk` (the same rows at q' = mid + k(q − mid), k pinned at the §5 fit), and weather in T-mdl2c.
+None of it reaches flags.json, tiers, the ledger or the app. **An estimator graduates, per category, only when all of
+these hold on its own shadow record:** ≥ 200 graded picks over ≥ 3 weeks; event-clustered t ≥ 2 at the ask; realized
+> 0 in every band it would show; and the same holds on a time holdout (the latest weeks, not used to choose anything,
+including its parameters). The summary computes the first three; the holdout is checked by review. Then it may be
+gated in for that category through a reviewed config change, and the live ledger keeps grading it.

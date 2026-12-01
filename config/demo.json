@@ -26,6 +26,7 @@
 
   "scan_events_per_tag": 500,
   "update_lookback_days": 3,
+  "shadow": { "min_edge": 0.02, "shrink_k": { "2-5": 0.44, "5-10": 0.14, "10-15": 0.0, "15+": 0.0 } },
 
   "walk_forward": { "test_days": 7, "folds": 52, "embargo_days": 7 },
   "tradable": {
