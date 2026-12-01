@@ -7,7 +7,7 @@ from engine.fair.devig import fair_points
 from pipeline.odds import common, oddspapi
 
 FIX = json.loads((pathlib.Path(__file__).parent / "fixtures" / "oddspapi_boards.json").read_text())
-KEY = "k-123-secret-456"
+KEY = "test-key"  # fake, for scrub tests
 
 
 @pytest.fixture(autouse=True)
