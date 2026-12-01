@@ -30,14 +30,18 @@ const countWords = (n: number) => (n >= 1000 ? `over ${Math.floor(n / 1000)} tho
 
 /** The tested record for this bet's payout band, with its sample size (QA-B #14/#51). Under TESTED_MIN bets it says
  *  so instead of showing a return: one tiny band (5 bets, +372%) next to another (−42%) reads as a contradiction. */
-export const TESTED_MIN = 30;   // the same bar as Results' "Too few bets to tell" (lib/trackRecord paysRead)
+export const TESTED_MIN = 30;
+/** T-hon1: said wherever a positive test return used to be. */
+export const TEST_CAVEAT = "not shown: our backtest used prices you couldn't actually get. The live record below is the real one.";   // the same bar as Results' "Too few bets to tell" (lib/trackRecord paysRead)
 export function bandTested(r: { flags?: number; win_rate?: number; roi_pct?: number } | null | undefined): { text: string; lost: boolean } {
   const n = r?.flags ?? 0;
   if (!r || !n || typeof r.roi_pct !== "number") return { text: "no tested bets at this payout yet", lost: false };
   const bets = `${countWords(n)} tested bet${n === 1 ? "" : "s"}`;
   if (n < TESTED_MIN) return { text: `too few tested bets to show a return (${bets})`, lost: false };
+  // T-hon1: a test gain is not shown. The test bought at mid prices nobody could get; the live record is the real one.
+  if (r.roi_pct >= 0) return { text: TEST_CAVEAT, lost: false };
   const won = typeof r.win_rate === "number" ? `, won ${pct(r.win_rate)}` : "";
-  return { text: `${ret(r.roi_pct)} ${n >= 1000 ? "" : "over "}${bets}${won}${r.roi_pct < 0 ? " (lost money)" : ""}`, lost: r.roi_pct < 0 };
+  return { text: `${ret(r.roi_pct)} ${n >= 1000 ? "" : "over "}${bets}${won} (lost money)`, lost: true };
 }
 
 /** The live record beside it: every best bet, all payouts (the ledger isn't split by payout band), with its count. */

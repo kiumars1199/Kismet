@@ -43,6 +43,7 @@ jobs:
           browsers: "true"
           extension: "true"   # e2e/trading-paper builds the extension
       - run: pnpm e2e:demo
+      - run: pnpm e2e:zero   # T-hon1: no Best bets at all (its own data and build)
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

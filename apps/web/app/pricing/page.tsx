@@ -11,6 +11,7 @@ import { behindWords, usd } from "@/lib/format";
 import { SITE } from "@/lib/site";
 import { FREE_BEST_BETS_A_DAY, quota } from "@/lib/entitlements";
 import { CONNECTOR_NAME, connectorAllowance } from "@/lib/connector-plan";
+import { NO_PICKS_TITLE, noPicks } from "@/lib/zeroPicks";
 
 export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
 export const revalidate = 300;
@@ -55,6 +56,9 @@ export default async function Page() {
   const res = await getResults().catch(() => null);
   const proof = res ? siteProof({ backtest: res.backtest, ledger: res.ledgerSummary, since: res.ledgerSince }) : null;
   const faq = withLiveHitRate(PRICING_FAQ, hitRateLive(res?.ledgerSummary));
+  // nothing settled yet: the live line itself ("starts with the first logged best bet"), never the backtest
+  const summary = proofSummary({ ledger: res?.ledgerSummary }) ?? proof?.live ?? null;
+  const none = noPicks(res?.meta);
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-8 pb-8 md:gap-14">
       <header className="flex max-w-2xl flex-col gap-3">
@@ -65,12 +69,20 @@ export default async function Page() {
         </p>
         {/* Rule 3: plain by default. One plain proof line stays visible (it is also the Details' summary, with a chevron that says it opens);
             the full test numbers and their basis are one tap away, not above the plans */}
-        {proof?.test ? (
+        {/* T-hon1: don't sell best bets that don't exist */}
+        {none && (
+          <p data-testid="no-picks" className="rounded-card border border-border bg-surface p-4 text-[15px] leading-relaxed text-soft">
+            <strong className="text-text">{NO_PICKS_TITLE}.</strong> No bet currently passes our checks, so Best bets is empty today on every plan.
+            Plans still include All markets, the bet checker, alerts and Results.
+          </p>
+        )}
+        {/* T-hon1: the live record only (the backtest priced at mids nobody could buy) */}
+        {proof && summary ? (
           <details data-testid="proof-details" className="group text-[15px] leading-relaxed text-soft">
             <summary className="flex min-h-11 cursor-pointer items-center gap-2 py-1 marker:content-none [&::-webkit-details-marker]:hidden">
-              <span data-testid="proof-summary" className="min-w-0 flex-1">{proofSummary({ backtest: res?.backtest, ledger: res?.ledgerSummary }) ?? "How it did in testing"}</span>
+              <span data-testid="proof-summary" className="min-w-0 flex-1">{summary}</span>
               <svg data-testid="proof-chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="flex-none text-accent-hover transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
-              <span className="sr-only">Show the full test numbers</span>
+              <span className="sr-only">Show the full live record</span>
             </summary>
             <ProofLine p={proof} className="pb-2 text-[15px] leading-relaxed text-soft" />
           </details>

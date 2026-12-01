@@ -5,7 +5,7 @@ import { firstPage } from "@/lib/data/respond";
 import { authEnabled, getUser } from "@/lib/auth/server";
 import { markFirstBetsVisit, nudgeOnServer } from "@/lib/activation";
 
-export const metadata = { title: { absolute: "Best bets · Kismet" }, description: "Bets that have won more often in the past than their price suggests, after the fee." };
+export const metadata = { title: { absolute: "Best bets · Kismet" }, description: "Bets priced below the win chance our history gives them, after the fee. Any single bet can lose." };
 
 type Search = Record<string, string | string[] | undefined>;
 

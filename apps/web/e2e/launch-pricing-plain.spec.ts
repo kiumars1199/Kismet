@@ -23,7 +23,7 @@ test("390x844: the plans start in the first screen; the stats are in a Details e
   await expect(page.getByTestId("proof-live")).toBeHidden();
   await details.locator("summary").click();
   await expect(page.getByTestId("proof-live")).toBeVisible();
-  await expect(page.getByTestId("proof-test")).toBeVisible();
+  await expect(page.getByTestId("proof-test")).toHaveCount(0);   // T-hon1: the live record only, never the backtest return
 });
 
 test("the Free plan says how the daily bets are picked", async ({ page }) => {

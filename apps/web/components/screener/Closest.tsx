@@ -64,10 +64,10 @@ export function Closest({ state }: { state: FilterState }) {
       <p className="max-w-[760px] text-sm text-muted">
         {kind === "nearest"
           ? `Nothing pays exactly ${range} right now. These are the nearest payouts that fit everything else you picked.`
-          : "None of these is priced below its chance right now, so none is a best bet. They are the games that fit what you picked, best price first."}
+          : "None of these passes our checks, so none is a best bet or a pick. They are just the games that fit what you picked."}
       </p>
       <ul className="flex flex-col gap-3 sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-        {rows.map((r) => <li key={`${r.market.id}:${r.side.side_index}`} className="flex flex-col"><BetCard r={r} /></li>)}
+        {rows.map((r) => <li key={`${r.market.id}:${r.side.side_index}`} className="flex flex-col"><BetCard r={r} nonPick /></li>)}
       </ul>
     </section>
   );

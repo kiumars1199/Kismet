@@ -1,0 +1,84 @@
+// T-hon1 zero-picks data: test/fixtures as the engine writes it once it fails closed (T-mdl1, PR #164): a backtest that
+// validates nothing, so no market is validated and every flag is tier "edge"; meta.tiers.best is 0; the precomputed
+// top files hold no row. Plus a small settled live record that loses money, so Results and the proof lines have
+// something real to say. Writes test-results/zero-fixtures; test/fixtures stays untouched.
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+
+const out = "test-results/zero-fixtures";
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+cpSync("test/fixtures", out, { recursive: true });
+const read = (f) => JSON.parse(readFileSync(`${out}/${f}`, "utf8"));
+const write = (f, x) => writeFileSync(`${out}/${f}`, JSON.stringify(x));
+
+// flags.json: every flag kept (the scan still sees them) but none is a Best bet
+const flags = read("flags.json");
+const flagged = new Set(flags.flags.map((m) => m.id));
+for (const m of flags.flags) { m.tier = "edge"; m.validated = false; }
+const tiers = { best: 0, edge: flags.flags.length };
+flags.meta.tiers = tiers;
+write("flags.json", flags);
+
+// markets.json: nothing validated; the flagged markets carry their tier
+const markets = read("markets.json");
+for (const m of markets.markets) { m.validated = false; if (flagged.has(m.id)) m.tier = "edge"; }
+markets.meta.tiers = tiers;
+write("markets.json", markets);
+
+// backtest.json: validates nothing. Every return, profit and t-stat it holds is negative.
+const lose = (x) => {
+  if (Array.isArray(x)) return x.forEach(lose);
+  if (!x || typeof x !== "object") return;
+  for (const [k, v] of Object.entries(x)) {
+    if (typeof v === "number" && ["roi_pct", "pnl_cents_per_share", "pnl_cents", "t_stat", "t", "realized_edge"].includes(k)) x[k] = -Math.abs(v) - 1;
+    else lose(v);
+  }
+};
+const backtest = read("backtest.json");
+lose(backtest);
+write("backtest.json", backtest);
+
+// top.json and counts.json: no Best bet; the per-topic top files are gone (the store answers those, with none)
+const top = read("top.json");
+top.rows = []; top.total = 0; top.meta.tiers = tiers;
+write("top.json", top);
+rmSync(`${out}/top-sports.json`, { force: true });
+rmSync(`${out}/top-weather.json`, { force: true });
+const counts = read("counts.json");
+counts.meta.tiers = tiers; counts.tiers = tiers;
+counts.best_bets = { total: 0, sections: { "worth it": 0, thin: 0 }, by_category: {} };
+write("counts.json", counts);
+
+// The live record: 40 settled bets, 10 in each rating band, 3 of 4 won, at about an 80% price: it loses money.
+const t0 = flags.meta.scanned_at - 14 * 86400;
+const edges = [0.03, 0.07, 0.12, 0.18];
+const rows = [];
+for (let i = 0; i < 40; i++) {
+  const ask = 0.78, fee = 0.012, edge = edges[i % 4], won = i % 4 !== 3;
+  const cost = ask + fee;
+  rows.push({
+    id: `zero-${i}`, side_index: 0, outcome: "Yes", question: `Zero-picks fixture bet ${i}`,
+    category: i % 2 ? "weather" : "sports", niche: i % 2 ? "weather" : "soccer",
+    ask, fee, win_prob: Number((cost + edge).toFixed(4)), edge, verdict: "worth it",
+    flagged_at: t0 + i * 3600, closes_at: t0 + i * 3600 + 86400,
+    result: won ? "won" : "lost", pnl: Number((won ? 1 - cost : -cost).toFixed(4)), graded_at: t0 + i * 3600 + 90000,
+  });
+}
+writeFileSync(`${out}/ledger.jsonl`, rows.map((r) => JSON.stringify(r)).join("\n") + "\n");
+const stats = (rs) => {
+  const wins = rs.filter((r) => r.result === "won").length;
+  const pnl = rs.reduce((s, r) => s + r.pnl, 0), staked = rs.reduce((s, r) => s + r.ask + r.fee, 0);
+  return {
+    entries: rs.length, graded: rs.length, wins, losses: rs.length - wins,
+    avg_pnl: Number((pnl / rs.length).toFixed(4)), avg_clv: null,
+    roi_pct: Number(((100 * pnl) / staked).toFixed(2)), events: rs.length,
+    avg_win_prob: Number((rs.reduce((s, r) => s + r.win_prob, 0) / rs.length).toFixed(4)),
+  };
+};
+const by = (c) => stats(rows.filter((r) => r.category === c));
+write("ledger_summary.json", {
+  ...stats(rows), first: stats(rows),
+  by_category: { sports: by("sports"), weather: by("weather") },
+  updated_at: flags.meta.scanned_at,
+});
+console.log(`zero-picks fixtures: ${flags.flags.length} flags, 0 best, ${rows.length} settled live bets -> ${out}`);
