@@ -33,7 +33,7 @@ export const LANDING_SAMPLE = "landing";   // the Free daily sample key: every v
 
 const SIGNUP = "/signup";
 const H2 = "font-heading text-[28px] font-semibold leading-tight tracking-[-0.02em] md:text-[36px]";
-const CTA = "inline-flex min-h-14 items-center justify-center rounded-input bg-accent px-8 text-[17px] font-semibold text-on-accent shadow-[0_8px_24px_-8px_rgba(16,185,129,0.55)] transition-colors hover:bg-accent-hover";
+const CTA = "inline-flex min-h-14 items-center justify-center rounded-input bg-accent px-8 text-[17px] font-semibold text-on-accent shadow-[0_8px_24px_-8px_rgba(140,203,255,0.45)] transition-colors hover:bg-accent-hover";
 const LINK = "inline-flex min-h-11 items-center font-medium text-accent-hover underline-offset-4 hover:underline";
 
 /** Which of the Free sample's rows the landing shows, in order. The sample arrives in Best bets order; bets on

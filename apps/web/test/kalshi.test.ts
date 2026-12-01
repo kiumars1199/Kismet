@@ -61,28 +61,13 @@ describe("/api/kalshi", () => {
   });
 });
 
-describe("/kalshi page", () => {
-  afterEach(() => { vi.unstubAllEnvs(); h.tier = "free"; });
-  const page = async () => { vi.resetModules(); return (await import("@/app/kalshi/page")).default; };
-
-  it("is notFound while KALSHI_DATA_PERMISSION is off, on any plan", async () => {
-    h.tier = "premium";
-    await expect((await page())()).rejects.toThrow(/NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/);
-  });
-
-  it("renders the board for Free, Pro and Premium with the flag on, with no Beta banner", async () => {
-    vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
-    for (const t of TIERS) {
-      h.tier = t;
-      const el = (await (await page())()) as { props: { data?: KalshiFile } };
-      expect(el.props.data?.meta.source, t).toBe("Kalshi");
-      expect(JSON.stringify(el)).not.toContain("beta-banner");
-    }
-  });
-
-  it("no kalshi.json yet: an empty state, not the 404 the nav link would lead to (audit run 3, 3-c)", async () => {
-    vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
-    vi.stubEnv("DATA_DIR", "test/fixtures/missing");
-    expect(JSON.stringify(await (await page())())).toContain("No Kalshi data yet");
+describe("/kalshi (UI v2: page removed)", () => {
+  it("is a permanent redirect to Best bets, and no page is left behind", async () => {
+    const config = (await import("../next.config")).default;
+    const rules = await config.redirects!();
+    expect(rules).toContainEqual(expect.objectContaining({ source: "/kalshi", destination: "/", permanent: true }));
+    const { existsSync } = await import("node:fs");
+    expect(existsSync(new URL("../app/kalshi/page.tsx", import.meta.url))).toBe(false);
   });
 });
+

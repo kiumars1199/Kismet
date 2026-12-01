@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { AvailabilityProvider } from "@/components/venues/VenueAvailability";
 import { requestAvailability } from "@/lib/venues/state-server";
-import { Inter, Space_Grotesk } from "next/font/google";
+import { Inter, Inter_Tight } from "next/font/google";
 import { Header } from "@/components/shell/Header";
 import { Footer } from "@/components/shell/Footer";
 import { MobileNav } from "@/components/shell/MobileNav";
@@ -24,7 +24,9 @@ import "./globals.css";
 const PauseScreen = dynamic(() => import("@/components/account/PauseScreen").then((m) => m.PauseScreen));   // only while paused
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const grotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-space-grotesk", display: "swap" });
+// UI v2 (docs/design/ui-v2 § Type): Inter for body, Inter Tight 600–800 for headings and big numbers. next/font self-hosts
+// both (no Google <link>: the CSP allows no third-party styles).
+const interTight = Inter_Tight({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--font-inter-tight", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
@@ -34,7 +36,7 @@ export const metadata: Metadata = {
   description: "Prediction-market analytics: which contracts are priced below how often bets like them have won.",
 };
 
-export const viewport: Viewport = { themeColor: "#070a09" };
+export const viewport: Viewport = { themeColor: "#0A0D12" };
 // T-295: no `dynamic` here. requestClock() reads cookies() and headers(), so every route renders per request (fresh
 // CSP nonce, middleware.ts) unless its page opts into `dynamic = "force-static"` (lib/static-routes.ts): there those
 // read as empty, the zone is unknown (clock times show after mount) and the page is prerendered + revalidated.
@@ -51,7 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const now = Date.now();   // one clock for the server render and the hydration render (components/clock.tsx)
   const banner = settings.banner_on && settings.banner_text ? settings.banner_text : null;
   return (
-    <html lang="en" className={`${inter.variable} ${grotesk.variable}`}>
+    <html lang="en" className={`${inter.variable} ${interTight.variable}`}>
       {/* F10: Next streams a metadata manifest link into <body>, where Chrome ignores it, so the page is never installable.
           This copy in <head> is the one Chrome reads, and the only one: the manifest is a plain route
           (app/manifest.webmanifest/route.ts), not a metadata file, so Next adds none (e2e/manifest-link.spec.ts). */}
@@ -71,13 +73,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         )}
         {pausedUntil ? (
           <>
-            <main id="main" className="flex-1 px-4 py-10 md:px-8"><PauseScreen until={pausedUntil} help={<HelpLine className="text-sm text-muted" />} /></main>
+            <main id="main" className="flex-1 px-5 py-10 md:px-8"><PauseScreen until={pausedUntil} help={<HelpLine className="text-sm text-muted" />} /></main>
             <Footer />
           </>
         ) : (
           <>
             <Header signedOutHint={signedOut} hint={hint} />
-            <main id="main" className="flex-1 px-4 py-6 [@media(max-height:700px)]:pt-2 md:px-8">   {/* a short phone screen (360x640): the first view needs the room */}
+            <main id="main" className="flex-1 px-5 pb-6 pt-4 [@media(max-height:700px)]:pt-2 md:px-8 md:pt-6">   {/* a short phone screen (360x640): the first view needs the room */}
               {children}
             </main>
             <Footer />

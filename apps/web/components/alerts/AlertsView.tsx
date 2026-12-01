@@ -131,7 +131,7 @@ export function AlertsView() {
       {freeNote && (
         <p data-testid="alerts-free-note" className={`${card} -mt-2 px-4 py-3 text-sm text-muted ${known ? "" : "hidden [[data-tier=free]_&]:block"}`}>
           On Free, alerts reach you only while Kismet is open in a tab. Pro adds email, checked once a day even when Kismet is closed.{" "}
-          <Link href="/pricing" onClick={() => track("upgrade_clicked", { feature: "alerts" })} className="font-medium text-emerald-400 hover:underline">See plans</Link>
+          <Link href="/pricing" onClick={() => track("upgrade_clicked", { feature: "alerts" })} className="font-medium text-accent hover:underline">See plans</Link>
         </p>
       )}
       {(DEMO || can("push") || !known) && (

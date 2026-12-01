@@ -10,7 +10,7 @@ export function DisplayEffects() {
     const html = document.documentElement;
     html.dataset.theme = theme;
     html.dataset.density = density;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "light" ? "#f7faf8" : "#070a09");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "light" ? "#F5F8FB" : "#0A0D12");
   }, [theme, density]);
   return null;
 }

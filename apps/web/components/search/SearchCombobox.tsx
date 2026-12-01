@@ -254,11 +254,13 @@ function Combobox() {
       role="search"
       className={open
         ? "fixed inset-0 z-50 flex flex-col gap-3 bg-background p-4 md:relative md:inset-auto md:z-40 md:block md:w-full md:max-w-[340px] md:bg-transparent md:p-0"
-        : "relative w-full max-w-[340px]"}
+        : "relative size-11 flex-none md:h-auto md:w-full md:max-w-[340px] md:flex-initial"}
     >
       <div className="flex items-center gap-2">
-        <label className="flex min-h-11 flex-1 items-center gap-2.5 rounded-input border border-border bg-input px-3.5 text-muted transition-colors duration-150 focus-within:border-accent">
-          <svg className="flex-none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+        {/* UI v2: closed on a phone it is the top bar's 44 px Search icon; the input lies over the icon, invisible, so a tap
+            focuses it and opens the full-screen sheet. From 768 px it is the inline box. */}
+        <label className={`flex min-h-11 flex-1 items-center gap-2.5 rounded-input border border-border bg-input px-3.5 text-muted transition-colors duration-150 focus-within:border-accent ${open ? "" : "max-md:relative max-md:size-11 max-md:justify-center max-md:rounded-button max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:text-text"}`}>
+          <svg className={`flex-none ${open ? "" : "max-md:size-[22px]"}`} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <span className="sr-only">Search markets</span>
           <input
             ref={input}
@@ -289,7 +291,7 @@ function Combobox() {
               }
             }}
             placeholder="Search a team, city or “3x”"
-            className="w-full min-w-0 text-ellipsis bg-transparent text-text placeholder:text-muted focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            className={`w-full min-w-0 text-ellipsis bg-transparent text-text placeholder:text-muted focus:outline-none [&::-webkit-search-cancel-button]:hidden ${open ? "" : "max-md:absolute max-md:inset-0 max-md:cursor-pointer max-md:opacity-0"}`}
           />
           {text && (
             <button type="button" aria-label="Clear search" onClick={() => (setText(""), input.current?.focus())} className={`-my-px -mr-3 size-11 flex-none items-center justify-center rounded-full text-muted hover:text-text ${open ? "flex" : "hidden md:flex"}`}>

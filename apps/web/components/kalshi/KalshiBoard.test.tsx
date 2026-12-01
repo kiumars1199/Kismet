@@ -40,15 +40,15 @@ describe("KalshiBoard", () => {
   });
 });
 
-describe("footer link to /kalshi", () => {
+describe("footer (UI v2: no Kalshi page)", () => {
   afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
-  it("shown once KALSHI_DATA_PERMISSION=true (Kalshi is live, Nov 21), hidden without it; disclaimer unchanged", () => {
+  it("never links /kalshi, whatever KALSHI_DATA_PERMISSION says; disclaimer unchanged", () => {
     const off = render(<Footer />);
     expect(off.container.querySelector('a[href="/kalshi"]')).toBeNull();
     expect(off.container.textContent).toContain(DISCLAIMER);
     cleanup();
     vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
-    expect(render(<Footer />).container.querySelector('a[href="/kalshi"]')).not.toBeNull();
+    expect(render(<Footer />).container.querySelector('a[href="/kalshi"]')).toBeNull();
   });
 });

@@ -54,7 +54,7 @@ export const PUBLIC_API: readonly string[] = [
  *  public by being forgotten here. */
 export const APP_PAGES: readonly string[] = [
   "/bets", "/markets", "/watchlist", "/journal", "/tools", "/alerts", "/dashboards", "/settings",
-  "/account", "/onboarding", "/combos", "/kalshi", "/ext",
+  "/account", "/onboarding", "/combos", "/ext",
 ];
 
 /** Signed-out visitors here go to /login (an existing account is expected), not /signup. */
