@@ -265,6 +265,7 @@ Problems:
 - #156 T-bot1 merged Dec 1 as 7740b820 (CI 11/11 green, Vercel deploy succeeded): /api/check, /check/search, /check/leg and /check/combo were missing from the browser BotID protect list, so on production every checker search answered 403 ("Search is unavailable right now") since the checker shipped. New unit test: every guarded route must be on the list.
   Verified live after deploy: "barcelona" in /check/combo lists Barcelona markets (a plain headless browser is still refused, correctly, as a bot). Vercel runtime logs not checked from here.
 - #157 T-nav1 merged Dec 1 as 252e8336 (CI 10/10 green): "Check a bet" sits after All markets, glowing, in the header and the phone tab bar. Verified live (glow class in kismetodds.com HTML); Vercel runtime logs not checked from here (no access).
+- #158 T-eng1 merged Dec 1 as 1c423fb8 (CI 11/11 green): engine curves must rise with price, and the model can move at most 35% of min(p,1-p) away from the market; web live re-pricing mirrors it. Deploy success; refit lands on the next scheduled refresh. Vercel runtime logs not checked from here (no access).
 
 ## Fixed log
 - F7: passed review (pre-merge PASS + post-merge PASS on cd9f672; evidence review/f07/).
