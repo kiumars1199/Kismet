@@ -103,22 +103,25 @@ export function IceRow({ r, top, payoutFirst }: { r: ApiRow; top?: boolean; payo
     <article data-testid="bet-card" data-row data-market-id={r.market.id} data-top={top ? "1" : undefined}
       className={`relative flex flex-col gap-2.5 rounded-[18px] border bg-surface p-4 ${top ? "border-accent" : "border-border"}`}>
       {top && <span className="self-start rounded-full bg-accent px-2 py-[3px] text-[11px] font-extrabold tracking-[0.08em] text-on-accent">TOP PICK</span>}
-      <a href={drawerHref(r.market.id, r.side.side_index)} title={r.market.question}
-        onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); open(r.market.id, r.side.side_index); }}
-        className="flex min-h-11 items-center gap-3.5 after:absolute after:inset-0 after:rounded-[18px] after:content-['']">
+      <div className="flex min-h-11 items-center gap-3.5">
         <span className="flex w-[74px] flex-none flex-col items-start">
           <span data-slot={payoutFirst ? "pays" : "chance"} className={`${tight} text-[30px] font-extrabold leading-none text-accent`}>{lead.big}</span>
           <span className="mt-1 text-xs text-faint">{lead.small}</span>
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <span data-slot="title" className={`${tight} text-base font-bold leading-tight text-text`}>{plainTitle(r.market, r.side)}</span>
+          <h3 data-slot="title" className={`${tight} text-base font-bold leading-tight text-text`}>
+            {/* the title is the link; its ::after stretches over the whole row, so the row is one big tap target */}
+            <a href={drawerHref(r.market.id, r.side.side_index)} title={r.market.question}
+              onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); open(r.market.id, r.side.side_index); }}
+              className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{plainTitle(r.market, r.side)}</a>
+          </h3>
           <span className="text-[13px] text-muted">{sideLabel(r.side)} · {sportLabel(r.market)} · {when.game}</span>
         </span>
         <span className="flex-none text-right">
           <span data-slot={payoutFirst ? "chance" : "pays"} className={`${tight} block text-xl font-bold text-text`}>{trail.big}</span>
           <span className="text-xs text-faint">{trail.small}</span>
         </span>
-      </a>
+      </div>
     </article>
   );
 }
@@ -131,7 +134,7 @@ export function IceEmpty({ state, counts, set, allEmpty }: { state: FilterState;
   return (
     <section aria-labelledby="ice-empty-h" data-testid="ice-empty" className="flex flex-col items-center gap-3 rounded-[22px] border border-border bg-surface px-5 py-8 text-center">
       <h2 id="ice-empty-h" className={`${tight} text-xl font-extrabold leading-tight`}>
-        {allEmpty ? "Nothing passes our checks today" : `No ${on?.label ?? ""} bets with an edge right now`}
+        {allEmpty ? "Nothing passes our checks today" : `No ${on ? `${on.label} ` : ""}bets with an edge right now`}
       </h2>
       <p className="max-w-[32ch] text-[15px] text-muted">
         {allEmpty ? "We only list a bet when its price looks too low for its chance. We check every 2 minutes." : "Big payouts with real value are rare. We check every 2 minutes."}

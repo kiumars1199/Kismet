@@ -24,6 +24,8 @@ import { CardSkeleton } from "@/components/market/bits";
 import { AppliedPills } from "./AppliedPills";
 import { FilterPanel } from "./FilterPanel";
 import { ErrorState, StaleBanner } from "./States";
+import { Closest } from "./Closest";
+import { Parlays } from "./Parlays";
 import { LockedBets } from "./LockedBets";
 import { useMeta, useScreener } from "./useScreener";
 import { IceEmpty, IceRow, PayoutTabs, SortSelect, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
@@ -156,7 +158,11 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
           {Array.from({ length: 4 }, (_, i) => <li key={i} className="flex"><CardSkeleton /></li>)}
         </ul>
       ) : data.total === 0 ? (
-        <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />
+        <>
+          <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />
+          <Parlays state={state} />
+          <Closest state={state} />
+        </>
       ) : (
         <>
         {busy && <p role="status" data-testid="bets-updating" className="sticky top-16 z-20 mx-auto -mb-2 rounded-full border border-border bg-surface px-4 py-1.5 text-sm font-medium text-text shadow">Updating bets…</p>}
@@ -172,6 +178,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
               ))}
             </ul>
           )}
+          <Parlays state={state} />   {/* built combos that pay the chosen range (owner, Dec 1), after the single bets so the cards never move */}
           {sample && !emptySample && <LockedBets total={data.total} shown={rows.length} daily={daily} topic={topic} />}
           {emptySample && <LockedBets total={data.total} shown={0} daily={daily ?? 0} topic={topic} />}
           {!sample && sc.hasMore && (

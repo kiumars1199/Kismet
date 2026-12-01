@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 test("S1 / is Best bets → All markets rows + freshness pill", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("where the odds lean your way");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Best bets");
   await expect(page.locator("[data-row]").first()).toBeVisible();
   await page.getByRole("contentinfo").getByRole("navigation", { name: "More" }).getByRole("link", { name: "All markets" }).click();
   await expect(page).toHaveURL(/\/markets$/);
@@ -33,6 +33,6 @@ test("UI v2: /kalshi is gone, a permanent redirect to Best bets", async ({ page 
 // docs/19 P1: demo mode has no signed-out state, so / stays Best bets (above); /bets (the landing CTA) is the same page.
 test("S1 /bets is Best bets too", async ({ page }) => {
   await page.goto("/bets");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("where the odds lean your way");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Best bets");
   await expect(page.locator("[data-row]").first()).toBeVisible();
 });
