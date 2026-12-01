@@ -74,6 +74,21 @@ const read = (f: string) => readFileSync(f, "utf8");
 const count = (s: string, re: RegExp) => (s.match(re) ?? []).length;
 
 describe("web hardening greps", () => {
+  it("every route that runs the server BotID check is on the browser protect list (else production answers 403)", () => {
+    // The browser only attaches the BotID challenge to listed paths; an unlisted guarded route is refused for everyone on
+    // Vercel (Dec 1: the bet and combo checker search said "Search is unavailable right now").
+    const client = read("instrumentation-client.ts");
+    const rules = [...client.matchAll(/\{ path: "([^"]+)", method: "([A-Z]+)" \}/g)].map((m) => ({ re: new RegExp(`^${m[1]!.split("*").join(".*")}$`), method: m[2]! }));
+    const missing = files().filter((f) => /^app\/api\/.*route\.ts$/.test(f)).flatMap((f) => {
+      const src = read(f);
+      if (!/\bwithTier\(|\bguard\(|\bbotCheck\(/.test(src) || /bot: false/.test(src)) return [];
+      const path = "/" + f.replace(/^app\//, "").replace(/\/route\.ts$/, "").replace(/\[[^\]]+\]/g, "x");
+      return [...src.matchAll(/export async function (GET|POST|PUT|PATCH|DELETE)\b/g)].map((m) => `${m[1]} ${path}`)
+        .filter((k) => { const [method, p] = k.split(" "); return !rules.some((r) => r.method === method && r.re.test(p!)); });
+    });
+    expect(missing).toEqual([]);
+  });
+
   it("no dangerouslySetInnerHTML anywhere", () => {
     expect(files().filter((f) => read(f).includes("dangerouslySetInnerHTML"))).toEqual([]);
   });
