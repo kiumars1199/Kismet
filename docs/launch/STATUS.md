@@ -262,6 +262,8 @@ Problems:
   **Q: apply migration 20261127000000_subscription_interval.sql in Supabase**; until then /admin falls back to the old monthly-price estimate. Vercel runtime logs not checked from here.
 - #154 T-cl1 merged Dec 1 as eed7c3e6 (CI 12/12 green after one re-run of a flaky /watchlist CLS test in e2e-paid (3); Vercel deploy succeeded): the combo checker limits legs by plan per the owner (Dec 1): Free 3, Pro 4, Premium no limit (50 safety cap). Over the limit, the API returns 403 leg_limit and the page explains why.
   Also fixed test/history-live.test.ts, which had failed on every branch since Nov 29 (its series was tied to Date.now()). Vercel runtime logs not checked from here.
+- #156 T-bot1 merged Dec 1 as 7740b820 (CI 11/11 green, Vercel deploy succeeded): /api/check, /check/search, /check/leg and /check/combo were missing from the browser BotID protect list, so on production every checker search answered 403 ("Search is unavailable right now") since the checker shipped. New unit test: every guarded route must be on the list.
+  Verified live after deploy: "barcelona" in /check/combo lists Barcelona markets (a plain headless browser is still refused, correctly, as a bot). Vercel runtime logs not checked from here.
 
 ## Fixed log
 - F7: passed review (pre-merge PASS + post-merge PASS on cd9f672; evidence review/f07/).
