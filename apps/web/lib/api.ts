@@ -47,7 +47,7 @@ export interface MetaResponse {
 }
 
 // side = the side chosen by FilterState.side; price_at = when the live CLOB price was read (paid flags, lib/reprice.ts)
-export interface ApiRow { market: StoreMarket; side: Side; price_at?: number }
+export interface ApiRow { market: StoreMarket; side: Side; price_at?: number; moreInEvent?: number }   // moreInEvent: Best bets, T-cov3
 export type ApiGroup = Omit<Group, "rows" | "best"> & { start: number; count: number };
 export interface MarketsResponse {
   total: number;                           // matching rows

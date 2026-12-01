@@ -52,6 +52,7 @@ export const FilterState = z.object({
   liquidity_min: z.number().optional(), spread_max: z.number().optional(),
   watchlisted_only: z.boolean().optional(), favorites_only: z.boolean().optional(),
   group_by_event: z.boolean().default(true),
+  ladder: z.boolean().default(false),   // T-cov3, Best bets only: one bet per event + moreInEvent (lib/data/edge.ts ladder); off until the engine counts mirror it
   sort: z.object({ key: SortKey, dir: z.enum(["asc", "desc"]) })
         .default({ key: "roi", dir: "desc" }),       // shown as "Best estimated return"
   win_prob_floor_default: z.number().default(0.4),     // default view hides < 40% chance (long shots)

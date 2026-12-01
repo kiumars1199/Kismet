@@ -189,7 +189,7 @@ export function repriceRow(r: ApiRow, quotes: Quotes, ctx: RepriceCtx, keepTier?
   if (at === undefined) return r;
   if (keepTier && (!market.tier || !keepTier(market.tier))) return null;
   const side = market.sides.find((s) => s.side_index === r.side.side_index) ?? r.side;
-  return { market, side, price_at: at };
+  return { ...r, market, side, price_at: at };   // keeps moreInEvent (T-cov3)
 }
 
 const tokensOf = (rows: ApiRow[]) => rows.flatMap((r) => r.market.tokens ?? []);
