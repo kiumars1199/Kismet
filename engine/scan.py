@@ -182,16 +182,17 @@ def run(cfg, log=print):
     rows, spreads = [], defaultdict(list)
     # category track record from the latest walk-forward test (if one has run)
     record, hrecord = {}, {}
-    has_bt = False  # a backtest ran: from then on a Best bet needs its record, even when it validated nothing
+    # Fail closed: a Best bet needs its record, even when the backtest validated nothing, and a backtest.json that is
+    # missing, unreadable or malformed is no record at all. So the gate never opens on "no backtest": with an empty
+    # record nothing is validated, and no bet is called a pick anywhere.
     try:
         bt = json.load(open(cfg.path("output", "backtest.json")))
-        has_bt = isinstance(bt.get("results"), dict)
         r = bt["results"].get(str(bt.get("chosen_half_life_days")))
         # model audit: when the config scores tradable rows only, a backtest.json without that marker was written by
-        # the old rule (it scored wide books nobody could buy). It counts as having run and validates nothing, so
-        # the gate holds from the first scan after a deploy, not from the next daily backtest.
+        # the old rule (it scored wide books nobody could buy). It validates nothing, so the gate holds from the
+        # first scan after a deploy, not from the next daily backtest.
         if cfg.tradable and not (bt.get("tradable") or {}).get("of"):
-            has_bt, r = True, None
+            r = None
         if r:
             for c, sc in r["by_category"].items():
                 record[c] = dict(flags=sc.get("flags", 0), pnl_cents=sc.get("pnl_cents_per_share"),
@@ -199,8 +200,8 @@ def run(cfg, log=print):
             for h, sc in r["by_horizon"].items():
                 hrecord[int(h)] = dict(flags=sc.get("flags", 0), pnl_cents=sc.get("pnl_cents_per_share"),
                                        t=sc.get("t_stat", 0))
-    except (FileNotFoundError, KeyError, ValueError):
-        pass
+    except (OSError, KeyError, ValueError, TypeError, AttributeError):
+        record, hrecord = {}, {}   # unreadable: no record, gate shut
     for e, m, cat, niche, tags in fetch_open(cfg, log):
         outs = json.loads(m.get("outcomes") or "[]")
         bid, ask = m.get("bestBid"), m.get("bestAsk")
@@ -246,9 +247,9 @@ def run(cfg, log=print):
             sides=sides, best=best))
 
     def is_flag(r):
-        # model audit: an empty record from a backtest that ran (e.g. nothing tradable held up) means no Best bets,
-        # not "no backtest yet, show them unvalidated"
-        return is_best(cfg, r, bool(record) or has_bt)
+        # model audit: an empty record (nothing tradable held up, or no readable backtest) means no Best bets,
+        # never "show them unvalidated"
+        return is_best(cfg, r, True)
 
     from . import us_native
     us_cache = {}
@@ -269,7 +270,7 @@ def run(cfg, log=print):
     # model audit: fail closed. Tier "edge" is unvalidated by design, so it is only offered while the walk-forward
     # test backs something; a backtest that ran and validated nothing means no bet is called a pick anywhere
     # (no Best, no edge tier; combos, top.json and the ledger read these tiers, US-native rows go through is_flag)
-    gate_open = not has_bt or any(r.get("validated") for r in rows)
+    gate_open = any(r.get("validated") for r in rows)
     edge = [r for r in rows if gate_open and not is_flag(r) and is_edge(cfg, r)]
     # check every flag against the live order book (ask vs mid, depth, capacity)
     from pipeline.common import FEE_RATE
@@ -293,7 +294,7 @@ def run(cfg, log=print):
     try:
         bt = json.load(open(cfg.path("output", "backtest.json")))
         buckets = bt["results"][str(bt.get("chosen_half_life_days"))].get("edge_buckets", [])
-    except (FileNotFoundError, KeyError, ValueError):
+    except (OSError, KeyError, ValueError, TypeError, AttributeError):
         pass
     for r in flags:
         e = r["best"]["edge"]
