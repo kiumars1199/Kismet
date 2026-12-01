@@ -9,7 +9,8 @@ const OPEN_MARKETS = (page: Page) => page.route("**/api/settle", (r) => r.fulfil
 test("one tap from a Best bets card adds a row to /journal", async ({ page }) => {
   await OPEN_MARKETS(page);
   await page.goto("/bets");
-  const card = page.getByTestId("bet-card").first();
+  // a card with a bet button: intl-only cards have no log button (US off by default, owner Dec 1)
+  const card = page.locator("article[data-testid=bet-card]:has([data-testid=venue-button])").first();
   await card.waitFor();
   await card.getByTestId("log-bet").click();
   await expect(card.getByTestId("log-bet-done")).toContainText("Logged");
@@ -49,7 +50,7 @@ test("settled fixture bets: sport and topic totals equal the profit tile", async
 test("one tap on the /check result logs the bet", async ({ page }) => {
   await OPEN_MARKETS(page);
   await page.goto("/bets");
-  const id = await page.getByTestId("bet-card").first().getAttribute("data-market-id");
+  const id = await page.locator("article[data-testid=bet-card]:has([data-testid=venue-button])").first().getAttribute("data-market-id");
   await page.goto(`/check?m=${id}&side=0`);
   await page.getByTestId("log-bet").click();
   await expect(page.getByTestId("log-bet-done")).toContainText("Logged");

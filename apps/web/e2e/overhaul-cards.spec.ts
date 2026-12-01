@@ -189,7 +189,7 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
     });
     expect(small).toEqual([]);
     if (w < 640) {
-      const card = page.locator("article[data-testid=bet-card]").first();
+      const card = page.locator("article[data-testid=bet-card]:has([data-testid=venue-button])").first();
       const [btn, box] = [await card.getByTestId("venue-button").boundingBox(), await card.boundingBox()];
       expect(btn!.height).toBeGreaterThanOrEqual(48);
       expect(btn!.width).toBeGreaterThan(box!.width - 40);   // full width inside the card's padding

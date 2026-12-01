@@ -274,7 +274,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
               </li>
             ))}
           </ul>
-          {data.event_markets.length > 8 && <Link href={`/event/${m.event_id}`} className="mt-2 inline-block text-[13px] text-accent-hover">All {formatCount(data.event_markets.length + 1)} markets in this event</Link>}
+          {data.event_markets.length > 8 && <Link href={`/event/${m.event_id}`} className="mt-2 inline-flex min-h-11 items-center text-[13px] text-accent-hover">All {formatCount(data.event_markets.length + 1)} markets in this event</Link>}
         </section>
       )}
     </Frame>

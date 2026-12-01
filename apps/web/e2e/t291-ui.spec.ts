@@ -51,5 +51,6 @@ test("Best bets: a filter change keeps the current list, dimmed and busy, until 
   release();
 
   await expect(list).toHaveAttribute("aria-busy", "false");
-  await expect(list.locator("[data-venue=intl-only]").first()).toBeVisible();
+  await expect(list.locator("[data-row]").first()).toBeVisible();
+  await expect(list.locator("[data-venue=intl-only]")).toHaveCount(0);   // turned on: only Polymarket US bets
 });
