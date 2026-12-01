@@ -3,10 +3,11 @@
 // still /admin/share. Same guard as /admin: requireAdmin() here and again in each page (layouts don't re-run on client
 // navigation), so anyone else gets the site's normal 404. Never indexed.
 import type { Metadata } from "next";
-import { Inter_Tight } from "next/font/google";
+import localFont from "next/font/local";
 import { requireAdmin } from "@/lib/admin/server";
 
-const interTight = Inter_Tight({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--font-inter-tight", display: "swap" });
+// self-hosted (next/font/google failed to fetch in CI)
+const interTight = localFont({ src: "../../../fonts/InterTight-latin.woff2", weight: "600 800", variable: "--font-inter-tight", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Admin · Share",

@@ -33,7 +33,7 @@ export default async function AdminSharePage({ searchParams }: Props) {
   const origin = siteUrl();
 
   return (
-    <div className="relative -mx-4 -my-6 min-h-[calc(100dvh-4rem)] overflow-hidden bg-[#0A0D12] px-4 pb-10 pt-4 text-[#F2F6FA] md:mx-auto md:my-0 md:max-w-[430px] md:rounded-[18px]">
+    <div className="relative -mx-4 -my-6 min-h-[calc(100dvh-4rem)] overflow-hidden bg-[#0A0D12] px-4 pb-28 pt-4 md:pb-10 text-[#F2F6FA] md:mx-auto md:my-0 md:max-w-[430px] md:rounded-[18px]">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(60%_70%_at_50%_0%,rgba(140,203,255,0.14),transparent_70%)]" />
       <div className="relative flex flex-col gap-5">
         <header className="flex min-h-11 items-center gap-2">
