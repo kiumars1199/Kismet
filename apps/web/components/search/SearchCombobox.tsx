@@ -260,7 +260,7 @@ function Combobox() {
         {/* UI v2: closed on a phone it is the top bar's 44 px Search icon; the input lies over the icon, invisible, so a tap
             focuses it and opens the full-screen sheet. From 768 px it is the inline box. */}
         <label className={`flex min-h-11 flex-1 items-center gap-2.5 rounded-input border border-border bg-input px-3.5 text-muted transition-colors duration-150 focus-within:border-accent ${open ? "" : "max-md:relative max-md:size-11 max-md:justify-center max-md:rounded-button max-md:border-0 max-md:bg-transparent max-md:px-0 max-md:text-text"}`}>
-          <svg className={`flex-none ${open ? "" : "max-md:size-[22px]"}`} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <svg className={`flex-none ${open ? "" : "max-md:size-[22px]"}`} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <span className="sr-only">Search markets</span>
           <input
             ref={input}
