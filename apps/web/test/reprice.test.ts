@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiRow, MarketsResponse } from "@/lib/api";
 import { readFileSync } from "node:fs";
-import { EDGE_TIER, _clearPriceCache, livePrices, predictAt, repricePage, repriceRow, type RepriceCtx } from "@/lib/reprice";
+import { EDGE_TIER, _clearPriceCache, capLongshots, ctxOf, livePrices, predictAt, repricePage, repriceRow, type RepriceCtx } from "@/lib/reprice";
 import { priceAsOf } from "@/lib/format";
 import type { FlagsFile, ModelFile, Side, StoreMarket } from "@/lib/types";
 
@@ -129,7 +129,9 @@ describe("live re-pricing", () => {
   it("recomputes the win chance with the engine's formula (matches the scan at the scan's own mid)", () => {
     const model = JSON.parse(readFileSync(new URL("../../../output/model.json", import.meta.url), "utf8")) as ModelFile;
     const flags = JSON.parse(readFileSync(new URL("../../../output/flags.json", import.meta.url), "utf8")) as FlagsFile;
-    const ctx = { ...CTX, model, z: flags.meta.rule.confidence_z };
+    // the committed output/ was scanned before the long-shot cap (its rule has no max_lift): read it with the cap off; the
+    // cap's own numbers match engine/tests/test_longshot_cap.py (below)
+    const ctx = { ...CTX, model, z: flags.meta.rule.confidence_z, maxLift: flags.meta.rule.max_lift ?? null };
     const sample = flags.flags.filter((_, i) => i % 97 === 0);
     expect(sample.length).toBeGreaterThan(20);
     for (const m of sample) {
@@ -145,5 +147,18 @@ describe("live re-pricing", () => {
   it("reads 'Price as of Xs ago'", () => {
     expect(priceAsOf(100_000, 112_000)).toBe("Price as of 12s ago");
     expect(priceAsOf(0, 5 * 60_000)).toBe("Price as of 5 min ago");
+  });
+});
+
+describe("long-shot cap (owner, Dec 1 2026: Celta at 4.8c read 29%)", () => {
+  it("keeps the model within 0.35 x min(p, 1 - p) of the price, and null turns it off", () => {
+    expect(capLongshots(0.29, 0.048, 0.35)).toBeCloseTo(0.0648, 4);
+    expect(capLongshots(0.99, 0.88, 0.35)).toBeCloseTo(0.922, 4);
+    expect(capLongshots(0.5, 0.48, 0.35)).toBe(0.5);
+    expect(capLongshots(0.29, 0.048, null)).toBe(0.29);
+  });
+  it("ctxOf reads meta.rule.max_lift, 0.35 when a scan predates it", () => {
+    expect(ctxOf({ meta: { rule: {} } }).maxLift).toBe(0.35);
+    expect(ctxOf({ meta: { rule: { max_lift: null } } }).maxLift).toBeNull();
   });
 });

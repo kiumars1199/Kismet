@@ -15,7 +15,7 @@ import numpy as np
 
 from pipeline.common import GAMMA, SAMPLE_TAGS, classify, http, parse_ts, taker_fee
 from .dataset import HORIZONS, market_type
-from .model import Model
+from .model import LONGSHOT, Model
 from .jsonio import dump_atomic
 
 
@@ -282,7 +282,8 @@ def run(cfg, log=print):
                 verdicts={v: sum(1 for r in flags if r["execution"]["verdict"] == v)
                           for v in ("worth it", "thin", "not worth it", "no sellers", "no book")},
                 rule=dict(min_edge=cfg.flag_min_edge, confidence_z=cfg.flag_confidence_z,
-                          price_range=[cfg.price_min, cfg.price_max]),
+                          price_range=[cfg.price_min, cfg.price_max],
+                          max_lift=(cfg.longshot_cap if "longshot_cap" in cfg else LONGSHOT).get("max_lift")),
                 us=dict(us_meta, best_on_us=sum(1 for r in best_flags if r.get("us")),
                         best_us_edge=sum(1 for r in best_flags
                                          if (r.get("us") or {}).get("edge") is not None
