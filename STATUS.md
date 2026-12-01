@@ -3,6 +3,16 @@
 Branch `final` (from `demo`), built overnight by one agent per lane, merged by the lead. `SETUP.md` covers accounts and
 deploy; `LAUNCH_TODO.md` covers owner-only steps; `AUDIT.md` holds the final audit.
 
+## Current state (Dec 1, 2026): launch on hold
+- **Read `docs/launch/handoff.md` first.** Decisions are in `docs/launch/decisions.md`.
+- **The price-only model is retired.** The live record lost about 3 pts per bet in every band. The +13.9% backtest
+  above came from book mids nobody could buy at, so ignore it.
+- The scan fails closed, so production shows **zero picks**.
+- **Next model:** fair value from de-vigged sharp sportsbook odds, crypto spot/vol and weather forecasts. Nothing is
+  shown unless it validates on real Kalshi asks or Polymarket BUY trades (≥100 flags, t ≥ 2, out of sample).
+- **Open PRs:** #165–#172. Merge order and state are in the handoff.
+- **UI v2:** the work is on branch `ui-v2` (#169 is the shell).
+
 ## How to run
 See `SETUP.md` §0. Short version: `python3 -m engine scan`, then `cd apps/web && pnpm i --frozen-lockfile && pnpm dev`.
 Checks: `python3 -m pytest -q engine/tests ops/tests`, then in `apps/web`: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`.

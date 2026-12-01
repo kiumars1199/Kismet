@@ -2,6 +2,23 @@
 
 Lead log for the launch-readiness run (model → coverage → UI v2 → admin share). Newest first.
 
+## Dec 1 — Q: fair-value model replaces the price-only model; launch held
+- Hold the launch rather than ship a product with no picks. Stop re-fitting the old model.
+- Fair value comes from:
+  - sharp sportsbook odds (OddsPapi), de-vigged with Shin, with power as a cross-check;
+  - crypto spot price and volatility;
+  - weather forecasts.
+- Each venue market is matched to the sportsbook event, market and line.
+- Honest backtest:
+  - Edge = fair − real buy price (Kalshi candle ask, or a Polymarket BUY trade) − fee.
+  - Walk-forward, 7-day embargo.
+  - Reported by sport × payout × edge size.
+- Validation rule: ≥100 flags, event-clustered t ≥ 2, positive, out of sample.
+- The shown chance is the fair value.
+- Combos only from validated legs, priced with Kalshi's combo pricing.
+- UI v2 continues in parallel.
+- The session ended in a handoff before the new lanes started (`handoff.md`).
+
 ## Dec 1 — Q adds payout-range coverage and an in-game guardrail
 - Coverage by payout range (1.1–1.5x, 1.5–3x, 3–5x, 5x+): T-pay1 reports seen/scored/edge per range and the causes.
   It fixes pipeline or filter causes only, never a gate the evidence backs.
