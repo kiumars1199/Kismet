@@ -1,0 +1,153 @@
+"use client";
+
+// UI v2 home (docs/design/ui-v2 Main, A-HomeByPayout, Empty): the payout-range tabs, sport chips, sort control and the
+// ranked rows. A presentational layer over useScreener's answer: every number on a row comes from the data contract
+// (lib/ice-home.ts rowFigures), and the list is whatever the server returned for the URL's filters.
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Ago } from "@/components/clock";
+import { useWhen } from "@/components/market/When";
+import { drawerHref, useOpenDrawer } from "@/components/market/drawer";
+import { fetchFlags, type ApiRow } from "@/lib/api";
+import { plainTitle, sideLabel } from "@/lib/card";
+import type { FilterState } from "@/lib/filters/state";
+import { BY_CHANCE, BY_PAYOUT, RANGES, betsText, byPayout, rangeOf, rangePatch, rowFigures, sportChips, sportLabel, type Range } from "@/lib/ice-home";
+
+type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
+
+const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
+
+/** Bets per range for the current sport, from three one-row requests (the tabs show a count on each). null = not in yet. */
+function useRangeCounts(state: FilterState, scanned: number | undefined): (number | null)[] {
+  const [counts, setCounts] = useState<(number | null)[]>(() => RANGES.map(() => null));
+  // everything but the range and the sort: sport, dates and the rest of the user's own filters
+  const base = JSON.stringify({ ...state, pays_min: undefined, pays_max: undefined, sort: BY_CHANCE, page: 1, page_size: 1 });
+  useEffect(() => {
+    const ac = new AbortController();
+    const b = JSON.parse(base) as FilterState;
+    Promise.all(RANGES.map((r) => fetchFlags({ ...b, pays_min: r.min, pays_max: r.max }, { signal: ac.signal }).then((d) => d.total)))
+      .then((c) => !ac.signal.aborted && setCounts(c))
+      .catch(() => {});
+    return () => ac.abort();
+  }, [base, scanned]);
+  return counts;
+}
+
+export function PayoutTabs({ state, counts, set }: { state: FilterState; counts: (number | null)[]; set: Change }) {
+  const on = rangeOf(state);
+  return (
+    <div role="tablist" aria-label="Payout range" className="grid grid-cols-3 gap-1.5 rounded-2xl border border-border bg-surface p-1">
+      {RANGES.map((r, i) => {
+        const sel = on?.key === r.key;
+        return (
+          <button key={r.key} type="button" role="tab" aria-selected={sel} data-testid={`range-${r.key}`} onClick={() => set(rangePatch(r))}
+            className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl ${sel ? "bg-accent text-on-accent" : "text-text hover:bg-raised"}`}>
+            <span className={`${tight} text-base font-bold`}>{r.label}</span>
+            <span className={`text-xs font-semibold ${sel ? "text-on-accent" : "text-faint"}`}>{counts[i] === null ? " " : betsText(counts[i]!)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function SportChips({ state, facets, set }: { state: FilterState; facets: Parameters<typeof sportChips>[0]; set: Change }) {
+  const chips = sportChips(facets);
+  const topic = state.topics?.length === 1 ? state.topics[0] : undefined;
+  const cat = !topic && state.categories?.length === 1 ? state.categories[0] : undefined;
+  const none = !topic && !cat && !state.topics?.length && !state.categories?.length;
+  const chip = (on: boolean) => `inline-flex min-h-11 flex-none items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold ${on ? "border-accent bg-accent/12 text-accent" : "border-border text-muted hover:text-text"}`;
+  return (
+    <div role="group" aria-label="Sport" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-0.5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
+      <button type="button" aria-pressed={none} className={chip(none)} onClick={() => set({ topics: undefined, categories: undefined, favorites_only: undefined })}>All sports</button>
+      {chips.map((c) => {
+        const on = c.cat ? cat === c.id : topic === c.id;
+        return (
+          <button key={c.id} type="button" aria-pressed={on} className={chip(on)}
+            onClick={() => set(c.cat ? { categories: [c.id as never], topics: undefined, favorites_only: undefined } : { topics: [c.id], categories: undefined, favorites_only: undefined })}>
+            {c.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** "Highest chance" / "Highest payout": the A-HomeByPayout sort control (native select, so phones get their own picker). */
+export function SortSelect({ state, set }: { state: FilterState; set: Change }) {
+  const pay = byPayout(state);
+  return (
+    <label className="relative inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-semibold">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M6 12h12M10 18h4" /></svg>
+      <span className="sr-only">Sort bets by</span>
+      <select value={pay ? "pays" : "chance"} aria-label="Sort bets by" data-testid="ice-sort"
+        onChange={(e) => set(e.target.value === "pays" ? { sort: BY_PAYOUT, pays_min: undefined, pays_max: undefined } : { ...rangePatch(RANGES[0]) })}
+        className="appearance-none bg-transparent pr-5 text-[13px] font-semibold text-text focus:outline-none">
+        <option value="chance">Highest chance</option>
+        <option value="pays">Highest payout</option>
+      </select>
+      <svg className="pointer-events-none absolute right-3" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+    </label>
+  );
+}
+
+/** One ranked row: chance (ours, accent) with the price under it, the bet in the middle, the payout on the right.
+ *  By payout, the payout leads and the chance moves right (A-HomeByPayout). */
+export function IceRow({ r, top, payoutFirst }: { r: ApiRow; top?: boolean; payoutFirst?: boolean }) {
+  const { open } = useOpenDrawer();
+  const when = useWhen(r.market.closes_at);
+  const f = rowFigures(r.market, r.side);
+  const lead = payoutFirst ? { big: f.pays, small: "payout" } : { big: f.chance, small: `price ${f.price}` };
+  const trail = payoutFirst ? { big: f.chance, small: `price ${f.price}` } : { big: f.pays, small: "payout" };
+  return (
+    <article data-testid="bet-card" data-row data-market-id={r.market.id} data-top={top ? "1" : undefined}
+      className={`relative flex flex-col gap-2.5 rounded-[18px] border bg-surface p-4 ${top ? "border-accent" : "border-border"}`}>
+      {top && <span className="self-start rounded-full bg-accent px-2 py-[3px] text-[11px] font-extrabold tracking-[0.08em] text-on-accent">TOP PICK</span>}
+      <a href={drawerHref(r.market.id, r.side.side_index)} title={r.market.question}
+        onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); open(r.market.id, r.side.side_index); }}
+        className="flex min-h-11 items-center gap-3.5 after:absolute after:inset-0 after:rounded-[18px] after:content-['']">
+        <span className="flex w-[74px] flex-none flex-col items-start">
+          <span data-slot={payoutFirst ? "pays" : "chance"} className={`${tight} text-[30px] font-extrabold leading-none text-accent`}>{lead.big}</span>
+          <span className="mt-1 text-xs text-faint">{lead.small}</span>
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+          <span data-slot="title" className={`${tight} text-base font-bold leading-tight text-text`}>{plainTitle(r.market, r.side)}</span>
+          <span className="text-[13px] text-muted">{sideLabel(r.side)} · {sportLabel(r.market)} · {when.game}</span>
+        </span>
+        <span className="flex-none text-right">
+          <span data-slot={payoutFirst ? "chance" : "pays"} className={`${tight} block text-xl font-bold text-text`}>{trail.big}</span>
+          <span className="text-xs text-faint">{trail.small}</span>
+        </span>
+      </a>
+    </article>
+  );
+}
+
+/** Zero bets in a range (or at all): never a dead end. Alert me, jump to the next range that has bets, Check a bet. */
+export function IceEmpty({ state, counts, set, allEmpty }: { state: FilterState; counts: (number | null)[]; set: Change; allEmpty: boolean }) {
+  const on = rangeOf(state);
+  const next = RANGES.map((r, i) => ({ r, n: counts[i] })).find((x) => x.r.key !== on?.key && (x.n ?? 0) > 0)?.r as Range | undefined;
+  const btn = "inline-flex min-h-12 w-full items-center justify-center rounded-[14px] px-4 text-[15px] font-bold";
+  return (
+    <section aria-labelledby="ice-empty-h" data-testid="ice-empty" className="flex flex-col items-center gap-3 rounded-[22px] border border-border bg-surface px-5 py-8 text-center">
+      <h2 id="ice-empty-h" className={`${tight} text-xl font-extrabold leading-tight`}>
+        {allEmpty ? "Nothing passes our checks today" : `No ${on?.label ?? ""} bets with an edge right now`}
+      </h2>
+      <p className="max-w-[32ch] text-[15px] text-muted">
+        {allEmpty ? "We only list a bet when its price looks too low for its chance. We check every 2 minutes." : "Big payouts with real value are rare. We check every 2 minutes."}
+      </p>
+      <Link href="/alerts" className={`${btn} bg-accent text-on-accent hover:bg-accent-hover`}>Alert me when one shows up</Link>
+      {next && !allEmpty && (
+        <button type="button" onClick={() => set(rangePatch(next))} className={`${btn} border border-border text-text hover:bg-raised`}>See {next.label} bets</button>
+      )}
+      <Link href="/check" className={`${btn} border border-border text-text hover:bg-raised`}>Check a bet</Link>
+    </section>
+  );
+}
+
+/** "Updated 8 min ago" and the sort control, above the by-payout list. */
+export function UpdatedLine({ scanned }: { scanned: number | undefined }) {
+  return <span className="text-[13px] text-faint">{scanned ? <>Updated <Ago at={scanned} /></> : null}</span>;
+}
+
+export { useRangeCounts };

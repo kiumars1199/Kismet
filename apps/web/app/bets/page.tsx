@@ -3,6 +3,7 @@ import { BestBets } from "@/components/screener/BestBets";
 import { BetsScrollRestore } from "@/components/screener/BetsScrollRestore";
 import { firstPage } from "@/lib/data/respond";
 import { authEnabled, getUser } from "@/lib/auth/server";
+import { HOME_DEFAULTS, HOME_DEFAULT_KEYS } from "@/lib/ice-home";
 import { markFirstBetsVisit, nudgeOnServer } from "@/lib/activation";
 
 export const metadata = { title: { absolute: "Best bets · Kismet" }, description: "Bets that have won more often in the past than their price suggests, after the fee." };
@@ -12,6 +13,12 @@ type Search = Record<string, string | string[] | undefined>;
 export default async function Page({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const params = new URLSearchParams(Object.entries(sp).flatMap(([k, v]) => (v === undefined ? [] : [[k, Array.isArray(v) ? v[0]! : v]])));
+  // UI v2: a bare /bets opens on the first payout range, highest chance first (the client applies the same defaults, useScreener)
+  if (!HOME_DEFAULT_KEYS.some((k) => params.has(k))) {
+    params.set("x0", String(HOME_DEFAULTS.pays_min));
+    params.set("x1", String(HOME_DEFAULTS.pays_max));
+    params.set("s", `${HOME_DEFAULTS.sort!.key}.${HOME_DEFAULTS.sort!.dir}`);
+  }
   const [initial, user] = await Promise.all([firstPage(params, "flags"), getUser()]);   // P6: page 1 + Closing soon ship with the HTML   // P6: page 1 + Closing soon ship with the HTML
   if (user) markFirstBetsVisit(user.id);   // T-276: admin activation count (first visit only)
   const nudge = await nudgeOnServer(user?.id ?? null, !authEnabled());

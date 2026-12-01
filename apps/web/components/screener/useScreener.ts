@@ -16,8 +16,10 @@ import { BEST_BETS_VERDICTS } from "@/lib/filters/state";
 import { leaveSavedTopics } from "@/lib/filters/default-topics";
 export { BEST_BETS_VERDICTS };
 
-function stateFrom(params: URLSearchParams, mode: Mode): FilterState {
-  const s = parse(params);
+/** `defaults` (the Ice home's first range): applied only when the URL names none of `keys` (a URL that names any is the user's own). */
+export type Defaults = { patch: Partial<FilterState>; keys: readonly string[] };
+function stateFrom(params: URLSearchParams, mode: Mode, defaults?: Defaults): FilterState {
+  const s = defaults && !defaults.keys.some((k) => params.has(k)) ? { ...parse(params), ...defaults.patch } : parse(params);
   if (mode === "markets") return s;
   return {
     ...s,
@@ -56,7 +58,7 @@ export function useMeta() {
 type Result = { key: string; data?: MarketsResponse; more?: MarketsResponse["rows"]; moreGroups?: NonNullable<MarketsResponse["groups"]>; extra?: number; error?: string };
 
 /** `initial`: the server-rendered first page for the URL the page loaded with; used instead of the first fetch. */
-export function useScreener(mode: Mode, initial?: MarketsResponse) {
+export function useScreener(mode: Mode, initial?: MarketsResponse, defaults?: Defaults) {
   const params = useSearchParams();
   const pathname = usePathname();
 
@@ -67,7 +69,7 @@ export function useScreener(mode: Mode, initial?: MarketsResponse) {
     p.delete("side");
     return p.toString();
   }, [params]);
-  const state = useMemo(() => stateFrom(new URLSearchParams(key), mode), [key, mode]);
+  const state = useMemo(() => stateFrom(new URLSearchParams(key), mode, defaults), [key, mode, defaults]);
 
   const watchlist = useCollection("watchlist");
   const profile = useProfile();
