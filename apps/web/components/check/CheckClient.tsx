@@ -14,7 +14,7 @@ import { SCORE_FORMULA } from "@/lib/check/score";
 import { payoutMoney, ret } from "@/lib/format";
 import { chancePct, pricePct } from "@/lib/chance";
 import { effectivePrice, fillText } from "@/lib/check/price";
-import { INTL_ONLY, US_SMALL_PRINT } from "@/lib/card";
+import { INTL_ONLY, US_SMALL_PRINT, stars } from "@/lib/card";
 import { paysAfterFee } from "@/lib/check/pays";
 import { gapPts } from "@/lib/betFigures";
 import { LogBetButton } from "@/components/journal/LogBetButton";
@@ -86,14 +86,26 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const stake = stakeText.trim() === "" ? NaN : Number(stakeText);
   const r = useMemo(() => (cur ? compute(cur.base, Number.isNaN(price) ? 0 : price, Number.isNaN(stake) ? 0 : stake, fromMarket) : null), [cur, price, stake, fromMarket]);
 
+  // Verdict from the same value rating the cards use (lib/card.ts stars): no value after fees = Overpriced.
+  const verdict = useMemo(() => {
+    if (!r || !cur || r.error || r.chance === null || r.multiplier === null) return null;
+    const st = stars({ roi_pct: (r.chance * r.multiplier - 1) * 100, model_neff: cur.base.n });
+    const gp = r.gap === null ? null : Math.round(Math.abs(r.gap) * 100);
+    const pl = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
+    const gapLine = gp === null ? "" : r.gap! >= 0 ? `Our chance is ${pl(gp)} above the price.` : `Our chance is ${pl(gp)} below the price.`;
+    if (!st) return { label: "OVERPRICED", good: false, line: `Not worth it at this price. ${gapLine}` };
+    if (st.n === 1) return { label: "FAIR", good: false, line: `Fair. ${gapLine}` };
+    return { label: "GOOD VALUE", good: true, line: `Worth it. ${gapLine}` };
+  }, [r, cur]);
+
   // A deep link keeps one screen of height (so the footer stays below the fold whether the answer is the tall result, the missing note or the short limit card, and nothing moves when it arrives); the limit card itself is only as tall as its text (T-wt2g), and once it shows the screenful is released (T-wt2i: it left ~550 px of empty space under a 158 px card; the footer rises into view, which the reviewer's 0.02 budget has to absorb, see launch-wt2i).
   return (
     <div className={`flex flex-col gap-5 [--check-h:1000px] md:[--check-h:700px] [--miss-h:640px] ${deepLink && !(limitedNow && found?.kind === "limit") ? "min-h-[100svh]" : ""}`} data-testid="check-page">
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="check-q">Market link or words</label>
         <input id="check-q" value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste a Polymarket or Kalshi link, or type a team or topic"
-          className="min-h-11 min-w-0 flex-1 rounded-input border border-border bg-surface px-3 text-sm text-text placeholder:text-muted" />
-        <button type="submit" disabled={busy} className="min-h-11 rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">Check</button>
+          className="min-h-[52px] min-w-0 flex-1 rounded-button border border-border bg-surface px-3.5 text-base text-text placeholder:text-muted" />
+        <button type="submit" disabled={busy} className="min-h-[52px] rounded-button bg-accent px-5 text-[15px] font-bold text-on-accent hover:bg-accent-hover disabled:opacity-60">Check</button>
       </form>
 
       {/* one fixed-height status row so loading never shifts the page */}
@@ -127,90 +139,106 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       {!data && deepLink && loading && found?.kind !== "limit" && <div data-testid="check-skeleton" aria-hidden="true" className="min-h-[var(--check-h)] animate-pulse rounded-card border border-border bg-surface" />}
 
       {data && cur && r && (
-        <section aria-label="Check result" style={{ minHeight: "var(--check-h)" }} className="flex flex-col gap-4 rounded-card border border-border bg-surface p-4 shadow-sm md:p-5">
-          <div>
-            <h2 className="font-heading text-[20px] font-bold leading-tight">{data.market.question}</h2>
-            <p className="mt-1 text-[13px] text-muted">{cleanEventLine(data.market.event)}</p>
-          </div>
-
-          <div role="group" aria-label="Side" className="flex flex-wrap gap-2">
-            {data.sides.map((s) => (
-              <button key={s.index} type="button" aria-pressed={s.index === side}
-                onClick={() => { setSide(s.index); fill(s.base.ask); }}
-                className={`min-h-11 rounded-input border px-4 text-sm font-semibold ${s.index === side ? "border-accent bg-accent-soft/10 text-accent-soft" : "border-border text-soft"}`}>
-                {s.outcome}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1 text-[13px] text-muted">Price (%)
-              <input data-testid="check-price" inputMode="decimal" value={priceText} onChange={(e) => setPriceText(e.target.value.replace(/[^\d.]/g, ""))}
-                className="min-h-11 rounded-input border border-border bg-bg px-3 text-base text-text" />
-            </label>
-            <label className="flex flex-col gap-1 text-[13px] text-muted">Stake ($)
-              <input data-testid="check-stake" inputMode="numeric" value={stakeText} onChange={(e) => setStakeText(e.target.value.replace(/[^\d.]/g, ""))}
-                className="min-h-11 rounded-input border border-border bg-bg px-3 text-base text-text" />
-            </label>
-          </div>
-
-          {data.kalshi?.prices[side] != null && (
-            <p data-testid="check-kalshi" className="text-[13px] text-soft">
-              Kalshi&apos;s own price for {cur.outcome} is {pricePct(data.kalshi.prices[side]!)}.{" "}
-              <button type="button" className="min-h-11 text-accent-soft underline" onClick={() => fill(data.kalshi!.prices[side]!)}>Use it</button>
-            </p>
-          )}
-          <div data-testid="check-error" className="min-h-[1.5rem] text-[13px] text-negative" role="alert">{r.error && r.error !== "no_model" ? ERROR_TEXT[r.error] : ""}</div>
-
-          {r.error === "no_model" ? (
-            <p data-testid="check-nomodel" className="text-sm text-soft">{ERROR_TEXT.no_model}</p>
-          ) : (
-            <dl className="grid grid-cols-2 gap-3 md:grid-cols-5">
-              <Stat id="chance" label="Our chance" value={chancePct(r.chance)} />
-              <Stat id="market" label="Market says" value={r.error ? "—" : pricePct(r.marketPct)} />
-              <Stat id="mult" label="Pays" value={r.multiplier === null ? "—" : paysAfterFee(r.multiplier)} />
-              <Stat id="edge" label="Edge (points)" value={r.gap === null || r.chance === null ? "—" : gapPts({ ask: r.price, win_prob: r.chance, fee: 0, edge: 0 })} />
-              <Stat id="return" label="Estimated return" value={r.multiplier === null || r.chance === null || r.error ? "—" : ret((r.chance * r.multiplier - 1) * 100)} />
-            </dl>
-          )}
-
-          {r.error !== "no_model" && (
-            <div className="rounded-card border border-border bg-bg p-4">
-              <div className="flex items-baseline gap-3">
-                <span data-testid="chk-score" className="font-heading text-[40px] font-bold leading-none text-accent-soft">{r.score === null ? "—" : r.score}</span>
-                <span className="text-sm text-muted">out of 100</span>
-              </div>
-              {r.edge !== null && !r.error && <p data-testid="chk-netedge" className="mt-1 text-[13px] text-soft">After the fee: {pts(r.edge)} of win chance over the price.</p>}
-              <p data-testid="check-formula" className="mt-2 text-[13px] leading-relaxed text-muted">{SCORE_FORMULA}</p>
-              {r.payout !== null && !r.error && (
-                <p className="mt-2 text-[13px] text-soft">A {payoutMoney(r.stake)} bet brings back {payoutMoney(r.payout)} if it wins{r.profit !== null ? `; estimated return ${r.profit >= 0 ? "+" : "−"}${payoutMoney(Math.abs(r.profit))} on average` : ""}. Any single bet can lose.</p>
-              )}
+        <div aria-label="Check result" role="region" style={{ minHeight: "var(--check-h)" }} className="flex flex-col gap-3">
+          <section data-testid="check-verdict-card" className={`flex flex-col gap-3.5 rounded-hero border bg-surface p-[18px] ${verdict?.good ? "border-accent" : "border-border"}`}>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[13px] text-faint">{cleanEventLine(data.market.event)}</span>
+              {verdict && <span data-testid="check-verdict" className={`rounded-full px-2.5 py-1 text-xs font-extrabold tracking-[0.06em] ${verdict.good ? "bg-accent text-on-accent" : "bg-surface-2 text-text"}`}>{verdict.label}</span>}
             </div>
-          )}
+            <div>
+              <h2 className="font-heading text-[20px] font-bold leading-tight">{data.market.question}</h2>
+              <p className="text-[15px] text-muted">Your bet: {cur.outcome}</p>
+            </div>
 
-          <details className="text-[13px] text-muted">
-            <summary className="min-h-11 cursor-pointer py-2">Why this number?</summary>
-            <p data-testid="check-basis" className="pb-2">{cur.basis}</p>
-          </details>
-          {cur.base.venue !== "intl" && (
-            <p data-testid="check-venue" className="text-xs text-muted">{cur.base.venue === "us" ? US_SMALL_PRINT : INTL_ONLY}</p>
-          )}
-          {cur.base.venue !== "intl-only" && (
-            <LogBetButton key={`${data.market.id}:${side}`} className="w-full sm:w-auto" price={Number.isNaN(price) ? undefined : price} stakeUsd={Number.isNaN(stake) ? undefined : stake}
-              target={{ id: data.market.id, question: data.market.question, category: data.market.category, niche: data.market.niche, side_index: side, outcome: cur.outcome, win_prob: cur.base.winProb }} />
-          )}
+            <div role="group" aria-label="Side" className="flex flex-wrap gap-2">
+              {data.sides.map((s) => (
+                <button key={s.index} type="button" aria-pressed={s.index === side}
+                  onClick={() => { setSide(s.index); fill(s.base.ask); }}
+                  className={`min-h-11 rounded-input border px-4 text-sm font-semibold ${s.index === side ? "border-accent bg-accent-bg text-accent" : "border-border text-soft"}`}>
+                  {s.outcome}
+                </button>
+              ))}
+            </div>
+
+            {r.error === "no_model" ? (
+              <p data-testid="check-nomodel" className="text-sm text-soft">{ERROR_TEXT.no_model}</p>
+            ) : (
+              <>
+                <dl className="grid grid-cols-3 gap-2">
+                  <Stat id="chance" label="We say" value={chancePct(r.chance)} accent />
+                  <Stat id="market" label="Price" value={r.error ? "—" : pricePct(r.marketPct)} />
+                  <Stat id="mult" label="Pays" value={r.multiplier === null ? "—" : paysAfterFee(r.multiplier)} />
+                </dl>
+                {verdict && <p data-testid="check-verdict-line" className="text-[15px] leading-normal text-muted">{verdict.line}</p>}
+              </>
+            )}
+          </section>
+
+          <section aria-label="Change the numbers" className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
+            <h3 className="text-[15px] font-bold">Try a different price or stake</h3>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1 text-[13px] text-muted">Price (%)
+                <input data-testid="check-price" inputMode="decimal" value={priceText} onChange={(e) => setPriceText(e.target.value.replace(/[^\d.]/g, ""))}
+                  className="min-h-11 rounded-input border border-border bg-input px-3 text-base text-text" />
+              </label>
+              <label className="flex flex-col gap-1 text-[13px] text-muted">Stake ($)
+                <input data-testid="check-stake" inputMode="numeric" value={stakeText} onChange={(e) => setStakeText(e.target.value.replace(/[^\d.]/g, ""))}
+                  className="min-h-11 rounded-input border border-border bg-input px-3 text-base text-text" />
+              </label>
+            </div>
+
+            {data.kalshi?.prices[side] != null && (
+              <p data-testid="check-kalshi" className="text-[13px] text-soft">
+                Kalshi&apos;s own price for {cur.outcome} is {pricePct(data.kalshi.prices[side]!)}.{" "}
+                <button type="button" className="min-h-11 text-accent underline" onClick={() => fill(data.kalshi!.prices[side]!)}>Use it</button>
+              </p>
+            )}
+            <div data-testid="check-error" className="min-h-[1.5rem] text-[13px] text-negative" role="alert">{r.error && r.error !== "no_model" ? ERROR_TEXT[r.error] : ""}</div>
+
+            {r.error !== "no_model" && (
+              <>
+                <dl className="grid grid-cols-2 gap-2">
+                  <Stat id="edge" label="Edge (points)" value={r.gap === null || r.chance === null ? "—" : gapPts({ ask: r.price, win_prob: r.chance, fee: 0, edge: 0 })} />
+                  <Stat id="return" label="Estimated return" value={r.multiplier === null || r.chance === null || r.error ? "—" : ret((r.chance * r.multiplier - 1) * 100)} />
+                </dl>
+                <div className="rounded-inner border border-border bg-surface-2 p-4">
+                  <div className="flex items-baseline gap-3">
+                    <span data-testid="chk-score" className="font-heading text-[40px] font-bold leading-none text-accent">{r.score === null ? "—" : r.score}</span>
+                    <span className="text-sm text-muted">out of 100</span>
+                  </div>
+                  {r.edge !== null && !r.error && <p data-testid="chk-netedge" className="mt-1 text-[13px] text-soft">After the fee: {pts(r.edge)} of win chance over the price.</p>}
+                  <p data-testid="check-formula" className="mt-2 text-[13px] leading-relaxed text-muted">{SCORE_FORMULA}</p>
+                  {r.payout !== null && !r.error && (
+                    <p className="mt-2 text-[13px] text-soft">A {payoutMoney(r.stake)} bet brings back {payoutMoney(r.payout)} if it wins{r.profit !== null ? `; estimated return ${r.profit >= 0 ? "+" : "−"}${payoutMoney(Math.abs(r.profit))} on average` : ""}. Any single bet can lose.</p>
+                  )}
+                </div>
+              </>
+            )}
+
+            <details className="text-[13px] text-muted">
+              <summary className="min-h-11 cursor-pointer py-2">Why this number?</summary>
+              <p data-testid="check-basis" className="pb-2">{cur.basis}</p>
+            </details>
+            {cur.base.venue !== "intl" && (
+              <p data-testid="check-venue" className="text-xs text-muted">{cur.base.venue === "us" ? US_SMALL_PRINT : INTL_ONLY}</p>
+            )}
+            {cur.base.venue !== "intl-only" && (
+              <LogBetButton key={`${data.market.id}:${side}`} className="w-full sm:w-auto" price={Number.isNaN(price) ? undefined : price} stakeUsd={Number.isNaN(stake) ? undefined : stake}
+                target={{ id: data.market.id, question: data.market.question, category: data.market.category, niche: data.market.niche, side_index: side, outcome: cur.outcome, win_prob: cur.base.winProb }} />
+            )}
+          </section>
           <HowToBet links={data.market.links} />
-        </section>
+        </div>
       )}
     </div>
   );
 }
 
-function Stat({ id, label, value }: { id: string; label: string; value: string }) {
+function Stat({ id, label, value, accent = false }: { id: string; label: string; value: string; accent?: boolean }) {
   return (
-    <div className="rounded-card border border-border bg-bg p-3">
-      <dt className="text-[12px] text-muted">{label}</dt>
-      <dd data-testid={`chk-${id}`} className="mt-1 font-heading text-[22px] font-bold leading-tight">{value}</dd>
+    <div className="rounded-[12px] bg-surface-2 p-2.5">
+      <dt className="text-xs font-bold uppercase tracking-[0.08em] text-faint">{label}</dt>
+      <dd data-testid={`chk-${id}`} className={`font-heading text-2xl font-extrabold leading-tight ${accent ? "text-accent" : ""}`}>{value}</dd>
     </div>
   );
 }
