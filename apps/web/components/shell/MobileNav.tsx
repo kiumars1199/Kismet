@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
-import { BETA_LINKS, MAIN_TABS, MORE_LINKS, SALES_TABS, isActive } from "./nav";
+import { Fragment, useEffect, useRef } from "react";
+import { BETA_LINKS, CHECK_TAB, MAIN_TABS, MORE_LINKS, SALES_TABS, checkGlow, isActive } from "./nav";
 import { headerView, useMe, type HeaderHint } from "@/lib/me";
 import { BETA_FEATURES } from "@/lib/beta-list";
 import { BetaBadge } from "@/components/beta/BetaBadge";
 
-// Mobile (<768px) bottom tab bar: Best bets · All markets · My list · More (docs/06 § App shell).
+// Mobile (<768px) bottom tab bar: Best bets · All markets · Check a bet · My list · More (docs/06 § App shell; Check a bet glows, owner Dec 1).
 export function MobileNav({ signedOutHint = false, hint = null }: { signedOutHint?: boolean; hint?: HeaderHint | null }) {
   const pathname = usePathname();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -37,13 +37,21 @@ export function MobileNav({ signedOutHint = false, hint = null }: { signedOutHin
 
   return (
     <>
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-background pb-[max(env(safe-area-inset-bottom),8px)] pt-1 text-[13px] md:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-background pb-[max(env(safe-area-inset-bottom),8px)] pt-1 text-[13px] md:hidden">
         {MAIN_TABS.slice(0, 3).map((t) => {
           const active = isActive(pathname, t.href);
           return (
-            <Link key={t.href} href={t.href} aria-current={active ? "page" : undefined} className={`${tab} ${active ? on : "text-muted"}`}>
-              {t.label}
-            </Link>
+            <Fragment key={t.href}>
+              <Link href={t.href} aria-current={active ? "page" : undefined} className={`${tab} text-center leading-tight ${active ? on : "text-muted"}`}>
+                {t.label}
+              </Link>
+              {t.href === "/markets" && (
+                <Link href={CHECK_TAB.href} aria-current={isActive(pathname, CHECK_TAB.href) ? "page" : undefined}
+                  className={`${tab} mx-0.5 my-1 whitespace-nowrap rounded-input px-1 text-center text-[12px] leading-tight ${checkGlow(isActive(pathname, CHECK_TAB.href))}`}>
+                  {CHECK_TAB.label}
+                </Link>
+              )}
+            </Fragment>
           );
         })}
         <button type="button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()} className={`${tab} ${moreActive ? on : "text-muted"}`}>
