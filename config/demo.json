@@ -27,5 +27,6 @@
   "scan_events_per_tag": 500,
   "update_lookback_days": 3,
 
-  "walk_forward": { "test_days": 7, "folds": 52 }
+  "walk_forward": { "test_days": 7, "folds": 52, "embargo_days": 7 },
+  "tradable": { "max_p90_spread": 0.04, "min_n": 15, "max_yes_sum": 1.15 }
 }

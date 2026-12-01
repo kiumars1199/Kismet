@@ -1,0 +1,183 @@
+# Model audit (Dec 1, 2026)
+
+The live record loses money in every edge band. The backtest that let those bets through was scoring rows
+nobody could buy. Corrected, the backtest finds no edge the model can claim, and the shrunk model makes no picks.
+**The honest result today is zero Best bets.** This PR makes the engine say so.
+
+Follows `docs/research/live-vs-backtest.md` (Nov 20). That note found the model's win chances too high live but
+could not say why. This one does.
+
+## 1. The live record
+
+`output/ledger.jsonl` on the `live` branch (Dec 1 07:08 UTC). Method:
+- Keep the first flag per (market, side), graded, international venue only.
+- Backfill event ids from Gamma `/markets?id=…` (2,241 events).
+- t is event-clustered: `engine.backtest.clustered_t`, events as clusters.
+
+The −4.6 quoted earlier came from a different clustering. This method is stated so it can be checked.
+
+5,311 bets have a history price at flag time (5,320 graded). Realized = won − ask − fee, in points per bet.
+
+| Predicted edge | Bets | Events | Predicted | Won | Ask | Realized | t |
+|---|---|---|---|---|---|---|---|
+| 2–5 | 1,810 | 1,125 | +3.5 | 80.1% | 82.8% | **−3.3** | −3.96 |
+| 5–10 | 2,173 | 1,327 | +7.2 | 74.2% | 75.7% | **−2.4** | −2.47 |
+| 10–15 | 858 | 637 | +12.1 | 69.2% | 71.9% | **−3.6** | −2.41 |
+| 15+ | 470 | 303 | +18.3 | 67.0% | 69.3% | **−3.3** | −1.62 |
+| all | 5,311 | 2,238 | +7.7 | 74.8% | 76.9% | **−3.0** | −5.32 |
+
+By topic, realized pts per band (2–5 / 5–10 / 10–15 / 15+ / all):
+- **Sports** (3,346 bets): −0.9 / −2.2 / −3.0 / −3.4 / **−2.0** (t −2.69). NBA is −16.7 on 53 bets; soccer is −1.4 on 2,107.
+- **Weather** (1,946 bets): −7.0 / −2.9 / −4.3 / −2.8 / **−4.7** (t −5.88).
+- **Politics** (19 bets): +4.2, t 0.41. Too few to read.
+
+No band and no topic is positive with any confidence. The bigger the claimed edge, the worse it does relative to
+the claim.
+
+## 2. What the backtest said
+
+| Run | Bets | Realized | t | 2–5 | 5–10 | 10–15 | 15+ |
+|---|---|---|---|---|---|---|---|
+| `live` backtest.json (Nov 17 data, half-life 90) | 16,896 | +10.9 | 34.7 | 3.6→5.7 | 7.2→11.2 | 11.2→15.9 | 16.3→17.2 |
+| `even_weeks` (production `/api/backtest`, Nov 21) | 440 | +5.0 | 2.61 | 3.6→3.6 | 7.5→6.1 | 12.2→8.7 | 15.7→−24.6 |
+
+Band cells are predicted → realized, in pts.
+
+**Where the 440 comes from.** `python -m engine backtest-even` runs the same `backtest.run` on `data/even`:
+- `EVEN_SAMPLE` = 365 days, 30-day windows, 150 events per tag per window, 300 priced markets per niche and month.
+- That gives 53,387 markets and 302,588 bets.
+- `pick_half_life` needs ≥ 300 flags. Only "no decay" reached it (half-lives 21/45/90/180 gave 15/53/113/199 flags).
+- The run was chosen with 440 flags on 253 events, in 32 of 52 weeks.
+
+The web store serves it as the headline backtest. The production-history run (42,194 flags, +5.2, t 20.2) stays
+as `concentrated`. It has the same leak as everything below.
+
+## 3. The leak: the price, not the clock
+
+**A CLOB history price is the book midpoint.** On the ledger's own markets, history minus the live mid at flag time
+is 0.0. It is off by more than 3¢ on only 2% of sides.
+
+**Most mids are not prices anyone can buy at.** In one live `markets.json`, in-range sides (n = 6,939):
+- Ask − mid averages 15.2¢ (median 7¢).
+- Sports: 17.6¢. Weather: 7.4¢. Crypto: 1.5¢.
+- 56% of sides have a spread of 10¢ or more.
+- Median sports spread is 25¢ a day out, 31¢ three days out, and 38¢ a week out.
+
+**In wide books the mid is compressed toward 50¢, and history "proves" the favourite is underpriced.**
+- In a recent soccer probe (200 events, 3,983 markets), the No side at about 76¢ won 95–96% at 72h/168h.
+- Almost all of those rows are exact-score lines with placeholder mids (0.25, 0.19). The event's Yes prices sum to a median of 7.64.
+- Neg-risk events whose Yes prices sum to ≤ 1.3 are calibrated: 75.6¢ → 76.2% won.
+- Weather shows the same pattern: Yes-sum > 1.3 gives 68.3¢ → 90.7% won; Yes-sum ≤ 1.3 gives 75.8¢ → 81.0% won.
+
+**The model learns that lift and applies it everywhere.**
+- Fitted curves hit the longshot cap: at a 70¢ price, soccer moneyline 72h gives 0.77 and 168h gives 0.805.
+- The backtest scores those wide-book rows at mid + half the niche's median spread, so they keep "winning".
+- The live scan charges the real ask. It can only fire where the book is tight, and there the mid is already right.
+
+**Evidence that this is the gap:**
+1. *The ledger's own bets lose at the mid, too.*
+   - Scored at the backtest's cost rule (mid + fee + half the niche median spread), the 5,311 ledger bets realize −3.1 (t −5.39), against −3.0 at the ask.
+   - The market mid was close (73.1¢, 74.8% won). The model said 85.4%.
+   - So the live loss is model overconfidence in buyable books, not the spread. The backtest never saw it because it was not scoring buyable books.
+2. *The backtest's profit lives on rows nobody could buy.*
+   - Setup: a walk-forward on a whole-event sample (§5), with the old rule and the half-life 90 production config.
+   - 646 flags are in non-tradable segments: **+5.8, t 3.28**.
+   - The 21 flags in tradable segments: **−8.6, t −1.01**.
+3. *Production's own model, scored on tradable rows at the real cost, reproduces the ledger.*
+   - Aug 4–Nov 16: 477 flags, predicted +7.1, realized **−0.3** (t −0.16). The 5–10 band won 66.5% at a 65.4¢ mid with q = 76.2%.
+   - Nov 17+: 44 flags, **−3.3**. That model was fitted Dec 1, so it had seen these outcomes. A leak would favour it.
+   - The ledger in the same tradable segments: 444 bets, predicted +6.0, realized **−1.8** (t −1.18).
+4. *History-only features can't find the tight books.*
+   - Filtering on moves in 24h, flat hours and median move still leaves sets with a 6–10¢ mean half-spread.
+   - An outcome-free selection test (one live scan, the backtest's cost rule) gave 1,646 flags. Only 57% keep a 2¢ edge at the real ask.
+   - The dropped ones average 25.3¢ ask − mid. Their mean predicted edge is 10.5¢ under the backtest's cost, against 0.8¢ at the ask.
+
+**The clock is not the leak.**
+- A 168h test bet is entered up to 7 days before its fold starts, so training on `ts < fold start` can learn outcomes after entry.
+- Embargoing 7 days moves the pre-holdout old-rule result from +5.7 to +5.4 (569 vs 578 flags). That is noise.
+- The embargo ships anyway because it is correct. Weather closes are the same in scan and backtest (`endDate` 12:00 UTC).
+
+## 4. The fix (this PR)
+
+- `backtest.tradable()` scores a history row only if its segment (niche, market type, horizon) had a tight live
+  book:
+  - At least 15 quotes in `spreads.json`, with a 90th-percentile spread ≤ 4¢.
+  - For neg-risk events, sibling Yes prices summing to ≤ 1.15.
+  - The row is charged the segment's **mean** half-spread (floor 0.5¢).
+  - Training still uses every row, as production does.
+  - The thresholds were set before any outcome was looked at and are frozen.
+- `walk_forward.embargo_days = 7`.
+- The scan writes `"niche|type|horizon"` segments (with `mean`, `p90`) to `spreads.json`.
+- **Fail closed.** Once a backtest has run, Best bets need its validation. The existing rule is ≥ 100 flags, t ≥ 2 and a profit per category and horizon. A backtest that validated nothing now means no Best bets, instead of the old fallback to "unvalidated".
+- `dataset.load` carries `nr` (neg-risk) and `ysum` (sibling Yes-sum, a lower bound when the sample lacks siblings).
+
+**Corrected backtest by band.** The committed engine path on the whole-event sample: `backtest.run`, demo config,
+per-horizon spreads from one live scan, 17 weekly folds.
+
+| Half-life | Tradable rows | Flags | 2–5 | 5–10 | 10–15 | 15+ | All | t |
+|---|---|---|---|---|---|---|---|---|
+| 90 | 10,416 of 961,688 (1.1%) | 28 | – | 8.0→2.2 (28) | – | – | +2.2 | 0.27 |
+| none | same | 48 | 4.6→17.3 (1) | 7.6→3.3 (47) | – | – | +3.6 | 0.65 |
+
+All flags are sports. Nothing reaches 100 flags or t 2, so nothing validates, so production shows **zero Best
+bets** after its next backtest. This also applies to the `even_weeks` headline, which runs the same code.
+
+If the backtest runs before a scan has written per-horizon keys, nothing is tradable and nothing is tested. The
+result is the same, so the deploy order doesn't matter.
+
+**Coverage, plainly.** Tradable segments are 13, all crypto, soccer (moneyline, 6/24/72h; props 24h) and NHL totals
+24h. That is 1.1% of history rows. They hold 444 of the 5,311 ledger bets, and no weather market is in any of them.
+The corrected backtest does not reproduce the live loss on the other 92%. It **abstains** there, because history
+has no buyable price for them.
+
+## 5. Shrinking toward the market, and the gate
+
+q' = p + k(gap)·(q − p), with k per model-gap band. It is fit by log loss on tradable rows from the pre-holdout
+folds only (Aug 4–Nov 16, walk-forward out-of-sample predictions, 7-day embargo). It is then judged on the Nov 17+
+folds and on the ledger, which it never saw.
+
+| Gap band | Rows | Events | Won | Mid | q | k | 90% bootstrap (by event) |
+|---|---|---|---|---|---|---|---|
+| 2–5 | 1,243 | 493 | 74.9% | 73.0% | 76.3% | 0.44 | 0.00–0.98 |
+| 5–10 | 452 | 227 | 71.9% | 71.1% | 78.1% | 0.14 | 0.00–0.60 |
+| 10–15 | 31 | – | – | – | – | 0 (too few) | – |
+| 15+ | 0 | – | – | – | – | 0 | – |
+
+k is indistinguishable from 0: the market. Shrunk, the model flags **nothing** in the holdout weeks. On the ledger's
+444 tradable-segment bets, 3 survive.
+
+**No fitted k is shipped.** Its interval spans the whole range, and production's q comes from a different fit.
+
+**The gate.** Show an edge band only where both of these hold out of sample, with the existing validation
+thresholds (≥ 100 flags, clustered t ≥ 2, realized > 0):
+1. The corrected walk-forward.
+2. The live ledger in tradable segments.
+
+A missing file or band means hide. Today no band passes either leg. What ships here enforces the walk-forward leg
+per category and horizon: the backtest scores tradable rows only, and the scan fails closed on that validation.
+The per-band ledger leg is proposed as the next PR. Until then it changes nothing, since there are zero picks
+either way.
+
+## 6. Holdout discipline
+
+- **Time holdout:** folds from Nov 17 00:00 UTC (the ledger's first day) on. Nothing was tuned on them.
+- **What was fixed before outcomes were seen:**
+  - Tradable segments come from one live `markets.json`: spreads only, no results.
+  - The thresholds were 4¢ p90, n ≥ 15 and Yes-sum ≤ 1.15.
+  - The bands are 2/5/10/15.
+- k was fit on pre-holdout folds only. The gate reads the holdout and the ledger, which were not used to choose anything.
+- Nothing was tuned until a table looked monotonic. No table did.
+- **Sample:** `pipeline/fetch_closed.py --days 160 --window-days 10 --per-window 50`, whole events.
+  - 292,099 markets, resolved 2026-07 to 2026-12, priced with the pipeline's own `history()`/`snapshot()`.
+  - Folds Aug 4–Nov 24, 17 weekly.
+  - It is not production's history, which could not be rebuilt here. That is why §3.3 also scores production's own `model.json`.
+
+## 7. Limits and next steps
+
+- **History can't recover asks.** The real fix is to log bid/ask on every scan (`markets.json` already has them) and
+  backtest on logged books once a few months exist. Until then the backtest can only abstain outside tight segments.
+- Not reachable from this environment: `data-api.polymarket.com` (403 at the proxy), so no trade prints, and
+  Open-Meteo (no route).
+- After the check-in:
+  - Per-topic estimators: crypto lognormal from spot and realized vol, and weather from Open-Meteo where reachable.
+  - The news guardrail, built only if a backtest shows it would have caught losers.

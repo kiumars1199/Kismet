@@ -159,6 +159,21 @@ def attach_us(rows, log=print, fetch=None):
     return dict(ok=True, markets=len(us), matched=matched)
 
 
+def spread_stats(spreads):
+    """output/spreads.json. "niche|type" keys (every quoted market): n, median, p75, as before. "niche|type|horizon" keys
+    (mid in the flag price range only; model audit): also mean and p90, which decide the backtest's tradable segments
+    and the spread it charges there (backtest.tradable)."""
+    out = {}
+    for k, v in spreads.items():
+        if len(v) < 5:
+            continue
+        r = dict(n=len(v), median=round(float(np.median(v)), 4), p75=round(float(np.percentile(v, 75)), 4))
+        if len(k) == 3:
+            r.update(mean=round(float(np.mean(v)), 4), p90=round(float(np.percentile(v, 90)), 4))
+        out["|".join(str(x) for x in k)] = r
+    return out
+
+
 def run(cfg, log=print):
     d = json.load(open(cfg.path("output", "model.json")))
     model = Model.from_json(cfg, d)
@@ -167,8 +182,10 @@ def run(cfg, log=print):
     rows, spreads = [], defaultdict(list)
     # category track record from the latest walk-forward test (if one has run)
     record, hrecord = {}, {}
+    has_bt = False  # a backtest ran: from then on a Best bet needs its record, even when it validated nothing
     try:
         bt = json.load(open(cfg.path("output", "backtest.json")))
+        has_bt = isinstance(bt.get("results"), dict)
         r = bt["results"].get(str(bt.get("chosen_half_life_days")))
         if r:
             for c, sc in r["by_category"].items():
@@ -194,6 +211,8 @@ def run(cfg, log=print):
         h = nearest_h(hours)
         mid = (bid + ask) / 2
         spreads[(niche, mt)].append(ask - bid)
+        if h is not None and 0.05 <= mid < 0.95:  # model audit: the backtest's tradable segments are niche|type|horizon
+            spreads[(niche, mt, h)].append(ask - bid)
         if h is None or cat not in V["cat"] or mt not in V["mt"]:
             continue
         # a niche the model has not seen yet (new in NICHE_TAGS, before a refit) uses its category node
@@ -222,7 +241,9 @@ def run(cfg, log=print):
             sides=sides, best=best))
 
     def is_flag(r):
-        return is_best(cfg, r, bool(record))
+        # model audit: an empty record from a backtest that ran (e.g. nothing tradable held up) means no Best bets,
+        # not "no backtest yet, show them unvalidated"
+        return is_best(cfg, r, bool(record) or has_bt)
 
     from . import us_native
     us_cache = {}
@@ -305,9 +326,6 @@ def run(cfg, log=print):
         if r.get("venue") != "us":
             events[r["slug"]]["flag_ids"].append(r["id"])
     dump_atomic(cfg.path("output", "events.json"), events)
-    sp = {f"{k[0]}|{k[1]}": dict(n=len(v), median=round(float(np.median(v)), 4),
-                                  p75=round(float(np.percentile(v, 75)), 4))
-          for k, v in spreads.items() if len(v) >= 5}
-    dump_atomic(cfg.path("output", "spreads.json"), sp, indent=1)
+    dump_atomic(cfg.path("output", "spreads.json"), spread_stats(spreads), indent=1)
     log(f"scanned {len(rows)} markets, {len(flags)} flags")
     return meta

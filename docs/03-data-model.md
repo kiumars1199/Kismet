@@ -236,6 +236,12 @@ Same shape as a whole `backtest.json` run (`results`, `chosen_half_life_days`, `
 `test_days`, `data`, `ran_at`) plus `sample = {days, window_days, per_window, per_niche_month}`. When present the web
 store serves it AS the backtest (`lib/data/model.ts headlineBacktest`), so every headline, table and card reads one
 run; the production-history run stays reachable as `concentrated` for the method note.
+Dec 1 (model audit, `docs/launch/model-audit.md`): top-level `embargo_days` (training stops this many days before
+each fold, so no outcome after a 168h test bet's entry is learned) and `tradable` (`null` when off, else the config
+block plus `rows`, `of`): only history rows whose segment had a tight live book are scored, charged that segment's
+mean half-spread. A backtest whose `results` validate nothing means **no Best bets** (the scan no longer falls back to
+"unvalidated" once a backtest has run). `spreads.json` adds `"niche|type|horizon"` keys
+(`n, median, p75, mean, p90`; quoted markets priced 5-95¢) beside the existing `"niche|type"` keys (`n, median, p75`).
 `flags.json` holds both tiers, Best bets first; `ledger.jsonl` records tier "best" only.
 
 A zod schema mirrors these types; the data layer validates `meta` and a 1% sample of rows on load
