@@ -89,7 +89,7 @@ export function BetCard({ r, nonPick }: { r: ApiRow; pro?: boolean; nonPick?: bo
           className="relative z-10 mt-1 flex min-h-11 items-center justify-center rounded-xl text-sm font-semibold text-accent-hover hover:text-accent-soft">Check</Link>
         <div className="relative z-10 mt-1"><HowToBet links={venueLinks(m)} /></div>
       </div>
-      <Why r={r} livePrice={live && (
+      <Why r={r} nonPick={nonPick} livePrice={live && (
         <span data-testid="live-price" className="block text-xs text-muted">
           Now pays {nowPays ?? "—"} after the fee
           {dir && <span aria-label={`price ${dir} since ${r.price_at ? "this page loaded" : "the last update"}`} className={dir === "up" ? "text-warning" : "text-accent"}> {dir === "up" ? "▲" : "▼"}</span>}

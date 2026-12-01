@@ -37,8 +37,15 @@ test("home (Best bets): says no bet passes, shows the closest games without call
   await expect(closest.getByTestId("card-value")).toHaveCount(0);   // no stars on a bet that didn't pass
   await expect(closest).not.toContainText(CLAIMS);
   await expect(page.getByTestId("parlay")).toHaveCount(0);   // no parlays built from non-picks
-  // a way out: All markets is one tap away
-  await expect(page.getByRole("link", { name: /All markets/i }).first()).toBeVisible();
+  // a way out, in the empty state itself: All markets (no "Reset filters" that leads to another empty list)
+  const empty = page.getByTestId("empty-state");
+  await expect(empty.getByRole("link", { name: "Look in All markets" })).toHaveAttribute("href", "/markets");
+  await expect(empty.getByRole("button")).toHaveCount(0);
+  // "Why this bet?" on a closest game: no value label
+  const card = closest.getByTestId("bet-card").first();
+  await card.getByText("Why this bet?").click();
+  await expect(card.getByTestId("why-value")).toContainText("Not a best bet");
+  await expect(card).not.toContainText(CLAIMS);
   expect(errors).toEqual([]);
 });
 

@@ -94,7 +94,8 @@ function StakeBack({ q }: { q: { ask: number | null; fee: number | null } }) {
   );
 }
 
-export function Why({ r, livePrice }: { r: ApiRow; livePrice?: ReactNode }) {
+/** `nonPick`: a closest game that did not pass our checks (T-hon1): no value label, whatever its estimate. */
+export function Why({ r, livePrice, nonPick }: { r: ApiRow; livePrice?: ReactNode; nonPick?: boolean }) {
   const { market: m, side: s } = r;
   const { open } = useOpenDrawer();
   const bt = useBacktest();
@@ -129,7 +130,9 @@ export function Why({ r, livePrice }: { r: ApiRow; livePrice?: ReactNode }) {
       <div className="px-3 pb-3 text-[13px] leading-relaxed">
         {back && <StakeBack q={v} />}
         <dl>
-          <Line label="Value" testid="why-value">{st ? st.label : "No value at today's price"}<span className="block text-xs text-muted">{starsHelp(st)}</span></Line>
+          <Line label="Value" testid="why-value">{nonPick
+            ? <>Not a best bet<span className="block text-xs text-muted">This bet didn&apos;t pass our checks, so we don&apos;t rate its value.</span></>
+            : <>{st ? st.label : "No value at today's price"}<span className="block text-xs text-muted">{starsHelp(st)}</span></>}</Line>
           <Line label="Our estimate">Wins {pct(s.win_prob)} of the time{banded ? " (rounded down)" : ""}</Line>
           <Line label="Pays" testid="why-pays">
             {q.paysText === null

@@ -22,7 +22,7 @@ write("flags.json", flags);
 // markets.json: nothing validated; the flagged markets carry their tier
 const markets = read("markets.json");
 for (const m of markets.markets) { m.validated = false; if (flagged.has(m.id)) m.tier = "edge"; }
-markets.meta.tiers = tiers;
+markets.meta.tiers = tiers;   // engine/scan.py writes the same meta, tiers included, to markets.json and flags.json
 write("markets.json", markets);
 
 // backtest.json: validates nothing. Every return, profit and t-stat it holds is negative.

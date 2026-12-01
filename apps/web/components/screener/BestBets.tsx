@@ -186,9 +186,9 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
       tourTarget compact
       title={emptyTitle}
       line={none ? `${NO_PICKS_LINE} The games closest to your filters are below; none of them is a pick.` : `No bet with these filters passes our checks right now. ${topic || yoursOnly ? "Widen your topics, or see all best bets. " : ""}The closest games are below.`}   // owner, Dec 1 2026: never just "no bets" (Closest)
-      onReset={reset}
+      onReset={none ? undefined : reset}   // T-hon1: no filter brings a Best bet back; the way out is All markets
       resetLabel={topic || yoursOnly ? "See all best bets" : "Reset filters"}
-      link={topic || yoursOnly
+      link={none ? { href: "/markets", label: "Look in All markets" } : topic || yoursOnly
         ? { href: "/settings#s-topics", label: "Choose more topics" }
         : state.us && usOn
           ? { href: "/" + queryFor({ ...state, us: false, page: 1 }, "flags"), label: "Include international bets" }
