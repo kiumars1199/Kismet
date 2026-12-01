@@ -57,9 +57,12 @@ test("/markets?q=texans at 390: search chips and Clear search are at least 44 px
     expect(r.height, `${name} height`).toBeGreaterThanOrEqual(44);
     expect(r.width, `${name} width`).toBeGreaterThanOrEqual(44);
   }
-  // unfocused: the field is not squeezed by the x (it was 49 px wide with the icon crushed to 6 px)
+  // unfocused: the field is not squeezed by the x (it was 49 px wide with the icon crushed to 6 px). UI v2: closed on a phone the header
+  // search is a 44 px icon whose (transparent) input fills the whole target, so a tap anywhere on it opens the search sheet.
   const input = page.locator("header input[placeholder^='Search']").first();
-  expect((await input.boundingBox())!.width, "search input width").toBeGreaterThanOrEqual(49);
+  const ib = (await input.boundingBox())!;
+  expect(ib.width, "search target width").toBeGreaterThanOrEqual(44);
+  expect(ib.height, "search target height").toBeGreaterThanOrEqual(44);
   const icon = page.locator("header label:has(input[placeholder^='Search']) svg").first();
   expect((await icon.boundingBox())!.width, "magnifier width").toBeGreaterThanOrEqual(16);
   await input.click();

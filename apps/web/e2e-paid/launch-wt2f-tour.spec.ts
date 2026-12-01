@@ -72,8 +72,8 @@ async function walk(page: Page, label: string, expectStart?: string) {
     else if (!inBar) expect(s.y + s.height - 6, `${label} step ${i}: target above the tab bar (${navTop})`).toBeLessThanOrEqual(navTop + 0.5);
     const overlap = Math.min(s.x + s.width - 6, card.x + card.width) - Math.max(s.x + 6, card.x) > 0 && Math.min(s.y + s.height - 6, card.y + card.height) - Math.max(s.y + 6, card.y) > 0;
     expect(overlap, `${label} step ${i}: the tour card does not cover the target (target y ${s.y + 6}-${s.y + s.height - 6}, tour card y ${card.y}-${card.y + card.height}, tab bar ${navTop})`).toBe(false);
-    // a step whose target is pinned (My list in the phone tab bar) never scrolls the page
-    if (label.includes("empty") && i === 4) expect(Math.abs(y - prevY), "My list is in the tab bar: no scrolling for it").toBeLessThan(2);
+    // a step whose target is pinned never scrolls the page (UI v2: the Alerts bell in the top bar; it was My list in the old phone tab bar)
+    if (label.includes("empty") && i === 4) expect(Math.abs(y - prevY), "the Alerts bell is in the top bar: no scrolling for it").toBeLessThan(2);
     prevY = y;
     await shot(page, `tour-${label}-${i}`);
     if (i === 1) await expect(dialog).not.toContainText("$10");

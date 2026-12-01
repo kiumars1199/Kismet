@@ -46,7 +46,7 @@ async function headerWithoutMe(page: Page, path: string, want: string[], not: Re
 
 // UI v2 (docs/design/ui-v2): the bar is the same for every signed-in plan: the 4 tabs (Best bets, Combos, Check, My bets),
 // Search, Alerts and Account. No Kalshi page (/kalshi redirects to /) and no Admin link: admins reach it from /account.
-const TAB_HREFS = ["/", "/combos", "/check", "/journal"];
+const TAB_HREFS = ["/bets", "/combos", "/check", "/journal"];
 
 test("#17/#73 admin, UI v2: the 4 tabs and Account on every page without waiting for /api/me; Admin is on /account", async ({ page }) => {
   test.setTimeout(240_000);

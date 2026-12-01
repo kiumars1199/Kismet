@@ -11,12 +11,12 @@ import { useMe, type HeaderHint } from "@/lib/me";
 export function MobileNav({ signedOutHint = false, hint = null }: { signedOutHint?: boolean; hint?: HeaderHint | null }) {
   const pathname = usePathname();
   const me = useMe();
-  const bar = "fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-background px-3 pt-2 pb-[max(env(safe-area-inset-bottom),14px)] lg:hidden";
-  const tab = "flex min-h-11 flex-col items-center justify-center gap-1 text-[12px]";
+  const bar = "fixed inset-x-0 bottom-0 z-40 grid border-t border-border bg-background px-3 pt-2 pb-[max(env(safe-area-inset-bottom),14px)] lg:hidden";
+  const tab = "flex min-h-11 flex-col items-center justify-center gap-1 text-center text-[12px] leading-tight";
   if (me ? me.auth && !me.user : hint ? !hint.signedIn : signedOutHint) {   // before /api/me answers: the layout's hint (T-295)
     // T-276: signed out, the app tabs only lead to the sign-up wall; show the sales pages and sign-up instead.
     return (
-      <nav aria-label="Main" className={bar}>
+      <nav aria-label="Main" className={`${bar} grid-cols-5`}>
         {SALES_TABS.map((t) => {
           const on = pathname === t.href;
           return (
@@ -30,7 +30,7 @@ export function MobileNav({ signedOutHint = false, hint = null }: { signedOutHin
     );
   }
   return (
-    <nav aria-label="Main" className={bar}>
+    <nav aria-label="Main" className={`${bar} grid-cols-4`}>
       {TABS.map((t) => {
         const on = isActive(pathname, t.href);
         return (

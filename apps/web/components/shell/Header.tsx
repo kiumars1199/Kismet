@@ -40,7 +40,7 @@ const tabClass = (active: boolean) =>
     : "text-muted hover:bg-surface hover:text-text"}`;
 
 // UI v2 top bar: logo, Search, Alerts, Account. Below 1024 px the 4 tabs live in the bottom bar (MobileNav); from 1024 px the
-// same 4 tabs sit in this bar, which is sticky, inside the page's max width.
+// same 4 tabs sit in this bar, which is sticky from 1024 px (T-wt2l), inside the page's max width.
 export function Header({ signedOutHint = false, hint = null }: { signedOutHint?: boolean; hint?: HeaderHint | null }) {
   const pathname = usePathname();
   const me = useMe();
@@ -48,10 +48,10 @@ export function Header({ signedOutHint = false, hint = null }: { signedOutHint?:
   // Until /api/me answers, the layout's hints (accounts on, no session cookie: T-295) decide.
   const signedOut = me ? !!me.auth && !me.user : hint ? !hint.signedIn : signedOutHint;
   return (
-    <header className="md:sticky md:top-0 md:z-30 md:border-b md:border-border md:bg-background/90 md:backdrop-blur">
-      <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-3 pl-5 pr-3 pt-4 md:h-16 md:gap-4 md:px-8 md:pt-0 lg:gap-6">
+    <header className="md:border-b md:border-border lg:sticky lg:top-0 lg:z-30 lg:bg-background/90 lg:backdrop-blur">
+      <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-3 pl-4 pr-3 pt-4 min-[380px]:pl-5 md:h-16 md:gap-4 md:px-8 md:pt-0 lg:gap-6">
         <Logo />
-        <nav aria-label="Main" className="hidden min-w-0 flex-1 items-center gap-1 lg:flex">
+        <nav aria-label="Main" className="hidden flex-[1_0_auto] items-center gap-1 lg:flex">
           {(signedOut ? SALES_TABS.map((t) => ({ ...t, icon: null })) : TABS).map((t) => {
             const active = signedOut ? pathname === t.href : isActive(pathname, t.href);
             return (
@@ -62,7 +62,8 @@ export function Header({ signedOutHint = false, hint = null }: { signedOutHint?:
             );
           })}
         </nav>
-        <div className="flex min-w-0 items-center justify-end md:flex-[0_1_520px] md:gap-2">
+        {/* signed in, the room is for the search box; signed out (Log in, Sign up) the group takes only its own width, so the tabs fit */}
+        <div className={`flex min-w-0 items-center justify-end md:gap-2 ${signedOut ? "flex-none" : "md:flex-[0_1_520px]"}`}>
           {!signedOut && <SearchCombobox />}
           {!signedOut && <span className="contents max-xl:hidden"><FreshnessPill /></span>}
           {!signedOut && <Bell />}

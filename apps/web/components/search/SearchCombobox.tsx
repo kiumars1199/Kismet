@@ -254,7 +254,7 @@ function Combobox() {
       role="search"
       className={open
         ? "fixed inset-0 z-50 flex flex-col gap-3 bg-background p-4 md:relative md:inset-auto md:z-40 md:block md:w-full md:max-w-[340px] md:bg-transparent md:p-0"
-        : "relative size-11 flex-none md:h-auto md:w-full md:max-w-[340px] md:flex-initial"}
+        : "relative size-11 flex-none md:h-auto md:w-full md:min-w-0 md:max-w-[340px] md:flex-initial"}
     >
       <div className="flex items-center gap-2">
         {/* UI v2: closed on a phone it is the top bar's 44 px Search icon; the input lies over the icon, invisible, so a tap

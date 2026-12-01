@@ -173,7 +173,7 @@ test("the desktop nav is the 4 v2 tabs at 1440px; Check (to /check) is current o
   await expect(page).toHaveURL(/\/check$/);
   const current = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Check" });
   await expect(current).toHaveAttribute("aria-current", "page");
-  expect(await current.evaluate((a) => getComputedStyle(a).color)).toBe("rgb(140, 203, 255)");   // Ice
+  await expect.poll(() => current.evaluate((a) => getComputedStyle(a).color)).toBe("rgb(140, 203, 255)");   // Ice (after the colour transition)
 });
 
 // Review of #92 (T-89c): the first leg (a ?m= link, or legs kept from this tab) must not move the page: the legs list holds its height

@@ -73,16 +73,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         )}
         {pausedUntil ? (
           <>
-            <main id="main" className="flex-1 px-5 py-10 md:px-8"><PauseScreen until={pausedUntil} help={<HelpLine className="text-sm text-muted" />} /></main>
-            <Footer />
+            <main id="main" className="flex-1 px-4 py-10 min-[380px]:px-5 md:px-8"><PauseScreen until={pausedUntil} help={<HelpLine className="text-sm text-muted" />} /></main>
+            <Footer signedOut={signedOut} />
           </>
         ) : (
           <>
             <Header signedOutHint={signedOut} hint={hint} />
-            <main id="main" className="flex-1 px-5 pb-6 pt-4 [@media(max-height:700px)]:pt-2 md:px-8 md:pt-6">   {/* a short phone screen (360x640): the first view needs the room */}
+            <main id="main" className="flex-1 px-4 pb-6 pt-4 min-[380px]:px-5 [@media(max-height:700px)]:pt-2 md:px-8 md:pt-6">   {/* a short phone screen (360x640): the first view needs the room */}
               {children}
             </main>
-            <Footer />
+            <Footer signedOut={signedOut} />
             <MobileNav signedOutHint={signedOut} hint={hint} />
             <LazyHosts />
           </>
