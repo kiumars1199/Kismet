@@ -2,15 +2,20 @@
 // it from here, so a bet can't be a pick on one surface and "0 now" on another (the Bitcoin bug: All markets called
 // tier-"edge" rows "Better price than usual" while Best bets said Crypto "(0 now)", docs/launch/coverage.md).
 // Pure and client-safe: cards call it on rows that never passed through the store (MCP, share, digest).
-import { BEST_BETS_VERDICTS } from "@/lib/filters/state";
-import type { Execution, FlagTier, Side, StoreMarket } from "@/lib/types";
+// No runtime imports: lib/betFigures pulls this into the landing page, so importing lib/filters/state (zod) here put
+// ~27 kB gzipped on / and broke the first-load budget (scripts/perf/landing-js.mjs). lib/filters/state reads the
+// verdict list from here instead.
+import type { Execution, FlagTier, Side, StoreMarket, Verdict } from "@/lib/types";
 import type { Store } from "./store";
+
+/** Price-check verdicts that count: Best bets = flags whose price check isn't "not worth it". */
+export const EDGE_VERDICTS = ["worth it", "thin"] as const satisfies readonly Verdict[];
 
 /** The engine tier that counts as an edge. The Model lane may change what tier "best" means (engine/scan.py is_best,
  *  or a gate field of its own); this is the one line the web changes with it. Tier "edge" stays visible as "lower
  *  confidence" but is never called an edge. */
 export const EDGE_TIER: FlagTier = "best";
-const VERDICTS: readonly string[] = BEST_BETS_VERDICTS;
+const VERDICTS: readonly string[] = EDGE_VERDICTS;
 
 type EdgeFields = { tier?: FlagTier; execution?: Pick<Execution, "verdict">; closes_at?: number };
 
