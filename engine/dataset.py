@@ -58,6 +58,17 @@ def load(cfg):
     ev_idx = {}
     rows = []
     seen = set()
+    # Model audit (docs/launch/model-audit.md): the sum of sibling Yes prices of a neg-risk event at one horizon.
+    # Real prices of mutually exclusive outcomes sum to about 1; a sum well above 1 means the history prices are mids of
+    # empty books (exact-score lines at 0.25 each). The sample may hold only some siblings, so the sum is a lower
+    # bound: "too high" is still proof, "fine" is not.
+    ysum, counted = {}, set()
+    for s in snaps:
+        m = markets.get(s["id"])
+        if m and m.get("neg_risk") and (s["id"], s["h"]) not in counted:  # first snapshot per (id, h), as below
+            counted.add((s["id"], s["h"]))
+            k = (m["event_id"], s["h"])
+            ysum[k] = ysum.get(k, 0.0) + s["p"]
     for s in snaps:
         key = (s["id"], s["h"])
         m = markets.get(s["id"])
@@ -69,14 +80,16 @@ def load(cfg):
         mt = market_type(cat, m.get("market_type"), m.get("neg_risk"))
         c, n, t = enc("cat", cat), enc("niche", niche), enc("mt", mt)
         e = ev_idx.setdefault(m["event_id"], len(ev_idx))
+        nr = bool(m.get("neg_risk"))
+        ys = ysum.get((m["event_id"], s["h"]), 0.0) if nr else 0.0
         for side in (0, 1):
             p = s["p"] if side == 0 else 1 - s["p"]
             y = m["yes_won"] if side == 0 else 1 - m["yes_won"]
-            rows.append((p, y, s["h"], m["ref_ts"], c, n, t, e, int(m["id"]), side))
+            rows.append((p, y, s["h"], m["ref_ts"], c, n, t, e, int(m["id"]), side, nr, ys))
     a = np.array(rows, dtype=np.float64)
     cols = dict(p=a[:, 0], y=a[:, 1], h=a[:, 2].astype(int), ts=a[:, 3], cat=a[:, 4].astype(int),
                 niche=a[:, 5].astype(int), mt=a[:, 6].astype(int), ev=a[:, 7].astype(int),
-                mid=a[:, 8].astype(np.int64), side=a[:, 9].astype(int))
+                mid=a[:, 8].astype(np.int64), side=a[:, 9].astype(int), nr=a[:, 10].astype(bool), ysum=a[:, 11])
     b = Bets(cols, vocab)
     b.fee_rate = np.array([FEE_RATE.get(c, 0.05) for c in vocab["cat"]])[b.cat]
     return b
