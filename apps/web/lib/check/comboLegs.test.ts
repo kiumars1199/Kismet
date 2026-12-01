@@ -55,13 +55,22 @@ describe("the legs in the URL (?legs=id:side,id:side) (T-wt3b)", () => {
     expect(comboUrl(refs, false)).toBe("/check/combo?legs=6674492%3A0%2Cus-77%3A1");
     expect(comboUrl([], false)).toBe("/check/combo");
   });
-  it("validates ids and sides, drops duplicates, caps at 10", () => {
+  it("validates ids and sides, drops duplicates, caps at MAX_COMBO_LEGS", () => {
     expect(parseLegsParam(null)).toEqual([]);
     expect(parseLegsParam("")).toEqual([]);
     expect(parseLegsParam("1:2,x:y,:0,<b>:0,1:0,1:1,a b:0")).toEqual([{ m: "1", side: 0 }]);   // bad side, bad id, empty id, markup, space: dropped; the 2nd market 1 is a duplicate
     expect(parseLegsParam("a:0,b:1,c")).toEqual([{ m: "a", side: 0 }, { m: "b", side: 1 }, { m: "c", side: 0 }]);   // a missing side means 0
-    const many = Array.from({ length: 14 }, (_, i) => `m${i}:0`).join(",");
+    const many = Array.from({ length: MAX_COMBO_LEGS + 4 }, (_, i) => `m${i}:0`).join(",");
     expect(parseLegsParam(many)).toHaveLength(MAX_COMBO_LEGS);
     expect(parseLegsParam("x".repeat(500) + ":0")).toEqual([]);
+  });
+});
+
+describe("addStored with the plan's max", () => {
+  it("refuses past the max it is given", () => {
+    const l = (id: string): StoredLeg => ({ key: `${id}:0`, marketId: id, side: 0, question: id, outcome: "Yes", eventId: id, event: id, price: 0.5 });
+    const three = [l("a"), l("b"), l("c")];
+    expect(addStored(three, l("d"), 3)).toEqual({ legs: three, refused: "full" });
+    expect(addStored(three, l("d"), 4).legs).toHaveLength(4);
   });
 });

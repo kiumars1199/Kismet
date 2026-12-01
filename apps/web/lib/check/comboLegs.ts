@@ -31,9 +31,9 @@ export function parseStored(raw: string | null): StoredLeg[] {
   } catch { return []; }
 }
 
-export function addStored(legs: StoredLeg[], leg: StoredLeg): { legs: StoredLeg[]; refused: "duplicate" | "full" | null } {
+export function addStored(legs: StoredLeg[], leg: StoredLeg, max = MAX_COMBO_LEGS): { legs: StoredLeg[]; refused: "duplicate" | "full" | null } {
   if (legs.some((l) => l.marketId === leg.marketId)) return { legs, refused: "duplicate" };
-  if (legs.length >= MAX_COMBO_LEGS) return { legs, refused: "full" };
+  if (legs.length >= Math.min(max, MAX_COMBO_LEGS)) return { legs, refused: "full" };
   return { legs: [...legs, leg], refused: null };
 }
 

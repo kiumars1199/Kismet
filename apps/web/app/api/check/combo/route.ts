@@ -1,12 +1,13 @@
 // POST /api/check/combo { legs: [{ m, side }] } (SPEC F2): the combo's inputs, one entry per leg (chance, sample, price, fee,
 // basis). The whole combo is ONE check against the same daily Free allowance as /api/check, counted under a key of the
 // sorted market:side list: re-scoring the same set is free; a different combo, or a single check after it, is the next
-// check and answers 429 { code: "check_limit" }. Same for every account.
+// check and answers 429 { code: "check_limit" }. Same for every account. More legs than the plan allows (Free 3, Pro 4,
+// Premium no limit) answers 403 { code: "leg_limit" } before anything is counted.
 import { z } from "zod";
 import { sameOrigin } from "@/lib/auth/server";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/body";
 import { liveMarketBody, withTier } from "@/lib/data/respond";
-import { MAX_COMBO_LEGS, MIN_COMBO_LEGS } from "@/lib/check/combo";
+import { comboLegsFor, legLimitText, MAX_COMBO_LEGS, MIN_COMBO_LEGS } from "@/lib/check/combo";
 import { similarBasis } from "@/components/market/labels";
 import { comboBaseOf } from "@/lib/check/compute";
 import { comboKey, countCheck } from "@/lib/check/limit";
@@ -21,7 +22,7 @@ const Body = z.object({ legs: z.array(Leg).min(MIN_COMBO_LEGS).max(MAX_COMBO_LEG
 
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return Response.json({ error: "Bad origin" }, { status: 403 });
-  const raw = await readJson(req, 8 * 1024);
+  const raw = await readJson(req, 16 * 1024);   // up to MAX_COMBO_LEGS legs of 120-character ids
   if (raw === TOO_LARGE) return tooLarge();
   const parsed = Body.safeParse(raw);
   if (!parsed.success) return Response.json({ error: `A combo has ${MIN_COMBO_LEGS} to ${MAX_COMBO_LEGS} legs`, code: "bad_request" }, { status: 400 });
@@ -31,6 +32,8 @@ export async function POST(req: Request) {
   return withTier(req, "markets", async (store, tier, me) => {
     const markets = legs.map((l) => store.byId.get(l.m) ?? store.flagsById.get(l.m));
     if (markets.some((m) => !m || !isOpenIn(m, store))) return Response.json({ error: NOT_OPEN, code: "not_found" }, { status: 404 });
+
+    if (legs.length > comboLegsFor(tier)) return Response.json({ error: legLimitText(tier), code: "leg_limit", max: comboLegsFor(tier) }, { status: 403 });
 
     const c = await countCheck(req, tier, me.user?.id, comboKey(legs), 0);
     if (!c.ok) return Response.json({ error: "Free includes 1 check a day. Upgrade for unlimited checks.", code: "check_limit", left: 0 }, { status: 429 });

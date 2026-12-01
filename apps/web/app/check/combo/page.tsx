@@ -1,9 +1,9 @@
-// Combo checker (SPEC F2): 2-10 legs from any market, one combined chance, payout and score.
+// Combo checker (SPEC F2): 2 or more legs from any market (Free up to 3, Pro up to 4, Premium no limit), one combined chance, payout and score.
 import { Suspense } from "react";
 import { ComboClient } from "@/components/check/ComboClient";
 import { reservedLegs } from "@/lib/check/comboLegs";
 
-export const metadata = { title: "Combo checker", description: "Add 2 to 10 bets and see the combined chance, payout and score.", alternates: { canonical: "/check/combo" } };
+export const metadata = { title: "Combo checker", description: "Add 2 or more bets and see the combined chance, payout and score.", alternates: { canonical: "/check/combo" } };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ m?: string | string[]; legs?: string | string[] }> }) {
   // T-89c: the server knows a leg is coming when the URL carries one (?m=), so the legs list holds its height from the first paint

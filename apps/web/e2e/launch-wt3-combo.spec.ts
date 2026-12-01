@@ -211,11 +211,12 @@ for (const [name, size] of SIZES) {
   });
 }
 
-test("'2 to 10' is said once on /check/combo (not in the subtitle or the empty card as well)", async ({ page }) => {
+test("the legs rule ('2 legs or more') is said once on /check/combo (not in the subtitle or the empty card as well)", async ({ page }) => {
   await page.goto("/check/combo");
   await expect(page.getByTestId("combo-msg")).toBeVisible();
   const text = await page.locator("main").innerText();
-  expect(text.match(/2 to 10/g) ?? []).toHaveLength(1);
+  expect(text.match(/2 legs or more/g) ?? []).toHaveLength(1);
+  expect(text).not.toMatch(/2 to 10/);   // the old flat 10-leg cap is gone: legs depend on the plan (Free 3, Pro 4, Premium no limit)
 });
 
 test("the phone More menu marks only the exact page as current: /check/combo is 'Check a combo', not 'Check a bet'", async ({ page }) => {
