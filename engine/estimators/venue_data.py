@@ -61,14 +61,39 @@ def first_buy(trades: list[dict], outcome_index: int, flag: int, within_s: int, 
 
 
 def pm_fee(category: str, price: float, fees_enabled: bool) -> float:
-    """Per-share taker fee: the engine's rate * p * (1 - p) when the market has fees on, else 0."""
+    """Category fallback: the engine's rate * p * (1 - p) when the market has fees on, else 0."""
     return FEE_RATE.get(category, 0.05) * price * (1 - price) if fees_enabled else 0.0
 
 
-def kalshi_fee(price: float) -> float:
-    """Per-share Kalshi taker fee at the $100 reference order (engine.venues rounding)."""
+def pm_fee_market(m: dict, price: float, category: str) -> tuple[float, str]:
+    """(per-share taker fee, source) from the market's OWN fields: feesEnabled false -> 0; feeSchedule
+    {rate, exponent} -> rate * (p (1 - p)) ** exponent (takerOnly schedules charge takers, which a buyer at the ask is).
+    A market with fees on but no schedule falls back to the category rate and is reported as source 'category'."""
+    if m.get("feesEnabled") is False:
+        return 0.0, "market"
+    sch = m.get("feeSchedule")
+    if isinstance(sch, dict) and "rate" in sch:
+        return float(sch["rate"]) * (price * (1 - price)) ** float(sch.get("exponent", 1)), "market"
+    return pm_fee(category, price, bool(m.get("feesEnabled"))), "category"
+
+
+def kalshi_series_fee(series: str, get=cached_get) -> Optional[tuple[str, float]]:
+    """(fee_type, fee_multiplier) from the series object, or None when it is not published."""
+    j = get(f"{KALSHI}/series/{series}", None, cache_dir="kalshi/series", min_gap=KALSHI_GAP) or {}
+    s = j.get("series") or {}
+    if s.get("fee_type") and s.get("fee_multiplier") is not None:
+        return s["fee_type"], float(s["fee_multiplier"])
+    return None
+
+
+def kalshi_fee(price: float, series_fee: Optional[tuple[str, float]] = None) -> tuple[float, str]:
+    """(per-share fee, source). The series' own quadratic fee_type with its fee_multiplier at the $100 reference order
+    (engine.venues rounding); anything else, or no series data, uses the standard quadratic fee as source 'category'."""
     from engine.venues import kalshi_contracts, kalshi_fee_total
-    return kalshi_fee_total(price) / kalshi_contracts(price)
+    base = kalshi_fee_total(price) / kalshi_contracts(price)
+    if series_fee and series_fee[0] == "quadratic":
+        return base * series_fee[1], "market"
+    return base, "category"
 
 
 def kalshi_event_markets(event_ticker: str, get=cached_get) -> list[dict]:

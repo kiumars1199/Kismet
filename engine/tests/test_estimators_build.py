@@ -48,7 +48,7 @@ def test_ask_at_skips_unquoted_sides():
 def test_fees():
     assert V.pm_fee("crypto", 0.5, True) == pytest.approx(0.07 * 0.25)
     assert V.pm_fee("crypto", 0.5, False) == 0.0
-    assert 0 < V.kalshi_fee(0.5) <= 0.02
+    assert 0 < V.kalshi_fee(0.5)[0] <= 0.02
 
 
 def test_event_markets_falls_back_to_historical():

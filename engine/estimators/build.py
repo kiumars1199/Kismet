@@ -28,7 +28,7 @@ from pipeline.weather import nbm
 
 CRYPTO_HOURS = (24, 12, 6, 3, 1)
 GRAN = 300
-KALSHI_WEATHER = {   # series -> (station for NBM, local UTC offset (standard), city)
+KALSHI_WEATHER = {   # series -> (station for NBM, city)
     "KXHIGHNY": ("KNYC", "New York"), "KXHIGHCHI": ("KMDW", "Chicago"), "KXHIGHMIA": ("KMIA", "Miami"),
     "KXHIGHPHIL": ("KPHL", "Philadelphia"), "KXHIGHAUS": ("KAUS", "Austin"), "KXHIGHDEN": ("KDEN", "Denver"),
 }
@@ -54,7 +54,6 @@ def crypto_rows_for_market(m: dict, ev_slug: str, trades: list[dict], c5: dict, 
     if outs != ["yes", "no"] or sorted(op) != [0.0, 1.0]:
         return []                                  # unresolved or split resolution
     yes_won = op[0] == 1.0
-    fees_on = bool(m.get("feesEnabled"))
     rows = []
     for h in hours:
         flag = spec["expiry"] - 60 - h * 3600
@@ -69,11 +68,12 @@ def crypto_rows_for_market(m: dict, ev_slug: str, trades: list[dict], c5: dict, 
             vol = crypto.realized_vol(feeds.hourly_closes_before(c5, ts, crypto.VOL_HOURS, gran=GRAN))
             if spot is None or vol is None:
                 continue
+            fee, fsrc = V.pm_fee_market(m, price, "crypto")
             fair = {mth: crypto.prob(spec, spot, vol, ts, mth) for mth in crypto.CDFS}
             if side == "no":
                 fair = {k: 1 - v for k, v in fair.items()}
             rows.append(dict(topic="crypto", venue="polymarket", market_id=m["conditionId"], side=side, h=h, buy_ts=ts,
-                             price=price, fee=V.pm_fee("crypto", price, fees_on), size=t.get("size"),
+                             price=price, fee=fee, fee_src=fsrc, size=t.get("size"),
                              kind="pm_buy_trade", expiry=spec["expiry"], event=crypto.cluster(spec),
                              won=(yes_won if side == "yes" else not yes_won), sym=spec["sym"], strike=spec["lo"],
                              spec_kind=spec["kind"], spot=spot, sigma=vol, fair=fair, slug=ev_slug))
@@ -117,7 +117,7 @@ def build_crypto(asset: str, days: list, out: str, get=http.cached_get, log=prin
 
 # ---------------------------------------------------------------- weather
 
-def weather_rows_for_market(series: str, m: dict, candles: list[dict], cycles: dict, hours=WEATHER_HOURS) -> list[dict]:
+def weather_rows_for_market(series: str, m: dict, candles: list[dict], cycles: dict, hours=WEATHER_HOURS, series_fee=None) -> list[dict]:
     """Candidate rows for one resolved Kalshi KXHIGH market.  `cycles(ts)` -> (cycle_dict, issued_ts) for the latest NBM
     cycle available (issued + 2 h) at or before ts, or None. Stores the raw forecast; fair is applied per walk-forward
     block in engine.estimators.backtest because the error model is refit there."""
@@ -149,8 +149,9 @@ def weather_rows_for_market(series: str, m: dict, candles: list[dict], cycles: d
             fc = nbm.max_forecast(cycle, station, day)
             if fc is None:
                 continue
+            fee, fsrc = V.kalshi_fee(price, series_fee)
             rows.append(dict(topic="weather", venue="kalshi", market_id=m["ticker"], side=side, h=h, buy_ts=ts, price=price,
-                             fee=V.kalshi_fee(price), size=None, kind=kind, expiry=close, event=f"weather:{day}",
+                             fee=fee, fee_src=fsrc, size=None, kind=kind, expiry=close, event=f"weather:{day}",
                              won=(yes_won if side == "yes" else not yes_won), station=station, city=city,
                              lo=None if spec["lo"] == -W.INF else spec["lo"], hi=None if spec["hi"] == W.INF else spec["hi"],
                              forecast=fc[0], nbm_xnd=fc[1], issued=issued, lead_h=(close - issued) / 3600, obs=obs,
@@ -190,7 +191,7 @@ def build_weather(days: list, out: str, series=None, get=http.cached_get, log=pr
                     close = V._ts(m["close_time"])
                     cut = V._ts((get(f"{V.KALSHI}/historical/cutoff", None, cache_dir="kalshi/cutoff", min_gap=V.KALSHI_GAP) or {}).get("market_settled_ts"))
                     candles = V.kalshi_candles(s, m["ticker"], close - 48 * 3600, close, 60, bool(cut and close < cut), get)
-                    for r in weather_rows_for_market(s, m, candles, cyc):
+                    for r in weather_rows_for_market(s, m, candles, cyc, series_fee=V.kalshi_series_fee(s, get)):
                         f.write(json.dumps(r) + "\n")
                         n += 1
             f.flush()

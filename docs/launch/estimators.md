@@ -26,7 +26,7 @@ lognormal only if it has the lower log loss on the development part; see the res
 | Weather forecast, live | `api.weather.gov` gridpoint `maxTemperature`, generic `User-Agent: kismet-research` | Serves only the current forecast. |
 | Weather forecast, past | NOAA National Blend of Models NBS station bulletins, `noaa-nbm-grib2-pds` on AWS Open Data (hourly cycles since 2020) | The NWS gridpoint forecast is built on the NBM, so this is the same family of forecast. A cycle counts as available 2 h after its nominal time. We use the 00/06/12/18Z cycles. |
 | Weather observed | The settled value on the Kalshi market (`expiration_value`) | Kalshi's rules name the station and the NWS climate source. |
-| Buy prices | Kalshi candlestick `yes_ask` (No side = 1 - `yes_bid`) at close, and Polymarket `data-api` v2 BUY prints | Fees: Kalshi 0.07 p (1-p) at the $100 reference order; Polymarket the engine rate (crypto 0.07) times p (1-p) when the market has fees on, else 0. |
+| Buy prices | Kalshi candlestick `yes_ask` (No side = 1 - `yes_bid`) at close, and Polymarket `data-api` v2 BUY prints | Fees are each market's own: Polymarket `feesEnabled` and `feeSchedule` (rate x (p(1-p))^exponent; crypto markets carry v2 rate 0.01 exponent 1 or v1 rate 0.25 exponent 2), Kalshi the series' `fee_type` quadratic times `fee_multiplier` (1 for all four series) at the $100 reference order. The category rate is only a fallback; 0 of 17,827 rows needed it. |
 | Not used | Open-Meteo (non-commercial only), `mesonet.agron.iastate.edu` (IEM MOS archive) and `ncei.noaa.gov` (daily summaries) are refused by this environment's proxy | Reported, not worked around. |
 
 ## Basis risk: Coinbase versus Binance
@@ -83,7 +83,7 @@ Cells tested is a count of the segment grid; the overall rows below ("All picks"
 **Crypto** (Polymarket daily BTC and ETH "above K" ladders, real BUY prints). Model choice on development log loss only:
 lognormal 0.15198, Student-t5 0.14736, so Student-t5 was chosen (the fat-tail
 check mattered: it fits the development rows better). For reference only, the lognormal on the held-out part:
-194 picks, 3.91 pts per bet, t 1.8. It was not selected and is
+210 picks, 4.31 pts per bet, t 2.17. It was not selected and is
 not evidence for it.
 
 The market price is as good a forecaster as the model: Brier on the held-out rows is 0.04183 for fair and
@@ -100,39 +100,39 @@ market sees the day's own observations as it unfolds and the NBM we can replay d
 
 Span 2025-11-30 to 2026-11-19; held out from 2026-08-23 (7-day embargo before it). Rows: 10558 development, 3056 held out.
 
-**In-sample (walk-forward development).** All picks: 589 picks, 109 events, -0.45 pts per bet, t -0.37. Brier of fair 0.0432 vs of the price 0.04252.
+**In-sample (walk-forward development).** All picks: 613 picks, 109 events, -0.36 pts per bet, t -0.31. Brier of fair 0.0432 vs of the price 0.04252.
 
 | Payout | Edge (pts) | Picks | Events | Pts per bet | Win rate | t | Gate 1 |
 |---|---|---|---|---|---|---|---|
-| 1.1-1.5x | 2-5 | 117 | 61 | 2.64 | 0.8547 | 0.83 |  |
-| 1.1-1.5x | 5-10 | 103 | 54 | 0.07 | 0.8058 | 0.02 |  |
-| 1.1-1.5x | 10+ | 25 | 18 | 6.49 | 0.84 | 0.96 |  |
-| 1.5-3x | 2-5 | 54 | 40 | -3.68 | 0.4815 | -0.6 |  |
-| 1.5-3x | 5-10 | 28 | 22 | -6.34 | 0.4643 | -0.78 |  |
-| 1.5-3x | 10+ | 6 | 5 | -26.01 | 0.3333 | -1.65 |  |
-| 3-5x | 2-5 | 7 | 6 | -11.67 | 0.1429 | -1.01 |  |
-| 3-5x | 5-10 | 10 | 10 | 6.38 | 0.3 | 0.44 |  |
+| 1.1-1.5x | 2-5 | 118 | 62 | 1.58 | 0.839 | 0.49 |  |
+| 1.1-1.5x | 5-10 | 106 | 53 | 0.13 | 0.8019 | 0.04 |  |
+| 1.1-1.5x | 10+ | 26 | 19 | 7.1 | 0.8462 | 1.1 |  |
+| 1.5-3x | 2-5 | 60 | 47 | -3.63 | 0.4833 | -0.64 |  |
+| 1.5-3x | 5-10 | 29 | 24 | 2.53 | 0.5517 | 0.34 |  |
+| 1.5-3x | 10+ | 5 | 4 | -19.49 | 0.4 | -1.12 |  |
+| 3-5x | 2-5 | 8 | 7 | -14.44 | 0.125 | -1.34 |  |
+| 3-5x | 5-10 | 9 | 9 | 19.9 | 0.4444 | 1.22 |  |
 | 3-5x | 10+ | 3 | 3 | -27.37 | 0.0 | -14.56 |  |
-| 5x+ | 2-5 | 66 | 32 | -3.28 | 0.0303 | -1.85 |  |
-| 5x+ | 5-10 | 26 | 17 | -4.92 | 0.0385 | -1.34 |  |
-| 5x+ | 10+ | 7 | 6 | 16.43 | 0.2857 | 1.16 |  |
+| 5x+ | 2-5 | 67 | 34 | -4.38 | 0.0149 | -3.22 |  |
+| 5x+ | 5-10 | 31 | 18 | -3.46 | 0.0645 | -0.84 |  |
+| 5x+ | 10+ | 8 | 6 | 13.15 | 0.25 | 1.21 |  |
 
-**Out-of-sample (held out).** All picks: 161 picks, 34 events, 1.98 pts per bet, t 0.82. Brier of fair 0.04183 vs of the price 0.04184.
+**Out-of-sample (held out).** All picks: 185 picks, 34 events, 2.13 pts per bet, t 1.08. Brier of fair 0.04183 vs of the price 0.04184.
 
 | Payout | Edge (pts) | Picks | Events | Pts per bet | Win rate | t | Gate 1 |
 |---|---|---|---|---|---|---|---|
-| 1.1-1.5x | 2-5 | 19 | 12 | -6.88 | 0.7895 | -0.6 | no |
-| 1.1-1.5x | 5-10 | 15 | 8 | 3.5 | 0.8667 | 0.46 | no |
-| 1.1-1.5x | 10+ | 5 | 4 | 27.78 | 1.0 | 30.41 | no |
-| 1.5-3x | 2-5 | 23 | 19 | 13.75 | 0.6522 | 1.55 | no |
-| 1.5-3x | 5-10 | 8 | 7 | 31.67 | 0.75 | 2.2 | no |
-| 1.5-3x | 10+ | 6 | 6 | 14.7 | 0.6667 | 0.83 | no |
-| 3-5x | 2-5 | 4 | 4 | -23.54 | 0.0 | -24.17 | no |
-| 3-5x | 5-10 | 1 | 1 | -27.35 | 0.0 | 0.0 | no |
-| 3-5x | 10+ | 1 | 1 | -27.14 | 0.0 | 0.0 | no |
-| 5x+ | 2-5 | 20 | 13 | -0.34 | 0.05 | -0.08 | no |
-| 5x+ | 5-10 | 15 | 8 | -5.71 | 0.0 | -13.14 | no |
-| 5x+ | 10+ | 4 | 3 | -11.66 | 0.0 | -6.11 | no |
+| 1.1-1.5x | 2-5 | 30 | 17 | -2.69 | 0.8 | -0.32 | no |
+| 1.1-1.5x | 5-10 | 13 | 7 | 0.58 | 0.8462 | 0.07 | no |
+| 1.1-1.5x | 10+ | 5 | 4 | 27.82 | 1.0 | 23.39 | no |
+| 1.5-3x | 2-5 | 14 | 12 | 11.87 | 0.5714 | 1.0 | no |
+| 1.5-3x | 5-10 | 18 | 14 | 15.42 | 0.6667 | 1.74 | no |
+| 1.5-3x | 10+ | 5 | 5 | 25.81 | 0.8 | 1.39 | no |
+| 3-5x | 2-5 | 9 | 7 | -3.67 | 0.2222 | -0.29 | no |
+| 3-5x | 5-10 | 3 | 2 | 7.14 | 0.3333 | 0.55 | no |
+| 3-5x | 10+ | 2 | 2 | -29.1 | 0.0 | -13.22 | no |
+| 5x+ | 2-5 | 26 | 18 | 1.84 | 0.0769 | 0.37 | no |
+| 5x+ | 5-10 | 14 | 7 | -5.23 | 0.0 | -13.28 | no |
+| 5x+ | 10+ | 4 | 3 | -11.08 | 0.0 | -6.07 | no |
 
 ### weather
 
