@@ -159,11 +159,15 @@ test("on Premium the tray button says 'Add to combo tray' and the checker link s
   await expect(dialog.getByRole("link", { name: "Add to combo checker" })).toBeVisible();
 });
 
-test("the desktop nav has 'Check a bet' (to /check) at 1440px", async ({ page }) => {
+test("the desktop nav has 'Check a bet' (to /check) at 1440px, right after All markets and before My list", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/bets");
-  const link = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Check a bet" });
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const link = nav.getByRole("link", { name: "Check a bet" });
   await expect(link).toHaveAttribute("href", "/check");
+  const order = (await nav.getByRole("link").allInnerTexts()).map((t) => t.trim());
+  expect(order.slice(0, 4)).toEqual(["Best bets", "All markets", "Check a bet", "My list"]);   // owner, Dec 1
+  expect(await link.evaluate((a) => getComputedStyle(a).color)).toBe("rgb(16, 185, 129)");     // it glows in the accent colour
   await link.click();
   await expect(page).toHaveURL(/\/check$/);
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Check a bet" })).toHaveAttribute("aria-current", "page");
@@ -219,17 +223,20 @@ test("the legs rule ('2 legs or more') is said once on /check/combo (not in the 
   expect(text).not.toMatch(/2 to 10/);   // the old flat 10-leg cap is gone: legs depend on the plan (Free 3, Pro 4, Premium no limit)
 });
 
-test("the phone More menu marks only the exact page as current: /check/combo is 'Check a combo', not 'Check a bet'", async ({ page }) => {
+test("the phone tab bar has 'Check a bet' after All markets; on /check/combo it is not current ('Check a combo' in More is)", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/check/combo");
+  const bar = page.getByRole("navigation", { name: "Main" });
+  expect((await bar.getByRole("link").allInnerTexts()).map((t) => t.trim())).toEqual(["Best bets", "All markets", "Check a bet", "My list"]);
+  await expect(bar.getByRole("link", { name: "Check a bet" })).not.toHaveAttribute("aria-current", "page");
+  const check = await bar.getByRole("link", { name: "Check a bet" }).evaluate((a) => ({ lines: Math.round(a.getBoundingClientRect().height / parseFloat(getComputedStyle(a).lineHeight)), fits: a.scrollWidth <= a.clientWidth }));
+  expect(check.fits, "'Check a bet' fits its tab on one line").toBe(true);
   await page.getByRole("button", { name: "More" }).click();
   const dialog = page.getByRole("dialog", { name: "More" });
   await expect(dialog.getByRole("link", { name: "Check a combo" })).toHaveAttribute("aria-current", "page");
-  await expect(dialog.getByRole("link", { name: "Check a bet" })).not.toHaveAttribute("aria-current", "page");
+  await expect(dialog.getByRole("link", { name: "Check a bet" })).toHaveCount(0);   // it moved to the bar
   await page.goto("/check");
-  await page.getByRole("button", { name: "More" }).click();
-  await expect(page.getByRole("dialog", { name: "More" }).getByRole("link", { name: "Check a bet" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("dialog", { name: "More" }).getByRole("link", { name: "Check a combo" })).not.toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Check a bet" })).toHaveAttribute("aria-current", "page");
 });
 
 // Review of #96: legs live in this tab's sessionStorage. A second tab opened after the first built legs starts clean: no reserved

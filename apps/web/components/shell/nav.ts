@@ -17,7 +17,6 @@ export const SALES_TABS = [
 export const MORE_LINKS = [
   { href: "/journal", label: "My bets" },
   { href: "/track-record", label: "Results" },
-  { href: "/check", label: "Check a bet" },
   { href: "/tools", label: "Tools" },
   { href: "/check/combo", label: "Check a combo" },
   { href: "/alerts", label: "Alerts" },
@@ -27,8 +26,11 @@ export const MORE_LINKS = [
   { href: "/about", label: "How it works" },
 ] as const;
 
-/** The bet checker: its own item in the desktop header from 1440 px (below that the header has no room: the footer and the phone More menu list it). */
+/** The bet checker (owner, Dec 1: "after All markets, before My list, glowing"): right after All markets in the desktop header
+ *  from 1440 px (below that the header has no room; the footer lists it) and in the phone tab bar, in the accent colour. */
 export const CHECK_TAB = { href: "/check", label: "Check a bet" } as const;
+export const checkGlow = (active: boolean) =>
+  `font-medium text-accent ring-1 ring-accent/40 shadow-[0_0_12px_rgba(16,185,129,0.35)] ${active ? "bg-accent/15" : "hover:bg-accent/10"}`;
 
 /** Beta features (lib/beta.ts): shown only to testers, each with a Beta pill. */
 export const BETA_LINKS = [

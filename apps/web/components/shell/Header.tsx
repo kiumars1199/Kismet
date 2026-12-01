@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BETA_LINKS, CHECK_TAB, MAIN_TABS, SALES_TABS, isActive } from "./nav";
+import { Fragment } from "react";
+import { BETA_LINKS, CHECK_TAB, MAIN_TABS, SALES_TABS, checkGlow, isActive } from "./nav";
 import { headerView, useMe, type HeaderHint } from "@/lib/me";
 import { BetaBadge } from "@/components/beta/BetaBadge";
 import { BETA_FEATURES } from "@/lib/beta-list";
@@ -53,6 +54,14 @@ export function Header({ signedOutHint = false, hint = null }: { signedOutHint?:
   // Until /api/me answers, the layout's hints (accounts on, no session cookie: T-295) decide.
   const signedOut = me ? !!me.auth && !me.user : hint ? !hint.signedIn : signedOutHint;
   const tabs = signedOut ? SALES_TABS : MAIN_TABS;
+  const checkOn = isActive(pathname, CHECK_TAB.href);
+  // owner, Dec 1: right after All markets (signed out: after Pricing), glowing; from 1440 px only (below that it doesn't fit)
+  const checkLink = (
+    <Link href={CHECK_TAB.href} aria-current={checkOn ? "page" : undefined}
+      className={`relative flex min-h-9 items-center whitespace-nowrap rounded-input px-1.5 text-sm transition-colors xl:px-3 ${checkGlow(checkOn)} max-[1439px]:hidden`}>
+      {CHECK_TAB.label}
+    </Link>
+  );
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-3 xl:gap-x-6 border-b border-border bg-background px-4 py-3 md:px-8 lg:sticky lg:top-0 lg:z-30 lg:h-16 lg:flex-nowrap lg:py-0">
       <Logo />
@@ -60,12 +69,15 @@ export function Header({ signedOutHint = false, hint = null }: { signedOutHint?:
         {tabs.map((t) => {
           const active = signedOut ? pathname === t.href : isActive(pathname, t.href);
           return (
-            <Link key={t.href} href={t.href} aria-current={active ? "page" : undefined} className={navItem(active)}>
-              {t.label}
-            </Link>
+            <Fragment key={t.href}>
+              <Link href={t.href} aria-current={active ? "page" : undefined} className={navItem(active)}>
+                {t.label}
+              </Link>
+              {t.href === "/markets" && checkLink}
+            </Fragment>
           );
         })}
-        <Link href={CHECK_TAB.href} aria-current={isActive(pathname, CHECK_TAB.href) ? "page" : undefined} className={`${navItem(isActive(pathname, CHECK_TAB.href))} max-[1439px]:hidden`}>{CHECK_TAB.label}</Link>
+        {signedOut && checkLink}
         {!signedOut && BETA_LINKS.filter((l) => view?.nav.includes(l.feature)).map((l) => (
           <Link key={l.href} href={l.href} aria-current={isActive(pathname, l.href) ? "page" : undefined} className={navItem(isActive(pathname, l.href))}>
             {l.label}{BETA_FEATURES.includes(l.feature) && <>
