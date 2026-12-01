@@ -39,3 +39,30 @@ export function edgeList(store: Pick<Store, "flags">): StoreMarket[] {
   if (!v) ranked.set(store as Store, (v = store.flags.filter((m) => hasEdge(m)).sort(byRank)));
   return v;
 }
+
+/** T-cov3: ladders. An event often lists several bets (rungs of one price ladder, sides of one game); the Best bets
+ *  list keeps one per event, the event's top bet by rank (byRank: best return, then the earlier close, then id; the
+ *  same whatever the page's sort), and says how many more the event has, so a card can offer "+N more in this event".
+ *  The event view (/api/events/[id], eventBody) keeps every one. Input: rows that passed the page's filters, in page
+ *  order; output: one row per event in that order, the event's top row standing where the event's first row stood. */
+export function ladder<R extends { market: StoreMarket }>(rows: R[]): (R & { moreInEvent: number })[] {
+  const top = new Map<string, { row: R; n: number }>();
+  for (const r of rows) {
+    const t = top.get(r.market.event_id);
+    if (!t) top.set(r.market.event_id, { row: r, n: 1 });
+    else {
+      t.n++;
+      if (byRank(r.market, t.row.market) < 0) t.row = r;
+    }
+  }
+  const out: (R & { moreInEvent: number })[] = [];
+  const seen = new Set<string>();
+  for (const r of rows) {
+    const e = r.market.event_id;
+    if (seen.has(e)) continue;
+    seen.add(e);
+    const t = top.get(e)!;
+    out.push({ ...t.row, moreInEvent: t.n - 1 });
+  }
+  return out;
+}
