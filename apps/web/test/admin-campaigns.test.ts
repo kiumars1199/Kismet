@@ -2,6 +2,9 @@
 // gets a 404 on every method and page; an admin's create/archive go through origin check, zod and the audit log first.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// next/font only works inside the Next compiler; the share layout's Inter Tight is just a class name here.
+vi.mock("next/font/google", () => ({ Inter_Tight: () => ({ variable: "font-inter-tight", className: "inter-tight" }) }));
+
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
 const owner = { id: "00000000-0000-4000-8000-000000000001", email: "owner@example.com", verified: true };
 const free = { id: "u2", email: "free@example.com", verified: true };
@@ -143,7 +146,12 @@ describe("admin: /api/admin/campaigns", () => {
 
   it("other methods: 405 for an admin", async () => {
     for (const m of ["PUT", "PATCH", "DELETE", "OPTIONS"]) {
-      const res = await api(m);
+      // adminOnly405 runs the real guard, so this needs a real (verified, listed) admin
+      vi.stubEnv("ADMIN_EMAILS", "owner@example.com");
+      vi.doMock("@/lib/config", async (orig) => ({ ...(await orig<object>()), DEMO_MODE: false }));
+      vi.doMock("@/lib/auth/server", async (orig) => ({ ...(await orig<object>()), getUser: async () => owner, supabaseAdmin: () => ({}) }));
+      const mod = (await import("@/app/api/admin/campaigns/route")) as unknown as Record<string, Handler>;
+      const res = await mod[m]!(new Request("https://me.test/api/admin/campaigns", { method: m, headers: { origin: "https://me.test" } }));
       expect(res.status, m).toBe(405);
       expect(res.headers.get("Allow")).toBe("GET, POST");
       vi.resetModules();

@@ -76,7 +76,7 @@ describe("/j/<slug>", () => {
   });
 
   it("HEAD requests and prefetches don't count or attribute", async () => {
-    for (const r of [{ method: "HEAD" }, { headers: { "next-router-prefetch": "1" } }, { headers: { "sec-purpose": "prefetch" } }, { headers: { purpose: "prefetch" } }]) {
+    for (const r of [{ method: "HEAD" } as { method?: string; headers?: Record<string, string> }, { headers: { "next-router-prefetch": "1" } }, { headers: { "sec-purpose": "prefetch" } }, { headers: { purpose: "prefetch" } }]) {
       const res = await hit("/j/purdue", r);
       expect(new URL(res.headers.get("location")!).pathname).toBe("/signup");
       expect(setCookies(res)).toEqual([]);
