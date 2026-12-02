@@ -77,9 +77,8 @@ export default async function Page() {
   const hero = validated && first && first.graded > 0 && typeof first.avg_win_prob === "number"
     ? { won: first.wins / first.graded, said: first.avg_win_prob, n: first.graded } : null;
 
-  const bands = Object.entries(ledger?.by_band ?? {}).map(([name, b]) => ({
-    name, n: b.graded, won: b.graded ? b.wins / b.graded : 0, said: b.graded && typeof b.avg_win_prob === "number" ? b.avg_win_prob : null,
-  }));
+  // the same live bands as "Did bets we rated higher do better live?" below (lib/liveBands.ts, T-hon1): picks only, so not 15+
+  const pickBands = (bands?.bands ?? []).filter((b) => b.key !== "15+").map((b) => ({ name: b.key, n: b.bets, won: b.won, said: b.bets ? b.predicted : null }));
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-12 pb-8">
       <section data-testid="picks-vs-predicted" aria-labelledby="pvp-h" className="mx-auto flex w-full max-w-[640px] flex-col gap-4">
@@ -108,13 +107,13 @@ export default async function Page() {
             doesn&apos;t qualify yet, so there is no number to show. We would rather show nothing than a flattering one.
           </p>
         )}
-        {/* Predicted vs actually won: the live ledger's own bands (engine/ledger.py by_band), first flag per bet, graded picks only. Nothing is
+        {/* Predicted vs actually won: the live ledger's own bands (lib/liveBands.ts), first flag per bet, graded picks only. Nothing is
             filled in: no band data (an older ledger file), or no graded picks in a band, and that band says so. */}
         <section aria-labelledby="bands-h" data-testid="bands" className="flex flex-col gap-3">
           <h2 id="bands-h" className="font-heading text-lg font-bold">Predicted vs actually won</h2>
-          {bands.length ? (
+          {pickBands.length ? (
             <>
-              {bands.map((b) => (
+              {pickBands.map((b) => (
                 <div key={b.name} data-testid={`band-${b.name}`} className="flex flex-col gap-1.5">
                   <div className="flex justify-between gap-3 text-sm">
                     <span>{b.name === "2-5" ? "Rated 2–5 pts" : `${b.name.replace("-", "–")} pts`}</span>

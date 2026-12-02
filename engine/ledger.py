@@ -211,23 +211,6 @@ def same_payout(entries, control):
     return out
 
 
-# Rating bands for "Predicted vs actually won" (Results): the edge we showed, in points. Picks rated above 15 are not shown as picks
-# (docs/launch/decisions.md, Dec 1), so they get no band here.
-EDGE_BANDS = (("2-5", 0.02, 0.05), ("5-10", 0.05, 0.10), ("10-15", 0.10, 0.15))
-
-
-def by_band(first):
-    """One row per pick (first flag per market and side), grouped by the edge shown when flagged. Each band: graded, wins and
-    avg_win_prob (the win chance we showed, same field as the totals), so Results can print "said X% / won Y%" per band."""
-    out = {}
-    for name, lo, hi in EDGE_BANDS:
-        g = [e for e in first if e.get("result") in ("won", "lost") and e.get("edge") is not None and lo <= e["edge"] < hi]
-        wp = [e["win_prob"] for e in g if e.get("win_prob") is not None]
-        out[name] = dict(graded=len(g), wins=sum(e["result"] == "won" for e in g),
-                         avg_win_prob=round(sum(wp) / len(wp), 4) if wp else None)
-    return out
-
-
 def _agg(es, pnl="pnl", res="result"):
     g = [e for e in es if e.get(res) in ("won", "lost") and e.get(pnl) is not None]
     cost = sum(e[pnl.replace("pnl", "ask")] + e[pnl.replace("pnl", "fee")] for e in g)
@@ -265,7 +248,6 @@ def summarize(entries, now):
                           for c in sorted({e["category"] for e in entries})}
     first = first_rows(entries)
     out["first"] = agg(first)
-    out["by_band"] = by_band(first)
     us = [e for e in first if e.get("us_ask") is not None]
     out["us"] = agg(us, pnl="us_pnl", res="us_result")
     out["us"]["by_category"] = {c: agg([e for e in us if e["category"] == c], pnl="us_pnl", res="us_result")

@@ -212,7 +212,6 @@ export interface LedgerSummary extends LedgerStats {
   first?: LedgerStats;      // one row per market and side (re-flags at a better ask not counted twice)
   us?: LedgerStats & { by_category: Record<string, LedgerStats> };   // US-listed bets, at US price and fee
   intl_only?: LedgerStats;  // bets US users could not place
-  by_band?: Record<string, { graded: number; wins: number; avg_win_prob: number | null }>;   // "2-5", "5-10", "10-15" (edge shown, pts), first rows only; Results "Predicted vs actually won"
   // Picks (each bet once) vs one random other bet logged per new pick at the same payout (output/control.jsonl),
   // keyed by band ("<1.5x", "1.5-2x", "2-3x", "3-5x", "5-10x", "10x+") and "all". Paired: `picks` holds only picks
   // that have a comparison bet (control row pick_id), so both sides cover the same scans. The honest claim:

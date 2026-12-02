@@ -46,15 +46,3 @@ def test_append_dedupes_and_records_better_ask(tmp_path):
     assert ledger.append(cfg, [flag(0.60, side=1)], now=4) == 1       # other side
     rows = jl_read(cfg.path("output", "ledger.jsonl"))
     assert [r["ask"] for r in rows] == [0.50, 0.48, 0.60] and rows[2]["token"] == "b"
-
-
-def test_by_band_groups_first_rows_by_the_edge_shown():
-    def row(i, edge, res, wp=0.7):
-        return dict(id=str(i), side_index=0, edge=edge, win_prob=wp, result=res)
-    rows = [row(1, 0.03, "won", 0.6), row(2, 0.04, "lost", 0.7), row(3, 0.07, "won"), row(4, 0.12, "lost"),
-            row(5, 0.20, "won"), row(6, 0.03, None), row(1, 0.03, "lost")]   # last: a re-flag of 1, not counted twice
-    b = ledger.by_band(ledger.first_rows(rows))
-    assert b["2-5"] == dict(graded=2, wins=1, avg_win_prob=0.65)
-    assert b["5-10"] == dict(graded=1, wins=1, avg_win_prob=0.7)
-    assert b["10-15"]["graded"] == 1 and b["10-15"]["wins"] == 0
-    assert set(b) == {"2-5", "5-10", "10-15"}   # above 15 pts is not a pick, so it has no band
