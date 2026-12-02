@@ -90,6 +90,9 @@ test.beforeAll(async () => {
     channel: "chromium", baseURL: ORIGIN, viewport: { width: 1280, height: 800 },
     args: [`--disable-extensions-except=${OUT}`, `--load-extension=${OUT}`],
   });
+  // My bets opens on the Open tab (UI v2). The fixture markets are real Polymarket ids, and some have resolved since (see
+  // launch-f11-log): a live /api/settle would settle the paper fill on arrival and move it to Settled. Pin them open, like f11.
+  await ctx.route("**/api/settle", (r) => r.fulfill({ json: {} }));
   let [sw] = ctx.serviceWorkers();
   sw ??= await ctx.waitForEvent("serviceworker");
   expect(new URL(sw.url()).host).toBe(EXT_ID);
@@ -174,7 +177,7 @@ test("trading-paper: connect key, resting order, cancel, marketable order, fill 
 
   // 5. The fill is in My bets with its entry numbers.
   await status.getByRole("link", { name: "My bets" }).click();
-  await expect(page).toHaveURL(/\/journal/);
+  await expect(page).toHaveURL(/\/bets$/);
   await expect(ticket).toBeHidden();
   await expect(page.getByText(question).first()).toBeVisible();
   await snap(page, "journal");

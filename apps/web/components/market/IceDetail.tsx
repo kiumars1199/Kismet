@@ -123,7 +123,7 @@ export function RatedCard() {
   const enough = !!r && r.graded >= 50;
   const n = enough ? Math.round((r!.wins / r!.graded) * 100) : null;
   return (
-    <Link href="/track-record" data-testid="rated-card" className="flex min-h-[64px] items-center gap-3 rounded-[18px] border border-border bg-surface p-4 hover:bg-raised">
+    <Link href="/results" data-testid="rated-card" className="flex min-h-[64px] items-center gap-3 rounded-[18px] border border-border bg-surface p-4 hover:bg-raised">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none text-accent"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /></svg>
       <span className="flex min-w-0 flex-1 flex-col">
         <span data-testid="rated-line" className="text-[15px] font-semibold text-text">

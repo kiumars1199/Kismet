@@ -1,5 +1,5 @@
 // Model audit (#164, docs/03 "Dec 1"): a backtest (or the even_weeks run the store serves as the backtest) without the
-// `tradable.of` marker is the old rule, scored before the leak fix. /track-record never headlines its returns.
+// `tradable.of` marker is the old rule, scored before the leak fix. /results never headlines its returns.
 import { describe, expect, it } from "vitest";
 import { headlineBacktest } from "@/lib/data/model";
 import { oldRule } from "@/lib/proof";

@@ -32,7 +32,7 @@ export function welcomeEmail(to: string, unsubscribeUrl: string): Email {
       "“Wins about 7 in 10” is how often bets like it won before; “$10 wins $5.60” is your profit on $10 if it wins.",
       "More stars means a better price for that chance. Tap “Why this bet?” for the numbers behind it.",
     ],
-    { href: `${siteUrl()}/bets`, label: "See today's best bets" },
+    { href: `${siteUrl()}/`, label: "See today's best bets" },
     unsubscribeUrl,
     "You get this once, because you created a Kismet account.",
   );

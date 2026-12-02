@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # T-295 (docs/OVERHAUL.md §C): local TTFB + headers against `next start` (run `next build` first).
 # For each route: a fresh `next start` (cold = its first request), then 5 warm requests (median reported).
-#   PORT=3211 DATA_DIR=../../output scripts/perf/ttfb-local.sh / /bets /pricing /about /track-record /terms
+#   PORT=3211 DATA_DIR=../../output scripts/perf/ttfb-local.sh / /bets /pricing /about /results /terms
 # Env passes through to next start (DATA_SOURCE, DATA_DIR, DEMO_MODE, DATA_CLOCK...). One line per route.
 set -euo pipefail
 PORT="${PORT:-3211}"
 ROUTES=("$@")
-[ ${#ROUTES[@]} -eq 0 ] && ROUTES=(/ /bets /pricing /about /track-record /terms)
+[ ${#ROUTES[@]} -eq 0 ] && ROUTES=(/ /bets /pricing /about /results /terms)
 cd "$(dirname "$0")/../.."
 LOG="${TMPDIR:-/tmp}/ttfb-next-$PORT.log"
 t() { curl -s -o /dev/null -w '%{http_code} %{time_starttransfer}\n' "http://localhost:$PORT$1"; }

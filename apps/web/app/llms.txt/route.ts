@@ -34,7 +34,7 @@ ${DISCLAIMER}
 ## Public pages
 
 - [How it works](${u}/about): the model, the price check and what the numbers mean
-- [Track record](${u}/track-record): the live settled-bet record by rating, calibration, and our backtest (it used prices you couldn't actually get)
+- [Track record](${u}/results): the live settled-bet record by rating, calibration, and our backtest (it used prices you couldn't actually get)
 - [Pricing](${u}/pricing): Free, Pro and Premium
 - [Terms](${u}/terms), [Privacy](${u}/privacy), [Refunds](${u}/refunds), [Disclaimer](${u}/disclaimer), [Contact](${u}/contact)
 ${rec}

@@ -22,7 +22,7 @@ test("signed out: data APIs are 401, app pages redirect with next, public pages 
       .toBe(`/signup?next=${encodeURIComponent(path)}`);
   }
 
-  for (const path of ["/", "/about", "/pricing", "/track-record", `/m/${m.id}`, `/event/${m.event_id}`]) {
+  for (const path of ["/", "/about", "/pricing", "/results", `/m/${m.id}`, `/event/${m.event_id}`]) {
     const res = await request.get(path, { maxRedirects: 0 });
     expect(res.status(), path).toBe(200);
     const html = await res.text();
@@ -61,7 +61,7 @@ test("signed out: public pages make no API call that gets a 401", async ({ page 
     // a script, image, font or fetch a public page needs must not be bounced to the sign-up page by the wall
     if (r.request().resourceType() !== "document" && r.status() >= 300 && r.status() < 400 && (r.headers()["location"] ?? "").includes("/signup")) denied.push(`${r.url()} → sign-up`);
   });
-  for (const path of ["/", "/pricing", "/about", "/track-record", "/status", `/m/${m.id}`, `/event/${m.event_id}`, "/signup", "/login"]) {
+  for (const path of ["/", "/pricing", "/about", "/results", "/status", `/m/${m.id}`, `/event/${m.event_id}`, "/signup", "/login"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
   }

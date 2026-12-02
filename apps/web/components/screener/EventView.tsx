@@ -65,7 +65,7 @@ export function EventView({ ev }: { ev: EventResponse }) {
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
       <header>
-        <Breadcrumbs className="mb-3" items={[{ label: "Best bets", href: "/bets" }, ...(first ? [topicCrumb(first)] : []), { label: cleanEventLine(ev.event) }]} />
+        <Breadcrumbs className="mb-3" items={[{ label: "Best bets", href: "/" }, ...(first ? [topicCrumb(first)] : []), { label: cleanEventLine(ev.event) }]} />
         {first && <p className="text-xs text-muted"><ClosesLine at={first.closes_at} cap /></p>}
         <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-tight md:text-[34px]">{cleanEventLine(ev.event)}</h1>
         <p className="mt-1.5 text-sm text-muted">

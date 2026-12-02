@@ -36,7 +36,7 @@ async function fromCheck(page: Page) {
 }
 /** Signed in: a card's drawer on /bets. */
 async function fromDrawer(page: Page) {
-  await page.goto("/bets");
+  await page.goto("/");
   const dialog = page.getByRole("dialog", { name: "Market details" });
   await expect(async () => {   // a tap before the page has hydrated just follows the link: tap again until the drawer is open
     if (!(await dialog.isVisible())) await page.locator("[data-row] h3 a").first().click({ timeout: 3_000 });
@@ -187,7 +187,7 @@ test("header: Check is a tab (top bar from 1024, bottom bar below), and the top 
   for (const w of HEADER_SIZES) await headerAt(page, w, "/about", "signed out");
   await signIn(page, `wt3-hdr-${Date.now()}@example.com`);
   for (const [plan, next] of [["free", "pro"], ["pro", "premium"], ["premium", null]] as const) {
-    for (const w of HEADER_SIZES) await headerAt(page, w, "/bets", plan);
+    for (const w of HEADER_SIZES) await headerAt(page, w, "/", plan);
     if (next === "pro") {
       await page.goto("/pricing");
       await page.getByTestId("checkout-pro").click();

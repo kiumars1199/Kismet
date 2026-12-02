@@ -50,7 +50,7 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
     return (
       <p data-testid="log-bet-done" role="status" className="relative z-10 flex min-h-11 items-center text-xs text-muted">
         Logged {money(saved.stake)} at {fmtPrice(saved.p)}.&nbsp;
-        <Link href="/journal" onClick={(e) => e.stopPropagation()} className="text-accent-hover hover:underline">See My bets</Link>&nbsp;
+        <Link href="/bets" onClick={(e) => e.stopPropagation()} className="text-accent-hover hover:underline">See My bets</Link>&nbsp;
         <button type="button" className="underline-offset-2 hover:text-text hover:underline"
           onClick={(e) => { e.stopPropagation(); void getRepo().journal.remove(saved.id); setSaved(null); }}>Undo</button>
       </p>

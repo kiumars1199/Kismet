@@ -9,7 +9,7 @@ import { devices, expect, test } from "@playwright/test";
 const { defaultBrowserType: _webkit, ...PHONE } = devices["iPhone 15"];   // Chromium with the phone's viewport, UA and touch (WebKit is the iphone-* projects' job)
 test.use({ ...PHONE, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-const PAGES = ["/", "/pricing", "/about", "/state?next=%2Fabout", "/track-record"];
+const PAGES = ["/", "/pricing", "/about", "/state?next=%2Fabout", "/results"];
 
 test("the first HTML for a phone has <title> in <head> and none in <body>", async ({ request }) => {
   for (const path of PAGES) {

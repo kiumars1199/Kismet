@@ -51,7 +51,7 @@ test("N4: a saved leg that closed leaves the tray with 'One bet left your combo 
   const rows = ((await (await page.request.get("/api/markets?limit=60&sort=edge")).json()).rows as ApiRow[]);
   const [a, b, c] = rows.filter((r, i) => rows.findIndex((x) => x.market.event_id === r.market.event_id) === i);
   await seed(page, [savedLeg(a!, 0.5, 0.01, at + 86_400), savedLeg(b!, 0.5, 0.01, at + 86_400), savedLeg(c!, 0.5, 0.01, at - 3_600)]);   // the third closed an hour ago
-  await page.goto("/bets");
+  await page.goto("/");
   const note = page.getByTestId("combo-dropped");
   await expect(note).toHaveText("One bet left your combo because it closed.", { timeout: 30_000 });
   await page.waitForTimeout(3_000);   // it does not flash away on a rerender
@@ -75,7 +75,7 @@ test("N2: legs saved before the deploy are re-quoted: the tray and the checker a
   await page.getByTestId("combo-check-btn").click();
   await expect(page.getByTestId("combo-mult")).toBeVisible({ timeout: 30_000 });
   const checkerPays = parseFloat((await page.getByTestId("combo-mult").innerText()).replace("x", ""));
-  await page.goto("/bets");
+  await page.goto("/");
   const tray2 = page.getByTestId("combo-tray");
   await expect(tray2).toBeVisible({ timeout: 30_000 });
   await tray2.getByRole("button", { name: "Expand combo" }).click();

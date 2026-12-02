@@ -7,7 +7,7 @@ import { expect, test } from "@playwright/test";
 import { closeDetail, openFirst } from "./ice";
 
 test("no state chosen: 'Check your state' above each bet button, linking to Settings", async ({ page }) => {
-  await page.goto("/bets");
+  await page.goto("/");
   const d = await openFirst(page, "us");   // v2: the bet button and its state note live in the bet detail
   const buttons = await d.getByTestId("venue-button").count();
   expect(buttons).toBeGreaterThan(0);

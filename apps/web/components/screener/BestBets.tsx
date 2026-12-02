@@ -4,7 +4,7 @@
 //   title + one sentence · one chip row (top 6 sports + More, Today / This week, Safer / Balanced / Bigger payouts,
 //   On Polymarket US, More filters) · "Today's top 5" · "More bets" · on Free, one locked card where the free list ends.
 // No tier or section jargon, no stat tiles: every number's basis is inside each card's "Why this bet?" and on
-// /track-record (one link here). R2-6: a filter change keeps the current list on screen, dimmed and marked busy,
+// /results (one link here). R2-6: a filter change keeps the current list on screen, dimmed and marked busy,
 // until the new one arrives (no skeleton flash). The old Big payouts / More bets with an edge / Combos rows, closing-soon
 // strip and results ticker are gone: "Bigger payouts" is a chip (best bets that win less often), lower-confidence
 // bets come in through a payout filter (tierOf), Combos has its own page, results are one link away.
@@ -254,7 +254,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
       <SaveViewDialog open={saving} title="Save this view" name={suggestViewName(isHomeDefault ? { ...state, pays_min: undefined, pays_max: undefined, sort: defaultState().sort } : state)} error={saved && !saved.ok ? saved.msg : null} onSubmit={save} onClose={() => setSaving(false)} />
       <p className="text-[13px] text-faint">
         Each one costs less than the win chance our history gives it, after the fee. Any single bet can lose.{" "}
-        <Link href="/track-record" className="inline-flex min-h-11 items-center text-accent-hover underline-offset-4 hover:underline">See how we track results</Link>
+        <Link href="/results" className="inline-flex min-h-11 items-center text-accent-hover underline-offset-4 hover:underline">See how we track results</Link>
       </p>
     </div>
   );
