@@ -21,7 +21,9 @@ import { BetCard } from "@/components/market/BetCard";
 import { RETURN_HELP_ONE } from "@/lib/betFigures";
 import { allRows, topByReturn } from "@/lib/topBets";
 
-export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
+export const dynamic = "force-static";
+/** Google sign-in is offered only once the owner has configured the provider (as on /login, components/auth/LoginForm.tsx). */
+const GOOGLE = process.env.NEXT_PUBLIC_GOOGLE_AUTH === "1";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
 export const revalidate = 300;
 export const metadata = { title: "How it works" };
 
@@ -62,14 +64,14 @@ export default async function Page() {
 
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-20 pb-8 md:gap-24">
-      <section className="grid items-end gap-10 pt-4 md:pt-10 lg:grid-cols-[1.15fr_1fr]">
-        <div className="flex flex-col gap-6">
+      <section className="grid min-w-0 items-end gap-10 pt-4 md:pt-10 lg:grid-cols-[1.15fr_1fr]">
+        <div className="flex w-full min-w-0 flex-col gap-6">
           <h1 className="font-heading text-[40px] font-extrabold leading-[1.05] tracking-[-0.02em] md:text-[56px]">Find the bets the market got wrong.</h1>
           <p className="max-w-xl text-[17px] leading-relaxed text-muted">
             Kismet checks thousands of Polymarket and Kalshi bets and shows the ones priced below their real chance of winning, only when they pass our checks.
           </p>
           {top[0] && (
-            <div data-testid="welcome-top" className="flex max-w-md items-center gap-3.5 rounded-card border border-accent bg-surface p-4">
+            <div data-testid="welcome-top" className="flex w-full min-w-0 max-w-md items-center gap-3.5 rounded-card border border-accent bg-surface p-4">
               <span className="font-heading text-[34px] font-extrabold leading-none text-accent">{chancePct(top[0].side.win_prob)}</span>
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-[17px] font-bold">{top[0].market.question}</span>
@@ -78,7 +80,18 @@ export default async function Page() {
             </div>
           )}
           <div className="flex max-w-md flex-col gap-2.5">
-            <Link href="/signup" className="flex min-h-[52px] items-center justify-center rounded-button bg-accent px-6 text-base font-bold text-on-accent hover:bg-accent-hover">Continue with Google</Link>
+            {/* The real Google OAuth start (app/api/auth/google), a plain form so this prerendered page ships no extra JS. The 18+ and
+                Terms box is required by the browser and checked again by the server, like on /signup. Shown once Google is configured. */}
+            {GOOGLE && (
+              <form method="post" action="/api/auth/google" className="flex flex-col gap-2.5" data-testid="welcome-google">
+                <input type="hidden" name="next" value="/onboarding" />
+                <label className="flex min-h-11 items-center gap-3 text-[13px] text-muted">
+                  <input type="checkbox" name="accept" required className="size-5 flex-none accent-accent" />
+                  <span>I&apos;m 18 or older and agree to the <Link href="/terms" className="underline underline-offset-2">Terms</Link></span>
+                </label>
+                <button type="submit" className="flex min-h-[52px] w-full items-center justify-center rounded-button bg-accent px-6 text-base font-bold text-on-accent hover:bg-accent-hover">Continue with Google</button>
+              </form>
+            )}
             <Link href="/signup" className="flex min-h-[52px] items-center justify-center rounded-button border border-border bg-surface px-6 text-base font-semibold hover:border-accent-border">Continue with email</Link>
             <p className="text-center text-[13px] text-faint">18+ only. Market analytics, not financial advice.</p>
           </div>
@@ -87,7 +100,7 @@ export default async function Page() {
             <Link href="/" className="flex min-h-11 items-center rounded-button px-3 text-sm font-medium text-muted hover:text-text">See best bets</Link>
           </div>
         </div>
-        <dl className="grid grid-cols-3 gap-4 border-t border-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+        <dl className="grid min-w-0 grid-cols-3 gap-4 border-t border-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
           <Counter label="markets checked" value={n(store.meta.markets_scanned)} />
           <Counter label="best bets right now" value={n(bestCount)} accent />
           <Counter label="live bets settled" value={n(settled)} />
