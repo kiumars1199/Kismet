@@ -164,7 +164,8 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
           <div className="text-xs text-muted">{onClose && <>{topicLabel(m)} · </>}<span title={when.full} suppressHydrationWarning>{when.game}</span> · <span suppressHydrationWarning>{when.closes}</span></div>
           <H className="mt-1.5 font-[family-name:var(--font-inter-tight),Inter,sans-serif] text-[26px] font-extrabold leading-tight tracking-[-0.01em]" title={m.question} data-question={m.question}>{plainTitle(m, s)}</H>
           <p data-testid="detail-side" className="mt-0.5 text-[15px] text-muted">{sideLabel(s)}</p>
-          {onClose && m.event !== m.question && <Link href={`/event/${m.event_id}`} className="mt-1 inline-block text-[13px] text-accent-hover hover:text-accent-soft">{cleanEventLine(m.event)}</Link>}
+          {/* a 44 px target (Gate 2): 13 px of padding above and below, cancelled by the same negative margins (mt-1 kept), so the line sits where it did */}
+          {onClose && m.event !== m.question && <Link href={`/event/${m.event_id}`} data-testid="detail-event" className="-mb-[13px] -mt-[9px] inline-block py-[13px] text-[13px] text-accent-hover hover:text-accent-soft">{cleanEventLine(m.event)}</Link>}
         </div>
       }
     >
