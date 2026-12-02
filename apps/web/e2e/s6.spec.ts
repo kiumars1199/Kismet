@@ -21,7 +21,7 @@ test("S6: Results tiles equal backtest.json", async ({ page }) => {
 
 test("landing (/about): headline, counters, preview cards, Open screener", async ({ page }) => {
   await page.goto("/about");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Same payout. Different odds.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find the bets the market got wrong.");
   await expect(page.getByText("past bets tested")).toBeVisible();
   // Marc #28 (Nov 20): the top 3 are the real Best bets card, sorted by the return each card shows (a band's low end on
   // Free), with the same payout line and the same $10 stake inside "Why this bet?"
