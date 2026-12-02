@@ -19,7 +19,7 @@ import { drawerHref, useOpenDrawer } from "@/components/market/drawer";
 import { AlertLink, Notes, Val } from "@/components/market/bits";
 import { VenueIconLink } from "@/components/trade/TradeButton";
 import { VERDICT_LABEL, chanceTone, returnTone, rowNotes, topicLabel } from "@/components/market/labels";
-import { betFigures, betQuote, PAYS_AFTER_FEE_HELP } from "@/lib/betFigures";
+import { betFigures, betQuote, NOT_A_PICK, PAYS_AFTER_FEE_HELP } from "@/lib/betFigures";
 
 export type Item =
   | { kind: "group"; g: ApiGroup }
@@ -56,7 +56,11 @@ function columns(pro: boolean): Col[] {
       header: pro ? "Edge" : "Estimated return",
       cell: ({ row: { original: r } }) => pro
         ? <Val v={sideEdge(r.side)} className={`font-heading text-base ${returnTone(r.side.roi_pct)}`} title={basis(r.market, r.side)} />
-        : (() => { const q = betQuote(r.market, r.side); return <Val v={q.retText} className={`font-heading text-base ${returnTone(q.roi)}`} title={q.math ?? basis(r.market, r.side)} />; })(),
+        : (() => {
+          // Gate 2: no estimated return on a bet our checks don't back
+          if (betFigures(r.side, { market: r.market }).verdict.text === NOT_A_PICK) return <Val v={DASH} title={NOT_A_PICK} />;
+          const q = betQuote(r.market, r.side); return <Val v={q.retText} className={`font-heading text-base ${returnTone(q.roi)}`} title={q.math ?? basis(r.market, r.side)} />;
+        })(),
     }),
     h.display({ id: "won", header: "Won before", meta: { label: "Won before", sort: "win_prob", right: true }, cell: ({ row: { original: r } }) => <Val v={pct(r.side.win_prob)} className="text-accent-soft" title={basis(r.market, r.side)} /> }),
     h.display({ id: "says", header: "Market says", meta: { label: "Market says", sort: "price", right: true }, cell: ({ row: { original: r } }) => <Val v={pct(betQuote(r.market, r.side).ask)} /> }),

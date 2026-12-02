@@ -26,3 +26,13 @@ describe("liveBands (T-hon1)", () => {
     expect(parseLedger(`${JSON.stringify(row({}))}\n{"id": "torn`)).toHaveLength(1);
   });
 });
+
+describe("Gate 2: the bands add up to the total", () => {
+  it("a graded pick with no rating, or one under 2 pts, is counted in Other, never dropped", () => {
+    const row = (id: string, edge: number | null, result: "won" | "lost") => ({ id, side_index: 0, flagged_at: 1, edge, win_prob: 0.7, ask: 0.6, result, pnl: result === "won" ? 0.4 : -0.6 });
+    const b = liveBands([row("a", 0.03, "won"), row("b", 0.2, "lost"), row("c", null, "lost"), row("d", 0.01, "won")]);
+    expect(b.bands.map((x) => x.key)).toEqual(["2-5", "15+", "other"]);
+    expect(b.bands.reduce((n, x) => n + x.bets, 0)).toBe(b.all!.bets);
+    expect(b.bands.find((x) => x.key === "other")!.bets).toBe(2);
+  });
+});

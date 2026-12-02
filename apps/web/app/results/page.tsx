@@ -14,11 +14,14 @@ export const revalidate = 300;
 export default async function Page() {
   const [store, bands] = await Promise.all([getResults(), loadLiveBands()]);
   // picks won vs predicted: the live ledger alone (first flag per market and side), whatever the backtest says
+  // Gate 2: the headline and the bands come from the same rows (lib/liveBands.ts: ledger.jsonl, each pick once), and every graded pick
+  // is in a band, the 15+ one included, so the bands add up to the headline and no losing pick can sit out of sight.
   const first = liveBase(store.ledgerSummary);
-  const hero = first && first.graded > 0 && typeof first.avg_win_prob === "number"
-    ? { won: first.wins / first.graded, said: first.avg_win_prob, n: first.graded } : null;
-  // the same live bands as the full record's "Did bets we rated higher do better live?" (lib/liveBands.ts): picks only, so not 15+
-  const pickBands = (bands?.bands ?? []).filter((b) => b.key !== "15+").map((b) => ({ name: b.key, n: b.bets, won: b.won, said: b.bets ? b.predicted : null }));
+  const all = bands?.all ?? null;
+  const hero = all && all.bets > 0
+    ? { won: all.won, said: all.predicted, n: all.bets }
+    : first && first.graded > 0 && typeof first.avg_win_prob === "number" ? { won: first.wins / first.graded, said: first.avg_win_prob, n: first.graded } : null;
+  const pickBands = (bands?.bands ?? []).map((b) => ({ name: b.key, n: b.bets, won: b.won, said: b.bets ? b.predicted : null }));
   return (
     <article data-testid="picks-vs-predicted" aria-labelledby="pvp-h" className="mx-auto flex w-full max-w-[640px] flex-col gap-[18px] pb-8">
       <div>
@@ -53,7 +56,7 @@ export default async function Page() {
             {pickBands.map((b) => (
               <div key={b.name} data-testid={`band-${b.name}`} className="flex flex-col gap-1.5">
                 <div className="flex justify-between gap-3 text-sm">
-                  <span>{b.name === "2-5" ? "Rated 2–5 pts" : `${b.name.replace("-", "–")} pts`}</span>
+                  <span>{b.name === "2-5" ? "Rated 2–5 pts" : b.name === "15+" ? "Over 15 pts" : b.name === "other" ? "Other ratings" : `${b.name.replace("-", "–")} pts`}</span>
                   <span className="text-muted">{b.said === null ? "no picks settled yet" : <>said {pct(b.said)} · won <strong className="text-text">{pct(b.won)}</strong> of {formatCount(b.n)}</>}</span>
                 </div>
                 {b.said !== null && (
@@ -64,7 +67,7 @@ export default async function Page() {
                 )}
               </div>
             ))}
-            <span className="text-[13px] text-faint">The line is what we said; the bar is what happened. Ratings above 15 pts are not shown as picks.</span>
+            <span className="text-[13px] text-faint">The line is what we said; the bar is what happened. Every graded pick is in one band, so the bands add up to the total above.</span>
           </>
         ) : (
           <p className="text-sm text-muted">No picks have been graded by rating yet. Each band fills in from the live record as its picks settle.</p>

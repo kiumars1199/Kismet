@@ -25,8 +25,8 @@ const STEPS = [
 ];
 
 const TOUR = [
-  { title: "Best bets", body: "Each card is a bet that passed our checks: its price is below the win chance our history gives it. Live, those chances have run high, so see Results. The big number is what it pays: Pays 1.4x turns $100 into $140 if it wins, and next to it is how often bets like it have won. Any single bet can lose." },
-  { title: "Tap a card for details", body: "The details panel shows Market says vs Won before, what a stake would fill at, and the past record behind the number." },
+  { title: "Best bets", body: "Each row is a bet that passed our checks. The big number on the left is our chance it wins, with the price under it (price 70% means the market gives it 70%). The bet is in the middle and what it pays is on the right: 1.4x turns $100 into $140 if it wins. Live, our chances have run high, so see Results. Any single bet can lose." },
+  { title: "Tap a bet for details", body: "The details show our chance against the price, why we rate it, how to place it, and the past record behind the number." },
   { title: "Save views and markets", body: "Save a set of filters as a view to reopen it in one tap, and star markets to follow them on My list." },
 ];
 
