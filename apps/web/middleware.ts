@@ -11,7 +11,7 @@ import { TOPICS_COOKIE, defaultTopicsHref, parseTopicsCookie } from "@/lib/filte
 import { isAppToken } from "@/lib/auth/app-token";
 import { DEMO_MODE } from "@/lib/config";
 import { signedOutAccess } from "@/lib/auth/public-paths";
-import { isTwinPath, routeFor } from "@/lib/static-routes";
+import { hasProductQuery, isTwinPath, routeFor } from "@/lib/static-routes";
 
 const COOKIE_OPTIONS = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/" };
 // Reachable during maintenance (T-142): sign-in (so an admin can always get back in), session, uptime check.
@@ -56,8 +56,9 @@ export async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
   if (isTwinPath(path)) return new NextResponse("Not found", { status: 404 });   // reached only through a rewrite (T-295)
   // UI v2: /bets is My bets. An old Best bets link (/bets?m=…, /bets?t=…, emails, push, bookmarks) carries its query: it goes to
-  // Best bets at / with the same query. A bare /bets stays here (My bets).
-  if (path === "/bets" && req.nextUrl.search) {
+  // Best bets at / with the same query. A bare /bets, or one with only campaign tags (/journal?utm_source=x → /bets?utm_source=x),
+  // stays here (My bets).
+  if (path === "/bets" && hasProductQuery(req.nextUrl.searchParams)) {
     const to = req.nextUrl.clone();
     to.pathname = "/";
     return NextResponse.redirect(to, 308);

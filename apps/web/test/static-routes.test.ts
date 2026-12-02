@@ -104,6 +104,18 @@ describe("middleware.ts", () => {
     expect((await mw("http://t/signed-in/pricing", { user: USER })).status).toBe(404);
   });
 
+  it("UI v2: /bets?<bet params> goes to /?<same params>; /bets with only campaign tags stays My bets", async () => {
+    const r = await mw("http://t/bets?m=1&side=0", { user: USER });
+    expect(r.status).toBe(308);
+    expect(new URL(r.headers.get("location")!).pathname + new URL(r.headers.get("location")!).search).toBe("/?m=1&side=0");
+    for (const url of ["http://t/bets?utm_source=x", "http://t/bets?utm_source=x&fbclid=y", "http://t/bets"]) {
+      vi.resetModules();
+      const s = await mw(url, { user: USER });   // what /journal?utm_source=x lands on after next.config's /journal → /bets
+      expect(s.status, url).toBe(200);
+      expect(s.headers.get("location"), url).toBeNull();
+    }
+  });
+
   it("demo: / → Best bets (/signed-in/best)", async () => {
     expect(rewrite(await mw("http://t/", { demo: true }))).toBe("/signed-in/best");
   });

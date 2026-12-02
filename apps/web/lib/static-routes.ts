@@ -23,6 +23,8 @@ export const STATIC_REVALIDATE_S = 300;
 
 /** Campaign tags: a bare `/` plus these is still the landing (also lib/auth/public-paths.ts TRACKING). */
 const TRACKING = /^(utm_.*|fbclid|gclid|ref|deleted)$/;
+/** A query with a product key (anything but campaign tags): a Best bets link. Used for `/` and for old /bets?… links. */
+export const hasProductQuery = (search: URLSearchParams) => [...search.keys()].some((k) => !TRACKING.test(k));
 
 export interface RouteCtx {
   path: string;
@@ -43,7 +45,7 @@ export interface RouteDecision {
 export function routeFor({ path, search, demo, auth, signedIn }: RouteCtx): RouteDecision {
   if (path === "/") {
     // Signed in, or demo: Best bets. Accounts off (no wall): a product query (?t=…) is the Free Best bets, as before.
-    const product = [...search.keys()].some((k) => !TRACKING.test(k));
+    const product = hasProductQuery(search);
     if (demo || signedIn || (!auth && product)) return { rewrite: BEST_BETS_PATH, prerendered: false };
     return { rewrite: null, prerendered: true };
   }
