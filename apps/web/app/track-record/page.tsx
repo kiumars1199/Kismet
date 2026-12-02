@@ -10,10 +10,11 @@ import { can } from "@/lib/entitlements";
 import { getResults } from "@/lib/data/top";
 import { ProofLine } from "@/components/results/ProofLine";
 import {
-  biggestGroup, compareSentence, intlOnlyNote, liveHeadline, paysHeadline, ratedHigher, samePayoutHeadline, samePayoutRows,
+  biggestGroup, intlOnlyNote, liveHeadline, paysHeadline, ratedHigher, samePayoutHeadline, samePayoutRows,
   testHeadline, usHeadline, weeksHeadline, type Headline,
 } from "@/components/results/summary";
-import { liveBase, liveReturn, evenNote, siteProof, sinceDay, testSpan, testWeeks, usEvents } from "@/lib/proof";
+import { BACKTEST_CAVEAT, liveBase, liveReturn, evenNote, oldRule, siteProof, sinceDay, testSpan, testWeeks, usEvents } from "@/lib/proof";
+import { loadLiveBands, type LiveBands } from "@/lib/liveBands";
 import { DASH, edge, exactCount, formatCount, pct, ret } from "@/lib/format";
 import { TAXONOMY } from "@/lib/taxonomy";
 import { PAYS_READ_TEXT, bucketRows, foldRows, paysRows, recordRows, tiles } from "@/lib/trackRecord";
@@ -21,7 +22,7 @@ import type { BacktestRecord, LedgerSummary } from "@/lib/types";
 import type { CalibrationSet } from "./Charts";
 import { CalibrationChart, EdgeChart, FoldCharts } from "./LazyCharts";
 
-export const metadata = { title: "Results", description: "How Kismet best bets have done: the live record of real bets next to a week-by-week test on past markets.", alternates: { canonical: "/track-record" } };
+export const metadata = { title: "Results", description: "How Kismet best bets have done: the live record of every bet we showed, graded at the price you'd really pay, by how highly we rated it.", alternates: { canonical: "/track-record" } };
 export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
 export const revalidate = 300;
 
@@ -31,7 +32,7 @@ const label = (cat: string) => TAXONOMY[cat]?.label ?? cat;
 const H_NAME: Record<string, string> = { "1": "~1 hour", "6": "~6 hours", "24": "~1 day", "72": "~3 days", "168": "~1 week" };
 
 export default async function Page() {
-  const [store, tier] = await Promise.all([getResults(), getTier()]);
+  const [store, tier, bands] = await Promise.all([getResults(), getTier(), loadLiveBands()]);
   const exact = can(tier, "exact_edge");   // RT3-01: Free / signed-out see the curves rounded to their band width
   const b = store.backtest;
   const r = chosenResult(b);
@@ -59,26 +60,30 @@ export default async function Page() {
   const us = usHeadline(ledger);
   const live = liveHeadline(ledger, since ? sinceDay(since) : null);
   const intl = intlOnlyNote(ledger);
-  const test = testHeadline(r?.taker, span);
-  const compare = compareSentence(ledger, r?.taker);
+  // model audit (#164): a backtest without `tradable.of` is the old rule; none of its returns is a headline (Details only)
+  const old = oldRule(b);
+  const test = testHeadline(r?.taker, span, old);
   const weeks = weeksHeadline(folds);
-  const rated = ratedHigher(buckets);
-  const catHead = biggestGroup(cats, "Categories");
-  const hHead = biggestGroup(horizons, "Timings");
-  const pays = paysHeadline(r?.by_pays?.best);
+  const rated = ratedHigher(buckets, old);
+  const catHead = old ? null : biggestGroup(cats, "Categories");
+  const hHead = old ? null : biggestGroup(horizons, "Timings");
+  const pays = old ? null : paysHeadline(r?.by_pays?.best);
 
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-12 pb-8">
       <header className="flex flex-col gap-3">
         <h1 className="max-w-3xl text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">How best bets have done</h1>
         <p className="max-w-2xl text-[15px] leading-relaxed text-muted">
-          Real best bets logged live as we showed them, first the ones you could place on Polymarket US, next to a replay of past weeks. Past results, not a promise: any single bet can lose.
+          Every best bet we showed, logged live and graded when its market settled, at the price you&apos;d really pay plus the fee. Past results, not a promise: any single bet can lose.
+        </p>
+        <p data-testid="backtest-caveat" className="max-w-2xl rounded-card border border-border bg-surface p-4 text-[15px] leading-relaxed text-soft">
+          Our backtest used prices you couldn&apos;t actually get; the live record below is the real one.
         </p>
       </header>
 
       <section aria-labelledby="compare-h" className="flex flex-col gap-4">
-        <h2 id="compare-h" className="sr-only">Live and testing</h2>
-        <div className={`grid gap-4 md:grid-cols-2 ${same ? "" : "lg:grid-cols-3"}`}>
+        <h2 id="compare-h" className="sr-only">Live record</h2>
+        <div className={`grid gap-4 md:grid-cols-2 ${same ? "lg:grid-cols-3" : ""}`}>
           <Card testId="us-card" kicker="Live on Polymarket US" head={us}>
             <p className="text-xs leading-relaxed text-muted">The bets a US user could actually have placed. Each bet counted once; each game is one event.</p>
           </Card>
@@ -102,10 +107,22 @@ export default async function Page() {
               <LiveDetails ledger={ledger} needs={proof.needs} />
             </Details>
           </Card>
+        </div>
+        <ProofLine p={proof} className="max-w-3xl text-sm leading-relaxed text-muted" />
+      </section>
+
+      <BandsSection bands={bands} />
+
+      <section aria-labelledby="backtest-h" data-testid="section-backtest" className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <h2 id="backtest-h" className="text-2xl font-semibold tracking-[-0.01em]">Our backtest</h2>
+          <p className="max-w-2xl text-sm leading-relaxed text-muted">{BACKTEST_CAVEAT} It replayed past weeks at mid prices, halfway between buy and sell. Everything from here down is the backtest.</p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
           <Card testId="test-card" kicker="Testing on past weeks" head={test}>
             <Details summary="Details">
               <div className="flex flex-col gap-3">
-                <Tiles tiles={tiles(b)} />
+                {!old && <Tiles tiles={tiles(b)} />}
                 <p className="text-xs leading-relaxed text-muted">
                   &ldquo;Every bet, no filter&rdquo; buys every side of every market in the same weeks: what the fee and the spread cost
                   without a filter. Confidence (t-stat): how far the result sits from zero given its noise; above 2 is unlikely to be
@@ -116,46 +133,52 @@ export default async function Page() {
             </Details>
           </Card>
         </div>
-        {compare && <p data-testid="compare" className="max-w-3xl text-[15px] leading-relaxed text-soft">{compare}</p>}
-        <ProofLine p={proof} className="max-w-3xl text-sm leading-relaxed text-muted" />
       </section>
 
-      <Section id="weeks" title="Week by week" head={{ value: weeks.value, tone: "flat", sentence: weeks.sentence }}>
-        <FoldCharts rows={folds} />
-        <Details summary="Show weeks as a table">
-          <Table head={["Week of", "Bets", "Return"]} rows={folds.map((f) => [f.week, <Count key="n" n={f.bets} />, f.retText])} />
-        </Details>
-      </Section>
-
-      <Section id="edges" title={rated.title} note={rated.sentence}>
-        <EdgeChart rows={buckets} />
-        <Details summary="Details">
-          <p className="mb-2 text-xs text-muted">Bets grouped by the edge the model predicted, in cents per $1 share, next to what each group actually earned in testing.</p>
-          <Table head={["Predicted edge", "Bets", "Predicted", "Actually earned"]}
-            rows={buckets.map((x) => [x.bucket, <Count key="n" n={x.bets} />, edge(x.predicted / 100), edge(x.realized / 100)])} />
-        </Details>
-      </Section>
-
-      <div className="grid gap-12 lg:grid-cols-2 lg:gap-8">
-        <Section id="cats" title="By category" head={catHead}>
-          <SimpleTable first="Category" rows={cats} />
-          <Details summary="Details"><RecordTable first="Category" rows={cats} /></Details>
+      {!old && (
+        <Section id="weeks" title="Backtest week by week" head={{ value: weeks.value, tone: "flat", sentence: weeks.sentence }}>
+          <FoldCharts rows={folds} />
+          <Details summary="Show weeks as a table">
+            <Table head={["Week of", "Bets", "Return"]} rows={folds.map((f) => [f.week, <Count key="n" n={f.bets} />, f.retText])} />
+          </Details>
         </Section>
-        <Section id="close" title="By time before close" head={hHead}>
-          <SimpleTable first="Placed" rows={horizons} />
-          <Details summary="Details"><RecordTable first="Placed" rows={horizons} /></Details>
-        </Section>
-      </div>
+      )}
 
-      <Section id="pays" title="By payout" head={pays}>
-        <Details summary="Details">
-          <p className="mb-2 text-xs text-muted">
-            Every tested bet grouped by what it paid per $1. Lower-confidence bets are the extra ones you see when you choose a payout.
-            The verdict uses whichever group tested more bets, and calls a result only when it is too big to be luck.
-          </p>
-          <PaysTable rows={paysRows(r)} />
-        </Details>
-      </Section>
+      {!old && (
+        <Section id="edges" title={`In the backtest: ${rated.title.replace(/^./, (c) => c.toLowerCase())}`} note={rated.sentence}>
+          <EdgeChart rows={buckets} />
+          <Details summary="Details">
+            <p className="mb-2 text-xs text-muted">Bets grouped by the edge the model predicted, in cents per $1 share, next to what each group actually earned in testing.</p>
+            <Table head={["Predicted edge", "Bets", "Predicted", "Actually earned"]}
+              rows={buckets.map((x) => [x.bucket, <Count key="n" n={x.bets} />, edge(x.predicted / 100), edge(x.realized / 100)])} />
+          </Details>
+        </Section>
+      )}
+
+      {!old && (
+        <div className="grid gap-12 lg:grid-cols-2 lg:gap-8">
+          <Section id="cats" title="By category" head={catHead}>
+            <SimpleTable first="Category" rows={cats} />
+            <Details summary="Details"><RecordTable first="Category" rows={cats} /></Details>
+          </Section>
+          <Section id="close" title="By time before close" head={hHead}>
+            <SimpleTable first="Placed" rows={horizons} />
+            <Details summary="Details"><RecordTable first="Placed" rows={horizons} /></Details>
+          </Section>
+        </div>
+      )}
+
+      {!old && (
+        <Section id="pays" title="By payout" head={pays}>
+          <Details summary="Details">
+            <p className="mb-2 text-xs text-muted">
+              Every tested bet grouped by what it paid per $1. Lower-confidence bets are the extra ones you see when you choose a payout.
+              The verdict uses whichever group tested more bets, and calls a result only when it is too big to be luck.
+            </p>
+            <PaysTable rows={paysRows(r)} />
+          </Details>
+        </Section>
+      )}
 
       <Section id="calibration" title="Are the win chances honest?"
         note="How often past bets at each price actually won. On the dashed line means the price was right; above it, bets won more often than the price said.">
@@ -166,7 +189,8 @@ export default async function Page() {
         <section aria-labelledby="limits-h" className="rounded-card border border-border bg-surface p-5 md:p-6">
           <h2 id="limits-h" className="text-xl font-semibold">Limitations</h2>
           <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-soft">
-            <li>The live record is young. Bets on the same game or the same day&apos;s weather win or lose together, so a few days of results swing a lot.</li>
+            <li>Bets on the same game or the same day&apos;s weather win or lose together, so the live record moves in steps, not bet by bet.</li>
+            <li>Our win chances have run above how often the bets won live. Until a model holds up on the live record, we list no bet on the backtest alone.</li>
             <li>Headline live numbers count each bet once, even when we showed it again at a lower price. Details also shows every logged row.</li>
             <li>Bets logged before Polymarket US prices were added have no game id, so events are counted, and the live record judged, on the US record only.</li>
             <li>Past prices are mid prices (halfway between buy and sell). The real asking price was higher.</li>
@@ -196,6 +220,31 @@ export default async function Page() {
         </section>
       </div>
     </article>
+  );
+}
+
+/** T-hon1: the live record by the rating we showed (points of win chance over the price, after the fee), each bet once.
+ *  From ledger.jsonl (lib/liveBands); nothing when there is no ledger. */
+function BandsSection({ bands }: { bands: LiveBands | null }) {
+  if (!bands?.all || !bands.bands.length) return null;
+  const up = bands.bands.filter((x) => x.perBet > 0).length;
+  const n = bands.bands.length;
+  const a = bands.all;
+  const head: Headline = {
+    value: `${up} of ${n}`, tone: up === n ? "pos" : up === 0 ? "neg" : "flat",
+    sentence: `rating groups made money live. Over ${exactCount(a.bets)} settled bets we gave an average ${pct(a.predicted)} chance; ${pct(a.won)} won, ${edge(a.perBet)} per $1 share after the price and fee.`,
+  };
+  return (
+    <Section id="bands" title="Did bets we rated higher do better live?" head={head}>
+      <Table head={["Our rating", "Bets", "We said", "Won", "Per $1 share"]} rows={bands.bands.map((x) => [
+        x.label, <Count key="n" n={x.bets} />, pct(x.predicted), pct(x.won),
+        <span key="p" className={x.perBet < 0 ? "text-negative" : "text-positive"}>{edge(x.perBet)}</span>,
+      ])} />
+      <p className="max-w-2xl text-xs leading-relaxed text-muted">
+        Rating: our win chance minus the asking price and fee, when we first showed the bet. Each bet is counted once, at its first showing.
+        Per $1 share: the average profit on a share that pays $1 if it wins, bought at the asking price plus the fee.
+      </p>
+    </Section>
   );
 }
 

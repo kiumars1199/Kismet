@@ -6,7 +6,8 @@
 // the plan cards. Bets come through the Free gate, the same as a Free account's Best bets.
 import Link from "next/link";
 import { BetCard } from "@/components/market/BetCard";
-import { Faq, Plans } from "@/components/pricing/Plans";
+import { Plans } from "@/components/pricing/Plans";
+import { Faq } from "@/components/pricing/Faq";
 import { freeView } from "@/lib/data/gate";
 import { listBody } from "@/lib/data/respond";
 import { topOrStore } from "@/lib/data/top";

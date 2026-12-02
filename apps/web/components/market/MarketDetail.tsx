@@ -436,23 +436,19 @@ function TrackRecord({ data, pro }: { data: MarketResponse; pro: boolean }) {
           <span className="rounded-full bg-muted-bg px-2.5 py-0.5 text-xs text-warning">Not validated</span>
         )}
       </div>
-      {b ? (
-        <p data-testid="tested-line" className="text-[13px] leading-relaxed text-soft" title={data.proof?.help}>
-          <strong className="font-semibold text-text">How bets like this did in testing:</strong> in our walk-forward test, <Count n={b.flags} /> past {cat} best bets
-          {b.win_rate !== undefined ? ` won ${pct(b.win_rate)} of the time` : ""}
-          {b.roi_pct !== undefined ? ` and returned ${ret(b.roi_pct)} on average` : ""}
-          {b.events !== undefined && <>, across <Count n={b.events} /> events</>}.
-          {pro && b.t_stat !== undefined && <span className="text-muted" title="t-statistic: how far the result is from luck"> (t = {b.t_stat.toFixed(1)})</span>}
-        </p>
-      ) : (
-        <p className="text-[13px] text-muted" title="not available">No past test covers {cat} markets yet.</p>
-      )}
-      {b && data.proof ? <ProofLine p={data.proof} liveOnly testId="drawer-live" className="mt-1.5 text-[13px] leading-relaxed text-soft" /> : null}
-      {b && <p className="mt-2 text-xs text-muted">
-        That is the whole {cat} group, so it differs from this bet&apos;s {RETURN_LABEL_LONG} above.{" "}
+      {/* T-hon1 (docs/launch/decisions.md): a test gain is not quoted, it bought at mid prices nobody could get. A test loss still shows. */}
+      <p data-testid="tested-line" className="text-[13px] leading-relaxed text-soft" title={data.proof?.help}>
+        {b && (b.roi_pct ?? 0) < 0 && (
+          <><strong className="font-semibold text-text">In our backtest:</strong> <Count n={b.flags} /> past {cat} best bets lost money ({ret(b.roi_pct)}{pro && b.win_rate !== undefined ? `, won ${pct(b.win_rate)}` : ""}). </>
+        )}
+        Our backtest used prices you couldn&apos;t actually get; the live record below is the real one.
+      </p>
+      {data.proof ? <ProofLine p={data.proof} liveOnly testId="drawer-live" className="mt-1.5 text-[13px] leading-relaxed text-soft" /> : null}
+      <p className="mt-2 text-xs text-muted">
+        That is every best bet together, so it differs from this bet&apos;s {RETURN_LABEL_LONG} above.{" "}
         <Link href={RETURNS_FAQ} className="-my-3 inline-flex min-h-11 min-w-11 items-center text-accent-hover underline underline-offset-4">Why two numbers?</Link>
-      </p>}
-      {!m.validated && <p className="mt-2 text-[13px] text-warning">This kind of bet hasn&apos;t made money in testing yet. Treat the numbers as a rough guide.</p>}
+      </p>
+      {!m.validated && <p className="mt-2 text-[13px] text-warning">This kind of bet hasn&apos;t passed our checks. Treat the numbers as a rough guide.</p>}
     </section>
   );
 }
