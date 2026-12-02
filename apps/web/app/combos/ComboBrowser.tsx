@@ -15,20 +15,17 @@ import { COMBO_PAYS, rangeLine, type ComboPays } from "@/lib/combos";
 import type { CombosResponse, SuggestedCombo } from "@/lib/data/combos";
 import { noLiveRecord } from "@/lib/proof";
 import { softNav } from "@/lib/softNav";
+import { COMBO_TABS } from "@/lib/combo-tabs";
 
 const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
-/** The tabs: each `pays` floor shows the combos up to the next floor. */
-export const COMBO_TABS: { pays: ComboPays; label: string; max: number }[] = [
-  { pays: 2, label: "~2x", max: 3 }, { pays: 3, label: "3–5x", max: 5 }, { pays: 5, label: "5–10x", max: 10 }, { pays: 10, label: "10x+", max: Infinity },
-];
 const inTab = (t: (typeof COMBO_TABS)[number]) => (c: SuggestedCombo) => c.pays >= t.pays && c.pays < t.max;
 const combosOf = (r: CombosResponse | undefined) => (r?.groups ?? []).flatMap((g) => g.combos).sort((a, b) => b.q_low - a.q_low);
 /** A leg in plain words ("Denmark vs. Norway: both teams score"); a leg carries no market type, so the question's own rules decide. */
 const legTitle = (l: Leg) => plainTitle({ question: l.question, event: l.event, category: "other", niche: "", market_type: "yes/no" } as never, { outcome: l.outcome, side_index: l.side_index });
-const plural = (n: number) => `${n} ${n === 1 ? "combo" : "combos"}`;
+const plural = (n: number) => `${n > 99 ? "99+" : n} ${n === 1 ? "combo" : "combos"}`;   // every pair and triple counts, so a busy day runs to thousands: the tab says 99+
 const keyOf = (c: SuggestedCombo) => c.items.map((l) => `${l.market_id}:${l.side_index}`).join("-");
 
-export function ComboBrowser({ lists }: { lists?: Record<ComboPays, CombosResponse> }) {
+export function ComboBrowser({ lists, counts }: { lists?: Record<ComboPays, CombosResponse>; counts?: number[] }) {
   // The payout is the URL's (?pays=, the first value if repeated), so Back and Forward show the payout the address says.
   const params = useSearchParams();
   const pathname = usePathname();
@@ -46,9 +43,9 @@ export function ComboBrowser({ lists }: { lists?: Record<ComboPays, CombosRespon
   }, [pays, lists]);
 
   const loading = !lists && res?.pays !== pays;
-  const count = (t: (typeof COMBO_TABS)[number]) => (lists ? combosOf(lists[t.pays]).filter(inTab(t)).length : null);   // each tab's own list (each is capped, so the 2x list can't count the others)
+  const count = (t: (typeof COMBO_TABS)[number]) => (counts ? counts[COMBO_TABS.indexOf(t)] ?? 0 : null);   // counted on the server, per bucket, on every combo (a list is capped)
   const shown = (lists ? combosOf(lists[pays]) : combosOf(res?.data)).filter(inTab(tab));
-  const none = !!lists && COMBO_TABS.every((t) => count(t) === 0);
+  const none = !!counts && counts.every((n) => n === 0);
   return (
     <div className="flex flex-col gap-4">
       <div role="group" aria-label="Payout" className="grid grid-cols-4 gap-1.5 rounded-2xl border border-border bg-surface p-1">
@@ -103,7 +100,7 @@ function ComboRow({ c, onOpen }: { c: SuggestedCombo; onOpen: () => void }) {
         <span className="mt-1 text-xs text-faint">price {chancePct(c.price)}</span>
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        {c.items.map((l) => <span key={l.market_id} data-testid="combo-row-leg" className={`${tight} truncate text-[15px] font-bold leading-tight text-text`}>{legTitle(l)}</span>)}
+        {c.items.map((l) => <span key={l.market_id} data-testid="combo-row-leg" className={`${tight} line-clamp-2 text-[14px] font-bold leading-tight text-text before:mr-1 before:text-faint before:content-["•"]`}>{legTitle(l)}</span>)}
       </span>
       <span className="flex-none text-right">
         <span className={`${tight} block text-xl font-bold text-text`}>{multX(c.pays)}</span>

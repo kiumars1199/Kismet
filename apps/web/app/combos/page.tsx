@@ -6,7 +6,8 @@ import { getMe } from "@/lib/auth/server";
 import { canBeta } from "@/lib/beta";
 import { COMBOS_PAGE_FREE_PRO } from "@/lib/check/copy";
 import { pausedResponse } from "@/lib/account/pause";
-import { browseCombos, COMBO_PAYS, gateCombos, type ComboGroup, type CombosResponse, type ComboPays } from "@/lib/data/combos";
+import { browseCombos, comboCounts, gateCombos, type CombosResponse, type ComboPays } from "@/lib/data/combos";
+import { COMBO_TABS } from "@/lib/combo-tabs";
 import { getStoreFor } from "@/lib/data/store";
 import { ComboBrowser } from "./ComboBrowser";
 
@@ -17,15 +18,13 @@ export const dynamic = "force-dynamic";
  *  footer jumped by the list's whole height; and a payout tap that waited for the API moved the page on a slow connection. With all four in hand, a tap is instant (no request).
  *  Only for a Premium viewer the same way /api/combos is (canBeta + the tier's own gating); anything else, or a store that cannot load, returns undefined and the browser asks the API
  *  as before (with the room held). */
-async function firstLists(me: Awaited<ReturnType<typeof getMe>>): Promise<Record<ComboPays, CombosResponse> | undefined> {
+async function firstLists(me: Awaited<ReturnType<typeof getMe>>): Promise<{ lists: Record<ComboPays, CombosResponse>; counts: number[] } | undefined> {
   try {
     if (!canBeta(me, "combos") || pausedResponse(me)) return undefined;
     const store = await getStoreFor(me.tier);
-    // UI v2 (owner, Dec 2): a combo is built only from validated Best bets. A leg that isn't (zero picks today, or a lower-confidence or
-    // unvalidated flag) takes its combo off the page, so with no picks the page says "No combos today" instead of showing combos.
-    const okLeg = (id: string) => { const f = store.flagsById.get(id); return !!f && (f.tier ?? "best") === "best" && !!f.validated; };
-    const validated = (gs: ComboGroup[]) => gs.map((g) => ({ ...g, combos: g.combos.filter((c) => c.items.every((l) => okLeg(l.market_id))) })).filter((g) => g.combos.length);
-    return Object.fromEntries(COMBO_PAYS.map((p) => [p, gateCombos(validated(browseCombos(store, p)), me.tier)])) as Record<ComboPays, CombosResponse>;
+    // each tab's own bucket [floor, next floor), so a list isn't filled by combos of the next tab (validated legs only: lib/data/combos.ts)
+    const lists = Object.fromEntries(COMBO_TABS.map((t) => [t.pays, gateCombos(browseCombos(store, t.pays, t.max), me.tier)])) as Record<ComboPays, CombosResponse>;
+    return { lists, counts: comboCounts(store, COMBO_TABS.map((t) => ({ min: t.pays, max: t.max }))) };
   } catch {
     return undefined;
   }
@@ -36,7 +35,7 @@ export default async function Page() {
   // No <Suspense> around the browser (T-wt3k): React outlines a boundary bigger than ~13 kB into a <template> that streams in after the footer, and the footer jumps when it lands.
   // The page is dynamic (getMe reads the cookies), so useSearchParams in the browser needs no boundary: it reads the URL itself, which stays right when Back or Forward restores the page from the router cache.
   const allowed = canBeta(me, "combos");
-  const lists = allowed ? await firstLists(me) : undefined;
+  const first = allowed ? await firstLists(me) : undefined;
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 md:max-w-[960px]">
       <div>
@@ -44,7 +43,7 @@ export default async function Page() {
         <p className="mt-1 text-[15px] text-muted">Pick a payout. Every leg has to win, so the chance is lower.</p>
       </div>
       {allowed ? (
-        <ComboBrowser lists={lists} />
+        <ComboBrowser lists={first?.lists} counts={first?.counts} />
       ) : (
         <div data-testid="combos-upgrade" className="flex flex-col items-start gap-3 rounded-card border border-border bg-surface p-5">
           <p className="text-sm text-soft">
