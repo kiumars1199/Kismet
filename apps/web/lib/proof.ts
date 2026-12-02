@@ -5,11 +5,19 @@
 // bets (folds[]), not folds × days ("1 year" when 87% of bets sat in the last 2 weeks); the live record counts each
 // bet once (`first`); and "enough to compare" is judged on settled events, counted only where the ledger records
 // them reliably (the Polymarket US record: rows logged before it have no event id).
-import { exactCount, formatCount, pct, ret } from "@/lib/format";
+import { exactCount, pct, ret } from "@/lib/format";
 import { chosenResult } from "@/lib/data/model";
 import type { BacktestFile, BacktestRecord, LedgerStats, LedgerSummary } from "@/lib/types";
 
 const ok = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+
+/** T-hon1 (docs/launch/decisions.md, Dec 1): said wherever backtest figures still appear. */
+export const BACKTEST_CAVEAT = "Our backtest used prices you couldn't actually get; the live record is the real one.";
+/** Model audit (#164, docs/03 "Dec 1"): a backtest run under the new rule carries `tradable.of` (it scored only rows a
+ *  bettor could have bought, charged their spread). A run without it, including an `even_weeks` run the store serves
+ *  as the backtest, is the old rule (book mids, before the leak fix): its returns are never a headline, only figures
+ *  behind BACKTEST_CAVEAT. Truthy check, like engine/scan.py. */
+export const oldRule = (b: Pick<BacktestFile, "tradable"> | null | undefined): boolean => !b?.tradable?.of;
 /** backtest.json's top-level run fields (typed loosely in BacktestFile). */
 type Span = { [k: string]: unknown };
 
@@ -106,75 +114,61 @@ export function evenNote(b: BacktestFile | null | undefined): string | null {
 }
 
 export interface Proof {
-  test: string | null;      // "In testing on past markets from Aug 29 to Nov 14 (bets in 8 of 52 weeks, 95% in the last 2): +9.5% per bet."
-  live: string;             // "Live since Nov 17: 593 settled bets, −0.7%; on Polymarket US 40 settled bets in 9 events, …"
-  line: string;             // both, one sentence each
+  test: null;               // T-hon1: the test's return is no longer quoted (it priced at mids nobody could buy)
+  live: string;             // "Live since Nov 17: 5,320 settled bets; we gave them 85% on average, 75% won, a return of −3.9%; …"
+  line: string;             // the live sentence
   help: string;             // the basis, for the hover
-  needs: number | null;     // settled events needed (eventsNeeded)
+  needs: null;              // T-hon1: no "events needed to confirm the test"
   settled: number;
   liveRoi: number | null;
   enough: boolean;
 }
 
-/** #3 (Mark, Nov 20): the test and live numbers sat side by side with no reason given for the gap. When the win chances
- *  shown live ran above how often those bets actually won (by 3+ points, 50+ settled bets), say so in one sentence:
- *  that is what pulls a live return under a test return. */
+/** #3 (Mark, Nov 20); T-hon1: when the win chances shown live ran above how often those bets actually won (by 3+
+ *  points, 50+ settled bets), say so in one sentence. */
 export function calibration(l: Pick<LedgerStats, "graded" | "wins" | "avg_win_prob"> | null | undefined): string | null {
   if (!l || !ok(l.avg_win_prob) || !l.graded || l.graded < 50) return null;
   const won = l.wins / l.graded;
   if (l.avg_win_prob - won < 0.03) return null;
-  return ` Why live trails testing: our win chances have run high, bets we gave ${Math.round(l.avg_win_prob * 100)}% won ${Math.round(won * 100)}% of the time.`;
+  return ` Our win chances have run high: bets we gave ${Math.round(l.avg_win_prob * 100)}% won ${Math.round(won * 100)}% of the time.`;
 }
 
 /**
- * The proof line: test result, then the live record beside it.
- * `record` is the test result being shown (overall taker, or a category's); `live` the matching ledger totals
- * (each bet once where available); `us` the Polymarket US record, whose events decide "enough to compare" (no US
- * settlements → no call); `since` the first logged best bet (unix s); `who` names the group.
+ * The proof line. T-hon1 (docs/launch/decisions.md, Dec 1): the live record is the only claim. The walk-forward test
+ * scored book mids nobody could buy, so its return is never quoted here; `test` stays null (callers that showed it
+ * now show nothing) and `needs`/`enough` (how many live events it would take to confirm the test) are gone with it.
+ * `live` the ledger totals (each bet once where available); `us` the Polymarket US record; `since` the first logged
+ * best bet (unix s).
  */
 export function proofLine(o: {
-  record: BacktestRecord | null | undefined;
-  backtest: Span | null | undefined;
+  record?: BacktestRecord | null | undefined;
+  backtest?: Span | null | undefined;
   live: LedgerStats | null | undefined;
   us?: LedgerStats | null;
   since: number | null | undefined;
   updatedAt?: number | null;
   who?: string;
 }): Proof {
-  const span = testSpan(o.backtest);
-  const r = o.record;
-  const who = o.who ? `${o.who}, ` : "";
-  const test = r && ok(r.roi_pct) && r.flags
-    ? `${span ? `In testing on ${span}` : "In testing"}: ${who}${ret(r.roi_pct)} per bet${r.roi_pct < 0 ? " (lost money)" : ""}.`
-    : null;
-  const needs = eventsNeeded(r);
   const l = o.live;
   const settled = l?.graded ?? 0;
   const roi = liveReturn(l);
-  const u = o.us?.graded && ok(o.us.events) ? o.us : null;
-  const events = u ? (u.events as number) : null;
-  const enough = needs !== null && events !== null && events >= needs;
+  const u = o.us?.graded ? o.us : null;
   const head = o.since ? `Live since ${sinceDay(o.since)}` : "Live so far";
   const bets = (n: number) => `${exactCount(n)} settled bet${n === 1 ? "" : "s"}`;
-  const evs = (n: number, adj = "") => `${exactCount(n)}${adj} event${n === 1 ? "" : "s"}`;
   let live: string;
   if (!l) live = "Live record: starts with the first logged best bet.";
-  else if (!settled) live = `${head}: ${exactCount(l.entries)} logged, none settled yet${needs ? ` (about ${formatCount(needs)} events needed)` : ""}.`;
+  else if (!settled) live = `${head}: ${exactCount(l.entries)} logged, none settled yet.`;
   else {
-    const what = `${head}: ${bets(settled)}, ${ret(roi)}${u ? `; on Polymarket US ${bets(u.graded)} in ${evs(events!)}, ${ret(liveReturn(u))}` : ""}`;
-    live = needs === null || events === null ? `${what}.`
-      : enough ? `${what}, enough to compare with testing.`
-        : `${what}, still too few to judge (${evs(events!, " settled")} so far; about ${formatCount(needs)} needed).`;
+    const won = `${pct(l.wins / settled)} won`;
+    const said = ok(l.avg_win_prob) ? `we gave them ${pct(l.avg_win_prob)} on average, ` : "";
+    live = `${head}: ${bets(settled)}; ${said}${won}, a return of ${ret(roi)}${u ? `; on Polymarket US ${bets(u.graded)}, ${ret(liveReturn(u))}` : ""}.`;
     live += calibration(l) ?? "";
   }
-
   const help = [
-    r && r.flags ? `Testing: ${exactCount(r.flags)} past best bets${ok(r.events) ? ` in ${exactCount(r.events)} events` : ""}, each judged by a model fitted only on what came before; return = total profit ÷ total staked, after the fee.` : null,
     "Live: every best bet is logged when it is shown and graded when its market settles; return = total profit ÷ total staked, one $1 share per bet at the asking price plus the fee, each bet counted once.",
-    needs !== null && r ? `"About ${formatCount(needs)} events needed": settled games or weather days it takes for a return the size of the test's to stand out from zero (t ≈ ${JUDGE_T}): ${exactCount(r.events as number)} test events × (${JUDGE_T} ÷ t-stat ${(r.t_stat as number).toFixed(1)})². Events are counted on the Polymarket US record, the only one that records them.` : null,
     l && o.updatedAt ? `Updated ${sinceDay(o.updatedAt)}.` : null,
   ].filter(Boolean).join(" ");
-  return { test, live, line: [test, live].filter(Boolean).join(" "), help, needs, settled, liveRoi: roi, enough };
+  return { test: null, live, line: live, help, needs: null, settled, liveRoi: roi, enough: false };
 }
 
 /** The site-wide line: the chosen backtest result's taker record beside the live record (each bet once) and the
@@ -212,21 +206,17 @@ const staked = (won: string, roi: number): string =>
     : roi > 0 ? `${won}, and overall they made ${oneDec(roi)}% on what was staked`
       : `${won}, but overall they lost ${oneDec(-roi)}% of what was staked`;
 
-/** The one plain line above the pricing plans (T-wt1c). The live record leads only once it is comparable by the proof line's own rule
- *  (settled Polymarket US events >= what the test needs: the same rule behind "still too few to judge"); with 1 or 5 settled bets a 100%
- *  hit rate would mislead. Before that, the test's size, win rate and return (a win rate never stands alone: winning often is not
- *  profit), plus "Live record: N settled so far, too few to judge yet." only while that is true (the test has a return to compare with, and the live US events are known and below what it needs). null with nothing to say. */
-export function proofSummary(o: { backtest: BacktestFile | null | undefined; ledger: LedgerSummary | null | undefined }): string | null {
-  const proof = siteProof({ backtest: o.backtest, ledger: o.ledger, since: null });
+/** Settled best bets before the plain summary quotes a win rate and a return. */
+export const LIVE_MIN = 30;
+/** The one plain line above the pricing plans (T-wt1c; T-hon1: the live record only, never the test). null with
+ *  nothing settled. */
+export function proofSummary(o: { backtest?: BacktestFile | null | undefined; ledger: LedgerSummary | null | undefined }): string | null {
   const b = liveBase(o.ledger);
   const roi = liveReturn(b);
-  if (proof.enough && b && b.graded && roi !== null) return `Live so far: ${staked(`${pct(b.wins / b.graded)} of ${exactCount(b.graded)} settled best bets won`, roi)}.`;
-  const t = o.backtest && o.backtest.results ? chosenResult(o.backtest)?.taker : null;
-  if (!t || !t.flags || !ok(t.win_rate) || !ok(t.roi_pct)) return null;
-  const us = o.ledger?.us;
-  const events = us?.graded && ok(us.events) ? us.events : null;
-  const tooFew = b && b.graded && proof.needs !== null && events !== null && events < proof.needs;
-  return `Tested on ${exactCount(t.flags)} past best bets: ${staked(`${pct(t.win_rate)} won`, t.roi_pct)}.${tooFew ? ` Live record: ${exactCount(events)} settled event${events === 1 ? "" : "s"} so far; about ${formatCount(proof.needs!)} needed to judge.` : ""}`;
+  if (!b || !b.graded || roi === null) return null;
+  // a handful of settled bets (every one may have won) says nothing yet: no win rate or return on it
+  if (b.graded < LIVE_MIN) return `Live so far: ${exactCount(b.graded)} settled best bet${b.graded === 1 ? "" : "s"}, too few to judge yet.`;
+  return `Live so far: ${staked(`${pct(b.wins / b.graded)} of ${exactCount(b.graded)} settled best bets won`, roi)}.`;
 }
 
 /** FAQ items with the live facts appended to the hit-rate answer, so "most win" and "lost money" sit in one answer. */

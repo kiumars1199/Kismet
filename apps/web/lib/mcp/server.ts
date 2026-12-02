@@ -20,7 +20,8 @@ import { BEST_BETS_VERDICTS, FilterState } from "@/lib/filters/state";
 import { Category } from "@/lib/schemas";
 import { basis, betLine, closesLine, edge, formatCount, money, pct, price, ret, testedLine } from "@/lib/format";
 import { betFigures, RETURN_LABEL_LONG, sideRecord } from "@/lib/betFigures";
-import { HIT_RATE_VS_PROFIT, evenNote, liveBase, siteProof } from "@/lib/proof";
+import { BACKTEST_CAVEAT, HIT_RATE_VS_PROFIT, evenNote, liveBase, oldRule, siteProof } from "@/lib/proof";
+import { loadLiveBands } from "@/lib/liveBands";
 import { PAYS_READ_TEXT, fmtRecord, paysRows, recordRows, tiles } from "@/lib/trackRecord";
 import { siteUrl } from "@/lib/site";
 import type { MarketsResponse } from "@/lib/api";
@@ -196,8 +197,8 @@ export async function getMarket(args: z.infer<typeof GetMarketInput>, me: Me, st
     ] : []),
     "",
     `Model level: ${LEVEL[s.model_level] ?? s.model_level} · sample: ${formatCount(s.model_neff)} effective past bets, ${formatCount(s.model_events)} events${sideRecord(s) ? ` (${sideRecord(s)})` : ""}`,
-    `Backtest basis: how bets like this did in testing (all ${mk.category} best bets, not this bet's ${RETURN_LABEL_LONG}): ${tested ?? `no walk-forward record for ${mk.category} yet`}${body.backtest ? ` · ${fmtRecord(body.backtest).bets} bets tested` : ""}`,
-    ...(body.backtest && body.proof ? [`Live record beside it: ${body.proof.live}`] : []),
+    `Backtest basis: for all ${mk.category} best bets, not this bet's ${RETURN_LABEL_LONG}: ${tested ?? BACKTEST_CAVEAT}${body.backtest ? ` · ${fmtRecord(body.backtest).bets} bets tested` : ""}`,
+    ...(body.proof ? [`Live record (the real one): ${body.proof.live}`] : []),
     body.price_at ? `Live price read ${Math.max(0, Math.round((Date.now() - body.price_at) / 1000))}s ago.` : `Scan price from ${new Date(store.meta.scanned_at * 1000).toISOString()}.`,
     `Bet on: ${venue(mk, me)}`,
     marketUrl(mk),
@@ -208,21 +209,31 @@ export async function trackRecord(_args: unknown, _me: Me, store: Store): Promis
   const b = store.backtest, r = chosenResult(b);
   const ledger = store.ledgerSummary;
   const once = liveBase(ledger);   // QA-A #49: each bet once, like /status and /track-record
+  const bands = await loadLiveBands();
   return done([
-    "How Kismet's Best bets did in a walk-forward test (each week judged only on what came before):",
-    ...(evenNote(b) ? [`  ${evenNote(b)}`] : []),   // Nov 21: which history the figures come from
-    ...tiles(b).map((t) => `  ${t.label}: ${t.text} (every bet, no filter: ${t.baseline})`),
-    "",
-    "By payout (1 ÷ price):",
-    ...paysRows(r).filter((p) => p.main).map((p) => `  ${p.key}: ${PAYS_READ_TEXT[p.read]} (${fmtRecord(p.main).bets} bets, ${ret(p.main!.roi_pct)})`),
-    "",
-    "By category:",
-    ...recordRows(r?.by_category).slice(0, 9).map((c) => `  ${c.key}: ${c.f.bets} bets, won ${c.f.won}, ${c.f.ret} return`),
-    "",
-    // T-290: the test return and the live record together, from the same helper as every page
-    ...((p) => [p.test ?? "", p.live, `  Basis: ${p.help}`])(siteProof({ backtest: b, ledger, since: store.ledgerSince })),
+    // T-hon1: the live record leads, and it is the real one. The backtest follows with its caveat.
+    "Kismet's live record (every best bet logged when shown, graded at the asking price plus the fee, each bet once):",
+    ...((p) => [`  ${p.live}`, `  Basis: ${p.help}`])(siteProof({ backtest: b, ledger, since: store.ledgerSince })),
     ...(once && once.graded ? [`  Settled so far: ${formatCount(once.wins)} won, ${formatCount(once.losses)} lost${typeof once.avg_pnl === "number" ? `, ${edge(once.avg_pnl)} average profit per $1 share` : ""}.`] : []),
+    ...(bands?.bands.length ? ["  By the rating we showed (points of win chance over the price):",
+      ...bands.bands.map((x) => `    ${x.label}: ${formatCount(x.bets)} bets, predicted ${pct(x.predicted)}, won ${pct(x.won)}, ${edge(x.perBet)} per $1 share`)] : []),
     `  ${HIT_RATE_VS_PROFIT}`,
+    "",
+    // T-hon1: while the backtest is the old rule (no `tradable.of`) nothing validates, so none of its returns is printed
+    ...(oldRule(b)
+      ? [`${BACKTEST_CAVEAT} Our backtest was run under the old rule, so we show none of its returns until a new run holds up.`, ""]
+      : [
+        `${BACKTEST_CAVEAT} Backtest (each week judged only on what came before):`,
+        ...(evenNote(b) ? [`  ${evenNote(b)}`] : []),   // Nov 21: which history the figures come from
+        ...tiles(b).map((t) => `  ${t.label}: ${t.text} (every bet, no filter: ${t.baseline})`),
+        "",
+        "By payout (1 ÷ price):",
+        ...paysRows(r).filter((p) => p.main).map((p) => `  ${p.key}: ${PAYS_READ_TEXT[p.read]} (${fmtRecord(p.main).bets} bets, ${ret(p.main!.roi_pct)})`),
+        "",
+        "By category:",
+        ...recordRows(r?.by_category).slice(0, 9).map((c) => `  ${c.key}: ${c.f.bets} bets, won ${c.f.won}, ${c.f.ret} return`),
+        "",
+      ]),
     `Full charts: ${siteUrl()}/track-record`,
   ]);
 }
@@ -286,7 +297,7 @@ export function buildServer(): McpServer {
   }, gated(getMarket));
   server.registerTool("track_record", {
     title: "Track record",
-    description: "How Kismet's Best bets did in the walk-forward backtest and the live settled-bet record.",
+    description: "How Kismet's Best bets have done live (the real record, by rating), then the backtest with its caveat.",
     inputSchema: z.object({}), annotations: { title: "Track record", ...READ_ONLY },
   }, gated(trackRecord));
   server.registerTool("my_list", {

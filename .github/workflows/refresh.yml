@@ -105,6 +105,8 @@ jobs:
         run: |
           if git fetch -q --depth 1 origin live; then
             git show FETCH_HEAD:ledger.jsonl > output/ledger.jsonl 2>/dev/null || git checkout -- output/ledger.jsonl
+            # model audit §9: bets the guardrail hid are append-only too (graded like the ledger); none yet = start empty
+            git show FETCH_HEAD:guardrail_log.jsonl > output/guardrail_log.jsonl 2>/dev/null || rm -f output/guardrail_log.jsonl
             # F14: the price-history cache (a held market only refreshes its tail); missing on the first run = a full fetch
             git show FETCH_HEAD:history.json > data/history.json 2>/dev/null || true
             prev=$(git show FETCH_HEAD:flags.json | python -c 'import json,sys; print(json.load(sys.stdin)["meta"]["scanned_at"])' || true)

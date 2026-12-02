@@ -2,6 +2,7 @@
 // 2–3 games whose payouts multiply into it (1.5x × 1.4x ≈ 2.1x). The same for everyone with the same filters (no
 // personal picks): legs come from the user's own filters (sport, closing window, venue), best bets first, then any
 // other game that fits. One leg per game (by event id): legs in one game move together and the simple product is wrong.
+import { sideHasEdge } from "./edge";
 import { combo, legOf, type Combo, type Leg } from "@/lib/combos";
 import { apply } from "@/lib/filters/apply";
 import type { FilterState } from "@/lib/filters/state";
@@ -34,10 +35,11 @@ function legs(store: Store, f: FilterState, lo: number, hi: number): ParlayLeg[]
   };
   const minChance = lo >= 5 ? 0.2 : 0.3;
   const games = new Set<string>();
-  const add = (value: boolean) => (rows: ReturnType<typeof apply>["rows"]) => {
+  const add = (rows: ReturnType<typeof apply>["rows"]) => {
     const fresh: (ParlayLeg & { game: string })[] = [];
     for (const { market: m, side: s } of rows) {
-      const l = { ...legOf(m, s), value, game: gameKey(m) };
+      // T-cov2: "Best bet" on a leg is the one has-an-edge rule (lib/data/edge.ts), whatever tier the filters let in
+      const l = { ...legOf(m, s), value: sideHasEdge(m, s), game: gameKey(m) };
       if (games.has(l.game) || fresh.some((x) => x.game === l.game) || !(l.ask > 0) || paysOf(l) < least || paysOf(l) >= hi) continue;
       // a fair-priced leg, not a bad one: its cautious chance near its price, and not a coin we know little about
       if (ratio(l) < FAIR || l.q_low < minChance) continue;
@@ -51,8 +53,8 @@ function legs(store: Store, f: FilterState, lo: number, hi: number): ParlayLeg[]
     kept.forEach((l) => games.add(l.game));
     return kept;
   };
-  const best = add(true)(apply(store, { ...base, view: "flags" }).rows);
-  const other = add(false)(apply(store, { ...base, view: "markets", side: "best", verdicts: undefined, tier: "all" }).rows);
+  const best = add(apply(store, { ...base, view: "flags" }).rows);
+  const other = add(apply(store, { ...base, view: "markets", side: "best", verdicts: undefined, tier: "all" }).rows);
   return [...best, ...other];
 }
 

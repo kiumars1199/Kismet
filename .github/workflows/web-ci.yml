@@ -50,6 +50,26 @@ jobs:
           path: apps/web/test-results/
           retention-days: 7
 
+  # T-hon1: a scan with no Best bet at all (the engine fails closed). Its own data and production build (playwright.zero.config.ts).
+  e2e-zero:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/web-setup
+        with:
+          browsers: "true"
+      - run: pnpm e2e:zero
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-zero
+          path: apps/web/test-results/
+          retention-days: 7
+
   # Paid-flow specs against the e2e mock and `next dev`, one dev server per shard. The Chromium specs are sharded across
   # machines (each its own job); the WebKit (iPhone) specs run in their own job below. Together they are exactly the
   # tests of `playwright test -c playwright.paid.config.ts` (the PR checked the test-ID lists). None is skipped.
