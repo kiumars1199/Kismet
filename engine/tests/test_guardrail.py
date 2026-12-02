@@ -162,6 +162,8 @@ def test_scan_never_flags_tiers_or_ledgers_an_in_progress_market(tmp_path, monke
     cfg = Config(output_dir=str(tmp_path), instance="t", platform="polymarket", flag_min_edge=0.02,
                  flag_confidence_z=1.28, price_min=0.05, price_max=0.95, edge_tier={})
     json.dump({}, open(cfg.path("output", "model.json"), "w"))
+    from engine.tests.test_fail_closed import validating_backtest
+    validating_backtest(tmp_path / "backtest.json")   # no readable backtest means no picks (T-fc1)
     model = StubModel()
     model.hl = 60
     monkeypatch.setattr(scan.Model, "from_json", classmethod(lambda cls, c, d: model))
