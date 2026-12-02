@@ -59,16 +59,18 @@ describe("daily cap", () => {
 describe("fail closed", () => {
   it("a failed count of today's alerts sends nothing", async () => {
     const d = db([rule("a")]);
-    const from = d.from.bind(d);
-    (d as { from: typeof from }).from = (t: string) => {
-      const b = from(t) as ReturnType<typeof from> & { select: (...a: unknown[]) => unknown; then: (ok: (v: unknown) => unknown) => Promise<unknown> };
-      if (t !== "alert_events") return b;
-      const sel = b.select;
-      b.select = (...a: unknown[]) => {
-        if ((a[1] as { count?: string } | undefined)?.count) return { eq: () => ({ gte: () => Promise.resolve({ data: null, count: null, error: { message: "down" } }) }) };
-        return sel(...a);
-      };
-      return b;
+    // the head count of today's alerts fails; every other query works
+    type Loose = { from: (t: string) => Record<string, (...a: unknown[]) => unknown> };
+    const loose = d as unknown as Loose;
+    const from = loose.from.bind(d);
+    loose.from = (t: string) => {
+      const q = from(t);
+      if (t !== "alert_events") return q;
+      const sel = q.select!;
+      q.select = (...a: unknown[]) => (a[1] as { count?: string } | undefined)?.count
+        ? { eq: () => ({ gte: () => Promise.resolve({ data: null, count: null, error: { message: "down" } }) }) }
+        : sel(...a);
+      return q;
     };
     await runServerAlerts(d as never, src, MONDAY);
     expect(d.tables.alert_events).toHaveLength(0);
