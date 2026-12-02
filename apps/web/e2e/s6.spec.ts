@@ -40,6 +40,8 @@ test("landing (/about): headline, counters, preview cards, Open screener", async
 
 test("pricing: yearly toggle shows the yearly price", async ({ page }) => {
   await page.goto("/pricing");
+  await expect(page.getByRole("radio", { name: /Yearly/ })).toHaveAttribute("aria-checked", "true");   // UI v2: yearly is pre-selected
+  await page.getByRole("radio", { name: "Monthly" }).click();
   await expect(page.getByTestId("price-pro")).toHaveText("$11.99");
   await expect(page.getByRole("columnheader", { name: "Pro · $11.99" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Premium · $19.99" })).toBeVisible();

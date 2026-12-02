@@ -50,8 +50,8 @@ function startParam(): { id: string; annual: boolean } | null {
   return m ? { id: m[1]!, annual: m[2] === "yearly" } : null;
 }
 
-export function Plans({ delay, ctx: initial }: { delay: number; ctx: PlanCtx }) {
-  const [annual, setAnnual] = useState(false);
+export function Plans({ delay, ctx: initial, sticky = false }: { delay: number; ctx: PlanCtx; sticky?: boolean }) {
+  const [annual, setAnnual] = useState(true);   // UI v2 (docs/design/ui-v2/Plans): yearly is pre-selected
   const [resume, setResume] = useState<string | null>(null);
   useEffect(() => {   // the page is prerendered (T-295): read the query once in the browser
     const st = startParam();
@@ -64,7 +64,7 @@ export function Plans({ delay, ctx: initial }: { delay: number; ctx: PlanCtx }) 
       <div role="radiogroup" aria-label="Billing period" className="flex w-fit gap-1 rounded-full border border-border bg-input p-1 text-sm">
         {[false, true].map((a) => (
           <button key={String(a)} type="button" role="radio" aria-checked={annual === a} onClick={() => setAnnual(a)}
-            className={`min-h-11 rounded-full px-4 ${annual === a ? "bg-accent-bg text-accent-soft" : "text-soft hover:text-text"}`}>
+            className={`min-h-11 rounded-full px-4 ${annual === a ? "bg-accent-bg font-semibold text-accent" : "text-soft hover:text-text"}`}>
             {a ? <>Yearly{SAVE.max > 0 && <span className="text-accent-softer"> · save up to {SAVE.max}%</span>}</> : "Monthly"}
           </button>
         ))}
@@ -75,7 +75,8 @@ export function Plans({ delay, ctx: initial }: { delay: number; ctx: PlanCtx }) 
           const perMonth = annual ? p.yearly / 12 : p.monthly;
           return (
             <section key={p.id} aria-labelledby={`plan-${p.id}`}
-              className={`flex flex-col gap-4 rounded-card border p-5 md:p-6 ${featured ? "border-accent-border bg-accent-bg" : "border-border bg-surface"}`}>
+              className={`flex flex-col gap-4 rounded-card border p-5 md:p-6 ${featured ? "border-accent bg-surface" : "border-border bg-surface"}`}>
+              {featured && <span className="w-fit rounded-full bg-accent px-2.5 py-1 text-xs font-extrabold tracking-[0.06em] text-on-accent">MOST POPULAR</span>}
               <div>
                 <h2 id={`plan-${p.id}`} className="text-lg font-semibold">{p.name}</h2>
                 <p className={`text-sm ${featured ? "text-accent-softer" : "text-muted"}`}>{p.line}</p>
@@ -101,6 +102,11 @@ export function Plans({ delay, ctx: initial }: { delay: number; ctx: PlanCtx }) 
         })}
       </div>
       {demo && <p className="text-xs text-muted">Demo: every feature is unlocked. No account or card needed.</p>}
+      {/* the phone's sticky call to action: the Pro price per period, one tap to the Pro card's own button */}
+      {sticky && <div data-testid="plans-sticky" className="sticky bottom-24 z-10 flex flex-col items-stretch gap-1.5 rounded-card border border-border bg-background/95 p-3 text-center backdrop-blur md:hidden">
+        <a href="#plan-pro" className="flex min-h-12 items-center justify-center rounded-button bg-accent px-4 text-base font-bold text-on-accent">Get Pro · {annual ? `${usd(SITE.prices.pro_yearly)}/yr` : `${usd(SITE.prices.pro_monthly)}/mo`}</a>
+        <span className="text-xs text-muted">{annual ? `That's ${usd(Math.round((SITE.prices.pro_yearly / 12) * 100) / 100)}/mo. ` : ""}Cancel anytime. Market analytics, not financial advice. 18+.</span>
+      </div>}
     </div>
   );
 }

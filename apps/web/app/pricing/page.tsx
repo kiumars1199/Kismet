@@ -77,7 +77,7 @@ export default async function Page() {
         ) : null}
       </header>
 
-      <Plans delay={delay} ctx={ctx} />
+      <Plans delay={delay} ctx={ctx} sticky />
 
       <section aria-labelledby="compare-h" className="flex flex-col gap-4">
         <h2 id="compare-h" className="text-2xl font-semibold">Compare plans</h2>

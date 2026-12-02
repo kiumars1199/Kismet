@@ -23,8 +23,8 @@ describe("Plans first paint", () => {
     expect(h).not.toContain("Coming soon");
     expect(h).not.toMatch(/<button[^>]*disabled/);
     // #32: the chosen plan and period ride through sign-up and back to that plan's checkout
-    expect(h).toContain(`href="/signup?next=${encodeURIComponent("/pricing?start=pro_monthly")}"`);
-    expect(h).toContain(`href="/signup?next=${encodeURIComponent("/pricing?start=premium_monthly")}"`);
+    expect(h).toContain(`href="/signup?next=${encodeURIComponent("/pricing?start=pro_yearly")}"`);
+    expect(h).toContain(`href="/signup?next=${encodeURIComponent("/pricing?start=premium_yearly")}"`);
   });
 
   it("billing not configured: Coming soon is the real state", () => {
