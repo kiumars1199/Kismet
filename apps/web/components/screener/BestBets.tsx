@@ -35,6 +35,7 @@ import { LogUpsell } from "@/components/journal/LogBetButton";
 import { defaultState } from "@/lib/filters/state";
 import { useProfile } from "@/lib/repo/hooks";
 import { useMeta, useScreener } from "./useScreener";
+import { NO_PICKS_TITLE, noPicks } from "@/lib/zeroPicks";
 import { IceEmpty, IceRow, PayoutTabs, SortSelect, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
 import { HOME_DEFAULTS, HOME_DEFAULT_KEYS, RANGES, byPayout, rangeOf } from "@/lib/ice-home";
 
@@ -143,8 +144,10 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
   // T-wt2d: nothing matches in the user's topics or a topic: the h1 says so ("No best bets in College basketball today"), and the way out
   // (See all best bets, Choose more topics) sits right under it. With no topic in play the Ice empty state (Alert me, next range, Check a bet) shows.
   const zeroNow = !!data && !error && data.total === 0 && !busy;
-  const namedEmpty = !!topic || yoursOnly;
-  const emptyTitle = topic ? `No best bets in ${topic} today` : "No best bets in your topics today";
+  const counts = useRangeCounts(state, scanned);
+  // the topic has no best bet in ANY range: a range tab picked over a sport with bets elsewhere is the Ice empty state instead (next range)
+  const namedEmpty = (!!topic || yoursOnly) && (!rangeOf(state) || counts.every((c) => c === 0));
+  const emptyTitle = noPicks(meta?.meta) ? NO_PICKS_TITLE : topic ? `No best bets in ${topic} today` : "No best bets in your topics today";   // T-hon1
   const emptyNode = zeroNow && namedEmpty ? (
     <EmptyState
       tourTarget compact
@@ -171,8 +174,8 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
   const explicitRange = sp.has("x0") || sp.has("x1");   // the opening range is not a chosen one: parlays load only for a range the user picked (they land late and would push the list)
   const pay = byPayout(state);
   const isHomeDefault = state.pays_min === HOME_DEFAULTS.pays_min && state.pays_max === HOME_DEFAULTS.pays_max && state.sort.key === "win_prob" && state.sort.dir === "desc";   // the opening view reads as "nothing on"
-  const counts = useRangeCounts(state, scanned);
-  const allEmpty = !!data && data.total === 0 && (pay || counts.every((c) => c === 0));
+  const none = noPicks(meta?.meta);   // T-hon1: the scan flagged no Best bet at all, whatever the filters
+  const allEmpty = !!data && data.total === 0 && (none || pay || counts.every((c) => c === 0));
   const flat = slots;   // one row per game (the best bet in it); the rest sit under "+N more in this game"
   const loadingList = !data || (busy && (emptySample || data.total === 0));
 
@@ -213,7 +216,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
       ) : data.total === 0 ? (
         <>
           {!namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />}
-          <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />
+          {!none && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}
           <Closest state={state} />
         </>
       ) : (
@@ -272,7 +275,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
       </div>
       <SaveViewDialog open={saving} title="Save this view" name={suggestViewName(isHomeDefault ? { ...state, pays_min: undefined, pays_max: undefined, sort: defaultState().sort } : state)} error={saved && !saved.ok ? saved.msg : null} onSubmit={save} onClose={() => setSaving(false)} />
       <p className="text-[13px] text-faint">
-        Each one has won more often in the past than its price suggests, after the fee.
+        Each one costs less than the win chance our history gives it, after the fee. Any single bet can lose.
       </p>
     </div>
   );

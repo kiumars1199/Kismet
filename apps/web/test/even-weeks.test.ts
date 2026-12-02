@@ -35,7 +35,7 @@ describe("headlineBacktest", () => {
   it("headline and span read the even run; the note names the production figure as secondary", () => {
     const h = headlineBacktest({ ...prod, even_weeks: even } as BacktestFile);
     const p = siteProof({ backtest: h, ledger: null, since: null });
-    expect(p.test).toContain("+6.4% per bet");
+    expect(p.test).toBeNull();   // T-hon1: the backtest return is not quoted as a result
     expect(testSpan(h)).toContain("bets in 42 of 52 weeks");
     const note = evenNote(h)!;
     expect(note).toContain("sampled evenly across the year (up to 150");

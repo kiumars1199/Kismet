@@ -24,7 +24,7 @@ const STEPS = [
 ] as const;
 
 /** Step 1 over a Best bets list that came back empty (a topic with no bets today): the tour points at that empty state, in its own words. */
-const EMPTY_STEP = { title: "No best bets in your topics today", body: "Nothing in your topics looks like good value right now. Widen your topics, or see all best bets, and the cards appear here." };
+const EMPTY_STEP = { title: "No best bets in your topics today", body: "Nothing in your topics passes our checks right now. Widen your topics, or see all best bets, and the cards appear here." };
 
 /** Really drawn: laid out, and not inside a closed <details> (Chrome still gives its content a position without painting it). */
 const visible = (el: Element) => {

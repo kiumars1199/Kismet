@@ -1,5 +1,6 @@
 // In-memory data store (docs/02 § Data flow): one parsed copy per server instance, 120 s cache,
 // concurrent loads de-duplicated. Server only — never ship markets.json to the browser.
+import { withEdge } from "./edge";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -142,13 +143,15 @@ export function buildStore(raw: RawData, loadedAt = Date.now()): Store {
   const ksnap = kalshiSnapshot(raw.venues, scannedAt);
   const withVenues = <T extends Market>(m: T): T => { const v = venuesOf(m, scannedAt, ksnap, raw.venues); return v ? { ...m, ...v } : m; };
 
-  const flags: StoreMarket[] = raw.flags.flags.map((f) => ({ ...withVenues(f), derived: derive(f) }));
+  // every flag row gets a tier (a row without one predates tiers and is "best"), so "no tier" always means "not a flag":
+  // markets.json rows carry a price check of their own and must never read as Best bets (lib/data/edge.ts)
+  const flags: StoreMarket[] = raw.flags.flags.map((f) => withEdge({ ...withVenues(f), tier: f.tier ?? "best", derived: derive(f) }));
   const flagsById = new Map(flags.map((f) => [f.id, f]));
   const markets: StoreMarket[] = raw.markets.markets.map((m0) => {
     const m = withVenues(m0);
     const flag = flagsById.get(m.id);
     const execution = (m as StoreMarket).execution ?? flag?.execution;
-    return { ...m, ...(execution ? { execution } : {}), ...(flag ? { tier: flag.tier ?? "best" } : {}), derived: derive(m) };
+    return withEdge({ ...m, ...(execution ? { execution } : {}), ...(flag ? { tier: flag.tier ?? "best" } : {}), derived: derive(m) });
   });
 
   const byId = new Map<string, StoreMarket>();

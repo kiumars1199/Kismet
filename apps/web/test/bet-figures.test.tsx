@@ -102,6 +102,16 @@ describe("on the fixture scan", async () => {
     expect(checked).toBeGreaterThan(10);
   });
 
+  it("a non-pick (edge above 0 but not a Best bet) gets no chance label and no 'Strong record'", () => {
+    const strong = { edge: 0.05, ranges: undefined, win_prob: 0.7, model_neff: 100000 } as never;
+    expect(edgeAbove0(strong)).toBe(true);
+    expect(sideChance(strong, true)).not.toBeNull();
+    expect(sideRecord(strong, true)).toBe("Strong record");
+    expect(sideChance(strong, false)).toBeNull();
+    expect(sideRecord(strong, false)).not.toBe("Strong record");
+    expect(verdict(strong, false).tone).toBe("thin");
+  });
+
   it("the points sign agrees with the verdict: 'better price' only with a positive gap", () => {
     for (const s of sides) if (verdict(s).tone === "up") expect(gapPts(s)).toMatch(/^\+/);
   });
