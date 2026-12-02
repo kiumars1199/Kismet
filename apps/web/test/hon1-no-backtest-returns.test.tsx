@@ -35,7 +35,7 @@ vi.mock("@/lib/data/top", async (orig) => {
   };
 });
 
-const { default: Page } = await import("@/app/track-record/page");
+const { default: Page } = await import("@/app/track-record/all/page");
 const { BetCard } = await import("@/components/market/BetCard");
 const { getStore } = await import("@/lib/data/store");
 const { trackRecord } = await import("@/lib/mcp/server");

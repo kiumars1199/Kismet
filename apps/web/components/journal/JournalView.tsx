@@ -5,14 +5,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Dialog, NumberInput, Segmented, Stat, btn, btnDanger, btnGhost, btnPrimary, card, input } from "@/components/kit";
 import { drawerHref } from "@/components/market/drawer";
-import { DASH, edge, formatCount, money, pct, price, ret, RETURN_HELP } from "@/lib/format";
-import { beatClose, breakdown, byTopic, clv, cumulative, day, entryReturn, fromCsv, pnl, settlePatch, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
+import { DASH, edge, formatCount, money, pct, price, ret } from "@/lib/format";
+import { beatClose, breakdown, byTopic, clv, cumulative, day, fromCsv, pnl, settlePatch, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { useOdds } from "@/lib/odds";
 import { getRepo } from "@/lib/repo";
 import { useCollection, useProfile } from "@/lib/repo/hooks";
 import type { JournalEntry } from "@/lib/repo/types";
 
-const tone = (x: number | null) => (x === null || Math.abs(x) < 1e-9 ? undefined : x > 0 ? "pos" : "neg") as "pos" | "neg" | undefined;
 
 /** POST /api/settle for open rows (and rows missing a closing price), then patch them in the repo. */
 function useSettlement(rows: JournalEntry[]) {
@@ -45,6 +44,14 @@ export function JournalView() {
   const settle = useSettlement(rows);
   const s = useMemo(() => summarize(rows), [rows]);
   const sorted = useMemo(() => [...rows].sort((a, b) => b.placed_at.localeCompare(a.placed_at)), [rows]);
+  const [tab, setTab] = useState<"open" | "settled">("open");
+  const shown = useMemo(() => sorted.filter((r) => (tab === "open" ? r.result === null : r.result !== null)), [sorted, tab]);
+  const rec = useMemo(() => {
+    const decided = rows.filter((r) => r.result === "won" || r.result === "lost");
+    const won = decided.filter((r) => r.result === "won");
+    const withModel = decided.filter((r) => r.model_win_prob !== null);
+    return { won: won.length, lost: decided.length - won.length, actual: decided.length ? won.length / decided.length : null, expected: withModel.length ? withModel.reduce((a, r) => a + r.model_win_prob!, 0) / withModel.length : null };
+  }, [rows]);
   const [editing, setEditing] = useState<JournalEntry | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const beat = useMemo(() => {
@@ -88,19 +95,46 @@ export function JournalView() {
         </div>
       ) : (
         <>
+          <section data-testid="my-record" aria-label="Your record" className={`${card} flex flex-col gap-3.5 p-4`}>
+            <div className="flex items-end justify-between">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-[0.08em] text-faint">Your record</div>
+                <div className="font-heading text-4xl font-extrabold">{rec.won}–{rec.lost}</div>
+              </div>
+              <div className="text-right">
+                <div className="text-xs font-bold uppercase tracking-[0.08em] text-faint">Return</div>
+                <div className="font-heading text-4xl font-extrabold text-accent">{ret(s.roi)}</div>
+              </div>
+            </div>
+            <p className="text-sm text-muted">
+              {rec.actual === null ? "Your record fills in as your bets settle."
+                : rec.expected === null ? `You won ${Math.round(rec.actual * 100)}% of your settled bets.`
+                : `Bets you logged won ${Math.round(rec.actual * 100)}%. We expected ${Math.round(rec.expected * 100)}%.`}
+            </p>
+          </section>
+          <div role="tablist" aria-label="Bets" className="-mb-3 flex gap-6 border-b border-border">
+            {([["open", "Open", s.open], ["settled", "Settled", s.settled]] as const).map(([k, label, n]) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+                className={`min-h-11 border-b-2 text-[15px] ${tab === k ? "border-accent font-bold text-text" : "border-transparent font-medium text-faint"}`}>{label} {formatCount(n)}</button>
+            ))}
+          </div>
+          <BetTable rows={shown} tz={profile.timezone} pro={pro} onEdit={setEditing} tab={tab} />
+          <details className="group">
+            <summary className="min-h-11 cursor-pointer py-2 text-[15px] font-semibold">Details: profit, charts and totals</summary>
+            <div className="mt-3 flex flex-col gap-6">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
             <Stat label="Bets" value={s.open ? `${formatCount(s.bets)} · ${formatCount(s.open)} open` : formatCount(s.bets)} />
             <Stat label="Staked" value={money(s.staked)} />
-            <Stat label="Profit / loss" value={s.settled ? money(s.pnl, true) : DASH} tone={tone(s.pnl)} title="Settled bets only" />
-            <Stat label="Return (ROI)" value={ret(s.roi)} tone={tone(s.roi)} title="Profit ÷ money staked on settled bets" />
+            <Stat label="Profit / loss" value={s.settled ? money(s.pnl, true) : DASH} title="Settled bets only" />
+            <Stat label="Return (ROI)" value={ret(s.roi)} title="Profit ÷ money staked on settled bets" />
             <Stat label="Win rate" value={pct(s.win_rate)} title="Won ÷ (won + lost); voids excluded" />
-            <Stat label="Beat the closing price" value={beat.of ? `${formatCount(beat.n)} of ${formatCount(beat.of)} bets` : DASH} tone={tone(s.avg_clv)}
+            <Stat label="Beat the closing price" value={beat.of ? `${formatCount(beat.n)} of ${formatCount(beat.of)} bets` : DASH}
               title={`You beat the closing price when you paid less than the price just before the market closed. On average: ${pro ? edge(s.avg_clv) : ret(clvRel)}. Beating it over many bets is the best early sign your bets are well priced.`} />
-            <Stat label="Estimated return at entry" value={ret(s.avg_entry_return)} tone="accent" title={RETURN_HELP} />
           </div>
           <Charts rows={rows} />
           <PnlSplit rows={rows} total={s.pnl} />
-          <BetTable rows={sorted} tz={profile.timezone} pro={pro} onEdit={setEditing} />
+            </div>
+          </details>
         </>
       )}
       <EditDialog row={editing} onClose={() => setEditing(null)} />
@@ -122,10 +156,6 @@ function Charts({ rows }: { rows: JournalEntry[] }) {
       <figure className={`${card} p-5`}>
         <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="font-semibold">Profit over time</span>
-          <span className="flex gap-4 text-xs text-muted">
-            <span className="flex items-center gap-1.5"><i className="inline-block h-0.5 w-4 bg-accent" />Actual</span>
-            <span className="flex items-center gap-1.5"><i className="inline-block h-0 w-4 border-t-2 border-dashed border-market-bar" />Estimated at entry</span>
-          </span>
         </figcaption>
         <div className="mt-3 h-56">
           <ResponsiveContainer width="100%" height="100%">
@@ -133,8 +163,7 @@ function Charts({ rows }: { rows: JournalEntry[] }) {
               <CartesianGrid stroke="var(--border)" vertical={false} />
               <XAxis dataKey="n" {...axis} tickFormatter={(n) => `#${n}`} />
               <YAxis {...axis} width={56} tickFormatter={(v: number) => money(v)} />
-              <Tooltip {...tip} labelFormatter={(n) => `After bet #${n}`} formatter={(v, k) => [money(Number(v), true), k === "pnl" ? "Actual" : "Estimated at entry"]} />
-              <Line type="linear" dataKey="expected" stroke="var(--market-bar)" strokeDasharray="5 4" strokeWidth={2} dot={false} isAnimationActive={false} />
+              <Tooltip {...tip} labelFormatter={(n) => `After bet #${n}`} formatter={(v) => [money(Number(v), true), "Profit"]} />
               <Line type="linear" dataKey="pnl" stroke="var(--accent)" strokeWidth={2.5} dot={series.length < 30} isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>
@@ -149,7 +178,7 @@ function Charts({ rows }: { rows: JournalEntry[] }) {
               <YAxis type="category" dataKey="label" {...axis} width={110} />
               <Tooltip {...tip} cursor={{ fill: "var(--muted-bg)" }} formatter={(v) => [money(Number(v), true), "Profit"]} />
               <Bar dataKey="pnl" radius={4} isAnimationActive={false}>
-                {topics.map((t) => <Cell key={t.topic} fill={t.pnl >= 0 ? "var(--positive)" : "var(--negative)"} />)}
+                {topics.map((t) => <Cell key={t.topic} fill="var(--accent)" />)}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
@@ -172,7 +201,7 @@ function PnlSplit({ rows, total }: { rows: JournalEntry[]; total: number }) {
         <tbody className="divide-y divide-border">
           {g.map((x) => (
             <tr key={x.key}><td className="py-2">{x.label}</td><td className="py-2 text-right text-muted">{formatCount(x.bets)}</td>
-              <td className={`py-2 text-right font-medium ${tone(x.pnl) === "pos" ? "text-positive" : tone(x.pnl) === "neg" ? "text-negative" : ""}`}>{money(x.pnl, true)}</td></tr>
+              <td className="py-2 text-right font-medium">{money(x.pnl, true)}</td></tr>
           ))}
         </tbody>
         <tfoot><tr className="border-t border-border font-semibold"><td className="py-2">Total</td><td className="py-2 text-right text-muted">{formatCount(g.reduce((a, x) => a + x.bets, 0))}</td><td className="py-2 text-right" data-testid={`${id}-total`}>{money(total, true)}</td></tr></tfoot>
@@ -184,7 +213,7 @@ function PnlSplit({ rows, total }: { rows: JournalEntry[]; total: number }) {
 
 const RESULT_TEXT: Record<Result | "open", string> = { won: "Won", lost: "Lost", void: "Void · refunded", split: "Split 50/50", open: "Open" };
 
-function BetTable({ rows, tz, pro, onEdit }: { rows: JournalEntry[]; tz: string; pro: boolean; onEdit: (r: JournalEntry) => void }) {
+function BetTable({ rows, tz, pro, onEdit, tab }: { rows: JournalEntry[]; tz: string; pro: boolean; onEdit: (r: JournalEntry) => void; tab: "open" | "settled" }) {
   const odds = useOdds();
   const remove = (r: JournalEntry) => { if (confirm(`Delete this bet on “${r.question ?? r.market_id}”?`)) void getRepo().journal.remove(r.id); };
   const result = (r: JournalEntry) => (
@@ -209,7 +238,6 @@ function BetTable({ rows, tz, pro, onEdit }: { rows: JournalEntry[]; tz: string;
           <tr>
             <th className="px-4 py-3 font-medium">Placed</th><th className="px-4 py-3 font-medium">Bet</th>
             <th className="px-4 py-3 text-right font-medium">Price</th><th className="px-4 py-3 text-right font-medium">Staked</th>
-            <th className="px-4 py-3 text-right font-medium" title={RETURN_HELP}>Estimated return</th>
             <th className="px-4 py-3 text-right font-medium">Closing price</th><th className="px-4 py-3 font-medium">Result</th>
             <th className="px-4 py-3 text-right font-medium">P&amp;L</th><th className="px-2 py-3"><span className="sr-only">Actions</span></th>
           </tr>
@@ -221,26 +249,31 @@ function BetTable({ rows, tz, pro, onEdit }: { rows: JournalEntry[]; tz: string;
               <td className="max-w-[360px] px-4 py-3">{market(r)}</td>
               <td className="px-4 py-3 text-right">{odds(r.price)}</td>
               <td className="px-4 py-3 text-right">{money(stake(r))}</td>
-              <td className={`px-4 py-3 text-right ${(r.model_edge ?? 0) > 0 ? "text-accent" : "text-muted"}`}>{pro ? edge(r.model_edge) : ret(entryReturn(r))}</td>
-              <td className="px-4 py-3 text-right">{r.closing_price === null ? DASH : <>{price(r.closing_price)}{beatClose(r) !== null && <span className={`ml-1 text-xs ${beatClose(r) ? "text-positive" : "text-muted"}`}>{beatClose(r) ? "Beat it" : "Missed it"}</span>}{pro && <span className="ml-1 text-xs text-muted">({edge(clv(r))})</span>}</>}</td>
+              <td className="px-4 py-3 text-right">{r.closing_price === null ? DASH : <>{price(r.closing_price)}{beatClose(r) !== null && <span className="ml-1 text-xs text-muted">{beatClose(r) ? "Beat it" : "Missed it"}</span>}{pro && <span className="ml-1 text-xs text-muted">({edge(clv(r))})</span>}</>}</td>
               <td className="px-4 py-3">{result(r)}</td>
-              <td className={`px-4 py-3 text-right font-medium ${r.pnl_usd === null ? "text-muted" : r.pnl_usd > 0 ? "text-positive" : r.pnl_usd < 0 ? "text-negative" : ""}`}>{r.pnl_usd === null ? DASH : money(r.pnl_usd, true)}</td>
+              <td className={`px-4 py-3 text-right font-medium ${r.pnl_usd === null ? "text-muted" : ""}`}>{r.pnl_usd === null ? DASH : money(r.pnl_usd, true)}</td>
               <td className="px-2 py-1.5">{actions(r)}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      {rows.length === 0 && <p className="p-5 text-sm text-muted">{tab === "open" ? "No open bets. Bets you log stay here until they settle." : "Nothing settled yet. Results land here when a market resolves."}</p>}
       <ul className="divide-y divide-border md:hidden">
-        {rows.map((r) => (
-          <li key={r.id} className="flex flex-col gap-2 p-4">
-            {market(r)}
-            <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm">
-              <span className="text-muted">{day(r.placed_at, tz)} · {odds(r.price)} · {money(stake(r))}</span>
-              <span>{result(r)} <span className={`font-medium ${r.pnl_usd !== null && r.pnl_usd > 0 ? "text-positive" : r.pnl_usd !== null && r.pnl_usd < 0 ? "text-negative" : "text-muted"}`}>{r.pnl_usd === null ? "" : money(r.pnl_usd, true)}</span></span>
-            </div>
-            <div className="-mx-3 -mb-2">{actions(r)}</div>
-          </li>
-        ))}
+        {rows.map((r) => {
+          const x = r.pnl_usd !== null && stake(r) > 0 ? r.pnl_usd / stake(r) : null;
+          return (
+            <li key={r.id} className="flex min-h-16 flex-col gap-1 p-4">
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">{market(r)}</div>
+                <div className="text-right">
+                  <span className="block text-sm font-bold">{result(r)}</span>
+                  <span className="text-xs text-faint">{r.result === null ? (r.model_win_prob === null ? "" : `${Math.round(r.model_win_prob * 100)}% to win`) : x === null ? "" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(Math.round(x * 100) / 100)}x`}</span>
+                </div>
+              </div>
+              <div className="flex items-center justify-between text-xs text-faint"><span>{day(r.placed_at, tz)} · pays {r.price > 0 ? `${Math.round((1 / r.price) * 100) / 100}x` : DASH}</span>{actions(r)}</div>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
