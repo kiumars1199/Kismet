@@ -28,7 +28,7 @@ const rows = (delay: number): [string, string, string, string][] => [
   ["Bet and combo checker", `${quota("free", "checks_day")} check a day`, "Unlimited", "Unlimited"],
   ["Legs per combo", `Up to ${quota("free", "combo_legs")}`, `Up to ${quota("pro", "combo_legs")}`, "Unlimited"],
   ["Combos: suggested 2- and 3-leg bets from Best bets, plus the combo tray", "—", "—", "Yes"],
-  ["Kalshi markets: prices, volume and Kalshi Combos", "Yes", "Yes", "Yes"],
+  ["Kalshi markets in search and All markets, and Kalshi links in the bet checker", "Yes", "Yes", "Yes"],
   ["Filters", "Topic, sport, price", "All", "All"],
   ["Saved views", "1", "25", "Unlimited"],
   ["Dashboards", "—", "3", "Unlimited"],
