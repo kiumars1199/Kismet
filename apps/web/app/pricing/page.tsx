@@ -69,7 +69,7 @@ export default async function Page() {
         </Link>
         <h1 className="font-heading text-[30px] font-extrabold leading-tight tracking-[-0.02em]">See every edge</h1>
         <p className="text-[15px] leading-relaxed text-muted">
-          Free shows {FREE_BEST_BETS_A_DAY} of today&apos;s best bets, picked at random. Upgrade for all of them. Results are free for everyone. <Link href="/track-record" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-4 hover:underline max-md:-my-3">See results</Link>
+          Free shows {FREE_BEST_BETS_A_DAY} of today&apos;s best bets, picked at random. Upgrade for all of them. Results are free for everyone. <Link href="/results" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-4 hover:underline max-md:-my-3">See results</Link>
         </p>
         {/* Rule 3: plain by default. One plain proof line stays visible (it is also the Details' summary, with a chevron that says it opens);
             the full test numbers and their basis are one tap away, not above the plans */}

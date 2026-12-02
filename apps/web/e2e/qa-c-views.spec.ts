@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 test("#19/#53 saved views: suggested name, then apply, rename and delete from /bets and /markets", async ({ page }) => {
   test.setTimeout(120_000);
   // nothing on: "My view"
-  await page.goto("/bets");
+  await page.goto("/");
   await expect(async () => {
     await page.getByRole("button", { name: "+ Save this view" }).click();
     await expect(page.getByRole("dialog", { name: "Save this view" })).toBeVisible({ timeout: 2_000 });
@@ -24,7 +24,7 @@ test("#19/#53 saved views: suggested name, then apply, rename and delete from /b
   await expect(save).toBeHidden();
 
   // /bets: the list applies it
-  await page.goto("/bets");
+  await page.goto("/");
   const list = page.getByRole("dialog", { name: "Saved views" });
   await expect(async () => {
     await page.getByTestId("saved-views").click();
@@ -32,7 +32,7 @@ test("#19/#53 saved views: suggested name, then apply, rename and delete from /b
   }).toPass({ timeout: 30_000 });
   await list.getByRole("button", { name: `Apply ${suggested}` }).click();
   await expect(list).toBeHidden();
-  await expect(page).toHaveURL(/\/bets\?.*t=sports\.nfl/);
+  await expect(page).toHaveURL(/\/\?.*t=sports\.nfl/);
 
   // /markets: rename, then delete (asks once more)
   await page.goto("/markets");

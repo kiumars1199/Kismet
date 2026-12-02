@@ -4,7 +4,7 @@
 
 /** Pages (and their sub-paths) a signed-out visitor sees. /m and /event render a teaser (no verdict) when signed out. */
 export const PUBLIC_PAGES: readonly string[] = [
-  "/", "/pricing", "/about", "/track-record", "/status",
+  "/", "/pricing", "/about", "/results", "/status",
   "/terms", "/privacy", "/refunds", "/disclaimer", "/contact",
   "/login", "/signup", "/reset-password", "/auth", "/maintenance",
   "/m", "/event",
@@ -27,7 +27,7 @@ export const PUBLIC_API: readonly string[] = [
   "/api/health",              // uptime check; details need CRON_SECRET
   "/api/meta",                // scan time and topics (extension popup)
   "/api/me",                  // "who am I": { user: null } signed out
-  "/api/backtest",            // backtest.json summary: the same figures /track-record shows publicly (landing cards read it)
+  "/api/backtest",            // backtest.json summary: the same figures /results shows publicly (landing cards read it)
   "/api/auth",                // sign-in, sign-up, reset, Google, sign-out
   "/api/stripe/webhook",      // Stripe signature
   "/api/invite/ref",          // F13: a shared bet link carries the sharer's invite code; the visitor is signed out

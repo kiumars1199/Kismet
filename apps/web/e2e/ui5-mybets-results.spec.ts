@@ -13,7 +13,7 @@ test("My bets default view: record card and lists; no charts, P&L totals or entr
   await page.addInitScript((rows) => { if (!localStorage.getItem("me:v1:journal")) localStorage.setItem("me:v1:journal", JSON.stringify(rows)); },
     [row("1", {}), row("2", { result: "won", pnl_usd: 4, settled_at: "2026-11-17T00:00:00.000Z" }), row("3", { result: "lost", pnl_usd: -6, settled_at: "2026-11-17T00:00:00.000Z" })]);
   await page.route("**/api/settle", (r) => r.fulfill({ json: {} }));
-  await page.goto("/journal");
+  await page.goto("/bets");
   await expect(page.getByTestId("my-record")).toContainText("1–1");
   await expect(page.getByRole("tab", { name: "Open 1" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Estimated return at entry")).toBeHidden();
@@ -26,13 +26,13 @@ test("My bets default view: record card and lists; no charts, P&L totals or entr
 
 test("Results is one screen of the live record; every graded pick is one tap away", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/track-record");
+  await page.goto("/results");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Do our picks win?");
   await expect(page.getByTestId("picks-won").or(page.getByTestId("picks-caveat"))).toBeVisible();
   await expect(page.getByTestId("bands")).toBeVisible();
   await expect(page.getByTestId("backtest-caveat")).toHaveCount(0);   // no test numbers or tiles on this screen
   await expect(page.getByRole("heading", { name: "Limitations" })).toHaveCount(0);
   await page.getByTestId("see-every-pick").click();
-  await expect(page).toHaveURL(/\/track-record\/all$/);
+  await expect(page).toHaveURL(/\/results\/all$/);
   await expect(page.getByRole("heading", { name: "Limitations" })).toBeVisible();
 });

@@ -2,7 +2,7 @@
 import { test } from "./fixtures";
 import { checkPage } from "../e2e/iphone/iphone";
 
-for (const url of ["/", "/pricing", "/about", "/track-record", "/signup", "/login", "/reset-password", "/terms"])
+for (const url of ["/", "/pricing", "/about", "/results", "/signup", "/login", "/reset-password", "/terms"])
   test(`iPhone signed out ${url}`, async ({ page }, info) => {
     await page.context().clearCookies();
     await checkPage(page, url, info);

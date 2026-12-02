@@ -1,6 +1,6 @@
 // Landing for signed-out visitors at / (docs/OVERHAUL.md §A, T-301; research docs/research/overhaul.md).
 // Order: hero (headline, one sentence, one "Sign up free" button, one real bet card) → 3 steps → 3 more real bets →
-// plans → 5-question FAQ → one link to /track-record. No performance numbers, counters, charts or jargon (§A, §E,
+// plans → 5-question FAQ → one link to /results. No performance numbers, counters, charts or jargon (§A, §E,
 // R1-7, R1-8): lib/banned.ts guards the words, e2e-paid/overhaul-landing.spec.ts the rendered page.
 // Server component that reads no cookies or headers (lane C renders / statically); the only client code is BetCard and
 // the plan cards. Bets come through the Free gate, the same as a Free account's Best bets.
@@ -142,7 +142,7 @@ export async function Landing() {
 
       {/* 6. Results live on their own page, never here (§E) */}
       <p data-testid="landing-results" className="border-t border-border pt-10">
-        <Link href="/track-record" className={`${LINK} text-[17px]`}>See how we track results</Link>
+        <Link href="/results" className={`${LINK} text-[17px]`}>See how we track results</Link>
       </p>
     </article>
   );

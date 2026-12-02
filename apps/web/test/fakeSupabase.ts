@@ -26,11 +26,10 @@ export function fakeSupabase(tables: Record<string, R[]>, emails: Record<string,
       }
       if (op === "delete") { for (const r of hit) rows.splice(rows.indexOf(r), 1); return { data: null, error: null }; }
       if (op === "update") { hit.forEach((r) => Object.assign(r, body)); return { data: null, error: null }; }
-      return { data: hit.map((r) => ({ ...r })), error: null, count: hit.length };
+      return { data: hit.map((r) => ({ ...r })), error: null };
     };
     const b = {
       select: () => b, order: () => b, limit: () => b,
-      gte: (k: string, v: string) => { where.push((r) => String(r[k] ?? "") >= v); return b; },
       single: () => { single = true; return b; },
       eq: (k: string, v: unknown) => { where.push((r) => r[k] === v); return b; },
       in: (k: string, vs: unknown[]) => { where.push((r) => vs.includes(r[k])); return b; },

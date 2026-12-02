@@ -105,9 +105,9 @@ export function Why({ r, livePrice, nonPick }: { r: ApiRow; livePrice?: ReactNod
   const st = quoteStars(betQuote(m, s), s.model_neff);
   const band = paysBand({ ask: v.ask ?? s.ask });
   // #14/#51 (Mark, Nov 20): say which group the test record is (Best bets vs lower-confidence bets, at this payout) so it
-  // can't be read as contradicting /track-record, which shows Best bets; and when that group lost money in testing
+  // can't be read as contradicting /results, which shows Best bets; and when that group lost money in testing
   // while this bet's estimate is positive, say plainly that the estimate is the less trustworthy of the two.
-  // QA-B #14/#51: one tested figure per payout band, from the same by_pays record as /track-record "By payout"
+  // QA-B #14/#51: one tested figure per payout band, from the same by_pays record as /results "By payout"
   const bandRec = band ? bt?.chosen?.by_pays?.[m.tier ?? "best"]?.[band] : undefined;
   const bandWords = band ? ({ "<1.5x": "under 1.5x", "10x+": "10x or more" } as Record<string, string>)[band] ?? band.replace("-", "–") : null;
   // bands are 1 ÷ price, before the fee (backtest by_pays), so the label says so and can't contradict the card's after-fee "Pays"

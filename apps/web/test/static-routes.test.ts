@@ -25,18 +25,18 @@ describe("routeFor", () => {
   });
 
   it("signed in: / is Best bets, per-user pages go to their dynamic twin, legal pages stay prerendered", () => {
-    expect(ctx("/", { signedIn: true })).toEqual({ rewrite: "/bets", prerendered: false });
+    expect(ctx("/", { signedIn: true })).toEqual({ rewrite: "/signed-in/best", prerendered: false });
     for (const p of TWINNED) expect(ctx(p, { signedIn: true })).toEqual({ rewrite: SIGNED_IN_PREFIX + p, prerendered: false });
     expect(ctx("/terms", { signedIn: true })).toEqual({ rewrite: null, prerendered: true });
   });
 
   it("demo: / is Best bets; the other pages are prerendered for the demo user", () => {
-    expect(ctx("/", { demo: true })).toEqual({ rewrite: "/bets", prerendered: false });
+    expect(ctx("/", { demo: true })).toEqual({ rewrite: "/signed-in/best", prerendered: false });
     expect(ctx("/pricing", { demo: true, signedIn: true })).toEqual({ rewrite: null, prerendered: true });
   });
 
   it("no accounts configured: a product query on / is the Free Best bets, as before", () => {
-    expect(ctx("/", { auth: false, search: q("t=1") })).toEqual({ rewrite: "/bets", prerendered: false });
+    expect(ctx("/", { auth: false, search: q("t=1") })).toEqual({ rewrite: "/signed-in/best", prerendered: false });
     expect(ctx("/", { auth: false, search: q("utm_source=x") })).toEqual({ rewrite: null, prerendered: true });
   });
 
@@ -87,8 +87,8 @@ describe("middleware.ts", () => {
     expect(r.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
   });
 
-  it("signed in: / → /bets and /pricing → its twin, both with a nonce", async () => {
-    for (const [from, to] of [["/", "/bets"], ["/pricing", "/signed-in/pricing"], ["/track-record", "/signed-in/track-record"]]) {
+  it("signed in: / → Best bets (/signed-in/best) and /pricing → its twin, both with a nonce", async () => {
+    for (const [from, to] of [["/", "/signed-in/best"], ["/pricing", "/signed-in/pricing"], ["/results", "/signed-in/results"]]) {
       vi.resetModules();
       const r = await mw(`http://t${from}`, { user: USER });
       expect(rewrite(r), from).toBe(to);
@@ -104,8 +104,20 @@ describe("middleware.ts", () => {
     expect((await mw("http://t/signed-in/pricing", { user: USER })).status).toBe(404);
   });
 
-  it("demo: / → /bets", async () => {
-    expect(rewrite(await mw("http://t/", { demo: true }))).toBe("/bets");
+  it("UI v2: /bets?<bet params> goes to /?<same params>; /bets with only campaign tags stays My bets", async () => {
+    const r = await mw("http://t/bets?m=1&side=0", { user: USER });
+    expect(r.status).toBe(308);
+    expect(new URL(r.headers.get("location")!).pathname + new URL(r.headers.get("location")!).search).toBe("/?m=1&side=0");
+    for (const url of ["http://t/bets?utm_source=x", "http://t/bets?utm_source=x&fbclid=y", "http://t/bets"]) {
+      vi.resetModules();
+      const s = await mw(url, { user: USER });   // what /journal?utm_source=x lands on after next.config's /journal → /bets
+      expect(s.status, url).toBe(200);
+      expect(s.headers.get("location"), url).toBeNull();
+    }
+  });
+
+  it("demo: / → Best bets (/signed-in/best)", async () => {
+    expect(rewrite(await mw("http://t/", { demo: true }))).toBe("/signed-in/best");
   });
 });
 
