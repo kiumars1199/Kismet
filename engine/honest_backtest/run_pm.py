@@ -78,13 +78,15 @@ def run_league(client, div, tag, cache_dir, max_games=None, log=print, cov=None)
             rows = pm.fetch_buys(client, m["conditionId"], since_ts=fx.collect.ts, until_ts=fx.start_ts)
             any_buy = False
             for side, tok in (("yes", yes_tok), ("no", no_tok)):
-                buys = [b for b in pm.buy_prices(rows, m, tok) if b.ts >= fx.collect.ts]
-                any_buy |= bool(buys)
                 prob = fair[out].prob if side == "yes" else 1 - fair[out].prob
-                p = core.find_pick(prob, fair[out], buys, [], fx.start_ts, "collect", sport="soccer", league=div, venue="polymarket",
-                                   event_key=fx.key, market_id=m["conditionId"], side=side, won=int(truth[out] == (side == "yes")))
-                if p:
-                    picks.append(p)
+                # "polymarket" = conservative price (PRIMARY); "polymarket_raw" = the print as it came (maker fills included)
+                for venue, cons in (("polymarket", True), ("polymarket_raw", False)):
+                    buys = [b for b in pm.buy_prices(rows, m, tok, conservative=cons) if b.ts >= fx.collect.ts]
+                    any_buy |= bool(buys)
+                    p = core.find_pick(prob, fair[out], buys, [], fx.start_ts, "collect", sport="soccer", league=div, venue=venue,
+                                       event_key=fx.key, market_id=m["conditionId"], side=side, won=int(truth[out] == (side == "yes")))
+                    if p:
+                        picks.append(p)
             cov["pm_markets_with_buyable_price"] += int(any_buy)
         if games % 10 == 0:
             log(f"pm {div}: {games} games, {len(picks)} picks")

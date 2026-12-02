@@ -29,15 +29,22 @@ def main(cfg, max_games=None, divs=None, closing=False, venues=("kalshi", "polym
             cov.update(c)
             per.setdefault("polymarket", {})[div] = dict(c)
     rep = {}
-    for v in venues:
+    for v in list(venues) + (["polymarket_raw"] if "polymarket" in venues else []):
         rep[v] = core.report([p for p in picks if p.mode == "collect" and p.venue == v])
         rep[v]["closing_diagnostic"] = (core.report([p for p in picks if p.mode == "closing" and p.venue == v])
                                         if closing and v == "kalshi" else None)
-    out = dict(venues=rep, cells_tested_total=sum(r["cells_tested"] for r in rep.values()))
+    out = totals(rep)
     run.write(out, dict(cov), per, picks, os.path.dirname(cfg.path("output", "x")), cfg.path("data", "honest_backtest"), tag)
     for v, r in rep.items():
         log(f"{v}: cells tested {r['cells_tested']}/{r['cells_defined']}; gate 1 passing: {r['gate1_passing']}")
     return out
+
+
+def totals(rep):
+    """Cells defined / tested over the primary venues only (polymarket_raw is a comparison, not extra cells)."""
+    prim = [r for v, r in rep.items() if v != "polymarket_raw"]
+    return dict(venues=rep, cells_defined_total=sum(r["cells_defined"] for r in prim),
+                cells_tested_total=sum(r["cells_tested"] for r in prim))
 
 
 def rebuild(cfg, log=print):
@@ -52,6 +59,6 @@ def rebuild(cfg, log=print):
     for f in glob.glob(os.path.join(os.path.dirname(cfg.path("output", "x")), "honest_backtest*.json")):
         if not f.endswith("_all.json"):
             cov.update(json.load(open(f)).get("coverage", {}))
-    out = dict(venues=rep, cells_tested_total=sum(r["cells_tested"] for r in rep.values()))
+    out = totals(rep)
     run.write(out, dict(cov), {}, [], os.path.dirname(cfg.path("output", "x")), cfg.path("data", "honest_backtest"), "_all")
     return out

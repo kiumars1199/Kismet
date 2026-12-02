@@ -32,16 +32,38 @@ def fetch_buys(client, condition_id, since_ts=None, until_ts=None, page=500, max
     return [r for r in out if (since_ts is None or r["timestamp"] >= since_ts) and (until_ts is None or r["timestamp"] <= until_ts)]
 
 
-def buy_prices(rows, market, token_id=None):
-    """BuyPrices from trade rows for one token (None = every token). BUY side only; fee from the market's own fields."""
-    out = []
+CONSERVATIVE_WINDOW_S = 30 * 60
+
+
+def _median(xs):
+    xs = sorted(xs)
+    n = len(xs)
+    return xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2
+
+
+def buy_prices(rows, market, token_id=None, conservative=False):
+    """BuyPrices from trade rows for one token (None = every token). BUY side only; fee from the market's own fields.
+
+    The data-api BUY side includes maker fills (a resting order filled at a stray price, e.g. 0.01 two seconds before the
+    market opens at 0.65), which nobody could have bought at. conservative=True prices each print at
+    max(the print, the median of this token's prints in the next 30 minutes, the print included), so a stray low fill is
+    lifted to what the market was then paying. The fee is charged at the conservative price."""
+    kept = []
     for r in rows:
         if r.get("side") != "BUY" or (token_id and r.get("token_id") != token_id):
             continue
         price = float(r["price"])
+        if 0.0 < price < 1.0:
+            kept.append((int(r["timestamp"]), price, r))
+    kept.sort(key=lambda x: x[0])
+    out = []
+    for i, (ts, price, r) in enumerate(kept):
+        if conservative:
+            same = [p for t, p, rr in kept[i:] if rr["token_id"] == r["token_id"] and t <= ts + CONSERVATIVE_WINDOW_S]
+            price = max(price, _median(same))
         fee = polymarket_fee_per_share(price, market)
-        if fee is None or not (0.0 < price < 1.0):
+        if fee is None:
             continue
-        out.append(BuyPrice(venue="polymarket", market_id=r["condition_id"], token=r["token_id"], ts=int(r["timestamp"]),
+        out.append(BuyPrice(venue="polymarket", market_id=r["condition_id"], token=r["token_id"], ts=ts,
                             price=price, fee=fee, size=float(r.get("size") or 0) or None, kind="pm_buy_trade"))
-    return sorted(out, key=lambda b: b.ts)
+    return out

@@ -148,7 +148,7 @@ def _table(rep):
 
 
 def to_markdown(out, cov):
-    L = ["# Honest backtest (soccer)", "", f"Cells tested, all venues: {out['cells_tested_total']}.", ""]
+    L = ["# Honest backtest (soccer)", "", f"Cells defined, primary venues: {out['cells_defined_total']}; with picks: {out['cells_tested_total']}.", ""]
     for v, rep in out["venues"].items():
         L += [f"## {v}", ""] + _table(rep)
     L.append("Coverage: " + ", ".join(f"{k} {v}" for k, v in sorted(cov.items())))
