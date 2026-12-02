@@ -40,8 +40,11 @@ test("invite link, QR, live 0..5 counter, reward; share sheet in the drawer", as
   await page.waitForLoadState("networkidle");
   if (new URL(page.url()).pathname === "/onboarding") await page.getByRole("button", { name: "Skip setup" }).click();
   await page.goto("/account");
+  await expect(page.getByTestId("account-invite")).toContainText("0 of 5 joined", { timeout: 60_000 });   // UI v2: the card links to /invite
+  await page.getByTestId("account-invite").click();
+  await expect(page).toHaveURL(/\/invite$/);
 
-  // link, QR and counter on /account
+  // link, QR and counter on /invite (UI v2: moved from /account)
   const panel = page.getByTestId("invite-panel");
   await expect(panel).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("invite-counter")).toContainText("0 of 5");
@@ -122,7 +125,7 @@ test("a bad invite code is ignored and a signed-out visitor can't read /api/invi
   expect((await request.get("/api/invite")).status()).toBe(401);
 });
 
-test("at 390 px: /account invite panel and the share sheet fit, no horizontal scroll, CLS under 0.1", async ({ page }) => {
+test("at 390 px: /invite panel and the share sheet fit, no horizontal scroll, CLS under 0.1", async ({ page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, `f13-phone-${Date.now()}@example.com`);
@@ -133,12 +136,12 @@ test("at 390 px: /account invite panel and the share sheet fit, no horizontal sc
     new PerformanceObserver((l) => { for (const e of l.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) if (!e.hadRecentInput) (window as unknown as { __cls: number }).__cls += e.value; })
       .observe({ type: "layout-shift", buffered: true });
   });
-  await page.goto("/account");
+  await page.goto("/invite");   // UI v2: the QR and link moved from /account to /invite
   await expect(page.getByTestId("invite-qr").locator("svg")).toBeVisible({ timeout: 60_000 });
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(1_500);
   const shift = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
-  console.log(`CLS /account (invite panel) at 390px: ${shift.toFixed(4)}`);
+  console.log(`CLS /invite (invite panel) at 390px: ${shift.toFixed(4)}`);
   expect(shift).toBeLessThan(0.1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByTestId("invite-panel").scrollIntoViewIfNeeded();
