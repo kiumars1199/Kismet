@@ -26,7 +26,7 @@ async function clsOf(page: Page, w: number, h: number) {
   await page.setViewportSize({ width: w, height: h });
   await page.goto("/account");   // a fresh document each time: the observer below starts with it
   await page.goto("/pricing");
-  await expect(page.getByRole("heading", { name: "Plans", exact: true, level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "See every edge", exact: true, level: 1 })).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(2_000);
   return page.evaluate(() => (window as unknown as { __cls: number }).__cls);
