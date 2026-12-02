@@ -201,6 +201,8 @@ def run(cfg, log=print):
                                        t=sc.get("t_stat", 0))
     except (FileNotFoundError, KeyError, ValueError):
         pass
+    from .guardrail import Guard
+    guard = Guard(cfg, now, log)  # model audit §9: in-progress games are hidden, and logged if they'd have been picks
     from .booklog import BookLog
     books = BookLog(cfg, now, log)  # T-mdl2a: every quote this scan sees, for a future backtest (data/, never shown)
     for e, m, cat, niche, tags in fetch_open(cfg, log):
@@ -248,6 +250,7 @@ def run(cfg, log=print):
             # distance of the market mid from 50c; same for both sides (side 1 mid = 1 - side 0 mid)
             competitive=round(abs(mid - 0.5), 4),
             sides=sides, best=best))
+        guard.note(rows[-1], e, m)
 
     def is_flag(r):
         # model audit: an empty record from a backtest that ran (e.g. nothing tradable held up) means no Best bets,
@@ -269,11 +272,13 @@ def run(cfg, log=print):
                                  skip={r["us"]["slug"] for r in rows if r.get("us")})
         rows += native
     us_meta["native"] = len(native)
-    flags = [r for r in rows if is_flag(r)]
     # model audit: fail closed. Tier "edge" is unvalidated by design, so it is only offered while the walk-forward
     # test backs something; a backtest that ran and validated nothing means no bet is called a pick anywhere
     # (no Best, no edge tier; combos, top.json and the ledger read these tiers, US-native rows go through is_flag)
     gate_open = not has_bt or any(r.get("validated") for r in rows)
+    rows = guard.hide(rows, lambda r: "best" if is_flag(r) else "edge" if is_edge(cfg, r) else None, gate_open)
+    gate_open = not has_bt or any(r.get("validated") for r in rows)  # a hidden row validates nothing
+    flags = [r for r in rows if is_flag(r)]
     edge = [r for r in rows if gate_open and not is_flag(r) and is_edge(cfg, r)]
     # check every flag against the live order book (ask vs mid, depth, capacity)
     from pipeline.common import FEE_RATE
