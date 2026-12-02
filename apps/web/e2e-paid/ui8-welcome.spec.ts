@@ -8,6 +8,7 @@ test("welcome at 390: no horizontal scroll; Continue with Google posts the OAuth
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find the bets the market got wrong.");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
+  await expect(page.getByRole("link", { name: "Continue with email" })).toHaveAttribute("href", "/signup");
   let body = "";
   await page.route("**/api/auth/google", async (r) => { body = r.request().postData() ?? ""; await r.fulfill({ status: 200, body: "ok" }); });
   const google = page.getByTestId("welcome-google");
@@ -17,5 +18,4 @@ test("welcome at 390: no horizontal scroll; Continue with Google posts the OAuth
   await google.getByRole("button", { name: "Continue with Google" }).click();
   await expect.poll(() => body).toContain("accept=on");
   expect(new URLSearchParams(body).get("next")).toBe("/onboarding");
-  await expect(page.getByRole("link", { name: "Continue with email" })).toHaveAttribute("href", "/signup");
 });
