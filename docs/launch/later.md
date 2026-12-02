@@ -24,7 +24,6 @@ Ideas and review nice-to-haves logged instead of built. None blocks launch.
 - My bets fill rows show raw market question while detail title shows row label ('X to win'): unify labels
 - Empty range: "jump" goes to 1.1–1.5x, not the next range with bets
 - Stale-price banner amber #F59E0B and red "Updated" dot = extra accents
-- Check: missing "Free plan: 1 check left today" line
 - Signed-out /?m=<id> (old /bets?m= links) hits signup wall
 - Process lesson: #191 merge silently dropped #188/#190; CI stayed green because the merge removed their tests too
 - My list rows show estimated return whether or not the bet is a pick

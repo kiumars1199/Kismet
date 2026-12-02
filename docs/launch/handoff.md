@@ -10,7 +10,7 @@
   - Model work stopped there, per the gate.
 - **Edge counts per topic today:** 0 in every topic: soccer, US sports, crypto, weather and everything else. The scan fails closed, so nothing shows as a Best bet or a combo leg until a segment validates.
 - **UI v2:** all 18 screens are built and merged into `ui-v2`. [#195](https://github.com/kiumars1199/kismet/pull/195) merges `ui-v2` into `final`; it is reviewed and green but **not merged**, because it waits on the database step below.
-  - An independent final review matched every screen to `docs/design/ui-v2` at 390, 820 and 1440.
+  - An independent final review matched each screen to `docs/design/ui-v2` at 390, 820 and 1440; small differences are logged in `later.md`.
   - Rule checks passed on every page:
     - no cents;
     - the footer disclaimer;
