@@ -11,7 +11,7 @@ const r = fixture.results[String(fixture.chosen_half_life_days ?? "None") as key
 test("S6: old-rule backtest: no tiles, the honest caveat instead", async ({ page }) => {
   expect(r.flags).toBeGreaterThan(0);   // the file does hold a result; the page must not print it
   expect((fixture as { tradable?: { of?: number } }).tradable?.of).toBeFalsy();
-  await page.goto("/results");
+  await page.goto("/results/all");   // UI v2: the full record, behind "See every graded pick"
   for (const k of ["bets", "ret", "cents", "t", "events"]) await expect(page.getByTestId(`tile-${k}`)).toHaveCount(0);
   await expect(page.getByText("Average return")).toHaveCount(0);
   await expect(page.getByTestId("backtest-caveat")).toBeVisible();

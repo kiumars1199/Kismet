@@ -3,8 +3,8 @@
 
 export type TabIcon = "star" | "combo" | "check" | "ticket";
 
-/** The 4 tabs. Best bets is still /bets (signed-in `/` serves the same page) and My bets is still /journal,
- *  until T-ui6 moves My bets to /bets (deep links, emails, push and the T-wt3l skeleton all use /bets today). */
+/** The 4 tabs. UI v2 routes: Best bets is `/` (app/signed-in/best, by rewrite) and My bets is /bets;
+ *  an old /bets?<bet params> link redirects to /?<same params> (middleware.ts). */
 export const TABS: readonly { href: string; label: string; icon: TabIcon }[] = [
   { href: "/", label: "Best bets", icon: "star" },
   { href: "/combos", label: "Combos", icon: "combo" },

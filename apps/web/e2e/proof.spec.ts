@@ -2,7 +2,8 @@
 // it: it bought at mid prices nobody could get (Results keeps the backtest, under its caveat).
 import { expect, test } from "@playwright/test";
 
-for (const path of ["/results", "/about", "/pricing"]) {
+// UI v2: the one-screen /results has no proof line; the full record behind "See every graded pick" carries it
+for (const path of ["/results/all", "/about", "/pricing"]) {
   test(`${path}: the live record, no test return`, async ({ page }) => {
     await page.goto(path);
     if (path === "/pricing") await page.getByTestId("proof-details").locator("summary").click();
@@ -10,7 +11,7 @@ for (const path of ["/results", "/about", "/pricing"]) {
     await expect(line.getByTestId("proof-live")).toContainText(/^Live/);
     await expect(line.getByTestId("proof-test")).toHaveCount(0);
     await expect(line).toHaveAttribute("title", /^Live: every best bet is logged/);
-    if (path === "/results") await expect(page.getByTestId("backtest-caveat")).toHaveText("Our backtest used prices you couldn't actually get; the live record below is the real one.");
+    if (path === "/results/all") await expect(page.getByTestId("backtest-caveat")).toHaveText("Our backtest used prices you couldn't actually get; the live record below is the real one.");
   });
 }
 

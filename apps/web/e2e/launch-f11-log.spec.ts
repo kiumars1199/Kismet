@@ -36,6 +36,7 @@ test("settled fixture bets: sport and topic totals equal the profit tile", async
   }, [row("1", {}), row("2", { result: "lost", pnl_usd: -6, niche: "nba", closing_price: 0.55 }), row("3", { category: "politics", niche: null, pnl_usd: 2.5 })]);
   await page.route("**/api/settle", (r) => r.fulfill({ json: {} }));
   await page.goto("/bets");
+  await page.getByText("Details: profit, charts and totals").click();   // UI v2: the totals sit in a closed Details
   await expect(page.getByTestId("pnl-sport-total")).toHaveText("+$0.50");
   await expect(page.getByTestId("pnl-topic-total")).toHaveText("+$0.50");
   await expect(page.getByText("2 of 3 bets")).toBeVisible();   // beat the closing price
