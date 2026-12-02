@@ -1,7 +1,7 @@
 // T-296: /track-record plain-words helpers. US record first, each bet once, events as the sample, honest test span.
 import { describe, expect, it } from "vitest";
 import fixture from "@/test/fixtures/backtest.json";
-import { ret } from "@/lib/format";
+import { pct, ret } from "@/lib/format";
 import { eventsNeeded, liveBase, siteProof, testSpan, testWeeks, usEvents } from "@/lib/proof";
 import type { BacktestFile, LedgerStats, LedgerSummary } from "@/lib/types";
 import {
@@ -56,14 +56,15 @@ describe("event counts: only the US record's", () => {
     expect(usEvents(l)).toBe(10);
     expect(liveHeadline(l, null).sentence).toMatch(/^Return on 772 settled bets logged,/);
     const p = siteProof({ backtest: b, ledger: l, since: NOV17 });
-    expect(p.live).toBe(`Live since Nov 17: 772 settled bets, ${ret(p.liveRoi)}; on Polymarket US 30 settled bets in 10 events, ${ret((0.6 / 24.4) * 100)}, still too few to judge (10 settled events so far; about ${eventsNeeded(taker)} needed).`);
+    // T-hon1: the live line no longer measures itself against the test (no "enough to compare with testing")
+    expect(p.live).toBe(`Live since Nov 17: 772 settled bets; ${pct(597 / 772)} won, a return of ${ret(p.liveRoi)}; on Polymarket US 30 settled bets, ${ret((0.6 / 24.4) * 100)}.`);
     expect(p.enough).toBe(false);
   });
   it("no settled US bets: no events, no 'enough' call, no international-only note", () => {
     const l = { ...base, first: S(742, 573, 0.0103, 739) };
     expect(usEvents(l)).toBeNull();
     const p = siteProof({ backtest: b, ledger: l, since: NOV17 });
-    expect(p.live).toBe(`Live since Nov 17: 742 settled bets, ${ret(p.liveRoi)}.`);
+    expect(p.live).toBe(`Live since Nov 17: 742 settled bets; ${pct(573 / 742)} won, a return of ${ret(p.liveRoi)}.`);
     expect(p.enough).toBe(false);
     expect(intlOnlyNote({ ...l, intl_only: S(742, 573, 0.01) })).toBeNull();
   });
@@ -91,15 +92,17 @@ describe("test span from folds[], not folds × days", () => {
 });
 
 describe("proof line for this page", () => {
-  it("keeps the test return and the 'Testing: ' basis, judges live on events", () => {
+  it("T-hon1: the live record only; no test return, no 'Testing: ' basis, no call against the test", () => {
     const l = { ...base, first, us: { ...S(60, 52, 0.03, 20), by_category: {} } };
     const p = siteProof({ backtest: b, ledger: l, since: NOV17 });
-    expect(p.test).toBe(`In testing on past markets from Aug 29 to Nov 14 (bets in 8 of 12 weeks, 95% in the last 2): best bets, ${ret(taker.roi_pct)} per bet.`);
-    expect(p.help).toMatch(/^Testing: /);
-    const need = eventsNeeded(taker)!;
-    expect(need).toBe(Math.ceil(1394 * (2 / 18.51) ** 2));
-    expect(p.live).toBe(`Live since Nov 17: 593 settled bets, ${ret(p.liveRoi)}; on Polymarket US 60 settled bets in 20 events, ${ret((1.8 / 50.2) * 100)}, enough to compare with testing.`);
-    expect(p.enough).toBe(true);
+    expect(p.test).toBeNull();
+    expect(p.needs).toBeNull();
+    expect(p.help).toMatch(/^Live: /);
+    expect(p.help).not.toMatch(/Testing/);
+    expect(eventsNeeded(taker)).toBe(Math.ceil(1394 * (2 / 18.51) ** 2));   // still computed for Results' backtest section
+    expect(p.live).toBe(`Live since Nov 17: 593 settled bets; ${pct(first.wins / first.graded)} won, a return of ${ret(p.liveRoi)}; on Polymarket US 60 settled bets, ${ret((1.8 / 50.2) * 100)}.`);
+    expect(p.line).toBe(p.live);
+    expect(p.enough).toBe(false);
   });
   it("no events needed when the test lost money", () => {
     expect(eventsNeeded({ ...taker, roi_pct: -1 })).toBeNull();

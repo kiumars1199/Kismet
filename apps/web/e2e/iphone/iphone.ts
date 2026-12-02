@@ -83,8 +83,13 @@ export async function coveredContent(page: Page): Promise<Problem[]> {
     const top = Math.max(0, ...bars.map((b) => b.getBoundingClientRect()).filter((r) => r.top <= 1).map((r) => r.bottom));
     const h1 = document.querySelector("main h1, h1");
     if (h1) { const r = h1.getBoundingClientRect(); if (r.top < top - 1) out.push(`h1 top ${Math.round(r.top)} under a top bar ending at ${Math.round(top)}`); }
-    window.scrollTo(0, document.documentElement.scrollHeight);
-    await new Promise((r) => setTimeout(r, 150));
+    // Scroll to the bottom until the page stops growing: Best bets appends rows as you reach the end (1.5k px to 24k px
+    // on iPhone /), so one scrollTo left the footer far below the fold and the check measured the wrong place.
+    for (let i = 0, last = -1; i < 12 && document.documentElement.scrollHeight !== last; i++) {
+      last = document.documentElement.scrollHeight;
+      window.scrollTo(0, last);
+      await new Promise((r) => setTimeout(r, 250));
+    }
     const bottomBars = bars.map((b) => b.getBoundingClientRect()).filter((r) => r.bottom >= window.innerHeight - 1 && r.top > window.innerHeight / 2);
     const barTop = Math.min(window.innerHeight, ...bottomBars.map((r) => r.top));
     const footer = document.querySelector("footer");

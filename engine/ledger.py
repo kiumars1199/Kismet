@@ -294,6 +294,8 @@ def grade(cfg, get_market=get_market, get_history=get_history, now=None, log=pri
     control, _ = _grade_file(_control_path(cfg), markets, get_market, get_history, now, log, get_us_settlement)
     s = summarize(entries, now)
     s["vs_same_payout"] = same_payout(entries, control)
+    from . import guardrail  # bets the guardrail hid, graded alike (output/guardrail_summary.json)
+    guardrail.grade(cfg, lambda p: _grade_file(p, markets, get_market, get_history, now, log, get_us_settlement), now)
     dump_atomic(cfg.path("output", "ledger_summary.json"), s, indent=1)
     log(f"ledger: graded {graded} now, {s['graded']}/{s['entries']} graded in total")
     return s

@@ -25,7 +25,8 @@ import { useLiveAsk } from "./live";
 import { StarRating } from "./card/Stars";
 import { Why } from "./card/Why";
 
-export function BetCard({ r }: { r: ApiRow; pro?: boolean }) {
+// T-hon1: nonPick (Closest games): a bet that did not pass our checks shows no value stars, whatever its estimate
+export function BetCard({ r, nonPick }: { r: ApiRow; pro?: boolean; nonPick?: boolean }) {
   const { open } = useOpenDrawer();
   const { market: m, side: s } = r;
   const when = useWhen(m.closes_at);
@@ -40,7 +41,7 @@ export function BetCard({ r }: { r: ApiRow; pro?: boolean }) {
   const q = betQuote(m, s);
   const money10 = q.paysText && `Pays ${q.paysText}`;
   const noUsPrice = v.kind === "us" && v.ask == null;
-  const st = noUsPrice ? undefined : quoteStars(q, s.model_neff);
+  const st = noUsPrice || nonPick ? undefined : quoteStars(q, s.model_neff);
   const nowPays = live && betQuote(null, s, { ask: live.ask }).paysText;
   return (
     <article ref={ref} data-testid="bet-card" data-row data-market-id={m.id} data-tier={m.tier ?? undefined} data-venue={v.kind}
@@ -88,7 +89,7 @@ export function BetCard({ r }: { r: ApiRow; pro?: boolean }) {
           className="relative z-10 mt-1 flex min-h-11 items-center justify-center rounded-xl text-sm font-semibold text-accent-hover hover:text-accent-soft">Check</Link>
         <div className="relative z-10 mt-1"><HowToBet links={venueLinks(m)} /></div>
       </div>
-      <Why r={r} livePrice={live && (
+      <Why r={r} nonPick={nonPick} livePrice={live && (
         <span data-testid="live-price" className="block text-xs text-muted">
           Now pays {nowPays ?? "—"} after the fee
           {dir && <span aria-label={`price ${dir} since ${r.price_at ? "this page loaded" : "the last update"}`} className={dir === "up" ? "text-warning" : "text-accent"}> {dir === "up" ? "▲" : "▼"}</span>}

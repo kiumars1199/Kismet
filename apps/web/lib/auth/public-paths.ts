@@ -9,6 +9,7 @@ export const PUBLIC_PAGES: readonly string[] = [
   "/login", "/signup", "/reset-password", "/auth", "/maintenance",
   "/m", "/event",
   "/invite",   // F13: /invite/<code> remembers the code and goes to /signup
+  "/j",        // T-adm1: /j/<slug> campaign link: counts the scan, remembers the link, goes to /signup
   "/check",                   // F1 bet checker: signed out gets the same 1 check a day as Free (counted per device)
   "/state",                   // F9: pick your state (cookie) without an account
 ];

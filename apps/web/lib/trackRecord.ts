@@ -120,9 +120,10 @@ export function paysRows(r: { by_pays?: BacktestFile["results"][string]["by_pays
   });
 }
 
-/** One line for the Pays filter: each 2x+ band's tested return, neighbours with the same read grouped. */
+/** One line for the Pays filter: the 2x+ bands that lost money in the backtest, neighbours with the same read grouped.
+ *  T-hon1: a band's test gain is not quoted (the backtest bought at mids nobody could get); a test loss still warns. */
 export function paysFilterNote(r: Parameters<typeof paysRows>[0]): string | null {
-  const rows = paysRows(r).filter((x) => ["2-3x", "3-5x", "5-10x", "10x+"].includes(x.key) && x.read !== "untested");
+  const rows = paysRows(r).filter((x) => ["2-3x", "3-5x", "5-10x", "10x+"].includes(x.key) && (x.read === "lost" || x.read === "lost?"));
   if (!rows.length) return null;
   const groups: { read: PaysRead; parts: string[] }[] = [];
   for (const x of rows) {
@@ -131,5 +132,5 @@ export function paysFilterNote(r: Parameters<typeof paysRows>[0]): string | null
     if (last?.read === x.read) last.parts.push(part);
     else groups.push({ read: x.read, parts: [part] });
   }
-  return `In testing: ${groups.map((g) => `${g.parts.join(", ")}: ${SHORT[g.read]}.`).join(" ")}`;
+  return `Even in our backtest: ${groups.map((g) => `${g.parts.join(", ")}: ${SHORT[g.read]}.`).join(" ")}`;
 }
