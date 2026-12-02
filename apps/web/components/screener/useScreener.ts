@@ -16,11 +16,11 @@ import { BEST_BETS_VERDICTS } from "@/lib/filters/state";
 import { leaveSavedTopics } from "@/lib/filters/default-topics";
 export { BEST_BETS_VERDICTS };
 
-/** `defaults` (the Ice home's first range): applied only when the URL names none of `keys` (a URL that names any is the user's own). */
-export type Defaults = { patch: Partial<FilterState>; keys: readonly string[]; always?: Partial<FilterState> };
+/** `defaults` (the Ice home's first range): applied only when `owns` says the URL doesn't choose the view itself (lib/ice-home ownsHome). */
+export type Defaults = { patch: Partial<FilterState>; owns: (params: URLSearchParams) => boolean; always?: Partial<FilterState> };
 function stateFrom(params: URLSearchParams, mode: Mode, defaults?: Defaults): FilterState {
   const base = { ...parse(params), ...(defaults?.always ?? {}) };   // `always`: applied whatever the URL says (the Ice home's strict tier)
-  const s = defaults && !defaults.keys.some((k) => params.has(k)) ? { ...base, ...defaults.patch } : base;
+  const s = defaults && !defaults.owns(params) ? { ...base, ...defaults.patch } : base;
   if (mode === "markets") return s;
   return {
     ...s,

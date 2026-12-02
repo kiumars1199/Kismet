@@ -37,7 +37,9 @@ for (const [w, h] of [[390, 844], [820, 1180], [1440, 900]] as const) {
 test("a search with no best bet: says so, with Alert me and Check a bet", async ({ page }) => {
   await page.goto("/?q=zzqx-no-such-team");
   const box = page.getByTestId("search-no-best");
-  await expect(box).toContainText("No best bet matches");
+  await expect(box).toContainText("Nothing matches “zzqx-no-such-team” right now: no best bet and no open market.");
+  await expect(box).not.toContainText("below");   // nothing is listed below, so the copy doesn't point there
+  await expect(page.getByTestId("other-market")).toHaveCount(0);
   await expect(box.getByRole("link", { name: "Alert me" })).toHaveAttribute("href", "/alerts");
   await expect(box.getByRole("link", { name: "Check a bet" })).toHaveAttribute("href", /^\/check/);
   await expect(page.getByTestId("search-best-h")).toHaveText("Best bets · 0");

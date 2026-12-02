@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MarketResponse, MarketsResponse } from "@/lib/api";
 import type { Tier } from "@/lib/entitlements";
+import { readsAbovePrice } from "@/lib/data/gate";
 
 const h = vi.hoisted(() => ({ tier: "free" as Tier, jar: new Map<string, string>() }));
 vi.mock("@/lib/auth/server", () => ({
@@ -43,7 +44,9 @@ describe("Free tier", () => {
       const [lo, hi] = side.ranges!.roi_pct;
       expect(side.roi_pct === lo || (lo === null && side.roi_pct < 0)).toBe(true);   // band low end, not the exact value
       if (hi !== null) expect(hi).toBeGreaterThan(lo ?? -Infinity);
-      expect((side.win_prob * 20) % 1).toBeCloseTo(0);                                // floored to 5%
+      // floored to 5%; a Best bet whose 5-point floor would read at or below its price is floored to the whole percent instead (Gate 2)
+      const r = (side.win_prob * 20) % 1;
+      if (Math.min(r, 1 - r) > 1e-6) { expect(m.tier ?? "best").toBe("best"); expect(readsAbovePrice(m, side)).toBe(true); }
     }
     expect(b.groups!.reduce((n, g) => n + g.count, 0)).toBe(b.rows.length);
   });

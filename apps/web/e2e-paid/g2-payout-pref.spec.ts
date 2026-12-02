@@ -46,3 +46,48 @@ test("payout preference ~2x: Best bets opens on 1.5–3x, in the first HTML", as
   await page.waitForTimeout(1_500);
   await expect(page.getByTestId("range-mid")).toHaveAttribute("aria-selected", "true");   // the client keeps the same range (no refetch to another tab)
 });
+
+// Gate 2 re-run: onboarding with a sport picked AND "~2x" lands on /?view=flags&fav=1&t=… (the saved topics only). Those params are not the
+// user's own range, so the payout preference still applies: the 1.5–3x tab, and no 1.1x rows.
+test("onboarding with a sport and ~2x lands on the saved topics inside 1.5–3x", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.goto("/login");
+  await expect(async () => {
+    await page.getByRole("tab", { name: "Email link" }).click();
+    await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
+  const email = `g2-pref-topics-${Date.now()}@example.com`;
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  for (const box of await page.getByRole("checkbox").all()) if (!(await box.isChecked())) await box.check();
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible({ timeout: 30_000 });
+  const { url } = await (await page.request.get(`/e2e-mock/supabase/_inbox?email=${encodeURIComponent(email)}`)).json();
+  await page.goto(url);
+  await page.waitForURL(/\/onboarding/, { timeout: 60_000 });
+  await page.waitForLoadState("networkidle");
+  const nfl = page.getByRole("button", { name: /^NFL/ });
+  await expect(nfl).toContainText("open", { timeout: 60_000 });
+  await nfl.click();
+  await expect(nfl).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
+  const two = page.getByTestId("payout-pref").getByRole("button", { name: "~2x" });
+  await expect(async () => {
+    if (!(await two.isVisible())) await page.getByRole("button", { name: "Next" }).click({ timeout: 3_000 });
+    await expect(two).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 60_000 });
+  await two.click();
+  await expect(two).toHaveAttribute("aria-pressed", "true", { timeout: 15_000 });
+  await expect.poll(async () => (await (await page.request.get("/api/data")).json()).profile?.payout_pref, { timeout: 30_000 }).toBe("mid");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Show my best bets" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/onboarding"), { timeout: 60_000 });
+  expect(page.url()).toMatch(/fav=1/);
+  expect(page.url()).not.toMatch(/[?&]x0=/);   // the landing URL names no range: the preference supplies it
+  await expect(page.getByTestId("range-mid")).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
+  const html = await (await page.request.get(new URL(page.url()).pathname + new URL(page.url()).search)).text();
+  expect(html).toMatch(/data-testid="range-mid"[^>]*aria-selected="true"|aria-selected="true"[^>]*data-testid="range-mid"/);   // in the first HTML
+  for (const t of await page.locator("article[data-row] [data-slot=pays]").allInnerTexts()) {
+    const x = parseFloat(t);
+    expect(x, t).toBeGreaterThanOrEqual(1.5);
+    expect(x, t).toBeLessThan(3);
+  }
+});

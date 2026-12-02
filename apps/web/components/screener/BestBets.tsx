@@ -37,7 +37,7 @@ import { OtherMarkets, SearchBestCaption, SearchHead, SearchNoBest } from "./Ice
 import { SearchChips } from "@/components/search/SearchChips";
 import { NO_PICKS_LINE, NO_PICKS_TITLE, noPicks } from "@/lib/zeroPicks";
 import { IceEmpty, IceRow, PayoutTabs, SortSelect, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
-import { HOME_DEFAULT_KEYS, RANGES, byPayout, homeDefaults, rangeOf } from "@/lib/ice-home";
+import { ownsHome, RANGES, byPayout, homeDefaults, rangeOf } from "@/lib/ice-home";
 
 const H = 3_600_000;
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -71,7 +71,7 @@ function windowFor(kind: "today" | "week", scannedAt: number | undefined) {
  *  paint (no client fetch, no LCP change). */
 export function BestBets({ initial, homeRange = RANGES[0] }: { initial?: { main: MarketsResponse; soon?: MarketsResponse; scanned_at?: number }; homeRange?: { min: number; max?: number } }) {
   // the opening range: the user's payout preference, decided on the server (app/signed-in/best/page.tsx); a stable reference per range
-  const homeArg = useMemo(() => ({ patch: homeDefaults(homeRange), keys: HOME_DEFAULT_KEYS, always: { strict_tier: true } }), [homeRange.min, homeRange.max]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const homeArg = useMemo(() => ({ patch: homeDefaults(homeRange), owns: ownsHome, always: { strict_tier: true } }), [homeRange.min, homeRange.max]);   // eslint-disable-line react-hooks/exhaustive-deps
   const sc = useScreener("flags", initial?.main, homeArg);
   const { state, set, reset, error } = sc;
   const meta = useMeta();
@@ -113,7 +113,7 @@ export function BestBets({ initial, homeRange = RANGES[0] }: { initial?: { main:
   // (See all best bets, Choose more topics) sits right under it. With no topic in play the Ice empty state (Alert me, next range, Check a bet) shows.
   const zeroNow = !!data && !error && data.total === 0 && !busy;
   const q = state.q?.trim() || "";   // UI v2 Search: best bets that match first, then the other markets with no edge
-  const [firstOther, setFirstOther] = useState<ApiRow | undefined>();
+  const [firstOther, setFirstOther] = useState<ApiRow | null | undefined>();
   const counts = useRangeCounts(state, scanned);
   // the topic has no best bet in ANY range: a range tab picked over a sport with bets elsewhere is the Ice empty state instead (next range)
   const noneToday = noPicks(meta?.meta);   // T-hon1: the scan flagged no Best bet at all, whatever the filters

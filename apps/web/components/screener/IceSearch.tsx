@@ -41,14 +41,17 @@ export function SearchBestCaption({ total }: { total: number | undefined }) {
 }
 
 /** No best bet matches the search: say so, with the two ways forward. */
-export function SearchNoBest({ q, firstOther, none = false }: { q: string; firstOther?: ApiRow; none?: boolean }) {
+/** `firstOther`: the first open market listed below (undefined while that list loads, null when nothing matches at all). */
+export function SearchNoBest({ q, firstOther, none = false }: { q: string; firstOther?: ApiRow | null; none?: boolean }) {
   const btn = "inline-flex min-h-12 flex-1 items-center justify-center rounded-[14px] px-4 text-[15px] font-bold";
   return (
     <section data-testid="search-no-best" className="flex flex-col gap-3 rounded-[18px] border border-border bg-surface p-4">
       <p className="text-[15px] text-text">
-        {none
-          ? <>No bet passes our checks today, so nothing for “{q}” is a best bet. The markets below are open; none of them is a pick.</>
-          : <>No best bet matches “{q}” right now. The markets below are open, but their price shows no edge.</>}
+        {firstOther === null
+          ? (none ? <>No bet passes our checks today, and no open market matches “{q}”.</> : <>Nothing matches “{q}” right now: no best bet and no open market.</>)
+          : none
+            ? <>No bet passes our checks today, so nothing for “{q}” is a best bet. The markets below are open; none of them is a pick.</>
+            : <>No best bet matches “{q}” right now. The markets below are open, but their price shows no edge.</>}
       </p>
       <div className="flex gap-2">
         <Link href="/alerts" className={`${btn} bg-accent text-on-accent hover:bg-accent-hover`}>Alert me</Link>
@@ -78,7 +81,7 @@ function OtherRow({ r }: { r: ApiRow }) {
 }
 
 /** The other open markets that match `q`, minus the best bets already shown (`exclude`). */
-export function OtherMarkets({ q, exclude, onFirst }: { q: string; exclude: Set<string>; onFirst?: (r: ApiRow | undefined) => void }) {
+export function OtherMarkets({ q, exclude, onFirst }: { q: string; exclude: Set<string>; onFirst?: (r: ApiRow | null | undefined) => void }) {
   const [rows, setRows] = useState<ApiRow[] | null>(null);
   useEffect(() => {
     const ac = new AbortController();
@@ -90,7 +93,8 @@ export function OtherMarkets({ q, exclude, onFirst }: { q: string; exclude: Set<
   }, [q]);
   // never a best bet here: not the rows shown above, and not one hidden under "+N more", locked on Free or on a later page (review #193)
   const list = (rows ?? []).filter((r) => !exclude.has(r.market.id) && !sideHasEdge(r.market, r.side)).slice(0, 10);
-  useEffect(() => { onFirst?.(list[0]); }, [list[0]?.market.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // undefined while loading, null once loaded with nothing (so the copy above never points at an empty list)
+  useEffect(() => { onFirst?.(rows === null ? undefined : (list[0] ?? null)); }, [rows === null, list[0]?.market.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (rows !== null && !list.length) return null;
   return (
     <section aria-labelledby="other-h" data-testid="other-markets" className="mt-2 flex flex-col gap-1">
