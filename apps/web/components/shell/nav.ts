@@ -6,23 +6,23 @@ export type TabIcon = "star" | "combo" | "check" | "ticket";
 /** The 4 tabs. Best bets is still /bets (signed-in `/` serves the same page) and My bets is still /journal,
  *  until T-ui6 moves My bets to /bets (deep links, emails, push and the T-wt3l skeleton all use /bets today). */
 export const TABS: readonly { href: string; label: string; icon: TabIcon }[] = [
-  { href: "/bets", label: "Best bets", icon: "star" },
+  { href: "/", label: "Best bets", icon: "star" },
   { href: "/combos", label: "Combos", icon: "combo" },
   { href: "/check", label: "Check", icon: "check" },
-  { href: "/journal", label: "My bets", icon: "ticket" },
+  { href: "/bets", label: "My bets", icon: "ticket" },
 ];
 
 /** Signed out (T-276): the app needs an account, so the tab bar shows the sales pages and sign-up instead. */
 export const SALES_TABS = [
   { href: "/about", label: "How it works" },
   { href: "/check", label: "Check" },   // public: a signed-out visitor can check a bet or a combo (T-wt3)
-  { href: "/track-record", label: "Results" },
+  { href: "/results", label: "Results" },
   { href: "/pricing", label: "Pricing" },
 ] as const;
 
 /** Pages that lost their nav entry in v2 but still exist: the footer lists them, so none is orphaned. */
 export const MORE_LINKS = [
-  { href: "/track-record", label: "Results" },
+  { href: "/results", label: "Results" },
   { href: "/markets", label: "All markets" },
   { href: "/watchlist", label: "My list" },
   { href: "/check/combo", label: "Check a combo" },
@@ -36,5 +36,5 @@ export const MORE_LINKS = [
 /** The current page's item: an exact match, or a sub-page of it. /check is exact only (/check/combo is its own page).
  *  Best bets (/bets) is also current on `/`, which serves the same page signed in. */
 export const isActive = (pathname: string, href: string) => {
-  return pathname === href || (href !== "/check" && pathname.startsWith(href + "/")) || (href === "/bets" && pathname === "/");
+  return pathname === href || (href !== "/check" && href !== "/" && pathname.startsWith(href + "/"));
 };

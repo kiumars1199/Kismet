@@ -93,7 +93,7 @@ describe("pages built from top.json see what the full store gives them", () => {
     const r = await getResults();
     expect(r.backtest).toEqual(full.backtest);
     expect(r.model).toEqual(full.model);
-    expect(r.meta.rule).toEqual(full.meta.rule);   // /track-record's "How it works" line
+    expect(r.meta.rule).toEqual(full.meta.rule);   // /results's "How it works" line
   });
 });
 

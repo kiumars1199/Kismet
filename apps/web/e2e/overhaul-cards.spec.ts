@@ -84,11 +84,11 @@ test("venue: a US quote gets 'Bet on Polymarket US' to its US link; us null gets
 });
 
 test("/bets reads plainly: no banned words, Today's top 5 then More bets", async ({ page, request }) => {
-  for (const path of ["/bets", "/"]) {
+  for (const path of ["/"]) {
     const html = await (await request.get(path)).text();
     expect(bannedHits(readableText(html)), path).toEqual([]);
   }
-  await page.goto("/bets");
+  await page.goto("/");
   const h2 = page.locator("main h2");
   await expect(h2.filter({ hasText: /^Today's top (\d|bet)$/ })).toHaveCount(1);
   await expect(h2.filter({ hasText: /^More bets$/ })).toHaveCount(1);

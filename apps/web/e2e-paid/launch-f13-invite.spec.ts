@@ -60,7 +60,7 @@ test("invite link, QR, live 0..5 counter, reward; share sheet in the drawer", as
   // share sheet from the drawer: image is 1200x630, counter reads 3 of 5
   const flags = await (await page.request.get("/api/flags")).json();
   const id = flags.rows[0].market.id as string;
-  await page.goto(`/bets?m=${id}&side=0`);
+  await page.goto(`/?m=${id}&side=0`);
   await page.waitForLoadState("networkidle");
   const skipTour = page.getByRole("button", { name: "Skip tour" });
   if (await skipTour.isVisible().catch(() => false)) await skipTour.click();
@@ -145,7 +145,7 @@ test("at 390 px: /account invite panel and the share sheet fit, no horizontal sc
   await page.screenshot({ path: `${SHOTS}/account-390.png` });
 
   const flags = await (await page.request.get("/api/flags")).json();
-  await page.goto(`/bets?m=${flags.rows[0].market.id}&side=0`);
+  await page.goto(`/?m=${flags.rows[0].market.id}&side=0`);
   await page.waitForLoadState("networkidle");
   const skipTour = page.getByRole("button", { name: "Skip tour" });
   if (await skipTour.isVisible().catch(() => false)) await skipTour.click();

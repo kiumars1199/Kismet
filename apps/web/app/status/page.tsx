@@ -42,7 +42,7 @@ export default async function Page() {
   // check, at the default chance floor. Its price-check sections below add up to it. (meta.flags counted both tiers.)
   // QA-A #26/#57: counted the way this tier's Best bets list counts (Free widens past US when it holds under 10).
   const best = bestBetsCount(s, { free: !can(tier, "live_data") });
-  // QA-A #49/#63: each bet once, the same base as /track-record (was every logged row: "1.9K settled" vs "1,155")
+  // QA-A #49/#63: each bet once, the same base as /results (was every logged row: "1.9K settled" vs "1,155")
   const rec = settledCount(l);
   const times: [string, unknown, string][] = [
     ["Last market scan", meta.scanned_at, "Prices, win chances and best bets"],

@@ -41,7 +41,7 @@ export function TodayCard() {
         <span className="text-muted">Alerts fired</span>
         <span className="text-text">{fired.length || "none"}</span>
       </Link>
-      <Link href="/journal" className={stat}>
+      <Link href="/bets" className={stat}>
         <span className="flex-none text-muted">My bets P&amp;L</span>
         <span className={`truncate ${s.settled ? (s.pnl >= 0 ? "text-accent-softer" : "text-negative") : "text-text"}`}>
           {s.bets ? `${s.settled ? money(s.pnl, true) : "no results yet"} · ${formatCount(s.open)} open` : "no bets logged"}

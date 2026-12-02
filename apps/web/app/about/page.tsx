@@ -40,7 +40,7 @@ const FAQ: { q: string; a: React.ReactNode; id?: string; open?: boolean }[] = [
     {" "}The estimate and the live record answer different questions, so they can differ, and so far the live record has come in below the estimates. Both are past results, not a promise. </> },
   { q: "Do best bets usually win?", a: HIT_RATE_VS_PROFIT },
   { q: "Is this betting advice?", a: `No. It's market analytics, based on how past markets settled. ${SAME_FOR_EVERYONE} Any single bet can lose.` },
-  { q: "How do you track results?", a: <>Every best bet is logged the moment we show it and graded when its market settles, at the asking price plus the fee. That live record, split by how highly we rated each bet, is on <Link href="/track-record" className="text-accent-hover underline-offset-4 hover:underline">Results</Link>. Our earlier backtest used prices you couldn&apos;t actually get, so we don&apos;t quote it as a result.</> },
+  { q: "How do you track results?", a: <>Every best bet is logged the moment we show it and graded when its market settles, at the asking price plus the fee. That live record, split by how highly we rated each bet, is on <Link href="/results" className="text-accent-hover underline-offset-4 hover:underline">Results</Link>. Our earlier backtest used prices you couldn&apos;t actually get, so we don&apos;t quote it as a result.</> },
   { q: "Which markets do you cover?", a: "Polymarket today. Kalshi later, once we have their permission to use the data." },
 ];
 
@@ -117,7 +117,7 @@ export default async function Page() {
             <h2 id="results-h" className="text-[28px] font-semibold tracking-[-0.01em]">How they&apos;ve done live</h2>
             <p className="mt-1 max-w-2xl text-sm text-muted">Every best bet we&apos;ve shown, graded at the price you&apos;d really pay plus the fee. Past results, not a promise.</p>
           </div>
-          <Link href="/track-record" className="flex min-h-11 items-center text-accent-hover hover:underline">Full results and limits</Link>
+          <Link href="/results" className="flex min-h-11 items-center text-accent-hover hover:underline">Full results and limits</Link>
         </div>
         <ProofLine p={siteProof({ backtest: store.backtest, ledger: store.ledgerSummary, since: store.ledgerSince })} className="text-[15px] leading-relaxed text-soft" />
       </section>

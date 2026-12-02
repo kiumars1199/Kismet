@@ -8,13 +8,15 @@
 
 /** Every page that must be prerendered. scripts/perf/static-routes.test checks this against prerender-manifest.json. */
 export const STATIC_PAGES: readonly string[] = [
-  "/", "/pricing", "/about", "/track-record",
+  "/", "/pricing", "/about", "/results",
   "/terms", "/privacy", "/refunds", "/disclaimer", "/contact",
 ];
 
 /** Static pages with per-user content: signed-in requests go to `${SIGNED_IN_PREFIX}${path}` (app/signed-in/*). */
-export const TWINNED: readonly string[] = ["/pricing", "/about", "/track-record"];
+export const TWINNED: readonly string[] = ["/pricing", "/about", "/results"];
 export const SIGNED_IN_PREFIX = "/signed-in";
+/** UI v2 routes (docs/design/ui-v2/README.md): Best bets is `/` (this internal page, served by the rewrite below); /bets is My bets. */
+export const BEST_BETS_PATH = `${SIGNED_IN_PREFIX}/best`;
 
 /** Seconds a static page may be served before a background regeneration; ops/upload.py also revalidates on each scan. */
 export const STATIC_REVALIDATE_S = 300;
@@ -42,7 +44,7 @@ export function routeFor({ path, search, demo, auth, signedIn }: RouteCtx): Rout
   if (path === "/") {
     // Signed in, or demo: Best bets. Accounts off (no wall): a product query (?t=…) is the Free Best bets, as before.
     const product = [...search.keys()].some((k) => !TRACKING.test(k));
-    if (demo || signedIn || (!auth && product)) return { rewrite: "/bets", prerendered: false };
+    if (demo || signedIn || (!auth && product)) return { rewrite: BEST_BETS_PATH, prerendered: false };
     return { rewrite: null, prerendered: true };
   }
   if (!STATIC_PAGES.includes(path)) return { rewrite: null, prerendered: false };

@@ -55,6 +55,13 @@ export async function middleware(req: NextRequest) {
   if (!agentAllowed(req.headers.get("user-agent"), req.nextUrl.pathname)) return new NextResponse("Automated access is not allowed.", { status: 403 });
   const path = req.nextUrl.pathname;
   if (isTwinPath(path)) return new NextResponse("Not found", { status: 404 });   // reached only through a rewrite (T-295)
+  // UI v2: /bets is My bets. An old Best bets link (/bets?m=…, /bets?t=…, emails, push, bookmarks) carries its query: it goes to
+  // Best bets at / with the same query. A bare /bets stays here (My bets).
+  if (path === "/bets" && req.nextUrl.search) {
+    const to = req.nextUrl.clone();
+    to.pathname = "/";
+    return NextResponse.redirect(to, 308);
+  }
   const policy = csp(btoa(crypto.randomUUID()));
   // Next reads the nonce from the request's CSP header; the browser enforces the response's.
   const next = () => {
@@ -138,12 +145,12 @@ export async function middleware(req: NextRequest) {
   }
   // F5: a bare Best bets (or signed-in Home) opens on the user's topics: a real 307, decided from the me_topics cookie
   // (no database call here). The page then renders the filtered cards and the "Your topics" pill in its first HTML.
-  if (data.user && req.method === "GET" && (path === "/bets" || path === "/")) {
+  if (data.user && req.method === "GET" && path === "/") {
     const { favorites, dismissed } = parseTopicsCookie(req.cookies.get(TOPICS_COOKIE)?.value, data.user.id);
     const q = defaultTopicsHref(req.nextUrl.search, favorites, dismissed);
     if (q) {
       const to = req.nextUrl.clone();
-      to.pathname = "/bets";
+      to.pathname = "/";
       to.search = q;
       const r = NextResponse.redirect(to, 307);
       for (const c of res.cookies.getAll()) r.cookies.set(c);

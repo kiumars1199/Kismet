@@ -6,7 +6,7 @@
 //   landing_view     signed out, on `/` (instrumentation-client.ts → watchFunnelPaths), once per visit
 //   signup_start     signed out, on `/signup`, once per visit
 //   signup_done      server, the first sign-in of a new account (lib/auth/finish.ts → onFirstSignIn)
-//   first_bets_view  signed in, on `/bets`, once per user
+//   first_bets_view  signed in, on `/` (Best bets since UI v2; /bets is My bets), once per user
 //   first_bet_click  signed in, the "Bet on …" card button (components/trade/VenueButton.tsx), once per user
 //   upgrade_view     on `/pricing`; once per user signed in, once per visit signed out
 //   checkout_start   signed in, the plan button that starts Stripe Checkout (Plans.tsx track("checkout_started")), once per user
@@ -38,10 +38,10 @@ export function allowed(step: FunnelStep, signedIn: boolean): boolean {
   return who === "both" || (who === "anon" && !signedIn) || (who === "user" && signedIn);
 }
 
-/** The page-view step for a committed URL path, if any. */
-export function stepForPath(path: string): FunnelStep | null {
+/** The page-view step for a committed URL path, if any. `/` is the landing signed out and Best bets signed in (UI v2). */
+export function stepForPath(path: string, signedIn = false): FunnelStep | null {
   const p = path.replace(/[?#].*$/, "").replace(/\/+$/, "") || "/";
-  return p === "/" ? "landing_view" : p === "/signup" ? "signup_start" : p === "/bets" ? "first_bets_view" : p === "/pricing" ? "upgrade_view" : null;
+  return p === "/" ? (signedIn ? "first_bets_view" : "landing_view") : p === "/signup" ? "signup_start" : p === "/pricing" ? "upgrade_view" : null;
 }
 
 export interface FunnelRow { day: string; event: string; n: number }

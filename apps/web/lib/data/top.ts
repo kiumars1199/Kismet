@@ -61,7 +61,7 @@ export interface Results {
   meta: Partial<ScanMeta>;
 }
 
-/** model.json, backtest.json, ledger_summary.json, the live record's start and the scan meta: what /track-record,
+/** model.json, backtest.json, ledger_summary.json, the live record's start and the scan meta: what /results,
  *  /pricing and the landing tiles read. ~0.7 MB instead of the full store. Throws when model or backtest is missing. */
 export async function getResults(): Promise<Results> {
   const [model, backtest, ledgerSummary, counts] = await Promise.all([
@@ -69,7 +69,7 @@ export async function getResults(): Promise<Results> {
   ]);
   const meta = counts?.meta ?? {};
   if (!model || !backtest) {
-    // `next build` prerenders /pricing and /track-record: with no engine output reachable there, build them empty
+    // `next build` prerenders /pricing and /results: with no engine output reachable there, build them empty
     // (the pages show no figures) rather than fail the deploy; the first revalidation fills them. At run time throw,
     // so a regeneration that cannot read the data keeps the last good page (ISR).
     if (process.env.NEXT_PHASE === "phase-production-build") {

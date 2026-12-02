@@ -63,7 +63,7 @@ for (const { w, h } of SIZES) {
     await signUp(page, `wt3l-${w}-${Date.now()}@example.com`);
     await comp(page, "premium");
     await installCls(page);
-    await page.goto("/bets", { waitUntil: "load" });
+    await page.goto("/", { waitUntil: "load" });
     await firstCard(page);
     await skipTour(page);
     await page.waitForTimeout(2_500);
@@ -179,7 +179,7 @@ for (const { w, h } of SIZES) {
     await signUp(page, `wt3l-push-${w}-${Date.now()}@example.com`);
     await comp(page, "premium");
     await installCls(page);
-    await page.goto("/bets", { waitUntil: "load" });
+    await page.goto("/", { waitUntil: "load" });
     await firstCard(page);
     await skipTour(page);
     await page.waitForTimeout(1_500);
@@ -208,12 +208,12 @@ test("opening /bets again (same address, same history entry) starts at the top, 
   await page.setViewportSize({ width: 390, height: 844 });
   await signUp(page, `wt3l-again-${Date.now()}@example.com`);
   await comp(page, "premium");
-  await page.goto("/bets", { waitUntil: "load" });
+  await page.goto("/", { waitUntil: "load" });
   await firstCard(page);
   await skipTour(page);
   await page.evaluate(() => window.scrollTo(0, 2_000));
   await page.waitForTimeout(500);
-  await page.goto("/bets", { waitUntil: "load" });
+  await page.goto("/", { waitUntil: "load" });
   await firstCard(page);
   await page.waitForTimeout(1_500);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);

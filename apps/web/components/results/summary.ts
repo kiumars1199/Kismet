@@ -1,4 +1,4 @@
-// T-296: /track-record in plain words (docs/OVERHAUL.md §E, §G3). One headline per section, every figure read from
+// T-296: /results in plain words (docs/OVERHAUL.md §E, §G3). One headline per section, every figure read from
 // backtest.json or ledger_summary.json, never typed in. Pure, so the page and the unit tests share it.
 // Findings behind the wording: docs/research/live-vs-backtest.md.
 import { exactCount, formatCount, pct, ret } from "@/lib/format";

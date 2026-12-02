@@ -28,7 +28,7 @@ export async function GET() {
       counts: { markets: store.markets.length, flags: store.flags.length, events: store.byEvent.size, polymarket: store.markets.length + (pmIx ? countUnpriced(pmIx, store.byId) : 0), polymarket_priced: store.markets.length, kalshi },
       facets: { ...store.facets, topics },
       delay_min: delayMin(tier),
-      // QA-A #49/#63: each bet once (lib/data/counts.ts settledCount), the same base as /status and /track-record
+      // QA-A #49/#63: each bet once (lib/data/counts.ts settledCount), the same base as /status and /results
       results: resultsOf(store.ledgerSummary),
     };
     return Response.json(body);

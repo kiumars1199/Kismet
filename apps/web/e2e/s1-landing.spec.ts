@@ -30,9 +30,11 @@ test("UI v2: /kalshi is gone, a permanent redirect to Best bets", async ({ page 
   await expect(page).toHaveURL(/\/$/);
 });
 
-// docs/19 P1: demo mode has no signed-out state, so / stays Best bets (above); /bets (the landing CTA) is the same page.
-test("S1 /bets is Best bets too", async ({ page }) => {
-  await page.goto("/bets");
+// docs/19 P1: demo mode has no signed-out state, so / stays Best bets (above). UI v2: /bets is My bets, and an old Best bets
+// link with a query (/bets?t=…) lands on Best bets at / with the same query.
+test("S1 an old /bets?… Best bets link opens Best bets at /", async ({ page }) => {
+  await page.goto("/bets?t=weather");
+  await expect(page).toHaveURL(/\/\?t=weather$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("where the odds lean your way");
   await expect(page.locator("[data-row]").first()).toBeVisible();
 });

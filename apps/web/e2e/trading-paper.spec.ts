@@ -174,7 +174,7 @@ test("trading-paper: connect key, resting order, cancel, marketable order, fill 
 
   // 5. The fill is in My bets with its entry numbers.
   await status.getByRole("link", { name: "My bets" }).click();
-  await expect(page).toHaveURL(/\/journal/);
+  await expect(page).toHaveURL(/\/bets$/);
   await expect(ticket).toBeHidden();
   await expect(page.getByText(question).first()).toBeVisible();
   await snap(page, "journal");

@@ -1,5 +1,5 @@
 // T-hon1: while nothing validates (a backtest without `tradable.of`, the old rule) no backtest return shows anywhere:
-// not on /track-record (week, category, timing tables, the By payout headline), not in the MCP track_record tool, and
+// not on /results (week, category, timing tables, the By payout headline), not in the MCP track_record tool, and
 // not on a "closest" (nonPick) card.
 import type { ReactElement } from "react";
 import { createElement } from "react";
@@ -35,7 +35,7 @@ vi.mock("@/lib/data/top", async (orig) => {
   };
 });
 
-const { default: Page } = await import("@/app/track-record/page");
+const { default: Page } = await import("@/app/results/page");
 const { BetCard } = await import("@/components/market/BetCard");
 const { getStore } = await import("@/lib/data/store");
 const { trackRecord } = await import("@/lib/mcp/server");
@@ -45,7 +45,7 @@ const { edge, formatCount, ret } = await import("@/lib/format");
 
 const html = async () => renderToStaticMarkup((await Page()) as ReactElement);
 
-describe("/track-record under the old-rule backtest", () => {
+describe("/results under the old-rule backtest", () => {
   it("hides the week, category and timing tables and the By payout headline", async () => {
     bt.newRule = false;
     const out = await html();

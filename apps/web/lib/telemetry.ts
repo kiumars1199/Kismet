@@ -165,7 +165,7 @@ export function funnel(step: FunnelStep) {
 }
 
 let watching = false;
-/** Page-view steps (/, /signup, /bets, /pricing) on the URL the app actually committed: the first load, then every
+/** Page-view steps (/, /signup, /pricing) on the URL the app actually committed: the first load, then every
  *  client navigation (history push/replace, back/forward). A link that redirects counts where it lands. */
 export function watchFunnelPaths() {
   if (typeof window === "undefined" || watching) return;
@@ -175,8 +175,12 @@ export function watchFunnelPaths() {
     const path = window.location.pathname;
     if (path === last) return;
     last = path;
-    const step = stepForPath(path);
-    if (step) funnel(step);
+    // `/` is the landing or Best bets depending on the session, which this module doesn't know: send the step for each; the API
+    // records only the one allowed for the caller (lib/funnel.ts allowed: landing_view anon, first_bets_view signed in).
+    for (const signedIn of [false, true]) {
+      const step = stepForPath(path, signedIn);
+      if (step) funnel(step);
+    }
   };
   for (const k of ["pushState", "replaceState"] as const) {
     const orig = window.history[k];

@@ -137,7 +137,7 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
 
 test("Check on a card at /bets, 390px, lands on that bet's result with the card's numbers", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/bets");
+  await page.goto("/");
   const card = page.locator("article[data-row]").first();
   await expect(card).toBeVisible();
   const chance = (await card.getByTestId("card-chance").innerText()).match(/^(Under 1%|Over 99%|\d+%)/)![0];
@@ -150,7 +150,7 @@ test("Check on a card at /bets, 390px, lands on that bet's result with the card'
 });
 
 test("every card on /, /bets and /markets has a Check link to /check?m=…&side=…", async ({ page }) => {
-  for (const path of ["/", "/bets", "/markets"]) {
+  for (const path of ["/", "/markets"]) {
     await page.goto(path);
     await expect(page.locator("[data-row]").first()).toBeVisible();
     const rows = await page.locator("[data-row]").count();

@@ -137,7 +137,7 @@ function LogBet({ market, side }: { market: Market; side: 0 | 1 }) {
       </div>
       {saved ? (
         <p className="text-sm text-soft" role="status">
-          Logged {money(stake)} on {s.outcome} at {price(p)}. <Link href="/journal" className="text-accent-hover hover:underline">See My bets</Link>{" "}
+          Logged {money(stake)} on {s.outcome} at {price(p)}. <Link href="/bets" className="text-accent-hover hover:underline">See My bets</Link>{" "}
           <button type="button" className="text-muted underline-offset-2 hover:text-text hover:underline" onClick={() => setSaved(false)}>Log another</button>
         </p>
       ) : (

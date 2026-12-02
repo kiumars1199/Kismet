@@ -22,7 +22,7 @@ import type { BacktestRecord, LedgerSummary } from "@/lib/types";
 import type { CalibrationSet } from "./Charts";
 import { CalibrationChart, EdgeChart, FoldCharts } from "./LazyCharts";
 
-export const metadata = { title: "Results", description: "How Kismet best bets have done: the live record of every bet we showed, graded at the price you'd really pay, by how highly we rated it.", alternates: { canonical: "/track-record" } };
+export const metadata = { title: "Results", description: "How Kismet best bets have done: the live record of every bet we showed, graded at the price you'd really pay, by how highly we rated it.", alternates: { canonical: "/results" } };
 export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
 export const revalidate = 300;
 

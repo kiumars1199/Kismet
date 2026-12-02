@@ -6,7 +6,7 @@
 import { expect, test } from "@playwright/test";
 
 test("no state chosen: 'Check your state' above each bet button, linking to Settings", async ({ page }) => {
-  await page.goto("/bets");
+  await page.goto("/");
   await expect(page.getByTestId("bet-card").first()).toBeVisible({ timeout: 30_000 });
   const buttons = await page.getByTestId("venue-button").count();
   expect(buttons).toBeGreaterThan(0);

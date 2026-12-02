@@ -1,4 +1,4 @@
-// S6 (first half): /track-record tiles equal fixture backtest.json. Plus landing, pricing and status smoke checks.
+// S6 (first half): /results tiles equal fixture backtest.json. Plus landing, pricing and status smoke checks.
 // The /tools Kelly half of S6 belongs to Lane D2.
 import { expect, test } from "@playwright/test";
 import fixture from "../test/fixtures/backtest.json";
@@ -11,7 +11,7 @@ const r = fixture.results[String(fixture.chosen_half_life_days ?? "None") as key
 test("S6: old-rule backtest: no tiles, the honest caveat instead", async ({ page }) => {
   expect(r.flags).toBeGreaterThan(0);   // the file does hold a result; the page must not print it
   expect((fixture as { tradable?: { of?: number } }).tradable?.of).toBeFalsy();
-  await page.goto("/track-record");
+  await page.goto("/results");
   for (const k of ["bets", "ret", "cents", "t", "events"]) await expect(page.getByTestId(`tile-${k}`)).toHaveCount(0);
   await expect(page.getByText("Average return")).toHaveCount(0);
   await expect(page.getByTestId("backtest-caveat")).toBeVisible();

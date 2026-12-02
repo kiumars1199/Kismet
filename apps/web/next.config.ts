@@ -15,6 +15,9 @@ const config: NextConfig = {
   redirects: async () => [
     { source: "/flags", destination: "/", permanent: true },
     { source: "/kalshi", destination: "/", permanent: true },
+    // UI v2 routes (docs/design/ui-v2/README.md): My bets is /bets, Results is /results
+    { source: "/journal", destination: "/bets", permanent: true },
+    { source: "/track-record", destination: "/results", permanent: true },
   ],
   poweredByHeader: false,
   // Metadata blocks the first flush for every user agent. Next streams it for browsers by default: <title>/<meta> arrive
