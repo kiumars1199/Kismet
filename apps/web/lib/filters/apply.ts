@@ -1,6 +1,7 @@
 // Server-side filtering, sorting, grouping and facets (docs/04 § Server filtering).
 // Missing fields (volume_24h, created_at, competitive, ...) count as "no value": a min/max filter on them
 // excludes the row and sorting puts them last in either direction. Values are never invented.
+import { ladder, ladderOn } from "@/lib/data/edge";
 import type { Store } from "@/lib/data/store";
 import { parse, toFilterState, type Chip, type ParsedQuery } from "@/lib/search/parse";
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
@@ -13,7 +14,7 @@ import { betQuote } from "@/lib/betFigures";
 
 export const GROUP_ROWS = 4;
 export interface UserCtx { watchlist: Set<string>; favoriteTopics: string[] }
-export interface Row { market: StoreMarket; side: Side }
+export interface Row { market: StoreMarket; side: Side; moreInEvent?: number }   // moreInEvent: Best bets only (T-cov3, lib/data/edge.ts ladder)
 export interface Group {
   event_id: string; event: string; slug: string;
   closes_at: number;        // earliest close among member rows
@@ -267,18 +268,23 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     }));
     rows.sort((a, b) => score.get(b)! - score.get(a)! || cmp(a, b));
   } else rows.sort(cmp);
+  // T-cov3, ladder on (ld=1 AND the server flag KISMET_LADDER=1, lib/data/edge.ts ladderOn): Best bets keeps one bet per
+  // event (its top by rank) and counts the rest (moreInEvent); the event view keeps all. ld=1 alone does nothing.
+  const listed = f.view === "flags" && f.ladder && ladderOn() ? ladder(rows) : rows;
   const base = {
-    total: rows.length, page: f.page, page_size: f.page_size, facets,
+    total: listed.length, page: f.page, page_size: f.page_size, facets,
     ...(plan?.parsed ? { parsed: plan.parsed, search: { chips: plan.parsed.chips } } : {}),
   };
   if (!f.group_by_event) {
     const start = (f.page - 1) * f.page_size;
-    return { ...base, pages: Math.ceil(rows.length / f.page_size), rows: rows.slice(start, start + f.page_size) };
+    return { ...base, pages: Math.ceil(listed.length / f.page_size), rows: listed.slice(start, start + f.page_size) };
   }
 
   // Page over event groups. Each group carries its best row plus up to GROUP_ROWS-1 more (size = full count;
   // expand via /api/events/[id]). Groups per page = page_size, capped so a page never exceeds 200 rows.
-  const all = groupByEvent(rows, store.flagsById);
+  // Best bets: each group is its event's one listed bet; size still counts every matching bet in the event
+  const reps = listed !== rows ? new Map(listed.map((r) => [r.market.event_id, r])) : null;
+  const all = groupByEvent(rows, store.flagsById).map((g) => (reps ? { ...g, best: reps.get(g.event_id)!, rows: [reps.get(g.event_id)!] } : g));
   const per = Math.min(f.page_size, Math.floor(200 / GROUP_ROWS));
   const groups = all.slice((f.page - 1) * per, f.page * per).map((g) => (g.size > GROUP_ROWS ? { ...g, rows: g.rows.slice(0, GROUP_ROWS) } : g));
   return { ...base, page_size: per, pages: Math.ceil(all.length / per), total_groups: all.length, groups, rows: groups.flatMap((g) => g.rows) };

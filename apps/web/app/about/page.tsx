@@ -3,14 +3,14 @@ import { bestBetsCount } from "@/lib/data/counts";
 import { can } from "@/lib/entitlements";
 import { REFRESH_WORDS } from "@/lib/freshness";
 import Link from "next/link";
-import { Faq, Plans } from "@/components/pricing/Plans";
-import { Tiles } from "@/components/results/Tiles";
+import { Plans } from "@/components/pricing/Plans";
+import { Faq } from "@/components/pricing/Faq";
 import { ProofLine } from "@/components/results/ProofLine";
-import { HIT_RATE_VS_PROFIT, SAME_FOR_EVERYONE, hitRateLive, siteProof, withLiveHitRate } from "@/lib/proof";
+import { HIT_RATE_VS_PROFIT, SAME_FOR_EVERYONE, hitRateLive, liveBase, siteProof, withLiveHitRate } from "@/lib/proof";
 import { planCtx } from "@/lib/billing/planCtx";
 import { getSettings } from "@/lib/settings";
-import { chosenResult } from "@/lib/data/model";
 import { getMe } from "@/lib/auth/server";
+import { NO_PICKS_LINE, NO_PICKS_TITLE, noPicks } from "@/lib/zeroPicks";
 import type { Store } from "@/lib/data/store";
 import { topOrStore } from "@/lib/data/top";
 import { pendingLine } from "@/lib/data/respond";
@@ -19,7 +19,6 @@ import { RETURN_HELP, formatCount, pays } from "@/lib/format";
 import { chancePct, pricePct } from "@/lib/chance";
 import { BetCard } from "@/components/market/BetCard";
 import { RETURN_HELP_ONE } from "@/lib/betFigures";
-import { tiles } from "@/lib/trackRecord";
 import { allRows, topByReturn } from "@/lib/topBets";
 
 export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
@@ -38,11 +37,11 @@ const FAQ: { q: string; a: React.ReactNode; id?: string; open?: boolean }[] = [
   { q: "What is estimated return?", a: <>{RETURN_HELP_ONE} Example: a 90% chance at a 1.39x payout is 0.90 × 1.39 − 1 ≈ +25%, about +$2.50 per $10 bet on average. It is not a promise: any single bet can lose.</> },
   { id: "returns", open: true, q: "Why do I see more than one return number?", a: <>
     A bet shows one return on its card: the <strong>estimated return</strong> at today&apos;s price, after the fee. The same figure appears in &ldquo;Why this bet?&rdquo;, the details and the table.
-    {" "}&ldquo;Why this bet?&rdquo; adds two other numbers, each labelled with how many bets it counts: <strong>similar past bets in testing</strong> (best bets at the same payout, tested week by week on markets the estimate had never seen) and the <strong>live record so far</strong> (every best bet since launch, all payouts together).
-    {" "}They answer different questions, so they can differ; when the tested group has too few bets, it says so instead of showing a number. All of them are past results, not a promise. </> },
+    {" "}&ldquo;Why this bet?&rdquo; adds the <strong>live record so far</strong>: every best bet since launch, all payouts together, graded at the price you&apos;d really pay.
+    {" "}The estimate and the live record answer different questions, so they can differ, and so far the live record has come in below the estimates. Both are past results, not a promise. </> },
   { q: "Do best bets usually win?", a: HIT_RATE_VS_PROFIT },
   { q: "Is this betting advice?", a: `No. It's market analytics, based on how past markets settled. ${SAME_FOR_EVERYONE} Any single bet can lose.` },
-  { q: "How is it tested?", a: <>Week by week, on markets the model had never seen: each week it only knows what happened before, and we check how its best bets settled. Losing weeks and limits are shown on <Link href="/track-record" className="text-accent-hover underline-offset-4 hover:underline">Results</Link>.</> },
+  { q: "How do you track results?", a: <>Every best bet is logged the moment we show it and graded when its market settles, at the asking price plus the fee. That live record, split by how highly we rated each bet, is on <Link href="/track-record" className="text-accent-hover underline-offset-4 hover:underline">Results</Link>. Our earlier backtest used prices you couldn&apos;t actually get, so we don&apos;t quote it as a result.</> },
   { q: "Which markets do you cover?", a: "Polymarket today. Kalshi later, once we have their permission to use the data." },
 ];
 
@@ -58,7 +57,8 @@ export default async function Page() {
   // T-291 #13: the top 3 by the return each card shows (the shared cardReturn), across every matching bet
   const top = topByReturn(allRows(store, { view: "flags", verdicts: ["worth it"] }), 3, tier);
   const bestCount = bestBetsCount(store, { free: !can(tier, "live_data") }).total;   // T-288 + QA-A #26: the one count, as this tier's list counts
-  const tested = chosenResult(store.backtest)?.taker;
+  const settled = liveBase(store.ledgerSummary)?.graded;
+  const none = noPicks(store.meta);   // T-hon1: the scan flagged no Best bet at all
 
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-20 pb-8 md:gap-24">
@@ -66,7 +66,7 @@ export default async function Page() {
         <div className="flex flex-col gap-6">
           <h1 className="font-heading text-[40px] font-extrabold leading-[1.05] tracking-[-0.02em] md:text-[56px]">Find the bets the market got wrong.</h1>
           <p className="max-w-xl text-[17px] leading-relaxed text-muted">
-            Kismet checks thousands of Polymarket and Kalshi bets and shows the ones priced below their real chance of winning.
+            Kismet checks thousands of Polymarket and Kalshi bets and shows the ones priced below their real chance of winning, only when they pass our checks.
           </p>
           {top[0] && (
             <div data-testid="welcome-top" className="flex max-w-md items-center gap-3.5 rounded-card border border-accent bg-surface p-4">
@@ -90,8 +90,9 @@ export default async function Page() {
         <dl className="grid grid-cols-3 gap-4 border-t border-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
           <Counter label="markets checked" value={n(store.meta.markets_scanned)} />
           <Counter label="best bets right now" value={n(bestCount)} accent />
-          <Counter label="past bets tested" value={n(tested?.flags)} />
+          <Counter label="live bets settled" value={n(settled)} />
         </dl>
+        {none && <p data-testid="no-picks" className="text-[15px] leading-relaxed text-soft lg:col-span-2"><strong className="text-text">{NO_PICKS_TITLE}.</strong> {NO_PICKS_LINE}</p>}
       </section>
 
       <section aria-labelledby="how-h" className="flex flex-col gap-6">
@@ -120,19 +121,18 @@ export default async function Page() {
             {top.map((r) => <BetCard key={r.market.id} r={{ market: r.market, side: r.side }} />)}
           </div>
         ) : (
-          <p className="rounded-card border border-border bg-surface p-6 text-soft">No best bets in the last scan. The next scan may find some.</p>
+          <p className="rounded-card border border-border bg-surface p-6 text-soft">{none ? `${NO_PICKS_TITLE}. ${NO_PICKS_LINE}` : "No best bets in the last scan. The next scan may find some."}</p>
         )}
       </section>
 
       <section aria-labelledby="results-h" className="flex flex-col gap-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="results-h" className="text-[28px] font-semibold tracking-[-0.01em]">How they did in testing</h2>
-            <p className="mt-1 max-w-2xl text-sm text-muted">Best bets on past weeks the model had never seen, compared with buying every bet. Historical results, not a promise.</p>
+            <h2 id="results-h" className="text-[28px] font-semibold tracking-[-0.01em]">How they&apos;ve done live</h2>
+            <p className="mt-1 max-w-2xl text-sm text-muted">Every best bet we&apos;ve shown, graded at the price you&apos;d really pay plus the fee. Past results, not a promise.</p>
           </div>
           <Link href="/track-record" className="flex min-h-11 items-center text-accent-hover hover:underline">Full results and limits</Link>
         </div>
-        <Tiles tiles={tiles(store.backtest).filter((t) => t.key !== "cents" && t.key !== "t")} /* cents + t-stat stay on Results */ />
         <ProofLine p={siteProof({ backtest: store.backtest, ledger: store.ledgerSummary, since: store.ledgerSince })} className="text-[15px] leading-relaxed text-soft" />
       </section>
 

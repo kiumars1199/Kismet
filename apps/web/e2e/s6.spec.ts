@@ -2,19 +2,20 @@
 // The /tools Kelly half of S6 belongs to Lane D2.
 import { expect, test } from "@playwright/test";
 import fixture from "../test/fixtures/backtest.json";
-import { edge, formatCount, ret } from "../lib/format";
 
 const r = fixture.results[String(fixture.chosen_half_life_days ?? "None") as keyof typeof fixture.results].taker;
-const int = formatCount;   // docs/18 §4: counts short, rounded down (exact on hover)
 
-test("S6: Results tiles equal backtest.json", async ({ page }) => {
+// T-hon1: the fixture backtest.json is the old rule (no `tradable.of`), so nothing validates: no backtest return shows,
+// and the page says why. The tiles-equal-the-file check for a run marked `tradable.of` is in
+// test/hon1-no-backtest-returns.test.tsx (the e2e server reads this one fixture).
+test("S6: old-rule backtest: no tiles, the honest caveat instead", async ({ page }) => {
+  expect(r.flags).toBeGreaterThan(0);   // the file does hold a result; the page must not print it
+  expect((fixture as { tradable?: { of?: number } }).tradable?.of).toBeFalsy();
   await page.goto("/track-record");
-  const tile = (k: string) => page.getByTestId(`tile-${k}`).getByTestId("tile-value");
-  await expect(tile("bets")).toHaveText(int(r.flags));
-  await expect(tile("ret")).toHaveText(ret(r.roi_pct));
-  await expect(tile("cents")).toHaveText(edge(r.pnl_cents_per_share / 100));
-  await expect(tile("t")).toHaveText(r.t_stat.toFixed(1));
-  await expect(tile("events")).toHaveText(int(r.events));
+  for (const k of ["bets", "ret", "cents", "t", "events"]) await expect(page.getByTestId(`tile-${k}`)).toHaveCount(0);
+  await expect(page.getByText("Average return")).toHaveCount(0);
+  await expect(page.getByTestId("backtest-caveat")).toBeVisible();
+  await expect(page.getByText("ran under our old rule", { exact: false }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Limitations" })).toBeVisible();
   await expect(page.getByText("Market analytics, not financial advice.")).toBeVisible();
 });
@@ -22,7 +23,7 @@ test("S6: Results tiles equal backtest.json", async ({ page }) => {
 test("landing (/about): headline, counters, preview cards, Open screener", async ({ page }) => {
   await page.goto("/about");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find the bets the market got wrong.");
-  await expect(page.getByText("past bets tested")).toBeVisible();
+  await expect(page.getByText("live bets settled")).toBeVisible();   // T-hon1: the live record, not the backtest's count
   // Marc #28 (Nov 20): the top 3 are the real Best bets card, sorted by the return each card shows (a band's low end on
   // Free), with the same payout line and the same $10 stake inside "Why this bet?"
   const cards = page.locator("article[data-testid=bet-card]");

@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { fetchBook, fetchMarket, type BookResponse, type MarketResponse } from "@/lib/api";
 import { useWhen } from "./When";
 import { ago, cleanEventLine, basis, edge, money, pct, points, price, ret, sideEdge, formatCount, LONG_SHOT_LINE } from "@/lib/format";
-import { betFigures, betQuote, edgeAbove0, PTS_HELP, RETURN_HELP_ONE, RETURN_LABEL_LONG, RETURNS_FAQ } from "@/lib/betFigures";
+import { betFigures, betQuote, PTS_HELP, RETURN_HELP_ONE, RETURN_LABEL_LONG, RETURNS_FAQ } from "@/lib/betFigures";
 import { useProfile } from "@/lib/repo/hooks";
 import { useEntitlements } from "@/lib/entitlements";
 import type { Execution, Side, StoreMarket } from "@/lib/types";
@@ -173,7 +173,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
           <span title={f.feeHelp}>Pays {f.pays}</span> <span className="font-sans text-base font-medium text-accent-soft">after the fee · <span className="whitespace-nowrap" title={`Won ${f.winPct} of the time in similar past bets`}>wins about {f.wins}</span></span>
         </p>
         <p data-testid="verdict" className={`text-[13px] ${f.verdict.tone === "up" ? "text-accent-softer" : VERDICT_TONE[f.verdict.tone]}`}>{f.verdict.text} <span className="font-semibold" title={PTS_HELP}>({f.pts})</span></p>
-        {s.win_prob < 0.25 && <p data-testid="long-shot-line" className="mt-2 text-[13px] leading-relaxed text-text">{edgeAbove0(s) ? LONG_SHOT_LINE : "Most of the time this loses."}</p>}
+        {s.win_prob < 0.25 && <p data-testid="long-shot-line" className="mt-2 text-[13px] leading-relaxed text-text">{f.verdict.tone === "up" ? LONG_SHOT_LINE : "Most of the time this loses."}</p>}
         <div className="mt-2 flex items-baseline gap-2.5">
           <div data-testid="bet-return" className={`font-heading text-[30px] font-bold leading-none tracking-tight ${(f.ret.roi ?? 0) >= 0 ? "text-accent-soft" : "text-negative"}`} title={f.quote.math ?? basis(m, s)}>
             {f.ret.text}
@@ -224,7 +224,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
       )}
 
       <section className={card} aria-labelledby="why">
-        <h3 id="why" className="mb-3 font-sans text-sm font-semibold">{edgeAbove0(s) ? "Why it's a good price" : "How the price compares"}</h3>
+        <h3 id="why" className="mb-3 font-sans text-sm font-semibold">{f.verdict.tone === "up" ? "Why it's a good price" : "How the price compares"}</h3>
         <OddsBars big market={s.ask} won={s.win_prob} labels={["Market's odds", "How often similar bets won"]} basis={basis(m, s)} />
         <p className="mt-3 text-[13px] leading-relaxed text-soft">
           Based on <Count n={s.model_events} /> past {topicLabel(m)} events ({m.market_type}, about {m.horizon_h} h before close
@@ -436,23 +436,19 @@ function TrackRecord({ data, pro }: { data: MarketResponse; pro: boolean }) {
           <span className="rounded-full bg-muted-bg px-2.5 py-0.5 text-xs text-warning">Not validated</span>
         )}
       </div>
-      {b ? (
-        <p data-testid="tested-line" className="text-[13px] leading-relaxed text-soft" title={data.proof?.help}>
-          <strong className="font-semibold text-text">How bets like this did in testing:</strong> in our walk-forward test, <Count n={b.flags} /> past {cat} best bets
-          {b.win_rate !== undefined ? ` won ${pct(b.win_rate)} of the time` : ""}
-          {b.roi_pct !== undefined ? ` and returned ${ret(b.roi_pct)} on average` : ""}
-          {b.events !== undefined && <>, across <Count n={b.events} /> events</>}.
-          {pro && b.t_stat !== undefined && <span className="text-muted" title="t-statistic: how far the result is from luck"> (t = {b.t_stat.toFixed(1)})</span>}
-        </p>
-      ) : (
-        <p className="text-[13px] text-muted" title="not available">No past test covers {cat} markets yet.</p>
-      )}
-      {b && data.proof ? <ProofLine p={data.proof} liveOnly testId="drawer-live" className="mt-1.5 text-[13px] leading-relaxed text-soft" /> : null}
-      {b && <p className="mt-2 text-xs text-muted">
-        That is the whole {cat} group, so it differs from this bet&apos;s {RETURN_LABEL_LONG} above.{" "}
+      {/* T-hon1 (docs/launch/decisions.md): a test gain is not quoted, it bought at mid prices nobody could get. A test loss still shows. */}
+      <p data-testid="tested-line" className="text-[13px] leading-relaxed text-soft" title={data.proof?.help}>
+        {b && (b.roi_pct ?? 0) < 0 && (
+          <><strong className="font-semibold text-text">In our backtest:</strong> <Count n={b.flags} /> past {cat} best bets lost money ({ret(b.roi_pct)}{pro && b.win_rate !== undefined ? `, won ${pct(b.win_rate)}` : ""}). </>
+        )}
+        Our backtest used prices you couldn&apos;t actually get; the live record below is the real one.
+      </p>
+      {data.proof ? <ProofLine p={data.proof} liveOnly testId="drawer-live" className="mt-1.5 text-[13px] leading-relaxed text-soft" /> : null}
+      <p className="mt-2 text-xs text-muted">
+        That is every best bet together, so it differs from this bet&apos;s {RETURN_LABEL_LONG} above.{" "}
         <Link href={RETURNS_FAQ} className="-my-3 inline-flex min-h-11 min-w-11 items-center text-accent-hover underline underline-offset-4">Why two numbers?</Link>
-      </p>}
-      {!m.validated && <p className="mt-2 text-[13px] text-warning">This kind of bet hasn&apos;t made money in testing yet. Treat the numbers as a rough guide.</p>}
+      </p>
+      {!m.validated && <p className="mt-2 text-[13px] text-warning">This kind of bet hasn&apos;t passed our checks. Treat the numbers as a rough guide.</p>}
     </section>
   );
 }

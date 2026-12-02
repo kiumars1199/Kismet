@@ -1,0 +1,613 @@
+{
+ "kalshi": {
+  "KXNBAGAME": {
+   "event_ticker": "KXNBAGAME-26DEC01INDCLE",
+   "series_ticker": "KXNBAGAME",
+   "title": "Indiana vs Cleveland",
+   "sub_title": "synthetic",
+   "markets": [
+    {
+     "ticker": "KXNBAGAME-26DEC01INDCLE-IND",
+     "title": "Indiana wins",
+     "subtitle": null,
+     "yes_sub_title": "Indiana",
+     "no_sub_title": "Indiana",
+     "floor_strike": null,
+     "cap_strike": null,
+     "strike_type": "structured",
+     "occurrence_datetime": "2026-12-02T03:00:00Z",
+     "expected_expiration_time": "2026-12-02T03:00:00Z",
+     "close_time": "2026-12-02T03:00:00Z",
+     "status": "active"
+    },
+    {
+     "ticker": "KXNBAGAME-26DEC01INDCLE-CLE",
+     "title": "Cleveland wins",
+     "subtitle": null,
+     "yes_sub_title": "Cleveland",
+     "no_sub_title": "Cleveland",
+     "floor_strike": null,
+     "cap_strike": null,
+     "strike_type": "structured",
+     "occurrence_datetime": "2026-12-02T03:00:00Z",
+     "expected_expiration_time": "2026-12-02T03:00:00Z",
+     "close_time": "2026-12-02T03:00:00Z",
+     "status": "active"
+    }
+   ]
+  },
+  "KXNBASPREAD": {
+   "event_ticker": "KXNBASPREAD-26DEC01INDCLE",
+   "series_ticker": "KXNBASPREAD",
+   "title": "Indiana vs Cleveland: Spread",
+   "sub_title": "synthetic",
+   "markets": [
+    {
+     "ticker": "KXNBASPREAD-26DEC01INDCLE-CLE30",
+     "title": "Cleveland wins by over 29.5 points",
+     "subtitle": null,
+     "yes_sub_title": "Cleveland wins by over 29.5 points",
+     "no_sub_title": "Cleveland wins by over 29.5 points",
+     "floor_strike": 29.5,
+     "cap_strike": null,
+     "strike_type": "greater",
+     "occurrence_datetime": "2026-12-02T03:00:00Z",
+     "expected_expiration_time": "2026-12-02T03:00:00Z",
+     "close_time": "2026-12-02T03:00:00Z",
+     "status": "active"
+    },
+    {
+     "ticker": "KXNBASPREAD-26DEC01INDCLE-CLE5",
+     "title": "Cleveland wins by over 4.5 points",
+     "subtitle": null,
+     "yes_sub_title": "Cleveland wins by over 4.5 points",
+     "no_sub_title": "Cleveland wins by over 4.5 points",
+     "floor_strike": 4.5,
+     "cap_strike": null,
+     "strike_type": "greater",
+     "occurrence_datetime": "2026-12-02T03:00:00Z",
+     "expected_expiration_time": "2026-12-02T03:00:00Z",
+     "close_time": "2026-12-02T03:00:00Z",
+     "status": "active"
+    },
+    {
+     "ticker": "KXNBASPREAD-26DEC01INDCLE-IND3",
+     "title": "Indiana wins by over 2.5 points",
+     "subtitle": null,
+     "yes_sub_title": "Indiana wins by over 2.5 points",
+     "no_sub_title": "Indiana wins by over 2.5 points",
+     "floor_strike": 2.5,
+     "cap_strike": null,
+     "strike_type": "greater",
+     "occurrence_datetime": "2026-12-02T03:00:00Z",
+     "expected_expiration_time": "2026-12-02T03:00:00Z",
+     "close_time": "2026-12-02T03:00:00Z",
+     "status": "active"
+    },
+    {
+     "ticker": "KXNBASPREAD-26DEC01INDCLE-IND5",
+     "title": "Indiana wins by over 4.5 points",
+     "subtitle": null,
+     "yes_sub_title": "Indiana wins by over 4.5 points",
+     "no_sub_title": "Indiana wins by over 4.5 points",
+     "floor_strike": 4.5,
+     "cap_strike": null,
+     "strike_type": "greater",
+     "occurrence_datetime": "2026-12-02T03:00:00Z",
+     "expected_expiration_time": "2026-12-02T03:00:00Z",
+     "close_time": "2026-12-02T03:00:00Z",
+     "status": "active"
+    }
+   ]
+  },
+  "KXNBATOTAL": {
+   "event_ticker": "KXNBATOTAL-26DEC01INDCLE",
+   "series_ticker": "KXNBATOTAL",
+   "title": "Indiana vs Cleveland: Total Points",
+   "sub_title": "synthetic",
+   "markets": [
+    {
+     "ticker": "KXNBATOTAL-26DEC01INDCLE-210",
+     "title": "Full Game: Over 209.5 points scored",
+     "subtitle": null,
+     "yes_sub_title": "Over 209.5 points",
+     "no_sub_title": "Over 209.5 points",
+     "floor_strike": 209.5,
+     "cap_strike": null,
+     "strike_type": "greater",
+     "occurrence_datetime": "2026-12-02T03:00:00Z",
+     "expected_expiration_time": "2026-12-02T03:00:00Z",
+     "close_time": "2026-12-02T03:00:00Z",
+     "status": "active"
+    },
+    {
+     "ticker": "KXNBATOTAL-26DEC01INDCLE-212",
+     "title": "Full Game: Over 211.5 points scored",
+     "subtitle": null,
+     "yes_sub_title": "Over 211.5 points",
+     "no_sub_title": "Over 211.5 points",
+     "floor_strike": 211.5,
+     "cap_strike": null,
+     "strike_type": "greater",
+     "occurrence_datetime": "2026-12-02T03:00:00Z",
+     "expected_expiration_time": "2026-12-02T03:00:00Z",
+     "close_time": "2026-12-02T03:00:00Z",
+     "status": "active"
+    },
+    {
+     "ticker": "KXNBATOTAL-26DEC01INDCLE-214",
+     "title": "Full Game: Over 213.5 points scored",
+     "subtitle": null,
+     "yes_sub_title": "Over 213.5 points",
+     "no_sub_title": "Over 213.5 points",
+     "floor_strike": 213.5,
+     "cap_strike": null,
+     "strike_type": "greater",
+     "occurrence_datetime": "2026-12-02T03:00:00Z",
+     "expected_expiration_time": "2026-12-02T03:00:00Z",
+     "close_time": "2026-12-02T03:00:00Z",
+     "status": "active"
+    },
+    {
+     "ticker": "KXNBATOTAL-26DEC01INDCLE-216",
+     "title": "Full Game: Over 215.5 points scored",
+     "subtitle": null,
+     "yes_sub_title": "Over 215.5 points",
+     "no_sub_title": "Over 215.5 points",
+     "floor_strike": 215.5,
+     "cap_strike": null,
+     "strike_type": "greater",
+     "occurrence_datetime": "2026-12-02T03:00:00Z",
+     "expected_expiration_time": "2026-12-02T03:00:00Z",
+     "close_time": "2026-12-02T03:00:00Z",
+     "status": "active"
+    }
+   ]
+  },
+  "KXEPLGAME": {
+   "event_ticker": "KXEPLGAME-26DEC01COVIPS",
+   "series_ticker": "KXEPLGAME",
+   "title": "Coventry vs Ipswich Town",
+   "sub_title": "synthetic",
+   "markets": [
+    {
+     "ticker": "KXEPLGAME-26DEC01COVIPS-COV",
+     "title": "Coventry wins",
+     "subtitle": null,
+     "yes_sub_title": "Coventry",
+     "no_sub_title": "Coventry",
+     "floor_strike": null,
+     "cap_strike": null,
+     "strike_type": "structured",
+     "occurrence_datetime": "2026-12-01T23:00:00Z",
+     "expected_expiration_time": "2026-12-01T23:00:00Z",
+     "close_time": "2026-12-01T23:00:00Z",
+     "status": "active"
+    },
+    {
+     "ticker": "KXEPLGAME-26DEC01COVIPS-IPS",
+     "title": "Ipswich Town wins",
+     "subtitle": null,
+     "yes_sub_title": "Ipswich Town",
+     "no_sub_title": "Ipswich Town",
+     "floor_strike": null,
+     "cap_strike": null,
+     "strike_type": "structured",
+     "occurrence_datetime": "2026-12-01T23:00:00Z",
+     "expected_expiration_time": "2026-12-01T23:00:00Z",
+     "close_time": "2026-12-01T23:00:00Z",
+     "status": "active"
+    },
+    {
+     "ticker": "KXEPLGAME-26DEC01COVIPS-TIE",
+     "title": "Tie is the result",
+     "subtitle": null,
+     "yes_sub_title": "Tie",
+     "no_sub_title": "Tie",
+     "floor_strike": null,
+     "cap_strike": null,
+     "strike_type": "structured",
+     "occurrence_datetime": "2026-12-01T23:00:00Z",
+     "expected_expiration_time": "2026-12-01T23:00:00Z",
+     "close_time": "2026-12-01T23:00:00Z",
+     "status": "active"
+    }
+   ]
+  },
+  "KXEPLSPREAD": {
+   "event_ticker": "KXEPLSPREAD-26DEC01COVIPS",
+   "series_ticker": "KXEPLSPREAD",
+   "title": "Coventry vs Ipswich Town: Spread",
+   "sub_title": "synthetic",
+   "markets": [
+    {
+     "ticker": "KXEPLSPREAD-26DEC01COVIPS-COV3",
+     "title": "Coventry wins by more than 2.5 goals?",
+     "subtitle": null,
+     "yes_sub_title": "Coventry wins by more than 2.5 goals",
+     "no_sub_title": "Coventry wins by more than 2.5 goals",
+     "floor_strike": 2.5,
+     "cap_strike": null,
+     "strike_type": "greater",
+     "occurrence_datetime": "2026-12-02T00:00:00Z",
+     "expected_expiration_time": "2026-12-02T00:00:00Z",
+     "close_time": "2026-12-02T00:00:00Z",
+     "status": "active"
+    },
+    {
+     "ticker": "KXEPLSPREAD-26DEC01COVIPS-COV2",
+     "title": "Coventry wins by more than 1.5 goals?",
+     "subtitle": null,
+     "yes_sub_title": "Coventry wins by more than 1.5 goals",
+     "no_sub_title": "Coventry wins by more than 1.5 goals",
+     "floor_strike": 1.5,
+     "cap_strike": null,
+     "strike_type": "greater",
+     "occurrence_datetime": "2026-12-02T00:00:00Z",
+     "expected_expiration_time": "2026-12-02T00:00:00Z",
+     "close_time": "2026-12-02T00:00:00Z",
+     "status": "active"
+    },
+    {
+     "ticker": "KXEPLSPREAD-26DEC01COVIPS-IPS2",
+     "title": "Ipswich Town wins by more than 1.5 goals?",
+     "subtitle": null,
+     "yes_sub_title": "Ipswich Town wins by more than 1.5 goals",
+     "no_sub_title": "Ipswich Town wins by more than 1.5 goals",
+     "floor_strike": 1.5,
+     "cap_strike": null,
+     "strike_type": "greater",
+     "occurrence_datetime": "2026-12-02T00:00:00Z",
+     "expected_expiration_time": "2026-12-02T00:00:00Z",
+     "close_time": "2026-12-02T00:00:00Z",
+     "status": "active"
+    }
+   ]
+  },
+  "KXEPLTOTAL": {
+   "event_ticker": "KXEPLTOTAL-26DEC01COVIPS",
+   "series_ticker": "KXEPLTOTAL",
+   "title": "Coventry vs Ipswich Town: Total Goals",
+   "sub_title": "synthetic",
+   "markets": [
+    {
+     "ticker": "KXEPLTOTAL-26DEC01COVIPS-1",
+     "title": "Will over 0.5 goals be scored?",
+     "subtitle": null,
+     "yes_sub_title": "Over 0.5 goals scored",
+     "no_sub_title": "Over 0.5 goals scored",
+     "floor_strike": 0.5,
+     "cap_strike": null,
+     "strike_type": "greater",
+     "occurrence_datetime": "2026-12-02T00:00:00Z",
+     "expected_expiration_time": "2026-12-02T00:00:00Z",
+     "close_time": "2026-12-02T00:00:00Z",
+     "status": "active"
+    },
+    {
+     "ticker": "KXEPLTOTAL-26DEC01COVIPS-2",
+     "title": "Will over 1.5 goals be scored?",
+     "subtitle": null,
+     "yes_sub_title": "Over 1.5 goals scored",
+     "no_sub_title": "Over 1.5 goals scored",
+     "floor_strike": 1.5,
+     "cap_strike": null,
+     "strike_type": "greater",
+     "occurrence_datetime": "2026-12-02T00:00:00Z",
+     "expected_expiration_time": "2026-12-02T00:00:00Z",
+     "close_time": "2026-12-02T00:00:00Z",
+     "status": "active"
+    },
+    {
+     "ticker": "KXEPLTOTAL-26DEC01COVIPS-3",
+     "title": "Will over 2.5 goals be scored?",
+     "subtitle": null,
+     "yes_sub_title": "Over 2.5 goals scored",
+     "no_sub_title": "Over 2.5 goals scored",
+     "floor_strike": 2.5,
+     "cap_strike": null,
+     "strike_type": "greater",
+     "occurrence_datetime": "2026-12-02T00:00:00Z",
+     "expected_expiration_time": "2026-12-02T00:00:00Z",
+     "close_time": "2026-12-02T00:00:00Z",
+     "status": "active"
+    },
+    {
+     "ticker": "KXEPLTOTAL-26DEC01COVIPS-4",
+     "title": "Will over 3.5 goals be scored?",
+     "subtitle": null,
+     "yes_sub_title": "Over 3.5 goals scored",
+     "no_sub_title": "Over 3.5 goals scored",
+     "floor_strike": 3.5,
+     "cap_strike": null,
+     "strike_type": "greater",
+     "occurrence_datetime": "2026-12-02T00:00:00Z",
+     "expected_expiration_time": "2026-12-02T00:00:00Z",
+     "close_time": "2026-12-02T00:00:00Z",
+     "status": "active"
+    }
+   ]
+  }
+ },
+ "polymarket": {
+  "nba": {
+   "id": "9001",
+   "slug": "nba-ind-cle-2026-12-01",
+   "title": "Pacers vs. Cavaliers",
+   "startTime": "2026-12-02T00:00:00Z",
+   "ended": false,
+   "markets": [
+    {
+     "conditionId": "0x57267d1d473f95d79eef49052a9b357350890ecffa05a2a6a210126d4f2bc58e",
+     "question": "Pacers vs. Cavaliers",
+     "slug": "nba-ml",
+     "outcomes": "[\"Pacers\", \"Cavaliers\"]",
+     "clobTokenIds": "[\"191025770938505\", \"52345711377989\"]",
+     "sportsMarketType": "moneyline",
+     "line": null,
+     "groupItemTitle": null,
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0x2c22ae7d3a65e897887c91a24823a19323d715699e00b25bb78604550d2e5c1c",
+     "question": "Spread: Cavaliers (-5.5)",
+     "slug": "nba-sp55",
+     "outcomes": "[\"Cavaliers\", \"Pacers\"]",
+     "clobTokenIds": "[\"173785862097206\", \"12211508537139\"]",
+     "sportsMarketType": "spreads",
+     "line": -5.5,
+     "groupItemTitle": "Spread -5.5",
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0x66583f6733cccc3822f0681e413bd3cfe20386b3ee2859c22f29cf9c6315747d",
+     "question": "Spread: Cavaliers (-4.5)",
+     "slug": "nba-sp45",
+     "outcomes": "[\"Cavaliers\", \"Pacers\"]",
+     "clobTokenIds": "[\"135054670705957\", \"43459444789934\"]",
+     "sportsMarketType": "spreads",
+     "line": -4.5,
+     "groupItemTitle": "Spread -4.5",
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0x2e0eea08327b5a98faa2d839f929d391f7e6fc64fb4a010e83cd0430f53964f9",
+     "question": "Pacers vs. Cavaliers: O/U 232.5",
+     "slug": "nba-t2325",
+     "outcomes": "[\"Over\", \"Under\"]",
+     "clobTokenIds": "[\"142457706187559\", \"71259326373209\"]",
+     "sportsMarketType": "totals",
+     "line": 232.5,
+     "groupItemTitle": "O/U 232.5",
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0x5f99e1a469411a88a9fb1cba46d0792fde687c70f67b9e7e9e28b55b94ce194b",
+     "question": "Pacers vs. Cavaliers: O/U 230.5",
+     "slug": "nba-t2305",
+     "outcomes": "[\"Over\", \"Under\"]",
+     "clobTokenIds": "[\"153125104013216\", \"151101684592\"]",
+     "sportsMarketType": "totals",
+     "line": 230.5,
+     "groupItemTitle": "O/U 230.5",
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0x129ffb4e12658b016b0f9adc225298e99b6b17567fb9c011a4f8774978f4f0b7",
+     "question": "Player One: Points O/U 26.5",
+     "slug": "nba-pp",
+     "outcomes": "[\"Over\", \"Under\"]",
+     "clobTokenIds": "[\"203663458447585\", \"221010875077733\"]",
+     "sportsMarketType": "points",
+     "line": 26.5,
+     "groupItemTitle": null,
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0xe4e165f3ac46f0b433740ff7fd3d7b52c4ba3634cb4e1e1f77acddda5fd30dbd",
+     "question": "1H Spread: Cavaliers (-1.5)",
+     "slug": "nba-1h",
+     "outcomes": "[\"Cavaliers\", \"Pacers\"]",
+     "clobTokenIds": "[\"64576578913073\", \"196714027764867\"]",
+     "sportsMarketType": "first_half_spreads",
+     "line": -1.5,
+     "groupItemTitle": null,
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0x7bc1321544165cdfdca5240c9135c1727cae14777573fa5e1c5265d31185cbd3",
+     "question": "Pacers vs. Cavaliers: 1Q O/U 58.5",
+     "slug": "nba-q1",
+     "outcomes": "[\"Over\", \"Under\"]",
+     "clobTokenIds": "[\"150398182161466\", \"17379543594776\"]",
+     "sportsMarketType": "q1_totals",
+     "line": 58.5,
+     "groupItemTitle": null,
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0x5a8d2eead829f1183d40fdab84297823fe2d54035b1a7b7fdde6e70e11be0fd5",
+     "question": "Cavaliers Team Total: O/U 120.5",
+     "slug": "nba-tt",
+     "outcomes": "[\"Over\", \"Under\"]",
+     "clobTokenIds": "[\"24163829164962\", \"85106511938092\"]",
+     "sportsMarketType": "team_totals",
+     "line": 120.5,
+     "groupItemTitle": null,
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    }
+   ]
+  },
+  "epl_main": {
+   "id": "9002",
+   "slug": "epl-cov-ips-2026-12-01",
+   "title": "Coventry City FC vs. Ipswich Town FC",
+   "startTime": "2026-12-01T20:00:00Z",
+   "ended": false,
+   "markets": [
+    {
+     "conditionId": "0x0215d72602dfc5fde16e347399045b58010e61b9f1b6d976421e5be2f24aba0a",
+     "question": "Will Coventry City FC win on 2026-12-01?",
+     "slug": "epl-cov",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "clobTokenIds": "[\"126429332266237\", \"273776977060137\"]",
+     "sportsMarketType": "moneyline",
+     "line": null,
+     "groupItemTitle": "Coventry City FC",
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0x4eb9ba1dc65cb480bce049062e1538cf88cf851fee573f312d65be1f0bfc4a10",
+     "question": "Will Coventry City FC vs. Ipswich Town FC end in a draw?",
+     "slug": "epl-draw",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "clobTokenIds": "[\"277381867104086\", \"37976669434483\"]",
+     "sportsMarketType": "moneyline",
+     "line": null,
+     "groupItemTitle": "Draw (Coventry City FC vs. Ipswich Town FC)",
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0xfd6ef2b82a5def84a8b5872532e82a0925828e82c156cf416d71f30c6e3a980c",
+     "question": "Will Ipswich Town FC win on 2026-12-01?",
+     "slug": "epl-ips",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "clobTokenIds": "[\"135616104093640\", \"166629649927348\"]",
+     "sportsMarketType": "moneyline",
+     "line": null,
+     "groupItemTitle": "Ipswich Town FC",
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    }
+   ]
+  },
+  "epl_more": {
+   "id": "9003",
+   "slug": "epl-cov-ips-2026-12-01-more-markets",
+   "title": "Coventry City FC vs. Ipswich Town FC - More Markets",
+   "startTime": "2026-12-01T20:00:00Z",
+   "ended": false,
+   "markets": [
+    {
+     "conditionId": "0x14d71aa7394acad8ecc41003fd0db581156afe132f080715f496a58ed6388bea",
+     "question": "Spread: Coventry City FC (-1.5)",
+     "slug": "epl-sp-cov",
+     "outcomes": "[\"Coventry City FC\", \"Ipswich Town FC\"]",
+     "clobTokenIds": "[\"18776696673541\", \"19668159298504\"]",
+     "sportsMarketType": "spreads",
+     "line": -1.5,
+     "groupItemTitle": null,
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0xfbe47c71ca1543d842cc1aab33af4845e8f472a2d9f6d347c0fd17698a31628d",
+     "question": "Spread: Ipswich Town FC (-1.5)",
+     "slug": "epl-sp-ips",
+     "outcomes": "[\"Ipswich Town FC\", \"Coventry City FC\"]",
+     "clobTokenIds": "[\"107142527481908\", \"262749798438542\"]",
+     "sportsMarketType": "spreads",
+     "line": -1.5,
+     "groupItemTitle": null,
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0x0a5e1dbbf5e698ef8922deee43567094c2d240ca866f2e891ac2834d4b27557b",
+     "question": "Coventry City FC vs. Ipswich Town FC: O/U 0.5",
+     "slug": "epl-t05",
+     "outcomes": "[\"Over\", \"Under\"]",
+     "clobTokenIds": "[\"115900324025311\", \"102778565144466\"]",
+     "sportsMarketType": "totals",
+     "line": 0.5,
+     "groupItemTitle": null,
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0xbe486e429b811b33ab821f2bd1f9769ca49ad35c19f21f240bfb917bcac09332",
+     "question": "Coventry City FC vs. Ipswich Town FC: O/U 1.5",
+     "slug": "epl-t15",
+     "outcomes": "[\"Over\", \"Under\"]",
+     "clobTokenIds": "[\"111527606949737\", \"105173352704305\"]",
+     "sportsMarketType": "totals",
+     "line": 1.5,
+     "groupItemTitle": null,
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0xe147fb259f105a2f9884941491139eb1a411bef31fad03e16fc9f4864c43f5d2",
+     "question": "Coventry City FC vs. Ipswich Town FC: Both Teams to Score",
+     "slug": "epl-btts",
+     "outcomes": "[\"Yes\", \"No\"]",
+     "clobTokenIds": "[\"69261916859463\", \"279622495725309\"]",
+     "sportsMarketType": "both_teams_to_score",
+     "line": null,
+     "groupItemTitle": null,
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0x87981cb0ee0f4afffafe8336680af5137aa05df9e1e7054f5d2886b2d4a297bc",
+     "question": "Coventry City FC vs. Ipswich Town FC: 1st Half O/U 0.5",
+     "slug": "epl-1h05",
+     "outcomes": "[\"Over\", \"Under\"]",
+     "clobTokenIds": "[\"17265443870710\", \"148386864849926\"]",
+     "sportsMarketType": "first_half_totals",
+     "line": 0.5,
+     "groupItemTitle": null,
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0x68f61f2476a6526dde1fd6694935c748245ccef582a419a142d0c0f3fc88cdf0",
+     "question": "Coventry City FC vs. Ipswich Town FC: 1st Half O/U 1.5",
+     "slug": "epl-1h15",
+     "outcomes": "[\"Over\", \"Under\"]",
+     "clobTokenIds": "[\"186964563537656\", \"35111520117745\"]",
+     "sportsMarketType": "first_half_totals",
+     "line": 1.5,
+     "groupItemTitle": null,
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0x7d4b2b070baa2e5a803f0d62191b6644259431fff9a6e58709cd9257b9471b69",
+     "question": "Coventry City FC vs. Ipswich Town FC: Coventry City FC O/U 0.5",
+     "slug": "epl-tt05",
+     "outcomes": "[\"Over\", \"Under\"]",
+     "clobTokenIds": "[\"86529233038074\", \"82111983914435\"]",
+     "sportsMarketType": "soccer_team_totals",
+     "line": 0.5,
+     "groupItemTitle": null,
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    },
+    {
+     "conditionId": "0x09b9dbac0ff7df613d5471808e67122f8ed7e9b7e216f48228a5af7ec0599910",
+     "question": "Coventry City FC vs. Ipswich Town FC: Coventry City FC O/U 1.5",
+     "slug": "epl-tt15",
+     "outcomes": "[\"Over\", \"Under\"]",
+     "clobTokenIds": "[\"251556918315010\", \"65658678148696\"]",
+     "sportsMarketType": "soccer_team_totals",
+     "line": 1.5,
+     "groupItemTitle": null,
+     "gameStartTime": "synthetic",
+     "acceptingOrders": true
+    }
+   ]
+  }
+ }
+}
