@@ -7,7 +7,8 @@ import { fakeSupabase } from "./fakeSupabase";
 import { ALERTS_PER_DAY, PRESETS, presetOf, presetRow } from "@/lib/alerts-presets";
 import { isoWeek } from "@/lib/alerts";
 
-vi.mock("@/lib/email", async (orig) => ({ ...(await orig<typeof import("@/lib/email")>()), sendEmail: async () => ({ sent: true }) }));
+const sendEmail = vi.fn(async (_e: { subject: string; text: string }) => ({ sent: true }));
+vi.mock("@/lib/email", async (orig) => ({ ...(await orig<typeof import("@/lib/email")>()), sendEmail: (e: { subject: string; text: string }) => sendEmail(e) }));
 vi.mock("@/lib/alerts-push", () => ({ pushConfigured: () => false, sendPush: async () => "sent" }));
 const { runServerAlerts } = await import("@/lib/alerts-server");
 
@@ -55,13 +56,70 @@ describe("daily cap", () => {
   });
 });
 
+describe("fail closed", () => {
+  it("a failed count of today's alerts sends nothing", async () => {
+    const d = db([rule("a")]);
+    const from = d.from.bind(d);
+    (d as { from: typeof from }).from = (t: string) => {
+      const b = from(t) as ReturnType<typeof from> & { select: (...a: unknown[]) => unknown; then: (ok: (v: unknown) => unknown) => Promise<unknown> };
+      if (t !== "alert_events") return b;
+      const sel = b.select;
+      b.select = (...a: unknown[]) => {
+        if ((a[1] as { count?: string } | undefined)?.count) return { eq: () => ({ gte: () => Promise.resolve({ data: null, count: null, error: { message: "down" } }) }) };
+        return sel(...a);
+      };
+      return b;
+    };
+    await runServerAlerts(d as never, src, MONDAY);
+    expect(d.tables.alert_events).toHaveLength(0);
+  });
+});
+
+describe("price moves on saved bets", () => {
+  const moveRule = (o: Record<string, unknown> = {}) => rule("p", { kind: "edge_change", threshold: 0, query: { _preset: "price_moves" }, ...o });
+  const book = (roiAbove: boolean) => ({ ...src, fetchBook: async () => ({ book_ok: true, best_ask: 0.7, fee_at_ask: 0.01, net_edge: roiAbove ? 0.05 : -0.05 }) as never });
+  it("a cold first look only records the state, it never fires", async () => {
+    const d = db([moveRule()]);
+    d.tables.watchlist!.push({ user_id: "u1", market_id: "m1" });
+    await runServerAlerts(d as never, book(true), MONDAY);
+    expect(d.tables.alert_events).toHaveLength(0);
+    expect((d.tables.alert_rules![0]!.query as { _state: Record<string, boolean> })._state).toEqual({ m1: true });
+  });
+  it("warm (state stored on the rule): a crossing fires once, with the new state in the event", async () => {
+    const d = db([moveRule({ query: { _preset: "price_moves", _state: { m1: true } } })]);
+    d.tables.watchlist!.push({ user_id: "u1", market_id: "m1" });
+    await runServerAlerts(d as never, book(false), MONDAY);
+    expect(d.tables.alert_events).toHaveLength(1);
+    expect((d.tables.alert_events![0]!.payload as { above: boolean }).above).toBe(false);
+    await runServerAlerts(d as never, book(false), new Date(MONDAY.getTime() + 2 * 3_600_000));   // no change: nothing
+    expect(d.tables.alert_events).toHaveLength(1);
+  });
+  it("warm from past events: the last event's state is the baseline", async () => {
+    const past = [{ id: "e1", user_id: "u1", rule_id: "p", market_id: "m1", dedupe_key: "old", fired_at: "2026-11-10T00:00:00.000Z", sent_channels: [], payload: { above: false } }];
+    const d = db([moveRule()], past);
+    d.tables.watchlist!.push({ user_id: "u1", market_id: "m1" });
+    await runServerAlerts(d as never, book(true), MONDAY);
+    expect(d.tables.alert_events).toHaveLength(2);
+  });
+});
+
 describe("weekly results", () => {
+  it("emails the week when the rule has email on", async () => {
+    sendEmail.mockClear();
+    const d = db([rule("w", { kind: "weekly_results", channels: ["email"], query: { _preset: "weekly" } })], [], [{ result: "won", user_id: "u1", settled_at: "2026-11-15T00:00:00.000Z" }]);
+    await runServerAlerts(d as never, src, MONDAY);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmail.mock.calls[0]![0].subject).toBe("Your week on Kismet");
+    expect(sendEmail.mock.calls[0]![0].text).toContain("This week: 1–0");
+    expect(d.tables.alert_events![0]!.sent_channels).toContain("email");
+  });
   it("Monday: one summary of the user's own record, and a rerun adds none", async () => {
-    const d = db([rule("w", { kind: "weekly_results", query: { _preset: "weekly" } })], [], [{ result: "won" }, { result: "won" }, { result: "lost" }, { result: null }].map((r) => ({ ...r, user_id: "u1" })));
+    const d = db([rule("w", { kind: "weekly_results", query: { _preset: "weekly" } })], [], [{ result: "won" }, { result: "won" }, { result: "lost" }, { result: null }].map((r) => ({ ...r, user_id: "u1", settled_at: "2026-11-14T12:00:00.000Z" }))
+      .concat([{ result: "lost", user_id: "u1", settled_at: "2026-11-01T12:00:00.000Z" }]));   // an older week: not counted
     await runServerAlerts(d as never, src, MONDAY);
     await runServerAlerts(d as never, src, MONDAY);
     expect(d.tables.alert_events).toHaveLength(1);
-    expect((d.tables.alert_events![0]!.payload as { message: string }).message).toBe("Your record: 2–1 on the bets you logged.");
+    expect((d.tables.alert_events![0]!.payload as { message: string }).message).toBe("This week: 2–1 on the bets you logged.");
   });
   it("other days: nothing", async () => {
     const d = db([rule("w", { kind: "weekly_results", query: { _preset: "weekly" } })]);

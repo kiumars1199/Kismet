@@ -75,7 +75,7 @@ export interface Deps {
   memory: Map<string, Set<string> | boolean>;
 }
 
-interface Hit { market: Market; side: Side; live?: { ask: number; roi: number } | null }
+interface Hit { market: Market; side: Side; live?: { ask: number; roi: number } | null; above?: boolean }
 export const liveRoi = (x: Execution) => (x.net_edge / (x.best_ask + x.fee_at_ask)) * 100;
 
 async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
@@ -106,6 +106,7 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
   if (rule.kind === "edge_change" && !rule.market_id && rule.threshold != null) {
     const ids = [...new Set((await d.repo.watchlist.list()).map((w) => w.market_id))].slice(0, 10);
     const hits: Hit[] = [];
+    const state: Record<string, boolean> = {};
     for (const id of ids) {
       const m = await d.fetchMarket(id);
       if (!m || m.closes_at * 1000 <= (d.now ?? new Date()).getTime()) continue;
@@ -116,10 +117,16 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
       const live = { ask: x.best_ask, roi: liveRoi(x) };
       const above = live.roi >= rule.threshold;
       const key = `${rule.id}|${id}`;
-      const before = d.memory.get(key);
+      const stored = ((rule.query as { _state?: Record<string, boolean> } | null)?._state ?? {})[id];
+      const mem = d.memory.get(key);
+      const before = typeof mem === "boolean" ? mem : typeof stored === "boolean" ? stored : null;
       d.memory.set(key, above);
-      if (typeof before === "boolean" ? before !== above : above) hits.push({ market: m, side: s, live });
+      state[id] = above;
+      if (before !== null && before !== above) hits.push({ market: m, side: s, live, above });   // a cold look only records the state
     }
+    // keep each market's last state on the rule, so the next run (a new serverless call, a new tab) starts warm
+    const q = (rule.query ?? {}) as Record<string, unknown>;
+    if (JSON.stringify(q._state ?? {}) !== JSON.stringify(state)) await d.repo.alert_rules.update(rule.id, { query: { ...q, _state: state } as AlertRule["query"] });
     return hits;
   }
   // market_price / edge_change: live book for the one token
@@ -205,11 +212,12 @@ export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[
       const wk = isoWeek(now, d.timeZone);
       if (wk.dow !== 1) continue;
       try {
-        const rows = (await d.repo.journal.list()).filter((r) => r.result === "won" || r.result === "lost");
+        const since = now.getTime() - 7 * 86_400_000;
+        const rows = (await d.repo.journal.list()).filter((r) => (r.result === "won" || r.result === "lost") && !!r.settled_at && Date.parse(r.settled_at) >= since);
         const won = rows.filter((r) => r.result === "won").length;
         out.push(await d.repo.alert_events.insert({
           rule_id: rule.id, market_id: "weekly", side_index: null,
-          payload: { title: "Your week", message: rows.length ? `Your record: ${won}–${rows.length - won} on the bets you logged.` : "No settled bets logged yet. Your record shows here once they settle.", rule_name: rule.name, kind: rule.kind },
+          payload: { title: "Your week", message: rows.length ? `This week: ${won}–${rows.length - won} on the bets you logged.` : "No logged bets settled this week.", rule_name: rule.name, kind: rule.kind },
           sent_channels: ["in_app", ...(rule.channels.includes("push") ? ["push"] : [])],
           read_at: null, dedupe_key: `${rule.id}|week|${wk.key}`,
         }));
@@ -280,7 +288,7 @@ export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[
       try {
         out.push(await d.repo.alert_events.insert({
           rule_id: rule.id, market_id: h.market.id, side_index: h.side.side_index,
-          payload: { title: title(h.market), message: message(h.market, h.side, d.timeZone, h.live, d.odds), rule_name: rule.name, kind: rule.kind },
+          payload: { title: title(h.market), message: message(h.market, h.side, d.timeZone, h.live, d.odds), rule_name: rule.name, kind: rule.kind, ...(h.above === undefined ? {} : { above: h.above }) },
           sent_channels: ["in_app", ...(rule.channels.includes("push") ? ["push"] : [])],
           read_at: null, dedupe_key: dedupeKey(rule, h.market.id, h.side.side_index, now),
         }));
