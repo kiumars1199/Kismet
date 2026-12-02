@@ -13,6 +13,11 @@ deploy; `LAUNCH_TODO.md` covers owner-only steps; `AUDIT.md` holds the final aud
 - **Open PRs:** #165–#172. Merge order and state are in the handoff.
 - **UI v2:** the work is on branch `ui-v2` (#169 is the shell).
 
+## Free-data request log (per source, per month; stop before the limit)
+| Month | OddsPapi (250, stop 230) | The Odds API (500 credits, stop 450) | Kalshi | Polymarket | NOAA | Coinbase/Kraken |
+|---|---|---|---|---|---|---|
+| 2026-12 | 16 | 0 | no quota | no quota | no quota | no quota |
+
 ## How to run
 See `SETUP.md` §0. Short version: `python3 -m engine scan`, then `cd apps/web && pnpm i --frozen-lockfile && pnpm dev`.
 Checks: `python3 -m pytest -q engine/tests ops/tests`, then in `apps/web`: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`.

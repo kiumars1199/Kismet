@@ -114,13 +114,15 @@ def scan_keeping_prev(cfg, run=None):
 def main():
     ap = argparse.ArgumentParser(prog="python -m engine")
     ap.add_argument("--config", default="config/demo.json")
-    ap.add_argument("cmd", choices=["update", "fit", "backtest", "backtest-even", "attach-even", "scan", "all", "grade", "kalshi", "history", "pmindex", "honest-backtest", "honest-rebuild"])
+    ap.add_argument("cmd", choices=["update", "fit", "backtest", "backtest-even", "attach-even", "scan", "all", "grade", "kalshi", "history", "pmindex", "fair", "honest-backtest", "honest-rebuild"])
     ap.add_argument("--max-games", type=int, default=None)
     ap.add_argument("--divs", default=None, help="honest-backtest: football-data divisions, e.g. E0,SP1")
     ap.add_argument("--venues", default="kalshi,polymarket")
     ap.add_argument("--stride", type=int, default=1, help="honest-backtest: take every Nth game in date order (rate-limit budget)")
     ap.add_argument("--tag", default="", help="honest-backtest: output filename suffix")
     ap.add_argument("--closing", action="store_true", help="honest-backtest: also the closing-line diagnostic")
+    ap.add_argument("--research", action="store_true", help="fair: also read Kalshi (analysis runs only)")
+    ap.add_argument("--report", default=None, help="fair: write the match report markdown here")
     a = ap.parse_args()
     cfg = config.load(a.config)
     if a.cmd in ("update", "all"):
@@ -155,6 +157,9 @@ def main():
     if a.cmd == "honest-rebuild":
         from .honest_backtest import cli
         cli.rebuild(cfg)
+    if a.cmd == "fair":
+        from .fair import run as fair_run
+        fair_run.run(cfg, research=a.research, report_path=a.report)
     if a.cmd == "grade":
         from . import ledger
         ledger.grade(cfg)

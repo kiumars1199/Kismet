@@ -26,6 +26,8 @@
 
   "scan_events_per_tag": 500,
   "update_lookback_days": 3,
+  "book_log": { "dir": "books", "keep_days": 180, "max_mb": 1000, "heartbeat_min": 120, "depth_per_scan": 400,
+                "depth_secs": 20, "depth_window": 0.02 },
 
   "walk_forward": { "test_days": 7, "folds": 52, "embargo_days": 7 },
   "tradable": {
