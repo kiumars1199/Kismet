@@ -60,7 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head><link rel="manifest" href="/manifest.webmanifest" /></head>
       {/* data-tier: the plan the server already knows (signed out = free), so CSS can size things for it from the first paint: Free's cards
             don't reserve the "I placed this" slot and then drop it once /api/me answers (CLS). Unknown (a failed read): no attribute. */}
-      <body data-tier={signedOut ? "free" : hint?.tier} className="flex min-h-dvh flex-col bg-background text-text">
+      <body data-tier={signedOut ? "free" : hint?.tier} data-session={signedOut ? "out" : "in"} className="flex min-h-dvh flex-col bg-background text-text">
         <ClockProvider zone={clock.zone} saved={clock.saved} now={now}>
         <AvailabilityProvider value={avail}>
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-input focus:bg-accent focus:px-3 focus:py-2 focus:text-on-accent">

@@ -175,9 +175,10 @@ export function watchFunnelPaths() {
     const path = window.location.pathname;
     if (path === last) return;
     last = path;
-    // `/` is the landing or Best bets depending on the session, which this module doesn't know: send the step for each; the API
-    // records only the one allowed for the caller (lib/funnel.ts allowed: landing_view anon, first_bets_view signed in).
-    for (const signedIn of [false, true]) {
+    // `/` is the landing signed out and Best bets signed in: the layout's server-side session hint (body data-session) says which.
+    // Without the hint, send the step for each; the API records only the one allowed for the caller (lib/funnel.ts allowed).
+    const session = document.body.dataset.session;
+    for (const signedIn of session === "in" ? [true] : session === "out" ? [false] : [false, true]) {
       const step = stepForPath(path, signedIn);
       if (step) funnel(step);
     }

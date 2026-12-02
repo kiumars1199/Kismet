@@ -65,7 +65,14 @@ test("funnel: every step fires exactly once per user (signed-out steps once per 
   expect((await visit(page, "/", "first_bets_view")).counted).toBe(false);
   expect((await visit(page, "/", "first_bets_view")).counted).toBe(false);
   // Signed in, `/` is not a landing view and /signup isn't a sign-up start.
-  expect((await visit(page, "/", "landing_view")).counted).toBe(false);
+  // UI v2: signed in, `/` is Best bets and the page knows it (the layout's session hint), so it doesn't even send a landing view.
+  let landing = false;
+  const spy = (r: { url(): string; postData(): string | null }) => { if (r.url().endsWith("/api/funnel") && r.postData()?.includes('"landing_view"')) landing = true; };
+  page.on("request", spy);
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  page.off("request", spy);
+  expect(landing).toBe(false);
 
   // First "Bet on Polymarket" click: twice, across two page loads.
   for (let i = 0; i < 2; i++) {
