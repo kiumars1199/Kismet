@@ -56,6 +56,9 @@ test("price 60% → 50% updates multiplier, edge and score in under 100 ms with 
   await page.goto(`/check?m=${id}&side=0`);
   await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 20_000 });
   let calls = 0;
+  // The page's own load-time calls (/api/me, /api/trade/config, /api/check/bigger for the "Want a bigger payout?" card) can still be
+  // in flight when the score shows on a slow runner; let them settle so only calls caused by typing are counted.
+  await page.waitForLoadState("networkidle");
   page.on("request", (r) => { if (r.url().includes("/api/")) calls++; });
   await page.getByTestId("check-price").fill("60");
   const before = { mult: await page.getByTestId("chk-mult").innerText(), edge: await page.getByTestId("chk-edge").innerText(), score: await page.getByTestId("chk-score").innerText() };
