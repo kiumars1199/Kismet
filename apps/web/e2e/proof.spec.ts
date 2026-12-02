@@ -3,7 +3,8 @@
 import { expect, test } from "@playwright/test";
 import { openMore, openRow } from "./ice";
 
-for (const path of ["/track-record", "/about", "/pricing"]) {
+// UI v2: the one-screen /track-record has no proof line; the full record behind "See every graded pick" carries it
+for (const path of ["/track-record/all", "/about", "/pricing"]) {
   test(`${path}: the live record, no test return`, async ({ page }) => {
     await page.goto(path);
     if (path === "/pricing") await page.getByTestId("proof-details").locator("summary").click();
@@ -11,7 +12,7 @@ for (const path of ["/track-record", "/about", "/pricing"]) {
     await expect(line.getByTestId("proof-live")).toContainText(/^Live/);
     await expect(line.getByTestId("proof-test")).toHaveCount(0);
     await expect(line).toHaveAttribute("title", /^Live: every best bet is logged/);
-    if (path === "/track-record") await expect(page.getByTestId("backtest-caveat")).toHaveText("Our backtest used prices you couldn't actually get; the live record below is the real one.");
+    if (path === "/track-record/all") await expect(page.getByTestId("backtest-caveat")).toHaveText("Our backtest used prices you couldn't actually get; the live record below is the real one.");
   });
 }
 
