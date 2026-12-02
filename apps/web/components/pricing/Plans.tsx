@@ -132,6 +132,13 @@ export function Plans({ delay, ctx: initial, sticky = false }: { delay: number; 
                   </li>
                 ))}
               </ul>
+              {/* the plan's full list, one tap away (the Compare plans table below has it too) */}
+              <details className="text-sm" onClick={(e) => e.stopPropagation()}>
+                <summary className="flex min-h-11 cursor-pointer list-none items-center font-semibold text-accent [&::-webkit-details-marker]:hidden">Everything in {p.name}</summary>
+                <div className="flex flex-col gap-1.5 pb-1 text-soft">
+                  {p.points.map((x) => <p key={x}>{x.replace("{delay}", behindWords(delay))}</p>)}
+                </div>
+              </details>
               <div data-plan-button={p.id} onClick={(e) => e.stopPropagation()}>
                 <PlanButton resume={resume === p.id} id={p.id} annual={annual} ctx={ctx} featured={featured} />
               </div>
