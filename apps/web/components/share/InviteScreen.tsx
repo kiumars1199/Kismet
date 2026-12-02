@@ -51,7 +51,7 @@ export function InviteScreen() {
         <input readOnly value={info.url} aria-label="Your invite link" onFocus={(e) => e.currentTarget.select()}
           className="min-w-0 flex-1 bg-transparent text-[15px] text-text outline-none" />
         <button type="button" onClick={async () => { setCopied(await copy(info.url)); setTimeout(() => setCopied(false), 2000); }}
-          className="min-h-10 rounded-[10px] bg-surface-2 px-3.5 text-sm font-bold text-accent">{copied ? "Copied" : "Copy"}</button>
+          className="min-h-11 rounded-[10px] bg-surface-2 px-3.5 text-sm font-bold text-accent">{copied ? "Copied" : "Copy"}</button>
       </div>
       <button type="button" onClick={() => void share()} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-button bg-accent px-5 text-base font-bold text-on-accent">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6h14v-6" /></svg>
