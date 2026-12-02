@@ -69,9 +69,13 @@ function windowFor(kind: "today" | "week", scannedAt: number | undefined) {
 
 /** initial: the server's /api/flags page 1 for this URL, so the cards and the headline count are final on first
  *  paint (no client fetch, no LCP change). */
-export function BestBets({ initial, homeRange = RANGES[0] }: { initial?: { main: MarketsResponse; soon?: MarketsResponse; scanned_at?: number }; homeRange?: { min: number; max?: number } }) {
+/** `homeRange`: the range the bare home opens on (the payout preference); null = the server left this saved-topics landing without one
+ *  (nothing in the topics there: their own empty state or Free's whole-sample fallback). */
+export function BestBets({ initial, homeRange: homeRange0 = RANGES[0] }: { initial?: { main: MarketsResponse; soon?: MarketsResponse; scanned_at?: number }; homeRange?: { min: number; max?: number } | null }) {
+  const noHome = homeRange0 === null;
+  const homeRange = homeRange0 ?? RANGES[0];
   // the opening range: the user's payout preference, decided on the server (app/signed-in/best/page.tsx); a stable reference per range
-  const homeArg = useMemo(() => ({ patch: homeDefaults(homeRange), owns: ownsHome, always: { strict_tier: true } }), [homeRange.min, homeRange.max]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const homeArg = useMemo(() => ({ patch: homeDefaults(homeRange), owns: noHome ? () => true : ownsHome, always: { strict_tier: true } }), [homeRange.min, homeRange.max, noHome]);   // eslint-disable-line react-hooks/exhaustive-deps
   const sc = useScreener("flags", initial?.main, homeArg);
   const { state, set, reset, error } = sc;
   const meta = useMeta();

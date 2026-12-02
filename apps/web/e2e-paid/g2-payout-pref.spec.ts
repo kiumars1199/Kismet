@@ -64,11 +64,18 @@ test("onboarding with a sport and ~2x lands on the saved topics inside 1.5–3x"
   const { url } = await (await page.request.get(`/e2e-mock/supabase/_inbox?email=${encodeURIComponent(email)}`)).json();
   await page.goto(url);
   await page.waitForURL(/\/onboarding/, { timeout: 60_000 });
+  // Premium (mock database, service role): every NFL Best bet lists, not Free's day sample
+  const me = await (await page.request.get("/api/me")).json();
+  const comp = await page.request.patch(`/e2e-mock/supabase/rest/v1/subscriptions?user_id=eq.${me.user.id}`, {
+    headers: { authorization: "Bearer e2e-service", apikey: "e2e-service", "content-type": "application/json" }, data: { comp_tier: "premium" },
+  });
+  expect(comp.status()).toBeLessThan(300);
+  await page.reload();
   await page.waitForLoadState("networkidle");
-  const nfl = page.getByRole("button", { name: /^NFL/ });
-  await expect(nfl).toContainText("open", { timeout: 60_000 });
-  await nfl.click();
-  await expect(nfl).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
+  const sport = page.getByRole("button", { name: /^Soccer/ });   // the paid fixtures have soccer Best bets in 1.1–1.5x and in 1.5–3x
+  await expect(sport).toContainText("open", { timeout: 60_000 });
+  await sport.click();
+  await expect(sport).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
   const two = page.getByTestId("payout-pref").getByRole("button", { name: "~2x" });
   await expect(async () => {
     if (!(await two.isVisible())) await page.getByRole("button", { name: "Next" }).click({ timeout: 3_000 });
@@ -85,6 +92,7 @@ test("onboarding with a sport and ~2x lands on the saved topics inside 1.5–3x"
   await expect(page.getByTestId("range-mid")).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
   const html = await (await page.request.get(new URL(page.url()).pathname + new URL(page.url()).search)).text();
   expect(html).toMatch(/data-testid="range-mid"[^>]*aria-selected="true"|aria-selected="true"[^>]*data-testid="range-mid"/);   // in the first HTML
+  await expect(page.locator("article[data-row]").first()).toBeVisible({ timeout: 30_000 });
   for (const t of await page.locator("article[data-row] [data-slot=pays]").allInnerTexts()) {
     const x = parseFloat(t);
     expect(x, t).toBeGreaterThanOrEqual(1.5);
