@@ -35,7 +35,7 @@ test("settled fixture bets: sport and topic totals equal the profit tile", async
     if (!localStorage.getItem("me:v1:journal")) localStorage.setItem("me:v1:journal", JSON.stringify(rows));
   }, [row("1", {}), row("2", { result: "lost", pnl_usd: -6, niche: "nba", closing_price: 0.55 }), row("3", { category: "politics", niche: null, pnl_usd: 2.5 })]);
   await page.route("**/api/settle", (r) => r.fulfill({ json: {} }));
-  await page.goto("/");
+  await page.goto("/bets");   // My bets
   await page.getByText("Details: profit, charts and totals").click();   // UI v2: the totals sit in a closed Details
   await expect(page.getByTestId("pnl-sport-total")).toHaveText("+$0.50");
   await expect(page.getByTestId("pnl-topic-total")).toHaveText("+$0.50");
@@ -56,7 +56,7 @@ test("one tap on the /check result logs the bet", async ({ page }) => {
   await page.goto(href!);
   await page.getByTestId("log-bet").click();
   await expect(page.getByTestId("log-bet-done")).toContainText("Logged");
-  await page.goto("/");
+  await page.goto("/bets");   // My bets
   await expect(page.getByTestId("bet-table").locator("tbody tr").first()).toContainText("Open");
 });
 
