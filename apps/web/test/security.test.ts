@@ -39,7 +39,7 @@ describe("AI crawlers (docs/14 §6, docs/15 § Bots)", () => {
     const users = rules.find((r) => [r.userAgent].flat().includes("Claude-User"))!;
     expect([users.userAgent].flat().sort()).toEqual(["ChatGPT-User", "Claude-User", "Perplexity-User"]);
     expect(users.disallow).toBe("/");
-    expect([users.allow].flat()).toEqual(expect.arrayContaining(["/$", "/pricing", "/about", "/track-record", "/terms", "/privacy", "/llms.txt"]));
+    expect([users.allow].flat()).toEqual(expect.arrayContaining(["/$", "/pricing", "/about", "/results", "/terms", "/privacy", "/llms.txt"]));
     for (const p of [users.allow].flat()) expect(p).not.toMatch(/^\/(api|account|bets|markets|m|watchlist|oauth)\b/);
     // no *-User agent sits in the training group, and no training crawler in the user group
     const training = rules.find((r) => r.disallow === "/" && !r.allow)!;
@@ -52,11 +52,11 @@ describe("AI crawlers (docs/14 §6, docs/15 § Bots)", () => {
     const hit = async (p: string, ua: string) => (await middleware(new NextRequest(`http://t${p}`, { headers: { "user-agent": ua } }))).status;
     const user = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; Claude-User/1.0; +Claude-User@anthropic.com";
     for (const ua of [user, "ChatGPT-User/1.0", "Perplexity-User/1.0"]) {
-      for (const p of ["/", "/pricing", "/about", "/track-record", "/terms", "/llms.txt"]) expect(await hit(p, ua), `${ua} ${p}`).not.toBe(403);
+      for (const p of ["/", "/pricing", "/about", "/results", "/terms", "/llms.txt"]) expect(await hit(p, ua), `${ua} ${p}`).not.toBe(403);
       for (const p of ["/api/markets", "/api/flags", "/bets", "/m/1", "/account", "/watchlist"]) expect(await hit(p, ua), `${ua} ${p}`).toBe(403);
     }
     for (const ua of ["GPTBot/1.2", "ClaudeBot/1.0", "CCBot/2.0", "Google-Extended"]) {
-      for (const p of ["/", "/pricing", "/track-record", "/llms.txt", "/api/markets"]) expect(await hit(p, ua), `${ua} ${p}`).toBe(403);
+      for (const p of ["/", "/pricing", "/results", "/llms.txt", "/api/markets"]) expect(await hit(p, ua), `${ua} ${p}`).toBe(403);
     }
     // the MCP endpoint and OAuth discovery are not refused by user agent (bearer token / public metadata)
     for (const p of ["/api/mcp", "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/api/mcp"])

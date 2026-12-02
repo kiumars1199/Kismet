@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Dialog, NumberInput, Segmented, Stat, btn, btnDanger, btnGhost, btnPrimary, card, input } from "@/components/kit";
-import { drawerHref } from "@/components/market/drawer";
 import { DASH, edge, formatCount, money, pct, price, ret } from "@/lib/format";
 import { beatClose, breakdown, byTopic, clv, cumulative, day, fromCsv, pnl, settlePatch, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { useOdds } from "@/lib/odds";
@@ -226,7 +225,7 @@ function BetTable({ rows, tz, pro, onEdit, tab }: { rows: JournalEntry[]; tz: st
     </span>
   );
   const market = (r: JournalEntry) => (
-    <Link href={`/journal${drawerHref(r.market_id, r.side_index)}`} scroll={false} className="hover:text-accent-hover">
+    <Link href={`/m/${encodeURIComponent(r.market_id)}`} className="hover:text-accent-hover">
       <span className="line-clamp-2 font-medium">{r.question ?? r.market_id}</span>
       <span className="text-xs text-muted">{r.outcome ?? `Side ${r.side_index + 1}`}{r.niche ? ` · ${r.niche.toUpperCase()}` : ""}</span>
     </Link>

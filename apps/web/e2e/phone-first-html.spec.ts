@@ -7,7 +7,7 @@ const noBundles = (page: Page) => page.route(/\/_next\/static\/chunks\/.*\.js/, 
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-for (const url of ["/markets", "/bets"]) test(`before hydration, phone ${url}: cards, no table`, async ({ page }) => {
+for (const url of ["/markets", "/"]) test(`before hydration, phone ${url}: cards, no table`, async ({ page }) => {
   await noBundles(page);
   await page.goto(url);
   await expect(page.locator("main [data-market-id]:visible").first()).toBeVisible();

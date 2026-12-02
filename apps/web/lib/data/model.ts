@@ -54,7 +54,7 @@ export function coarseCurve(c: Curve): Curve {
   return { ...c, points };
 }
 
-/** Segments a Free caller may ask /api/model/curve for: the ones /track-record charts publicly ("all", "cat:<category>"). */
+/** Segments a Free caller may ask /api/model/curve for: the ones /results charts publicly ("all", "cat:<category>"). */
 export const publicSegment = (segment: string) => segment === "all" || segment.startsWith("cat:");
 
 /** Walk-forward result for the chosen half-life (results are keyed "21" | ... | "None"). */

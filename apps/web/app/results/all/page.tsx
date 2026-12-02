@@ -22,7 +22,7 @@ import type { BacktestRecord, LedgerSummary } from "@/lib/types";
 import type { CalibrationSet } from "../Charts";
 import { CalibrationChart, EdgeChart, FoldCharts } from "../LazyCharts";
 
-export const metadata = { title: "Every graded pick", description: "The full Kismet record: every best bet we showed, graded at the price you'd really pay, by rating, week, category and payout.", alternates: { canonical: "/track-record/all" } };
+export const metadata = { title: "Every graded pick", description: "The full Kismet record: every best bet we showed, graded at the price you'd really pay, by rating, week, category and payout.", alternates: { canonical: "/results/all" } };
 // Rendered per request, so a paid plan gets its exact curves (RT3-01); the one-screen Results page stays prerendered.
 export const dynamic = "force-dynamic";
 

@@ -226,7 +226,7 @@ def publish_one(path, storage, log=print):
 
 
 # Mirrors apps/web lib/static-routes.ts STATIC_PAGES (ops/tests/test_ops.py checks they match).
-STATIC_PAGES = ("/", "/pricing", "/about", "/track-record", "/terms", "/privacy", "/refunds", "/disclaimer", "/contact")
+STATIC_PAGES = ("/", "/pricing", "/about", "/results", "/terms", "/privacy", "/refunds", "/disclaimer", "/contact")
 
 
 def revalidate(env=None, http=None, log=print):

@@ -33,7 +33,7 @@ test("how to bet this at 390px: 3 steps, the venue link, close", async ({ page }
 
 test("how to bet this from a bet's detail at 390px: the 3 steps, pick a venue, steps, sources, link, close", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/bets");
+  await page.goto("/");
   const card = await openFirst(page);
   // v2 (A-Detail "How to place it"): the detail always shows its 3 plain steps; the venue guide opens from the button under them
   await expect(card.getByTestId("how-to-place").locator("ol li")).toHaveCount(3);

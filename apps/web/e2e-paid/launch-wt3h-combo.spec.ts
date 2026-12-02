@@ -55,7 +55,7 @@ for (const { w, h } of [{ w: 375, h: 667 }, { w: 390, h: 844 }]) {
     expect(five).toHaveLength(5);
     const legs = five.map((r) => ({ market_id: r.market.id, side_index: r.side.side_index, question: r.market.question, outcome: r.side.outcome, event_id: r.market.event_id, event: r.market.event, url: r.market.url, kalshi_ticker: null, ask: 0.5, fee: 0.01, q: 0.06, q_low: 0.05, closes_at: at + 86_400, v: 2 }));
     await page.addInitScript((l) => localStorage.setItem("me-combo-v1", JSON.stringify({ state: { legs: l }, version: 0 })), legs);
-    await page.goto("/bets");
+    await page.goto("/");
     const tray = page.getByTestId("combo-tray");
     await expect(tray).toContainText("5 legs", { timeout: 30_000 });
     await tray.getByRole("button", { expanded: false }).first().click();

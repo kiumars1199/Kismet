@@ -52,9 +52,9 @@ async function slowFlags(page: Page, shape: (j: Flags, url: URL) => Flags) {
 const empty = (j: Flags): Flags => ({ ...j, rows: [], groups: [], total: Math.max(j.total, 5), free_daily: j.free_daily ?? 10 });
 /** A short sample: the first few rows. */
 const few = (j: Flags): Flags => ({ ...j, rows: j.rows.slice(0, 3), groups: undefined, total: Math.max(j.total, 5), free_daily: j.free_daily ?? 10 });
-const EMPTY_URL = "/bets?fav=1&t=sports.nfl";   // any topic: the answer for t= is shaped empty
+const EMPTY_URL = "/?fav=1&t=sports.nfl";   // any topic: the answer for t= is shaped empty
 const push = (page: Page, u: string) => page.evaluate((x) => { window.history.pushState(null, "", x); }, u);
-const loadFull = async (page: Page, url = "/bets?fav=0") => {
+const loadFull = async (page: Page, url = "/?fav=0") => {
   await page.goto(url);
   await expect(page.getByTestId("bets-list").locator("article").first()).toBeVisible({ timeout: 60_000 });
   await skipTour(page);
@@ -116,7 +116,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
       await signUp(page, `cls-free-b-${w}-${Date.now()}@example.com`);
       await loadFull(page);
       await slowFlags(page, (j, u) => (u.searchParams.has("t") ? empty(j) : u.searchParams.has("val") ? few(j) : j));
-      await push(page, "/bets?fav=0&val=1");   // a real pill ("Tested on past data"), answered with a few rows
+      await push(page, "/?fav=0&val=1");   // a real pill ("Tested on past data"), answered with a few rows
       const pill = page.getByRole("link", { name: "Remove filter: Tested on past data" });
       await expect(pill).toBeVisible({ timeout: 30_000 });
       await expect(async () => { expect(await page.getByTestId("bets-list").locator("article").count()).toBeLessThanOrEqual(3); }).toPass({ timeout: 30_000 });
@@ -127,7 +127,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
       const toEmpty = await readCls(page);
       if (toEmpty >= 0.1) console.log(await sources(page));
       console.log(`CLS a few → empty at ${w}px: ${toEmpty.toFixed(3)}`);
-      await push(page, "/bets?fav=0&val=1");
+      await push(page, "/?fav=0&val=1");
       await expect(page.getByTestId("bets-list").locator("article").first()).toBeVisible({ timeout: 30_000 });
       await page.waitForLoadState("networkidle");
       await resetCls(page);

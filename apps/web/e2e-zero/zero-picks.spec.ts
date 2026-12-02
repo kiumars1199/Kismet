@@ -105,7 +105,7 @@ test("pricing: says plainly that no bet currently passes our checks", async ({ p
 });
 
 test("Results: the live record by rating band, the backtest only with its caveat", async ({ page }) => {
-  const errors = await open(page, "/track-record");
+  const errors = await open(page, "/results/all");   // UI v2: the one-screen /results has no backtest; the full record keeps it, under its caveat
   await expect(page.getByTestId("backtest-caveat")).toHaveText("Our backtest used prices you couldn't actually get; the live record below is the real one.");
   const bands = page.getByTestId("section-bands");
   await expect(bands).toBeVisible();
