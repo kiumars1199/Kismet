@@ -11,6 +11,7 @@ import { drawerHref, useOpenDrawer } from "@/components/market/drawer";
 import { fetchFlags, type ApiRow } from "@/lib/api";
 import { cardVenue, plainTitle, sideLabel } from "@/lib/card";
 import type { FilterState } from "@/lib/filters/state";
+import { multiLabel } from "./FilterBar";
 import { BY_CHANCE, BY_PAYOUT, RANGES, betsText, byPayout, rangeOf, rangePatch, rowFigures, sportChips, sportLabel, type Range } from "@/lib/ice-home";
 
 type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
@@ -51,15 +52,22 @@ export function PayoutTabs({ state, counts, set }: { state: FilterState; counts:
   );
 }
 
-export function SportChips({ state, facets, set }: { state: FilterState; facets: Parameters<typeof sportChips>[0]; set: Change }) {
+export function SportChips({ state, facets, set, saved = [] }: { state: FilterState; facets: Parameters<typeof sportChips>[0]; set: Change; saved?: string[] }) {
   const chips = sportChips(facets);
   const topic = state.topics?.length === 1 ? state.topics[0] : undefined;
   const cat = !topic && state.categories?.length === 1 ? state.categories[0] : undefined;
+  const many = (state.topics?.length ?? 0) > 1 || !!state.favorites_only;   // the saved set, or a hand-built list: "Your topics (N)" / "N topics"
   const none = !topic && !cat && !state.topics?.length && !state.categories?.length;
   const chip = (on: boolean) => `inline-flex min-h-11 flex-none items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold ${on ? "border-accent bg-accent/12 text-accent" : "border-border text-muted hover:text-text"}`;
   return (
     <div role="group" aria-label="Sport" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-0.5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
-      <button type="button" aria-pressed={none} className={chip(none)} onClick={() => set({ topics: undefined, categories: undefined, favorites_only: undefined })}>All sports</button>
+      {(many || saved.length > 0) && (
+        <button type="button" data-testid="chip-yours" aria-pressed={many} className={chip(many)}
+          onClick={() => set(many ? { topics: undefined, categories: undefined, favorites_only: false } : { favorites_only: true, topics: saved, categories: undefined })}>
+          {many ? multiLabel(state.favorites_only && !state.topics?.length && saved.length ? { ...state, topics: saved } : state) : `Your topics (${saved.length})`}
+        </button>
+      )}
+      <button type="button" aria-pressed={none} className={chip(none)} onClick={() => set({ topics: undefined, categories: undefined, favorites_only: false })}>All sports</button>
       {chips.map((c) => {
         const on = c.cat ? cat === c.id : topic === c.id;
         return (

@@ -74,14 +74,19 @@ for (const { w, h } of SIZES) {
     const worst: number[] = [];
     for (let i = 0; i < 10; i++) {
       await page.evaluate(() => window.scrollTo(0, 0));
-      const link = page.getByTestId("check-link").nth(i % 3);
-      await link.scrollIntoViewIfNeeded();
+      // v2: a row has no Check link of its own; the in-app link is "Check this bet" in the row's detail
+      const rowLink = page.getByTestId("bets-list").locator("article[data-testid=bet-card] h3 a").nth(i % 3);
+      await rowLink.scrollIntoViewIfNeeded();
       await page.evaluate(() => window.scrollBy(0, 200));
+      await rowLink.click();
+      const link = page.getByRole("dialog", { name: "Market details" }).getByTestId("check-this-bet");
       await link.click();
       await expect(page).toHaveURL(/\/check\?m=/);
       await page.waitForTimeout(800);
       await page.evaluate(() => { (window as unknown as { __cls: number; __src: string[] }).__cls = 0; (window as unknown as { __src: string[] }).__src = []; });
-      await page.goBack();
+      await page.goBack();   // v2: Back from /check lands on the open bet detail ...
+      await expect(page.getByRole("dialog", { name: "Market details" })).toBeVisible();
+      await page.goBack();   // ... and Back again on the list it was opened from
       await expect(page).toHaveURL(/\/bets/);
       await firstCard(page);
       await page.waitForTimeout(2_000);

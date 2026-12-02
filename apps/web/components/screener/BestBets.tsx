@@ -9,6 +9,7 @@
 // strip and results ticker are gone: "Bigger payouts" is a chip (best bets that win less often), lower-confidence
 // bets come in through a payout filter (tierOf), Combos has its own page, results are one link away.
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { timeWindow } from "@/lib/search/parse";
 import { FilterBar } from "./FilterBar";
@@ -25,16 +26,18 @@ import { suggestViewName } from "@/lib/presets-name";
 import { CardSkeleton } from "@/components/market/bits";
 import { AppliedPills } from "./AppliedPills";
 import { FilterPanel } from "./FilterPanel";
-import { ErrorState, StaleBanner } from "./States";
+import { EmptyState, ErrorState, StaleBanner } from "./States";
+import { BestBetsHeading } from "./BestBetsHeading";
 import { Closest } from "./Closest";
 import { Parlays } from "./Parlays";
 import { LockedBets } from "./LockedBets";
+import { LogUpsell } from "@/components/journal/LogBetButton";
 import { defaultState } from "@/lib/filters/state";
+import { useProfile } from "@/lib/repo/hooks";
 import { useMeta, useScreener } from "./useScreener";
 import { IceEmpty, IceRow, PayoutTabs, SortSelect, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
 import { HOME_DEFAULTS, HOME_DEFAULT_KEYS, RANGES, byPayout, rangeOf } from "@/lib/ice-home";
 
-const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
 const HOME_DEFAULTS_ARG = { patch: HOME_DEFAULTS, keys: HOME_DEFAULT_KEYS };   // module const: a stable reference
 const H = 3_600_000;
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -135,6 +138,24 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
   const usOn = meta ? meta.meta.us?.ok === true : true;
   const topic = state.topics?.length === 1 ? TAXONOMY[state.topics[0]!]?.label : state.categories?.length === 1 ? TAXONOMY[state.categories[0]!]?.label : undefined;
 
+  const yoursOnly = !!state.favorites_only || !!state.topics?.length;   // narrowed to the topics the user chose
+  const savedTopics = useProfile().favorite_topics.filter((id) => TAXONOMY[id]);
+  // T-wt2d: nothing matches in the user's topics or a topic: the h1 says so ("No best bets in College basketball today"), and the way out
+  // (See all best bets, Choose more topics) sits right under it. With no topic in play the Ice empty state (Alert me, next range, Check a bet) shows.
+  const zeroNow = !!data && !error && data.total === 0 && !busy;
+  const namedEmpty = !!topic || yoursOnly;
+  const emptyTitle = topic ? `No best bets in ${topic} today` : "No best bets in your topics today";
+  const emptyNode = zeroNow && namedEmpty ? (
+    <EmptyState
+      tourTarget compact
+      title={emptyTitle}
+      line={`No bet with these filters is good value right now. Widen your topics, or see all best bets. The closest games are below.`}
+      onReset={reset}
+      resetLabel="See all best bets"
+      link={{ href: "/settings#s-topics", label: "Choose more topics" }}
+    />
+  ) : undefined;
+
   const save = async (name: string, emoji: string | null) => {
     try {
       await savePresetFromState(state, name, emoji);
@@ -146,6 +167,8 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
   };
 
   const win = useMemo(() => ({ today: windowFor("today", scanned), week: windowFor("week", scanned) }), [scanned]);
+  const sp = useSearchParams();
+  const explicitRange = sp.has("x0") || sp.has("x1");   // the opening range is not a chosen one: parlays load only for a range the user picked (they land late and would push the list)
   const pay = byPayout(state);
   const isHomeDefault = state.pays_min === HOME_DEFAULTS.pays_min && state.pays_max === HOME_DEFAULTS.pays_max && state.sort.key === "win_prob" && state.sort.dir === "desc";   // the opening view reads as "nothing on"
   const counts = useRangeCounts(state, scanned);
@@ -156,12 +179,24 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-4 md:max-w-[720px]">
       <section className="flex flex-col gap-1">
-        <h1 className={`${tight} text-[30px] font-extrabold leading-tight tracking-[-0.02em]`}>Best bets</h1>
-        <p className="text-[15px] text-muted">{pay ? "Biggest payouts first, all with an edge." : "Pick a payout range. Highest chance comes first."}</p>
+        {/* P9: Free sees the day's sample, so the line says "10 of 34 today on Free". The h1 keeps "Best bets" unless the first-screen fallback or an empty topic puts its message there. */}
+        <BestBetsHeading total={busy && data?.total === 0 ? undefined : data?.total} shown={rows.length} sample={sample} daily={daily} fallback={data?.free_fallback} topicTotal={data?.free_fallback_topic_total} topic={topic} yours={!!state.favorites_only}
+          emptyTitle={zeroNow && namedEmpty ? emptyTitle : undefined} emptyBody={emptyNode}
+          belowButton={!error && data && emptySample && !busy ? <LockedBets total={data.total} shown={0} daily={daily ?? 0} topic={topic} /> : undefined}
+          onShowAll={() => { set({ topics: undefined, categories: undefined, favorites_only: undefined }); }}>
+          {/* Free reserves the blurb's old height (the locked card or the "Show today's free bets" button fills it when the sample is empty), so a filter change doesn't push the tabs down (CLS) */}
+          <div className={sample ? "min-h-[136px] max-md:min-h-[190px]" : ""}>
+            <p data-testid="bets-subline" className="min-h-[44px] text-[15px] text-muted">
+              {sample && data ? `${rows.length < data.total ? `${rows.length} of ` : ""}${nf(data.total)} today on Free. ` : ""}
+              {pay ? "Biggest payouts first, all with an edge." : "Pick a payout range. Highest chance comes first."}
+            </p>
+            <Link href="/track-record" className="inline-flex min-h-11 items-center text-[13px] text-accent-hover underline-offset-4 hover:underline max-md:flex max-md:w-fit">See how we track results</Link>
+          </div>
+        </BestBetsHeading>
       </section>
 
       {!pay && <PayoutTabs state={state} counts={counts.map((c, i) => (rangeOf(state)?.key === RANGES[i]!.key && data && !busy ? data.total : c))} set={set} />}
-      {!pay && <SportChips state={state} facets={sc.facets} set={set} />}
+      {!pay && <SportChips state={state} facets={sc.facets} set={set} saved={savedTopics} />}
       <div className="flex items-center justify-between gap-3">
         <UpdatedLine scanned={scanned} />
         <SortSelect state={state} set={set} />
@@ -177,14 +212,16 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
         </ul>
       ) : data.total === 0 ? (
         <>
-          <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />
-          <Parlays state={state} />
+          {!namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />}
+          <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />
           <Closest state={state} />
         </>
       ) : (
         <>
         {busy && <p role="status" data-testid="bets-updating" className="sticky top-16 z-20 mx-auto -mb-2 rounded-full border border-border bg-surface px-4 py-1.5 text-sm font-medium text-text shadow">Updating bets…</p>}
-        <div data-testid="bets-list" aria-busy={busy} inert={busy || undefined} className={`flex flex-col gap-2.5 transition-opacity duration-200 ease-out ${busy ? "pointer-events-none opacity-40" : ""}`}>
+        {/* Free's sample can be short or empty and is replaced by a long one, or the reverse: it keeps a screenful of height, so the filters
+            under the list stay below the fold before and after and never jump up into view (CLS) */}
+        <div data-testid="bets-list" aria-busy={busy} inert={busy || undefined} className={`flex flex-col gap-2.5 transition-opacity duration-200 ease-out ${busy ? "pointer-events-none opacity-40" : ""} ${sample ? "min-h-[100svh]" : ""}`}>
           {error && <ErrorState onRetry={sc.retry} what="best bets" error={error} />}
           {!emptySample && (
             <ul aria-label="Best bets" className="flex flex-col gap-2.5">
@@ -196,9 +233,9 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
               ))}
             </ul>
           )}
-          <Parlays state={state} />   {/* built combos that pay the chosen range (owner, Dec 1), after the single bets so the cards never move */}
+          <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />   {/* built combos that pay the chosen range (owner, Dec 1), after the single bets so the cards never move */}
+          {!emptySample && <LogUpsell />}   {/* nothing to log from an empty list; a new element mounting in the first view also counts as a big shift */}
           {sample && !emptySample && <LockedBets total={data.total} shown={rows.length} daily={daily} topic={topic} />}
-          {emptySample && <LockedBets total={data.total} shown={0} daily={daily ?? 0} topic={topic} />}
           {!sample && sc.hasMore && (
             <button type="button" onClick={sc.loadMore} disabled={sc.loadingMore}
               className="mx-auto min-h-11 rounded-xl border border-border bg-surface px-5 text-sm hover:border-accent-border">
@@ -235,8 +272,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
       </div>
       <SaveViewDialog open={saving} title="Save this view" name={suggestViewName(isHomeDefault ? { ...state, pays_min: undefined, pays_max: undefined, sort: defaultState().sort } : state)} error={saved && !saved.ok ? saved.msg : null} onSubmit={save} onClose={() => setSaving(false)} />
       <p className="text-[13px] text-faint">
-        Each one has won more often in the past than its price suggests, after the fee.{" "}
-        <Link href="/track-record" className="inline-flex min-h-11 items-center text-accent-hover underline-offset-4 hover:underline">See how we track results</Link>
+        Each one has won more often in the past than its price suggests, after the fee.
       </p>
     </div>
   );

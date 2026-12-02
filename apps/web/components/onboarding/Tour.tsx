@@ -12,8 +12,8 @@ export const TOUR_KEY = "me:v1:tour";
 const STEPS = [
   { sel: ['[data-testid="bet-card"]', "article[data-row]", "[data-tour-empty]"], title: "A best bet",
     body: "Each bet looks like good value today: how often bets like it win, what it pays (like \"Pays 1.45x\"), and when it closes. Tap \"Why this bet?\" for details. Any bet can lose." },
-  { sel: ['[data-testid="filter-bar"]', '[role="group"][aria-label="Quick filters"]'], title: "Narrow the list",
-    body: "Pick a sport, a multiplier and a date, then Apply. Bigger multipliers pay more and win less often." },
+  { sel: ['[role="tablist"][aria-label="Payout range"]', '[data-testid="filter-bar"]', '[role="group"][aria-label="Quick filters"]'], title: "Narrow the list",
+    body: "Pick a payout range, then a sport. Bigger payouts pay more and win less often." },
   { sel: ['header [role="combobox"]', '[role="combobox"]'], title: "Search any market",
     body: "Find a team, an election or a ticker and see whether it's priced well today." },
   // UI v2: My list left the tab bar (it is in the footer), so with no card to save the step points at the Alerts bell in the top bar

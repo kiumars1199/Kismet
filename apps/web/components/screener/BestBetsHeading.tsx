@@ -5,7 +5,6 @@
 // shuffled per user per UTC day (freeSample in lib/data/respond.ts), so two Free users can see this line on different filters. T-wt2b: a topic with no best bets today says so; a plain topic filter
 // says "this filter" or the topic, never "your topics".
 import { useEffect, useState, type ReactNode } from "react";
-import { Count } from "@/components/kit";
 
 /** `daily`: the Free allowance (free_daily), which decides "pick" or "bets": a topic with one match still leaves Free ten a day. */
 export function BestBetsHeading({ total, shown, sample = false, daily, fallback = false, topicTotal, topic, yours = false, onShowAll, belowButton, emptyTitle, emptyBody, children }: { total?: number; shown: number; sample?: boolean; daily?: number; fallback?: boolean; topicTotal?: number; topic?: string; yours?: boolean; onShowAll: () => void; belowButton?: ReactNode; emptyTitle?: string; emptyBody?: ReactNode; children?: ReactNode }) {
@@ -13,7 +12,7 @@ export function BestBetsHeading({ total, shown, sample = false, daily, fallback 
   // when the (slower) answer lands, where it would count as layout shift.
   const [asked, setAsked] = useState(false);
   useEffect(() => { if (shown > 0) setAsked(false); }, [shown]);
-  const cls = "text-[28px] font-bold leading-[1.1] tracking-[-0.02em] md:text-[34px]";
+  const cls = `${sample ? "max-md:min-h-[66px] " : ""}font-[family-name:var(--font-inter-tight),Inter,sans-serif] text-[30px] font-extrabold leading-[1.1] tracking-[-0.02em]`;   // UI v2 Main: the h1 slot. Free reserves two lines on a phone: its first-screen messages wrap to two
   // T-wt2d: nothing matches at all (a returning user whose only topic has no bets, a filter with no bets): the h1 is the message, and the
   // way out sits right under it, in the first view; "0 bets where the odds lean your way" over a blurb about wins was neither honest nor visible.
   if (emptyTitle) return <><h1 className={cls}>{emptyTitle}</h1>{emptyBody}</>;
@@ -49,11 +48,7 @@ export function BestBetsHeading({ total, shown, sample = false, daily, fallback 
   }
   return (
     <>
-    <h1 className={cls}>
-      {total !== undefined && !(asked && sample && shown === 0)
-        ? <>{sample && shown < total ? <>{shown} of </> : null}<Count n={total} /> {total === 1 ? "bet" : "bets"} where the odds lean your way</>
-        : "Bets where the odds lean your way"}
-    </h1>
+    <h1 className={cls}>Best bets</h1>
     {children}
     </>
   );

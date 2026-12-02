@@ -28,7 +28,7 @@ export const byPayout = (s: Pick<FilterState, "sort">) => s.sort.key === "pays";
 /** The home with nothing chosen in the URL opens on the first range, highest chance first. A URL that names a range or
  *  a sort is the user's own and is left alone (so "Highest payout" can clear the range). */
 export const HOME_DEFAULTS: Partial<FilterState> = { pays_min: RANGES[0].min, pays_max: RANGES[0].max, sort: BY_CHANCE };
-export const HOME_DEFAULT_KEYS = ["x0", "x1", "s"] as const;
+export const HOME_DEFAULT_KEYS = ["x0", "x1", "s", "fav", "t", "c"] as const;   // a URL that names a range, a sort, a topic or the saved topics is the user's own (Free's first-screen fallback keeps its whole sample)
 
 /** The win chance a row shows (0–1). One accessor on purpose: the model's estimate today, the fair value later
  *  (docs/launch/handoff.md), so no screen reads `win_prob` on its own. */
