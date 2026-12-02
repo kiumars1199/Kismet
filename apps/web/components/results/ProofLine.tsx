@@ -1,5 +1,5 @@
-// T-290: the backtest return never appears alone. This prints lib/proof's line (test result, then the live record
-// beside it) with the basis one tap away (ProofLive: tap, Enter or Space; the hover title stays for a mouse). No hooks and no server imports
+// T-290 / T-hon1: prints lib/proof's line: the live record only (the backtest priced at mids nobody could buy, so
+// proofLine no longer returns a test half; `test` stays in the shape and prints nothing), with the basis one tap away (ProofLive: tap, Enter or Space; the hover title stays for a mouse). No hooks and no server imports
 // here: server pages and client components share it; the toggle is the one client piece.
 import type { Proof } from "@/lib/proof";
 import { ProofLive } from "./ProofLive";

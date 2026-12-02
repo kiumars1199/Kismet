@@ -13,6 +13,11 @@ deploy; `LAUNCH_TODO.md` covers owner-only steps; `AUDIT.md` holds the final aud
 - **Open PRs:** #165–#172. Merge order and state are in the handoff.
 - **UI v2:** the work is on branch `ui-v2` (#169 is the shell).
 
+## Free-data request log (per source, per month; stop before the limit)
+| Month | OddsPapi (250, stop 230) | The Odds API (500 credits, stop 450) | Kalshi | Polymarket | NOAA | Coinbase/Kraken |
+|---|---|---|---|---|---|---|
+| 2026-12 | 16 | 0 | no quota | no quota | no quota | no quota |
+
 ## How to run
 See `SETUP.md` §0. Short version: `python3 -m engine scan`, then `cd apps/web && pnpm i --frozen-lockfile && pnpm dev`.
 Checks: `python3 -m pytest -q engine/tests ops/tests`, then in `apps/web`: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`.
@@ -20,8 +25,8 @@ Extension: `pnpm ext:zip` (see `docs/setup-notes/trading-extension.md`).
 
 ## What works
 - **Engine (Lane A):** 2-year history (1,484,104 resolved markets, 1,738,882 bets), 52 weekly walk-forward folds,
-  90-day half-life. Best bets +13.9% ROI, t = 34.7. Two tiers on every flag (`best`, `edge`), `by_pays` breakdown,
-  combo backtest (2-leg +16.9%, 3-leg +25.7%). `engine update` paginates by date window (T-85), no Gamma offset error.
+  90-day half-life. The backtest scored book mids nobody could buy; the live record (5,320 settled best bets since Nov 17) lost about 3 pts per bet in every rating band (docs/launch/decisions.md). Two tiers on every flag (`best`, `edge`), `by_pays` breakdown,
+  combo backtest (same caveat; no live record for combos). `engine update` paginates by date window (T-85), no Gamma offset error.
 - **App (Lanes S, C, U):** Best bets home at `/`, landing at `/about`, smart search with suggestions, five pills,
   Pays pill on both tiers, "Biggest payout" sort, 2x+/5x+/10x+ chips, "More bets with an edge", `formatCount`,
   combo tray and suggested combos (hidden when the combo backtest loses), docs/17 polish, live price pulse,
@@ -81,7 +86,7 @@ T-220–T-231 (branch `polish`): a real-user pass at 390 and 1440 px fixed overf
 ## Decisions (overnight final build, Nov 17)
 - Branch `final` from `demo`; lanes run in worktrees and the lead merges each with `--no-ff` after typecheck/lint/test.
 - Shared data contract (`tier`, `by_pays`, `combos`) written by the lead first (T-79) so lanes A, S and C don't each invent it.
-- Data check cap: tier-"best" flags ≤ 10% of scanned markets (was 5% over all flags). The 2-year history validates more categories (7.7% on Nov 17; 52-fold backtest +13.9% ROI, t = 34.7). Tier "edge" has its own rule checks and no cap.
+- Data check cap: tier-"best" flags ≤ 10% of scanned markets (was 5% over all flags). The 2-year history validated more categories (7.7% on Nov 17), on a backtest the live record has since contradicted (Dec 1, docs/launch/decisions.md). Tier "edge" has its own rule checks and no cap.
 - E2E demo flows run against a production build (`next build && next start`); on-demand compiles under `next dev` timed out at random under parallel load. `PW_DEV=1` switches back. Paid flows stay on dev because the Supabase/Stripe mock is off in production by design.
 - "Run now" on /alerts shows in demo mode as well as dev (local test aid; demo is never deployed).
 - ESLint `argsIgnorePattern: "^_"`.

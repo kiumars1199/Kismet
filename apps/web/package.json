@@ -13,7 +13,8 @@
     "check:js": "node scripts/perf/landing-js.mjs --route / --budget-kb 150",
     "e2e:demo": "playwright test",
     "e2e:paid": "playwright test -c playwright.paid.config.ts",
-    "e2e": "playwright test && playwright test -c playwright.paid.config.ts",
+    "e2e:zero": "playwright test -c playwright.zero.config.ts",
+    "e2e": "playwright test && playwright test -c playwright.paid.config.ts && playwright test -c playwright.zero.config.ts",
     "e2e:preview": "playwright test -c playwright.preview.config.ts --trace off",
     "test:ops": "node --test \"../../ops/tests/*.test.mjs\"",
     "preflight": "node ../../ops/preflight.mjs"

@@ -23,7 +23,7 @@ vi.mock("@/components/market/BetCard", () => ({
   BetCard: ({ r }: { r: ApiRow }) => createElement("article", { "data-row": "", "data-market-id": r.market.id }, r.market.question),
 }));
 vi.mock("@/components/pricing/Plans", async (orig) => ({
-  ...(await orig<typeof import("@/components/pricing/Plans")>()),   // the real Faq (T-290 reads the FAQ text)
+  ...(await orig<typeof import("@/components/pricing/Plans")>()),
   Plans: () => createElement("div", { "data-plans": "" }),
 }));
 
@@ -212,9 +212,9 @@ describe("signed-out teaser while the store isn't there yet", () => {
   });
 });
 
-// T-290: on every page that shows the test return, the live record is printed beside it (lib/proof siteProof), and
-// the FAQ splits hit rate from profit with the one shared sentence.
-describe("the test return never stands alone (T-290)", async () => {
+// T-290 / T-hon1: the backtest return is never quoted as a result (it bought at mids nobody could get). Pages print the
+// live record only (lib/proof siteProof), and the FAQ splits hit rate from profit with the one shared sentence.
+describe("no backtest return as a result; the live line instead (T-290, T-hon1)", async () => {
   const { HIT_RATE_VS_PROFIT, siteProof } = await import("@/lib/proof");
   const store = await getStore();
   const p = siteProof({ backtest: store.backtest, ledger: store.ledgerSummary, since: store.ledgerSince });
@@ -226,13 +226,17 @@ describe("the test return never stands alone (T-290)", async () => {
     ["/pricing", async () => (await import("@/app/pricing/page")).default()],
   ];
   for (const [name, el] of pages) {
-    it(`${name}: test line and live line together, with the basis on hover`, async () => {
+    it(`${name}: no test line; the live line where it shows, with the basis on hover`, async () => {
       const out = await html(el());
-      const want = p;
-      expect(want.test).toBeTruthy();
-      expect(text(out), name).toContain(want.line);
-      expect(out).toContain('data-testid="proof-line"');
-      expect(out).toMatch(/data-testid="proof-line"[^>]*title="Testing: /);
+      expect(p.test).toBeNull();
+      expect(out).not.toContain('data-testid="proof-test"');
+      // Results keeps the backtest section, under its caveat; elsewhere no test figure at all
+      if (name === "/track-record") expect(out).toContain('data-testid="backtest-caveat"');
+      else expect(text(out), name).not.toMatch(/In testing|% per bet in testing|13\.9%/);
+      // Pricing shows the proof only once something has settled (the fixture has no ledger)
+      if (name === "/pricing") return;
+      expect(text(out), name).toContain(p.line);
+      expect(out).toMatch(/data-testid="proof-line"[^>]*title="Live: /);
     });
   }
   it("/about and /pricing FAQs use the hit-rate vs profit sentence verbatim; no 'many best bets do' lose", async () => {

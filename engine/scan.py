@@ -202,6 +202,10 @@ def run(cfg, log=print):
                                        t=sc.get("t_stat", 0))
     except (OSError, KeyError, ValueError, TypeError, AttributeError):
         record, hrecord = {}, {}   # unreadable: no record, gate shut
+    from .guardrail import Guard
+    guard = Guard(cfg, now, log)  # model audit §9: in-progress games are hidden, and logged if they'd have been picks
+    from .booklog import BookLog
+    books = BookLog(cfg, now, log)  # T-mdl2a: every quote this scan sees, for a future backtest (data/, never shown)
     for e, m, cat, niche, tags in fetch_open(cfg, log):
         outs = json.loads(m.get("outcomes") or "[]")
         bid, ask = m.get("bestBid"), m.get("bestAsk")
@@ -219,6 +223,8 @@ def run(cfg, log=print):
         spreads[(niche, mt)].append(ask - bid)
         if h is not None and 0.05 <= mid < 0.95:  # model audit: the backtest's tradable segments are niche|type|horizon
             spreads[(niche, mt, h)].append(ask - bid)
+        if h is not None:  # within 10 days of close: the window a backtest scores (keeps the log ~1/3 the size)
+            books.quote(e, m, niche, mt, h, bid, ask)
         if h is None or cat not in V["cat"] or mt not in V["mt"]:
             continue
         # a niche the model has not seen yet (new in NICHE_TAGS, before a refit) uses its category node
@@ -245,6 +251,7 @@ def run(cfg, log=print):
             # distance of the market mid from 50c; same for both sides (side 1 mid = 1 - side 0 mid)
             competitive=round(abs(mid - 0.5), 4),
             sides=sides, best=best))
+        guard.note(rows[-1], e, m)
 
     def is_flag(r):
         # model audit: an empty record (nothing tradable held up, or no readable backtest) means no Best bets,
@@ -266,11 +273,13 @@ def run(cfg, log=print):
                                  skip={r["us"]["slug"] for r in rows if r.get("us")})
         rows += native
     us_meta["native"] = len(native)
-    flags = [r for r in rows if is_flag(r)]
     # model audit: fail closed. Tier "edge" is unvalidated by design, so it is only offered while the walk-forward
     # test backs something; a backtest that ran and validated nothing means no bet is called a pick anywhere
     # (no Best, no edge tier; combos, top.json and the ledger read these tiers, US-native rows go through is_flag)
     gate_open = any(r.get("validated") for r in rows)
+    rows = guard.hide(rows, lambda r: "best" if is_flag(r) else "edge" if is_edge(cfg, r) else None, gate_open)
+    gate_open = any(r.get("validated") for r in rows)  # a hidden row validates nothing
+    flags = [r for r in rows if is_flag(r)]
     edge = [r for r in rows if gate_open and not is_flag(r) and is_edge(cfg, r)]
     # check every flag against the live order book (ask vs mid, depth, capacity)
     from pipeline.common import FEE_RATE
@@ -337,5 +346,6 @@ def run(cfg, log=print):
             events[r["slug"]]["flag_ids"].append(r["id"])
     dump_atomic(cfg.path("output", "events.json"), events)
     dump_atomic(cfg.path("output", "spreads.json"), spread_stats(spreads), indent=1)
+    books.flush()  # after every output is written: the log never delays or breaks the scan
     log(f"scanned {len(rows)} markets, {len(flags)} flags")
     return meta

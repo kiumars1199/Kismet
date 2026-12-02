@@ -4,6 +4,7 @@
 // model.json theta/cov/knots), then fee, edge, Pays (1 / ask), verdict and tier, with the engine's rules
 // (engine/scan.py is_flag / is_edge). One batched POST /prices per request, cached 15 s per token; on a timeout or
 // error the row keeps its scan price (no price_at, so the card shows no "Price as of").
+import { withEdge } from "@/lib/data/edge";
 import type { ApiRow, MarketsResponse } from "@/lib/api";
 import { feeRate } from "@/lib/execution";
 import type { ModelFile, Side, StoreMarket } from "@/lib/types";
@@ -161,8 +162,9 @@ export function repriceMarket(m: StoreMarket, quotes: Quotes, ctx: RepriceCtx): 
   if (at === undefined) return { market: m };
   const best = sides.find((s) => s.side_index === m.best.side_index) ?? m.best;
   const bq = quotes.get(m.tokens?.[best.side_index] ?? "");
-  // a flag row without `tier` predates tiers and counts as best (same as freeSample / the filters)
-  const tier = bq ? tierAt(m.tier ?? (m.execution ? "best" : undefined), best, ctx) : m.tier;
+  // T-cov2: only a flag row has a tier (buildStore gives every flag one). markets.json rows carry a price check of their
+  // own, so "execution, no tier" is a plain market, never a Best bet (it used to be read as tier best here).
+  const tier = bq ? tierAt(m.tier, best, ctx) : m.tier;
   const ex = m.execution;
   let execution = ex;
   if (ex && bq) {
@@ -177,7 +179,7 @@ export function repriceMarket(m: StoreMarket, quotes: Quotes, ctx: RepriceCtx): 
     };
   }
   const { tier: _t, execution: _e, ...rest } = m;
-  const market: StoreMarket = tier ? { ...rest, tier, sides, best, ...(execution ? { execution } : {}) } : { ...rest, sides, best };
+  const market: StoreMarket = withEdge(tier ? { ...rest, tier, sides, best, ...(execution ? { execution } : {}) } : { ...rest, sides, best });
   return { market, at };
 }
 
@@ -187,7 +189,7 @@ export function repriceRow(r: ApiRow, quotes: Quotes, ctx: RepriceCtx, keepTier?
   if (at === undefined) return r;
   if (keepTier && (!market.tier || !keepTier(market.tier))) return null;
   const side = market.sides.find((s) => s.side_index === r.side.side_index) ?? r.side;
-  return { market, side, price_at: at };
+  return { ...r, market, side, price_at: at };   // keeps moreInEvent (T-cov3)
 }
 
 const tokensOf = (rows: ApiRow[]) => rows.flatMap((r) => r.market.tokens ?? []);

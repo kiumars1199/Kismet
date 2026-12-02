@@ -199,12 +199,13 @@ export function winsAbout(p: number | null | undefined): string {
   return `${lo}–${lo + 1} in 10`;
 }
 /** How a payout band (or combo size) did in the walk-forward test, docs/18 §2. Losing records always say
- *  "lost money in testing": labelled, never hidden. Null when nothing was tested. */
+ *  "lost money in testing": labelled, never hidden. Null when nothing was tested, and (T-hon1) when the test made
+ *  money: it bought at mid prices nobody could get, and the live record contradicts its gains, so a gain is no claim. */
 export function testedLine(r: { flags?: number; combos?: number; win_rate?: number; roi_pct?: number } | null | undefined, who = "Bets like this"): string | null {
   const n = r?.flags ?? r?.combos;
-  if (!r || !n || !ok(r.roi_pct)) return null;
+  if (!r || !n || !ok(r.roi_pct) || r.roi_pct >= 0) return null;
   const won = ok(r.win_rate) ? `won ${pct(r.win_rate)} of the time, ` : "";
-  return `${who}: ${won}${r.roi_pct < 0 ? `lost money in testing (${ret(r.roi_pct)})` : `${ret(r.roi_pct)} return in testing`}`;
+  return `${who}: ${won}lost money in testing (${ret(r.roi_pct)})`;
 }
 /** Under 25% chance the drawer says plainly what usually happens (docs/18 §6). */
 export const LONG_SHOT_LINE = "Most of the time this loses. The edge means you're getting a better price than usual, not that it will hit.";
