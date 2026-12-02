@@ -13,6 +13,7 @@ export interface Profile {
   odds_format: OddsFormat;
   favorite_topics: string[];          // taxonomy ids, e.g. "sports.nfl"
   onboarded_at: string | null;
+  payout_pref: "safer" | "mid" | "big" | null;   // UI v2 onboarding: the payout range the user likes; sets the default Best bets range tab (lib/payout-pref.ts)
   topics_off: boolean;               // F5: cleared the "Your topics" pill; Best bets stops opening filtered to favorite_topics
   // display prefs (F-17)
   density: "comfortable" | "compact";
@@ -119,6 +120,6 @@ export interface Repo {
 export const DEFAULT_PROFILE: Profile = {
   display_name: null, timezone: "America/New_York", bankroll_usd: null,
   kelly_fraction: 0.25, default_stake_usd: 100, odds_format: "percent",
-  favorite_topics: [], onboarded_at: null, topics_off: false,
+  favorite_topics: [], onboarded_at: null, topics_off: false, payout_pref: null,
   density: "comfortable", theme: "dark", numbers_mode: "simple",
 };
