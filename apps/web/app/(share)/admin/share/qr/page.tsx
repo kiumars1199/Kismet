@@ -25,22 +25,22 @@ export default async function AdminShareQrPage({ searchParams }: Props) {
   const qr = qrSvgPath(url);
 
   return (
-    <div className="fixed inset-0 z-[1000] overflow-y-auto bg-white text-[#06121D]" data-testid="share-qr-full" data-slug={sel.slug}>
+    <div className="fixed inset-0 z-[1000] overflow-y-auto bg-white text-[#0A0D12]" data-testid="share-qr-full" data-slug={sel.slug}>
       <Link href={`/admin/share?link=${encodeURIComponent(sel.slug)}`} aria-label="Close full screen"
-        className="absolute right-3 top-3 inline-flex h-11 w-11 items-center justify-center rounded-full text-[#4A5563] hover:bg-[#F1F4F7]">
+        className="absolute right-3.5 top-[18px] inline-flex h-11 w-11 items-center justify-center rounded-full text-[#0A0D12] hover:bg-[#F1F4F7]">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </Link>
       <div className="flex min-h-full flex-col items-center justify-center gap-6 px-6 py-16 text-center">
         <p className={`${tight} flex items-center gap-2.5 text-[26px] font-extrabold tracking-[-0.01em]`}>
           <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
-            <rect width="32" height="32" rx="9" fill="#06121D" />
-            <path fill="#8CCBFF" d="M9.15 25V7H12.55V14.15H13.01L18.85 7H23.19L15.68 15.87L23.45 25H18.97L13.01 17.7H12.55V25Z" />
+            <rect width="32" height="32" rx="10" fill="#8CCBFF" />
+            <path fill="#06121D" d="M9.15 25V7H12.55V14.15H13.01L18.85 7H23.19L15.68 15.87L23.45 25H18.97L13.01 17.7H12.55V25Z" />
           </svg>
           Kismet
         </p>
-        <div className="rounded-[24px] border-2 border-[#E3E8EE] bg-white p-4">
+        <div className="flex size-[300px] max-h-[calc(100vw-4rem)] max-w-[calc(100vw-4rem)] items-center justify-center rounded-[24px] border-2 border-[#E3E8EE] bg-white">
           <svg viewBox={`0 0 ${qr.size} ${qr.size}`} shapeRendering="crispEdges" role="img" aria-label={`QR code for ${displayUrl(url)}`}
-            className="h-[264px] w-[264px] max-w-[calc(100vw-7rem)] max-h-[calc(100vw-7rem)]">
+            className="h-[264px] w-[264px] max-h-[calc(100vw-6rem)] max-w-[calc(100vw-6rem)]">
             <rect width={qr.size} height={qr.size} fill="#fff" />
             <path d={qr.d} fill="#000" />
           </svg>
