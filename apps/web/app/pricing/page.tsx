@@ -62,11 +62,13 @@ export default async function Page() {
   const none = noPicks(res?.meta);
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-8 pb-8 md:gap-14">
-      <header className="flex max-w-2xl flex-col gap-3">
-        <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">Plans</h1>
+      <header className="-mt-3 flex max-w-2xl flex-col gap-3">
+        <Link href="/account" aria-label="Close" className="-mr-2 inline-flex h-11 w-11 items-center justify-center self-end rounded-full text-muted hover:text-text">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </Link>
+        <h1 className="font-heading text-[30px] font-extrabold leading-tight tracking-[-0.02em]">See every edge</h1>
         <p className="text-[15px] leading-relaxed text-muted">
-          Start free. Upgrade when you want live prices, every best bet and alerts. Results are free for everyone, so you can judge
-          the method before you pay. <Link href="/track-record" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-4 hover:underline max-md:-my-3">See results</Link>
+          Free shows {FREE_BEST_BETS_A_DAY} of today&apos;s best bets, picked at random. Upgrade for all of them. Results are free for everyone. <Link href="/track-record" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-4 hover:underline max-md:-my-3">See results</Link>
         </p>
         {/* Rule 3: plain by default. One plain proof line stays visible (it is also the Details' summary, with a chevron that says it opens);
             the full test numbers and their basis are one tap away, not above the plans */}

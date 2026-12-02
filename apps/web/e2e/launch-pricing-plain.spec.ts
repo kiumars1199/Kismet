@@ -8,14 +8,17 @@ const cls = (page: Page) => page.addInitScript(() => {
   new PerformanceObserver((l) => { for (const e of l.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) if (!e.hadRecentInput) w.__cls += e.value; }).observe({ type: "layout-shift", buffered: true });
 });
 
+// UI v2 (docs/design/ui-v2/Plans): the cards run Pro (highlighted), Premium, Free, so the plan that has to start in the first screen
+// is the first card, Pro; the Free card follows under Premium.
 test("390x844: the plans start in the first screen; the stats are in a Details expand", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/pricing");
-  const free = page.getByRole("region", { name: "Free" }).or(page.locator('section[aria-labelledby="plan-free"]')).first();
-  const box = (await free.boundingBox())!;
-  expect(box.y + 160, "the Free plan's name, price and button are above the fold").toBeLessThan(844);
-  await expect(page.getByTestId("price-free")).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("heading", { name: "Free", exact: true }).first()).toBeInViewport({ ratio: 1 });
+  const pro = page.locator('section[aria-labelledby="plan-pro"]');
+  const box = (await pro.boundingBox())!;
+  expect(box.y + 160, "the Pro plan's name, price and list start above the fold").toBeLessThan(844);
+  await expect(page.getByTestId("price-period-pro")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("heading", { name: "Pro", exact: true }).first()).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("plans-sticky")).toHaveCount(0);   // the sticky bar never covers the cards on the first screen
   await expect(page.getByRole("link", { name: "See results" })).toBeVisible();
   // the stats are not printed above the plans: they sit in the closed Details
   const details = page.getByTestId("proof-details");
@@ -24,6 +27,25 @@ test("390x844: the plans start in the first screen; the stats are in a Details e
   await details.locator("summary").click();
   await expect(page.getByTestId("proof-live")).toBeVisible();
   await expect(page.getByTestId("proof-test")).toHaveCount(0);   // T-hon1: the live record only, never the backtest return
+});
+
+test("sticky bar: fixed to the screen once the cards scroll by, the chosen plan and period, the full disclaimer", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/pricing");
+  await expect(page.getByTestId("plans-sticky")).toHaveCount(0);
+  await page.locator('section[aria-labelledby="plan-free"]').scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 600);
+  const bar = page.getByTestId("plans-sticky");
+  await expect(bar).toBeVisible();
+  await expect(bar).toContainText("Get Pro · $119.99/yr");
+  await expect(bar).toContainText("Market analytics, not financial advice. Based on past results. 18+.");
+  expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe("fixed");
+  await expect(bar.getByRole("link", { name: /Get Pro/ })).toHaveAttribute("href", "/");   // demo: the same action as the card's own button
+  await page.getByRole("radio", { name: "Monthly" }).click();
+  await expect(bar).toContainText("Get Pro · $11.99/mo");
+  await page.locator('section[aria-labelledby="plan-premium"]').click({ position: { x: 20, y: 20 } });
+  await page.mouse.wheel(0, 2000);
+  await expect(bar).toContainText("Get Premium · $19.99/mo");
 });
 
 test("the Free plan says how the daily bets are picked", async ({ page }) => {
@@ -74,7 +96,7 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
 
 // T-wt1c (walk-through 1): one plain proof line stays visible above the plans, with a chevron that says it opens; no dead space under it;
 // "See results" and the footer links are tap-sized.
-test("390x844: a plain proof line with a chevron sits above the plans, no dead space, Free still in the first screen", async ({ page }) => {
+test("390x844: a plain proof line with a chevron sits above the plans, no dead space, the first plan still in the first screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/pricing");
   const summary = page.getByTestId("proof-summary");
@@ -88,7 +110,7 @@ test("390x844: a plain proof line with a chevron sits above the plans, no dead s
   });
   console.log(`/pricing 390: gap between the proof line and the plans ${Math.round(gap)} px`);
   expect(gap).toBeLessThanOrEqual(40);
-  await expect(page.getByTestId("price-free")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("price-period-pro")).toBeInViewport({ ratio: 1 });
   await page.getByTestId("proof-details").locator("summary").click();
   await expect(page.getByTestId("proof-live")).toBeVisible();
 });

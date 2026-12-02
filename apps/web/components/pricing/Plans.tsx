@@ -50,68 +50,108 @@ function startParam(): { id: string; annual: boolean } | null {
   return m ? { id: m[1]!, annual: m[2] === "yearly" } : null;
 }
 
+const KALSHI_POINT = "Kalshi markets: prices, volume, Kalshi Combos";
+/** UI v2 (docs/design/ui-v2/Plans): the short list each card shows; the full list is the Compare plans table below the cards. */
+const SHORT: Record<string, readonly string[]> = {
+  pro: ["Every best bet, all payout ranges", PRO_CHECKER_POINT, "Built parlays at the payout you pick", "Alerts by email and in the browser", KALSHI_POINT],
+  premium: ["Everything in Pro, built parlays included", "Combos: suggested 2- and 3-leg bets, plus the combo tray", "New features first"],
+  free: [`${FREE_BEST_BETS_A_DAY} of today's best bets, picked at random each day`, FREE_CHECK_LIMIT_LINE, "Results and win-chance charts", KALSHI_POINT],
+};
+/** Cards in the mockup's order: Pro first (highlighted), then Premium, then Free. */
+const ORDER = ["pro", "premium", "free"] as const;
+/** "2 months free": whole months the yearly price saves against 12 monthly payments, from config/site.json (Pro, the plan we lead with). */
+export const MONTHS_FREE = Math.round((SITE.prices.pro_monthly * 12 - SITE.prices.pro_yearly) / SITE.prices.pro_monthly);
+export const DISCLAIMER_LINE = "Market analytics, not financial advice. Based on past results. 18+.";
+const money2 = (x: number) => usd(Math.round(x * 100) / 100);
+
 export function Plans({ delay, ctx: initial, sticky = false }: { delay: number; ctx: PlanCtx; sticky?: boolean }) {
   const [annual, setAnnual] = useState(true);   // UI v2 (docs/design/ui-v2/Plans): yearly is pre-selected
   const [resume, setResume] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<"pro" | "premium">("pro");   // the plan the sticky button buys; tapping a paid card picks it
   useEffect(() => {   // the page is prerendered (T-295): read the query once in the browser
     const st = startParam();
-    if (st) { setAnnual(st.annual); setResume(st.id); }
+    if (st) { setAnnual(st.annual); setResume(st.id); if (st.id === "pro" || st.id === "premium") setChosen(st.id); }
   }, []);
   const ctx = useCtx(initial);
   const demo = ctx.demo;
+  // The sticky bar shows only once the chosen card's own button has scrolled above the screen, so it never covers the cards on the first screen.
+  const cards = useRef<HTMLDivElement>(null);
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    if (!sticky) return;
+    const el = cards.current?.querySelector(`[data-plan-button="${chosen}"]`);
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setPast(!e!.isIntersecting && e!.boundingClientRect.top < 0));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [sticky, chosen]);
+  const sel = PLANS.find((p) => p.id === chosen)!;
   return (
-    <div className="flex flex-col gap-5">
-      <div role="radiogroup" aria-label="Billing period" className="flex w-fit gap-1 rounded-full border border-border bg-input p-1 text-sm">
+    <div className={`flex flex-col gap-3.5 ${sticky ? "pb-40" : ""}`}>
+      <div role="radiogroup" aria-label="Billing period" className="grid max-w-md grid-cols-2 rounded-button border border-border bg-surface p-1 text-sm">
         {[false, true].map((a) => (
           <button key={String(a)} type="button" role="radio" aria-checked={annual === a} onClick={() => setAnnual(a)}
-            className={`min-h-11 rounded-full px-4 ${annual === a ? "bg-accent-bg font-semibold text-accent" : "text-soft hover:text-text"}`}>
-            {a ? <>Yearly{SAVE.max > 0 && <span className="text-accent-softer"> · save up to {SAVE.max}%</span>}</> : "Monthly"}
+            className={`min-h-11 rounded-[10px] ${annual === a ? "bg-accent font-bold text-on-accent" : "font-semibold text-muted hover:text-text"}`}>
+            {a ? <>Yearly{MONTHS_FREE > 0 && <> · {MONTHS_FREE} months free</>}</> : "Monthly"}
           </button>
         ))}
       </div>
-      <div className="grid gap-4 md:grid-cols-3">
-        {PLANS.map((p) => {
+      <div ref={cards} className="mt-1.5 grid gap-3.5 md:grid-cols-3">
+        {ORDER.map((id) => {
+          const p = PLANS.find((x) => x.id === id)!;
           const featured = p.id === "pro";
+          const paid = p.id !== "free";
           const perMonth = annual ? p.yearly / 12 : p.monthly;
           return (
-            <section key={p.id} aria-labelledby={`plan-${p.id}`}
-              className={`flex flex-col gap-4 rounded-card border p-5 md:p-6 ${featured ? "border-accent bg-surface" : "border-border bg-surface"}`}>
-              {featured && <span className="w-fit rounded-full bg-accent px-2.5 py-1 text-xs font-extrabold tracking-[0.06em] text-on-accent">MOST POPULAR</span>}
-              <div>
-                <h2 id={`plan-${p.id}`} className="text-lg font-semibold">{p.name}</h2>
-                <p className={`text-sm ${featured ? "text-accent-softer" : "text-muted"}`}>{p.line}</p>
+            <section key={p.id} aria-labelledby={`plan-${p.id}`} data-chosen={paid && chosen === p.id ? "true" : undefined}
+              onClick={paid ? () => setChosen(p.id as "pro" | "premium") : undefined}
+              className={`relative flex flex-col gap-3 rounded-[20px] bg-surface p-[18px] ${featured ? "border-2 border-accent" : "border border-border"} ${paid && chosen === p.id && !featured ? "border-accent" : ""}`}>
+              {featured && <span className="absolute -top-[11px] right-4 rounded-full bg-accent px-2.5 py-1 text-[11px] font-extrabold tracking-[0.06em] text-on-accent">MOST POPULAR</span>}
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 id={`plan-${p.id}`} className="font-heading text-xl font-extrabold">{p.name}</h2>
+                <span>
+                  <span className="font-heading text-2xl font-extrabold" data-testid={`price-period-${p.id}`}>{paid ? usd(annual ? p.yearly : p.monthly) : usd(0)}</span>
+                  <span className="text-[13px] text-muted">{paid ? (annual ? "/yr" : "/mo") : ""}</span>
+                </span>
               </div>
-              <p className="flex items-baseline gap-1.5">
-                <span className="font-heading text-[36px] font-bold leading-none tracking-[-0.02em]" data-testid={`price-${p.id}`}>{usd(Math.round(perMonth * 100) / 100)}</span>
-                <span className={`text-sm ${featured ? "text-accent-softer" : "text-muted"}`}>/ month</span>
+              <p className="-mt-2 text-[13px] text-muted">
+                {!paid ? <>Free forever · <span data-testid="price-free">{usd(0)}</span> a month</>
+                  : annual ? <>{usd(p.yearly)} billed yearly · that&apos;s <span data-testid={`price-${p.id}`}>{money2(perMonth)}</span>/mo{savePct(p.id) > 0 && <span data-testid={`save-${p.id}`}> · save {savePct(p.id)}%</span>}</>
+                  : <><span data-testid={`price-${p.id}`}>{money2(perMonth)}</span> a month · 7-day free trial</>}
               </p>
-              <p className={`-mt-2 min-h-5 text-xs ${featured ? "text-accent-softer" : "text-muted"}`}>
-                {p.monthly === 0 ? "Free forever" : annual ? <>{usd(p.yearly)} billed yearly{savePct(p.id) > 0 && <span data-testid={`save-${p.id}`}> · save {savePct(p.id)}%</span>}</> : "7-day free trial"}
-              </p>
-              <ul className={`flex flex-1 flex-col gap-2 text-sm ${featured ? "text-accent-soft" : "text-soft"}`}>
-                {p.points.map((x) => (
+              <ul className="flex flex-col gap-1.5 text-sm leading-snug">
+                {SHORT[p.id]!.map((x) => (
                   <li key={x} className="flex gap-2">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.4" className="mt-0.5 shrink-0" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
                     {x.replace("{delay}", behindWords(delay))}
                   </li>
                 ))}
               </ul>
-              <PlanButton resume={resume === p.id} id={p.id} annual={annual} ctx={ctx} featured={featured} />
+              <div data-plan-button={p.id} onClick={(e) => e.stopPropagation()}>
+                <PlanButton resume={resume === p.id} id={p.id} annual={annual} ctx={ctx} featured={featured} />
+              </div>
             </section>
           );
         })}
       </div>
       {demo && <p className="text-xs text-muted">Demo: every feature is unlocked. No account or card needed.</p>}
-      {/* the phone's sticky call to action: the Pro price per period, one tap to the Pro card's own button */}
-      {sticky && <div data-testid="plans-sticky" className="sticky bottom-24 z-10 flex flex-col items-stretch gap-1.5 rounded-card border border-border bg-background/95 p-3 text-center backdrop-blur md:hidden">
-        <a href="#plan-pro" className="flex min-h-12 items-center justify-center rounded-button bg-accent px-4 text-base font-bold text-on-accent">Get Pro · {annual ? `${usd(SITE.prices.pro_yearly)}/yr` : `${usd(SITE.prices.pro_monthly)}/mo`}</a>
-        <span className="text-xs text-muted">{annual ? `That's ${usd(Math.round((SITE.prices.pro_yearly / 12) * 100) / 100)}/mo. ` : ""}Cancel anytime. Market analytics, not financial advice. 18+.</span>
-      </div>}
+      {/* The phone-first call to action, fixed to the screen above the tab bar: the chosen plan and period, the same checkout as its card. */}
+      {sticky && past && (
+        <div data-testid="plans-sticky" className="fixed inset-x-0 bottom-[calc(82px+env(safe-area-inset-bottom))] z-30 border-t border-border bg-background px-5 pb-3 pt-3.5 lg:bottom-0 lg:pb-5">
+          <div className="mx-auto flex max-w-md flex-col gap-2">
+            <PlanButton id={sel.id} annual={annual} ctx={ctx} featured bar
+              label={`Get ${sel.name} · ${usd(annual ? sel.yearly : sel.monthly)}/${annual ? "yr" : "mo"}`} />
+            <span className="text-center text-xs leading-normal text-faint">
+              {annual ? `That's ${money2(sel.yearly / 12)}/mo. ` : ""}Cancel anytime. {DISCLAIMER_LINE}
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function PlanButton({ id, annual, ctx, featured, resume = false }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean }) {
+function PlanButton({ id, annual, ctx, featured, resume = false, bar = false, label }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean; bar?: boolean; label?: string }) {
   const [busy, setBusy] = useState(false);
   const resumed = useRef(false);
   const ready = resume && !ctx.demo && ctx.billing && ctx.signedIn && ctx.tier === "free";
@@ -122,16 +162,17 @@ function PlanButton({ id, annual, ctx, featured, resume = false }: { id: string;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
   const [error, setError] = useState("");
-  const cls = `flex min-h-11 items-center justify-center rounded-input px-4 font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${featured ? "bg-accent text-on-accent hover:bg-accent-hover" : "border border-border bg-muted-bg hover:border-accent-border"}`;
+  const cls = `flex ${bar ? "min-h-[52px] text-base font-bold" : "min-h-11 font-semibold"} w-full items-center justify-center rounded-button px-4 disabled:cursor-not-allowed disabled:opacity-60 ${featured ? "bg-accent text-on-accent hover:bg-accent-hover" : "border border-border bg-muted-bg hover:border-accent-border"}`;
+  const tid = (t: string) => (bar ? undefined : t);   // the sticky copy carries no testids (one button per test id)
   // P9: a signed-in Free user saw "Start free" on the plan they already have. T-291 #14: everyone else signs up.
   if (id === "free") return ctx.signedIn && ctx.tier === "free"
     ? <Link href="/account" className={cls}>Your plan</Link>
     : <Link href="/signup" className={cls} data-testid="start-free">Start free</Link>;
-  if (ctx.demo) return <Link href="/" className={cls}>Start trial</Link>;
+  if (ctx.demo) return <Link href="/" className={cls}>{label ?? "Start trial"}</Link>;
   if (!ctx.billing) return <button type="button" disabled className={cls}>Coming soon</button>;
   if (!ctx.signedIn) {
     const back = `/pricing?start=${id}_${annual ? "yearly" : "monthly"}`;
-    return <Link href={`/signup?next=${encodeURIComponent(back)}`} className={cls} data-testid={`start-trial-${id}`}>Start trial</Link>;
+    return <Link href={`/signup?next=${encodeURIComponent(back)}`} className={cls} data-testid={tid(`start-trial-${id}`)}>{label ?? "Start trial"}</Link>;
   }
   if (ctx.tier === id) return <Link href="/account" className={cls}>Your plan</Link>;
   const tier = ctx.tier;
@@ -154,8 +195,8 @@ function PlanButton({ id, annual, ctx, featured, resume = false }: { id: string;
   }
   return (
     <div className="flex flex-col gap-1.5">
-      <button type="button" className={cls} disabled={busy} onClick={start} data-testid={`checkout-${id}`}>
-        {busy ? "Opening checkout…" : tier === "free" ? "Start trial" : `Switch to ${id === "pro" ? "Pro" : "Premium"}`}
+      <button type="button" className={cls} disabled={busy} onClick={start} data-testid={tid(`checkout-${id}`)}>
+        {busy ? "Opening checkout…" : tier === "free" ? (label ?? "Start trial") : `Switch to ${id === "pro" ? "Pro" : "Premium"}`}
       </button>
       {error && <p role="alert" className="text-xs text-warning">{error}</p>}
     </div>

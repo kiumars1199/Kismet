@@ -12,7 +12,7 @@ import type { PlanCtx } from "./Plans";
 
 vi.mock("@/lib/telemetry", () => ({ track: vi.fn() }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...p }: { href: string; children: React.ReactNode }) => <a href={href} {...p}>{children}</a> }));
-const { Plans } = await import("./Plans");
+const { Plans, MONTHS_FREE } = await import("./Plans");
 
 const ctx: PlanCtx = { demo: false, auth: true, billing: true, signedIn: false, tier: "free" };
 const html = (c = ctx) => renderToString(<Plans delay={15} ctx={c} />).replaceAll("<!-- -->", "");   // useMe() is null on the server
@@ -61,7 +61,9 @@ describe("yearly savings follow the prices", () => {
   it("the labels on the page are computed from config/site.json prices", () => {
     const s = yearlySavings(SITE.prices);
     const h = html();
-    expect(h).toContain(`save up to ${s.max}%`);
+    // UI v2 toggle: "Yearly · 2 months free", the whole months the yearly price saves (Pro), computed from the same prices
+    expect(MONTHS_FREE).toBe(Math.round((SITE.prices.pro_monthly * 12 - SITE.prices.pro_yearly) / SITE.prices.pro_monthly));
+    expect(h).toContain(`Yearly · ${MONTHS_FREE} months free`);
     // per-plan labels render with the yearly toggle; check the computed values the cards use
     expect(s.pro).toBe(yearlySavingPct(SITE.prices.pro_monthly, SITE.prices.pro_yearly));
     expect(s.premium).toBe(yearlySavingPct(SITE.prices.premium_monthly, SITE.prices.premium_yearly));
