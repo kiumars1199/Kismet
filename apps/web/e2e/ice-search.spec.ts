@@ -9,10 +9,10 @@ for (const [w, h] of [[390, 844], [820, 1180], [1440, 900]] as const) {
     // a word from a best bet's question that also matches other markets
     const { rows } = await (await request.get("/api/flags?ps=200&g=0")).json();
     const word: string = rows[0].market.question.split(/\W+/).filter((x: string) => x.length > 4)[0];
-    const flags = await (await request.get(`/api/flags?q=${encodeURIComponent(word)}&ps=200&g=0`)).json();
+    const flags = await (await request.get(`/api/flags?q=${encodeURIComponent(word)}&ps=50`)).json();   // grouped, as the page: one row per game
     await page.goto(`/?q=${encodeURIComponent(word)}`);
     await expect(page.getByTestId("search-input")).toHaveValue(word);   // the Search mockup's box, with Cancel
-    await expect(page.getByTestId("search-best-h")).toHaveText(`Best bets · ${flags.total}`);
+    await expect(page.getByTestId("search-best-h")).toHaveText(`Best bets · ${flags.total_groups ?? flags.total}`);
     await expect(row(page).first()).toBeVisible();
     await expect(page.getByRole("tablist", { name: "Payout range" })).toHaveCount(0);   // a search spans every range
     const other = page.getByTestId("other-markets");

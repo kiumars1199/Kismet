@@ -182,7 +182,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
       <StaleBanner scannedAt={scanned} compact />
       <AppliedPills state={state} mode="flags" onChange={set} onReset={reset} omit={(k) => (pay && k === "wp") || k === "pays" || k.startsWith("categories:") || k.startsWith("topics:") || k === "cw" || k === "ca" || k === "cf" || k === "ct"} />
 
-      {q && <SearchBestCaption total={busy ? undefined : data?.total} />}
+      {q && <SearchBestCaption total={busy ? undefined : (data?.total_groups ?? data?.total)} />}   {/* one row per game, so the count is games */}
       {error && !data ? (
         <ErrorState onRetry={sc.retry} what="best bets" error={error} />
       ) : loadingList ? (
