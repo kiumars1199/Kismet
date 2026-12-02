@@ -24,7 +24,7 @@ test("long shot: a 10x+ payout filter with international bets brings it in, with
   const d = await openRow(page, card);
   await expect(d.getByTestId("why")).toHaveAttribute("open", "");   // v2 A-Detail: Why is open in the detail
   await expect(d.getByText(/^Lower:/)).toBeVisible();
-  await expect(d.getByTestId("why").getByTestId("band-record")).toContainText("(lost money)");
+  await expect(d.getByTestId("why").getByTestId("band-record")).toHaveCount(0);   // review round 2 (Dec 2): the tested-band line is gone (return claims are banned)
 });
 
 test("drawer: long-shot line under 25% chance", async ({ page }) => {

@@ -51,6 +51,7 @@ export const FilterState = z.object({
   volume_min: z.number().optional(), volume_24h_min: z.number().optional(),
   liquidity_min: z.number().optional(), spread_max: z.number().optional(),
   watchlisted_only: z.boolean().optional(), favorites_only: z.boolean().optional(),
+  strict_tier: z.boolean().optional(),               // UI v2 home: a payout range keeps tier "best" (tierOf); the old multiplier filter still widens
   group_by_event: z.boolean().default(true),
   ladder: z.boolean().default(false),   // T-cov3, Best bets only: one bet per event + moreInEvent (lib/data/edge.ts ladder); off until the engine counts mirror it
   sort: z.object({ key: SortKey, dir: z.enum(["asc", "desc"]) })
@@ -64,8 +65,8 @@ export type FilterInput = z.input<typeof FilterState>;
 
 /** docs/18 §3: on the flags view, a Pays filter or the "Biggest payout" sort searches both tiers, so asking for
  *  10x finds the lower-confidence bets too. An explicit tier=edge stays as asked. */
-export const tierOf = (f: Pick<FilterState, "tier" | "pays_min" | "pays_max" | "sort">): FilterState["tier"] =>
-  f.tier === "best" && (f.pays_min !== undefined || f.pays_max !== undefined) ? "all" : f.tier;   // QA-A #68: a sort never widens the set
+export const tierOf = (f: Pick<FilterState, "tier" | "pays_min" | "pays_max" | "sort"> & { strict_tier?: boolean }): FilterState["tier"] =>
+  f.tier === "best" && !f.strict_tier && (f.pays_min !== undefined || f.pays_max !== undefined) ? "all" : f.tier;   // UI v2: the Ice range tabs set strict_tier, so a range never widens Best bets   // QA-A #68: a sort never widens the set
 
 export const defaultState = (): FilterState => FilterState.parse({});
 

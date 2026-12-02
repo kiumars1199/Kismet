@@ -51,7 +51,7 @@ test("group records with no live counterpart say so: lower-confidence band and c
   await page.goto("/?x0=10&us=0");
   const d = await openRow(page, page.locator("[data-tier=edge]").filter({ hasText: "Harbor City" }).first());
   await expect(d.getByTestId("why")).toHaveAttribute("open", "");   // v2 A-Detail: Why is open in the detail
-  await expect(d.getByTestId("why").getByTestId("band-record")).toBeVisible();
+  await expect(d.getByTestId("why").getByTestId("band-record")).toHaveCount(0);   // review round 2 (Dec 2): the tested-band line is gone (return claims are banned)
   await expect(d.getByTestId("why").getByTestId("band-live")).toHaveAttribute("title", "No live record for lower-confidence bets yet: the live record tracks single best bets only.");
   await page.goto("/combos");
   await expect(page.getByText("No live record for combos yet: the live record tracks single best bets only.").first()).toBeVisible();

@@ -8,8 +8,7 @@ import { RiskNote } from "@/components/trade/RiskNote";
 import { useState, type ReactNode } from "react";
 import type { ApiRow } from "@/lib/api";
 import { betQuote, quoteStars } from "@/lib/betFigures";
-import { backLine, cardVenue, STAKE, INTL_ONLY, NOT_FOR_US, starsHelp } from "@/lib/card";
-import { paysBand } from "@/lib/filters/bands";   // not ./apply: zod on the landing (T-295)
+import { backLine, cardVenue, STAKE, INTL_ONLY, NOT_FOR_US } from "@/lib/card";
 import { costPct, ESTIMATE_HELP, money, pct, ret } from "@/lib/format";
 import { noLiveRecord, type Proof } from "@/lib/proof";
 import type { Execution } from "@/lib/types";
@@ -103,18 +102,8 @@ export function Why({ r, livePrice, nonPick, open: startOpen = false }: { r: Api
   const banded = !!s.ranges;
   const back = backLine(v) !== null;
   const st = quoteStars(betQuote(m, s), s.model_neff);
-  const band = paysBand({ ask: v.ask ?? s.ask });
-  // #14/#51 (Mark, Nov 20): say which group the test record is (Best bets vs lower-confidence bets, at this payout) so it
-  // can't be read as contradicting /track-record, which shows Best bets; and when that group lost money in testing
-  // while this bet's estimate is positive, say plainly that the estimate is the less trustworthy of the two.
-  // QA-B #14/#51: one tested figure per payout band, from the same by_pays record as /track-record "By payout"
-  const bandRec = band ? bt?.chosen?.by_pays?.[m.tier ?? "best"]?.[band] : undefined;
-  const bandWords = band ? ({ "<1.5x": "under 1.5x", "10x+": "10x or more" } as Record<string, string>)[band] ?? band.replace("-", "–") : null;
-  // bands are 1 ÷ price, before the fee (backtest by_pays), so the label says so and can't contradict the card's after-fee "Pays"
-  const group = `${m.tier === "edge" ? "Lower-confidence bets" : "Best bets"}${bandWords ? ` paying ${bandWords} before the fee` : ""}`;
-  const tested = bt ? bandTested(bandRec) : null;
+  // review round 2 (Dec 2): no tested-band line here any more: a backtest figure is a return claim, and those are banned
   const q = betQuote(m, s);   // the card's one payout and return (QA-B #55/#20/#37/#54)
-  const clash = !!tested?.lost && (q.roi ?? 0) > 0;
   const live = bt ? liveSoFar(bt.proof) : null;
   const intl = venueOf(m);
   const notes = priceNotes(m.execution);
@@ -132,7 +121,7 @@ export function Why({ r, livePrice, nonPick, open: startOpen = false }: { r: Api
         <dl>
           <Line label="Value" testid="why-value">{nonPick
             ? <>Not a best bet<span className="block text-xs text-muted">This bet didn&apos;t pass our checks, so we don&apos;t rate its value.</span></>
-            : <>{st ? st.label : "No value at today's price"}<span className="block text-xs text-muted">{starsHelp(st)}</span></>}</Line>
+            : <>{st ? st.label : "No value at today's price"}</>}</Line>
           <Line label="Our estimate">Wins {pct(s.win_prob)} of the time{banded ? " (rounded down)" : ""}</Line>
           <Line label="Pays" testid="why-pays">
             {q.paysText === null
@@ -151,12 +140,6 @@ export function Why({ r, livePrice, nonPick, open: startOpen = false }: { r: Api
               </span>
             </Line>
           )}
-          <Line label="Similar past bets in testing" testid="why-tested">
-            {tested
-              ? <span data-testid="band-record">{group}: {tested.text}</span>
-              : <span className="text-muted">Loading…</span>}
-            {clash && !nonPick && <span data-testid="band-clash" className="block text-xs text-warning">Bets like this lost money in testing, so treat the estimated return above with caution.</span>}
-          </Line>
           <Line label="Live record so far" testid="why-live">
             {m.tier === "edge"
               ? <span data-testid="band-live" className="cursor-help underline decoration-dotted underline-offset-4" title={noLiveRecord("lower-confidence bets")}>No live record for lower-confidence bets yet</span>

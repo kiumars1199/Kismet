@@ -14,12 +14,10 @@ import { useMemo, useRef, useState } from "react";
 import { timeWindow } from "@/lib/search/parse";
 import { FilterBar } from "./FilterBar";
 import type { ApiGroup, ApiRow, MarketsResponse } from "@/lib/api";
-import { cardVenue, plainTitle, priceText, sideLabel } from "@/lib/card";
 import { formatCount } from "@/lib/format";
 import { savePresetFromState } from "@/lib/presets";
 import { usePublishScan } from "@/lib/scanClock";
 import { TAXONOMY } from "@/lib/taxonomy";
-import { drawerHref, useOpenDrawer } from "@/components/market/drawer";
 import { SaveViewDialog } from "@/components/presets/SaveViewDialog";
 import { SavedViews } from "@/components/presets/SavedViews";
 import { suggestViewName } from "@/lib/presets-name";
@@ -35,7 +33,7 @@ import { LogUpsell } from "@/components/journal/LogBetButton";
 import { defaultState } from "@/lib/filters/state";
 import { useProfile } from "@/lib/repo/hooks";
 import { useMeta, useScreener } from "./useScreener";
-import { NO_PICKS_TITLE, noPicks } from "@/lib/zeroPicks";
+import { NO_PICKS_LINE, NO_PICKS_TITLE, noPicks } from "@/lib/zeroPicks";
 import { IceEmpty, IceRow, PayoutTabs, SortSelect, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
 import { HOME_DEFAULTS, HOME_DEFAULT_KEYS, RANGES, byPayout, rangeOf } from "@/lib/ice-home";
 
@@ -57,39 +55,6 @@ function slotsOf(rows: ApiRow[], groups: ApiGroup[] | undefined): Slot[] {
   return groups.map((g) => ({ rows: rows.slice(g.start, g.start + g.count), size: g.size })).filter((s) => s.rows.length);
 }
 
-/** "+3 more in this game": the other bets in the same game, inline under the card (docs/17 fix 2), in card words. */
-function MoreInGame({ slot }: { slot: Slot }) {
-  const [open, setOpen] = useState(false);
-  const { open: openDrawer } = useOpenDrawer();
-  const others = slot.rows.slice(1);
-  if (slot.size < 2) return null;
-  const ev = slot.rows[0]!.market;
-  return (
-    <div className="flex flex-col">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-        className="flex min-h-11 items-center gap-1.5 self-start px-1 text-[13px] text-accent-hover hover:text-accent-soft">
-        {open ? "Hide" : `+${nf(slot.size - 1)} more in this game`}
-        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className={`transition-transform duration-200 ease-out ${open ? "rotate-180" : ""}`}><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
-      </button>
-      {open && (
-        <ul className="flex flex-col rounded-xl border border-border bg-surface px-3 py-1 text-[13px]">
-          {others.map(({ market: m, side: s }) => (
-            <li key={`${m.id}:${s.side_index}`} className="border-b border-border last:border-0">
-              <a href={drawerHref(m.id, s.side_index)} onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); openDrawer(m.id, s.side_index); }}
-                className="flex min-h-11 flex-col justify-center py-2 hover:text-accent-hover">
-                <span className="line-clamp-2">{plainTitle(m, s)}</span>
-                <span className="text-xs text-muted">{sideLabel(s)} · pays {priceText(cardVenue(m, s).ask ?? s.ask)}</span>
-              </a>
-            </li>
-          ))}
-          {slot.size > slot.rows.length && (
-            <li><a href={`/event/${ev.event_id}`} className="flex min-h-11 items-center text-accent-hover hover:text-accent-soft">All {nf(slot.size)} in this game</a></li>
-          )}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 /** Closing windows in the viewer's timezone, stored as hours from the scan (what the data measures from); the same
  *  arithmetic as the Closes pill on All markets (components/search/FilterPills.tsx). */
@@ -146,16 +111,19 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
   const zeroNow = !!data && !error && data.total === 0 && !busy;
   const counts = useRangeCounts(state, scanned);
   // the topic has no best bet in ANY range: a range tab picked over a sport with bets elsewhere is the Ice empty state instead (next range)
-  const namedEmpty = (!!topic || yoursOnly) && (!rangeOf(state) || counts.every((c) => c === 0));
-  const emptyTitle = noPicks(meta?.meta) ? NO_PICKS_TITLE : topic ? `No best bets in ${topic} today` : "No best bets in your topics today";   // T-hon1
+  const noneToday = noPicks(meta?.meta);   // T-hon1: the scan flagged no Best bet at all, whatever the filters
+  const namedEmpty = noneToday || ((!!topic || yoursOnly) && (!rangeOf(state) || counts.every((c) => c === 0)));
+  const emptyTitle = noneToday ? NO_PICKS_TITLE : topic ? `No best bets in ${topic} today` : "No best bets in your topics today";   // T-hon1
   const emptyNode = zeroNow && namedEmpty ? (
     <EmptyState
       tourTarget compact
       title={emptyTitle}
-      line={`No bet with these filters is good value right now. Widen your topics, or see all best bets. The closest games are below.`}
-      onReset={reset}
+      line={noneToday
+        ? `${NO_PICKS_LINE} The games closest to your filters are below; none of them is a pick.`
+        : "No bet with these filters passes our checks right now. Widen your topics, or see all best bets. The closest games are below."}
+      onReset={noneToday ? undefined : reset}   // T-hon1: no filter brings a Best bet back; the way out is All markets
       resetLabel="See all best bets"
-      link={{ href: "/settings#s-topics", label: "Choose more topics" }}
+      link={noneToday ? { href: "/markets", label: "Look in All markets" } : { href: "/settings#s-topics", label: "Choose more topics" }}
     />
   ) : undefined;
 
@@ -205,7 +173,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
           <SortSelect state={state} set={set} />
         </div>
       )}
-      <StaleBanner scannedAt={scanned} />
+      <StaleBanner scannedAt={scanned} compact />
       <AppliedPills state={state} mode="flags" onChange={set} onReset={reset} omit={(k) => (pay && k === "wp") || k === "pays" || k.startsWith("categories:") || k.startsWith("topics:") || k === "cw" || k === "ca" || k === "cf" || k === "ct"} />
 
       {error && !data ? (
@@ -216,7 +184,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
         </ul>
       ) : data.total === 0 ? (
         <>
-          {!namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />}
+          {noneToday ? <IceEmpty state={state} counts={counts} set={set} allEmpty actionsOnly /> : !namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />}
           {!none && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}
           <div className="min-h-[64px]"><Closest state={state} /></div>   {/* it lands late: hold the one-line "nothing fits" height so the controls under it stay put (CLS) */}
         </>
@@ -231,8 +199,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
             <ul aria-label="Best bets" className="flex flex-col gap-2.5">
               {flat.map((sl, i) => (
                 <li key={`${sl.rows[0]!.market.id}:${sl.rows[0]!.side.side_index}`} className="flex flex-col gap-1">
-                  <IceRow r={sl.rows[0]!} top={i === 0 && !pay} payoutFirst={pay} />
-                  <MoreInGame slot={sl} />
+                  <IceRow r={sl.rows[0]!} top={i === 0 && !pay} payoutFirst={pay} more={sl.size - 1} />
                 </li>
               ))}
             </ul>

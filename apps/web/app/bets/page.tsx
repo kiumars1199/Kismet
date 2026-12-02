@@ -18,6 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     params.set("x0", String(HOME_DEFAULTS.pays_min));
     params.set("x1", String(HOME_DEFAULTS.pays_max));
     params.set("s", `${HOME_DEFAULTS.sort!.key}.${HOME_DEFAULTS.sort!.dir}`);
+    params.set("bt", "1");   // Best bets stay Best bets inside a range
   }
   const [initial, user] = await Promise.all([firstPage(params, "flags"), getUser()]);   // P6: page 1 + Closing soon ship with the HTML   // P6: page 1 + Closing soon ship with the HTML
   if (user) markFirstBetsVisit(user.id);   // T-276: admin activation count (first visit only)
