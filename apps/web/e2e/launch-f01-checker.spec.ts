@@ -110,7 +110,7 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
   test(`/check at ${w}px: no horizontal scroll, CLS < 0.1 loading ?m=, empty and with a result`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto("/check");
-    await expect(page.getByRole("heading", { name: "Bet checker" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Check a bet" })).toBeVisible();
     expect(await noHScroll(page)).toBe(true);
     const id = await firstId(page);
     await watchCls(page);
