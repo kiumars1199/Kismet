@@ -66,7 +66,7 @@ export default async function Page() {
         <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">Plans</h1>
         <p className="text-[15px] leading-relaxed text-muted">
           Start free. Upgrade when you want live prices, every best bet and alerts. Results are free for everyone, so you can judge
-          the method before you pay. <Link href="/track-record" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-4 hover:underline max-md:-my-3">See results</Link>
+          the method before you pay. <Link href="/results" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-4 hover:underline max-md:-my-3">See results</Link>
         </p>
         {/* Rule 3: plain by default. One plain proof line stays visible (it is also the Details' summary, with a chevron that says it opens);
             the full test numbers and their basis are one tap away, not above the plans */}

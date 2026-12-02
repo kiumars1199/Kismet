@@ -1,4 +1,4 @@
-// Results (T-26, F-14, F-29; T-296 plain words): the live forward record (ledger_summary.json) and the walk-forward
+// Every graded pick (UI v2: the full record behind Results' "See every graded pick"; T-26, F-14, F-29; T-296 plain words): the live forward record (ledger_summary.json) and the walk-forward
 // backtest (backtest.json, chosen half-life) side by side, then model calibration (model.json). Every figure is read,
 // never invented. Each section leads with one headline and one sentence; t-stats, cents per share and full tables
 // sit in a "Details" expand. Charts stay in ./Charts (client, lazy-loadable on their own).
@@ -19,12 +19,12 @@ import { DASH, edge, exactCount, formatCount, pct, ret } from "@/lib/format";
 import { TAXONOMY } from "@/lib/taxonomy";
 import { PAYS_READ_TEXT, bucketRows, foldRows, paysRows, recordRows, tiles } from "@/lib/trackRecord";
 import type { BacktestRecord, LedgerSummary } from "@/lib/types";
-import type { CalibrationSet } from "./Charts";
-import { CalibrationChart, EdgeChart, FoldCharts } from "./LazyCharts";
+import type { CalibrationSet } from "../Charts";
+import { CalibrationChart, EdgeChart, FoldCharts } from "../LazyCharts";
 
-export const metadata = { title: "Results", description: "How Kismet best bets have done: the live record of every bet we showed, graded at the price you'd really pay, by how highly we rated it.", alternates: { canonical: "/track-record" } };
-export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
-export const revalidate = 300;
+export const metadata = { title: "Every graded pick", description: "The full Kismet record: every best bet we showed, graded at the price you'd really pay, by rating, week, category and payout.", alternates: { canonical: "/results/all" } };
+// Rendered per request, so a paid plan gets its exact curves (RT3-01); the one-screen Results page stays prerendered.
+export const dynamic = "force-dynamic";
 
 const DATE = { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" } as const;
 const date = (unix: unknown) => (typeof unix === "number" ? new Date(unix * 1000).toLocaleDateString("en-US", DATE) : DASH);

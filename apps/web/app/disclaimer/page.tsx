@@ -23,7 +23,7 @@ export default function Page() {
       body: <p>
         Win chances and return figures are estimates built from how similar past markets settled. They can be wrong,
         and past results don&apos;t promise future ones. Each estimate shows its sample size and track record one hover away;
-        see <Link href="/track-record">Results</Link> for how the method has done.
+        see <Link href="/results">Results</Link> for how the method has done.
       </p>,
     },
     {

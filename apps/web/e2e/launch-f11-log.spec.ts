@@ -9,14 +9,14 @@ const OPEN_MARKETS = (page: Page) => page.route("**/api/settle", (r) => r.fulfil
 
 test("one tap from a Best bets card adds a row to /journal", async ({ page }) => {
   await OPEN_MARKETS(page);
-  await page.goto("/bets");
+  await page.goto("/");
   // v2: "I placed this" is in the bet detail. A bet with a button: intl-only bets have no log button (US off by default, owner Dec 1)
   const card = await openFirst(page, "us");
   await card.getByTestId("log-bet").click();
   await expect(card.getByTestId("log-bet-done")).toContainText("Logged");
 
   await card.getByRole("link", { name: "See My bets" }).click();
-  await expect(page).toHaveURL(/\/journal/);
+  await expect(page).toHaveURL(/\/bets$/);
   const rows = () => page.getByTestId("bet-table").locator("tbody tr");
   await expect(rows().first()).toBeVisible();
   await expect(rows().first()).toContainText("Open");
@@ -35,7 +35,8 @@ test("settled fixture bets: sport and topic totals equal the profit tile", async
     if (!localStorage.getItem("me:v1:journal")) localStorage.setItem("me:v1:journal", JSON.stringify(rows));
   }, [row("1", {}), row("2", { result: "lost", pnl_usd: -6, niche: "nba", closing_price: 0.55 }), row("3", { category: "politics", niche: null, pnl_usd: 2.5 })]);
   await page.route("**/api/settle", (r) => r.fulfill({ json: {} }));
-  await page.goto("/journal");
+  await page.goto("/");
+  await page.getByText("Details: profit, charts and totals").click();   // UI v2: the totals sit in a closed Details
   await expect(page.getByTestId("pnl-sport-total")).toHaveText("+$0.50");
   await expect(page.getByTestId("pnl-topic-total")).toHaveText("+$0.50");
   await expect(page.getByText("2 of 3 bets")).toBeVisible();   // beat the closing price
@@ -49,13 +50,13 @@ test("settled fixture bets: sport and topic totals equal the profit tile", async
 
 test("one tap on the /check result logs the bet", async ({ page }) => {
   await OPEN_MARKETS(page);
-  await page.goto("/bets");
+  await page.goto("/");
   const d = await openFirst(page, "us");
   const href = await d.getByTestId("check-this-bet").getAttribute("href");   // v2: the Check link is in the bet detail
   await page.goto(href!);
   await page.getByTestId("log-bet").click();
   await expect(page.getByTestId("log-bet-done")).toContainText("Logged");
-  await page.goto("/journal");
+  await page.goto("/");
   await expect(page.getByTestId("bet-table").locator("tbody tr").first()).toContainText("Open");
 });
 
@@ -68,7 +69,7 @@ test("bets list at 390: loading the plan moves nothing (CLS under 0.02)", async 
     new PerformanceObserver((l) => { for (const e of l.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) if (!e.hadRecentInput) w.__cls += e.value; }).observe({ type: "layout-shift", buffered: true });
   });
   await page.route("**/api/trade/config", (r) => r.fulfill({ json: { enabled: false, env: null, extensionId: "", riskUrl: "" } }));
-  await page.goto("/bets");
+  await page.goto("/");
   await row(page).first().waitFor();
   await openFirst(page, "us");
   await page.getByTestId("log-bet").first().waitFor();

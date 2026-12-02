@@ -16,8 +16,8 @@ const PAGES = [
   ["home", "/"], ["markets", "/markets"], ["drawer", `/?m=${m.id}&side=${first.rows[0].side.side_index}`],
   ["event", `/event/${m.event_id}`], ["market", `/m/${m.id}`], ["about", "/about"], ["pricing", "/pricing"],
   ["login", "/login"], ["onboarding", "/onboarding"], ["account", "/account"], ["watchlist", "/watchlist"],
-  ["journal", "/journal"], ["alerts", "/alerts"], ["dashboards", "/dashboards"], ["settings", "/settings"],
-  ["tools", "/tools"], ["track-record", "/track-record"], ["status", "/status"], ["terms", "/terms"],
+  ["journal", "/bets"], ["alerts", "/alerts"], ["dashboards", "/dashboards"], ["settings", "/settings"],
+  ["tools", "/tools"], ["track-record", "/results"], ["status", "/status"], ["terms", "/terms"],
   ["privacy", "/privacy"], ["refunds", "/refunds"], ["disclaimer", "/disclaimer"], ["contact", "/contact"],
   ["404", "/no-such-page"], ["ext-connect", "/ext/connect"],
 ];

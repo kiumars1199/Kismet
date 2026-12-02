@@ -13,7 +13,7 @@ const pnpmDir = path.resolve(here, "../../node_modules/.pnpm");
 const wv = readdirSync(pnpmDir).filter((d) => d.startsWith("web-vitals@")).sort().at(-1);
 const iife = readFileSync(path.join(pnpmDir, wv, "node_modules/web-vitals/dist/web-vitals.attribution.iife.js"), "utf8");
 const base = process.env.BASE ?? "http://localhost:3211";
-const paths = process.argv.slice(2).length ? process.argv.slice(2) : ["/bets"];
+const paths = process.argv.slice(2).length ? process.argv.slice(2) : ["/"];
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM_PATH || "/opt/pw-browsers/chromium", args: ["--no-sandbox"] });
 for (const p of paths) {

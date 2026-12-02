@@ -61,6 +61,9 @@ test("price 60% → 50% updates multiplier, edge and score in under 100 ms with 
   await page.goto(`/check?m=${id}&side=0`);
   await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 20_000 });
   let calls = 0;
+  // The page's own load-time calls (/api/me, /api/trade/config, /api/check/bigger for the "Want a bigger payout?" card) can still be
+  // in flight when the score shows on a slow runner; let them settle so only calls caused by typing are counted.
+  await page.waitForLoadState("networkidle");
   page.on("request", (r) => { if (r.url().includes("/api/")) calls++; });
   await page.getByTestId("check-price").fill("60");
   const before = { mult: await page.getByTestId("chk-mult").innerText(), edge: await page.getByTestId("chk-edge").innerText(), score: await page.getByTestId("chk-score").innerText() };
@@ -116,7 +119,7 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
   test(`/check at ${w}px: no horizontal scroll, CLS < 0.1 loading ?m=, empty and with a result`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto("/check");
-    await expect(page.getByRole("heading", { name: "Bet checker" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Check a bet" })).toBeVisible();
     expect(await noHScroll(page)).toBe(true);
     const id = await firstId(page);
     await watchCls(page);
@@ -141,9 +144,9 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
   });
 }
 
-test("Check this bet in a bet's detail at /bets, 390px, lands on that bet's result with the row's numbers", async ({ page }) => {
+test("Check this bet in a bet's detail at /, 390px, lands on that bet's result with the row's numbers", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/bets");
+  await page.goto("/");
   const card = row(page).first();
   await expect(card).toBeVisible();
   const chance = await rowChance(card);
@@ -156,8 +159,8 @@ test("Check this bet in a bet's detail at /bets, 390px, lands on that bet's resu
   expect(await noHScroll(page)).toBe(true);
 });
 
-test("every bet on /, /bets and /markets has a Check link to /check?m=…&side=… (home rows: in the detail; /markets cards: on the card)", async ({ page }) => {
-  for (const path of ["/", "/bets"]) {
+test("every bet on / and /markets has a Check link to /check?m=…&side=… (home rows: in the detail; /markets cards: on the card)", async ({ page }) => {
+  for (const path of ["/"]) {
     await page.goto(path);
     await expect(row(page).first()).toBeVisible();
     expect(await row(page).count(), path).toBeGreaterThan(0);

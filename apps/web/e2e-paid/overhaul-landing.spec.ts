@@ -61,7 +61,7 @@ for (const size of SIZES) {
     await expect(page.getByTestId("landing-faq").locator("details")).toHaveCount(5);
     const results = page.getByTestId("landing-results").getByRole("link");
     await expect(results).toHaveText("See how we track results");
-    await expect(results).toHaveAttribute("href", "/track-record");
+    await expect(results).toHaveAttribute("href", "/results");
 
     // First screen: exactly one primary button in the page body (cards' own bet buttons aside), and it's Sign up free.
     // The header's and the phone tab bar's "Sign up" are the shell's, not the page's.

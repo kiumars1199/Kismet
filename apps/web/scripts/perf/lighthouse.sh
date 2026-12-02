@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # T-295: Lighthouse mobile (default form factor + throttling) on each path; prints LCP, CLS, TBT, FCP, TTFB (ms).
-#   BASE=http://localhost:3211 OUT=/tmp/lh scripts/perf/lighthouse.sh / /bets /pricing /track-record
+#   BASE=http://localhost:3211 OUT=/tmp/lh scripts/perf/lighthouse.sh / /bets /pricing /results
 # CHROME_PATH defaults to the preinstalled Chromium. JSON reports are kept in $OUT.
 set -euo pipefail
 BASE="${BASE:-http://localhost:3211}"

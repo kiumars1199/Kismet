@@ -46,12 +46,12 @@ async function headerWithoutMe(page: Page, path: string, want: string[], not: Re
 
 // UI v2 (docs/design/ui-v2): the bar is the same for every signed-in plan: the 4 tabs (Best bets, Combos, Check, My bets),
 // Search, Alerts and Account. No Kalshi page (/kalshi redirects to /) and no Admin link: admins reach it from /account.
-const TAB_HREFS = ["/bets", "/combos", "/check", "/journal"];
+const TAB_HREFS = ["/", "/combos", "/check", "/bets"];   // UI v2 routes: Best bets /, My bets /bets
 
 test("#17/#73 admin, UI v2: the 4 tabs and Account on every page without waiting for /api/me; Admin is on /account", async ({ page }) => {
   test.setTimeout(240_000);
   await signIn(page, ADMIN);
-  for (const p of ["/bets", "/pricing"]) {
+  for (const p of ["/", "/pricing"]) {
     const h = await firstHeader(page, p);
     for (const href of [...TAB_HREFS, "/account"]) expect(has(h, href), `${p} ${href}`).toBe(true);
     for (const href of ["/kalshi", "/admin"]) expect(has(h, href), `${p} ${href}`).toBe(false);
@@ -59,7 +59,7 @@ test("#17/#73 admin, UI v2: the 4 tabs and Account on every page without waiting
   }
   await headerWithoutMe(page, "/nope-xyz", ["Best bets", "Combos", "Check", "My bets", "Account"], /^(Admin|Kalshi)/);
   // after hydration it stays the same (no link removed or added once /api/me answers)
-  await page.goto("/bets");
+  await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("link", { name: /Combos/ })).toBeVisible();
   await expect(nav.getByRole("link", { name: /Kalshi/ })).toHaveCount(0);

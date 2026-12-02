@@ -84,12 +84,12 @@ test("venue: a US quote gets 'Bet on Polymarket US' to its US link; us null gets
   await expect(intl.getByTestId("why-intl").getByRole("link", { name: "Open on international Polymarket" })).toHaveAttribute("href", /polymarket\.com/);
 });
 
-test("/bets reads plainly: no banned words; Best bets with the three payout tabs", async ({ page, request }) => {
-  for (const path of ["/bets", "/"]) {
+test("/ reads plainly: no banned words; Best bets with the three payout tabs", async ({ page, request }) => {
+  for (const path of ["/"]) {
     const html = await (await request.get(path)).text();
     expect(bannedHits(readableText(html)), path).toEqual([]);
   }
-  await page.goto("/bets");
+  await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Best bets");
   await expect(page.getByRole("tab")).toHaveText([/^1\.1–1\.5x/, /^1\.5–3x/, /^3x\+/]);
   await expect(page.getByTestId("big-payouts")).toHaveCount(0);
