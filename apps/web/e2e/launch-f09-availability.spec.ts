@@ -38,7 +38,7 @@ test("restricted state: the note says not available, above the button, at 390 px
 
     // international-only bet: Polymarket international is blocked for US residents
     const intl = await openFirst(page, "intl-only");
-    await intl.getByText("Why this bet?").click();
+    await expect(intl.getByTestId("why")).toHaveAttribute("open", "");   // v2 A-Detail: Why is open in the detail
     const note = intl.getByTestId("why-intl").getByTestId("venue-availability");
     await expect(note).toHaveText("Polymarket: not available in Nevada");
     await expect(note).toHaveAttribute("data-status", "restricted");

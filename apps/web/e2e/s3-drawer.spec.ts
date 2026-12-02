@@ -45,7 +45,7 @@ test("card's 'Why this bet?' and the drawer show the same return and win chance"
   expect(chance).toMatch(/^(\d+%|<1%|>99%)$/);
   const drawer = await openRow(page, card);
   await expect(drawer.getByTestId("hero-chance")).toHaveText(chance);   // the row and the detail's hero say the same chance
-  await drawer.getByText("Why this bet?").click();
+  await expect(drawer.getByTestId("why")).toHaveAttribute("open", "");   // v2 A-Detail: Why is open in the detail
   const ret = (await drawer.getByTestId("why-return").innerText()).trim();
   expect(ret).toMatch(/^[+−-]?\d/);
   const back = (await drawer.getByTestId("why-back").locator("p").innerText()).trim();

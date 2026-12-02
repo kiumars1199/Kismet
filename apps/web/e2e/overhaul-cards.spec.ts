@@ -43,7 +43,7 @@ test("every row: at most 6 slots, no loose text; the detail's 'Why this bet?' st
   const first = row(page).first();
   await expect(first.locator("[data-slot=pays]")).toHaveText(/^[\d.]+x$/);   // the row's payout (was card-money "Pays 1.4x")
   const d = await openRow(page, first);
-  await d.getByText("Why this bet?").click();
+  await expect(d.getByTestId("why")).toHaveAttribute("open", "");   // v2 A-Detail: Why is open in the detail
   const back = d.getByTestId("why-back");
   await expect(back.locator("p")).toHaveText(/^If it wins you get \$[\d,.]+ back \(\$10 \+ \$[\d,.]+\)$/);
   // the amount is the user's: typing $25 reprices the line
@@ -72,14 +72,14 @@ test("venue: a US quote gets 'Bet on Polymarket US' to its US link; us null gets
   const usQuote = us.get((await usRow.getAttribute("data-market-id"))!)!;
   const dUs = await openRow(page, usRow);
   const buttons = await dUs.getByTestId("venue-button").evaluateAll((bs) => bs.map((b) => ({ href: b.getAttribute("href"), text: b.textContent?.trim() })));
-  expect(buttons).toEqual([{ href: usQuote.url, text: "Bet on Polymarket US" }]);
+  expect(buttons).toEqual([{ href: usQuote.url, text: expect.stringMatching(/^Bet .+ on Polymarket US$/) }]);   // v2: "Bet <side> on <venue>"
   for (const b of buttons) expect(b.href).not.toMatch(/^https:\/\/(www\.)?polymarket\.com/);
   await closeDetail(page);
   // the detail of an international-only bet: no button; the label; the international link inside "Why this bet?", with the warning
   const intl = await openRow(page, row(page, "intl-only").first());
   await expect(intl.getByTestId("venue-button")).toHaveCount(0);
   await expect(intl.getByTestId("intl-only")).toHaveText("International only, not on Polymarket US");
-  await intl.getByText("Why this bet?").click();
+  await expect(intl.getByTestId("why")).toHaveAttribute("open", "");   // v2 A-Detail: Why is open in the detail
   await expect(intl.getByTestId("why-intl")).toContainText("Not available to US residents");
   await expect(intl.getByTestId("why-intl").getByRole("link", { name: "Open on international Polymarket" })).toHaveAttribute("href", /polymarket\.com/);
 });
@@ -235,7 +235,7 @@ test("390×844: rows hold 6 slots and nothing overflows; one return figure in th
     expect(over, url).toEqual([]);
   }
   const d = await openRow(page, row(page).first());
-  await d.getByText("Why this bet?").click();
+  await expect(d.getByTestId("why")).toHaveAttribute("open", "");   // v2 A-Detail: Why is open in the detail
   const ret = (await d.getByTestId("why-return").innerText()).trim();
   await openMore(d);
   await expect(d.getByTestId("bet-return")).toHaveText(ret);

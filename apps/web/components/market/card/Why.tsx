@@ -95,7 +95,7 @@ function StakeBack({ q }: { q: { ask: number | null; fee: number | null } }) {
 }
 
 /** `nonPick`: a closest game that did not pass our checks (T-hon1): no value label, whatever its estimate. */
-export function Why({ r, livePrice, nonPick }: { r: ApiRow; livePrice?: ReactNode; nonPick?: boolean }) {
+export function Why({ r, livePrice, nonPick, open: startOpen = false }: { r: ApiRow; livePrice?: ReactNode; nonPick?: boolean; open?: boolean }) {
   const { market: m, side: s } = r;
   const { open } = useOpenDrawer();
   const bt = useBacktest();
@@ -119,7 +119,7 @@ export function Why({ r, livePrice, nonPick }: { r: ApiRow; livePrice?: ReactNod
   const intl = venueOf(m);
   const notes = priceNotes(m.execution);
   return (
-    <details data-testid="why" className="group relative z-10 rounded-xl border border-border/70 bg-background/40 open:bg-background/60"
+    <details data-testid="why" open={startOpen || undefined} className="group relative z-10 rounded-xl border border-border/70 bg-background/40 open:bg-background/60"
       onClick={(e) => e.stopPropagation()}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-3 text-sm font-medium text-soft hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
         Why this bet?
@@ -182,7 +182,8 @@ export function Why({ r, livePrice, nonPick }: { r: ApiRow; livePrice?: ReactNod
             <span className="font-medium text-warning">{NOT_FOR_US}.</span>
           </p>
         )}
-        <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-border/60 pt-2">
+        {/* in the bet detail (open) the detail has its own save, alert and details: no second set */}
+        {!startOpen && <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-border/60 pt-2">
           <a href={drawerHref(m.id, s.side_index)}
             onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); open(m.id, s.side_index); }}
             className="inline-flex min-h-11 items-center rounded-input px-2 text-soft underline underline-offset-4 hover:text-text">
@@ -192,7 +193,7 @@ export function Why({ r, livePrice, nonPick }: { r: ApiRow; livePrice?: ReactNod
             <WatchStar marketId={m.id} side={s.side_index} market={m} />
             <AlertLink marketId={m.id} side={s.side_index} />
           </span>
-        </div>
+        </div>}
       </div>
     </details>
   );

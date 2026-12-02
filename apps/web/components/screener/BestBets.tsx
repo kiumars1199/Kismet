@@ -189,23 +189,24 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
           onShowAll={() => { set({ topics: undefined, categories: undefined, favorites_only: undefined }); }}>
           {/* Free reserves the blurb's old height (the locked card or the "Show today's free bets" button fills it when the sample is empty), so a filter change doesn't push the tabs down (CLS) */}
           <div className={sample ? "min-h-[136px] max-md:min-h-[190px]" : ""}>
-            <p data-testid="bets-subline" className="min-h-[44px] text-[15px] text-muted">
+            <p data-testid="bets-subline" className={`text-[15px] text-muted ${sample ? "min-h-[44px]" : ""}`}>
               {sample && data ? `${rows.length < data.total ? `${rows.length} of ` : ""}${nf(data.total)} today on Free. ` : ""}
               {pay ? "Biggest payouts first, all with an edge." : "Pick a payout range. Highest chance comes first."}
             </p>
-            <Link href="/track-record" className="inline-flex min-h-11 items-center text-[13px] text-accent-hover underline-offset-4 hover:underline max-md:flex max-md:w-fit">See how we track results</Link>
           </div>
         </BestBetsHeading>
       </section>
 
       {!pay && <PayoutTabs state={state} counts={counts.map((c, i) => (rangeOf(state)?.key === RANGES[i]!.key && data && !busy ? data.total : c))} set={set} />}
-      {!pay && <SportChips state={state} facets={sc.facets} set={set} saved={savedTopics} />}
-      <div className="flex items-center justify-between gap-3">
-        <UpdatedLine scanned={scanned} />
-        <SortSelect state={state} set={set} />
-      </div>
+      {!pay && <SportChips state={state} facets={sc.facets} set={set} saved={savedTopics} sort={allEmpty ? undefined : <SortSelect state={state} set={set} />} />}
+      {pay && (
+        <div className="flex items-center justify-between gap-3">
+          <UpdatedLine scanned={scanned} />
+          <SortSelect state={state} set={set} />
+        </div>
+      )}
       <StaleBanner scannedAt={scanned} />
-      <AppliedPills state={state} mode="flags" onChange={set} onReset={reset} omit={(k) => k === "pays" || k.startsWith("categories:") || k.startsWith("topics:") || k === "cw" || k === "ca" || k === "cf" || k === "ct"} />
+      <AppliedPills state={state} mode="flags" onChange={set} onReset={reset} omit={(k) => (pay && k === "wp") || k === "pays" || k.startsWith("categories:") || k.startsWith("topics:") || k === "cw" || k === "ca" || k === "cf" || k === "ct"} />
 
       {error && !data ? (
         <ErrorState onRetry={sc.retry} what="best bets" error={error} />
@@ -217,7 +218,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
         <>
           {!namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />}
           {!none && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}
-          <Closest state={state} />
+          <div className="min-h-[64px]"><Closest state={state} /></div>   {/* it lands late: hold the one-line "nothing fits" height so the controls under it stay put (CLS) */}
         </>
       ) : (
         <>
@@ -275,7 +276,8 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
       </div>
       <SaveViewDialog open={saving} title="Save this view" name={suggestViewName(isHomeDefault ? { ...state, pays_min: undefined, pays_max: undefined, sort: defaultState().sort } : state)} error={saved && !saved.ok ? saved.msg : null} onSubmit={save} onClose={() => setSaving(false)} />
       <p className="text-[13px] text-faint">
-        Each one costs less than the win chance our history gives it, after the fee. Any single bet can lose.
+        Each one costs less than the win chance our history gives it, after the fee. Any single bet can lose.{" "}
+        <Link href="/track-record" className="inline-flex min-h-11 items-center text-accent-hover underline-offset-4 hover:underline">See how we track results</Link>
       </p>
     </div>
   );
