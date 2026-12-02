@@ -30,7 +30,7 @@ export function useInvite(active = true) {
 }
 
 /** The QR code as one SVG path (drawn with React: no injected markup). Black on white with a 4-module quiet zone. */
-function Qr({ url }: { url: string }) {
+export function InviteQr({ url, size = "size-40 rounded-input" }: { url: string; size?: string }) {
   const [d, setD] = useState<{ path: string; size: number } | null>(null);
   useEffect(() => {
     let live = true;
@@ -44,7 +44,7 @@ function Qr({ url }: { url: string }) {
     return () => { live = false; };
   }, [url]);
   return (
-    <div role="img" aria-label="QR code that opens your invite page" data-testid="invite-qr" className="size-40 flex-none overflow-hidden rounded-input bg-white">
+    <div role="img" aria-label="QR code that opens your invite page" data-testid="invite-qr" className={`${size} flex-none overflow-hidden bg-white p-2`}>
       {d && <svg viewBox={`0 0 ${d.size} ${d.size}`} className="size-full" shapeRendering="crispEdges" aria-hidden="true"><path d={d.path} fill="#000" /></svg>}
     </div>
   );
@@ -86,7 +86,7 @@ export function InvitePanel({ compact = false }: { compact?: boolean }) {
 
   return (
     <div className={`flex ${compact ? "flex-col" : "flex-col sm:flex-row"} gap-5`} data-testid="invite-panel">
-      {!compact && <Qr url={info.url} />}
+      {!compact && <InviteQr url={info.url} />}
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <Counter info={info} />
         <p className="text-sm text-muted">When 5 friends sign up from your link and confirm their email, you get a month of Premium free. Sign-ups from your own devices don&apos;t count.</p>
