@@ -45,6 +45,14 @@ export function JournalView() {
   const settle = useSettlement(rows);
   const s = useMemo(() => summarize(rows), [rows]);
   const sorted = useMemo(() => [...rows].sort((a, b) => b.placed_at.localeCompare(a.placed_at)), [rows]);
+  const [tab, setTab] = useState<"open" | "settled">("open");
+  const shown = useMemo(() => sorted.filter((r) => (tab === "open" ? r.result === null : r.result !== null)), [sorted, tab]);
+  const rec = useMemo(() => {
+    const decided = rows.filter((r) => r.result === "won" || r.result === "lost");
+    const won = decided.filter((r) => r.result === "won");
+    const withModel = decided.filter((r) => r.model_win_prob !== null);
+    return { won: won.length, lost: decided.length - won.length, actual: decided.length ? won.length / decided.length : null, expected: withModel.length ? withModel.reduce((a, r) => a + r.model_win_prob!, 0) / withModel.length : null };
+  }, [rows]);
   const [editing, setEditing] = useState<JournalEntry | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const beat = useMemo(() => {
@@ -88,6 +96,33 @@ export function JournalView() {
         </div>
       ) : (
         <>
+          <section data-testid="my-record" aria-label="Your record" className={`${card} flex flex-col gap-3.5 p-4`}>
+            <div className="flex items-end justify-between">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-[0.08em] text-faint">Your record</div>
+                <div className="font-heading text-4xl font-extrabold">{rec.won}–{rec.lost}</div>
+              </div>
+              <div className="text-right">
+                <div className="text-xs font-bold uppercase tracking-[0.08em] text-faint">Return</div>
+                <div className="font-heading text-4xl font-extrabold text-accent">{ret(s.roi)}</div>
+              </div>
+            </div>
+            <p className="text-sm text-muted">
+              {rec.actual === null ? "Your record fills in as your bets settle."
+                : rec.expected === null ? `You won ${Math.round(rec.actual * 100)}% of your settled bets.`
+                : `Bets you logged won ${Math.round(rec.actual * 100)}%. We expected ${Math.round(rec.expected * 100)}%.`}
+            </p>
+          </section>
+          <div role="tablist" aria-label="Bets" className="-mb-3 flex gap-6 border-b border-border">
+            {([["open", "Open", s.open], ["settled", "Settled", s.settled]] as const).map(([k, label, n]) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+                className={`min-h-11 border-b-2 text-[15px] ${tab === k ? "border-accent font-bold text-text" : "border-transparent font-medium text-faint"}`}>{label} {formatCount(n)}</button>
+            ))}
+          </div>
+          <BetTable rows={shown} tz={profile.timezone} pro={pro} onEdit={setEditing} tab={tab} />
+          <details className="group" open>
+            <summary className="min-h-11 cursor-pointer py-2 text-[15px] font-semibold">Details: profit, charts and totals</summary>
+            <div className="mt-3 flex flex-col gap-6">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
             <Stat label="Bets" value={s.open ? `${formatCount(s.bets)} · ${formatCount(s.open)} open` : formatCount(s.bets)} />
             <Stat label="Staked" value={money(s.staked)} />
@@ -100,7 +135,8 @@ export function JournalView() {
           </div>
           <Charts rows={rows} />
           <PnlSplit rows={rows} total={s.pnl} />
-          <BetTable rows={sorted} tz={profile.timezone} pro={pro} onEdit={setEditing} />
+            </div>
+          </details>
         </>
       )}
       <EditDialog row={editing} onClose={() => setEditing(null)} />
@@ -184,7 +220,7 @@ function PnlSplit({ rows, total }: { rows: JournalEntry[]; total: number }) {
 
 const RESULT_TEXT: Record<Result | "open", string> = { won: "Won", lost: "Lost", void: "Void · refunded", split: "Split 50/50", open: "Open" };
 
-function BetTable({ rows, tz, pro, onEdit }: { rows: JournalEntry[]; tz: string; pro: boolean; onEdit: (r: JournalEntry) => void }) {
+function BetTable({ rows, tz, pro, onEdit, tab }: { rows: JournalEntry[]; tz: string; pro: boolean; onEdit: (r: JournalEntry) => void; tab: "open" | "settled" }) {
   const odds = useOdds();
   const remove = (r: JournalEntry) => { if (confirm(`Delete this bet on “${r.question ?? r.market_id}”?`)) void getRepo().journal.remove(r.id); };
   const result = (r: JournalEntry) => (
@@ -230,17 +266,23 @@ function BetTable({ rows, tz, pro, onEdit }: { rows: JournalEntry[]; tz: string;
           ))}
         </tbody>
       </table>
+      {rows.length === 0 && <p className="p-5 text-sm text-muted">{tab === "open" ? "No open bets. Bets you log stay here until they settle." : "Nothing settled yet. Results land here when a market resolves."}</p>}
       <ul className="divide-y divide-border md:hidden">
-        {rows.map((r) => (
-          <li key={r.id} className="flex flex-col gap-2 p-4">
-            {market(r)}
-            <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm">
-              <span className="text-muted">{day(r.placed_at, tz)} · {odds(r.price)} · {money(stake(r))}</span>
-              <span>{result(r)} <span className={`font-medium ${r.pnl_usd !== null && r.pnl_usd > 0 ? "text-positive" : r.pnl_usd !== null && r.pnl_usd < 0 ? "text-negative" : "text-muted"}`}>{r.pnl_usd === null ? "" : money(r.pnl_usd, true)}</span></span>
-            </div>
-            <div className="-mx-3 -mb-2">{actions(r)}</div>
-          </li>
-        ))}
+        {rows.map((r) => {
+          const x = r.pnl_usd !== null && stake(r) > 0 ? r.pnl_usd / stake(r) : null;
+          return (
+            <li key={r.id} className="flex min-h-16 flex-col gap-1 p-4">
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">{market(r)}</div>
+                <div className="text-right">
+                  <span className="block text-sm font-bold">{result(r)}</span>
+                  <span className="text-xs text-faint">{r.result === null ? (r.model_win_prob === null ? "" : `${Math.round(r.model_win_prob * 100)}% to win`) : x === null ? "" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(Math.round(x * 100) / 100)}x`}</span>
+                </div>
+              </div>
+              <div className="flex items-center justify-between text-xs text-faint"><span>{day(r.placed_at, tz)} · pays {r.price > 0 ? `${Math.round((1 / r.price) * 100) / 100}x` : DASH}</span>{actions(r)}</div>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

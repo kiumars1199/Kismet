@@ -2,6 +2,7 @@
 // backtest (backtest.json, chosen half-life) side by side, then model calibration (model.json). Every figure is read,
 // never invented. Each section leads with one headline and one sentence; t-stats, cents per share and full tables
 // sit in a "Details" expand. Charts stay in ./Charts (client, lazy-loadable on their own).
+import Link from "next/link";
 import { Tiles } from "@/components/results/Tiles";
 import { Count } from "@/components/kit";
 import { chosenResult, coarseCurve, curve } from "@/lib/data/model";
@@ -67,10 +68,46 @@ export default async function Page() {
   const hHead = biggestGroup(horizons, "Timings");
   const pays = paysHeadline(r?.by_pays?.best);
 
+  // UI v2 (docs/design/ui-v2/Results): picks won vs predicted, from the live ledger only (every pick once, nothing removed).
+  // Shown only on a run made under the current rule (the backtest carries the `tradable` marker); an older run gets the caveat.
+  const first = liveBase(ledger);
+  const validated = !!b.tradable;
+  const hero = validated && first && first.graded > 0 && typeof first.avg_win_prob === "number"
+    ? { won: first.wins / first.graded, said: first.avg_win_prob, n: first.graded } : null;
+
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-12 pb-8">
+      <section data-testid="picks-vs-predicted" aria-labelledby="pvp-h" className="mx-auto flex w-full max-w-[640px] flex-col gap-4">
+        <div>
+          <h1 id="pvp-h" className="font-heading text-[28px] font-extrabold leading-tight">Do our picks win?</h1>
+          <p className="mt-1.5 text-[15px] leading-normal text-muted">Every pick we&apos;ve shown since launch, graded when it closed. Nothing removed.</p>
+        </div>
+        {hero ? (
+          <div className="rounded-card border border-border bg-surface p-4">
+            <dl className="grid grid-cols-2 gap-3">
+              <div>
+                <dt className="text-xs font-bold uppercase tracking-[0.08em] text-faint">Picks won</dt>
+                <dd data-testid="picks-won" className="font-heading text-4xl font-extrabold text-accent">{pct(hero.won)}</dd>
+                <dd className="text-[13px] text-muted">of {formatCount(hero.n)} picks</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-bold uppercase tracking-[0.08em] text-faint">We predicted</dt>
+                <dd data-testid="picks-said" className="font-heading text-4xl font-extrabold">{pct(hero.said)}</dd>
+                <dd className="text-[13px] text-muted">close = honest model</dd>
+              </div>
+            </dl>
+          </div>
+        ) : (
+          <p data-testid="picks-caveat" className="rounded-card border border-border bg-surface p-4 text-[15px] leading-normal text-muted">
+            We show picks won against what we predicted only for a test run made under our current rules, and only once picks have settled. This run
+            doesn&apos;t qualify yet, so there is no number to show. We would rather show nothing than a flattering one.
+          </p>
+        )}
+        <Link href="/check" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent underline-offset-4 hover:underline">Check a bet you&apos;re thinking about</Link>
+      </section>
+
       <header className="flex flex-col gap-3">
-        <h1 className="max-w-3xl text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">How best bets have done</h1>
+        <h2 className="max-w-3xl text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">How best bets have done</h2>
         <p className="max-w-2xl text-[15px] leading-relaxed text-muted">
           Real best bets logged live as we showed them, first the ones you could place on Polymarket US, next to a replay of past weeks. Past results, not a promise: any single bet can lose.
         </p>
