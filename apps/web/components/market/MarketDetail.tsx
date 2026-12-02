@@ -160,7 +160,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
         <div>
           {/* page mode (no onClose): the breadcrumbs above already name the topic and the game */}
           <div className="text-xs text-muted">{onClose && <>{topicLabel(m)} · </>}<span title={when.full} suppressHydrationWarning>{when.game}</span> · <span suppressHydrationWarning>{when.closes}</span></div>
-          <H className="mt-1.5 font-[family-name:var(--font-inter-tight),Inter,sans-serif] text-[26px] font-extrabold leading-tight tracking-[-0.01em]" title={m.question}>{plainTitle(m, s)}</H>
+          <H className="mt-1.5 font-[family-name:var(--font-inter-tight),Inter,sans-serif] text-[26px] font-extrabold leading-tight tracking-[-0.01em]" title={m.question} data-question={m.question}>{plainTitle(m, s)}</H>
           <p data-testid="detail-side" className="mt-0.5 text-[15px] text-muted">{sideLabel(s)}</p>
           {onClose && m.event !== m.question && <Link href={`/event/${m.event_id}`} className="mt-1 inline-block text-[13px] text-accent-hover hover:text-accent-soft">{cleanEventLine(m.event)}</Link>}
         </div>
