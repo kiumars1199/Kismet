@@ -222,7 +222,7 @@ describe("no backtest return as a result; the live line instead (T-290, T-hon1)"
   // The landing shows no test or live numbers at all since T-301 (docs/OVERHAUL.md §E), so it isn't in this list.
   const pages: [string, () => Promise<unknown>][] = [
     ["/about", async () => (await import("@/app/about/page")).default()],
-    ["/track-record", async () => (await import("@/app/track-record/page")).default()],
+    ["/track-record", async () => (await import("@/app/track-record/all/page")).default()],
     ["/pricing", async () => (await import("@/app/pricing/page")).default()],
   ];
   for (const [name, el] of pages) {

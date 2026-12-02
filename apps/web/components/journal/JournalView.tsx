@@ -6,7 +6,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContaine
 import { Dialog, NumberInput, Segmented, Stat, btn, btnDanger, btnGhost, btnPrimary, card, input } from "@/components/kit";
 import { drawerHref } from "@/components/market/drawer";
 import { DASH, edge, formatCount, money, pct, price, ret, RETURN_HELP } from "@/lib/format";
-import { beatClose, breakdown, byTopic, clv, cumulative, day, entryReturn, fromCsv, pnl, settlePatch, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
+import { beatClose, breakdown, byTopic, clv, cumulative, day, fromCsv, pnl, settlePatch, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { useOdds } from "@/lib/odds";
 import { getRepo } from "@/lib/repo";
 import { useCollection, useProfile } from "@/lib/repo/hooks";
@@ -120,7 +120,7 @@ export function JournalView() {
             ))}
           </div>
           <BetTable rows={shown} tz={profile.timezone} pro={pro} onEdit={setEditing} tab={tab} />
-          <details className="group" open>
+          <details className="group">
             <summary className="min-h-11 cursor-pointer py-2 text-[15px] font-semibold">Details: profit, charts and totals</summary>
             <div className="mt-3 flex flex-col gap-6">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
@@ -245,7 +245,6 @@ function BetTable({ rows, tz, pro, onEdit, tab }: { rows: JournalEntry[]; tz: st
           <tr>
             <th className="px-4 py-3 font-medium">Placed</th><th className="px-4 py-3 font-medium">Bet</th>
             <th className="px-4 py-3 text-right font-medium">Price</th><th className="px-4 py-3 text-right font-medium">Staked</th>
-            <th className="px-4 py-3 text-right font-medium" title={RETURN_HELP}>Estimated return</th>
             <th className="px-4 py-3 text-right font-medium">Closing price</th><th className="px-4 py-3 font-medium">Result</th>
             <th className="px-4 py-3 text-right font-medium">P&amp;L</th><th className="px-2 py-3"><span className="sr-only">Actions</span></th>
           </tr>
@@ -257,10 +256,9 @@ function BetTable({ rows, tz, pro, onEdit, tab }: { rows: JournalEntry[]; tz: st
               <td className="max-w-[360px] px-4 py-3">{market(r)}</td>
               <td className="px-4 py-3 text-right">{odds(r.price)}</td>
               <td className="px-4 py-3 text-right">{money(stake(r))}</td>
-              <td className={`px-4 py-3 text-right ${(r.model_edge ?? 0) > 0 ? "text-accent" : "text-muted"}`}>{pro ? edge(r.model_edge) : ret(entryReturn(r))}</td>
-              <td className="px-4 py-3 text-right">{r.closing_price === null ? DASH : <>{price(r.closing_price)}{beatClose(r) !== null && <span className={`ml-1 text-xs ${beatClose(r) ? "text-positive" : "text-muted"}`}>{beatClose(r) ? "Beat it" : "Missed it"}</span>}{pro && <span className="ml-1 text-xs text-muted">({edge(clv(r))})</span>}</>}</td>
+              <td className="px-4 py-3 text-right">{r.closing_price === null ? DASH : <>{price(r.closing_price)}{beatClose(r) !== null && <span className="ml-1 text-xs text-muted">{beatClose(r) ? "Beat it" : "Missed it"}</span>}{pro && <span className="ml-1 text-xs text-muted">({edge(clv(r))})</span>}</>}</td>
               <td className="px-4 py-3">{result(r)}</td>
-              <td className={`px-4 py-3 text-right font-medium ${r.pnl_usd === null ? "text-muted" : r.pnl_usd > 0 ? "text-positive" : r.pnl_usd < 0 ? "text-negative" : ""}`}>{r.pnl_usd === null ? DASH : money(r.pnl_usd, true)}</td>
+              <td className={`px-4 py-3 text-right font-medium ${r.pnl_usd === null ? "text-muted" : ""}`}>{r.pnl_usd === null ? DASH : money(r.pnl_usd, true)}</td>
               <td className="px-2 py-1.5">{actions(r)}</td>
             </tr>
           ))}
