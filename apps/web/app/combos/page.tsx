@@ -6,7 +6,7 @@ import { getMe } from "@/lib/auth/server";
 import { canBeta } from "@/lib/beta";
 import { COMBOS_PAGE_FREE_PRO } from "@/lib/check/copy";
 import { pausedResponse } from "@/lib/account/pause";
-import { browseCombos, COMBO_PAYS, gateCombos, type CombosResponse, type ComboPays } from "@/lib/data/combos";
+import { browseCombos, COMBO_PAYS, gateCombos, type ComboGroup, type CombosResponse, type ComboPays } from "@/lib/data/combos";
 import { getStoreFor } from "@/lib/data/store";
 import { ComboBrowser } from "./ComboBrowser";
 
@@ -21,7 +21,11 @@ async function firstLists(me: Awaited<ReturnType<typeof getMe>>): Promise<Record
   try {
     if (!canBeta(me, "combos") || pausedResponse(me)) return undefined;
     const store = await getStoreFor(me.tier);
-    return Object.fromEntries(COMBO_PAYS.map((p) => [p, gateCombos(browseCombos(store, p), me.tier)])) as Record<ComboPays, CombosResponse>;
+    // UI v2 (owner, Dec 2): a combo is built only from validated Best bets. A leg that isn't (zero picks today, or a lower-confidence or
+    // unvalidated flag) takes its combo off the page, so with no picks the page says "No combos today" instead of showing combos.
+    const okLeg = (id: string) => { const f = store.flagsById.get(id); return !!f && (f.tier ?? "best") === "best" && !!f.validated; };
+    const validated = (gs: ComboGroup[]) => gs.map((g) => ({ ...g, combos: g.combos.filter((c) => c.items.every((l) => okLeg(l.market_id))) })).filter((g) => g.combos.length);
+    return Object.fromEntries(COMBO_PAYS.map((p) => [p, gateCombos(validated(browseCombos(store, p)), me.tier)])) as Record<ComboPays, CombosResponse>;
   } catch {
     return undefined;
   }
@@ -34,14 +38,10 @@ export default async function Page() {
   const allowed = canBeta(me, "combos");
   const lists = allowed ? await firstLists(me) : undefined;
   return (
-    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 md:max-w-[960px]">
       <div>
-        <h1 className="font-heading text-[28px] font-bold leading-tight">Combos</h1>
-        <p className="mt-1 max-w-[760px] text-[13px] leading-relaxed text-muted">
-          Best bets from different events, closing within a day, in one bet. Every leg has to win, so the payout is bigger
-          and the chance is lower. A combo is shown only if it still beats its price when every leg uses our cautious
-          chance.
-        </p>
+        <h1 className="font-[family-name:var(--font-inter-tight),Inter,sans-serif] text-[30px] font-extrabold leading-tight tracking-[-0.02em]">Combos</h1>
+        <p className="mt-1 text-[15px] text-muted">Pick a payout. Every leg has to win, so the chance is lower.</p>
       </div>
       {allowed ? (
         <ComboBrowser lists={lists} />
