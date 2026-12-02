@@ -46,7 +46,7 @@ for (const timezoneId of ZONES) {
       const ctx = await browser.newContext({ timezoneId, extraHTTPHeaders: { "x-vercel-ip-timezone": timezoneId } });
       const page = await ctx.newPage();
       const hydrationErrors = watch(page);
-      for (const path of ["/", "/bets", "/markets", `/m/${rows[0].market.id}`]) {
+      for (const path of ["/", "/markets", `/m/${rows[0].market.id}`]) {
         const res = await page.goto(path);
         const html = (await res!.text());
         expect(html, path).not.toContain("data-time-pending");

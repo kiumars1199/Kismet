@@ -176,7 +176,7 @@ describe("signed-out landing (T-301)", () => {
     const out = await html(Landing());
     const at = (s: string) => { const i = out.indexOf(s); expect(i, s).toBeGreaterThan(-1); return i; };
     const order = [at('id="hero-h"'), at('data-testid="landing-cta"'), at('data-testid="landing-hero-bet"'), at('id="steps-h"'), at('id="bets-h"'),
-      at('id="price-h"'), at('id="faq-h"'), at('href="/track-record"')];
+      at('id="price-h"'), at('id="faq-h"'), at('href="/results"')];
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(out).toContain(HEADLINE);
     expect(out.match(/<details/g)).toHaveLength(5);
@@ -222,7 +222,7 @@ describe("no backtest return as a result; the live line instead (T-290, T-hon1)"
   // The landing shows no test or live numbers at all since T-301 (docs/OVERHAUL.md §E), so it isn't in this list.
   const pages: [string, () => Promise<unknown>][] = [
     ["/about", async () => (await import("@/app/about/page")).default()],
-    ["/track-record", async () => (await import("@/app/track-record/all/page")).default()],
+    ["/results", async () => (await import("@/app/results/all/page")).default()],
     ["/pricing", async () => (await import("@/app/pricing/page")).default()],
   ];
   for (const [name, el] of pages) {
@@ -231,7 +231,7 @@ describe("no backtest return as a result; the live line instead (T-290, T-hon1)"
       expect(p.test).toBeNull();
       expect(out).not.toContain('data-testid="proof-test"');
       // Results keeps the backtest section, under its caveat; elsewhere no test figure at all
-      if (name === "/track-record") expect(out).toContain('data-testid="backtest-caveat"');
+      if (name === "/results") expect(out).toContain('data-testid="backtest-caveat"');
       else expect(text(out), name).not.toMatch(/In testing|% per bet in testing|13\.9%/);
       // Pricing shows the proof only once something has settled (the fixture has no ledger)
       if (name === "/pricing") return;
@@ -240,7 +240,7 @@ describe("no backtest return as a result; the live line instead (T-290, T-hon1)"
     });
   }
   it("/about and /pricing FAQs use the hit-rate vs profit sentence verbatim; no 'many best bets do' lose", async () => {
-    for (const [name, el] of pages.filter(([n]) => n !== "/track-record")) {
+    for (const [name, el] of pages.filter(([n]) => n !== "/results")) {
       const t = text(await html(el()));
       expect(t, name).toContain(HIT_RATE_VS_PROFIT);
       expect(t, name).not.toMatch(/many best bets do|Plenty still lost/);

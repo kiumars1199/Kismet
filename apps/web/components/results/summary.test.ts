@@ -1,4 +1,4 @@
-// T-296: /track-record plain-words helpers. US record first, each bet once, events as the sample, honest test span.
+// T-296: /results plain-words helpers. US record first, each bet once, events as the sample, honest test span.
 import { describe, expect, it } from "vitest";
 import fixture from "@/test/fixtures/backtest.json";
 import { pct, ret } from "@/lib/format";

@@ -55,7 +55,7 @@ test("warm-up: first hits compile the routes", async ({ page }) => {
   await signUp(page, `f05-warm-${Date.now()}@example.com`);
   await page.getByRole("button", { name: "Skip setup" }).click();
   await page.waitForURL((u) => u.pathname === "/" || u.pathname === "/bets", { timeout: 120_000 });
-  for (const u of ["/bets", "/bets?fav=1&t=sports.nfl", "/settings", "/account"]) { await page.goto(u); await page.waitForLoadState("networkidle"); }
+  for (const u of ["/", "/?fav=1&t=sports.nfl", "/settings", "/account"]) { await page.goto(u); await page.waitForLoadState("networkidle"); }
 });
 
 for (const { w, h } of SIZES) {
@@ -85,10 +85,10 @@ for (const { w, h } of SIZES) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);   // no horizontal scroll
 
     // a later visit to / and /bets: a real 307 (no page body), then ONE document that already holds the pill and the cards
-    for (const route of ["/", "/bets"]) {
+    for (const route of ["/"]) {   // UI v2: Best bets is / (a bare /bets is My bets)
       const hop = await page.request.get(route, { maxRedirects: 0 });
       expect(hop.status(), route).toBe(307);
-      expect(hop.headers().location, route).toMatch(/\/bets\?fav=1&t=/);
+      expect(hop.headers().location, route).toMatch(/\/\?fav=1&t=/);
       expect((await hop.text()).length, "the 307 carries no page").toBeLessThan(2_000);
       const doc = await page.request.get(route);   // follows the redirect
       expect(doc.status()).toBe(200);
@@ -107,7 +107,7 @@ for (const { w, h } of SIZES) {
 
     // CLS of a fresh /bets load with topics saved (spec: < 0.1)
     await resetCls(page);
-    await page.goto("/bets");
+    await page.goto("/");
     await expect(pill(page)).toBeVisible({ timeout: 30_000 });
     const shift = await readCls(page);
     console.log(`CLS /bets with topics saved at ${w}px: ${shift.toFixed(4)}`);
@@ -125,7 +125,7 @@ for (const { w, h } of SIZES) {
     await expect(pill(page)).toHaveCount(0, { timeout: 30_000 });
     await page.waitForLoadState("networkidle");
     await page.screenshot({ path: `${SHOTS}/${w}-3-cleared.png` });
-    await page.goto("/bets");
+    await page.goto("/");
     await expect(page).not.toHaveURL(/fav=1/);
     await expect(pill(page)).toHaveCount(0);
   });
@@ -139,7 +139,7 @@ test("skipping setup keeps / and /bets unfiltered; topics are editable in /setti
   await page.waitForLoadState("networkidle");
   await expect(page).not.toHaveURL(/fav=1/);
   await expect(pill(page)).toHaveCount(0);
-  await page.goto("/bets");
+  await page.goto("/");
   await expect(page).not.toHaveURL(/fav=1/);
   await page.goto("/settings");
   await expect(page.getByRole("button", { name: /^NFL/ })).toBeVisible({ timeout: 30_000 });
@@ -168,11 +168,11 @@ test("topics cleared elsewhere stop filtering here; sign-out drops the hint; ano
   expect(res.status()).toBeLessThan(300);
   await page.request.get("/api/me");   // every page load polls this: the hint is rewritten from the profile
   expect(decodeURIComponent((await hint())!.value)).toMatch(/\|on:$/);
-  expect((await page.request.get("/bets", { maxRedirects: 0 })).status()).toBe(200);
+  expect((await page.request.get("/", { maxRedirects: 0 })).status()).toBe(200);
 
   // a hint written for another user is ignored on this account
   await context.addCookies([{ name: "me_topics", value: encodeURIComponent("someone-else|on:sports.nfl"), url: new URL(page.url()).origin }]);
-  expect((await page.request.get("/bets", { maxRedirects: 0 })).status()).toBe(200);
+  expect((await page.request.get("/", { maxRedirects: 0 })).status()).toBe(200);
 
   // sign-out drops it
   await page.goto("/account");
@@ -198,9 +198,9 @@ test("a returning user's first /bets opens filtered (the hint outlives the tab)"
   await page.goto("about:blank");   // no Kismet tab open: nothing polls /api/me
   const hint = (await context.cookies()).find((c) => c.name === "me_topics")!;
   expect((hint.expires - Date.now() / 1000) / 86_400).toBeGreaterThan(300);   // lasts about a year, not minutes
-  const hop = await page.request.get("/bets", { maxRedirects: 0 });
+  const hop = await page.request.get("/", { maxRedirects: 0 });
   expect(hop.status()).toBe(307);
-  expect(hop.headers().location).toMatch(/\/bets\?fav=1&t=sports\.nfl/);
+  expect(hop.headers().location).toMatch(/\/\?fav=1&t=sports\.nfl/);
 });
 
 // CI flake on #66/#67/#68: a tap on the server-rendered pill before hydration did nothing. The pill is now a real link, so
@@ -223,7 +223,7 @@ test("the Your topics pill works before hydration, and nothing covers or breaks 
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text()}`); });
-  await page.goto("/bets?fav=1&t=sports.nfl%2Cpolitics.elections");
+  await page.goto("/?fav=1&t=sports.nfl%2Cpolitics.elections");
   await expect(pill(page)).toBeVisible({ timeout: 30_000 });
   await page.waitForLoadState("networkidle");
   await hydrated(pill(page));
@@ -242,7 +242,7 @@ test("the Your topics pill works before hydration, and nothing covers or breaks 
   const bare = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 1440, height: 900 } });
   await bare.route(/\/_next\/static\/.*\.js/, (r) => r.abort());
   const p2 = await bare.newPage();
-  await p2.goto("/bets?fav=1&t=sports.nfl%2Cpolitics.elections");
+  await p2.goto("/?fav=1&t=sports.nfl%2Cpolitics.elections");
   const link = p2.getByRole("link", { name: "Remove filter: Your topics" });
   await expect(link).toBeVisible({ timeout: 30_000 });
   expect(await link.evaluate((n) => Object.keys(n).some((k) => k.startsWith("__reactProps$"))), "not hydrated").toBe(false);
@@ -324,7 +324,7 @@ for (const { w, h } of SIZES) for (const method of ["link", "password"] as const
     if (method === "link") { await page.locator("#s-topics").scrollIntoViewIfNeeded(); await page.screenshot({ path: `${WT2E}/${w}-settings-topics.png` }); }
 
     if (method === "link") {   // one bet shown: the heading reads "Today's top bet"
-      await page.goto("/bets?fav=1&t=sports.nfl");
+      await page.goto("/?fav=1&t=sports.nfl");
       await expect(page.locator("#top-h")).toHaveText("Today's top bet", { timeout: 30_000 });
       await page.locator("#top-h").scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${WT2E}/${w}-todays-top-bet.png` });
@@ -401,7 +401,7 @@ for (const { w, h } of SIZES) for (const tier of ["pro", "free"] as const) {
     await expect(page.getByText(/aren't in (this filter|your topics)/)).toHaveCount(0);
 
     // on the saved view, picking another topic in the bar leaves "Your topics": the bar and pill show the real topic
-    await page.goto("/bets?fav=1&t=sports.nfl%2Cpolitics.elections");
+    await page.goto("/?fav=1&t=sports.nfl%2Cpolitics.elections");
     await expect(checked).toHaveText(tier === "free" ? /^(Everything|Your topics \(2\))$/ : "Your topics (2)", { timeout: 30_000 });
     await hydrated(page.getByTestId("bar-apply"));
     await bar.selectOption("t:sports.soccer");
@@ -411,7 +411,7 @@ for (const { w, h } of SIZES) for (const tier of ["pro", "free"] as const) {
     await expect(checked).toContainText("Soccer");
 
     // a hand-built list of topics (not the saved set) is "2 topics", not "Your topics"
-    await page.goto("/bets?t=sports.nfl%2Cpolitics.elections");
+    await page.goto("/?t=sports.nfl%2Cpolitics.elections");
     await expect(bar).toHaveValue("multi", { timeout: 30_000 });
     await expect(checked).toHaveText("2 topics");
     await expect(pill(page)).toHaveCount(0);

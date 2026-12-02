@@ -12,7 +12,7 @@ for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { wid
           if (!e.hadRecentInput) (window as unknown as { __cls: number }).__cls += e.value;
       }).observe({ type: "layout-shift", buffered: true });
     });
-    await page.goto("/bets");
+    await page.goto("/");
     await expect(page.getByTestId("bet-card").first()).toBeVisible({ timeout: 30_000 });
     await page.waitForLoadState("networkidle");
 

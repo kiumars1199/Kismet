@@ -1,13 +1,13 @@
 // Results (UI v2, docs/design/ui-v2/Results): one screen. Do our picks win? The live record only: every pick we showed, each once,
 // graded when it closed, against the win chance we said, overall and per rating band. Nothing removed, no backtest number. The full
-// record (weeks, categories, payouts, calibration, limits) is one tap away at /track-record/all.
+// record (weeks, categories, payouts, calibration, limits) is one tap away at /results/all.
 import Link from "next/link";
 import { getResults } from "@/lib/data/top";
 import { liveBase } from "@/lib/proof";
 import { loadLiveBands } from "@/lib/liveBands";
 import { formatCount, pct } from "@/lib/format";
 
-export const metadata = { title: "Results", description: "Do Kismet's picks win? Every pick we showed, graded when it closed, against the chance we said. Nothing removed.", alternates: { canonical: "/track-record" } };
+export const metadata = { title: "Results", description: "Do Kismet's picks win? Every pick we showed, graded when it closed, against the chance we said. Nothing removed.", alternates: { canonical: "/results" } };
 export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
 export const revalidate = 300;
 
@@ -70,7 +70,7 @@ export default async function Page() {
           <p className="text-sm text-muted">No picks have been graded by rating yet. Each band fills in from the live record as its picks settle.</p>
         )}
       </section>
-      <Link href="/track-record/all" data-testid="see-every-pick" className="flex min-h-12 items-center justify-center rounded-button border border-border bg-surface px-4 text-[15px] font-bold hover:border-accent-border">See every graded pick</Link>
+      <Link href="/results/all" data-testid="see-every-pick" className="flex min-h-12 items-center justify-center rounded-button border border-border bg-surface px-4 text-[15px] font-bold hover:border-accent-border">See every graded pick</Link>
     </article>
   );
 }

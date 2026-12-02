@@ -189,7 +189,7 @@ describe("sections and the Free sample on a mixed scan", () => {
 });
 
 describe("one live-record count (QA-A #49/#63)", () => {
-  it("counts each bet once, like /track-record, and its parts add up", async () => {
+  it("counts each bet once, like /results, and its parts add up", async () => {
     const { settledCount } = await import("@/lib/data/counts");
     const stats = (entries: number, graded: number, wins: number, losses: number) => ({ entries, graded, wins, losses, avg_pnl: 0.1, avg_clv: null });
     const l = { ...stats(2400, 1900, 1460, 440), first: stats(1300, 1155, 900, 255), by_category: {}, updated_at: 1 } as unknown as Parameters<typeof settledCount>[0];

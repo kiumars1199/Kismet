@@ -59,7 +59,7 @@ export interface SettledCount {
 }
 
 /** QA-A (Marc #49/#63): the one live-record count. Each bet once (`liveBase`: re-shows at a lower price dropped), the
- *  same base /track-record and Results use, so /status, /api/meta and /track-record never disagree. Its parts add up
+ *  same base /results and Results use, so /status, /api/meta and /results never disagree. Its parts add up
  *  to `settled`. */
 export function settledCount(l: LedgerSummary | null | undefined): SettledCount | null {
   const b = liveBase(l);

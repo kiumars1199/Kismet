@@ -56,6 +56,9 @@ test("price 60% → 50% updates multiplier, edge and score in under 100 ms with 
   await page.goto(`/check?m=${id}&side=0`);
   await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 20_000 });
   let calls = 0;
+  // The page's own load-time calls (/api/me, /api/trade/config, /api/check/bigger for the "Want a bigger payout?" card) can still be
+  // in flight when the score shows on a slow runner; let them settle so only calls caused by typing are counted.
+  await page.waitForLoadState("networkidle");
   page.on("request", (r) => { if (r.url().includes("/api/")) calls++; });
   await page.getByTestId("check-price").fill("60");
   const before = { mult: await page.getByTestId("chk-mult").innerText(), edge: await page.getByTestId("chk-edge").innerText(), score: await page.getByTestId("chk-score").innerText() };
@@ -137,7 +140,7 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
 
 test("Check on a card at /bets, 390px, lands on that bet's result with the card's numbers", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/bets");
+  await page.goto("/");
   const card = page.locator("article[data-row]").first();
   await expect(card).toBeVisible();
   const chance = (await card.getByTestId("card-chance").innerText()).match(/^(Under 1%|Over 99%|\d+%)/)![0];
@@ -150,7 +153,7 @@ test("Check on a card at /bets, 390px, lands on that bet's result with the card'
 });
 
 test("every card on /, /bets and /markets has a Check link to /check?m=…&side=…", async ({ page }) => {
-  for (const path of ["/", "/bets", "/markets"]) {
+  for (const path of ["/", "/markets"]) {
     await page.goto(path);
     await expect(page.locator("[data-row]").first()).toBeVisible();
     const rows = await page.locator("[data-row]").count();

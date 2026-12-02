@@ -24,7 +24,7 @@ test("#9 Free: the filter sheet with the Pro pitch closes with ✕, Escape and a
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page, `qa-c-up-${Date.now()}@example.com`);
-  for (const path of ["/bets", "/markets"]) {
+  for (const path of ["/", "/markets"]) {
     await page.goto(path);
     const sheet = page.getByRole("dialog", { name: "Filters" });
     const open = async () => {

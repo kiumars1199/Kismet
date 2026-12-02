@@ -3,8 +3,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 const STATIC = [
-  "/", "/markets", "/about", "/pricing", "/login", "/signup", "/onboarding", "/account", "/watchlist", "/journal", "/alerts",
-  "/dashboards", "/settings", "/tools", "/track-record", "/status", "/terms", "/privacy", "/refunds", "/disclaimer",
+  "/", "/markets", "/about", "/pricing", "/login", "/signup", "/onboarding", "/account", "/watchlist", "/bets", "/alerts",
+  "/dashboards", "/settings", "/tools", "/results", "/status", "/terms", "/privacy", "/refunds", "/disclaimer",
   "/contact", "/ext/connect", "/combos", "/no-such-page",
 ];
 

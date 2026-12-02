@@ -26,7 +26,7 @@ for (const [name, size] of SIZES) {
 
   test(`the drawer and /m have "Add to combo checker" (opens /check/combo with the leg) at ${name}px`, async ({ page }) => {
     await page.setViewportSize(size);
-    await page.goto("/bets");
+    await page.goto("/");
     await page.locator("[data-row] h3 a").first().click();
     const dialog = page.getByRole("dialog", { name: "Market details" });
     const link = dialog.getByRole("link", { name: "Add to combo checker" });
@@ -151,7 +151,7 @@ for (const [name, size] of SIZES) {
 
 test("on Premium the tray button says 'Add to combo tray' and the checker link stays beside it", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/bets");
+  await page.goto("/");
   await page.locator("[data-row] h3 a").first().click();
   const dialog = page.getByRole("dialog", { name: "Market details" });
   await expect(dialog.getByRole("button", { name: /^Add to combo tray/ })).toBeVisible();
@@ -162,7 +162,7 @@ test("on Premium the tray button says 'Add to combo tray' and the checker link s
 // UI v2 (docs/design/ui-v2): 4 tabs, Best bets · Combos · Check · My bets, in the top bar from 1024 px; the current one in Ice.
 test("the desktop nav is the 4 v2 tabs at 1440px; Check (to /check) is current on /check", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/bets");
+  await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Main" });
   const link = nav.getByRole("link", { name: "Check" });
   await expect(link).toHaveAttribute("href", "/check");

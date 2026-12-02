@@ -2,8 +2,8 @@
 // it: it bought at mid prices nobody could get (Results keeps the backtest, under its caveat).
 import { expect, test } from "@playwright/test";
 
-// UI v2: the one-screen /track-record has no proof line; the full record behind "See every graded pick" carries it
-for (const path of ["/track-record/all", "/about", "/pricing"]) {
+// UI v2: the one-screen /results has no proof line; the full record behind "See every graded pick" carries it
+for (const path of ["/results/all", "/about", "/pricing"]) {
   test(`${path}: the live record, no test return`, async ({ page }) => {
     await page.goto(path);
     if (path === "/pricing") await page.getByTestId("proof-details").locator("summary").click();
@@ -11,7 +11,7 @@ for (const path of ["/track-record/all", "/about", "/pricing"]) {
     await expect(line.getByTestId("proof-live")).toContainText(/^Live/);
     await expect(line.getByTestId("proof-test")).toHaveCount(0);
     await expect(line).toHaveAttribute("title", /^Live: every best bet is logged/);
-    if (path === "/track-record/all") await expect(page.getByTestId("backtest-caveat")).toHaveText("Our backtest used prices you couldn't actually get; the live record below is the real one.");
+    if (path === "/results/all") await expect(page.getByTestId("backtest-caveat")).toHaveText("Our backtest used prices you couldn't actually get; the live record below is the real one.");
   });
 }
 
@@ -35,7 +35,7 @@ test("Best bets: no test return without its live record; one link to the track r
   await page.goto("/");
   await expect(page.getByText("avg return in testing")).toHaveCount(0);
   await page.getByRole("link", { name: "See how we track results" }).click();
-  await expect(page).toHaveURL(/\/track-record$/);
+  await expect(page).toHaveURL(/\/results$/);
 });
 
 test("drawer: the backtest caveat, then the live record", async ({ page }) => {

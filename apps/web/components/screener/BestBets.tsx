@@ -4,7 +4,7 @@
 //   title + one sentence · one chip row (top 6 sports + More, Today / This week, Safer / Balanced / Bigger payouts,
 //   On Polymarket US, More filters) · "Today's top 5" · "More bets" · on Free, one locked card where the free list ends.
 // No tier or section jargon, no stat tiles: every number's basis is inside each card's "Why this bet?" and on
-// /track-record (one link here). R2-6: a filter change keeps the current list on screen, dimmed and marked busy,
+// /results (one link here). R2-6: a filter change keeps the current list on screen, dimmed and marked busy,
 // until the new one arrives (no skeleton flash). The old Big payouts / More bets with an edge / Combos rows, closing-soon
 // strip and results ticker are gone: "Bigger payouts" is a chip (best bets that win less often), lower-confidence
 // bets come in through a payout filter (tierOf), Combos has its own page, results are one link away.
@@ -219,7 +219,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
           {/* On a phone the link is always on its own line. Inline, it sat on the last text line only when it happened to fit, so a font or CSS
               reload that moved the wrap by a few px added or removed a 21 px line (CI, pro 390: everything under the heading moved 21 px and back,
               CLS 0.13 per shift). A fixed layout can't flip. */}
-          <Link href="/track-record" className="inline-flex min-h-11 items-center text-accent-hover underline-offset-4 hover:underline max-md:flex max-md:w-fit">See how we track results</Link>
+          <Link href="/results" className="inline-flex min-h-11 items-center text-accent-hover underline-offset-4 hover:underline max-md:flex max-md:w-fit">See how we track results</Link>
         </p>
         </BestBetsHeading>
       </section>

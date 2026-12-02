@@ -22,7 +22,7 @@ export const TRAINING_BOTS = [
 export const AI_BOTS = [...TRAINING_BOTS, ...USER_AGENTS];
 
 /** Public pages a user-triggered fetcher may read (exact paths; robots.txt lists them the same way). */
-export const PUBLIC_FOR_USER_AGENTS = ["/", "/pricing", "/about", "/track-record", "/terms", "/privacy", "/refunds", "/disclaimer", "/contact", "/llms.txt"];
+export const PUBLIC_FOR_USER_AGENTS = ["/", "/pricing", "/about", "/results", "/terms", "/privacy", "/refunds", "/disclaimer", "/contact", "/llms.txt"];
 
 /** Any agent may reach these: the bearer-token MCP endpoint and OAuth discovery (no data without a token). */
 export const AGENT_OPEN = ["/api/mcp", "/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server"];

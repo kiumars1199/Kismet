@@ -190,7 +190,7 @@ describe.each(["pro", "premium"] as const)("%s", (tier) => {
 
 // RT3-01: ops/redteam/run3/curve_unband.py as a test. Free got banded win chances but the exact `mid` and the market's
 // model curve; interpolating the curve at the mid gave the exact win chance (88% within 0.5 pp). Every curve Free can
-// get (market body, /api/model/curve, /track-record) must leave it no better than the band plus the public mid alone.
+// get (market body, /api/model/curve, /results) must leave it no better than the band plus the public mid alone.
 describe("RT3-01: curve + mid can't un-band Free", () => {
   beforeEach(() => { h.tier = "free"; h.user = null; });
   const interp = (pts: { price: number; win_prob: number }[], p: number) => {

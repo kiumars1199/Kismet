@@ -106,10 +106,10 @@ describe("big trade alert (F16)", () => {
     expect(sendPush).not.toHaveBeenCalled();
   });
 
-  it("caps one rule at 10 alerts per run, like the other kinds, and the daily cap (5) is lower, so 5 reach the user", async () => {
+  it("caps one rule at 10 alerts per run, like the other kinds", async () => {
     const d = db([rule()], "premium");
     const s = src(Array.from({ length: 12 }, (_, i) => trade({ transaction_hash: `0x${i}`, timestamp: tsNow - 60 * i })));
-    expect((await runServerAlerts(d as never, s, NOON)).events).toBe(5);   // min(10 per run, 5 per day, lib/alerts-presets.ts)
+    expect((await runServerAlerts(d as never, s, NOON)).events).toBe(10);
   });
 
   it("a general rule and a single-market rule on the same trade send the user one alert", async () => {

@@ -32,7 +32,7 @@ test("how to bet this at 390px: 3 steps, the venue link, close", async ({ page }
 
 test("how to bet this from a card at 390px: pick a venue, 3 steps, sources, link, close", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/bets");
+  await page.goto("/");
   const card = page.locator("[data-testid=bet-card]").first();
   await expect(card).toBeVisible({ timeout: 20_000 });
   await card.getByRole("button", { name: "How to bet this" }).click();
