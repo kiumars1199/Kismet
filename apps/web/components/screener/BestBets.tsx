@@ -35,6 +35,8 @@ import { LogUpsell } from "@/components/journal/LogBetButton";
 import { defaultState } from "@/lib/filters/state";
 import { useProfile } from "@/lib/repo/hooks";
 import { useMeta, useScreener } from "./useScreener";
+import { OtherMarkets, SearchBestCaption, SearchHead, SearchNoBest } from "./IceSearch";
+import { SearchChips } from "@/components/search/SearchChips";
 import { IceEmpty, IceRow, PayoutTabs, SortSelect, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
 import { HOME_DEFAULTS, HOME_DEFAULT_KEYS, RANGES, byPayout, rangeOf } from "@/lib/ice-home";
 
@@ -143,7 +145,9 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
   // T-wt2d: nothing matches in the user's topics or a topic: the h1 says so ("No best bets in College basketball today"), and the way out
   // (See all best bets, Choose more topics) sits right under it. With no topic in play the Ice empty state (Alert me, next range, Check a bet) shows.
   const zeroNow = !!data && !error && data.total === 0 && !busy;
-  const namedEmpty = !!topic || yoursOnly;
+  const q = state.q?.trim() || "";   // UI v2 Search: best bets that match first, then the other markets with no edge
+  const [firstOther, setFirstOther] = useState<ApiRow | undefined>();
+  const namedEmpty = (!!topic || yoursOnly) && !q;
   const emptyTitle = topic ? `No best bets in ${topic} today` : "No best bets in your topics today";
   const emptyNode = zeroNow && namedEmpty ? (
     <EmptyState
@@ -188,15 +192,17 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
           <div className={sample ? "min-h-[136px] max-md:min-h-[190px]" : ""}>
             <p data-testid="bets-subline" className="min-h-[44px] text-[15px] text-muted">
               {sample && data ? `${rows.length < data.total ? `${rows.length} of ` : ""}${nf(data.total)} today on Free. ` : ""}
-              {pay ? "Biggest payouts first, all with an edge." : "Pick a payout range. Highest chance comes first."}
+              {q ? "Best bets that match come first, then the other markets." : pay ? "Biggest payouts first, all with an edge." : "Pick a payout range. Highest chance comes first."}
             </p>
             <Link href="/track-record" className="inline-flex min-h-11 items-center text-[13px] text-accent-hover underline-offset-4 hover:underline max-md:flex max-md:w-fit">See how we track results</Link>
           </div>
         </BestBetsHeading>
       </section>
 
-      {!pay && <PayoutTabs state={state} counts={counts.map((c, i) => (rangeOf(state)?.key === RANGES[i]!.key && data && !busy ? data.total : c))} set={set} />}
-      {!pay && <SportChips state={state} facets={sc.facets} set={set} saved={savedTopics} />}
+      {q && <SearchHead q={q} />}
+      {q && <SearchChips q={state.q} search={data?.search} onChange={set} />}
+      {!pay && !q && <PayoutTabs state={state} counts={counts.map((c, i) => (rangeOf(state)?.key === RANGES[i]!.key && data && !busy ? data.total : c))} set={set} />}
+      {!pay && !q && <SportChips state={state} facets={sc.facets} set={set} saved={savedTopics} />}
       <div className="flex items-center justify-between gap-3">
         <UpdatedLine scanned={scanned} />
         <SortSelect state={state} set={set} />
@@ -204,6 +210,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
       <StaleBanner scannedAt={scanned} />
       <AppliedPills state={state} mode="flags" onChange={set} onReset={reset} omit={(k) => k === "pays" || k.startsWith("categories:") || k.startsWith("topics:") || k === "cw" || k === "ca" || k === "cf" || k === "ct"} />
 
+      {q && <SearchBestCaption total={busy ? undefined : data?.total} />}
       {error && !data ? (
         <ErrorState onRetry={sc.retry} what="best bets" error={error} />
       ) : loadingList ? (
@@ -212,7 +219,8 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
         </ul>
       ) : data.total === 0 ? (
         <>
-          {!namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />}
+          {q ? <SearchNoBest q={q} firstOther={firstOther} /> : !namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />}
+          {q && <OtherMarkets q={q} exclude={new Set()} onFirst={setFirstOther} />}
           <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />
           <Closest state={state} />
         </>
@@ -234,6 +242,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
             </ul>
           )}
           <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />   {/* built combos that pay the chosen range (owner, Dec 1), after the single bets so the cards never move */}
+          {q && <OtherMarkets q={q} exclude={new Set(rows.map((r) => r.market.id))} />}
           {!emptySample && <LogUpsell />}   {/* nothing to log from an empty list; a new element mounting in the first view also counts as a big shift */}
           {sample && !emptySample && <LockedBets total={data.total} shown={rows.length} daily={daily} topic={topic} />}
           {!sample && sc.hasMore && (
