@@ -39,7 +39,16 @@ def on_list(r, now):
     best, ex = r.get("best") or {}, r.get("execution") or {}
     return ((r.get("tier") or "best") == "best" and ex.get("verdict") in BEST_BETS_VERDICTS
             and _num(best.get("win_prob")) and best["win_prob"] >= WIN_PROB_FLOOR
-            and _num(r.get("closes_at")) and r["closes_at"] > now)
+            and _num(r.get("closes_at")) and r["closes_at"] > now and edge_at_shown_price(r))
+
+
+def edge_at_shown_price(r):
+    """Mirrors apps/web lib/data/edge.ts edgeAtShownPrice (Gate 2): a bet listed on Polymarket US is shown and judged at the US
+    quote, so it needs a US edge above 0; a bet not on Polymarket US keeps the tier the engine gave it on the international price."""
+    us = r.get("us")
+    if us is None:
+        return True
+    return _num(us.get("edge")) and us["edge"] > 0
 
 
 # Mirrors apps/web lib/filters/state.ts: "On Polymarket US" is off by default (owner, Dec 1: most bets aren't on it).

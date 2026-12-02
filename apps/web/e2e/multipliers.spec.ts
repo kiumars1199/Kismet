@@ -1,7 +1,6 @@
 // docs/18 (Lane C): the long-shot fixture (id 9900010: Yes at 10¢, wins 14%, +4 pts, tier "edge"), the 10x+ chip,
 // and the combo leg rules (Marc #15, #42, #65, #74).
 import { expect, test, type Page } from "@playwright/test";
-import { openRow } from "./ice";
 import { readFileSync } from "node:fs";
 
 // The fixtures are one old scan (DATA_CLOCK=scan on the server). The combo tray checks legs against the browser's
@@ -9,22 +8,21 @@ import { readFileSync } from "node:fs";
 const SCAN_S: number = JSON.parse(readFileSync("test/fixtures/flags.json", "utf8")).meta.scanned_at;
 const atScan = (page: Page) => page.clock.setFixedTime(SCAN_S * 1000);
 
-// T-302: Best bets no longer has "Big payouts" / "More bets with an edge" rows or Pays chips (one chip row, docs/OVERHAUL.md
-// §B). The long shot is lower confidence and not on Polymarket US, so it shows only with a payout filter (which widens
-// to both tiers, tierOf) and international bets included; its record sits inside "Why this bet?".
-test("long shot: a 10x+ payout filter with international bets brings it in, with its losing band record", async ({ page }) => {
+// Gate 2: the home lists only Best bets, judged at the price each row shows, in every range: a payout filter no longer widens it to the
+// lower-confidence tier. The long shot (lower confidence, not on Polymarket US) is never a Best bets row; at 10x+ it shows among the
+// closest games, called "not a best bet", with no value rating.
+test("long shot: never a Best bets row; at 10x+ it is one of the closest games, not rated", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("main [data-tier=edge]").filter({ hasText: "Harbor City" })).toHaveCount(0);
   await page.goto("/?x0=10&us=0");
-  const card = page.locator("article[data-tier=edge]").filter({ hasText: "Harbor City" }).first();
+  await expect(page.getByTestId("bets-list").locator("[data-tier=edge]")).toHaveCount(0);
+  const card = page.getByTestId("closest").locator("article[data-tier=edge]").filter({ hasText: "Harbor City" }).first();
   await expect(card).toBeVisible();
   await expect(card).toHaveAttribute("data-venue", "intl-only");
-  await expect(card.locator("[data-slot=chance]")).toHaveText("14%");   // v2 row: the chance, then "price 10%" under it
-  await expect(card.getByText("price 10%")).toBeVisible();
-  const d = await openRow(page, card);
-  await expect(d.getByTestId("why")).toHaveAttribute("open", "");   // v2 A-Detail: Why is open in the detail
-  await expect(d.getByText(/^Lower:/)).toBeVisible();
-  await expect(d.getByTestId("why").getByTestId("band-record")).toHaveCount(0);   // review round 2 (Dec 2): the tested-band line is gone (return claims are banned)
+  await expect(card.getByTestId("card-chance")).toHaveText("14% chance to win");
+  await card.getByText("Why this bet?").click();
+  await expect(card.getByTestId("why-value")).toContainText("Not a best bet");
+  await expect(card.getByTestId("why").getByTestId("band-record")).toHaveCount(0);   // review round 2 (Dec 2): the tested-band line is gone (return claims are banned)
 });
 
 test("drawer: long-shot line under 25% chance", async ({ page }) => {

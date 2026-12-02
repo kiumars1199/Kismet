@@ -99,7 +99,7 @@ test("/ reads plainly: no banned words; Best bets with the three payout tabs", a
 });
 
 test("'On Polymarket US' is off by default (owner, Dec 1); turning it on narrows to US bets, and Apply keeps it off", async ({ page, request }) => {
-  const q = "x0=1.1&x1=1.5&s=win_prob.desc";
+  const q = "x0=1.1&x1=1.5&s=win_prob.desc&bt=1";   // the home's own query: tier best at the shown price (bt=1)
   const off = await (await request.get(`/api/flags?${q}`)).json();
   const on = await (await request.get(`/api/flags?us=1&${q}`)).json();
   expect(off.total).toBeGreaterThan(on.total);

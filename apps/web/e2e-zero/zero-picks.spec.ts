@@ -59,7 +59,11 @@ test("a payout range on home: still no parlays from non-picks", async ({ page })
 
 test("combos: none built, and the page says so", async ({ page }) => {
   const errors = await open(page, "/combos");
-  await expect(page.getByTestId("combos-empty").or(page.getByTestId("combos-upgrade"))).toBeVisible();
+  // Gate 2: every plan gets the honest answer (No combos today, Alert me, Check a combo); an upsell may follow it
+  const empty = page.getByTestId("combos-empty");
+  await expect(empty).toBeVisible();
+  await expect(empty).toContainText("No combos today");
+  await expect(empty.getByRole("link", { name: /Alert me/ })).toBeVisible();
   await expect(page.getByTestId("combo-card")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -69,6 +73,9 @@ test("check: a verdict still works on a non-pick, and never says good value", as
   const id = all.rows[0].market.id;
   const errors = await open(page, `/check?m=${id}&side=0`);
   await expect(page.getByTestId("chk-score")).toBeVisible();
+  // Gate 2: a non-pick is not rated: no FAIR pill over a high score
+  await expect(page.getByTestId("check-verdict")).toHaveText("NOT RATED");
+  await expect(page.getByTestId("chk-score")).toHaveText("—");
   await expect(page.getByTestId("check-page")).not.toContainText(CLAIMS);
   expect(errors).toEqual([]);
 });
@@ -126,5 +133,17 @@ test("search on home with zero picks: says so plainly, other markets with no edg
   await expect(page.locator("article[data-row]")).toHaveCount(0);
   await expect(page.getByTestId("other-markets")).toBeVisible();
   await expect(page.locator("main")).not.toContainText(CLAIMS);
+  expect(errors).toEqual([]);
+});
+
+test("a closest game's detail: chance and price only, no value, edge sentence or return", async ({ page, request }) => {
+  const all = await (await request.get("/api/markets?view=markets&page_size=1")).json();
+  const id = all.rows[0].market.id;
+  const errors = await open(page, `/m/${id}`);
+  await expect(page.getByTestId("hero-chance")).toBeVisible();
+  await expect(page.getByTestId("gap-sentence")).toContainText("Not a best bet");
+  await expect(page.locator("main")).not.toContainText(/That gap is your edge|Great value|Good value/);
+  await expect(page.getByTestId("why-value")).toContainText("Not a best bet");
+  await expect(page.getByTestId("bet-return")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

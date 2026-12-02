@@ -18,6 +18,9 @@ export interface CheckBase {
   edge: number | null;      // the card's edge at that price (engine-rounded): shown as is at the card's own price
   feeRate: number;          // fee = rate × p × (1 − p), for any other price
   venue: BetQuote["venue"];
+  /** false: the bet is shown on Polymarket US and has no US price right now, so there is nothing to buy at the card's price and
+   *  Check does not rate it (Gate 2). `ask` then holds the international price only so the maths still runs on a typed price. */
+  buyable?: boolean;
 }
 
 export function baseOf(m: Pick<Market, "us" | "best" | "category">, s: Side): CheckBase {
@@ -28,7 +31,7 @@ export function baseOf(m: Pick<Market, "us" | "best" | "category">, s: Side): Ch
   return {
     winProb: Number.isFinite(s.win_prob) ? s.win_prob : null,
     n: Number.isFinite(s.model_neff) ? s.model_neff : null,
-    ask, fee, edge: q.edge, feeRate: rate, venue: q.venue,
+    ask, fee, edge: q.edge, feeRate: rate, venue: q.venue, buyable: !(q.venue === "us" && q.ask == null),
   };
 }
 

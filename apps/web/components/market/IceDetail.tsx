@@ -37,7 +37,7 @@ export function gapSentence(s: Pick<Side, "win_prob" | "edge" | "ranges">, price
     : `The price treats this as ${aPct(p)} shot. We give it ${w}. That is not enough to cover the fee, so we don't call it a bet.`;
 }
 
-export function IceHero({ m, s }: { m: Market; s: Side }) {
+export function IceHero({ m, s, nonPick = false }: { m: Market; s: Side; nonPick?: boolean }) {
   const q = betQuote(m, s);
   const chance = shownChance(s);
   const price = q.ask;
@@ -63,14 +63,14 @@ export function IceHero({ m, s }: { m: Market; s: Side }) {
           <span className="text-muted">Price {wholePct(price)}</span>
         </div>
       </div>
-      <p data-testid="gap-sentence" className="text-[15px] leading-snug text-text">{gapSentence(s, price)}</p>
+      <p data-testid="gap-sentence" className="text-[15px] leading-snug text-text">{nonPick ? "Not a best bet: this bet didn't pass our checks, so we don't rate its value." : gapSentence(s, price)}</p>
     </section>
   );
 }
 
 /** "Price today": a small line of this side's price over the last day (all of it when the history is shorter), from the
  *  market's own Polymarket history (GET /api/markets/<id>/history). The full chart is under "More numbers". */
-export function PriceToday({ m, s }: { m: Market; s: Side }) {
+export function PriceToday({ m, s, nonPick = false }: { m: Market; s: Side; nonPick?: boolean }) {
   const [pts, setPts] = useState<HistoryPoint[] | null>(null);
   useEffect(() => {
     const ac = new AbortController();
@@ -109,7 +109,8 @@ export function PriceToday({ m, s }: { m: Market; s: Side }) {
             </svg>
           : <p className="flex h-14 items-center text-[13px] text-muted">No price history for this market yet.</p>}
       <p className="text-[13px] text-muted">
-        {!has ? "Prices from Polymarket." : move > 0 ? "Price is rising. The edge shrinks if it keeps climbing." : move < 0 ? "Price is falling. The edge grows while it does, unless something changed." : "Price is steady."}
+        {/* a non-pick has no edge to shrink or grow: the move only (Gate 2) */}
+        {!has ? "Prices from Polymarket." : move > 0 ? (nonPick ? "Price is rising." : "Price is rising. The edge shrinks if it keeps climbing.") : move < 0 ? (nonPick ? "Price is falling." : "Price is falling. The edge grows while it does, unless something changed.") : "Price is steady."}
       </p>
     </section>
   );
@@ -137,14 +138,14 @@ export function RatedCard() {
 }
 
 /** "How to place it": three plain steps; step 3 is the highest price where the edge holds (our chance minus the venue's fee). */
-export function HowToPlace({ m, s }: { m: Market; s: Side }) {
+export function HowToPlace({ m, s, nonPick = false }: { m: Market; s: Side; nonPick?: boolean }) {
   const v = primaryVenue(m, s);
   const max = maxPrice(s, betQuote(m, s).fee);
-  const holds = edgeAbove0(s) && max > 0;
+  const holds = !nonPick && edgeAbove0(s) && max > 0;
   const steps = [
     v ? `Tap the button below to open it in ${v.name}.` : "This bet isn't on Polymarket US. Use the link under the button to see it on Polymarket.",
     `Choose ${s.outcome}.`,
-    holds ? `Buy while the price is ${wholePct(max)} or lower. Above that, the edge is gone.` : "At today's price there is no edge, so we don't suggest buying.",
+    holds ? `Buy while the price is ${wholePct(max)} or lower. Above that, the edge is gone.` : nonPick ? "This bet didn't pass our checks, so we don't suggest a price." : "At today's price there is no edge, so we don't suggest buying.",
   ];
   return (
     <section aria-labelledby="how-h" data-testid="how-to-place" className="flex flex-col gap-3">

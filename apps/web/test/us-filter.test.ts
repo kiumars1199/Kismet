@@ -50,10 +50,10 @@ describe("On Polymarket US filter", () => {
   });
 
   it("the one count is the default list (every venue), for Pro and for Free's banded view", () => {
-    expect(bestBetsCount(store).total).toBe(150);
-    expect(bestBetsCount(freeView(store)).total).toBe(150);
-    expect(bestBetsCount(freeView(store), { free: true }).total).toBe(150);
-    expect(apply(store, bestBetsQuery()).total).toBe(150);
+    expect(bestBetsCount(store).total).toBe(146);
+    expect(bestBetsCount(freeView(store)).total).toBe(146);
+    expect(bestBetsCount(freeView(store), { free: true }).total).toBe(146);
+    expect(apply(store, bestBetsQuery()).total).toBe(146);
     expect(apply(store, bestBetsQuery({ us: true })).total).toBe(34);
   });
 

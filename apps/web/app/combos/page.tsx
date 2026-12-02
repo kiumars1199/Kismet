@@ -9,7 +9,8 @@ import { pausedResponse } from "@/lib/account/pause";
 import { browseCombos, comboCounts, gateCombos, type CombosResponse, type ComboPays } from "@/lib/data/combos";
 import { COMBO_TABS } from "@/lib/combo-tabs";
 import { getStoreFor } from "@/lib/data/store";
-import { ComboBrowser } from "./ComboBrowser";
+import { ComboBrowser, CombosEmpty } from "./ComboBrowser";
+import { noPicks } from "@/lib/zeroPicks";
 
 export const metadata = { title: "Combos", description: "Two- and three-leg combos from Best bets on different events, by payout.", alternates: { canonical: "/combos" } };
 export const dynamic = "force-dynamic";
@@ -36,6 +37,8 @@ export default async function Page() {
   // The page is dynamic (getMe reads the cookies), so useSearchParams in the browser needs no boundary: it reads the URL itself, which stays right when Back or Forward restores the page from the router cache.
   const allowed = canBeta(me, "combos");
   const first = allowed ? await firstLists(me) : undefined;
+  // Gate 2: on a zero-picks day every plan gets the honest answer first (no combo exists for anyone), then its upsell
+  const none = !allowed && await getStoreFor(me.tier).then((st) => noPicks(st.meta), () => false);
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 md:max-w-[960px]">
       <div>
@@ -45,6 +48,8 @@ export default async function Page() {
       {allowed ? (
         <ComboBrowser lists={first?.lists} counts={first?.counts} />
       ) : (
+        <>
+        {none && <CombosEmpty none />}
         <div data-testid="combos-upgrade" className="flex flex-col items-start gap-3 rounded-card border border-border bg-surface p-5">
           <p className="text-sm text-soft">
             <Link href="/check/combo" className="text-accent-hover underline-offset-4 hover:underline">{COMBOS_PAGE_FREE_PRO.have}</Link>{" "}
@@ -52,6 +57,7 @@ export default async function Page() {
           </p>
           <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See Premium</Link>
         </div>
+        </>
       )}
     </div>
   );

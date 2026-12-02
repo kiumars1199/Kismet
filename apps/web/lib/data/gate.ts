@@ -40,7 +40,9 @@ export function rangeSide(s: Side): Side {
 export function usBanded(q: UsQuote): UsQuote {
   return {
     ...q,
-    edge: q.edge == null ? null : low(band(q.edge, EDGE), -0.01),
+    // a positive edge in the 0–2 pts band goes out just above 0, so the one has-an-edge rule (lib/data/edge.ts edgeAtShownPrice,
+    // edge > 0) gives Free the same Best bets as paid; the band it rebuilds (lib/betFigures bandOf) is the same 0–2 pts
+    edge: q.edge == null ? null : q.edge > 0 && q.edge < EDGE[1]! ? 0.001 : low(band(q.edge, EDGE), -0.01),
     roi_pct: q.roi_pct == null ? null : low(band(q.roi_pct, ROI), -1),
   };
 }

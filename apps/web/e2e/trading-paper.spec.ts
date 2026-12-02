@@ -127,7 +127,7 @@ test("trading-paper: connect key, resting order, cancel, marketable order, fill 
   await expect(panel.getByLabel("Private key")).toHaveCount(0); // the key is never shown again
   await snap(panel, "panel", { width: 400, height: 800 });
 
-  // 2. Open a market, Trade → resting limit order (5¢ never fills).
+  // 2. Open a market, Trade → resting limit order (5% never fills).
   const page = await ctx.newPage();
   await page.goto("/");
   await page.locator("[data-row] h3 a").first().click();
@@ -150,7 +150,7 @@ test("trading-paper: connect key, resting order, cancel, marketable order, fill 
   };
 
   await open();
-  await ticket.getByLabel("Limit price in cents").fill("5");
+  await ticket.getByLabel("Limit price in percent").fill("5");
   await ticket.getByLabel("Amount in dollars").fill("2");
   await expect(ticket.getByText(/wait on the book|it waits on the book/)).toBeVisible();
   await placeAndConfirm();
