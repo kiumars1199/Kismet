@@ -18,6 +18,8 @@ import { INTL_ONLY, US_SMALL_PRINT, stars } from "@/lib/card";
 import { paysAfterFee } from "@/lib/check/pays";
 import { gapPts } from "@/lib/betFigures";
 import { LogBetButton } from "@/components/journal/LogBetButton";
+import type { BiggerResponse } from "@/app/api/check/bigger/route";
+import { useMe } from "@/lib/me";
 import { HowToBet } from "./HowToBet";
 
 type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit" } | { kind: "missing" } | { kind: "error"; text: string } | null;
@@ -36,14 +38,20 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const fill = (ask: number) => { setFilled(ask); setPriceText(fillText(ask)); };
   const [stakeText, setStakeText] = useState("100");
   const started = useRef("");
+  const me = useMe();
+  const [left, setLeft] = useState<number | null>(null);   // Free checks left today, from the last answer (X-Checks-Left)
+  const [bigger, setBigger] = useState<BiggerResponse["bigger"]>(null);
+  const freeKnown = !!me && me.tier === "free";
 
   async function run(body: { m?: string; link?: string; side?: 0 | 1 }) {
     setBusy(true); setHits([]);
     try {
       const r = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: 100 }) });
-      if (r.status === 429) return setFound({ kind: "limit" });
+      if (r.status === 429) { setLeft(0); return setFound({ kind: "limit" }); }
       if (r.status === 404) return setFound({ kind: "missing" });
       if (!r.ok) return setFound({ kind: "error", text: "Something went wrong. Try again in a moment." });
+      const hdr = r.headers.get("x-checks-left");
+      setLeft(hdr === null ? null : Number(hdr));
       const data = (await r.json()) as CheckResponse;
       setFound({ kind: "ok", data });
       setSide(data.side);
@@ -79,6 +87,15 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   }
 
   const data = found?.kind === "ok" ? found.data : null;
+  const biggerFor = data ? `${data.market.id}:${side}` : null;
+  useEffect(() => {
+    setBigger(null);
+    if (!biggerFor) return;
+    const [m, sd] = biggerFor.split(":");
+    let live = true;
+    fetch(`/api/check/bigger?${new URLSearchParams({ m: m!, side: sd! })}`).then((r) => (r.ok ? (r.json() as Promise<BiggerResponse>) : null)).then((j) => { if (live && j) setBigger(j.bigger); }).catch(() => {});
+    return () => { live = false; };
+  }, [biggerFor]);
   const deepLink = !!sp.get("m");
   const loading = busy || (deepLink && found === null);
   const cur = data?.sides.find((s) => s.index === side) ?? null;
@@ -107,6 +124,10 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
           className="min-h-[52px] min-w-0 flex-1 rounded-button border border-border bg-surface px-3.5 text-base text-text placeholder:text-muted" />
         <button type="submit" disabled={busy} className="min-h-[52px] rounded-button bg-accent px-5 text-[15px] font-bold text-on-accent hover:bg-accent-hover disabled:opacity-60">Check</button>
       </form>
+
+      <p data-testid="check-free-line" className="-mt-1 min-h-5 text-[13px] text-faint">{/* the row is always there, so the plan arriving moves nothing */}
+        {freeKnown && <>Free plan: {left === null ? "1 check a day" : left === 1 ? "1 check left today" : `${left} checks left today`} · <Link href="/pricing" className="font-semibold text-text">Unlimited with Pro</Link></>}
+      </p>
 
       {/* one fixed-height status row so loading never shifts the page */}
       <div className="min-h-6 text-[13px] text-muted" role="status" aria-live="polite">{busy ? "Looking it up…" : ""}</div>
@@ -227,6 +248,13 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
                 target={{ id: data.market.id, question: data.market.question, category: data.market.category, niche: data.market.niche, side_index: side, outcome: cur.outcome, win_prob: cur.base.winProb }} />
             )}
           </section>
+          {bigger && (
+            <section data-testid="check-bigger" className="flex flex-col gap-2 rounded-card border border-border bg-surface p-4">
+              <h3 className="text-[15px] font-bold">Want a bigger payout?</h3>
+              <p className="text-sm leading-normal text-muted">{bigger.question}: {bigger.outcome} pays {paysAfterFee(bigger.pays)}. We give it {chancePct(bigger.chance)}, the price says {pricePct(bigger.price)}.</p>
+              <Link href={`/check?m=${encodeURIComponent(bigger.id)}&side=${bigger.side_index}`} className="flex min-h-11 items-center text-[15px] font-semibold text-accent">Check this instead</Link>
+            </section>
+          )}
           <HowToBet links={data.market.links} />
         </div>
       )}
