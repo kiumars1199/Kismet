@@ -59,6 +59,7 @@ export async function POST(req: Request) {
       const own = kalshiOwnPrices((await getKalshiIndex())?.rows ?? [], kalshiParts, { index: bs.side_index as 0 | 1, outcome: bs.outcome });
       if (own) out.kalshi = own;
     }
-    return Response.json(out);
+    // how many Free checks remain today (a header, so the body stays the same for every account); absent on paid plans
+    return Response.json(out, Number.isFinite(c.left) ? { headers: { "X-Checks-Left": String(c.left) } } : undefined);
   });
 }
