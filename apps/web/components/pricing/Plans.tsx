@@ -79,11 +79,16 @@ export function Plans({ delay, ctx: initial, sticky = false }: { delay: number; 
   const [past, setPast] = useState(false);
   useEffect(() => {
     if (!sticky) return;
-    const el = cards.current?.querySelector(`[data-plan-button="${chosen}"]`);
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => setPast(!e!.isIntersecting && e!.boundingClientRect.top < 0));
-    io.observe(el);
-    return () => io.disconnect();
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      const el = cards.current?.querySelector(`[data-plan-button="${chosen}"]`);
+      setPast(!!el && el.getBoundingClientRect().bottom < 0);   // the card's own button is above the screen
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(check); };
+    check();
+    addEventListener("scroll", onScroll, { passive: true });
+    return () => { removeEventListener("scroll", onScroll); if (raf) cancelAnimationFrame(raf); };
   }, [sticky, chosen]);
   const sel = PLANS.find((p) => p.id === chosen)!;
   return (
