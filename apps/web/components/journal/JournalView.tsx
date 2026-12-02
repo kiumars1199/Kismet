@@ -5,14 +5,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Dialog, NumberInput, Segmented, Stat, btn, btnDanger, btnGhost, btnPrimary, card, input } from "@/components/kit";
 import { drawerHref } from "@/components/market/drawer";
-import { DASH, edge, formatCount, money, pct, price, ret, RETURN_HELP } from "@/lib/format";
+import { DASH, edge, formatCount, money, pct, price, ret } from "@/lib/format";
 import { beatClose, breakdown, byTopic, clv, cumulative, day, fromCsv, pnl, settlePatch, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { useOdds } from "@/lib/odds";
 import { getRepo } from "@/lib/repo";
 import { useCollection, useProfile } from "@/lib/repo/hooks";
 import type { JournalEntry } from "@/lib/repo/types";
 
-const tone = (x: number | null) => (x === null || Math.abs(x) < 1e-9 ? undefined : x > 0 ? "pos" : "neg") as "pos" | "neg" | undefined;
 
 /** POST /api/settle for open rows (and rows missing a closing price), then patch them in the repo. */
 function useSettlement(rows: JournalEntry[]) {
@@ -126,12 +125,11 @@ export function JournalView() {
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
             <Stat label="Bets" value={s.open ? `${formatCount(s.bets)} · ${formatCount(s.open)} open` : formatCount(s.bets)} />
             <Stat label="Staked" value={money(s.staked)} />
-            <Stat label="Profit / loss" value={s.settled ? money(s.pnl, true) : DASH} tone={tone(s.pnl)} title="Settled bets only" />
-            <Stat label="Return (ROI)" value={ret(s.roi)} tone={tone(s.roi)} title="Profit ÷ money staked on settled bets" />
+            <Stat label="Profit / loss" value={s.settled ? money(s.pnl, true) : DASH} title="Settled bets only" />
+            <Stat label="Return (ROI)" value={ret(s.roi)} title="Profit ÷ money staked on settled bets" />
             <Stat label="Win rate" value={pct(s.win_rate)} title="Won ÷ (won + lost); voids excluded" />
-            <Stat label="Beat the closing price" value={beat.of ? `${formatCount(beat.n)} of ${formatCount(beat.of)} bets` : DASH} tone={tone(s.avg_clv)}
+            <Stat label="Beat the closing price" value={beat.of ? `${formatCount(beat.n)} of ${formatCount(beat.of)} bets` : DASH}
               title={`You beat the closing price when you paid less than the price just before the market closed. On average: ${pro ? edge(s.avg_clv) : ret(clvRel)}. Beating it over many bets is the best early sign your bets are well priced.`} />
-            <Stat label="Estimated return at entry" value={ret(s.avg_entry_return)} tone="accent" title={RETURN_HELP} />
           </div>
           <Charts rows={rows} />
           <PnlSplit rows={rows} total={s.pnl} />
@@ -158,10 +156,6 @@ function Charts({ rows }: { rows: JournalEntry[] }) {
       <figure className={`${card} p-5`}>
         <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="font-semibold">Profit over time</span>
-          <span className="flex gap-4 text-xs text-muted">
-            <span className="flex items-center gap-1.5"><i className="inline-block h-0.5 w-4 bg-accent" />Actual</span>
-            <span className="flex items-center gap-1.5"><i className="inline-block h-0 w-4 border-t-2 border-dashed border-market-bar" />Estimated at entry</span>
-          </span>
         </figcaption>
         <div className="mt-3 h-56">
           <ResponsiveContainer width="100%" height="100%">
@@ -169,8 +163,7 @@ function Charts({ rows }: { rows: JournalEntry[] }) {
               <CartesianGrid stroke="var(--border)" vertical={false} />
               <XAxis dataKey="n" {...axis} tickFormatter={(n) => `#${n}`} />
               <YAxis {...axis} width={56} tickFormatter={(v: number) => money(v)} />
-              <Tooltip {...tip} labelFormatter={(n) => `After bet #${n}`} formatter={(v, k) => [money(Number(v), true), k === "pnl" ? "Actual" : "Estimated at entry"]} />
-              <Line type="linear" dataKey="expected" stroke="var(--market-bar)" strokeDasharray="5 4" strokeWidth={2} dot={false} isAnimationActive={false} />
+              <Tooltip {...tip} labelFormatter={(n) => `After bet #${n}`} formatter={(v) => [money(Number(v), true), "Profit"]} />
               <Line type="linear" dataKey="pnl" stroke="var(--accent)" strokeWidth={2.5} dot={series.length < 30} isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>
@@ -185,7 +178,7 @@ function Charts({ rows }: { rows: JournalEntry[] }) {
               <YAxis type="category" dataKey="label" {...axis} width={110} />
               <Tooltip {...tip} cursor={{ fill: "var(--muted-bg)" }} formatter={(v) => [money(Number(v), true), "Profit"]} />
               <Bar dataKey="pnl" radius={4} isAnimationActive={false}>
-                {topics.map((t) => <Cell key={t.topic} fill={t.pnl >= 0 ? "var(--positive)" : "var(--negative)"} />)}
+                {topics.map((t) => <Cell key={t.topic} fill="var(--accent)" />)}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
@@ -208,7 +201,7 @@ function PnlSplit({ rows, total }: { rows: JournalEntry[]; total: number }) {
         <tbody className="divide-y divide-border">
           {g.map((x) => (
             <tr key={x.key}><td className="py-2">{x.label}</td><td className="py-2 text-right text-muted">{formatCount(x.bets)}</td>
-              <td className={`py-2 text-right font-medium ${tone(x.pnl) === "pos" ? "text-positive" : tone(x.pnl) === "neg" ? "text-negative" : ""}`}>{money(x.pnl, true)}</td></tr>
+              <td className="py-2 text-right font-medium">{money(x.pnl, true)}</td></tr>
           ))}
         </tbody>
         <tfoot><tr className="border-t border-border font-semibold"><td className="py-2">Total</td><td className="py-2 text-right text-muted">{formatCount(g.reduce((a, x) => a + x.bets, 0))}</td><td className="py-2 text-right" data-testid={`${id}-total`}>{money(total, true)}</td></tr></tfoot>

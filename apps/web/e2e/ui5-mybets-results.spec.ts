@@ -1,5 +1,5 @@
 // UI v2 My bets and Results (docs/design/ui-v2/MyBets, Results). My bets opens plain: the record card and the Open / Settled lists;
-// charts, P&L totals and "Estimated return at entry" are one tap away in Details. Results is one screen of the live record, and the
+// charts and P&L totals (neutral colours) are one tap away in Details, and "Estimated return at entry" is gone. Results is one screen of the live record, and the
 // full record is behind "See every graded pick".
 import { expect, test } from "@playwright/test";
 
@@ -20,7 +20,7 @@ test("My bets default view: record card and lists; no charts, P&L totals or entr
   await expect(page.getByTestId("pnl-sport")).toBeHidden();
   await expect(page.getByText("Profit over time")).toBeHidden();
   await page.getByText("Details: profit, charts and totals").click();
-  await expect(page.getByText("Estimated return at entry")).toBeVisible();
+  await expect(page.getByText("Estimated return at entry")).toHaveCount(0);
   await expect(page.getByTestId("pnl-sport")).toBeVisible();
 });
 
