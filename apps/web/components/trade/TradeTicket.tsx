@@ -18,7 +18,8 @@ interface Vault { connected: boolean; keyId: string | null; caps: { maxOrderUsd:
 interface Quote { ticker: string; title: string; status: string; yes_ask: number | null; no_ask: number | null; asks: { yes: [number, number][]; no: [number, number][] } }
 
 const usd = (cents: number) => money(cents / 100);
-const c = (cents: number) => `${cents}¢`;
+// Kalshi prices are whole cents of a $1 contract, i.e. whole percent: users never see cents (CLAUDE.md rule 6)
+const c = (cents: number) => `${cents}%`;
 const SIDE = ["yes", "no"] as const;
 
 export function TicketHost() {
@@ -150,12 +151,12 @@ function OrderForm({ p, cfg, vault, onReview }: { p: TicketPrefill; cfg: TradeCo
       </label>
 
       <Segmented label="Side" value={String(side) as "0" | "1"} onChange={(v) => setSide(v === "1" ? 1 : 0)}
-        options={[0, 1].map((i) => ({ value: String(i) as "0" | "1", label: `${i === 0 ? "Yes" : "No"}${p.sides[i as 0 | 1].label && p.sides[i as 0 | 1].label !== (i === 0 ? "Yes" : "No") ? ` · ${p.sides[i as 0 | 1].label}` : ""}${askOf(i as 0 | 1) != null ? ` · ${askOf(i as 0 | 1)}¢` : ""}` }))} />
+        options={[0, 1].map((i) => ({ value: String(i) as "0" | "1", label: `${i === 0 ? "Yes" : "No"}${p.sides[i as 0 | 1].label && p.sides[i as 0 | 1].label !== (i === 0 ? "Yes" : "No") ? ` · ${p.sides[i as 0 | 1].label}` : ""}${askOf(i as 0 | 1) != null ? ` · ${askOf(i as 0 | 1)}%` : ""}` }))} />
 
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
           Limit price
-          <NumberInput ariaLabel="Limit price in cents" value={limit} onChange={setLimit} step="1" min={1} max={99} suffix="¢" />
+          <NumberInput ariaLabel="Limit price in percent" value={limit} onChange={setLimit} step="1" min={1} max={99} suffix="%" />
           <span className="font-normal">You never pay more than this.</span>
         </label>
         <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
@@ -185,7 +186,7 @@ function OrderForm({ p, cfg, vault, onReview }: { p: TicketPrefill; cfg: TradeCo
           </dd>
         </dl>
       ) : (
-        <p className="text-sm text-muted">Enter a limit price from 1¢ to 99¢ and an amount that buys at least one contract.</p>
+        <p className="text-sm text-muted">Enter a limit price from 1% to 99% and an amount that buys at least one contract.</p>
       )}
 
       <p className="text-xs text-muted">
@@ -295,7 +296,7 @@ function Status({ cfg, t }: { cfg: TradeConfig; t: TrackedOrder }) {
         </div>
         {v && (
           <p className="text-sm text-soft tabular-nums">
-            {v.filled} of {v.filled + v.remaining} filled{v.avg_price_cents != null ? ` at ${v.avg_price_cents}¢ avg` : ""}{v.fees_cents ? ` · fees ${usd(v.fees_cents)}` : ""}
+            {v.filled} of {v.filled + v.remaining} filled{v.avg_price_cents != null ? ` at ${v.avg_price_cents}% avg` : ""}{v.fees_cents ? ` · fees ${usd(v.fees_cents)}` : ""}
           </p>
         )}
         {logged && <p className="text-sm text-accent-soft" role="status">Fills added to <Link href="/bets" onClick={useTicket.getState().close} className="underline underline-offset-2">My bets</Link>.</p>}

@@ -57,8 +57,11 @@ test("checker = card = drawer on 3 fixture markets: chance, market %, multiplier
 });
 
 test("price 60% → 50% updates multiplier, edge and score in under 100 ms with no network call", async ({ page }) => {
-  const id = await firstId(page);
-  await page.goto(`/check?m=${id}&side=0`);
+  // the home row's own side: only a Best bet is rated, so only its edge and score move with the price (Gate 2)
+  await page.goto("/");
+  const href = new URL((await page.locator("[data-row] h3 a").first().getAttribute("href"))!, "http://x").searchParams;
+  const id = href.get("m")!;
+  await page.goto(`/check?m=${id}&side=${href.get("side") === "1" ? 1 : 0}`);
   await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 20_000 });
   let calls = 0;
   // The page's own load-time calls (/api/me, /api/trade/config, /api/check/bigger for the "Want a bigger payout?" card) can still be
@@ -182,4 +185,32 @@ test("/check?m=<id>&side=0 opens no drawer and the page is not inert", async ({ 
   await expect(page.getByRole("dialog", { name: "Market details" })).toHaveCount(0);
   expect(await page.locator("[inert]").count()).toBe(0);
   await page.getByTestId("check-price").fill("55");   // editable, so not inert
+});
+
+// Gate 2: Check judges a bet at the price its card shows. A US card with no US price (6674197) or no US edge (6676792) is not rated:
+// our chance and the price only, no edge, score, return or "On today's Best bets".
+test("a US card with no US price or no US edge: NOT RATED, no edge numbers", async ({ page }) => {
+  for (const [id, line] of [["6674197", /No Polymarket US price right now/], ["6676792", /^Not a Best bet/]] as const) {
+    await page.goto(`/check?m=${id}&side=0`);
+    await expect(page.getByTestId("check-verdict")).toHaveText("NOT RATED", { timeout: 20_000 });
+    await expect(page.getByTestId("check-verdict-line")).toHaveText(line);
+    await expect(page.getByTestId("check-verdict-line")).not.toContainText("point");
+    await expect(page.getByTestId("chk-edge")).toHaveText("—");
+    await expect(page.getByTestId("chk-score")).toHaveText("—");
+    await expect(page.getByTestId("chk-return")).toHaveText("—");
+    await expect(page.getByTestId("chk-netedge")).toHaveCount(0);
+    await expect(page.getByTestId("chk-pick")).toHaveCount(0);
+  }
+  await expect(page.getByTestId("chk-market")).not.toHaveText("—");   // 6676792 has a US price: shown
+  await page.goto("/check?m=6674197&side=0");
+  await expect(page.getByTestId("chk-market")).toHaveText("—", { timeout: 20_000 });   // no US price: the international one isn't shown as buyable
+});
+
+test("the detail of a US card with no US edge (6676792) is not a pick: no edge talk under the price chart", async ({ page }) => {
+  await page.goto("/m/6676792");
+  await expect(page.getByTestId("not-a-pick")).toBeAttached({ timeout: 20_000 });
+  const today = page.getByTestId("price-today");
+  await expect(today).toBeVisible();
+  await expect(today.locator("[aria-busy=true]")).toHaveCount(0, { timeout: 15_000 });   // the history has answered
+  await expect(today).not.toContainText("edge");
 });

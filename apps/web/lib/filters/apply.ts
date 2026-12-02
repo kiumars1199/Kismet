@@ -1,7 +1,7 @@
 // Server-side filtering, sorting, grouping and facets (docs/04 § Server filtering).
 // Missing fields (volume_24h, created_at, competitive, ...) count as "no value": a min/max filter on them
 // excludes the row and sorting puts them last in either direction. Values are never invented.
-import { ladder, ladderOn } from "@/lib/data/edge";
+import { edgeAtShownPrice, ladder, ladderOn } from "@/lib/data/edge";
 import type { Store } from "@/lib/data/store";
 import { parse, toFilterState, type Chip, type ParsedQuery } from "@/lib/search/parse";
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
@@ -100,18 +100,6 @@ export const paysOf = (s: Pick<Side, "ask">) => (s.ask > 0 ? 1 / s.ask : null);
 /** QA-A #69: what "Biggest payout" sorts by: what $1 really returns after the fee, 1 / (ask + fee), the same after-fee
  *  multiplier the cards show (lib/betQuote.ts `pays`, lane B; repoint here once it lands). */
 export const sortPays = (s: Pick<Side, "ask" | "fee">) => (s.ask > 0 ? 1 / (s.ask + (s.fee ?? 0)) : null);
-
-/** Is there an edge at the price the row shows? The international side already passed the engine's gate (tier best); a US card
- *  is priced at the US quote, so its own edge decides (Free's US quote is a band: its low end 0 means "0–2 pts", still above 0).
- *  Exact sides also need our chance above that price plus the fee, so a row can never read "80% / price 80%". */
-export function edgeAtShownPrice(m: Pick<StoreMarket, "us" | "best">, s: Side, q: Pick<ReturnType<typeof betQuote>, "venue" | "ask" | "fee">): boolean {
-  if (q.venue === "us") {
-    const e = m.us?.edge;
-    if (typeof e !== "number" || !(e > 0 || (!!s.ranges && e === 0))) return false;
-  }
-  if (s.ranges || q.ask === null) return q.ask !== null || q.venue !== "us";
-  return s.win_prob > q.ask + (q.fee ?? 0);
-}
 
 /** Asking for long shots (pays >= 2x, price <= 40¢, chance <= 40%) lifts the default 40% floor (docs/13 § Matching). */
 export const liftsFloor = (f: FilterState) =>
@@ -224,15 +212,13 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (!inSet(m.market_type, f.market_types)) mask |= MT;
     if (!inSet(m.derived.period, f.periods)) mask |= PER;
     if (f.verdicts && !(m.execution && f.verdicts.includes(m.execution.verdict))) mask |= VD;
-    if (tier !== "all" && (m.tier ?? "best") !== tier) mask |= TIER;
+    // tier best = the one has-an-edge rule's tier and its shown-price check (lib/data/edge.ts edgeAtShownPrice): a US card with no US edge is no Best bet anywhere
+    if (tier !== "all" && ((m.tier ?? "best") !== tier || (tier === "best" && !edgeAtShownPrice(m)))) mask |= TIER;
 
     const s = pickSide(m, f.side);
     if (!s) continue;
-    // Gate 2: a Best bet is judged at the price the user would actually pay on the venue its row shows (the Polymarket US quote on a US
-    // card, lib/card cardVenue). Not an edge there (our chance at or below that price + fee) → not a Best bet, here or in any count.
-    // The UI v2 home (strict_tier) only: the engine's counts (counts.json, top.json) and the one has-an-edge rule (lib/data/edge.ts) stay as they are elsewhere.
-    const shown = f.strict_tier && tier === "best" ? betQuote(m, s) : null;
-    if (shown && !edgeAtShownPrice(m, s, shown)) continue;
+    // UI v2 home (strict_tier): the row shows the price the user would pay on its venue (the Polymarket US quote on a US card)
+    const shown = f.strict_tier ? betQuote(m, s) : null;
     // UI v2 home (strict_tier): the payout ranges bucket the payout the row shows, so a 1.34x row never sits in the 1.5–3x tab
     const pays = shown ? shown.pays : paysOf(s);
     if (!gte(pays, f.pays_min) || !below(pays, f.pays_max)) mask |= PAYS;

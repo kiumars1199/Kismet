@@ -8,10 +8,9 @@
 import { ExternalLink } from "@/components/kit/icons";
 import { useEffect, useState } from "react";
 import { btn, btnGhost, btnPrimary } from "@/components/kit";
-import { useBacktest } from "@/components/market/TierNote";
 import { combo, droppedNote, kalshiComboEdge, LEG_V, MIN_LEGS, multiplyLine, requoteLeg, type Leg } from "@/lib/combos";
 import type { MarketResponse } from "@/lib/api";
-import { LONG_SHOT_LINE, pays, ret, testedLine, winsAbout } from "@/lib/format";
+import { LONG_SHOT_LINE, pays, ret, winsAbout } from "@/lib/format";
 import { chancePct } from "@/lib/chance";
 import { noLiveRecord } from "@/lib/proof";
 import { openTicket, useTradeConfig } from "@/lib/trade/ext";
@@ -124,8 +123,6 @@ export function ComboTray() {
 function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemove: (id: string) => void; onClear: () => void }) {
   const c = combo(legs);
   const ready = legs.length >= MIN_LEGS;
-  const record = useBacktest()?.combos?.[String(legs.length)];
-  const tested = testedLine(record, `${legs.length}-leg combos`);
   const kalshiOn = useKalshiCheck();
   const trade = useTradeConfig();
   const allKalshi = legs.every((l) => l.kalshi_ticker);
@@ -198,7 +195,8 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
             {multiplyLine(legs)} Chances are our cautious ones (our central estimate is {chancePct(c.q)}). Payouts include each
             leg&apos;s fee: every leg bought and the winnings rolled into the next. Prices are from when you added each leg.
             {c.q_low < 0.25 && <> {LONG_SHOT_LINE}</>} Small errors in each leg multiply in a combo.
-            {tested && <> <span className={(record?.roi_pct ?? 0) < 0 ? "text-warning" : "text-soft"}>{tested}.</span> {noLiveRecord("combos")}</>}
+            {/* no backtest figure or return in the tray (Gate 2): only that there is no live record yet */}
+            {" "}{noLiveRecord("combos")}
           </p>
           {k && quote?.ok && (
             <p data-testid="kalshi-quote" className="rounded-input border border-border bg-raised px-3 py-2 text-[13px] text-soft">

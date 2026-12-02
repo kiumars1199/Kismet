@@ -169,7 +169,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
       }
     >
       <IceHero m={m} s={s} nonPick={!pick} />
-      <PriceToday m={m} s={s} />
+      <PriceToday m={m} s={s} nonPick={!pick} />
       <Why r={{ market: m as StoreMarket, side: s }} open nonPick={!pick} />
       {pick && <RatedCard />}
       <HowToPlace m={m} s={s} nonPick={!pick} />

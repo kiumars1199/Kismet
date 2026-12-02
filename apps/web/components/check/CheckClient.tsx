@@ -104,18 +104,22 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const r = useMemo(() => (cur ? compute(cur.base, Number.isNaN(price) ? 0 : price, Number.isNaN(stake) ? 0 : stake, fromMarket) : null), [cur, price, stake, fromMarket]);
 
   // Verdict from the same value rating the cards use (lib/card.ts stars): no value after fees = Overpriced.
+  // Gate 2: rated only at the price the card shows (the US quote on a US card) and only for a bet on today's Best bets there.
+  // Anything else gets our chance and the price, no edge, score or return: the same answer the bet's card gives.
+  const buyable = cur?.base.buyable !== false;
+  const rated = !!cur && buyable && side === data?.side && !!data?.has_edge;
   const verdict = useMemo(() => {
     if (!r || !cur || r.error || r.chance === null || r.multiplier === null) return null;
+    if (!buyable) return { label: "NOT RATED", good: false, line: "No Polymarket US price right now, so there is nothing to buy at the listed price. We don't rate it." };
+    if (!rated) return { label: "NOT RATED", good: false, line: `${NOT_A_PICK}.` };
     const st = stars({ roi_pct: (r.chance * r.multiplier - 1) * 100, model_neff: cur.base.n });
     const gp = r.gap === null ? null : Math.round(Math.abs(r.gap) * 100);
     const pl = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
     const gapLine = gp === null ? "" : r.gap! >= 0 ? `Our chance is ${pl(gp)} above the price.` : `Our chance is ${pl(gp)} below the price.`;
     if (!st) return { label: "OVERPRICED", good: false, line: `Not worth it at this price. ${gapLine}` };
-    // Gate 2: a bet that didn't pass our checks is not rated (no FAIR pill over a 100 score): the pill and the score say the same thing
-    if (!(side === data?.side && data?.has_edge)) return { label: "NOT RATED", good: false, line: `${NOT_A_PICK}. ${gapLine}` };
     if (st.n === 1) return { label: "FAIR", good: false, line: `Fair. ${gapLine}` };
     return { label: "GOOD VALUE", good: true, line: `Worth it. ${gapLine}` };
-  }, [r, cur, side, data]);
+  }, [r, cur, buyable, rated]);
 
   // A deep link keeps one screen of height (so the footer stays below the fold whether the answer is the tall result, the missing note or the short limit card, and nothing moves when it arrives); the limit card itself is only as tall as its text (T-wt2g), and once it shows the screenful is released (T-wt2i: it left ~550 px of empty space under a 158 px card; the footer rises into view, which the reviewer's 0.02 budget has to absorb, see launch-wt2i).
   return (
@@ -189,7 +193,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
               <>
                 <dl className="grid grid-cols-3 gap-2">
                   <Stat id="chance" label="We say" value={chancePct(r.chance)} accent />
-                  <Stat id="market" label="Price" value={r.error ? "—" : pricePct(r.marketPct)} />
+                  <Stat id="market" label="Price" value={r.error || (!buyable && fromMarket) ? "—" : pricePct(r.marketPct)} />
                   <Stat id="mult" label="Pays" value={r.multiplier === null ? "—" : paysAfterFee(r.multiplier)} />
                 </dl>
                 {verdict && <p data-testid="check-verdict-line" className="text-[15px] leading-normal text-muted">{verdict.line}</p>}
@@ -221,22 +225,20 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
             {r.error !== "no_model" && (
               <>
                 <dl className="grid grid-cols-2 gap-2">
-                  <Stat id="edge" label="Edge (points)" value={r.gap === null || r.chance === null ? "—" : gapPts({ ask: r.price, win_prob: r.chance, fee: 0, edge: 0 })} />
-                  <Stat id="return" label="Estimated return" value={r.multiplier === null || r.chance === null || r.error || verdict?.label === "NOT RATED" ? "—" : ret((r.chance * r.multiplier - 1) * 100)} />
+                  <Stat id="edge" label="Edge (points)" value={!rated || r.gap === null || r.chance === null ? "—" : gapPts({ ask: r.price, win_prob: r.chance, fee: 0, edge: 0 })} />
+                  <Stat id="return" label="Estimated return" value={r.multiplier === null || r.chance === null || r.error || !rated ? "—" : ret((r.chance * r.multiplier - 1) * 100)} />
                 </dl>
                 <div className="rounded-inner border border-border bg-surface-2 p-4">
                   <div className="flex items-baseline gap-3">
-                    <span data-testid="chk-score" className="font-heading text-[40px] font-bold leading-none text-accent">{r.score === null || verdict?.label === "NOT RATED" ? "—" : r.score}</span>
+                    <span data-testid="chk-score" className="font-heading text-[40px] font-bold leading-none text-accent">{r.score === null || !rated ? "—" : r.score}</span>
                     <span className="text-sm text-muted">out of 100</span>
                   </div>
-                  {r.edge !== null && !r.error && <p data-testid="chk-netedge" className="mt-1 text-[13px] text-soft">After the fee: {pts(r.edge)} of win chance over the price.</p>}
+                  {rated && r.edge !== null && !r.error && <p data-testid="chk-netedge" className="mt-1 text-[13px] text-soft">After the fee: {pts(r.edge)} of win chance over the price.</p>}
                   {/* T-cov2: the same has-an-edge answer as the bet's card (lib/data/edge.ts), for the side the server checked */}
-                  {side === data.side && (data.has_edge || (r.edge !== null && r.edge > 0)) && (
-                    <p data-testid="chk-pick" className="mt-1 text-[13px] text-soft">{data.has_edge ? "On today's Best bets at the listed price." : `${NOT_A_PICK}.`}</p>
-                  )}
+                  {rated && <p data-testid="chk-pick" className="mt-1 text-[13px] text-soft">On today&apos;s Best bets at the listed price.</p>}
                   <p data-testid="check-formula" className="mt-2 text-[13px] leading-relaxed text-muted">{SCORE_FORMULA}</p>
                   {r.payout !== null && !r.error && (
-                    <p className="mt-2 text-[13px] text-soft">A {payoutMoney(r.stake)} bet brings back {payoutMoney(r.payout)} if it wins{r.profit !== null ? `; estimated return ${r.profit >= 0 ? "+" : "−"}${payoutMoney(Math.abs(r.profit))} on average` : ""}. Any single bet can lose.</p>
+                    <p className="mt-2 text-[13px] text-soft">A {payoutMoney(r.stake)} bet brings back {payoutMoney(r.payout)} if it wins{rated && r.profit !== null ? `; estimated return ${r.profit >= 0 ? "+" : "−"}${payoutMoney(Math.abs(r.profit))} on average` : ""}. Any single bet can lose.</p>
                   )}
                 </div>
               </>

@@ -70,7 +70,7 @@ export function IceHero({ m, s, nonPick = false }: { m: Market; s: Side; nonPick
 
 /** "Price today": a small line of this side's price over the last day (all of it when the history is shorter), from the
  *  market's own Polymarket history (GET /api/markets/<id>/history). The full chart is under "More numbers". */
-export function PriceToday({ m, s }: { m: Market; s: Side }) {
+export function PriceToday({ m, s, nonPick = false }: { m: Market; s: Side; nonPick?: boolean }) {
   const [pts, setPts] = useState<HistoryPoint[] | null>(null);
   useEffect(() => {
     const ac = new AbortController();
@@ -109,7 +109,8 @@ export function PriceToday({ m, s }: { m: Market; s: Side }) {
             </svg>
           : <p className="flex h-14 items-center text-[13px] text-muted">No price history for this market yet.</p>}
       <p className="text-[13px] text-muted">
-        {!has ? "Prices from Polymarket." : move > 0 ? "Price is rising. The edge shrinks if it keeps climbing." : move < 0 ? "Price is falling. The edge grows while it does, unless something changed." : "Price is steady."}
+        {/* a non-pick has no edge to shrink or grow: the move only (Gate 2) */}
+        {!has ? "Prices from Polymarket." : move > 0 ? (nonPick ? "Price is rising." : "Price is rising. The edge shrinks if it keeps climbing.") : move < 0 ? (nonPick ? "Price is falling." : "Price is falling. The edge grows while it does, unless something changed.") : "Price is steady."}
       </p>
     </section>
   );
