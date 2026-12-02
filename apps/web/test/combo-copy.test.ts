@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { COMBOS_PAGE_FREE_PRO, COMBO_CHECK_FREE_NOTE, COMBO_LIMIT_USED, FREE_CHECK_LIMIT_LINE, PRO_CHECKER_POINT } from "@/lib/check/copy";
 import { similarBasis } from "@/components/market/labels";
 import { quota } from "@/lib/entitlements";
-import { PLANS } from "@/components/pricing/Plans";
+import { PLANS } from "@/components/pricing/plan-copy";
 
 describe("combo checker copy", () => {
   it("/combos for Free and Pro says what they have and what Premium adds", () => {

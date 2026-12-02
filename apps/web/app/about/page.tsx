@@ -4,6 +4,7 @@ import { can } from "@/lib/entitlements";
 import { REFRESH_WORDS } from "@/lib/freshness";
 import Link from "next/link";
 import { Plans } from "@/components/pricing/Plans";
+import { planBodies } from "@/components/pricing/plan-copy";
 import { Faq } from "@/components/pricing/Faq";
 import { ProofLine } from "@/components/results/ProofLine";
 import { HIT_RATE_VS_PROFIT, SAME_FOR_EVERYONE, hitRateLive, liveBase, siteProof, withLiveHitRate } from "@/lib/proof";
@@ -124,7 +125,7 @@ export default async function Page() {
 
       <section aria-labelledby="plans-h" className="flex flex-col gap-6">
         <h2 id="plans-h" className="text-[28px] font-semibold tracking-[-0.01em]">Plans</h2>
-        <Plans delay={(await getSettings()).free_delay_min} ctx={await planCtx(me)} />
+        <Plans bodies={planBodies((await getSettings()).free_delay_min)} ctx={await planCtx(me)} />
         <Link href="/pricing" className="flex min-h-11 w-fit items-center text-accent-hover hover:underline">Compare every feature</Link>
       </section>
 
