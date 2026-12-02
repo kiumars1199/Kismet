@@ -1,6 +1,7 @@
 // Pricing (T-28, F-20): tier cards, feature table (docs/01 § Tiers, in display language), FAQ.
 import Link from "next/link";
 import { Plans } from "@/components/pricing/Plans";
+import { planBodies } from "@/components/pricing/plan-copy";
 import { Faq } from "@/components/pricing/Faq";
 import { ProofLine } from "@/components/results/ProofLine";
 import { getResults } from "@/lib/data/top";
@@ -63,7 +64,7 @@ export default async function Page() {
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-8 pb-8 md:gap-14">
       <header className="-mt-3 flex max-w-2xl flex-col gap-3">
-        <Link href="/account" aria-label="Close" className="-mr-2 inline-flex h-11 w-11 items-center justify-center self-end rounded-full text-muted hover:text-text">
+        <Link href={ctx.signedIn ? "/account" : "/"} prefetch={false} aria-label="Close" className="-mr-2 inline-flex h-11 w-11 items-center justify-center self-end rounded-full text-muted hover:text-text">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </Link>
         <h1 className="font-heading text-[30px] font-extrabold leading-tight tracking-[-0.02em]">See every edge</h1>
@@ -92,7 +93,7 @@ export default async function Page() {
         ) : null}
       </header>
 
-      <Plans delay={delay} ctx={ctx} sticky />
+      <Plans bodies={planBodies(delay)} ctx={ctx} sticky />
 
       <section aria-labelledby="compare-h" className="flex flex-col gap-4">
         <h2 id="compare-h" className="text-2xl font-semibold">Compare plans</h2>

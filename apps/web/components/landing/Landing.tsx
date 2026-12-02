@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { BetCard } from "@/components/market/BetCard";
 import { Plans } from "@/components/pricing/Plans";
+import { planBodies } from "@/components/pricing/plan-copy";
 import { Faq } from "@/components/pricing/Faq";
 import { freeView } from "@/lib/data/gate";
 import { listBody } from "@/lib/data/respond";
@@ -129,7 +130,7 @@ export async function Landing() {
             Free shows {FREE_BEST_BETS_A_DAY} bets a day, {delay}. Pro and Premium show every bet, live, and start with 7 days free. Cancel any time.
           </p>
         </div>
-        <Plans delay={settings.free_delay_min} ctx={await planCtx({ user: null, tier: "free" })} />  {/* only signed-out visitors get the landing (app/page.tsx) */}
+        <Plans bodies={planBodies(settings.free_delay_min)} ctx={await planCtx({ user: null, tier: "free" })} />  {/* only signed-out visitors get the landing (app/page.tsx) */}
         <Link href="/pricing#compare-h" className={`${LINK} w-fit`}>Compare every feature</Link>
       </section>
 
