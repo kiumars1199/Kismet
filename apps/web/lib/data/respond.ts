@@ -10,6 +10,7 @@ import { freeView, gateMarket, gateMarkets } from "./gate";
 import { categoryRecord, curve, segmentOf } from "./model";
 import { FREE_BEST_BETS_A_DAY, can, type Tier } from "@/lib/entitlements";
 import { bestBetsRows, freeUsOn } from "./counts";
+import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
 import { delayMin, rowCap } from "@/lib/settings-core";
 import { apply, nowFor, openOnly } from "@/lib/filters/apply";
@@ -141,7 +142,8 @@ const capRows = <T,>(list: T[], tier: Tier) => list.slice(0, rowCap(tier));
 
 /** Open markets of one event; null once every one has closed (routes answer 404). */
 export function eventBody(store: Store, markets: StoreMarket[], tier: Tier = "premium"): EventResponse | null {
-  const sorted = openOnly(markets, nowFor(store)).sort(byRoi);
+  // T-cov3: bets with an edge first, in rank order, so the bet Best bets lists for this event leads; then the rest by return
+  const sorted = openOnly(markets, nowFor(store)).sort((a, b) => Number(hasEdge(b)) - Number(hasEdge(a)) || (hasEdge(a) ? byRank(a, b) : byRoi(a, b)));
   const m = sorted[0];
   if (!m) return null;
   return {

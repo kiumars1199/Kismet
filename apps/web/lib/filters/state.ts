@@ -2,6 +2,7 @@
 import "@/lib/zod-jitless";
 import { z } from "zod";
 import { Category, MarketType, Verdict } from "@/lib/schemas";
+import { EDGE_VERDICTS } from "@/lib/data/edge";
 
 export const SortKey = z.enum([
   "edge", "edge_low", "realistic_edge", "roi", "win_prob", "price", "closes",
@@ -51,6 +52,7 @@ export const FilterState = z.object({
   liquidity_min: z.number().optional(), spread_max: z.number().optional(),
   watchlisted_only: z.boolean().optional(), favorites_only: z.boolean().optional(),
   group_by_event: z.boolean().default(true),
+  ladder: z.boolean().default(false),   // T-cov3, Best bets only: one bet per event + moreInEvent (lib/data/edge.ts ladder); off until the engine counts mirror it
   sort: z.object({ key: SortKey, dir: z.enum(["asc", "desc"]) })
         .default({ key: "roi", dir: "desc" }),       // shown as "Best estimated return"
   win_prob_floor_default: z.number().default(0.4),     // default view hides < 40% chance (long shots)
@@ -67,8 +69,8 @@ export const tierOf = (f: Pick<FilterState, "tier" | "pays_min" | "pays_max" | "
 
 export const defaultState = (): FilterState => FilterState.parse({});
 
-/** Best bets = flags whose price check isn't "not worth it". */
-export const BEST_BETS_VERDICTS: z.infer<typeof Verdict>[] = ["worth it", "thin"];
+/** Best bets = flags whose price check isn't "not worth it" (the list lives in lib/data/edge.ts, client-safe). */
+export const BEST_BETS_VERDICTS: z.infer<typeof Verdict>[] = [...EDGE_VERDICTS];
 
 /** Best bets "Closing soon" strip: the same query on the server's first page (lib/data/respond.ts firstPage) and in
  *  the browser (BestBets), so the server-rendered strip is the one the client would fetch. */

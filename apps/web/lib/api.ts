@@ -47,7 +47,7 @@ export interface MetaResponse {
 }
 
 // side = the side chosen by FilterState.side; price_at = when the live CLOB price was read (paid flags, lib/reprice.ts)
-export interface ApiRow { market: StoreMarket; side: Side; price_at?: number }
+export interface ApiRow { market: StoreMarket; side: Side; price_at?: number; moreInEvent?: number }   // moreInEvent: Best bets, T-cov3
 export type ApiGroup = Omit<Group, "rows" | "best"> & { start: number; count: number };
 export interface MarketsResponse {
   total: number;                           // matching rows
@@ -94,7 +94,7 @@ export interface SuggestResponse {
   q: string;
   line: string;                            // how q is understood: "Barcelona · Pays ~3x"
   // Free tier: roi numbers hold the band's low end and `ranges` the band (lib/data/gate.ts), as on /api/markets.
-  entities: { name: string; count: number; best_roi: number; ranges?: SideRanges }[];   // teams, players, cities (≤ 3)
+  entities: { name: string; count: number; best_roi: number | null; ranges?: SideRanges }[];   // best_roi: its Best bets only (null: none)   // teams, players, cities (≤ 3)
   topics: { id: string; label: string; count: number }[];          // ≤ 2
   markets: { id: string; question: string; side_index: 0 | 1; outcome: string; pays: number | null; roi_pct: number; ranges?: SideRanges }[];   // ≤ 4
 }
