@@ -4,10 +4,9 @@
 // second run in the same cooldown bucket inserts nothing and sends nothing.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { liveRoi, runRules, type Deps } from "@/lib/alerts";
-import { ALERTS_PER_DAY } from "@/lib/alerts-presets";
 import { pushConfigured, sendPush, type PushSub } from "@/lib/alerts-push";
 import { sendEmail, siteUrl, unsubscribeUrl } from "@/lib/email";
-import { alertEmail, DISCLAIMER, weeklyResultsEmail } from "@/lib/email/templates";
+import { alertEmail, DISCLAIMER } from "@/lib/email/templates";
 import { can, effectiveTier, type Tier } from "@/lib/entitlements";
 import { UniqueViolation, type AlertEvent, type AlertKind, type AlertRule, type OddsFormat, type Repo } from "@/lib/repo/types";
 
@@ -77,10 +76,6 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
   // preset_match "new market" memory survives serverless runs as the rule's past events.
   // ponytail: last 5000 events across preset rules; a seen-keys column if rules match more than that.
   const presetIds = rules.filter((r) => r.kind === "preset_match").map((r) => r.id);
-  const moveIds = rules.filter((r) => r.kind === "edge_change" && !r.market_id).map((r) => r.id);
-  const moves = moveIds.length ? must<{ rule_id: string; market_id: string; payload: { above?: boolean } | null }[]>(
-    await db.from("alert_events").select("rule_id, market_id, payload, fired_at").in("rule_id", moveIds)
-      .order("fired_at", { ascending: false }).limit(2000), "alert_events read") ?? [] : [];
   const seen = presetIds.length ? must<{ rule_id: string; market_id: string; side_index: number | null }[]>(
     await db.from("alert_events").select("rule_id, market_id, side_index").in("rule_id", presetIds)
       .order("fired_at", { ascending: false }).limit(5000), "alert_events read") ?? [] : [];
@@ -94,10 +89,6 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
     const memory: Deps["memory"] = new Map();
     for (const r of mine.filter((x) => x.kind === "preset_match"))
       memory.set(r.id, new Set(seen.filter((e) => e.rule_id === r.id).map((e) => `${e.market_id}|${e.side_index}`)));
-    for (const e of moves) {   // newest first: the first event per rule and market is its last known state
-      const k = `${e.rule_id}|${e.market_id}`;
-      if (mine.some((r) => r.id === e.rule_id) && !memory.has(k) && typeof e.payload?.above === "boolean") memory.set(k, e.payload.above);
-    }
     // ponytail: edge_change has no stored above/below state, so while above it fires once per cooldown bucket.
     const live = new Map<string, { ask: number; roi: number }>();
     const repo = {
@@ -114,21 +105,13 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
           return null;
         },
       },
-      journal: {
-        list: async () => must<{ result: string | null; settled_at: string | null }[]>(
-          await db.from("journal").select("result, settled_at").eq("user_id", uid), "journal read") ?? [],
-      },
       watchlist: {
         list: async () => must<{ market_id: string }[]>(
           await db.from("watchlist").select("market_id").eq("user_id", uid), "watchlist read") ?? [],
       },
     } as unknown as Repo;
-    // the hard daily cap: alerts already sent to this user since UTC midnight (the table's own rows), so a rule can't push past it
-    const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
-    const todays = await db.from("alert_events").select("id", { count: "exact", head: true }).eq("user_id", uid).gte("fired_at", dayStart);
     const deps: Deps = {
-      // the count couldn't be read: treat the day as full (fail closed), so an outage never lifts the cap
-      ...src, repo, now, dailyCap: { max: ALERTS_PER_DAY, used: todays.error || typeof todays.count !== "number" ? ALERTS_PER_DAY : todays.count }, timeZone, odds: prof?.odds_format ?? "percent", memory, kinds: opts.kinds, owner: uid,
+      ...src, repo, now, timeZone, odds: prof?.odds_format ?? "percent", memory, kinds: opts.kinds, owner: uid,
       // F16: Premium only. Free and Pro get no feed, so a big_trade rule on those plans can never fire.
       fetchBigTrades: tier === "premium" ? bigTrades : undefined,
       fetchBook: async (token, q, cat) => {
@@ -163,14 +146,7 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
       const s = m && (m.sides[ev.side_index ?? m.best.side_index] ?? m.best);
       const sent = ["in_app"];
       try {
-        if (rule.kind === "weekly_results" && rule.channels.includes("email")) {
-          if (email === undefined) email = (await db.auth.admin.getUserById(uid)).data.user?.email ?? null;
-          if (email) {
-            const p = ev.payload as { message?: string } | null;
-            const r = await sendEmail(weeklyResultsEmail({ to: email, message: p?.message ?? "", unsubscribeUrl: unsubscribeUrl(uid, rule.id) }));
-            if (r.sent) { sent.push("email"); counts.emails++; }
-          }
-        } else if (m && s && rule.channels.includes("email")) {
+        if (m && s && rule.channels.includes("email")) {
           if (email === undefined) email = (await db.auth.admin.getUserById(uid)).data.user?.email ?? null;
           if (email) {
             const unsub = unsubscribeUrl(uid, rule.id);
@@ -189,7 +165,7 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
         }
         if (devices.length && rule.channels.includes("push")) {
           const p = ev.payload as { title?: string; message?: string } | null;
-          const body = { title: p?.title ?? rule.name, body: p?.message ?? "", url: rule.kind === "weekly_results" ? "/bets" : `/m/${encodeURIComponent(ev.market_id)}` };
+          const body = { title: p?.title ?? rule.name, body: p?.message ?? "", url: `/m/${encodeURIComponent(ev.market_id)}` };
           let ok = false;
           for (const dev of [...devices]) {
             const res = await sendPush({ endpoint: dev.endpoint, keys: dev.keys }, body);

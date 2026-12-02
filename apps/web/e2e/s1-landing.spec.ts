@@ -17,7 +17,7 @@ test("S1 old landing at /about, linked from the footer; /flags redirects to /", 
   await page.goto("/markets");
   await page.getByRole("contentinfo").getByRole("link", { name: "How it works" }).click();
   await expect(page).toHaveURL(/\/about$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find the bets the market got wrong.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Same payout. Different odds.");
   await page.goto("/flags?t=weather");
   await expect(page).toHaveURL(/\/\?t=weather$/);
 });
