@@ -3,7 +3,7 @@ import { BestBets } from "@/components/screener/BestBets";
 import { BetsScrollRestore } from "@/components/screener/BetsScrollRestore";
 import { firstPage } from "@/lib/data/respond";
 import { authEnabled, getUser } from "@/lib/auth/server";
-import { HOME_DEFAULTS, HOME_DEFAULT_KEYS } from "@/lib/ice-home";
+import { HOME_DEFAULTS, ownsHome } from "@/lib/ice-home";
 import { defaultPayoutRange } from "@/lib/payout-pref";
 import { profilePayoutPref } from "@/lib/repo/server";
 import { markFirstBetsVisit, nudgeOnServer } from "@/lib/activation";
@@ -19,14 +19,24 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   // chance first, tier best. Decided here, so the first HTML is already that tab (no shift); the client applies the same range (BestBets homeRange).
   const user = await getUser();
   const range = defaultPayoutRange(user ? await profilePayoutPref(user.id) : null);
-  if (!HOME_DEFAULT_KEYS.some((k) => params.has(k))) {
+  const bare = new URLSearchParams(params);
+  bare.set("bt", "1");   // the home always judges Best bets at the price its rows show (search, topics and by-payout too), as the client does
+  let home = !ownsHome(params);
+  let bareLanding = false;   // a saved-topics landing the server left without a range (see below)
+  if (home) {
     params.set("x0", String(range.min));
     if (range.max !== undefined) params.set("x1", String(range.max));
     params.set("s", `${HOME_DEFAULTS.sort!.key}.${HOME_DEFAULTS.sort!.dir}`);
-    params.set("bt", "1");   // Best bets stay Best bets inside a range
   }
-  params.set("bt", "1");   // the home always judges Best bets at the price its rows show (search, topics and by-payout too), as the client does
-  const initial = await firstPage(params, "flags");   // P6: page 1 ships with the HTML
+  params.set("bt", "1");
+  let initial = await firstPage(params, "flags");   // P6: page 1 ships with the HTML
+  // The saved topics (onboarding's fav=1&t=…) open inside the payout-preference range too (Gate 2). When the topics have no best bet in
+  // any range today, the landing is their own honest empty state / Free's whole-sample fallback, as before: no range, decided here so
+  // the client agrees. Bets in another range only: the range stays, and its empty state points to the next range.
+  if (home && initial && (params.has("fav") || params.has("t")) && (initial.main.total === 0 || initial.main.free_fallback)) {
+    const all = await firstPage(bare, "flags");
+    if (all && (all.main.total === 0 || all.main.free_fallback)) { home = false; bareLanding = true; initial = all; }
+  }
   if (user) markFirstBetsVisit(user.id);   // T-276: admin activation count (first visit only)
   const nudge = await nudgeOnServer(user?.id ?? null, !authEnabled());
   return (
@@ -35,7 +45,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
       <OnboardingNudge initial={nudge} />
       {/* no Suspense: the page is dynamic (searchParams), and a boundary here made React hold the reveal of the
           server-rendered cards for up to 300 ms, which Lighthouse counted as a late LCP */}
-      <BestBets initial={initial} homeRange={{ min: range.min, max: range.max }} />
+      <BestBets initial={initial} homeRange={{ min: range.min, max: range.max }} bareLanding={bareLanding} />
       <BetsScrollRestore />
     </div>
   );

@@ -68,6 +68,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
     await openMore(drawer);   // v2 A-Detail: the record sits under "More numbers"
     const live = drawer.getByTestId("proof-live");
     await expect(live).toBeVisible();
+    expect((await live.boundingBox())!.height, "the Live record trigger is a 44 px target in the detail too").toBeGreaterThanOrEqual(44);
     await live.focus();
     await page.keyboard.press("Enter");
     await expect(drawer.getByTestId("proof-help")).toBeVisible();

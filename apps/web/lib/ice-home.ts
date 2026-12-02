@@ -30,7 +30,14 @@ export const byPayout = (s: Pick<FilterState, "sort">) => s.sort.key === "pays";
 export const HOME_DEFAULTS: Partial<FilterState> = { pays_min: RANGES[0].min, pays_max: RANGES[0].max, sort: BY_CHANCE, strict_tier: true };
 /** The home's defaults for the range the user's payout preference opens on (lib/payout-pref defaultPayoutRange). */
 export const homeDefaults = (r: { min: number; max?: number }): Partial<FilterState> => ({ ...HOME_DEFAULTS, pays_min: r.min, pays_max: r.max });
-export const HOME_DEFAULT_KEYS = ["x0", "x1", "s", "fav", "t", "c", "q"] as const;   // a search spans every range   // a URL that names a range, a sort, a topic or the saved topics is the user's own (Free's first-screen fallback keeps its whole sample)
+export const HOME_DEFAULT_KEYS = ["x0", "x1", "s", "c", "q"] as const;   // a URL that names a range, a sort, a category or a search is the user's own (a search spans every range)
+/** Does the URL choose the home's view itself (so the payout-preference range is left alone)? A hand-picked topic (t= without fav=1) does;
+ *  the saved topics alone (fav=1&t=…, what onboarding and the "Your topics" redirect add) do not: the user's payout preference still applies. */
+export function ownsHome(params: Pick<URLSearchParams, "has" | "get">): boolean {
+  if (HOME_DEFAULT_KEYS.some((k) => params.has(k))) return true;
+  const fav = params.get("fav");
+  return params.has("t") && fav !== "1" && fav !== "true";
+}
 
 /** The win chance a row shows (0–1). One accessor on purpose: the model's estimate today, the fair value later
  *  (docs/launch/handoff.md), so no screen reads `win_prob` on its own. */
