@@ -22,6 +22,7 @@ export const RULES = {
   auth_password: { limit: 5, window: "15 m" },  // password sign-in tries, per address (own bucket: guesses can't block the email link)
   checkout: { limit: 10, window: "1 h" },
   admin: { limit: 30, window: "1 m" },       // /api/admin mutations and exports, per admin
+  campaign_scan: { limit: 20, window: "1 m" },  // /j/<slug> scans counted, per IP: over it the visitor still goes on, uncounted
   mcp_premium: { limit: CONNECTOR_PREMIUM_PER_MINUTE, window: "1 m" }, // /api/mcp tool calls, Premium, per user (lib/mcp)
   mcp_pro_daily: { limit: CONNECTOR_PRO_PER_DAY, window: "1 d" },// /api/mcp tool calls, Pro: 3 a day, per user (lib/mcp)
   mcp_bad_token: { limit: 30, window: "1 m" },// /api/mcp tokens Supabase rejected, per IP (+JA4): junk can't make us hammer auth
