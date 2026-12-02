@@ -113,3 +113,18 @@ test("Results: the live record by rating band, the backtest only with its caveat
   await expect(page.locator("main")).not.toContainText(CLAIMS);
   expect(errors).toEqual([]);
 });
+
+test("search on home with zero picks: says so plainly, other markets with no edge, Alert me and Check a bet", async ({ page, request }) => {
+  const all = await (await request.get("/api/markets?view=markets&page_size=1")).json();
+  const word: string = all.rows[0].market.question.split(/\W+/).filter((x: string) => x.length > 4)[0];
+  const errors = await open(page, `/?q=${encodeURIComponent(word)}`);
+  const box = page.getByTestId("search-no-best");
+  await expect(box).toContainText("No bet passes our checks today");
+  await expect(box.getByRole("link", { name: "Alert me" })).toBeVisible();
+  await expect(box.getByRole("link", { name: "Check a bet" })).toBeVisible();
+  await expect(page.getByTestId("search-best-h")).toHaveText("Best bets · 0");
+  await expect(page.locator("article[data-row]")).toHaveCount(0);
+  await expect(page.getByTestId("other-markets")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(CLAIMS);
+  expect(errors).toEqual([]);
+});

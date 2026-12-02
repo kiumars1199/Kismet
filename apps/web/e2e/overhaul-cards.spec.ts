@@ -193,7 +193,7 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
     await page.getByTestId("all-filters").locator("summary").click();
     const small = await page.evaluate(() => {
       const sel = [
-        "[data-testid=filter-bar] select", "[data-testid=bar-apply]", "[data-testid=bar-sort]", "[aria-label='More filters'] button", "article[data-testid=bet-card] h3 a",
+        "[data-testid=filter-bar] select", "[data-testid=bar-apply]", "[data-testid=bar-sort]", "[aria-label='More filters'] button", "article[data-testid=bet-card]",   // the row's title link stretches over the whole row (::after), so the row is the target
         "[role=tab]", "[aria-label=Sport] button", "[data-testid=ice-sort]", "[data-testid=all-filters] summary", "[aria-label='Applied filters'] a",
       ].join(",");
       return [...document.querySelectorAll<HTMLElement>(sel)]

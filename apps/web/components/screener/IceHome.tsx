@@ -5,8 +5,7 @@
 // (lib/ice-home.ts rowFigures), and the list is whatever the server returned for the URL's filters.
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Ago } from "@/components/clock";
-import { useWhen } from "@/components/market/When";
+import { Ago, Pending, useNow, useZone } from "@/components/clock";
 import { drawerHref, useOpenDrawer } from "@/components/market/drawer";
 import { fetchFlags, type ApiRow } from "@/lib/api";
 import { cardVenue, plainTitle, sideLabel } from "@/lib/card";
@@ -24,7 +23,7 @@ const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
 function useRangeCounts(state: FilterState, scanned: number | undefined): (number | null)[] {
   const [counts, setCounts] = useState<(number | null)[]>(() => RANGES.map(() => null));
   // everything but the range and the sort: sport, dates and the rest of the user's own filters
-  const base = JSON.stringify({ ...state, pays_min: undefined, pays_max: undefined, sort: BY_CHANCE, page: 1, page_size: 1 });
+  const base = JSON.stringify({ ...state, pays_min: undefined, pays_max: undefined, sort: BY_CHANCE, strict_tier: true, page: 1, page_size: 1 });
   useEffect(() => {
     const ac = new AbortController();
     const b = JSON.parse(base) as FilterState;
@@ -96,7 +95,7 @@ export function SortSelect({ state, set }: { state: FilterState; set: Change }) 
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M6 12h12M10 18h4" /></svg>
       <span className="sr-only">Sort bets by</span>
       <select value={pay ? "pays" : "chance"} aria-label="Sort bets by" data-testid="ice-sort"
-        onChange={(e) => set(e.target.value === "pays" ? { sort: BY_PAYOUT, pays_min: undefined, pays_max: undefined, win_prob_min: 0 } : { ...rangePatch(RANGES[0]), win_prob_min: undefined })}
+        onChange={(e) => set(e.target.value === "pays" ? { sort: BY_PAYOUT, pays_min: undefined, pays_max: undefined, win_prob_min: 0, strict_tier: true } : { ...rangePatch(RANGES[0]), win_prob_min: undefined })}
         className="min-h-11 cursor-pointer appearance-none bg-transparent pr-5 text-[13px] font-semibold text-text focus:outline-none">
         <option value="chance">Highest chance</option>
         <option value="pays">Highest payout</option>
@@ -106,31 +105,46 @@ export function SortSelect({ state, set }: { state: FilterState; set: Change }) 
   );
 }
 
+/** The row's day, in the viewer's zone: "Today", a weekday within the week ("Sun"), else the date ("Nov 21"). Hidden until the zone is known. */
+function useDay(closesAt: number | null | undefined) {
+  const now = useNow();
+  const { zone, known } = useZone();
+  if (closesAt == null) return null;
+  const z = known ? zone : "UTC";
+  const ymd = (t: number) => new Date(t).toLocaleDateString("en-CA", { timeZone: z });
+  const at = closesAt * 1000;
+  const label = ymd(at) === ymd(now) ? "Today"
+    : at - now < 6 * 86_400_000 ? new Date(at).toLocaleDateString("en-US", { weekday: "short", timeZone: z })
+    : new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: z });
+  return known ? label : <Pending text={label} />;
+}
+
 /** One ranked row: chance (ours, accent) with the price under it, the bet in the middle, the payout on the right.
  *  By payout, the payout leads and the chance moves right (A-HomeByPayout). */
-export function IceRow({ r, top, payoutFirst }: { r: ApiRow; top?: boolean; payoutFirst?: boolean }) {
+export function IceRow({ r, top, payoutFirst, more = 0 }: { r: ApiRow; top?: boolean; payoutFirst?: boolean; more?: number }) {
   const { open } = useOpenDrawer();
-  const when = useWhen(r.market.closes_at);
+  const day = useDay(r.market.closes_at);
   const f = rowFigures(r.market, r.side);
   const lead = payoutFirst ? { big: f.pays, small: "payout" } : { big: f.chance, small: `price ${f.price}` };
   const trail = payoutFirst ? { big: f.chance, small: `price ${f.price}` } : { big: f.pays, small: "payout" };
   return (
     <article data-testid="bet-card" data-row data-market-id={r.market.id} data-venue={cardVenue(r.market, r.side).kind} data-tier={r.market.tier ?? undefined} data-top={top ? "1" : undefined}
-      className={`relative flex flex-col gap-2.5 rounded-[18px] border bg-surface p-4 ${top ? "border-accent" : "border-border"}`}>
+      className={`relative flex flex-col gap-2 rounded-[18px] border bg-surface px-4 py-3 ${top ? "border-accent" : "border-border"}`}>
       {top && <span data-slot="top" className="self-start rounded-full bg-accent px-2 py-[3px] text-[11px] font-extrabold tracking-[0.08em] text-on-accent">TOP PICK</span>}
-      <div className="flex min-h-11 items-center gap-3.5">
+      <div className="flex items-center gap-3.5">
         <span className="flex w-[74px] flex-none flex-col items-start">
           <span data-slot={payoutFirst ? "pays" : "chance"} className={`${tight} text-[30px] font-extrabold leading-none text-accent`}>{lead.big}</span>
           <span data-slot="caption" className="mt-1 text-xs text-faint">{lead.small}</span>
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <h3 data-slot="title" className={`${tight} text-base font-bold leading-tight text-text`}>
+          <h3 data-slot="title" className={`${tight} line-clamp-2 text-base font-bold leading-tight text-text`}>
             {/* the title is the link; its ::after stretches over the whole row, so the row is one big tap target */}
             <a href={drawerHref(r.market.id, r.side.side_index)} title={r.market.question}
               onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); open(r.market.id, r.side.side_index); }}
-              className="flex min-h-11 items-center after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{plainTitle(r.market, r.side)}</a>
+              className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{plainTitle(r.market, r.side)}</a>
           </h3>
-          <span data-slot="side" className="text-[13px] text-muted">{sideLabel(r.side)} · {sportLabel(r.market)} · {when.game}</span>
+          {/* one line, day only (the mockup's "Bet Browns · NFL · Sun"); the other bets in the same game are one tap away in the detail */}
+          <span data-slot="side" className="truncate text-[13px] text-muted">{sideLabel(r.side)} · {sportLabel(r.market)} · {day}{more > 0 ? ` · +${more} more in this game` : ""}</span>
         </span>
         <span className="flex-none text-right">
           <span data-slot={payoutFirst ? "chance" : "pays"} className={`${tight} block text-xl font-bold text-text`}>{trail.big}</span>
@@ -142,15 +156,21 @@ export function IceRow({ r, top, payoutFirst }: { r: ApiRow; top?: boolean; payo
 }
 
 /** Zero bets in a range (or at all): never a dead end. Alert me, jump to the next range that has bets, Check a bet. */
-export function IceEmpty({ state, counts, set, allEmpty }: { state: FilterState; counts: (number | null)[]; set: Change; allEmpty: boolean }) {
+export function IceEmpty({ state, counts, set, allEmpty, actionsOnly = false }: { state: FilterState; counts: (number | null)[]; set: Change; allEmpty: boolean; actionsOnly?: boolean }) {
   const on = rangeOf(state);
   const next = RANGES.map((r, i) => ({ r, n: counts[i] })).find((x) => x.r.key !== on?.key && (x.n ?? 0) > 0)?.r as Range | undefined;
   const btn = "inline-flex min-h-12 w-full items-center justify-center rounded-[14px] px-4 text-[15px] font-bold";
   const bell = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>;
+  if (actionsOnly) return (   // zero picks: the heading and line are already above (T-hon1); here only the ways forward
+    <div data-testid="ice-empty-actions" className="flex gap-2">
+      <Link href="/alerts" className={`${btn} gap-2 bg-accent text-on-accent hover:bg-accent-hover`}>Alert me</Link>
+      <Link href="/check" className={`${btn} border border-border text-text hover:bg-raised`}>Check a bet</Link>
+    </div>
+  );
   return (
     // docs/design/ui-v2 Empty: no card, a clock tile, the line, then the ways forward (never a dead end)
-    <section aria-labelledby="ice-empty-h" data-testid="ice-empty" className="flex flex-col items-center gap-3 px-1 pb-4 pt-6 text-center">
-      <span aria-hidden="true" className="flex size-16 items-center justify-center rounded-[18px] border border-border bg-surface text-accent">
+    <section aria-labelledby="ice-empty-h" data-testid="ice-empty" className="flex flex-col items-center gap-2.5 px-1 pb-4 pt-2 text-center">
+      <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-[16px] border border-border bg-surface text-accent">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
       </span>
       <h2 id="ice-empty-h" className={`${tight} text-[22px] font-extrabold leading-tight`}>
