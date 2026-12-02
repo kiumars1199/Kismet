@@ -1,5 +1,6 @@
 // F11: one tap on a card adds a row to /journal; a settled fixture bet shows P&L, and the splits add up to the total.
 import { expect, test, type Page } from "@playwright/test";
+import { openFirst, row } from "./ice";
 
 // The fixture markets are real Polymarket ids from a scan a week old, and several have since resolved there (7077574 closed
 // 2026-11-18 as a win). /api/settle would then settle a just-logged bet at once. Settlement has its own unit tests, so
@@ -9,9 +10,8 @@ const OPEN_MARKETS = (page: Page) => page.route("**/api/settle", (r) => r.fulfil
 test("one tap from a Best bets card adds a row to /journal", async ({ page }) => {
   await OPEN_MARKETS(page);
   await page.goto("/");
-  // a card with a bet button: intl-only cards have no log button (US off by default, owner Dec 1)
-  const card = page.locator("article[data-testid=bet-card]:has([data-testid=venue-button])").first();
-  await card.waitFor();
+  // v2: "I placed this" is in the bet detail. A bet with a button: intl-only bets have no log button (US off by default, owner Dec 1)
+  const card = await openFirst(page, "us");
   await card.getByTestId("log-bet").click();
   await expect(card.getByTestId("log-bet-done")).toContainText("Logged");
 
@@ -35,7 +35,7 @@ test("settled fixture bets: sport and topic totals equal the profit tile", async
     if (!localStorage.getItem("me:v1:journal")) localStorage.setItem("me:v1:journal", JSON.stringify(rows));
   }, [row("1", {}), row("2", { result: "lost", pnl_usd: -6, niche: "nba", closing_price: 0.55 }), row("3", { category: "politics", niche: null, pnl_usd: 2.5 })]);
   await page.route("**/api/settle", (r) => r.fulfill({ json: {} }));
-  await page.goto("/bets");
+  await page.goto("/bets");   // My bets
   await page.getByText("Details: profit, charts and totals").click();   // UI v2: the totals sit in a closed Details
   await expect(page.getByTestId("pnl-sport-total")).toHaveText("+$0.50");
   await expect(page.getByTestId("pnl-topic-total")).toHaveText("+$0.50");
@@ -51,11 +51,12 @@ test("settled fixture bets: sport and topic totals equal the profit tile", async
 test("one tap on the /check result logs the bet", async ({ page }) => {
   await OPEN_MARKETS(page);
   await page.goto("/");
-  const id = await page.locator("article[data-testid=bet-card]:has([data-testid=venue-button])").first().getAttribute("data-market-id");
-  await page.goto(`/check?m=${id}&side=0`);
+  const d = await openFirst(page, "us");
+  const href = await d.getByTestId("check-this-bet").getAttribute("href");   // v2: the Check link is in the bet detail
+  await page.goto(href!);
   await page.getByTestId("log-bet").click();
   await expect(page.getByTestId("log-bet-done")).toContainText("Logged");
-  await page.goto("/bets");
+  await page.goto("/bets");   // My bets
   await expect(page.getByTestId("bet-table").locator("tbody tr").first()).toContainText("Open");
 });
 
@@ -69,6 +70,8 @@ test("bets list at 390: loading the plan moves nothing (CLS under 0.02)", async 
   });
   await page.route("**/api/trade/config", (r) => r.fulfill({ json: { enabled: false, env: null, extensionId: "", riskUrl: "" } }));
   await page.goto("/");
+  await row(page).first().waitFor();
+  await openFirst(page, "us");
   await page.getByTestId("log-bet").first().waitFor();
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(1_500);

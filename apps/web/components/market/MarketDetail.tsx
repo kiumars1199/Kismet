@@ -9,14 +9,17 @@ import { softNav } from "@/lib/softNav";
 import { useEffect, useRef, useState } from "react";
 import { fetchBook, fetchMarket, type BookResponse, type MarketResponse } from "@/lib/api";
 import { useWhen } from "./When";
-import { ago, cleanEventLine, basis, edge, money, pct, points, price, ret, sideEdge, formatCount, LONG_SHOT_LINE } from "@/lib/format";
-import { betFigures, betQuote, PTS_HELP, RETURN_HELP_ONE, RETURN_LABEL_LONG, RETURNS_FAQ } from "@/lib/betFigures";
+import { ago, cleanEventLine, basis, edge, money, pct, points, price, sideEdge, formatCount, LONG_SHOT_LINE } from "@/lib/format";
+import { betFigures, betQuote, PTS_HELP, RETURN_HELP_ONE, RETURN_LABEL_LONG } from "@/lib/betFigures";
 import { useProfile } from "@/lib/repo/hooks";
 import { useEntitlements } from "@/lib/entitlements";
 import type { Execution, Side, StoreMarket } from "@/lib/types";
 import { ShareSheet } from "@/components/share/ShareSheet";
 import { WatchStar } from "@/components/watch/WatchStar";
-import { DrawerExtras } from "./DrawerExtras";
+import { DrawerExtras, DrawerHistory, DrawerVenues } from "./DrawerExtras";
+import { HowToPlace, IceHero, PriceToday, RatedCard } from "./IceDetail";
+import { Why } from "./card/Why";
+import { LogBetButton } from "@/components/journal/LogBetButton";
 // Recharts (~390 KB) loads only when a drawer opens, not with Best bets; the placeholder keeps the chart's height.
 const CurveChart = dynamic(() => import("./CurveChart").then((m) => m.CurveChart), { ssr: false, loading: () => <div className="h-[236px]" /> });
 import { InfoTip, OddsBars, Skeleton, Val } from "./bits";
@@ -26,7 +29,7 @@ import { AddToCombo } from "@/components/combo/AddToCombo";
 import { drawerHref } from "./drawer";
 import { TradeButton, VenueLink } from "@/components/trade/TradeButton";
 import { VenueButton, primaryVenue } from "@/components/trade/VenueButton";
-import { INTL_ONLY, NOT_FOR_US, STAKE, US_SMALL_PRINT } from "@/lib/card";
+import { INTL_ONLY, NOT_FOR_US, STAKE, US_SMALL_PRINT, plainTitle, sideLabel } from "@/lib/card";
 import { Count } from "@/components/kit";
 import { ProofLine } from "@/components/results/ProofLine";
 
@@ -157,12 +160,30 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
         <div>
           {/* page mode (no onClose): the breadcrumbs above already name the topic and the game */}
           <div className="text-xs text-muted">{onClose && <>{topicLabel(m)} · </>}<span title={when.full} suppressHydrationWarning>{when.game}</span> · <span suppressHydrationWarning>{when.closes}</span></div>
-          <H className="mt-1.5 text-[22px] font-semibold leading-tight">{m.question}</H>
+          <H className="mt-1.5 font-[family-name:var(--font-inter-tight),Inter,sans-serif] text-[26px] font-extrabold leading-tight tracking-[-0.01em]" title={m.question} data-question={m.question}>{plainTitle(m, s)}</H>
+          <p data-testid="detail-side" className="mt-0.5 text-[15px] text-muted">{sideLabel(s)}</p>
           {onClose && m.event !== m.question && <Link href={`/event/${m.event_id}`} className="mt-1 inline-block text-[13px] text-accent-hover hover:text-accent-soft">{cleanEventLine(m.event)}</Link>}
         </div>
       }
     >
+      <IceHero m={m} s={s} />
+      <PriceToday m={m} s={s} />
+      <Why r={{ market: m as StoreMarket, side: s }} open />
+      <RatedCard />
+      <HowToPlace m={m} s={s} />
       <Actions m={m} s={s} reserve={reserve} />
+      <LogBetButton market={m} side={s} className="w-full" />
+
+      {/* Every number's basis one tap away (CLAUDE.md rule 3): the pro sections of the old drawer live here */}
+      <details data-testid="more-numbers" className="group flex flex-col gap-4">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-[14px] border border-border px-4 text-[15px] font-semibold text-text hover:bg-raised">
+          More numbers
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
+        </summary>
+        <div className="mt-4 flex flex-col gap-4">
+      <TrackRecord data={data} />
+      <DrawerHistory market={m} />
+      <DrawerVenues market={m} />
 
       <section aria-label="Headline" className="rounded-inner border border-accent-border bg-accent-bg p-[18px]">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -236,7 +257,6 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
 
       <StakeSection x={x} live={!!liveX} fetchedAt={live.book?.fetched_at} error={live.error} bookState={bookState} scanAt={scanX && !liveX ? true : false} onStake={setStake} stake={stake} />
 
-      <TrackRecord data={data} pro={pro} />
       <Warnings m={m} s={s} x={x} />
 
       <details className={`${card} text-[13px] text-soft`}>
@@ -277,6 +297,9 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
           {data.event_markets.length > 8 && <Link href={`/event/${m.event_id}`} className="mt-2 inline-flex min-h-11 items-center text-[13px] text-accent-hover">All {formatCount(data.event_markets.length + 1)} markets in this event</Link>}
         </section>
       )}
+        </div>
+      </details>
+      <BetBar m={m} s={s} page={!onClose} />
     </Frame>
   );
 }
@@ -298,6 +321,30 @@ function LiveBet({ s, pays, ask }: { s: Side; pays: string; ask?: number }) {
   );
 }
 
+/** UI v2 A-Detail: the bet button sits in a bar stuck to the bottom of the detail, with "Bet only what you can afford to lose." under it
+ *  (VenueButton) and the state note over it. International-only bets show the label and the plain international link instead. */
+function BetBar({ m, s, page }: { m: StoreMarket; s: Side; page: boolean }) {
+  return (
+    // only a real bet button sticks: an international-only bet (no button) keeps its label and link in the flow, so it never covers the page
+    <div data-testid="bet-bar" className={m.us !== undefined && !primaryVenue(m, s) ? "flex flex-col gap-1" : `sticky z-20 -mx-5 border-t border-border bg-surface/95 px-5 pb-3 pt-3 backdrop-blur md:-mx-6 md:px-6 ${page ? "bottom-[calc(64px+env(safe-area-inset-bottom))] md:bottom-0" : "-bottom-10"}`}>
+      {/* T-302 (§G1/§F1): same rule as the card. US-listed → Polymarket US; us === null → International only, with the
+          international link kept as a plain secondary link that says US residents can't use it. Old scans (no `us`) unchanged. */}
+      {m.us === undefined
+        ? <VenueLink m={m} className="flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-input bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover" />
+        : primaryVenue(m, s)
+          ? <div className="flex flex-col gap-1">
+              <VenueButton m={m} s={s} label={`${sideLabel(s)} on`} className="min-h-12 w-full sm:min-h-11" />
+              {m.us && m.us.ask != null && <p data-testid="us-price" className="text-center text-xs text-muted">Pays {betQuote(m, m.best).paysText} on Polymarket US · {US_SMALL_PRINT}</p>}
+            </div>
+          : <div className="flex flex-col gap-1">
+              <p data-testid="intl-only" className="flex min-h-11 items-center justify-center rounded-input border border-border bg-raised/60 px-3 text-center text-xs text-muted">{INTL_ONLY}</p>
+              <VenueLink m={m} className="inline-flex min-h-11 items-center justify-center gap-1.5 text-xs text-muted underline underline-offset-2 hover:text-text" />
+              <p className="text-center text-xs text-muted">{NOT_FOR_US}</p>
+            </div>}
+    </div>
+  );
+}
+
 function Actions({ m, s, reserve }: { m: StoreMarket; s: Side; reserve: ActionReserve }) {
   const [copied, setCopied] = useState(false);
   const share = async () => {
@@ -313,20 +360,6 @@ function Actions({ m, s, reserve }: { m: StoreMarket; s: Side; reserve: ActionRe
   const icon = `flex size-11 flex-none ${box}`;   // no px-3: conflicting padding classes made the star box 70 px
   return (
     <div className="flex flex-col gap-2">
-      {/* T-302 (§G1/§F1): same rule as the card. US-listed → Polymarket US; us === null → International only, with the
-          international link kept as a plain secondary link that says US residents can't use it. Old scans (no `us`) unchanged. */}
-      {m.us === undefined
-        ? <VenueLink m={m} className="flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-input bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover" />
-        : primaryVenue(m, s)
-          ? <div className="flex flex-col gap-1">
-              <VenueButton m={m} s={s} className="w-full" />
-              {m.us && m.us.ask != null && <p data-testid="us-price" className="text-center text-xs text-muted">Pays {betQuote(m, m.best).paysText} on Polymarket US · {US_SMALL_PRINT}</p>}
-            </div>
-          : <div className="flex flex-col gap-1">
-              <p data-testid="intl-only" className="flex min-h-11 items-center justify-center rounded-input border border-border bg-raised/60 px-3 text-center text-xs text-muted">{INTL_ONLY}</p>
-              <VenueLink m={m} className="inline-flex min-h-11 items-center justify-center gap-1.5 text-xs text-muted underline underline-offset-2 hover:text-text" />
-              <p className="text-center text-xs text-muted">{NOT_FOR_US}</p>
-            </div>}
       <div className="flex flex-wrap gap-1.5 sm:gap-2">
         <TradeButton m={m} s={s} className={btn} reserve={reserve.trade} />
         <AddToCombo m={m} s={s} className={btn} reserve={reserve.combo} />
@@ -422,10 +455,8 @@ function StakeSection({ x, live, fetchedAt, error, bookState, scanAt, stake, onS
   );
 }
 
-function TrackRecord({ data, pro }: { data: MarketResponse; pro: boolean }) {
+function TrackRecord({ data }: { data: MarketResponse }) {
   const m = data.market;
-  const b = data.backtest;
-  const cat = m.category;
   return (
     <section className={card} aria-labelledby="record">
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -438,15 +469,11 @@ function TrackRecord({ data, pro }: { data: MarketResponse; pro: boolean }) {
       </div>
       {/* T-hon1 (docs/launch/decisions.md): a test gain is not quoted, it bought at mid prices nobody could get. A test loss still shows. */}
       <p data-testid="tested-line" className="text-[13px] leading-relaxed text-soft" title={data.proof?.help}>
-        {b && (b.roi_pct ?? 0) < 0 && (
-          <><strong className="font-semibold text-text">In our backtest:</strong> <Count n={b.flags} /> past {cat} best bets lost money ({ret(b.roi_pct)}{pro && b.win_rate !== undefined ? `, won ${pct(b.win_rate)}` : ""}). </>
-        )}
         Our backtest used prices you couldn&apos;t actually get; the live record below is the real one.
       </p>
       {data.proof ? <ProofLine p={data.proof} liveOnly testId="drawer-live" className="mt-1.5 text-[13px] leading-relaxed text-soft" /> : null}
       <p className="mt-2 text-xs text-muted">
-        That is every best bet together, so it differs from this bet&apos;s {RETURN_LABEL_LONG} above.{" "}
-        <Link href={RETURNS_FAQ} className="-my-3 inline-flex min-h-11 min-w-11 items-center text-accent-hover underline underline-offset-4">Why two numbers?</Link>
+        That is every best bet together, not this one bet.
       </p>
       {!m.validated && <p className="mt-2 text-[13px] text-warning">This kind of bet hasn&apos;t passed our checks. Treat the numbers as a rough guide.</p>}
     </section>

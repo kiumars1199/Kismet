@@ -131,12 +131,11 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
       }
       expect(await chipRowHeight(page), "chips row is one line").toBeLessThanOrEqual(52);
       await page.goto("/?view=flags&fav=1", { waitUntil: "networkidle" });
-      await expect(page.getByTestId("bar-sport")).toBeVisible();
+      await expect(page.getByRole("group", { name: "Sport" })).toBeVisible();   // v2: the sport chip row is the bar
       await skipTour(page);
       await settle(page);
       await expect(page.locator("h1[data-free-fallback]"), "the sample has a bet in the saved topics, so no fallback").toHaveCount(0);
-      await expect(page.getByTestId("bar-sport").locator("option:checked")).toHaveText("Your topics (3)");
-      await expect(page.getByTestId("bar-sport")).not.toHaveValue("");
+      await expect(page.getByRole("group", { name: "Sport" }).locator('button[aria-pressed="true"]').first()).toHaveText("Your topics (3)");
       const v = await clsOf(page);
       console.log(`CLS /?view=flags&fav=1 at ${w}px: ${v.toFixed(4)}`);
       if (v > 0.02) console.log(await why(page));

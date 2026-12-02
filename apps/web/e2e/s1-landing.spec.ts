@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 test("S1 / is Best bets → All markets rows + freshness pill", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("where the odds lean your way");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Best bets");
   await expect(page.locator("[data-row]").first()).toBeVisible();
   await page.getByRole("contentinfo").getByRole("navigation", { name: "More" }).getByRole("link", { name: "All markets" }).click();
   await expect(page).toHaveURL(/\/markets$/);
@@ -35,6 +35,6 @@ test("UI v2: /kalshi is gone, a permanent redirect to Best bets", async ({ page 
 test("S1 an old /bets?… Best bets link opens Best bets at /", async ({ page }) => {
   await page.goto("/bets?t=weather");
   await expect(page).toHaveURL(/\/\?t=weather$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("where the odds lean your way");
+  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("My bets");   // Best bets (its h1 is "Best bets", or the topic's empty message)
   await expect(page.locator("[data-row]").first()).toBeVisible();
 });

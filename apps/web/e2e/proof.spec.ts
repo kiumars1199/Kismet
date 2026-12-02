@@ -1,6 +1,7 @@
 // T-290 / T-hon1: the proof line is the live record, with its basis on hover. The backtest return is not quoted beside
 // it: it bought at mid prices nobody could get (Results keeps the backtest, under its caveat).
 import { expect, test } from "@playwright/test";
+import { openMore, openRow } from "./ice";
 
 // UI v2: the one-screen /results has no proof line; the full record behind "See every graded pick" carries it
 for (const path of ["/results/all", "/about", "/pricing"]) {
@@ -42,16 +43,17 @@ test("drawer: the backtest caveat, then the live record", async ({ page }) => {
   await page.goto("/");
   await page.locator("[data-row] h3 a").first().click();
   const drawer = page.getByRole("dialog", { name: "Market details" });
+  await openMore(drawer);   // v2 A-Detail: the category record sits under "More numbers"
   await expect(drawer.getByTestId("tested-line")).toContainText("Our backtest used prices you couldn't actually get");
   await expect(drawer.getByTestId("drawer-live")).toContainText(/^Live/);
 });
 
 test("group records with no live counterpart say so: lower-confidence band and combos", async ({ page }) => {
   await page.goto("/?x0=10&us=0");
-  const card = page.locator("[data-tier=edge]").filter({ hasText: "Harbor City" }).first();
-  await card.getByText("Why this bet?").click();
-  await expect(card.getByTestId("band-record")).toBeVisible();
-  await expect(card.getByTestId("band-live")).toHaveAttribute("title", "No live record for lower-confidence bets yet: the live record tracks single best bets only.");
+  const d = await openRow(page, page.locator("[data-tier=edge]").filter({ hasText: "Harbor City" }).first());
+  await expect(d.getByTestId("why")).toHaveAttribute("open", "");   // v2 A-Detail: Why is open in the detail
+  await expect(d.getByTestId("why").getByTestId("band-record")).toHaveCount(0);   // review round 2 (Dec 2): the tested-band line is gone (return claims are banned)
+  await expect(d.getByTestId("why").getByTestId("band-live")).toHaveAttribute("title", "No live record for lower-confidence bets yet: the live record tracks single best bets only.");
   await page.goto("/combos");
   await expect(page.getByText("No live record for combos yet: the live record tracks single best bets only.").first()).toBeVisible();
 });
@@ -63,6 +65,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
     await page.goto("/");
     await page.locator("[data-row] h3 a").first().click();
     const drawer = page.getByRole("dialog", { name: "Market details" });
+    await openMore(drawer);   // v2 A-Detail: the record sits under "More numbers"
     const live = drawer.getByTestId("proof-live");
     await expect(live).toBeVisible();
     await live.focus();

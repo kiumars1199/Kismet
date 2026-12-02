@@ -32,6 +32,9 @@ async function makePremium(page: Page, tier: "pro" | "premium" = "premium") {
 /** The pill is a <button> in the server HTML: a tap before React attaches its handler does nothing (CI run 45147818583).
  *  networkidle does not prove hydration, so wait for React's props on the element itself. */
 const hydrated = (el: Locator) => expect.poll(() => el.evaluate((n) => Object.keys(n).some((k) => k.startsWith("__reactProps$"))), { timeout: 30_000 }).toBe(true);
+// UI v2 (Main): the sport chip row is the bar. "Your topics (N)" is its first chip; "Everything" is "All sports".
+const chipRow = (page: Page) => page.getByRole("group", { name: "Sport" });
+const activeChip = (page: Page) => chipRow(page).locator('button[aria-pressed="true"]').first();
 const pill = (page: Page) => page.getByRole("link", { name: "Remove filter: Your topics" });
 
 const SHOTS = path.resolve(process.cwd(), "../../docs/launch/review/f05");   // repo-relative: <repo>/docs/launch/review/f05
@@ -311,12 +314,11 @@ for (const { w, h } of SIZES) for (const method of ["link", "password"] as const
     await page.getByRole("button", { name: "Skip setup" }).click();
     await page.waitForURL(/fav=1/, { timeout: 60_000 });
     // two topics: the bar says so, never "Everything"
-    await expect(page.getByTestId("bar-sport")).toHaveValue("multi", { timeout: 30_000 });
-    await expect(page.getByTestId("bar-sport").locator("option:checked")).toHaveText("Your topics (2)");
+    await expect(activeChip(page)).toHaveText("Your topics (2)", { timeout: 30_000 });
     await page.waitForLoadState("networkidle");
     const tour = page.getByRole("button", { name: "Skip tour" });
     if (await tour.isVisible()) await tour.click();
-    if (method === "link") await page.getByTestId("filter-bar").screenshot({ path: `${WT2E}/${w}-filter-bar-2-topics.png` });
+    if (method === "link") await chipRow(page).screenshot({ path: `${WT2E}/${w}-filter-bar-2-topics.png` });
 
     await page.goto("/settings");
     await expect(page.getByText(/^Favorites: /)).toContainText("NFL", { timeout: 30_000 });
@@ -325,8 +327,10 @@ for (const { w, h } of SIZES) for (const method of ["link", "password"] as const
 
     if (method === "link") {   // one bet shown: the heading reads "Today's top bet"
       await page.goto("/?fav=1&t=sports.nfl");
-      await expect(page.locator("#top-h")).toHaveText("Today's top bet", { timeout: 30_000 });
-      await page.locator("#top-h").scrollIntoViewIfNeeded();
+      // v2: no "Today's top bet" heading (Main has none); the one bet is the one ranked row, marked TOP PICK
+      await expect(page.getByTestId("bets-list").locator("article[data-row]")).toHaveCount(1, { timeout: 30_000 });
+      await expect(page.locator('[data-slot="top"]')).toHaveText("TOP PICK");
+      await page.getByTestId("bets-list").scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${WT2E}/${w}-todays-top-bet.png` });
     }
 
@@ -369,51 +373,43 @@ for (const { w, h } of SIZES) for (const tier of ["pro", "free"] as const) {
     }
     await page.getByRole("button", { name: "Skip setup" }).click();
     await page.waitForURL(/fav=1/, { timeout: 60_000 });
-    const bar = page.getByTestId("bar-sport");
-    const checked = bar.locator("option:checked");
-    await expect(checked).toHaveText(tier === "free" ? /^(Everything|Your topics \(2\))$/ : "Your topics (2)", { timeout: 30_000 });
-    const filtered = await page.getByTestId("bar-count").innerText();
+    const checked = activeChip(page);
+    await expect(checked).toHaveText(tier === "free" ? /^(All sports|Your topics \(2\))$/ : "Your topics (2)", { timeout: 30_000 });
+    const filtered = (await page.getByTestId("bar-count").textContent())!;   // the bar's count sits under "Sport, payout and date"
     await page.getByRole("button", { name: "Skip tour" }).click({ timeout: 30_000 });   // the first-run tour covers the page
     await page.waitForLoadState("networkidle");
     await page.screenshot({ path: `${WT2H}/${w}-${tier}-saved-topics-label.png` });
 
     // Everything + Apply on the saved view: the full list, no pill, no fav=1
-    await hydrated(page.getByTestId("bar-apply"));
-    await bar.selectOption("");
-    await page.getByTestId("bar-apply").click();
+    await chipRow(page).getByRole("button", { name: "All sports" }).click();
     await expect(page).not.toHaveURL(/fav=1/, { timeout: 30_000 });
     await expect(pill(page)).toHaveCount(0, { timeout: 30_000 });
-    await expect(bar).toHaveValue("");
-    await expect(checked).toHaveText("Everything");
+    await expect(checked).toHaveText("All sports");
     if (tier === "pro") await expect(page.getByTestId("bar-count")).not.toHaveText(filtered, { timeout: 30_000 });
-    console.log(`bar count at ${w}px: saved topics "${filtered}" -> Everything "${await page.getByTestId("bar-count").innerText()}"`);
+    console.log(`bar count at ${w}px: saved topics "${filtered}" -> Everything "${await page.getByTestId("bar-count").textContent()}"`);
     await page.waitForLoadState("networkidle");
     await page.screenshot({ path: `${WT2H}/${w}-${tier}-everything-applied.png` });
 
     // a reload of the Everything view (fav=0) stays the full list: no pill, the bar says Everything, same count
-    const all = await page.getByTestId("bar-count").innerText();
+    const all = (await page.getByTestId("bar-count").textContent())!;
     expect(page.url()).toMatch(/fav=0/);
     await page.reload();
-    await expect(bar).toHaveValue("", { timeout: 30_000 });
-    await expect(checked).toHaveText("Everything");
+    await expect(checked).toHaveText("All sports", { timeout: 30_000 });
     await expect(pill(page)).toHaveCount(0);
     await expect(page.getByTestId("bar-count")).toHaveText(all, { timeout: 30_000 });
     await expect(page.getByText(/aren't in (this filter|your topics)/)).toHaveCount(0);
 
     // on the saved view, picking another topic in the bar leaves "Your topics": the bar and pill show the real topic
     await page.goto("/?fav=1&t=sports.nfl%2Cpolitics.elections");
-    await expect(checked).toHaveText(tier === "free" ? /^(Everything|Your topics \(2\))$/ : "Your topics (2)", { timeout: 30_000 });
-    await hydrated(page.getByTestId("bar-apply"));
-    await bar.selectOption("t:sports.soccer");
-    await page.getByTestId("bar-apply").click();
+    await expect(checked).toHaveText(tier === "free" ? /^(All sports|Your topics \(2\))$/ : "Your topics (2)", { timeout: 30_000 });
+    await chipRow(page).getByRole("button", { name: "Soccer" }).click();
     await expect(page).not.toHaveURL(/fav=1/, { timeout: 30_000 });
     await expect(pill(page)).toHaveCount(0);
     await expect(checked).toContainText("Soccer");
 
     // a hand-built list of topics (not the saved set) is "2 topics", not "Your topics"
     await page.goto("/?t=sports.nfl%2Cpolitics.elections");
-    await expect(bar).toHaveValue("multi", { timeout: 30_000 });
-    await expect(checked).toHaveText("2 topics");
+    await expect(checked).toHaveText("2 topics", { timeout: 30_000 });
     await expect(pill(page)).toHaveCount(0);
     await page.screenshot({ path: `${WT2H}/${w}-${tier}-hand-built-2-topics.png` });
   });

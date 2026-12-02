@@ -4,14 +4,15 @@
 // only unavailable state (polymarket.us/trust), so Nevada says not available and other states say available. Kalshi has no
 // published per-state list (unverified), so it says "Check Kalshi for <state>".
 import { expect, test } from "@playwright/test";
+import { closeDetail, openFirst } from "./ice";
 
 test("no state chosen: 'Check your state' above each bet button, linking to Settings", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("bet-card").first()).toBeVisible({ timeout: 30_000 });
-  const buttons = await page.getByTestId("venue-button").count();
+  const d = await openFirst(page, "us");   // v2: the bet button and its state note live in the bet detail
+  const buttons = await d.getByTestId("venue-button").count();
   expect(buttons).toBeGreaterThan(0);
-  expect(await page.locator('[data-testid="venue-availability"] + [data-testid="venue-button"]').count()).toBe(buttons);
-  const first = page.locator('[data-testid="venue-availability"]:has(+ [data-testid="venue-button"])').first();
+  expect(await d.locator('[data-testid="venue-availability"] + [data-testid="venue-button"]').count()).toBe(buttons);
+  const first = d.locator('[data-testid="venue-availability"]:has(+ [data-testid="venue-button"])').first();
   await expect(first).toHaveText("Check your state");
   await expect(first.getByRole("link")).toHaveAttribute("href", /^\/state\?next=%2F/);
 });
@@ -27,16 +28,17 @@ test("restricted state: the note says not available, above the button, at 390 px
   for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(size);
     await page.goto("/?us=0&g=0&ps=50");
-    await expect(page.getByTestId("bet-card").first()).toBeVisible({ timeout: 30_000 });
 
-    // US-listed bets: Polymarket US is restricted in Nevada, directly above the button
-    const buttons = await page.getByTestId("venue-button").count();
-    expect(await page.locator('[data-testid="venue-availability"] + [data-testid="venue-button"]').count()).toBe(buttons);
-    await expect(page.locator('[data-testid="venue-availability"]:has(+ [data-testid="venue-button"])').first()).toHaveText("Polymarket US: not available in Nevada");
+    // US-listed bets: Polymarket US is restricted in Nevada, directly above the button (in the bet detail)
+    const us = await openFirst(page, "us");
+    const buttons = await us.getByTestId("venue-button").count();
+    expect(await us.locator('[data-testid="venue-availability"] + [data-testid="venue-button"]').count()).toBe(buttons);
+    await expect(us.locator('[data-testid="venue-availability"]:has(+ [data-testid="venue-button"])').first()).toHaveText("Polymarket US: not available in Nevada");
+    await closeDetail(page);
 
     // international-only bet: Polymarket international is blocked for US residents
-    const intl = page.locator("article[data-venue=intl-only]").first();
-    await intl.getByText("Why this bet?").click();
+    const intl = await openFirst(page, "intl-only");
+    await expect(intl.getByTestId("why")).toHaveAttribute("open", "");   // v2 A-Detail: Why is open in the detail
     const note = intl.getByTestId("why-intl").getByTestId("venue-availability");
     await expect(note).toHaveText("Polymarket: not available in Nevada");
     await expect(note).toHaveAttribute("data-status", "restricted");
@@ -59,6 +61,6 @@ test("Polymarket US says available in a state its Trust page does not restrict",
   await page.getByTestId("state-select").selectOption("TX");
   await expect.poll(async () => (await page.context().cookies()).find((c) => c.name === "us_state")?.value).toBe("TX");
   await page.goto("/?us=0&g=0&ps=50");
-  await expect(page.getByTestId("bet-card").first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('[data-testid="venue-availability"]:has(+ [data-testid="venue-button"])').first()).toHaveText("Polymarket US: available in Texas");
+  const d = await openFirst(page, "us");
+  await expect(d.locator('[data-testid="venue-availability"]:has(+ [data-testid="venue-button"])').first()).toHaveText("Polymarket US: available in Texas");
 });

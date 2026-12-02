@@ -135,6 +135,9 @@ test("keyboard only: search → drawer → save → upgrade reaches /pricing", a
   expect((await write).status()).toBe(200);
   await expect(dialog.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
 
+  // v2: the Free plan note sits with the headline under "More numbers" in the bet detail: open it from the keyboard first
+  await tabTo(dialog.getByTestId("more-numbers").locator(":scope > summary"));
+  await page.keyboard.press("Enter");
   const plans = dialog.getByRole("link", { name: "See plans" });
   await tabTo(plans);
   await page.keyboard.press("Enter");

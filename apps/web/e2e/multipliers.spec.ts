@@ -1,6 +1,7 @@
 // docs/18 (Lane C): the long-shot fixture (id 9900010: Yes at 10¢, wins 14%, +4 pts, tier "edge"), the 10x+ chip,
 // and the combo leg rules (Marc #15, #42, #65, #74).
 import { expect, test, type Page } from "@playwright/test";
+import { openRow } from "./ice";
 import { readFileSync } from "node:fs";
 
 // The fixtures are one old scan (DATA_CLOCK=scan on the server). The combo tray checks legs against the browser's
@@ -18,10 +19,12 @@ test("long shot: a 10x+ payout filter with international bets brings it in, with
   const card = page.locator("article[data-tier=edge]").filter({ hasText: "Harbor City" }).first();
   await expect(card).toBeVisible();
   await expect(card).toHaveAttribute("data-venue", "intl-only");
-  await expect(card.getByTestId("card-chance")).toHaveText("14% chance to win");
-  await card.getByText("Why this bet?").click();
-  await expect(card.getByText(/^Lower:/)).toBeVisible();
-  await expect(card.getByTestId("band-record")).toContainText("(lost money)");
+  await expect(card.locator("[data-slot=chance]")).toHaveText("14%");   // v2 row: the chance, then "price 10%" under it
+  await expect(card.getByText("price 10%")).toBeVisible();
+  const d = await openRow(page, card);
+  await expect(d.getByTestId("why")).toHaveAttribute("open", "");   // v2 A-Detail: Why is open in the detail
+  await expect(d.getByText(/^Lower:/)).toBeVisible();
+  await expect(d.getByTestId("why").getByTestId("band-record")).toHaveCount(0);   // review round 2 (Dec 2): the tested-band line is gone (return claims are banned)
 });
 
 test("drawer: long-shot line under 25% chance", async ({ page }) => {
