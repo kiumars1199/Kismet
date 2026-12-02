@@ -32,7 +32,7 @@ test("pause 24 h: pause screen on every app page, 423 on data routes, end time i
 
   // not paused yet: data answers, and the help line is on /account
   expect((await page.request.get("/api/markets?limit=1")).status()).toBe(200);
-  await expect(page.getByTestId("pause-card").getByTestId("helpline")).toContainText("1-800-MY-RESET");
+  await expect(page.getByTestId("pause-card").getByTestId("helpline")).toContainText("1-800-GAMBLER");
 
   await page.getByTestId("pause-24h").click();
   await page.getByTestId("pause-confirm").click();

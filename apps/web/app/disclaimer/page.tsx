@@ -1,4 +1,5 @@
 // Disclaimer and responsible-trading resources (docs/14 §3, T-49).
+import { HELPLINE, helplineLinks } from "@/lib/helpline";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, type Section } from "@/components/legal/Legal";
@@ -42,7 +43,7 @@ export default function Page() {
       body: <>
         <p>Set limits before you start, don&apos;t chase losses, and take breaks. Free, confidential help is available any time:</p>
         <ul>
-          <li><strong>Call or text 1-800-GAMBLER</strong> (<a href="tel:+18004262537" className="underline underline-offset-[3px]">1-800-426-2537</a>), the U.S. National Problem Gambling Helpline.</li>
+          <li><strong>Call or text {HELPLINE.number_display}</strong> (<a href={helplineLinks().call} className="underline underline-offset-[3px]">{HELPLINE.number_tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "1-$1-$2-$3")}</a>), the U.S. {HELPLINE.name}.</li>
           <li><a href="https://www.ncpgambling.org" className="underline underline-offset-[3px]" rel="noopener noreferrer" target="_blank">ncpgambling.org</a>: the National Council on Problem Gambling, with chat and local resources.</li>
         </ul>
       </>,

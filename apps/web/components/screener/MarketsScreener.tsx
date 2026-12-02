@@ -25,7 +25,6 @@ import { usePublishScan } from "@/lib/scanClock";
 import { SortNote } from "./SortNote";
 import { KalshiResults } from "./KalshiResults";
 import { UnpricedResults } from "./UnpricedResults";
-import { RiskNote } from "@/components/trade/RiskNote";
 import { VenueAvailabilityBar } from "@/components/venues/VenueAvailability";
 
 const VENUES = [["all", "All"], ["polymarket", "Polymarket"], ["kalshi", "Kalshi"]] as const;
@@ -172,7 +171,7 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
           <>
             {error && <ErrorState onRetry={sc.retry} error={error} />}
             <VenueAvailabilityBar venues={["kalshi", "polymarket_intl"]} />
-            <RiskNote className="text-left" />   {/* F8: the icon links on rows are too small for text */}
+            {/* F8: the risk note sits under each row's bet link (MarketTable) and each card's buttons (MarketCard) */}
             {desktop !== false && <div className={desktop ? undefined : "hidden md:block"}>{table}</div>}
             {desktop !== true && <div className={desktop === false ? undefined : "md:hidden"}>{cards}</div>}
             <Pager page={data.page} pages={data.pages} onPage={(page) => set({ page })} />

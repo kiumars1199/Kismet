@@ -1,13 +1,10 @@
 "use client";
 // docs/18 §2: second-tier ("More bets with an edge") cards say so: a muted "Lower confidence" label, the sample
-// behind the estimate, and how that payout band did in the walk-forward test. Losing bands say "lost money in
-// testing"; the label is never dropped.
+// behind the estimate (Gate 2: no tested-band record; backtest return claims are banned). The label is never dropped.
 import { useEffect, useState } from "react";
 import { backtestOnce, type BacktestResponse } from "@/lib/api";
-import { paysBand } from "@/lib/filters/bands";   // not ./apply: zod on the landing (T-295)
-import { formatCount, exactCount, testedLine } from "@/lib/format";
-import { noLiveRecord } from "@/lib/proof";
-import type { FlagTier, Side } from "@/lib/types";
+import { formatCount, exactCount } from "@/lib/format";
+import type { Side } from "@/lib/types";
 
 export function useBacktest(): BacktestResponse | null {
   const [bt, setBt] = useState<BacktestResponse | null>(null);
@@ -17,15 +14,6 @@ export function useBacktest(): BacktestResponse | null {
     return () => void (live = false);
   }, []);
   return bt;
-}
-
-/** The by_pays record for this side's payout band in this tier, as a sentence (null if untested). */
-function useBandLine(s: Pick<Side, "ask">, tier: FlagTier): { text: string; lost: boolean } | null {
-  const bt = useBacktest();
-  const band = paysBand(s);
-  const rec = band ? bt?.chosen?.by_pays?.[tier]?.[band] : undefined;
-  const text = testedLine(rec);
-  return text ? { text, lost: (rec?.roi_pct ?? 0) < 0 } : null;
 }
 
 const LOWER_CONFIDENCE_HELP =
@@ -39,14 +27,12 @@ export function LowerConfidence({ className = "" }: { className?: string }) {
   );
 }
 
-/** Sample size + band record. Rendered for tier "edge" only. */
-export function TierNote({ s, className = "" }: { s: Pick<Side, "ask" | "model_events">; className?: string }) {
-  const line = useBandLine(s, "edge");
+/** Sample size only. Rendered for tier "edge" only. Gate 2: the tested payout band's record ("won 87% of the time, lost money in
+ *  testing (−6.2%)") is gone: it was a backtest return claim, which is banned, as in "Why this bet?" (review round 2, Dec 2). */
+export function TierNote({ s, className = "" }: { s: Pick<Side, "model_events">; className?: string }) {
   return (
     <p className={`text-xs leading-relaxed text-muted ${className}`}>
       <span title={`${exactCount(s.model_events)} past events behind this estimate`}>Based on {formatCount(s.model_events)} past events</span>
-      {line && <> · <span data-testid="band-record" className={line.lost ? "text-warning" : "text-soft"}>{line.text}</span>
-        {" "}· <span data-testid="band-live" className="cursor-help underline decoration-dotted underline-offset-4" title={noLiveRecord("lower-confidence bets")}>no live record yet</span></>}
     </p>
   );
 }
