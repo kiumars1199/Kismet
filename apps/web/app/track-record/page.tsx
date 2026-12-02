@@ -75,6 +75,9 @@ export default async function Page() {
   const hero = validated && first && first.graded > 0 && typeof first.avg_win_prob === "number"
     ? { won: first.wins / first.graded, said: first.avg_win_prob, n: first.graded } : null;
 
+  const bands = Object.entries(ledger?.by_band ?? {}).map(([name, b]) => ({
+    name, n: b.graded, won: b.graded ? b.wins / b.graded : 0, said: b.graded && typeof b.avg_win_prob === "number" ? b.avg_win_prob : null,
+  }));
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-12 pb-8">
       <section data-testid="picks-vs-predicted" aria-labelledby="pvp-h" className="mx-auto flex w-full max-w-[640px] flex-col gap-4">
@@ -103,6 +106,32 @@ export default async function Page() {
             doesn&apos;t qualify yet, so there is no number to show. We would rather show nothing than a flattering one.
           </p>
         )}
+        {/* Predicted vs actually won: the live ledger's own bands (engine/ledger.py by_band), first flag per bet, graded picks only. Nothing is
+            filled in: no band data (an older ledger file), or no graded picks in a band, and that band says so. */}
+        <section aria-labelledby="bands-h" data-testid="bands" className="flex flex-col gap-3">
+          <h2 id="bands-h" className="font-heading text-lg font-bold">Predicted vs actually won</h2>
+          {bands.length ? (
+            <>
+              {bands.map((b) => (
+                <div key={b.name} data-testid={`band-${b.name}`} className="flex flex-col gap-1.5">
+                  <div className="flex justify-between gap-3 text-sm">
+                    <span>{b.name === "2-5" ? "Rated 2–5 pts" : `${b.name.replace("-", "–")} pts`}</span>
+                    <span className="text-muted">{b.said === null ? "no picks settled yet" : <>said {pct(b.said)} · won <strong className="text-text">{pct(b.won)}</strong> of {formatCount(b.n)}</>}</span>
+                  </div>
+                  {b.said !== null && (
+                    <div aria-hidden="true" className="relative h-2.5 rounded-full bg-track">
+                      <div className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: `${Math.round(b.won * 100)}%` }} />
+                      <div className="absolute -inset-y-1 w-[3px] bg-text" style={{ left: `${Math.round(b.said * 100)}%` }} />
+                    </div>
+                  )}
+                </div>
+              ))}
+              <span className="text-[13px] text-faint">The line is what we said; the bar is what happened. Ratings above 15 pts are not shown as picks.</span>
+            </>
+          ) : (
+            <p className="text-sm text-muted">No picks have been graded by rating yet, so there is nothing to compare. This fills in from the live record as picks settle.</p>
+          )}
+        </section>
         <Link href="/check" className="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent underline-offset-4 hover:underline">Check a bet you&apos;re thinking about</Link>
       </section>
 
