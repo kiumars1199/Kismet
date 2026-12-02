@@ -77,7 +77,7 @@ test("signed out: /check?m=<id>&side=0 stays on /check", async ({ page }) => {
   await expect(page).toHaveURL(/\/check\?m=/);
   await expect(page.getByRole("dialog", { name: "Market details" })).toHaveCount(0);
   expect(await page.locator("[inert]").count()).toBe(0);
-  await expect(page.getByRole("heading", { name: "Bet checker" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Check a bet" })).toBeVisible();
 });
 
 // Signed-out word search: a public, minimal lookup (id, title, side, payout multiplier only).

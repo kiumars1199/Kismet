@@ -29,6 +29,7 @@ if (process.env.NEXT_PUBLIC_BOTID === "1") {
       { path: "/api/book", method: "GET" },
       { path: "/api/check", method: "POST" },
       { path: "/api/check/search", method: "GET" },
+      { path: "/api/check/bigger", method: "GET" },
       { path: "/api/check/leg", method: "POST" },
       { path: "/api/check/combo", method: "POST" },
       { path: "/api/auth/magic-link", method: "POST" },
