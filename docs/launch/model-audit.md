@@ -565,3 +565,38 @@ First flag per market and side, graded, international venue. t is event-clustere
   - Sports, most of the ledger, is unchanged.
 - **It does not explain the payout pattern:** in points the fee is small at the tails at any rate.
 - **The new fair-value model should take each market's `feeSchedule.rate`,** falling back to the documented table, rather than inherit `FEE_RATE`.
+
+## 11. Gate 1: the fair-value model (Dec 2, 2026)
+
+**Answer: nothing validates. No segment passes Gate 1, so the site keeps showing zero picks.**
+
+Gate 1 (decided before any result): a segment is one topic × payout range (1.1–1.5x, 1.5–3x, 3–5x, 5x+) × edge
+size (2–5, 5–10, 10+ pts). It validates with ≥100 out-of-sample picks, event-clustered t ≥ 2 and a positive result,
+scored at real buy prices after each market's own fee. Walk-forward, 7-day embargo, last 25% of time held out.
+
+| Topic | Fair value from | Buy prices | Out-of-sample (all cells pooled) | Best cell out of sample | Passes |
+|---|---|---|---|---|---|
+| Soccer, Polymarket | de-vigged Pinnacle (football-data.co.uk) | BUY prints, scored at max(print, next-30-min median) | 443 picks, +4.1 pts, t 1.67 (in-sample +0.5, t 0.22) | 3–5x, 2–5 pts: 83 picks, t 1.77 | No |
+| Soccer, Kalshi | same | candle yes_ask / 1 − yes_bid at close | 29 picks, −5.8 pts, t −0.67 (in-sample +3.9, t 0.74) | 16 picks at most | No |
+| Crypto (BTC/ETH daily) | Coinbase spot + Student-t5 vol | Polymarket BUY prints | 185 picks, +2.1 pts, t 1.08. Brier: fair 0.04183, price 0.04184 | none reaches 100 picks | No |
+| Weather (Kalshi highs, 4 cities) | NOAA NBM forecast | Kalshi candle asks | 85 picks, −2.0 pts, t −0.83. Brier: fair 0.134, price 0.083 | none reaches 100 picks | No |
+| NFL / NBA / NHL | — | — | not tested: no free historical odds (aussportsbetting.com Cloudflare 403; sportsbookreviewsonline.com gone). OddsPapi's 250 requests a month cannot produce 100 out-of-sample picks. | — | Not testable for free |
+
+48 cells were defined (24 soccer, 24 crypto/weather). Soccer: 18 had picks. With no edge anywhere, about one false
+pass at t ≥ 2 would be expected by chance across that many cells, so even a single bare pass would have needed a
+second holdout.
+
+What this means:
+- **Sharp-book fair value does not beat Polymarket or Kalshi prices by enough to cover buying at the ask.** Soccer on
+  Polymarket comes closest (+4.1 pts pooled out of sample, t 1.67), but in-sample it is flat (+0.5), so this looks like
+  noise, not an edge.
+- **Crypto prices are already as accurate as our estimator** (Brier equal to 5 decimals).
+- **Weather forecasts lose to the market** by a wide margin; more data would tighten the t, not close the gap.
+- Raw Polymarket BUY prints include maker fills nobody could take (e.g. a No at 0.01 two seconds before a 0.65
+  print). Scored raw, pooled soccer out of sample reads 505 picks, +4.7, t 2.11. That is the number to distrust.
+
+Caveats: football-data's Pinnacle columns stop on 2026-01-08 (window May 2025 – Jan 2026); its snapshot time is
+inferred from its notes (Fri/Tue). Kalshi throttling limited soccer to 5 leagues, every 2nd game. Weather has 30
+priced days. Details: `honest-backtest-soccer.md`, `estimators.md`, `match-report.md`.
+
+Per the gate, model work stops here. The scan keeps failing closed (#164, #178).
