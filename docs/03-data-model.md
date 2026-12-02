@@ -167,6 +167,12 @@ export interface Execution {
 export interface Flag extends Market { execution: Execution; tier?: "best" | "edge" }  // docs/18 §2; missing = "best"
 ```
 
+API only (T-cov2): every market row the web serves carries `has_edge: boolean`, the one "has an edge" rule
+(`apps/web/lib/data/edge.ts`): tier `best`, price check `worth it` or `thin`, open. Best bets, All markets cards, Combos,
+Parlays, Check (`CheckResponse.has_edge`, the checked side only) and Search all read it. Tier `edge` rows show as
+"lower confidence" and never as an edge. The store gives every flag row a `tier`, so a row without one is not a flag
+(markets.json rows carry a price check of their own). After live re-pricing the field is recomputed (tiers only drop).
+
 ```ts
 // output/events.json  (written by scan; slug = Polymarket event URL slug)
 // market_ids: every scored market of the event (same ids as markets.json); flag_ids ⊆ market_ids

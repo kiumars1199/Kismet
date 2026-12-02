@@ -40,6 +40,7 @@ import { Parlays } from "./Parlays";
 import { todayHeading } from "@/lib/format";
 import { FilterBar, barValues } from "./FilterBar";
 import { queryFor, useMeta, useScreener } from "./useScreener";
+import { NO_PICKS_LINE, NO_PICKS_TITLE, noPicks } from "@/lib/zeroPicks";
 
 const nf = formatCount;   // docs/18 §4: counts short, rounded down
 const GRID = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
@@ -179,15 +180,16 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
   // T-wt2d: nothing matches at all: the h1 says so ("No best bets in College basketball today"), and the way out (See all best bets,
   // Choose more topics) sits right under it, in the first view at 390 (it was a 300 px card below the filters, off screen).
   const zeroNow = !!data && !error && data.total === 0 && !busy;
-  const emptyTitle = topic ? `No best bets in ${topic} today` : yoursOnly ? "No best bets in your topics today" : "No best bets match these filters";
+  const none = noPicks(meta?.meta);   // T-hon1: the scan flagged no Best bet at all, whatever the filters
+  const emptyTitle = none ? NO_PICKS_TITLE : topic ? `No best bets in ${topic} today` : yoursOnly ? "No best bets in your topics today" : "No best bets match these filters";
   const emptyNode = zeroNow ? (
     <EmptyState
       tourTarget compact
       title={emptyTitle}
-      line={`No bet with these filters is good value right now. ${topic || yoursOnly ? "Widen your topics, or see all best bets. " : ""}The closest games are below.`}   // owner, Dec 1 2026: never just "no bets" (Closest)
-      onReset={reset}
+      line={none ? `${NO_PICKS_LINE} The games closest to your filters are below; none of them is a pick.` : `No bet with these filters passes our checks right now. ${topic || yoursOnly ? "Widen your topics, or see all best bets. " : ""}The closest games are below.`}   // owner, Dec 1 2026: never just "no bets" (Closest)
+      onReset={none ? undefined : reset}   // T-hon1: no filter brings a Best bet back; the way out is All markets
       resetLabel={topic || yoursOnly ? "See all best bets" : "Reset filters"}
-      link={topic || yoursOnly
+      link={none ? { href: "/markets", label: "Look in All markets" } : topic || yoursOnly
         ? { href: "/settings#s-topics", label: "Choose more topics" }
         : state.us && usOn
           ? { href: "/" + queryFor({ ...state, us: false, page: 1 }, "flags"), label: "Include international bets" }
@@ -211,7 +213,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
         {/* P9: Free sees the day's sample, so the headline says "10 of 34", not a count it can't open */}
         <BestBetsHeading total={busy && data?.total === 0 ? undefined : total} shown={rows.length} sample={sample} daily={daily} fallback={data?.free_fallback} topicTotal={data?.free_fallback_topic_total} topic={topic} yours={!!state.favorites_only} emptyTitle={zeroNow ? emptyTitle : undefined} emptyBody={emptyNode} belowButton={!error && data && emptySample && !busy ? <LockedBets total={data.total} shown={0} daily={daily ?? 0} topic={topic} /> : undefined} onShowAll={() => { set({ topics: undefined, categories: undefined, favorites_only: undefined }); }}>
         <p className="max-w-[760px] text-sm leading-normal text-muted">
-          Each one has won more often in the past than its price suggests, after the fee.
+          Each one costs less than the win chance our history gives it, after the fee. Any single bet can lose.
           {/* P9: when the stale banner shows, it carries the scan age; saying it here too was the third stale notice */}
           {scanned && freshness(scanned) === "fresh" && <span className="whitespace-nowrap"> Updated <Ago at={scanned} />.</span>}{" "}
           {/* On a phone the link is always on its own line. Inline, it sat on the last text line only when it happened to fit, so a font or CSS
@@ -253,7 +255,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
         <ul className={LIST(desktop)} aria-busy="true" aria-label="Loading best bets">
           {Array.from({ length: desktop ? 8 : 4 }, (_, i) => <li key={i} className="flex"><CardSkeleton /></li>)}
         </ul>
-      ) : data.total === 0 ? <><Parlays state={state} /><Closest state={state} /></> /* the empty note sits right under the h1 (BestBetsHeading emptyBody); parlays may still pay the range, and the closest games follow (owner, Dec 1 2026: never just "no bets") */ : (
+      ) : data.total === 0 ? <>{!none && <Parlays state={state} />}<Closest state={state} /></> /* the empty note sits right under the h1 (BestBetsHeading emptyBody); parlays may still pay the range, and the closest games follow (owner, Dec 1 2026: never just "no bets") */ : (
         <>
         {/* #45: the old list stays only as a dim backdrop that can't be used; a visible label says it is being replaced */}
         {busy && <p role="status" data-testid="bets-updating" className="sticky top-16 z-20 mx-auto -mb-2 rounded-full border border-border bg-surface px-4 py-1.5 text-sm font-medium text-text shadow">Updating bets…</p>}

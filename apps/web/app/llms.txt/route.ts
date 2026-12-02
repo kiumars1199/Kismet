@@ -8,13 +8,13 @@ import { CONNECTOR_PLANS_LINE } from "@/lib/connector-plan";
 
 export const dynamic = "force-dynamic";
 
-/** T-290: the test result and the live record together, as on every page that shows either; nothing when the engine
- *  output isn't there (the guide still serves). */
+/** T-290 / T-hon1: the live record (the backtest priced at mids nobody could buy, so it is not quoted); nothing when the
+ *  engine output isn't there (the guide still serves). */
 async function record(): Promise<string> {
   try {
     const s = await getStore();
     const p = siteProof({ backtest: s.backtest, ledger: s.ledgerSummary, since: s.ledgerSince });
-    return p.test ? `\n## Track record, in one line\n\n${p.test} ${p.live}\n\nBasis: ${p.help}\n\n${HIT_RATE_VS_PROFIT}\n` : "";
+    return `\n## Live record, in one line\n\n${p.live}\n\nBasis: ${p.help}\n\n${HIT_RATE_VS_PROFIT}\n`;
   } catch {
     return "";
   }
@@ -27,14 +27,14 @@ export async function GET() {
 
 > ${SITE.name} shows prediction-market traders which contracts are priced below their estimated win chance, after the
 > fee and after the cost of crossing the spread. Every number comes with its basis: sample size, model level and the
-> walk-forward backtest record. Flags are the same for everyone; ${SITE.name} gives no personal advice and places no bets.
+> live record of every best bet shown so far. Flags are the same for everyone; ${SITE.name} gives no personal advice and places no bets.
 
 ${DISCLAIMER}
 
 ## Public pages
 
 - [How it works](${u}/about): the model, the price check and what the numbers mean
-- [Track record](${u}/track-record): walk-forward backtest, calibration and the live settled-bet record
+- [Track record](${u}/track-record): the live settled-bet record by rating, calibration, and our backtest (it used prices you couldn't actually get)
 - [Pricing](${u}/pricing): Free, Pro and Premium
 - [Terms](${u}/terms), [Privacy](${u}/privacy), [Refunds](${u}/refunds), [Disclaimer](${u}/disclaimer), [Contact](${u}/contact)
 ${rec}

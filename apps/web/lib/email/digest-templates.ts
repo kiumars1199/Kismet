@@ -25,7 +25,7 @@ export function digestEmail(i: { to: string; bets: DigestBet[]; unsubscribeUrl: 
   const subject = `Today on Kismet: ${bets.length} ${bets.length === 1 ? "bet" : "bets"} priced below their win chance`;
   const base = layout(
     "Today's best bets in your topics",
-    [...bets.map((b) => line(b, i.now)), "Each one is a bet priced lower than how often bets like it have won. Any single bet can lose."],
+    [...bets.map((b) => line(b, i.now)), "Each one passed our checks: its price is below the win chance our history gives it. Live, those chances have run high (see Results). Any single bet can lose."],
     { href: `${siteUrl()}/?view=flags`, label: "See all best bets" },
     i.unsubscribeUrl,
     "You get this morning email because you turned on the digest.",
@@ -37,7 +37,7 @@ export function digestEmail(i: { to: string; bets: DigestBet[]; unsubscribeUrl: 
   const text = [
     "Today's best bets in your topics", "",
     ...bets.flatMap((b) => [line(b, i.now), `Open in Kismet: ${siteUrl()}/m/${encodeURIComponent(b.id)}?side=${b.side_index}`, ""]),
-    "Each one is a bet priced lower than how often bets like it have won. Any single bet can lose.", "",
+    "Each one passed our checks: its price is below the win chance our history gives it. Live, those chances have run high (see Results). Any single bet can lose.", "",
     `See all best bets: ${siteUrl()}/?view=flags`, "",
     `You get this morning email because you turned on the digest. Unsubscribe from the digest: ${i.unsubscribeUrl}`,
     base.text.split("\n").pop()!,

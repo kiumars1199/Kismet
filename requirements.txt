@@ -1,3 +1,6 @@
 requests==2.33.0
 numpy==2.5.3
+shin==0.2.2
+rapidfuzz==3.14.7
+openpyxl==3.1.5
 pytest==9.2.0
