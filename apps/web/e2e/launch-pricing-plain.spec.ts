@@ -41,7 +41,8 @@ test("sticky bar: fixed to the screen once the cards scroll by, the chosen plan 
   await expect(bar).toContainText("Market analytics, not financial advice. Based on past results. 18+.");
   expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe("fixed");
   await expect(bar.getByRole("link", { name: /Get Pro/ })).toHaveAttribute("href", "/");   // demo: the same action as the card's own button
-  await page.getByRole("radio", { name: "Monthly" }).click();
+  await page.getByRole("radio", { name: "Monthly" }).click();   // scrolls the toggle (and the Pro card) back into view, so the bar steps aside
+  await page.mouse.wheel(0, 2000);
   await expect(bar).toContainText("Get Pro · $11.99/mo");
   await page.locator('section[aria-labelledby="plan-premium"]').click({ position: { x: 20, y: 20 } });
   await page.mouse.wheel(0, 2000);
