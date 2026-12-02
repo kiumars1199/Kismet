@@ -1,0 +1,48 @@
+// Gate 2: the payout the user picked in onboarding ("~2x") is the range Best bets opens on, decided on the server so the first HTML is
+// already on that tab (no shift); with none saved it opens on the first range.
+import { expect, test, type Page } from "./fixtures";
+
+async function signIn(page: Page, email: string) {
+  await page.goto("/login?next=/account");
+  await expect(async () => {
+    await page.getByRole("tab", { name: "Email link" }).click();
+    await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  for (const box of await page.getByRole("checkbox").all()) if (!(await box.isChecked())) await box.check();
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible({ timeout: 30_000 });
+  const { url } = await (await page.request.get(`/e2e-mock/supabase/_inbox?email=${encodeURIComponent(email)}`)).json();
+  await page.goto(url);
+  await expect(async () => {
+    if (new URL(page.url()).pathname === "/onboarding") await page.getByRole("button", { name: "Skip setup" }).click({ timeout: 10_000 });
+    await expect(page).toHaveURL(/\/account$/, { timeout: 10_000 });
+  }).toPass({ timeout: 90_000 });
+}
+
+test("payout preference ~2x: Best bets opens on 1.5–3x, in the first HTML", async ({ page }) => {
+  test.setTimeout(240_000);
+  await signIn(page, `g2-pref-${Date.now()}@example.com`);
+  // no preference yet: the first range
+  const html = await (await page.request.get("/")).text();
+  expect(html).toMatch(/data-testid="range-safer"[^>]*aria-selected="true"|aria-selected="true"[^>]*data-testid="range-safer"/);
+  await page.goto("/onboarding");
+  const two = page.getByTestId("payout-pref").getByRole("button", { name: "~2x" });
+  await expect(async () => {   // step 2 of onboarding holds the payout question (retry until hydrated)
+    if (!(await two.isVisible())) await page.getByRole("button", { name: "Next" }).click({ timeout: 3_000 });
+    await expect(two).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 60_000 });
+  await page.waitForLoadState("networkidle");   // the signed-in repo is in place (a tap before /api/me answers saves on the device only)
+  await two.click();
+  await expect(two).toHaveAttribute("aria-pressed", "true", { timeout: 15_000 });
+  await expect.poll(async () => (await (await page.request.get("/api/data")).json()).profile?.payout_pref, { timeout: 30_000 }).toBe("mid");
+  // finish onboarding, as a user does; the profile write lands (the repo saves in the background), then the server-rendered home opens on 1.5–3x
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Show my best bets" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/onboarding"), { timeout: 60_000 });
+  await expect.poll(async () => /data-testid="range-mid"[^>]*aria-selected="true"|aria-selected="true"[^>]*data-testid="range-mid"/.test(await (await page.request.get("/")).text()), { timeout: 60_000 }).toBe(true);
+  await page.goto("/");
+  await expect(page.getByTestId("range-mid")).toHaveAttribute("aria-selected", "true");
+  await page.waitForTimeout(1_500);
+  await expect(page.getByTestId("range-mid")).toHaveAttribute("aria-selected", "true");   // the client keeps the same range (no refetch to another tab)
+});

@@ -17,6 +17,7 @@ import type { Execution, Side, StoreMarket } from "@/lib/types";
 import { ShareSheet } from "@/components/share/ShareSheet";
 import { WatchStar } from "@/components/watch/WatchStar";
 import { DrawerExtras, DrawerHistory, DrawerVenues } from "./DrawerExtras";
+import { sideHasEdge } from "@/lib/data/edge";
 import { HowToPlace, IceHero, PriceToday, RatedCard } from "./IceDetail";
 import { Why } from "./card/Why";
 import { LogBetButton } from "@/components/journal/LogBetButton";
@@ -126,6 +127,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
   const when = useWhen(m.closes_at);
   const s = m.sides.find((x) => x.side_index === sideParam) ?? m.best;
   const other = m.sides.find((x) => x !== s);
+  const pick = sideHasEdge(m, s);   // a Best bet (tier best, price check passed, its best side): only a pick gets a value, edge or return
   const profile = useProfile();
   const pro = profile.numbers_mode === "pro";
   const ent = useEntitlements();
@@ -166,11 +168,11 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
         </div>
       }
     >
-      <IceHero m={m} s={s} />
+      <IceHero m={m} s={s} nonPick={!pick} />
       <PriceToday m={m} s={s} />
-      <Why r={{ market: m as StoreMarket, side: s }} open />
-      <RatedCard />
-      <HowToPlace m={m} s={s} />
+      <Why r={{ market: m as StoreMarket, side: s }} open nonPick={!pick} />
+      {pick && <RatedCard />}
+      <HowToPlace m={m} s={s} nonPick={!pick} />
       <Actions m={m} s={s} reserve={reserve} />
       <LogBetButton market={m} side={s} className="w-full" />
 
@@ -185,39 +187,42 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
       <DrawerHistory market={m} />
       <DrawerVenues market={m} />
 
+      {/* Gate 2: a bet that isn't a pick (a closest game) gets no value, edge or return headline; only its chance and price, above */}
+      {pick ? (
       <section aria-label="Headline" className="rounded-inner border border-accent-border bg-accent-bg p-[18px]">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <LiveBet s={s} pays={f.pays} ask={f.quote.venue === "us" ? undefined : liveX?.best_ask} />
-          {m.tier === "edge" && <LowerConfidence />}
-        </div>
-        <p data-testid="one-bet" className="mt-2 font-heading text-[26px] font-bold leading-tight text-text" title={basis(m, s)}>
-          <span title={f.feeHelp}>Pays {f.pays}</span> <span className="font-sans text-base font-medium text-accent-soft">after the fee · <span className="whitespace-nowrap" title={`Won ${f.winPct} of the time in similar past bets`}>wins about {f.wins}</span></span>
-        </p>
-        <p data-testid="verdict" className={`text-[13px] ${f.verdict.tone === "up" ? "text-accent-softer" : VERDICT_TONE[f.verdict.tone]}`}>{f.verdict.text} <span className="font-semibold" title={PTS_HELP}>({f.pts})</span></p>
-        {s.win_prob < 0.25 && <p data-testid="long-shot-line" className="mt-2 text-[13px] leading-relaxed text-text">{f.verdict.tone === "up" ? LONG_SHOT_LINE : "Most of the time this loses."}</p>}
-        <div className="mt-2 flex items-baseline gap-2.5">
-          <div data-testid="bet-return" className={`font-heading text-[30px] font-bold leading-none tracking-tight ${(f.ret.roi ?? 0) >= 0 ? "text-accent-soft" : "text-negative"}`} title={f.quote.math ?? basis(m, s)}>
-            {f.ret.text}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <LiveBet s={s} pays={f.pays} ask={f.quote.venue === "us" ? undefined : liveX?.best_ask} />
+            {m.tier === "edge" && <LowerConfidence />}
           </div>
-          <div className="flex items-center gap-1 text-[13px] text-accent-soft">
-            {RETURN_LABEL_LONG}{pro && <span className="text-accent-softer">· edge {sideEdge(s)} per share</span>}<InfoTip text={RETURN_HELP_ONE} className="text-accent-softer" />
-          </div>
-        </div>
-        <p className={`mt-1.5 text-[13px] ${chanceTone(c)}`}>{c ?? ""}{c && " · "}<span data-testid="payout" className="text-accent-soft" title={f.feeHelp}>Bet {f.stakeText} → get {f.payoutText} back if it wins</span></p>
-        {m.tier === "edge" && <TierNote s={s} className="mt-1.5 !text-accent-soft" />}
-        {free && (
-          <p data-testid="upgrade-note" className="mt-3 border-t border-accent-border pt-3 text-[13px] text-accent-softer">
-            {s.ranges
-              ? left === 0
-                ? `You've used today's ${looks} exact looks, so this shows ranges. Pro shows exact numbers and the full price check on every bet.`
-                : "Free shows ranges. Exact numbers and the full price check are on Pro."
-              : left !== undefined
-                ? `Exact numbers on this bet. Free has ${left} of ${looks} exact looks left today; Pro shows them on every bet.`
-                : `Free shows exact numbers on ${looks} bets a day. Pro shows them on every bet.`}{" "}
-            <Link href="/pricing" className="-my-3 inline-flex min-h-11 min-w-11 items-center font-semibold text-accent-soft underline underline-offset-4 hover:text-accent">See plans</Link>
+          <p data-testid="one-bet" className="mt-2 font-heading text-[26px] font-bold leading-tight text-text" title={basis(m, s)}>
+            <span title={f.feeHelp}>Pays {f.pays}</span> <span className="font-sans text-base font-medium text-accent-soft">after the fee · <span className="whitespace-nowrap" title={`Won ${f.winPct} of the time in similar past bets`}>wins about {f.wins}</span></span>
           </p>
-        )}
-      </section>
+          <p data-testid="verdict" className={`text-[13px] ${f.verdict.tone === "up" ? "text-accent-softer" : VERDICT_TONE[f.verdict.tone]}`}>{f.verdict.text} <span className="font-semibold" title={PTS_HELP}>({f.pts})</span></p>
+          {s.win_prob < 0.25 && <p data-testid="long-shot-line" className="mt-2 text-[13px] leading-relaxed text-text">{f.verdict.tone === "up" ? LONG_SHOT_LINE : "Most of the time this loses."}</p>}
+          <div className="mt-2 flex items-baseline gap-2.5">
+            <div data-testid="bet-return" className={`font-heading text-[30px] font-bold leading-none tracking-tight ${(f.ret.roi ?? 0) >= 0 ? "text-accent-soft" : "text-negative"}`} title={f.quote.math ?? basis(m, s)}>
+              {f.ret.text}
+            </div>
+            <div className="flex items-center gap-1 text-[13px] text-accent-soft">
+              {RETURN_LABEL_LONG}{pro && <span className="text-accent-softer">· edge {sideEdge(s)} per share</span>}<InfoTip text={RETURN_HELP_ONE} className="text-accent-softer" />
+            </div>
+          </div>
+          <p className={`mt-1.5 text-[13px] ${chanceTone(c)}`}>{c ?? ""}{c && " · "}<span data-testid="payout" className="text-accent-soft" title={f.feeHelp}>Bet {f.stakeText} → get {f.payoutText} back if it wins</span></p>
+          {m.tier === "edge" && <TierNote s={s} className="mt-1.5 !text-accent-soft" />}
+          {free && (
+            <p data-testid="upgrade-note" className="mt-3 border-t border-accent-border pt-3 text-[13px] text-accent-softer">
+              {s.ranges
+                ? left === 0
+                  ? `You've used today's ${looks} exact looks, so this shows ranges. Pro shows exact numbers and the full price check on every bet.`
+                  : "Free shows ranges. Exact numbers and the full price check are on Pro."
+                : left !== undefined
+                  ? `Exact numbers on this bet. Free has ${left} of ${looks} exact looks left today; Pro shows them on every bet.`
+                  : `Free shows exact numbers on ${looks} bets a day. Pro shows them on every bet.`}{" "}
+              <Link href="/pricing" className="-my-3 inline-flex min-h-11 min-w-11 items-center font-semibold text-accent-soft underline underline-offset-4 hover:text-accent">See plans</Link>
+            </p>
+          )}
+        </section>
+      ) : <p data-testid="not-a-pick" className="text-[13px] text-muted">Not a best bet: this bet didn&apos;t pass our checks, so we don&apos;t rate its value or estimate a return.{s.win_prob < 0.25 && <span data-testid="long-shot-line" className="mt-1 block text-text">Most of the time this loses.</span>}</p>}
 
       {other && (
         <div role="group" aria-label="Both sides" className="grid grid-cols-2 gap-2">

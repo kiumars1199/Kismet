@@ -37,9 +37,8 @@ import { OtherMarkets, SearchBestCaption, SearchHead, SearchNoBest } from "./Ice
 import { SearchChips } from "@/components/search/SearchChips";
 import { NO_PICKS_LINE, NO_PICKS_TITLE, noPicks } from "@/lib/zeroPicks";
 import { IceEmpty, IceRow, PayoutTabs, SortSelect, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
-import { HOME_DEFAULTS, HOME_DEFAULT_KEYS, RANGES, byPayout, rangeOf } from "@/lib/ice-home";
+import { HOME_DEFAULT_KEYS, RANGES, byPayout, homeDefaults, rangeOf } from "@/lib/ice-home";
 
-const HOME_DEFAULTS_ARG = { patch: HOME_DEFAULTS, keys: HOME_DEFAULT_KEYS };   // module const: a stable reference
 const H = 3_600_000;
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const nf = formatCount;   // docs/18 §4: counts short, rounded down
@@ -70,8 +69,10 @@ function windowFor(kind: "today" | "week", scannedAt: number | undefined) {
 
 /** initial: the server's /api/flags page 1 for this URL, so the cards and the headline count are final on first
  *  paint (no client fetch, no LCP change). */
-export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?: MarketsResponse; scanned_at?: number } }) {
-  const sc = useScreener("flags", initial?.main, HOME_DEFAULTS_ARG);
+export function BestBets({ initial, homeRange = RANGES[0] }: { initial?: { main: MarketsResponse; soon?: MarketsResponse; scanned_at?: number }; homeRange?: { min: number; max?: number } }) {
+  // the opening range: the user's payout preference, decided on the server (app/signed-in/best/page.tsx); a stable reference per range
+  const homeArg = useMemo(() => ({ patch: homeDefaults(homeRange), keys: HOME_DEFAULT_KEYS, always: { strict_tier: true } }), [homeRange.min, homeRange.max]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const sc = useScreener("flags", initial?.main, homeArg);
   const { state, set, reset, error } = sc;
   const meta = useMeta();
     // R2-6: keep the last answer on screen while the next one loads (dimmed, aria-busy), never a skeleton flash.
@@ -145,7 +146,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
   const sp = useSearchParams();
   const explicitRange = sp.has("x0") || sp.has("x1");   // the opening range is not a chosen one: parlays load only for a range the user picked (they land late and would push the list)
   const pay = byPayout(state);
-  const isHomeDefault = state.pays_min === HOME_DEFAULTS.pays_min && state.pays_max === HOME_DEFAULTS.pays_max && state.sort.key === "win_prob" && state.sort.dir === "desc";   // the opening view reads as "nothing on"
+  const isHomeDefault = state.pays_min === homeRange.min && state.pays_max === homeRange.max && state.sort.key === "win_prob" && state.sort.dir === "desc";   // the opening view reads as "nothing on"
   const none = noPicks(meta?.meta);   // T-hon1: the scan flagged no Best bet at all, whatever the filters
   const allEmpty = !!data && data.total === 0 && (none || pay || counts.every((c) => c === 0));
   const flat = slots;   // one row per game (the best bet in it); the rest sit under "+N more in this game"
@@ -253,7 +254,8 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
       </div>
       <SaveViewDialog open={saving} title="Save this view" name={suggestViewName(isHomeDefault ? { ...state, pays_min: undefined, pays_max: undefined, sort: defaultState().sort } : state)} error={saved && !saved.ok ? saved.msg : null} onSubmit={save} onClose={() => setSaving(false)} />
       <p className="text-[13px] text-faint">
-        Each one costs less than the win chance our history gives it, after the fee. Any single bet can lose.{" "}
+        {/* Gate 2: the claim only under real best bets, never under the closest games (non-picks) */}
+        {data && data.total > 0 && !noneToday && <>Each one costs less than the win chance our history gives it, after the fee. Any single bet can lose.{" "}</>}
         <Link href="/results" className="inline-flex min-h-11 items-center text-accent-hover underline-offset-4 hover:underline">See how we track results</Link>
       </p>
     </div>

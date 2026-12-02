@@ -68,16 +68,7 @@ export function ComboBrowser({ lists, counts }: { lists?: Record<ComboPays, Comb
       ) : res?.error ? (
         <p role="alert" className="text-sm text-muted">Couldn&apos;t load combos. Try again in a moment.</p>
       ) : !shown.length ? (
-        <section data-testid="combos-empty" className="flex flex-col items-center gap-2.5 px-1 pb-4 pt-4 text-center">
-          <h2 className={`${tight} text-[22px] font-extrabold leading-tight`}>{none ? "No combos today" : `No ${tab.label} combos today`}</h2>
-          <p className="max-w-[34ch] text-[15px] text-muted">
-            {none
-              ? "We build combos only from best bets that passed our checks, and none did today. We'd rather show none than a combo that doesn't hold up."
-              : "No combo in this range passes our checks right now. We check every 2 minutes."}
-          </p>
-          <Link href="/alerts" className="mt-1 inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-accent px-4 text-[15px] font-bold text-on-accent hover:bg-accent-hover">Alert me when one shows up</Link>
-          <Link href="/check/combo" className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] border border-border px-4 text-[15px] font-bold text-text hover:bg-raised">Check a combo</Link>
-        </section>
+        <CombosEmpty none={none} label={tab.label} />
       ) : (
         <>
           <p data-testid="combos-range" className="text-[13px] text-muted">{rangeLine(shown)}. {noLiveRecord("combos")}</p>
@@ -88,6 +79,23 @@ export function ComboBrowser({ lists, counts }: { lists?: Record<ComboPays, Comb
       )}
       {open && <ComboDetail c={open} onClose={() => setOpen(null)} />}
     </div>
+  );
+}
+
+/** No combos (today, or in this tab): said plainly, with the ways forward. Also on /combos for plans without the combo browser, on a
+ *  zero-picks day (Gate 2: Pro saw only an upsell), above its upsell. */
+export function CombosEmpty({ none, label }: { none: boolean; label?: string }) {
+  return (
+  <section data-testid="combos-empty" className="flex flex-col items-center gap-2.5 px-1 pb-4 pt-4 text-center">
+    <h2 className={`${tight} text-[22px] font-extrabold leading-tight`}>{none ? "No combos today" : `No ${label} combos today`}</h2>
+    <p className="max-w-[34ch] text-[15px] text-muted">
+      {none
+        ? "We build combos only from best bets that passed our checks, and none did today. We'd rather show none than a combo that doesn't hold up."
+        : "No combo in this range passes our checks right now. We check every 2 minutes."}
+    </p>
+    <Link href="/alerts" className="mt-1 inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-accent px-4 text-[15px] font-bold text-on-accent hover:bg-accent-hover">Alert me when one shows up</Link>
+    <Link href="/check/combo" className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] border border-border px-4 text-[15px] font-bold text-text hover:bg-raised">Check a combo</Link>
+  </section>
   );
 }
 

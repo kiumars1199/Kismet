@@ -111,8 +111,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     const pl = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
     const gapLine = gp === null ? "" : r.gap! >= 0 ? `Our chance is ${pl(gp)} above the price.` : `Our chance is ${pl(gp)} below the price.`;
     if (!st) return { label: "OVERPRICED", good: false, line: `Not worth it at this price. ${gapLine}` };
+    // Gate 2: a bet that didn't pass our checks is not rated (no FAIR pill over a 100 score): the pill and the score say the same thing
+    if (!(side === data?.side && data?.has_edge)) return { label: "NOT RATED", good: false, line: `${NOT_A_PICK}. ${gapLine}` };
     if (st.n === 1) return { label: "FAIR", good: false, line: `Fair. ${gapLine}` };
-    if (!(side === data?.side && data?.has_edge)) return { label: "FAIR", good: false, line: `${NOT_A_PICK}. ${gapLine}` };
     return { label: "GOOD VALUE", good: true, line: `Worth it. ${gapLine}` };
   }, [r, cur, side, data]);
 
@@ -221,11 +222,11 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
               <>
                 <dl className="grid grid-cols-2 gap-2">
                   <Stat id="edge" label="Edge (points)" value={r.gap === null || r.chance === null ? "—" : gapPts({ ask: r.price, win_prob: r.chance, fee: 0, edge: 0 })} />
-                  <Stat id="return" label="Estimated return" value={r.multiplier === null || r.chance === null || r.error ? "—" : ret((r.chance * r.multiplier - 1) * 100)} />
+                  <Stat id="return" label="Estimated return" value={r.multiplier === null || r.chance === null || r.error || verdict?.label === "NOT RATED" ? "—" : ret((r.chance * r.multiplier - 1) * 100)} />
                 </dl>
                 <div className="rounded-inner border border-border bg-surface-2 p-4">
                   <div className="flex items-baseline gap-3">
-                    <span data-testid="chk-score" className="font-heading text-[40px] font-bold leading-none text-accent">{r.score === null ? "—" : r.score}</span>
+                    <span data-testid="chk-score" className="font-heading text-[40px] font-bold leading-none text-accent">{r.score === null || verdict?.label === "NOT RATED" ? "—" : r.score}</span>
                     <span className="text-sm text-muted">out of 100</span>
                   </div>
                   {r.edge !== null && !r.error && <p data-testid="chk-netedge" className="mt-1 text-[13px] text-soft">After the fee: {pts(r.edge)} of win chance over the price.</p>}

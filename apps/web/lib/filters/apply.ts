@@ -101,6 +101,18 @@ export const paysOf = (s: Pick<Side, "ask">) => (s.ask > 0 ? 1 / s.ask : null);
  *  multiplier the cards show (lib/betQuote.ts `pays`, lane B; repoint here once it lands). */
 export const sortPays = (s: Pick<Side, "ask" | "fee">) => (s.ask > 0 ? 1 / (s.ask + (s.fee ?? 0)) : null);
 
+/** Is there an edge at the price the row shows? The international side already passed the engine's gate (tier best); a US card
+ *  is priced at the US quote, so its own edge decides (Free's US quote is a band: its low end 0 means "0–2 pts", still above 0).
+ *  Exact sides also need our chance above that price plus the fee, so a row can never read "80% / price 80%". */
+export function edgeAtShownPrice(m: Pick<StoreMarket, "us" | "best">, s: Side, q: Pick<ReturnType<typeof betQuote>, "venue" | "ask" | "fee">): boolean {
+  if (q.venue === "us") {
+    const e = m.us?.edge;
+    if (typeof e !== "number" || !(e > 0 || (!!s.ranges && e === 0))) return false;
+  }
+  if (s.ranges || q.ask === null) return q.ask !== null || q.venue !== "us";
+  return s.win_prob > q.ask + (q.fee ?? 0);
+}
+
 /** Asking for long shots (pays >= 2x, price <= 40¢, chance <= 40%) lifts the default 40% floor (docs/13 § Matching). */
 export const liftsFloor = (f: FilterState) =>
   (f.pays_min ?? 0) >= 2 || (f.price_max ?? 1) <= 0.4 || (f.win_prob_max ?? 1) <= 0.4;
@@ -216,7 +228,13 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
 
     const s = pickSide(m, f.side);
     if (!s) continue;
-    const pays = paysOf(s);
+    // Gate 2: a Best bet is judged at the price the user would actually pay on the venue its row shows (the Polymarket US quote on a US
+    // card, lib/card cardVenue). Not an edge there (our chance at or below that price + fee) → not a Best bet, here or in any count.
+    // The UI v2 home (strict_tier) only: the engine's counts (counts.json, top.json) and the one has-an-edge rule (lib/data/edge.ts) stay as they are elsewhere.
+    const shown = f.strict_tier && tier === "best" ? betQuote(m, s) : null;
+    if (shown && !edgeAtShownPrice(m, s, shown)) continue;
+    // UI v2 home (strict_tier): the payout ranges bucket the payout the row shows, so a 1.34x row never sits in the 1.5–3x tab
+    const pays = shown ? shown.pays : paysOf(s);
     if (!gte(pays, f.pays_min) || !below(pays, f.pays_max)) mask |= PAYS;
     if (!gte(s.win_prob, floor) || !lte(s.win_prob, f.win_prob_max)) mask |= CHANCE;
     if (!gte(s.roi_pct, f.roi_min)) mask |= ROI;
