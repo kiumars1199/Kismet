@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { useWhen } from "@/components/market/When";
 import { drawerHref, useOpenDrawer } from "@/components/market/drawer";
 import { fetchMarkets, type ApiRow } from "@/lib/api";
+import { sideHasEdge } from "@/lib/data/edge";
 import { betQuote } from "@/lib/betFigures";
 import { plainTitle } from "@/lib/card";
 import { checkHref } from "@/lib/check/href";
@@ -87,7 +88,8 @@ export function OtherMarkets({ q, exclude, onFirst }: { q: string; exclude: Set<
       .catch(() => !ac.signal.aborted && setRows([]));
     return () => ac.abort();
   }, [q]);
-  const list = (rows ?? []).filter((r) => !exclude.has(r.market.id)).slice(0, 10);
+  // never a best bet here: not the rows shown above, and not one hidden under "+N more", locked on Free or on a later page (review #193)
+  const list = (rows ?? []).filter((r) => !exclude.has(r.market.id) && !sideHasEdge(r.market, r.side)).slice(0, 10);
   useEffect(() => { onFirst?.(list[0]); }, [list[0]?.market.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (rows !== null && !list.length) return null;
   return (
