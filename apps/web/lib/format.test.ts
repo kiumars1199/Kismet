@@ -17,8 +17,9 @@ describe("docs/18 numbers", () => {
     expect([0.14, 0.1, 0.33, 0.5, 0.75, 0.97, 0].map(winsAbout)).toEqual(["1 in 7", "1 in 10", "1 in 3", "5 in 10", "7–8 in 10", "over 9 in 10", "—"]);
     // the points label moved to lib/betFigures gapPts (won − price); see lib/betFigures.test.ts
     expect(testedLine({ flags: 111, win_rate: 0.0541, roi_pct: -41.85 })).toBe("Bets like this: won 5% of the time, lost money in testing (−42%)");
-    expect(testedLine({ flags: 1186, win_rate: 0.14, roi_pct: 6 })).toBe("Bets like this: won 14% of the time, +6% return in testing");
-    expect(testedLine({ combos: 2001, win_rate: 0.65, roi_pct: 25.71 }, "3-leg combos")).toBe("3-leg combos: won 65% of the time, +26% return in testing");
+    // T-hon1: a test gain is not quoted (the backtest bought at mids nobody could get); only a test loss is
+    expect(testedLine({ flags: 1186, win_rate: 0.14, roi_pct: 6 })).toBeNull();
+    expect(testedLine({ combos: 2001, win_rate: 0.65, roi_pct: 25.71 }, "3-leg combos")).toBeNull();
     expect([testedLine({ flags: 0 }), testedLine(undefined)]).toEqual([null, null]);
   });
 });

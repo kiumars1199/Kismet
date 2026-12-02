@@ -56,9 +56,14 @@ export function intlOnlyNote(l: LedgerSummary | null | undefined): string | null
   return `Including international-only bets US users couldn't place: ${exactCount(n)}${mostly}.`;
 }
 
-/** The testing card: the chosen walk-forward taker record. */
-export function testHeadline(r: BacktestRecord | null | undefined, span: string | null): Headline {
+/** What an old-rule backtest (lib/proof oldRule) says in place of its return. */
+export const OLD_RULE_SENTENCE =
+  "This backtest ran under our old rule, before we fixed how it priced bets, so we show none of its returns until a new run holds up.";
+
+/** The testing card: the chosen walk-forward taker record. `old` (lib/proof oldRule): no return as the headline. */
+export function testHeadline(r: BacktestRecord | null | undefined, span: string | null, old = false): Headline {
   if (!r?.flags) return { value: "—", tone: "flat", sentence: "No test has run on this data yet." };
+  if (old) return { value: "—", tone: "flat", sentence: OLD_RULE_SENTENCE };
   return {
     value: ret(r.roi_pct), tone: tone(r.roi_pct),
     sentence: `Return on ${formatCount(r.flags)} best bets on ${span ?? "past markets"}, each picked by a model that only knew earlier weeks.`,
@@ -92,7 +97,9 @@ export function weeksHeadline(rows: { bets: number; dir: WeekDir }[]): { value: 
 
 /** "Bets we rated higher did better" only while the test says so: the actual result rises with the rating across
  *  every edge group of at least MIN_BETS bets (and there are at least two such groups). */
-export function ratedHigher(rows: { bets: number; realized: number }[]): { holds: boolean; title: string; sentence: string } {
+export function ratedHigher(rows: { bets: number; realized: number }[], old = false): { holds: boolean; title: string; sentence: string } {
+  // an old-rule test (lib/proof oldRule) claims nothing in the title; its groups stay in Details
+  if (old) return { holds: false, title: "Did bets we rated higher do better?", sentence: "This is our old-rule backtest, so we draw no conclusion from it. Its groups are in Details." };
   const g = rows.filter((x) => x.bets >= MIN_BETS);
   const holds = g.length >= 2 && g.every((x, i) => i === 0 || x.realized >= g[i - 1].realized) && g.at(-1)!.realized > g[0].realized;
   return holds
