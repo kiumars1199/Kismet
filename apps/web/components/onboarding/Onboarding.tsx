@@ -11,6 +11,7 @@ import { FilterState } from "@/lib/filters/state";
 import { money } from "@/lib/format";
 import { DEMO_MODE, getRepo, repoReady } from "@/lib/repo";
 import { useProfile } from "@/lib/repo/hooks";
+import { PAYOUT_PREFS } from "@/lib/payout-pref";
 import { TOUR_KEY } from "./Tour";
 import { NUDGE_KEY } from "./OnboardingNudge";
 
@@ -132,6 +133,16 @@ export function Onboarding({ next }: { next?: string }) {
                 <span><span className="block font-medium">Set my own price</span><span className="text-muted">Waits until someone sells at your price</span></span>
               </button>
             </div>
+          </fieldset>
+          <fieldset className="flex flex-col gap-2.5" data-testid="payout-pref">
+            <legend className="mb-2.5 font-heading text-sm font-semibold text-soft">What payouts do you like?</legend>
+            <div className="flex flex-wrap gap-2">
+              {PAYOUT_PREFS.map((o) => (
+                <button key={o.id} type="button" aria-pressed={profile.payout_pref === o.id} onClick={() => void getRepo().profile.patch({ payout_pref: profile.payout_pref === o.id ? null : o.id })}
+                  className={`${choice(profile.payout_pref === o.id)} min-w-24 justify-center font-semibold`}>{o.label}</button>
+              ))}
+            </div>
+            <p className="text-sm text-muted">Your best bets open on this range. You can change it anytime.</p>
           </fieldset>
           <fieldset className="flex flex-col gap-2.5">
             <legend className="mb-2.5 font-heading text-sm font-semibold text-soft">Typical stake</legend>
