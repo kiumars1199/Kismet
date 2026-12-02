@@ -50,6 +50,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
       </PageTitle>
       {checkout === "success" && <CheckoutStatus />}
 
+      <section aria-label="You" className="flex items-center gap-3.5">
+        <span aria-hidden="true" className="flex size-14 flex-none items-center justify-center rounded-full bg-accent-bg font-heading text-2xl font-extrabold text-accent">{(me.user.email?.[0] ?? "?").toUpperCase()}</span>
+        <span className="flex min-w-0 flex-col">
+          <span data-testid="account-email" className="truncate text-[17px] font-bold">{me.user.email}</span>
+          <span className="text-sm text-muted">{PLAN[me.tier]} plan</span>
+        </span>
+      </section>
+      {me.tier === "free" && (
+        <Link href="/pricing" data-testid="account-upgrade" className="flex min-h-16 items-center justify-between gap-3 rounded-card border border-accent bg-surface p-4 hover:bg-surface-2">
+          <span className="flex flex-col"><span className="text-[17px] font-bold">Upgrade to Pro</span><span className="text-sm text-muted">Every bet, unlimited checks, combos</span></span>
+          <span aria-hidden="true" className="text-xl text-accent">›</span>
+        </Link>
+      )}
+
       <section aria-labelledby="plan-h" className={`${card} flex flex-col gap-4 p-5 md:p-6`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -76,6 +90,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
       <section aria-labelledby="invite-h" className={`${card} flex flex-col gap-4 p-5 md:p-6`}>
         <h2 id="invite-h" className="text-lg font-semibold">Invite friends, earn a free month</h2>
         <InvitePanel />
+        <Link href="/invite" className="inline-flex min-h-11 w-fit items-center text-[15px] font-semibold text-accent underline-offset-4 hover:underline">Open your invite page</Link>
       </section>
 
       <PauseCard />

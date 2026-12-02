@@ -54,10 +54,10 @@ export function Counter({ info }: { info: InviteInfo }) {
   const n = Math.min(info.verified, info.target);
   return (
     <div data-testid="invite-counter" className="flex flex-col gap-2">
-      <p className="text-sm text-soft"><span className="font-semibold text-text tabular-nums">{n} of {info.target}</span> friends have joined from your link</p>
-      <div className="h-1.5 w-full rounded-full bg-muted-bg" role="progressbar" aria-valuemin={0} aria-valuemax={info.target} aria-valuenow={n} aria-label="Friends joined">
-        <div className="h-full rounded-full bg-accent" style={{ width: `${(n / info.target) * 100}%` }} />
+      <div className="flex gap-1.5" role="progressbar" aria-valuemin={0} aria-valuemax={info.target} aria-valuenow={n} aria-label="Friends joined">
+        {Array.from({ length: info.target }, (_, i) => <span key={i} aria-hidden="true" className={`h-2 flex-1 rounded-full ${i < n ? "bg-accent" : "bg-track"}`} />)}
       </div>
+      <p className="text-[15px] text-muted"><span className="font-bold tabular-nums text-text">{n} of {info.target}</span> friends joined{info.target - n > 0 ? `. ${info.target - n} to go.` : "."}</p>
       {info.rewarded && <p className="text-sm text-accent-soft" data-testid="invite-rewarded">Your free month of Premium is on your account{info.comp_until ? ` until ${new Date(info.comp_until).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}` : ""}.</p>}
     </div>
   );
