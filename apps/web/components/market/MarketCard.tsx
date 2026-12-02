@@ -26,7 +26,7 @@ export function MarketCard({ r, pro = false, notes = true }: { r: ApiRow; pro?: 
   const ret = f.ret;
   const backed = f.verdict.text !== NOT_A_PICK;
   return (
-    <div data-row data-market-id={m.id} data-tier={m.tier ?? undefined} className="relative flex gap-3 rounded-inner border border-border bg-surface p-3.5 hover:border-soft/30 focus-within:border-soft/30">
+    <div data-row data-market-id={m.id} data-tier={m.tier ?? undefined} className="relative flex flex-wrap gap-x-3 gap-y-1 rounded-inner border border-border bg-surface p-3.5 hover:border-soft/30 focus-within:border-soft/30">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
           <span title={when.Closes} suppressHydrationWarning>{topicLabel(m)} · <span className="whitespace-nowrap" suppressHydrationWarning>{when.game}</span></span>
@@ -78,9 +78,9 @@ export function MarketCard({ r, pro = false, notes = true }: { r: ApiRow; pro?: 
           <VenueIconLink m={m} />
           <AlertLink marketId={m.id} side={s.side_index} />
         </div>
-        {/* the bet button is an icon: the risk note is visible text under it, not only its aria-label */}
-        <p data-testid="card-risk-note" className="max-w-[11rem] text-right text-[11px] leading-snug text-faint">{RISK_NOTE}</p>
       </div>
+      {/* the bet button is an icon: the risk note is visible text under the buttons, on its own line so the bet text keeps its width */}
+      <p data-testid="card-risk-note" className="w-full text-right text-[11px] leading-snug text-faint">{RISK_NOTE}</p>
     </div>
   );
 }

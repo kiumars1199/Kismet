@@ -147,11 +147,6 @@ export default async function Page() {
       {!old && (
         <Section id="edges" title={`In the backtest: ${rated.title.replace(/^./, (c) => c.toLowerCase())}`} note={rated.sentence}>
           <EdgeChart rows={buckets} />
-          <Details summary="Details">
-            <p className="mb-2 text-xs text-muted">Bets grouped by the edge the model predicted, in cents per $1 share, next to what each group actually earned in testing.</p>
-            <Table head={["Predicted edge", "Bets", "Predicted", "Actually earned"]}
-              rows={buckets.map((x) => [x.bucket, <Count key="n" n={x.bets} />, edge(x.predicted / 100), edge(x.realized / 100)])} />
-          </Details>
         </Section>
       )}
 
@@ -331,7 +326,7 @@ function RecordTable({ first, rows }: { first: string; rows: RecRow[] }) {
 
 function PaysTable({ rows }: { rows: ReturnType<typeof paysRows> }) {
   const cell = (x: BacktestRecord | undefined) => {
-    if (!x?.flags) return <span className="text-muted" title="no bets at this payout in testing">{DASH}</span>;
+    if (!x?.flags) return <span className="text-muted" title="no bets at this payout in the backtest">{DASH}</span>;
     return (
       <span title={`${exactCount(x.flags)} bets · ${x.events !== undefined ? exactCount(x.events) : DASH} events · won ${x.win_rate !== undefined ? pct(x.win_rate) : DASH}`}>
         <Count n={x.flags} /> · <span className={(x.roi_pct ?? 0) < 0 ? "text-negative" : "text-positive"}>{ret(x.roi_pct)}</span>
