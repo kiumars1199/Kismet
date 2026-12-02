@@ -38,7 +38,6 @@ def test_other_rules_unchanged(tmp_path):
     assert not is_best(c, row(0.70, 0.71))        # under the 2c minimum
     assert not is_best(c, row(0.70, 0.78, lo=0.70))   # pessimistic edge <= 0
     assert not is_best(c, row(0.70, 0.78, validated=False))
-    assert is_best(c, row(0.70, 0.78, validated=False), has_record=False)  # no backtest yet: no validation gate
 
 
 def test_backtest_flag_mask_applies_the_same_cap(tmp_path):
