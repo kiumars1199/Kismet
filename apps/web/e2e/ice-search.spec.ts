@@ -19,7 +19,12 @@ for (const [w, h] of [[390, 844], [820, 1180], [1440, 900]] as const) {
     if (await other.count()) {
       await expect(other.getByRole("heading")).toHaveText("Other markets · no edge right now");
       const ids = await row(page).evaluateAll((els) => els.map((e) => e.getAttribute("data-market-id")));
-      for (const id of await other.getByTestId("other-market").evaluateAll((els) => els.map((e) => e.getAttribute("data-market-id")))) expect(ids).not.toContain(id);
+      // no best bet at all among the others: not the rows shown, nor one folded into "+N more" or on a later page (review #193)
+      const best = new Set(((await (await request.get(`/api/flags?q=${encodeURIComponent(word)}&ps=200&g=0`)).json()).rows as { market: { id: string } }[]).map((r) => r.market.id));
+      for (const id of await other.getByTestId("other-market").evaluateAll((els) => els.map((e) => e.getAttribute("data-market-id")))) {
+        expect(ids).not.toContain(id);
+        expect(best.has(id!), `${id} is a best bet`).toBe(false);
+      }
       await expect(other.getByTestId("other-market").first()).toContainText(/price (\d+%|<1%|>99%)$/);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
