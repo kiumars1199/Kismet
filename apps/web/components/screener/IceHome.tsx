@@ -11,6 +11,7 @@ import { drawerHref, useOpenDrawer } from "@/components/market/drawer";
 import { fetchFlags, type ApiRow } from "@/lib/api";
 import { plainTitle, sideLabel } from "@/lib/card";
 import type { FilterState } from "@/lib/filters/state";
+import { NO_PICKS_LINE } from "@/lib/zeroPicks";
 import { BY_CHANCE, BY_PAYOUT, RANGES, betsText, byPayout, rangeOf, rangePatch, rowFigures, sportChips, sportLabel, type Range } from "@/lib/ice-home";
 
 type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
@@ -137,7 +138,7 @@ export function IceEmpty({ state, counts, set, allEmpty }: { state: FilterState;
         {allEmpty ? "Nothing passes our checks today" : `No ${on ? `${on.label} ` : ""}bets with an edge right now`}
       </h2>
       <p className="max-w-[32ch] text-[15px] text-muted">
-        {allEmpty ? "We only list a bet when its price looks too low for its chance. We check every 2 minutes." : "Big payouts with real value are rare. We check every 2 minutes."}
+        {allEmpty ? NO_PICKS_LINE : "Big payouts with real value are rare. We check every 2 minutes."}
       </p>
       <Link href="/alerts" className={`${btn} bg-accent text-on-accent hover:bg-accent-hover`}>Alert me when one shows up</Link>
       {next && !allEmpty && (

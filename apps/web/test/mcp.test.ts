@@ -433,8 +433,8 @@ describe("tools", () => {
     expect(s).toMatch(/markets match/);
     expect(s.endsWith(DISCLAIMER)).toBe(true);
     const tr = text(await call("track_record"));
-    expect(tr).toMatch(/Best bets tested/);
-    expect(tr).toMatch(/every bet, no filter/);
+    expect(tr).toMatch(/old rule/);   // T-hon1: the fixture backtest is old-rule, so none of its returns prints
+    expect(tr).not.toMatch(/every bet, no filter/);
     expect(tr.endsWith(DISCLAIMER)).toBe(true);
   });
 

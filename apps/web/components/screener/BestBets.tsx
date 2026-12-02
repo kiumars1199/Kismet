@@ -28,6 +28,7 @@ import { Closest } from "./Closest";
 import { Parlays } from "./Parlays";
 import { LockedBets } from "./LockedBets";
 import { useMeta, useScreener } from "./useScreener";
+import { noPicks } from "@/lib/zeroPicks";
 import { IceEmpty, IceRow, PayoutTabs, SortSelect, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
 import { HOME_DEFAULTS, HOME_DEFAULT_KEYS, RANGES, byPayout, rangeOf } from "@/lib/ice-home";
 
@@ -132,7 +133,8 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
 
   const pay = byPayout(state);
   const counts = useRangeCounts(state, scanned);
-  const allEmpty = !!data && data.total === 0 && (pay || counts.every((c) => c === 0));
+  const none = noPicks(meta?.meta);   // T-hon1: the scan flagged no Best bet at all, whatever the filters
+  const allEmpty = !!data && data.total === 0 && (none || pay || counts.every((c) => c === 0));
   const flat = slots;   // one row per game (the best bet in it); the rest sit under "+N more in this game"
   const loadingList = !data || (busy && (emptySample || data.total === 0));
 
@@ -161,7 +163,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
       ) : data.total === 0 ? (
         <>
           <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />
-          <Parlays state={state} />
+          {!none && <Parlays state={state} />}
           <Closest state={state} />
         </>
       ) : (
@@ -206,7 +208,7 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
       </div>
       <SaveViewDialog open={saving} title="Save this view" name={suggestViewName(state)} error={saved && !saved.ok ? saved.msg : null} onSubmit={save} onClose={() => setSaving(false)} />
       <p className="text-[13px] text-faint">
-        Each one has won more often in the past than its price suggests, after the fee.{" "}
+        Each one costs less than the win chance our history gives it, after the fee. Any single bet can lose.{" "}
         <Link href="/track-record" className="inline-flex min-h-11 items-center text-accent-hover underline-offset-4 hover:underline">See how we track results</Link>
       </p>
     </div>

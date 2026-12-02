@@ -85,52 +85,45 @@ describe("testSpan: the weeks that actually had best bets (folds[]), never folds
   });
 });
 
-describe("proofLine: the test result, then the live record beside it", () => {
+// T-hon1: the line is the live record only. The backtest bought at mid prices nobody could get, so its return is not
+// quoted beside it, and the live record is not judged against it ("enough to compare with testing" is gone).
+describe("proofLine: the live record only", () => {
   const record = rec({});
   const us = (x: Partial<LedgerStats>) => stats({ ...x });
-  it("no ledger yet", () => {
+  it("no ledger yet: no test line either", () => {
     const p = proofLine({ record, backtest: BT, live: null, since: null });
-    expect(p.test).toBe(`In testing on ${SPAN}: ${ret(8.41)} per bet.`);
+    expect(p.test).toBeNull();
+    expect(p.needs).toBeNull();
     expect(p.live).toBe("Live record: starts with the first logged best bet.");
-    expect(p.line).toBe(`${p.test} ${p.live}`);
+    expect(p.line).toBe(p.live);
   });
-  it("no folds in the file: no span, still the return", () => {
-    expect(proofLine({ record, backtest: { test_days: 7, folds_run: 52 }, live: null, since: null }).test).toBe(`In testing: ${ret(8.41)} per bet.`);
-  });
-  it("logged, none settled: names the start date and the threshold in events", () => {
+  it("logged, none settled: names the start date, no threshold borrowed from the test", () => {
     const p = proofLine({ record, backtest: BT, live: stats({ entries: 704 }), since: NOV17, who: "best bets" });
     expect(sinceDay(NOV17)).toBe("Nov 17");
-    expect(p.test).toBe(`In testing on ${SPAN}: best bets, ${ret(8.41)} per bet.`);
-    expect(p.live).toBe("Live since Nov 17: 704 logged, none settled yet (about 22 events needed).");
-    expect(p.help).toMatch(/^Testing: 10,027 past best bets in 1,500 events/);
-    expect(p.help).toMatch(/1,500 test events × \(2 ÷ t-stat 16\.8\)²/);
+    expect(p.test).toBeNull();
+    expect(p.live).toBe("Live since Nov 17: 704 logged, none settled yet.");
+    expect(p.help).toMatch(/^Live: /);
+    expect(p.help).not.toMatch(/Testing|t-stat/);
     expect(p.enough).toBe(false);
   });
-  it("settled but no US record: the return, no call either way (events aren't recorded)", () => {
+  it("settled: bets, what won and the return", () => {
     const l = stats({ entries: 500, graded: 200, wins: 170, losses: 30, avg_pnl: 0.05, events: 199 });
     const p = proofLine({ record, backtest: BT, live: l, since: NOV17 });
-    expect(p.live).toBe(`Live since Nov 17: 200 settled bets, ${ret(liveReturn(l))}.`);
+    expect(p.live).toBe(`Live since Nov 17: 200 settled bets; 85% won, a return of ${ret(liveReturn(l))}.`);
     expect(p.enough).toBe(false);
   });
-  it("US record too few events: still too few, however many bets", () => {
+  it("with a US record, its return beside the whole record; no call against the test", () => {
     const l = stats({ entries: 80, graded: 60, wins: 50, losses: 10, avg_pnl: -0.013 });
     const u = us({ entries: 40, graded: 35, wins: 27, losses: 8, avg_pnl: 0.01, events: 9 });
     const p = proofLine({ record, backtest: BT, live: l, us: u, since: NOV17 });
-    expect(p.live).toBe(`Live since Nov 17: 60 settled bets, ${ret(liveReturn(l))}; on Polymarket US 35 settled bets in 9 events, ${ret(liveReturn(u))}, still too few to judge (9 settled events so far; about 22 needed).`);
+    expect(p.live).toBe(`Live since Nov 17: 60 settled bets; 83% won, a return of ${ret(liveReturn(l))}; on Polymarket US 35 settled bets, ${ret(liveReturn(u))}.`);
+    expect(p.live).not.toMatch(/testing|enough to compare/);
     expect(p.liveRoi).toBeCloseTo(liveReturn(l)!, 9);
   });
-  it("US record with enough events to compare", () => {
-    const l = stats({ entries: 500, graded: 200, wins: 170, losses: 30, avg_pnl: 0.05 });
-    const u = us({ entries: 90, graded: 80, wins: 70, losses: 10, avg_pnl: 0.04, events: 22 });
-    const p = proofLine({ record, backtest: BT, live: l, us: u, since: NOV17 });
-    expect(p.enough).toBe(true);
-    expect(p.live).toMatch(/in 22 events, [+−][\d.]+%, enough to compare with testing\.$/);
-  });
-  it("a losing test says so and sets no threshold", () => {
-    const p = proofLine({ record: rec({ roi_pct: -3.2 }), backtest: BT, live: stats({ entries: 5, graded: 3, wins: 2, losses: 1, avg_pnl: 0.02 }), since: null });
-    expect(p.test).toMatch(/−3\.2% per bet \(lost money\)\./);
-    expect(p.needs).toBeNull();
-    expect(p.live).toMatch(/^Live so far: 3 settled bets, [+−][\d.]+%\.$/);
+  it("win chances that ran high are said plainly", () => {
+    const l = stats({ entries: 800, graded: 742, wins: 574, losses: 168, avg_pnl: -0.03, avg_win_prob: 0.866 });
+    const p = proofLine({ record, backtest: BT, live: l, since: NOV17 });
+    expect(p.live).toBe(`Live since Nov 17: 742 settled bets; we gave them 87% on average, 77% won, a return of ${ret(liveReturn(l))}. Our win chances have run high: bets we gave 87% won 77% of the time.`);
   });
   it("the hit-rate answer agrees with a record that wins most bets and loses money (#4)", () => {
     expect(HIT_RATE_VS_PROFIT).toMatch(/^Most do/);
@@ -169,7 +162,7 @@ describe("firstFlaggedAt: the live record's start, through the gzip-aware loader
   });
 });
 
-describe("every surface that shows the test return prints the proof line beside it", async () => {
+describe("every surface prints the same live line, never the test return (T-hon1)", async () => {
   const { getStore } = await import("@/lib/data/store");
   const store = await getStore();
   const live = ledger({ entries: 704, by_category: { [store.flags[0]!.category]: stats({ entries: 40 }) } });
@@ -177,10 +170,10 @@ describe("every surface that shows the test return prints the proof line beside 
   const p = siteProof({ backtest: s.backtest, ledger: live, since: NOV17 });
   const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/&#x27;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
 
-  it("the site line uses the chosen result's taker record and the whole ledger", () => {
-    const t = chosenResult(store.backtest)!.taker;
-    expect(p.test).toContain(`${ret(t.roi_pct)} per bet`);
-    expect(p.live).toBe(`Live since Nov 17: 704 logged, none settled yet (about ${eventsNeeded(t)!.toLocaleString("en-US")} events needed).`);
+  it("the site line is the whole ledger's, with no test return", () => {
+    expect(chosenResult(store.backtest)!.taker.roi_pct).toBeGreaterThan(0);   // the fixture's test made money; still not quoted
+    expect(p.test).toBeNull();
+    expect(p.live).toBe("Live since Nov 17: 704 logged, none settled yet.");
   });
 
   it("/api/backtest carries it", async () => {
@@ -201,7 +194,8 @@ describe("every surface that shows the test return prints the proof line beside 
     expect(body.proof!.live).toMatch(/^Live since Nov 17: 40 logged, none settled yet/);
     const html = renderToStaticMarkup(createElement(MarketDetail, { id: m.id, side: m.best.side_index, initial: body }));
     const t = text(html);
-    expect(t).toContain("How bets like this did in testing:");
+    expect(t).not.toContain("How bets like this did in testing:");
+    expect(t).toContain("Our backtest used prices you couldn't actually get; the live record below is the real one.");
     expect(t).toContain(body.proof!.live);
   });
 
@@ -209,8 +203,8 @@ describe("every surface that shows the test return prints the proof line beside 
     const { trackRecord } = await import("@/lib/mcp/server");
     const r = await trackRecord({}, {} as never, s);
     const out = (r.content as { text: string }[]).map((c) => c.text).join("\n");
-    expect(out).toContain(p.test!);
-    expect(out).toContain(p.live);
+    expect(out.indexOf(p.live)).toBeGreaterThan(-1);
+    expect(out.indexOf(p.live)).toBeLessThan(out.indexOf("Our backtest used prices you couldn't actually get"));   // live leads; the backtest follows, with its caveat
     expect(out).toContain(HIT_RATE_VS_PROFIT);
   });
 
@@ -218,7 +212,8 @@ describe("every surface that shows the test return prints the proof line beside 
     vi.doMock("@/lib/data/store", async (orig) => ({ ...(await orig<object>()), getStore: async () => s }));
     vi.resetModules();
     const body = await (await (await import("@/app/llms.txt/route")).GET()).text();
-    expect(body).toContain(`${p.test} ${p.live}`);
+    expect(body).toContain(p.live);
+    expect(body).not.toMatch(/In testing|per bet in testing/);
     expect(body).toContain(HIT_RATE_VS_PROFIT);
     vi.doUnmock("@/lib/data/store");
     vi.resetModules();
@@ -233,52 +228,27 @@ describe("group records with no live counterpart", () => {
   });
 });
 
-describe("proofSummary: the one plain line above the plans", () => {
-  // test: 300 events at t = 5 -> needs ceil(300 x (2/5)^2) = 48 settled events on the Polymarket US record before live is comparable
+describe("proofSummary: the one plain line above the plans (T-hon1: live only)", () => {
   const bt = (roi: number, win = 0.74) => ({ results: { None: { taker: { flags: 1234, events: 300, t_stat: 5, win_rate: win, roi_pct: roi } } }, chosen_half_life_days: null }) as never;
   const live = (graded: number, wins: number, avg_pnl: number, usEvents?: number) => ({ entries: graded, graded, wins, losses: graded - wins, avg_pnl, avg_clv: null, by_category: {}, updated_at: 1794877967,
     ...(usEvents === undefined ? {} : { us: { entries: graded, graded, wins, losses: graded - wins, avg_pnl, avg_clv: null, events: usEvents } }) }) as never;
 
-  it.each([1, 2, 5, 20])("%i settled bets is below the threshold: the testing line (with its return) and a true note, never an all-won live line", (n) => {
+  it.each([1, 2, 5, 20])("%i settled bets is too few: says so, never an all-won line, never the test", (n) => {
     const out = proofSummary({ backtest: bt(9.5), ledger: live(n, n, 0.4, n) })!;   // every one won: the trap
-    expect(out).toBe(`Tested on 1,234 past best bets: 74% won, and overall they made 9.5% on what was staked. Live record: ${n} settled event${n === 1 ? "" : "s"} so far; about 48 needed to judge.`);
-    expect(out).not.toMatch(/Live so far|100%|just started/);
+    expect(out).toBe(`Live so far: ${n} settled best bet${n === 1 ? "" : "s"}, too few to judge yet.`);
+    expect(out).not.toMatch(/100%|Tested|made/);
   });
-  it("the note is only said while it is true: 2,000 settled bets with a test ROI <= 0 (nothing to compare with) carry no 'too few' note", () => {
-    const out = proofSummary({ backtest: bt(-4.2, 0.81), ledger: live(2000, 1500, 0.01, 40) })!;
-    expect(out).toBe("Tested on 1,234 past best bets: 81% won, but overall they lost 4.2% of what was staked.");
-  });
-  it("no Polymarket US events on the live record: nothing says how far it is from enough, so no note", () => {
-    const out = proofSummary({ backtest: bt(9.5), ledger: live(2000, 1500, 0.01) })!;
-    expect(out).toBe("Tested on 1,234 past best bets: 74% won, and overall they made 9.5% on what was staked.");
-  });
-  it("2,000 settled bets with enough US events lead with the live line (no stale note)", () => {
-    expect(proofSummary({ backtest: bt(9.5), ledger: live(2000, 1500, 0.01, 60) })).toMatch(/^Live so far: 75% of 2,000 settled best bets won, and overall they made /);
-  });
-  it("a whole-number return has no trailing .0 ('made 100%', not 'made 100.0%')", () => {
-    expect(proofSummary({ backtest: bt(100, 0.9), ledger: null })).toBe("Tested on 1,234 past best bets: 90% won, and overall they made 100% on what was staked.");
-    expect(proofSummary({ backtest: bt(-12, 0.5), ledger: null })).toBe("Tested on 1,234 past best bets: 50% won, but overall they lost 12% of what was staked.");
-    expect(proofSummary({ backtest: bt(9.5), ledger: null })).toContain("made 9.5%");
-  });
-  it("above the threshold (events >= needs, the same rule as 'still too few to judge'): the live line, in plain words", () => {
-    const out = proofSummary({ backtest: bt(9.5), ledger: live(1155, 900, -0.0131, 60) })!;   // 60 US events >= 48
+  it("a losing live record says it lost, whatever the test said", () => {
+    const out = proofSummary({ backtest: bt(9.5), ledger: live(1155, 900, -0.0131, 60) })!;
     expect(out).toMatch(/^Live so far: 78% of 1,155 settled best bets won, but overall they lost \d+(\.\d)?% of what was staked\.$/);
-    expect(out).not.toMatch(/returned|[−+]\d/);
+    expect(out).not.toMatch(/returned|[−+]\d|Tested/);
   });
   it("a live record that makes money reads 'made', joined with 'and'", () => {
     expect(proofSummary({ backtest: bt(9.5), ledger: live(200, 160, 0.05, 60) })).toMatch(/^Live so far: 80% of 200 settled best bets won, and overall they made \d+(\.\d)?% on what was staked\.$/);
   });
-  it("the testing line never states a win rate alone: a negative backtest ROI says so honestly", () => {
-    expect(proofSummary({ backtest: bt(-4.2, 0.81), ledger: null })).toBe("Tested on 1,234 past best bets: 81% won, but overall they lost 4.2% of what was staked.");
-  });
-  it("a positive backtest ROI says what the money did", () => {
-    expect(proofSummary({ backtest: bt(9.5, 0.86), ledger: null })).toBe("Tested on 1,234 past best bets: 86% won, and overall they made 9.5% on what was staked.");
-  });
-  it("zero ledger (null, or nothing settled): the testing line without 'live record just started'", () => {
-    expect(proofSummary({ backtest: bt(9.5), ledger: live(0, 0, 0) })).toBe("Tested on 1,234 past best bets: 74% won, and overall they made 9.5% on what was staked.");
-    expect(proofSummary({ backtest: bt(9.5), ledger: null })).not.toMatch(/Live record/);
-  });
-  it("nothing to say → null (the page shows a plain 'How it did in testing')", () => {
+  it("no live record (null, or nothing settled) → null: the backtest is never the fallback", () => {
+    expect(proofSummary({ backtest: bt(9.5), ledger: null })).toBeNull();
+    expect(proofSummary({ backtest: bt(100, 0.9), ledger: live(0, 0, 0) })).toBeNull();
     expect(proofSummary({ backtest: null, ledger: null })).toBeNull();
   });
 });
@@ -296,18 +266,14 @@ describe("eventsNeeded rounds on the exact value, not on float noise", () => {
   });
 });
 
-describe("/pricing: the visible summary and the details count the same unit (US events)", () => {
-  const bt = { results: { None: { taker: { flags: 1234, events: 300, t_stat: 5, win_rate: 0.74, roi_pct: 9.5 } } }, chosen_half_life_days: null } as never;
+describe("/pricing: the visible summary and the details agree on the live record", () => {
   const ledger = { entries: 772, graded: 772, wins: 600, losses: 172, avg_pnl: 0.01, avg_clv: null, by_category: {}, updated_at: 1794877967,
     us: { entries: 30, graded: 30, wins: 25, losses: 5, avg_pnl: 0.02, avg_clv: null, events: 10 } } as never;
-  it("772 settled bets and 10 US events: the summary says 10 events, never 772", () => {
-    const s = proofSummary({ backtest: bt, ledger })!;
-    expect(s).toContain("Live record: 10 settled events so far; about 48 needed to judge.");
-    expect(s).not.toMatch(/772/);
-  });
-  it("the help text defines the number the line shows", () => {
-    const p = siteProof({ backtest: { results: { None: { taker: { flags: 1234, events: 300, t_stat: 5, win_rate: 0.74, roi_pct: 9.5 } } }, chosen_half_life_days: null } as never, ledger, since: null });
-    expect(p.help).toContain('"About 48 events needed"');
-    expect(p.help).not.toContain("Needs ~");
+  it("both count the same 772 settled bets, and neither borrows a threshold from the test", () => {
+    const s = proofSummary({ ledger })!;
+    const p = siteProof({ backtest: null, ledger, since: null });
+    expect(s).toContain("of 772 settled best bets won");
+    expect(p.live).toContain("772 settled bets");
+    expect(p.help).not.toMatch(/events needed|Needs ~/);
   });
 });

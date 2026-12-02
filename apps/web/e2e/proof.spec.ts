@@ -1,19 +1,16 @@
-// T-290: wherever the walk-forward test's return appears, the live record is printed beside it, with the basis on hover.
+// T-290 / T-hon1: the proof line is the live record, with its basis on hover. The backtest return is not quoted beside
+// it: it bought at mid prices nobody could get (Results keeps the backtest, under its caveat).
 import { expect, test } from "@playwright/test";
-import fixture from "../test/fixtures/backtest.json";
-import { ret } from "../lib/format";
-
-const r = fixture.results[String(fixture.chosen_half_life_days ?? "None") as keyof typeof fixture.results].taker;
 
 for (const path of ["/track-record", "/about", "/pricing"]) {
-  test(`${path}: the test return sits beside the live record`, async ({ page }) => {
+  test(`${path}: the live record, no test return`, async ({ page }) => {
     await page.goto(path);
+    if (path === "/pricing") await page.getByTestId("proof-details").locator("summary").click();
     const line = page.getByTestId("proof-line");
-    await expect(line.getByTestId("proof-test")).toContainText(`${ret(r.roi_pct)} per bet`);
     await expect(line.getByTestId("proof-live")).toContainText(/^Live/);
-    await expect(line).toHaveAttribute("title", /^Testing: .*Live: every best bet is logged/);
-    // #36/#35: the test names the weeks that had bets and how concentrated they are, never "N weeks" alone
-    await expect(line.getByTestId("proof-test")).toContainText(/\(bets in \d+ of \d+ weeks, \d+% in the last 2\)/);
+    await expect(line.getByTestId("proof-test")).toHaveCount(0);
+    await expect(line).toHaveAttribute("title", /^Live: every best bet is logged/);
+    if (path === "/track-record") await expect(page.getByTestId("backtest-caveat")).toHaveText("Our backtest used prices you couldn't actually get; the live record below is the real one.");
   });
 }
 
@@ -40,11 +37,11 @@ test("Best bets: no test return without its live record; one link to the track r
   await expect(page).toHaveURL(/\/track-record$/);
 });
 
-test("drawer: the category's test record has its live record beside it", async ({ page }) => {
+test("drawer: the backtest caveat, then the live record", async ({ page }) => {
   await page.goto("/");
   await page.locator("[data-row] h3 a").first().click();
   const drawer = page.getByRole("dialog", { name: "Market details" });
-  await expect(drawer.getByTestId("tested-line")).toBeVisible();
+  await expect(drawer.getByTestId("tested-line")).toContainText("Our backtest used prices you couldn't actually get");
   await expect(drawer.getByTestId("drawer-live")).toContainText(/^Live/);
 });
 

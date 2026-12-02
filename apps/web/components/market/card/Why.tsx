@@ -30,14 +30,18 @@ const countWords = (n: number) => (n >= 1000 ? `over ${Math.floor(n / 1000)} tho
 
 /** The tested record for this bet's payout band, with its sample size (QA-B #14/#51). Under TESTED_MIN bets it says
  *  so instead of showing a return: one tiny band (5 bets, +372%) next to another (−42%) reads as a contradiction. */
-export const TESTED_MIN = 30;   // the same bar as Results' "Too few bets to tell" (lib/trackRecord paysRead)
+export const TESTED_MIN = 30;
+/** T-hon1: said wherever a positive test return used to be. */
+export const TEST_CAVEAT = "not shown: our backtest used prices you couldn't actually get. The live record below is the real one.";   // the same bar as Results' "Too few bets to tell" (lib/trackRecord paysRead)
 export function bandTested(r: { flags?: number; win_rate?: number; roi_pct?: number } | null | undefined): { text: string; lost: boolean } {
   const n = r?.flags ?? 0;
   if (!r || !n || typeof r.roi_pct !== "number") return { text: "no tested bets at this payout yet", lost: false };
   const bets = `${countWords(n)} tested bet${n === 1 ? "" : "s"}`;
   if (n < TESTED_MIN) return { text: `too few tested bets to show a return (${bets})`, lost: false };
+  // T-hon1: a test gain is not shown. The test bought at mid prices nobody could get; the live record is the real one.
+  if (r.roi_pct >= 0) return { text: TEST_CAVEAT, lost: false };
   const won = typeof r.win_rate === "number" ? `, won ${pct(r.win_rate)}` : "";
-  return { text: `${ret(r.roi_pct)} ${n >= 1000 ? "" : "over "}${bets}${won}${r.roi_pct < 0 ? " (lost money)" : ""}`, lost: r.roi_pct < 0 };
+  return { text: `${ret(r.roi_pct)} ${n >= 1000 ? "" : "over "}${bets}${won} (lost money)`, lost: true };
 }
 
 /** The live record beside it: every best bet, all payouts (the ledger isn't split by payout band), with its count. */
@@ -90,7 +94,8 @@ function StakeBack({ q }: { q: { ask: number | null; fee: number | null } }) {
   );
 }
 
-export function Why({ r, livePrice }: { r: ApiRow; livePrice?: ReactNode }) {
+/** `nonPick`: a closest game that did not pass our checks (T-hon1): no value label, whatever its estimate. */
+export function Why({ r, livePrice, nonPick }: { r: ApiRow; livePrice?: ReactNode; nonPick?: boolean }) {
   const { market: m, side: s } = r;
   const { open } = useOpenDrawer();
   const bt = useBacktest();
@@ -125,7 +130,9 @@ export function Why({ r, livePrice }: { r: ApiRow; livePrice?: ReactNode }) {
       <div className="px-3 pb-3 text-[13px] leading-relaxed">
         {back && <StakeBack q={v} />}
         <dl>
-          <Line label="Value" testid="why-value">{st ? st.label : "No value at today's price"}<span className="block text-xs text-muted">{starsHelp(st)}</span></Line>
+          <Line label="Value" testid="why-value">{nonPick
+            ? <>Not a best bet<span className="block text-xs text-muted">This bet didn&apos;t pass our checks, so we don&apos;t rate its value.</span></>
+            : <>{st ? st.label : "No value at today's price"}<span className="block text-xs text-muted">{starsHelp(st)}</span></>}</Line>
           <Line label="Our estimate">Wins {pct(s.win_prob)} of the time{banded ? " (rounded down)" : ""}</Line>
           <Line label="Pays" testid="why-pays">
             {q.paysText === null
@@ -134,18 +141,21 @@ export function Why({ r, livePrice }: { r: ApiRow; livePrice?: ReactNode }) {
                 <span className="block text-xs text-muted">Price {pct(q.ask)} plus {v.kind === "us" ? "Polymarket US's" : "Polymarket's"} {costPct(q.fee, q.ask)} fee</span></>}
             {livePrice}
           </Line>
-          <Line label="Estimated return" testid="why-est">
-            <span data-testid="why-return">{q.paysText === null ? "No Polymarket US price right now" : q.retText}</span>
-            <span className="block text-xs text-muted">
-              {q.math ? <span data-testid="why-math">{q.math}. </span> : banded ? "Free shows a range. " : null}
-              {ESTIMATE_HELP} Based on {pastBets(s.model_neff)} in {basisWords(m, s)}.
-            </span>
-          </Line>
+          {/* T-hon1: a closest game that did not pass our checks shows no estimated return, here or on the card face */}
+          {!nonPick && (
+            <Line label="Estimated return" testid="why-est">
+              <span data-testid="why-return">{q.paysText === null ? "No Polymarket US price right now" : q.retText}</span>
+              <span className="block text-xs text-muted">
+                {q.math ? <span data-testid="why-math">{q.math}. </span> : banded ? "Free shows a range. " : null}
+                {ESTIMATE_HELP} Based on {pastBets(s.model_neff)} in {basisWords(m, s)}.
+              </span>
+            </Line>
+          )}
           <Line label="Similar past bets in testing" testid="why-tested">
             {tested
               ? <span data-testid="band-record">{group}: {tested.text}</span>
               : <span className="text-muted">Loading…</span>}
-            {clash && <span data-testid="band-clash" className="block text-xs text-warning">Bets like this lost money in testing, so treat the estimated return above with caution.</span>}
+            {clash && !nonPick && <span data-testid="band-clash" className="block text-xs text-warning">Bets like this lost money in testing, so treat the estimated return above with caution.</span>}
           </Line>
           <Line label="Live record so far" testid="why-live">
             {m.tier === "edge"

@@ -7,8 +7,9 @@ import { ProofLine } from "./ProofLine";
 import type { Proof } from "@/lib/proof";
 
 afterEach(cleanup);
-const p: Proof = { test: "In testing: +9.5% per bet.", live: "Live since Nov 17: 60 settled bets, +1%; still too few to judge (9 settled events so far; about 22 needed).",
-  line: "", help: 'Testing: 1,234 past best bets. "About 22 events needed": settled games or weather days it takes.', needs: 22, settled: 60, liveRoi: 1, enough: false };
+// T-hon1: the line is live-only (the backtest priced at mids nobody could buy), so test and needs are always null
+const p: Proof = { test: null, live: "Live since Nov 17: 60 settled bets; we gave them 85% on average, 75% won, a return of -3%.",
+  line: "", help: "Live: every best bet since Nov 17, graded at the asking price plus the fee. About 22 events needed to judge.", needs: null, settled: 60, liveRoi: -3, enough: false };
 
 describe("ProofLine help", () => {
   it("is closed to start: the toggle says so and the definition is in the page but hidden (aria-controls always points at it)", () => {
@@ -51,11 +52,11 @@ describe("ProofLine help", () => {
     fireEvent.click(t);
     expect(fireEvent.keyDown(t, { key: "Escape" })).toBe(false);  // open: prevented, only the help closes
   });
-  it("keeps the dotted look, the hover title, and the test half is untouched", () => {
+  it("keeps the dotted look and the hover title, and prints no backtest half", () => {
     const { container } = render(<ProofLine p={p} />);
     expect(screen.getByTestId("proof-live").className).toContain("decoration-dotted");
     expect(container.querySelector("p")!.getAttribute("title")).toBe(p.help);
-    expect(screen.getByTestId("proof-test").textContent).toContain("In testing");
+    expect(screen.queryByTestId("proof-test")).toBeNull();
   });
   it("each line has its own id, so two on one page don't collide", () => {
     render(<><ProofLine p={p} testId="a" /><ProofLine p={p} testId="b" liveOnly /></>);

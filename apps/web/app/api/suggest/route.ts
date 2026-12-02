@@ -6,6 +6,7 @@ import type { SuggestResponse } from "@/lib/api";
 import type { Store } from "@/lib/data/store";
 import { rangeSide } from "@/lib/data/gate";
 import { withTier } from "@/lib/data/respond";
+import { entityOf } from "@/lib/data/suggest";
 import { can } from "@/lib/entitlements";
 import { apply, paysOf } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
@@ -52,9 +53,7 @@ export async function GET(req: Request): Promise<Response> {
     const entities = (text ? store.search.entities(text, 3) : []).flatMap((e) => {
       const rows = e.ids.flatMap((id) => store.byId.get(id) ?? []);
       if (!rows.length) return [];
-      const best = rows.reduce((a, m) => (m.best.roi_pct > a.roi_pct ? m.best : a), rows[0]!.best);
-      const s = exact ? best : rangeSide(best);
-      return [{ name: e.name, count: rows.length, best_roi: s.roi_pct, ...(s.ranges ? { ranges: s.ranges } : {}) }];
+      return [{ name: e.name, ...entityOf(rows, exact) }];   // T-cov2: "best" is the best Best bet's return, or none
     });
 
     // Topics: the last typed word as a prefix of a topic name or alias ("we" → Weather), minus topics already parsed.
