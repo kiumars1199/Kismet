@@ -21,9 +21,9 @@ import { BetCard } from "@/components/market/BetCard";
 import { RETURN_HELP_ONE } from "@/lib/betFigures";
 import { allRows, topByReturn } from "@/lib/topBets";
 
-export const dynamic = "force-static";
+export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
 /** Google sign-in is offered only once the owner has configured the provider (as on /login, components/auth/LoginForm.tsx). */
-const GOOGLE = process.env.NEXT_PUBLIC_GOOGLE_AUTH === "1";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
+const GOOGLE = process.env.NEXT_PUBLIC_GOOGLE_AUTH === "1";
 export const revalidate = 300;
 export const metadata = { title: "How it works" };
 
