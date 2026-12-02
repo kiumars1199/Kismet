@@ -38,6 +38,7 @@ function useSettlement(rows: JournalEntry[]) {
 
 export function JournalView() {
   const rows = useCollection("journal");
+  const saved = useCollection("watchlist");   // Gate 2: bets saved with the star live on My list; My bets points to them
   const profile = useProfile();
   const pro = profile.numbers_mode === "pro";
   const settle = useSettlement(rows);
@@ -85,6 +86,15 @@ export function JournalView() {
           {msg ?? (settle === "checking" ? "Checking results on Polymarket…" : settle === "error" ? "Couldn't reach Polymarket to check results. They'll update next visit." : "")}
         </span>
       </div>
+
+      {/* Saved bets (the star on a bet) are on My list: one tap from here, with how many there are */}
+      <Link href="/watchlist" data-testid="mybets-saved" className={`${card} flex min-h-14 items-center justify-between gap-3 px-4 py-3 hover:border-accent-border`}>
+        <span className="flex flex-col">
+          <span className="font-semibold">Saved bets{saved.length ? ` · ${formatCount(saved.length)}` : ""}</span>
+          <span className="text-[13px] text-faint">{saved.length ? "Bets you starred, to watch before you place them" : "Star a bet to save it here for later"}</span>
+        </span>
+        <span aria-hidden="true" className="text-xl text-faint">›</span>
+      </Link>
 
       {!rows.length ? (
         <div className={`${card} flex flex-col items-start gap-3 p-6`}>

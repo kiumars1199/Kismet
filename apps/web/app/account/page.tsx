@@ -1,4 +1,5 @@
 // Account (docs/14 §1, T-47): email, plan, billing portal, JSON export, sign out (everywhere), delete.
+import { HELPLINE } from "@/lib/helpline";
 import { signInClause } from "@/lib/auth/method";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -69,7 +70,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
       <InviteCard />
       <AccountRows admin={admin} supportEmail={SITE.supportEmail} />
       <p data-testid="account-disclaimer" className="-mt-3 text-xs leading-relaxed text-faint">
-        Market analytics, not financial advice. Based on past results. 18+. Gambling problem? Call 1-800-GAMBLER.
+        Market analytics, not financial advice. Based on past results. 18+. Gambling problem? Call {HELPLINE.number_display}.
       </p>
 
       <section aria-labelledby="plan-h" className={`${card} flex flex-col gap-4 p-5 md:p-6`}>

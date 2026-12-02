@@ -7,7 +7,8 @@ import Link from "next/link";
 import type { ApiRow } from "@/lib/api";
 import { useWhen } from "./When";
 import { basis, pct, priceAsOf, sideEdge } from "@/lib/format";
-import { betFigures, RETURN_HELP_ONE } from "@/lib/betFigures";
+import { betFigures, NOT_A_PICK, RETURN_HELP_ONE } from "@/lib/betFigures";
+import { RISK_NOTE } from "@/components/trade/RiskNote";
 import { WatchStar } from "@/components/watch/WatchStar";
 import { VenueIconLink } from "@/components/trade/TradeButton";
 import { checkHref } from "@/lib/check/href";
@@ -23,8 +24,9 @@ export function MarketCard({ r, pro = false, notes = true }: { r: ApiRow; pro?: 
   const edgeTier = m.tier === "edge";
   const f = betFigures(s, { market: m });   // T-289/QA-B: the same price, payout, return and $10 stake as BetCard and the drawer
   const ret = f.ret;
+  const backed = f.verdict.text !== NOT_A_PICK;
   return (
-    <div data-row data-market-id={m.id} data-tier={m.tier ?? undefined} className="relative flex gap-3 rounded-inner border border-border bg-surface p-3.5 hover:border-soft/30 focus-within:border-soft/30">
+    <div data-row data-market-id={m.id} data-tier={m.tier ?? undefined} className="relative flex flex-wrap gap-x-3 gap-y-1 rounded-inner border border-border bg-surface p-3.5 hover:border-soft/30 focus-within:border-soft/30">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
           <span title={when.Closes} suppressHydrationWarning>{topicLabel(m)} · <span className="whitespace-nowrap" suppressHydrationWarning>{when.game}</span></span>
@@ -62,10 +64,13 @@ export function MarketCard({ r, pro = false, notes = true }: { r: ApiRow; pro?: 
         {edgeTier && <TierNote s={s} className="mt-1" />}
       </div>
       <div className="flex flex-none flex-col items-end justify-between gap-1">
-        <div className="text-right">
-          <div data-testid="bet-return" className={`font-heading text-lg leading-tight ${returnTone(ret.roi)}`} title={f.quote.math ?? RETURN_HELP_ONE}>{ret.text}</div>
-          <div className="text-[11px] text-muted">estimated{pro && <> · edge {sideEdge(s)}</>}</div>
-        </div>
+        {/* Gate 2: no estimated return on a bet our checks don't back (the verdict says "not a best bet") */}
+        {backed ? (
+          <div className="text-right">
+            <div data-testid="bet-return" className={`font-heading text-lg leading-tight ${returnTone(ret.roi)}`} title={f.quote.math ?? RETURN_HELP_ONE}>{ret.text}</div>
+            <div className="text-[11px] text-muted">estimated{pro && <> · edge {sideEdge(s)}</>}</div>
+          </div>
+        ) : <span />}
         <div className="relative z-10 -mb-2 -mr-2 flex">
           <Link href={checkHref(m.id, s.side_index)} data-testid="check-link" aria-label={`Check this bet: ${m.question}`}
             className="flex min-h-11 items-center px-2 text-xs font-semibold text-accent-hover hover:text-accent-soft">Check</Link>
@@ -74,6 +79,8 @@ export function MarketCard({ r, pro = false, notes = true }: { r: ApiRow; pro?: 
           <AlertLink marketId={m.id} side={s.side_index} />
         </div>
       </div>
+      {/* the bet button is an icon: the risk note is visible text under the buttons, on its own line so the bet text keeps its width */}
+      <p data-testid="card-risk-note" className="w-full text-right text-[11px] leading-snug text-faint">{RISK_NOTE}</p>
     </div>
   );
 }

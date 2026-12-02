@@ -18,8 +18,9 @@ import { checkHref } from "@/lib/check/href";
 import { drawerHref, useOpenDrawer } from "@/components/market/drawer";
 import { AlertLink, Notes, Val } from "@/components/market/bits";
 import { VenueIconLink } from "@/components/trade/TradeButton";
+import { RISK_NOTE } from "@/components/trade/RiskNote";
 import { VERDICT_LABEL, chanceTone, returnTone, rowNotes, topicLabel } from "@/components/market/labels";
-import { betFigures, betQuote, PAYS_AFTER_FEE_HELP } from "@/lib/betFigures";
+import { betFigures, betQuote, NOT_A_PICK, PAYS_AFTER_FEE_HELP } from "@/lib/betFigures";
 
 export type Item =
   | { kind: "group"; g: ApiGroup }
@@ -56,7 +57,11 @@ function columns(pro: boolean): Col[] {
       header: pro ? "Edge" : "Estimated return",
       cell: ({ row: { original: r } }) => pro
         ? <Val v={sideEdge(r.side)} className={`font-heading text-base ${returnTone(r.side.roi_pct)}`} title={basis(r.market, r.side)} />
-        : (() => { const q = betQuote(r.market, r.side); return <Val v={q.retText} className={`font-heading text-base ${returnTone(q.roi)}`} title={q.math ?? basis(r.market, r.side)} />; })(),
+        : (() => {
+          // Gate 2: no estimated return on a bet our checks don't back
+          if (betFigures(r.side, { market: r.market }).verdict.text === NOT_A_PICK) return <Val v={DASH} title={NOT_A_PICK} />;
+          const q = betQuote(r.market, r.side); return <Val v={q.retText} className={`font-heading text-base ${returnTone(q.roi)}`} title={q.math ?? basis(r.market, r.side)} />;
+        })(),
     }),
     h.display({ id: "won", header: "Won before", meta: { label: "Won before", sort: "win_prob", right: true }, cell: ({ row: { original: r } }) => <Val v={pct(r.side.win_prob)} className="text-accent-soft" title={basis(r.market, r.side)} /> }),
     h.display({ id: "says", header: "Market says", meta: { label: "Market says", sort: "price", right: true }, cell: ({ row: { original: r } }) => <Val v={pct(betQuote(r.market, r.side).ask)} /> }),
@@ -80,7 +85,7 @@ function columns(pro: boolean): Col[] {
     h.display({ id: "capacity", header: "Capacity", meta: { label: "Capacity", pro: true, sort: "capacity", right: true }, cell: ({ row: { original: r } }) => <Val v={usd(r.market.execution?.capacity_usd)} /> }),
     h.display({ id: "verdict", header: "Price check", meta: { label: "Price check", pro: true }, cell: ({ row: { original: r } }) => { const v = r.market.execution?.verdict; return <Val v={v ? VERDICT_LABEL[v] : DASH} className="whitespace-nowrap" />; } }),
     h.display({ id: "realistic", header: "Realistic edge", meta: { label: "Realistic edge", pro: true, sort: "realistic_edge", right: true }, cell: ({ row: { original: r } }) => <Val v={edge(r.side.realistic_edge)} /> }),
-    h.display({ id: "alert", header: () => <span className="sr-only">Alert me</span>, meta: { label: "Alert me" }, cell: ({ row: { original: r } }) => <span className="flex"><Link href={checkHref(r.market.id, r.side.side_index)} data-testid="check-link" aria-label={`Check this bet: ${r.market.question}`} className="flex min-h-11 items-center px-2 text-xs font-semibold text-accent-hover hover:text-accent-soft">Check</Link><VenueIconLink m={r.market} /><AlertLink marketId={r.market.id} side={r.side.side_index} /></span> }),
+    h.display({ id: "alert", header: () => <span className="sr-only">Alert me</span>, meta: { label: "Alert me" }, cell: ({ row: { original: r } }) => <span className="flex flex-col items-end"><span className="flex"><Link href={checkHref(r.market.id, r.side.side_index)} data-testid="check-link" aria-label={`Check this bet: ${r.market.question}`} className="flex min-h-11 items-center px-2 text-xs font-semibold text-accent-hover hover:text-accent-soft">Check</Link><VenueIconLink m={r.market} /><AlertLink marketId={r.market.id} side={r.side.side_index} /></span><span data-testid="row-risk-note" className="pointer-events-none -mt-3 whitespace-nowrap px-2 text-[11px] leading-3 text-faint">{RISK_NOTE}</span></span> }),
   ] as Col[];
 }
 
