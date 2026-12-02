@@ -1,0 +1,88 @@
+// UI v2 Alerts: at most 5 alerts a day per user, enforced on the server where alerts are sent; the five preset toggles are ordinary rules;
+// the Monday summary fires once. No network: the market source is a mock.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { MarketsResponse } from "@/lib/api";
+import type { Market, Side } from "@/lib/types";
+import { fakeSupabase } from "./fakeSupabase";
+import { ALERTS_PER_DAY, PRESETS, presetOf, presetRow } from "@/lib/alerts-presets";
+import { isoWeek } from "@/lib/alerts";
+
+vi.mock("@/lib/email", async (orig) => ({ ...(await orig<typeof import("@/lib/email")>()), sendEmail: async () => ({ sent: true }) }));
+vi.mock("@/lib/alerts-push", () => ({ pushConfigured: () => false, sendPush: async () => "sent" }));
+const { runServerAlerts } = await import("@/lib/alerts-server");
+
+const side = (i: 0 | 1): Side => ({
+  side_index: i, outcome: i ? "No" : "Jaguars", ask: 0.72, mid: 0.715, fee: 0.01, win_prob: 0.79, win_prob_low: 0.76,
+  edge: 0.06, edge_low: 0.03, roi_pct: 7.2, model_level: "nmt", model_neff: 800, model_events: 190,
+});
+const market = (id: string): Market => ({
+  id, question: `Q ${id}`, event: "E", event_id: "ev1", slug: "s", url: "u", tokens: ["t0", "t1"], category: "sports", niche: "nfl",
+  market_type: "moneyline", tags: [], hours_to_close: 30, closes_at: 1795370400, horizon_h: 24, volume: 1, liquidity: 1, spread: 0.01,
+  validated: true, backtest: null, sides: [side(0), side(1)], best: side(0),
+});
+const ids = Array.from({ length: 9 }, (_, i) => `m${i}`);
+const page = (): MarketsResponse => ({ total: 9, page: 1, page_size: 50, pages: 1, rows: ids.map((id) => ({ market: market(id), side: side(0) })) as never, facets: {} as never });
+const src = { fetchMarkets: async () => page(), fetchMarket: async (id: string) => market(id), fetchBook: async () => null };
+const MONDAY = new Date("2026-11-16T12:00:00Z");   // a Monday
+const rule = (id: string, o: Record<string, unknown> = {}) => ({
+  id, user_id: "u1", name: id, enabled: true, kind: "preset_match", query: { view: "flags" }, market_id: null, side_index: null,
+  threshold: 10, channels: [], webhook_url: null, cooldown_minutes: 60, quiet_hours: null, last_fired_at: null, created_at: "", ...o,
+});
+const db = (rules: Record<string, unknown>[], events: Record<string, unknown>[] = [], journal: Record<string, unknown>[] = []) =>
+  fakeSupabase({ alert_rules: rules, profiles: [{ user_id: "u1", timezone: "UTC", odds_format: "cents" }], subscriptions: [{ user_id: "u1", tier: "pro" }], alert_events: events, watchlist: [], journal, push_subscriptions: [] }, { u1: "t@example.test" });
+
+beforeEach(() => vi.stubEnv("UNSUBSCRIBE_SECRET", "s"));
+
+describe("daily cap", () => {
+  it("is 5", () => expect(ALERTS_PER_DAY).toBe(5));
+  it("one rule that matches 9 markets sends 5, not 9", async () => {
+    const d = db([rule("a")]);
+    await runServerAlerts(d as never, src, MONDAY);
+    expect(d.tables.alert_events).toHaveLength(5);
+  });
+  it("counts what was already sent today, across rules", async () => {
+    const today = MONDAY.toISOString();
+    const earlier = Array.from({ length: 3 }, (_, i) => ({ id: `e${i}`, user_id: "u1", rule_id: "x", market_id: `z${i}`, dedupe_key: `k${i}`, fired_at: today, sent_channels: [] }));
+    const d = db([rule("a"), rule("b")], earlier);
+    await runServerAlerts(d as never, src, MONDAY);
+    expect(d.tables.alert_events).toHaveLength(5);   // 3 already + 2 more, then it stops
+  });
+  it("yesterday's alerts don't count", async () => {
+    const old = Array.from({ length: 5 }, (_, i) => ({ id: `e${i}`, user_id: "u1", rule_id: "x", market_id: `z${i}`, dedupe_key: `k${i}`, fired_at: "2026-11-15T12:00:00.000Z", sent_channels: [] }));
+    const d = db([rule("a")], old);
+    await runServerAlerts(d as never, src, MONDAY);
+    expect(d.tables.alert_events!.length).toBe(5 + 5);
+  });
+});
+
+describe("weekly results", () => {
+  it("Monday: one summary of the user's own record, and a rerun adds none", async () => {
+    const d = db([rule("w", { kind: "weekly_results", query: { _preset: "weekly" } })], [], [{ result: "won" }, { result: "won" }, { result: "lost" }, { result: null }].map((r) => ({ ...r, user_id: "u1" })));
+    await runServerAlerts(d as never, src, MONDAY);
+    await runServerAlerts(d as never, src, MONDAY);
+    expect(d.tables.alert_events).toHaveLength(1);
+    expect((d.tables.alert_events![0]!.payload as { message: string }).message).toBe("Your record: 2–1 on the bets you logged.");
+  });
+  it("other days: nothing", async () => {
+    const d = db([rule("w", { kind: "weekly_results", query: { _preset: "weekly" } })]);
+    await runServerAlerts(d as never, src, new Date("2026-11-17T12:00:00Z"));
+    expect(d.tables.alert_events).toHaveLength(0);
+  });
+  it("isoWeek: Monday in the user's own time zone", () => {
+    expect(isoWeek(new Date("2026-11-16T03:00:00Z"), "America/New_York").dow).toBe(7);   // still Sunday night in New York
+    expect(isoWeek(new Date("2026-11-16T12:00:00Z"), "America/New_York").dow).toBe(1);
+  });
+});
+
+describe("the five toggles", () => {
+  it("are five ordinary, distinct rules, marked by query._preset", () => {
+    expect(PRESETS).toHaveLength(5);
+    for (const p of PRESETS) {
+      const row = presetRow(p, false);
+      expect(presetOf(row)).toBe(p.id);
+      expect(row.enabled).toBe(true);
+      expect(row.market_id).toBeNull();
+    }
+    expect(new Set(PRESETS.map((p) => p.id)).size).toBe(5);
+  });
+});

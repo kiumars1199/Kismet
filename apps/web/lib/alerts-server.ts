@@ -4,6 +4,7 @@
 // second run in the same cooldown bucket inserts nothing and sends nothing.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { liveRoi, runRules, type Deps } from "@/lib/alerts";
+import { ALERTS_PER_DAY } from "@/lib/alerts-presets";
 import { pushConfigured, sendPush, type PushSub } from "@/lib/alerts-push";
 import { sendEmail, siteUrl, unsubscribeUrl } from "@/lib/email";
 import { alertEmail, DISCLAIMER } from "@/lib/email/templates";
@@ -105,13 +106,20 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
           return null;
         },
       },
+      journal: {
+        list: async () => must<{ result: string | null }[]>(
+          await db.from("journal").select("result").eq("user_id", uid), "journal read") ?? [],
+      },
       watchlist: {
         list: async () => must<{ market_id: string }[]>(
           await db.from("watchlist").select("market_id").eq("user_id", uid), "watchlist read") ?? [],
       },
     } as unknown as Repo;
+    // the hard daily cap: alerts already sent to this user since UTC midnight (the table's own rows), so a rule can't push past it
+    const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
+    const todays = await db.from("alert_events").select("id", { count: "exact", head: true }).eq("user_id", uid).gte("fired_at", dayStart);
     const deps: Deps = {
-      ...src, repo, now, timeZone, odds: prof?.odds_format ?? "percent", memory, kinds: opts.kinds, owner: uid,
+      ...src, repo, now, dailyCap: { max: ALERTS_PER_DAY, used: todays.count ?? 0 }, timeZone, odds: prof?.odds_format ?? "percent", memory, kinds: opts.kinds, owner: uid,
       // F16: Premium only. Free and Pro get no feed, so a big_trade rule on those plans can never fire.
       fetchBigTrades: tier === "premium" ? bigTrades : undefined,
       fetchBook: async (token, q, cat) => {

@@ -12,6 +12,7 @@ import { InboxList, markAllRead, useInbox } from "@/components/alerts/Inbox";
 import { PushToggle } from "@/components/alerts/PushToggle";
 import { Dialog, NumberInput, PageTitle, Segmented, Switch, Tabs, btn, btnGhost, btnPrimary, card, input } from "@/components/kit";
 import { KIND_LABEL } from "@/lib/alerts";
+import { ALERTS_PER_DAY, PRESETS, presetOf, presetRow, type Preset } from "@/lib/alerts-presets";
 import { fetchMarket, fetchMarkets } from "@/lib/api";
 import { ago, formatCount, price, ret } from "@/lib/format";
 import { parse } from "@/lib/filters/url";
@@ -74,15 +75,22 @@ export function describe(r: AlertRule): string {
     case "edge_change": return `When estimated return crosses ${ret(r.threshold)}`;
     case "closing_soon": return `When ${r.market_id ? "this market" : "anything in My list"} closes within ${r.threshold ?? 6} h`;
     case "big_trade": return `When one trade of $10,000 or more hits ${r.market_id ? "this market" : "a market you have an alert on or saved"} · checked about every 30 minutes`;
+    case "weekly_results": return "Your record from the bets you logged, every Monday";
     case "settled": return r.market_id ? "When this market settles" : "When a market you have an alert on, or saved, settles";
   }
+}
+
+async function togglePreset(p: Preset, rule: AlertRule | undefined, on: boolean, email: boolean) {
+  if (rule) await getRepo().alert_rules.update(rule.id, { enabled: on });
+  else if (on) await getRepo().alert_rules.insert(presetRow(p, email));
 }
 
 export function AlertsView() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const rules = useCollection("alert_rules");
+  const allRules = useCollection("alert_rules");
+  const rules = allRules.filter((r) => !presetOf(r));   // your own rules; the five toggles above manage the preset ones
   const loaded = useRepoLoaded();
   const { can, known } = useEntitlements();
   // Nov 21 (Q): Free sees a short upgrade note, never a blank page. Before the plan is known the note is in the page but shown only when the
@@ -137,6 +145,18 @@ export function AlertsView() {
       {(DEMO || can("push") || !known) && (
         <div className={known ? "contents" : "hidden [[data-tier=pro]_&]:contents [[data-tier=premium]_&]:contents"}><PushToggle /></div>
       )}
+      <section aria-label="Alert types" data-testid="alert-presets" className={`${card} divide-y divide-border`}>
+        {PRESETS.map((p) => {
+          const rule = allRules.find((r) => presetOf(r) === p.id);
+          return (
+            <div key={p.id} className="flex min-h-16 items-center gap-3 px-4 py-2">
+              <span className="flex min-w-0 flex-1 flex-col"><span className="font-semibold">{p.title}</span><span className="text-[13px] text-faint">{p.sub}</span></span>
+              <Switch label={p.title} checked={!!rule?.enabled} onChange={(on) => void togglePreset(p, rule, on, email)} />
+            </div>
+          );
+        })}
+        <p data-testid="alerts-cap" className="px-4 py-3 text-[13px] text-faint">Max {ALERTS_PER_DAY} alerts a day, so we never spam you.</p>
+      </section>
       <Tabs label="Alerts" value={tab} onChange={setTab} tabs={[{ value: "rules", label: `Rules (${rules.length})` }, { value: "inbox", label: unread ? `Inbox (${formatCount(unread)} new)` : "Inbox" }]} />
 
       {tab === "rules" ? (
@@ -253,7 +273,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
   };
 
   const kindDefaults: Record<AlertRule["kind"], Partial<Draft>> = {
-    preset_match: { threshold: 1 }, market_price: { threshold: null }, edge_change: { threshold: 5 }, closing_soon: { threshold: 6 }, settled: { threshold: null }, big_trade: { threshold: null },
+    preset_match: { threshold: 1 }, market_price: { threshold: null }, edge_change: { threshold: 5 }, closing_soon: { threshold: 6 }, settled: { threshold: null }, big_trade: { threshold: null }, weekly_results: { threshold: null },
   };
 
   return (
@@ -262,7 +282,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
         <div className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-muted">Alert me when</span>
           <Segmented label="Alert kind" value={d.kind} onChange={(k) => set({ kind: k, ...kindDefaults[k] })}
-            options={(Object.keys(KIND_LABEL) as AlertRule["kind"][]).filter((k) => k !== "big_trade" || bigTradeOk || d.kind === "big_trade").map((k) => ({ value: k, label: KIND_LABEL[k] }))} />
+            options={(Object.keys(KIND_LABEL) as AlertRule["kind"][]).filter((k) => k !== "weekly_results" && (k !== "big_trade" || bigTradeOk || d.kind === "big_trade")).map((k) => ({ value: k, label: KIND_LABEL[k] }))} />
         </div>
 
         {d.kind === "preset_match" && (

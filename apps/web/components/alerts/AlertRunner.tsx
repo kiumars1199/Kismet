@@ -4,6 +4,7 @@
 import { useEffect } from "react";
 import { drawerHref } from "@/components/market/drawer";
 import { runRules } from "@/lib/alerts";
+import { ALERTS_PER_DAY } from "@/lib/alerts-presets";
 import { fetchMarket, fetchMarkets } from "@/lib/api";
 import type { Settlement } from "@/lib/journal";
 import { showNotification } from "@/lib/notify";
@@ -22,8 +23,10 @@ export function runAlertsNow(): Promise<number> {
       const rules = (await repo.alert_rules.list()).filter((r) => r.enabled);
       if (!rules.length) return 0;
       const { timezone, odds_format } = await repo.profile.get();
+      const dayStart = new Date(new Date().toISOString().slice(0, 10)).getTime();
+      const used = (await repo.alert_events.list()).filter((e) => Date.parse(e.fired_at) >= dayStart).length;
       const events = await runRules(rules, {
-        repo, timeZone: timezone, odds: odds_format, memory,
+        repo, dailyCap: { max: ALERTS_PER_DAY, used }, timeZone: timezone, odds: odds_format, memory,
         fetchMarkets: (q) => fetchMarkets(q),
         fetchMarket: (id) => fetchMarket(id).then((r) => r.market, () => null),
         fetchSettlement: async (id) => {   // only called by "settled" rules
