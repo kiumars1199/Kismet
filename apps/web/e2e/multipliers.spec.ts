@@ -76,26 +76,29 @@ test("combos page: payout tabs, each card pays at least the floor, Build this co
   await expect(navLink).toBeVisible({ timeout: 15_000 });
   await expect(navLink.getByText("Beta")).toHaveCount(0);   // neither the pill nor the small-screen dot (qa-c-header)
   for (const p of [2, 3, 5, 10]) {
-    await page.getByRole("button", { name: `Pays ${p}x+` }).click();
+    await page.getByTestId(`combo-tab-${p}`).click();
     await expect(page).toHaveURL(new RegExp(`pays=${p}$`));
-    await expect(page.getByRole("button", { name: `Pays ${p}x+` })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId(`combo-tab-${p}`)).toHaveAttribute("aria-pressed", "true");
     const cards = page.getByTestId("combo-card");
     await expect(cards.first().or(page.getByTestId("combos-empty"))).toBeVisible();
     for (const v of await cards.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-pays"))))) expect(v).toBeGreaterThanOrEqual(p);
   }
-  await page.getByRole("button", { name: "Pays 2x+" }).click();
+  await page.getByTestId("combo-tab-2").click();
   await expect(page.getByTestId("combo-card").first()).toBeVisible();
   // #65: the intro names the leg counts and payouts of the combos on screen
   const shown = await page.getByTestId("combo-card").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-pays"))));
   const x = (p: number) => `${p >= 10 ? Math.round(p) : p.toFixed(1)}x`;
   await expect(page.getByTestId("combos-range")).toContainText(x(Math.min(...shown)));
   await expect(page.getByTestId("combos-range")).toContainText(x(Math.max(...shown)));
-  // #74: every number on a leg is labelled; the return sits at the chance beside it
+  // #74: every number on a leg is labelled. v2 ComboDetail: the legs (chance, title, "pays …x after the fee") are in the combo's detail,
+  // with the multiplication spelled out; no estimated return (review, Dec 2: return claims are banned)
   const card = page.getByTestId("combo-card").first();
-  for (const l of await card.getByTestId("combo-leg").all()) await expect(l).toContainText(/· Pays [\d.]+x after fee · \d+% chance to win \(cautious\)/);
-  await expect(card).toContainText(/Estimated return [+−][\d.]+% at a \d+% chance to win/);
-
-  await card.getByRole("button", { name: /Build this combo/ }).click();
+  await card.getByRole("button", { name: /^Open the \d-leg combo/ }).click();
+  const detail = page.getByTestId("combo-detail");
+  for (const l of await detail.getByTestId("combo-leg").all()) await expect(l).toContainText(/^\d+%.+pays [\d.]+x after the fee$/);
+  await expect(detail.getByTestId("combo-how")).toContainText(/have to win, so the chances multiply: \d+% × \d+%.* ≈ \d+%/);
+  await expect(detail).not.toContainText(/Estimated return/);
+  await detail.getByRole("button", { name: "Build this combo" }).click();
   const tray = page.getByTestId("combo-tray");
   await expect(tray).toBeVisible();
   // the tray's return and chance are the card's (one chance: the cautious one)

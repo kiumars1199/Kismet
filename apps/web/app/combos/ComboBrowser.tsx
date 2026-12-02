@@ -1,74 +1,179 @@
 "use client";
-// Payout tabs (?pays=2|3|5|10) and the combos for the chosen one, from /api/combos?pays=.
+// UI v2 Combos (docs/design/ui-v2 A-Combos, ComboDetail). Payout tabs (?pays=2|3|5|10: ~2x, 3–5x, 5–10x, 10x+), each with its count;
+// rows with the combined chance (ours, cautious, in Ice) and the price, the legs, the payout; a tap opens the combo's detail. Combos are
+// built only from validated Best bets (app/combos/page.tsx). With none, the page says so plainly, with Alert me and Check a combo.
+import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { ComboCard } from "@/components/combo/SuggestedCombos";
+import { useEffect, useRef, useState } from "react";
+import { RiskNote } from "@/components/trade/RiskNote";
+import { useCombo } from "@/components/combo/useCombo";
 import { fetchCombos } from "@/lib/api";
+import { chancePct } from "@/lib/chance";
+import { multX, plainTitle } from "@/lib/card";
+import type { Leg } from "@/lib/combos";
 import { COMBO_PAYS, rangeLine, type ComboPays } from "@/lib/combos";
-import type { CombosResponse } from "@/lib/data/combos";
-import { testedLine } from "@/lib/format";
+import type { CombosResponse, SuggestedCombo } from "@/lib/data/combos";
 import { noLiveRecord } from "@/lib/proof";
 import { softNav } from "@/lib/softNav";
+import { COMBO_TABS } from "@/lib/combo-tabs";
 
-export function ComboBrowser({ lists }: { lists?: Record<ComboPays, CombosResponse> }) {
-  // The payout is the URL's (?pays=, the first value if repeated), so Back and Forward, which restore this page from the router cache, show the payout the address says. A tap changes the address only (softNav).
+const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
+const inTab = (t: (typeof COMBO_TABS)[number]) => (c: SuggestedCombo) => c.pays >= t.pays && c.pays < t.max;
+const combosOf = (r: CombosResponse | undefined) => (r?.groups ?? []).flatMap((g) => g.combos).sort((a, b) => b.q_low - a.q_low);
+/** A leg in plain words ("Denmark vs. Norway: both teams score"); a leg carries no market type, so the question's own rules decide. */
+const legTitle = (l: Leg) => plainTitle({ question: l.question, event: l.event, category: "other", niche: "", market_type: "yes/no" } as never, { outcome: l.outcome, side_index: l.side_index });
+const plural = (n: number) => `${n > 99 ? "99+" : n} ${n === 1 ? "combo" : "combos"}`;   // every pair and triple counts, so a busy day runs to thousands: the tab says 99+
+const keyOf = (c: SuggestedCombo) => c.items.map((l) => `${l.market_id}:${l.side_index}`).join("-");
+
+export function ComboBrowser({ lists, counts }: { lists?: Record<ComboPays, CombosResponse>; counts?: number[] }) {
+  // The payout is the URL's (?pays=, the first value if repeated), so Back and Forward show the payout the address says.
   const params = useSearchParams();
   const pathname = usePathname();
   const asked = Number(params.get("pays"));
   const pays: ComboPays = COMBO_PAYS.includes(asked as ComboPays) ? (asked as ComboPays) : 2;
-  const [res, setRes] = useState<{ pays: ComboPays; data?: CombosResponse; error?: boolean } | null>(null);   // only used when the server did not send the lists
+  const tab = COMBO_TABS.find((t) => t.pays === pays)!;
+  const [res, setRes] = useState<{ pays: ComboPays; data?: CombosResponse; error?: boolean } | null>(null);   // only when the server did not send the lists
+  const [open, setOpen] = useState<SuggestedCombo | null>(null);
 
   useEffect(() => {
-    if (lists) return;   // the server sent all four lists: a payout tap needs no request
+    if (lists) return;
     const ac = new AbortController();
     fetchCombos({ signal: ac.signal }, pays).then((data) => setRes({ pays, data }), () => !ac.signal.aborted && setRes({ pays, error: true }));
     return () => ac.abort();
   }, [pays, lists]);
 
   const loading = !lists && res?.pays !== pays;
-  // switching the payout keeps the room of the list that is showing (hidden) until the new one lands (a collapse to "Loading combos…" and back would move the footer twice)
-  const shownData = lists ? lists[pays] : res?.data;
-  const groups = shownData?.groups ?? [];
-  const stale = loading && !!shownData;
+  const count = (t: (typeof COMBO_TABS)[number]) => (counts ? counts[COMBO_TABS.indexOf(t)] ?? 0 : null);   // counted on the server, per bucket, on every combo (a list is capped)
+  const shown = (lists ? combosOf(lists[pays]) : combosOf(res?.data)).filter(inTab(tab));
+  const none = !!counts && counts.every((n) => n === 0);
   return (
-    <div className="flex flex-col gap-5">
-      <div role="group" aria-label="Payout" className="flex flex-wrap gap-2">
-        {COMBO_PAYS.map((p) => (
-          <button
-            key={p}
-            type="button"
-            aria-pressed={p === pays}
-            onClick={() => softNav(`${pathname}?pays=${p}`, { replace: true })}
-            className={`min-h-11 rounded-input border px-4 text-sm font-medium ${p === pays ? "border-accent bg-accent/10 text-text" : "border-border text-muted hover:text-text"}`}
-          >
-            Pays {p}x+
-          </button>
-        ))}
+    <div className="flex flex-col gap-4">
+      <div role="group" aria-label="Payout" className="grid grid-cols-4 gap-1.5 rounded-2xl border border-border bg-surface p-1">
+        {COMBO_TABS.map((t) => {
+          const on = t.pays === pays;
+          const n = count(t);
+          return (
+            <button key={t.pays} type="button" aria-pressed={on} data-testid={`combo-tab-${t.pays}`}
+              onClick={() => softNav(`${pathname}?pays=${t.pays}`, { replace: true })}
+              className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl ${on ? "bg-accent text-on-accent" : "text-text hover:bg-raised"}`}>
+              <span className={`${tight} text-base font-bold`}>{t.label}</span>
+              <span className={`text-xs font-semibold ${on ? "text-on-accent" : "text-faint"}`}>{n === null ? " " : plural(n)}</span>
+            </button>
+          );
+        })}
       </div>
-      {loading && !shownData ? (
-        <p aria-busy="true" className="min-h-[60svh] text-sm text-muted">Loading combos…</p>
+
+      {loading && !shown.length ? (
+        <p aria-busy="true" className="min-h-[50svh] text-sm text-muted">Loading combos…</p>
       ) : res?.error ? (
         <p role="alert" className="text-sm text-muted">Couldn&apos;t load combos. Try again in a moment.</p>
-      ) : !groups.length ? (
-        <p data-testid="combos-empty" className={`text-sm text-muted ${stale ? "invisible" : ""}`}>
-          No combo pays {lists ? pays : (res?.pays ?? pays)}x or more with an edge right now. New Best bets come in with every scan.
-        </p>
+      ) : !shown.length ? (
+        <section data-testid="combos-empty" className="flex flex-col items-center gap-2.5 px-1 pb-4 pt-4 text-center">
+          <h2 className={`${tight} text-[22px] font-extrabold leading-tight`}>{none ? "No combos today" : `No ${tab.label} combos today`}</h2>
+          <p className="max-w-[34ch] text-[15px] text-muted">
+            {none
+              ? "We build combos only from best bets that passed our checks, and none did today. We'd rather show none than a combo that doesn't hold up."
+              : "No combo in this range passes our checks right now. We check every 2 minutes."}
+          </p>
+          <Link href="/alerts" className="mt-1 inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-accent px-4 text-[15px] font-bold text-on-accent hover:bg-accent-hover">Alert me when one shows up</Link>
+          <Link href="/check/combo" className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] border border-border px-4 text-[15px] font-bold text-text hover:bg-raised">Check a combo</Link>
+        </section>
       ) : (
-        <div aria-busy={stale} className={`flex flex-col gap-5 ${stale ? "invisible" : ""}`}>
-          <p data-testid="combos-range" className="-mt-1 text-sm text-soft">{rangeLine(groups.flatMap((g) => g.combos))}.</p>
-          {groups.map((g) => (
-            <section key={g.size} aria-labelledby={`combos-${g.size}`} className="flex flex-col gap-3">
-              <div>
-                <h2 id={`combos-${g.size}`} className="text-xl font-semibold">{g.size}-leg combos</h2>
-                <p className="mt-1 text-[13px] text-muted">{[testedLine(g.record, `${g.size}-leg combos`), noLiveRecord("combos")].filter(Boolean).join(". ")}</p>
-              </div>
-              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {g.combos.map((c) => <ComboCard key={c.items.map((l) => l.market_id).join("-")} c={c} wide />)}
-              </ul>
-            </section>
-          ))}
-        </div>
+        <>
+          <p data-testid="combos-range" className="text-[13px] text-muted">{rangeLine(shown)}. {noLiveRecord("combos")}</p>
+          <ul aria-label="Combos" className="flex flex-col gap-2.5 md:grid md:grid-cols-2 xl:grid-cols-3">
+            {shown.map((c) => <ComboRow key={keyOf(c)} c={c} onOpen={() => setOpen(c)} />)}
+          </ul>
+        </>
       )}
+      {open && <ComboDetail c={open} onClose={() => setOpen(null)} />}
     </div>
+  );
+}
+
+/** One combo: our combined chance (cautious) in Ice with the price under it, the legs, the payout. */
+function ComboRow({ c, onOpen }: { c: SuggestedCombo; onOpen: () => void }) {
+  return (
+    <li data-testid="combo-card" data-pays={c.pays.toFixed(3)} className="relative flex items-center gap-3.5 rounded-[18px] border border-border bg-surface px-4 py-3">
+      <span className="flex w-[74px] flex-none flex-col items-start">
+        <span className={`${tight} text-[30px] font-extrabold leading-none text-accent`}>{chancePct(c.q_low)}</span>
+        <span className="mt-1 text-xs text-faint">price {chancePct(c.price)}</span>
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        {c.items.map((l) => <span key={l.market_id} data-testid="combo-row-leg" className={`${tight} line-clamp-2 text-[14px] font-bold leading-tight text-text before:mr-1 before:text-faint before:content-["•"]`}>{legTitle(l)}</span>)}
+      </span>
+      <span className="flex-none text-right">
+        <span className={`${tight} block text-xl font-bold text-text`}>{multX(c.pays)}</span>
+        <span className="text-xs text-faint">payout</span>
+      </span>
+      <button type="button" onClick={onOpen} aria-label={`Open the ${c.legs}-leg combo paying ${multX(c.pays)}`} className="absolute inset-0 rounded-[18px]" />
+    </li>
+  );
+}
+
+/** ComboDetail (docs/design/ui-v2 ComboDetail): the hero, the legs (each opens its bet), how the chance is worked out, where to place it. */
+function ComboDetail({ c, onClose }: { c: SuggestedCombo; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  const both = c.legs === 2 ? "Both have" : `All ${c.legs} have`;
+  const build = () => { useCombo.setState({ legs: c.items, open: true }); onClose(); };
+  return (
+    <dialog ref={ref} aria-label="Combo details" data-testid="combo-detail" onClose={onClose}
+      className="m-0 h-full max-h-none w-full max-w-none overflow-y-auto bg-surface p-5 text-text backdrop:bg-black/50 md:ml-auto md:w-[460px]">
+      <div className="flex flex-col gap-5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs text-muted">Combo · every leg has to win</p>
+            <h2 className={`${tight} mt-1 text-[24px] font-extrabold leading-tight`}>{c.legs}-leg combo paying {multX(c.pays)}</h2>
+          </div>
+          <button type="button" onClick={() => ref.current?.close()} aria-label="Close" className="flex size-11 flex-none items-center justify-center rounded-input bg-muted-bg text-muted hover:text-text">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+        <section aria-label="Chance and payout" className="flex items-end justify-between gap-3 rounded-[22px] border border-border p-5">
+          <div>
+            <p className="text-[13px] text-muted">Chance all win</p>
+            <p data-testid="combo-chance-hero" className={`${tight} text-[44px] font-extrabold leading-none text-accent`}>{chancePct(c.q_low)}</p>
+            <p className="mt-1 text-[13px] text-muted">price {chancePct(c.price)}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-[13px] text-muted">Payout</p>
+            <p className={`${tight} text-[44px] font-extrabold leading-none`}>{multX(c.pays)}</p>
+            <p className="mt-1 text-[13px] text-muted">after fees</p>
+          </div>
+        </section>
+        <section aria-labelledby="legs-h" className="flex flex-col gap-2">
+          <h3 id="legs-h" className={`${tight} text-lg font-bold`}>The {c.legs} bets</h3>
+          <ul className="flex flex-col gap-2">
+            {c.items.map((l) => (
+              <li key={l.market_id} data-testid="combo-leg">
+                <Link href={`/m/${l.market_id}${l.side_index ? `?side=${l.side_index}` : ""}`} className="flex min-h-14 items-center gap-3 rounded-[14px] border border-border px-3 py-2 hover:bg-raised">
+                  <span className={`${tight} w-12 flex-none text-xl font-extrabold text-accent`}>{chancePct(l.q_low)}</span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-semibold">{legTitle(l)}</span>
+                    <span className="text-[13px] text-muted">pays {multX(1 / (l.ask + l.fee))} after the fee</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section aria-labelledby="how-h" className="flex flex-col gap-1.5">
+          <h3 id="how-h" className={`${tight} text-lg font-bold`}>How we got {chancePct(c.q_low)}</h3>
+          <p data-testid="combo-how" className="text-[15px] text-text">
+            {both} to win, so the chances multiply: {c.items.map((l) => chancePct(l.q_low)).join(" × ")} ≈ {chancePct(c.q_low)}. The price for {c.legs === 2 ? "both" : "all of them"} together is {chancePct(c.price)}.
+          </p>
+          <p className="text-[13px] text-muted">These are our cautious chances, from bets that passed our checks. {noLiveRecord("combos")}</p>
+        </section>
+        <section aria-labelledby="where-h" className="flex flex-col gap-1.5">
+          <h3 id="where-h" className={`${tight} text-lg font-bold`}>Where to place it</h3>
+          <p className="text-[15px] text-text">Polymarket doesn&apos;t sell combos, so place each bet on its own. They are in different games, so one result doesn&apos;t affect another. The combo tray tracks them together.</p>
+        </section>
+        <div className="sticky bottom-0 -mx-5 border-t border-border bg-surface/95 px-5 pb-3 pt-3">
+          <button type="button" onClick={build} className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-accent px-4 text-[15px] font-bold text-on-accent hover:bg-accent-hover">Build this combo</button>
+          <RiskNote className="mt-1" />
+        </div>
+      </div>
+    </dialog>
   );
 }

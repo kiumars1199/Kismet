@@ -123,9 +123,9 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
     await signIn(page, `wt3k-nav-${w}-${Date.now()}@example.com`);
     await setTier(page, "premium");
     const cards = () => page.getByTestId("combo-card").count();
-    const pressed = async () => (await page.locator('[role="group"][aria-label="Payout"] [aria-pressed="true"]').allInnerTexts()).join("|");
+    const pressed = async () => (await page.locator('[role="group"][aria-label="Payout"] [aria-pressed="true"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")))).join("|");   // v2: the tabs read "~2x", "3–5x", "5–10x", "10x+"
     const urlPays = () => new URL(page.url()).searchParams.get("pays");
-    const press = async (p: number) => { await page.getByRole("button", { name: `Pays ${p}x+` }).click(); await expect(page.getByRole("button", { name: `Pays ${p}x+` })).toHaveAttribute("aria-pressed", "true"); await page.waitForTimeout(400); };
+    const press = async (p: number) => { await page.getByTestId(`combo-tab-${p}`).click(); await expect(page.getByTestId(`combo-tab-${p}`)).toHaveAttribute("aria-pressed", "true"); await page.waitForTimeout(400); };
     const leaveAndBack = async (link: string) => {
       await page.locator("footer").getByRole("link", { name: link, exact: true }).click();
       await page.waitForURL((u) => !u.pathname.startsWith("/combos"));
@@ -141,7 +141,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
     const five = await cards();
     await leaveAndBack("How it works");
     expect(urlPays()).toBe("5");
-    expect(await pressed(), "pressed button after Back (repro 1)").toBe("Pays 5x+");
+    expect(await pressed(), "pressed button after Back (repro 1)").toBe("combo-tab-5");
     expect(await cards(), "cards after Back (repro 1)").toBe(five);
 
     // 2: land on ?pays=5, tap 2x, leave, Back
@@ -151,7 +151,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
     const two = await cards();
     await leaveAndBack("Check a combo");
     expect(urlPays()).toBe("2");
-    expect(await pressed(), "pressed button after Back (repro 2)").toBe("Pays 2x+");
+    expect(await pressed(), "pressed button after Back (repro 2)").toBe("combo-tab-2");
     expect(await cards(), "cards after Back (repro 2)").toBe(two);
 
     // Forward, then Back again
@@ -160,7 +160,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
     await page.goBack();
     await page.waitForURL(/\/combos/);
     await page.waitForTimeout(600);
-    expect(await pressed(), "pressed button after Forward and Back").toBe(`Pays ${urlPays()}x+`);
+    expect(await pressed(), "pressed button after Forward and Back").toBe(`combo-tab-${urlPays()}`);
     expect(await cards()).toBe(two);
     expect(five, "the two payouts really differ in the fixtures, so the counts can tell them apart").not.toBe(two);
   });
@@ -171,5 +171,5 @@ test("Premium /combos?pays=5&pays=10 uses the first value (5)", async ({ page })
   await signIn(page, `wt3k-dup-${Date.now()}@example.com`);
   await setTier(page, "premium");
   await page.goto("/combos?pays=5&pays=10");
-  await expect(page.getByRole("button", { name: "Pays 5x+" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("combo-tab-5")).toHaveAttribute("aria-pressed", "true");
 });
