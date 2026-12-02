@@ -1,20 +1,17 @@
-// T-290: wherever the walk-forward test's return appears, the live record is printed beside it, with the basis on hover.
+// T-290 / T-hon1: the proof line is the live record, with its basis on hover. The backtest return is not quoted beside
+// it: it bought at mid prices nobody could get (Results keeps the backtest, under its caveat).
 import { expect, test } from "@playwright/test";
-import { openRow } from "./ice";
-import fixture from "../test/fixtures/backtest.json";
-import { ret } from "../lib/format";
-
-const r = fixture.results[String(fixture.chosen_half_life_days ?? "None") as keyof typeof fixture.results].taker;
+import { openMore, openRow } from "./ice";
 
 for (const path of ["/track-record", "/about", "/pricing"]) {
-  test(`${path}: the test return sits beside the live record`, async ({ page }) => {
+  test(`${path}: the live record, no test return`, async ({ page }) => {
     await page.goto(path);
+    if (path === "/pricing") await page.getByTestId("proof-details").locator("summary").click();
     const line = page.getByTestId("proof-line");
-    await expect(line.getByTestId("proof-test")).toContainText(`${ret(r.roi_pct)} per bet`);
     await expect(line.getByTestId("proof-live")).toContainText(/^Live/);
-    await expect(line).toHaveAttribute("title", /^Testing: .*Live: every best bet is logged/);
-    // #36/#35: the test names the weeks that had bets and how concentrated they are, never "N weeks" alone
-    await expect(line.getByTestId("proof-test")).toContainText(/\(bets in \d+ of \d+ weeks, \d+% in the last 2\)/);
+    await expect(line.getByTestId("proof-test")).toHaveCount(0);
+    await expect(line).toHaveAttribute("title", /^Live: every best bet is logged/);
+    if (path === "/track-record") await expect(page.getByTestId("backtest-caveat")).toHaveText("Our backtest used prices you couldn't actually get; the live record below is the real one.");
   });
 }
 
@@ -41,18 +38,19 @@ test("Best bets: no test return without its live record; one link to the track r
   await expect(page).toHaveURL(/\/track-record$/);
 });
 
-test("drawer: the category's test record has its live record beside it", async ({ page }) => {
+test("drawer: the backtest caveat, then the live record", async ({ page }) => {
   await page.goto("/");
   await page.locator("[data-row] h3 a").first().click();
   const drawer = page.getByRole("dialog", { name: "Market details" });
-  await expect(drawer.getByTestId("tested-line")).toBeVisible();
+  await openMore(drawer);   // v2 A-Detail: the category record sits under "More numbers"
+  await expect(drawer.getByTestId("tested-line")).toContainText("Our backtest used prices you couldn't actually get");
   await expect(drawer.getByTestId("drawer-live")).toContainText(/^Live/);
 });
 
 test("group records with no live counterpart say so: lower-confidence band and combos", async ({ page }) => {
   await page.goto("/?x0=10&us=0");
   const d = await openRow(page, page.locator("[data-tier=edge]").filter({ hasText: "Harbor City" }).first());
-  await d.getByText("Why this bet?").click();
+  await expect(d.getByTestId("why")).toHaveAttribute("open", "");   // v2 A-Detail: Why is open in the detail
   await expect(d.getByTestId("why").getByTestId("band-record")).toBeVisible();
   await expect(d.getByTestId("why").getByTestId("band-live")).toHaveAttribute("title", "No live record for lower-confidence bets yet: the live record tracks single best bets only.");
   await page.goto("/combos");
@@ -66,6 +64,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
     await page.goto("/");
     await page.locator("[data-row] h3 a").first().click();
     const drawer = page.getByRole("dialog", { name: "Market details" });
+    await openMore(drawer);   // v2 A-Detail: the record sits under "More numbers"
     const live = drawer.getByTestId("proof-live");
     await expect(live).toBeVisible();
     await live.focus();

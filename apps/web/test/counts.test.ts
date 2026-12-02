@@ -76,9 +76,10 @@ describe("one Best bets count (T-288)", () => {
 
   it("Pro with live prices on: a bet that lost its edge leaves the page, the count stays the scan's", async () => {
     const store = await getStoreFor("pro");
-    // every other token now asks 99c: those bets lose their edge at live prices and drop off the page
-    const tokens = store.flags.flatMap((m) => m.tokens ?? []);
-    const dear = new Set(tokens.filter((_, i) => i % 2 === 0));
+    // every other bet now asks 99c on both sides: those bets lose their edge at live prices and drop off the page.
+    // (T-cov2: it used to be every other token, i.e. side 0 of each market; a best-on-side-1 flag dropped anyway because
+    // re-pricing lost its tier, the bug lib/data/edge.ts fixed. A bet whose own price didn't move now stays.)
+    const dear = new Set(store.flags.filter((_, i) => i % 2 === 0).flatMap((m) => m.tokens ?? []));
     _setReprice(async (ask: string[]) => new Map(ask.filter((t) => dear.has(t)).map((t) => [t, { at: 42, ask: 0.99, bid: 0.98 }])));
     try {
       const s = await surfaces("pro");

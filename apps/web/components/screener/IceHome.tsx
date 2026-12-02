@@ -11,7 +11,9 @@ import { drawerHref, useOpenDrawer } from "@/components/market/drawer";
 import { fetchFlags, type ApiRow } from "@/lib/api";
 import { cardVenue, plainTitle, sideLabel } from "@/lib/card";
 import type { FilterState } from "@/lib/filters/state";
+import { TAXONOMY } from "@/lib/taxonomy";
 import { multiLabel } from "./FilterBar";
+import { NO_PICKS_LINE } from "@/lib/zeroPicks";
 import { BY_CHANCE, BY_PAYOUT, RANGES, betsText, byPayout, rangeOf, rangePatch, rowFigures, sportChips, sportLabel, type Range } from "@/lib/ice-home";
 
 type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
@@ -52,12 +54,16 @@ export function PayoutTabs({ state, counts, set }: { state: FilterState; counts:
   );
 }
 
-export function SportChips({ state, facets, set, saved = [] }: { state: FilterState; facets: Parameters<typeof sportChips>[0]; set: Change; saved?: string[] }) {
-  const chips = sportChips(facets);
+export function SportChips({ state, facets, set, saved = [], sort }: { state: FilterState; facets: Parameters<typeof sportChips>[0]; set: Change; saved?: string[]; sort?: React.ReactNode }) {
+  const found = sportChips(facets);
   const topic = state.topics?.length === 1 ? state.topics[0] : undefined;
   const cat = !topic && state.categories?.length === 1 ? state.categories[0] : undefined;
   const many = (state.topics?.length ?? 0) > 1 || !!state.favorites_only;   // the saved set, or a hand-built list: "Your topics (N)" / "N topics"
   const none = !topic && !cat && !state.topics?.length && !state.categories?.length;
+  // the chosen sport stays visible and pressed even when this range has no bet in it (review: it vanished with its count)
+  const picked = topic ?? cat;
+  const chips = picked && !found.some((c) => c.id === picked) ? [{ id: picked, label: TAXONOMY[picked]?.label ?? picked, cat: !topic, n: 0 }, ...found] : found;
+  if (!chips.length && none && !saved.length && !sort) return null;   // nothing to pick (the zero-picks state): no lone "All sports" chip
   const chip = (on: boolean) => `inline-flex min-h-11 flex-none items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold ${on ? "border-accent bg-accent/12 text-accent" : "border-border text-muted hover:text-text"}`;
   return (
     <div role="group" aria-label="Sport" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-0.5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
@@ -77,6 +83,7 @@ export function SportChips({ state, facets, set, saved = [] }: { state: FilterSt
           </button>
         );
       })}
+      {sort && <span className="ml-auto flex-none">{sort}</span>}
     </div>
   );
 }
@@ -89,7 +96,7 @@ export function SortSelect({ state, set }: { state: FilterState; set: Change }) 
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M6 12h12M10 18h4" /></svg>
       <span className="sr-only">Sort bets by</span>
       <select value={pay ? "pays" : "chance"} aria-label="Sort bets by" data-testid="ice-sort"
-        onChange={(e) => set(e.target.value === "pays" ? { sort: BY_PAYOUT, pays_min: undefined, pays_max: undefined } : { ...rangePatch(RANGES[0]) })}
+        onChange={(e) => set(e.target.value === "pays" ? { sort: BY_PAYOUT, pays_min: undefined, pays_max: undefined, win_prob_min: 0 } : { ...rangePatch(RANGES[0]), win_prob_min: undefined })}
         className="min-h-11 cursor-pointer appearance-none bg-transparent pr-5 text-[13px] font-semibold text-text focus:outline-none">
         <option value="chance">Highest chance</option>
         <option value="pays">Highest payout</option>
@@ -139,15 +146,20 @@ export function IceEmpty({ state, counts, set, allEmpty }: { state: FilterState;
   const on = rangeOf(state);
   const next = RANGES.map((r, i) => ({ r, n: counts[i] })).find((x) => x.r.key !== on?.key && (x.n ?? 0) > 0)?.r as Range | undefined;
   const btn = "inline-flex min-h-12 w-full items-center justify-center rounded-[14px] px-4 text-[15px] font-bold";
+  const bell = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>;
   return (
-    <section aria-labelledby="ice-empty-h" data-testid="ice-empty" className="flex flex-col items-center gap-3 rounded-[22px] border border-border bg-surface px-5 py-8 text-center">
-      <h2 id="ice-empty-h" className={`${tight} text-xl font-extrabold leading-tight`}>
+    // docs/design/ui-v2 Empty: no card, a clock tile, the line, then the ways forward (never a dead end)
+    <section aria-labelledby="ice-empty-h" data-testid="ice-empty" className="flex flex-col items-center gap-3 px-1 pb-4 pt-6 text-center">
+      <span aria-hidden="true" className="flex size-16 items-center justify-center rounded-[18px] border border-border bg-surface text-accent">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+      </span>
+      <h2 id="ice-empty-h" className={`${tight} text-[22px] font-extrabold leading-tight`}>
         {allEmpty ? "Nothing passes our checks today" : `No ${on ? `${on.label} ` : ""}bets with an edge right now`}
       </h2>
-      <p className="max-w-[32ch] text-[15px] text-muted">
-        {allEmpty ? "We only list a bet when its price looks too low for its chance. We check every 2 minutes." : "Big payouts with real value are rare. We check every 2 minutes."}
+      <p className="max-w-[34ch] text-[15px] text-muted">
+        {allEmpty ? NO_PICKS_LINE : on?.key === "big" ? "Big payouts with real value are rare. We check every 2 minutes." : "Nothing in this range passes our checks right now. We check every 2 minutes."}
       </p>
-      <Link href="/alerts" className={`${btn} bg-accent text-on-accent hover:bg-accent-hover`}>Alert me when one shows up</Link>
+      <Link href="/alerts" className={`${btn} mt-1 gap-2 bg-accent text-on-accent hover:bg-accent-hover`}>{bell}Alert me when one shows up</Link>
       {next && !allEmpty && (
         <button type="button" onClick={() => set(rangePatch(next))} className={`${btn} border border-border text-text hover:bg-raised`}>See {next.label} bets</button>
       )}

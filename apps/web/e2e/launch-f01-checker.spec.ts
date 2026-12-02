@@ -33,7 +33,7 @@ test("checker = card = drawer on 3 fixture markets: chance, market %, multiplier
     const chance = await rowChance(card);   // the row's chance
     const drawer = await openRow(page, card);
     await expect(drawer.getByTestId("hero-chance")).toHaveText((await card.locator("[data-slot=chance]").innerText()).trim());   // detail hero = row
-    await drawer.getByText("Why this bet?").click();
+    await expect(drawer.getByTestId("why")).toHaveAttribute("open", "");   // v2 A-Detail: Why is open in the detail
     const pays = (await drawer.getByTestId("why-pays-x").innerText()).trim();
     const market = (await drawer.getByTestId("why-pays").innerText()).match(/Price (\d+%)/)![1]!;
     const ret = (await drawer.getByTestId("why-return").innerText()).trim();

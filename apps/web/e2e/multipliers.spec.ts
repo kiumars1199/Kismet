@@ -22,7 +22,7 @@ test("long shot: a 10x+ payout filter with international bets brings it in, with
   await expect(card.locator("[data-slot=chance]")).toHaveText("14%");   // v2 row: the chance, then "price 10%" under it
   await expect(card.getByText("price 10%")).toBeVisible();
   const d = await openRow(page, card);
-  await d.getByText("Why this bet?").click();
+  await expect(d.getByTestId("why")).toHaveAttribute("open", "");   // v2 A-Detail: Why is open in the detail
   await expect(d.getByText(/^Lower:/)).toBeVisible();
   await expect(d.getByTestId("why").getByTestId("band-record")).toContainText("(lost money)");
 });

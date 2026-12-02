@@ -36,3 +36,8 @@ export async function openMore(d: Locator): Promise<Locator> {
   await more.locator(":scope > summary").click();
   return more;
 }
+
+/** /m/<id> (page mode): open "More numbers", where the full price chart, the venues block and the record sit. */
+export async function openMoreOnPage(page: Page) {
+  await page.getByTestId("more-numbers").locator(":scope > summary").click();
+}

@@ -17,7 +17,7 @@ export function HelpLine({ className = "" }: { className?: string }) {
       </div>
       <p className="mt-1.5">
         ({HELPLINE.operator}, 24/7,{" "}
-        <a href={HELPLINE.source_url} target="_blank" rel="noopener noreferrer" data-inline-link className="underline underline-offset-2 hover:text-text">source</a>
+        <a href={HELPLINE.source_url} target="_blank" rel="noopener noreferrer" data-inline-link className="relative underline underline-offset-2 after:absolute after:-inset-x-[3px] after:-top-[4px] after:-bottom-[24px] after:content-[''] hover:text-text">source</a>
         , checked {HELPLINE.checked}).
       </p>
     </div>

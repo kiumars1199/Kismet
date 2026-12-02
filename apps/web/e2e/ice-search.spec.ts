@@ -11,6 +11,7 @@ for (const [w, h] of [[390, 844], [820, 1180], [1440, 900]] as const) {
     const word: string = rows[0].market.question.split(/\W+/).filter((x: string) => x.length > 4)[0];
     const flags = await (await request.get(`/api/flags?q=${encodeURIComponent(word)}&ps=200&g=0`)).json();
     await page.goto(`/?q=${encodeURIComponent(word)}`);
+    await expect(page.getByTestId("search-input")).toHaveValue(word);   // the Search mockup's box, with Cancel
     await expect(page.getByTestId("search-best-h")).toHaveText(`Best bets · ${flags.total}`);
     await expect(row(page).first()).toBeVisible();
     await expect(page.getByRole("tablist", { name: "Payout range" })).toHaveCount(0);   // a search spans every range

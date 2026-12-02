@@ -37,6 +37,7 @@ import { useProfile } from "@/lib/repo/hooks";
 import { useMeta, useScreener } from "./useScreener";
 import { OtherMarkets, SearchBestCaption, SearchHead, SearchNoBest } from "./IceSearch";
 import { SearchChips } from "@/components/search/SearchChips";
+import { NO_PICKS_TITLE, noPicks } from "@/lib/zeroPicks";
 import { IceEmpty, IceRow, PayoutTabs, SortSelect, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
 import { HOME_DEFAULTS, HOME_DEFAULT_KEYS, RANGES, byPayout, rangeOf } from "@/lib/ice-home";
 
@@ -147,8 +148,10 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
   const zeroNow = !!data && !error && data.total === 0 && !busy;
   const q = state.q?.trim() || "";   // UI v2 Search: best bets that match first, then the other markets with no edge
   const [firstOther, setFirstOther] = useState<ApiRow | undefined>();
-  const namedEmpty = (!!topic || yoursOnly) && !q;
-  const emptyTitle = topic ? `No best bets in ${topic} today` : "No best bets in your topics today";
+  const counts = useRangeCounts(state, scanned);
+  // the topic has no best bet in ANY range: a range tab picked over a sport with bets elsewhere is the Ice empty state instead (next range)
+  const namedEmpty = (!!topic || yoursOnly) && !q && (!rangeOf(state) || counts.every((c) => c === 0));
+  const emptyTitle = noPicks(meta?.meta) ? NO_PICKS_TITLE : topic ? `No best bets in ${topic} today` : "No best bets in your topics today";   // T-hon1
   const emptyNode = zeroNow && namedEmpty ? (
     <EmptyState
       tourTarget compact
@@ -175,14 +178,14 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
   const explicitRange = sp.has("x0") || sp.has("x1");   // the opening range is not a chosen one: parlays load only for a range the user picked (they land late and would push the list)
   const pay = byPayout(state);
   const isHomeDefault = state.pays_min === HOME_DEFAULTS.pays_min && state.pays_max === HOME_DEFAULTS.pays_max && state.sort.key === "win_prob" && state.sort.dir === "desc";   // the opening view reads as "nothing on"
-  const counts = useRangeCounts(state, scanned);
-  const allEmpty = !!data && data.total === 0 && (pay || counts.every((c) => c === 0));
+  const none = noPicks(meta?.meta);   // T-hon1: the scan flagged no Best bet at all, whatever the filters
+  const allEmpty = !!data && data.total === 0 && (none || pay || counts.every((c) => c === 0));
   const flat = slots;   // one row per game (the best bet in it); the rest sit under "+N more in this game"
   const loadingList = !data || (busy && (emptySample || data.total === 0));
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-4 md:max-w-[720px]">
-      <section className="flex flex-col gap-1">
+      {!q && <section className="flex flex-col gap-1">
         {/* P9: Free sees the day's sample, so the line says "10 of 34 today on Free". The h1 keeps "Best bets" unless the first-screen fallback or an empty topic puts its message there. */}
         <BestBetsHeading total={busy && data?.total === 0 ? undefined : data?.total} shown={rows.length} sample={sample} daily={daily} fallback={data?.free_fallback} topicTotal={data?.free_fallback_topic_total} topic={topic} yours={!!state.favorites_only}
           emptyTitle={zeroNow && namedEmpty ? emptyTitle : undefined} emptyBody={emptyNode}
@@ -190,25 +193,26 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
           onShowAll={() => { set({ topics: undefined, categories: undefined, favorites_only: undefined }); }}>
           {/* Free reserves the blurb's old height (the locked card or the "Show today's free bets" button fills it when the sample is empty), so a filter change doesn't push the tabs down (CLS) */}
           <div className={sample ? "min-h-[136px] max-md:min-h-[190px]" : ""}>
-            <p data-testid="bets-subline" className="min-h-[44px] text-[15px] text-muted">
+            <p data-testid="bets-subline" className={`text-[15px] text-muted ${sample ? "min-h-[44px]" : ""}`}>
               {sample && data ? `${rows.length < data.total ? `${rows.length} of ` : ""}${nf(data.total)} today on Free. ` : ""}
               {q ? "Best bets that match come first, then the other markets." : pay ? "Biggest payouts first, all with an edge." : "Pick a payout range. Highest chance comes first."}
             </p>
-            <Link href="/track-record" className="inline-flex min-h-11 items-center text-[13px] text-accent-hover underline-offset-4 hover:underline max-md:flex max-md:w-fit">See how we track results</Link>
           </div>
         </BestBetsHeading>
-      </section>
+      </section>}
 
-      {q && <SearchHead q={q} />}
+      {q && <SearchHead q={q} onSearch={(v) => set({ q: v })} />}
       {q && <SearchChips q={state.q} search={data?.search} onChange={set} />}
       {!pay && !q && <PayoutTabs state={state} counts={counts.map((c, i) => (rangeOf(state)?.key === RANGES[i]!.key && data && !busy ? data.total : c))} set={set} />}
-      {!pay && !q && <SportChips state={state} facets={sc.facets} set={set} saved={savedTopics} />}
-      <div className="flex items-center justify-between gap-3">
-        <UpdatedLine scanned={scanned} />
-        <SortSelect state={state} set={set} />
-      </div>
+      {!pay && !q && <SportChips state={state} facets={sc.facets} set={set} saved={savedTopics} sort={allEmpty ? undefined : <SortSelect state={state} set={set} />} />}
+      {pay && (
+        <div className="flex items-center justify-between gap-3">
+          <UpdatedLine scanned={scanned} />
+          <SortSelect state={state} set={set} />
+        </div>
+      )}
       <StaleBanner scannedAt={scanned} />
-      <AppliedPills state={state} mode="flags" onChange={set} onReset={reset} omit={(k) => k === "pays" || k.startsWith("categories:") || k.startsWith("topics:") || k === "cw" || k === "ca" || k === "cf" || k === "ct"} />
+      <AppliedPills state={state} mode="flags" onChange={set} onReset={reset} omit={(k) => (pay && k === "wp") || k === "pays" || k.startsWith("categories:") || k.startsWith("topics:") || k === "cw" || k === "ca" || k === "cf" || k === "ct"} />
 
       {q && <SearchBestCaption total={busy ? undefined : data?.total} />}
       {error && !data ? (
@@ -219,10 +223,10 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
         </ul>
       ) : data.total === 0 ? (
         <>
-          {q ? <SearchNoBest q={q} firstOther={firstOther} /> : !namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />}
+          {q ? <SearchNoBest q={q} firstOther={firstOther} none={noPicks(meta?.meta)} /> : !namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />}
           {q && <OtherMarkets q={q} exclude={new Set()} onFirst={setFirstOther} />}
-          <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />
-          <Closest state={state} />
+          {!none && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}
+          {!q && <div className="min-h-[64px]"><Closest state={state} /></div>}   {/* it lands late: hold the one-line "nothing fits" height so the controls under it stay put (CLS) */}
         </>
       ) : (
         <>
@@ -281,7 +285,8 @@ export function BestBets({ initial }: { initial?: { main: MarketsResponse; soon?
       </div>
       <SaveViewDialog open={saving} title="Save this view" name={suggestViewName(isHomeDefault ? { ...state, pays_min: undefined, pays_max: undefined, sort: defaultState().sort } : state)} error={saved && !saved.ok ? saved.msg : null} onSubmit={save} onClose={() => setSaving(false)} />
       <p className="text-[13px] text-faint">
-        Each one has won more often in the past than its price suggests, after the fee.
+        Each one costs less than the win chance our history gives it, after the fee. Any single bet can lose.{" "}
+        <Link href="/track-record" className="inline-flex min-h-11 items-center text-accent-hover underline-offset-4 hover:underline">See how we track results</Link>
       </p>
     </div>
   );

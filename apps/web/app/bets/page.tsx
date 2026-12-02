@@ -6,7 +6,7 @@ import { authEnabled, getUser } from "@/lib/auth/server";
 import { HOME_DEFAULTS, HOME_DEFAULT_KEYS } from "@/lib/ice-home";
 import { markFirstBetsVisit, nudgeOnServer } from "@/lib/activation";
 
-export const metadata = { title: { absolute: "Best bets · Kismet" }, description: "Bets that have won more often in the past than their price suggests, after the fee." };
+export const metadata = { title: { absolute: "Best bets · Kismet" }, description: "Bets that cost less than the win chance our history gives them, after the fee. Any single bet can lose." };
 
 type Search = Record<string, string | string[] | undefined>;
 

@@ -17,13 +17,20 @@ import { sportLabel, wholePct } from "@/lib/ice-home";
 const caption = "text-xs font-bold uppercase tracking-[0.08em] text-faint";
 
 /** "Searching “browns”" with Cancel: clears the search, back to the ranked home. */
-export function SearchHead({ q }: { q: string }) {
+export function SearchHead({ q, onSearch }: { q: string; onSearch: (q: string) => void }) {
   const pathname = usePathname();
   return (
-    <div className="flex items-center justify-between gap-3">
-      <p className="min-w-0 truncate text-[15px] text-muted">Results for <span className="font-semibold text-text">“{q}”</span></p>
+    // docs/design/ui-v2 Search: the search box with the query, and Cancel back to the ranked home
+    <form role="search" aria-label="Search bets" className="flex items-center gap-2.5"
+      onSubmit={(e) => { e.preventDefault(); const v = String(new FormData(e.currentTarget).get("q") ?? "").trim(); if (v) onSearch(v); }}>
+      <h1 className="sr-only">Search results for {q}</h1>
+      <label className="flex min-h-12 flex-1 items-center gap-2.5 rounded-[14px] border border-accent bg-surface px-3.5">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none text-muted"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+        <input key={q} name="q" defaultValue={q} aria-label="Search bets" data-testid="search-input" enterKeyHint="search"
+          className="min-w-0 flex-1 bg-transparent text-base text-text outline-none" />
+      </label>
       <Link href={pathname} data-testid="search-cancel" className="inline-flex min-h-11 flex-none items-center text-[15px] font-semibold text-accent">Cancel</Link>
-    </div>
+    </form>
   );
 }
 
@@ -33,11 +40,15 @@ export function SearchBestCaption({ total }: { total: number | undefined }) {
 }
 
 /** No best bet matches the search: say so, with the two ways forward. */
-export function SearchNoBest({ q, firstOther }: { q: string; firstOther?: ApiRow }) {
+export function SearchNoBest({ q, firstOther, none = false }: { q: string; firstOther?: ApiRow; none?: boolean }) {
   const btn = "inline-flex min-h-12 flex-1 items-center justify-center rounded-[14px] px-4 text-[15px] font-bold";
   return (
     <section data-testid="search-no-best" className="flex flex-col gap-3 rounded-[18px] border border-border bg-surface p-4">
-      <p className="text-[15px] text-text">No best bet matches “{q}” right now. The markets below are open, but their price shows no edge.</p>
+      <p className="text-[15px] text-text">
+        {none
+          ? <>No bet passes our checks today, so nothing for “{q}” is a best bet. The markets below are open; none of them is a pick.</>
+          : <>No best bet matches “{q}” right now. The markets below are open, but their price shows no edge.</>}
+      </p>
       <div className="flex gap-2">
         <Link href="/alerts" className={`${btn} bg-accent text-on-accent hover:bg-accent-hover`}>Alert me</Link>
         <Link href={firstOther ? checkHref(firstOther.market.id, firstOther.side.side_index as 0 | 1) : "/check"} className={`${btn} border border-border text-text hover:bg-raised`}>Check a bet</Link>
