@@ -45,6 +45,14 @@ test("payout preference ~2x: Best bets opens on 1.5–3x, in the first HTML", as
   await expect(page.getByTestId("range-mid")).toHaveAttribute("aria-selected", "true");
   await page.waitForTimeout(1_500);
   await expect(page.getByTestId("range-mid")).toHaveAttribute("aria-selected", "true");   // the client keeps the same range (no refetch to another tab)
+  // a topic named in the URL (its own view, no range), then All sports: back on the preferred 1.5–3x, not 1.1–1.5x
+  await page.goto("/?t=sports.soccer");
+  const all = page.getByRole("group", { name: "Sport" }).getByRole("button", { name: "All sports" });
+  await expect.poll(() => all.evaluate((n) => Object.keys(n).some((k) => k.startsWith("__reactProps$"))), { timeout: 30_000 }).toBe(true);
+  await page.getByRole("button", { name: "Skip tour" }).click({ timeout: 5_000 }).catch(() => {});   // the first-run tour, if it opens
+  await all.click();
+  await expect(page).not.toHaveURL(/[?&]t=/, { timeout: 30_000 });
+  await expect(page.getByTestId("range-mid")).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
 });
 
 // Gate 2 re-run: onboarding with a sport picked AND "~2x" lands on /?view=flags&fav=1&t=… (the saved topics only). Those params are not the

@@ -7,7 +7,6 @@ import { rowCap } from "@/lib/settings-core";
 import type { CheckResult } from "@/lib/execution";
 import type { Execution, Side, SideRanges, StoreMarket, UsQuote } from "@/lib/types";
 import type { Store } from "./store";
-import { hasEdge } from "./edge";
 
 const ROI = [0, 5, 10, 20, 50];           // % bands: <0, 0–5, 5–10, 10–20, 20–50, 50+
 const EDGE = [0, 0.02, 0.05, 0.1, 0.2];   // $ per share: <0¢, 0–2¢, 2–5¢, 5–10¢, 10–20¢, 20¢+
@@ -65,17 +64,8 @@ export const shownPrice = (m: Pick<StoreMarket, "us" | "best">, s: Pick<Side, "s
   m.us != null && s.side_index === m.best.side_index ? m.us.ask : s.ask;
 const wholePct = (p: number) => Math.round(p * 100);
 
-/** Free's chance is floored to 5 points; that must never make a chance above the shown price read at or below it ("90% / price
- *  90%" on a pick whose chance is 94.7%). Then the chance is floored to the whole percent instead: still never above our estimate. */
-function honestChance(m: Pick<StoreMarket, "us" | "best">, exact: Side, banded: Side): Side {
-  const price = shownPrice(m, exact);
-  if (price == null || !(exact.win_prob > price) || wholePct(banded.win_prob) > wholePct(price)) return banded;
-  const whole = Math.floor(exact.win_prob * 100) / 100;
-  // still not above the price at the whole percent: keep the 5-point floor (no finer number for nothing); Free's sample drops the row
-  return wholePct(whole) > wholePct(price) ? { ...banded, win_prob: whole } : banded;
-}
-
-/** Does the side's shown chance read above its shown price (whole percent, as the card prints both)? Free's sample keeps only those. */
+/** Does the side's shown chance read above its shown price (whole percent, as the card prints both)? Free sees its chance in 5-point steps
+ *  (docs/15), so a Best bet whose 5-point floor reads at or below its price ("90% / price 90%") stays out of Free's sample (Gate 2). */
 export const readsAbovePrice = (m: Pick<StoreMarket, "us" | "best">, s: Side): boolean => {
   const price = shownPrice(m, s);
   return price == null || wholePct(s.win_prob) > wholePct(price);
@@ -83,13 +73,10 @@ export const readsAbovePrice = (m: Pick<StoreMarket, "us" | "best">, s: Side): b
 
 export function gateMarket<M extends StoreMarket>(m: M, tier: Tier): M {
   if (can(tier, "exact_edge")) return m;
-  // only a Best bet's own side (lib/data/edge.ts): everywhere else Free keeps the plain 5-point floor
-  const pick = hasEdge(m);
-  const side = (s: Side) => (pick && s.side_index === m.best.side_index ? honestChance(m, s, rangeSide(s)) : rangeSide(s));
-  const best = side(m.best);
+  const best = rangeSide(m.best);
   return {
     ...m,
-    sides: m.sides.map((s) => (s.side_index === m.best.side_index ? best : side(s))),
+    sides: m.sides.map((s) => (s.side_index === m.best.side_index ? best : rangeSide(s))),
     best,
     ...(m.execution ? { execution: freeExecution(m.execution) } : {}),
     // Polymarket US quote: where to bet and its price stay; the US edge and return are banded like the side's

@@ -22,6 +22,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const bare = new URLSearchParams(params);
   bare.set("bt", "1");   // the home always judges Best bets at the price its rows show (search, topics and by-payout too), as the client does
   let home = !ownsHome(params);
+  let bareLanding = false;   // a saved-topics landing the server left without a range (see below)
   if (home) {
     params.set("x0", String(range.min));
     if (range.max !== undefined) params.set("x1", String(range.max));
@@ -34,7 +35,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   // the client agrees. Bets in another range only: the range stays, and its empty state points to the next range.
   if (home && initial && (params.has("fav") || params.has("t")) && (initial.main.total === 0 || initial.main.free_fallback)) {
     const all = await firstPage(bare, "flags");
-    if (all && (all.main.total === 0 || all.main.free_fallback)) { home = false; initial = all; }
+    if (all && (all.main.total === 0 || all.main.free_fallback)) { home = false; bareLanding = true; initial = all; }
   }
   if (user) markFirstBetsVisit(user.id);   // T-276: admin activation count (first visit only)
   const nudge = await nudgeOnServer(user?.id ?? null, !authEnabled());
@@ -44,7 +45,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
       <OnboardingNudge initial={nudge} />
       {/* no Suspense: the page is dynamic (searchParams), and a boundary here made React hold the reveal of the
           server-rendered cards for up to 300 ms, which Lighthouse counted as a late LCP */}
-      <BestBets initial={initial} homeRange={home || !(params.has("fav") || params.has("t")) ? { min: range.min, max: range.max } : null} />
+      <BestBets initial={initial} homeRange={{ min: range.min, max: range.max }} bareLanding={bareLanding} />
       <BetsScrollRestore />
     </div>
   );

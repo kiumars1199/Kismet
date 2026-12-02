@@ -73,11 +73,11 @@ function windowFor(kind: "today" | "week", scannedAt: number | undefined) {
  *  (fav=0, All sports) and the home's range applies, as a reload of that URL would. */
 const ownsSavedOrHome = (p: URLSearchParams) => ownsHome(p) || p.get("fav") === "1" || p.get("fav") === "true";
 
-/** `homeRange`: the range the bare home opens on (the payout preference); null = the server left this saved-topics landing without one
- *  (nothing in the topics there: their own empty state or Free's whole-sample fallback). */
-export function BestBets({ initial, homeRange: homeRange0 = RANGES[0] }: { initial?: { main: MarketsResponse; soon?: MarketsResponse; scanned_at?: number }; homeRange?: { min: number; max?: number } | null }) {
-  const noHome = homeRange0 === null;
-  const homeRange = homeRange0 ?? RANGES[0];
+/** `homeRange`: the range the home opens on (the payout preference), always; every view the user moves to without naming a range gets it.
+ *  `bareLanding`: the server left this saved-topics landing without a range (no best bet in the topics in any range today: their own
+ *  empty state or Free's whole-sample fallback), so the client shows no range while the URL is still those saved topics. */
+export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }: { initial?: { main: MarketsResponse; soon?: MarketsResponse; scanned_at?: number }; homeRange?: { min: number; max?: number }; bareLanding?: boolean }) {
+  const noHome = bareLanding;
   // the opening range: the user's payout preference, decided on the server (app/signed-in/best/page.tsx); a stable reference per range
   const homeArg = useMemo(() => ({ patch: homeDefaults(homeRange), owns: noHome ? ownsSavedOrHome : ownsHome, always: { strict_tier: true } }), [homeRange.min, homeRange.max, noHome]);   // eslint-disable-line react-hooks/exhaustive-deps
   const sc = useScreener("flags", initial?.main, homeArg);
