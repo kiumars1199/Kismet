@@ -48,7 +48,7 @@ export const shownChance = (s: Pick<Side, "win_prob">) => s.win_prob;
 export function chanceOf(m: Pick<Market, "us" | "best"> | null | undefined, s: Side): { p: number; basis: "sharp" | "market" } {
   if (s.fair && Number.isFinite(s.fair.prob)) return { p: s.fair.prob, basis: "sharp" };
   const q = betQuote(m, s);
-  return { p: q.ask != null ? q.ask + (q.fee ?? 0) : s.mid, basis: "market" };
+  return { p: Math.min(0.99, q.ask != null ? q.ask + (q.fee ?? 0) : s.mid), basis: "market" };   // price + fee can pass 99%: never print 100%
 }
 
 /** "81%": a chance or price as a whole percent. Never cents. */

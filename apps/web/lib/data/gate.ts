@@ -32,7 +32,7 @@ export function rangeSide(s: Side): Side {
     win_prob: floor5(s.win_prob),
     win_prob_low: floor5(s.win_prob_low),
     // public sportsbook info, not our edge: Free sees it, as a whole percent
-    ...(s.fair ? { fair: { ...s.fair, prob: Math.round(s.fair.prob * 100) / 100 } } : {}),
+    ...(s.fair ? { fair: { ...s.fair, prob: Math.min(0.99, Math.max(0.01, Math.round(s.fair.prob * 100) / 100)) } } : {}),
     ...(s.realistic_edge != null ? { realistic_edge: low(band(s.realistic_edge, EDGE), -0.01) } : {}),
     ranges: r,
   };

@@ -542,3 +542,18 @@ def test_scheduler_runs_the_fair_refresh_last_so_a_failure_never_blocks_scan_or_
     steps = [" ".join(a) for a in scheduler.CMDS["scan"]]
     assert steps[-1] == "-m engine fair" and steps.count("-m engine fair") == 1
     assert steps.index("-m engine scan") < steps.index("ops/upload.py output") < steps.index("-m engine fair")
+
+
+def test_scheduler_kills_a_slow_fair_step(monkeypatch):
+    calls = []
+
+    def fake_run(cmd, cwd=None, env=None, timeout=None):
+        calls.append((tuple(cmd[1:]), timeout))
+        if tuple(cmd[1:]) == ("-m", "engine", "fair"):
+            raise scheduler.subprocess.TimeoutExpired(cmd, timeout)
+        return scheduler.subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(scheduler.subprocess, "run", fake_run)
+    assert scheduler.run("scan") is False   # reported, and it is the last step, so everything before it ran
+    assert calls[-1] == (("-m", "engine", "fair"), 300)
+    assert all(t is None for _, t in calls[:-1])
