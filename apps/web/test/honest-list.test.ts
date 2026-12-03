@@ -8,9 +8,8 @@ import { collapseLadders, HONEST_MAX_SPREAD, honestBetOk, honestList, honestSide
 import { buildStore, loadRaw, type Store } from "@/lib/data/store";
 import { FREE_PER_RANGE } from "@/lib/entitlements";
 import { apply, type Row } from "@/lib/filters/apply";
-import { allRows } from "@/lib/topBets";
 import { FilterState } from "@/lib/filters/state";
-import { BY_CHANCE, chanceLine, chanceLineText, chanceOf, RANGES, rangePatch } from "@/lib/ice-home";
+import { BY_PAYOUT, chanceLine, chanceLineText, chanceOf, RANGES, rangePatch } from "@/lib/ice-home";
 import type { Side, StoreMarket } from "@/lib/types";
 
 const raw = await loadRaw();
@@ -146,9 +145,10 @@ describe("Free gets the top 3 of each payout range, by chance, the same for ever
     const { freeSample } = await import("@/lib/data/respond");
     const free = freeView(store);
     const ids = freeSample(free, "u:a");
-    const all = allRows(free, { view: "flags", strict_tier: true, sort: BY_CHANCE });
     const want = new Set<string>();
-    for (const r of RANGES) all.filter((x) => pays(x) >= r.min && (r.max === undefined || pays(x) < r.max)).slice(0, FREE_PER_RANGE).forEach((x) => want.add(x.market.id));
+    for (const r of RANGES) list(r, free).slice(0, FREE_PER_RANGE).forEach((x) => want.add(x.market.id));
+    expect(list(RANGES[2], free).length, "the 3x+ range has bets").toBeGreaterThan(0);
+    expect(RANGES.every((r) => list(r, free).slice(0, FREE_PER_RANGE).every((x) => ids.has(x.market.id)))).toBe(true);
     expect([...ids].sort()).toEqual([...want].sort());
     expect(ids.size).toBeLessThanOrEqual(FREE_PER_RANGE * RANGES.length);
     expect(ids.size).toBeGreaterThan(0);
@@ -169,5 +169,71 @@ describe("Free gets the top 3 of each payout range, by chance, the same for ever
       expect(body.free_daily).toBe(FREE_PER_RANGE);
       expect(body.total).toBe(apply(free, home(r)).total);   // "Unlock all N" counts the whole range
     }
+  });
+});
+
+describe("review fixes (M2b round 2)", () => {
+  const yn = (id: string, yesAsk: number, over: Partial<StoreMarket> = {}) =>
+    mk(id, `Will ${id} win?`, [side({ outcome: "Yes", ask: yesAsk, fee: 0 }), side({ side_index: 1, outcome: "No", ask: +(1 - yesAsk).toFixed(2), fee: 0 })], { market_type: "yes/no", event_id: `e-${id}`, ...over });
+
+  it("1: with no range the payout sort picks the higher-payout side, the chance sort the likelier one", () => {
+    const m = yn("big", 0.2);   // Yes 20% pays 5x, No 80% pays 1.25x
+    expect(honestSide(m, {})!.outcome).toBe("No");
+    expect(honestSide(m, {}, true)!.outcome).toBe("Yes");
+    const rows = apply(closed(base, { markets: [m] }), FilterState.parse({ view: "flags", strict_tier: true, sort: BY_PAYOUT, group_by_event: false })).rows;
+    expect(rows[0]!.side.outcome).toBe("Yes");
+  });
+  it("1: freeSample holds a 3x+ bet when a market's likelier side is the short one", async () => {
+    const { freeSample } = await import("@/lib/data/respond");
+    const ms = [yn("a", 0.2), yn("b", 0.22), yn("c", 0.25)];
+    const ids = freeSample(closed(base, { markets: ms }), "u:a");
+    expect(ids.size).toBeGreaterThan(0);
+    const s = closed(base, { markets: ms });
+    expect(list(RANGES[2], s).length).toBe(3);
+    for (const x of list(RANGES[2], s)) expect(ids.has(x.market.id)).toBe(true);
+  });
+
+  it("2: Free with no range gets up to 3 per range, one range gets at most 3", async () => {
+    const { listBody } = await import("@/lib/data/respond");
+    const free = freeView(store);
+    const none = (await listBody(free, FilterState.parse({ view: "flags", strict_tier: true, group_by_event: false, page_size: 50 }), "free", "u:a"))!;
+    const perRange = RANGES.map((r) => none.rows.filter((x) => pays(x) >= r.min && (r.max === undefined || pays(x) < r.max)).length);
+    for (const n of perRange) { expect(n).toBeGreaterThan(0); expect(n).toBeLessThanOrEqual(FREE_PER_RANGE); }
+    expect(none.rows.length).toBe(perRange.reduce((a, b) => a + b, 0));
+    expect(none.rows.length).toBeGreaterThan(FREE_PER_RANGE);
+    expect(none.rows.length).toBeLessThanOrEqual(FREE_PER_RANGE * RANGES.length);
+    const one = (await listBody(free, home(RANGES[1], { page_size: 50 }), "free", "u:a"))!;
+    expect(one.rows.length).toBeLessThanOrEqual(FREE_PER_RANGE);
+  });
+
+  describe("3: ladderKey keeps the period", () => {
+    const k = (q: string, o = "Alcaraz") => { const m = mk("x", q, [side({ outcome: o })], { event_id: "ev", market_type: "moneyline" }); return ladderKey(m, m.sides[0]!); };
+    it("different sets, halves, quarters, maps stay apart", () => {
+      expect(k("Set 1 Winner: Alcaraz vs Cobolli")).not.toBe(k("Set 2 Winner: Alcaraz vs Cobolli"));
+      expect(k("1st Half Winner")).not.toBe(k("2nd Half Winner"));
+      expect(k("Q1 Winner")).not.toBe(k("Q2 Winner"));
+      expect(k("H1 Total")).not.toBe(k("H2 Total"));
+      expect(k("Map 1 Winner")).not.toBe(k("Map 2 Winner"));
+    });
+    it("the derived period keeps them apart too", () => {
+      const a = mk("a", "Winner", [side()], { derived: { ...mk("z", "z", [side()]).derived, period: "1H" } });
+      const b = mk("b", "Winner", [side()], { derived: { ...a.derived, period: "2H" } });
+      expect(ladderKey(a, a.sides[0]!)).not.toBe(ladderKey(b, b.sides[0]!));
+    });
+    it("spread, total and strike ladders still collapse", () => {
+      expect(k("Spread: Heat (-9.5)")).toBe(k("Spread: Heat (-10.5)"));
+      expect(k("Bitcoin above $95,000")).toBe(k("Bitcoin above $96,000"));
+      expect(k("Set 1 Total Games: Over 9.5")).toBe(k("Set 1 Total Games: Over 10.5"));
+    });
+  });
+
+  it("4: a sport chip counts one per ladder, so it equals the list total", () => {
+    const rung = (n: number) => mk(`r${n}`, `Spread: Heat (-${n}.5)`, [side({ outcome: "Heat", ask: 0.85 - n / 100, fee: 0 }), side({ side_index: 1, outcome: "Celtics", ask: 0.15 + n / 100, fee: 0 })], { event_id: "nba1" });
+    const s = closed(base, { markets: [rung(9), rung(10), rung(11), yn("solo", 0.7)] });
+    const page = apply(s, home(RANGES[0], { categories: ["sports"] }));
+    const all = apply(s, home(RANGES[0]));
+    expect(page.total).toBe(2);
+    expect(all.facets.categories.sports).toBe(all.total);
+    expect(all.facets.pays.any).toBe(2);
   });
 });

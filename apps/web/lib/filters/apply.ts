@@ -12,7 +12,7 @@ export { PAYS_BANDS, paysBand };   // T-295: moved to ./bands (light, for the be
 import { onUs, usActive, usRoi } from "./us";
 import { betQuote } from "@/lib/betFigures";
 import { chanceOf } from "@/lib/ice-home";
-import { collapseLadders, honestBetOk, honestList, honestSide } from "@/lib/data/honest";
+import { collapseLadders, honestBetOk, honestList, honestSide, ladderKey } from "@/lib/data/honest";
 
 export const GROUP_ROWS = 4;
 export interface UserCtx { watchlist: Set<string>; favoriteTopics: string[] }
@@ -205,7 +205,18 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
   const fSide: FilterState = { ...f, pays_min: undefined, pays_max: undefined, win_prob_min: 0, win_prob_max: undefined, roi_min: undefined };
   const floor = f.win_prob_min ?? (honest || liftsFloor(f) ? 0 : f.win_prob_floor_default);   // honest: no model floor, the chance is the shown one
   const anyFloor = liftsFloor({ ...f, win_prob_min: undefined, win_prob_max: undefined }) ? 0 : f.win_prob_floor_default;   // chance "Any"
-  const bump = (c: Counts, k: string) => (c[k] = (c[k] ?? 0) + 1);
+  // Honest list: a strike ladder is one bet in the list (collapseLadders), so a facet bucket counts it once too
+  const seenLadder = new Map<string, Set<string>>();
+  let ladder1 = "";
+  const once = (bucket: string): boolean => {
+    if (!honest) return true;
+    let set = seenLadder.get(bucket);
+    if (!set) seenLadder.set(bucket, (set = new Set()));
+    if (set.has(ladder1)) return false;
+    set.add(ladder1);
+    return true;
+  };
+  const bump = (c: Counts, k: string, name = "") => { if (once(`${name}:${k}`)) c[k] = (c[k] ?? 0) + 1; };
 
   const rows: Row[] = [];
   const now = nowFor(store);
@@ -222,7 +233,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     // tier best = the one has-an-edge rule's tier and its shown-price check (lib/data/edge.ts edgeAtShownPrice): a US card with no US edge is no Best bet anywhere
     if (tier !== "all" && ((m.tier ?? "best") !== tier || (tier === "best" && !edgeAtShownPrice(m)))) mask |= TIER;
 
-    const s = honest && f.side === "best" ? honestSide(m, { min: f.pays_min, max: f.pays_max }) : pickSide(m, f.side);
+    const s = honest && f.side === "best" ? honestSide(m, { min: f.pays_min, max: f.pays_max }, f.sort.key === "pays") : pickSide(m, f.side);
     if (!s) continue;
     const wp = honest ? chanceOf(m, s).p : s.win_prob;   // the chance the row shows (chance filters and facets read the same number)
     // UI v2 home (strict_tier): the row shows the price the user would pay on its venue (the Polymarket US quote on a US card)
@@ -248,26 +259,27 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
       (us && !(honest ? m.us?.ask != null : onUs(m, minEdge))) ||   // honest: listed on Polymarket US with a live price (no edge test)
       !executionOk(m.execution, fNoVerdicts);
     if (other) continue;   // fails a non-facet filter: counts nowhere
+    if (honest) ladder1 = ladderKey(m, s);
 
-    if (!(mask & ~CAT)) bump(facets.categories, m.category);
-    if (!(mask & ~TOPIC)) for (const id of topics) bump(facets.topics, id);
-    if (!(mask & ~MT)) bump(facets.market_types, m.market_type);
-    if (!(mask & ~PER)) bump(facets.periods, m.derived.period);
-    if (!(mask & ~VD) && m.execution) bump(facets.verdicts, m.execution.verdict);
+    if (!(mask & ~CAT)) bump(facets.categories, m.category, "cat");
+    if (!(mask & ~TOPIC)) for (const id of topics) bump(facets.topics, id, "topic");
+    if (!(mask & ~MT)) bump(facets.market_types, m.market_type, "mt");
+    if (!(mask & ~PER)) bump(facets.periods, m.derived.period, "per");
+    if (!(mask & ~VD) && m.execution) bump(facets.verdicts, m.execution.verdict, "vd");
     // Picking a 2x+ band lifts the long-shot floor, so those bands are counted the way they would show.
     if (!(mask & ~(PAYS | CHANCE | (f.tier === "best" ? TIER : 0))) && pays !== null) {
       const b = band(PAYS_BANDS, pays);
       const lifted = gte(wp, f.win_prob_min ?? 0) && lte(wp, f.win_prob_max);
-      if (!(mask & (CHANCE | TIER))) facets.pays.any!++;
-      if (b && (PAYS_BANDS.find(([k]) => k === b)![2] >= 2 ? lifted : !(mask & CHANCE))) facets.pays[b]!++;
+      if (!(mask & (CHANCE | TIER)) && once("pays:any")) facets.pays.any!++;
+      if (b && (PAYS_BANDS.find(([k]) => k === b)![2] >= 2 ? lifted : !(mask & CHANCE)) && once(`pays:${b}`)) facets.pays[b]!++;
     }
     if (!(mask & ~CHANCE)) {
-      if (gte(wp, anyFloor)) facets.chance.any!++;
+      if (gte(wp, anyFloor) && once("chance:any")) facets.chance.any!++;
       // chance filters are inclusive at both ends (win_prob_max uses <=), so a boundary row counts in both bands
-      for (const [k, , lo, hi] of CHANCE_BANDS) if (wp >= lo && wp <= hi) facets.chance[k]!++;
+      for (const [k, , lo, hi] of CHANCE_BANDS) if (wp >= lo && wp <= hi && once(`chance:${k}`)) facets.chance[k]!++;
     }
-    if (!(mask & ~ROI)) for (const k of ["any", "5", "10", "20"]) if (k === "any" || s.roi_pct >= +k) facets.roi[k]!++;
-    if (!(mask & ~CLOSES)) facets.closes_h[Math.min(169, Math.max(0, Math.ceil(m.hours_to_close)))]!++;
+    if (!(mask & ~ROI)) for (const k of ["any", "5", "10", "20"]) if ((k === "any" || s.roi_pct >= +k) && once(`roi:${k}`)) facets.roi[k]!++;
+    if (!(mask & ~CLOSES)) { const h = Math.min(169, Math.max(0, Math.ceil(m.hours_to_close))); if (once(`closes:${h}`)) facets.closes_h[h]!++; }
     if (mask === 0) rows.push({ market: m, side: s });
   }
 

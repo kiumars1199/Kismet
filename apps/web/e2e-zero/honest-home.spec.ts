@@ -72,6 +72,17 @@ for (const width of WIDTHS) {
       await expect(page.getByText("Bet only what you can afford to lose.").first()).toBeHidden().catch(() => {});   // under the bet button, in the detail
     });
 
+    test("home: the filter sheet says nothing a no-validation day can't stand behind", async ({ page }) => {
+      await clean(page, "/");
+      await page.getByRole("button", { name: /^More filters/ }).click();
+      const sheet = page.getByRole("dialog", { name: "Filters" });
+      await expect(sheet).toBeVisible();
+      const text = await sheet.innerText();
+      expect(text.length, "the sheet has content").toBeGreaterThan(50);
+      for (const [label, re] of BANNED) expect(text.match(re)?.[0] ?? null, `filter sheet: "${label}"`).toBeNull();
+      await expect(sheet.getByText("Price check")).toHaveCount(0);
+    });
+
     test("the four tabs, then /pricing and /about", async ({ page }) => {
       for (const path of [...TABS, "/pricing", "/about"]) await clean(page, path);
     });

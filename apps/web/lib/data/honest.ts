@@ -23,14 +23,15 @@ export function honestBetOk(m: Pick<StoreMarket, "closes_at" | "hours_to_close" 
 }
 
 /** The side of a market that is the bet in a payout range: of the sides whose shown payout sits in [min, max), the one
- *  with the higher chance; with none in range, the higher-chance side (the range filter then drops the row). */
-export function honestSide(m: StoreMarket, range: { min?: number; max?: number }): Side | undefined {
+ *  with the higher chance; with none in range, the higher-chance side (the range filter then drops the row).
+ *  `byPayout` (the list is sorted by payout): the higher-payout side wins instead, so a no-range list can hold a 3x+ bet. */
+export function honestSide(m: StoreMarket, range: { min?: number; max?: number }, byPayout = false): Side | undefined {
   let best: { s: Side; p: number; inRange: boolean } | undefined;
   for (const s of m.sides) {
     const pays = betQuote(m, s).pays;
     if (pays === null) continue;
     const inRange = (range.min === undefined || pays >= range.min) && (range.max === undefined || pays < range.max);
-    const p = chanceOf(m, s).p;
+    const p = byPayout ? pays : chanceOf(m, s).p;
     if (!best || (inRange && !best.inRange) || (inRange === best.inRange && p > best.p)) best = { s, p, inRange };
   }
   return best?.s;
@@ -40,9 +41,16 @@ export function honestSide(m: StoreMarket, range: { min?: number; max?: number }
  *  and of the outcome once the numbers are taken out: "Spread: Heat (-9.5)" / "(-10.5)" / "(-11.5)", "Bitcoin above $95,000"
  *  / "$96,000", "Exact Score: Uruguay 3 - 0 …" / "2 - 0 …". (lib/data/edge.ts ladder() is a different rule, one row per
  *  event, behind an off switch.) */
-const stripNumbers = (s: string) => s.toLowerCase().replace(/[-+]?\$?\d[\d,]*(?:\.\d+)?[km%]?/g, "#").replace(/\s+/g, " ").trim();
-export const ladderKey = (m: Pick<Market, "event_id" | "market_type" | "question">, s: Pick<Side, "outcome">): string =>
-  [m.event_id, m.market_type, stripNumbers(m.question), stripNumbers(s.outcome)].join("|");
+// A number that names a period (Set 1, 2nd half, Q1, H2, Map 3) is not a rung: it is a different bet and stays in the key.
+const PERIOD_WORDS = "sets?|games?|maps?|quarters?|halves|half|innings?|periods?|rounds?|legs?|races?|matches|match|frames?";
+const PERIOD_NUM = new RegExp(`\\b((?:${PERIOD_WORDS})\\s+\\d+(?![\\d.]*\\d)|\\d+(?:st|nd|rd|th)\\s+(?:${PERIOD_WORDS})|[qh]\\d)\\b`, "g");
+const stripNumbers = (s: string) => {
+  const kept: string[] = [];
+  const rest = s.toLowerCase().replace(PERIOD_NUM, (x) => (kept.push(x.replace(/\s+/g, "")), " "));
+  return rest.replace(/[-+]?\$?\d[\d,]*(?:\.\d+)?[km%]?/g, "#").replace(/\s+/g, " ").trim() + (kept.length ? `~${kept.join(",")}` : "");
+};
+export const ladderKey = (m: Pick<Market, "event_id" | "market_type" | "question"> & { derived?: { period?: string } }, s: Pick<Side, "outcome">): string =>
+  [m.event_id, m.market_type, m.derived?.period ?? "", stripNumbers(m.question), stripNumbers(s.outcome)].join("|");
 
 /** One row per ladder: the rung with the highest chance (the first on a tie), standing where the ladder's first row stood.
  *  `moreInEvent` counts the rungs folded in (the row's "+N more in this game"). */

@@ -16,7 +16,7 @@ import { betQuote } from "@/lib/betFigures";
 import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
 import { delayMin, rowCap } from "@/lib/settings-core";
-import { apply, nowFor, openOnly, type Row } from "@/lib/filters/apply";
+import { apply, comparator, nowFor, openOnly, type Row } from "@/lib/filters/apply";
 import { parse, serialize } from "@/lib/filters/url";
 import { RELAX_STEPS, relax, relaxedNote, type ParsedQuery } from "@/lib/search/parse";
 import { BEST_BETS_VERDICTS, CLOSING_SOON, defaultState, tierOf, type FilterState } from "@/lib/filters/state";
@@ -225,8 +225,25 @@ export function freeTopRows(rows: Row[], honest: boolean): Set<string> {
  *  is gone with the shuffle (key and day). */
 export function freeTop(store: Store, f: FilterState = defaultState()): Set<string> {
   const honest = honestList(store.meta);
-  const page = marketsPage(store, { ...f, view: "flags", strict_tier: honest || f.strict_tier, verdicts: honest ? undefined : f.verdicts ?? BEST_BETS_VERDICTS, page: 1, page_size: Number.MAX_SAFE_INTEGER, group_by_event: false });
-  return freeTopRows(page.rows, honest);
+  const q = { ...f, view: "flags" as const, strict_tier: honest || f.strict_tier, verdicts: honest ? undefined : f.verdicts ?? BEST_BETS_VERDICTS, page: 1, page_size: Number.MAX_SAFE_INTEGER, group_by_event: false };
+  if (honest) return new Set(honestFreeRows(store, q).map((r) => r.market.id));
+  return freeTopRows(marketsPage(store, q).rows, false);
+}
+
+/** The honest list's Free allowance: the list run once per payout range (the range's own pays_min/pays_max, so each market's bet is the side
+ *  that sits in that range: a 20% / 80% market is a 3x+ bet in one range and a 1.1–1.5x bet in another), the top FREE_PER_RANGE of each.
+ *  A request that already names a payout is one range: it is run as it is. A market holds one place: its first range. */
+function honestFreeRows(store: Store, f: FilterState): Row[] {
+  const named = f.pays_min !== undefined || f.pays_max !== undefined;
+  const runs = named ? [f] : RANGES.map((r) => ({ ...f, pays_min: r.min, pays_max: r.max }));
+  const seen = new Set<string>();
+  const out: Row[] = [];
+  for (const q of runs) {
+    const rows = marketsPage(store, q).rows;
+    const keep = freeTopRows(rows, true);
+    for (const r of rows) if (keep.has(r.market.id) && !seen.has(r.market.id)) { seen.add(r.market.id); out.push(r); }
+  }
+  return named ? out : out.sort(comparator(f.sort, f.us, true));
 }
 
 /** Free's allowance on an unfiltered home: the top 3 of each range. `_key` and `_now` stay so old callers compile: nothing
@@ -238,9 +255,11 @@ export const freeSample = (store: Store, _key?: string, _now?: number, us = defa
  *  Free sample, so the client draws the locked cards from the server's answer, never from its own guess of the tier. */
 function freeFlagsPage(store: Store, f: FilterState, key: string, fallback = false): MarketsResponse {
   const us = f.us && (honestList(store.meta) || freeUsOn(store));   // the sample comes from the set the list shows: US only when the user turned it on
-  const page = marketsPage(store, { ...f, us, page: 1, page_size: Number.MAX_SAFE_INTEGER, group_by_event: false });
-  const keep = freeTopRows(page.rows, honestList(store.meta));
-  const rows = page.rows.filter((r) => keep.has(r.market.id));
+  const q = { ...f, us, page: 1, page_size: Number.MAX_SAFE_INTEGER, group_by_event: false };
+  const page = marketsPage(store, q);
+  const honest = honestList(store.meta);
+  const keep = honest && f.view === "flags" && f.strict_tier ? null : freeTopRows(page.rows, honest);
+  const rows = keep ? page.rows.filter((r) => keep.has(r.market.id)) : honestFreeRows(store, q);
   // First screen after onboarding (fav=1, "Your topics"): when none of the day's sample is in the chosen topics, answer with
   // that user's own unfiltered sample instead (same freeSample, nothing from positions or history), marked so the page says so.
   // T-wt2b: also when the topics have no best bets at all today (page.total 0): the first screen is never empty. The answer says
@@ -277,7 +296,7 @@ async function listBodyOf(store: Store, f: FilterState, tier: Tier, sampleKey: s
   const live = can(tier, "live_data");
   const page = live ? marketsPage(store, f) : f.view === "flags" ? freeFlagsPage(store, f, sampleKey, fallback) : marketsPage(store, { ...f, page: 1 });
   if (live && f.page > Math.max(1, page.pages)) return null;
-  if (!live) return gateMarkets(page, tier, page.free_daily);   // Free stays 15 min behind; its Best bets are the day's sample
+  if (!live) return gateMarkets(page, tier, page.free_daily === undefined ? undefined : page.rows.length);   // Free stays 15 min behind; its Best bets are the day's sample
   if (!repriceOn()) return gateMarkets(page, tier);
   const want = tierOf(f);
   // Best bets drops bets that lost their edge or tier; All markets keeps every row (a lost edge only clears its flag)

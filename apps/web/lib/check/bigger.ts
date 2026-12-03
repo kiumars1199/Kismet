@@ -4,7 +4,9 @@
 import type { Store } from "@/lib/data/store";
 import { paysOf } from "@/lib/filters/apply";
 import { honestList } from "@/lib/data/honest";
+import { betQuote } from "@/lib/betFigures";
 import { chanceOf } from "@/lib/ice-home";
+import type { Side, StoreMarket } from "@/lib/types";
 import { allRows } from "@/lib/topBets";
 
 /** `basis`: where `chance` comes from. Absent = our own estimate (a validated pick); "sharp" / "market" = the plain chance line of the ranked list (M2b). */
@@ -18,8 +20,10 @@ export function biggerPayout(store: Store, marketId: string, side: 0 | 1): Bigge
   const curPays = s ? paysOf(s) : null;
   if (!cur || curPays === null) return null;
   const honest = honestList(store.meta);   // M2b: nothing validates, so the suggestion comes from the ranked list of open bets
+  // honest: pays, price and chance all come from the one quote the row shows (betQuote: the US price on a US card)
+  const paysAt = (r: { market: StoreMarket; side: Side }) => (honest ? betQuote(r.market, r.side).pays : paysOf(r.side));
   const rows = (honest ? allRows(store, { view: "flags", strict_tier: true, pays_min: curPays * MIN_STEP }) : allRows(store, { view: "flags", verdicts: ["worth it"] })).filter((r) => {
-    const p = paysOf(r.side);
+    const p = paysAt(r);
     return r.market.id !== marketId && p !== null && p >= curPays * MIN_STEP && typeof r.side.win_prob === "number" && typeof r.side.ask === "number";
   });
   const rank = (r: (typeof rows)[number]) => (r.market.event_id === cur.event_id ? 2 : r.market.niche === cur.niche ? 1 : 0);
@@ -29,7 +33,8 @@ export function biggerPayout(store: Store, marketId: string, side: 0 | 1): Bigge
   if (!r) return null;
   if (honest) {
     const c = chanceOf(r.market, r.side);
-    return { id: r.market.id, side_index: r.side.side_index as 0 | 1, question: r.market.question, outcome: r.side.outcome, chance: c.p, basis: c.basis, price: r.side.ask as number, pays: paysOf(r.side)! };
+    const q = betQuote(r.market, r.side);
+    return { id: r.market.id, side_index: r.side.side_index as 0 | 1, question: r.market.question, outcome: r.side.outcome, chance: c.p, basis: c.basis, price: q.ask as number, pays: q.pays! };
   }
   return { id: r.market.id, side_index: r.side.side_index as 0 | 1, question: r.market.question, outcome: r.side.outcome, chance: r.side.win_prob as number, price: r.side.ask as number, pays: paysOf(r.side)! };
 }
