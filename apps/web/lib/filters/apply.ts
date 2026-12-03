@@ -175,12 +175,21 @@ function groupByEvent(rows: Row[], flagIds?: Map<string, unknown>): Group[] {
 // Facet bits: a row counts toward facet X when every filter except X passes.
 const CAT = 1, TOPIC = 2, MT = 4, PER = 8, VD = 16, PAYS = 32, CHANCE = 64, ROI = 128, CLOSES = 256, TIER = 512;
 
+/** Filters the honest list ignores (lib/data/honest.ts): they read the model's numbers, which no bet on that list is judged by. */
+export const HONEST_IGNORES = {
+  edge_min: undefined, edge_low_positive: undefined, min_events: undefined, roi_min: undefined,
+  validated_only: undefined, retention_min: undefined, capacity_min_usd: undefined, verdicts: undefined,
+} satisfies Partial<FilterState>;
+
 export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: ParsedQuery): Page {
   const plan = f0.q ? planSearch(store, f0, parsed) : null;
-  const f = plan?.f ?? f0;
+  const fq = plan?.f ?? f0;
   const hits = plan?.hits ?? null;
   // M2b: the home (strict_tier) while nothing validates lists every open bet, not the (empty) picks: ranked by chance, never a pick
-  const honest = f.view === "flags" && !!f.strict_tier && honestList(store.meta);
+  const honest = fq.view === "flags" && !!fq.strict_tier && honestList(store.meta);
+  // the model's own filters (the Value and Price check sections, hidden on the honest list) don't apply to it: a saved view or link
+  // carrying one would otherwise empty the list with no control on screen to clear it
+  const f: FilterState = honest ? { ...fq, ...HONEST_IGNORES } : fq;
   const source = f.view === "flags" && !honest ? store.flags : store.markets;
   // Tier is a facet bit, not a source filter: Pays band counts include both tiers, because picking a band
   // searches both (tierOf). Markets view ignores tier.

@@ -236,4 +236,12 @@ describe("review fixes (M2b round 2)", () => {
     expect(all.facets.categories.sports).toBe(all.total);
     expect(all.facets.pays.any).toBe(2);
   });
+
+  it("round 3: the model's own filters (hidden on the honest list) don't empty it", () => {
+    for (const r of RANGES) {
+      const plain = list(r).map((x) => x.market.id);
+      const carried = list(r, store, { validated_only: true, edge_min: 0.05, edge_low_positive: true, min_events: 500, roi_min: 20, retention_min: 0.9, capacity_min_usd: 10_000 }).map((x) => x.market.id);
+      expect(carried, r.label).toEqual(plain);
+    }
+  });
 });

@@ -240,7 +240,7 @@ function honestFreeRows(store: Store, f: FilterState): Row[] {
   const out: Row[] = [];
   for (const q of runs) {
     const rows = marketsPage(store, q).rows;
-    const keep = freeTopRows(rows, true);
+    const keep = freeTopRows(rows.filter((r) => !seen.has(r.market.id)), true);   // a market an earlier range took doesn't use up this range's places
     for (const r of rows) if (keep.has(r.market.id) && !seen.has(r.market.id)) { seen.add(r.market.id); out.push(r); }
   }
   return named ? out : out.sort(comparator(f.sort, f.us, true));
