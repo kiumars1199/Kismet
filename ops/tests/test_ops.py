@@ -535,3 +535,10 @@ def test_upload_failure_before_the_manifest_leaves_the_old_one(tmp_path):
     except RuntimeError:
         pass
     assert b.objects["version.json"] == before
+
+
+def test_scheduler_runs_the_fair_refresh_last_so_a_failure_never_blocks_scan_or_upload():
+    """M2a: `engine fair` writes output/fair.json for the NEXT scan to attach. Each failing step stops the rest, so it goes last."""
+    steps = [" ".join(a) for a in scheduler.CMDS["scan"]]
+    assert steps[-1] == "-m engine fair" and steps.count("-m engine fair") == 1
+    assert steps.index("-m engine scan") < steps.index("ops/upload.py output") < steps.index("-m engine fair")

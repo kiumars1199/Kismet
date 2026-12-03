@@ -127,7 +127,8 @@ CMDS = {
              ["ops/upload.py", "--only", "output/venues.json"],   # F4: the same outcome on every venue
              ["-m", "engine", "history"], ["ops/upload.py", "--only", "output/history.json"],   # F14: price history
              ["-m", "engine", "pmindex"], ["ops/upload.py", "--only", "output/polymarket_index.json"],
-             ["ops/upload.py", "--only", "output/polymarket_index_meta.json"]],
+             ["ops/upload.py", "--only", "output/polymarket_index_meta.json"],
+             ["-m", "engine", "fair"]],   # M2a LAST: refreshes output/fair.json (OddsPapi at most ~daily); the next scan attaches it
 }
 
 

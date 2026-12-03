@@ -47,6 +47,7 @@ export interface Side {
   model_neff: number;       // effective independent sample behind the estimate
   model_events: number;     // distinct past events behind the estimate
   realistic_edge?: number | null;   // flags only: what similar predicted edges actually earned
+  fair?: { prob: number; source: "sharp"; books: number; at: number }  // matched sports sides only: sharp-sportsbook fair chance (0-1, vig removed), books priced, snapshot unix s; engine/fair/attach.py
   ranges?: { roi_pct: [lo|null, hi|null]; edge: [lo|null, hi|null] }  // API only, Free tier: return/edge as bands
                                     // ("+5–10%", "2–5¢"); numeric fields then hold the band's low end, win_prob floored to 5%
 }
