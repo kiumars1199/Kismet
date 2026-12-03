@@ -26,8 +26,8 @@ type Problem = string;
 
 /** Tap targets: visible links, buttons, inputs, selects, summaries and role=button that aren't inline text links.
  *  WCAG 2.5.8 exempts links inside a sentence; we exempt `display: inline` anchors inside running text (p, li, dd, span
- *  inside p) only. Everything else must be ≥ 44 × 44 CSS px, counting its own padding. */
-/** `min`: the smallest tap target in CSS px (44 on touch; 24, the WCAG 2.5.8 minimum, for a mouse pointer). */
+ *  inside p) only. Everything else must be ≥ min × min CSS px, counting its own padding: 44 on touch (the default), 24
+ *  (the WCAG 2.5.8 minimum) for a mouse pointer. */
 export async function smallTargets(page: Page, min = 44): Promise<Problem[]> {
   return page.evaluate((min) => {
     const out: string[] = [];

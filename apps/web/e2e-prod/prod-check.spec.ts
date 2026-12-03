@@ -7,13 +7,14 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { horizontalScroll, smallTargets } from "../e2e/iphone/iphone";
 
-const TAG = process.env.PROD_TAG ?? "m1";
+const TAG = process.env.PROD_TAG ?? "adhoc";   // name the run (m1, m8...) to keep its screenshots; adhoc is not committed
 const SHOTS = path.resolve(__dirname, `../../../docs/screenshots/prod/${TAG}`);
 const WIDTHS = [[390, 844, true], [820, 1180, true], [1440, 900, false]] as const;   // [width, height, touch]
 const FOOTER = "Market analytics, not financial advice. Based on past results. 18+.";
 const AFFORD = "Bet only what you can afford to lose.";
 const CENTS = /\d\s?¢|\b\d+\s?cents?\b/i;
-const BACKTEST_CLAIM = /backtest[^.]{0,60}?([+-]?\d+(\.\d+)?\s?%|return|profit|roi)/i;
+// a backtest *return* claim ("backtest returned +12%", "backtest ROI"); a record such as "won 68% in the backtest" is allowed (rule 3)
+const BACKTEST_CLAIM = /\bbacktest(ed)?\b[^.]{0,60}?\b(returns?|returned|profits?|roi|[+-]\d+(\.\d+)?\s?%\s+(return|profit|gain))\b/i;
 
 async function firstMarketPath(page: Page): Promise<string | null> {
   await page.goto("/", { waitUntil: "domcontentloaded" });
@@ -23,11 +24,14 @@ async function firstMarketPath(page: Page): Promise<string | null> {
 }
 
 let market: string | null = null;
+// PROD_MARKET=none skips the market page on purpose (the signed-out home has no /m/ links and no other source is reachable);
+// otherwise a missing market page fails the run instead of passing without it
+const SKIP_MARKET = process.env.PROD_MARKET === "none";
 const pages = () => ["/", "/about", "/pricing", "/track-record", market ?? "", "/login", "/no-such-page-kismet"].filter(Boolean);
 
 test.beforeAll(async ({ browser }) => {
   const p = await browser.newPage();
-  market = process.env.PROD_MARKET ?? (await firstMarketPath(p));
+  market = SKIP_MARKET ? null : process.env.PROD_MARKET ?? (await firstMarketPath(p));
   await p.close();
 });
 
@@ -37,7 +41,9 @@ for (const [w, h, touch] of WIDTHS) {
     const ctx = await browser.newContext({ baseURL, viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
     const page = await ctx.newPage();
     const host = new URL(baseURL!).host;
+    if (!SKIP_MARKET) expect(market, "no /m/<id> found: set PROD_MARKET=<id>, or PROD_MARKET=none to skip it").toBeTruthy();
     const report: Record<string, Record<string, string[]>> = {};
+    try {
     for (const url of pages()) {
       const errors: string[] = [], failed: string[] = [];
       page.removeAllListeners("console"); page.removeAllListeners("requestfailed"); page.removeAllListeners("response");
@@ -59,8 +65,8 @@ for (const [w, h, touch] of WIDTHS) {
           const out: string[] = [];
           for (const b of document.querySelectorAll<HTMLElement>("[data-testid=venue-button]")) {
             if (!b.getBoundingClientRect().height) continue;
-            const scope = b.parentElement?.parentElement ?? b.parentElement;
-            if (!(scope?.textContent ?? "").includes(afford)) out.push(`bet button "${b.textContent?.trim().slice(0, 30)}" without the afford line`);
+            // the line sits right under its own button (VenueButton renders RiskNote next), so a neighbour's line can't mask a missing one
+            if (!(b.nextElementSibling?.textContent ?? "").includes(afford)) out.push(`bet button "${b.textContent?.trim().slice(0, 30)}" without the afford line`);
           }
           return out;
         }, AFFORD),
@@ -73,7 +79,9 @@ for (const [w, h, touch] of WIDTHS) {
       const name = (url === "/" ? "home" : url.slice(1).replace(/[/?=&]/g, "_")) + `-${w}.png`;
       await page.screenshot({ path: path.join(SHOTS, name), fullPage: false });
     }
-    await ctx.close();
+    } finally {
+      await ctx.close();
+    }
     console.log(`PROD ${w}px ${JSON.stringify(report, null, 1)}`);
     expect(report).toEqual({});
   });
