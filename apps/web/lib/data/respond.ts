@@ -207,7 +207,11 @@ export function freeSample(store: Store, key: string, now = Date.now(), us = def
   return new Set(
     bestBetsRows(store, { us: us && freeUsOn(store) })
       // Gate 2: a Free pick never reads "90% / price 90%": a row whose banded chance doesn't read above its shown price stays out of the sample
-      .filter((r) => readsAbovePrice(r.market, r.side))
+      // judged on the banded numbers Free is shown, so the sample is the same whether the store passed in is exact or freeView
+      .filter((r) => {
+        const g = gateMarket(r.market, "free");
+        return readsAbovePrice(g, g.sides.find((s) => s.side_index === r.side.side_index) ?? r.side);
+      })
       .map((r) => [fnv(seed + r.market.id), r.market.id] as const)
       .sort((a, b) => a[0] - b[0])
       .slice(0, FREE_BEST_BETS_A_DAY)
