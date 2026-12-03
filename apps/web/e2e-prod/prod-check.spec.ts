@@ -1,0 +1,80 @@
+// PLAN-dec3 M1 step 4: the signed-out production check at 390, 820 and 1440 px. Per page: no console errors or failed
+// first-party requests, the footer disclaimer, "Bet only what you can afford to lose." under every bet button, no cents,
+// no backtest return claims, no horizontal scroll, 44px tap targets on touch screens (390 phone, 820 tablet; a mouse at 1440
+// gets the 24px WCAG 2.5.8 minimum, as the footer's md:pointer-coarse rule intends). Screenshots go to docs/screenshots/prod/<PROD_TAG>/.
+import { expect, test, type Page } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { horizontalScroll, smallTargets } from "../e2e/iphone/iphone";
+
+const TAG = process.env.PROD_TAG ?? "m1";
+const SHOTS = path.resolve(__dirname, `../../../docs/screenshots/prod/${TAG}`);
+const WIDTHS = [[390, 844, true], [820, 1180, true], [1440, 900, false]] as const;   // [width, height, touch]
+const FOOTER = "Market analytics, not financial advice. Based on past results. 18+.";
+const AFFORD = "Bet only what you can afford to lose.";
+const CENTS = /\d\s?¢|\b\d+\s?cents?\b/i;
+const BACKTEST_CLAIM = /backtest[^.]{0,60}?([+-]?\d+(\.\d+)?\s?%|return|profit|roi)/i;
+
+async function firstMarketPath(page: Page): Promise<string | null> {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+  const links = page.locator('a[href^="/m/"]');
+  return (await links.count()) ? links.first().getAttribute("href") : null;
+}
+
+let market: string | null = null;
+const pages = () => ["/", "/about", "/pricing", "/track-record", market ?? "", "/login", "/no-such-page-kismet"].filter(Boolean);
+
+test.beforeAll(async ({ browser }) => {
+  const p = await browser.newPage();
+  market = process.env.PROD_MARKET ?? (await firstMarketPath(p));
+  await p.close();
+});
+
+for (const [w, h, touch] of WIDTHS) {
+  test(`signed-out pages at ${w}px`, async ({ browser, baseURL }) => {
+    test.setTimeout(300_000);
+    const ctx = await browser.newContext({ baseURL, viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
+    const page = await ctx.newPage();
+    const host = new URL(baseURL!).host;
+    const report: Record<string, Record<string, string[]>> = {};
+    for (const url of pages()) {
+      const errors: string[] = [], failed: string[] = [];
+      page.removeAllListeners("console"); page.removeAllListeners("requestfailed"); page.removeAllListeners("response");
+      page.on("console", (m) => { if (m.type() === "error" && !(url.startsWith("/no-such") && m.text().includes("404"))) errors.push(m.text().slice(0, 160)); });
+      page.on("requestfailed", (r) => { if (new URL(r.url()).host === host) failed.push(`${r.method()} ${new URL(r.url()).pathname} ${r.failure()?.errorText}`); });
+      page.on("response", (r) => { if (new URL(r.url()).host === host && r.status() >= 500) failed.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+      const res = await page.goto(url, { waitUntil: "domcontentloaded" });
+      const status = res?.status() ?? 0;
+      await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+      await page.waitForTimeout(800);
+      const text = await page.locator("body").innerText();
+      const problems: Record<string, string[]> = {
+        status: url.startsWith("/no-such") ? (status === 404 ? [] : [`expected 404, got ${status}`]) : status < 400 ? [] : [`status ${status}`],
+        console: errors, failed,
+        footer: text.includes(FOOTER) ? [] : ["footer disclaimer missing"],
+        cents: CENTS.test(text) ? [text.match(CENTS)![0]] : [],
+        backtest: BACKTEST_CLAIM.test(text) ? [text.match(BACKTEST_CLAIM)![0]] : [],
+        betButtons: await page.evaluate((afford) => {
+          const out: string[] = [];
+          for (const b of document.querySelectorAll<HTMLElement>("[data-testid=venue-button]")) {
+            if (!b.getBoundingClientRect().height) continue;
+            const scope = b.parentElement?.parentElement ?? b.parentElement;
+            if (!(scope?.textContent ?? "").includes(afford)) out.push(`bet button "${b.textContent?.trim().slice(0, 30)}" without the afford line`);
+          }
+          return out;
+        }, AFFORD),
+        horizontalScroll: await horizontalScroll(page),
+        smallTargets: touch ? await smallTargets(page) : await smallTargets(page, 24),
+      };
+      for (const k of Object.keys(problems)) if (!problems[k].length) delete problems[k];
+      if (Object.keys(problems).length) report[url] = problems;
+      mkdirSync(SHOTS, { recursive: true });
+      const name = (url === "/" ? "home" : url.slice(1).replace(/[/?=&]/g, "_")) + `-${w}.png`;
+      await page.screenshot({ path: path.join(SHOTS, name), fullPage: false });
+    }
+    await ctx.close();
+    console.log(`PROD ${w}px ${JSON.stringify(report, null, 1)}`);
+    expect(report).toEqual({});
+  });
+}
