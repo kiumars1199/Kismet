@@ -26,9 +26,10 @@ type Problem = string;
 
 /** Tap targets: visible links, buttons, inputs, selects, summaries and role=button that aren't inline text links.
  *  WCAG 2.5.8 exempts links inside a sentence; we exempt `display: inline` anchors inside running text (p, li, dd, span
- *  inside p) only. Everything else must be ≥ 44 × 44 CSS px, counting its own padding. */
-export async function smallTargets(page: Page): Promise<Problem[]> {
-  return page.evaluate(() => {
+ *  inside p) only. Everything else must be ≥ min × min CSS px, counting its own padding: 44 on touch (the default), 24
+ *  (the WCAG 2.5.8 minimum) for a mouse pointer. */
+export async function smallTargets(page: Page, min = 44): Promise<Problem[]> {
+  return page.evaluate((min) => {
     const out: string[] = [];
     const els = document.querySelectorAll<HTMLElement>("a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=switch], [role=checkbox]");
     for (const el of els) {
@@ -49,13 +50,13 @@ export async function smallTargets(page: Page): Promise<Problem[]> {
       const after = getComputedStyle(el, "::after");
       const stretched = after.content !== "none" && after.position === "absolute" && after.inset !== "auto" ? el.parentElement?.closest("article, li, div.relative, [class*='relative']") : null;
       const box = label && (el.tagName === "INPUT") ? label.getBoundingClientRect() : stretched ? stretched.getBoundingClientRect() : r;
-      if (box.width < 44 - 0.5 || box.height < 44 - 0.5) {
+      if (box.width < min - 0.5 || box.height < min - 0.5) {
         const name = (el.getAttribute("aria-label") || el.textContent || el.getAttribute("name") || el.tagName).trim().replace(/\s+/g, " ").slice(0, 40);
         out.push(`${el.tagName.toLowerCase()} "${name}" ${Math.round(box.width)}×${Math.round(box.height)}`);
       }
     }
     return out;
-  });
+  }, min);
 }
 
 export async function horizontalScroll(page: Page): Promise<Problem[]> {

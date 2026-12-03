@@ -7,7 +7,7 @@ import { APP_PAGES, under } from "@/lib/auth/public-paths";
 
 export const DISCLAIMER = "Market analytics, not financial advice. Based on past results. 18+.";
 
-const link = "inline-flex min-h-11 items-center px-2 text-faint hover:text-text md:min-h-6 md:px-1 md:py-0.5 md:pointer-coarse:min-h-11";
+const link = "inline-flex min-h-11 items-center px-2 text-faint hover:text-text md:min-h-6 md:px-1 md:py-0.5 md:pointer-coarse:min-h-11 md:pointer-coarse:px-2";
 
 // Rendered on every page (CLAUDE.md rule 5, docs/14 §3). Bottom padding on phones clears the tab bar. UI v2: the pages
 // that lost their tab (All markets, My list, Tools…) are listed here, so none is orphaned; Admin is on /account. Signed out (the
