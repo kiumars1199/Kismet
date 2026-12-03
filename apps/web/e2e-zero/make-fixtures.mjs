@@ -23,6 +23,16 @@ write("flags.json", flags);
 const markets = read("markets.json");
 for (const m of markets.markets) { m.validated = false; if (flagged.has(m.id)) m.tier = "edge"; }
 markets.meta.tiers = tiers;   // engine/scan.py writes the same meta, tiers included, to markets.json and flags.json
+// M2b: a sports market in three carries the sharp-sportsbook fair chance on its sides (engine/fair/attach.py: de-vigged, sums to 1), so the
+// honest home shows both lines: "Sharp sportsbooks: N%" where matched, "Market price: N%" everywhere else.
+let nSports = 0;
+for (const m of markets.markets) {
+  if (m.category !== "sports" || m.sides.length !== 2 || nSports++ % 3) continue;
+  const p0 = Math.min(0.97, Math.max(0.03, Number((m.sides[0].mid + 0.02).toFixed(3))));
+  m.sides[0].fair = { prob: p0, source: "sharp", books: 3, at: markets.meta.scanned_at };
+  m.sides[1].fair = { prob: Number((1 - p0).toFixed(3)), source: "sharp", books: 3, at: markets.meta.scanned_at };
+  if (m.best) m.best = { ...m.sides[m.best.side_index] };
+}
 write("markets.json", markets);
 
 // backtest.json: validates nothing. Every return, profit and t-stat it holds is negative.

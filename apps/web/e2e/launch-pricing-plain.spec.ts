@@ -51,8 +51,8 @@ test("sticky bar: fixed to the screen once the cards scroll by, the chosen plan 
 
 test("the Free plan says how the daily bets are picked", async ({ page }) => {
   await page.goto("/pricing");
-  await expect(page.locator('section[aria-labelledby="plan-free"]')).toContainText("10 of today's best bets, picked at random each day");
-  await expect(page.getByRole("table")).toContainText("10 of today's best bets, picked at random each day");
+  await expect(page.locator('section[aria-labelledby="plan-free"]')).toContainText("The top 3 bets in each payout range");
+  await expect(page.getByRole("table")).toContainText("The top 3 bets in each payout range");
   await expect(page.locator("main")).not.toContainText("a day, chosen at random");
 });
 

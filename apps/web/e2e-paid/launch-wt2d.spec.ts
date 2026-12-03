@@ -130,19 +130,19 @@ test("a new Pro user who picks only a topic with nothing open lands on a clear e
   await expect(tile).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });   // the tap saves once the account store is ready
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByRole("button", { name: "Show my best bets" }).click();
+  await page.getByRole("button", { name: "Show my list" }).click();
 
   const empty = page.getByTestId("empty-state");
   await expect(empty).toBeVisible({ timeout: 60_000 });
-  await expect(empty).toContainText("Widen your topics, or see all best bets");
-  await expect(empty.getByRole("button", { name: "See all best bets" })).toBeVisible();
+  await expect(empty).toContainText("Widen your topics, or see every sport");
+  await expect(empty.getByRole("button", { name: "See every sport" })).toBeVisible();
   await expect(empty.getByRole("link", { name: "Choose more topics" })).toBeVisible();
   const tour = page.getByTestId("tour");
   await expect(tour).toBeVisible({ timeout: 30_000 });   // not after a ten-second wait
-  await expect(tour).toContainText("No best bets in your topics today");
+  await expect(tour).toContainText("No open bets in your topics");
   await tour.getByRole("button", { name: "Next" }).click();
   await expect(tour).toContainText("2 of 5");
   await tour.getByRole("button", { name: "Skip tour" }).click();
-  await empty.getByRole("button", { name: "See all best bets" }).click();
+  await empty.getByRole("button", { name: "See every sport" }).click();
   await expect(page.locator("article[data-row]").first()).toBeVisible({ timeout: 60_000 });
 });

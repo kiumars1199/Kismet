@@ -90,7 +90,7 @@ test("/ reads plainly: no banned words; Best bets with the three payout tabs", a
     expect(bannedHits(readableText(html)), path).toEqual([]);
   }
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Best bets");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Most likely");
   await expect(page.getByRole("tab")).toHaveText([/^1\.1–1\.5x/, /^1\.5–3x/, /^3x\+/]);
   await expect(page.getByTestId("big-payouts")).toHaveCount(0);
   await expect(page.getByTestId("more-edge")).toHaveCount(0);

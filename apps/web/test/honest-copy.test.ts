@@ -33,8 +33,8 @@ const flat = (x: unknown): string[] => (typeof x === "string" ? [x] : Array.isAr
 
 describe("the checker itself", () => {
   it("catches each banned word as a whole word, case-insensitive, 'Best bets' included", () => {
-    for (const t of ["Best bet", "best bets", "TOP PICK", "an edge", "Edge", "good value", "Worth it", "★★★", "3 stars", "star rating"]) expect(honestHits(t).length, t).toBeGreaterThan(0);
-    for (const t of ["knowledge", "event", "pledge", "evaluate", "Most likely", "No bet beats its price right now", "starting", "pick a payout"]) expect(honestHits(t), t).toEqual([]);
+    for (const t of ["Best bet", "best bets", "TOP PICK", "an edge", "Edge", "good value", "Worth it", "★★★", "3 stars", "star rating", "More stars means"]) expect(honestHits(t).length, t).toBeGreaterThan(0);
+    for (const t of ["knowledge", "event", "pledge", "evaluate", "Most likely", "No bet beats its price right now", "starting", "pick a payout", "Star a bet to save it"]) expect(honestHits(t), t).toEqual([]);
     expect(HONEST_BANNED.length).toBe(6);
   });
 });

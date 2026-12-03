@@ -19,9 +19,9 @@ test("long shot: never a Best bets row; at 10x+ it is one of the closest games, 
   const card = page.getByTestId("closest").locator("article[data-tier=edge]").filter({ hasText: "Harbor City" }).first();
   await expect(card).toBeVisible();
   await expect(card).toHaveAttribute("data-venue", "intl-only");
-  await expect(card.getByTestId("card-chance")).toHaveText("14% chance to win");
+  await expect(card.getByTestId("card-chance")).toHaveText(/^(Sharp sportsbooks|Market price): \d+%$/);
   await card.getByText("Why this bet?").click();
-  await expect(card.getByTestId("why-value")).toContainText("Not a best bet");
+  await expect(card.getByTestId("why-value")).toContainText(/Sharp sportsbooks: \d+%|Market price: \d+%/);
   await expect(card.getByTestId("why").getByTestId("band-record")).toHaveCount(0);   // review round 2 (Dec 2): the tested-band line is gone (return claims are banned)
 });
 

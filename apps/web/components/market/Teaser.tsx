@@ -53,7 +53,7 @@ export function TeaserView({ t, path, zone = null }: { t: Teaser; path: string; 
         <p className="text-base font-medium text-accent-soft sm:text-[17px]">{TEASER_LINE}</p>
         {t.kind === "market" ? (
           <p data-testid="teaser-verdict" className="rounded-input border border-accent-border px-4 py-3 text-sm text-accent-softer">
-            <span aria-hidden>🔒</span> <span className="font-semibold text-accent-soft">Kismet&apos;s verdict</span>: sign up to unlock it.
+            <span aria-hidden>🔒</span> <span className="font-semibold text-accent-soft">The chance and the payout</span>: sign up to unlock them.
           </p>
         ) : null}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

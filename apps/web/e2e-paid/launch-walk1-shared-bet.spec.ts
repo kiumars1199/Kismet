@@ -21,10 +21,10 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
     const t = page.getByTestId("teaser");
     await expect(t).toBeVisible({ timeout: 60_000 });
     const text = (await t.innerText()).replace(/\s+/g, " ");
-    expect(text).toMatch(/get \d+ best bets a day/);          // the space after "get" survives
+    expect(text).toMatch(/get the top \d+ bets in each payout range/);          // the space after "get" survives
     await expect(page.getByTestId("teaser-price")).toHaveText(/\d+%/);
     await expect(page.getByTestId("teaser-closes-in")).toHaveText(/^(Closes in \S+|Closed)$/);
-    await expect(page.getByTestId("teaser-verdict")).toContainText("Kismet's verdict");
+    await expect(page.getByTestId("teaser-verdict")).toContainText("The chance and the payout");
     await expect(page.getByTestId("teaser-verdict")).toContainText(/sign.?up/i);
     expect(text).not.toMatch(/¢|\$\d|edge|win chance|Pays \d/i);
     await page.waitForLoadState("networkidle");

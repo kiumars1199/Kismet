@@ -5,7 +5,7 @@ import { expect, test } from "./fixtures";
 test("welcome at 390: no horizontal scroll; Continue with Google posts the OAuth start with the 18+ box", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/about");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find the bets the market got wrong.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("See the most likely winners at every payout.");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await expect(page.getByRole("link", { name: "Continue with email" })).toHaveAttribute("href", "/signup");

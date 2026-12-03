@@ -45,6 +45,6 @@ export const HONEST_BANNED: { label: string; re: RegExp }[] = [
   { label: "edge", re: /\bedges?\b/i },
   { label: "value", re: /\bvalues?\b/i },
   { label: "worth it", re: /\bworth it\b/i },
-  { label: "stars", re: /\bstars?\b|[★☆]/i },
+  { label: "stars", re: /[★☆]|\bstar ratings?\b|\b\d\s*stars?\b|\bstars\b/i },   // a rating: "Star a bet" (the save button) is not one
 ];
 export const honestHits = (text: string): string[] => HONEST_BANNED.filter((b) => b.re.test(text)).map((b) => `${b.label}: "${text.match(b.re)![0]}"`);

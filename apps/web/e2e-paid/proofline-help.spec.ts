@@ -19,7 +19,7 @@ for (const { w, h, touch } of [{ w: 390, h: 844, touch: true }, { w: 1440, h: 90
       await (touch ? live.tap() : live.click());
       await expect(live).toHaveAttribute("aria-expanded", "true");
       await expect(page.getByTestId("proof-help")).toBeVisible();
-      await expect(page.getByTestId("proof-help")).toContainText(/^Live: every best bet is logged/);   // T-hon1: the live basis (no test threshold)
+      await expect(page.getByTestId("proof-help")).toContainText(/^Live: every bet is logged/);   // T-hon1: the live basis (no test threshold)
       await (touch ? live.tap() : live.click());
       await expect(page.getByTestId("proof-help")).toBeHidden();
     });

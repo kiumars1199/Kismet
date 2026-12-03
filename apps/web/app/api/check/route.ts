@@ -1,6 +1,7 @@
 // POST /api/check { m | link, side?, price?, stake? } (SPEC F1). One check = one call; editing price or stake on the page
 // recomputes in the browser (lib/check/compute.ts) and does not come back here. Free: 1 check a day (lib/check/limit.ts),
 // the second answers 429 { code: "check_limit" } and computes nothing. The body depends only on market/side/price/stake.
+import { honestList } from "@/lib/data/honest";
 import { z } from "zod";
 import { sameOrigin } from "@/lib/auth/server";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/body";
@@ -53,6 +54,7 @@ export async function POST(req: Request) {
     const body = await liveMarketBody(store, market, tier, "pro");
     const out = buildCheck(body.market, side, price, stake);
     if (!out) return notFound("Side");
+    if (honestList(store.meta)) out.honest = true;
     // A Kalshi link also shows Kalshi's own Yes price for the pasted ticker (same for every account: gated by the data permission only)
     if (kalshiParts && kalshiDataEnabled()) {
       const bs = body.market.best;

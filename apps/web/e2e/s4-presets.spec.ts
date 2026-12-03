@@ -15,7 +15,7 @@ test("S4 presets: save, switch, re-apply, share", async ({ page, browser, baseUR
   await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: /^NFL edges/, pressed: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Best bets right now" }).click();
+  await page.getByRole("button", { name: "Most likely right now" }).click();
   await expect(page).not.toHaveURL(/t=sports\.nfl/);
 
   await page.getByRole("button", { name: /^NFL edges/ }).click();

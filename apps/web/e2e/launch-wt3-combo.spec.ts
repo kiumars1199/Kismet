@@ -167,8 +167,8 @@ test("the desktop nav is the 4 v2 tabs at 1440px; Check (to /check) is current o
   const link = nav.getByRole("link", { name: "Check" });
   await expect(link).toHaveAttribute("href", "/check");
   const order = (await nav.getByRole("link").allInnerTexts()).map((t) => t.trim());
-  expect(order).toEqual(["Best bets", "Combos", "Check", "My bets"]);
-  await expect(nav.getByRole("link", { name: "Best bets" })).toHaveAttribute("aria-current", "page");
+  expect(order).toEqual(["Most likely", "Combos", "Check", "My bets"]);
+  await expect(nav.getByRole("link", { name: "Most likely" })).toHaveAttribute("aria-current", "page");
   await link.click();
   await expect(page).toHaveURL(/\/check$/);
   const current = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Check" });
@@ -230,7 +230,7 @@ test("the phone tab bar is the 4 v2 tabs; on /check/combo Check is not current (
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/check/combo");
   const bar = page.getByRole("navigation", { name: "Main" });
-  expect((await bar.getByRole("link").allInnerTexts()).map((t) => t.trim())).toEqual(["Best bets", "Combos", "Check", "My bets"]);
+  expect((await bar.getByRole("link").allInnerTexts()).map((t) => t.trim())).toEqual(["Most likely", "Combos", "Check", "My bets"]);
   await expect(bar.getByRole("link", { name: "Check" })).not.toHaveAttribute("aria-current", "page");
   const check = await bar.getByRole("link", { name: "Check" }).evaluate((a) => a.scrollWidth <= a.clientWidth);
   expect(check, "'Check' fits its tab").toBe(true);

@@ -54,7 +54,7 @@ for (const { w, h } of SIZES) {
     await expect(page.getByRole("link", { name: "Remove filter: Your topics" })).toBeVisible();   // the topic pill stays
 
     // tour step 1 ("A best bet") opens only over a rendered card
-    const tour = page.getByRole("dialog", { name: "A best bet" });
+    const tour = page.getByRole("dialog", { name: "A bet" });
     await expect(tour).toBeVisible({ timeout: 30_000 });
     expect(await page.locator("article[data-row]").count(), "a card is on screen when the tour opens").toBeGreaterThan(0);
   });

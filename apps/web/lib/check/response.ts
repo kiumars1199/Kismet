@@ -14,6 +14,8 @@ export interface CheckResponse {
   result: CheckResult;
   /** T-cov2: this side is on today's Best bets (lib/data/edge.ts, the rule every surface uses). The other side never is. */
   has_edge: boolean;
+  /** M2b: nothing validates today (lib/data/honest.ts), so a bet that isn't rated shows its plain chance line and no edge, return or score. */
+  honest?: true;
   /** A Kalshi link: Kalshi's own price for each side of the matched market (0-1, null = none), from the ticker pasted. */
   kalshi?: { ticker: string; prices: { 0: number | null; 1: number | null } };
 }
