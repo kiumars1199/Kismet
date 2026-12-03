@@ -1,10 +1,12 @@
 // F14: the price history chart (fixture test/fixtures/history.json: 6674492 and 7077573 have a series, 7078474 does not).
 import { expect, test } from "@playwright/test";
+import { openMoreOnPage } from "./ice";
 
 for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { width: 1440, height: 900 }]] as const) {
   test(`a market with history draws the chart and the basis line at ${name}px`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.goto("/m/6674492");
+    await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
     const chart = page.getByTestId("history-chart");
     await expect(chart).toBeVisible();
     await expect(chart.locator("svg .recharts-line-curve").first()).toBeVisible();
@@ -16,6 +18,7 @@ for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { wid
 
 test('a market with no history says "No price history for this market yet" in the same-height box', async ({ page }) => {
   await page.goto("/m/7078474");
+  await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
   await expect(page.getByTestId("history-empty")).toHaveText("No price history for this market yet");
   await expect(page.getByTestId("history-chart")).toHaveCount(0);
   const box = await page.getByTestId("history-empty").boundingBox();
@@ -68,6 +71,7 @@ for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { wid
         requestAnimationFrame(tick);
       });
       await page.goto(`/m/${id}`);
+      await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
       await page.waitForLoadState("networkidle");
       await page.getByTestId(id === "6674492" ? "history-chart" : "history-empty").waitFor();
       await page.waitForTimeout(1200);
@@ -81,6 +85,7 @@ for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { wid
 
 test("the empty state says it plainly, and the details name the source", async ({ page }) => {
   await page.goto("/m/7078474");
+  await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
   await expect(page.getByTestId("history-empty")).toHaveText("No price history for this market yet");
   await page.getByTestId("history-details").locator("summary").click();
   await expect(page.getByTestId("history-source")).toContainText("Polymarket's own price history");
@@ -88,6 +93,7 @@ test("the empty state says it plainly, and the details name the source", async (
 
 test("with a chart, the details say where it is from and when the latest point is, and no point is newer than the scan", async ({ page, request }) => {
   await page.goto("/m/6674492");
+  await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
   await page.getByTestId("history-details").locator("summary").click();
   await expect(page.getByTestId("history-source")).toContainText("saved with the latest scan");
   await expect(page.getByTestId("history-source").locator("[data-ago]")).toBeVisible();
@@ -107,6 +113,7 @@ for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { wid
       await page.setViewportSize(size);
       await page.addInitScript(OWN_CLS_INIT);
       await page.goto(`/m/${id}`);
+      await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
       await page.waitForLoadState("networkidle");
       await page.getByTestId(id === "6674492" ? "history-chart" : "history-empty").waitFor();
       await page.waitForTimeout(1200);
@@ -130,6 +137,7 @@ for (const id of ["6674492", "7078474"]) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(OWN_CLS_INIT);
     await page.goto(`/m/${id}`);
+    await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("button", { name: /^Trade/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /Add to combo/ })).toBeVisible();
@@ -146,6 +154,7 @@ test("trading config says enabled:false: no empty Trade slot is left in the acti
   await page.route("**/api/trade/config", (r) => r.fulfill({ json: { enabled: false, env: null, extensionId: "", riskUrl: "" } }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/m/6674492");
+  await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("button", { name: /^Trade/ })).toHaveCount(0);
   await expect(page.getByTestId("trade-slot")).toHaveCount(0);

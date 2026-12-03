@@ -77,7 +77,7 @@ export function BetsScrollRestore() {
       window.removeEventListener("scroll", onScroll);
       // A client-side move to another page: the new entry (pushed in the same commit) inherits "manual" from this one.
       // Hand it back to the browser once that entry exists; this /bets entry keeps "manual" for its own Back.
-      setTimeout(() => { if (!location.pathname.startsWith("/bets")) h.scrollRestoration = "auto"; }, 0);
+      setTimeout(() => { if (location.pathname !== "/") h.scrollRestoration = "auto"; }, 0);
     };
   }, []);
   return null;

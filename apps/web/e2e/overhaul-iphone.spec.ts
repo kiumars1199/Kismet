@@ -3,8 +3,8 @@
 import { expect, test } from "@playwright/test";
 import { checkPage } from "./iphone/iphone";
 
-const PAGES = ["/", "/bets", "/markets", "/combos", "/watchlist", "/journal", "/alerts", "/settings", "/account", "/tools",
-  "/dashboards", "/kalshi", "/onboarding", "/pricing", "/about", "/track-record", "/status", "/contact", "/terms", "/privacy",
+const PAGES = ["/", "/markets", "/combos", "/watchlist", "/bets", "/alerts", "/settings", "/account", "/tools",
+  "/dashboards", "/onboarding", "/pricing", "/about", "/results", "/status", "/contact", "/terms", "/privacy",
   "/disclaimer", "/refunds", "/maintenance", "/no-such-page"];
 
 for (const url of PAGES) test(`iPhone ${url}`, async ({ page }, info) => {
@@ -16,14 +16,14 @@ for (const url of PAGES) test(`iPhone ${url}`, async ({ page }, info) => {
 });
 
 test("iPhone event and market pages", async ({ page }, info) => {
-  await page.goto("/bets");
+  await page.goto("/");
   const id = await page.locator("[data-market-id]").first().getAttribute("data-market-id");
   expect(id).toBeTruthy();
   await checkPage(page, `/m/${encodeURIComponent(id!)}`, info);
 });
 
 test("iPhone drawer: fits the screen, closes, keeps focus usable", async ({ page }) => {
-  await page.goto("/bets");
+  await page.goto("/");
   const card = page.locator("[data-row], [data-testid=bet-card]").first();
   await card.locator("a").first().click();
   const dialog = page.getByRole("dialog").first();

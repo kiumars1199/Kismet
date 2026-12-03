@@ -62,7 +62,10 @@ export function liveBands(rows: LedgerRow[]): LiveBands {
   }
   const settled = [...first.values()].filter((r) => (r.result === "won" || r.result === "lost") && num(r.pnl) && num(r.win_prob));
   if (!settled.length) return { all: null, bands: [] };
-  const bands = BANDS.map((b) => stats(b.key, b.label, settled.filter((r) => num(r.edge) && r.edge >= b.lo && r.edge < b.hi)))
+  const inBand = (r: LedgerRow, b: (typeof BANDS)[number]) => num(r.edge) && r.edge >= b.lo && r.edge < b.hi;
+  // Gate 2: a pick whose rating fits no band (none logged, or under 2 pts) still counts, in "Other", so the bands add up to `all`
+  const rest = settled.filter((r) => !BANDS.some((b) => inBand(r, b)));
+  const bands = [...BANDS.map((b) => stats(b.key, b.label, settled.filter((r) => inBand(r, b)))), stats("other", "Other ratings", rest)]
     .filter((b) => b.bets > 0);
   return { all: stats("all", "All", settled), bands };
 }

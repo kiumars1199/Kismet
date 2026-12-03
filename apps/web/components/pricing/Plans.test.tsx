@@ -12,10 +12,11 @@ import type { PlanCtx } from "./Plans";
 
 vi.mock("@/lib/telemetry", () => ({ track: vi.fn() }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...p }: { href: string; children: React.ReactNode }) => <a href={href} {...p}>{children}</a> }));
-const { Plans } = await import("./Plans");
+const { Plans, MONTHS_FREE } = await import("./Plans");
+const { planBodies } = await import("./plan-copy");
 
 const ctx: PlanCtx = { demo: false, auth: true, billing: true, signedIn: false, tier: "free" };
-const html = (c = ctx) => renderToString(<Plans delay={15} ctx={c} />).replaceAll("<!-- -->", "");   // useMe() is null on the server
+const html = (c = ctx) => renderToString(<Plans bodies={planBodies(15)} ctx={c} />).replaceAll("<!-- -->", "");   // useMe() is null on the server
 
 describe("Plans first paint", () => {
   it("billing configured, signed out: Start trial links to sign-up, never a disabled Coming soon", () => {
@@ -23,8 +24,8 @@ describe("Plans first paint", () => {
     expect(h).not.toContain("Coming soon");
     expect(h).not.toMatch(/<button[^>]*disabled/);
     // #32: the chosen plan and period ride through sign-up and back to that plan's checkout
-    expect(h).toContain(`href="/signup?next=${encodeURIComponent("/pricing?start=pro_monthly")}"`);
-    expect(h).toContain(`href="/signup?next=${encodeURIComponent("/pricing?start=premium_monthly")}"`);
+    expect(h).toContain(`href="/signup?next=${encodeURIComponent("/pricing?start=pro_yearly")}"`);
+    expect(h).toContain(`href="/signup?next=${encodeURIComponent("/pricing?start=premium_yearly")}"`);
   });
 
   it("billing not configured: Coming soon is the real state", () => {
@@ -61,14 +62,16 @@ describe("yearly savings follow the prices", () => {
   it("the labels on the page are computed from config/site.json prices", () => {
     const s = yearlySavings(SITE.prices);
     const h = html();
-    expect(h).toContain(`save up to ${s.max}%`);
+    // UI v2 toggle: "Yearly · 2 months free", the whole months the yearly price saves (Pro), computed from the same prices
+    expect(MONTHS_FREE).toBe(Math.round((SITE.prices.pro_monthly * 12 - SITE.prices.pro_yearly) / SITE.prices.pro_monthly));
+    expect(h).toContain(`Yearly · ${MONTHS_FREE} months free`);
     // per-plan labels render with the yearly toggle; check the computed values the cards use
     expect(s.pro).toBe(yearlySavingPct(SITE.prices.pro_monthly, SITE.prices.pro_yearly));
     expect(s.premium).toBe(yearlySavingPct(SITE.prices.premium_monthly, SITE.prices.premium_yearly));
   });
 
   it("the Yearly toggle shows each plan's own saving: Pro 30%, Premium 29% at the owner's prices", () => {
-    render(<Plans delay={15} ctx={ctx} />);
+    render(<Plans bodies={planBodies(15)} ctx={ctx} />);
     fireEvent.click(screen.getByRole("radio", { name: /Yearly/ }));
     expect(screen.getByTestId("save-pro").textContent).toBe(` · save ${yearlySavings(SITE.prices).pro}%`);
     expect(screen.getByTestId("save-premium").textContent).toBe(` · save ${yearlySavings(SITE.prices).premium}%`);
@@ -85,7 +88,7 @@ describe("yearly savings follow the prices", () => {
 // (Combos: Premium; Kalshi markets: every signed-in plan). Neither says "coming soon".
 describe("plan cards: Combos and Kalshi follow the entitlements", () => {
   it("Combos on Premium only, Kalshi on every card (Premium via 'Everything in Pro'), neither 'coming soon'", () => {
-    const { container } = render(<Plans delay={15} ctx={ctx} />);
+    const { container } = render(<Plans bodies={planBodies(15)} ctx={ctx} />);
     for (const tier of ["free", "pro", "premium"] as const) {
       const card = container.querySelector(`section[aria-labelledby="plan-${tier}"]`)!;
       const items = [...card.querySelectorAll("li")].map((li) => li.textContent ?? "");
@@ -100,7 +103,7 @@ describe("plan cards: Combos and Kalshi follow the entitlements", () => {
 // #39 (Marc, Nov 20): plan cards and the /pricing compare table list only features that have shipped.
 describe("#39 only shipped features are sold", () => {
   it("no plan card item is 'coming soon' or names the unreleased Chrome extension", () => {
-    const { container } = render(<Plans delay={15} ctx={ctx} />);
+    const { container } = render(<Plans bodies={planBodies(15)} ctx={ctx} />);
     const items = [...container.querySelectorAll("li")].map((li) => li.textContent ?? "");
     expect(items.length).toBeGreaterThan(10);
     for (const t of items) expect(t).not.toMatch(/coming soon|chrome extension/i);

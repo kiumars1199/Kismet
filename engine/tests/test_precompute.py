@@ -24,6 +24,16 @@ def test_list_matches_the_best_bets_rule_and_page_order():
     assert all(r["side"] is r["market"]["best"] for r in top)
 
 
+def test_a_us_card_needs_an_edge_at_the_us_price():
+    """Mirrors apps/web lib/data/edge.ts edgeAtShownPrice: a US-listed bet with no US edge is not on the list."""
+    no_us, us_neg, us_none, us_ok = flag(1), flag(2), flag(3), flag(4)
+    us_neg["us"] = {"ask": 0.8, "edge": -0.01}
+    us_none["us"] = {"ask": None, "edge": None}
+    us_ok["us"] = {"ask": 0.5, "edge": 0.04}
+    top = precompute.top_rows(flags_file([no_us, us_neg, us_none, us_ok]))
+    assert sorted(r["market"]["id"] for r in top) == ["1", "4"]
+
+
 def test_counts():
     ff = flags_file([flag(1), flag(2, verdict="thin", cat="weather"), flag(3, tier="edge")])
     c = precompute.counts(ff, precompute.top_rows(ff))

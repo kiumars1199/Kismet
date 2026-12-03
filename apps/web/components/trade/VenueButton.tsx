@@ -26,7 +26,7 @@ export function primaryVenue(m: VenueMarket, s?: Pick<Side, "side_index">): { na
 /** The availability venue for a button's data-venue key. */
 export const venueKeyOf = (key: string): VenueKey => (key === "polymarket-us" ? "polymarket_us" : key === "kalshi" ? "kalshi" : "polymarket_intl");
 
-export function VenueButton({ m, s, className = "" }: { m: VenueMarket; s?: Pick<Side, "side_index">; className?: string }) {
+export function VenueButton({ m, s, className = "", label = "Bet on" }: { m: VenueMarket; s?: Pick<Side, "side_index">; className?: string; label?: string }) {
   const v = primaryVenue(m, s);
   if (!v) return null;
   return (
@@ -35,7 +35,7 @@ export function VenueButton({ m, s, className = "" }: { m: VenueMarket; s?: Pick
     <a data-venue={v.key} data-testid="venue-button" href={v.href} target="_blank" rel="noopener noreferrer"
       onClick={(e) => { e.stopPropagation(); funnel("first_bet_click"); }}
       className={`relative z-10 inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${className}`}>
-      Bet on {v.name}
+      {label} {v.name}
     </a>
     <RiskNote className="mt-1" />
     </>

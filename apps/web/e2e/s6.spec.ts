@@ -1,4 +1,4 @@
-// S6 (first half): /track-record tiles equal fixture backtest.json. Plus landing, pricing and status smoke checks.
+// S6 (first half): /results tiles equal fixture backtest.json. Plus landing, pricing and status smoke checks.
 // The /tools Kelly half of S6 belongs to Lane D2.
 import { expect, test } from "@playwright/test";
 import fixture from "../test/fixtures/backtest.json";
@@ -11,7 +11,7 @@ const r = fixture.results[String(fixture.chosen_half_life_days ?? "None") as key
 test("S6: old-rule backtest: no tiles, the honest caveat instead", async ({ page }) => {
   expect(r.flags).toBeGreaterThan(0);   // the file does hold a result; the page must not print it
   expect((fixture as { tradable?: { of?: number } }).tradable?.of).toBeFalsy();
-  await page.goto("/track-record");
+  await page.goto("/results/all");   // UI v2: the full record, behind "See every graded pick"
   for (const k of ["bets", "ret", "cents", "t", "events"]) await expect(page.getByTestId(`tile-${k}`)).toHaveCount(0);
   await expect(page.getByText("Average return")).toHaveCount(0);
   await expect(page.getByTestId("backtest-caveat")).toBeVisible();
@@ -22,7 +22,7 @@ test("S6: old-rule backtest: no tiles, the honest caveat instead", async ({ page
 
 test("landing (/about): headline, counters, preview cards, Open screener", async ({ page }) => {
   await page.goto("/about");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Same payout. Different odds.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find the bets the market got wrong.");
   await expect(page.getByText("live bets settled")).toBeVisible();   // T-hon1: the live record, not the backtest's count
   // Marc #28 (Nov 20): the top 3 are the real Best bets card, sorted by the return each card shows (a band's low end on
   // Free), with the same payout line and the same $10 stake inside "Why this bet?"
@@ -41,6 +41,8 @@ test("landing (/about): headline, counters, preview cards, Open screener", async
 
 test("pricing: yearly toggle shows the yearly price", async ({ page }) => {
   await page.goto("/pricing");
+  await expect(page.getByRole("radio", { name: /Yearly/ })).toHaveAttribute("aria-checked", "true");   // UI v2: yearly is pre-selected
+  await page.getByRole("radio", { name: "Monthly" }).click();
   await expect(page.getByTestId("price-pro")).toHaveText("$11.99");
   await expect(page.getByRole("columnheader", { name: "Pro · $11.99" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Premium · $19.99" })).toBeVisible();

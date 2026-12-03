@@ -47,6 +47,18 @@ export function alertEmail(i: AlertEmailInput): Email {
   return { to: i.to, subject: `Alert: ${heading}`.slice(0, 140), html, text, unsubscribeUrl: i.unsubscribeUrl };
 }
 
+/** The Monday "Weekly results" alert: the user's own record from the bets they logged this week. Their numbers, never a pick. */
+export function weeklyResultsEmail(i: { to: string; message: string; unsubscribeUrl: string }): Email {
+  const { html, text } = layout(
+    "Your week on Kismet",
+    [i.message, "Any single bet can lose. Bet only what you can afford to lose."],
+    { href: `${siteUrl()}/bets`, label: "Open My bets" },
+    i.unsubscribeUrl,
+    'You get this because you turned on the "Weekly results" alert.',
+  );
+  return { to: i.to, subject: "Your week on Kismet", html, text, unsubscribeUrl: i.unsubscribeUrl };
+}
+
 /** One-time sign-in link sent from the admin panel (support: "my link never came"). Expires like any magic link. */
 export function signInEmail(to: string, link: string, unsubscribeUrl: string): Email {
   const { html, text } = layout(

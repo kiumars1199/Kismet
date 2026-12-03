@@ -33,7 +33,7 @@ export function tiles(b: BacktestFile): Tile[] {
   return [
     { key: "bets", label: "Best bets tested", help: "Bets that would have been best bets in weeks the model had never seen.", value: s.flags, text: S.bets, baseline: B.bets, baseline_value: base.flags },
     { key: "ret", label: "Average return (ROI)", help: "Average profit per dollar staked, after Polymarket's fee, buying at the estimated asking price.", value: s.roi_pct, text: S.ret, baseline: B.ret },
-    { key: "cents", label: "Per $1 share", help: "Average profit in cents on a share that pays $1 if it hits.", value: s.pnl_cents_per_share, text: S.cents, baseline: B.cents },
+    { key: "cents", label: "Per $1 share", help: "Average profit, in points, on a share that pays $1 if it hits.", value: s.pnl_cents_per_share, text: S.cents, baseline: B.cents },
     { key: "t", label: "Confidence (t-stat)", help: "How far the result sits from zero given its noise. Above 2 is unlikely to be luck alone.", value: s.t_stat, text: S.t, baseline: B.t },
     { key: "events", label: "Separate events", help: "Distinct games, weather days or questions. Bets on one event move together, so this is the honest sample size.", value: s.events, text: S.events, baseline: B.events, baseline_value: base.events },
   ];
@@ -100,7 +100,7 @@ export function paysRead(r: BacktestRecord | undefined): PaysRead {
   return r.roi_pct >= 0 ? "won?" : "lost?";
 }
 export const PAYS_READ_TEXT: Record<PaysRead, string> = {
-  untested: "No bets in testing", few: "Too few bets to tell", even: "About break-even, not enough bets to tell",
+  untested: "No bets in the backtest", few: "Too few bets to tell", even: "About break-even, not enough bets to tell",
   won: "Made money", lost: "Lost money",
   "won?": "Made money, too few bets to be sure", "lost?": "Lost money, too few bets to be sure",
 };

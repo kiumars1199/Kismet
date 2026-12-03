@@ -1,4 +1,4 @@
-/* Landing first screen (T-301): a soft emerald glow behind the hero. Decoration only, no motion. */
+/* Landing first screen (T-301): a soft Ice glow behind the hero. Decoration only, no motion. */
 .hero { position: relative; isolation: isolate; }
 .hero::before {
   content: "";

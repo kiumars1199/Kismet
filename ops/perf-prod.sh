@@ -8,7 +8,7 @@
 set -euo pipefail
 BASE="${1:-https://kismetodds.com}"
 BASE="${BASE%/}"
-PAGES=(/ /pricing /about /track-record /terms /privacy)
+PAGES=(/ /pricing /about /results /terms /privacy)
 OUT="${OUT:-$(mktemp -d)}"
 
 printf '%-16s %-4s %-6s %-9s %-10s %s\n' page try status ttfb_ms x-vercel cache-control
@@ -29,7 +29,7 @@ CHROME="${CHROME_PATH:-}"
 [ -z "$CHROME" ] && [ -x /opt/pw-browsers/chromium ] && CHROME=/opt/pw-browsers/chromium
 echo
 printf '%-16s %-5s %-8s %-6s %s\n' page perf lcp_ms cls tbt_ms
-for p in / /pricing /track-record; do
+for p in / /pricing /results; do
   json="$OUT/lh$(echo "$p" | tr '/' '_').json"
   npx -y lighthouse@12.8.2 "$BASE$p" --quiet --only-categories=performance --form-factor=mobile \
     --output=json --output-path="$json" ${CHROME:+--chrome-path="$CHROME"} \

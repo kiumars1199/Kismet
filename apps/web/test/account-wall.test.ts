@@ -9,7 +9,7 @@ const q = (s: string) => new URLSearchParams(s);
 
 describe("signedOutAccess (lib/auth/public-paths.ts)", () => {
   it("public pages, their sub-paths, files and discovery stay open", () => {
-    for (const p of ["/", "/pricing", "/about", "/track-record", "/terms", "/privacy", "/refunds", "/disclaimer", "/contact",
+    for (const p of ["/", "/pricing", "/about", "/results", "/terms", "/privacy", "/refunds", "/disclaimer", "/contact",
       "/login", "/signup", "/reset-password", "/auth/callback", "/m/123", "/event/abc", "/status",
       "/robots.txt", "/sitemap.xml", "/llms.txt", "/149e9513-01fa-4fb0-aad4-566afd725d1b/2d206a39-8ed7-437e-a3be-862e0f06eea3/a-4-a/c.js", "/.well-known/oauth-authorization-server", "/icon.svg", "/opengraph-image", "/m/1/opengraph-image",
       "/_next/data/x.json"])
@@ -18,7 +18,7 @@ describe("signedOutAccess (lib/auth/public-paths.ts)", () => {
 
   it("the app pages need an account: sign-up, or log-in for the OAuth consent pages", () => {
     for (const p of ["/bets", "/markets", "/watchlist", "/journal", "/tools", "/tools/kelly", "/alerts", "/dashboards", "/settings",
-      "/account", "/onboarding", "/combos", "/kalshi", "/ext/connect", "/bets/x", "/dashboards/abc"])
+      "/account", "/onboarding", "/combos", "/ext/connect", "/bets/x", "/dashboards/abc"])
       expect(signedOutAccess(p), p).toBe("signup");
     expect(signedOutAccess("/oauth/authorize")).toBe("login");
     expect(signedOutAccess("/oauth")).toBe("login");
@@ -118,7 +118,7 @@ describe("middleware account wall", () => {
 
   it("signed out: public pages pass", async () => {
     const hit = await mw(null);
-    for (const p of ["/", "/pricing", "/about", "/track-record", "/signup?next=/bets", "/login", "/m/123", "/event/x", "/llms.txt", "/.well-known/openid-configuration"])
+    for (const p of ["/", "/pricing", "/about", "/results", "/signup?next=/bets", "/login", "/m/123", "/event/x", "/llms.txt", "/.well-known/openid-configuration"])
       expect((await hit(p)).status, p).toBe(200);
   });
 

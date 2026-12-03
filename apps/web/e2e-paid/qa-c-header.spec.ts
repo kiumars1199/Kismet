@@ -1,4 +1,4 @@
-// Marc's QA list #17/#73 (Nov 20): signed in, the header is the same on every page, /kalshi and the 404 page included,
+// Marc's QA list #17/#73 (Nov 20): signed in, the header is the same on every page, the 404 page included,
 // and it doesn't wait for /api/me (no links popping in). Supabase/Stripe are the in-app mock.
 import { expect, test, type Page } from "./fixtures";
 
@@ -44,32 +44,37 @@ async function headerWithoutMe(page: Page, path: string, want: string[], not: Re
   await page.unroute("**/api/me");
 }
 
-test("#17/#73 admin: Combos, Kalshi, Admin, Account on every page without waiting for /api/me", async ({ page }) => {
+// UI v2 (docs/design/ui-v2): the bar is the same for every signed-in plan: the 4 tabs (Best bets, Combos, Check, My bets),
+// Search, Alerts and Account. No Kalshi page (/kalshi redirects to /) and no Admin link: admins reach it from /account.
+const TAB_HREFS = ["/", "/combos", "/check", "/bets"];   // UI v2 routes: Best bets /, My bets /bets
+
+test("#17/#73 admin, UI v2: the 4 tabs and Account on every page without waiting for /api/me; Admin is on /account", async ({ page }) => {
   test.setTimeout(240_000);
   await signIn(page, ADMIN);
-  for (const p of ["/bets", "/kalshi", "/pricing"]) {
+  for (const p of ["/", "/pricing"]) {
     const h = await firstHeader(page, p);
-    for (const href of ["/combos", "/kalshi", "/admin", "/account"]) expect(has(h, href), `${p} ${href}`).toBe(true);
+    for (const href of [...TAB_HREFS, "/account"]) expect(has(h, href), `${p} ${href}`).toBe(true);
+    for (const href of ["/kalshi", "/admin"]) expect(has(h, href), `${p} ${href}`).toBe(false);
     expect(h, p).not.toMatch(/>Sign in</);
   }
-  for (const p of ["/nope-xyz", "/kalshi"]) await headerWithoutMe(page, p, ["Combos", "Kalshi", "Admin", "Account"], null);
+  await headerWithoutMe(page, "/nope-xyz", ["Best bets", "Combos", "Check", "My bets", "Account"], /^(Admin|Kalshi)/);
   // after hydration it stays the same (no link removed or added once /api/me answers)
-  await page.goto("/kalshi");
+  await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Main" });
-  await expect(nav.getByRole("link", { name: /Kalshi/ })).toBeVisible();
   await expect(nav.getByRole("link", { name: /Combos/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Admin" }).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "Account" }).first()).toBeVisible();
+  await expect(nav.getByRole("link", { name: /Kalshi/ })).toHaveCount(0);
+  await expect(page.locator("header").getByRole("link", { name: "Account" })).toBeVisible();
+  await page.goto("/account");
+  await expect(page.getByRole("link", { name: "Admin panel" })).toBeVisible();
 });
 
-test("#17/#73 normal user: Account everywhere, no Admin, Kalshi (live for every plan), no Combos (Premium)", async ({ page }) => {
+test("#17/#73 normal user, UI v2: the same bar, no Admin, no Kalshi", async ({ page }) => {
   test.setTimeout(240_000);
   await signIn(page, `qa-c-hdr-${Date.now()}@example.com`);
   for (const p of ["/bets", "/pricing"]) {
     const h = await firstHeader(page, p);
-    expect(has(h, "/account"), p).toBe(true);
-    for (const href of ["/admin", "/combos"]) expect(has(h, href), `${p} ${href}`).toBe(false);
-    expect(has(h, "/kalshi"), `${p} /kalshi`).toBe(true);   // QA-D: Kalshi is live for every signed-in plan
+    for (const href of [...TAB_HREFS, "/account"]) expect(has(h, href), `${p} ${href}`).toBe(true);
+    for (const href of ["/admin", "/kalshi"]) expect(has(h, href), `${p} ${href}`).toBe(false);
   }
-  await headerWithoutMe(page, "/nope-xyz", ["Account", "Kalshi"], /^(Admin|Combos)/);
+  await headerWithoutMe(page, "/nope-xyz", ["Account", "Combos"], /^(Admin|Kalshi)/);
 });

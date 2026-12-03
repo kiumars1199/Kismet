@@ -54,8 +54,8 @@ export function fullViewHref(p: DashboardPanel, presets: ReturnType<typeof useCo
   switch (p.kind) {
     case "preset_table": case "kpi": return v ? viewHref(v.state) : "/markets";
     case "watchlist": return "/watchlist";
-    case "calibration_chart": return "/track-record";
-    case "journal_summary": return "/journal";
+    case "calibration_chart": return "/results";
+    case "journal_summary": return "/bets";
     case "alerts_inbox": return "/alerts?tab=inbox";
     default: return "/";
   }

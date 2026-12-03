@@ -8,20 +8,21 @@ import { readFileSync } from "node:fs";
 const SCAN_S: number = JSON.parse(readFileSync("test/fixtures/flags.json", "utf8")).meta.scanned_at;
 const atScan = (page: Page) => page.clock.setFixedTime(SCAN_S * 1000);
 
-// T-302: Best bets no longer has "Big payouts" / "More bets with an edge" rows or Pays chips (one chip row, docs/OVERHAUL.md
-// §B). The long shot is lower confidence and not on Polymarket US, so it shows only with a payout filter (which widens
-// to both tiers, tierOf) and international bets included; its record sits inside "Why this bet?".
-test("long shot: a 10x+ payout filter with international bets brings it in, with its losing band record", async ({ page }) => {
+// Gate 2: the home lists only Best bets, judged at the price each row shows, in every range: a payout filter no longer widens it to the
+// lower-confidence tier. The long shot (lower confidence, not on Polymarket US) is never a Best bets row; at 10x+ it shows among the
+// closest games, called "not a best bet", with no value rating.
+test("long shot: never a Best bets row; at 10x+ it is one of the closest games, not rated", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("main [data-tier=edge]").filter({ hasText: "Harbor City" })).toHaveCount(0);
   await page.goto("/?x0=10&us=0");
-  const card = page.locator("article[data-tier=edge]").filter({ hasText: "Harbor City" }).first();
+  await expect(page.getByTestId("bets-list").locator("[data-tier=edge]")).toHaveCount(0);
+  const card = page.getByTestId("closest").locator("article[data-tier=edge]").filter({ hasText: "Harbor City" }).first();
   await expect(card).toBeVisible();
   await expect(card).toHaveAttribute("data-venue", "intl-only");
   await expect(card.getByTestId("card-chance")).toHaveText("14% chance to win");
   await card.getByText("Why this bet?").click();
-  await expect(card.getByText(/^Lower:/)).toBeVisible();
-  await expect(card.getByTestId("band-record")).toContainText("(lost money)");
+  await expect(card.getByTestId("why-value")).toContainText("Not a best bet");
+  await expect(card.getByTestId("why").getByTestId("band-record")).toHaveCount(0);   // review round 2 (Dec 2): the tested-band line is gone (return claims are banned)
 });
 
 test("drawer: long-shot line under 25% chance", async ({ page }) => {
@@ -73,26 +74,29 @@ test("combos page: payout tabs, each card pays at least the floor, Build this co
   await expect(navLink).toBeVisible({ timeout: 15_000 });
   await expect(navLink.getByText("Beta")).toHaveCount(0);   // neither the pill nor the small-screen dot (qa-c-header)
   for (const p of [2, 3, 5, 10]) {
-    await page.getByRole("button", { name: `Pays ${p}x+` }).click();
+    await page.getByTestId(`combo-tab-${p}`).click();
     await expect(page).toHaveURL(new RegExp(`pays=${p}$`));
-    await expect(page.getByRole("button", { name: `Pays ${p}x+` })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId(`combo-tab-${p}`)).toHaveAttribute("aria-pressed", "true");
     const cards = page.getByTestId("combo-card");
     await expect(cards.first().or(page.getByTestId("combos-empty"))).toBeVisible();
     for (const v of await cards.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-pays"))))) expect(v).toBeGreaterThanOrEqual(p);
   }
-  await page.getByRole("button", { name: "Pays 2x+" }).click();
+  await page.getByTestId("combo-tab-2").click();
   await expect(page.getByTestId("combo-card").first()).toBeVisible();
   // #65: the intro names the leg counts and payouts of the combos on screen
   const shown = await page.getByTestId("combo-card").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-pays"))));
   const x = (p: number) => `${p >= 10 ? Math.round(p) : p.toFixed(1)}x`;
   await expect(page.getByTestId("combos-range")).toContainText(x(Math.min(...shown)));
   await expect(page.getByTestId("combos-range")).toContainText(x(Math.max(...shown)));
-  // #74: every number on a leg is labelled; the return sits at the chance beside it
+  // #74: every number on a leg is labelled. v2 ComboDetail: the legs (chance, title, "pays …x after the fee") are in the combo's detail,
+  // with the multiplication spelled out; no estimated return (review, Dec 2: return claims are banned)
   const card = page.getByTestId("combo-card").first();
-  for (const l of await card.getByTestId("combo-leg").all()) await expect(l).toContainText(/· Pays [\d.]+x after fee · \d+% chance to win \(cautious\)/);
-  await expect(card).toContainText(/Estimated return [+−][\d.]+% at a \d+% chance to win/);
-
-  await card.getByRole("button", { name: /Build this combo/ }).click();
+  await card.getByRole("button", { name: /^Open the \d-leg combo/ }).click();
+  const detail = page.getByTestId("combo-detail");
+  for (const l of await detail.getByTestId("combo-leg").all()) await expect(l).toContainText(/^\d+%.+pays [\d.]+x after the fee$/);
+  await expect(detail.getByTestId("combo-how")).toContainText(/have to win, so the chances multiply: \d+% × \d+%.* ≈ \d+%/);
+  await expect(detail).not.toContainText(/Estimated return/);
+  await detail.getByRole("button", { name: "Build this combo" }).click();
   const tray = page.getByTestId("combo-tray");
   await expect(tray).toBeVisible();
   // the tray's return and chance are the card's (one chance: the cautious one)

@@ -1,7 +1,7 @@
 // Server-side filtering, sorting, grouping and facets (docs/04 § Server filtering).
 // Missing fields (volume_24h, created_at, competitive, ...) count as "no value": a min/max filter on them
 // excludes the row and sorting puts them last in either direction. Values are never invented.
-import { ladder, ladderOn } from "@/lib/data/edge";
+import { edgeAtShownPrice, ladder, ladderOn } from "@/lib/data/edge";
 import type { Store } from "@/lib/data/store";
 import { parse, toFilterState, type Chip, type ParsedQuery } from "@/lib/search/parse";
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
@@ -212,11 +212,15 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (!inSet(m.market_type, f.market_types)) mask |= MT;
     if (!inSet(m.derived.period, f.periods)) mask |= PER;
     if (f.verdicts && !(m.execution && f.verdicts.includes(m.execution.verdict))) mask |= VD;
-    if (tier !== "all" && (m.tier ?? "best") !== tier) mask |= TIER;
+    // tier best = the one has-an-edge rule's tier and its shown-price check (lib/data/edge.ts edgeAtShownPrice): a US card with no US edge is no Best bet anywhere
+    if (tier !== "all" && ((m.tier ?? "best") !== tier || (tier === "best" && !edgeAtShownPrice(m)))) mask |= TIER;
 
     const s = pickSide(m, f.side);
     if (!s) continue;
-    const pays = paysOf(s);
+    // UI v2 home (strict_tier): the row shows the price the user would pay on its venue (the Polymarket US quote on a US card)
+    const shown = f.strict_tier ? betQuote(m, s) : null;
+    // UI v2 home (strict_tier): the payout ranges bucket the payout the row shows, so a 1.34x row never sits in the 1.5–3x tab
+    const pays = shown ? shown.pays : paysOf(s);
     if (!gte(pays, f.pays_min) || !below(pays, f.pays_max)) mask |= PAYS;
     if (!gte(s.win_prob, floor) || !lte(s.win_prob, f.win_prob_max)) mask |= CHANCE;
     if (!gte(s.roi_pct, f.roi_min)) mask |= ROI;

@@ -151,7 +151,7 @@ export async function bestBets(args: z.infer<typeof BestBetsInput>, me: Me, stor
   });
   const body = await listBody(store, f, me.tier, `u:${me.user!.id}`);
   if (!body) return refuse("That page is past the last page.");
-  return done([`Best bets on Kismet (same list as ${siteUrl()}/bets, same for everyone):`, "", ...pageLines(body, "bets", nowFor(store) * 1000)]);
+  return done([`Best bets on Kismet (same list as ${siteUrl()}/, same for everyone):`, "", ...pageLines(body, "bets", nowFor(store) * 1000)]);
 }
 
 const SearchInput = z.object({
@@ -208,7 +208,7 @@ export async function getMarket(args: z.infer<typeof GetMarketInput>, me: Me, st
 export async function trackRecord(_args: unknown, _me: Me, store: Store): Promise<CallToolResult> {
   const b = store.backtest, r = chosenResult(b);
   const ledger = store.ledgerSummary;
-  const once = liveBase(ledger);   // QA-A #49: each bet once, like /status and /track-record
+  const once = liveBase(ledger);   // QA-A #49: each bet once, like /status and /results
   const bands = await loadLiveBands();
   return done([
     // T-hon1: the live record leads, and it is the real one. The backtest follows with its caveat.
@@ -234,7 +234,7 @@ export async function trackRecord(_args: unknown, _me: Me, store: Store): Promis
         ...recordRows(r?.by_category).slice(0, 9).map((c) => `  ${c.key}: ${c.f.bets} bets, won ${c.f.won}, ${c.f.ret} return`),
         "",
       ]),
-    `Full charts: ${siteUrl()}/track-record`,
+    `Full charts: ${siteUrl()}/results`,
   ]);
 }
 

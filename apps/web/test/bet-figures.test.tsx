@@ -4,6 +4,7 @@
 // the helper's figures and never a positive label on a side whose edge is not above zero.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { sideHasEdge } from "@/lib/data/edge";
 import { describe, expect, it, vi } from "vitest";
 import type { ApiRow, MarketResponse } from "@/lib/api";
 import type { Side, StoreMarket } from "@/lib/types";
@@ -145,6 +146,14 @@ describe("card, compact card, drawer and MCP print the same figures", async () =
         mcp: sideLines(m, s, Date.now()).join("\n"),
       };
       for (const [where, t] of Object.entries(out)) {
+        if (where === "drawer" && !sideHasEdge(m, s)) {
+          // Gate 2: the detail of a bet that isn't a pick shows its chance and payout only, says so, and has no value, edge or return headline
+          expect(t, "drawer not a pick").toContain("Not a best bet");
+          expect(t, "drawer payout").toContain(f.pays);
+          expect(t, "drawer no edge sentence").not.toContain("That gap is your edge");
+          expect(t, "drawer no value").not.toMatch(/Great value|Good value|better price than usual/i);
+          continue;
+        }
         expect(t, `${where} pays`).toContain(`Pays ${f.pays}`);
         expect(t, `${where} wins`).toContain(`wins about ${f.wins}`);
         expect(t, `${where} pts`).toContain(`(${f.pts})`);

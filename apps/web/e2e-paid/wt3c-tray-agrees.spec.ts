@@ -61,7 +61,7 @@ test("Premium, 3 legs: the tray and /check/combo show the same chance and payout
   const legs = all.filter((r, i) => all.findIndex((x) => x.market.event_id === r.market.event_id) === i).slice(0, 3);
   expect(legs).toHaveLength(3);
   for (const r of legs) await addToTray(page, r.market.id);
-  await page.goto("/bets");
+  await page.goto("/");
   const tray = page.getByTestId("combo-tray");
   await expect(tray).toBeVisible({ timeout: 30_000 });
   await tray.getByRole("button", { name: "Expand combo" }).click();

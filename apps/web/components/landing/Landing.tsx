@@ -1,12 +1,13 @@
 // Landing for signed-out visitors at / (docs/OVERHAUL.md §A, T-301; research docs/research/overhaul.md).
 // Order: hero (headline, one sentence, one "Sign up free" button, one real bet card) → 3 steps → 3 more real bets →
-// plans → 5-question FAQ → one link to /track-record. No performance numbers, counters, charts or jargon (§A, §E,
+// plans → 5-question FAQ → one link to /results. No performance numbers, counters, charts or jargon (§A, §E,
 // R1-7, R1-8): lib/banned.ts guards the words, e2e-paid/overhaul-landing.spec.ts the rendered page.
 // Server component that reads no cookies or headers (lane C renders / statically); the only client code is BetCard and
 // the plan cards. Bets come through the Free gate, the same as a Free account's Best bets.
 import Link from "next/link";
 import { BetCard } from "@/components/market/BetCard";
 import { Plans } from "@/components/pricing/Plans";
+import { planBodies } from "@/components/pricing/plan-copy";
 import { Faq } from "@/components/pricing/Faq";
 import { freeView } from "@/lib/data/gate";
 import { listBody } from "@/lib/data/respond";
@@ -34,7 +35,7 @@ export const LANDING_SAMPLE = "landing";   // the Free daily sample key: every v
 
 const SIGNUP = "/signup";
 const H2 = "font-heading text-[28px] font-semibold leading-tight tracking-[-0.02em] md:text-[36px]";
-const CTA = "inline-flex min-h-14 items-center justify-center rounded-input bg-accent px-8 text-[17px] font-semibold text-on-accent shadow-[0_8px_24px_-8px_rgba(16,185,129,0.55)] transition-colors hover:bg-accent-hover";
+const CTA = "inline-flex min-h-14 items-center justify-center rounded-input bg-accent px-8 text-[17px] font-semibold text-on-accent shadow-[0_8px_24px_-8px_rgba(140,203,255,0.45)] transition-colors hover:bg-accent-hover";
 const LINK = "inline-flex min-h-11 items-center font-medium text-accent-hover underline-offset-4 hover:underline";
 
 /** Which of the Free sample's rows the landing shows, in order. The sample arrives in Best bets order; bets on
@@ -129,7 +130,7 @@ export async function Landing() {
             Free shows {FREE_BEST_BETS_A_DAY} bets a day, {delay}. Pro and Premium show every bet, live, and start with 7 days free. Cancel any time.
           </p>
         </div>
-        <Plans delay={settings.free_delay_min} ctx={await planCtx({ user: null, tier: "free" })} />  {/* only signed-out visitors get the landing (app/page.tsx) */}
+        <Plans bodies={planBodies(settings.free_delay_min)} ctx={await planCtx({ user: null, tier: "free" })} />  {/* only signed-out visitors get the landing (app/page.tsx) */}
         <Link href="/pricing#compare-h" className={`${LINK} w-fit`}>Compare every feature</Link>
       </section>
 
@@ -141,7 +142,7 @@ export async function Landing() {
 
       {/* 6. Results live on their own page, never here (§E) */}
       <p data-testid="landing-results" className="border-t border-border pt-10">
-        <Link href="/track-record" className={`${LINK} text-[17px]`}>See how we track results</Link>
+        <Link href="/results" className={`${LINK} text-[17px]`}>See how we track results</Link>
       </p>
     </article>
   );

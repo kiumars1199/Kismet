@@ -14,7 +14,7 @@ it("call and chat are >= 44 px buttons with no negative margins; source is the o
     expect(a.className).not.toMatch(/-m[yt b]-/);
     expect(a.hasAttribute("data-inline-link")).toBe(false);
   }
-  expect(screen.getByRole("link", { name: /Call or text/ }).textContent).toContain("1-800-MY-RESET");
+  expect(screen.getByRole("link", { name: /Call or text/ }).textContent).toContain("1-800-GAMBLER");
   const source = screen.getByRole("link", { name: "source" });
   expect(source.hasAttribute("data-inline-link")).toBe(true);
   expect(source.closest("p")).not.toBeNull();   // inside running text

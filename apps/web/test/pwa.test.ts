@@ -20,8 +20,8 @@ describe("one manifest link (F10)", () => {
 describe("installable app (F10)", () => {
   const m = manifest();
   it("has the fields Chrome and iOS need", () => {
-    expect(m).toMatchObject({ name: "Kismet", short_name: "Kismet", display: "standalone", start_url: "/", scope: "/", theme_color: "#070a09" });
-    expect(m.background_color).toBe("#070a09");
+    expect(m).toMatchObject({ name: "Kismet", short_name: "Kismet", display: "standalone", start_url: "/", scope: "/", theme_color: "#0A0D12" });
+    expect(m.background_color).toBe("#0A0D12");
   });
   it("lists 192 and 512 PNG icons plus a maskable one, and the files exist", () => {
     const sizes = (m.icons ?? []).map((i) => `${i.sizes}:${i.type}:${i.purpose ?? "any"}`);

@@ -8,6 +8,17 @@ import { MarketDetail } from "./MarketDetail";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
+/** Inside a closed <details>, only its own <summary> is reachable. Chrome keeps boxes on the hidden content (content-visibility), so
+ *  getClientRects() alone would count it, and the Tab wrap would key off a control nobody can focus. */
+function hiddenByDetails(el: HTMLElement): boolean {
+  for (let a = el.parentElement; a; a = a.parentElement) {
+    if (!(a instanceof HTMLDetailsElement) || a.open) continue;
+    const summary = Array.from(a.children).find((c) => c.tagName === "SUMMARY");
+    if (el !== summary && !summary?.contains(el)) return true;
+  }
+  return false;
+}
+
 export function DrawerHost() {
   const params = useSearchParams();
   const { close } = useOpenDrawer();
@@ -71,7 +82,7 @@ export function DrawerHost() {
   // inert stops Tab at the page; this wraps it from the last control to the first (and back) instead of the browser bar
   const wrapTab = (e: React.KeyboardEvent) => {
     if (e.key !== "Tab" || !panel.current) return;
-    const all = Array.from(panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.getClientRects().length > 0);
+    const all = Array.from(panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.getClientRects().length > 0 && !hiddenByDetails(el));
     const first = all[0], last = all.at(-1);
     if (!first || !last) return;
     const at = document.activeElement;

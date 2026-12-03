@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
 
 const { BetCard } = await import("@/components/market/BetCard");
 const { MarketCard } = await import("@/components/market/MarketCard");
-const { atQuote, betQuote, betFigures, verdict } = await import("@/lib/betFigures");
+const { atQuote, betQuote, betFigures, verdict, NOT_A_PICK } = await import("@/lib/betFigures");
 const { gateMarket } = await import("@/lib/data/gate");
 const { getStore } = await import("@/lib/data/store");
 const store = await getStore();
@@ -61,7 +61,9 @@ describe("one payout and one return per bet, on every fixture best bet", () => {
       // the compact card (screener, My list) prints the same pair
       const compact = renderToStaticMarkup(createElement(MarketCard, { r }));
       expect(compact, "compact pays").toContain(`Pays ${q.paysText}`);
-      expect(compact, "compact return").toContain(q.retText.replace("–", "–"));
+      // Gate 2: a bet our checks don't back shows no estimated return on the compact card; every other bet prints the card's
+      if (betFigures(s, { market: m }).verdict.text === NOT_A_PICK) expect(compact, "compact return").not.toContain('data-testid="bet-return"');
+      else expect(compact, "compact return").toContain(q.retText.replace("–", "–"));
       expect(betFigures(s, { market: m }).ret.text).toBe(q.retText);
 
       // #5: labels come from the same number they sit beside. An exact return of 0 or below gets no stars and no

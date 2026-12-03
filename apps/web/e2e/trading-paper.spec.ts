@@ -90,6 +90,9 @@ test.beforeAll(async () => {
     channel: "chromium", baseURL: ORIGIN, viewport: { width: 1280, height: 800 },
     args: [`--disable-extensions-except=${OUT}`, `--load-extension=${OUT}`],
   });
+  // My bets opens on the Open tab (UI v2). The fixture markets are real Polymarket ids, and some have resolved since (see
+  // launch-f11-log): a live /api/settle would settle the paper fill on arrival and move it to Settled. Pin them open, like f11.
+  await ctx.route("**/api/settle", (r) => r.fulfill({ json: {} }));
   let [sw] = ctx.serviceWorkers();
   sw ??= await ctx.waitForEvent("serviceworker");
   expect(new URL(sw.url()).host).toBe(EXT_ID);
@@ -124,12 +127,13 @@ test("trading-paper: connect key, resting order, cancel, marketable order, fill 
   await expect(panel.getByLabel("Private key")).toHaveCount(0); // the key is never shown again
   await snap(panel, "panel", { width: 400, height: 800 });
 
-  // 2. Open a market, Trade → resting limit order (5¢ never fills).
+  // 2. Open a market, Trade → resting limit order (5% never fills).
   const page = await ctx.newPage();
   await page.goto("/");
   await page.locator("[data-row] h3 a").first().click();
   const drawer = page.getByRole("dialog", { name: "Market details" });
-  const question = (await drawer.getByRole("heading").first().textContent())!.trim();
+  // v2: the detail is titled like its row ("<side> to win"); My bets lists the market's own question, which the title carries in data-question
+  const question = (await drawer.getByRole("heading").first().getAttribute("data-question"))!.trim();
   const ticket = page.getByRole("dialog", { name: "Trade on Kalshi" });
 
   const open = async () => {
@@ -146,7 +150,7 @@ test("trading-paper: connect key, resting order, cancel, marketable order, fill 
   };
 
   await open();
-  await ticket.getByLabel("Limit price in cents").fill("5");
+  await ticket.getByLabel("Limit price in percent").fill("5");
   await ticket.getByLabel("Amount in dollars").fill("2");
   await expect(ticket.getByText(/wait on the book|it waits on the book/)).toBeVisible();
   await placeAndConfirm();
@@ -174,7 +178,7 @@ test("trading-paper: connect key, resting order, cancel, marketable order, fill 
 
   // 5. The fill is in My bets with its entry numbers.
   await status.getByRole("link", { name: "My bets" }).click();
-  await expect(page).toHaveURL(/\/journal/);
+  await expect(page).toHaveURL(/\/bets$/);
   await expect(ticket).toBeHidden();
   await expect(page.getByText(question).first()).toBeVisible();
   await snap(page, "journal");

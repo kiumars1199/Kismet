@@ -6,7 +6,7 @@ import { searchUnpriced } from "./polymarket-index";
 import { canBeta } from "@/lib/beta";
 import { botCheck, clientIp, clientKey, noteRows, rateLimit, rowBudget, verifiedBot, type Rule } from "@/lib/abuse";
 import { getMe, type Me } from "@/lib/auth/server";
-import { freeView, gateMarket, gateMarkets } from "./gate";
+import { freeView, gateMarket, gateMarkets, readsAbovePrice } from "./gate";
 import { categoryRecord, curve, segmentOf } from "./model";
 import { FREE_BEST_BETS_A_DAY, can, type Tier } from "@/lib/entitlements";
 import { bestBetsRows, freeUsOn } from "./counts";
@@ -206,6 +206,8 @@ export function freeSample(store: Store, key: string, now = Date.now(), us = def
   const seed = `${key}|${new Date(now).toISOString().slice(0, 10)}|`;
   return new Set(
     bestBetsRows(store, { us: us && freeUsOn(store) })
+      // Gate 2: a Free pick never reads "90% / price 90%": a row whose banded chance doesn't read above its shown price stays out of the sample
+      .filter((r) => readsAbovePrice(r.market, r.side))
       .map((r) => [fnv(seed + r.market.id), r.market.id] as const)
       .sort((a, b) => a[0] - b[0])
       .slice(0, FREE_BEST_BETS_A_DAY)

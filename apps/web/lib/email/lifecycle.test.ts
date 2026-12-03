@@ -100,7 +100,7 @@ describe("lifecycle email templates", () => {
     expect(m.welcome.text).toMatch(/\$10 wins \$5\.60/);
     expect(m.welcome.text).toMatch(/Why this bet\?/);
     expect(m.welcome.html.match(/<p style="margin:0 0 8px">/g)).toHaveLength(3);
-    expect(m.welcome.html).toContain(`${SITE}/bets`);
+    expect(m.welcome.html).toContain(`${SITE}/"`);
 
     expect(m.trial_ending.subject).toBe("Your Kismet Pro trial ends in 2 days");
     expect(m.trial_ending.text).toContain("Sun, Nov 22, 2026");

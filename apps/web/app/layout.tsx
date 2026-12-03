@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { AvailabilityProvider } from "@/components/venues/VenueAvailability";
 import { requestAvailability } from "@/lib/venues/state-server";
-import { Inter, Space_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import { Header } from "@/components/shell/Header";
 import { Footer } from "@/components/shell/Footer";
 import { MobileNav } from "@/components/shell/MobileNav";
@@ -23,8 +23,10 @@ import "./globals.css";
 
 const PauseScreen = dynamic(() => import("@/components/account/PauseScreen").then((m) => m.PauseScreen));   // only while paused
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const grotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-space-grotesk", display: "swap" });
+const inter = localFont({ src: "./_fonts/Inter-latin.woff2", weight: "100 900", variable: "--font-inter", display: "swap" });
+// UI v2 (docs/design/ui-v2 § Type): Inter for body, Inter Tight 600–800 for headings and big numbers. self-hosted latin woff2 via next/font/local
+// (the CI build failed fetching Google Fonts; the CSP allows no third-party styles anyway).
+const interTight = localFont({ src: "./_fonts/InterTight-latin.woff2", weight: "600 800", variable: "--font-inter-tight", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
@@ -34,7 +36,7 @@ export const metadata: Metadata = {
   description: "Prediction-market analytics: which contracts are priced below how often bets like them have won.",
 };
 
-export const viewport: Viewport = { themeColor: "#070a09" };
+export const viewport: Viewport = { themeColor: "#0A0D12" };
 // T-295: no `dynamic` here. requestClock() reads cookies() and headers(), so every route renders per request (fresh
 // CSP nonce, middleware.ts) unless its page opts into `dynamic = "force-static"` (lib/static-routes.ts): there those
 // read as empty, the zone is unknown (clock times show after mount) and the page is prerendered + revalidated.
@@ -51,14 +53,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const now = Date.now();   // one clock for the server render and the hydration render (components/clock.tsx)
   const banner = settings.banner_on && settings.banner_text ? settings.banner_text : null;
   return (
-    <html lang="en" className={`${inter.variable} ${grotesk.variable}`}>
+    <html lang="en" className={`${inter.variable} ${interTight.variable}`}>
       {/* F10: Next streams a metadata manifest link into <body>, where Chrome ignores it, so the page is never installable.
           This copy in <head> is the one Chrome reads, and the only one: the manifest is a plain route
           (app/manifest.webmanifest/route.ts), not a metadata file, so Next adds none (e2e/manifest-link.spec.ts). */}
       <head><link rel="manifest" href="/manifest.webmanifest" /></head>
       {/* data-tier: the plan the server already knows (signed out = free), so CSS can size things for it from the first paint: Free's cards
             don't reserve the "I placed this" slot and then drop it once /api/me answers (CLS). Unknown (a failed read): no attribute. */}
-      <body data-tier={signedOut ? "free" : hint?.tier} className="flex min-h-dvh flex-col bg-background text-text">
+      <body data-tier={signedOut ? "free" : hint?.tier} data-session={signedOut ? "out" : "in"} className="flex min-h-dvh flex-col bg-background text-text">
         <ClockProvider zone={clock.zone} saved={clock.saved} now={now}>
         <AvailabilityProvider value={avail}>
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-input focus:bg-accent focus:px-3 focus:py-2 focus:text-on-accent">
@@ -71,16 +73,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         )}
         {pausedUntil ? (
           <>
-            <main id="main" className="flex-1 px-4 py-10 md:px-8"><PauseScreen until={pausedUntil} help={<HelpLine className="text-sm text-muted" />} /></main>
-            <Footer />
+            <main id="main" className="flex-1 px-4 py-10 min-[380px]:px-5 md:px-8"><PauseScreen until={pausedUntil} help={<HelpLine className="text-sm text-muted" />} /></main>
+            <Footer signedOut={signedOut} />
           </>
         ) : (
           <>
             <Header signedOutHint={signedOut} hint={hint} />
-            <main id="main" className="flex-1 px-4 py-6 [@media(max-height:700px)]:pt-2 md:px-8">   {/* a short phone screen (360x640): the first view needs the room */}
+            <main id="main" className="flex-1 px-4 pb-6 pt-4 min-[380px]:px-5 [@media(max-height:700px)]:pt-2 md:px-8 md:pt-6">   {/* a short phone screen (360x640): the first view needs the room */}
               {children}
             </main>
-            <Footer />
+            <Footer signedOut={signedOut} />
             <MobileNav signedOutHint={signedOut} hint={hint} />
             <LazyHosts />
           </>
