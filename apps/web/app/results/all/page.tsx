@@ -206,7 +206,7 @@ export default async function Page() {
               markets), so a few lucky results can&apos;t drive it alone.</p>
             <p>Older results count less than recent ones, and bets from one game or one weather day are treated as one piece of
               evidence, not many.</p>
-            <p>The test replays {(b.folds as number | undefined) ?? DASH} weeks one at a time, but only {tw.withBets} of them had best
+            <p>The test replays {(b.folds as number | undefined) ?? DASH} weeks one at a time, but only {tw.withBets} of them had flagged
               bets{tw.lastTwoShare !== null ? `, with ${pct(tw.lastTwoShare)} of all test bets in the last two` : ""}: each week the model only knows what
               happened before it, chooses its bets, and we check how they settled, paying the estimated asking price plus Polymarket&apos;s fee.</p>
             <p>A bet is a bet when its win chance beats the asking price plus the fee by at least {edge(store.meta.rule?.min_edge)} per $1

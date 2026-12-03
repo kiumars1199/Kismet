@@ -97,3 +97,14 @@ test("a bet's detail says where its chance comes from and keeps the bet-button l
   for (const [label, re] of BANNED) expect(text.match(re)?.[0] ?? null, `detail: "${label}"`).toBeNull();
   await expect(d.getByText("Bet only what you can afford to lose.").first()).toBeVisible();
 });
+
+// The plan's done-check: on a no-validation day the built pages hold none of the banned words, not just the four tabs.
+test.describe("the rest of the site, 390px", () => {
+  test.use({ viewport: { width: 390, height: 900 } });
+  for (const path of ["/results", "/results/all", "/check/combo", "/markets", "/watchlist", "/alerts", "/tools", "/onboarding", "/contact", "/disclaimer"])
+    test(`${path} reads plainly`, async ({ page }) => { await clean(page, path); });
+  test("/llms.txt reads plainly", async ({ request }) => {
+    const text = await (await request.get("/llms.txt")).text();
+    for (const [label, re] of BANNED) expect(text.match(re)?.[0] ?? null, `llms.txt: "${label}"`).toBeNull();
+  });
+});
