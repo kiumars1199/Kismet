@@ -196,6 +196,12 @@ export async function liveMarketBody(store: Store, m: StoreMarket, tier: Tier, s
 /** The top FREE_PER_RANGE rows of each payout range among `rows` (the list as the page filtered it), most likely first: what a Free
  *  list page lets through. Bucketed by the payout the row shows, so it holds for the home's range tabs (one bucket), for the by-payout
  *  and search views (all three) and for the classic list alike, and a page can't disagree with its own allowance. Ties: earlier close, then id. */
+// judged on the banded numbers Free is shown, so the allowance is the same whether the rows came from the exact store or freeView
+const bandedReadsAbove = (r: Row): boolean => {
+  const g = gateMarket(r.market, "free");
+  return readsAbovePrice(g, g.sides.find((s) => s.side_index === r.side.side_index) ?? r.side);
+};
+
 export function freeTopRows(rows: Row[], honest: boolean): Set<string> {
   const chance = (r: Row) => (honest ? chanceOf(r.market, r.side).p : r.side.win_prob);
   const buckets: Row[][] = RANGES.map(() => []);
@@ -203,7 +209,7 @@ export function freeTopRows(rows: Row[], honest: boolean): Set<string> {
     const pays = betQuote(r.market, r.side).pays;
     const i = pays === null ? -1 : RANGES.findIndex((g) => pays >= g.min && (g.max === undefined || pays < g.max));
     // Gate 2 (validated list only): a Free pick never reads "90% / price 90%": a row whose banded chance doesn't read above its shown price stays out
-    if (i >= 0 && (honest || readsAbovePrice(r.market, r.side))) buckets[i]!.push(r);
+    if (i >= 0 && (honest || bandedReadsAbove(r))) buckets[i]!.push(r);
   }
   const ids = new Set<string>();
   for (const b of buckets) {
