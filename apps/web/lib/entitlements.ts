@@ -24,8 +24,14 @@ const FEATURES: Record<Tier, readonly Feature[]> = {
     "dashboards", "alerts", "push", "webhooks", "extension", "combos"],   // docs/19 P3: combos are Premium
 };
 
-/** docs/19 P3: Free sees exactly this many Best bets a day (fewer only when fewer exist). Copy and server both read it. */
-export const FREE_BEST_BETS_A_DAY = 10;
+/** M2b: Free sees the top 3 bets of each payout range (1.1–1.5x, 1.5–3x, 3x+), ranked by chance: the same for everyone on a
+ *  scan, no shuffle (lib/data/respond.ts freeSample). Before, Free got a random 10 a day (docs/19 P3). Copy and server both read it. */
+export const FREE_PER_RANGE = 3;
+/** The most Free sees on one scan: three bets in each of the three payout ranges (fewer only when fewer exist). */
+export const FREE_BEST_BETS_A_DAY = FREE_PER_RANGE * 3;
+/** The one line every page uses for what Free gets. */
+export const FREE_BETS_PHRASE = `the top ${FREE_PER_RANGE} bets in each payout range`;
+export const FREE_BETS_LINE = `${FREE_BETS_PHRASE[0]!.toUpperCase()}${FREE_BETS_PHRASE.slice(1)}`;
 
 const QUOTAS: Record<Tier, Record<QuotaKey, number>> = {
   // rows: default rows per list request (site setting free_rows can change it); best_bets_day: Free Best bets a day

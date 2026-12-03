@@ -18,6 +18,7 @@ import { ShareSheet } from "@/components/share/ShareSheet";
 import { WatchStar } from "@/components/watch/WatchStar";
 import { DrawerExtras, DrawerHistory, DrawerVenues } from "./DrawerExtras";
 import { sideHasEdge } from "@/lib/data/edge";
+import { chanceOf } from "@/lib/ice-home";
 import { HowToPlace, IceHero, PriceToday, RatedCard } from "./IceDetail";
 import { Why } from "./card/Why";
 import { LogBetButton } from "@/components/journal/LogBetButton";
@@ -223,7 +224,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
             </p>
           )}
         </section>
-      ) : <p data-testid="not-a-pick" className="text-[13px] text-muted">Not a best bet: this bet didn&apos;t pass our checks, so we don&apos;t rate its value or estimate a return.{s.win_prob < 0.25 && <span data-testid="long-shot-line" className="mt-1 block text-text">Most of the time this loses.</span>}</p>}
+      ) : <p data-testid="not-a-pick" className="text-[13px] text-muted">We don&apos;t rate this bet or estimate a return: the chance above is what the price or sharp sportsbooks say, not a promise.{chanceOf(m, s).p < 0.25 && <span data-testid="long-shot-line" className="mt-1 block text-text">Most of the time this loses.</span>}</p>}
 
       {other && (
         <div role="group" aria-label="Both sides" className="grid grid-cols-2 gap-2">

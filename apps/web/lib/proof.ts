@@ -44,7 +44,7 @@ export function eventsNeeded(r: Pick<BacktestRecord, "events" | "roi_pct" | "t_s
 
 /**
  * Live return in % of money staked, the same definition as the backtest's roi_pct (total profit ÷ total cost).
- * The grader logs one $1 share per best bet with pnl = (won ? 1 : 0) − ask − fee (engine/ledger.py), so over the
+ * The grader logs one $1 share per bet with pnl = (won ? 1 : 0) − ask − fee (engine/ledger.py), so over the
  * settled bets Σcost = wins − Σpnl, and Σpnl = avg_pnl × graded. null with nothing settled.
  */
 export function liveReturn(l: Pick<LedgerStats, "graded" | "wins" | "avg_pnl"> | null | undefined): number | null {
@@ -89,7 +89,7 @@ export function testWeeks(b: Span | null | undefined): TestWeeks {
 
 /** The test's real span in words, with how many of its weeks had bets and how concentrated they are (Marc #36/#35:
  *  never "52 weeks" alone): "past markets from Aug 29 to Nov 14 (bets in 6 of 52 weeks, 95% in the last 2)" (years
- *  named when it crosses New Year). null when no week had a best bet. */
+ *  named when it crosses New Year). null when no week had a bet. */
 export function testSpan(b: Span | null | undefined): string | null {
   const w = testWeeks(b);
   if (w.first === null || w.last === null) return null;
@@ -138,7 +138,7 @@ export function calibration(l: Pick<LedgerStats, "graded" | "wins" | "avg_win_pr
  * scored book mids nobody could buy, so its return is never quoted here; `test` stays null (callers that showed it
  * now show nothing) and `needs`/`enough` (how many live events it would take to confirm the test) are gone with it.
  * `live` the ledger totals (each bet once where available); `us` the Polymarket US record; `since` the first logged
- * best bet (unix s).
+ * bet (unix s).
  */
 export function proofLine(o: {
   record?: BacktestRecord | null | undefined;
@@ -156,7 +156,7 @@ export function proofLine(o: {
   const head = o.since ? `Live since ${sinceDay(o.since)}` : "Live so far";
   const bets = (n: number) => `${exactCount(n)} settled bet${n === 1 ? "" : "s"}`;
   let live: string;
-  if (!l) live = "Live record: starts with the first logged best bet.";
+  if (!l) live = "Live record: starts with the first logged bet.";
   else if (!settled) live = `${head}: ${exactCount(l.entries)} logged, none settled yet.`;
   else {
     const won = `${pct(l.wins / settled)} won`;
@@ -165,7 +165,7 @@ export function proofLine(o: {
     live += calibration(l) ?? "";
   }
   const help = [
-    "Live: every best bet is logged when it is shown and graded when its market settles; return = total profit ÷ total staked, one $1 share per bet at the asking price plus the fee, each bet counted once.",
+    "Live: every bet is logged when it is shown and graded when its market settles; return = total profit ÷ total staked, one $1 share per bet at the asking price plus the fee, each bet counted once.",
     l && o.updatedAt ? `Updated ${sinceDay(o.updatedAt)}.` : null,
   ].filter(Boolean).join(" ");
   return { test: null, live, line: live, help, needs: null, settled, liveRoi: roi, enough: false };
@@ -176,27 +176,27 @@ export function proofLine(o: {
 export function siteProof(o: { backtest: BacktestFile | null | undefined; ledger: LedgerSummary | null | undefined; since: number | null | undefined }): Proof {
   return proofLine({
     record: o.backtest ? chosenResult(o.backtest)?.taker : null,
-    backtest: o.backtest, live: liveBase(o.ledger), us: o.ledger?.us ?? null, since: o.since, updatedAt: o.ledger?.updated_at, who: "best bets",
+    backtest: o.backtest, live: liveBase(o.ledger), us: o.ledger?.us ?? null, since: o.since, updatedAt: o.ledger?.updated_at, who: "bets",
   });
 }
 
 /** T-290: test records with no live counterpart (payout bands, lower-confidence bets, combos) say so instead of
- *  borrowing the best-bets live record, which would mislead: the ledger logs single best bets only. */
-export const noLiveRecord = (group: string) => `No live record for ${group} yet: the live record tracks single best bets only.`;
+ *  borrowing the live record, which would mislead: the ledger logs single bets only. */
+export const noLiveRecord = (group: string) => `No live record for ${group} yet: the live record tracks single bets only.`;
 /** The payout-band notes: the ledger is not split by payout, so its one line lives on Results, not beside each band. */
-export const LIVE_NOT_BY_BAND = "No live record by payout band yet: the live record covers best bets as a whole.";
+export const LIVE_NOT_BY_BAND = "No live record by payout band yet: the live record covers bets as a whole.";
 
-/** T-290 / Marc #4 (Nov 20): hit rate is not profit. The one answer to "do best bets win / can I lose", used by every
+/** T-290 / Marc #4 (Nov 20): hit rate is not profit. The one answer to "do bets win / can I lose", used by every
  *  FAQ. It must agree with a live record that wins most bets and still loses money, so it says both. */
 export const HIT_RATE_VS_PROFIT =
-  "Most do, because most best bets pay less than 1.5x. But winning often isn't profit: at those payouts one loss undoes several wins, so a record can win most of its bets and still lose money. Judge them by the return, which Results shows with how many bets it covers. Any single bet can lose.";
+  "Most do, because most bets pay less than 1.5x. But winning often isn't profit: at those payouts one loss undoes several wins, so a record can win most of its bets and still lose money. Judge them by the return, which Results shows with how many bets it covers. Any single bet can lose.";
 
-/** The live facts behind HIT_RATE_VS_PROFIT: "Live so far: 78% of 1,155 settled best bets won, and together they
+/** The live facts behind HIT_RATE_VS_PROFIT: "Live so far: 78% of 1,155 settled bets won, and together they
  *  returned −1.3%." null with nothing settled. */
 export function hitRateLive(l: LedgerSummary | null | undefined): string | null {
   const b = liveBase(l);
   if (!b || !b.graded) return null;
-  return `Live so far: ${pct(b.wins / b.graded)} of ${exactCount(b.graded)} settled best bet${b.graded === 1 ? "" : "s"} won, and together they returned ${ret(liveReturn(b))}.`;
+  return `Live so far: ${pct(b.wins / b.graded)} of ${exactCount(b.graded)} settled bet${b.graded === 1 ? "" : "s"} won, and together they returned ${ret(liveReturn(b))}.`;
 }
 
 /** What a return means, in words: "…and overall they made 9.5% on what was staked" / "…but overall they lost 4.2% of what was staked". */
@@ -206,7 +206,7 @@ const staked = (won: string, roi: number): string =>
     : roi > 0 ? `${won}, and overall they made ${oneDec(roi)}% on what was staked`
       : `${won}, but overall they lost ${oneDec(-roi)}% of what was staked`;
 
-/** Settled best bets before the plain summary quotes a win rate and a return. */
+/** Settled bets before the plain summary quotes a win rate and a return. */
 export const LIVE_MIN = 30;
 /** The one plain line above the pricing plans (T-wt1c; T-hon1: the live record only, never the test). null with
  *  nothing settled. */
@@ -215,8 +215,8 @@ export function proofSummary(o: { backtest?: BacktestFile | null | undefined; le
   const roi = liveReturn(b);
   if (!b || !b.graded || roi === null) return null;
   // a handful of settled bets (every one may have won) says nothing yet: no win rate or return on it
-  if (b.graded < LIVE_MIN) return `Live so far: ${exactCount(b.graded)} settled best bet${b.graded === 1 ? "" : "s"}, too few to judge yet.`;
-  return `Live so far: ${staked(`${pct(b.wins / b.graded)} of ${exactCount(b.graded)} settled best bets won`, roi)}.`;
+  if (b.graded < LIVE_MIN) return `Live so far: ${exactCount(b.graded)} settled bet${b.graded === 1 ? "" : "s"}, too few to judge yet.`;
+  return `Live so far: ${staked(`${pct(b.wins / b.graded)} of ${exactCount(b.graded)} settled bets won`, roi)}.`;
 }
 
 /** FAQ items with the live facts appended to the hit-rate answer, so "most win" and "lost money" sit in one answer. */
@@ -227,4 +227,4 @@ export function withLiveHitRate<T extends { a: unknown }>(items: T[], live: stri
 /** Marc #48: the bets are the same for everyone (no personal picks, CLAUDE.md rule 4), but the numbers are not: Free
  *  sees ranges, fewer bets and a delay. Every "is this advice?" answer uses this. */
 export const SAME_FOR_EVERYONE =
-  "The bets are picked the same way for everyone, never from your own bets. Free shows fewer of them, a little later, with ranges instead of exact figures.";
+  "The bets are picked the same way for everyone, never from your own bets. Free shows fewer of them, a little later.";

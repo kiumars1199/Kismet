@@ -137,9 +137,8 @@ describe("signed-out market and event pages are teasers", async () => {
 });
 
 describe("signed-out landing (T-301)", () => {
-  // QA-A: the Free daily sample is seeded by the UTC day (lib/data/respond.ts freeSample), so pin "now" to just after
-  // the fixture scan. Unpinned, the sample (and whether it held 4 games) changed with the calendar date. "Just after" =
-  // Free's delay plus 5 min, so the fixture scan is old enough for Free's delayed copy.
+  // "Now" pinned to just after the fixture scan ("just after" = Free's delay plus 5 min, so the fixture scan is old enough for
+  // Free's delayed copy). The Free sample is the top 3 of each payout range (M2b), so it no longer depends on the date.
   beforeAll(async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(((await getStore()).meta.scanned_at + (DELAY_MIN.free + 5) * 60) * 1000);
@@ -152,7 +151,7 @@ describe("signed-out landing (T-301)", () => {
     expect(real.length).toBeGreaterThan(0);
     expect(real.length).toBeLessThanOrEqual(LANDING_HERO + LANDING_MORE);
     const free = await getStoreFor("free");
-    const sample = freeSample(free, LANDING_SAMPLE);   // the Free daily sample, like a Free account's /api/flags
+    const sample = freeSample((await import("@/lib/data/gate")).freeView(free), LANDING_SAMPLE);   // Free's top 3 of each range, as a Free account sees them (banded), like its /api/flags
     for (const id of real) expect(sample.has(id), id).toBe(true);
     const byId = (await getStore()).byId;
     const games = real.map((id) => byId.get(id)?.event_id || id);

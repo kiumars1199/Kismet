@@ -15,6 +15,7 @@ import { betQuote, quoteStars, RETURN_HELP_ONE } from "@/lib/betFigures";
 import { checkHref } from "@/lib/check/href";
 import { cardVenue, chanceLine, INTL_ONLY, plainTitle, sideLabel, starsHelp, US_SMALL_PRINT } from "@/lib/card";
 import { useEntitlements } from "@/lib/entitlements";
+import { chanceLine as basisLine } from "@/lib/ice-home";
 import { LogBetButton } from "@/components/journal/LogBetButton";
 import { VenueButton } from "@/components/trade/VenueButton";
 import { HowToBet } from "@/components/check/HowToBet";
@@ -25,7 +26,9 @@ import { useLiveAsk } from "./live";
 import { StarRating } from "./card/Stars";
 import { Why } from "./card/Why";
 
-// T-hon1: nonPick (Closest games): a bet that did not pass our checks shows no value stars, whatever its estimate
+// T-hon1: nonPick (Closest games): a bet that did not pass our checks shows no value stars, whatever its estimate.
+// M2b: with nonPick (the landing and /about while nothing validates) a card is an open bet with one plain chance line
+// ("Sharp sportsbooks: 72%" / "Market price: 72%"), no stars, no return.
 export function BetCard({ r, nonPick }: { r: ApiRow; pro?: boolean; nonPick?: boolean }) {
   const { open } = useOpenDrawer();
   const { market: m, side: s } = r;
@@ -61,7 +64,7 @@ export function BetCard({ r, nonPick }: { r: ApiRow; pro?: boolean; nonPick?: bo
         {sideLabel(s)}
       </p>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-        <p data-slot="chance" data-testid="card-chance" className="text-[15px] font-medium text-text">{chanceLine(s.win_prob)}</p>
+        <p data-slot="chance" data-testid="card-chance" className="text-[15px] font-medium text-text">{nonPick ? basisLine(m, s) : chanceLine(s.win_prob)}</p>
         {st !== undefined && (
           <p data-slot="value" data-testid="card-value" className="text-sm">
             <StarRating st={st} title={`${starsHelp(st)} ${RETURN_HELP_ONE}`}>

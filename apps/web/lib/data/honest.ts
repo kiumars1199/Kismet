@@ -1,0 +1,71 @@
+// M2b: the honest list. While no segment validates (lib/zeroPicks noPicks: the scan flagged no tier-best row, the engine
+// failed closed), the home lists the real open bets in each payout range, most likely winner first, and says so. This
+// file holds the pure parts: the gate, which side of a market is the bet, and the ladder collapse. lib/data/edge.ts stays
+// the only "is this a pick" rule: nothing here ever calls a bet a pick.
+import { betQuote } from "@/lib/betFigures";
+import { chanceOf } from "@/lib/ice-home";
+import { noPicks } from "@/lib/zeroPicks";
+import type { Market, Side, StoreMarket } from "@/lib/types";
+
+/** The gate: true while nothing validates. The ranked-by-chance list takes the place of the (empty) picks list.
+ *  The one signal the app already had (meta.tiers.best of the scan, lib/zeroPicks); when it turns positive the
+ *  validated-pick path in lib/filters/apply.ts runs again by itself. */
+export const honestList = (meta: Parameters<typeof noPicks>[0]): boolean => noPicks(meta);
+
+/** A market whose quotes straddle more than this many points of price is not a price anyone should size a bet on
+ *  ("after the cost of crossing the spread"): it stays out of the ranked list, not out of Search or All markets. */
+export const HONEST_MAX_SPREAD = 0.1;
+
+/** Is this market a bet at all right now: open, not started (the scan already hides in-progress games, #172; this is the
+ *  second line), a sane two-sided price, and a spread worth crossing. */
+export function honestBetOk(m: Pick<StoreMarket, "closes_at" | "hours_to_close" | "spread" | "derived">, now: number): boolean {
+  return m.closes_at > now && !m.derived?.is_live && m.hours_to_close > 0 && !(m.spread > HONEST_MAX_SPREAD);
+}
+
+/** The side of a market that is the bet in a payout range: of the sides whose shown payout sits in [min, max), the one
+ *  with the higher chance; with none in range, the higher-chance side (the range filter then drops the row). */
+export function honestSide(m: StoreMarket, range: { min?: number; max?: number }): Side | undefined {
+  let best: { s: Side; p: number; inRange: boolean } | undefined;
+  for (const s of m.sides) {
+    const pays = betQuote(m, s).pays;
+    if (pays === null) continue;
+    const inRange = (range.min === undefined || pays >= range.min) && (range.max === undefined || pays < range.max);
+    const p = chanceOf(m, s).p;
+    if (!best || (inRange && !best.inRange) || (inRange === best.inRange && p > best.p)) best = { s, p, inRange };
+  }
+  return best?.s;
+}
+
+/** A strike ladder is one bet. Rungs of one price ladder share the event, the market type and the wording of the question
+ *  and of the outcome once the numbers are taken out: "Spread: Heat (-9.5)" / "(-10.5)" / "(-11.5)", "Bitcoin above $95,000"
+ *  / "$96,000", "Exact Score: Uruguay 3 - 0 …" / "2 - 0 …". (lib/data/edge.ts ladder() is a different rule, one row per
+ *  event, behind an off switch.) */
+const stripNumbers = (s: string) => s.toLowerCase().replace(/[-+]?\$?\d[\d,]*(?:\.\d+)?[km%]?/g, "#").replace(/\s+/g, " ").trim();
+export const ladderKey = (m: Pick<Market, "event_id" | "market_type" | "question">, s: Pick<Side, "outcome">): string =>
+  [m.event_id, m.market_type, stripNumbers(m.question), stripNumbers(s.outcome)].join("|");
+
+/** One row per ladder: the rung with the highest chance (the first on a tie), standing where the ladder's first row stood.
+ *  `moreInEvent` counts the rungs folded in (the row's "+N more in this game"). */
+export function collapseLadders<R extends { market: StoreMarket; side: Side }>(rows: R[]): (R & { moreInEvent: number })[] {
+  const top = new Map<string, { row: R; p: number; n: number }>();
+  for (const r of rows) {
+    const k = ladderKey(r.market, r.side);
+    const p = chanceOf(r.market, r.side).p;
+    const t = top.get(k);
+    if (!t) top.set(k, { row: r, p, n: 1 });
+    else {
+      t.n++;
+      if (p > t.p) { t.row = r; t.p = p; }
+    }
+  }
+  const out: (R & { moreInEvent: number })[] = [];
+  const seen = new Set<string>();
+  for (const r of rows) {
+    const k = ladderKey(r.market, r.side);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const t = top.get(k)!;
+    out.push({ ...t.row, moreInEvent: t.n - 1 });
+  }
+  return out;
+}

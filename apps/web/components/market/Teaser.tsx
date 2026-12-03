@@ -5,7 +5,7 @@ import { zonedTime } from "@/lib/zone";
 import { TEASER_LINE, type Teaser } from "@/lib/teaser";
 import { Breadcrumbs } from "@/components/shell/Breadcrumbs";
 import { closesLine, formatCount, pct } from "@/lib/format";
-import { FREE_BEST_BETS_A_DAY } from "@/lib/entitlements";
+import { FREE_BETS_PHRASE } from "@/lib/entitlements";
 
 const WHEN = { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" } as const;
 
@@ -72,8 +72,8 @@ export function TeaserView({ t, path, zone = null }: { t: Teaser; path: string; 
           </div>
         ) : null}
         <p className="text-sm leading-relaxed text-accent-softer">
-          We compare the price with how often bets like this one have won, after the fee and the spread. Free accounts get{" "}
-          {FREE_BEST_BETS_A_DAY} best bets a day, no card needed.
+          We show the chance and the price, after the fee. Free accounts get{" "}
+          {FREE_BETS_PHRASE}, no card needed.
         </p>
       </section>
     </article>

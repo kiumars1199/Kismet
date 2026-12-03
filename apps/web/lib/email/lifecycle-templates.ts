@@ -29,10 +29,10 @@ export function welcomeEmail(to: string, unsubscribeUrl: string): Email {
     "Welcome to Kismet",
     [
       "Each card is one bet: what it's on, and the side to take (“Bet Yes”).",
-      "“Wins about 7 in 10” is how often bets like it won before; “$10 wins $5.60” is your profit on $10 if it wins.",
-      "More stars means a better price for that chance. Tap “Why this bet?” for the numbers behind it.",
+      "“Sharp sportsbooks: 72%” or “Market price: 72%” is the bet's chance and where it comes from; “1.47x” is what $1 turns into if it wins.",
+      "Tap a bet and “Why this bet?” for the numbers behind it.",
     ],
-    { href: `${siteUrl()}/`, label: "See today's best bets" },
+    { href: `${siteUrl()}/`, label: "See today's most likely bets" },
     unsubscribeUrl,
     "You get this once, because you created a Kismet account.",
   );

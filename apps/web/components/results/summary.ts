@@ -22,8 +22,8 @@ export function usHeadline(l: LedgerSummary | null | undefined): Headline {
     return {
       value: "—", tone: "flat",
       sentence: u?.entries
-        ? `${exactCount(u.entries)} best bet${u.entries === 1 ? "" : "s"} on Polymarket US logged at the US price, none settled yet.`
-        : "No bets on Polymarket US logged yet. Every best bet listed there is logged at its US price and fee.",
+        ? `${exactCount(u.entries)} bet${u.entries === 1 ? "" : "s"} on Polymarket US logged at the US price, none settled yet.`
+        : "No bets on Polymarket US logged yet. Every bet listed there is logged at its US price and fee.",
     };
   }
   const r = liveReturn(u);
@@ -36,9 +36,9 @@ export function usHeadline(l: LedgerSummary | null | undefined): Headline {
 /** The whole live record (international prices), each bet counted once. */
 export function liveHeadline(l: LedgerSummary | null | undefined, since: string | null): Headline {
   const s = liveBase(l);
-  if (!s) return { value: "—", tone: "flat", sentence: "No live record on this data yet. It starts with the first logged best bet." };
+  if (!s) return { value: "—", tone: "flat", sentence: "No live record on this data yet. It starts with the first logged bet." };
   if (!s.graded) {
-    return { value: "—", tone: "flat", sentence: `${formatCount(s.entries)} best bets logged${since ? ` since ${since}` : ""}, none settled yet.` };
+    return { value: "—", tone: "flat", sentence: `${formatCount(s.entries)} bets logged${since ? ` since ${since}` : ""}, none settled yet.` };
   }
   const r = liveReturn(s);
   return {
@@ -66,7 +66,7 @@ export function testHeadline(r: BacktestRecord | null | undefined, span: string 
   if (old) return { value: "—", tone: "flat", sentence: OLD_RULE_SENTENCE };
   return {
     value: ret(r.roi_pct), tone: tone(r.roi_pct),
-    sentence: `Return on ${formatCount(r.flags)} best bets on ${span ?? "past markets"}, each picked by a model that only knew earlier weeks.`,
+    sentence: `Return on ${formatCount(r.flags)} bets on ${span ?? "past markets"}, each picked by a model that only knew earlier weeks.`,
   };
 }
 
@@ -90,7 +90,7 @@ export function weeksHeadline(rows: { bets: number; dir: WeekDir }[]): { value: 
   const tail = share !== null && share >= 0.5 ? ` ${pct(share)} of all test bets come from the last two weeks.` : "";
   return {
     value: `${up} of ${withBets.length}`,
-    sentence: `test weeks with best bets made money. Each bar is one week; red weeks lost money.${tail}`,
+    sentence: `test weeks with bets made money. Each bar is one week; red weeks lost money.${tail}`,
     lastTwoShare: share,
   };
 }
@@ -119,12 +119,12 @@ export function biggestGroup<T extends { name: string; r: BacktestRecord }>(rows
   };
 }
 
-/** By payout: share of best bets that pay under 1.5x. */
+/** By payout: share of bets that pay under 1.5x. */
 export function paysHeadline(best: Record<string, BacktestRecord | undefined> | undefined): Headline | null {
   const all = Object.values(best ?? {}).reduce((s, x) => s + (x?.flags ?? 0), 0);
   const low = best?.["<1.5x"]?.flags ?? 0;
   if (!all) return null;
-  return { value: pct(low / all), tone: "flat", sentence: "of best bets pay less than 1.5x: they win often and pay little, so one loss undoes several wins." };
+  return { value: pct(low / all), tone: "flat", sentence: "of bets pay less than 1.5x: they win often and pay little, so one loss undoes several wins." };
 }
 
 /** Kismet's picks vs other bets at the same payout (ledger_summary.vs_same_payout): for every new pick the scanner

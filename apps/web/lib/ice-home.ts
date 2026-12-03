@@ -54,7 +54,15 @@ export function chanceOf(m: Pick<Market, "us" | "best"> | null | undefined, s: S
 /** "81%": a chance or price as a whole percent. Never cents. */
 export const wholePct = chancePct;
 
-/** What a row prints: chance, price, payout. All from the data contract (side.win_prob, the venue price, betQuote). */
+/** The one plain chance line a row prints: "Sharp sportsbooks: 72%" (what sharp sportsbooks give the bet) or "Market price: 72%"
+ *  (the market's own chance after fees). Whole percent. Every list, the detail and the digest use this and no other wording. */
+export const CHANCE_BASIS_LABEL = { sharp: "Sharp sportsbooks", market: "Market price" } as const;
+export const chanceLineText = (c: { p: number; basis: "sharp" | "market" }) => `${CHANCE_BASIS_LABEL[c.basis]}: ${wholePct(c.p)}`;
+export const chanceLine = (m: Pick<Market, "us" | "best"> | null | undefined, s: Side) => chanceLineText(chanceOf(m, s));
+
+/** What a row prints: chance, price, payout. All from the data contract (side.win_prob, the venue price, betQuote).
+ *  `pays` is THE place a row's payout comes from: at the price the row already uses (the Polymarket US quote on a US card, else the
+ *  side's own). M3 (best price across venues) changes this one line to the better venue's payout. */
 export function rowFigures(m: Pick<Market, "us" | "best">, s: Side) {
   const q = betQuote(m, s);
   return { chance: wholePct(shownChance(s)), price: wholePct(q.ask), pays: q.paysText ?? "—" };

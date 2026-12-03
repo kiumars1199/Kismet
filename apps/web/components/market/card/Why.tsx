@@ -8,6 +8,7 @@ import { RiskNote } from "@/components/trade/RiskNote";
 import { useState, type ReactNode } from "react";
 import type { ApiRow } from "@/lib/api";
 import { betQuote, quoteStars } from "@/lib/betFigures";
+import { chanceLine } from "@/lib/ice-home";
 import { backLine, cardVenue, STAKE, INTL_ONLY, NOT_FOR_US } from "@/lib/card";
 import { costPct, ESTIMATE_HELP, money, pct, ret } from "@/lib/format";
 import { noLiveRecord, type Proof } from "@/lib/proof";
@@ -119,10 +120,11 @@ export function Why({ r, livePrice, nonPick, open: startOpen = false }: { r: Api
       <div className="px-3 pb-3 text-[13px] leading-relaxed">
         {back && <StakeBack q={v} />}
         <dl>
-          <Line label="Value" testid="why-value">{nonPick
-            ? <>Not a best bet<span className="block text-xs text-muted">This bet didn&apos;t pass our checks, so we don&apos;t rate its value.</span></>
+          {/* M2b: a bet that isn't a pick (every bet while nothing validates) shows the one plain chance line and where it comes from, never our own estimate */}
+          <Line label={nonPick ? "Chance" : "Value"} testid="why-value">{nonPick
+            ? <>{chanceLine(m, s)}<span className="block text-xs text-muted">{s.fair ? "What sharp sportsbooks give this bet, with their fee taken out." : "What the market's price says, after fees."} We don&apos;t rate bets.</span></>
             : <>{st ? st.label : "No value at today's price"}</>}</Line>
-          <Line label="Our estimate">Wins {pct(s.win_prob)} of the time{banded ? " (rounded down)" : ""}</Line>
+          {!nonPick && <Line label="Our estimate">Wins {pct(s.win_prob)} of the time{banded ? " (rounded down)" : ""}</Line>}
           <Line label="Pays" testid="why-pays">
             {q.paysText === null
               ? "No Polymarket US price right now"
@@ -140,16 +142,16 @@ export function Why({ r, livePrice, nonPick, open: startOpen = false }: { r: Api
               </span>
             </Line>
           )}
-          <Line label="Live record so far" testid="why-live">
+          {!nonPick && <Line label="Live record so far" testid="why-live">
             {m.tier === "edge"
               ? <span data-testid="band-live" className="cursor-help underline decoration-dotted underline-offset-4" title={noLiveRecord("lower-confidence bets")}>No live record for lower-confidence bets yet</span>
               : live
                 ? <span data-testid="live-record">{live.text}<span className="block text-xs text-muted">{live.note}</span></span>
                 : <span className="text-muted">Loading…</span>}
-          </Line>
-          <Line label="How sure we are" testid="why-basis">
+          </Line>}
+          {!nonPick && <Line label="How sure we are" testid="why-basis">
             {s.model_neff >= 100 ? "Plenty of history" : "Little history"}: based on {pastBets(s.model_neff)} in {basisWords(m, s)}
-          </Line>
+          </Line>}
           {m.tier === "edge" && <Line label="Confidence">Lower: the price beats past results by less than our cautious estimate needs.</Line>}
         </dl>
         {notes.length > 0 && <ul className="mt-1 space-y-0.5 text-xs text-warning">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}

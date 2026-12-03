@@ -10,12 +10,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 export const TOUR_KEY = "me:v1:tour";
 
 const STEPS = [
-  { sel: ['[data-testid="bet-card"]', "article[data-row]", "[data-tour-empty]"], title: "A best bet",
-    body: "Each bet looks like good value today: how often bets like it win, what it pays (like \"Pays 1.45x\"), and when it closes. Tap \"Why this bet?\" for details. Any bet can lose." },
+  { sel: ['[data-testid="bet-card"]', "article[data-row]", "[data-tour-empty]"], title: "A bet",
+    body: "Each row shows what the bet pays (like \"1.45x\"), its chance and where that chance comes from, and when it closes. Tap it for details. Any bet can lose." },
   { sel: ['[role="tablist"][aria-label="Payout range"]', '[data-testid="filter-bar"]', '[role="group"][aria-label="Quick filters"]'], title: "Narrow the list",
     body: "Pick a payout range, then a sport. Bigger payouts pay more and win less often." },
   { sel: ['header [role="combobox"]', '[role="combobox"]'], title: "Search any market",
-    body: "Find a team, an election or a ticker and see whether it's priced well today." },
+    body: "Find a team, an election or a ticker and see its chance and what it pays today." },
   // UI v2: My list left the tab bar (it is in the footer), so with no card to save the step points at the Alerts bell in the top bar
   { sel: ['article[data-row] button[aria-label="Save"]', 'header button[aria-label^="Alerts"]', 'a[href="/watchlist"]'], title: "Save and get alerts",
     body: "Star a market to follow it on My list. Alerts tell you when a saved market's price moves." },
@@ -24,7 +24,7 @@ const STEPS = [
 ] as const;
 
 /** Step 1 over a Best bets list that came back empty (a topic with no bets today): the tour points at that empty state, in its own words. */
-const EMPTY_STEP = { title: "No best bets in your topics today", body: "Nothing in your topics passes our checks right now. Widen your topics, or see all best bets, and the cards appear here." };
+const EMPTY_STEP = { title: "No open bets in your topics", body: "Nothing in your topics is open right now. Widen your topics, or see every sport, and the cards appear here." };
 
 /** Really drawn: laid out, and not inside a closed <details> (Chrome still gives its content a position without painting it). */
 const visible = (el: Element) => {
@@ -149,7 +149,7 @@ export function Tour() {
         settle = window.setTimeout(() => { if (el) { reveal(el); measure(); } }, 120);
       }
       else if (++tries < 40) timer = window.setTimeout(look, 250);   // up to 10 s for the list to load
-      else if (step === 0) setStep(1);   // still no card (an empty list): skip "A best bet" instead of pointing at nothing
+      else if (step === 0) setStep(1);   // still no card (an empty list): skip "A bet" instead of pointing at nothing
       else setRect(null);
     };
     let timer = window.setTimeout(look, 0);
@@ -199,7 +199,7 @@ export function Tour() {
   }, [live, end]);
 
   if (step === null || !live) return null;
-  if (step === 0 && !rect) return null;   // "A best bet" opens only over a rendered card
+  if (step === 0 && !rect) return null;   // "A bet" opens only over a rendered card
   const s = step === 0 && onEmpty ? { ...STEPS[0], ...EMPTY_STEP } : STEPS[step];
   const last = step === STEPS.length - 1;
   const pad = 6;

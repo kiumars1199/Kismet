@@ -11,6 +11,8 @@ import { PAYS_BANDS, band, paysBand } from "./bands";
 export { PAYS_BANDS, paysBand };   // T-295: moved to ./bands (light, for the bet cards)
 import { onUs, usActive, usRoi } from "./us";
 import { betQuote } from "@/lib/betFigures";
+import { chanceOf } from "@/lib/ice-home";
+import { collapseLadders, honestBetOk, honestList, honestSide } from "@/lib/data/honest";
 
 export const GROUP_ROWS = 4;
 export interface UserCtx { watchlist: Set<string>; favoriteTopics: string[] }
@@ -142,8 +144,10 @@ const SORT_VALUE: Record<SortKey, (r: Row) => number | null | undefined> = {
 
 /** Missing values last in either direction; ties by closes_at asc, then id. `us`: the "On Polymarket US" filter is on,
  *  so "Best estimated return" ranks by the US return (docs/OVERHAUL.md §G2). */
-export function comparator(sort: FilterState["sort"], us = false): (a: Row, b: Row) => number {
-  const get = us && sort.key === "roi" ? (r: Row) => usRoi(r.market, r.side.roi_pct) : SORT_VALUE[sort.key];
+export function comparator(sort: FilterState["sort"], us = false, honest = false): (a: Row, b: Row) => number {
+  // M2b: while nothing validates the chance a row shows is chanceOf (sharp books, else the market's own), so that is what ranks
+  const get = us && sort.key === "roi" ? (r: Row) => usRoi(r.market, r.side.roi_pct)
+    : honest && sort.key === "win_prob" ? (r: Row) => chanceOf(r.market, r.side).p : SORT_VALUE[sort.key];
   const sign = sort.dir === "asc" ? 1 : -1;
   return (a, b) => {
     const x = get(a), y = get(b);
@@ -175,10 +179,12 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
   const plan = f0.q ? planSearch(store, f0, parsed) : null;
   const f = plan?.f ?? f0;
   const hits = plan?.hits ?? null;
-  const source = f.view === "flags" ? store.flags : store.markets;
+  // M2b: the home (strict_tier) while nothing validates lists every open bet, not the (empty) picks: ranked by chance, never a pick
+  const honest = f.view === "flags" && !!f.strict_tier && honestList(store.meta);
+  const source = f.view === "flags" && !honest ? store.flags : store.markets;
   // Tier is a facet bit, not a source filter: Pays band counts include both tiers, because picking a band
   // searches both (tierOf). Markets view ignores tier.
-  const tier = f.view === "flags" ? tierOf(f) : "all";
+  const tier = f.view === "flags" && !honest ? tierOf(f) : "all";
   const fav = f.favorites_only ? (user?.favoriteTopics ?? []) : null;
   const fNoVerdicts = { ...f, verdicts: undefined }; // verdicts are a facet (VD bit)
   const us = usActive(store.meta, f);                // "On Polymarket US": a plain filter, not a facet
@@ -197,7 +203,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
   };
   // pays / chance / return / closes are facets: checked as mask bits, not inside sideOk
   const fSide: FilterState = { ...f, pays_min: undefined, pays_max: undefined, win_prob_min: 0, win_prob_max: undefined, roi_min: undefined };
-  const floor = f.win_prob_min ?? (liftsFloor(f) ? 0 : f.win_prob_floor_default);
+  const floor = f.win_prob_min ?? (honest || liftsFloor(f) ? 0 : f.win_prob_floor_default);   // honest: no model floor, the chance is the shown one
   const anyFloor = liftsFloor({ ...f, win_prob_min: undefined, win_prob_max: undefined }) ? 0 : f.win_prob_floor_default;   // chance "Any"
   const bump = (c: Counts, k: string) => (c[k] = (c[k] ?? 0) + 1);
 
@@ -205,24 +211,26 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
   const now = nowFor(store);
   for (const m of source) {
     if (m.closes_at <= now) continue;   // closed since the scan: not a bet any more, counts nowhere
+    if (honest && !honestBetOk(m, now)) continue;   // started games and wide-spread quotes are never listed as bets (#172)
     let mask = 0;
     if (!inSet(m.category, f.categories)) mask |= CAT;
     const topics = topicsOf(m);
     if (f.topics && !f.topics.some((id) => topics.has(id))) mask |= TOPIC;
     if (!inSet(m.market_type, f.market_types)) mask |= MT;
     if (!inSet(m.derived.period, f.periods)) mask |= PER;
-    if (f.verdicts && !(m.execution && f.verdicts.includes(m.execution.verdict))) mask |= VD;
+    if (!honest && f.verdicts && !(m.execution && f.verdicts.includes(m.execution.verdict))) mask |= VD;
     // tier best = the one has-an-edge rule's tier and its shown-price check (lib/data/edge.ts edgeAtShownPrice): a US card with no US edge is no Best bet anywhere
     if (tier !== "all" && ((m.tier ?? "best") !== tier || (tier === "best" && !edgeAtShownPrice(m)))) mask |= TIER;
 
-    const s = pickSide(m, f.side);
+    const s = honest && f.side === "best" ? honestSide(m, { min: f.pays_min, max: f.pays_max }) : pickSide(m, f.side);
     if (!s) continue;
+    const wp = honest ? chanceOf(m, s).p : s.win_prob;   // the chance the row shows (chance filters and facets read the same number)
     // UI v2 home (strict_tier): the row shows the price the user would pay on its venue (the Polymarket US quote on a US card)
     const shown = f.strict_tier ? betQuote(m, s) : null;
     // UI v2 home (strict_tier): the payout ranges bucket the payout the row shows, so a 1.34x row never sits in the 1.5–3x tab
     const pays = shown ? shown.pays : paysOf(s);
     if (!gte(pays, f.pays_min) || !below(pays, f.pays_max)) mask |= PAYS;
-    if (!gte(s.win_prob, floor) || !lte(s.win_prob, f.win_prob_max)) mask |= CHANCE;
+    if (!gte(wp, floor) || !lte(wp, f.win_prob_max)) mask |= CHANCE;
     if (!gte(s.roi_pct, f.roi_min)) mask |= ROI;
     if (!gte(m.hours_to_close, f.closes_after_h) || !lte(m.hours_to_close, f.closes_within_h) ||
         !gte(m.closes_at, f.closes_from) || !lte(m.closes_at, f.closes_to)) mask |= CLOSES;
@@ -237,7 +245,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
       (f.watchlisted_only && !user?.watchlist.has(m.id)) ||
       (fav && !fav.some((id) => topics.has(id))) ||
       (hits && !hits.has(m.id)) ||
-      (us && !onUs(m, minEdge)) ||
+      (us && !(honest ? m.us?.ask != null : onUs(m, minEdge))) ||   // honest: listed on Polymarket US with a live price (no edge test)
       !executionOk(m.execution, fNoVerdicts);
     if (other) continue;   // fails a non-facet filter: counts nowhere
 
@@ -249,21 +257,21 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     // Picking a 2x+ band lifts the long-shot floor, so those bands are counted the way they would show.
     if (!(mask & ~(PAYS | CHANCE | (f.tier === "best" ? TIER : 0))) && pays !== null) {
       const b = band(PAYS_BANDS, pays);
-      const lifted = gte(s.win_prob, f.win_prob_min ?? 0) && lte(s.win_prob, f.win_prob_max);
+      const lifted = gte(wp, f.win_prob_min ?? 0) && lte(wp, f.win_prob_max);
       if (!(mask & (CHANCE | TIER))) facets.pays.any!++;
       if (b && (PAYS_BANDS.find(([k]) => k === b)![2] >= 2 ? lifted : !(mask & CHANCE))) facets.pays[b]!++;
     }
     if (!(mask & ~CHANCE)) {
-      if (gte(s.win_prob, anyFloor)) facets.chance.any!++;
+      if (gte(wp, anyFloor)) facets.chance.any!++;
       // chance filters are inclusive at both ends (win_prob_max uses <=), so a boundary row counts in both bands
-      for (const [k, , lo, hi] of CHANCE_BANDS) if (s.win_prob >= lo && s.win_prob <= hi) facets.chance[k]!++;
+      for (const [k, , lo, hi] of CHANCE_BANDS) if (wp >= lo && wp <= hi) facets.chance[k]!++;
     }
     if (!(mask & ~ROI)) for (const k of ["any", "5", "10", "20"]) if (k === "any" || s.roi_pct >= +k) facets.roi[k]!++;
     if (!(mask & ~CLOSES)) facets.closes_h[Math.min(169, Math.max(0, Math.ceil(m.hours_to_close)))]!++;
     if (mask === 0) rows.push({ market: m, side: s });
   }
 
-  const cmp = comparator(f.sort, us);
+  const cmp = comparator(f.sort, us, honest);
   if (plan?.relevance && hits) {
     // text score × (1 + 0.5 × estimated return, 0–50% scaled to 0–1) + 10% if it closes within 24 h
     const score = new Map(rows.map((r) => {
@@ -274,12 +282,13 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
   } else rows.sort(cmp);
   // T-cov3, ladder on (ld=1 AND the server flag KISMET_LADDER=1, lib/data/edge.ts ladderOn): Best bets keeps one bet per
   // event (its top by rank) and counts the rest (moreInEvent); the event view keeps all. ld=1 alone does nothing.
-  const listed = f.view === "flags" && f.ladder && ladderOn() ? ladder(rows) : rows;
+  // M2b, honest list: a strike ladder is one bet, the rung with the highest chance (lib/data/honest.ts)
+  const listed = honest ? collapseLadders(rows) : f.view === "flags" && f.ladder && ladderOn() ? ladder(rows) : rows;
   const base = {
     total: listed.length, page: f.page, page_size: f.page_size, facets,
     ...(plan?.parsed ? { parsed: plan.parsed, search: { chips: plan.parsed.chips } } : {}),
   };
-  if (!f.group_by_event) {
+  if (!f.group_by_event || honest) {
     const start = (f.page - 1) * f.page_size;
     return { ...base, pages: Math.ceil(listed.length / f.page_size), rows: listed.slice(start, start + f.page_size) };
   }

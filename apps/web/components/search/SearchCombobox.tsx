@@ -341,7 +341,7 @@ function Combobox() {
                         className={`mx-1.5 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[10px] px-2.5 py-2 text-sm ${i === active ? "bg-accent-bg" : ""} ${it.kind === "all" ? "mt-1 border-t border-border text-accent-hover" : "text-text"}`}
                       >
                         <span className="min-w-0 truncate">
-                          {it.kind === "all" ? <>Search {view === "flags" && here ? "best bets" : "all markets"} for “{it.label}”</> : <Highlight label={it.label} q={typed} />}
+                          {it.kind === "all" ? <>Search {view === "flags" && here ? "bets" : "all markets"} for “{it.label}”</> : <Highlight label={it.label} q={typed} />}
                         </span>
                         {"meta" in it && it.meta && <span className="shrink-0 text-xs tabular-nums text-muted">{it.meta}</span>}
                         {it.kind === "all" && <kbd className="hidden shrink-0 rounded border border-border px-1.5 text-xs text-muted md:inline" aria-hidden="true">Enter</kbd>}

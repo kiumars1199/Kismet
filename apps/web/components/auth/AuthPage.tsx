@@ -6,7 +6,7 @@ import { LoginForm } from "@/components/auth/LoginForm";
 import { accountsOffNote, authEnabled, getUser, safeNext } from "@/lib/auth/server";
 import { BetLine } from "@/components/auth/BetLine";
 import { signupBetTitle } from "@/lib/teaser";
-import { FREE_BEST_BETS_A_DAY } from "@/lib/entitlements";
+import { FREE_BETS_LINE } from "@/lib/entitlements";
 
 const ERRORS: Record<string, string> = {
   terms: "Tick the box to confirm you're 18 or older and agree to the Terms.",
@@ -25,7 +25,7 @@ const COPY = {
   },
   signup: {
     title: "Create your free account",
-    lede: `${FREE_BEST_BETS_A_DAY} best bets a day free, no card. Save views and keep My list on every device.`,
+    lede: `${FREE_BETS_LINE}, free, no card. Save views and keep My list on every device.`,
     other: { q: "Already have an account?", label: "Log in", href: "/login" },
   },
 } as const;
@@ -61,7 +61,7 @@ export async function AuthPage({ mode, searchParams }: {
       ) : (
         <p className="rounded-card border border-border bg-surface p-5 text-sm leading-relaxed text-soft">
           {accountsOffNote()}{" "}
-          <Link href="/" className="text-accent-hover underline-offset-4 hover:underline">Go to Best bets</Link>
+          <Link href="/" className="text-accent-hover underline-offset-4 hover:underline">Go to Most likely</Link>
         </p>
       )}
     </section>

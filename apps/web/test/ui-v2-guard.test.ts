@@ -28,7 +28,7 @@ describe("UI v2 pieces are present", () => {
   });
   it("/about is the Welcome mockup, with the real Google start", () => {
     const about = read("app/about/page.tsx");
-    expect(about).toContain("Find the bets the market got wrong.");
+    expect(about).toContain("See the most likely winners at every payout.");
     expect(about).toContain('action="/api/auth/google"');
   });
   it("the migrations they need are in supabase/migrations", () => {

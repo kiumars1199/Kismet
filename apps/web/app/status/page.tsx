@@ -45,10 +45,10 @@ export default async function Page() {
   // QA-A #49/#63: each bet once, the same base as /results (was every logged row: "1.9K settled" vs "1,155")
   const rec = settledCount(l);
   const times: [string, unknown, string][] = [
-    ["Last market scan", meta.scanned_at, "Prices, win chances and best bets"],
+    ["Last market scan", meta.scanned_at, "Prices, win chances and bets"],
     ["Last model fit", model.fitted_at, "Win-chance curves from settled markets"],
     ["Last backtest", backtest.ran_at, "The test behind Results"],
-    ["Live record updated", l?.updated_at, "Best bets graded after they settle"],
+    ["Live record updated", l?.updated_at, "Bets graded after they settle"],
   ];
 
   return (
@@ -85,7 +85,7 @@ export default async function Page() {
         <h2 id="counts-h" className="text-xl font-semibold">What&apos;s in the data</h2>
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border md:grid-cols-4">
           <Stat label="Markets scanned" value={n(meta.markets_scanned)} />
-          <Stat label="Best bets" value={<Count n={best.total} />} testId="status-best-bets" />
+          <Stat label="Bets passing our checks" value={<Count n={best.total} />} testId="status-best-bets" />
           <Stat label="Events" value={n(s.byEvent.size)} />
           <Stat label="Live record" value={rec ? `${n(rec.logged)} logged` : DASH} testId="status-record"
             sub={rec ? `${n(rec.settled)} settled · ${n(rec.won)} won · ${n(rec.lost)} lost${rec.void ? ` · ${n(rec.void)} void` : ""}` : "No live record yet"} />
@@ -93,7 +93,7 @@ export default async function Page() {
       </section>
 
       <section aria-labelledby="checks-h" className="flex flex-col gap-3">
-        <h2 id="checks-h" className="text-xl font-semibold">Price checks on best bets</h2>
+        <h2 id="checks-h" className="text-xl font-semibold">Price checks</h2>
         <ul className="overflow-hidden rounded-card border border-border bg-surface" data-testid="status-sections">
           {Object.entries(best.sections).map(([v, c]) => (
             <li key={v} className="flex justify-between border-t border-border px-4 py-3 first:border-t-0 md:px-5">
@@ -101,7 +101,7 @@ export default async function Page() {
             </li>
           ))}
           <li className="flex justify-between border-t border-border px-4 py-3 font-medium md:px-5">
-            <span>Best bets</span><span className="tabular-nums"><Count n={best.total} /></span>
+            <span>Bets passing our checks</span><span className="tabular-nums"><Count n={best.total} /></span>
           </li>
         </ul>
       </section>

@@ -1,8 +1,8 @@
 "use client";
 
-// UI v2 Search (docs/design/ui-v2 Search): a search on Best bets shows the best bets that match first ("Best bets · N", the ranked
-// rows), then "Other markets · no edge right now": the matching open markets that aren't a best bet, with their price only (no chance:
-// we don't call them a bet). Never a dead end: with no best bet in the results it says so, with Alert me and Check a bet.
+// UI v2 Search (docs/design/ui-v2 Search): a search on the home shows the open bets that match first ("Open bets · N", the same rows
+// and chance line as the home, most likely first), then "Other markets · price only": the matching open markets the list leaves out,
+// with their price only. Never a dead end: with nothing in the results it says so, with Alert me and Check a bet.
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -35,23 +35,21 @@ export function SearchHead({ q, onSearch }: { q: string; onSearch: (q: string) =
   );
 }
 
-/** "Best bets · 1": the caption over the matching best bets. */
+/** "Open bets · 1": the caption over the matching bets. */
 export function SearchBestCaption({ total }: { total: number | undefined }) {
-  return <h2 data-testid="search-best-h" className={caption}>Best bets · {total ?? "…"}</h2>;
+  return <h2 data-testid="search-best-h" className={caption}>Open bets · {total ?? "…"}</h2>;
 }
 
 /** No best bet matches the search: say so, with the two ways forward. */
 /** `firstOther`: the first open market listed below (undefined while that list loads, null when nothing matches at all). */
-export function SearchNoBest({ q, firstOther, none = false }: { q: string; firstOther?: ApiRow | null; none?: boolean }) {
+export function SearchNoBest({ q, firstOther }: { q: string; firstOther?: ApiRow | null }) {
   const btn = "inline-flex min-h-12 flex-1 items-center justify-center rounded-[14px] px-4 text-[15px] font-bold";
   return (
     <section data-testid="search-no-best" className="flex flex-col gap-3 rounded-[18px] border border-border bg-surface p-4">
       <p className="text-[15px] text-text">
         {firstOther === null
-          ? (none ? <>No bet passes our checks today, and no open market matches “{q}”.</> : <>Nothing matches “{q}” right now: no best bet and no open market.</>)
-          : none
-            ? <>No bet passes our checks today, so nothing for “{q}” is a best bet. The markets below are open; none of them is a pick.</>
-            : <>No best bet matches “{q}” right now. The markets below are open, but their price shows no edge.</>}
+          ? <>Nothing matches “{q}” right now: no open bet and no open market.</>
+          : <>No bet in the ranked list matches “{q}” right now. The markets below are open, with their price only.</>}
       </p>
       <div className="flex gap-2">
         <Link href="/alerts" className={`${btn} bg-accent text-on-accent hover:bg-accent-hover`}>Alert me</Link>
@@ -98,7 +96,7 @@ export function OtherMarkets({ q, exclude, onFirst }: { q: string; exclude: Set<
   if (rows !== null && !list.length) return null;
   return (
     <section aria-labelledby="other-h" data-testid="other-markets" className="mt-2 flex flex-col gap-1">
-      <h2 id="other-h" className={caption}>Other markets · no edge right now</h2>
+      <h2 id="other-h" className={caption}>Other markets · price only</h2>
       {rows === null
         ? <div aria-busy="true" className="h-40 animate-pulse rounded-[14px] bg-surface" />
         : <ul className="flex flex-col">{list.map((r) => <OtherRow key={`${r.market.id}:${r.side.side_index}`} r={r} />)}</ul>}

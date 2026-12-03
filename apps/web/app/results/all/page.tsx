@@ -22,7 +22,7 @@ import type { BacktestRecord, LedgerSummary } from "@/lib/types";
 import type { CalibrationSet } from "../Charts";
 import { CalibrationChart, EdgeChart, FoldCharts } from "../LazyCharts";
 
-export const metadata = { title: "Every graded pick", description: "The full Kismet record: every best bet we showed, graded at the price you'd really pay, by rating, week, category and payout.", alternates: { canonical: "/results/all" } };
+export const metadata = { title: "Every graded pick", description: "The full Kismet record: every bet we showed, graded at the price you'd really pay, by rating, week, category and payout.", alternates: { canonical: "/results/all" } };
 // Rendered per request, so a paid plan gets its exact curves (RT3-01); the one-screen Results page stays prerendered.
 export const dynamic = "force-dynamic";
 
@@ -72,9 +72,9 @@ export default async function Page() {
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-12 pb-8">
       <header className="flex flex-col gap-3">
-        <h1 className="max-w-3xl text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">How best bets have done</h1>
+        <h1 className="max-w-3xl text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">How bets have done</h1>
         <p className="max-w-2xl text-[15px] leading-relaxed text-muted">
-          Every best bet we showed, logged live and graded when its market settled, at the price you&apos;d really pay plus the fee. Past results, not a promise: any single bet can lose.
+          Every bet we showed, logged live and graded when its market settled, at the price you&apos;d really pay plus the fee. Past results, not a promise: any single bet can lose.
         </p>
         <p data-testid="backtest-caveat" className="max-w-2xl rounded-card border border-border bg-surface p-4 text-[15px] leading-relaxed text-soft">
           Our backtest used prices you couldn&apos;t actually get; the live record below is the real one.
@@ -101,7 +101,7 @@ export default async function Page() {
               )}
             </Card>
           )}
-          <Card testId="live-card" kicker="Live, every best bet" head={live}>
+          <Card testId="live-card" kicker="Live, every bet" head={live}>
             {intl && <p data-testid="intl-only" className="text-xs leading-relaxed text-muted">{intl}</p>}
             <Details summary="Details">
               <LiveDetails ledger={ledger} needs={proof.needs} />
@@ -208,8 +208,8 @@ export default async function Page() {
               evidence, not many.</p>
             <p>The test replays {(b.folds as number | undefined) ?? DASH} weeks one at a time, but only {tw.withBets} of them had best
               bets{tw.lastTwoShare !== null ? `, with ${pct(tw.lastTwoShare)} of all test bets in the last two` : ""}: each week the model only knows what
-              happened before it, chooses its best bets, and we check how they settled, paying the estimated asking price plus Polymarket&apos;s fee.</p>
-            <p>A bet is a best bet when its win chance beats the asking price plus the fee by at least {edge(store.meta.rule?.min_edge)} per $1
+              happened before it, chooses its bets, and we check how they settled, paying the estimated asking price plus Polymarket&apos;s fee.</p>
+            <p>A bet is a bet when its win chance beats the asking price plus the fee by at least {edge(store.meta.rule?.min_edge)} per $1
               share, still beats it on a pessimistic estimate, and its category and timing made money in this test.</p>
           </div>
         </section>
@@ -334,7 +334,7 @@ function PaysTable({ rows }: { rows: ReturnType<typeof paysRows> }) {
     );
   };
   return (
-    <Table head={["Pays", "Best bets", "Lower confidence", "Verdict"]} rows={rows.map((x) => [
+    <Table head={["Pays", "Bets", "Lower confidence", "Verdict"]} rows={rows.map((x) => [
       x.key.replace("-", "–"), cell(x.best), cell(x.edge),
       <span key="v" data-testid={`pays-read-${x.key}`} className={x.read.startsWith("lost") ? "text-negative" : x.read === "won" ? "text-positive" : "text-muted"}>{PAYS_READ_TEXT[x.read]}</span>,
     ])} />
@@ -342,13 +342,13 @@ function PaysTable({ rows }: { rows: ReturnType<typeof paysRows> }) {
 }
 
 function LiveDetails({ ledger, needs }: { ledger?: LedgerSummary; needs: number | null }) {
-  if (!ledger) return <p className="text-xs text-muted">Every best bet is logged the moment it is shown, then graded when its market settles.</p>;
+  if (!ledger) return <p className="text-xs text-muted">Every bet is logged the moment it is shown, then graded when its market settles.</p>;
   const once = liveBase(ledger)!;
   const cats = Object.entries(ledger.by_category).sort((a, b) => b[1].entries - a[1].entries);
   return (
     <div className="flex flex-col gap-3">
       <dl className="grid grid-cols-2 gap-3 text-sm">
-        <Stat label="Best bets logged (each once)" value={formatCount(once.entries)} />
+        <Stat label="Bets logged (each once)" value={formatCount(once.entries)} />
         <Stat label="Settled" value={once.graded ? `${formatCount(once.wins)} won · ${formatCount(once.losses)} lost` : "none yet"} />
         <Stat label="Events settled, US record" value={usEvents(ledger) !== null ? formatCount(usEvents(ledger)) : "none yet"} />
         <Stat label="Average profit per $1 share" value={edge(once.avg_pnl)} />
@@ -363,7 +363,7 @@ function LiveDetails({ ledger, needs }: { ledger?: LedgerSummary; needs: number 
         </ul>
       )}
       <p className="text-xs leading-relaxed text-muted">
-        Every best bet is logged the moment it is shown, then graded when its market settles: one $1 share at the asking price plus the fee, no hindsight.
+        Every bet is logged the moment it is shown, then graded when its market settles: one $1 share at the asking price plus the fee, no hindsight.
         {needs ? ` About ${formatCount(needs)} settled events would be enough to tell a return the size of the test's from zero (test events × (2 ÷ test t-stat)²).` : ""}
       </p>
     </div>

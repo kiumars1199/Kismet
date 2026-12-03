@@ -35,7 +35,7 @@ export function FoldCharts({ rows }: { rows: ReturnType<typeof foldRows> }) {
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-      <p className="mt-2 text-xs text-muted">Best bets tested that week</p>
+      <p className="mt-2 text-xs text-muted">Bets tested that week</p>
       <ResponsiveContainer width="100%" height={130}>
         <BarChart data={rows} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
           {GRID}

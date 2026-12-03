@@ -12,7 +12,7 @@ import { getStoreFor } from "@/lib/data/store";
 import { ComboBrowser, CombosEmpty } from "./ComboBrowser";
 import { noPicks } from "@/lib/zeroPicks";
 
-export const metadata = { title: "Combos", description: "Two- and three-leg combos from Best bets on different events, by payout.", alternates: { canonical: "/combos" } };
+export const metadata = { title: "Combos", description: "Two- and three-leg combos on different events, by payout.", alternates: { canonical: "/combos" } };
 export const dynamic = "force-dynamic";
 
 /** All four payout lists (2x+, 3x+, 5x+, 10x+), built here so they are in the first HTML (T-wt3j): fetched in the browser they arrived after the footer had been painted, and the

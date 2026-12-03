@@ -12,8 +12,8 @@ import { cardVenue, plainTitle, sideLabel } from "@/lib/card";
 import type { FilterState } from "@/lib/filters/state";
 import { TAXONOMY } from "@/lib/taxonomy";
 import { multiLabel } from "./FilterBar";
-import { NO_PICKS_LINE } from "@/lib/zeroPicks";
-import { BY_CHANCE, BY_PAYOUT, RANGES, betsText, byPayout, rangeOf, rangePatch, rowFigures, sportChips, sportLabel, type Range } from "@/lib/ice-home";
+import { hasEdge } from "@/lib/data/edge";
+import { BY_CHANCE, BY_PAYOUT, RANGES, betsText, byPayout, chanceLine, rangeOf, rangePatch, rowFigures, sportChips, sportLabel, type Range } from "@/lib/ice-home";
 
 type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
 
@@ -121,12 +121,37 @@ function useDay(closesAt: number | null | undefined) {
 
 /** One ranked row: chance (ours, accent) with the price under it, the bet in the middle, the payout on the right.
  *  By payout, the payout leads and the chance moves right (A-HomeByPayout). */
-export function IceRow({ r, top, payoutFirst, more = 0 }: { r: ApiRow; top?: boolean; payoutFirst?: boolean; more?: number }) {
+export function IceRow({ r, top, payoutFirst, more = 0, plain = false }: { r: ApiRow; top?: boolean; payoutFirst?: boolean; more?: number; plain?: boolean }) {
   const { open } = useOpenDrawer();
   const day = useDay(r.market.closes_at);
   const f = rowFigures(r.market, r.side);
+  // M2b: a row that passes the one pick rule (lib/data/edge.ts hasEdge) keeps the validated-pick layout (our chance, the price, the payout,
+  // TOP PICK on the first). Every other row, which is every row while nothing validates, is a plain open bet: the payout leads and one
+  // chance line says what the chance is and where it comes from. Nothing there calls it a pick.
+  const pick = !plain && hasEdge(r.market);   // plain: the response says nothing validates (data.honest), so no row is a pick whatever its fields say
   const lead = payoutFirst ? { big: f.pays, small: "payout" } : { big: f.chance, small: `price ${f.price}` };
   const trail = payoutFirst ? { big: f.chance, small: `price ${f.price}` } : { big: f.pays, small: "payout" };
+  const meta = `${sideLabel(r.side)} · ${sportLabel(r.market)} · ${day}${more > 0 ? ` · +${more} more in this game` : ""}`;
+  if (!pick) return (
+    <article data-testid="bet-card" data-row data-honest="1" data-market-id={r.market.id} data-venue={cardVenue(r.market, r.side).kind} data-tier={r.market.tier ?? undefined}
+      className="relative flex flex-col gap-2 rounded-[18px] border border-border bg-surface px-4 py-3">
+      <div className="flex items-center gap-3.5">
+        <span className="flex w-[74px] flex-none flex-col items-start">
+          <span data-slot="pays" className={`${tight} text-[30px] font-extrabold leading-none text-accent`}>{f.pays}</span>
+          <span data-slot="caption" className="mt-1 text-xs text-faint">payout</span>
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+          <h3 data-slot="title" className={`${tight} line-clamp-2 text-base font-bold leading-tight text-text`}>
+            <a href={drawerHref(r.market.id, r.side.side_index)} title={r.market.question}
+              onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); open(r.market.id, r.side.side_index); }}
+              className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{plainTitle(r.market, r.side)}</a>
+          </h3>
+          <span data-slot="chance-line" className="text-[14px] font-semibold text-text">{chanceLine(r.market, r.side)}</span>
+          <span data-slot="side" className="truncate text-[13px] text-muted">{meta}</span>
+        </span>
+      </div>
+    </article>
+  );
   return (
     <article data-testid="bet-card" data-row data-market-id={r.market.id} data-venue={cardVenue(r.market, r.side).kind} data-tier={r.market.tier ?? undefined} data-top={top ? "1" : undefined}
       className={`relative flex flex-col gap-2 rounded-[18px] border bg-surface px-4 py-3 ${top ? "border-accent" : "border-border"}`}>
@@ -144,7 +169,7 @@ export function IceRow({ r, top, payoutFirst, more = 0 }: { r: ApiRow; top?: boo
               className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{plainTitle(r.market, r.side)}</a>
           </h3>
           {/* one line, day only (the mockup's "Bet Browns · NFL · Sun"); the other bets in the same game are one tap away in the detail */}
-          <span data-slot="side" className="truncate text-[13px] text-muted">{sideLabel(r.side)} · {sportLabel(r.market)} · {day}{more > 0 ? ` · +${more} more in this game` : ""}</span>
+          <span data-slot="side" className="truncate text-[13px] text-muted">{meta}</span>
         </span>
         <span className="flex-none text-right">
           <span data-slot={payoutFirst ? "chance" : "pays"} className={`${tight} block text-xl font-bold text-text`}>{trail.big}</span>
@@ -174,10 +199,10 @@ export function IceEmpty({ state, counts, set, allEmpty, actionsOnly = false }: 
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
       </span>
       <h2 id="ice-empty-h" className={`${tight} text-[22px] font-extrabold leading-tight`}>
-        {allEmpty ? "Nothing passes our checks today" : `No ${on ? `${on.label} ` : ""}bets with an edge right now`}
+        {allEmpty ? "No open bets right now" : `No ${on ? `${on.label} ` : ""}bets right now`}
       </h2>
       <p className="max-w-[34ch] text-[15px] text-muted">
-        {allEmpty ? NO_PICKS_LINE : on?.key === "big" ? "Big payouts with real value are rare. We check every 2 minutes." : "Nothing in this range passes our checks right now. We check every 2 minutes."}
+        {allEmpty ? "Nothing is open to bet on at the moment. We check every 2 minutes." : "Nothing is open in this range right now. We check every 2 minutes."}
       </p>
       <Link href="/alerts" className={`${btn} mt-1 gap-2 bg-accent text-on-accent hover:bg-accent-hover`}>{bell}Alert me when one shows up</Link>
       {next && !allEmpty && (

@@ -148,7 +148,8 @@ describe("card, compact card, drawer and MCP print the same figures", async () =
       for (const [where, t] of Object.entries(out)) {
         if (where === "drawer" && !sideHasEdge(m, s)) {
           // Gate 2: the detail of a bet that isn't a pick shows its chance and payout only, says so, and has no value, edge or return headline
-          expect(t, "drawer not a pick").toContain("Not a best bet");
+          expect(t, "drawer not a pick").toMatch(/Sharp sportsbooks: \d+%|Market price: \d+%/);
+          expect(t, "drawer says it doesn't rate it").toContain("we don't rate bets");
           expect(t, "drawer payout").toContain(f.pays);
           expect(t, "drawer no edge sentence").not.toContain("That gap is your edge");
           expect(t, "drawer no value").not.toMatch(/Great value|Good value|better price than usual/i);

@@ -5,6 +5,8 @@ import type { MarketsResponse } from "@/lib/api";
 import { closesIn, pct, ret } from "@/lib/format";
 import { formatOdds } from "@/lib/odds";
 import { FilterState } from "@/lib/filters/state";
+import { hasEdge } from "@/lib/data/edge";
+import { chanceLine } from "@/lib/ice-home";
 import type { AlertEvent, AlertKind, AlertRule, OddsFormat, Repo } from "@/lib/repo/types";
 import { UniqueViolation } from "@/lib/repo/types";
 import type { BigTrade } from "@/lib/bigtrade";
@@ -40,11 +42,13 @@ function closesAt(unixSec: number, timeZone: string): string {
   catch { return d.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }); }
 }
 
-/** "Jaguars · pays 1.39x · won 79% before · estimated return +7% · closes Sun 1:00 PM" */
+/** "Jaguars · pays 1.39x · Sharp sportsbooks: 79% · closes Sun 1:00 PM". A bet that passes the one pick rule (lib/data/edge.ts) keeps
+ *  "won 79% before · estimated return +7%"; every other bet, which is every bet while nothing validates, gets the plain chance line (M2b). */
 export function message(m: Market, s: Side, timeZone: string, live?: { ask: number; roi: number } | null, odds: OddsFormat = "percent"): string {
   const ask = live?.ask ?? s.ask;
   const roi = live?.roi ?? s.roi_pct;
-  return [`${s.outcome} · pays ${odds === "american" ? formatOdds(ask, odds) : formatOdds(ask, "decimal")}`, `won ${pct(s.win_prob)} before`, `estimated return ${ret(roi)}`,
+  const parts = hasEdge(m) ? [`won ${pct(s.win_prob)} before`, `estimated return ${ret(roi)}`] : [chanceLine(m, s)];
+  return [`${s.outcome} · pays ${odds === "american" ? formatOdds(ask, odds) : formatOdds(ask, "decimal")}`, ...parts,
     m.closes_at ? `closes ${closesAt(m.closes_at, timeZone)} (${closesIn(m.closes_at)})` : null].filter(Boolean).join(" · ");
 }
 export const title = (m: Market) => `${m.niche.toUpperCase()} · ${m.question}`;

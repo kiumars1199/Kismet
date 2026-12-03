@@ -3,6 +3,7 @@
 // the same for everyone (a filter on the same ranked list); "my sports" is the user's own topic choice. At most ALERTS_PER_DAY alerts a day
 // reach one user, whatever rules fire: lib/alerts.ts runRules enforces it (dailyCap), and the server sender counts today's events.
 import type { AlertRule } from "@/lib/repo/types";
+import { BY_CHANCE } from "@/lib/ice-home";
 
 export const ALERTS_PER_DAY = 5;
 
@@ -10,14 +11,15 @@ export type PresetId = "top_pick" | "price_moves" | "closing_soon" | "big_payout
 export interface Preset { id: PresetId; title: string; sub: string; rule: Pick<AlertRule, "name" | "kind" | "threshold" | "cooldown_minutes"> & { query: Record<string, unknown> } }
 
 export const PRESETS: readonly Preset[] = [
-  { id: "top_pick", title: "New top pick in my sports", sub: "Best bets in the sports you chose, as they appear",
-    rule: { name: "New top pick in my sports", kind: "preset_match", threshold: 3, cooldown_minutes: 60, query: { view: "flags", favorites_only: true, _preset: "top_pick", _view_name: "Best bets in my sports" } } },
-  { id: "price_moves", title: "Price moves on saved bets", sub: "When the edge grows or disappears",
+  // M2b: the alerts read the home's own ranked list (strict_tier: open bets by chance while nothing validates, the picks once something does)
+  { id: "top_pick", title: "New likely bet in my sports", sub: "The most likely bets in the sports you chose, as they appear",
+    rule: { name: "New likely bet in my sports", kind: "preset_match", threshold: 3, cooldown_minutes: 60, query: { view: "flags", favorites_only: true, strict_tier: true, pays_min: 1.1, sort: BY_CHANCE, _preset: "top_pick", _view_name: "Most likely in my sports" } } },
+  { id: "price_moves", title: "Price moves on saved bets", sub: "When the price of a saved bet moves",
     rule: { name: "Price moves on saved bets", kind: "edge_change", threshold: 0, cooldown_minutes: 60, query: { _preset: "price_moves" } } },
   { id: "closing_soon", title: "Closing soon", sub: "1 hour before a saved bet closes",
     rule: { name: "Closing soon", kind: "closing_soon", threshold: 1, cooldown_minutes: 60, query: { _preset: "closing_soon" } } },
-  { id: "big_payout", title: "Big payout alert", sub: "When a 3x+ bet with an edge appears",
-    rule: { name: "Big payout alert", kind: "preset_match", threshold: 3, cooldown_minutes: 60, query: { view: "flags", pays_min: 3, _preset: "big_payout", _view_name: "Best bets paying 3x or more" } } },
+  { id: "big_payout", title: "Big payout alert", sub: "When a new 3x+ bet is listed",
+    rule: { name: "Big payout alert", kind: "preset_match", threshold: 3, cooldown_minutes: 60, query: { view: "flags", pays_min: 3, strict_tier: true, sort: BY_CHANCE, _preset: "big_payout", _view_name: "Bets paying 3x or more" } } },
   { id: "weekly", title: "Weekly results", sub: "Your record every Monday",
     rule: { name: "Weekly results", kind: "weekly_results", threshold: null, cooldown_minutes: 60, query: { _preset: "weekly" } } },
 ];

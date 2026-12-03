@@ -11,9 +11,9 @@ import { getSettings } from "@/lib/settings";
 import { tradingEnv } from "@/lib/trade/server";
 import { behindWords, usd } from "@/lib/format";
 import { SITE } from "@/lib/site";
-import { FREE_BEST_BETS_A_DAY, quota } from "@/lib/entitlements";
+import { FREE_BETS_LINE, FREE_BETS_PHRASE, quota } from "@/lib/entitlements";
 import { CONNECTOR_NAME, connectorAllowance } from "@/lib/connector-plan";
-import { NO_PICKS_TITLE, noPicks } from "@/lib/zeroPicks";
+import { HONEST_LINE, noPicks } from "@/lib/zeroPicks";
 
 export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
 export const revalidate = 300;
@@ -21,13 +21,12 @@ export const metadata = { title: "Pricing", description: "Free, Pro and Premium 
 
 const up = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 const rows = (delay: number): [string, string, string, string][] => [
-  ["Best bets", `${FREE_BEST_BETS_A_DAY} of today's best bets, picked at random each day`, "All", "All"],
+  ["Bets in each payout range", FREE_BETS_LINE, "Every bet", "Every bet"],
   ["Prices", behindWords(delay).replace(/^./, (c) => c.toUpperCase()), "Updated every ~15 min", "Updated every ~15 min"],
   ["All open markets", "Top 10 rows", "Unlimited", "Unlimited"],
-  ["Estimated return on each bet", "As a range (exact on 3 a day)", "Exact", "Exact"],
   ["Bet and combo checker", `${quota("free", "checks_day")} check a day`, "Unlimited", "Unlimited"],
   ["Legs per combo", `Up to ${quota("free", "combo_legs")}`, `Up to ${quota("pro", "combo_legs")}`, "Unlimited"],
-  ["Combos: suggested 2- and 3-leg bets from Best bets, plus the combo tray", "—", "—", "Yes"],
+  ["Combo tray", "—", "—", "Yes"],
   ["Kalshi markets in search and All markets, and Kalshi links in the bet checker", "Yes", "Yes", "Yes"],
   ["Filters", "Topic, sport, price", "All", "All"],
   ["Saved views", "1", "25", "Unlimited"],
@@ -44,7 +43,7 @@ const rows = (delay: number): [string, string, string, string][] => [
 const PRICING_FAQ: { q: string; a: React.ReactNode }[] = [
   { q: "What happens after the free trial?", a: "Pro and Premium start with 7 days free. Cancel before day 7 and you pay nothing. After that the plan renews monthly or yearly until you cancel." },
   { q: "Can I cancel any time?", a: <>Yes. Open your <Link href="/account" className="text-accent-hover underline-offset-4 hover:underline">account page</Link> and choose <strong>Manage billing or cancel</strong>. You keep your plan until the end of the period you paid for.</> },
-  { q: "Do best bets usually win?", a: HIT_RATE_VS_PROFIT },
+  { q: "Do these bets usually win?", a: HIT_RATE_VS_PROFIT },
   { q: "Is this betting advice?", a: `No. Kismet is market analytics, based on how past markets settled. ${SAME_FOR_EVERYONE} Any single bet can lose.` },
   { q: "Do you place bets for me?", a: tradingEnv()
     ? "No. Each market links to Polymarket or Kalshi, where you decide and bet yourself. Paper trading on Kalshi's demo exchange (fake money) sends an order only after you confirm it, every time."
@@ -58,7 +57,7 @@ export default async function Page() {
   const res = await getResults().catch(() => null);
   const proof = res ? siteProof({ backtest: res.backtest, ledger: res.ledgerSummary, since: res.ledgerSince }) : null;
   const faq = withLiveHitRate(PRICING_FAQ, hitRateLive(res?.ledgerSummary));
-  // nothing settled yet: the live line itself ("starts with the first logged best bet"), never the backtest
+  // nothing settled yet: the live line itself ("starts with the first logged bet"), never the backtest
   const summary = proofSummary({ ledger: res?.ledgerSummary }) ?? proof?.live ?? null;
   const none = noPicks(res?.meta);
   return (
@@ -67,17 +66,16 @@ export default async function Page() {
         <Link href={ctx.signedIn ? "/account" : "/"} prefetch={false} aria-label="Close" className="-mr-2 inline-flex h-11 w-11 items-center justify-center self-end rounded-full text-muted hover:text-text">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </Link>
-        <h1 className="font-heading text-[30px] font-extrabold leading-tight tracking-[-0.02em]">See every edge</h1>
+        <h1 className="font-heading text-[30px] font-extrabold leading-tight tracking-[-0.02em]">See every bet</h1>
         <p className="text-[15px] leading-relaxed text-muted">
-          Free shows {FREE_BEST_BETS_A_DAY} of today&apos;s best bets, picked at random. Upgrade for all of them. Results are free for everyone. <Link href="/results" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-4 hover:underline max-md:-my-3">See results</Link>
+          Free shows {FREE_BETS_PHRASE}. Upgrade for every bet in each range. Results are free for everyone. <Link href="/results" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-4 hover:underline max-md:-my-3">See results</Link>
         </p>
         {/* Rule 3: plain by default. One plain proof line stays visible (it is also the Details' summary, with a chevron that says it opens);
             the full test numbers and their basis are one tap away, not above the plans */}
-        {/* T-hon1: don't sell best bets that don't exist */}
+        {/* M2b: while nothing validates, say so and sell only what exists: the ranked bets, the checker, alerts and Results */}
         {none && (
           <p data-testid="no-picks" className="rounded-card border border-border bg-surface p-4 text-[15px] leading-relaxed text-soft">
-            <strong className="text-text">{NO_PICKS_TITLE}.</strong> No bet currently passes our checks, so Best bets is empty today on every plan.
-            Plans still include All markets, the bet checker, alerts and Results.
+            <strong className="text-text">{HONEST_LINE}</strong> Every plan lists the same bets; paid plans show more of them in each range, plus unlimited bet checks, combos and alerts.
           </p>
         )}
         {/* T-hon1: the live record only (the backtest priced at mids nobody could buy) */}

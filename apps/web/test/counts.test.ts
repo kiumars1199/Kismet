@@ -1,6 +1,6 @@
 // T-288: one Best bets count. On one frozen scan (DATA_CLOCK=scan, the fixtures), /status, Best bets (the server's
 // first page and /api/flags) and "N more on Pro" (the landing shows no count since T-301) all report the same number, every time, and the
-// price-check sections add up to it. Also: Free sees exactly FREE_BEST_BETS_A_DAY of them, never an admin setting.
+// price-check sections add up to it. Also (M2b): Free sees the top 3 of each payout range, never an admin setting.
 import type { ReactElement } from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -27,7 +27,7 @@ const { bestBetsCount, bestBetsRows, bestBetsQuery } = await import("@/lib/data/
 const { _setReprice, firstPage, freeSample, listBody, listRoute } = await import("@/lib/data/respond");
 const { serialize } = await import("@/lib/filters/url");
 const { freeView } = await import("@/lib/data/gate");
-const { FREE_BEST_BETS_A_DAY } = await import("@/lib/entitlements");
+const { FREE_BEST_BETS_A_DAY, FREE_PER_RANGE } = await import("@/lib/entitlements");
 const { DEFAULT_SETTINGS, setSettingsSnapshot } = await import("@/lib/settings-core");
 const StatusPage = (await import("@/app/status/page")).default;
 const { LockedBets } = await import("@/components/screener/LockedBets");
@@ -54,17 +54,18 @@ async function surfaces(tier: "free" | "pro") {
 describe("one Best bets count (T-288)", () => {
   it("Free: /status, Best bets (first paint and /api/flags) and 'N more on Pro' report the same number", async () => {
     const s = await surfaces("free");
-    expect(s.shared).toBeGreaterThan(FREE_BEST_BETS_A_DAY);   // the fixture has more best bets than Free sees
+    expect(s.shared).toBeGreaterThan(FREE_BEST_BETS_A_DAY);   // the fixture has more best bets than Free sees (at most 3 in each of 3 payout ranges)
     expect(s.status).toBe(s.shared);
     expect(s.first.total).toBe(s.shared);
     expect(s.api.total).toBe(s.shared);
-    // the Free page is the day's sample: exactly FREE_BEST_BETS_A_DAY rows, marked as such, and the rest "on Pro"
-    expect(s.first.free_daily).toBe(FREE_BEST_BETS_A_DAY);
-    expect(s.first.rows).toHaveLength(FREE_BEST_BETS_A_DAY);
+    // the Free page is the top 3 of each payout range, marked as such, and the rest "on Pro"
+    expect(s.first.free_daily).toBe(FREE_PER_RANGE);
+    expect(s.first.rows.length).toBeGreaterThan(0);
+    expect(s.first.rows.length).toBeLessThanOrEqual(FREE_BEST_BETS_A_DAY);
+    expect(s.api.rows.map((r) => r.market.id)).toEqual(s.first.rows.map((r) => r.market.id));   // first paint and /api/flags agree
     const locked = await html(createElement(LockedBets, { total: s.first.total, shown: s.first.rows.length, daily: s.first.free_daily!, desktop: true }));
-    expect(locked).toContain(`Unlock ${s.shared - FREE_BEST_BETS_A_DAY} more bets`);   // under 1,000: formatCount is exact
-    expect(locked).toContain(`Free shows ${FREE_BEST_BETS_A_DAY} of today`);   // "of today&#x27;s best bets, picked at random each day, with delayed prices" (renderToStaticMarkup escapes the apostrophe)
-    expect(locked).toContain("best bets, picked at random each day, with delayed prices.");
+    expect(locked).toContain(`Unlock ${s.shared - s.first.rows.length} more bets`);   // under 1,000: formatCount is exact
+    expect(locked).toContain(`Free shows the top ${FREE_PER_RANGE} bets in each payout range, with delayed prices.`);
   });
 
   it("Pro: the same number on /status, Best bets and /api/flags, with no Free sample marker", async () => {
@@ -169,22 +170,26 @@ describe("sections and the Free sample on a mixed scan", () => {
     expect([paid.facets.verdicts["worth it"], paid.facets.verdicts.thin]).toEqual([c.sections["worth it"], c.sections.thin]);
   });
 
-  it("Free sees exactly FREE_BEST_BETS_A_DAY on the default page, all from the shared list, whatever free_rows says", async () => {
+  it("Free sees the top 3 of each payout range on the default page, all from the shared list, whatever free_rows says", async () => {
     const store = await mixedStore();
     const ids = new Set(bestBetsRows(store).map((r) => r.market.id));
+    const sample = freeSample(freeView(store), "u:someone");
+    expect(sample.size).toBeGreaterThan(0);
+    expect(sample.size).toBeLessThanOrEqual(FREE_BEST_BETS_A_DAY);
     try {
       for (const free_rows of [3, 10, 89]) {
         setSettingsSnapshot({ ...DEFAULT_SETTINGS, free_rows });
         const page = (await listBody(freeView(store), bestBetsQuery(), "free", "u:someone"))!;
-        expect(page.rows, `free_rows ${free_rows}`).toHaveLength(FREE_BEST_BETS_A_DAY);
-        expect(page.free_daily).toBe(FREE_BEST_BETS_A_DAY);
-        for (const r of page.rows) expect(ids.has(r.market.id)).toBe(true);
+        expect(page.rows.length, `free_rows ${free_rows}`).toBeGreaterThan(0);
+        expect(page.rows.length, `free_rows ${free_rows}`).toBeLessThanOrEqual(FREE_BEST_BETS_A_DAY);
+        expect(page.free_daily).toBe(FREE_PER_RANGE);
+        for (const r of page.rows) { expect(ids.has(r.market.id)).toBe(true); expect(sample.has(r.market.id)).toBe(true); }
       }
     } finally {
       setSettingsSnapshot(undefined);
     }
-    // banding Free's numbers doesn't change which bets are in the sample
-    expect([...freeSample(freeView(store), "u:x")].sort()).toEqual([...freeSample(store, "u:x")].sort());
+    // the allowance is the same for everyone: no user key or day in it
+    expect([...freeSample(freeView(store), "u:x")].sort()).toEqual([...freeSample(freeView(store), "ip:1.2.3.4", 0)].sort());
   });
 });
 
