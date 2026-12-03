@@ -34,9 +34,9 @@ function since(snap: WatchSnapshot, ask: number, roi: number): string {
   return `Since saved: price ${p0.replace("%", "")}→${p1}, estimated return ${r0}→${r1}`;
 }
 
-async function setTarget(item: WatchlistItem, cents: number | null, question: string, sideIndex: 0 | 1) {
+async function setTarget(item: WatchlistItem, percent: number | null, question: string, sideIndex: 0 | 1) {
   const repo = getRepo();
-  const threshold = cents === null ? null : cents / 100;
+  const threshold = percent === null ? null : percent / 100;
   await repo.watchlist.update(item.id, { target_price: threshold });
   const rule = (await repo.alert_rules.list()).find((r) => r.kind === "market_price" && r.market_id === item.market_id && r.side_index === sideIndex);
   if (threshold === null) return rule && repo.alert_rules.remove(rule.id);
@@ -70,8 +70,10 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
   return (
     <li data-row data-market-id={item.market_id} className="rounded-card border border-border bg-surface p-4 focus-within:border-accent-border md:p-5">
       <div className="flex items-start gap-3">
-        <input type="checkbox" checked={selected} onChange={(e) => onSelect(e.target.checked)} aria-label={`Select ${question}`}
-          className="mt-1 size-4 flex-none accent-[var(--accent)]" />
+        <label className="-ml-2.5 -mt-2.5 flex size-11 flex-none cursor-pointer items-center justify-center">{/* 44 px hit area */}
+          <input type="checkbox" checked={selected} onChange={(e) => onSelect(e.target.checked)} aria-label={`Select ${question}`}
+            className="size-5 accent-[var(--accent)]" />
+        </label>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
             <div className="min-w-0 flex-1">
@@ -101,8 +103,8 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
               <div className="font-heading text-2xl font-bold tabular-nums text-accent">{live === undefined ? "…" : ret(s?.roi_pct)}</div>
             </div>
             <dl className="flex gap-6 text-sm tabular-nums">
-              <div><dt className="text-xs text-muted">Market says</dt><dd>{pct(s?.ask)}</dd></div>
-              <div><dt className="text-xs text-muted">Won before</dt><dd className="text-accent-soft">{pct(s?.win_prob)}</dd></div>
+              <div><dt className="text-xs text-muted">We say</dt><dd className="text-accent">{pct(s?.win_prob)}</dd></div>
+              <div><dt className="text-xs text-muted">Price</dt><dd>{pct(s?.ask)}</dd></div>
             </dl>
             {snap && s && <p className="text-sm text-soft">{since(snap, s.ask, s.roi_pct)}</p>}
           </div>
@@ -112,18 +114,18 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
               Note
               <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={280} placeholder="Why you saved it"
                 onBlur={() => (note.trim() || null) !== item.note && getRepo().watchlist.update(item.id, { note: note.trim() || null })}
-                className="min-w-0 flex-1 rounded-input border border-border bg-input px-3 py-2 text-text placeholder:text-muted focus:border-accent focus:outline-none" />
+                className="min-h-11 min-w-0 flex-1 rounded-input border border-border bg-input px-3 py-2 text-text placeholder:text-muted focus:border-accent focus:outline-none" />
             </label>
             <label className="flex items-center gap-2 text-sm text-muted">
               Alert me at
-              <span className="flex items-center rounded-input border border-border bg-input pr-3 focus-within:border-accent">
+              <span className="flex min-h-11 items-center rounded-input border border-border bg-input pr-3 focus-within:border-accent">
                 <input inputMode="numeric" value={target} onChange={(e) => setTargetText(e.target.value.replace(/[^\d]/g, "").slice(0, 2))}
                   onBlur={saveTarget} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
                   placeholder="—" aria-describedby={`t-${item.id}`}
                   className="w-12 bg-transparent px-3 py-2 text-right text-text tabular-nums placeholder:text-muted focus:outline-none" />
                 <span aria-hidden="true">%</span>
               </span>
-              <span id={`t-${item.id}`} className="sr-only">Target price in cents, 1 to 99. We alert you when the price drops to it.</span>
+              <span id={`t-${item.id}`} className="sr-only">Target price as a percent, 1% to 99%. We alert you when the price drops to it.</span>
               {item.target_price !== null && <span className="text-xs text-accent-softer" aria-live="polite">Alert on</span>}
             </label>
           </div>
@@ -173,13 +175,13 @@ export function MyList() {
         </div>
         {items.length > 0 && (
           <div className="flex items-center gap-3 text-sm">
-            <label className="flex items-center gap-2 text-muted">
-              <input type="checkbox" className="size-4 accent-[var(--accent)]"
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-muted">
+              <input type="checkbox" className="size-5 accent-[var(--accent)]"
                 checked={chosen.length === items.length} onChange={(e) => setSelected(e.target.checked ? new Set(items.map((i) => i.id)) : new Set())} />
               Select all
             </label>
             <button type="button" onClick={removeSelected} disabled={!chosen.length}
-              className="rounded-input border border-border px-3.5 py-2 text-soft hover:border-negative hover:text-negative disabled:opacity-40 disabled:hover:border-border disabled:hover:text-soft">
+              className="min-h-11 rounded-input border border-border px-3.5 py-2 text-soft hover:border-negative hover:text-negative disabled:opacity-40 disabled:hover:border-border disabled:hover:text-soft">
               Remove{chosen.length ? ` ${formatCount(chosen.length)}` : ""}
             </button>
           </div>

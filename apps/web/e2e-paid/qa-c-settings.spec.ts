@@ -48,7 +48,7 @@ test("#21/#22 settings: linked from /account, saved to the account, seen on a se
     await expect(numbers.getByRole("radio", { name: /^Pro/ })).toHaveAttribute("aria-checked", "true", { timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
   expect((await write).status()).toBe(200);
-  await page.goto("/journal");
+  await page.goto("/bets");
   await expect(page.getByText(/Saved to your account\./)).toBeVisible();
 
   const other = await secondDevice(browser, email);
@@ -63,9 +63,9 @@ test("#22 onboarding banner: never flashes once setup is done; dismissing is sav
 
   // finished (skipped) setup: the banner never shows, not even before the account's profile has loaded
   await signIn(page, `qa-c-nudge-done-${Date.now()}@example.com`);
-  expect(await (await page.request.get("/bets")).text()).not.toContain('aria-label="Get started"');   // not in the first HTML
+  expect(await (await page.request.get("/")).text()).not.toContain('aria-label="Get started"');   // not in the first HTML
   await page.route((u) => u.pathname === "/api/data", async (r) => { await new Promise((f) => setTimeout(f, 2_000)); await r.continue(); });
-  await page.goto("/bets");
+  await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 60_000 });
   for (let i = 0; i < 6; i++) { await expect(banner(page)).toHaveCount(0); await page.waitForTimeout(500); }
   await page.unroute((u) => u.pathname === "/api/data");
@@ -73,7 +73,7 @@ test("#22 onboarding banner: never flashes once setup is done; dismissing is sav
   // setup not finished: the banner shows; dismissing it is saved, so a second device doesn't show it
   const email = `qa-c-nudge-${Date.now()}@example.com`;
   const first = await secondDevice(browser, email, false);
-  await first.page.goto("/bets");
+  await first.page.goto("/");
   await expect(banner(first.page)).toBeVisible({ timeout: 60_000 });
   // Nov 21: the banner is in the first HTML now; tap Dismiss once the page has hydrated (its handler is attached)
   await expect(first.page.locator("html")).toHaveAttribute("data-theme", /.+/, { timeout: 60_000 });
@@ -84,7 +84,7 @@ test("#22 onboarding banner: never flashes once setup is done; dismissing is sav
   await first.ctx.close();
 
   const again = await secondDevice(browser, email, false);
-  await again.page.goto("/bets");
+  await again.page.goto("/");
   await expect(again.page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 60_000 });
   await again.page.waitForTimeout(3_000);
   await expect(banner(again.page)).toHaveCount(0);

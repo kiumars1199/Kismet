@@ -28,11 +28,18 @@ async function fetchBook(token: string, q: number, cat: string, stake?: number):
   } catch { return null; }
 }
 
+/** UI v2 A-Detail "Price today": the price chart sits under the hero, outside "More numbers". */
+export function DrawerHistory({ market }: { market: Market }) {
+  return <PriceHistory id={market.id} outcome={market.best.outcome} />;
+}
+/** Where else it can be bought, with each venue's payout: under "How to place it". */
+export function DrawerVenues({ market }: { market: Market }) {
+  return <VenuesBlock market={market} />;
+}
+
 export function DrawerExtras({ market, side }: { market: Market; side: 0 | 1 }) {
   return (
     <div className="flex flex-col gap-4">
-      <VenuesBlock market={market} />
-      <PriceHistory id={market.id} outcome={market.best.outcome} />
       <Sizing market={market} side={side} />
       <LogBet key={`${market.id}:${side}`} market={market} side={side} />
     </div>
@@ -137,7 +144,7 @@ function LogBet({ market, side }: { market: Market; side: 0 | 1 }) {
       </div>
       {saved ? (
         <p className="text-sm text-soft" role="status">
-          Logged {money(stake)} on {s.outcome} at {price(p)}. <Link href="/journal" className="text-accent-hover hover:underline">See My bets</Link>{" "}
+          Logged {money(stake)} on {s.outcome} at {price(p)}. <Link href="/bets" className="text-accent-hover hover:underline">See My bets</Link>{" "}
           <button type="button" className="text-muted underline-offset-2 hover:text-text hover:underline" onClick={() => setSaved(false)}>Log another</button>
         </p>
       ) : (

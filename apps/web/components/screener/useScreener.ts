@@ -16,8 +16,11 @@ import { BEST_BETS_VERDICTS } from "@/lib/filters/state";
 import { leaveSavedTopics } from "@/lib/filters/default-topics";
 export { BEST_BETS_VERDICTS };
 
-function stateFrom(params: URLSearchParams, mode: Mode): FilterState {
-  const s = parse(params);
+/** `defaults` (the Ice home's first range): applied only when `owns` says the URL doesn't choose the view itself (lib/ice-home ownsHome). */
+export type Defaults = { patch: Partial<FilterState>; owns: (params: URLSearchParams) => boolean; always?: Partial<FilterState> };
+function stateFrom(params: URLSearchParams, mode: Mode, defaults?: Defaults): FilterState {
+  const base = { ...parse(params), ...(defaults?.always ?? {}) };   // `always`: applied whatever the URL says (the Ice home's strict tier)
+  const s = defaults && !defaults.owns(params) ? { ...base, ...defaults.patch } : base;
   if (mode === "markets") return s;
   return {
     ...s,
@@ -56,7 +59,7 @@ export function useMeta() {
 type Result = { key: string; data?: MarketsResponse; more?: MarketsResponse["rows"]; moreGroups?: NonNullable<MarketsResponse["groups"]>; extra?: number; error?: string };
 
 /** `initial`: the server-rendered first page for the URL the page loaded with; used instead of the first fetch. */
-export function useScreener(mode: Mode, initial?: MarketsResponse) {
+export function useScreener(mode: Mode, initial?: MarketsResponse, defaults?: Defaults) {
   const params = useSearchParams();
   const pathname = usePathname();
 
@@ -67,7 +70,7 @@ export function useScreener(mode: Mode, initial?: MarketsResponse) {
     p.delete("side");
     return p.toString();
   }, [params]);
-  const state = useMemo(() => stateFrom(new URLSearchParams(key), mode), [key, mode]);
+  const state = useMemo(() => stateFrom(new URLSearchParams(key), mode, defaults), [key, mode, defaults]);
 
   const watchlist = useCollection("watchlist");
   const profile = useProfile();

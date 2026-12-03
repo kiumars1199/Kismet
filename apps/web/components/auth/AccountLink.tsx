@@ -1,30 +1,35 @@
 "use client";
-// Header: "Log in" + "Sign up" (primary) when signed out, "Account" when signed in (paid mode only; nothing in demo mode).
+// Top bar, right end (UI v2): the Account icon when signed in (demo mode counts as signed in), "Log in" + "Sign up"
+// when signed out. Admins reach /admin from the Account page (its admin row), not from the bar.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { headerView, useMe, type HeaderHint } from "@/lib/me";
+import { Person } from "@/components/kit/icons";
 
 // signedOutHint (T-295): accounts on and no session cookie, so the buttons render with the page instead of popping in
 // when /api/me answers (that moved the whole page down: CLS on every prerendered page).
-// hint (#17/#73): signed in with a session cookie, the layout already knows who this is, so Account (and Admin) are in
-// the first HTML of every page instead of appearing when /api/me answers.
+// hint (#17/#73): signed in with a session cookie, the layout already knows who this is, so Account is in the first
+// HTML of every page instead of appearing when /api/me answers.
 export function AccountLink({ signedOutHint = false, hint = null }: { signedOutHint?: boolean; hint?: HeaderHint | null }) {
   const me = useMe();
   const view = headerView(me, hint);
   const path = usePathname() ?? "";
   const onLogin = /^\/login(\/|$)/.test(path), onSignup = /^\/signup(\/|$)/.test(path);   // an auth page shows only the other page's link
-  if (!me ? !signedOutHint && !hint : !me.auth) return null;
-  return view?.signedIn
-    ? (
-      <>
-        {view.admin && <Link href="/admin" className="hidden min-h-11 sm:flex items-center rounded-input px-3 text-sm text-muted hover:text-text">Admin</Link>}
-        <Link href="/account" className="flex min-h-11 items-center rounded-input px-3 text-sm text-muted hover:text-text">Account</Link>
-      </>
-    )
-    : (
-      <>
-        {!onLogin && <Link href="/login" className="flex min-h-11 flex-none items-center whitespace-nowrap rounded-input px-2 text-sm font-medium text-muted hover:text-text sm:px-2.5">Log in</Link>}
-        {!onSignup && <Link href="/signup" className="flex min-h-11 flex-none items-center whitespace-nowrap rounded-input bg-accent px-3 text-sm sm:px-3.5 font-semibold text-on-accent hover:bg-accent-hover">Sign up</Link>}
-      </>
+  const demo = me ? !me.auth : false;
+  if (!me && !signedOutHint && !hint) return <span aria-hidden="true" className="size-11 flex-none" />;   // unknown yet: hold the icon's place
+  if (view?.signedIn || demo) {
+    const on = path === "/account" || path.startsWith("/account/");
+    return (
+      <Link href="/account" aria-label="Account" aria-current={on ? "page" : undefined}
+        className={`flex size-11 flex-none items-center justify-center rounded-button hover:bg-surface ${on ? "text-accent" : "text-text"}`}>
+        <Person size={22} strokeWidth={1.8} />
+      </Link>
     );
+  }
+  return (
+    <>
+      {!onLogin && <Link href="/login" className="flex min-h-11 flex-none items-center whitespace-nowrap rounded-button px-2 text-sm font-medium text-muted hover:text-text sm:px-2.5">Log in</Link>}
+      {!onSignup && <Link href="/signup" className="flex min-h-11 flex-none items-center whitespace-nowrap rounded-button bg-accent px-3.5 text-sm font-bold text-on-accent hover:bg-accent-hover">Sign up</Link>}
+    </>
+  );
 }

@@ -2,6 +2,10 @@
 // edge, return); a price edit updates every number in under 100 ms with no network call; 390 px and 1440 px have no horizontal
 // scroll and CLS < 0.1; the Check link on a card lands on the result; bad links and prices say so.
 import { expect, test, type Page } from "@playwright/test";
+import { openMore, openRow, row } from "./ice";
+
+/** A row's chance as the checker prints it ("<1%" and ">99%" are "Under 1%" and "Over 99%" there). */
+const rowChance = async (r: ReturnType<typeof row>) => (await r.locator("[data-slot=chance]").innerText()).trim().replace("<1%", "Under 1%").replace(">99%", "Over 99%");
 
 const noHScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const firstId = async (page: Page) => {
@@ -21,19 +25,20 @@ test("checker = card = drawer on 3 fixture markets: chance, market %, multiplier
   test.setTimeout(150_000);
   await page.route("**/api/book*", (r) => r.fulfill({ json: { book_ok: false, verdict: "no book", stakes: [] } }));
   await page.goto("/?us=0");
-  const cards = page.locator("article[data-row][data-venue=intl-only]");
+  const cards = row(page, "intl-only");
   await expect(cards.first()).toBeVisible();
   const picked: { id: string; side: number; chance: string; market: string; pays: string; ret: string; edge: string }[] = [];
   for (let i = 0; i < 3; i++) {
     const card = cards.nth(i);
-    await card.getByText("Why this bet?").click();
-    const chance = (await card.getByTestId("card-chance").innerText()).match(/^(Under 1%|Over 99%|\d+%)/)![0];
-    const pays = (await card.getByTestId("why-pays-x").innerText()).trim();
-    const market = (await card.getByTestId("why-pays").innerText()).match(/Price (\d+%)/)![1]!;
-    const ret = (await card.getByTestId("why-return").innerText()).trim();
-    await card.locator("h3 a").click();
-    const drawer = page.getByRole("dialog", { name: "Market details" });
-    await expect(drawer.getByTestId("bet-return")).toHaveText(ret);   // drawer = card
+    const chance = await rowChance(card);   // the row's chance
+    const drawer = await openRow(page, card);
+    await expect(drawer.getByTestId("hero-chance")).toHaveText((await card.locator("[data-slot=chance]").innerText()).trim());   // detail hero = row
+    await expect(drawer.getByTestId("why")).toHaveAttribute("open", "");   // v2 A-Detail: Why is open in the detail
+    const pays = (await drawer.getByTestId("why-pays-x").innerText()).trim();
+    const market = (await drawer.getByTestId("why-pays").innerText()).match(/Price (\d+%)/)![1]!;
+    const ret = (await drawer.getByTestId("why-return").innerText()).trim();
+    await openMore(drawer);
+    await expect(drawer.getByTestId("bet-return")).toHaveText(ret);   // the detail's headline return = "Why this bet?"
     const edge = (await drawer.getByTestId("verdict").innerText()).match(/\(([^)]+)\)/)![1]!;   // the drawer's points: "+24 pts"
     const id = new URL(page.url()).searchParams.get("m")!;
     const body = await (await page.request.get(`/api/markets/${id}`)).json();
@@ -52,10 +57,16 @@ test("checker = card = drawer on 3 fixture markets: chance, market %, multiplier
 });
 
 test("price 60% → 50% updates multiplier, edge and score in under 100 ms with no network call", async ({ page }) => {
-  const id = await firstId(page);
-  await page.goto(`/check?m=${id}&side=0`);
+  // the home row's own side: only a Best bet is rated, so only its edge and score move with the price (Gate 2)
+  await page.goto("/");
+  const href = new URL((await page.locator("[data-row] h3 a").first().getAttribute("href"))!, "http://x").searchParams;
+  const id = href.get("m")!;
+  await page.goto(`/check?m=${id}&side=${href.get("side") === "1" ? 1 : 0}`);
   await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 20_000 });
   let calls = 0;
+  // The page's own load-time calls (/api/me, /api/trade/config, /api/check/bigger for the "Want a bigger payout?" card) can still be
+  // in flight when the score shows on a slow runner; let them settle so only calls caused by typing are counted.
+  await page.waitForLoadState("networkidle");
   page.on("request", (r) => { if (r.url().includes("/api/")) calls++; });
   await page.getByTestId("check-price").fill("60");
   const before = { mult: await page.getByTestId("chk-mult").innerText(), edge: await page.getByTestId("chk-edge").innerText(), score: await page.getByTestId("chk-score").innerText() };
@@ -99,9 +110,10 @@ test("0%, 100%, 0.5% and 99.5% are rejected, unknown links say so, the formula i
 
 test("the venue line matches the card: International only, not on Polymarket US", async ({ page }) => {
   await page.goto("/?us=0");
-  const card = page.locator("article[data-row][data-venue=intl-only]").first();
+  const card = row(page, "intl-only").first();
   const id = await card.getAttribute("data-market-id");
-  const side = await card.getByTestId("check-link").getAttribute("href").then((h) => new URL(h!, "http://x").searchParams.get("side"));
+  const d = await openRow(page, card);
+  const side = await d.getByTestId("check-this-bet").getAttribute("href").then((h) => new URL(h!, "http://x").searchParams.get("side"));
   await page.goto(`/check?m=${id}&side=${side}`);
   await expect(page.getByTestId("check-venue")).toHaveText("International only, not on Polymarket US");
 });
@@ -110,7 +122,7 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
   test(`/check at ${w}px: no horizontal scroll, CLS < 0.1 loading ?m=, empty and with a result`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto("/check");
-    await expect(page.getByRole("heading", { name: "Bet checker" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Check a bet" })).toBeVisible();
     expect(await noHScroll(page)).toBe(true);
     const id = await firstId(page);
     await watchCls(page);
@@ -135,29 +147,35 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
   });
 }
 
-test("Check on a card at /bets, 390px, lands on that bet's result with the card's numbers", async ({ page }) => {
+test("Check this bet in a bet's detail at /, 390px, lands on that bet's result with the row's numbers", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/bets");
-  const card = page.locator("article[data-row]").first();
+  await page.goto("/");
+  const card = row(page).first();
   await expect(card).toBeVisible();
-  const chance = (await card.getByTestId("card-chance").innerText()).match(/^(Under 1%|Over 99%|\d+%)/)![0];
+  const chance = await rowChance(card);
   const id = await card.getAttribute("data-market-id");
-  await card.getByTestId("check-link").click();
+  const d = await openRow(page, card);
+  await d.getByTestId("check-this-bet").click();
   await expect(page).toHaveURL(new RegExp(`/check\\?m=${id}&side=[01]`));
   await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("chk-chance")).toHaveText(chance);
   expect(await noHScroll(page)).toBe(true);
 });
 
-test("every card on /, /bets and /markets has a Check link to /check?m=…&side=…", async ({ page }) => {
-  for (const path of ["/", "/bets", "/markets"]) {
+test("every bet on / and /markets has a Check link to /check?m=…&side=… (home rows: in the detail; /markets cards: on the card)", async ({ page }) => {
+  for (const path of ["/"]) {
     await page.goto(path);
-    await expect(page.locator("[data-row]").first()).toBeVisible();
-    const rows = await page.locator("[data-row]").count();
-    expect(rows, path).toBeGreaterThan(0);
-    await expect(page.locator("[data-row] [data-testid=check-link]"), path).toHaveCount(rows);
-    await expect(page.locator("[data-row] [data-testid=check-link]").first(), path).toHaveAttribute("href", /^\/check\?m=[^&]+&side=[01]$/);
+    await expect(row(page).first()).toBeVisible();
+    expect(await row(page).count(), path).toBeGreaterThan(0);
+    const d = await openRow(page, row(page).first());
+    await expect(d.getByTestId("check-this-bet"), path).toHaveAttribute("href", /^\/check\?m=[^&]+&side=[01]$/);
   }
+  await page.goto("/markets");
+  await expect(page.locator("[data-row]").first()).toBeVisible();
+  const rows = await page.locator("[data-row]").count();
+  expect(rows).toBeGreaterThan(0);
+  await expect(page.locator("[data-row] [data-testid=check-link]")).toHaveCount(rows);
+  await expect(page.locator("[data-row] [data-testid=check-link]").first()).toHaveAttribute("href", /^\/check\?m=[^&]+&side=[01]$/);
 });
 
 test("/check?m=<id>&side=0 opens no drawer and the page is not inert", async ({ page }) => {
@@ -167,4 +185,32 @@ test("/check?m=<id>&side=0 opens no drawer and the page is not inert", async ({ 
   await expect(page.getByRole("dialog", { name: "Market details" })).toHaveCount(0);
   expect(await page.locator("[inert]").count()).toBe(0);
   await page.getByTestId("check-price").fill("55");   // editable, so not inert
+});
+
+// Gate 2: Check judges a bet at the price its card shows. A US card with no US price (6674197) or no US edge (6676792) is not rated:
+// our chance and the price only, no edge, score, return or "On today's Best bets".
+test("a US card with no US price or no US edge: NOT RATED, no edge numbers", async ({ page }) => {
+  for (const [id, line] of [["6674197", /No Polymarket US price right now/], ["6676792", /^Not a Best bet/]] as const) {
+    await page.goto(`/check?m=${id}&side=0`);
+    await expect(page.getByTestId("check-verdict")).toHaveText("NOT RATED", { timeout: 20_000 });
+    await expect(page.getByTestId("check-verdict-line")).toHaveText(line);
+    await expect(page.getByTestId("check-verdict-line")).not.toContainText("point");
+    await expect(page.getByTestId("chk-edge")).toHaveText("—");
+    await expect(page.getByTestId("chk-score")).toHaveText("—");
+    await expect(page.getByTestId("chk-return")).toHaveText("—");
+    await expect(page.getByTestId("chk-netedge")).toHaveCount(0);
+    await expect(page.getByTestId("chk-pick")).toHaveCount(0);
+  }
+  await expect(page.getByTestId("chk-market")).not.toHaveText("—");   // 6676792 has a US price: shown
+  await page.goto("/check?m=6674197&side=0");
+  await expect(page.getByTestId("chk-market")).toHaveText("—", { timeout: 20_000 });   // no US price: the international one isn't shown as buyable
+});
+
+test("the detail of a US card with no US edge (6676792) is not a pick: no edge talk under the price chart", async ({ page }) => {
+  await page.goto("/m/6676792");
+  await expect(page.getByTestId("not-a-pick")).toBeAttached({ timeout: 20_000 });
+  const today = page.getByTestId("price-today");
+  await expect(today).toBeVisible();
+  await expect(today.locator("[aria-busy=true]")).toHaveCount(0, { timeout: 15_000 });   // the history has answered
+  await expect(today).not.toContainText("edge");
 });

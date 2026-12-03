@@ -8,7 +8,7 @@ describe("help line config (F8)", () => {
     expect(Number.isNaN(Date.parse(HELPLINE.checked))).toBe(false);
   });
   it("builds call, text and chat links from the config", () => {
-    expect(helplineLinks()).toEqual({ call: "tel:+18006973738", text: "sms:+18006973738", chat: "https://www.ncpgambling.org/chat/" });
-    expect(HELPLINE.number_display).toBe("1-800-MY-RESET");
+    expect(helplineLinks()).toEqual({ call: "tel:+18004262537", text: "sms:+18004262537", chat: "https://www.ncpgambling.org/chat/" });
+    expect(HELPLINE.number_display).toBe("1-800-GAMBLER");   // one helpline everywhere (ui-v2 README)
   });
 });

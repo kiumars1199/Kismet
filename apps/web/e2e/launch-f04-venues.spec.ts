@@ -1,10 +1,12 @@
 // F4: the same outcome on every venue (fixture test/fixtures/venues.json: 7077573 on 3 venues, 6674492 Polymarket + Kalshi, 7078474 Polymarket + US).
 import { expect, test } from "@playwright/test";
+import { openMoreOnPage } from "./ice";
 
 for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { width: 1440, height: 900 }]] as const) {
   test(`/m/<id> with 3 venues shows 3 rows and exactly one "Pays most here" at ${name}px`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.goto("/m/7077573");
+    await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
     const block = page.getByTestId("venues-block");
     await expect(block).toBeVisible();
     await expect(block.locator("li[data-venue]")).toHaveCount(3);
@@ -25,6 +27,7 @@ for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { wid
 
 test("a market on 2 venues shows Kalshi as Not listed", async ({ page }) => {
   await page.goto("/m/7078474");
+  await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
   const block = page.getByTestId("venues-block");
   await expect(block.locator('li[data-venue="kalshi"]')).toContainText("Not listed");
   await expect(block.getByTestId("pays-most")).toHaveText("Pays most here");   // every listed venue has a multiplier: unqualified
@@ -32,13 +35,15 @@ test("a market on 2 venues shows Kalshi as Not listed", async ({ page }) => {
 
 test("a market on one venue has no block", async ({ page }) => {
   await page.goto("/m/6635049");
+  await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
   await expect(page.getByTestId("venues-block")).toHaveCount(0);
 });
 
 // Review fixes: the block never disagrees with the card (same numbers), and its basis is one tap away.
 test("6674492: the card says international only, so the block lists Polymarket US as Not listed", async ({ page }) => {
   await page.goto("/m/6674492");
-  await expect(page.getByText("International only, not on Polymarket US").first()).toBeVisible();
+  await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
+  await expect(page.getByTestId("intl-only")).toHaveText("International only, not on Polymarket US");   // v2: the label above the bet area in the bet detail
   const block = page.getByTestId("venues-block");
   await expect(block.locator('li[data-venue="us"]')).toContainText("Not listed");
   await expect(block.locator('li[data-venue="polymarket"]')).toContainText("1.45x");
@@ -46,12 +51,14 @@ test("6674492: the card says international only, so the block lists Polymarket U
 
 test("7078474: the block's Polymarket US payout is the card's (1.34x)", async ({ page }) => {
   await page.goto("/m/7078474");
+  await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
   await expect(page.getByText("Pays 1.34x on Polymarket US").first()).toBeVisible();
   await expect(page.getByTestId("venues-block").locator('li[data-venue="us"]')).toContainText("1.34x");
 });
 
 test("basis: source, time and Kalshi match confidence are one tap away", async ({ page }) => {
   await page.goto("/m/7077573");
+  await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
   const basis = page.getByTestId("venues-basis");
   await expect(basis.locator("li").first()).toBeHidden();   // closed: not in the default view
   await basis.locator("summary").click();

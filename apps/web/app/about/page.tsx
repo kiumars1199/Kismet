@@ -4,6 +4,7 @@ import { can } from "@/lib/entitlements";
 import { REFRESH_WORDS } from "@/lib/freshness";
 import Link from "next/link";
 import { Plans } from "@/components/pricing/Plans";
+import { planBodies } from "@/components/pricing/plan-copy";
 import { Faq } from "@/components/pricing/Faq";
 import { ProofLine } from "@/components/results/ProofLine";
 import { HIT_RATE_VS_PROFIT, SAME_FOR_EVERYONE, hitRateLive, liveBase, siteProof, withLiveHitRate } from "@/lib/proof";
@@ -15,12 +16,15 @@ import type { Store } from "@/lib/data/store";
 import { topOrStore } from "@/lib/data/top";
 import { pendingLine } from "@/lib/data/respond";
 import { PendingState } from "@/components/screener/States";
-import { RETURN_HELP, formatCount } from "@/lib/format";
+import { RETURN_HELP, formatCount, pays } from "@/lib/format";
+import { chancePct, pricePct } from "@/lib/chance";
 import { BetCard } from "@/components/market/BetCard";
 import { RETURN_HELP_ONE } from "@/lib/betFigures";
 import { allRows, topByReturn } from "@/lib/topBets";
 
-export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
+export const dynamic = "force-static";
+/** Google sign-in is offered only once the owner has configured the provider (as on /login, components/auth/LoginForm.tsx). */
+const GOOGLE = process.env.NEXT_PUBLIC_GOOGLE_AUTH === "1";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
 export const revalidate = 300;
 export const metadata = { title: "How it works" };
 
@@ -40,7 +44,7 @@ const FAQ: { q: string; a: React.ReactNode; id?: string; open?: boolean }[] = [
     {" "}The estimate and the live record answer different questions, so they can differ, and so far the live record has come in below the estimates. Both are past results, not a promise. </> },
   { q: "Do best bets usually win?", a: HIT_RATE_VS_PROFIT },
   { q: "Is this betting advice?", a: `No. It's market analytics, based on how past markets settled. ${SAME_FOR_EVERYONE} Any single bet can lose.` },
-  { q: "How do you track results?", a: <>Every best bet is logged the moment we show it and graded when its market settles, at the asking price plus the fee. That live record, split by how highly we rated each bet, is on <Link href="/track-record" className="text-accent-hover underline-offset-4 hover:underline">Results</Link>. Our earlier backtest used prices you couldn&apos;t actually get, so we don&apos;t quote it as a result.</> },
+  { q: "How do you track results?", a: <>Every best bet is logged the moment we show it and graded when its market settles, at the asking price plus the fee. That live record, split by how highly we rated each bet, is on <Link href="/results" className="text-accent-hover underline-offset-4 hover:underline">Results</Link>. Our earlier backtest used prices you couldn&apos;t actually get, so we don&apos;t quote it as a result.</> },
   { q: "Which markets do you cover?", a: "Polymarket today. Kalshi later, once we have their permission to use the data." },
 ];
 
@@ -61,19 +65,43 @@ export default async function Page() {
 
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-20 pb-8 md:gap-24">
-      <section className="grid items-end gap-10 pt-4 md:pt-10 lg:grid-cols-[1.15fr_1fr]">
-        <div className="flex flex-col gap-6">
-          <h1 className="text-[44px] font-bold leading-[1.02] tracking-[-0.03em] md:text-[64px]">Same payout. Different odds.</h1>
-          <p className="max-w-xl text-[17px] leading-relaxed text-soft">
-            Every Polymarket bet pays $1 if it hits. Kismet compares its price with how often bets like it have won, after
-            the fee and the price you&apos;d really pay, and lists a bet only when it passes our checks.
+      <section className="grid min-w-0 items-end gap-10 pt-4 md:pt-10 lg:grid-cols-[1.15fr_1fr]">
+        <div className="flex w-full min-w-0 flex-col gap-6">
+          <h1 className="font-heading text-[40px] font-extrabold leading-[1.05] tracking-[-0.02em] md:text-[56px]">Find the bets the market got wrong.</h1>
+          <p className="max-w-xl text-[17px] leading-relaxed text-muted">
+            Kismet checks thousands of Polymarket and Kalshi bets and shows the ones priced below their real chance of winning, only when they pass our checks.
           </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <Link href="/markets" prefetch={false} className="flex min-h-12 items-center rounded-input bg-accent px-6 font-semibold text-on-accent hover:bg-accent-hover">Open screener</Link>
-            <Link href="/" className="flex min-h-12 items-center rounded-input border border-border bg-muted-bg px-5 font-medium hover:border-accent-border">See best bets</Link>
+          {top[0] && (
+            <div data-testid="welcome-top" className="flex w-full min-w-0 max-w-md items-center gap-3.5 rounded-card border border-accent bg-surface p-4">
+              <span className="font-heading text-[34px] font-extrabold leading-none text-accent">{chancePct(top[0].side.win_prob)}</span>
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate text-[17px] font-bold">{top[0].market.question}</span>
+                <span className="text-[13px] text-faint">price {pricePct(top[0].side.ask)} · pays {pays(top[0].side.ask)}</span>
+              </span>
+            </div>
+          )}
+          <div className="flex max-w-md flex-col gap-2.5">
+            {/* The real Google OAuth start (app/api/auth/google), a plain form so this prerendered page ships no extra JS. The 18+ and
+                Terms box is required by the browser and checked again by the server, like on /signup. Shown once Google is configured. */}
+            {GOOGLE && (
+              <form method="post" action="/api/auth/google" className="flex flex-col gap-2.5" data-testid="welcome-google">
+                <input type="hidden" name="next" value="/onboarding" />
+                <label className="flex min-h-11 items-center gap-3 text-[13px] text-muted">
+                  <input type="checkbox" name="accept" required className="size-5 flex-none accent-accent" />
+                  <span>I&apos;m 18 or older and agree to the <Link href="/terms" className="underline underline-offset-2">Terms</Link></span>
+                </label>
+                <button type="submit" className="flex min-h-[52px] w-full items-center justify-center rounded-button bg-accent px-6 text-base font-bold text-on-accent hover:bg-accent-hover">Continue with Google</button>
+              </form>
+            )}
+            <Link href="/signup" className="flex min-h-[52px] items-center justify-center rounded-button border border-border bg-surface px-6 text-base font-semibold hover:border-accent-border">Continue with email</Link>
+            <p className="text-center text-[13px] text-faint">18+ only. Market analytics, not financial advice.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <Link href="/markets" prefetch={false} className="flex min-h-11 items-center rounded-button px-3 text-sm font-medium text-muted hover:text-text">Open screener</Link>
+            <Link href="/" className="flex min-h-11 items-center rounded-button px-3 text-sm font-medium text-muted hover:text-text">See best bets</Link>
           </div>
         </div>
-        <dl className="grid grid-cols-3 gap-4 border-t border-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+        <dl className="grid min-w-0 grid-cols-3 gap-4 border-t border-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
           <Counter label="markets checked" value={n(store.meta.markets_scanned)} />
           <Counter label="best bets right now" value={n(bestCount)} accent />
           <Counter label="live bets settled" value={n(settled)} />
@@ -117,14 +145,14 @@ export default async function Page() {
             <h2 id="results-h" className="text-[28px] font-semibold tracking-[-0.01em]">How they&apos;ve done live</h2>
             <p className="mt-1 max-w-2xl text-sm text-muted">Every best bet we&apos;ve shown, graded at the price you&apos;d really pay plus the fee. Past results, not a promise.</p>
           </div>
-          <Link href="/track-record" className="flex min-h-11 items-center text-accent-hover hover:underline">Full results and limits</Link>
+          <Link href="/results" className="flex min-h-11 items-center text-accent-hover hover:underline">Full results and limits</Link>
         </div>
         <ProofLine p={siteProof({ backtest: store.backtest, ledger: store.ledgerSummary, since: store.ledgerSince })} className="text-[15px] leading-relaxed text-soft" />
       </section>
 
       <section aria-labelledby="plans-h" className="flex flex-col gap-6">
         <h2 id="plans-h" className="text-[28px] font-semibold tracking-[-0.01em]">Plans</h2>
-        <Plans delay={(await getSettings()).free_delay_min} ctx={await planCtx(me)} />
+        <Plans bodies={planBodies((await getSettings()).free_delay_min)} ctx={await planCtx(me)} />
         <Link href="/pricing" className="flex min-h-11 w-fit items-center text-accent-hover hover:underline">Compare every feature</Link>
       </section>
 

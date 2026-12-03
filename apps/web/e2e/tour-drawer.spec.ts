@@ -7,9 +7,9 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
     test.setTimeout(120_000);   // the dev server compiles a route on its first hit
     await page.setViewportSize({ width: w, height: h });
     await page.addInitScript(() => { try { localStorage.setItem("me:v1:tour", "1"); } catch { /* storage off */ } });
-    await page.goto("/bets");
+    await page.goto("/");
     const id = await page.locator("[data-row]").first().getAttribute("data-market-id");
-    await page.goto(`/bets?m=${id}&side=0`);
+    await page.goto(`/?m=${id}&side=0`);
     const drawer = page.getByRole("dialog", { name: "Market details" });
     const tour = page.getByTestId("tour");
     await expect(drawer).toBeVisible({ timeout: 30_000 });
@@ -34,7 +34,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: w, height: h });
     await page.addInitScript(() => { try { localStorage.setItem("me:v1:tour", "1"); } catch { /* storage off */ } });
-    await page.goto("/bets");
+    await page.goto("/");
     await expect(page.getByTestId("tour")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("tour").getByRole("button", { name: "Next", exact: true })).toBeFocused();
     await page.keyboard.press("Enter");

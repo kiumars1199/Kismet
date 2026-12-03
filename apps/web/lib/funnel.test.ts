@@ -46,7 +46,8 @@ describe("funnel steps", () => {
     expect(stepForPath("/")).toBe("landing_view");
     expect(stepForPath("/signup")).toBe("signup_start");
     expect(stepForPath("/signup/")).toBe("signup_start");
-    expect(stepForPath("/bets")).toBe("first_bets_view");
+    expect(stepForPath("/", true)).toBe("first_bets_view");   // UI v2: Best bets is / signed in
+    expect(stepForPath("/bets")).toBeNull();   // /bets is My bets now
     expect(stepForPath("/pricing")).toBe("upgrade_view");
     expect(stepForPath("/bets/today")).toBeNull();
     expect(stepForPath("/login")).toBeNull();

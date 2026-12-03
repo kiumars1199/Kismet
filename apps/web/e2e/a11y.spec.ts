@@ -3,8 +3,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 const STATIC = [
-  "/", "/markets", "/about", "/pricing", "/login", "/signup", "/onboarding", "/account", "/watchlist", "/journal", "/alerts",
-  "/dashboards", "/settings", "/tools", "/track-record", "/status", "/terms", "/privacy", "/refunds", "/disclaimer",
+  "/", "/markets", "/about", "/pricing", "/login", "/signup", "/onboarding", "/account", "/watchlist", "/bets", "/alerts",
+  "/dashboards", "/settings", "/tools", "/results", "/status", "/terms", "/privacy", "/refunds", "/disclaimer",
   "/contact", "/ext/connect", "/combos", "/no-such-page",
 ];
 
@@ -22,7 +22,7 @@ async function check(page: Page, path: string, live = false) {
   if (live) {
     await page.waitForLoadState("load");
     const detail = path.includes("?m=") ? page.getByRole("dialog") : page.locator("main");
-    await expect(detail.getByTestId("one-bet").first()).toBeVisible({ timeout: 30_000 });
+    await expect(detail.getByTestId("ice-hero").first()).toBeVisible({ timeout: 30_000 });   // v2: the hero is the first thing the detail paints (the headline moved under "More numbers")
     await expect(page.getByText("Loading the live order book…")).toHaveCount(0, { timeout: 30_000 });
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   } else await page.waitForLoadState("networkidle");

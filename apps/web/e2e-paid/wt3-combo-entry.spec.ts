@@ -36,7 +36,7 @@ async function fromCheck(page: Page) {
 }
 /** Signed in: a card's drawer on /bets. */
 async function fromDrawer(page: Page) {
-  await page.goto("/bets");
+  await page.goto("/");
   const dialog = page.getByRole("dialog", { name: "Market details" });
   await expect(async () => {   // a tap before the page has hydrated just follows the link: tap again until the drawer is open
     if (!(await dialog.isVisible())) await page.locator("[data-row] h3 a").first().click({ timeout: 3_000 });
@@ -60,7 +60,7 @@ test("signed out: /check and a bet's page lead to the combo checker at 390 and 1
     await page.setViewportSize(size);
     if (size.width >= 1024) {   // the desktop nav leads to /check for signed-out visitors too
       await page.goto("/about");
-      await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Check a bet" })).toHaveAttribute("href", "/check");
+      await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Check", exact: true })).toHaveAttribute("href", "/check");
     }
     await fromCheck(page);
     await page.goto("/m/6674492");   // the signed-out teaser page
@@ -150,47 +150,44 @@ test("Free: the daily-limit box sits inside the result and moves nothing (CLS < 
   }
 });
 
-// Review of #92: the header link must not crowd the header. It shows from 1440 px only; below that "Check a bet" is in the footer (and
-// the phone More menu). At 768, 1024, 1100, 1280 and 1440, for signed out, Free, Pro and Premium: the header is no taller, no nav item
-// clips, and the search box is no narrower than it is without the link (and at least 120 px where it had room).
+// Review of #92, updated for UI v2 (docs/design/ui-v2): Check is one of the tabs. From 1024 px the tabs sit in the top bar (signed out:
+// How it works, Check, Results, Pricing); below that they are in the bottom bar. At 768, 1024, 1100, 1280 and 1440, for signed out, Free,
+// Pro and Premium: Check leads to /check, the top bar stays one 64 px row, no nav item clips, and the search box (signed in, from 768) is
+// at least 120 px wide.
 const HEADER_SIZES = [768, 1024, 1100, 1280, 1440];
 async function headerAt(page: Page, w: number, path: string, plan: string) {
   await page.setViewportSize({ width: w, height: 900 });
   await page.goto(path);
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  await expect(page.locator("header")).toBeVisible();
   await page.waitForTimeout(plan === "signed out" ? 400 : 1500);   // the search box and bell load after the first paint
   const m = await page.evaluate(() => {
     const header = document.querySelector("header")!;
     const nav = header.querySelector("nav[aria-label=Main]") as HTMLElement;
-    const link = [...nav.querySelectorAll("a")].find((a) => a.textContent?.trim() === "Check a bet") as HTMLElement | undefined;
+    const link = [...nav.querySelectorAll("a")].find((a) => a.textContent?.trim() === "Check") as HTMLAnchorElement | undefined;
     const search = header.querySelector("[role=combobox]")?.closest("div[class*='max-w-']") as HTMLElement | null;
-    const measure = () => ({ h: Math.round(header.getBoundingClientRect().height), clipped: nav.scrollWidth > nav.clientWidth + 1, search: search ? Math.round(search.getBoundingClientRect().width) : null });
-    const withLink = measure();
-    const shown = !!link && getComputedStyle(link).display !== "none";
-    const prev = link?.style.display ?? "";
-    if (link) link.style.display = "none";
-    const without = measure();   // what final's header is: the same page with the link gone
-    if (link) link.style.display = prev;
-    return { withLink, without, shown, hasLink: !!link };
+    return {
+      h: Math.round(header.getBoundingClientRect().height), clipped: nav.scrollWidth > nav.clientWidth + 1,
+      search: search ? Math.round(search.getBoundingClientRect().width) : null,
+      href: link?.getAttribute("href") ?? null, shown: !!link && link.getBoundingClientRect().width > 0,
+    };
   });
   const tag = `${plan} at ${w}px`;
-  console.log(`header ${tag}: link ${m.shown ? "shown" : "hidden"}, height ${m.withLink.h} (final ${m.without.h}), search ${m.withLink.search} (final ${m.without.search}), nav clipped ${m.withLink.clipped}`);
-  expect(m.hasLink, tag).toBe(true);
-  expect(m.shown, `link shown only from 1440 (${tag})`).toBe(w >= 1440);
-  expect(m.withLink.h, `header no taller than final (${tag})`).toBeLessThanOrEqual(m.without.h);
-  expect(m.withLink.clipped, `no nav item clips (${tag})`).toBe(false);   // T-wt3c: no plan clips its nav at 768 to 1440
-  if (m.withLink.search !== null && m.without.search !== null) {
-    expect(m.withLink.search, `search no narrower than final (${tag})`).toBeGreaterThanOrEqual(Math.min(m.without.search, 120));
-  }
+  console.log(`header ${tag}: Check ${m.shown ? "shown" : "hidden"}, height ${m.h}, search ${m.search}, nav clipped ${m.clipped}`);
+  expect(m.href, tag).toBe("/check");
+  expect(m.shown, `the Check tab is in the top bar from 1024 (${tag})`).toBe(w >= 1024);
+  expect(m.h, `the top bar is one 64 px row (${tag})`).toBeLessThanOrEqual(65);
+  expect(m.clipped, `no nav item clips (${tag})`).toBe(false);   // T-wt3c: no plan clips its nav at 768 to 1440
+  if (plan !== "signed out") expect(m.search ?? 0, `search at least 120 px (${tag})`).toBeGreaterThanOrEqual(120);
+  if (w < 1024) await expect(page.locator("nav.fixed[aria-label=Main]").getByRole("link", { name: "Check", exact: true })).toHaveAttribute("href", "/check");
 }
 
-test("header: 'Check a bet' from 1440 only, and the header never gets taller, clipped or its search narrower (signed out, Free, Pro, Premium)", async ({ page }) => {
+test("header: Check is a tab (top bar from 1024, bottom bar below), and the top bar stays one row, unclipped, with room to search (signed out, Free, Pro, Premium)", async ({ page }) => {
   test.setTimeout(540_000);
   await page.context().setExtraHTTPHeaders({ "x-e2e-device": `wt3-hdr-${Date.now()}` });
   for (const w of HEADER_SIZES) await headerAt(page, w, "/about", "signed out");
   await signIn(page, `wt3-hdr-${Date.now()}@example.com`);
   for (const [plan, next] of [["free", "pro"], ["pro", "premium"], ["premium", null]] as const) {
-    for (const w of HEADER_SIZES) await headerAt(page, w, "/bets", plan);
+    for (const w of HEADER_SIZES) await headerAt(page, w, "/", plan);
     if (next === "pro") {
       await page.goto("/pricing");
       await page.getByTestId("checkout-pro").click();

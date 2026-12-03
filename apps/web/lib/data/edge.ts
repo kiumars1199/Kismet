@@ -17,12 +17,21 @@ export const EDGE_VERDICTS = ["worth it", "thin"] as const satisfies readonly Ve
 export const EDGE_TIER: FlagTier = "best";
 const VERDICTS: readonly string[] = EDGE_VERDICTS;
 
-type EdgeFields = { tier?: FlagTier; execution?: Pick<Execution, "verdict">; closes_at?: number };
+type EdgeFields = { tier?: FlagTier; execution?: Pick<Execution, "verdict">; closes_at?: number; us?: { edge?: number | null } | null };
 
 /** Tier best, price check "worth it" or "thin", and (when `now` is given) still open. A row's tier is set by the store
  *  (buildStore: every flag row has one) and by live re-pricing (tiers only drop), so this reads the row as it stands. */
 export function hasEdge(m: EdgeFields, now?: number): boolean {
-  return m.tier === EDGE_TIER && !!m.execution && VERDICTS.includes(m.execution.verdict) && (now === undefined || (m.closes_at ?? 0) > now);
+  return m.tier === EDGE_TIER && !!m.execution && VERDICTS.includes(m.execution.verdict) && edgeAtShownPrice(m) && (now === undefined || (m.closes_at ?? 0) > now);
+}
+
+/** Gate 2: an edge at the price the user would pay on the venue the bet shows (lib/card cardVenue). A bet listed on Polymarket US is
+ *  shown, bought and judged at the US quote, so its own US edge decides (our chance above the US price plus the US fee); a bet that is
+ *  not on Polymarket US (us null) or a scan from before the US venue (us undefined) is judged at the international price, which the
+ *  engine's tier already did. Free's banded US edge keeps its sign (lib/data/gate.ts usBanded), so Free and paid agree. */
+export function edgeAtShownPrice(m: Pick<EdgeFields, "us">): boolean {
+  if (m.us == null) return true;
+  return typeof m.us.edge === "number" && m.us.edge > 0;
 }
 
 /** The edge belongs to the market's best side: the other side of a pick is never one. */

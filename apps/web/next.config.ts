@@ -10,7 +10,16 @@ const onVercel = !!process.env.VERCEL;
 const config: NextConfig = {
   reactStrictMode: true,
   // T-70: Best bets moved from /flags to /. Old links, saved views and shares keep working (query is kept).
-  redirects: async () => [{ source: "/flags", destination: "/", permanent: true }],
+  // UI v2 (docs/design/ui-v2): the Kalshi page is gone; old links land on Best bets. Redirects run before middleware,
+  // so a signed-out visitor gets the 308 too, not the account wall.
+  redirects: async () => [
+    { source: "/flags", destination: "/", permanent: true },
+    { source: "/kalshi", destination: "/", permanent: true },
+    // UI v2 routes (docs/design/ui-v2/README.md): My bets is /bets, Results is /results
+    { source: "/journal", destination: "/bets", permanent: true },
+    { source: "/track-record", destination: "/results", permanent: true },
+    { source: "/track-record/:path*", destination: "/results/:path*", permanent: true },   // the full record (/track-record/all, PR 185)
+  ],
   poweredByHeader: false,
   // Metadata blocks the first flush for every user agent. Next streams it for browsers by default: <title>/<meta> arrive
   // in a hidden body <div> behind a pending Suspense boundary (B:0, revealed later by React's $RC/$RV script). On a phone

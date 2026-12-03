@@ -1,50 +1,67 @@
 @import "tailwindcss";
 
-/* Design tokens: docs/06-ui.md § Design system. Dark first; light mirrors with the same accent. */
+/* Design tokens: docs/design/ui-v2/README.md § Tokens ("Ice", approved Dec 1 2026). Dark first; light mirrors with a
+   darker blue (the Ice accent fails contrast on white). The older names (surface, raised, input…) keep working: every
+   page that is not redesigned yet picks up the new values. */
 :root {
-  --background: #070a09;
-  --surface: #0c120f;
-  --raised: #101613;
-  --input: #0e1411;
-  --muted-bg: #141c18;
-  --border: #1a2520;
-  --text: #e6efe9;
-  --muted: #a9bab1;
-  --soft: #c2d1c9;
-  --accent: #10b981;
-  --accent-hover: #34d399;
-  --on-accent: #04140d;
-  --accent-bg: #0f2a1e;
-  --accent-border: #1d4a35;
-  --accent-soft: #d1fae5;
-  --accent-softer: #a7f3d0;
-  --nav-active: #10251c;
-  --market-bar: #4b5a53;
-  --positive: #22c55e;
-  --negative: #ef4444;
+  --background: #0A0D12;          /* bg */
+  --surface: #121821;             /* surface-1: cards, rows, inputs */
+  --surface-2: #18202B;           /* stat boxes inside cards */
+  --raised: #18202B;
+  --input: #121821;
+  --muted-bg: #18202B;
+  --border: #212A36;
+  --text: #F2F6FA;
+  --muted: #A0AAB8;               /* secondary text, 4.5:1 on bg and surface-1 */
+  --faint: #8A95A5;               /* labels, captions, 4.5:1 */
+  --soft: #C9D2DD;
+  --track: #25303D;               /* empty part of bars and switches */
+  --accent: #8CCBFF;              /* Ice: our win %, active tab, primary buttons, top-pick outline. Only accent colour. */
+  --accent-hover: #B3DDFF;
+  --on-accent: #06121D;
+  --accent-bg: #1A242E;           /* accent at 12% on bg */
+  --accent-border: #384F65;
+  --accent-soft: #D6EDFF;
+  --accent-softer: #B3DDFF;
+  --nav-active: #18202B;
+  --market-bar: #5A6676;
+  --won: #8BE0B0;                 /* settled results only, always with the word "Won" */
+  --lost: #FF9C9C;                /* settled results only, always with the word "Lost" */
+  --positive: #8BE0B0;
+  --negative: #FF9C9C;
   --warning: #f59e0b;
+  --glow: rgba(140, 203, 255, 0.16);
   color-scheme: dark;
 }
 
 /* Lane D (display settings) toggles this attribute on <html>. */
 [data-theme="light"] {
-  --background: #f7faf8;
-  --surface: #ffffff;
-  --raised: #f1f5f3;
-  --input: #ffffff;
-  --muted-bg: #e6ede9;
-  --border: #d5e0da;
-  --text: #0a0f0d;
-  --muted: #4d6158;
-  --soft: #33443c;
-  --accent: #059669;
-  --accent-hover: #047857;
-  --accent-bg: #e3f6ee;
-  --accent-border: #a7dcc4;
-  --accent-soft: #065f46;
-  --accent-softer: #047857;
-  --nav-active: #e3f6ee;
-  --market-bar: #9aaba3;
+  --background: #F5F8FB;
+  --surface: #FFFFFF;
+  --surface-2: #EEF3F8;
+  --raised: #EEF3F8;
+  --input: #FFFFFF;
+  --muted-bg: #E4EAF1;
+  --border: #D6DEE8;
+  --text: #0A0D12;
+  --muted: #4A5563;
+  --faint: #5B6677;
+  --soft: #2F3946;
+  --track: #D6DEE8;
+  --accent: #145EA8;
+  --accent-hover: #0F4C8A;
+  --on-accent: #FFFFFF;
+  --accent-bg: #E3EFFA;
+  --accent-border: #A9C9E8;
+  --accent-soft: #0F3F70;
+  --accent-softer: #145EA8;
+  --nav-active: #E3EFFA;
+  --market-bar: #9AA6B4;
+  --won: #17804A;
+  --lost: #B42318;
+  --positive: #17804A;
+  --negative: #B42318;
+  --glow: rgba(20, 94, 168, 0.08);
   color-scheme: light;
 }
 
@@ -54,13 +71,16 @@
   --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   --color-background: var(--background);
   --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
   --color-raised: var(--raised);
   --color-input: var(--input);
   --color-muted-bg: var(--muted-bg);
   --color-border: var(--border);
   --color-text: var(--text);
   --color-muted: var(--muted);
+  --color-faint: var(--faint);
   --color-soft: var(--soft);
+  --color-track: var(--track);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-on-accent: var(--on-accent);
@@ -70,13 +90,17 @@
   --color-accent-softer: var(--accent-softer);
   --color-nav-active: var(--nav-active);
   --color-market-bar: var(--market-bar);
+  --color-won: var(--won);
+  --color-lost: var(--lost);
   --color-positive: var(--positive);
   --color-negative: var(--negative);
   --color-warning: var(--warning);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-inter-tight), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --radius-card: 18px;
+  --radius-hero: 22px;
   --radius-inner: 16px;
+  --radius-button: 14px;
   --radius-input: 12px;
   --shadow-card: none;
 }
@@ -86,8 +110,10 @@
     background: var(--background);
     color: var(--text);
   }
+  /* the faint Ice glow at the top of every page (mockup: 110% x 40% of a 390x844 screen) */
   body {
     @apply font-sans antialiased;
+    background: radial-gradient(110% 340px at 50% -40px, var(--glow), transparent 70%) no-repeat, var(--background);
   }
   /* the header is sticky from lg up: anchors, j/k and the tour scroll clear it */
   @media (min-width: 64rem) {
@@ -101,6 +127,8 @@
   table, [data-num], dd, kbd {
     font-variant-numeric: tabular-nums;
   }
+  /* headings and big numbers: Inter Tight (docs/design/ui-v2 § Type) */
+  h1 { letter-spacing: -0.02em; }
   /* Lane D2 display setting "Compact": everything sized in rem shrinks ~6%. */
   html[data-density="compact"] {
     font-size: 15px;

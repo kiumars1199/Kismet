@@ -18,6 +18,7 @@ export const KIND_LABEL: Record<AlertRule["kind"], string> = {
   closing_soon: "Market closing soon",
   settled: "Market settled",
   big_trade: "Big trade ($10,000+)",
+  weekly_results: "Weekly results",
 };
 
 const bucket = (now: Date, cooldownMin: number) => Math.floor(now.getTime() / (Math.max(1, cooldownMin) * 60_000));
@@ -65,13 +66,16 @@ export interface Deps {
   /** "big_trade" rules (F16, Premium): recent trades of $10,000+ in these Polymarket events. Omitted: those rules never fire. */
   fetchBigTrades?: (eventIds: string[], sinceSec: number) => Promise<BigTrade[]>;
   now?: Date;
+  /** The most alerts one user gets in a UTC day, and how many they already got today. Checked before every insert, so the cap holds
+   *  however many rules fire: the server counts today's alert_events per user; the browser runner counts its local ones. */
+  dailyCap?: { max: number; used: number };
   timeZone: string;
   odds?: OddsFormat;
   /** per-rule memory between runs in this tab: matched market keys (preset_match), last above/below (edge_change) */
   memory: Map<string, Set<string> | boolean>;
 }
 
-interface Hit { market: Market; side: Side; live?: { ask: number; roi: number } | null }
+interface Hit { market: Market; side: Side; live?: { ask: number; roi: number } | null; above?: boolean }
 export const liveRoi = (x: Execution) => (x.net_edge / (x.best_ask + x.fee_at_ask)) * 100;
 
 async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
@@ -96,6 +100,33 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
       const left = m.closes_at - now;
       if (left > 0 && left <= hours * 3600) hits.push({ market: m, side: m.sides[rule.side_index ?? m.best.side_index] ?? m.best });
     }
+    return hits;
+  }
+  // edge_change on My list (no market named): each saved market's live return against the level; fires when it crosses it
+  if (rule.kind === "edge_change" && !rule.market_id && rule.threshold != null) {
+    const ids = [...new Set((await d.repo.watchlist.list()).map((w) => w.market_id))].slice(0, 10);
+    const hits: Hit[] = [];
+    const state: Record<string, boolean> = {};
+    for (const id of ids) {
+      const m = await d.fetchMarket(id);
+      if (!m || m.closes_at * 1000 <= (d.now ?? new Date()).getTime()) continue;
+      const s = m.best;
+      const token = m.tokens[s.side_index];
+      const x = token ? await d.fetchBook(token, s.win_prob, m.category) : null;
+      if (!x) continue;
+      const live = { ask: x.best_ask, roi: liveRoi(x) };
+      const above = live.roi >= rule.threshold;
+      const key = `${rule.id}|${id}`;
+      const stored = ((rule.query as { _state?: Record<string, boolean> } | null)?._state ?? {})[id];
+      const mem = d.memory.get(key);
+      const before = typeof mem === "boolean" ? mem : typeof stored === "boolean" ? stored : null;
+      d.memory.set(key, above);
+      state[id] = above;
+      if (before !== null && before !== above) hits.push({ market: m, side: s, live, above });   // a cold look only records the state
+    }
+    // keep each market's last state on the rule, so the next run (a new serverless call, a new tab) starts warm
+    const q = (rule.query ?? {}) as Record<string, unknown>;
+    if (JSON.stringify(q._state ?? {}) !== JSON.stringify(state)) await d.repo.alert_rules.update(rule.id, { query: { ...q, _state: state } as AlertRule["query"] });
     return hits;
   }
   // market_price / edge_change: live book for the one token
@@ -157,14 +188,43 @@ async function bigTradeHits(rule: AlertRule, d: Deps, all: AlertRule[], now: Dat
   return hits;
 }
 
+/** Monday check and a week key in the user's time zone (the Monday summary fires once per key). */
+export function isoWeek(now: Date, timeZone: string): { dow: number; key: string } {
+  let ymd = now.toISOString().slice(0, 10);
+  try { ymd = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now); } catch { /* UTC */ }
+  const d = new Date(`${ymd}T00:00:00Z`);
+  const dow = d.getUTCDay() === 0 ? 7 : d.getUTCDay();   // 1 = Monday
+  return { dow, key: ymd };   // the date itself: one Monday, one summary
+}
+
 /** Evaluate enabled rules once. Returns the events it inserted (dedupe_key unique per cooldown bucket). */
 export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[]> {
   const now = d.now ?? new Date();
   const out: AlertEvent[] = [];
+  const room = () => !d.dailyCap || d.dailyCap.used + out.length < d.dailyCap.max;   // the daily cap, hard
   const tradesSent = new Set<string>();   // F16: one alert per trade per user, even when two of their rules match it
   for (const rule of rules) {
+    if (!room()) break;
     if (!rule.enabled || (d.kinds && !d.kinds.includes(rule.kind)) || inQuietHours(rule, now, d.timeZone)) continue;
     let fired = false;
+    if (rule.kind === "weekly_results") {
+      // once a week, on Monday (the user's day): their own record from the bets they logged. Not a pick, not a recommendation.
+      const wk = isoWeek(now, d.timeZone);
+      if (wk.dow !== 1) continue;
+      try {
+        const since = now.getTime() - 7 * 86_400_000;
+        const rows = (await d.repo.journal.list()).filter((r) => (r.result === "won" || r.result === "lost") && !!r.settled_at && Date.parse(r.settled_at) >= since);
+        const won = rows.filter((r) => r.result === "won").length;
+        out.push(await d.repo.alert_events.insert({
+          rule_id: rule.id, market_id: "weekly", side_index: null,
+          payload: { title: "Your week", message: rows.length ? `This week: ${won}–${rows.length - won} on the bets you logged.` : "No logged bets settled this week.", rule_name: rule.name, kind: rule.kind },
+          sent_channels: ["in_app", ...(rule.channels.includes("push") ? ["push"] : [])],
+          read_at: null, dedupe_key: `${rule.id}|week|${wk.key}`,
+        }));
+        await d.repo.alert_rules.update(rule.id, { last_fired_at: now.toISOString() });
+      } catch { /* already sent this week, or the insert failed: the next run tries again */ }
+      continue;
+    }
     if (rule.kind === "settled") {
       // once per rule and market, ever: a resolved market never reopens, so no cooldown bucket in the key
       try {
@@ -174,6 +234,7 @@ export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[
           const st = await d.fetchSettlement(id).catch(() => null);
           if (!st?.resolved) continue;
           const m = await d.fetchMarket(id).catch(() => null);
+          if (!room()) break;
           try {
             out.push(await d.repo.alert_events.insert({
               rule_id: rule.id, market_id: id, side_index: st.winner_side_index,
@@ -197,7 +258,7 @@ export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[
           const t = h.trade;
           const key = `${t.tx}|${t.token_id}`;
           if (tradesSent.has(key)) continue;
-          if (n >= 10) break;   // same cap as the other kinds
+          if (n >= 10 || !room()) break;   // same cap as the other kinds
           tradesSent.add(key);
           n++;
           try {
@@ -223,10 +284,11 @@ export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[
     let hits: Hit[];
     try { hits = await candidates(rule, d); } catch { continue; }   // one bad rule never blocks the rest
     for (const h of hits.slice(0, 10)) {
+      if (!room()) break;
       try {
         out.push(await d.repo.alert_events.insert({
           rule_id: rule.id, market_id: h.market.id, side_index: h.side.side_index,
-          payload: { title: title(h.market), message: message(h.market, h.side, d.timeZone, h.live, d.odds), rule_name: rule.name, kind: rule.kind },
+          payload: { title: title(h.market), message: message(h.market, h.side, d.timeZone, h.live, d.odds), rule_name: rule.name, kind: rule.kind, ...(h.above === undefined ? {} : { above: h.above }) },
           sent_channels: ["in_app", ...(rule.channels.includes("push") ? ["push"] : [])],
           read_at: null, dedupe_key: dedupeKey(rule, h.market.id, h.side.side_index, now),
         }));

@@ -36,6 +36,27 @@ test("the drawer at 390: 'Why two numbers?' and 'Settings' are 44 px targets; 'C
   }
 });
 
+// Gate 2 round 3: the event line under the bet detail's title ("Denmark vs. Norway") is a 44 px target, one line or two, and the
+// title block keeps its height (the padding is cancelled by negative margins, so nothing moves).
+for (const id of ["6674492", "6676792"]) {
+  test(`the bet detail (/?m=${id}) at 390: the event link under the title is at least 44 px tall and the header keeps its layout`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/?m=${id}&side=0`);
+    const dlg = page.getByRole("dialog", { name: "Market details" });
+    await expect(dlg).toBeVisible({ timeout: 30_000 });
+    const ev = dlg.getByTestId("detail-event");
+    await expect(ev).toBeVisible();
+    const r = (await ev.boundingBox())!;
+    expect(r.height, "event link height").toBeGreaterThanOrEqual(44);
+    expect(r.width).toBeGreaterThanOrEqual(44);
+    // the text itself starts 4 px under the side line (its mt-1), as before
+    const side = (await dlg.getByTestId("detail-side").boundingBox())!;
+    const text = await ev.evaluate((n) => { const g = document.createRange(); g.selectNodeContents(n); return g.getClientRects()[0]!.top; });
+    expect(text - (side.y + side.height), "the line sits where it did: just under the side line").toBeGreaterThanOrEqual(2);
+    expect(text - (side.y + side.height)).toBeLessThan(10);
+  });
+}
+
 test("the top nav links are at least 24 px tall at 1440", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/pricing");
@@ -57,9 +78,12 @@ test("/markets?q=texans at 390: search chips and Clear search are at least 44 px
     expect(r.height, `${name} height`).toBeGreaterThanOrEqual(44);
     expect(r.width, `${name} width`).toBeGreaterThanOrEqual(44);
   }
-  // unfocused: the field is not squeezed by the x (it was 49 px wide with the icon crushed to 6 px)
+  // unfocused: the field is not squeezed by the x (it was 49 px wide with the icon crushed to 6 px). UI v2: closed on a phone the header
+  // search is a 44 px icon whose (transparent) input fills the whole target, so a tap anywhere on it opens the search sheet.
   const input = page.locator("header input[placeholder^='Search']").first();
-  expect((await input.boundingBox())!.width, "search input width").toBeGreaterThanOrEqual(49);
+  const ib = (await input.boundingBox())!;
+  expect(ib.width, "search target width").toBeGreaterThanOrEqual(44);
+  expect(ib.height, "search target height").toBeGreaterThanOrEqual(44);
   const icon = page.locator("header label:has(input[placeholder^='Search']) svg").first();
   expect((await icon.boundingBox())!.width, "magnifier width").toBeGreaterThanOrEqual(16);
   await input.click();

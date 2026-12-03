@@ -15,7 +15,7 @@ export const feeRate = (cat: string | null | undefined): number =>
 
 // engine/scan.py: added when the model edge is >= 15c.
 export const EDGE_WARNING =
-  "Edge looks too good: in testing, flags above 15c earned far less than predicted.";
+  "Edge looks too good: ratings above 15 points have done worse than predicted.";
 export const edgeWarning = (edge: number): string | undefined =>
   edge >= 0.15 ? EDGE_WARNING : undefined;
 

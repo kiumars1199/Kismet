@@ -198,14 +198,11 @@ export function winsAbout(p: number | null | undefined): string {
   if (f >= 0.75) return `${lo + 1} in 10`;
   return `${lo}–${lo + 1} in 10`;
 }
-/** How a payout band (or combo size) did in the walk-forward test, docs/18 §2. Losing records always say
- *  "lost money in testing": labelled, never hidden. Null when nothing was tested, and (T-hon1) when the test made
- *  money: it bought at mid prices nobody could get, and the live record contradicts its gains, so a gain is no claim. */
-export function testedLine(r: { flags?: number; combos?: number; win_rate?: number; roi_pct?: number } | null | undefined, who = "Bets like this"): string | null {
-  const n = r?.flags ?? r?.combos;
-  if (!r || !n || !ok(r.roi_pct) || r.roi_pct >= 0) return null;
-  const won = ok(r.win_rate) ? `won ${pct(r.win_rate)} of the time, ` : "";
-  return `${who}: ${won}lost money in testing (${ret(r.roi_pct)})`;
+/** How a payout band (or combo size) did in the walk-forward test (docs/18 §2). Gate 2: always null. A backtest return, a
+ *  gain (T-hon1) or a loss ("lost money in testing (−6.2%)"), is a backtest return claim, which is banned on every surface.
+ *  Kept as a function so its callers (cards, combo tray, MCP) need no change; the live record is quoted instead. */
+export function testedLine(_r: { flags?: number; combos?: number; win_rate?: number; roi_pct?: number } | null | undefined, _who = "Bets like this"): string | null {
+  return null;
 }
 /** Under 25% chance the drawer says plainly what usually happens (docs/18 §6). */
 export const LONG_SHOT_LINE = "Most of the time this loses. The edge means you're getting a better price than usual, not that it will hit.";

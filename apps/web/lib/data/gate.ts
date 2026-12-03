@@ -40,7 +40,9 @@ export function rangeSide(s: Side): Side {
 export function usBanded(q: UsQuote): UsQuote {
   return {
     ...q,
-    edge: q.edge == null ? null : low(band(q.edge, EDGE), -0.01),
+    // a positive edge in the 0–2 pts band goes out just above 0, so the one has-an-edge rule (lib/data/edge.ts edgeAtShownPrice,
+    // edge > 0) gives Free the same Best bets as paid; the band it rebuilds (lib/betFigures bandOf) is the same 0–2 pts
+    edge: q.edge == null ? null : q.edge > 0 && q.edge < EDGE[1]! ? 0.001 : low(band(q.edge, EDGE), -0.01),
     roi_pct: q.roi_pct == null ? null : low(band(q.roi_pct, ROI), -1),
   };
 }
@@ -56,6 +58,18 @@ export function freeExecution<X extends CheckResult>(x: X): X {
     stakes: [],
   } as Execution as X;
 }
+
+/** The price a side's card shows (lib/card cardVenue): the Polymarket US quote on the best side of a US-listed market, else the side's own. */
+export const shownPrice = (m: Pick<StoreMarket, "us" | "best">, s: Pick<Side, "side_index" | "ask">): number | null =>
+  m.us != null && s.side_index === m.best.side_index ? m.us.ask : s.ask;
+const wholePct = (p: number) => Math.round(p * 100);
+
+/** Does the side's shown chance read above its shown price (whole percent, as the card prints both)? Free sees its chance in 5-point steps
+ *  (docs/15), so a Best bet whose 5-point floor reads at or below its price ("90% / price 90%") stays out of Free's sample (Gate 2). */
+export const readsAbovePrice = (m: Pick<StoreMarket, "us" | "best">, s: Side): boolean => {
+  const price = shownPrice(m, s);
+  return price == null || wholePct(s.win_prob) > wholePct(price);
+};
 
 export function gateMarket<M extends StoreMarket>(m: M, tier: Tier): M {
   if (can(tier, "exact_edge")) return m;

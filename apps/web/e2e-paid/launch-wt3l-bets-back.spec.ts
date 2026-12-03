@@ -52,8 +52,10 @@ async function leaveAndBack(page: Page) {
 }
 const firstCard = (page: Page) => expect(page.getByTestId("bets-list").locator("article").first()).toBeVisible({ timeout: 60_000 });
 const maxScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
-const TALL = "/bets?ps=50&wp=0&us=0&g=0&vd=worth%20it,thin,not%20worth%20it,no%20sellers,no%20book";
-const SHORT = "/bets?t=sports.nfl";
+// UI v2 routes (#191): Best bets is `/` (any query, including the RSC fetch of a client navigation); /bets is My bets.
+const BEST_BETS_URL = /^https?:\/\/[^/]+\/(\?.*)?$/;
+const TALL = "/?ps=50&wp=0&us=0&g=0&vd=worth%20it,thin,not%20worth%20it,no%20sellers,no%20book";
+const SHORT = "/?t=sports.nfl";
 const SIZES = [{ w: 390, h: 844 }, { w: 1440, h: 900 }];
 
 for (const { w, h } of SIZES) {
@@ -63,7 +65,7 @@ for (const { w, h } of SIZES) {
     await signUp(page, `wt3l-${w}-${Date.now()}@example.com`);
     await comp(page, "premium");
     await installCls(page);
-    await page.goto("/bets", { waitUntil: "load" });
+    await page.goto("/", { waitUntil: "load" });
     await firstCard(page);
     await skipTour(page);
     await page.waitForTimeout(2_500);
@@ -74,15 +76,20 @@ for (const { w, h } of SIZES) {
     const worst: number[] = [];
     for (let i = 0; i < 10; i++) {
       await page.evaluate(() => window.scrollTo(0, 0));
-      const link = page.getByTestId("check-link").nth(i % 3);
-      await link.scrollIntoViewIfNeeded();
+      // v2: a row has no Check link of its own; the in-app link is "Check this bet" in the row's detail
+      const rowLink = page.getByTestId("bets-list").locator("article[data-testid=bet-card] h3 a").nth(i % 3);
+      await rowLink.scrollIntoViewIfNeeded();
       await page.evaluate(() => window.scrollBy(0, 200));
+      await rowLink.click();
+      const link = page.getByRole("dialog", { name: "Market details" }).getByTestId("check-this-bet");
       await link.click();
       await expect(page).toHaveURL(/\/check\?m=/);
       await page.waitForTimeout(800);
       await page.evaluate(() => { (window as unknown as { __cls: number; __src: string[] }).__cls = 0; (window as unknown as { __src: string[] }).__src = []; });
-      await page.goBack();
-      await expect(page).toHaveURL(/\/bets/);
+      await page.goBack();   // v2: Back from /check lands on the open bet detail ...
+      await expect(page.getByRole("dialog", { name: "Market details" })).toBeVisible();
+      await page.goBack();   // ... and Back again on the list it was opened from
+      await expect(page).toHaveURL(BEST_BETS_URL);
       await firstCard(page);
       await page.waitForTimeout(2_000);
       const v = await cls(page);
@@ -97,7 +104,7 @@ for (const { w, h } of SIZES) {
 // Full-load Back (typed address, reload, new tab) at the middle and near the bottom of the default page (Premium and Free) and the 50-bet page
 // (Premium; ~26,000 px at 390). CLS <= 0.02 and the scroll lands within 2 px.
 for (const { w, h } of SIZES) {
-  for (const [label, tier, url] of [["default page, Premium", "premium", "/bets"], ["default page, Free", "free", "/bets"], ["50-bet page, Premium", "premium", TALL]] as const) {
+  for (const [label, tier, url] of [["default page, Premium", "premium", "/"], ["default page, Free", "free", "/"], ["50-bet page, Premium", "premium", TALL]] as const) {
     for (const [where, at] of [["mid-list", 0.5], ["near the bottom", -1]] as const) {
       test(`Back after a full load of /check, ${label}, ${where}, at ${w}px: CLS <= 0.02, scroll within 2 px`, async ({ page }) => {
         test.setTimeout(300_000);
@@ -179,7 +186,7 @@ for (const { w, h } of SIZES) {
     await signUp(page, `wt3l-push-${w}-${Date.now()}@example.com`);
     await comp(page, "premium");
     await installCls(page);
-    await page.goto("/bets", { waitUntil: "load" });
+    await page.goto("/", { waitUntil: "load" });
     await firstCard(page);
     await skipTour(page);
     await page.waitForTimeout(1_500);
@@ -208,12 +215,12 @@ test("opening /bets again (same address, same history entry) starts at the top, 
   await page.setViewportSize({ width: 390, height: 844 });
   await signUp(page, `wt3l-again-${Date.now()}@example.com`);
   await comp(page, "premium");
-  await page.goto("/bets", { waitUntil: "load" });
+  await page.goto("/", { waitUntil: "load" });
   await firstCard(page);
   await skipTour(page);
   await page.evaluate(() => window.scrollTo(0, 2_000));
   await page.waitForTimeout(500);
-  await page.goto("/bets", { waitUntil: "load" });
+  await page.goto("/", { waitUntil: "load" });
   await firstCard(page);
   await page.waitForTimeout(1_500);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -239,8 +246,8 @@ test("after a tall page, a short /bets list has no blank space below it", async 
 // Tapping the Best bets tab from a short page whose footer is on screen, with /bets taking longer than Chrome's 500 ms input window: nothing may
 // move once the window is over (CLS counts then). final's loading skeleton (app/bets/loading.tsx) shows on the tap; a 1 s hold on /bets stands
 // in for slow 4G or a busy server.
-const holdBets = (page: Page, ms: number) => page.route(/\/bets(\?|$)/, async (route) => { await new Promise((r) => setTimeout(r, ms)); await route.continue(); });
-const bestBetsTab = (page: Page, w: number) => (w < 768 ? page.locator('nav[aria-label="Main"] a[href="/bets"]').last() : page.locator('nav[aria-label="Main"] a[href="/bets"]').first());
+const holdBets = (page: Page, ms: number) => page.route(BEST_BETS_URL, async (route) => { await new Promise((r) => setTimeout(r, ms)); await route.continue(); });
+const bestBetsTab = (page: Page, w: number) => (w < 768 ? page.locator('nav[aria-label="Main"] a[href="/"]').last() : page.locator('nav[aria-label="Main"] a[href="/"]').first());
 
 for (const { w, h } of SIZES) {
   for (const from of ["/check", "/watchlist"] as const) {
@@ -260,7 +267,7 @@ for (const { w, h } of SIZES) {
       await page.waitForTimeout(700);   // out of any input window from earlier clicks
       await bestBetsTab(page, w).click();
       await expect(page.locator("[data-skeleton]").first(), "the loading skeleton on the tap").toBeVisible({ timeout: 500 });
-      await expect(page).toHaveURL(/\/bets/, { timeout: 30_000 });
+      await expect(page).toHaveURL(BEST_BETS_URL, { timeout: 30_000 });
       await firstCard(page);
       await page.waitForTimeout(2_000);
       const v = await cls(page);
@@ -281,12 +288,13 @@ for (const { w, h } of SIZES) {
     await holdBets(page, 4_000);
     await bestBetsTab(page, w).click();
     await expect(page.locator("[data-skeleton]").first()).toBeVisible({ timeout: 1_000 });
-    const markets = (w < 768 ? page.locator('nav[aria-label="Main"] a[href="/markets"]').last() : page.locator('nav[aria-label="Main"] a[href="/markets"]').first());
-    await markets.click();
-    await expect(page).toHaveURL(/\/markets/, { timeout: 30_000 });
-    await expect(page.getByRole("heading", { level: 1, name: "All markets" })).toBeVisible({ timeout: 30_000 });
+    // UI v2: All markets left the tab bar (it is in the footer), so the other tab is Combos
+    const combos = (w < 768 ? page.locator('nav[aria-label="Main"] a[href="/combos"]').last() : page.locator('nav[aria-label="Main"] a[href="/combos"]').first());
+    await combos.click();
+    await expect(page).toHaveURL(/\/combos/, { timeout: 30_000 });
+    await expect(page.getByRole("heading", { level: 1, name: "Combos" })).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(4_500);   // past the held /bets response: it must not take over
-    await expect(page).toHaveURL(/\/markets/);
-    await expect(page.getByRole("heading", { level: 1, name: "All markets" })).toBeVisible();
+    await expect(page).toHaveURL(/\/combos/);
+    await expect(page.getByRole("heading", { level: 1, name: "Combos" })).toBeVisible();
   });
 }

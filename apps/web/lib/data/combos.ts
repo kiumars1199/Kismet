@@ -9,6 +9,7 @@ import { can, type Tier } from "@/lib/entitlements";
 import type { ComboBacktestRecord } from "@/lib/types";
 import { nowFor } from "@/lib/filters/apply";
 import { edgeList } from "./edge";
+import { gameKey } from "./parlays";
 import type { Store } from "./store";
 
 export interface SuggestedCombo extends Combo { items: Leg[]; ret_range?: [number | null, number | null] }
@@ -38,15 +39,18 @@ function allCombos(store: Store): ComboGroup[] {
   const hit = allCache.get(store);
   if (hit) return hit;
   const now = nowFor(store);
-  // one leg per event (its best-return side), so every combo is across different events
-  const perEvent = new Map<string, Leg & { roi: number }>();
+  // one leg per game (its best-return side), so every combo is across different games. Keyed by gameKey (parlays.ts), not the event id:
+  // Polymarket splits one match across events ("Hungary vs NI" and "Exact Score Hungary vs NI"), and two legs of one match move together.
+  // Only validated Best bets are legs (UI v2, owner Dec 2): every consumer (/combos, /api/combos, the suggestions) gets the same rule.
+  const perGame = new Map<string, Leg & { roi: number }>();
   for (const m of edgeList(store)) {   // T-cov2: the one ranked list of bets with an edge (lib/data/edge.ts)
-    if (!legOk(m, m.closes_at, now)) continue;
+    if (!m.validated || !legOk(m, m.closes_at, now)) continue;
     const s = m.best;
-    const cur = perEvent.get(m.event_id);
-    if (!cur || s.roi_pct > cur.roi) perEvent.set(m.event_id, { ...legOf(m, s), roi: s.roi_pct });
+    const key = gameKey(m);
+    const cur = perGame.get(key);
+    if (!cur || s.roi_pct > cur.roi) perGame.set(key, { ...legOf(m, s), roi: s.roi_pct });
   }
-  const pool = [...perEvent.values()].sort((a, b) => b.roi - a.roi).slice(0, POOL).map(({ roi: _roi, ...l }) => l as Leg);
+  const pool = [...perGame.values()].sort((a, b) => b.roi - a.roi).slice(0, POOL).map(({ roi: _roi, ...l }) => l as Leg);
 
   const groups: ComboGroup[] = [];
   for (const size of [2, 3] as const) {
@@ -73,10 +77,16 @@ export function suggestCombos(store: Store): ComboGroup[] {
   return open(store, groups, now);
 }
 
-/** Combos page: the top combos per leg count that pay at least `minPays` (same legs and rules as the Best bets row). */
-export function browseCombos(store: Store, minPays: ComboPays): ComboGroup[] {
-  return open(store, allCombos(store).map((g) => ({ ...g, combos: g.combos.filter((c) => c.pays >= minPays) })), nowFor(store))
+/** Combos page: the top combos per leg count that pay at least `minPays` and less than `maxPays` (same legs and rules as the Best bets row). */
+export function browseCombos(store: Store, minPays: ComboPays, maxPays = Infinity): ComboGroup[] {
+  return open(store, allCombos(store).map((g) => ({ ...g, combos: g.combos.filter((c) => c.pays >= minPays && c.pays < maxPays) })), nowFor(store))
     .map((g) => ({ ...g, combos: varied(g.combos) }));
+}
+
+/** UI v2 Combos tabs: how many combos each payout bucket [min, max) holds, counted on every combo with an edge (not a capped list). */
+export function comboCounts(store: Store, buckets: readonly { min: number; max: number }[]): number[] {
+  const all = open(store, allCombos(store), nowFor(store)).flatMap((g) => g.combos);
+  return buckets.map((b) => all.filter((c) => c.pays >= b.min && c.pays < b.max).length);
 }
 
 /** Best return first, but no leg in more than LEG_REPEAT combos, so one strong leg doesn't fill the page. */

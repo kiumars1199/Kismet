@@ -1,0 +1,75 @@
+// UI v2 home (docs/design/ui-v2 Main, A-HomeByPayout, Empty): the pure parts. Payout ranges, the default view, the one
+// "chance we show" accessor and the sport label on a row. No React, so it is unit-tested (test/ice-home.test.ts).
+import { betQuote } from "@/lib/betFigures";
+import { chancePct } from "@/lib/chance";
+import type { FilterState } from "@/lib/filters/state";
+import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
+import type { Market, Side } from "@/lib/types";
+
+/** The three payout ranges, in the order of the tabs. `max` is exclusive (lib/filters/apply `below`). */
+export const RANGES = [
+  { key: "safer", label: "1.1–1.5x", min: 1.1, max: 1.5 },
+  { key: "mid", label: "1.5–3x", min: 1.5, max: 3 },
+  { key: "big", label: "3x+", min: 3, max: undefined as number | undefined },
+] as const;
+export type Range = (typeof RANGES)[number];
+
+/** Highest chance first, inside a range (docs/design/ui-v2 README: Core rules). */
+export const BY_CHANCE: FilterState["sort"] = { key: "win_prob", dir: "desc" };
+export const BY_PAYOUT: FilterState["sort"] = { key: "pays", dir: "desc" };
+
+/** The patch that selects a range tab. */
+export const rangePatch = (r: Range): Partial<FilterState> => ({ pays_min: r.min, pays_max: r.max, sort: BY_CHANCE, strict_tier: true });
+/** Which tab the state is on, if it is on one. */
+export const rangeOf = (s: Pick<FilterState, "pays_min" | "pays_max">): Range | undefined =>
+  RANGES.find((r) => r.min === s.pays_min && r.max === s.pays_max);
+export const byPayout = (s: Pick<FilterState, "sort">) => s.sort.key === "pays";
+
+/** The home with nothing chosen in the URL opens on the first range, highest chance first. A URL that names a range or
+ *  a sort is the user's own and is left alone (so "Highest payout" can clear the range). */
+export const HOME_DEFAULTS: Partial<FilterState> = { pays_min: RANGES[0].min, pays_max: RANGES[0].max, sort: BY_CHANCE, strict_tier: true };
+/** The home's defaults for the range the user's payout preference opens on (lib/payout-pref defaultPayoutRange). */
+export const homeDefaults = (r: { min: number; max?: number }): Partial<FilterState> => ({ ...HOME_DEFAULTS, pays_min: r.min, pays_max: r.max });
+export const HOME_DEFAULT_KEYS = ["x0", "x1", "s", "c", "q"] as const;   // a URL that names a range, a sort, a category or a search is the user's own (a search spans every range)
+/** Does the URL choose the home's view itself (so the payout-preference range is left alone)? A hand-picked topic (t= without fav=1) does;
+ *  the saved topics alone (fav=1&t=…, what onboarding and the "Your topics" redirect add) do not: the user's payout preference still applies. */
+export function ownsHome(params: Pick<URLSearchParams, "has" | "get">): boolean {
+  if (HOME_DEFAULT_KEYS.some((k) => params.has(k))) return true;
+  const fav = params.get("fav");
+  return params.has("t") && fav !== "1" && fav !== "true";
+}
+
+/** The win chance a row shows (0–1). One accessor on purpose: the model's estimate today, the fair value later
+ *  (docs/launch/handoff.md), so no screen reads `win_prob` on its own. */
+export const shownChance = (s: Pick<Side, "win_prob">) => s.win_prob;
+
+/** "81%": a chance or price as a whole percent. Never cents. */
+export const wholePct = chancePct;
+
+/** What a row prints: chance, price, payout. All from the data contract (side.win_prob, the venue price, betQuote). */
+export function rowFigures(m: Pick<Market, "us" | "best">, s: Side) {
+  const q = betQuote(m, s);
+  return { chance: wholePct(shownChance(s)), price: wholePct(q.ask), pays: q.paysText ?? "—" };
+}
+
+/** "Soccer", "NFL", "Crypto": the sport on a row. Sports show their topic, everything else its category. */
+export function sportLabel(m: Market): string {
+  if (m.category !== "sports") return TAXONOMY[m.category]?.label ?? m.category;
+  const ids = [...topicsOf(m)].filter((id) => id.startsWith("sports.") && !id.endsWith(".other")).sort((a, b) => a.split(".").length - b.split(".").length);
+  return (ids[0] && TAXONOMY[ids[0]]?.label) || "Sports";
+}
+
+/** Sport chips from the facet counts: the biggest sports first, then Crypto. Counts of 0 are left out. */
+export function sportChips(facets: { topics: Record<string, number>; categories: Record<string, number> } | undefined, max = 6) {
+  if (!facets) return [] as { id: string; label: string; cat: boolean; n: number }[];
+  const topics = Object.entries(facets.topics)
+    .filter(([id, n]) => n > 0 && id.startsWith("sports.") && id.split(".").length === 2 && !id.endsWith(".other"))
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, max - 1)
+    .map(([id, n]) => ({ id, label: TAXONOMY[id]?.label ?? id, cat: false, n }));
+  const crypto = (facets.categories.crypto ?? 0) > 0 ? [{ id: "crypto", label: "Crypto", cat: true, n: facets.categories.crypto! }] : [];
+  return [...topics, ...crypto];
+}
+
+/** "8 bets", "1 bet". */
+export const betsText = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "bet" : "bets"}`;

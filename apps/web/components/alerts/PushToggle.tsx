@@ -97,7 +97,9 @@ export function PushToggle() {
           {state === "checking" && <span aria-hidden="true" className="invisible [grid-area:1/1]">{DEFAULT_COPY}</span>}
         </p>
       </div>
-      {state === "checking" && <span aria-hidden="true" className={`${btnPrimary} invisible`}>{TURN_ON}</span>}
+      {/* Checking, and the states with nothing to press (blocked, unsupported, iOS install hint): the button's space stays reserved
+          (invisible), so the card keeps the height it painted with and the presets below don't jump up (Gate 2: CLS 0.022 at 390). */}
+      {(state === "checking" || state === "blocked" || state === "unsupported" || state === "ios-install") && <span aria-hidden="true" className={`${btnPrimary} invisible`}>{TURN_ON}</span>}
       {(state === "off" || state === "error" || state === "busy" || state === "off-server") && (
         <button type="button" className={btnPrimary} disabled={state === "busy" || state === "off-server"} onClick={turnOn}>
           {state === "busy" ? "Working…" : TURN_ON}

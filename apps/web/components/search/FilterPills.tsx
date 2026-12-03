@@ -240,7 +240,7 @@ export function FilterPills({ state: s, mode, facets, meta, onChange, onReset, c
           {(paysNote || mode === "flags") && (
             <p data-testid="pays-note" className="mt-1 max-w-64 border-t border-border px-3 pt-2 text-xs leading-relaxed text-muted">
               {paysNote}{paysNote ? ` ${LIVE_NOT_BY_BAND}` : ""}{paysNote && mode === "flags" ? " " : ""}{mode === "flags" && "Choosing a payout includes lower-confidence bets."}{" "}
-              <Link href="/track-record#pays" className="text-accent-hover underline-offset-2 hover:underline">See results</Link>
+              <Link href="/results#pays" className="text-accent-hover underline-offset-2 hover:underline">See results</Link>
             </p>
           )}
         </>

@@ -1,6 +1,6 @@
 // T-wt3i (#137 review), fixture data, paid mock build, Pro.
 //  1. A /check deep link for a price above 99.5% (or below 1%) scores with the market's exact price: the Price field shows 99.9 (not 100), there is no
-//     "Price must be between 1% and 99%" error, and Market says / Pays / Edge / Score are numbers. 0.8% scores as 0.8%, not as 1%. Editing the field is guarded again.
+//     "Price must be between 1% and 99%" error, and Market says / Pays are numbers (Edge / Score are "—": not a Best bet, so not rated). 0.8% scores as 0.8%, not as 1%. Editing the field is guarded again.
 //  2. At 375 and 360 the gap above the "combo checker." line is not larger than a normal line gap, and the link is still a 44 px target.
 // Screenshots (deviceScaleFactor 1) go to docs/launch/review/wt3i/ when WT3I_SHOTS=1.
 import { expect, test, type Page } from "./fixtures";
@@ -48,7 +48,9 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
     await expect(page.getByTestId("check-error")).toHaveText("");
     await expect(page.getByText("Price must be between")).toHaveCount(0);
     expect(await txt(page, "chk-market")).toBe(">99%");
-    for (const id of ["chk-mult", "chk-edge", "chk-return", "chk-score"]) expect(await txt(page, id), id).not.toBe("—");
+    expect(await txt(page, "chk-mult")).not.toBe("—");
+    // not a Best bet, so not rated (Gate 2): chance and price only, no edge, return or score
+    for (const id of ["chk-edge", "chk-return", "chk-score"]) expect(await txt(page, id), id).toBe("—");
     await shot(page, `check-99-9-${w}.png`);
     await page.getByTestId("check-price").fill("99.9");   // typed (even the same text) is still the field's value: unchanged text keeps the exact price
     await expect(page.getByTestId("check-error")).toHaveText("");

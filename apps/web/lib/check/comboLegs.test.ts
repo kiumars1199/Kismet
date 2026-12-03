@@ -41,7 +41,9 @@ describe("nav: /check is current only on /check", () => {
     expect(isActive("/check/combo", "/check/combo")).toBe(true);
     expect(isActive("/check", "/check/combo")).toBe(false);
     expect(isActive("/markets/x", "/markets")).toBe(true);
-    expect(isActive("/", "/bets")).toBe(true);
+    expect(isActive("/", "/")).toBe(true);   // UI v2: Best bets is /, My bets is /bets
+    expect(isActive("/bets", "/")).toBe(false);
+    expect(isActive("/markets", "/")).toBe(false);
   });
 });
 

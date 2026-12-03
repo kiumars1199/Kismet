@@ -40,7 +40,7 @@ test("funnel: every step fires exactly once per user (signed-out steps once per 
   // Signed out: landing → plans → sign-up page.
   expect((await visit(page, "/", "landing_view")).counted).toBe(true);
   expect((await visit(page, "/pricing", "upgrade_view")).counted).toBe(true);
-  expect((await visit(page, "/signup?next=/bets", "signup_start")).counted).toBe(true);
+  expect((await visit(page, "/signup?next=/", "signup_start")).counted).toBe(true);
 
   // Sign up with a password, confirm from the mock inbox → signup_done on the first sign-in.
   await page.waitForLoadState("networkidle");
@@ -53,23 +53,30 @@ test("funnel: every step fires exactly once per user (signed-out steps once per 
   await page.goto(url);
   await expect(async () => {
     if (new URL(page.url()).pathname === "/onboarding") await page.getByRole("button", { name: "Skip setup" }).click({ timeout: 10_000 });
-    await expect(page).toHaveURL(/\/bets$/, { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/(\?.*)?$/, { timeout: 10_000 });   // Best bets is / (UI v2)
   }).toPass({ timeout: 90_000 });
   const me = (await (await page.request.get("/api/me")).json()) as { user: { id: string; email: string } };
   expect(me.user.email).toBe(email);
   const uid = me.user.id;
   const mine = async () => (await funnelRows(page)).filter((r) => r.user_id === uid).map((r) => r.event).sort();
 
-  // First Best bets view: the redirect to /bets after sign-up counted it; opening the page again never does.
+  // First Best bets view: landing on / (Best bets) after sign-up counted it; opening the page again never does.
   await expect.poll(mine, { timeout: 30_000 }).toContain("first_bets_view");
-  expect((await visit(page, "/bets", "first_bets_view")).counted).toBe(false);
-  expect((await visit(page, "/bets", "first_bets_view")).counted).toBe(false);
+  expect((await visit(page, "/", "first_bets_view")).counted).toBe(false);
+  expect((await visit(page, "/", "first_bets_view")).counted).toBe(false);
   // Signed in, `/` is not a landing view and /signup isn't a sign-up start.
-  expect((await visit(page, "/", "landing_view")).counted).toBe(false);
+  // UI v2: signed in, `/` is Best bets and the page knows it (the layout's session hint), so it doesn't even send a landing view.
+  let landing = false;
+  const spy = (r: { url(): string; postData(): string | null }) => { if (r.url().endsWith("/api/funnel") && r.postData()?.includes('"landing_view"')) landing = true; };
+  page.on("request", spy);
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  page.off("request", spy);
+  expect(landing).toBe(false);
 
   // First "Bet on Polymarket" click: twice, across two page loads.
   for (let i = 0; i < 2; i++) {
-    await page.goto("/bets");
+    await page.goto("/");
     const button = page.getByTestId("venue-button").first();
     const answered = page.waitForResponse((r) => r.url().endsWith("/api/funnel") && r.request().postData()?.includes("first_bet_click") === true, { timeout: 60_000 });
     if (await button.count()) {

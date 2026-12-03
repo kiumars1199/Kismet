@@ -20,7 +20,7 @@ describe("us quote gate", () => {
   });
 
   it("free: a band clears min_edge exactly when the exact edge does; no live book stays null", () => {
-    for (const [edge, want] of [[0.0199, 0], [0.02, 0.02], [-0.004, -0.01], [0.25, 0.2]] as const)
+    for (const [edge, want] of [[0.0199, 0.001], [0, 0], [0.02, 0.02], [-0.004, -0.01], [0.25, 0.2]] as const)   // 0–2 pts keeps its sign: edge > 0 (lib/data/edge.ts)
       expect(gateMarket({ ...m, us: { ...m.us!, edge } } as StoreMarket, "free").us!.edge).toBe(want);
     const none = gateMarket({ ...m, us: { ...m.us!, ask: null, fee: null, edge: null, roi_pct: null } } as StoreMarket, "free").us!;
     expect([none.edge, none.roi_pct]).toEqual([null, null]);

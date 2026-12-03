@@ -1,10 +1,13 @@
 // Account (docs/14 §1, T-47): email, plan, billing portal, JSON export, sign out (everywhere), delete.
+import { HELPLINE } from "@/lib/helpline";
 import { signInClause } from "@/lib/auth/method";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountActions, CheckoutStatus, DeleteAccount } from "@/components/auth/AccountActions";
 import { PageTitle, card } from "@/components/kit";
-import { InvitePanel } from "@/components/share/InvitePanel";
+import { InviteCard } from "@/components/share/InviteScreen";
+import { AccountRows } from "@/components/account/AccountRows";
+import { SITE } from "@/lib/site";
 import { McpSetup } from "@/components/account/McpSetup";
 import { PauseCard } from "@/components/account/PauseCard";
 import { siteUrl } from "@/lib/site";
@@ -37,6 +40,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   if (!me.user) redirect("/signup?next=/account");
   const renew = date(me.current_period_end);
   const billing = billingMode() !== null;
+  const admin = isAdminEmail(me.user, process.env.ADMIN_EMAILS, DEMO_MODE);
 
   return (
     <div data-account-page className="mx-auto flex max-w-3xl flex-col gap-8">   {/* the footer help line hides while this is on the page (globals.css): the pause card shows it */}
@@ -44,11 +48,30 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         {/* #21: settings (display, sizing, topics, notifications, your data) one tap from the account page */}
         <Link href="/settings" data-testid="account-settings" className="inline-flex min-h-11 items-center rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">Settings</Link>
         <Link href="/?tour=1" className="inline-flex min-h-11 items-center rounded-input px-3 text-sm text-muted hover:text-text">Replay the tour</Link>
-        {isAdminEmail(me.user, process.env.ADMIN_EMAILS, DEMO_MODE) && (
+        {admin && (
           <Link href="/admin" className="inline-flex min-h-11 items-center rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">Admin panel</Link>
         )}
       </PageTitle>
       {checkout === "success" && <CheckoutStatus />}
+
+      <section aria-label="You" className="flex items-center gap-3.5">
+        <span aria-hidden="true" className="flex size-14 flex-none items-center justify-center rounded-full bg-accent-bg font-heading text-2xl font-extrabold text-accent">{(me.user.email?.[0] ?? "?").toUpperCase()}</span>
+        <span className="flex min-w-0 flex-col">
+          <span data-testid="account-email" className="truncate text-[17px] font-bold">{me.user.email}</span>
+          <span className="text-sm text-muted">{PLAN[me.tier]} plan</span>
+        </span>
+      </section>
+      {me.tier === "free" && (
+        <Link href="/pricing" data-testid="account-upgrade" className="flex min-h-16 items-center justify-between gap-3 rounded-card border border-accent bg-surface p-4 hover:bg-surface-2">
+          <span className="flex flex-col"><span className="text-[17px] font-bold">Upgrade to Pro</span><span className="text-sm text-muted">Every bet, unlimited checks, alerts</span></span>
+          <span aria-hidden="true" className="text-xl text-accent">›</span>
+        </Link>
+      )}
+      <InviteCard />
+      <AccountRows admin={admin} supportEmail={SITE.supportEmail} />
+      <p data-testid="account-disclaimer" className="-mt-3 text-xs leading-relaxed text-faint">
+        Market analytics, not financial advice. Based on past results. 18+. Gambling problem? Call {HELPLINE.number_display}.
+      </p>
 
       <section aria-labelledby="plan-h" className={`${card} flex flex-col gap-4 p-5 md:p-6`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -73,12 +96,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         <AccountActions kind="signout" tier={me.tier} billing={billing} hasCustomer={!!me.status} />
       </section>
 
-      <section aria-labelledby="invite-h" className={`${card} flex flex-col gap-4 p-5 md:p-6`}>
-        <h2 id="invite-h" className="text-lg font-semibold">Invite friends, earn a free month</h2>
-        <InvitePanel />
-      </section>
-
-      <PauseCard />
+      <div id="limits" className="scroll-mt-24"><PauseCard /></div>
 
       <McpSetup tier={me.tier} url={`${siteUrl()}/api/mcp`} />
 

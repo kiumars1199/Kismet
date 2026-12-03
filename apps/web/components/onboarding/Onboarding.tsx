@@ -11,6 +11,7 @@ import { FilterState } from "@/lib/filters/state";
 import { money } from "@/lib/format";
 import { DEMO_MODE, getRepo, repoReady } from "@/lib/repo";
 import { useProfile } from "@/lib/repo/hooks";
+import { PAYOUT_PREFS } from "@/lib/payout-pref";
 import { TOUR_KEY } from "./Tour";
 import { NUDGE_KEY } from "./OnboardingNudge";
 
@@ -24,8 +25,8 @@ const STEPS = [
 ];
 
 const TOUR = [
-  { title: "Best bets", body: "Each card is a bet that passed our checks: its price is below the win chance our history gives it. Live, those chances have run high, so see Results. The big number is what it pays: Pays 1.4x turns $100 into $140 if it wins, and next to it is how often bets like it have won. Any single bet can lose." },
-  { title: "Tap a card for details", body: "The details panel shows Market says vs Won before, what a stake would fill at, and the past record behind the number." },
+  { title: "Best bets", body: "Each row is a bet that passed our checks. The big number on the left is our chance it wins, with the price under it (price 70% means the market gives it 70%). The bet is in the middle and what it pays is on the right: 1.4x turns $100 into $140 if it wins. Live, our chances have run high, so see Results. Any single bet can lose." },
+  { title: "Tap a bet for details", body: "The details show our chance against the price, why we rate it, how to place it, and the past record behind the number." },
   { title: "Save views and markets", body: "Save a set of filters as a view to reopen it in one tap, and star markets to follow them on My list." },
 ];
 
@@ -89,22 +90,22 @@ export function Onboarding({ next }: { next?: string }) {
 
   const setStake = (usd: number) => usd > 0 && getRepo().profile.patch({ default_stake_usd: usd });
   const choice = (on: boolean) =>
-    `flex min-h-12 items-center rounded-input border px-4 py-3 text-left text-sm ${on ? "border-accent-border bg-accent-bg text-accent-soft" : "border-border bg-input text-soft hover:border-accent-border hover:text-text"}`;
+    `flex min-h-12 items-center rounded-button border px-4 py-3 text-left text-sm ${on ? "border-accent bg-accent-bg text-accent" : "border-border bg-input text-soft hover:border-accent-border hover:text-text"}`;
 
   return (
     <section className="mx-auto flex max-w-3xl flex-col gap-8 py-4 md:py-8">
       <div className="flex items-center justify-between gap-4">
         <div className="flex flex-1 items-center gap-2" role="progressbar" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step + 1} aria-label={`Step ${step + 1} of 3`}>
-          {STEPS.map((_, i) => <span key={i} className={`h-1 flex-1 rounded-full ${i <= step ? "bg-accent" : "bg-muted-bg"}`} />)}
+          {STEPS.map((_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-accent" : "bg-track"}`} />)}
         </div>
-        <button type="button" onClick={finish} disabled={!ready || busy} className="min-h-11 rounded-input px-3 py-2 text-sm text-muted hover:text-text disabled:opacity-60">Skip setup</button>
+        <button type="button" onClick={finish} disabled={!ready || busy} className="min-h-11 rounded-button px-3 py-2 text-sm text-muted hover:text-text disabled:opacity-60">Skip setup</button>
       </div>
 
-      {error && <p role="alert" className="rounded-input border border-border bg-muted-bg px-4 py-3 text-sm text-soft">{error}</p>}
+      {error && <p role="alert" className="rounded-button border border-border bg-muted-bg px-4 py-3 text-sm text-soft">{error}</p>}
 
       <header>
         <p className="text-sm text-muted">Step {step + 1} of 3</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-balance md:text-4xl">{STEPS[step].title}</h1>
+        <h1 className="mt-1 font-heading text-[28px] font-extrabold tracking-tight text-balance md:text-4xl">{STEPS[step].title}</h1>
         <p className="mt-2 text-muted">{STEPS[step].line}</p>
       </header>
 
@@ -112,8 +113,8 @@ export function Onboarding({ next }: { next?: string }) {
         <>
           <TopicsPicker />
           {!DEMO_MODE && (
-            <label className="flex min-h-12 items-start gap-3 rounded-input border border-border bg-input px-4 py-3 text-sm text-soft">
-              <input type="checkbox" checked={digest} onChange={(e) => setDigest(e.target.checked)} className="mt-1 size-4 accent-[#10b981]" />
+            <label className="flex min-h-12 items-start gap-3 rounded-button border border-border bg-input px-4 py-3 text-sm text-soft">
+              <input type="checkbox" checked={digest} onChange={(e) => setDigest(e.target.checked)} className="mt-1 size-4 accent-accent" />
               <span><span className="block font-medium text-text">Email me a short morning list</span><span className="text-muted">Up to 5 bets in your topics, once a day. Turn it off any time from the email.</span></span>
             </label>
           )}
@@ -133,6 +134,16 @@ export function Onboarding({ next }: { next?: string }) {
               </button>
             </div>
           </fieldset>
+          <fieldset className="flex flex-col gap-2.5" data-testid="payout-pref">
+            <legend className="mb-2.5 font-heading text-sm font-semibold text-soft">What payouts do you like?</legend>
+            <div className="flex flex-wrap gap-2">
+              {PAYOUT_PREFS.map((o) => (
+                <button key={o.id} type="button" aria-pressed={profile.payout_pref === o.id} onClick={() => void getRepo().profile.patch({ payout_pref: profile.payout_pref === o.id ? null : o.id })}
+                  className={`${choice(profile.payout_pref === o.id)} min-w-24 justify-center font-semibold`}>{o.label}</button>
+              ))}
+            </div>
+            <p className="text-sm text-muted">Your best bets open on this range. You can change it anytime.</p>
+          </fieldset>
           <fieldset className="flex flex-col gap-2.5">
             <legend className="mb-2.5 font-heading text-sm font-semibold text-soft">Typical stake</legend>
             <div className="flex flex-wrap gap-2">
@@ -140,7 +151,7 @@ export function Onboarding({ next }: { next?: string }) {
                 const on = profile.default_stake_usd === usd;
                 return <button key={usd} type="button" aria-pressed={on} onClick={() => { setCustom(""); setStake(usd); }} className={`${choice(on)} min-w-20 justify-center tabular-nums`}>{money(usd)}</button>;
               })}
-              <label className="flex items-center gap-2 rounded-input border border-border bg-input px-4 text-sm text-muted focus-within:border-accent">
+              <label className="flex items-center gap-2 rounded-button border border-border bg-input px-4 text-sm text-muted focus-within:border-accent">
                 Other $
                 <input inputMode="numeric" value={custom} placeholder={STAKES.includes(profile.default_stake_usd) ? "—" : String(profile.default_stake_usd)}
                   onChange={(e) => { const v = e.target.value.replace(/[^\d]/g, "").slice(0, 6); setCustom(v); setStake(Number(v)); }}
@@ -165,11 +176,11 @@ export function Onboarding({ next }: { next?: string }) {
 
       <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-border bg-background px-4 pb-[calc(1rem+49px+max(env(safe-area-inset-bottom),8px))] pt-4 md:mx-0 md:px-0 md:pb-4">
         {step > 0
-          ? <button type="button" onClick={() => setStep(step - 1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-input px-4 text-sm text-muted hover:text-text">Back</button>
+          ? <button type="button" onClick={() => setStep(step - 1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-button px-4 text-sm text-muted hover:text-text">Back</button>
           : <span />}
         {/* not ready until hydration, like the topic tiles and "Skip setup" (a tap on the server HTML is dropped): dimmed and cursor-wait */}
         <button type="button" onClick={() => (step < 2 ? setStep(step + 1) : finish())} disabled={!ready || busy}
-          className="rounded-input bg-accent px-5 py-3 text-sm font-semibold text-on-accent enabled:hover:bg-accent-hover disabled:cursor-wait disabled:opacity-60">
+          className="rounded-button bg-accent px-5 py-3 text-sm font-semibold text-on-accent enabled:hover:bg-accent-hover disabled:cursor-wait disabled:opacity-60">
           {step < 2 ? "Next" : "Show my best bets"}
         </button>
       </div>

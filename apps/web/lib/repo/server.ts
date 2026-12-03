@@ -119,6 +119,15 @@ export async function syncTopicsCookie(userId: string, row: Record<string, unkno
 }
 
 /** F5: the saved topics straight from the profile (the source of truth; the cookie is only a hint). Empty on any failure. */
+/** UI v2: the payout the user likes (onboarding), for the range tab Best bets opens on. null: none saved, or unreadable. */
+export async function profilePayoutPref(userId: string): Promise<"safer" | "mid" | "big" | null> {
+  try {
+    const { data } = await supabaseAdmin().from("profiles").select("payout_pref").eq("user_id", userId).maybeSingle();
+    const v = data?.payout_pref;
+    return v === "safer" || v === "mid" || v === "big" ? v : null;
+  } catch { return null; }
+}
+
 export async function profileTopics(userId: string): Promise<string[]> {
   try {
     const { data } = await supabaseAdmin().from("profiles").select("favorite_topics").eq("user_id", userId).maybeSingle();

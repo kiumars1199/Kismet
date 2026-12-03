@@ -41,7 +41,7 @@ test("S7 sign up → upgrade with Stripe → Pro unlocks live data and exact num
   expect(free.rows[0].side.ranges).toBeDefined();
   expect((await (await page.request.get("/api/me")).json()).tier).toBe("free");
   // T-288: Free is exactly 10 Best bets a day, and says so (never "Free shows 89 …")
-  await page.goto("/bets");
+  await page.goto("/");
   await expect(page.getByTestId("locked-bets")).toContainText("Free shows 10 of today's best bets");
 
   // §B (T-302): Free Best bets end in one solid inline card, "Unlock N more bets" → /pricing. It covers nothing, so it
@@ -64,7 +64,7 @@ test("S7 sign up → upgrade with Stripe → Pro unlocks live data and exact num
   expect(pro.rows.length).toBeGreaterThan(25);
   expect(pro.rows.every((r) => r.side.ranges === undefined)).toBe(true);
   // T-288: a paid page never shows the Free allowance, not even before /api/me answers (first-paint HTML and after)
-  for (const path of ["/", "/bets"]) {
+  for (const path of ["/", "/?fav=0"]) {
     expect(await (await page.request.get(path)).text(), path).not.toContain("locked-bets");
     await page.goto(path);
     await expect(page.getByTestId("bet-card").nth(10)).toBeVisible();   // more than Free's 10 rendered (§B card)
@@ -135,6 +135,9 @@ test("keyboard only: search → drawer → save → upgrade reaches /pricing", a
   expect((await write).status()).toBe(200);
   await expect(dialog.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
 
+  // v2: the Free plan note sits with the headline under "More numbers" in the bet detail: open it from the keyboard first
+  await tabTo(dialog.getByTestId("more-numbers").locator(":scope > summary"));
+  await page.keyboard.press("Enter");
   const plans = dialog.getByRole("link", { name: "See plans" });
   await tabTo(plans);
   await page.keyboard.press("Enter");

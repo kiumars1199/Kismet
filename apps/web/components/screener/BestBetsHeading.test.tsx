@@ -26,7 +26,7 @@ describe("BestBetsHeading", () => {
     render(<BestBetsHeading total={7} shown={0} sample daily={10} onShowAll={onShow} />);
     fireEvent.click(screen.getByRole("button", { name: "Show today's free bets" }));
     expect(screen.queryByRole("button")).toBeNull();
-    expect(heading()).toBe("Bets where the odds lean your way");
+    expect(heading()).toBe("Best bets");   // UI v2: the default h1 (the count is in BestBets' subline)
     expect(onShow).toHaveBeenCalledOnce();
   });
   it("the same line for every Free user: it depends only on counts, nothing personal", () => {
@@ -34,18 +34,20 @@ describe("BestBetsHeading", () => {
     cleanup();
     expect(render(<BestBetsHeading total={1} shown={0} sample daily={10} onShowAll={() => {}} />).container.innerHTML).toBe(a);
   });
+  // UI v2 (Main, owner decision Dec 2): the h1 slot reads "Best bets" in every default state; "10 of 34 today on Free" moved to the
+  // subline BestBets renders as children (e2e: wt2b, free-topics-cls).
   it("unchanged elsewhere: Free with some shown, paid, and no data yet", () => {
     render(<BestBetsHeading total={34} shown={10} sample onShowAll={() => {}} />);
-    expect(heading()).toBe("10 of 34 bets where the odds lean your way");
+    expect(heading()).toBe("Best bets");
     cleanup();
     render(<BestBetsHeading total={1} shown={1} onShowAll={() => {}} />);
-    expect(heading()).toBe("1 bet where the odds lean your way");
+    expect(heading()).toBe("Best bets");
     cleanup();
     render(<BestBetsHeading total={0} shown={0} sample onShowAll={() => {}} />);   // nothing matches at all: the empty state speaks
-    expect(heading()).toBe("0 bets where the odds lean your way");
+    expect(heading()).toBe("Best bets");
     cleanup();
     render(<BestBetsHeading shown={0} onShowAll={() => {}} />);
-    expect(heading()).toBe("Bets where the odds lean your way");
+    expect(heading()).toBe("Best bets");
     expect(screen.queryByRole("button")).toBeNull();
   });
 });
@@ -112,6 +114,6 @@ describe("BestBetsHeading empty landing", () => {
     expect(screen.queryByText("blurb")).toBeNull();
     cleanup();
     render(<BestBetsHeading total={0} shown={0} onShowAll={() => {}}><p>blurb</p></BestBetsHeading>);
-    expect(heading()).toContain("0 bets");   // without emptyTitle nothing changes
+    expect(heading()).toBe("Best bets");   // without emptyTitle nothing changes (v2: the default h1)
   });
 });
