@@ -27,6 +27,9 @@ export type Category = "sports" | "crypto" | "politics" | "finance" | "culture"
 export type MarketType = "moneyline" | "spreads" | "totals" | "props" | "yes/no" | "multi-outcome";
 export type ModelLevel = "all" | "cat" | "niche" | "nmt";   // nmt = niche + market type
 
+/** Sharp-sportsbook fair chance for a side: prob 0-1 with the vig removed, books priced, at = snapshot unix seconds. */
+export interface SideFair { prob: number; source: "sharp"; books: number; at: number }
+
 export interface Side {
   side_index: 0 | 1;
   outcome: string;          // "Yes", "No", "Lakers", "Over", ...
@@ -42,6 +45,7 @@ export interface Side {
   model_neff: number;       // effective independent sample behind the estimate
   model_events: number;     // distinct past events behind the estimate
   realistic_edge?: number | null;   // flags only: what similar predicted edges actually earned
+  fair?: SideFair;          // matched sports sides only: sharp-sportsbook fair chance (engine/fair/attach.py)
   ranges?: SideRanges;      // API only, Free tier: exact numbers replaced by bands (lib/data/gate.ts)
 }
 /** Free tier bands [low, high]; null = open end. The numeric fields then hold the band's low end. */

@@ -27,6 +27,7 @@ export const Side = z.object({
   edge: z.number(), edge_low: z.number(), roi_pct: z.number(),
   model_level: ModelLevel, model_neff: z.number(), model_events: z.number(),
   realistic_edge: z.number().nullable().optional(),
+  fair: z.object({ prob: z.number(), source: z.literal("sharp"), books: z.number(), at: z.number() }).optional(),
 });
 
 const opt = z.number().optional();

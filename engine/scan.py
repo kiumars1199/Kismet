@@ -279,6 +279,11 @@ def run(cfg, log=print):
     gate_open = any(r.get("validated") for r in rows)
     rows = guard.hide(rows, lambda r: "best" if is_flag(r) else "edge" if is_edge(cfg, r) else None, gate_open)
     gate_open = any(r.get("validated") for r in rows)  # a hidden row validates nothing
+    try:  # M2a: sharp-book fair chance on each matched side (after the guardrail: started games never get one)
+        from .fair import attach as fair_attach
+        fair_attach.attach(rows, cfg.path("output", "fair.json"), now, log)
+    except Exception as err:  # noqa: BLE001  extra data; never fail the scan on it
+        log(f"fair: skipped ({err})")
     flags = [r for r in rows if is_flag(r)]
     edge = [r for r in rows if gate_open and not is_flag(r) and is_edge(cfg, r)]
     # check every flag against the live order book (ask vs mid, depth, capacity)

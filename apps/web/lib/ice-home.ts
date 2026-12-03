@@ -43,6 +43,14 @@ export function ownsHome(params: Pick<URLSearchParams, "has" | "get">): boolean 
  *  (docs/launch/handoff.md), so no screen reads `win_prob` on its own. */
 export const shownChance = (s: Pick<Side, "win_prob">) => s.win_prob;
 
+/** M2a: the chance a row will show and what it rests on. "sharp" = sharp sportsbooks' fair chance (side.fair); "market" =
+ *  the market's own chance after fees (what one share costs, price + fee, as a probability). Nothing shows this yet (M2b). */
+export function chanceOf(m: Pick<Market, "us" | "best"> | null | undefined, s: Side): { p: number; basis: "sharp" | "market" } {
+  if (s.fair && Number.isFinite(s.fair.prob)) return { p: s.fair.prob, basis: "sharp" };
+  const q = betQuote(m, s);
+  return { p: Math.min(0.99, q.ask != null ? q.ask + (q.fee ?? 0) : s.mid), basis: "market" };   // price + fee can pass 99%: never print 100%
+}
+
 /** "81%": a chance or price as a whole percent. Never cents. */
 export const wholePct = chancePct;
 

@@ -127,8 +127,12 @@ CMDS = {
              ["ops/upload.py", "--only", "output/venues.json"],   # F4: the same outcome on every venue
              ["-m", "engine", "history"], ["ops/upload.py", "--only", "output/history.json"],   # F14: price history
              ["-m", "engine", "pmindex"], ["ops/upload.py", "--only", "output/polymarket_index.json"],
-             ["ops/upload.py", "--only", "output/polymarket_index_meta.json"]],
+             ["ops/upload.py", "--only", "output/polymarket_index_meta.json"],
+             ["-m", "engine", "fair"]],   # M2a LAST: refreshes output/fair.json (OddsPapi at most ~daily); the next scan attaches it
 }
+
+# M2a: steps that must never stretch the cycle (slow Gamma / OddsPapi); the step is killed and fair.json stays as it was
+STEP_TIMEOUT_S = {("-m", "engine", "fair"): 300}
 
 
 def run(job):
@@ -138,7 +142,12 @@ def run(job):
                "PYTHONUNBUFFERED": "1"}  # job output reaches the logs even if the job is killed
         if job == "backtest_even":
             env["KISMET_DATA_DIR"] = EVEN_DIR
-        if subprocess.run([sys.executable, *args], cwd=ROOT, env=env).returncode != 0:
+        try:
+            code = subprocess.run([sys.executable, *args], cwd=ROOT, env=env, timeout=STEP_TIMEOUT_S.get(tuple(args))).returncode
+        except subprocess.TimeoutExpired:
+            code = None
+            print(f"[scheduler] {job}: python {' '.join(args)} timed out", flush=True)
+        if code != 0:
             print(f"[scheduler] {job} failed; previous data stays live", flush=True)
             return False
     for d in (("data",) if job == "bootstrap" else (EVEN_DIR,) if job == "backtest_even" else ()):

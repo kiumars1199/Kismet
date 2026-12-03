@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultState } from "@/lib/filters/state";
 import { parse, serialize } from "@/lib/filters/url";
-import { BY_CHANCE, BY_PAYOUT, HOME_DEFAULTS, HOME_DEFAULT_KEYS, ownsHome, RANGES, byPayout, rangeOf, rangePatch, rowFigures, sportChips, wholePct } from "@/lib/ice-home";
+import { BY_CHANCE, BY_PAYOUT, chanceOf, shownChance, HOME_DEFAULTS, HOME_DEFAULT_KEYS, ownsHome, RANGES, byPayout, rangeOf, rangePatch, rowFigures, sportChips, wholePct } from "@/lib/ice-home";
 import type { Market, Side } from "@/lib/types";
 
 const side = (o: Partial<Side> = {}): Side => ({ side_index: 0, outcome: "Yes", ask: 0.71, mid: 0.7, fee: 0.01, win_prob: 0.81, win_prob_low: 0.7, edge: 0.09, edge_low: 0.05, roi_pct: 12, model_level: "niche", model_neff: 120, model_events: 40, ...o });
@@ -65,4 +65,18 @@ describe("sport chips", () => {
     expect(chips.map((c) => c.id)).toEqual(["sports.soccer", "sports.nba", "sports.nfl", "crypto"]);
   });
   it("no facets, no chips", () => expect(sportChips(undefined)).toEqual([]));
+});
+
+describe("chanceOf (M2a)", () => {
+  it("is the sharp books' chance when the side has one", () => {
+    expect(chanceOf(mkt, side({ fair: { prob: 0.72, source: "sharp", books: 3, at: 1 } }))).toEqual({ p: 0.72, basis: "sharp" });
+  });
+  it("is the market's own chance after fees (price + fee) without one", () => {
+    const c = chanceOf(mkt, side({ ask: 0.7, fee: 0.01 }));
+    expect(c.basis).toBe("market");
+    expect(c.p).toBeCloseTo(0.71, 10);
+  });
+  it("shownChance still reads the model estimate", () => {
+    expect(shownChance(side({ win_prob: 0.81, fair: { prob: 0.5, source: "sharp", books: 1, at: 1 } }))).toBe(0.81);
+  });
 });
