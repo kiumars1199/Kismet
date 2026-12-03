@@ -1,6 +1,7 @@
 # Kismet — instructions for coding agents
 
 Read `docs/README.md` first. It indexes the spec. Build tasks are in `docs/10-tasks.md`.
+Active plan: docs/launch/PLAN-dec3.md; progress log: docs/launch/progress.md.
 Every task names the spec section it implements and its acceptance checks.
 
 ## What this is
