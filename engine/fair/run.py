@@ -30,12 +30,19 @@ def run(cfg, research: bool = False, report_path: str | None = None, log=print, 
         venues.append("kalshi")
     else:
         log("kalshi: skipped (set KALSHI_DATA_PERMISSION=true, or pass --research for analysis runs)")
+    try:  # M3: the same bet on both venues, from the games just fetched (no odds feed involved)
+        cross_rows = _cross(games, cfg, now, log)
+    except Exception as err:  # noqa: BLE001  extra data; never fail the fair step on it
+        cross_rows = None
+        log(f"xvenue: skipped ({err})")
     matches, gms = matcher.match_all(games, snaps, now=now)
     out = build.build(snaps, matches, now=now)
     fair_path = cfg.path("output", "fair.json")
     os.makedirs(os.path.dirname(fair_path), exist_ok=True)
     build.write(out, fair_path)
     log(f"fair.json: {out['counts']}")
+    if report_path and cross_rows is not None:
+        report.write_cross(report_path, cross_rows, now, sum(g.venue == 'polymarket' for g in games), sum(g.venue == 'kalshi' for g in games))
     if report_path:
         stats = matcher.summarize(games, matches, gms)
         by_sport: dict = {}
@@ -46,3 +53,16 @@ def run(cfg, research: bool = False, report_path: str | None = None, log=print, 
                                                          "odds_by_sport": by_sport, "venues": venues}))
         log(f"report: {report_path}")
     return out
+
+
+def _cross(games, cfg, now, log):
+    """output/xvenue.json from the Polymarket and Kalshi games. -> the per-market rows for the report, or None without Kalshi."""
+    from engine.match import cross, xattach
+    pm = [g for g in games if g.venue == "polymarket"]
+    ka = [g for g in games if g.venue == "kalshi"]
+    if not ka:
+        return None
+    crosses, rows = cross.match_cross(pm, ka)
+    n = xattach.write(crosses, cfg.path("output", "xvenue.json"), now)
+    log(f"xvenue.json: {n} tokens on both venues, {sum(1 for r in rows if r[2])} of {sum(1 for r in rows if r[1] != 'other')} eligible markets matched")
+    return rows

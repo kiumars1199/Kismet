@@ -9,6 +9,7 @@ kick-off + 3..4 h. All of the sport is regulation + overtime for the US leagues,
 """
 from __future__ import annotations
 
+import dataclasses
 import re
 from datetime import datetime
 
@@ -44,6 +45,20 @@ def _teams(title: str) -> tuple[str, str] | None:
     return (m["a"].strip(), m["b"].strip()) if m else None
 
 
+KICKOFF_LEAD_S = 3 * 3600   # occurrence_datetime minus this = kick-off (NBA 00:00Z game -> 03:00Z; UNVERIFIED live, see match-report.md)
+
+
+def _px(m: dict, name: str):
+    """Price 0-1 from `<name>_dollars` (fixed-point string) or the legacy integer cents `<name>`; None when absent or 0."""
+    for key, scale in ((f"{name}_dollars", 1), (name, 100)):
+        try:
+            v = float(m[key]) / scale
+        except (KeyError, TypeError, ValueError):
+            continue
+        return round(v, 4) if 0 < v < 1 else None
+    return None
+
+
 def _num(v):
     try:
         return float(v)
@@ -60,12 +75,14 @@ def parse_event(ev: dict, kind: str, sport: str, league: str) -> VGame | None:
         t = _ts(m.get("occurrence_datetime") or m.get("expected_expiration_time"))
         if t:
             occ.append(t)
-        mk.append(_market(m, kind, teams))
+        mk.append(dataclasses.replace(_market(m, kind, teams), yes_ask=_px(m, "yes_ask"), no_ask=_px(m, "no_ask"),
+                                      url=f"https://kalshi.com/markets/{(ev.get('series_ticker') or '').lower()}"))
     if not occ:
         return None
     # occurrence_datetime is 3 to 4 h after kick-off: start_ts = occ - 2 h, and the odds start must fall in [start_ts - 3 h, start_ts + 1 h]
     return VGame(venue="kalshi", game_id=ev["event_ticker"], sport=sport, league=league, title=ev.get("title", ""),
-                 teams=teams, start_ts=min(occ) - 2 * 3600, start_slack_s=(3 * 3600, 1 * 3600), markets=tuple(mk))
+                 teams=teams, start_ts=min(occ) - 2 * 3600, start_slack_s=(3 * 3600, 1 * 3600), markets=tuple(mk),
+                 kickoff_ts=min(occ) - KICKOFF_LEAD_S)
 
 
 def _market(m: dict, kind: str, teams) -> VMarket:
@@ -94,6 +111,15 @@ def _market(m: dict, kind: str, teams) -> VMarket:
     return VMarket("kalshi", tk, "other", (), unsupported="prop_unsupported", label=label)
 
 
+def share_kickoff(games: list[VGame]) -> list[VGame]:
+    """Spread and total events of one game can carry a different occurrence time than the game-winner event (soccer, seen
+    in the Dec 2026 samples). Events of one game share the ticker tail ("26DEC01INDCLE"): give them all the game-winner
+    event's kick-off estimate, so a spread is judged on the same time as the moneyline."""
+    tail = lambda g: g.game_id.split("-", 1)[1] if "-" in g.game_id else g.game_id  # noqa: E731
+    main = {tail(g): g.kickoff_ts for g in games if g.game_id.startswith("KX") and g.game_id.split("-")[0].endswith("GAME")}
+    return [dataclasses.replace(g, kickoff_ts=main[tail(g)]) if tail(g) in main and main[tail(g)] else g for g in games]
+
+
 def fetch_games(client, series=None, log=print) -> list[VGame]:
     """Every open game in the series we cover. `client` is pipeline.fetch_kalshi.Client (cache, pause, backoff)."""
     games: list[VGame] = []
@@ -111,4 +137,4 @@ def fetch_games(client, series=None, log=print) -> list[VGame]:
             cursor, pages = d.get("cursor"), pages + 1
             if not cursor:
                 break
-    return games
+    return share_kickoff(games)

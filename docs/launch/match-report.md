@@ -116,3 +116,54 @@ Read on 2026-12-01. This is a reading of the public text, not legal advice.
 
 Flags: Kalshi (needs a data agreement, already the plan in docs/16), football-data.co.uk (research only), aussportsbetting
 (unreachable). OddsPapi and Polymarket need a written OK before launch; The Odds API needs its terms read.
+
+## Polymarket vs Kalshi, directly (M3)
+
+<!-- generated:cross -->
+
+_Generated 2026-12-04 01:46 UTC offline from `output/markets.json` (Polymarket scan of 2026-11-17 05:58 UTC). **No Kalshi listing was available, so Matched is not measured.** Run `python -m engine xvenue --research --report docs/launch/match-report.md` (or set `KALSHI_DATA_PERMISSION=true`) from a machine that reaches Kalshi and Polymarket to fill it in._
+
+| Sport | Polymarket markets | Pairable type (moneyline, spread, total) | Kalshi lists this sport | Matched |
+|---|---:|---:|---|---|
+| cfb | 4072 | 4026 | yes | not measured |
+| soccer | 1607 | 316 | yes | not measured |
+| nfl | 1505 | 1405 | yes | not measured |
+| tennis | 892 | 576 | no | not measured |
+| nba | 822 | 381 | yes | not measured |
+| nhl | 445 | 445 | yes | not measured |
+| esports | 320 | 128 | no | not measured |
+| ncaab | 268 | 268 | yes | not measured |
+| ufc | 217 | 46 | no | not measured |
+| f1 | 70 | 0 | no | not measured |
+| cricket | 27 | 27 | no | not measured |
+| golf | 7 | 7 | no | not measured |
+| sports | 2 | 2 | no | not measured |
+| **all sports** | 10254 | 7627 | | |
+
+<!-- /generated:cross -->
+
+### Reading the M3 numbers (written by hand, kept when the block above is regenerated)
+
+- **Status: the live match rate is not measured yet.** The build container reaches neither Kalshi nor Polymarket (both answer 403 at the
+  egress proxy), and no real Kalshi listing is committed (Kalshi's terms, see above). The table is therefore the offline count of what the
+  committed Polymarket scan (`output/markets.json`, Nov 17) could be paired on: markets of a type the matcher pairs, in a sport Kalshi lists.
+  "Matched" fills in on the first run from a machine that can reach both: `python -m engine xvenue --research --report docs/launch/match-report.md`,
+  or automatically from the `fair` step when `KALSHI_DATA_PERMISSION=true` (it writes this block from the same run).
+- **What the matcher is checked against.** `engine/tests/test_cross.py` (15 cases) on synthetic Kalshi and Polymarket events: city versus
+  nickname names (Indiana/Pacers, Los Angeles C/Clippers), reversed team order, the 15-minute window (14 and 15 minutes pair, 16 does not), a different
+  game and a different sport never pair, spreads at -9.5 pair while -10.5 does not, the same line on the other team is the complement (Kalshi NO),
+  whole-number lines are refused, props and halves are never paired, no Kalshi ask means no pair, two Kalshi events for one game is ambiguous. On the
+  sample game files: soccer 7 of 7 eligible markets pair (moneyline for both teams and the draw, spreads, totals at lines Kalshi lists); NBA 2 of 5
+  (the moneyline and one spread; Kalshi's sample spreads and totals sit at other lines).
+- **Why misses will happen** (from the Dec 1 live listing counts earlier in this report, which saw 6,031 Kalshi and 9,146 Polymarket supported markets):
+  1. *Line ladders.* Both venues list spreads and totals far from the main line; a Polymarket rung pairs only when Kalshi lists the same half-point
+     (`line_mismatch`). This was the largest supported-market miss against the odds fixtures too (3,391).
+  2. *Different market lists.* Polymarket lists many markets the matcher does not pair (player props, exact score, halves, quarters, team totals: about
+     18,900 in the Dec 1 listing), none of which are paired by design.
+  3. *Sports Kalshi does not list* (tennis, esports, UFC, F1, cricket, golf in the table above).
+  4. *Whole-number lines* (`whole_line`), refused because a push can refund on one venue only.
+  5. *Kick-off estimate.* Kalshi gives an end-ish time, not a start; the 3-hour lead is a guess until checked live. If `kickoff_gap` is large in the
+     first live run, the lead is wrong, not the window.
+  6. *Team names outside the tables.* NBA, NFL and NHL go through `names.us_team`; soccer, NCAA and the rest use the alias table and fuzzy match
+     (`no_kalshi_game`). The Dec 1 run found 25 soccer pairs that failed on names (Hamburg/Hamburger SV, Bodoe/Glimt).
+
