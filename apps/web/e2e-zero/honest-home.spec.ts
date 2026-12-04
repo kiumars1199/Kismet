@@ -19,7 +19,7 @@ const TABS = ["/", "/combos", "/check", "/bets"];
 async function readable(page: Page): Promise<string> {
   return page.evaluate(() => [
     document.title,
-    ...[...document.querySelectorAll('meta[name="description"],meta[property="og:description"],meta[property="og:title"]')].map((m) => m.getAttribute("content") ?? ""),
+    ...[...document.querySelectorAll('meta[name="description"],meta[property^="og:"],meta[name^="twitter:"]')].map((m) => m.getAttribute("content") ?? ""),
     document.body.innerText,
   ].join("\n"));
 }
