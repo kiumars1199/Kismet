@@ -120,12 +120,9 @@ test("'On Polymarket US' is off by default (owner, Dec 1); turning it on narrows
   for (const v of await page.locator("article[data-testid=bet-card]").evaluateAll((els) => els.map((e) => e.getAttribute("data-venue")))) expect(v).toBe("us");
 });
 
-// Mark's filter bar (Nov 20): Sport · Multiplier · Date apply together on Apply; the count and Sort sit under it. v2: it is one tap
-// away under "Sport, payout and date", under the payout tabs and sport chips.
-const openBar = async (page: Page) => {
-  await page.getByTestId("all-filters").locator("summary").click();
-  return page.getByTestId("filter-bar");
-};
+// Mark's filter bar (Nov 20): Sport · Multiplier · Date apply together on Apply; the count and Sort sit under it. It is always open,
+// under the payout tabs and sport chips and above the list (owner, Dec 4).
+const openBar = async (page: Page) => page.getByTestId("filter-bar");
 test("filter bar: three dropdowns land in the URL on Apply, and stay after a reload", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("networkidle");   // hydrated: the selects' handlers are attached
@@ -190,11 +187,10 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto("/");
     await expect(page.locator("article[data-testid=bet-card]").first()).toBeVisible();
-    await page.getByTestId("all-filters").locator("summary").click();
     const small = await page.evaluate(() => {
       const sel = [
         "[data-testid=filter-bar] select", "[data-testid=bar-apply]", "[data-testid=bar-sort]", "[aria-label='More filters'] button", "article[data-testid=bet-card]",   // the row's title link stretches over the whole row (::after), so the row is the target
-        "[role=tab]", "[aria-label=Sport] button", "[data-testid=ice-sort]", "[data-testid=all-filters] summary", "[aria-label='Applied filters'] a",
+        "[role=tab]", "[aria-label=Sport] button", "[data-testid=ice-sort]", "[aria-label='Applied filters'] a",
       ].join(",");
       return [...document.querySelectorAll<HTMLElement>(sel)]
         .map((e) => ({ t: (e.textContent ?? "").trim().slice(0, 40), h: e.getBoundingClientRect().height }))

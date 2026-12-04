@@ -9,17 +9,21 @@ import { can, type Tier } from "@/lib/entitlements";
 import type { ComboBacktestRecord } from "@/lib/types";
 import { nowFor } from "@/lib/filters/apply";
 import { edgeList } from "./edge";
+import { honestBetOk, honestList } from "./honest";
+import { honestCombos, honestLegs } from "./honestCombos";
 import { gameKey } from "./parlays";
 import type { Store } from "./store";
 
-export interface SuggestedCombo extends Combo { items: Leg[]; ret_range?: [number | null, number | null] }
-export interface ComboGroup { size: 2 | 3; record: ComboBacktestRecord; combos: SuggestedCombo[] }
+/** `honest`: built from the honest list (nothing validates), so it carries a chance and a payout and nothing that reads as value (lib/data/honestCombos.ts). */
+export interface SuggestedCombo extends Combo { items: Leg[]; ret_range?: [number | null, number | null]; honest?: true }
+export interface ComboGroup { size: 2 | 3; record?: ComboBacktestRecord; combos: SuggestedCombo[] }
 export interface CombosResponse { groups: ComboGroup[] }
 
 const POOL = 40;   // ponytail: top 40 legs by return → ≤ 9,880 triples; widen if suggestions look samey
 const TOP = 5;
 const cache = new WeakMap<Store, ComboGroup[]>();
 const allCache = new WeakMap<Store, ComboGroup[]>();
+const honestCache = new WeakMap<Store, ComboGroup[]>();
 const BROWSE_TOP = 20;
 
 function* choose<T>(xs: T[], k: number, start = 0, acc: T[] = []): Generator<T[]> {
@@ -31,11 +35,35 @@ function* choose<T>(xs: T[], k: number, start = 0, acc: T[] = []): Generator<T[]
  *  combos live as long as the store, and the clock moves on. */
 const legOk = (l: Pick<Leg, "question" | "event">, closesAt: number, now: number) =>
   closesWithinDay(closesAt, now) && !pastDated(`${l.question} ${l.event}`, now, closesAt);
-const open = (store: Store, groups: ComboGroup[], now: number) =>
-  groups.map((g) => ({ ...g, combos: g.combos.filter((c) => c.items.every((l) => legOk(l, store.byId.get(l.market_id)?.closes_at ?? 0, now))) })).filter((g) => g.combos.length);
+/** The combos whose legs are all still open. Each market is judged once per call (a market sits in many combos). A leg of an honest combo
+ *  must also still be a bet (not started, honestBetOk), since the honest list is cached for as long as the store. */
+const open = (store: Store, groups: ComboGroup[], now: number) => {
+  const memo = new Map<string, { open: boolean; bet: boolean }>();
+  const judge = (id: string) => {
+    let v = memo.get(id);
+    if (!v) {
+      const m = store.byId.get(id);
+      v = { open: !!m && closesWithinDay(m.closes_at, now) && !pastDated(`${m.question} ${m.event}`, now, m.closes_at), bet: !!m && honestBetOk(m, now) };
+      memo.set(id, v);
+    }
+    return v;
+  };
+  return groups.map((g) => ({ ...g, combos: g.combos.filter((c) => c.items.every((l) => judge(l.market_id).open && (!c.honest || judge(l.market_id).bet))) })).filter((g) => g.combos.length);
+};
+
+/** M4: while nothing validates, the Combos page lists combos of the honest list's real bets (most likely first); once a segment validates,
+ *  validated picks only (pickCombos). The Best bets row (suggestCombos) stays picks-only. */
+function allCombos(store: Store): ComboGroup[] {
+  if (!honestList(store.meta)) return pickCombos(store);
+  const hit = honestCache.get(store);
+  if (hit) return hit;
+  const groups = honestCombos(honestLegs(store.markets, nowFor(store))).map((g) => ({ size: g.size, combos: g.combos as SuggestedCombo[] }));
+  honestCache.set(store, groups);
+  return groups;
+}
 
 /** Every combo with an edge, by leg count (best return first), for leg counts whose combo backtest made money. */
-function allCombos(store: Store): ComboGroup[] {
+function pickCombos(store: Store): ComboGroup[] {
   const hit = allCache.get(store);
   if (hit) return hit;
   const now = nowFor(store);
@@ -73,7 +101,7 @@ export function suggestCombos(store: Store): ComboGroup[] {
   // a leg that closed (or left the day) since the cache was built takes its combos with it; allCombos may have been
   // built for an earlier request, so the check runs on a fresh build too
   let groups = cache.get(store);
-  if (!groups) cache.set(store, (groups = allCombos(store).map((g) => ({ ...g, combos: g.combos.slice(0, TOP) }))));
+  if (!groups) cache.set(store, (groups = pickCombos(store).map((g) => ({ ...g, combos: g.combos.slice(0, TOP) }))));
   return open(store, groups, now);
 }
 
@@ -81,6 +109,16 @@ export function suggestCombos(store: Store): ComboGroup[] {
 export function browseCombos(store: Store, minPays: ComboPays, maxPays = Infinity): ComboGroup[] {
   return open(store, allCombos(store).map((g) => ({ ...g, combos: g.combos.filter((c) => c.pays >= minPays && c.pays < maxPays) })), nowFor(store))
     .map((g) => ({ ...g, combos: varied(g.combos) }));
+}
+
+/** The Combos page in one pass: every tab's list and count from one filtered list of open combos (browseCombos and comboCounts, once per tab, filtered it again each time). */
+export function browseAll(store: Store, tabs: readonly { pays: ComboPays; max: number }[]): { lists: Record<number, ComboGroup[]>; counts: number[] } {
+  const live = open(store, allCombos(store), nowFor(store));
+  const within = (min: number, max: number) => live.map((g) => ({ ...g, combos: g.combos.filter((c) => c.pays >= min && c.pays < max) })).filter((g) => g.combos.length);
+  return {
+    lists: Object.fromEntries(tabs.map((t) => [t.pays, within(t.pays, t.max).map((g) => ({ ...g, combos: varied(g.combos) }))])),
+    counts: tabs.map((t) => within(t.pays, t.max).reduce((n, g) => n + g.combos.length, 0)),
+  };
 }
 
 /** UI v2 Combos tabs: how many combos each payout bucket [min, max) holds, counted on every combo with an edge (not a capped list). */
@@ -111,10 +149,11 @@ export function gateCombos(groups: ComboGroup[], tier: Tier): CombosResponse {
     groups: groups.map((g) => ({
       ...g,
       combos: g.combos.map((c) => {
-        const ret_range = band(c.ret * 100, [0, 5, 10, 20, 50]);
+        // an honest combo has no return to band; its legs' exact chance (`p`) is floored like `q`, so no field carries it
+        const ret_range = c.honest ? undefined : band(c.ret * 100, [0, 5, 10, 20, 50]);
         return {
-          ...c, ret: (ret_range[0] ?? 0) / 100, ret_range, q: floor5(c.q), q_low: floor5(c.q_low),
-          items: c.items.map((l) => ({ ...l, q: floor5(l.q), q_low: floor5(l.q_low) })),
+          ...c, ...(ret_range ? { ret: (ret_range[0] ?? 0) / 100, ret_range } : { ret: 0 }), q: floor5(c.q), q_low: floor5(c.q_low),
+          items: c.items.map((l) => ({ ...l, q: floor5(l.q), q_low: floor5(l.q_low), ...(l.p !== undefined ? { p: floor5(l.p) } : {}) })),
         };
       }),
     })),

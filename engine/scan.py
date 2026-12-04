@@ -19,6 +19,23 @@ from .model import LONGSHOT, Model
 from .jsonio import dump_atomic
 
 
+def odds_budget(now=None) -> dict:
+    """M6: this month's OddsPapi request count for the public scan meta (read by ops/monitor.py through /api/meta).
+    Counts and a configured flag only; never the key. used=None when the request log cannot be read. Never raises:
+    a monitoring field must not break the scan."""
+    try:
+        import os
+        from pipeline.odds import common, oddspapi
+        month = common.month_key(now)
+        try:
+            used = common.RequestBudget("oddspapi", oddspapi.STOP_AT).used(month)
+        except Exception:  # noqa: BLE001
+            used = None
+        return dict(month=month, used=used, limit=oddspapi.STOP_AT, key=bool(os.environ.get("ODDSPAPI_KEY")))
+    except Exception:  # noqa: BLE001
+        return dict(month=None, used=None, limit=230, key=False)
+
+
 def nearest_h(hours):
     if hours < 0.5 or hours > 240:
         return None
@@ -329,6 +346,7 @@ def run(cfg, log=print):
                 model_half_life_days=model.hl, markets_scanned=len(rows), flags=len(flags),
                 tiers=dict(best=len(best_flags), edge=len(edge)),
                 capped=len(capped),
+                odds_budget=odds_budget(now),
                 verdicts={v: sum(1 for r in flags if r["execution"]["verdict"] == v)
                           for v in ("worth it", "thin", "not worth it", "no sellers", "no book")},
                 rule=dict(min_edge=cfg.flag_min_edge, confidence_z=cfg.flag_confidence_z,
@@ -357,5 +375,10 @@ def run(cfg, log=print):
     dump_atomic(cfg.path("output", "events.json"), events)
     dump_atomic(cfg.path("output", "spreads.json"), spread_stats(spreads), indent=1)
     books.flush()  # after every output is written: the log never delays or breaks the scan
+    try:  # M5: shadow ledger (data/shadow_ledger.jsonl on the volume). Best effort: a failure here never fails the scan
+        from . import shadow
+        shadow.log_scan(cfg, rows, now, log)
+    except Exception as err:  # noqa: BLE001
+        log(f"shadow: skipped ({type(err).__name__})")
     log(f"scanned {len(rows)} markets, {len(flags)} flags")
     return meta

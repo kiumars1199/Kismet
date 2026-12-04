@@ -24,22 +24,11 @@ BACKTEST_HOUR_UTC = int(os.environ.get("BACKTEST_HOUR_UTC", "6"))
 # test take a long while, so they run in a background thread beside the scans, at most once a week (EVEN_EVERY_DAYS).
 EVEN_EVERY_DAYS = float(os.environ.get("EVEN_EVERY_DAYS") or 7)
 EVEN_DIR = os.path.join("data", "even")
+# M5: the shadow ledger's Gate 1 report, once a week (its last run survives restarts in scheduler_state.json)
+SHADOW_REPORT_EVERY_DAYS = float(os.environ.get("SHADOW_REPORT_EVERY_DAYS") or 7)
 KALSHI_CACHE = os.path.join(ROOT, "data", "kalshi_cache")
-LOW_DISK = 0.10   # below this share free, every tick logs what uses the volume
-# The Railway volume (mounted at data/) is 5 GB, but statvfs there reports the host disk (3 TB), so the share free is
-# worked out from what data/ actually holds. Change VOLUME_GB if the volume is resized.
-VOLUME_BYTES = float(os.environ.get("VOLUME_GB", "5")) * 1e9
-
-
-def dir_bytes(path):
-    total = 0
-    for base, _, files in os.walk(path):
-        for n in files:
-            try:
-                total += os.path.getsize(os.path.join(base, n))
-            except OSError:
-                pass
-    return total
+sys.path.insert(0, ROOT)
+from pipeline.volume import LOW_DISK, VOLUME_BYTES, dir_bytes, free_share  # noqa: E402,F401  shared with engine/shadow.py
 
 
 def housekeep(force_report=False):
@@ -56,8 +45,7 @@ def housekeep(force_report=False):
     try:
         data = os.path.join(ROOT, "data")
         used = dir_bytes(data)
-        du = shutil.disk_usage(data if os.path.isdir(data) else ROOT)
-        free = min(1 - used / VOLUME_BYTES, du.free / du.total if du.total else 1.0)
+        free = free_share(data if os.path.isdir(data) else ROOT, volume_bytes=VOLUME_BYTES, used=used)
         if force_report or free < LOW_DISK:
             parts = []
             for top in ("data", "output"):
@@ -88,6 +76,11 @@ def plan(now, last):
     if int(last.get("fit", -1) // 3600) < hour:
         jobs += ["update", "fit", "grade"]
     jobs.append("scan")
+    if int(last.get("shadow_grade", -1) // 3600) < hour:
+        jobs.append("shadow_grade")    # M5: hourly, after the scan (best effort: a failure here stops nothing else)
+    if (now - last.get("shadow_report", 0) >= SHADOW_REPORT_EVERY_DAYS * 86400
+            and now - last.get("shadow_report_try", 0) >= 3600):
+        jobs.append("shadow_report")   # M5: weekly, after the scan; a failed try is repeated at most once an hour
     return jobs
 
 
@@ -110,6 +103,9 @@ CMDS = {
     "fit": [["-m", "engine", "fit"]],
     "backtest": [["-m", "engine", "backtest"]],
     "grade": [["-m", "engine", "grade"]],
+    "shadow_grade": [["-m", "engine", "shadow-grade"]],   # M5: its own hourly job after the scan: a failed grade does not skip it, and a failure here stops no other job
+    # M5 weekly: write the report, upload data/shadow_report.json (the weekly GitHub workflow turns it into a PR)
+    "shadow_report": [["-m", "engine", "shadow-report"], ["ops/upload.py", "--only", "data/shadow_report.json"]],
     # Even sample (docs/qa/nov21.md): same flags as engine.__main__.EVEN_SAMPLE, in data/even (KISMET_DATA_DIR).
     "backtest_even": [["pipeline/fetch_closed.py", "--days", "365", "--window-days", "30", "--per-window", "150"],
                       ["pipeline/fetch_prices.py", "--extend", "--per-niche-month", "300", "--threads", "4"],
@@ -133,7 +129,12 @@ CMDS = {
 }
 
 # M2a: steps that must never stretch the cycle (slow Gamma / OddsPapi); the step is killed and fair.json stays as it was
-STEP_TIMEOUT_S = {("-m", "engine", "fair"): 300, ("-m", "engine", "xvenue"): 120}
+STEP_TIMEOUT_S = {
+    ("-m", "engine", "fair"): 300,
+    ("-m", "engine", "xvenue"): 120,
+    ("-m", "engine", "shadow-grade"): 120,
+    ("-m", "engine", "shadow-report"): 120,
+}
 # M3: extras whose failure is logged and skipped, so a Kalshi outage never stops the steps after it (xvenue.json stays as it was)
 BEST_EFFORT = {("-m", "engine", "xvenue")}
 
@@ -210,6 +211,10 @@ def tick(last, save=save_state):
             start_even(last)
             continue
         ok = run(job)
+        if job == "shadow_report" and not ok:
+            last["shadow_report_try"] = now   # not "done": plan() offers it again after an hour
+            save(last)
+            continue
         last[job] = now  # a failed job waits for its next slot instead of retrying every tick
         save(last)
         if job == "bootstrap" and not ok:

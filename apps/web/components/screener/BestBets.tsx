@@ -198,6 +198,29 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }
           <SortSelect state={state} set={set} />
         </div>
       )}
+      {/* Mark's filter bar (Nov 20, Nov 22), back on top and always open (owner, Dec 4): every sport and topic, a payout band (multiplier)
+          and a date or date range, then "More filters" (activity and the rest) on the count line. */}
+      {(() => {
+        const more = (
+          <div role="group" aria-label="More filters" className="flex flex-wrap items-center gap-2">
+            {usOn && (
+              <button type="button" aria-pressed={state.us} data-testid="us-chip" className={chip(state.us)}
+                title="Only bets you can place on Polymarket US, at its price and fee" onClick={() => set({ us: !state.us })}>
+                On Polymarket US
+              </button>
+            )}
+            <FilterPanel state={state} mode="flags" facets={sc.facets} meta={meta} onChange={set} onReset={reset} honest={honest} />
+            <button type="button" onClick={() => (setSaved(null), setSaving(true))} className="inline-flex min-h-11 flex-none items-center whitespace-nowrap px-2 text-[13px] text-muted hover:text-text">+ Save this view</button>
+            <SavedViews onApply={set} className="inline-flex min-h-11 flex-none items-center whitespace-nowrap px-2 text-[13px] text-muted hover:text-text" />
+            <span role="status" className="text-[13px] text-accent-softer empty:hidden">{saved?.ok ? saved.msg : ""}</span>
+          </div>
+        );
+        return q ? more : (
+          <div data-testid="all-filters">
+            <FilterBar state={state} facets={sc.facets} win={win} total={data?.total} shown={sample ? rows.length : undefined} fallback={!!data?.free_fallback} honest={honest} tools={more} onChange={set} />
+          </div>
+        );
+      })()}
       <StaleBanner scannedAt={scanned} compact />
       <AppliedPills state={state} mode="flags" onChange={set} onReset={reset} omit={(k) => (pay && k === "wp") || k === "pays" || k.startsWith("categories:") || k.startsWith("topics:") || k === "cw" || k === "ca" || k === "cf" || k === "ct"} />
 
@@ -246,30 +269,6 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }
         </>
       )}
 
-      {/* Mark's filter bar (Nov 20, Nov 22): every sport and topic, a payout band and a date or date range. The v2 home leads with the
-          payout tabs and sport chips; the full bar stays one tap away, so nothing the bar could do is lost. */}
-      <details data-testid="all-filters" className="group rounded-[14px] border border-border">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 text-[15px] font-semibold text-text">
-          Sport, payout and date
-          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
-        </summary>
-        <div className="px-3 pb-3">
-          <FilterBar state={state} facets={sc.facets} win={win} total={data?.total} shown={sample ? rows.length : undefined} fallback={!!data?.free_fallback} onChange={set} />
-        </div>
-      </details>
-
-      <div role="group" aria-label="More filters" className="flex flex-wrap items-center gap-2">
-        {usOn && (
-          <button type="button" aria-pressed={state.us} data-testid="us-chip" className={chip(state.us)}
-            title="Only bets you can place on Polymarket US, at its price and fee" onClick={() => set({ us: !state.us })}>
-            On Polymarket US
-          </button>
-        )}
-        <FilterPanel state={state} mode="flags" facets={sc.facets} meta={meta} onChange={set} onReset={reset} honest={honest} />
-        <button type="button" onClick={() => (setSaved(null), setSaving(true))} className="inline-flex min-h-11 flex-none items-center whitespace-nowrap px-2 text-[13px] text-muted hover:text-text">+ Save this view</button>
-        <SavedViews onApply={set} className="inline-flex min-h-11 flex-none items-center whitespace-nowrap px-2 text-[13px] text-muted hover:text-text" />
-        <span role="status" className="text-[13px] text-accent-softer empty:hidden">{saved?.ok ? saved.msg : ""}</span>
-      </div>
       <SaveViewDialog open={saving} title="Save this view" name={suggestViewName(isHomeDefault ? { ...state, pays_min: undefined, pays_max: undefined, sort: defaultState().sort } : state)} error={saved && !saved.ok ? saved.msg : null} onSubmit={save} onClose={() => setSaving(false)} />
       <p className="text-[13px] text-faint">
         {/* Gate 2: the claim only under real picks (they cost less than their record says), never under the ranked open bets */}

@@ -66,9 +66,9 @@ async function walk(page: Page, label: string, expectStart?: string) {
     // the ring is the target plus 6 px padding; the target itself must be in view
     expect(s.y + 6, `${label} step ${i}: target top in view`).toBeGreaterThanOrEqual(0);
     const inBar = s.y + 6 >= navTop - 1;   // a target that IS the tab bar (My list)
-    // the free-bets fallback at 1440 keeps its heading in view, so there the card may run past the bottom: at least 120 px of it is shown
+    // the free-bets fallback at 1440 keeps its heading in view, so there the card may run past the bottom: at least 100 px of it is shown (was 120; the filter bar is back on top, always open: owner, Dec 4)
     const partial = label === "zero" && i === 1 && page.viewportSize()!.width >= 1024;
-    if (partial) expect(navTop - (s.y + 6), `${label} step ${i}: at least 120 px of the card shows`).toBeGreaterThanOrEqual(120);
+    if (partial) expect(navTop - (s.y + 6), `${label} step ${i}: at least 100 px of the card shows`).toBeGreaterThanOrEqual(100);
     else if (!inBar) expect(s.y + s.height - 6, `${label} step ${i}: target above the tab bar (${navTop})`).toBeLessThanOrEqual(navTop + 0.5);
     const overlap = Math.min(s.x + s.width - 6, card.x + card.width) - Math.max(s.x + 6, card.x) > 0 && Math.min(s.y + s.height - 6, card.y + card.height) - Math.max(s.y + 6, card.y) > 0;
     expect(overlap, `${label} step ${i}: the tour card does not cover the target (target y ${s.y + 6}-${s.y + s.height - 6}, tour card y ${card.y}-${card.y + card.height}, tab bar ${navTop})`).toBe(false);

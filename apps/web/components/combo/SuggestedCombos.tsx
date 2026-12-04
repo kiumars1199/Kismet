@@ -38,7 +38,7 @@ export function SuggestedCombos() {
         </div>
         <p className="mt-1 max-w-[760px] text-[13px] leading-relaxed text-muted">
           <span data-testid="combos-range">{rangeLine(combos)}</span>, from bets on different events that close within a
-          day. Bigger payout, lower chance: every leg has to win. {[...groups.map((g) => testedLine(g.record, `${g.size}-leg combos`)), noLiveRecord("combos")].filter(Boolean).join(". ")}
+          day. Bigger payout, lower chance: every leg has to win. {[...groups.map((g) => (g.record ? testedLine(g.record, `${g.size}-leg combos`) : "")), noLiveRecord("combos")].filter(Boolean).join(". ")}
         </p>
       </div>
       <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
