@@ -26,7 +26,7 @@ export function basisLine(legs: Pick<Leg, "p" | "basis" | "q_low">[]): string {
 export function honestExplain(legs: Pick<Leg, "p" | "q_low">[], chance: number, pays: number): { chance: string; pays: string } {
   const each = legs.map((l) => chancePct(l.p ?? l.q_low)).join(" × ");
   return {
-    chance: `${legs.length === 2 ? "Both" : `All ${legs.length}`} bets have to win, so the chances multiply: ${each} ≈ ${chancePct(chance)}. The games are different, so one result doesn't change another.`,
+    chance: `${legs.length === 2 ? "Both" : `All ${legs.length}`} bets have to win, so the chances multiply: ${each} ≈ ${chancePct(chance)}. These are different games, so we treat each result as separate.`,
     pays: `Each bet pays its own multiplier after fees and the winnings roll into the next one, so the payouts multiply to ${comboX(pays)}.`,
   };
 }
@@ -48,4 +48,15 @@ export function kalshiExtraLine(o: { enabled: boolean; askCents: number | null |
   if (n >= 1) return `Kalshi's combo price takes about ${n}% more than the legs do`;
   if (n <= -1) return `Kalshi's combo price is about ${-n}% less than the legs' own prices`;
   return "Kalshi's combo price is about the same as the legs' own prices";
+}
+
+/** Every leg is priced on Kalshi itself: it has a Kalshi ticker and its link is Kalshi's. A leg priced on Polymarket (even one Kalshi also lists)
+ *  is not compared with Kalshi's combo price. */
+export const kalshiPricedLegs = (legs: Pick<Leg, "kalshi_ticker" | "url">[]): boolean =>
+  legs.length >= 2 && legs.every((l) => !!l.kalshi_ticker && /^https?:\/\/([a-z0-9-]+\.)*kalshi\.com(\/|$)/i.test(l.url ?? ""));
+
+/** Which side of the Kalshi market a leg buys, from its outcome label (never from its side index); null when the label is neither Yes nor No. */
+export function kalshiLegSide(l: Pick<Leg, "outcome">): "yes" | "no" | null {
+  const o = l.outcome.trim().toLowerCase();
+  return o === "yes" ? "yes" : o === "no" ? "no" : null;
 }

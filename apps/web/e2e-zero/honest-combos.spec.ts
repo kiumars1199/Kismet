@@ -48,7 +48,7 @@ for (const width of [390, 1440]) {
         expect(legs.length).toBeLessThanOrEqual(3);
         expect(new Set(legs).size, "legs are different bets").toBe(legs.length);
         for (const l of legs) expect(l.trim().length).toBeGreaterThan(3);
-        await expect(c.getByTestId("combo-row-chance")).toHaveText(/^(\d{1,2}%|<1%|>99%)$/);
+        await expect(c.getByTestId("combo-row-chance")).toHaveText(/^(About \d{1,2}%|Under 1%|Over 99%)$/);
         await expect(c.getByTestId("combo-row-pays")).toHaveText(/^\d+(\.\d)?x$/);
         await expect(c.getByTestId("combo-plain")).toHaveText(new RegExp(`^(Both|All ${legs.length}) legs? win (about|under|over) (\\d{1,2}|1|99)% of the time\\. Pays \\d+(\\.\\d)?x\\.$`));
       }
@@ -67,14 +67,14 @@ for (const width of [390, 1440]) {
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto("/combos");
       const cards = await firstTabWithCombos(page);
-      const chance = (await cards.first().getByTestId("combo-row-chance").innerText()).trim();
+      const chance = (await cards.first().getByTestId("combo-row-chance").innerText()).trim();   // "About 18%", the same words as the detail
       const pays = (await cards.first().getByTestId("combo-row-pays").innerText()).trim();
       await cards.first().getByRole("button", { name: /^Open the/ }).click();
       const d = page.getByRole("dialog", { name: "Combo details" });
       await expect(d).toBeVisible();
       // number 1 and 2: the chance all legs win (whole percent) and the payout (multiplier), the same as on the row
       await expect(d.getByTestId("combo-chance-hero")).toHaveText(/^(About \d{1,2}%|Under 1%|Over 99%)$/);
-      await expect(d.getByTestId("combo-chance-hero")).toContainText(chance.replace(/[<>]/, ""));
+      await expect(d.getByTestId("combo-chance-hero")).toHaveText(chance);
       await expect(d.getByTestId("combo-pays-hero")).toHaveText(pays);
       await expect(d.getByTestId("combo-plain")).toContainText("of the time. Pays");
       const legs = d.getByTestId("combo-leg");

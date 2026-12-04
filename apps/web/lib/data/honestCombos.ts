@@ -9,15 +9,23 @@ import { closesWithinDay, combo, legOf, pastDated, type Combo, type Leg } from "
 import { chanceOf } from "@/lib/ice-home";
 import type { Side, StoreMarket } from "@/lib/types";
 import { collapseLadders, honestBetOk } from "./honest";
-import { gameKey } from "./parlays";
+import { gameId, sameGameId, type GameId } from "./gameId";
 
-export interface HonestLeg extends Leg { p: number; basis: "sharp" | "market"; game: string }
+export interface HonestLeg extends Leg { p: number; basis: "sharp" | "market"; game: string; gid: GameId }
 export interface HonestCombo extends Combo { items: HonestLeg[]; honest: true }
 
 const MIN_LEG_PAYS = 1.05;   // a leg that pays almost nothing adds nothing to a combo
 const MIN_LEG_CHANCE = 0.15;
 const POOL = 30;             // top 30 legs by chance + top 30 by payout → at most 60C3 = 34,220 triples
+/** Per leg count, the combos kept: the 500 most likely. */
+export const HONEST_PER_SIZE = 500;
+/** A leg is a sports game market: a moneyline, spread or total. Never crypto, finance, politics or weather (an underlying shared across
+ *  events correlates them), and never a prop (player, period or exact score). */
+const GAME_MARKETS = new Set(["moneyline", "spreads", "totals"]);
+export const isGameMarket = (m: Pick<StoreMarket, "category" | "market_type">) => m.category === "sports" && GAME_MARKETS.has(m.market_type);
 export const HONEST_MIN_PAYS_CHANCE = 0.3;   // the payout side of the pool only takes legs with at least this chance
+
+const payOf = (l: Leg) => 1 / (l.ask + l.fee);
 
 type Row = { market: StoreMarket; side: Side };
 
@@ -27,11 +35,12 @@ type Row = { market: StoreMarket; side: Side };
 export function honestLegs(markets: StoreMarket[], now: number): HonestLeg[] {
   const rows: Row[] = [];
   for (const m of markets) {
-    if (!honestBetOk(m, now) || !closesWithinDay(m.closes_at, now) || pastDated(`${m.question} ${m.event}`, now, m.closes_at)) continue;
+    if (!isGameMarket(m) || !honestBetOk(m, now) || !closesWithinDay(m.closes_at, now) || pastDated(`${m.question} ${m.event}`, now, m.closes_at)) continue;
     for (const s of m.sides) {
       const q = betQuote(m, s);
-      if (q.pays === null || q.pays < MIN_LEG_PAYS || q.ask === null || !(q.ask > 0)) continue;
-      if (chanceOf(m, s).p < MIN_LEG_CHANCE) continue;
+      if (q.pays === null || !Number.isFinite(q.pays) || q.pays < MIN_LEG_PAYS || q.ask === null || !(q.ask > 0 && q.ask < 1)) continue;
+      const p = chanceOf(m, s).p;
+      if (!Number.isFinite(p) || p < MIN_LEG_CHANCE) continue;
       rows.push({ market: m, side: s });
     }
   }
@@ -39,8 +48,8 @@ export function honestLegs(markets: StoreMarket[], now: number): HonestLeg[] {
   const slot = (g: string) => byGame.get(g) ?? (byGame.set(g, {}), byGame.get(g)!);
   for (const { market: m, side: s } of collapseLadders(rows)) {
     const c = chanceOf(m, s);
-    const game = gameKey(m);
-    const leg: HonestLeg = { ...legOf(m, s), p: c.p, basis: c.basis, game };
+    const gid = gameId(m), game = gid.key;
+    const leg: HonestLeg = { ...legOf(m, s), p: c.p, basis: c.basis, game, gid };
     const g = slot(game);
     if (!g.chance || leg.p > g.chance.p) g.chance = leg;
     if (leg.p >= HONEST_MIN_PAYS_CHANCE && (!g.pays || payOf(leg) > payOf(g.pays))) g.pays = leg;
@@ -50,10 +59,9 @@ export function honestLegs(markets: StoreMarket[], now: number): HonestLeg[] {
   const top = (key: (l: HonestLeg) => number) => [...uniq].sort((a, b) => key(b) - key(a)).slice(0, POOL);
   return [...new Map([...top((l) => l.p), ...top(payOf)].map((l) => [`${l.market_id}:${l.side_index}`, l])).values()];
 }
-const payOf = (l: Leg) => 1 / (l.ask + l.fee);
 
-/** One game, whatever event or market it sits in: same game key (lib/data/parlays.ts gameKey) or same event id. */
-export const sameGame = (a: Pick<HonestLeg, "game" | "event_id">, b: Pick<HonestLeg, "game" | "event_id">) => a.game === b.game || a.event_id === b.event_id;
+/** One game, whatever event, market or slug spelling it sits in (lib/data/gameId.ts), or the same event id. */
+export const sameGame = (a: Pick<HonestLeg, "gid" | "event_id">, b: Pick<HonestLeg, "gid" | "event_id">) => a.event_id === b.event_id || sameGameId(a.gid, b.gid);
 
 function* choose<T>(xs: T[], k: number, start = 0, acc: T[] = []): Generator<T[]> {
   if (acc.length === k) return yield acc;
@@ -70,12 +78,12 @@ export function honestCombos(legs: HonestLeg[]): { size: 2 | 3; combos: HonestCo
       if (items.some((a, i) => items.some((b, j) => j > i && sameGame(a, b)))) continue;
       const ls = items.map((l) => ({ ...l, q: l.p, q_low: l.p }));
       const c = combo(ls);
-      if (!(c.pays > 1)) continue;
+      if (!(c.pays > 1) || !Number.isFinite(c.pays) || !Number.isFinite(c.q_low)) continue;
       // no return and no "edge" on a combo of legs nothing validated: the numbers are the chance and the payout only
       found.push({ ...c, ret: 0, has_edge: false, items: ls, honest: true });
     }
     found.sort((a, b) => b.q_low - a.q_low);
-    if (found.length) out.push({ size, combos: found });
+    if (found.length) out.push({ size, combos: found.slice(0, HONEST_PER_SIZE) });
   }
   return out;
 }

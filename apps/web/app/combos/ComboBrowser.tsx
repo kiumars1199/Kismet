@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { RiskNote } from "@/components/trade/RiskNote";
-import { aboutPct, basisLine, honestComboLine, honestExplain, kalshiExtraLine } from "@/lib/comboHonest";
+import { aboutPct, basisLine, honestComboLine, honestExplain, kalshiExtraLine, kalshiLegSide, kalshiPricedLegs } from "@/lib/comboHonest";
 import { CHANCE_BASIS_LABEL } from "@/lib/ice-home";
 import { useCombo } from "@/components/combo/useCombo";
 import { fetchCombos } from "@/lib/api";
@@ -109,8 +109,8 @@ function ComboRow({ c, onOpen }: { c: SuggestedCombo; onOpen: () => void }) {
   const pay = c.honest ? comboX(c.pays) : multX(c.pays);
   return (
     <li data-testid="combo-card" data-pays={c.pays.toFixed(3)} className="relative flex items-center gap-3.5 rounded-[18px] border border-border bg-surface px-4 py-3">
-      <span className="flex w-[74px] flex-none flex-col items-start">
-        <span data-testid="combo-row-chance" className={`${tight} text-[30px] font-extrabold leading-none text-accent`}>{chancePct(c.q_low)}</span>
+      <span className={`flex ${c.honest ? "w-[88px]" : "w-[74px]"} flex-none flex-col items-start`}>
+        <span data-testid="combo-row-chance" className={`${tight} ${c.honest ? "text-[20px]" : "text-[30px]"} font-extrabold leading-none text-accent`}>{c.honest ? aboutPct(c.q_low) : chancePct(c.q_low)}</span>
         <span className="mt-1 text-xs text-faint">{c.honest ? "all win" : `price ${chancePct(c.price)}`}</span>
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -145,13 +145,14 @@ function KalshiExtra({ legs }: { legs: Leg[] }) {
   const enabled = useKalshiOn();
   const [state, setState] = useState<{ ask?: number; error?: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!enabled || !legs.every((l) => l.kalshi_ticker)) return null;
+  const sides = legs.map(kalshiLegSide);
+  if (!enabled || !kalshiPricedLegs(legs) || sides.some((x) => !x)) return null;   // only Kalshi-priced legs whose yes/no the labels confirm
   const check = async () => {
     setBusy(true);
     try {
       const r = await fetch("/api/combos/kalshi", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ legs: legs.map((l) => ({ ticker: l.kalshi_ticker, side: l.side_index === 0 ? "yes" : "no" })) }),
+        body: JSON.stringify({ legs: legs.map((l, i) => ({ ticker: l.kalshi_ticker, side: sides[i] })) }),
       });
       const q = r.ok ? await r.json() : null;
       setState(q?.ok ? { ask: q.ask_cents } : { error: q?.error ?? "Couldn't check Kalshi right now." });
@@ -258,7 +259,7 @@ function ComboDetail({ c, onClose }: { c: SuggestedCombo; onClose: () => void })
         <KalshiExtra legs={c.items} />
         <section aria-labelledby="where-h" className="flex flex-col gap-1.5">
           <h3 id="where-h" className={`${tight} text-lg font-bold`}>Where to place it</h3>
-          <p className="text-[15px] text-text">Polymarket doesn&apos;t sell combos, so place each bet on its own. They are in different games, so one result doesn&apos;t affect another.{honest ? "" : " The combo tray tracks them together."}</p>
+          <p className="text-[15px] text-text">Polymarket doesn&apos;t sell combos, so place each bet on its own. They are in different games, so we treat each result as separate.{honest ? "" : " The combo tray tracks them together."}</p>
         </section>
         <div className="sticky bottom-0 -mx-5 border-t border-border bg-surface/95 px-5 pb-3 pt-3">
           {/* the tray scores a combo against its price ("beats it"); a combo of legs nothing validated is not scored, so it has no tray button */}

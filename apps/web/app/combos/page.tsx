@@ -7,7 +7,7 @@ import { getMe } from "@/lib/auth/server";
 import { canBeta } from "@/lib/beta";
 import { COMBOS_PAGE_FREE_PRO } from "@/lib/check/copy";
 import { pausedResponse } from "@/lib/account/pause";
-import { browseCombos, comboCounts, gateCombos, type CombosResponse, type ComboPays } from "@/lib/data/combos";
+import { browseAll, gateCombos, type CombosResponse, type ComboPays } from "@/lib/data/combos";
 import { COMBO_TABS } from "@/lib/combo-tabs";
 import { getStoreFor } from "@/lib/data/store";
 import { ComboBrowser } from "./ComboBrowser";
@@ -25,8 +25,9 @@ async function firstLists(me: Awaited<ReturnType<typeof getMe>>): Promise<{ list
     if (!canBeta(me, "combos") || pausedResponse(me)) return undefined;
     const store = await getStoreFor(me.tier);
     // each tab's own bucket [floor, next floor), so a list isn't filled by combos of the next tab (validated legs only: lib/data/combos.ts)
-    const lists = Object.fromEntries(COMBO_TABS.map((t) => [t.pays, gateCombos(browseCombos(store, t.pays, t.max), me.tier)])) as Record<ComboPays, CombosResponse>;
-    return { lists, counts: comboCounts(store, COMBO_TABS.map((t) => ({ min: t.pays, max: t.max }))) };
+    const all = browseAll(store, COMBO_TABS);   // one filtered list for the four tabs and their counts
+    const lists = Object.fromEntries(COMBO_TABS.map((t) => [t.pays, gateCombos(all.lists[t.pays] ?? [], me.tier)])) as Record<ComboPays, CombosResponse>;
+    return { lists, counts: all.counts };
   } catch {
     return undefined;
   }

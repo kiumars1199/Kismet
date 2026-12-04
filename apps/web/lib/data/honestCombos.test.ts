@@ -3,24 +3,26 @@
 // extra-cost line (missing data, permission off) and the wording ban while nothing validates.
 import { describe, expect, it } from "vitest";
 import { chancePct } from "@/lib/chance";
-import { aboutPct, basisLine, honestComboLine, honestExplain, kalshiExtraLine, kalshiExtraPct } from "@/lib/comboHonest";
+import { aboutPct, basisLine, honestComboLine, honestExplain, kalshiExtraLine, kalshiExtraPct, kalshiLegSide, kalshiPricedLegs } from "@/lib/comboHonest";
 import { comboX } from "@/lib/combos";
 import { chanceOf } from "@/lib/ice-home";
 import type { Side, StoreMarket } from "@/lib/types";
-import { honestCombos, honestLegs, sameGame } from "./honestCombos";
+import { honestCombos, honestLegs, HONEST_PER_SIZE, sameGame } from "./honestCombos";
+import { browseCombos, gateCombos, type ComboGroup } from "./combos";
+import type { Store } from "./store";
 
 const NOW = 1_800_000_000;
 const side = (i: 0 | 1, outcome: string, ask: number, fair?: number): Side =>
   ({ side_index: i, outcome, ask, mid: ask - 0.005, fee: 0.01, win_prob: ask, win_prob_low: ask, edge: 0, edge_low: 0, roi_pct: 0, ...(fair !== undefined ? { fair: { prob: fair, source: "sharp", books: 3, at: NOW } } : {}) }) as Side;
 let n = 0;
 /** A two-sided market. `ask` is the first side's price; the second side takes the rest. */
-const mk = (o: { slug?: string; event_id?: string; question?: string; hours?: number; ask?: number; fair?: number; spread?: number; live?: boolean; type?: string } = {}): StoreMarket => {
+const mk = (o: { slug?: string; event_id?: string; question?: string; hours?: number; ask?: number; fair?: number; spread?: number; live?: boolean; type?: string; category?: string; closes?: number } = {}): StoreMarket => {
   const id = String(++n);
   const ask = o.ask ?? 0.6;
   const sides = [side(0, "Yes", ask, o.fair), side(1, "No", Number((1 - ask + 0.02).toFixed(2)), o.fair === undefined ? undefined : 1 - o.fair)];
   return {
     id, question: o.question ?? `Team ${id} to win`, event: `Game ${o.event_id ?? id}`, event_id: o.event_id ?? `ev${id}`, slug: o.slug ?? `nfl-t${id}-u${id}-2026-12-04`,
-    market_type: o.type ?? "moneyline", category: "sports", niche: "nfl", url: `https://example.test/${id}`, closes_at: NOW + (o.hours ?? 5) * 3600, hours_to_close: o.hours ?? 5,
+    market_type: o.type ?? "moneyline", category: o.category ?? "sports", niche: "nfl", url: `https://example.test/${id}`, closes_at: o.closes ?? NOW + (o.hours ?? 5) * 3600, hours_to_close: o.hours ?? 5,
     spread: o.spread ?? 0.01, validated: false, sides, best: sides[0], derived: { is_live: !!o.live },
   } as unknown as StoreMarket;
 };
@@ -34,7 +36,7 @@ describe("honest combo legs", () => {
     for (const m of [live, late, wide, closed]) expect(got).not.toContain(m.id);
   });
   it("counts a strike ladder once, as its most likely rung", () => {
-    const rungs = [95, 96, 97].map((k, i) => mk({ event_id: "btc", slug: "btc-2026-12-04", question: `Bitcoin above $${k},000`, ask: 0.9 - i * 0.2, type: "price" }));
+    const rungs = [95, 96, 97].map((k, i) => mk({ event_id: "btc", slug: "btc-2026-12-04", question: `Bitcoin above $${k},000`, ask: 0.9 - i * 0.2, type: "moneyline" }));
     const got = honestLegs(rungs, NOW).filter((l) => rungs.some((r) => r.id === l.market_id) && l.side_index === 0);   // the Yes ladder (the No ladder is its own)
     expect(new Set(got.map((l) => l.market_id)).size).toBe(1);
     expect(got[0]!.market_id).toBe(rungs[0]!.id);
@@ -146,5 +148,135 @@ describe("wording while nothing validates", () => {
     }
     expect(text.length).toBeGreaterThan(10);
     for (const t of text) for (const re of BANNED) expect(t.match(re)?.[0] ?? null, t).toBeNull();
+  });
+});
+
+describe("one game, however its slug is written", () => {
+  const a = mk({ event_id: "r1", slug: "nfl-ind-hou-2026-12-04", ask: 0.7 });
+  const rev = mk({ event_id: "r2", slug: "nfl-hou-ind-2026-12-04", ask: 0.7 });
+  const bare = mk({ event_id: "r3", slug: "nfl-ind-hou", ask: 0.65 });               // no date stem, same teams, same kickoff
+  const other = mk({ event_id: "r4", slug: "nfl-dal-nyg-2026-12-04", ask: 0.7 });
+  const legOf = (m: StoreMarket) => honestLegs([m], NOW)[0]!;
+  it("reversed team order is the same game", () => {
+    expect(sameGame(legOf(a), legOf(rev))).toBe(true);
+    expect(legOf(a).game).toBe(legOf(rev).game);
+    expect(sameGame(legOf(a), legOf(other))).toBe(false);
+  });
+  it("a slug with no date stem, the same teams and the same kickoff is the same game", () => {
+    expect(sameGame(legOf(a), legOf(bare))).toBe(true);
+    const later = mk({ event_id: "r5", slug: "nfl-ind-hou", ask: 0.65, closes: NOW + 5 * 3600 + 3600 });   // an hour later: another game
+    expect(sameGame(legOf(a), legOf(later))).toBe(false);
+  });
+  it("no combo pairs them", () => {
+    for (const g of honestCombos(honestLegs([a, rev, bare, other], NOW))) for (const c of g.combos) {
+      const games = c.items.map((l) => l.game);
+      expect(new Set(games).size).toBe(games.length);
+      for (const x of c.items) for (const y of c.items) if (x !== y) expect(sameGame(x, y)).toBe(false);
+    }
+  });
+});
+
+describe("only sports game markets are legs", () => {
+  it("leaves out crypto, finance, politics, weather, player props and period props", () => {
+    const game = mk({ event_id: "k1", slug: "nfl-a-b-2026-12-04" });
+    const others = [mk({ category: "crypto", event_id: "c1" }), mk({ category: "finance", event_id: "c2" }), mk({ category: "geopolitics", event_id: "c3" }),
+      mk({ category: "weather", event_id: "c4" }), mk({ type: "props", event_id: "c5", slug: "nfl-c-d-2026-12-04" })];
+    const got = ids([game, ...others]);
+    expect(got).toContain(game.id);
+    for (const m of others) expect(got).not.toContain(m.id);
+  });
+});
+
+describe("non-finite and out-of-range numbers", () => {
+  it("a NaN chance, a NaN price or a price of 1 or more is never a leg", () => {
+    const nan = mk({ fair: NaN, ask: 0.6, event_id: "n1", slug: "nfl-n-1-2026-12-04" });
+    const badAsk = mk({ ask: NaN, event_id: "n2", slug: "nfl-n-2-2026-12-04" });
+    const one = mk({ ask: 1, event_id: "n3", slug: "nfl-n-3-2026-12-04" });
+    for (const l of honestLegs([nan, badAsk, one], NOW)) {
+      expect(Number.isFinite(l.p)).toBe(true);
+      expect(l.ask).toBeLessThan(1);
+    }
+    expect(honestLegs([badAsk], NOW).filter((l) => l.side_index === 0)).toHaveLength(0);
+    expect(honestLegs([one], NOW).filter((l) => l.side_index === 0)).toHaveLength(0);
+  });
+  it("every combo has a finite chance and payout", () => {
+    const ms = Array.from({ length: 6 }, (_, i) => mk({ event_id: `f${i}`, slug: `nfl-f${i}-g${i}-2026-12-04`, ask: 0.5 + i * 0.05 }));
+    for (const g of honestCombos(honestLegs(ms, NOW))) for (const c of g.combos) { expect(Number.isFinite(c.q_low)).toBe(true); expect(Number.isFinite(c.pays)).toBe(true); }
+  });
+  it("Kalshi's price at or above 100 cents, or a leg at or above $1, gives no extra-cost line", () => {
+    expect(kalshiExtraPct(100, [{ ask: 0.5 }, { ask: 0.4 }])).toBeNull();
+    expect(kalshiExtraPct(120, [{ ask: 0.5 }, { ask: 0.4 }])).toBeNull();
+    expect(kalshiExtraPct(25, [{ ask: 1 }, { ask: 0.4 }])).toBeNull();
+    expect(kalshiExtraPct(25, [{ ask: 1.2 }, { ask: 0.4 }])).toBeNull();
+  });
+});
+
+describe("the list is capped per size", () => {
+  it("keeps the 500 most likely pairs and the 500 most likely triples", () => {
+    const ms = Array.from({ length: 40 }, (_, i) => mk({ event_id: `p${i}`, slug: `nfl-p${i}-q${i}-2026-12-04`, ask: 0.3 + (i % 20) * 0.03 }));
+    const groups = honestCombos(honestLegs(ms, NOW));
+    expect(HONEST_PER_SIZE).toBe(500);
+    expect(groups.map((g) => g.size)).toEqual([2, 3]);
+    for (const g of groups) {
+      expect(g.combos).toHaveLength(HONEST_PER_SIZE);
+      expect(g.combos.map((c) => c.q_low)).toEqual([...g.combos.map((c) => c.q_low)].sort((a, b) => b - a));
+    }
+  });
+});
+
+describe("a Free response never carries an exact chance", () => {
+  const ms = Array.from({ length: 6 }, (_, i) => mk({ event_id: `t${i}`, slug: `nfl-t${i}-u${i}-2026-12-04`, ask: 0.51 + i * 0.037, fair: 0.5137 + i * 0.0311 }));
+  const groups: ComboGroup[] = honestCombos(honestLegs(ms, NOW)).map((g) => ({ size: g.size, combos: g.combos }));
+  const on5 = (x: number) => Math.abs(x * 20 - Math.round(x * 20)) < 1e-9;
+  for (const tier of ["free"] as const) {   // Pro and Premium have exact numbers (entitlements exact_edge); Free is the gated plan, and the only one a beta tester can be on without them
+    it(`${tier}: p, q and q_low are floored to 5%, and there is no return band`, () => {
+      const gated = gateCombos(groups, tier).groups;
+      expect(gated.length).toBeGreaterThan(0);
+      let seen = 0;
+      for (const g of gated) for (const c of g.combos) {
+        expect(c.ret_range).toBeUndefined();
+        expect(c.ret).toBe(0);
+        expect(on5(c.q) && on5(c.q_low)).toBe(true);
+        for (const l of c.items as { p?: number; q: number; q_low: number }[]) { seen++; expect(on5(l.p!)).toBe(true); expect(on5(l.q) && on5(l.q_low)).toBe(true); }
+      }
+      expect(seen).toBeGreaterThan(0);
+      expect(JSON.stringify(gated)).not.toMatch(/0\.5137|0\.5448/);
+    });
+  }
+  it("a plan with exact numbers keeps them", () => {
+    for (const tier of ["pro", "premium"] as const) {
+      const first = gateCombos(groups, tier).groups[0]!.combos[0]!.items[0] as { p: number };
+      expect(on5(first.p)).toBe(false);
+    }
+  });
+});
+
+describe("a combo whose leg has started drops out, though the list was built earlier", () => {
+  it("browse at a later time loses the combos of a leg that is no longer open", () => {
+    const ms = Array.from({ length: 4 }, (_, i) => mk({ event_id: `s${i}`, slug: `nfl-s${i}-v${i}-2026-12-04`, ask: 0.6, hours: 5 + i }));
+    const meta = { tiers: { best: 0 }, scanned_at: NOW };
+    const store = { meta, markets: ms, byId: new Map(ms.map((m) => [m.id, m])), backtest: {}, flags: [] } as unknown as Store;
+    const all = () => browseCombos(store, 2 as never).flatMap((g) => g.combos);
+    const before = all();
+    expect(before.length).toBeGreaterThan(0);
+    meta.scanned_at = NOW + 5 * 3600 + 60;   // the first game has started
+    const after = all();
+    expect(after.length).toBeLessThan(before.length);
+    for (const c of after) expect(c.items.map((l) => l.market_id)).not.toContain(ms[0]!.id);
+  });
+});
+
+describe("Kalshi: only legs priced on Kalshi, and a yes/no we can verify", () => {
+  const leg = (o: object) => ({ ask: 0.5, url: "https://polymarket.com/event/x", kalshi_ticker: null, outcome: "Yes", side_index: 0 as const, ...o });
+  it("a leg on Kalshi has a ticker and a Kalshi link", () => {
+    expect(kalshiPricedLegs([leg({ kalshi_ticker: "KX-A", url: "https://kalshi.com/markets/kx-a" }), leg({ kalshi_ticker: "KX-B", url: "https://kalshi.com/markets/kx-b" })])).toBe(true);
+    expect(kalshiPricedLegs([leg({ kalshi_ticker: "KX-A", url: "https://kalshi.com/markets/kx-a" }), leg({ kalshi_ticker: "KX-B" })])).toBe(false);   // a Polymarket price
+    expect(kalshiPricedLegs([leg({ url: "https://kalshi.com/markets/kx-a" })])).toBe(false);
+  });
+  it("yes and no come from the outcome label, not the side index", () => {
+    expect(kalshiLegSide(leg({ outcome: "Yes", side_index: 0 }))).toBe("yes");
+    expect(kalshiLegSide(leg({ outcome: "No", side_index: 1 }))).toBe("no");
+    expect(kalshiLegSide(leg({ outcome: "No", side_index: 0 }))).toBe("no");
+    expect(kalshiLegSide(leg({ outcome: "Texans", side_index: 1 }))).toBeNull();
   });
 });
