@@ -19,6 +19,18 @@ from .model import LONGSHOT, Model
 from .jsonio import dump_atomic
 
 
+def odds_budget(now=None) -> dict:
+    """M6: this month's OddsPapi request count for the public scan meta (read by ops/monitor.py through /api/meta).
+    Counts and a configured flag only; never the key. used=None when the request log cannot be read."""
+    import os
+    from pipeline.odds import common, oddspapi
+    try:
+        used = common.RequestBudget("oddspapi", oddspapi.STOP_AT).used(common.month_key(now))
+    except (OSError, ValueError, TypeError):
+        used = None
+    return dict(month=common.month_key(now), used=used, limit=oddspapi.STOP_AT, key=bool(os.environ.get("ODDSPAPI_KEY")))
+
+
 def nearest_h(hours):
     if hours < 0.5 or hours > 240:
         return None
@@ -329,6 +341,7 @@ def run(cfg, log=print):
                 model_half_life_days=model.hl, markets_scanned=len(rows), flags=len(flags),
                 tiers=dict(best=len(best_flags), edge=len(edge)),
                 capped=len(capped),
+                odds_budget=odds_budget(now),
                 verdicts={v: sum(1 for r in flags if r["execution"]["verdict"] == v)
                           for v in ("worth it", "thin", "not worth it", "no sellers", "no book")},
                 rule=dict(min_edge=cfg.flag_min_edge, confidence_z=cfg.flag_confidence_z,

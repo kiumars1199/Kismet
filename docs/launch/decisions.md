@@ -117,3 +117,5 @@ Lead log for the launch-readiness run (model → coverage → UI v2 → admin sh
   - UI: layout/nav/tokens/types.ts, on branch `ui-v2`
   - Admin share: app/admin/share, app/j, supabase migration
 - A separate reviewer agent checks each PR before the lead merges it.
+
+- M6 monitor (2026-12-04): the OddsPapi month count rides in the scan meta (`meta.odds_budget`: month, used, limit, key flag; never the key), so the public `/api/meta` serves it and `/api/health` stays {ok} only (RT-14). The scan age is read from the same anonymous /api/meta (Free-delayed copy, 15-32 min old when healthy; 120-min limit). A deploy older than this change reports no `odds_budget`: the check SKIPs instead of failing. The home marker is `data-testid="landing-hero-bet"`, rendered only when real bets are listed. The issue open/comment/close decision is `monitor.issue_action` so the workflow and the unit tests share it. stale-alarm.yml (45 min, email) stays; this is the broader hourly check.
