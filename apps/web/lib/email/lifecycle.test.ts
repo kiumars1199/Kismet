@@ -96,8 +96,9 @@ describe("lifecycle email templates", () => {
   it("content: welcome explains a card in 3 lines; trial says when and how to cancel; receipt and cancel give the facts", () => {
     const m = renderAll();
     expect(m.welcome.text).toMatch(/Bet Yes/);
-    expect(m.welcome.text).toMatch(/Wins about 7 in 10/);
-    expect(m.welcome.text).toMatch(/\$10 wins \$5\.60/);
+    expect(m.welcome.text).toMatch(/Sharp sportsbooks: 72%/);
+    expect(m.welcome.text).toMatch(/Market price: 72%/);
+    expect(m.welcome.text).toMatch(/1\.47x/);
     expect(m.welcome.text).toMatch(/Why this bet\?/);
     expect(m.welcome.html.match(/<p style="margin:0 0 8px">/g)).toHaveLength(3);
     expect(m.welcome.html).toContain(`${SITE}/"`);

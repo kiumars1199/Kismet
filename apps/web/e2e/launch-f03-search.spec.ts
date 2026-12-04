@@ -71,7 +71,7 @@ for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { wid
     await expect(header).toContainText("open on Kalshi");
     await expect(header).not.toContainText("0 markets match");
     await expect(header).not.toContainText("Export");
-    for (const label of ["Pays", "Chance", "Return", "Closes", "Sort", "Filters", "Best bets only", "Hiding long shots"]) {
+    for (const label of ["Pays", "Chance", "Return", "Closes", "Sort", "Filters", "Ranked bets only", "Hiding long shots"]) {
       await expect(page.getByRole("button", { name: new RegExp(label) })).toHaveCount(0);
     }
     await expect(page.getByRole("group", { name: "Quick filters" }).getByRole("button").first()).toBeVisible();

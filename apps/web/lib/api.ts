@@ -57,6 +57,7 @@ export interface MarketsResponse {
   groups?: ApiGroup[];
   facets: Facets;                          // counts for the current filter minus that facet
   search?: { chips: Chip[]; relaxed?: string };   // how q was understood; relaxed = "No bets match … Showing …"
+  honest?: true;                           // M2b: nothing validates, so these rows are the open bets ranked by chance, not picks (lib/data/honest.ts)
   free_daily?: number;                     // Free Best bets only: the page is the day's sample of this many (docs/19 P3)
   free_fallback_topic_total?: number;      // with free_fallback: how many best bets the chosen topics have today (0 = the topic has none, else none of them is in the sample)
   free_fallback?: boolean;                 // Free, fav=1: none of the day's sample is in the chosen topics, so these rows are the unfiltered sample

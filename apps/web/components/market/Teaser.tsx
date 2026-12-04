@@ -5,7 +5,7 @@ import { zonedTime } from "@/lib/zone";
 import { TEASER_LINE, type Teaser } from "@/lib/teaser";
 import { Breadcrumbs } from "@/components/shell/Breadcrumbs";
 import { closesLine, formatCount, pct } from "@/lib/format";
-import { FREE_BEST_BETS_A_DAY } from "@/lib/entitlements";
+import { FREE_BETS_PHRASE } from "@/lib/entitlements";
 
 const WHEN = { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" } as const;
 
@@ -53,7 +53,7 @@ export function TeaserView({ t, path, zone = null }: { t: Teaser; path: string; 
         <p className="text-base font-medium text-accent-soft sm:text-[17px]">{TEASER_LINE}</p>
         {t.kind === "market" ? (
           <p data-testid="teaser-verdict" className="rounded-input border border-accent-border px-4 py-3 text-sm text-accent-softer">
-            <span aria-hidden>🔒</span> <span className="font-semibold text-accent-soft">Kismet&apos;s verdict</span>: sign up to unlock it.
+            <span aria-hidden>🔒</span> <span className="font-semibold text-accent-soft">The chance and the payout</span>: sign up to unlock them.
           </p>
         ) : null}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -72,8 +72,8 @@ export function TeaserView({ t, path, zone = null }: { t: Teaser; path: string; 
           </div>
         ) : null}
         <p className="text-sm leading-relaxed text-accent-softer">
-          We compare the price with how often bets like this one have won, after the fee and the spread. Free accounts get{" "}
-          {FREE_BEST_BETS_A_DAY} best bets a day, no card needed.
+          We show the chance and the price, after the fee. Free accounts get{" "}
+          {FREE_BETS_PHRASE}, no card needed.
         </p>
       </section>
     </article>

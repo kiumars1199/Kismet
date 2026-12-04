@@ -31,14 +31,14 @@ describe("LockedBets", () => {
 
   it("T-288: states the daily allowance, never the number of rows on the page", () => {
     const { container } = render(<LockedBets total={1070} shown={4} daily={10} desktop />);
-    expect(container.textContent).toContain("Free shows 10 of today's best bets, picked at random each day, with delayed prices.");
+    expect(container.textContent).toContain("Free shows the top 3 bets in each payout range, with delayed prices.");
     expect(screen.getByRole("link").textContent).toBe("Unlock 1,066 more bets");
     expect(container.textContent).not.toMatch(/Free shows 4\b/);
   });
 
   it("says when none of the free bets match the filters, and offers Pro in plain words", () => {
     const { container } = render(<LockedBets total={30} shown={0} daily={10} />);
-    expect(container.textContent).toContain("None of today's 10 free bets match these filters. Pro shows the 30 bets that match, live.");
+    expect(container.textContent).toContain("None of today's free bets match these filters. Pro shows the 30 bets that match, live.");
     expect(screen.getByRole("link").textContent).toBe("See it with Pro");
     expect(screen.getByRole("link").getAttribute("href")).toBe("/pricing");
     cleanup();
@@ -48,7 +48,7 @@ describe("LockedBets", () => {
 
   it("T-wt2b: with a topic it names it and reads naturally, singular included", () => {
     const one = render(<LockedBets total={1} shown={0} daily={10} topic="NBA" />);
-    expect(one.container.textContent).toContain("None of today's 10 free bets are in NBA. Pro shows the 1 bet in NBA, live.");
+    expect(one.container.textContent).toContain("None of today's free bets are in NBA. Pro shows the 1 bet in NBA, live.");
     cleanup();
     const many = render(<LockedBets total={3} shown={0} daily={10} topic="NFL" />);
     expect(many.container.textContent).toContain("Pro shows the 3 bets in NFL, live.");

@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 test("S1 / is Best bets → All markets rows + freshness pill", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Best bets");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Most likely");
   await expect(page.locator("[data-row]").first()).toBeVisible();
   await page.getByRole("contentinfo").getByRole("navigation", { name: "More" }).getByRole("link", { name: "All markets" }).click();
   await expect(page).toHaveURL(/\/markets$/);
@@ -17,7 +17,7 @@ test("S1 old landing at /about, linked from the footer; /flags redirects to /", 
   await page.goto("/markets");
   await page.getByRole("contentinfo").getByRole("link", { name: "How it works" }).click();
   await expect(page).toHaveURL(/\/about$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find the bets the market got wrong.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("See the most likely winners at every payout.");
   await page.goto("/flags?t=weather");
   await expect(page).toHaveURL(/\/\?t=weather$/);
 });

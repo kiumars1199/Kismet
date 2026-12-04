@@ -27,7 +27,7 @@ export async function GET() {
 
 > ${SITE.name} shows prediction-market traders which contracts are priced below their estimated win chance, after the
 > fee and after the cost of crossing the spread. Every number comes with its basis: sample size, model level and the
-> live record of every best bet shown so far. Flags are the same for everyone; ${SITE.name} gives no personal advice and places no bets.
+> live record of every bet it has flagged so far. Flags are the same for everyone; ${SITE.name} gives no personal advice and places no bets.
 
 ${DISCLAIMER}
 
@@ -47,7 +47,7 @@ ${rec}
 
 ## For crawlers
 
-Market data, Best bets and account pages need a signed-in account and aren't for automated reading. Training
+Market data, bet lists and account pages need a signed-in account and aren't for automated reading. Training
 crawlers are not allowed anywhere (see ${u}/robots.txt).
 `;
   return new Response(body, { headers: { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "public, max-age=3600" } });

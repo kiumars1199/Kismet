@@ -26,7 +26,7 @@ const topicChip = (id: string, label?: string): Chip => ({
 });
 
 const STANDARD: Chip[] = [
-  { key: "flags", label: "Best bets only", on: (s) => s.view === "flags", toggle: (s) => ({ view: s.view === "flags" ? "markets" : "flags" }) },
+  { key: "flags", label: "Ranked bets only", on: (s) => s.view === "flags", toggle: (s) => ({ view: s.view === "flags" ? "markets" : "flags" }) },
   flag("conf", "Confident", "edge_low_positive", true),
   flag("val", "Validated", "validated_only", true),
   flag("cw", "Closes < 24h", "closes_within_h", 24),

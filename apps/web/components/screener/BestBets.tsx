@@ -1,8 +1,9 @@
 "use client";
 
-// / "Best bets", rebuilt for a casual bettor on a phone (docs/OVERHAUL.md §B, §G2; T-302):
-//   title + one sentence · one chip row (top 6 sports + More, Today / This week, Safer / Balanced / Bigger payouts,
-//   On Polymarket US, More filters) · "Today's top 5" · "More bets" · on Free, one locked card where the free list ends.
+// / "Most likely" (M2b: honest home), rebuilt for a casual bettor on a phone (docs/OVERHAUL.md §B, §G2; T-302):
+//   title + one sentence · payout-range tabs and sport chips · the ranked rows (most likely winner first, each with one plain chance
+//   line) · "More bets" · on Free, one locked card where the free list ends. While nothing validates (response.honest) the rows are
+//   open bets and the page says so; a row that passes the one pick rule (lib/data/edge.ts) keeps the validated-pick layout.
 // No tier or section jargon, no stat tiles: every number's basis is inside each card's "Why this bet?" and on
 // /results (one link here). R2-6: a filter change keeps the current list on screen, dimmed and marked busy,
 // until the new one arrives (no skeleton flash). The old Big payouts / More bets with an edge / Combos rows, closing-soon
@@ -35,7 +36,7 @@ import { useProfile } from "@/lib/repo/hooks";
 import { useMeta, useScreener } from "./useScreener";
 import { OtherMarkets, SearchBestCaption, SearchHead, SearchNoBest } from "./IceSearch";
 import { SearchChips } from "@/components/search/SearchChips";
-import { NO_PICKS_LINE, NO_PICKS_TITLE, noPicks } from "@/lib/zeroPicks";
+import { HONEST_LINE, LIST_NAME } from "@/lib/zeroPicks";
 import { IceEmpty, IceRow, PayoutTabs, SortSelect, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
 import { ownsHome, RANGES, byPayout, homeDefaults, rangeOf } from "@/lib/ice-home";
 
@@ -124,19 +125,17 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }
   const [firstOther, setFirstOther] = useState<ApiRow | null | undefined>();
   const counts = useRangeCounts(state, scanned);
   // the topic has no best bet in ANY range: a range tab picked over a sport with bets elsewhere is the Ice empty state instead (next range)
-  const noneToday = noPicks(meta?.meta);   // T-hon1: the scan flagged no Best bet at all, whatever the filters
-  const namedEmpty = !q && (noneToday || ((!!topic || yoursOnly) && (!rangeOf(state) || counts.every((c) => c === 0))));
-  const emptyTitle = noneToday ? NO_PICKS_TITLE : topic ? `No best bets in ${topic} today` : "No best bets in your topics today";   // T-hon1
+  const honest = !!data?.honest;   // M2b: the scan flagged no pick, so the rows are the ranked open bets (the server says so in the response)
+  const namedEmpty = !q && (!!topic || yoursOnly) && (!rangeOf(state) || counts.every((c) => c === 0));
+  const emptyTitle = topic ? `No open bets in ${topic} right now` : "No open bets in your topics right now";
   const emptyNode = zeroNow && namedEmpty ? (
     <EmptyState
       tourTarget compact
       title={emptyTitle}
-      line={noneToday
-        ? `${NO_PICKS_LINE} The games closest to your filters are below; none of them is a pick.`
-        : "No bet with these filters passes our checks right now. Widen your topics, or see all best bets. The closest games are below."}
-      onReset={noneToday ? undefined : reset}   // T-hon1: no filter brings a Best bet back; the way out is All markets
-      resetLabel="See all best bets"
-      link={noneToday ? { href: "/markets", label: "Look in All markets" } : { href: "/settings#s-topics", label: "Choose more topics" }}
+      line="Nothing is open with these filters right now. Widen your topics, or see every sport. The closest games are below."
+      onReset={reset}
+      resetLabel="See every sport"
+      link={{ href: "/settings#s-topics", label: "Choose more topics" }}
     />
   ) : undefined;
 
@@ -155,8 +154,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }
   const explicitRange = sp.has("x0") || sp.has("x1");   // the opening range is not a chosen one: parlays load only for a range the user picked (they land late and would push the list)
   const pay = byPayout(state);
   const isHomeDefault = state.pays_min === homeRange.min && state.pays_max === homeRange.max && state.sort.key === "win_prob" && state.sort.dir === "desc";   // the opening view reads as "nothing on"
-  const none = noPicks(meta?.meta);   // T-hon1: the scan flagged no Best bet at all, whatever the filters
-  const allEmpty = !!data && data.total === 0 && (none || pay || counts.every((c) => c === 0));
+  const allEmpty = !!data && data.total === 0 && (honest || pay || counts.every((c) => c === 0));
   const flat = slots;   // one row per game (the best bet in it); the rest sit under "+N more in this game"
   const loadingList = !data || (busy && (emptySample || data.total === 0));
 
@@ -172,7 +170,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }
           <div className={sample ? "min-h-[136px] max-md:min-h-[190px]" : ""}>
             <p data-testid="bets-subline" className={`text-[15px] text-muted ${sample ? "min-h-[44px]" : ""}`}>
               {sample && data ? `${rows.length < data.total ? `${rows.length} of ` : ""}${nf(data.total)} today on Free. ` : ""}
-              {q ? "Best bets that match come first, then the other markets." : pay ? "Biggest payouts first, all with an edge." : "Pick a payout range. Highest chance comes first."}
+              {honest ? HONEST_LINE : q ? "Open bets that match come first, then the other markets." : pay ? "Biggest payouts first." : "Pick a payout range. Highest chance comes first."}
             </p>
           </div>
         </BestBetsHeading>
@@ -193,17 +191,17 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }
 
       {q && <SearchBestCaption total={busy ? undefined : (data?.total_groups ?? data?.total)} />}   {/* one row per game, so the count is games */}
       {error && !data ? (
-        <ErrorState onRetry={sc.retry} what="best bets" error={error} />
+        <ErrorState onRetry={sc.retry} what="bets" error={error} />
       ) : loadingList ? (
-        <ul className="flex flex-col gap-2.5" aria-busy="true" aria-label="Loading best bets">
+        <ul className="flex flex-col gap-2.5" aria-busy="true" aria-label="Loading bets">
           {Array.from({ length: 4 }, (_, i) => <li key={i} className="flex"><CardSkeleton /></li>)}
         </ul>
       ) : data.total === 0 ? (
         <>
-          {q ? <SearchNoBest q={q} firstOther={firstOther} none={noneToday} />
-            : noneToday ? <IceEmpty state={state} counts={counts} set={set} allEmpty actionsOnly /> : !namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />}
+          {q ? <SearchNoBest q={q} firstOther={firstOther} />
+            : !namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />}
           {q && <OtherMarkets q={q} exclude={new Set()} onFirst={setFirstOther} />}
-          {!none && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}
+          {!honest && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}
           {!q && <div className="min-h-[64px]"><Closest state={state} /></div>}   {/* it lands late: hold the one-line "nothing fits" height so the controls under it stay put (CLS) */}
         </>
       ) : (
@@ -212,17 +210,17 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }
         {/* Free's sample can be short or empty and is replaced by a long one, or the reverse: it keeps a screenful of height, so the filters
             under the list stay below the fold before and after and never jump up into view (CLS) */}
         <div data-testid="bets-list" aria-busy={busy} inert={busy || undefined} className={`flex flex-col gap-2.5 transition-opacity duration-200 ease-out ${busy ? "pointer-events-none opacity-40" : ""} ${sample ? "min-h-[100svh]" : ""}`}>
-          {error && <ErrorState onRetry={sc.retry} what="best bets" error={error} />}
+          {error && <ErrorState onRetry={sc.retry} what="bets" error={error} />}
           {!emptySample && (
-            <ul aria-label="Best bets" className="flex flex-col gap-2.5">
+            <ul aria-label={LIST_NAME} className="flex flex-col gap-2.5">
               {flat.map((sl, i) => (
                 <li key={`${sl.rows[0]!.market.id}:${sl.rows[0]!.side.side_index}`} className="flex flex-col gap-1">
-                  <IceRow r={sl.rows[0]!} top={i === 0 && !pay} payoutFirst={pay} more={sl.size - 1} />
+                  <IceRow r={sl.rows[0]!} top={i === 0 && !pay} payoutFirst={pay} more={sl.size - 1} plain={honest} />
                 </li>
               ))}
             </ul>
           )}
-          <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />   {/* built combos that pay the chosen range (owner, Dec 1), after the single bets so the cards never move */}
+          {!honest && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}   {/* built combos that pay the chosen range (owner, Dec 1), after the single bets so the cards never move; they are built from picks, so not while nothing validates */}
           {q && <OtherMarkets q={q} exclude={new Set(rows.map((r) => r.market.id))} />}
           {!emptySample && <LogUpsell />}   {/* nothing to log from an empty list; a new element mounting in the first view also counts as a big shift */}
           {sample && !emptySample && <LockedBets total={data.total} shown={rows.length} daily={daily} topic={topic} />}
@@ -255,15 +253,16 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }
             On Polymarket US
           </button>
         )}
-        <FilterPanel state={state} mode="flags" facets={sc.facets} meta={meta} onChange={set} onReset={reset} />
+        <FilterPanel state={state} mode="flags" facets={sc.facets} meta={meta} onChange={set} onReset={reset} honest={honest} />
         <button type="button" onClick={() => (setSaved(null), setSaving(true))} className="inline-flex min-h-11 flex-none items-center whitespace-nowrap px-2 text-[13px] text-muted hover:text-text">+ Save this view</button>
         <SavedViews onApply={set} className="inline-flex min-h-11 flex-none items-center whitespace-nowrap px-2 text-[13px] text-muted hover:text-text" />
         <span role="status" className="text-[13px] text-accent-softer empty:hidden">{saved?.ok ? saved.msg : ""}</span>
       </div>
       <SaveViewDialog open={saving} title="Save this view" name={suggestViewName(isHomeDefault ? { ...state, pays_min: undefined, pays_max: undefined, sort: defaultState().sort } : state)} error={saved && !saved.ok ? saved.msg : null} onSubmit={save} onClose={() => setSaving(false)} />
       <p className="text-[13px] text-faint">
-        {/* Gate 2: the claim only under real best bets, never under the closest games (non-picks) */}
-        {data && data.total > 0 && !noneToday && <>Each one costs less than the win chance our history gives it, after the fee. Any single bet can lose.{" "}</>}
+        {/* Gate 2: the claim only under real picks (they cost less than their record says), never under the ranked open bets */}
+        {data && data.total > 0 && !honest && <>Each one costs less than the win chance our history gives it, after the fee. Any single bet can lose.{" "}</>}
+        {data && data.total > 0 && honest && <>A chance is not a promise: any single bet can lose.{" "}</>}
         <Link href="/results" className="inline-flex min-h-11 items-center text-accent-hover underline-offset-4 hover:underline">See how we track results</Link>
       </p>
     </div>

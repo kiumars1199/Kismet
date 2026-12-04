@@ -1,4 +1,4 @@
-// T-wt2b (walk-through 2): a new Free user whose only topic has NO best bets today still gets a full first screen: today's 10 free
+// T-wt2b (walk-through 2): a new Free user whose only topic has NO best bets today still gets a full first screen: today's free (top 3 of each payout range)
 // bets under an h1 that says so, a filter bar that describes the cards, the "Your topics" pill, and a tour that opens over a card
 // without scrolling the h1 away. And a plain topic filter says "this filter", not "your topics", with the locked card in view.
 import { expect, test, type Page } from "./fixtures";
@@ -30,12 +30,12 @@ async function zeroTopic(page: Page) {
   }
   return null;
 }
-/** A topic with bets, but none in this user's Free sample today. */
-async function emptyTopic(page: Page) {
+/** A topic with bets today (M2b: Free then always sees that topic's top bets, the top 3 of each payout range). */
+async function topicWithBets(page: Page) {
   const all = (await (await page.request.get("/api/flags")).json()) as Flags;
   for (const t of Object.keys(all.facets.topics).slice(0, 60)) {
     const r = (await (await page.request.get(`/api/flags?t=${encodeURIComponent(t)}`)).json()) as Flags;
-    if (r.free_daily !== undefined && r.total > 0 && r.rows.length === 0) return { t, total: r.total };
+    if (r.free_daily !== undefined && r.total > 0) return { t, total: r.total, shown: r.rows.length };
   }
   return null;
 }
@@ -53,7 +53,7 @@ const watchCls = () => {
 };
 
 for (const { w, h } of SIZES) {
-  test(`new Free user, only topic has no best bets today, at ${w}px: 10 cards under a matching h1, honest filter bar, pill kept, tour over a card, CLS < 0.1`, async ({ page }) => {
+  test(`new Free user, only topic has no best bets today, at ${w}px: the free cards under a matching h1, honest filter bar, pill kept, tour over a card, CLS < 0.1`, async ({ page }) => {
     test.setTimeout(300_000);
     await page.setViewportSize({ width: w, height: h });
     await page.addInitScript(watchCls);
@@ -65,16 +65,18 @@ for (const { w, h } of SIZES) {
     await page.waitForURL(/fav=1/, { timeout: 60_000 });
 
     const h1 = page.getByRole("heading", { level: 1 });
-    await expect(h1).toHaveText(/^No best bets in .+ today\. Here are today's free bets\.$/, { timeout: 60_000 });
+    await expect(h1).toHaveText(/^No open bets in .+ right now\. Here are today's free bets\.$/, { timeout: 60_000 });
     await expect(page.locator("article[data-row]").first()).toBeVisible({ timeout: 30_000 });
-    expect(await page.locator("article[data-row]").count(), "today's 10 free bets").toBe(10);
+    const shown = await page.locator("article[data-row]").count();
+    expect(shown, "today's free bets: the top 3 of each payout range").toBeGreaterThan(0);
+    expect(shown).toBeLessThanOrEqual(9);
     // the filter bar describes the cards: no topic chip, a count of the bets shown
     await expect(page.getByTestId("bar-sport")).toHaveValue("");
-    await expect(page.getByTestId("bar-count")).toHaveText(/^Showing 10 of /);
+    await expect(page.getByTestId("bar-count")).toHaveText(new RegExp(`^Showing ${shown} of `));
     await expect(page.getByRole("link", { name: "Remove filter: Your topics" })).toBeVisible();   // the pill stays
 
     // the tour's first step opens over a card, and the h1 that explains the screen stays in view
-    const tour = page.getByRole("dialog", { name: "A best bet" });
+    const tour = page.getByRole("dialog", { name: "A bet" });
     await expect(tour).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(800);
     // T-wt2f: the spotlit card is visible, the tour card neither covers it nor sits under the phone tab bar; at 1440 the heading stays in view
@@ -98,30 +100,27 @@ for (const { w, h } of SIZES) {
     expect(cls).toBeLessThan(0.1);
   });
 
-  test(`plain topic filter (no 'Your topics') at ${w}px: neutral h1, the locked card is in the first view and reads naturally`, async ({ page }) => {
+  test(`plain topic filter (no 'Your topics') at ${w}px: the topic's free bets, never the "aren't in" screen, the rest behind Pro`, async ({ page }) => {
     test.setTimeout(300_000);
     await page.setViewportSize({ width: w, height: h });
-    // The Free sample is 10 random bets per user id (random uuid in the mock) and day, out of the fixture's 28. About 1 user in 150 draws a
-    // sample that has a bet in every topic that has bets, so no topic is "with bets but none in my sample". That is the data, not a bug:
-    // such a user gets a fresh account (up to 8 tries, so 8 unlucky draws in a row is about 1 in 10^17). What the test asserts is unchanged.
-    let found: Awaited<ReturnType<typeof emptyTopic>> = null;
-    for (let attempt = 0; attempt < 8 && !found; attempt++) {
-      await page.context().clearCookies();
-      await signUp(page, `wt2b-plain-${w}-${Date.now()}-${attempt}@example.com`);
-      found = await emptyTopic(page);
-    }
-    expect(found, "a topic with bets but none in this user's sample").not.toBeNull();
+    // M2b: Free's allowance is the top 3 of each payout range of the list the page shows, the same for everyone, so a topic with bets
+    // always shows Free some of them. (Before, Free was a random 10 a day and a topic could hold none of them.)
+    await signUp(page, `wt2b-plain-${w}-${Date.now()}@example.com`);
+    const found = await topicWithBets(page);
+    expect(found, "a topic with bets").not.toBeNull();
+    expect(found!.shown, "Free sees some of the topic's bets").toBeGreaterThan(0);
+    expect(found!.shown, "never more than 3 per payout range").toBeLessThanOrEqual(9);
     await page.getByRole("button", { name: "Skip setup" }).click();
     await page.waitForURL(/\/(bets)?(\?|$)/, { timeout: 60_000 });
     await page.goto(`/?view=flags&t=${encodeURIComponent(found!.t)}`);
+    await expect(page.locator("article[data-row]").first()).toBeVisible({ timeout: 60_000 });
     const h1 = page.getByRole("heading", { level: 1 });
-    await expect(h1).toHaveText(/^Today's free bets aren't in .+$/, { timeout: 60_000 });
+    await expect(h1).not.toHaveText(/aren't in|None of today's free bets/);
     expect(await h1.innerText()).not.toMatch(/your topics/i);
-    const locked = page.getByTestId("locked-bets");
-    await expect(locked).toBeVisible();
-    await expect(locked).toContainText(new RegExp(`Pro shows the ${found!.total === 1 ? "1 bet" : `${found!.total.toLocaleString("en-US")} bets`} in .+, live\\.`));
-    expect(await locked.innerText()).not.toMatch(/Pro shows all/);
-    const b = (await locked.boundingBox())!;
-    expect(b.y + b.height, `the locked card is inside the first view (${h}px)`).toBeLessThanOrEqual(h);
+    if (found!.total > found!.shown) {
+      const locked = page.getByTestId("locked-bets");
+      await expect(locked).toBeVisible();
+      expect(await locked.innerText()).not.toMatch(/None of today's free bets/);
+    }
   });
 }

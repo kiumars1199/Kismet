@@ -1,12 +1,13 @@
 "use client";
-// The Best bets headline. Free sees the day's sample, so it reads "10 of 34 bets ...". When the user's topics filter that
+// The home headline (LIST_NAME). Free sees the top 3 of each payout range, so it reads "9 of 34 today on Free". When the user's topics filter that
 // sample down to nothing it says so plainly, with one button to see it. The wording depends on counts and the filter only (never
 // positions, saves or history: no personalized picks), but WHICH bets are in a Free user's sample is not the same for everyone: it is
-// shuffled per user per UTC day (freeSample in lib/data/respond.ts), so two Free users can see this line on different filters. T-wt2b: a topic with no best bets today says so; a plain topic filter
+// the top 3 of each range by chance (freeTop in lib/data/respond.ts): the same for every Free user on a scan. T-wt2b: a topic with no best bets today says so; a plain topic filter
 // says "this filter" or the topic, never "your topics".
 import { useEffect, useState, type ReactNode } from "react";
+import { LIST_NAME } from "@/lib/zeroPicks";
 
-/** `daily`: the Free allowance (free_daily), which decides "pick" or "bets": a topic with one match still leaves Free ten a day. */
+/** `daily`: the Free allowance (free_daily), which decides "pick" or "bets": a topic with one match still leaves Free its top 3 in each range. */
 export function BestBetsHeading({ total, shown, sample = false, daily, fallback = false, topicTotal, topic, yours = false, onShowAll, belowButton, emptyTitle, emptyBody, children }: { total?: number; shown: number; sample?: boolean; daily?: number; fallback?: boolean; topicTotal?: number; topic?: string; yours?: boolean; onShowAll: () => void; belowButton?: ReactNode; emptyTitle?: string; emptyBody?: ReactNode; children?: ReactNode }) {
   // The tap switches the line at once, so the row loses the button's height inside the 500 ms input window instead of
   // when the (slower) answer lands, where it would count as layout shift.
@@ -40,7 +41,7 @@ export function BestBetsHeading({ total, shown, sample = false, daily, fallback 
     return (
       <>
         <h1 data-free-fallback="" className={cls}>{topicTotal === 0
-          ? `No best bets in ${topic ?? "your topics"} today. Here are today's free bets.`
+          ? `No open bets in ${topic ?? "your topics"} right now. Here are today's free bets.`
           : "None of today's free bets are in your topics. Here are today's free bets."}</h1>
         {children}
       </>
@@ -48,7 +49,7 @@ export function BestBetsHeading({ total, shown, sample = false, daily, fallback 
   }
   return (
     <>
-    <h1 className={cls}>Best bets</h1>
+    <h1 className={cls}>{LIST_NAME}</h1>
     {children}
     </>
   );

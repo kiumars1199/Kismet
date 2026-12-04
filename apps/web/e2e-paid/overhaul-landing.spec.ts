@@ -36,7 +36,7 @@ for (const size of SIZES) {
     await page.setViewportSize(size);
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Which Polymarket bets are worth it today?");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Which Polymarket bets are most likely to win?");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), "no sideways scroll").toBeLessThanOrEqual(0);
     // §A: no stats table and no chart anywhere on the landing
     await expect(page.locator("main").locator("table, [role=table], [role=grid], .recharts-wrapper, canvas, svg[aria-label*=chart i]")).toHaveCount(0);
@@ -75,7 +75,7 @@ for (const size of SIZES) {
       return out;
     }, CARD);
     expect(primaries).toEqual(["Sign up free"]);
-    await expect(page.getByTestId("landing-no-risk")).toHaveText("10 bets a day, free. No card.");
+    await expect(page.getByTestId("landing-no-risk")).toHaveText("The top 3 bets in each payout range, free. No card.");
     const cta = (await page.getByTestId("landing-cta").boundingBox())!;
     expect(cta.height).toBeGreaterThanOrEqual(48);   // R2-8: bigger than the 44 px minimum
 

@@ -3,10 +3,10 @@
 
 export type TabIcon = "star" | "combo" | "check" | "ticket";
 
-/** The 4 tabs. UI v2 routes: Best bets is `/` (app/signed-in/best, by rewrite) and My bets is /bets;
+/** The 4 tabs. UI v2 routes: the home (LIST_NAME in lib/zeroPicks) is `/` (app/signed-in/best, by rewrite) and My bets is /bets;
  *  an old /bets?<bet params> link redirects to /?<same params> (middleware.ts). */
 export const TABS: readonly { href: string; label: string; icon: TabIcon }[] = [
-  { href: "/", label: "Best bets", icon: "star" },
+  { href: "/", label: "Most likely", icon: "star" },   // = LIST_NAME (lib/zeroPicks): no "Best bets" while nothing validates
   { href: "/combos", label: "Combos", icon: "combo" },
   { href: "/check", label: "Check", icon: "check" },
   { href: "/bets", label: "My bets", icon: "ticket" },
@@ -34,7 +34,7 @@ export const MORE_LINKS = [
 ] as const;
 
 /** The current page's item: an exact match, or a sub-page of it. /check is exact only (/check/combo is its own page).
- *  Best bets (/bets) is also current on `/`, which serves the same page signed in. */
+ *  The home (/bets) is also current on `/`, which serves the same page signed in. */
 export const isActive = (pathname: string, href: string) => {
   return pathname === href || (href !== "/check" && href !== "/" && pathname.startsWith(href + "/"));
 };

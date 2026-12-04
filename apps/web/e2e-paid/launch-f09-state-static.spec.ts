@@ -15,6 +15,10 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
     await page.goto("/");
     const note = page.getByTestId("venue-availability").first();
     await expect(note).toHaveText("Check your state", { timeout: 60_000 });
+    // M2b: while nothing validates the landing's cards can all be international-only bets, whose state note sits inside the card's
+    // closed "Why this bet?": open it first (a card with a US bet button shows the note on its face)
+    const why = note.locator("xpath=ancestor::details[1]");
+    if ((await why.count()) && !(await why.evaluate((d) => (d as HTMLDetailsElement).open))) await why.locator("summary").click();
     await note.getByRole("link").click();
     await expect(page).toHaveURL(/\/state\?next=%2F$/, { timeout: 60_000 });
     await page.getByTestId("state-select").selectOption("NV");

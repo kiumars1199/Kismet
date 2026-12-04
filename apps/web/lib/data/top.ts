@@ -12,6 +12,7 @@ import type { BacktestFile, CountsFile, LedgerSummary, ModelFile, ScanMeta, TopF
 import { buildStore, firstFlaggedAt, forgetVersion, getStoreFor, readSource, sourceChain, type Store } from "./store";
 import { headlineBacktest } from "./model";
 import { DATA_SOURCE } from "@/lib/config";
+import { honestList } from "./honest";
 
 /** Small files: re-read often, so a regeneration right after an upload (ops/upload.py → /api/revalidate) sees the new scan. */
 const TTL_MS = 30_000;
@@ -147,7 +148,9 @@ async function storeOf(file: TopFile): Promise<Store> {
 export async function topOrStore(tier: Tier): Promise<Store> {
   try {
     const top = await getTopStore(tier);
-    if (top) return top;
+    // M2b: top.json holds the picks only. While nothing validates it holds none, and the pages that build from it (landing, /about)
+    // list the ranked open bets, which only the full store has.
+    if (top && !honestList(top.meta)) return top;
   } catch (e) {
     console.warn(`[top] fast path failed, using the full store: ${(e as Error).message}`);
   }

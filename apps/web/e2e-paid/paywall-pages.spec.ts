@@ -42,7 +42,7 @@ test("signed out: data APIs are 401, app pages redirect with next, public pages 
 
   // docs/19 P1 + T-301: the landing. Up to 1 + 3 real cards (the Free gate's rows), no blurred placeholders.
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Which Polymarket bets are worth it today?");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Which Polymarket bets are most likely to win?");
   const cards = page.locator("[data-row]");
   expect(await cards.count()).toBeLessThanOrEqual(4);
   if (await cards.count()) await expect(cards.first()).toContainText(/–|under|over/);   // a band, not an exact figure
@@ -70,7 +70,7 @@ test("signed out: public pages make no API call that gets a 401", async ({ page 
   await page.goto("/pricing");
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("banner").getByRole("link", { name: "Pricing" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Best bets" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Most likely" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Alerts/ })).toHaveCount(0);
 });
 
@@ -92,7 +92,7 @@ test("redirect with next: a signed-out deep link → sign up → onboarding → 
   const target = "/markets?sort=edge";
   await page.goto(target);
   await expect(page).toHaveURL(`/signup?next=${encodeURIComponent(target)}`);
-  await expect(page.getByText("10 best bets a day free, no card.", { exact: false })).toBeVisible();
+  await expect(page.getByText("The top 3 bets in each payout range, free, no card.", { exact: false })).toBeVisible();
 
   await signUpWithPassword(page, `rt-${Date.now()}@example.com`);
   await expect(page).toHaveURL(`/onboarding?next=${encodeURIComponent(target)}`);   // new account: the tour first

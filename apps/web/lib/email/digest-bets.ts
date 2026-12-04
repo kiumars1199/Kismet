@@ -1,4 +1,5 @@
-// F12: the bets in one user's digest, built the way the site builds Best bets for that user's plan.
+// F12: the bets in one user's digest, built the way the site builds the home list for that user's plan (M2b: while nothing validates, the
+// top of each payout range by chance, with the plain chance line).
 //  - Pro and Premium: the live top bets (lib/data/respond listBody, tier "best", the user's own chosen topics).
 //  - Free: the SAME Free daily sample the site shows that user on /bets that day, from the delayed Free store (listBody with
 //    the user's sample key), so the email never holds a bet a Free user couldn't see on the site.
@@ -7,9 +8,12 @@ import "server-only";
 import { betQuote } from "@/lib/betFigures";
 import { freeView } from "@/lib/data/gate";
 import { listBody } from "@/lib/data/respond";
+import type { ApiRow } from "@/lib/api";
 import type { Store } from "@/lib/data/store";
 import type { Tier } from "@/lib/entitlements";
 import { FilterState } from "@/lib/filters/state";
+import { honestList } from "@/lib/data/honest";
+import { BY_CHANCE, RANGES, chanceLine } from "@/lib/ice-home";
 import { MAX_DIGEST_BETS, type DigestBet } from "./digest-templates";
 
 export interface DigestStores { live: Store; free: Store }
@@ -17,10 +21,21 @@ export interface DigestStores { live: Store; free: Store }
 export async function digestBets(stores: DigestStores, tier: Tier, userId: string, topics: string[]): Promise<DigestBet[]> {
   const paid = tier !== "free";
   const store = paid ? stores.live : freeView(stores.free);
-  const f = FilterState.parse({ view: "flags", tier: "best", page_size: MAX_DIGEST_BETS, ...(topics.length ? { topics } : {}) });
-  const body = await listBody(store, f, tier, `u:${userId}`);
-  return (body?.rows ?? []).slice(0, MAX_DIGEST_BETS).map(({ market: m, side }) => ({
+  const honest = honestList(store.meta);
+  const rows: ApiRow[] = [];
+  if (honest) {
+    // M2b: nothing validates: the top of each payout range of the home's own list (2 + 2 + 1), most likely first, the same for everyone with these topics
+    for (const [i, r] of RANGES.entries()) {
+      const f = FilterState.parse({ view: "flags", strict_tier: true, pays_min: r.min, pays_max: r.max, sort: BY_CHANCE, group_by_event: false, page_size: i === 2 ? 1 : 2, ...(topics.length ? { topics } : {}) });
+      rows.push(...((await listBody(store, f, tier, `u:${userId}`))?.rows ?? []).slice(0, f.page_size));
+    }
+  } else {
+    const f = FilterState.parse({ view: "flags", tier: "best", page_size: MAX_DIGEST_BETS, ...(topics.length ? { topics } : {}) });
+    rows.push(...((await listBody(store, f, tier, `u:${userId}`))?.rows ?? []));
+  }
+  return rows.slice(0, MAX_DIGEST_BETS).map(({ market: m, side }) => ({
     id: m.id, title: `${m.niche.toUpperCase()} · ${m.question}`, outcome: side.outcome, ask: side.ask, fee: side.fee ?? null,
     pays: betQuote(m, side).paysText, win_prob: side.win_prob, side_index: side.side_index, closes_at: m.closes_at,
+    ...(honest ? { chance_line: chanceLine(m, side) } : {}),
   }));
 }

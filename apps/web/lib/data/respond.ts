@@ -8,12 +8,15 @@ import { botCheck, clientIp, clientKey, noteRows, rateLimit, rowBudget, verified
 import { getMe, type Me } from "@/lib/auth/server";
 import { freeView, gateMarket, gateMarkets, readsAbovePrice } from "./gate";
 import { categoryRecord, curve, segmentOf } from "./model";
-import { FREE_BEST_BETS_A_DAY, can, type Tier } from "@/lib/entitlements";
-import { bestBetsRows, freeUsOn } from "./counts";
+import { FREE_PER_RANGE, can, type Tier } from "@/lib/entitlements";
+import { freeUsOn } from "./counts";
+import { honestList } from "./honest";
+import { RANGES, chanceOf } from "@/lib/ice-home";
+import { betQuote } from "@/lib/betFigures";
 import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
 import { delayMin, rowCap } from "@/lib/settings-core";
-import { apply, nowFor, openOnly } from "@/lib/filters/apply";
+import { apply, comparator, nowFor, openOnly, type Row } from "@/lib/filters/apply";
 import { parse, serialize } from "@/lib/filters/url";
 import { RELAX_STEPS, relax, relaxedNote, type ParsedQuery } from "@/lib/search/parse";
 import { BEST_BETS_VERDICTS, CLOSING_SOON, defaultState, tierOf, type FilterState } from "@/lib/filters/state";
@@ -190,43 +193,73 @@ export async function liveMarketBody(store: Store, m: StoreMarket, tier: Tier, s
   return at === undefined ? body : { ...body, price_at: at };
 }
 
-/** 32-bit FNV-1a: a cheap, stable hash for the Free daily sample (not a secret, only a shuffle). */
-function fnv(s: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
-  return h >>> 0;
+/** The top FREE_PER_RANGE rows of each payout range among `rows` (the list as the page filtered it), most likely first: what a Free
+ *  list page lets through. Bucketed by the payout the row shows, so it holds for the home's range tabs (one bucket), for the by-payout
+ *  and search views (all three) and for the classic list alike, and a page can't disagree with its own allowance. Ties: earlier close, then id. */
+// judged on the banded numbers Free is shown, so the allowance is the same whether the rows came from the exact store or freeView
+const bandedReadsAbove = (r: Row): boolean => {
+  const g = gateMarket(r.market, "free");
+  return readsAbovePrice(g, g.sides.find((s) => s.side_index === r.side.side_index) ?? r.side);
+};
+
+export function freeTopRows(rows: Row[], honest: boolean): Set<string> {
+  const chance = (r: Row) => (honest ? chanceOf(r.market, r.side).p : r.side.win_prob);
+  const buckets: Row[][] = RANGES.map(() => []);
+  for (const r of rows) {
+    const pays = betQuote(r.market, r.side).pays;
+    const i = pays === null ? -1 : RANGES.findIndex((g) => pays >= g.min && (g.max === undefined || pays < g.max));
+    // Gate 2 (validated list only): a Free pick never reads "90% / price 90%": a row whose banded chance doesn't read above its shown price stays out
+    if (i >= 0 && (honest || bandedReadsAbove(r))) buckets[i]!.push(r);
+  }
+  const ids = new Set<string>();
+  for (const b of buckets) {
+    b.sort((x, y) => chance(y) - chance(x) || x.market.closes_at - y.market.closes_at || (x.market.id < y.market.id ? -1 : 1));
+    b.slice(0, FREE_PER_RANGE).forEach((r) => ids.add(r.market.id));
+  }
+  return ids;
 }
 
-/** docs/19 P3: Free sees FREE_BEST_BETS_A_DAY (10) Best bets a day, a random sample per user (or IP) per UTC day, so a
- *  refresh doesn't change it. Drawn from the unfiltered Best bets list (lib/data/counts.ts, the same rows every count
- *  uses), so the default page shows exactly 10 whenever 10 exist. Consistent sampling: each bet ranks by
- *  hash(key + day + id) and the lowest N win, so a new scan only swaps the bets that closed or appeared. Fixed, never
- *  the admin free_rows setting: that one is rows per list request. */
-export function freeSample(store: Store, key: string, now = Date.now(), us = defaultState().us): Set<string> {
-  const seed = `${key}|${new Date(now).toISOString().slice(0, 10)}|`;
-  return new Set(
-    bestBetsRows(store, { us: us && freeUsOn(store) })
-      // Gate 2: a Free pick never reads "90% / price 90%": a row whose banded chance doesn't read above its shown price stays out of the sample
-      // judged on the banded numbers Free is shown, so the sample is the same whether the store passed in is exact or freeView
-      .filter((r) => {
-        const g = gateMarket(r.market, "free");
-        return readsAbovePrice(g, g.sides.find((s) => s.side_index === r.side.side_index) ?? r.side);
-      })
-      .map((r) => [fnv(seed + r.market.id), r.market.id] as const)
-      .sort((a, b) => a[0] - b[0])
-      .slice(0, FREE_BEST_BETS_A_DAY)
-      .map(([, id]) => id),
-  );
+/** M2b: what Free gets is the top FREE_PER_RANGE (3) bets of each payout range, ranked by chance, so it is the same for everyone on a
+ *  scan (no per-user shuffle: nothing personalised). Read from the list the page shows, with the user's own filters (a sport chip
+ *  narrows the list the top 3 come from): see freeTopRows. Before this, Free got a random 10 a day from the validated list; that path
+ *  is gone with the shuffle (key and day). */
+export function freeTop(store: Store, f: FilterState = defaultState()): Set<string> {
+  const honest = honestList(store.meta);
+  const q = { ...f, view: "flags" as const, strict_tier: honest || f.strict_tier, verdicts: honest ? undefined : f.verdicts ?? BEST_BETS_VERDICTS, page: 1, page_size: Number.MAX_SAFE_INTEGER, group_by_event: false };
+  if (honest) return new Set(honestFreeRows(store, q).map((r) => r.market.id));
+  return freeTopRows(marketsPage(store, q).rows, false);
 }
+
+/** The honest list's Free allowance: the list run once per payout range (the range's own pays_min/pays_max, so each market's bet is the side
+ *  that sits in that range: a 20% / 80% market is a 3x+ bet in one range and a 1.1–1.5x bet in another), the top FREE_PER_RANGE of each.
+ *  A request that already names a payout is one range: it is run as it is. A market holds one place: its first range. */
+function honestFreeRows(store: Store, f: FilterState): Row[] {
+  const named = f.pays_min !== undefined || f.pays_max !== undefined;
+  const runs = named ? [f] : RANGES.map((r) => ({ ...f, pays_min: r.min, pays_max: r.max }));
+  const seen = new Set<string>();
+  const out: Row[] = [];
+  for (const q of runs) {
+    const rows = marketsPage(store, q).rows;
+    const keep = freeTopRows(rows.filter((r) => !seen.has(r.market.id)), true);   // a market an earlier range took doesn't use up this range's places
+    for (const r of rows) if (keep.has(r.market.id) && !seen.has(r.market.id)) { seen.add(r.market.id); out.push(r); }
+  }
+  return named ? out : out.sort(comparator(f.sort, f.us, true));
+}
+
+/** Free's allowance on an unfiltered home: the top 3 of each range. `_key` and `_now` stay so old callers compile: nothing
+ *  is per user or per day any more. */
+export const freeSample = (store: Store, _key?: string, _now?: number, us = defaultState().us): Set<string> => freeTop(store, { ...defaultState(), us: us && (honestList(store.meta) || freeUsOn(store)) });
 
 /** Free Best bets: every match is counted (`total` is the real N for "Unlock all N bets"), but only the day's sample
  *  leaves the server, ungrouped (a game group would carry the other bets in it). `free_daily` marks the page as the
  *  Free sample, so the client draws the locked cards from the server's answer, never from its own guess of the tier. */
 function freeFlagsPage(store: Store, f: FilterState, key: string, fallback = false): MarketsResponse {
-  const us = f.us && freeUsOn(store);   // the sample comes from the set the list shows: US only when the user turned it on
-  const page = marketsPage(store, { ...f, us, page: 1, page_size: Number.MAX_SAFE_INTEGER, group_by_event: false });
-  const keep = freeSample(store, key, Date.now(), us);
-  const rows = page.rows.filter((r) => keep.has(r.market.id));
+  const us = f.us && (honestList(store.meta) || freeUsOn(store));   // the sample comes from the set the list shows: US only when the user turned it on
+  const q = { ...f, us, page: 1, page_size: Number.MAX_SAFE_INTEGER, group_by_event: false };
+  const page = marketsPage(store, q);
+  const honest = honestList(store.meta);
+  const keep = honest && f.view === "flags" && f.strict_tier ? null : freeTopRows(page.rows, honest);
+  const rows = keep ? page.rows.filter((r) => keep.has(r.market.id)) : honestFreeRows(store, q);
   // First screen after onboarding (fav=1, "Your topics"): when none of the day's sample is in the chosen topics, answer with
   // that user's own unfiltered sample instead (same freeSample, nothing from positions or history), marked so the page says so.
   // T-wt2b: also when the topics have no best bets at all today (page.total 0): the first screen is never empty. The answer says
@@ -235,7 +268,7 @@ function freeFlagsPage(store: Store, f: FilterState, key: string, fallback = fal
     const all = freeFlagsPage(store, { ...f, topics: undefined }, key);
     if (all.rows.length) return { ...all, free_fallback: true, free_fallback_topic_total: page.total };
   }
-  return { ...page, page_size: f.page_size, total_groups: undefined, groups: undefined, rows, free_daily: FREE_BEST_BETS_A_DAY };
+  return { ...page, page_size: f.page_size, total_groups: undefined, groups: undefined, rows, free_daily: FREE_PER_RANGE };
 }
 
 /** Live re-pricing (lib/reprice.ts) is off for a frozen snapshot (DATA_CLOCK=scan: tests, demo fixtures), under
@@ -250,7 +283,9 @@ const quoteSource = () => repriceForced ?? livePrices;
  *  null = a paid page past the last one. */
 export async function listBody(store: Store, f: FilterState, tier: Tier, sampleKey: string): Promise<MarketsResponse | null> {
   const body = await listBodyOf(store, f, tier, sampleKey);
-  return body && { ...body, scanned_at: store.meta.scanned_at };   // QA-A #46: rows carry their scan
+  // M2b: `honest` tells the page the rows are the ranked-by-chance list (nothing validates), so it says so and never calls a row a pick
+  const honest = f.view === "flags" && !!f.strict_tier && honestList(store.meta);
+  return body && { ...body, scanned_at: store.meta.scanned_at, ...(honest ? { honest: true as const } : {}) };   // QA-A #46: rows carry their scan
 }
 
 async function listBodyOf(store: Store, f: FilterState, tier: Tier, sampleKey: string): Promise<MarketsResponse | null> {
@@ -261,11 +296,11 @@ async function listBodyOf(store: Store, f: FilterState, tier: Tier, sampleKey: s
   const live = can(tier, "live_data");
   const page = live ? marketsPage(store, f) : f.view === "flags" ? freeFlagsPage(store, f, sampleKey, fallback) : marketsPage(store, { ...f, page: 1 });
   if (live && f.page > Math.max(1, page.pages)) return null;
-  if (!live) return gateMarkets(page, tier, page.free_daily);   // Free stays 15 min behind; its Best bets are the day's sample
+  if (!live) return gateMarkets(page, tier, page.free_daily === undefined ? undefined : page.rows.length);   // Free stays 15 min behind; its Best bets are the day's sample
   if (!repriceOn()) return gateMarkets(page, tier);
   const want = tierOf(f);
   // Best bets drops bets that lost their edge or tier; All markets keeps every row (a lost edge only clears its flag)
-  const keep = f.view === "flags" ? (t: "best" | "edge") => want === "all" || t === want : undefined;
+  const keep = f.view === "flags" && !(f.strict_tier && honestList(store.meta)) ? (t: "best" | "edge") => want === "all" || t === want : undefined;
   const priced = await repricePage(page, ctxOf(store), keep, quoteSource());
   // T-288: the count is the scan's (lib/data/counts), the same on every page, reload and surface. Live prices can hide
   // a card on this page that lost its edge, but they price only this page, so they don't move the one count.

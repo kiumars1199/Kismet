@@ -53,16 +53,16 @@ const settle = async (page: Page) => { await page.waitForLoadState("networkidle"
 
 
 /** An empty landing says so plainly and in the first view: the h1 is the message (not "0 bets where the odds lean your way"), and the
- *  line under it ("Widen your topics, or see all best bets") ends above the phone tab bar. The e2e scan is a week old, so its stale-scan
+ *  line under it ("Widen your topics, or see every sport") ends above the phone tab bar. The e2e scan is a week old, so its stale-scan
  *  banner (not on a fresh scan) is not counted. */
 async function expectHonestEmptyLanding(page: Page, w: number, label: string) {
   const h1 = page.getByRole("heading", { level: 1 });
-  await expect(h1).toHaveText(/^No best bets in .+ today$/);
+  await expect(h1).toHaveText(/^No open bets in .+ right now$/);
   await expect(h1).not.toContainText("0 bets");
   const empty = page.getByTestId("empty-state");
-  await expect(empty).toContainText("Widen your topics, or see all best bets");
-  const line = (await empty.getByText("Widen your topics, or see all best bets").boundingBox())!;
-  const seeAll = (await empty.getByRole("button", { name: "See all best bets" }).boundingBox())!;
+  await expect(empty).toContainText("Widen your topics, or see every sport");
+  const line = (await empty.getByText("Widen your topics, or see every sport").boundingBox())!;
+  const seeAll = (await empty.getByRole("button", { name: "See every sport" }).boundingBox())!;
   const stale = page.getByRole("status").filter({ hasText: "last price scan" });
   const banner = (await stale.count()) ? (await stale.first().boundingBox())!.height + 16 : 0;
   const nav = await page.getByRole("navigation", { name: "Main" }).evaluate((n) => { const r = n.getBoundingClientRect(); return r.top > innerHeight / 2 ? r.top : innerHeight; });
@@ -113,7 +113,7 @@ for (const tier of ["pro", "premium"] as const) {
       await page.getByRole("button", { name: "Next", exact: true }).click();
       await page.getByRole("button", { name: "Next", exact: true }).click();
       await resetCls(page);
-      await page.getByRole("button", { name: "Show my best bets" }).click();
+      await page.getByRole("button", { name: "Show my list" }).click();
       const empty = page.getByTestId("empty-state");
       await expect(empty).toBeVisible({ timeout: 60_000 });
       await settle(page);
@@ -147,7 +147,7 @@ for (const tier of ["pro", "premium"] as const) {
       // Pro/Premium cards also ask /api/book for live prices ~1.5 s after they appear; a cold server answers ~10 s later
       await page.route("**/api/book*", async (r) => { await new Promise((x) => setTimeout(x, 9_000)); await r.continue(); });
       await resetCls(page);
-      await empty.getByRole("button", { name: "See all best bets" }).click();
+      await empty.getByRole("button", { name: "See every sport" }).click();
       await expect(page.locator("article[data-row]").first()).toBeVisible({ timeout: 60_000 });
       await page.waitForTimeout(2_000);
       const afterList = await cls(page);   // the list landing alone (the 0.397 case)

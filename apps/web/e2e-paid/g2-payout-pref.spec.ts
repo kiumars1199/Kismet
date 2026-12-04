@@ -38,7 +38,7 @@ test("payout preference ~2x: Best bets opens on 1.5–3x, in the first HTML", as
   await expect.poll(async () => (await (await page.request.get("/api/data")).json()).profile?.payout_pref, { timeout: 30_000 }).toBe("mid");
   // finish onboarding, as a user does; the profile write lands (the repo saves in the background), then the server-rendered home opens on 1.5–3x
   await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Show my best bets" }).click();
+  await page.getByRole("button", { name: "Show my list" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/onboarding"), { timeout: 60_000 });
   await expect.poll(async () => /data-testid="range-mid"[^>]*aria-selected="true"|aria-selected="true"[^>]*data-testid="range-mid"/.test(await (await page.request.get("/")).text()), { timeout: 60_000 }).toBe(true);
   await page.goto("/");
@@ -93,7 +93,7 @@ test("onboarding with a sport and ~2x lands on the saved topics inside 1.5–3x"
   await expect(two).toHaveAttribute("aria-pressed", "true", { timeout: 15_000 });
   await expect.poll(async () => (await (await page.request.get("/api/data")).json()).profile?.payout_pref, { timeout: 30_000 }).toBe("mid");
   await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Show my best bets" }).click();
+  await page.getByRole("button", { name: "Show my list" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/onboarding"), { timeout: 60_000 });
   expect(page.url()).toMatch(/fav=1/);
   expect(page.url()).not.toMatch(/[?&]x0=/);   // the landing URL names no range: the preference supplies it

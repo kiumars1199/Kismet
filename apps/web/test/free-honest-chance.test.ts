@@ -28,7 +28,8 @@ describe("Free never shows a pick at or below its price", () => {
     const rows = new Map(bestBetsRows(free).map((r) => [r.market.id, r]));
     for (let u = 0; u < 200; u++) {
       const sample = freeSample(free, `u:user-${u}`);
-      expect(sample.size).toBe(Math.min(10, [...rows.values()].filter((r) => readsAbovePrice(r.market, r.side)).length));
+      expect(sample.size).toBeLessThanOrEqual(9);   // the top 3 of each of the three payout ranges
+      expect(sample.size).toBeGreaterThan(0);
       for (const id of sample) {
         const r = rows.get(id)!;
         expect(pct(r.side.win_prob) % 5, id).toBe(0);

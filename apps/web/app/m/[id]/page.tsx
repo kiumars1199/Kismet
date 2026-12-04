@@ -93,7 +93,7 @@ export default async function Page({ params, searchParams }: Props) {
   const m = data.market;
   return (
     <div className="mx-auto w-full max-w-[720px]">
-      <Breadcrumbs className="mb-3" items={[{ label: "Best bets", href: "/" }, topicCrumb(m), ...(m.event && m.event !== m.question ? [{ label: cleanEventLine(m.event), href: `/event/${encodeURIComponent(m.event_id)}` }] : []), { label: m.question }]} />
+      <Breadcrumbs className="mb-3" items={[{ label: "Most likely", href: "/" }, topicCrumb(m), ...(m.event && m.event !== m.question ? [{ label: cleanEventLine(m.event), href: `/event/${encodeURIComponent(m.event_id)}` }] : []), { label: m.question }]} />
       <Suspense fallback={<MarketSkeleton />}>
         <MarketDetail id={id} side={side === "0" ? 0 : side === "1" ? 1 : undefined} initial={data} reserve={await actionReserve()} />
       </Suspense>

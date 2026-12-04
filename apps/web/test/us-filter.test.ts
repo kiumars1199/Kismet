@@ -57,7 +57,7 @@ describe("On Polymarket US filter", () => {
     expect(apply(store, bestBetsQuery({ us: true })).total).toBe(34);
   });
 
-  it("Free's daily 10 come from every Best bet by default, and from the US set when the user turns it on (10+ there)", () => {
+  it("Free's top 3 per payout range come from every Best bet by default, and from the US set when the user turns it on (10+ there)", () => {
     const free = freeView(store);
     expect(freeUsOn(free)).toBe(true);
     const all = new Set(bestBetsRows(free).map((r) => r.market.id));
@@ -67,7 +67,8 @@ describe("On Polymarket US filter", () => {
     const ids = usIds;
     for (const key of ["u:a", "u:b", "ip:1.2.3.4"]) {
       const s = freeSample(free, key, Date.now(), true);
-      expect(s.size).toBe(FREE_BEST_BETS_A_DAY);
+      expect(s.size).toBeGreaterThan(0);
+      expect(s.size).toBeLessThanOrEqual(FREE_BEST_BETS_A_DAY);
       for (const id of s) expect(ids.has(id)).toBe(true);
     }
   });
@@ -77,7 +78,7 @@ describe("On Polymarket US filter", () => {
     const few: Store = { ...store, flags: store.flags.map((m) => (m.us && !keep.has(m.id) ? { ...m, us: null } : m)) };
     expect(bestBetsRows(few, { us: true }).length).toBeLessThan(FREE_BEST_BETS_A_DAY);
     expect(freeUsOn(few)).toBe(false);
-    expect(freeSample(few, "u:a", Date.now(), true).size).toBe(FREE_BEST_BETS_A_DAY);
+    expect([...freeSample(few, "u:a", Date.now(), true)].sort()).toEqual([...freeSample(few, "u:a")].sort());   // US asked, too few US bets: the same as every venue
     // QA-A #26/#57: the Free count follows the Free list (every venue), and so does the paid default count
     expect(bestBetsCount(few, { free: true }).total).toBe(bestBetsRows(few).length);
     expect(bestBetsCount(few).total).toBe(bestBetsRows(few).length);

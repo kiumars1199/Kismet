@@ -23,7 +23,7 @@ describe("combo checker copy", () => {
     expect(pro.points).toContain(PRO_CHECKER_POINT);
     expect(PRO_CHECKER_POINT).toBe("Bet and combo checker, unlimited");
     expect(free.points.some((p) => p === FREE_CHECK_LIMIT_LINE)).toBe(true);
-    expect(premium.points).toContain("Everything in Pro, built parlays included");
+    expect(premium.points).toContain("Everything in Pro");
   });
 });
 

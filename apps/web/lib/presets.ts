@@ -10,7 +10,7 @@ export interface BuiltinPreset { id: string; name: string; patch: FilterInput }
 
 /** Built-ins are read-only (duplicate to edit). Ids are stable so active/default detection survives reloads. */
 export const BUILTIN_PRESETS: BuiltinPreset[] = [
-  { id: "builtin:best-bets", name: "Best bets right now",
+  { id: "builtin:best-bets", name: "Most likely right now",
     patch: { view: "flags", verdicts: ["worth it", "thin", "no sellers", "no book"], sort: { key: "roi", dir: "desc" } } },
   { id: "builtin:most-likely", name: "Most likely to win",
     patch: { view: "flags", win_prob_min: 0.8, sort: { key: "win_prob", dir: "desc" } } },

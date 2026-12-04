@@ -45,7 +45,7 @@ test("Best bets: a filter change keeps the current list, dimmed and busy, until 
 
   // still the old list, marked busy, no skeleton
   await expect(list).toHaveAttribute("aria-busy", "true");
-  await expect(page.getByRole("list", { name: "Loading best bets" })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Loading bets" })).toHaveCount(0);
   expect(await list.locator("[data-row]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.marketId))).toEqual(oldIds);
   await expect(list).toHaveCSS("pointer-events", "none");
   release();

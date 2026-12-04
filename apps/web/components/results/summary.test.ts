@@ -34,7 +34,7 @@ describe("live record: four states", () => {
   });
   it("US bets logged but none settled", () => {
     const l = { ...base, first, us: { ...S(0, 0, 0, 0, 12), avg_pnl: null, by_category: {} } };
-    expect(usHeadline(l)).toEqual({ value: "—", tone: "flat", sentence: "12 best bets on Polymarket US logged at the US price, none settled yet." });
+    expect(usHeadline(l)).toEqual({ value: "—", tone: "flat", sentence: "12 bets on Polymarket US logged at the US price, none settled yet." });
   });
   it("US record settled: leads with its return, events counted", () => {
     const u = S(40, 36, 0.05, 9);
@@ -82,7 +82,7 @@ describe("test span from folds[], not folds × days", () => {
     expect(testSpan(b)).toBe("past markets from Aug 29 to Nov 14 (bets in 8 of 12 weeks, 95% in the last 2)");
     expect(testHeadline(taker, testSpan(b)).sentence).not.toMatch(/year/);
     expect(testSpan(null)).toBeNull();
-    expect(testHeadline(taker, null).sentence).toMatch(/best bets on past markets,/);
+    expect(testHeadline(taker, null).sentence).toMatch(/bets on past markets,/);
     // a span across New Year names both years; the last week ends 7 days after its start
     const t = (y: number, m: number, d: number) => Date.UTC(y, m, d) / 1000;
     const ny = { test_days: 7, chosen_half_life_days: null, results: { None: { folds: [

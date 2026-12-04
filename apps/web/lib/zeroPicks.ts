@@ -7,6 +7,12 @@
 export const noPicks = (meta: { tiers?: { best?: number } } | null | undefined): boolean =>
   !!meta?.tiers && !meta.tiers.best;
 
-export const NO_PICKS_TITLE = "No bet passes our checks right now";
-export const NO_PICKS_LINE =
-  "So there are no best bets today. We'd rather show none than list bets that don't hold up. The next scan may find some.";
+/** M2b: what the product says while nothing validates. One honest line, the same everywhere (home, Combos, /about, /pricing):
+ *  "No bet beats its price right now. These are the most likely winners at each payout."
+ *  Nothing on screen then calls a bet a pick, a best bet, good value, an edge or worth it. */
+export const NO_PICKS_TITLE = "No bet beats its price right now";
+export const NO_PICKS_LINE = "These are the most likely winners at each payout.";
+export const HONEST_LINE = `${NO_PICKS_TITLE}. ${NO_PICKS_LINE}`;
+
+/** The name of the home tab, its page title and the bottom-tab label (it was "Best bets"): honest on any day. */
+export const LIST_NAME = "Most likely";

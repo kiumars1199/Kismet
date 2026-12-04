@@ -12,12 +12,12 @@ for (const [w, h] of [[390, 844], [820, 1180], [1440, 900]] as const) {
     const flags = await (await request.get(`/api/flags?q=${encodeURIComponent(word)}&ps=50`)).json();   // grouped, as the page: one row per game
     await page.goto(`/?q=${encodeURIComponent(word)}`);
     await expect(page.getByTestId("search-input")).toHaveValue(word);   // the Search mockup's box, with Cancel
-    await expect(page.getByTestId("search-best-h")).toHaveText(`Best bets · ${flags.total_groups ?? flags.total}`);
+    await expect(page.getByTestId("search-best-h")).toHaveText(`Open bets · ${flags.total_groups ?? flags.total}`);
     await expect(row(page).first()).toBeVisible();
     await expect(page.getByRole("tablist", { name: "Payout range" })).toHaveCount(0);   // a search spans every range
     const other = page.getByTestId("other-markets");
     if (await other.count()) {
-      await expect(other.getByRole("heading")).toHaveText("Other markets · no edge right now");
+      await expect(other.getByRole("heading")).toHaveText("Other markets · price only");
       const ids = await row(page).evaluateAll((els) => els.map((e) => e.getAttribute("data-market-id")));
       // no best bet at all among the others: not the rows shown, nor one folded into "+N more" or on a later page (review #193)
       const best = new Set(((await (await request.get(`/api/flags?q=${encodeURIComponent(word)}&ps=200&g=0`)).json()).rows as { market: { id: string } }[]).map((r) => r.market.id));
@@ -37,10 +37,10 @@ for (const [w, h] of [[390, 844], [820, 1180], [1440, 900]] as const) {
 test("a search with no best bet: says so, with Alert me and Check a bet", async ({ page }) => {
   await page.goto("/?q=zzqx-no-such-team");
   const box = page.getByTestId("search-no-best");
-  await expect(box).toContainText("Nothing matches “zzqx-no-such-team” right now: no best bet and no open market.");
+  await expect(box).toContainText("Nothing matches “zzqx-no-such-team” right now: no open bet and no open market.");
   await expect(box).not.toContainText("below");   // nothing is listed below, so the copy doesn't point there
   await expect(page.getByTestId("other-market")).toHaveCount(0);
   await expect(box.getByRole("link", { name: "Alert me" })).toHaveAttribute("href", "/alerts");
   await expect(box.getByRole("link", { name: "Check a bet" })).toHaveAttribute("href", /^\/check/);
-  await expect(page.getByTestId("search-best-h")).toHaveText("Best bets · 0");
+  await expect(page.getByTestId("search-best-h")).toHaveText("Open bets · 0");
 });

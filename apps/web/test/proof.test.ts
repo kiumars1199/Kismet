@@ -24,7 +24,7 @@ const rec = (x: Partial<BacktestRecord>): BacktestRecord => ({ flags: 10027, roi
 const stats = (x: Partial<LedgerStats>): LedgerStats => ({ entries: 0, graded: 0, wins: 0, losses: 0, avg_pnl: null, avg_clv: null, ...x });
 const ledger = (x: Partial<LedgerSummary>): LedgerSummary => ({ ...stats({}), by_category: {}, updated_at: 1794877967, ...x });
 const day = (m: number, d: number) => Date.UTC(2026, m, d) / 1000;
-// 12 weekly folds, only the last three with best bets: the old wording called this "1 year" (folds_run × days)
+// 12 weekly folds, only the last three with bets: the old wording called this "1 year" (folds_run × days)
 const BT = { test_days: 7, folds_run: 52, chosen_half_life_days: null, results: { None: { folds: [
   ...Array.from({ length: 9 }, (_, i) => ({ start: day(7, 22 + 7 * i), flags: 0 })),
   { start: day(9, 24), flags: 10 }, { start: day(9, 31), flags: 40 }, { start: day(10, 7), flags: 50 }] } } };
@@ -69,7 +69,7 @@ describe("liveReturn: total profit ÷ total staked, as the backtest's roi_pct", 
   });
 });
 
-describe("testSpan: the weeks that actually had best bets (folds[]), never folds × days", () => {
+describe("testSpan: the weeks that actually had bets (folds[]), never folds × days", () => {
   it("first to last week with bets, and the share in the last two weeks", () => {
     expect(testSpan(BT)).toBe(SPAN);
     expect(testSpan(BT)).not.toMatch(/year/);
@@ -94,11 +94,11 @@ describe("proofLine: the live record only", () => {
     const p = proofLine({ record, backtest: BT, live: null, since: null });
     expect(p.test).toBeNull();
     expect(p.needs).toBeNull();
-    expect(p.live).toBe("Live record: starts with the first logged best bet.");
+    expect(p.live).toBe("Live record: starts with the first logged bet.");
     expect(p.line).toBe(p.live);
   });
   it("logged, none settled: names the start date, no threshold borrowed from the test", () => {
-    const p = proofLine({ record, backtest: BT, live: stats({ entries: 704 }), since: NOV17, who: "best bets" });
+    const p = proofLine({ record, backtest: BT, live: stats({ entries: 704 }), since: NOV17, who: "bets" });
     expect(sinceDay(NOV17)).toBe("Nov 17");
     expect(p.test).toBeNull();
     expect(p.live).toBe("Live since Nov 17: 704 logged, none settled yet.");
@@ -130,14 +130,14 @@ describe("proofLine: the live record only", () => {
     expect(HIT_RATE_VS_PROFIT).toContain("can win most of its bets and still lose money");
     expect(HIT_RATE_VS_PROFIT).not.toMatch(/should cover the losses/);
     const l = { entries: 10, graded: 100, wins: 78, losses: 22, avg_pnl: -0.01 } as never;
-    expect(hitRateLive(l)).toMatch(/^Live so far: 78% of 100 settled best bets won, and together they returned [−-]/);
+    expect(hitRateLive(l)).toMatch(/^Live so far: 78% of 100 settled bets won, and together they returned [−-]/);
     expect(hitRateLive({ entries: 3, graded: 0, wins: 0, losses: 0, avg_pnl: null } as never)).toBeNull();
     const items = [{ q: "x", a: HIT_RATE_VS_PROFIT }, { q: "y", a: "other" }];
     expect(withLiveHitRate(items, "Live so far: …")[0]!.a).toBe(`${HIT_RATE_VS_PROFIT} Live so far: …`);
     expect(withLiveHitRate(items, null)).toBe(items);
   });
-  it("no FAQ says everyone sees the same numbers (#48: Free sees ranges)", () => {
-    expect(SAME_FOR_EVERYONE).toContain("Free shows fewer of them, a little later, with ranges");
+  it("no FAQ says everyone sees the same numbers (#48: Free sees fewer bets, later)", () => {
+    expect(SAME_FOR_EVERYONE).toContain("Free shows fewer of them, a little later.");
   });
 });
 
@@ -221,9 +221,9 @@ describe("every surface prints the same live line, never the test return (T-hon1
 });
 
 describe("group records with no live counterpart", () => {
-  it("say so in one shared wording instead of borrowing the best-bets line", async () => {
+  it("say so in one shared wording instead of borrowing the live-record line", async () => {
     const { noLiveRecord, LIVE_NOT_BY_BAND } = await import("@/lib/proof");
-    expect(noLiveRecord("combos")).toBe("No live record for combos yet: the live record tracks single best bets only.");
+    expect(noLiveRecord("combos")).toBe("No live record for combos yet: the live record tracks single bets only.");
     expect(LIVE_NOT_BY_BAND).toMatch(/^No live record by payout band yet/);
   });
 });
@@ -235,16 +235,16 @@ describe("proofSummary: the one plain line above the plans (T-hon1: live only)",
 
   it.each([1, 2, 5, 20])("%i settled bets is too few: says so, never an all-won line, never the test", (n) => {
     const out = proofSummary({ backtest: bt(9.5), ledger: live(n, n, 0.4, n) })!;   // every one won: the trap
-    expect(out).toBe(`Live so far: ${n} settled best bet${n === 1 ? "" : "s"}, too few to judge yet.`);
+    expect(out).toBe(`Live so far: ${n} settled bet${n === 1 ? "" : "s"}, too few to judge yet.`);
     expect(out).not.toMatch(/100%|Tested|made/);
   });
   it("a losing live record says it lost, whatever the test said", () => {
     const out = proofSummary({ backtest: bt(9.5), ledger: live(1155, 900, -0.0131, 60) })!;
-    expect(out).toMatch(/^Live so far: 78% of 1,155 settled best bets won, but overall they lost \d+(\.\d)?% of what was staked\.$/);
+    expect(out).toMatch(/^Live so far: 78% of 1,155 settled bets won, but overall they lost \d+(\.\d)?% of what was staked\.$/);
     expect(out).not.toMatch(/returned|[−+]\d|Tested/);
   });
   it("a live record that makes money reads 'made', joined with 'and'", () => {
-    expect(proofSummary({ backtest: bt(9.5), ledger: live(200, 160, 0.05, 60) })).toMatch(/^Live so far: 80% of 200 settled best bets won, and overall they made \d+(\.\d)?% on what was staked\.$/);
+    expect(proofSummary({ backtest: bt(9.5), ledger: live(200, 160, 0.05, 60) })).toMatch(/^Live so far: 80% of 200 settled bets won, and overall they made \d+(\.\d)?% on what was staked\.$/);
   });
   it("no live record (null, or nothing settled) → null: the backtest is never the fallback", () => {
     expect(proofSummary({ backtest: bt(9.5), ledger: null })).toBeNull();
@@ -272,7 +272,7 @@ describe("/pricing: the visible summary and the details agree on the live record
   it("both count the same 772 settled bets, and neither borrows a threshold from the test", () => {
     const s = proofSummary({ ledger })!;
     const p = siteProof({ backtest: null, ledger, since: null });
-    expect(s).toContain("of 772 settled best bets won");
+    expect(s).toContain("of 772 settled bets won");
     expect(p.live).toContain("772 settled bets");
     expect(p.help).not.toMatch(/events needed|Needs ~/);
   });

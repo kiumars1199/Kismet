@@ -4,13 +4,13 @@
 // locked rows (lib/data/respond.ts freeFlagsPage), and the card says so plainly. It sits inline in the list, so it
 // covers nothing and needs no close button (the T-291 #11 overlay it replaces did).
 import Link from "next/link";
-import { FREE_BEST_BETS_A_DAY } from "@/lib/entitlements";
+import { FREE_PER_RANGE } from "@/lib/entitlements";
 import { plural } from "@/lib/format";
 import { track } from "@/lib/telemetry";
 
 /** `total`: every Best bet matching the filters (the real N, lib/data/counts.ts); `shown`: how many of the day's
- *  sample match them and are on the page; `daily`: the Free allowance the server sampled (FREE_BEST_BETS_A_DAY). */
-export function LockedBets({ total, shown, daily, topic }: { total: number; shown: number; daily: number; topic?: string; desktop?: boolean }) {
+ *  sample match them and are on the page; `daily`: the Free allowance per range (FREE_PER_RANGE). */
+export function LockedBets({ total, shown, topic }: { total: number; shown: number; daily: number; topic?: string; desktop?: boolean }) {
   const locked = total - shown;
   if (locked <= 0) return null;
   const none = shown === 0;   // none of today's free bets match: nothing to "unlock more" of, so offer the whole list
@@ -21,9 +21,9 @@ export function LockedBets({ total, shown, daily, topic }: { total: number; show
     <p data-testid="locked-message" className="flex-1 text-[13px] leading-snug text-muted sm:leading-relaxed">
       {none
         ? topic
-          ? `None of today's ${daily} free bets are in ${topic}. Pro shows the ${plural(total, "bet")} in ${topic}, live.`
-          : `None of today's ${daily} free bets match these filters. Pro shows the ${plural(total, "bet")} that ${total === 1 ? "matches" : "match"}, live.`
-        : `Free shows ${FREE_BEST_BETS_A_DAY} of today's best bets, picked at random each day, with delayed prices. Pro shows every one, live, and builds parlays that pay the multiplier you pick.`}
+          ? `None of today's free bets are in ${topic}. Pro shows the ${plural(total, "bet")} in ${topic}, live.`
+          : `None of today's free bets match these filters. Pro shows the ${plural(total, "bet")} that ${total === 1 ? "matches" : "match"}, live.`
+        : `Free shows the top ${FREE_PER_RANGE} bets in each payout range, with delayed prices. Pro shows every bet in each range, live, with unlimited bet checks and alerts.`}
     </p>
   );
   const lock = (

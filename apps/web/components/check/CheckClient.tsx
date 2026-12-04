@@ -17,6 +17,7 @@ import { effectivePrice, fillText } from "@/lib/check/price";
 import { INTL_ONLY, US_SMALL_PRINT, stars } from "@/lib/card";
 import { paysAfterFee } from "@/lib/check/pays";
 import { gapPts, NOT_A_PICK } from "@/lib/betFigures";
+import { chanceLineText } from "@/lib/ice-home";
 import { LogBetButton } from "@/components/journal/LogBetButton";
 import type { BiggerResponse } from "@/app/api/check/bigger/route";
 import { useMe } from "@/lib/me";
@@ -111,7 +112,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const verdict = useMemo(() => {
     if (!r || !cur || r.error || r.chance === null || r.multiplier === null) return null;
     if (!buyable) return { label: "NOT RATED", good: false, line: "No Polymarket US price right now, so there is nothing to buy at the listed price. We don't rate it." };
-    if (!rated) return { label: "NOT RATED", good: false, line: `${NOT_A_PICK}.` };
+    if (!rated) return { label: "NOT RATED", good: false, line: `${NOT_A_PICK}.${data?.honest ? ` The chance below is what ${cur.base.shown?.basis === "sharp" ? "sharp sportsbooks say" : "the market's price says"}, not a promise.` : ""}` };
     const st = stars({ roi_pct: (r.chance * r.multiplier - 1) * 100, model_neff: cur.base.n });
     const gp = r.gap === null ? null : Math.round(Math.abs(r.gap) * 100);
     const pl = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
@@ -119,7 +120,11 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     if (!st) return { label: "OVERPRICED", good: false, line: `Not worth it at this price. ${gapLine}` };
     if (st.n === 1) return { label: "FAIR", good: false, line: `Fair. ${gapLine}` };
     return { label: "GOOD VALUE", good: true, line: `Worth it. ${gapLine}` };
-  }, [r, cur, buyable, rated]);
+  }, [r, cur, buyable, rated, data?.honest]);
+  // M2b: a bet that isn't rated shows the one plain chance line (sharp sportsbooks, else the market's own after fees), never our estimate.
+  // A typed price moves the market's chance with it (price + fee); sharp sportsbooks' chance doesn't depend on the price.
+  const shown = !rated && data?.honest ? cur?.base.shown : undefined;
+  const plain = shown && r ? { basis: shown.basis, p: shown.basis === "sharp" || r.error ? shown.p : Math.min(0.99, r.price + cur!.base.feeRate * r.price * (1 - r.price)) } : null;
 
   // A deep link keeps one screen of height (so the footer stays below the fold whether the answer is the tall result, the missing note or the short limit card, and nothing moves when it arrives); the limit card itself is only as tall as its text (T-wt2g), and once it shows the screenful is released (T-wt2i: it left ~550 px of empty space under a 158 px card; the footer rises into view, which the reviewer's 0.02 budget has to absorb, see launch-wt2i).
   return (
@@ -192,10 +197,13 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
             ) : (
               <>
                 <dl className="grid grid-cols-3 gap-2">
-                  <Stat id="chance" label="We say" value={chancePct(r.chance)} accent />
+                  {plain
+                    ? <Stat id="chance" label="Chance" value={chancePct(plain.p)} accent />
+                    : <Stat id="chance" label="We say" value={chancePct(r.chance)} accent />}
                   <Stat id="market" label="Price" value={r.error || (!buyable && fromMarket) ? "—" : pricePct(r.marketPct)} />
                   <Stat id="mult" label="Pays" value={r.multiplier === null ? "—" : paysAfterFee(r.multiplier)} />
                 </dl>
+                {plain && <p data-testid="check-chance-line" className="text-[15px] font-semibold text-text">{chanceLineText(plain)}</p>}
                 {verdict && <p data-testid="check-verdict-line" className="text-[15px] leading-normal text-muted">{verdict.line}</p>}
               </>
             )}
@@ -224,19 +232,19 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
 
             {r.error !== "no_model" && (
               <>
-                <dl className="grid grid-cols-2 gap-2">
+                {!plain && <dl className="grid grid-cols-2 gap-2">
                   <Stat id="edge" label="Edge (points)" value={!rated || r.gap === null || r.chance === null ? "—" : gapPts({ ask: r.price, win_prob: r.chance, fee: 0, edge: 0 })} />
                   <Stat id="return" label="Estimated return" value={r.multiplier === null || r.chance === null || r.error || !rated ? "—" : ret((r.chance * r.multiplier - 1) * 100)} />
-                </dl>
+                </dl>}
                 <div className="rounded-inner border border-border bg-surface-2 p-4">
-                  <div className="flex items-baseline gap-3">
+                  {!plain && <div className="flex items-baseline gap-3">
                     <span data-testid="chk-score" className="font-heading text-[40px] font-bold leading-none text-accent">{r.score === null || !rated ? "—" : r.score}</span>
                     <span className="text-sm text-muted">out of 100</span>
-                  </div>
+                  </div>}
                   {rated && r.edge !== null && !r.error && <p data-testid="chk-netedge" className="mt-1 text-[13px] text-soft">After the fee: {pts(r.edge)} of win chance over the price.</p>}
                   {/* T-cov2: the same has-an-edge answer as the bet's card (lib/data/edge.ts), for the side the server checked */}
-                  {rated && <p data-testid="chk-pick" className="mt-1 text-[13px] text-soft">On today&apos;s Best bets at the listed price.</p>}
-                  <p data-testid="check-formula" className="mt-2 text-[13px] leading-relaxed text-muted">{SCORE_FORMULA}</p>
+                  {rated && <p data-testid="chk-pick" className="mt-1 text-[13px] text-soft">Passes our checks at the listed price.</p>}
+                  {!plain && <p data-testid="check-formula" className="mt-2 text-[13px] leading-relaxed text-muted">{SCORE_FORMULA}</p>}
                   {r.payout !== null && !r.error && (
                     <p className="mt-2 text-[13px] text-soft">A {payoutMoney(r.stake)} bet brings back {payoutMoney(r.payout)} if it wins{rated && r.profit !== null ? `; estimated return ${r.profit >= 0 ? "+" : "−"}${payoutMoney(Math.abs(r.profit))} on average` : ""}. Any single bet can lose.</p>
                   )}
@@ -259,7 +267,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
           {bigger && (
             <section data-testid="check-bigger" className="flex flex-col gap-2 rounded-card border border-border bg-surface p-4">
               <h3 className="text-[15px] font-bold">Want a bigger payout?</h3>
-              <p className="text-sm leading-normal text-muted">{bigger.question}: {bigger.outcome} pays {paysAfterFee(bigger.pays)}. We give it {chancePct(bigger.chance)}, the price says {pricePct(bigger.price)}.</p>
+              <p className="text-sm leading-normal text-muted">{bigger.question}: {bigger.outcome} pays {paysAfterFee(bigger.pays)}. {bigger.basis ? `${chanceLineText({ p: bigger.chance, basis: bigger.basis })}.` : `We give it ${chancePct(bigger.chance)}, the price says ${pricePct(bigger.price)}.`}</p>
               <Link href={`/check?m=${encodeURIComponent(bigger.id)}&side=${bigger.side_index}`} className="flex min-h-11 items-center text-[15px] font-semibold text-accent">Check this instead</Link>
             </section>
           )}

@@ -1,7 +1,7 @@
 "use client";
 
 // Never "no bets" when games exist (owner, Dec 1 2026): when no best bet matches, show the closest games instead.
-//   1. the same filters over every game (All markets), best value first: fits what was asked, not priced below its chance;
+//   1. the same filters over every game (All markets): fits what was asked;
 //   2. nothing there and a payout range was picked: the nearest payouts on each side ("Nothing pays exactly 2–3x").
 // Only when neither finds a game (nothing at all closes in that window for that sport) does the empty note stand alone.
 import { useEffect, useState } from "react";
@@ -64,7 +64,7 @@ export function Closest({ state }: { state: FilterState }) {
       <p className="max-w-[760px] text-sm text-muted">
         {kind === "nearest"
           ? `Nothing pays exactly ${range} right now. These are the nearest payouts that fit everything else you picked.`
-          : "None of these passes our checks, so none is a best bet or a pick. They are just the games that fit what you picked."}
+          : "These are open games that fit what you picked. Each shows its chance and payout; we don't rate them."}
       </p>
       <ul className="flex flex-col gap-3 sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
         {rows.map((r) => <li key={`${r.market.id}:${r.side.side_index}`} className="flex flex-col"><BetCard r={r} nonPick /></li>)}

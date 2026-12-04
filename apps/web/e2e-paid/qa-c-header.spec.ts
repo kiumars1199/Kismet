@@ -57,7 +57,7 @@ test("#17/#73 admin, UI v2: the 4 tabs and Account on every page without waiting
     for (const href of ["/kalshi", "/admin"]) expect(has(h, href), `${p} ${href}`).toBe(false);
     expect(h, p).not.toMatch(/>Sign in</);
   }
-  await headerWithoutMe(page, "/nope-xyz", ["Best bets", "Combos", "Check", "My bets", "Account"], /^(Admin|Kalshi)/);
+  await headerWithoutMe(page, "/nope-xyz", ["Most likely", "Combos", "Check", "My bets", "Account"], /^(Admin|Kalshi)/);
   // after hydration it stays the same (no link removed or added once /api/me answers)
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Main" });

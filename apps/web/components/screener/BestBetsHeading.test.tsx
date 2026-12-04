@@ -26,7 +26,7 @@ describe("BestBetsHeading", () => {
     render(<BestBetsHeading total={7} shown={0} sample daily={10} onShowAll={onShow} />);
     fireEvent.click(screen.getByRole("button", { name: "Show today's free bets" }));
     expect(screen.queryByRole("button")).toBeNull();
-    expect(heading()).toBe("Best bets");   // UI v2: the default h1 (the count is in BestBets' subline)
+    expect(heading()).toBe("Most likely");   // UI v2: the default h1 (the count is in BestBets' subline)
     expect(onShow).toHaveBeenCalledOnce();
   });
   it("the same line for every Free user: it depends only on counts, nothing personal", () => {
@@ -34,20 +34,20 @@ describe("BestBetsHeading", () => {
     cleanup();
     expect(render(<BestBetsHeading total={1} shown={0} sample daily={10} onShowAll={() => {}} />).container.innerHTML).toBe(a);
   });
-  // UI v2 (Main, owner decision Dec 2): the h1 slot reads "Best bets" in every default state; "10 of 34 today on Free" moved to the
+  // UI v2 (Main, owner decision Dec 2): the h1 slot reads "Most likely" in every default state; "10 of 34 today on Free" moved to the
   // subline BestBets renders as children (e2e: wt2b, free-topics-cls).
   it("unchanged elsewhere: Free with some shown, paid, and no data yet", () => {
     render(<BestBetsHeading total={34} shown={10} sample onShowAll={() => {}} />);
-    expect(heading()).toBe("Best bets");
+    expect(heading()).toBe("Most likely");
     cleanup();
     render(<BestBetsHeading total={1} shown={1} onShowAll={() => {}} />);
-    expect(heading()).toBe("Best bets");
+    expect(heading()).toBe("Most likely");
     cleanup();
     render(<BestBetsHeading total={0} shown={0} sample onShowAll={() => {}} />);   // nothing matches at all: the empty state speaks
-    expect(heading()).toBe("Best bets");
+    expect(heading()).toBe("Most likely");
     cleanup();
     render(<BestBetsHeading shown={0} onShowAll={() => {}} />);
-    expect(heading()).toBe("Best bets");
+    expect(heading()).toBe("Most likely");
     expect(screen.queryByRole("button")).toBeNull();
   });
 });
@@ -95,10 +95,10 @@ describe("BestBetsHeading wording (T-wt2b)", () => {
   });
   it("fallback, the topic has no best bets today: says so plainly, then that these are today's free bets", () => {
     render(<BestBetsHeading total={34} shown={10} sample daily={10} fallback topicTotal={0} topic="NBA" onShowAll={() => {}} />);
-    expect(heading()).toBe("No best bets in NBA today. Here are today's free bets.");
+    expect(heading()).toBe("No open bets in NBA right now. Here are today's free bets.");
     cleanup();
     render(<BestBetsHeading total={34} shown={10} sample daily={10} fallback topicTotal={0} onShowAll={() => {}} />);   // several topics
-    expect(heading()).toBe("No best bets in your topics today. Here are today's free bets.");
+    expect(heading()).toBe("No open bets in your topics right now. Here are today's free bets.");
   });
   it("fallback, the topic has bets but none in the day's sample: the earlier line", () => {
     render(<BestBetsHeading total={34} shown={10} sample daily={10} fallback topicTotal={3} topic="NFL" onShowAll={() => {}} />);
@@ -114,6 +114,6 @@ describe("BestBetsHeading empty landing", () => {
     expect(screen.queryByText("blurb")).toBeNull();
     cleanup();
     render(<BestBetsHeading total={0} shown={0} onShowAll={() => {}}><p>blurb</p></BestBetsHeading>);
-    expect(heading()).toBe("Best bets");   // without emptyTitle nothing changes (v2: the default h1)
+    expect(heading()).toBe("Most likely");   // without emptyTitle nothing changes (v2: the default h1)
   });
 });

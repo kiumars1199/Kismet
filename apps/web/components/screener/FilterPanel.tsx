@@ -20,7 +20,9 @@ import { queryFor, type Mode } from "./useScreener";
 import { exactCount, formatCount } from "@/lib/format";
 
 type Change = (p: Partial<FilterState>) => void;
-type Props = { state: FilterState; mode: Mode; facets?: Facets; meta?: MetaResponse | null; onChange: Change; onReset: () => void };
+type Props = { state: FilterState; mode: Mode; facets?: Facets; meta?: MetaResponse | null; onChange: Change; onReset: () => void;
+  /** M2b: nothing validates, the list is the ranked open bets: the Value and Price check sections (edge, verdict and retention filters) have nothing to act on and are left out. */
+  honest?: boolean };
 
 const CATEGORIES = new Set(["sports", "crypto", "politics", "finance", "culture", "weather", "tech", "geopolitics", "other"]);
 const toggle = <T,>(list: T[] | undefined, x: T): T[] | undefined => {
@@ -94,7 +96,7 @@ function countActive(s: FilterState, mode: Mode) {
   return Object.entries(s).filter(([k, v]) => !skip.has(k) && v !== undefined && v !== false && !(k === "tier" && v === "best")).length + (s.side !== "best" ? 1 : 0);
 }
 
-function PanelBody({ state: s, mode, facets, meta, onChange, onReset }: Props) {
+function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest }: Props) {
   const [saved, setSaved] = useState<"idle" | "saved" | "error">("idle");
   const save = async () => {
     try {
@@ -121,7 +123,7 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset }: Props) {
             const href = (v === "flags" ? "/" : "/markets") + queryFor(v === "flags" ? { ...next, group_by_event: true } : { ...next, verdicts: undefined, group_by_event: true }, v);
             return (
               <Link key={v} href={href} aria-current={on ? "page" : undefined} className={`flex min-h-11 items-center justify-center rounded-[9px] text-[13px] ${on ? "bg-accent-bg text-accent-soft" : "text-soft hover:text-text"}`}>
-                {v === "markets" ? "All markets" : "Best bets"}
+                {v === "markets" ? "All markets" : "Ranked bets"}
               </Link>
             );
           })}
@@ -170,22 +172,22 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset }: Props) {
       </Section>
 
       <UpgradeGate feature="all_filters">
-        <Section title="Value">
+        {!honest && <Section title="Value">
           <Num label="Min price gap" unit="pts" step={0.5} value={s.edge_min === undefined ? undefined : Math.round(s.edge_min * 1000) / 10} onCommit={(v) => onChange({ edge_min: v === undefined ? undefined : v / 100 })} />
           <Num label="Min estimated return" unit="%" value={s.roi_min} onCommit={(v) => onChange({ roi_min: v })} />
           <Num label="Min past events behind it" value={s.min_events} min={0} step={10} onCommit={(v) => onChange({ min_events: v === undefined ? undefined : Math.round(v) })} />
           <Check label="Confident only (still good on the cautious estimate)" on={!!s.edge_low_positive} onChange={(on) => onChange({ edge_low_positive: on || undefined })} />
           <Check label="Tested on past data" on={!!s.validated_only} onChange={(on) => onChange({ validated_only: on || undefined })} />
-        </Section>
+        </Section>}
 
-        <Section title="Price check">
+        {!honest && <Section title="Price check">
           <p className="text-xs text-muted">Best bets only: how much of the value is left at the price you would pay.</p>
           {Verdict.options.map((v) => (
             <Check key={v} label={VERDICT_LABEL[v]} count={facets?.verdicts[v]} on={!!s.verdicts?.includes(v)} onChange={() => onChange({ verdicts: toggle(s.verdicts, v) })} />
           ))}
           <Num label="Min value kept at the buy price" unit="%" min={0} max={100} value={s.retention_min === undefined ? undefined : Math.round(s.retention_min * 100)} onCommit={(v) => onChange({ retention_min: v === undefined ? undefined : v / 100 })} />
           <Num label="Min room at this price" unit="$" value={s.capacity_min_usd} min={0} step={100} onCommit={(v) => onChange({ capacity_min_usd: v })} />
-        </Section>
+        </Section>}
 
         <Section title="Time">
           <p className="text-xs text-muted">Closes within</p>

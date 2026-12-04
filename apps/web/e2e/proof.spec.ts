@@ -11,7 +11,7 @@ for (const path of ["/results/all", "/about", "/pricing"]) {
     const line = page.getByTestId("proof-line");
     await expect(line.getByTestId("proof-live")).toContainText(/^Live/);
     await expect(line.getByTestId("proof-test")).toHaveCount(0);
-    await expect(line).toHaveAttribute("title", /^Live: every best bet is logged/);
+    await expect(line).toHaveAttribute("title", /^Live: every bet is logged/);
     if (path === "/results/all") await expect(page.getByTestId("backtest-caveat")).toHaveText("Our backtest used prices you couldn't actually get; the live record below is the real one.");
   });
 }
@@ -53,9 +53,9 @@ test("group records with no live counterpart say so: lower-confidence band and c
   const d = await openRow(page, page.locator("[data-tier=edge]").filter({ hasText: "Harbor City" }).first());
   await expect(d.getByTestId("why")).toHaveAttribute("open", "");   // v2 A-Detail: Why is open in the detail
   await expect(d.getByTestId("why").getByTestId("band-record")).toHaveCount(0);   // review round 2 (Dec 2): the tested-band line is gone (return claims are banned)
-  await expect(d.getByTestId("why").getByTestId("band-live")).toHaveAttribute("title", "No live record for lower-confidence bets yet: the live record tracks single best bets only.");
+  await expect(d.getByTestId("why").getByTestId("band-live")).toHaveCount(0);   // M2b: a bet that isn't a pick shows its chance line, not our record or estimate
   await page.goto("/combos");
-  await expect(page.getByText("No live record for combos yet: the live record tracks single best bets only.").first()).toBeVisible();
+  await expect(page.getByText("No live record for combos yet: the live record tracks single bets only.").first()).toBeVisible();
 });
 
 // T-95e review: Escape on the proof help closes the help, not the drawer behind it.

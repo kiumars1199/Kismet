@@ -35,3 +35,16 @@ export function readableText(html: string): string {
     .replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ");
   return [title, ...meta, body].join(" \n ").replace(/\s+/g, " ");
 }
+
+/** M2b: words no page may show while nothing validates (the scan fails closed, lib/zeroPicks noPicks). Whole words, case-insensitive;
+ *  "Best bet" includes the plural. Star ratings: the glyph or the word. Checked over the copy constants (test/honest-copy.test.ts) and
+ *  the rendered pages (e2e-zero/honest-home.spec.ts). */
+export const HONEST_BANNED: { label: string; re: RegExp }[] = [
+  { label: "best bet", re: /\bbest bets?\b/i },
+  { label: "top pick", re: /\btop picks?\b/i },
+  { label: "edge", re: /\bedges?\b/i },
+  { label: "value", re: /\bvalues?\b/i },
+  { label: "worth it", re: /\bworth it\b/i },
+  { label: "stars", re: /[★☆]|\bstar ratings?\b|\b\d\s*stars?\b|\bstars\b/i },   // a rating: "Star a bet" (the save button) is not one
+];
+export const honestHits = (text: string): string[] => HONEST_BANNED.filter((b) => b.re.test(text)).map((b) => `${b.label}: "${text.match(b.re)![0]}"`);

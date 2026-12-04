@@ -48,11 +48,11 @@ describe("Free tier", () => {
     expect(b.groups!.reduce((n, g) => n + g.count, 0)).toBe(b.rows.length);
   });
 
-  it("/api/flags: 10 Best bets a day, the same on refresh, a new sample per visitor and per UTC day (docs/19 P3)", async () => {
+  it("/api/flags: the top 3 of each payout range, the same on refresh and for every visitor and every day (M2b; was a random 10 a day, docs/19 P3)", async () => {
     const ids = async () => (await body<MarketsResponse>(flags(req("/api/flags?ps=200&pg=3")))).rows.map((x) => x.market.id).sort().join();
     const b = await body<MarketsResponse>(flags(req("/api/flags?ps=200&pg=3")));
     expect(b.rows.length).toBeGreaterThan(0);
-    expect(b.rows.length).toBeLessThanOrEqual(10);
+    expect(b.rows.length).toBeLessThanOrEqual(9);
     expect(b.total).toBeGreaterThan(b.rows.length);   // the real N, for "Unlock all N bets"
     expect(b.groups).toBeUndefined();                  // a game group would carry bets outside the sample
     expect(b).toMatchObject({ page: 1, pages: 1 });
@@ -60,10 +60,12 @@ describe("Free tier", () => {
     const { freeSample } = await import("@/lib/data/respond");
     const store = await getStoreFor("free");
     const day = Date.UTC(2026, 10, 19, 12);
-    expect([...freeSample(store, "k", day)].sort()).toEqual([...freeSample(store, "k", day + 3600_000)].sort());
-    expect([...freeSample(store, "k", day)].sort()).not.toEqual([...freeSample(store, "k", day + 86400_000)].sort());
-    expect([...freeSample(store, "k", day)].sort()).not.toEqual([...freeSample(store, "u:other", day)].sort());
-    expect(freeSample(store, "k", day).size).toBe(10);
+    const same = [...freeSample(store, "k", day)].sort();
+    expect([...freeSample(store, "k", day + 3600_000)].sort()).toEqual(same);
+    expect([...freeSample(store, "k", day + 86400_000)].sort()).toEqual(same);   // not seeded by the day
+    expect([...freeSample(store, "u:other", day)].sort()).toEqual(same);          // not personal: the same bets for every visitor
+    expect(same.length).toBeGreaterThan(0);
+    expect(same.length).toBeLessThanOrEqual(9);
   });
 
   it("/api/combos: none for Free (Premium only, docs/19 P3)", async () => {

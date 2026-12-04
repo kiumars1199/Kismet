@@ -37,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     <div className="mx-auto flex w-full max-w-[760px] flex-col gap-5">
       <div>
         <h1 className="font-heading text-[30px] font-extrabold leading-tight">Check a bet</h1>
-        <p className="mt-1 text-[15px] leading-normal text-muted">Paste a Polymarket or Kalshi link, or search. We&apos;ll tell you if it&apos;s worth it.</p>
+        <p className="mt-1 text-[15px] leading-normal text-muted">Paste a Polymarket or Kalshi link, or search. We&apos;ll show its chance, its price and what it pays.</p>
         <Link href="/check/combo" className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-accent-hover underline-offset-4 hover:underline">Check a combo</Link>
       </div>
       <Suspense fallback={<div className="h-11" aria-hidden="true" />}>

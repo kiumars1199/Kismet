@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { betQuote, edgeAbove0 } from "@/lib/betFigures";
 import { primaryVenue } from "@/components/trade/VenueButton";
-import { shownChance, wholePct } from "@/lib/ice-home";
+import { CHANCE_BASIS_LABEL, chanceLineText, chanceOf, shownChance, wholePct } from "@/lib/ice-home";
 import { HowToBet } from "@/components/check/HowToBet";
 import { useMeta } from "@/components/screener/useScreener";
 import { venueLinks } from "@/lib/venues/guides";
@@ -37,9 +37,18 @@ export function gapSentence(s: Pick<Side, "win_prob" | "edge" | "ranges">, price
     : `The price treats this as ${aPct(p)} shot. We give it ${w}. That is not enough to cover the fee, so we don't call it a bet.`;
 }
 
+/** The one sentence under the bar for a bet that isn't a pick: where the chance comes from, and that we don't rate it. */
+export function nonPickSentence(c: { p: number; basis: "sharp" | "market" }, price: number | null): string {
+  const w = wholePct(c.p);
+  if (c.basis === "sharp") return `Sharp sportsbooks give this bet a ${w} chance${price === null ? "" : `; the market price is ${wholePct(price)}`}. We don't rate bets, so this is not a recommendation.`;
+  return `The market price puts this at ${w} after fees. That is the price's own chance, not our estimate, and we don't rate bets.`;
+}
+
 export function IceHero({ m, s, nonPick = false }: { m: Market; s: Side; nonPick?: boolean }) {
   const q = betQuote(m, s);
-  const chance = shownChance(s);
+  // M2b: a bet that isn't a pick shows the chance it is listed with (sharp sportsbooks, else the market's own), one plain line, never our estimate
+  const c = nonPick ? chanceOf(m, s) : null;
+  const chance = c ? c.p : shownChance(s);
   const price = q.ask;
   return (
     <section aria-label="Chance and payout" data-testid="ice-hero" className="flex flex-col gap-4 rounded-[22px] border border-border bg-surface p-5">
@@ -47,6 +56,7 @@ export function IceHero({ m, s, nonPick = false }: { m: Market; s: Side; nonPick
         <div>
           <p className="text-[13px] text-muted">Chance to win</p>
           <p data-testid="hero-chance" className={`${tight} text-[48px] font-extrabold leading-none tracking-[-0.02em] text-accent`}>{wholePct(chance)}</p>
+          {c && <p data-testid="chance-line" className="mt-1 text-[13px] font-semibold text-text">{chanceLineText(c)}</p>}
         </div>
         <div className="text-right">
           <p className="text-[13px] text-muted">Payout</p>
@@ -54,16 +64,16 @@ export function IceHero({ m, s, nonPick = false }: { m: Market; s: Side; nonPick
         </div>
       </div>
       <div className="flex flex-col gap-2">
-        <div className="relative h-2.5 rounded-full bg-track" role="img" aria-label={`Kismet ${wholePct(chance)}, price ${wholePct(price)}`}>
+        <div className="relative h-2.5 rounded-full bg-track" role="img" aria-label={`${c ? CHANCE_BASIS_LABEL[c.basis] : "Kismet"} ${wholePct(chance)}, price ${wholePct(price)}`}>
           <span className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: `${Math.round(chance * 100)}%` }} />
           {price !== null && <span className="absolute -inset-y-1 w-0.5 rounded bg-text" style={{ left: `${Math.round(price * 100)}%` }} />}
         </div>
         <div className="flex justify-between text-[13px]">
-          <span className="font-semibold text-accent">Kismet {wholePct(chance)}</span>
+          <span className="font-semibold text-accent">{c ? "Chance" : "Kismet"} {wholePct(chance)}</span>
           <span className="text-muted">Price {wholePct(price)}</span>
         </div>
       </div>
-      <p data-testid="gap-sentence" className="text-[15px] leading-snug text-text">{nonPick ? "Not a best bet: this bet didn't pass our checks, so we don't rate its value." : gapSentence(s, price)}</p>
+      <p data-testid="gap-sentence" className="text-[15px] leading-snug text-text">{c ? nonPickSentence(c, price) : gapSentence(s, price)}</p>
     </section>
   );
 }
@@ -145,7 +155,7 @@ export function HowToPlace({ m, s, nonPick = false }: { m: Market; s: Side; nonP
   const steps = [
     v ? `Tap the button below to open it in ${v.name}.` : "This bet isn't on Polymarket US. Use the link under the button to see it on Polymarket.",
     `Choose ${s.outcome}.`,
-    holds ? `Buy while the price is ${wholePct(max)} or lower. Above that, the edge is gone.` : nonPick ? "This bet didn't pass our checks, so we don't suggest a price." : "At today's price there is no edge, so we don't suggest buying.",
+    holds ? `Buy while the price is ${wholePct(max)} or lower. Above that, the edge is gone.` : nonPick ? "Check the price on the venue before you buy: it can move." : "At today's price there is no edge, so we don't suggest buying.",
   ];
   return (
     <section aria-labelledby="how-h" data-testid="how-to-place" className="flex flex-col gap-3">

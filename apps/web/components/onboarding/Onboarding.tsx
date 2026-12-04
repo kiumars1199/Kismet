@@ -19,14 +19,14 @@ const STAKES = [10, 25, 50, 100, 250];
 const ORDER_STYLE_KEY = "me:v1:order_style"; // "market" | "limit"; read by the drawer to lead with the limit price
 
 const STEPS = [
-  { title: "What do you bet on?", line: "Your topics show first in quick filters and on Best bets." },
+  { title: "What do you bet on?", line: "Your topics show first in quick filters and on the home list." },
   { title: "How do you bet?", line: "So the numbers match how you actually place bets." },
   { title: "Thirty seconds on the screen", line: "Three things worth knowing before you start." },
 ];
 
 const TOUR = [
-  { title: "Best bets", body: "Each row is a bet that passed our checks. The big number on the left is our chance it wins, with the price under it (price 70% means the market gives it 70%). The bet is in the middle and what it pays is on the right: 1.4x turns $100 into $140 if it wins. Live, our chances have run high, so see Results. Any single bet can lose." },
-  { title: "Tap a bet for details", body: "The details show our chance against the price, why we rate it, how to place it, and the past record behind the number." },
+  { title: "Most likely", body: "Each row is an open bet, most likely winner first. The big number on the left is what it pays: 1.4x turns $100 into $140 if it wins. The line under the bet is its chance and where that comes from: sharp sportsbooks, or the market's own price. Any single bet can lose." },
+  { title: "Tap a bet for details", body: "The details show the chance against the price, where the chance comes from, and how to place it." },
   { title: "Save views and markets", body: "Save a set of filters as a view to reopen it in one tap, and star markets to follow them on My list." },
 ];
 
@@ -142,7 +142,7 @@ export function Onboarding({ next }: { next?: string }) {
                   className={`${choice(profile.payout_pref === o.id)} min-w-24 justify-center font-semibold`}>{o.label}</button>
               ))}
             </div>
-            <p className="text-sm text-muted">Your best bets open on this range. You can change it anytime.</p>
+            <p className="text-sm text-muted">Your list opens on this range. You can change it anytime.</p>
           </fieldset>
           <fieldset className="flex flex-col gap-2.5">
             <legend className="mb-2.5 font-heading text-sm font-semibold text-soft">Typical stake</legend>
@@ -181,7 +181,7 @@ export function Onboarding({ next }: { next?: string }) {
         {/* not ready until hydration, like the topic tiles and "Skip setup" (a tap on the server HTML is dropped): dimmed and cursor-wait */}
         <button type="button" onClick={() => (step < 2 ? setStep(step + 1) : finish())} disabled={!ready || busy}
           className="rounded-button bg-accent px-5 py-3 text-sm font-semibold text-on-accent enabled:hover:bg-accent-hover disabled:cursor-wait disabled:opacity-60">
-          {step < 2 ? "Next" : "Show my best bets"}
+          {step < 2 ? "Next" : "Show my list"}
         </button>
       </div>
     </section>

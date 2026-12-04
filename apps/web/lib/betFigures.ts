@@ -51,7 +51,7 @@ export const PTS_HELP =
 export type VerdictTone = "up" | "thin" | "down";
 /** T-cov2: a positive edge on a bet that isn't on Best bets (lower confidence, unproven topic, failed price check).
  *  Never called a good price: only the one has-an-edge rule (lib/data/edge.ts) earns "Better price than usual". */
-export const NOT_A_PICK = "Not a Best bet: our checks don't back this price";
+export const NOT_A_PICK = "We don't rate this bet: our checks don't back this price";
 
 /** The price verdict, from the same quantities as the points beside it: the gap (pts) and the edge after the fee.
  *  `pick`: whether the bet has an edge by the one rule (lib/data/edge.ts sideHasEdge); false turns a positive edge into

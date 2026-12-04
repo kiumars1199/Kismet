@@ -190,7 +190,7 @@ test("/check?m=<id>&side=0 opens no drawer and the page is not inert", async ({ 
 // Gate 2: Check judges a bet at the price its card shows. A US card with no US price (6674197) or no US edge (6676792) is not rated:
 // our chance and the price only, no edge, score, return or "On today's Best bets".
 test("a US card with no US price or no US edge: NOT RATED, no edge numbers", async ({ page }) => {
-  for (const [id, line] of [["6674197", /No Polymarket US price right now/], ["6676792", /^Not a Best bet/]] as const) {
+  for (const [id, line] of [["6674197", /No Polymarket US price right now/], ["6676792", /^We don't rate this bet/]] as const) {
     await page.goto(`/check?m=${id}&side=0`);
     await expect(page.getByTestId("check-verdict")).toHaveText("NOT RATED", { timeout: 20_000 });
     await expect(page.getByTestId("check-verdict-line")).toHaveText(line);

@@ -115,7 +115,7 @@ for (const { w, h } of SIZES) {
       await page.waitForURL(/\/(bets|\?|$)|fav=1/, { timeout: 60_000 });
       if (kind === "premium-empty") await expect(page.locator("[data-tour-empty]").first()).toBeVisible({ timeout: 60_000 });
       else await expect(page.locator("article[data-row]").first()).toBeVisible({ timeout: 60_000 });
-      await walk(page, kind, kind === "premium-empty" ? undefined : "A best bet");
+      await walk(page, kind, kind === "premium-empty" ? undefined : "A bet");
     });
   }
 }

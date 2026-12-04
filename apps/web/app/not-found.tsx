@@ -11,7 +11,7 @@ export default function NotFound() {
       <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">This page doesn&apos;t exist</h1>
       <p className="text-[15px] leading-relaxed text-muted">The link may be old, or the market may have closed and dropped out of the scan.</p>
       <div className="mt-2 flex flex-wrap gap-2">
-        <Link href="/" className={btnPrimary}>Go to Best bets</Link>
+        <Link href="/" className={btnPrimary}>Go to Most likely</Link>
         <Link href="/markets" className={btnGhost}>Browse all markets</Link>
       </div>
     </section>

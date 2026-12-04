@@ -31,7 +31,7 @@ export function tiles(b: BacktestFile): Tile[] {
   const s = r?.taker ?? { flags: 0 }, base = r?.baseline_all_bets_taker ?? { flags: 0 };
   const S = fmtRecord(s), B = fmtRecord(base);
   return [
-    { key: "bets", label: "Best bets tested", help: "Bets that would have been best bets in weeks the model had never seen.", value: s.flags, text: S.bets, baseline: B.bets, baseline_value: base.flags },
+    { key: "bets", label: "Bets tested", help: "Bets the test would have listed in weeks the model had never seen.", value: s.flags, text: S.bets, baseline: B.bets, baseline_value: base.flags },
     { key: "ret", label: "Average return (ROI)", help: "Average profit per dollar staked, after Polymarket's fee, buying at the estimated asking price.", value: s.roi_pct, text: S.ret, baseline: B.ret },
     { key: "cents", label: "Per $1 share", help: "Average profit, in points, on a share that pays $1 if it hits.", value: s.pnl_cents_per_share, text: S.cents, baseline: B.cents },
     { key: "t", label: "Confidence (t-stat)", help: "How far the result sits from zero given its noise. Above 2 is unlikely to be luck alone.", value: s.t_stat, text: S.t, baseline: B.t },
@@ -43,7 +43,7 @@ const DAY = { month: "short", day: "numeric", timeZone: "UTC" } as const;
 
 /** A test week's direction, judged at the precision its return is shown (lib/format ret: 1 decimal under 10%, whole
  *  % above). "up" only for a positive return that still reads above zero: +0.04% prints "+0%", so it is "flat"
- *  (break-even), never an up week. "none": no best bets that week. */
+ *  (break-even), never an up week. "none": no bets that week. */
 export type WeekDir = "up" | "down" | "flat" | "none";
 export function weekDir(roiPct: number | null): WeekDir {
   if (roiPct === null || !ok(roiPct)) return "none";

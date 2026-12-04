@@ -61,8 +61,13 @@ describe("alerts", () => {
     expect(dedupeKey(rule(), "m", 0, now)).toBe(`r1|m|0|${Math.floor(now.getTime() / 3_600_000)}`);
     expect(inQuietHours(rule({ quiet_hours: [22, 8] }), new Date("2026-11-16T04:00:00Z"), "America/New_York")).toBe(true);
     expect(inQuietHours(rule({ quiet_hours: [22, 8] }), new Date("2026-11-16T17:00:00Z"), "America/New_York")).toBe(false);
+    // M2b: a bet that isn't a pick (every bet while nothing validates) carries the plain chance line, never an estimate
     const msg = message(market("m"), side(0), "America/New_York");
-    expect(msg).toMatch(/^Jaguars · pays 1\.39x · won 79% before · estimated return \+7\.2% · closes Sun /);
-    expect(msg.toLowerCase()).not.toMatch(/bet this|pick|lock/);
+    expect(msg).toMatch(/^Jaguars · pays 1\.39x · Market price: \d+% · closes Sun /);
+    expect(msg).not.toMatch(/estimated return|won \d+% before/);
+    // a bet that passes the one pick rule (lib/data/edge.ts) keeps the validated wording
+    const pick = message({ ...market("m"), tier: "best", execution: { verdict: "worth it" } } as never, side(0), "America/New_York");
+    expect(pick).toMatch(/^Jaguars · pays 1\.39x · won 79% before · estimated return \+7\.2% · closes Sun /);
+    expect((msg + pick).toLowerCase()).not.toMatch(/bet this|pick|lock/);
   });
 });

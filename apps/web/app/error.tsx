@@ -17,7 +17,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
       {error.digest && <p className="text-xs text-muted">Reference: <code className="tabular-nums">{error.digest}</code></p>}
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" onClick={reset} className={btnPrimary}>Try again</button>
-        <Link href="/" className={btnGhost}>Go to Best bets</Link>
+        <Link href="/" className={btnGhost}>Go to Most likely</Link>
       </div>
     </section>
   );

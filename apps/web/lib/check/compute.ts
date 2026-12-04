@@ -3,6 +3,7 @@
 import { betQuote, type BetQuote } from "@/lib/betFigures";
 import { feePerShare } from "@/lib/calc";
 import { feeRate } from "@/lib/execution";
+import { chanceOf } from "@/lib/ice-home";
 import { score } from "./score";
 import type { Market, Side } from "@/lib/types";
 
@@ -21,6 +22,8 @@ export interface CheckBase {
   /** false: the bet is shown on Polymarket US and has no US price right now, so there is nothing to buy at the card's price and
    *  Check does not rate it (Gate 2). `ask` then holds the international price only so the maths still runs on a typed price. */
   buyable?: boolean;
+  /** M2b: the plain chance line the bet is listed with (lib/ice-home chanceOf): sharp sportsbooks' fair chance, else the market's own. */
+  shown?: { p: number; basis: "sharp" | "market" };
 }
 
 export function baseOf(m: Pick<Market, "us" | "best" | "category">, s: Side): CheckBase {
@@ -32,6 +35,7 @@ export function baseOf(m: Pick<Market, "us" | "best" | "category">, s: Side): Ch
     winProb: Number.isFinite(s.win_prob) ? s.win_prob : null,
     n: Number.isFinite(s.model_neff) ? s.model_neff : null,
     ask, fee, edge: q.edge, feeRate: rate, venue: q.venue, buyable: !(q.venue === "us" && q.ask == null),
+    shown: chanceOf(m, s),
   };
 }
 
