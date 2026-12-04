@@ -127,9 +127,9 @@ def check_home(base: str, meta: dict | None = None) -> tuple[str, str]:
         return "FAIL", f"HTTP 200 but the landing did not render (no {HOME_ALWAYS})"
     if DISCLAIMER not in body:
         return "FAIL", "HTTP 200 but the footer disclaimer is missing"
-    flags = (meta or {}).get("flags")
-    if isinstance(flags, (int, float)) and not isinstance(flags, bool) and flags > 0 and HOME_MARKER not in body:
-        return "FAIL", f"HTTP 200 but the lists did not render with {int(flags)} flags in the scan (no {HOME_MARKER})"
+    # The hero bets are the landing's own Best-bets query (verdicts, 40% floor, open only, Free-delayed store), which no
+    # meta count matches exactly (meta.flags counts every verdict; meta.tiers.best is the old engine count, later.md).
+    # So zero listed bets is reported, never alarmed; a broken engine shows up as a stale scan_age instead.
     return "PASS", "HTTP 200, landing and disclaimer present" + ("" if HOME_MARKER in body else " (no bets listed)")
 
 

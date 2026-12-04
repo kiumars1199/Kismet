@@ -76,9 +76,10 @@ def test_oddspapi_field_absent_skips(monkeypatch):
     assert run(monkeypatch, meta=(200, meta_body(budget=None)))["oddspapi"][0] == "SKIP"
 
 
-def test_home_missing_marker_or_disclaimer_fails(monkeypatch):
+def test_home_missing_landing_or_disclaimer_fails(monkeypatch):
     r = run(monkeypatch, home=(200, f"<div {monitor.HOME_ALWAYS}></div><footer>{monitor.DISCLAIMER}</footer>"))
-    assert r["home"][0] == "FAIL" and "lists" in r["home"][1]      # 5 flags in the scan, no bets rendered
+    # 5 flags in the scan but none passed the landing's own Best-bets filter: not an outage (review round 2)
+    assert r["home"][0] == "PASS" and "no bets listed" in r["home"][1]
     r = run(monkeypatch, home=(200, "<html>nothing</html>"))
     assert r["home"][0] == "FAIL" and "landing" in r["home"][1]
     r = run(monkeypatch, home=(200, f"<div {monitor.HOME_ALWAYS}></div><div {monitor.HOME_MARKER}></div>"))

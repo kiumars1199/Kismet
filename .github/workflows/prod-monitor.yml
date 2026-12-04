@@ -35,7 +35,7 @@ concurrency:
 jobs:
   monitor:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10   # worst case: 3 hung fetches x 43 s, a 60 s wait, the re-run, then the issue step
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
@@ -74,7 +74,7 @@ jobs:
             gh api "repos/$REPO/labels" -f name="$LABEL" -f color=B60205 -f description="Production monitor failure" >/dev/null
           fi
           OPEN=$(gh api "repos/$REPO/issues?labels=$LABEL&state=open&per_page=100" --jq "[.[]|select(.pull_request|not)|select(.title==\"$TITLE\")]|.[0].number // empty")
-          ACTION=$(python ops/monitor.py --issue-action "$RESULT" ${OPEN:+--open "$OPEN"})
+          ACTION=$(python ops/monitor.py --issue-action "${RESULT:-fail}" ${OPEN:+--open "$OPEN"})
           echo "issue action: $ACTION"
           report=$(cat report.txt)
           case "$ACTION" in
