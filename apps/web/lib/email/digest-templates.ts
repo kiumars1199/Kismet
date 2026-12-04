@@ -37,7 +37,7 @@ export function digestEmail(i: { to: string; bets: DigestBet[]; unsubscribeUrl: 
     "Unsubscribe from the digest",
   );
   // one link per bet, after the heading: "Open in Kismet"
-  const links = bets.map((b) => `<p style="margin:0 0 14px"><a href="${siteUrl()}/m/${encodeURIComponent(b.id)}?side=${b.side_index}" style="color:#10b981">Open in Kismet</a></p>`);
+  const links = bets.map((b) => `<p style="margin:0 0 14px"><a href="${siteUrl()}/m/${encodeURIComponent(b.id)}?side=${b.side_index}" style="color:#8CCBFF">Open in Kismet</a></p>`);
   const html = base.html.replace(/<p style="margin:20px 0">/, `${links.join("\n")}\n<p style="margin:20px 0">`);
   const text = [
     HEAD, "",

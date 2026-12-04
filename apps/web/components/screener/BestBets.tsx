@@ -11,7 +11,7 @@
 // bets come in through a payout filter (tierOf), Combos has its own page, results are one link away.
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { timeWindow } from "@/lib/search/parse";
 import { FilterBar } from "./FilterBar";
 import type { ApiGroup, ApiRow, MarketsResponse } from "@/lib/api";
@@ -38,7 +38,7 @@ import { OtherMarkets, SearchBestCaption, SearchHead, SearchNoBest } from "./Ice
 import { SearchChips } from "@/components/search/SearchChips";
 import { HONEST_LINE, LIST_NAME } from "@/lib/zeroPicks";
 import { IceEmpty, IceRow, PayoutTabs, SortSelect, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
-import { ownsHome, RANGES, byPayout, homeDefaults, rangeOf } from "@/lib/ice-home";
+import { ownsHome, RANGES, byPayout, homeDefaults, rangeJumpTarget, rangeOf, rangePatch } from "@/lib/ice-home";
 
 const H = 3_600_000;
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -125,6 +125,19 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }
   const [firstOther, setFirstOther] = useState<ApiRow | null | undefined>();
   const counts = useRangeCounts(state, scanned);
   // the topic has no best bet in ANY range: a range tab picked over a sport with bets elsewhere is the Ice empty state instead (next range)
+  // M7: a payout range with no bets is never the view: go to the next range that has some (nearest after it). Once per range, so two
+  // inconsistent answers can't bounce the page between tabs. The tabs' own counts say where; nothing moves while they load, in a search,
+  // or on the by-payout view (it has no range).
+  // Once per page (a Back onto an empty range stays), replacing the history entry, never with a bet drawer open (?m= would be lost):
+  // see lib/ice-home rangeJumpTarget.
+  const jumped = useRef(false);
+  const sp = useSearchParams();
+  const jumpTo = rangeJumpTarget({ q, byPayout: byPayout(state), zeroNow, on: rangeOf(state), counts, drawerOpen: sp.has("m"), jumpedAlready: jumped.current });
+  useEffect(() => {
+    if (!jumpTo) return;
+    jumped.current = true;
+    set(rangePatch(jumpTo), { replace: true });
+  }, [jumpTo, set]);
   const honest = !!data?.honest;   // M2b: the scan flagged no pick, so the rows are the ranked open bets (the server says so in the response)
   const namedEmpty = !q && (!!topic || yoursOnly) && (!rangeOf(state) || counts.every((c) => c === 0));
   const emptyTitle = topic ? `No open bets in ${topic} right now` : "No open bets in your topics right now";
@@ -150,7 +163,6 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }
   };
 
   const win = useMemo(() => ({ today: windowFor("today", scanned), week: windowFor("week", scanned) }), [scanned]);
-  const sp = useSearchParams();
   const explicitRange = sp.has("x0") || sp.has("x1");   // the opening range is not a chosen one: parlays load only for a range the user picked (they land late and would push the list)
   const pay = byPayout(state);
   const isHomeDefault = state.pays_min === homeRange.min && state.pays_max === homeRange.max && state.sort.key === "win_prob" && state.sort.dir === "desc";   // the opening view reads as "nothing on"

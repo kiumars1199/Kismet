@@ -132,7 +132,7 @@ export default async function Page() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="now-h" className="text-[28px] font-semibold tracking-[-0.01em]">{honest ? "Most likely right now" : "Best bets right now"}</h2>
-            <p className="mt-1 text-sm text-muted" title={honest ? undefined : RETURN_HELP}>{honest ? "The most likely winner in each payout range. Live from the last scan." : "Top 3 by estimated return, among bets with at least a 40% chance. Live from the last scan."}</p>
+            <p className="mt-1 text-sm text-muted" title={honest ? undefined : RETURN_HELP}>{honest ? "The most likely winner in each payout range. Live from the last scan." : "Top 3 by chance to win and payout, among bets with at least a 40% chance. Live from the last scan."}</p>
           </div>
           <Link href="/" className="flex min-h-11 items-center text-accent-hover hover:underline">{honest ? `All ${n(bestCount)} open bets` : `All ${n(bestCount)} best bets`}</Link>
         </div>

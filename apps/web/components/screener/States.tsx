@@ -6,18 +6,18 @@ import { PENDING_PREFIX } from "@/lib/api";
 import { freshness } from "@/lib/freshness";
 import { Inbox } from "@/components/kit/icons";
 
-/** Amber banner once the scan is past the "fresh" window (lib/freshness: 3 h, the same line the header pill turns
- *  amber at). Scans run REFRESH_WORDS, so with the engine host or the fallback running this never shows. When it
+/** Ice banner once the scan is past the "fresh" window (lib/freshness: 3 h, the same line the header pill changes at). Scans run
+ *  REFRESH_WORDS, so with the engine host or the fallback running this never shows. When it
  *  does, the page drops its own "Scanned … ago" line so the age is said once on the page. */
 export function StaleBanner({ scannedAt, compact = false }: { scannedAt?: number; compact?: boolean }) {
   if (!scannedAt || freshness(scannedAt) === "fresh") return null;
   return (
     compact
       // UI v2 home: one short line, so the rows stay in the first view
-      ? <p role="status" suppressHydrationWarning className="rounded-input border border-warning/40 bg-warning/10 px-3 py-2 text-[13px] text-warning">
+      ? <p role="status" suppressHydrationWarning className="rounded-input border border-accent-border bg-accent-bg px-3 py-2 text-[13px] text-accent-soft">
           Prices from <Ago at={scannedAt} />: check the live price before you bet.
         </p>
-      : <p role="status" suppressHydrationWarning className="rounded-input border border-warning/40 bg-warning/10 px-4 py-2.5 text-sm text-warning">
+      : <p role="status" suppressHydrationWarning className="rounded-input border border-accent-border bg-accent-bg px-4 py-2.5 text-sm text-accent-soft">
           The last price scan was <Ago at={scannedAt} />, so these prices may have moved. Check the live price on the market before you bet.
         </p>
   );

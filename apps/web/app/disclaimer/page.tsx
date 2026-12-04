@@ -29,7 +29,7 @@ export default function Page() {
     },
     {
       id: "loss", title: "You can lose money",
-      body: <p>Any single bet can lose, including ones with a high win chance or a good estimated return. Only bet money you can afford to lose.</p>,
+      body: <p>Any single bet can lose, including ones with a high win chance or a big payout. Only bet money you can afford to lose.</p>,
     },
     {
       id: "venues", title: "Where you live matters",

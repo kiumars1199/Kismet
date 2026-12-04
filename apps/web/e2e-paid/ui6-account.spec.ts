@@ -41,6 +41,14 @@ test("account rows and invite, signed in (a member, then an admin)", async ({ pa
   for (const id of ["row-sports", "row-alerts", "row-results", "row-limits", "row-help"]) await expect(page.getByTestId(id)).toBeVisible();
   await expect(page.getByTestId("row-results")).toHaveAttribute("href", "/results");
   await expect(page.getByTestId("row-admin")).toHaveCount(0);   // admins only
+  // M7: the old Plan, Sign-in and MCP cards are gone: the plan sits in the identity row, sign-out is one plain group, the connector is one closed row
+  await expect(page.getByTestId("plan-name")).toHaveText("Free");
+  await expect(page.getByRole("heading", { name: "Plan", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Sign-in", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(page.getByTestId("mcp-details")).toBeVisible();
+  expect(await page.getByTestId("mcp-details").evaluate((d) => (d as HTMLDetailsElement).open)).toBe(false);
+  await expect(page.getByRole("heading", { name: "Use Kismet in Claude" })).toBeHidden();
   await expect(page.getByTestId("account-disclaimer")).toHaveText("Market analytics, not financial advice. Based on past results. 18+. Gambling problem? Call 1-800-GAMBLER.");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await shots(page, "account");

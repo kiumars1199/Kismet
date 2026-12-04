@@ -88,8 +88,15 @@ def top_rows(flags_file):
     return [{"market": r, "side": r["best"]} for r in rows]
 
 
+def _meta_best(meta, n):
+    """M7: meta.tiers.best as the one Best bets count (len of the on-list rows), not the scan's pre-filter engine count.
+    Approximates apps/web lib/data/store.ts buildStore (the web count also applies the US rule and the request clock, unknown here); meta without tiers stays without."""
+    t = meta.get("tiers")
+    return {**meta, "tiers": {**t, "best": n}} if isinstance(t, dict) else meta
+
+
 def top_file(flags_file, rows, category=None):
-    return {"meta": flags_file.get("meta") or {},
+    return {"meta": _meta_best(flags_file.get("meta") or {}, len(rows)) if category is None else flags_file.get("meta") or {},
             "query": {"view": "flags", "tier": "best", "verdicts": list(BEST_BETS_VERDICTS),
                       "win_prob_min": WIN_PROB_FLOOR, "sort": "roi desc", **({"category": category} if category else {})},
             "total": len(rows), "rows": rows}
@@ -115,7 +122,7 @@ def counts(flags_file, rows, markets_meta=None):
         if v:
             verdicts[v] = verdicts.get(v, 0) + 1
     mm = markets_meta or meta
-    return {"scanned_at": meta.get("scanned_at"), "meta": meta, "markets_scanned": mm.get("markets_scanned"),
+    return {"scanned_at": meta.get("scanned_at"), "meta": _meta_best(meta, len(rows)), "markets_scanned": mm.get("markets_scanned"),
             "flags": len(flags), "tiers": tiers, "verdicts": verdicts,
             "best_bets": {"total": len(rows), "sections": sections, "by_category": by_cat}}
 

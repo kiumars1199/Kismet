@@ -41,6 +41,15 @@ def test_counts():
     assert c["tiers"] == {"best": 2, "edge": 1} and c["markets_scanned"] == 99 and c["scanned_at"] == 1000
 
 
+def test_meta_tiers_best_is_the_one_count():
+    ff = flags_file([flag(1), flag(2, tier="edge")])
+    ff["meta"]["tiers"] = {"best": 7, "edge": 1}   # the engine's pre-filter count
+    rows = precompute.top_rows(ff)
+    assert precompute.counts(ff, rows)["meta"]["tiers"] == {"best": 1, "edge": 1}
+    assert precompute.top_file(ff, rows)["meta"]["tiers"]["best"] == 1
+    assert ff["meta"]["tiers"]["best"] == 7   # flags.json's own meta is not touched
+
+
 def test_write_files_and_per_category(tmp_path):
     d = str(tmp_path)
     json.dump(flags_file([flag(1), flag(2, cat="weather")]), open(os.path.join(d, "flags.json"), "w"))

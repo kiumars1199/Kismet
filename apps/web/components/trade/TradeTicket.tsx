@@ -8,7 +8,7 @@ import { ExternalLink } from "@/components/kit/icons";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Dialog, NumberInput, Segmented, btn, btnDanger, btnGhost, btnPrimary, input, inner } from "@/components/kit";
-import { RETURN_HELP, money, pct, ret } from "@/lib/format";
+import { money, pct } from "@/lib/format";
 import { getRepo } from "@/lib/repo";
 import { ext, useTicket, useTradeConfig, type TicketPrefill, type TradeConfig } from "@/lib/trade/ext";
 import { markFinal, recordFills, trackOrder, type OrderView, type TrackedOrder } from "@/lib/trade/fills";
@@ -176,8 +176,8 @@ function OrderForm({ p, cfg, vault, onReview }: { p: TicketPrefill; cfg: TradeCo
           <dt className="text-muted">Kalshi fee (estimate)</dt><dd className="m-0 text-right">{usd(m.feeCents)}</dd>
           <dt className="text-muted">Max cost</dt><dd className="m-0 text-right font-semibold">{usd(m.maxCostCents)}</dd>
           <dt className="text-muted">Pays if it wins</dt><dd className="m-0 text-right">{usd(m.payoutCents)}</dd>
-          <dt className="text-muted"><span title={RETURN_HELP} className="underline decoration-dotted underline-offset-4">Kismet estimated return</span></dt>
-          <dd className={`m-0 text-right font-semibold ${m.roiPct != null && m.roiPct >= 0 ? "text-accent" : "text-negative"}`} title={s.winProb != null ? `Won ${pct(s.winProb)} before` : undefined}>{ret(m.roiPct)}</dd>
+          <dt className="text-muted">Chance to win</dt>
+          <dd className="m-0 text-right font-semibold text-accent" title={s.winProb != null ? `Won ${pct(s.winProb)} before` : undefined}>{s.winProb != null ? pct(s.winProb) : "—"}</dd>
           <dt className="text-muted">Price check</dt>
           <dd className="m-0 text-right text-soft">
             {!fill ? "—" : fill.rests === 0 ? <span className="text-accent">All fill now at {c(Math.round(fill.avgCents!))} avg</span>

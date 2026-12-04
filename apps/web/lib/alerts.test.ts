@@ -65,9 +65,10 @@ describe("alerts", () => {
     const msg = message(market("m"), side(0), "America/New_York");
     expect(msg).toMatch(/^Jaguars · pays 1\.39x · Market price: \d+% · closes Sun /);
     expect(msg).not.toMatch(/estimated return|won \d+% before/);
-    // a bet that passes the one pick rule (lib/data/edge.ts) keeps the validated wording
+    // a bet that passes the one pick rule (lib/data/edge.ts) says the chance to win, never a return
     const pick = message({ ...market("m"), tier: "best", execution: { verdict: "worth it" } } as never, side(0), "America/New_York");
-    expect(pick).toMatch(/^Jaguars · pays 1\.39x · won 79% before · estimated return \+7\.2% · closes Sun /);
+    expect(pick).toMatch(/^Jaguars · pays 1\.39x · 79% chance to win · closes Sun /);
+    expect(pick).not.toMatch(/return/i);
     expect((msg + pick).toLowerCase()).not.toMatch(/bet this|pick|lock/);
   });
 });

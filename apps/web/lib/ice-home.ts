@@ -23,6 +23,23 @@ export const rangePatch = (r: Range): Partial<FilterState> => ({ pays_min: r.min
 /** Which tab the state is on, if it is on one. */
 export const rangeOf = (s: Pick<FilterState, "pays_min" | "pays_max">): Range | undefined =>
   RANGES.find((r) => r.min === s.pays_min && r.max === s.pays_max);
+/** M7: the range to go to from an empty one: the nearest range after it (wrapping round) that has bets. `counts` is per RANGES entry;
+ *  null (not loaded yet) and 0 never count, and the range it is on never answers. undefined = no range has bets (or none is known yet). */
+export function nextRangeWithBets(on: Range | undefined, counts: readonly (number | null)[]): Range | undefined {
+  const from = on ? RANGES.findIndex((r) => r.key === on.key) : -1;
+  for (let k = 1; k <= RANGES.length; k++) {
+    const i = (from + k) % RANGES.length;
+    if (i !== from && (counts[i] ?? 0) > 0) return RANGES[i];
+  }
+  return undefined;
+}
+/** M7: where the home moves on its own from an empty payout range, or undefined. Never in a search, on the by-payout view, while counts
+ *  load, with a bet drawer open (?m= would be lost), or after it already jumped once on this page (Back onto an empty range stays). */
+export function rangeJumpTarget(a: { q: string; byPayout: boolean; zeroNow: boolean; on: Range | undefined; counts: readonly (number | null)[]; drawerOpen: boolean; jumpedAlready: boolean }): Range | undefined {
+  if (a.q || a.byPayout || !a.zeroNow || !a.on || a.drawerOpen || a.jumpedAlready) return undefined;
+  if (a.counts[RANGES.findIndex((r) => r.key === a.on!.key)] !== 0) return undefined;
+  return nextRangeWithBets(a.on, a.counts);
+}
 export const byPayout = (s: Pick<FilterState, "sort">) => s.sort.key === "pays";
 
 /** The home with nothing chosen in the URL opens on the first range, highest chance first. A URL that names a range or

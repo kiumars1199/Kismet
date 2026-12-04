@@ -11,7 +11,7 @@ import { compute, ERROR_TEXT } from "@/lib/check/compute";
 import { parseLink } from "@/lib/check/parse-link";
 import type { CheckResponse } from "@/lib/check/response";
 import { SCORE_FORMULA } from "@/lib/check/score";
-import { payoutMoney, ret } from "@/lib/format";
+import { payoutMoney } from "@/lib/format";
 import { chancePct, pricePct } from "@/lib/chance";
 import { effectivePrice, fillText } from "@/lib/check/price";
 import { INTL_ONLY, US_SMALL_PRINT, stars } from "@/lib/card";
@@ -234,7 +234,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
               <>
                 {!plain && <dl className="grid grid-cols-2 gap-2">
                   <Stat id="edge" label="Edge (points)" value={!rated || r.gap === null || r.chance === null ? "—" : gapPts({ ask: r.price, win_prob: r.chance, fee: 0, edge: 0 })} />
-                  <Stat id="return" label="Estimated return" value={r.multiplier === null || r.chance === null || r.error || !rated ? "—" : ret((r.chance * r.multiplier - 1) * 100)} />
+                  <Stat id="win-chance" label="Chance to win" value={r.chance === null || r.error || !rated ? "—" : chancePct(r.chance)} />
                 </dl>}
                 <div className="rounded-inner border border-border bg-surface-2 p-4">
                   {!plain && <div className="flex items-baseline gap-3">
@@ -246,7 +246,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
                   {rated && <p data-testid="chk-pick" className="mt-1 text-[13px] text-soft">Passes our checks at the listed price.</p>}
                   {!plain && <p data-testid="check-formula" className="mt-2 text-[13px] leading-relaxed text-muted">{SCORE_FORMULA}</p>}
                   {r.payout !== null && !r.error && (
-                    <p className="mt-2 text-[13px] text-soft">A {payoutMoney(r.stake)} bet brings back {payoutMoney(r.payout)} if it wins{rated && r.profit !== null ? `; estimated return ${r.profit >= 0 ? "+" : "−"}${payoutMoney(Math.abs(r.profit))} on average` : ""}. Any single bet can lose.</p>
+                    <p className="mt-2 text-[13px] text-soft">A {payoutMoney(r.stake)} bet brings back {payoutMoney(r.payout)} if it wins. Any single bet can lose.</p>
                   )}
                 </div>
               </>

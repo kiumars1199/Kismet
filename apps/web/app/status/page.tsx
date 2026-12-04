@@ -56,8 +56,8 @@ export default async function Page() {
       <ScanStamp at={meta.scanned_at} />
       <header className="flex flex-col gap-3">
         <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">Status</h1>
-        <p className={`flex items-center gap-2 text-[15px] ${level === "fresh" ? "text-soft" : level === "amber" ? "text-warning" : "text-negative"}`}>
-          <span className={`size-2 rounded-full ${level === "fresh" ? "bg-accent" : level === "amber" ? "bg-warning" : "bg-negative"}`} aria-hidden="true" />
+        <p className={`flex items-center gap-2 text-[15px] ${level === "fresh" ? "text-soft" : level === "amber" ? "text-accent-soft" : "text-text"}`}>
+          <span className={`size-2 rounded-full ${level === "fresh" ? "bg-accent" : level === "amber" ? "border border-accent bg-transparent" : "border border-faint bg-transparent"}`} aria-hidden="true" />
           {level !== "fresh"
             ? <>Data may be stale. Last scan <Ago at={meta.scanned_at} />; prices normally refresh {REFRESH_WORDS}.</>
             : late

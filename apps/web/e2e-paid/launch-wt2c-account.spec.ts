@@ -48,8 +48,8 @@ test("Free, signed in by email link: /account names the method, one help line, p
   await linkSignIn(page, `wt2c-${Date.now()}@example.com`);
 
   // 3: the method, not "Google or an email link"
-  await expect(page.locator("#acct-h + p")).toContainText("with an email link");
-  await expect(page.locator("#acct-h + p")).not.toContainText("Google");
+  await expect(page.getByTestId("signin-method")).toContainText("with an email link");
+  await expect(page.getByTestId("signin-method")).not.toContainText("Google");
   // 4: one help line on /account (the pause card's); the footer still shows the disclaimer
   await expect(page.locator('[data-testid="helpline"]:visible')).toHaveCount(1);
   await expect(page.getByTestId("pause-card").getByTestId("helpline")).toBeVisible();
@@ -131,7 +131,7 @@ test("email + password account: /account says 'with your email and password'", a
     if (new URL(page.url()).pathname === "/onboarding") await page.getByRole("button", { name: "Skip setup" }).click({ timeout: 10_000 });
     await expect(page).toHaveURL(/\/account$/, { timeout: 10_000 });
   }).toPass({ timeout: 90_000 });
-  await expect(page.locator("#acct-h + p")).toContainText("with an email link");   // the confirmation link started this session
+  await expect(page.getByTestId("signin-method")).toContainText("with an email link");   // the confirmation link started this session
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect.poll(async () => ((await (await page.request.get("/api/me")).json()) as { user: unknown }).user).toBeNull();
 
@@ -139,6 +139,6 @@ test("email + password account: /account says 'with your email and password'", a
   await fill();
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page).toHaveURL(/\/account$/, { timeout: 60_000 });
-  await expect(page.locator("#acct-h + p")).toContainText("with your email and password");
-  await expect(page.locator("#acct-h + p")).not.toContainText("email link");
+  await expect(page.getByTestId("signin-method")).toContainText("with your email and password");
+  await expect(page.getByTestId("signin-method")).not.toContainText("email link");
 });

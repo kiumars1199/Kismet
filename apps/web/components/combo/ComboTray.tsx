@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { btn, btnGhost, btnPrimary } from "@/components/kit";
 import { combo, droppedNote, kalshiComboEdge, LEG_V, MIN_LEGS, multiplyLine, requoteLeg, type Leg } from "@/lib/combos";
 import type { MarketResponse } from "@/lib/api";
-import { LONG_SHOT_LINE, pays, ret, winsAbout } from "@/lib/format";
+import { LONG_SHOT_LINE, pays, winsAbout } from "@/lib/format";
 import { chancePct } from "@/lib/chance";
 import { noLiveRecord } from "@/lib/proof";
 import { openTicket, useTradeConfig } from "@/lib/trade/ext";
@@ -94,8 +94,8 @@ export function ComboTray() {
           </button>
           {ready && (
             <span className="hidden flex-none text-right sm:block">
-              <span className="block text-xs text-muted">Estimated return</span>
-              <span className={`font-heading text-[17px] font-bold ${c.ret >= 0 ? "text-accent" : "text-negative"}`}>{ret(c.ret * 100)}</span>
+              <span className="block text-xs text-muted">Chance to win</span>
+              <span className="font-heading text-[17px] font-bold text-accent">{chancePct(c.q_low)}</span>
             </span>
           )}
           <button type="button" onClick={() => setOpen(!open)} aria-label={open ? "Collapse combo" : "Expand combo"} className="flex size-11 flex-none items-center justify-center rounded-input text-muted hover:bg-raised hover:text-text">
@@ -185,7 +185,6 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
             <div><dt className="text-xs text-muted">Chance to win</dt><dd data-testid="combo-chance" className="font-semibold">{chancePct(c.q_low)} <span className="font-normal text-muted">(about {winsAbout(c.q_low)})</span></dd></div>
             <div><dt className="text-xs text-muted">Pays</dt><dd data-testid="combo-pays" className="font-semibold">{paysX(c.pays)}</dd></div>
-            <div><dt className="text-xs text-muted">Estimated return at {chancePct(c.q_low)}</dt><dd data-testid="combo-return" className={`font-semibold ${c.ret >= 0 ? "text-accent" : "text-negative"}`}>{ret(c.ret * 100)}</dd></div>
             <div title="The chance to win, against the combo's price after fees. The combo only counts as a better price than usual if the chance still beats the price.">
               <dt className="text-xs text-muted">Against the price</dt>
               <dd className={`font-semibold ${c.has_edge ? "text-accent-softer" : "text-warning"}`}>{c.has_edge ? "Beats it" : "Doesn't beat it"}</dd>
@@ -201,8 +200,8 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
           {k && quote?.ok && (
             <p data-testid="kalshi-quote" className="rounded-input border border-border bg-raised px-3 py-2 text-[13px] text-soft">
               Kalshi combo <span className="font-mono text-xs">{quote.ticker}</span> pays {paysX(100 / quote.ask_cents)}:{" "}
-              {k.edge > 0 ? <span className="text-accent">better than our price by {Math.round(k.edge * 100)} pts after Kalshi&apos;s fee ({ret(k.ret * 100)})</span>
-                : <span className="text-warning">no edge after Kalshi&apos;s fee ({ret(k.ret * 100)})</span>}
+              {k.edge > 0 ? <span className="text-accent">better than our price by {Math.round(k.edge * 100)} pts after Kalshi&apos;s fee</span>
+                : <span className="text-warning">doesn&apos;t beat our price after Kalshi&apos;s fee</span>}
             </p>
           )}
           {quote && !quote.ok && <p className="text-[13px] text-muted">{quote.error}</p>}

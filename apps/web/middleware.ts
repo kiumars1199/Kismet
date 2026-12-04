@@ -10,7 +10,7 @@ import { agentAllowed } from "@/lib/bots";
 import { TOPICS_COOKIE, defaultTopicsHref, parseTopicsCookie } from "@/lib/filters/default-topics";
 import { isAppToken } from "@/lib/auth/app-token";
 import { DEMO_MODE } from "@/lib/config";
-import { signedOutAccess } from "@/lib/auth/public-paths";
+import { betPageFor, signedOutAccess } from "@/lib/auth/public-paths";
 import { hasProductQuery, isTwinPath, routeFor } from "@/lib/static-routes";
 
 const COOKIE_OPTIONS = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/" };
@@ -171,6 +171,9 @@ export function accountWall(req: NextRequest): NextResponse | null {
   if (access === "public") return null;
   if (access === "api401") {
     return NextResponse.json({ error: "Sign in to use this.", signin: "/login" }, { status: 401, headers: { "Cache-Control": "private, no-store" } });
+  }
+  if (access === "bet") {   // M7: an old /?m=<id> link shows the bet (its teaser, with sign-up and log-in), not the sign-up wall
+    return NextResponse.redirect(new URL(betPageFor(req.nextUrl.searchParams)!, req.nextUrl), 307);
   }
   const to = req.nextUrl.clone();
   to.pathname = access === "login" ? "/login" : "/signup";

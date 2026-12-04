@@ -70,13 +70,26 @@ export const TRACKING = /^(utm_.*|fbclid|gclid|ref|deleted)$/;
 export const under = (path: string, list: readonly string[]) =>
   list.some((p) => path === p || (p !== "/" && path.startsWith(p.endsWith("/") ? p : `${p}/`)));
 
-export type Access = "public" | "api401" | "signup" | "login";
+/** "bet": a signed-out /?m=<id> (an old bet link) shows that bet, its teaser at /m/<id> with the sign-in prompt, not the sign-up wall (M7). */
+export type Access = "public" | "api401" | "signup" | "login" | "bet";
+
+/** Where an old /?m=<id>&side=<n> link goes signed out: the bet's own page. null when the link names no bet. */
+export function betPageFor(search: URLSearchParams): string | null {
+  const id = search.get("m")?.trim();
+  if (!id || !/^[\w.:-]+$/.test(id)) return null;   // real ids are slugs or numbers; anything else takes the wall
+  const keep = new URLSearchParams();
+  const side = search.get("side");
+  if (side === "0" || side === "1") keep.set("side", side);
+  for (const [k, v] of search) if (k !== "deleted" && TRACKING.test(k)) keep.append(k, v);   // a shared link's ?ref= (invites) and campaign tags ride along
+  const q = keep.toString();
+  return `/m/${encodeURIComponent(id)}${q ? `?${q}` : ""}`;
+}
 
 /** What a signed-out request for `path` (with `search` params) gets. */
 export function signedOutAccess(path: string, search: URLSearchParams = new URLSearchParams()): Access {
   // `/` is always the landing signed out (app/page.tsx), whatever campaign tags it carries; only a market deep link
-  // (?m=, the drawer) asks for an account so it can come back to that market after sign-up.
-  if (path === "/") return search.has("m") ? "signup" : "public";
+  // (?m=, the drawer) goes to that bet's page (M7), where sign-up and log-in both bring them back to it.
+  if (path === "/") return search.has("m") ? (betPageFor(search) ? "bet" : "signup") : "public";
   if (path.startsWith("/api/") || path === "/api") return under(path, PUBLIC_API) ? "public" : "api401";
   if (under(path, PUBLIC_PAGES) || under(path, PUBLIC_FILES) || under(path, SELF_GUARDED)) return "public";
   if (path.startsWith("/_next/")) return "public";

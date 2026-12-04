@@ -11,15 +11,15 @@ const esc = (s: string) =>
 
 /** unsub null = a required notice with no unsubscribe link (T-300 transactional mail); the reason line stays. */
 export function layout(heading: string, lines: string[], cta: { href: string; label: string }, unsub: string | null, why: string, unsubLabel = "Unsubscribe") {
-  const html = `<!doctype html><html><body style="margin:0;background:#0b0f0d;color:#e6ece9;font-family:system-ui,-apple-system,Segoe UI,sans-serif">
+  const html = `<!doctype html><html><body style="margin:0;background:#0A0D12;color:#F2F6FA;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif">
 <div style="max-width:560px;margin:0 auto;padding:24px">
-<p style="margin:0 0 4px;color:#10b981;font-weight:600">Kismet</p>
-<h1 style="margin:0 0 16px;font-size:18px">${esc(heading)}</h1>
+<p style="margin:0 0 4px;color:#8CCBFF;font-weight:700;font-family:'Inter Tight',Inter,system-ui,sans-serif">Kismet</p>
+<h1 style="margin:0 0 16px;font-size:18px;font-family:'Inter Tight',Inter,system-ui,sans-serif">${esc(heading)}</h1>
 ${lines.map((l) => `<p style="margin:0 0 8px">${esc(l)}</p>`).join("\n")}
-<p style="margin:20px 0"><a href="${esc(cta.href)}" style="background:#10b981;color:#000;padding:10px 16px;border-radius:12px;text-decoration:none;font-weight:600">${esc(cta.label)}</a></p>
-<hr style="border:0;border-top:1px solid #1a2520;margin:24px 0">
-<p style="margin:0 0 8px;font-size:12px;color:#8a9a93">${esc(why)}${unsub ? ` <a href="${esc(unsub)}" style="color:#8a9a93">${esc(unsubLabel)}</a>` : ""}</p>
-<p style="margin:0;font-size:12px;color:#8a9a93">${esc(DISCLAIMER)}</p>
+<p style="margin:20px 0"><a href="${esc(cta.href)}" style="background:#8CCBFF;color:#06121D;padding:10px 16px;border-radius:12px;text-decoration:none;font-weight:600">${esc(cta.label)}</a></p>
+<hr style="border:0;border-top:1px solid #212A36;margin:24px 0">
+<p style="margin:0 0 8px;font-size:12px;color:#A0AAB8">${esc(why)}${unsub ? ` <a href="${esc(unsub)}" style="color:#A0AAB8">${esc(unsubLabel)}</a>` : ""}</p>
+<p style="margin:0;font-size:12px;color:#A0AAB8">${esc(DISCLAIMER)}</p>
 </div></body></html>`;
   const text = [heading, "", ...lines, "", `${cta.label}: ${cta.href}`, "", unsub ? `${why} ${unsubLabel}: ${unsub}` : why, DISCLAIMER].join("\n");
   return { html, text };

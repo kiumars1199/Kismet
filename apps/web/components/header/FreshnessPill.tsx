@@ -1,5 +1,5 @@
 "use client";
-// T-29, F-24: "Updated 12 min ago". Amber after 3 h, red after 6 h with "data may be stale".
+// T-29, F-24: "Updated 12 min ago". A hollow ring after 3 h, a grey one after 6 h with "data may be stale".
 // Fetches /api/meta itself (mounted in the header with no props); renders nothing until it knows.
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -9,8 +9,9 @@ import { REFRESH_WORDS, freshness } from "@/lib/freshness";
 import { usePageScan } from "@/lib/scanClock";
 import { useNow } from "@/components/clock";
 
-const DOT = { fresh: "bg-accent", amber: "bg-warning", red: "bg-negative" } as const;
-const TEXT = { fresh: "text-muted", amber: "text-warning", red: "text-negative" } as const;
+// M7: Ice only (docs/design/ui-v2: the one accent). Fresh is a solid ice dot; an old scan is a hollow ice ring; a very old one a hollow grey ring, and the words say it too.
+const DOT = { fresh: "bg-accent", amber: "border border-accent bg-transparent", red: "border border-faint bg-transparent" } as const;
+const TEXT = { fresh: "text-muted", amber: "text-accent-soft", red: "text-text" } as const;
 
 export function FreshnessPill({ scannedAt: initial }: { scannedAt?: number }) {
   const [scannedAt, setScannedAt] = useState(initial);

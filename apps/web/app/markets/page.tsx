@@ -4,7 +4,7 @@ import { canBeta } from "@/lib/beta";
 import { firstPage } from "@/lib/data/respond";
 import { getKalshiIndex } from "@/lib/data/store";
 
-export const metadata = { title: "All markets", description: "Every open prediction market with its estimated win chance and estimated return after fees and spread." };
+export const metadata = { title: "All markets", description: "Every open prediction market with its estimated win chance and what it pays after fees and spread." };
 
 type Search = Record<string, string | string[] | undefined>;
 

@@ -14,7 +14,7 @@ export interface ScanMeta {
   markets_scanned: number;
   flags: number;
   verdicts?: Record<Verdict, number>;
-  tiers?: { best: number; edge: number };   // docs/18 §2: flag count per tier (flags = best + edge)
+  tiers?: { best: number; edge: number };   // docs/18 §2: flag count per tier (flags.json: engine count, flags = best + edge; served /api/meta, counts.json, top*.json: best = the Best-bets list length; docs/03-data-model.md)
   rule: { min_edge: number; confidence_z: number; price_range: [number, number]; max_lift?: number | null };   // max_lift: engine/model.py cap_longshots (null = off; absent = 0.35)
   // Polymarket US coverage of this scan (absent before the US venue shipped; ok=false when the US fetch failed)
   // native = US-only markets scored directly (engine/us_native.py, behind US_NATIVE_SCAN; 0 when off)
