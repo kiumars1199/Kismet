@@ -75,7 +75,9 @@ jobs:
   # tests of `playwright test -c playwright.paid.config.ts` (the PR checked the test-ID lists). None is skipped.
   e2e-paid:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # 40, not 25: shard 3 runs ~18 min of tests, and a lockfile change misses the browser cache, which adds ~12 min of
+    # apt install-deps (Dec 4, #209: shard 3 was cancelled at 25 min with every test so far passing).
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:

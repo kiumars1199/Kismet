@@ -11,3 +11,5 @@ overrides:
   # with a minimal fix; see docs/setup-notes/security.md. 2.x (eslint > fast-glob > micromatch, dev only) uses it too.
   "picomatch@4": file:../../vendor/picomatch
   "picomatch@2": file:../../vendor/picomatch
+  # posthog-js pins dompurify 3.4.18 (high: SAFE_FOR_TEMPLATES bypass via nested <form>; patched in >= 3.5.0)
+  "posthog-js>dompurify": 3.5.0
