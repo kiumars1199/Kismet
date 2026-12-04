@@ -1,0 +1,1 @@
+Test branch for M6 acceptance (monitor-test/m6); not for merge. Closed by a [monitor-pass] run on 2026-12-04.
