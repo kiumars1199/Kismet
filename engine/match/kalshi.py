@@ -45,7 +45,7 @@ def _teams(title: str) -> tuple[str, str] | None:
     return (m["a"].strip(), m["b"].strip()) if m else None
 
 
-KICKOFF_LEAD_S = 3 * 3600   # occurrence_datetime minus this = kick-off (NBA 00:00Z game -> 03:00Z; UNVERIFIED live, see match-report.md)
+KICKOFF_LEAD_S = 3 * 3600   # occurrence_datetime minus this = kick-off (NBA 00:00Z game -> 03:00Z; checked live Dec 4: median 3.00 h in every sport, match-report.md)
 
 
 def _px(m: dict, name: str):

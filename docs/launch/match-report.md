@@ -121,34 +121,68 @@ Flags: Kalshi (needs a data agreement, already the plan in docs/16), football-da
 
 <!-- generated:cross -->
 
-_Generated 2026-12-04 01:46 UTC offline from `output/markets.json` (Polymarket scan of 2026-11-17 05:58 UTC). **No Kalshi listing was available, so Matched is not measured.** Run `python -m engine xvenue --research --report docs/launch/match-report.md` (or set `KALSHI_DATA_PERMISSION=true`) from a machine that reaches Kalshi and Polymarket to fill it in._
+_Generated 2026-12-04 02:15 UTC from 1299 Polymarket games and 792 Kalshi games._
 
-| Sport | Polymarket markets | Pairable type (moneyline, spread, total) | Kalshi lists this sport | Matched |
-|---|---:|---:|---|---|
-| cfb | 4072 | 4026 | yes | not measured |
-| soccer | 1607 | 316 | yes | not measured |
-| nfl | 1505 | 1405 | yes | not measured |
-| tennis | 892 | 576 | no | not measured |
-| nba | 822 | 381 | yes | not measured |
-| nhl | 445 | 445 | yes | not measured |
-| esports | 320 | 128 | no | not measured |
-| ncaab | 268 | 268 | yes | not measured |
-| ufc | 217 | 46 | no | not measured |
-| f1 | 70 | 0 | no | not measured |
-| cricket | 27 | 27 | no | not measured |
-| golf | 7 | 7 | no | not measured |
-| sports | 2 | 2 | no | not measured |
-| **all sports** | 10254 | 7627 | | |
+| Sport | Polymarket markets | Eligible | Matched | Matched / eligible |
+|---|---:|---:|---:|---:|
+| cfb | 665 | 605 | 229 | 37.9% |
+| nba | 2425 | 519 | 337 | 64.9% |
+| ncaab | 2665 | 2665 | 302 | 11.3% |
+| nfl | 11173 | 1625 | 528 | 32.5% |
+| nhl | 384 | 384 | 284 | 74.0% |
+| soccer | 9089 | 1574 | 770 | 48.9% |
+| **all** | 26401 | 7372 | 2450 | 33.2% |
+
+### Why markets did not pair
+
+| Reason | Count | Meaning | Where |
+|---|---:|---|---|
+| `prop_unsupported` | 8917 | player or special prop: never paired | soccer 4422, nfl 2921, nba 1574 |
+| `period_unsupported` | 8194 | half, quarter or period market: never paired | nfl 5989, soccer 1897, nba 248, cfb 60 |
+| `no_kalshi_game` | 2026 | no Kalshi game with both teams (Kalshi does not list it, or a name is missing from the alias table) | ncaab 1567, soccer 223, cfb 183, nba 52, nfl 1 |
+| `team_total_unsupported` | 1918 | single-team total: never paired | soccer 1196, nfl 638, nba 84 |
+| `line_mismatch` | 1885 | same game and market type on Kalshi, but not this line | ncaab 752, soccer 524, nfl 325, cfb 134, nba 128, nhl 22 |
+| `no_kalshi_market` | 903 | same game on Kalshi, but not this market type | nfl 715, nhl 72, cfb 59, soccer 57 |
+| `kickoff_gap` | 62 | both teams found on Kalshi but the kick-offs are more than 15 minutes apart | nfl 56, ncaab 4, nba 2 |
+| `no_quote` | 46 | paired market but Kalshi has no usable ask (none, under 1 or over 99 cents, or under 10 contracts) | ncaab 40, nhl 6 |
+
+Examples:
+
+- `prop_unsupported`: nba: Wizards vs. Heat | Anthony Davis: Points O/U 22.5; nba: Wizards vs. Heat | Trae Young: Points O/U 16.5
+- `period_unsupported`: nba: Wizards vs. Heat | 3Q Spread: Heat (-2.5); nba: Wizards vs. Heat | Wizards vs. Heat: 3Q O/U 56.5
+- `no_kalshi_game`: nba: Bucks vs. Grizzlies | Bucks vs. Grizzlies; nba: Hornets vs. Wizards | Hornets vs. Wizards
+- `team_total_unsupported`: nba: Wizards vs. Heat | Heat Team Total: O/U 121.5; nba: Wizards vs. Heat | Wizards Team Total: O/U 110.5
+- `line_mismatch`: nba: Wizards vs. Heat | Wizards vs. Heat: O/U 232.5; nba: Wizards vs. Heat | Wizards vs. Heat: O/U 230.5
+- `no_kalshi_market`: nfl: Buccaneers vs. Ravens | Spread: Buccaneers (-1.5); nfl: Buccaneers vs. Ravens | Spread: Buccaneers (-2.5)
+- `kickoff_gap`: nba: Raptors vs. Hornets | Raptors vs. Hornets; nba: Cavaliers vs. Magic | Cavaliers vs. Magic
+- `no_quote`: nhl: Sharks vs. Penguins | Sharks vs. Penguins; nhl: Sabres vs. Kraken | Sabres vs. Kraken
+
+### Kalshi event time minus Polymarket kick-off (calibrates `KICKOFF_LEAD_S`)
+
+Pairs that agree on teams, market type and line, whatever their kick-off gap. Hours; the matcher assumes Kalshi's time is kick-off + 3 h, so a median far from that means the lead is wrong.
+
+| Sport | Pairs | Min | P25 | Median | P75 | Max |
+|---|---:|---:|---:|---:|---:|---:|
+| cfb | 19 | 3.00 | 3.00 | 3.00 | 3.00 | 3.00 |
+| nba | 32 | 3.00 | 3.00 | 3.00 | 3.00 | 3.00 |
+| ncaab | 117 | 3.00 | 3.00 | 3.00 | 3.00 | 3.50 |
+| nfl | 59 | 3.00 | 3.00 | 3.00 | 3.00 | 6.42 |
+| nhl | 88 | 3.00 | 3.00 | 3.00 | 3.00 | 3.00 |
+| soccer | 180 | 3.00 | 3.00 | 3.00 | 3.00 | 3.00 |
 
 <!-- /generated:cross -->
 
 ### Reading the M3 numbers (written by hand, kept when the block above is regenerated)
 
-- **Status: the live match rate is not measured yet.** The build container reaches neither Kalshi nor Polymarket (both answer 403 at the
-  egress proxy), and no real Kalshi listing is committed (Kalshi's terms, see above). The table is therefore the offline count of what the
-  committed Polymarket scan (`output/markets.json`, Nov 17) could be paired on: markets of a type the matcher pairs, in a sport Kalshi lists.
-  "Matched" fills in on the first run from a machine that can reach both: `python -m engine xvenue --research --report docs/launch/match-report.md`,
-  or automatically from the `fair` step when `KALSHI_DATA_PERMISSION=true` (it writes this block from the same run).
+- **Status: measured live on Dec 4, 02:15 UTC: 2,450 of 7,372 eligible Polymarket markets (33%) have the same bet on Kalshi.** The run
+  was the best-effort `python` CI step (GitHub runners reach both venues; this build container does not), on PR kiumars1199/Kismet#210. By sport:
+  NHL 74%, NBA 65%, soccer 49%, college football 38%, NFL 33%, college basketball 11%. "Eligible" = moneyline, spread or total at a half-point line;
+  props, halves, quarters and team totals are never paired (about 19,000 more markets).
+- **The 3-hour kick-off lead is right.** In every sport, the median, P25 and P75 of Kalshi's event time minus Polymarket's kick-off are 3.00 h, so
+  `KICKOFF_LEAD_S` stays 3 h and the 15-minute window holds. The 62 `kickoff_gap` misses are outliers (NFL max 6.4 h: a moved game or a doubleheader-like
+  listing), not a wrong lead.
+- **Biggest real misses:** college basketball names (`no_kalshi_game` 1,567: the alias table has few NCAA teams), line ladders (`line_mismatch` 1,885)
+  and NFL markets Kalshi does not list in that form (`no_kalshi_market` 715, mostly alternate spreads). An NCAA alias table is the next lever.
 - **What the matcher is checked against.** `engine/tests/test_cross.py` (15 cases) on synthetic Kalshi and Polymarket events: city versus
   nickname names (Indiana/Pacers, Los Angeles C/Clippers), reversed team order, the 15-minute window (14 and 15 minutes pair, 16 does not), a different
   game and a different sport never pair, spreads at -9.5 pair while -10.5 does not, the same line on the other team is the complement (Kalshi NO),
@@ -162,8 +196,7 @@ _Generated 2026-12-04 01:46 UTC offline from `output/markets.json` (Polymarket s
      18,900 in the Dec 1 listing), none of which are paired by design.
   3. *Sports Kalshi does not list* (tennis, esports, UFC, F1, cricket, golf in the table above).
   4. *Whole-number lines* (`whole_line`), refused because a push can refund on one venue only.
-  5. *Kick-off estimate.* Kalshi gives an end-ish time, not a start; the 3-hour lead is a guess until checked live. If `kickoff_gap` is large in the
-     first live run, the lead is wrong, not the window.
+  5. *Kick-off estimate.* Kalshi gives an end-ish time, not a start; the 3-hour lead was checked live on Dec 4 (median exactly 3.00 h in every sport).
   6. *Team names outside the tables.* NBA, NFL and NHL go through `names.us_team`; soccer, NCAA and the rest use the alias table and fuzzy match
      (`no_kalshi_game`). The Dec 1 run found 25 soccer pairs that failed on names (Hamburg/Hamburger SV, Bodoe/Glimt).
 
