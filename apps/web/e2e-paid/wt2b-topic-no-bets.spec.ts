@@ -86,7 +86,8 @@ for (const { w, h } of SIZES) {
     const navTop = (await nav.isVisible()) ? (await nav.boundingBox())!.y : h;
     expect(spot.y + 6, "the spotlit card's top is on screen").toBeGreaterThanOrEqual(0);
     if (w < 1024) expect(spot.y + spot.height - 6, "the spotlit card ends above the tab bar").toBeLessThanOrEqual(navTop + 0.5);
-    else expect(navTop - (spot.y + 6), "at 1440 the heading wins: at least 120 px of the card shows").toBeGreaterThanOrEqual(120);
+    // 100 px (was 120): the filter bar is back on top, always open (owner, Dec 4), and a card row is about 104 px tall, so its title and chance still show
+    else expect(navTop - (spot.y + 6), "at 1440 the heading wins: at least 100 px of the card shows").toBeGreaterThanOrEqual(100);
     expect(tcard.y + tcard.height, "the tour card is above the tab bar").toBeLessThanOrEqual(navTop + 0.5);
     const hit = Math.min(spot.x + spot.width - 6, tcard.x + tcard.width) - Math.max(spot.x + 6, tcard.x) > 0 && Math.min(spot.y + spot.height - 6, tcard.y + tcard.height) - Math.max(spot.y + 6, tcard.y) > 0;
     expect(hit, "the tour card does not cover the card it points at").toBe(false);

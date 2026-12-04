@@ -187,24 +187,28 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }
         </div>
       )}
       {/* Mark's filter bar (Nov 20, Nov 22), back on top and always open (owner, Dec 4): every sport and topic, a payout band (multiplier)
-          and a date or date range, then "More filters" (activity and the rest). */}
-      {!q && (
-        <div data-testid="all-filters" className="rounded-[14px] border border-border px-3 py-3">
-          <FilterBar state={state} facets={sc.facets} win={win} total={data?.total} shown={sample ? rows.length : undefined} fallback={!!data?.free_fallback} honest={honest} onChange={set} />
-        </div>
-      )}
-      <div role="group" aria-label="More filters" className="flex flex-wrap items-center gap-2">
-        {usOn && (
-          <button type="button" aria-pressed={state.us} data-testid="us-chip" className={chip(state.us)}
-            title="Only bets you can place on Polymarket US, at its price and fee" onClick={() => set({ us: !state.us })}>
-            On Polymarket US
-          </button>
-        )}
-        <FilterPanel state={state} mode="flags" facets={sc.facets} meta={meta} onChange={set} onReset={reset} honest={honest} />
-        <button type="button" onClick={() => (setSaved(null), setSaving(true))} className="inline-flex min-h-11 flex-none items-center whitespace-nowrap px-2 text-[13px] text-muted hover:text-text">+ Save this view</button>
-        <SavedViews onApply={set} className="inline-flex min-h-11 flex-none items-center whitespace-nowrap px-2 text-[13px] text-muted hover:text-text" />
-        <span role="status" className="text-[13px] text-accent-softer empty:hidden">{saved?.ok ? saved.msg : ""}</span>
-      </div>
+          and a date or date range, then "More filters" (activity and the rest) on the count line. */}
+      {(() => {
+        const more = (
+          <div role="group" aria-label="More filters" className="flex flex-wrap items-center gap-2">
+            {usOn && (
+              <button type="button" aria-pressed={state.us} data-testid="us-chip" className={chip(state.us)}
+                title="Only bets you can place on Polymarket US, at its price and fee" onClick={() => set({ us: !state.us })}>
+                On Polymarket US
+              </button>
+            )}
+            <FilterPanel state={state} mode="flags" facets={sc.facets} meta={meta} onChange={set} onReset={reset} honest={honest} />
+            <button type="button" onClick={() => (setSaved(null), setSaving(true))} className="inline-flex min-h-11 flex-none items-center whitespace-nowrap px-2 text-[13px] text-muted hover:text-text">+ Save this view</button>
+            <SavedViews onApply={set} className="inline-flex min-h-11 flex-none items-center whitespace-nowrap px-2 text-[13px] text-muted hover:text-text" />
+            <span role="status" className="text-[13px] text-accent-softer empty:hidden">{saved?.ok ? saved.msg : ""}</span>
+          </div>
+        );
+        return q ? more : (
+          <div data-testid="all-filters">
+            <FilterBar state={state} facets={sc.facets} win={win} total={data?.total} shown={sample ? rows.length : undefined} fallback={!!data?.free_fallback} honest={honest} tools={more} onChange={set} />
+          </div>
+        );
+      })()}
       <StaleBanner scannedAt={scanned} compact />
       <AppliedPills state={state} mode="flags" onChange={set} onReset={reset} omit={(k) => (pay && k === "wp") || k === "pays" || k.startsWith("categories:") || k.startsWith("topics:") || k === "cw" || k === "ca" || k === "cf" || k === "ct"} />
 

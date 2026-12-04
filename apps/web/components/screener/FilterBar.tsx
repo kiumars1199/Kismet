@@ -75,7 +75,7 @@ export function barPatch(v: Bar, win: { today: Win; week: Win }): Partial<Filter
   };
 }
 
-const box = "flex min-h-16 flex-1 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 focus-within:border-accent-border";
+const box = "flex min-h-16 md:min-h-14 flex-1 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 focus-within:border-accent-border";
 const sel = "min-h-11 w-full cursor-pointer appearance-none bg-transparent pr-5 text-[15px] font-medium text-text outline-none";
 
 function Field({ label, icon, value, onChange, children, testid, wide }: {
@@ -99,8 +99,8 @@ const ICON = {
   date: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>,
 };
 
-export function FilterBar({ state, facets, win, total, shown, fallback = false, honest = false, onChange }: {
-  state: FilterState; facets?: MarketsResponse["facets"]; win: { today: Win; week: Win }; total?: number; shown?: number; fallback?: boolean; honest?: boolean; onChange: Change;
+export function FilterBar({ state, facets, win, total, shown, fallback = false, honest = false, tools, onChange }: {
+  state: FilterState; facets?: MarketsResponse["facets"]; win: { today: Win; week: Win }; total?: number; shown?: number; fallback?: boolean; honest?: boolean; tools?: React.ReactNode; onChange: Change;
 }) {
   // T-wt2b: on the first-screen fallback the cards are NOT in the saved topics, so the bar must not name them: Sport or topic reads
   // Everything, and the count is the one for the cards shown (the "Your topics" pill carries the topics).
@@ -121,8 +121,8 @@ export function FilterBar({ state, facets, win, total, shown, fallback = false, 
   const sortKey = sorts.find((o) => o.sort.key === state.sort.key && o.sort.dir === state.sort.dir)?.key ?? "";
 
   return (
-    <div className="flex flex-col gap-3">
-      <form data-testid="filter-bar" className="grid grid-cols-2 gap-2 rounded-2xl border border-border bg-raised p-2 md:flex md:flex-row md:items-stretch"
+    <div className="flex flex-col gap-3 md:gap-2">
+      <form data-testid="filter-bar" className="grid grid-cols-2 gap-2 rounded-2xl border border-border bg-raised p-2 md:p-1.5 md:flex md:flex-row md:items-stretch"
         onSubmit={(e) => { e.preventDefault(); onChange({ ...barPatch(draft, win), ...(!draft.sport && state.favorites_only ? { favorites_only: false } : {}) }); }}>
         <Field wide label="Sport or topic" icon={ICON.sport} value={draft.sport} testid="bar-sport" onChange={(sport) => setDraft((d) => ({ ...d, sport }))}>
           <option value="">Everything</option>
@@ -160,16 +160,17 @@ export function FilterBar({ state, facets, win, total, shown, fallback = false, 
           </div>
         )}
         <button type="submit" data-testid="bar-apply"
-          className={`col-span-2 flex min-h-12 flex-none items-center justify-center gap-2 rounded-xl px-6 font-semibold md:min-h-16 ${dirty ? "bg-accent text-on-accent hover:bg-accent-hover" : "border border-border bg-muted-bg text-soft"}`}>
+          className={`col-span-2 flex min-h-12 flex-none items-center justify-center gap-2 rounded-xl px-6 font-semibold md:min-h-14 ${dirty ? "bg-accent text-on-accent hover:bg-accent-hover" : "border border-border bg-muted-bg text-soft"}`}>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           Apply
         </button>
       </form>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <p data-testid="bar-count" className="text-sm font-medium text-soft" aria-live="polite">
           {total === undefined ? " " : shown !== undefined ? `Showing ${formatCount(shown)} of ${plural(total, "bet")}` : plural(total, "bet")}
         </p>
-        <label className="flex items-center gap-2 text-sm text-muted">
+        {tools}   {/* the page's "More filters" row (activity and the rest), on the count line so the first card stays in view (owner, Dec 4) */}
+        <label className="ml-auto flex items-center gap-2 text-sm text-muted">
           Sort by
           <span className="relative">
             <select data-testid="bar-sort" value={sortKey} onChange={(e) => { const o = sorts.find((x) => x.key === e.target.value); if (o) onChange({ sort: o.sort }); }}
