@@ -357,5 +357,10 @@ def run(cfg, log=print):
     dump_atomic(cfg.path("output", "events.json"), events)
     dump_atomic(cfg.path("output", "spreads.json"), spread_stats(spreads), indent=1)
     books.flush()  # after every output is written: the log never delays or breaks the scan
+    try:  # M5: shadow ledger (data/shadow_ledger.jsonl on the volume). Best effort: a failure here never fails the scan
+        from . import shadow
+        shadow.log_scan(cfg, rows, now, log)
+    except Exception as err:  # noqa: BLE001
+        log(f"shadow: skipped ({type(err).__name__})")
     log(f"scanned {len(rows)} markets, {len(flags)} flags")
     return meta

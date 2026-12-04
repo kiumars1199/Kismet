@@ -120,3 +120,59 @@ Lead log for the launch-readiness run (model → coverage → UI v2 → admin sh
 
 ## M4: Kalshi's combo price loads on a tap (2026-12-04)
 The combo detail shows "Kalshi's combo price takes about N% more than the legs do" only after the person taps "Check Kalshi's combo price", never on open or in the list. Each check is two or more Kalshi requests, rate-limited (`/api/combos/kalshi`), and Kalshi's data permission is a flag: a list of 20 combos would spend 40+ requests a view. The line shows only when every leg is priced on Kalshi and its yes/no is confirmed by its outcome label.
+## Dec 4 — M5 shadow ledger: what is logged, the budget, how the weekly report gets out
+- **Ledger.** `data/shadow_ledger.jsonl` on the Railway volume (not `output/`, so `ops/upload.py` never publishes it). Written
+  by the scan as a best-effort step after the outputs are written (try/except; `BEST_EFFORT` is not on `final`).
+  A fair row is any matched soccer or US-sports side with fair − best real ask − fee ≥ 2 pts. Best real ask is the cheaper of
+  Polymarket (live CLOB book, with the shares at that ask) and Kalshi (`side.xvenue`, size unknown).
+- **Dedupe.** One fair row per market and side per UTC day (the first scan that day that crosses). The report scores only the
+  first-ever crossing per market and side, which is Gate 1's definition of a pick and the flag ledger's; later days are kept
+  as re-observations. Venue-only rows (no fair price) are logged once per market and side, ever, at most 500 new a scan.
+- **No key.** With `ODDSPAPI_KEY` unset there is no fair price, so only venue-only rows are written (`fair` null,
+  `fair_status: no_key`) and the report says the key is missing. A matched-nothing side with a key is `no_match`.
+- **Grading.** `engine shadow-grade` (hourly, after `grade`) settles rows from Gamma once the scheduled close has passed;
+  pnl per share = won − ask − fee, return per $1 = pnl / (ask + fee). Kalshi-venue rows settle on the matched Polymarket
+  market (same outcome). 50-50 and disputed markets stay open.
+- **OddsPapi budget.** The monthly 230 hard stop already existed (`RequestBudget`, `data/odds/request_log.jsonl` on the
+  volume, reconciled to `/v4/account`). M5 adds a 6-a-day cap per UTC day (reconcile top-ups do not count), spent
+  one board per league with the least recently fetched league first, so leagues take turns when the cap bites. On a stop
+  the refresh loop ends instead of retrying every league.
+- **Weekly report path.** The engine cannot open PRs, so: a scheduler job (`shadow_report`, every 7 days, after a scan) runs
+  `engine shadow-report` and uploads `data/shadow_report.json` to the `scan` bucket via `ops/upload.py --only`; a weekly
+  workflow (`.github/workflows/shadow-ledger.yml`) downloads it with `ops/fetch_shadow_report.py` and opens or updates one PR
+  (`bot/shadow-ledger`) that changes `docs/launch/shadow-ledger.md`. The bucket is private (the plan said "public bucket URL"),
+  so the workflow reads it with the `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` secrets that `refresh.yml` already uses.
+  With no secrets or no report yet, the workflow makes no PR.
+- The first `docs/launch/shadow-ledger.md` is built from synthetic fixture rows and says so. The first production report is
+  written by the scheduler on its first start after deploy and reaches the repo with the next Monday run.
+
+### M5 review round 1 changes (Dec 4)
+- **Grading is bounded.** `shadow-grade` is its own hourly scheduler job after the scan (120 s step timeout), so an
+  `engine grade` failure does not skip it and it never blocks another job. It grades fair rows only, makes at most 200 Gamma
+  lookups and 90 s of wall clock per run (Gamma `tries=2`, 10 s timeout), and leaves a void or 50-50 market alone for 24 h.
+  It applies results to a fresh read of the file under a file lock, so a row appended during grading is not lost, and prunes
+  venue-only rows older than 30 days. A failed weekly report is retried at most once an hour.
+- **Scan-time CLOB check is bounded.** `/books`: one try, 5 s timeout, 10 s for the whole refine; past that the row keeps
+  the Gamma ask with size null. A fair row the live book drops is marked seen for the day.
+- **Durability.** The dedupe index is written (atomically) before the rows; a half-written last line is closed before
+  appending; nothing is logged (one line a day) when the volume has under 10% free (plain `statvfs`; the scheduler's own
+  volume report is separate).
+- **Fair age.** Fair rows record `fair_at` and, from fair.json, `start_ts`. The report scores only picks logged before the
+  start (else the close) with a fair price at most 12 h old, and states the median age and how many picks the filter left out.
+- **Budget lock.** `RequestBudget.spend` and `reconcile` check-and-append under an `flock` on `request_log.jsonl.lock`.
+- **Weekly PR, plainly.** The workflow uses `GITHUB_TOKEN`. (1) The repo setting "Allow GitHub Actions to create and approve
+  pull requests" must be on, or PR creation fails. (2) A PR opened by Actions does not trigger CI; it changes one markdown
+  file, but a person should read it before merging. Every run also uploads the report as a workflow artifact, so there is
+  output even when PR creation fails.
+
+### M5 review round 2 changes (Dec 4)
+- **A failing OddsPapi league cannot burn the daily cap.** Each league's last attempt (success or failure) is kept in
+  `data/odds/oddspapi/attempts.json` on the volume; rotation is by least recent attempt, and a league that failed waits
+  24 h. A league that 404s is tried once a day; the others still take their turns.
+- **Free-disk check is volume-aware.** `pipeline/volume.py` (`free_share`, `dir_bytes`, `VOLUME_BYTES`, `LOW_DISK`) is shared
+  by `ops/scheduler.py` and `engine/shadow.py`; statvfs alone reports the host disk on Railway.
+- **Grading budget** is 60 s; results are flushed to the ledger every 50 lookups and in a `finally`, so a kill keeps the work.
+  Not-closed markets and lookup errors rest 3 h (closed but unresolved: 24 h); lookups go oldest-waiting first, so stuck rows
+  cannot starve newer ones.
+- Workflow: the artifact is uploaded only from a freshly fetched report; "changed" uses `git status --porcelain`; the push
+  uses an `http.extraheader`, not a token in the URL.
