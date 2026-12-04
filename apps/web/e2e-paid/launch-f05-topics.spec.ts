@@ -375,7 +375,7 @@ for (const { w, h } of SIZES) for (const tier of ["pro", "free"] as const) {
     await page.waitForURL(/fav=1/, { timeout: 60_000 });
     const checked = activeChip(page);
     await expect(checked).toHaveText(tier === "free" ? /^(All sports|Your topics \(2\))$/ : "Your topics (2)", { timeout: 30_000 });
-    const filtered = (await page.getByTestId("bar-count").textContent())!;   // the bar's count sits under "Sport, payout and date"
+    const filtered = (await page.getByTestId("bar-count").textContent())!;   // the bar's count, in the always-open filter bar
     const savedOn = (await checked.textContent()) === "Your topics (2)";   // Free may show "All sports" here (no saved filter)
     await page.getByRole("button", { name: "Skip tour" }).click({ timeout: 30_000 });   // the first-run tour covers the page
     await page.waitForLoadState("networkidle");
