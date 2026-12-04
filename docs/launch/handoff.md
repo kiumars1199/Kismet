@@ -19,6 +19,7 @@ Plan: `PLAN-dec3.md` (M1–M8). Step-by-step log: `progress.md`. The Dec 2 hando
 | #214 | 8975991e | M6: hourly production monitor (`prod-alert` issue) |
 | #216 | 4d3ac8a7 | Hotfix: Sport / Multiplier / Date filter bar back on top of the list, always open, More filters (activity) beside the count |
 | #217 | b289b01f | M7: launch polish (Free bet page, one Best-bets count, emails on Ice, /account tidy, chance wording) |
+| #218 | b799560c | M8: production check and this hand-off |
 
 ## Production check (Dec 4, after #217)
 - `e2e-prod/prod-check.spec.ts` on kismetodds.com: **3 of 3 passed** (390, 820, 1440 px) over `/`, `/about`, `/pricing`, `/track-record`, a bet page, `/login` and a 404. No cents, no backtest return claims, the footer disclaimer on each, 44 px tap targets, no sideways scroll.
@@ -29,7 +30,8 @@ Plan: `PLAN-dec3.md` (M1–M8). Step-by-step log: `progress.md`. The Dec 2 hando
   - A bet page `/m/<id>`: market price and a sign-up prompt (chance and payout need an account, by design).
   - `/j/<unknown>` → home.
 - `/api/health` ok. Scan 22 minutes old. `tiers.best` 0: nothing validates, so the site lists the most likely bets, not picks (correct).
-- **Not checked yet (needs a person):** the signed-in journeys and a real `/j/<slug>` link. Use `prod-check.md` (10 minutes on a phone).
+- TikTok link `kismetodds.com/j/tiktok` (made by Marc Dec 4): a phone visitor gets 307 → `/about`, the 30-day campaign cookie is set, Google and email sign-up on the page, disclaimer present, no sideways scroll. The agent's 3 test visits count as scans on that link.
+- **Not checked yet (needs a person):** the signed-in journeys. Use `prod-check.md` (10 minutes on a phone).
 
 ## Data and model status
 - **Model:** nothing validates (`model-audit.md` §11), so production shows **zero picks** and says so. Unchanged.
@@ -40,8 +42,7 @@ Plan: `PLAN-dec3.md` (M1–M8). Step-by-step log: `progress.md`. The Dec 2 hando
 ## Blocked (who must act)
 1. **Marc or Q: "Allow GitHub Actions to create and approve pull requests"** (Settings → Actions → General). The weekly shadow report opens a PR; without this setting the report is only saved as the run's artifact.
 2. **Q: `KALSHI_DATA_PERMISSION=true` on Railway**, only after the Kalshi data agreement. Until then "Pays more on Kalshi" never shows, even when Kalshi pays more (33% of game markets match: `match-report.md`).
-3. **Marc: one `/j/` link** from /admin/share, with its slug in `progress.md`, so the TikTok-visitor walk-through can run on production.
-4. **Q: the migration-history repair** (below). Nothing in this plan needed a new migration.
+3. **Q: the migration-history repair** (below). Nothing in this plan needed a new migration.
 
 ## Q's remaining steps
 1. **Migration-history repair** (your Supabase account; the agent never touches the database). Production's migration history uses different version numbers from `supabase/migrations/`, so `supabase db push` would try to re-apply them all. First compare:
