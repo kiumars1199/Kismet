@@ -544,6 +544,29 @@ def test_scheduler_runs_the_fair_refresh_last_so_a_failure_never_blocks_scan_or_
     assert steps.index("-m engine scan") < steps.index("ops/upload.py output") < steps.index("-m engine fair")
 
 
+def test_scheduler_runs_the_cross_venue_match_after_upload_and_before_fair():
+    """M3: `engine xvenue` writes output/xvenue.json for the NEXT scan to attach (Kalshi payout next to Polymarket's). It is a
+    no-op unless KALSHI_DATA_PERMISSION=true, comes after the upload so a failure never blocks fresh data, and is time-boxed."""
+    steps = [" ".join(a) for a in scheduler.CMDS["scan"]]
+    assert steps.count("-m engine xvenue") == 1
+    assert steps.index("ops/upload.py output") < steps.index("-m engine xvenue") < steps.index("-m engine fair")
+    assert scheduler.STEP_TIMEOUT_S[("-m", "engine", "xvenue")] <= 120
+
+
+def test_a_failing_cross_venue_step_never_stops_the_fair_refresh(monkeypatch):
+    calls = []
+
+    def fake_run(cmd, cwd=None, env=None, timeout=None):
+        calls.append(tuple(cmd[1:]))
+        if tuple(cmd[1:]) == ("-m", "engine", "xvenue"):
+            raise scheduler.subprocess.TimeoutExpired(cmd, timeout)
+        return scheduler.subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(scheduler.subprocess, "run", fake_run)
+    assert scheduler.run("scan") is True
+    assert calls[-1] == ("-m", "engine", "fair")
+
+
 def test_scheduler_kills_a_slow_fair_step(monkeypatch):
     calls = []
 
@@ -556,4 +579,4 @@ def test_scheduler_kills_a_slow_fair_step(monkeypatch):
     monkeypatch.setattr(scheduler.subprocess, "run", fake_run)
     assert scheduler.run("scan") is False   # reported, and it is the last step, so everything before it ran
     assert calls[-1] == (("-m", "engine", "fair"), 300)
-    assert all(t is None for _, t in calls[:-1])
+    assert all(t is None for a, t in calls[:-1] if a != ("-m", "engine", "xvenue"))

@@ -376,6 +376,7 @@ for (const { w, h } of SIZES) for (const tier of ["pro", "free"] as const) {
     const checked = activeChip(page);
     await expect(checked).toHaveText(tier === "free" ? /^(All sports|Your topics \(2\))$/ : "Your topics (2)", { timeout: 30_000 });
     const filtered = (await page.getByTestId("bar-count").textContent())!;   // the bar's count sits under "Sport, payout and date"
+    const savedOn = (await checked.textContent()) === "Your topics (2)";   // Free may show "All sports" here (no saved filter)
     await page.getByRole("button", { name: "Skip tour" }).click({ timeout: 30_000 });   // the first-run tour covers the page
     await page.waitForLoadState("networkidle");
     await page.screenshot({ path: `${WT2H}/${w}-${tier}-saved-topics-label.png` });
@@ -385,7 +386,9 @@ for (const { w, h } of SIZES) for (const tier of ["pro", "free"] as const) {
     await expect(page).not.toHaveURL(/fav=1/, { timeout: 30_000 });
     await expect(pill(page)).toHaveCount(0, { timeout: 30_000 });
     await expect(checked).toHaveText("All sports");
-    if (tier === "pro") await expect(page.getByTestId("bar-count")).not.toHaveText(filtered, { timeout: 30_000 });
+    // wait for the full list's count before reading it: the bar can still show the saved view's count for a moment
+    // (Dec 4: Free read "Showing 1 of 1 bet" here, then "Showing 3 of 125 bets" after the reload)
+    if (tier === "pro" || savedOn) await expect(page.getByTestId("bar-count")).not.toHaveText(filtered, { timeout: 30_000 });
     console.log(`bar count at ${w}px: saved topics "${filtered}" -> Everything "${await page.getByTestId("bar-count").textContent()}"`);
     await page.waitForLoadState("networkidle");
     await page.screenshot({ path: `${WT2H}/${w}-${tier}-everything-applied.png` });

@@ -62,6 +62,8 @@ jobs:
       - uses: ./.github/actions/web-setup
         with:
           browsers: "true"
+          webkit-deps: "false"   # e2e-zero runs Chromium only; WebKit's ~140 MB of apt libraries on a slow mirror ran setup
+                                 # past the timeout twice (Dec 4, #211: 20 and 40 min, no test started)
       - run: pnpm e2e:zero
       - uses: actions/upload-artifact@v4
         if: failure()
