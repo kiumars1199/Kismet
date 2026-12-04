@@ -10,6 +10,15 @@ import time
 
 from engine.match import cross, kalshi, polymarket, report, xattach
 
+EVERY_S = 5 * 60   # the scheduler calls this every scan tick (2 min); Kalshi is re-read at most this often (quotes show for 15 min)
+
+
+def _fresh(path: str, now: int) -> bool:
+    try:
+        return now - int(json.load(open(path)).get("meta", {}).get("at", 0)) < EVERY_S
+    except (OSError, ValueError, TypeError, AttributeError):
+        return False
+
 
 def run(cfg, research: bool = False, report_path: str | None = None, log=print, now: int | None = None,
         kalshi_client=None, pm_session=None):
@@ -23,6 +32,9 @@ def run(cfg, research: bool = False, report_path: str | None = None, log=print, 
                                                 {"now": now, "scanned_at": (d.get("meta") or {}).get("scanned_at", 0)})
             report._write_block(report_path, block, report.XBEGIN, report.XEND)
             log(f"report: {report_path}")
+        return None
+    if not research and not report_path and _fresh(cfg.path("output", "xvenue.json"), now):
+        log("xvenue: fresh, skipped")
         return None
     pm = polymarket.fetch_games(session=pm_session, log=log)
     client = kalshi_client or fetch_kalshi.Client(cfg.path("data", "kalshi_cache"), ttl=120, delay=0.4)
