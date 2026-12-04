@@ -20,6 +20,8 @@ import { indexFromPmFile, type PolymarketIndex } from "./polymarket-index";
 import { headlineBacktest } from "./model";
 import { buildSearch, type SearchIndex } from "@/lib/search/index";
 import { DELAYED_PENDING } from "@/lib/api";
+import { kalshiDataEnabled } from "@/lib/kalshiCombo";
+import { KALSHI_URL_RE } from "@/lib/betFigures";
 
 /** Free can't be served yet: no older scan to show inside the delay window (docs/15). Pages render an honest
  *  "first update shortly" state and the API answers 503; Free never falls through to the live scan. */
@@ -136,12 +138,20 @@ function venuesOf(m: Market, scannedAt: number, k: VenuesSnapshot | undefined, a
   return out.length >= 2 ? { venues: out, ...extra } : undefined;
 }
 
+/** M3: side.xvenue (Kalshi's price for the same bet) is Kalshi data, so the web shows it only while KALSHI_DATA_PERMISSION=true here too (the
+ *  engine's setting can differ from Vercel's), and only with a kalshi.com market link. */
+export function withoutXvenue<T extends Market>(m: T, enabled: boolean): T {
+  if (!m.sides.some((s) => s.xvenue)) return m;
+  if (enabled && m.sides.every((s) => !s.xvenue || KALSHI_URL_RE.test(s.xvenue.url))) return m;
+  return { ...m, sides: m.sides.map((s) => { if (!s.xvenue || (enabled && KALSHI_URL_RE.test(s.xvenue.url))) return s; const { xvenue: _x, ...rest } = s; return rest; }) };
+}
+
 export function buildStore(raw: RawData, loadedAt = Date.now()): Store {
   validate("markets.json", raw.markets.meta, raw.markets.markets, MarketSchema);
   validate("flags.json", raw.flags.meta, raw.flags.flags, FlagSchema);
   const scannedAt = raw.markets.meta.scanned_at;
   const ksnap = kalshiSnapshot(raw.venues, scannedAt);
-  const withVenues = <T extends Market>(m: T): T => { const v = venuesOf(m, scannedAt, ksnap, raw.venues); return v ? { ...m, ...v } : m; };
+  const withVenues = <T extends Market>(m0: T): T => { const m = withoutXvenue(m0, kalshiDataEnabled()); const v = venuesOf(m, scannedAt, ksnap, raw.venues); return v ? { ...m, ...v } : m; };
 
   // every flag row gets a tier (a row without one predates tiers and is "best"), so "no tier" always means "not a flag":
   // markets.json rows carry a price check of their own and must never read as Best bets (lib/data/edge.ts)

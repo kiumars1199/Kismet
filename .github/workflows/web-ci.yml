@@ -168,7 +168,7 @@ jobs:
 
   python:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25   # 15 for install + tests, plus the best-effort live report's own 6 min, so the report can never time the job out
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -184,7 +184,7 @@ jobs:
       # (pipeline/fetch_kalshi.enabled; `--research` also lifts the gate). Never fails the job.
       - name: Live Polymarket-Kalshi match report (best effort)
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 6
         env:
           KALSHI_DATA_PERMISSION: "true"
         run: |

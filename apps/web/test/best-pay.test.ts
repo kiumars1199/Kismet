@@ -88,3 +88,22 @@ describe("the age of the Kalshi quote", () => {
     expect(rowFigures(m, x(12 * 60), T).venueLine).toMatch(/· Kalshi price 12 min old$/);
   });
 });
+
+describe("M3 review round 2: what may be shown", () => {
+  it("drops a Kalshi quote over 15 min old at show time, keeps one at 15 min", async () => {
+    const { bestPay, xvenueShowable, KALSHI_MAX_SHOW_S } = await import("@/lib/betFigures");
+    const x = kalshi(0.5, 0.0175);
+    expect(xvenueShowable(x, x.at + KALSHI_MAX_SHOW_S)).toBe(true);
+    expect(xvenueShowable(x, x.at + KALSHI_MAX_SHOW_S + 1)).toBe(false);
+    const s = { ...side(), xvenue: x };
+    expect(bestPay(m, s, x.at + 30 * 60).line).toBeNull();
+    expect(bestPay(m, s, x.at + 30 * 60).kalshi).toBeNull();
+  });
+  it("never shows a link that is not a kalshi.com market page", async () => {
+    const { xvenueShowable } = await import("@/lib/betFigures");
+    expect(xvenueShowable(kalshi(0.5, 0.01, { url: "https://kalshi.com/markets/" }))).toBe(false);
+    expect(xvenueShowable(kalshi(0.5, 0.01, { url: "http://kalshi.com/markets/kxnba" }))).toBe(false);
+    expect(xvenueShowable(kalshi(0.5, 0.01, { url: "https://kalshi.com.evil.io/markets/kxnba" }))).toBe(false);
+    expect(xvenueShowable(kalshi(0.5, 0.01))).toBe(true);
+  });
+});

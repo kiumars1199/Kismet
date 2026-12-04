@@ -163,6 +163,14 @@ export interface BestPay {
 // The engine attaches a Kalshi quote only while it is under 15 minutes old (engine/match/xattach.py); the page can be older than that, so the
 // comparison line adds the quote's age once it is over 5 minutes.
 export const KALSHI_AGE_NOTE_S = 5 * 60;
+/** A Kalshi quote older than this when the page shows it is not shown (the same 15 min as engine/match/xattach.py MAX_AGE_S): Free's delayed
+ *  store and a cached page are older than the scan that attached it. */
+export const KALSHI_MAX_SHOW_S = 15 * 60;
+/** The only links "Open on Kalshi" may carry. */
+export const KALSHI_URL_RE = /^https:\/\/kalshi\.com\/markets\/[^\s]+$/;
+/** Whether side.xvenue may be shown: a kalshi.com market link and, when `nowS` is known, a quote at most 15 min old. */
+export const xvenueShowable = (x: Side["xvenue"], nowS?: number): x is NonNullable<Side["xvenue"]> =>
+  !!x && KALSHI_URL_RE.test(x.url) && (nowS === undefined || !ok(x.at) || nowS - x.at <= KALSHI_MAX_SHOW_S);
 const ageNote = (ageS: number) => ` · Kalshi price ${ageS >= 7200 ? `${Math.floor(ageS / 3600)} h` : `${Math.floor(ageS / 60)} min`} old`;
 
 /** M3: the comparison of payouts across venues, for the line and block on rows and the detail ONLY. The card's own venue (betQuote: the Polymarket US
@@ -173,7 +181,7 @@ const ageNote = (ageS: number) => ` · Kalshi price ${ageS >= 7200 ? `${Math.flo
 export function bestPay(m: Pick<Market, "us" | "best"> | null | undefined, s: Side, nowS?: number): BestPay {
   const q = betQuote(m, s);
   const here: VenuePay | null = q.pays !== null && q.paysText ? { venue: q.venue === "us" ? "us" : "polymarket", label: q.venue === "us" ? "Polymarket US" : "Polymarket", pays: q.pays, paysText: q.paysText } : null;
-  const x = s.xvenue;
+  const x = xvenueShowable(s.xvenue, nowS) ? s.xvenue : undefined;
   const cost = x && ok(x.ask) && ok(x.fee) ? x.ask + x.fee : null;
   const kalshi: VenuePay | null = x && cost !== null && cost > 0 && cost < 1 ? { venue: "kalshi", label: "Kalshi", pays: 1 / cost, paysText: multX(1 / cost) } : null;
   const venues = [here, kalshi].filter((v): v is VenuePay => v !== null);
