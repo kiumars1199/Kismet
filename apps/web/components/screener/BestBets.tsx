@@ -190,7 +190,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }
           and a date or date range, then "More filters" (activity and the rest). */}
       {!q && (
         <div data-testid="all-filters" className="rounded-[14px] border border-border px-3 py-3">
-          <FilterBar state={state} facets={sc.facets} win={win} total={data?.total} shown={sample ? rows.length : undefined} fallback={!!data?.free_fallback} onChange={set} />
+          <FilterBar state={state} facets={sc.facets} win={win} total={data?.total} shown={sample ? rows.length : undefined} fallback={!!data?.free_fallback} honest={honest} onChange={set} />
         </div>
       )}
       <div role="group" aria-label="More filters" className="flex flex-wrap items-center gap-2">

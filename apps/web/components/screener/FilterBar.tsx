@@ -99,8 +99,8 @@ const ICON = {
   date: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>,
 };
 
-export function FilterBar({ state, facets, win, total, shown, fallback = false, onChange }: {
-  state: FilterState; facets?: MarketsResponse["facets"]; win: { today: Win; week: Win }; total?: number; shown?: number; fallback?: boolean; onChange: Change;
+export function FilterBar({ state, facets, win, total, shown, fallback = false, honest = false, onChange }: {
+  state: FilterState; facets?: MarketsResponse["facets"]; win: { today: Win; week: Win }; total?: number; shown?: number; fallback?: boolean; honest?: boolean; onChange: Change;
 }) {
   // T-wt2b: on the first-screen fallback the cards are NOT in the saved topics, so the bar must not name them: Sport or topic reads
   // Everything, and the count is the one for the cards shown (the "Your topics" pill carries the topics).
@@ -116,7 +116,9 @@ export function FilterBar({ state, facets, win, total, shown, fallback = false, 
   // Topics with bets first, then the rest; each group keeps every topic so nothing "disappears".
   const groups = useMemo(() => GROUPS.map((g) => ({ ...g, topics: [...g.topics].sort((a, b) => (facets?.topics[b.id] ?? 0) - (facets?.topics[a.id] ?? 0)) })), [facets]);
   const n = (x: number | undefined) => (facets ? (x ? ` (${x})` : " (0 now)") : "");
-  const sortKey = SORTS.find((o) => o.sort.key === state.sort.key && o.sort.dir === state.sort.dir)?.key ?? "";
+  // While nothing validates (honest), no "Best value" sort: the page can't stand behind that word (M2b).
+  const sorts = honest ? SORTS.filter((o) => o.key !== "roi") : SORTS;
+  const sortKey = sorts.find((o) => o.sort.key === state.sort.key && o.sort.dir === state.sort.dir)?.key ?? "";
 
   return (
     <div className="flex flex-col gap-3">
@@ -170,10 +172,10 @@ export function FilterBar({ state, facets, win, total, shown, fallback = false, 
         <label className="flex items-center gap-2 text-sm text-muted">
           Sort by
           <span className="relative">
-            <select data-testid="bar-sort" value={sortKey} onChange={(e) => { const o = SORTS.find((x) => x.key === e.target.value); if (o) onChange({ sort: o.sort }); }}
+            <select data-testid="bar-sort" value={sortKey} onChange={(e) => { const o = sorts.find((x) => x.key === e.target.value); if (o) onChange({ sort: o.sort }); }}
               className="min-h-11 cursor-pointer appearance-none rounded-full border border-border bg-surface py-1 pl-4 pr-9 font-medium text-text hover:border-accent-border">
               {!sortKey && <option value="">Custom</option>}
-              {SORTS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+              {sorts.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
             </select>
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6" /></svg>
           </span>
