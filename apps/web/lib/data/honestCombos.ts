@@ -9,6 +9,7 @@ import { closesWithinDay, combo, legOf, pastDated, type Combo, type Leg } from "
 import { chanceOf } from "@/lib/ice-home";
 import type { Side, StoreMarket } from "@/lib/types";
 import { collapseLadders, honestBetOk } from "./honest";
+import { COMBO_TABS } from "@/lib/combo-tabs";
 import { gameId, sameGameId, type GameId } from "./gameId";
 
 export interface HonestLeg extends Leg { p: number; basis: "sharp" | "market"; game: string; gid: GameId }
@@ -18,7 +19,7 @@ const MIN_LEG_PAYS = 1.05;   // a leg that pays almost nothing adds nothing to a
 const MIN_LEG_CHANCE = 0.15;
 const POOL = 30;             // top 30 legs by chance + top 30 by payout → at most 60C3 = 34,220 triples
 /** Per leg count, the combos kept: the 500 most likely. */
-export const HONEST_PER_SIZE = 500;
+export const HONEST_PER_SIZE = 500;   // per combo size and per payout tab (lib/combo-tabs.ts)
 /** A leg is a sports game market: a moneyline, spread or total. Never crypto, finance, politics or weather (an underlying shared across
  *  events correlates them), and never a prop (player, period or exact score). */
 const GAME_MARKETS = new Set(["moneyline", "spreads", "totals"]);
@@ -82,8 +83,16 @@ export function honestCombos(legs: HonestLeg[]): { size: 2 | 3; combos: HonestCo
       // no return and no "edge" on a combo of legs nothing validated: the numbers are the chance and the payout only
       found.push({ ...c, ret: 0, has_edge: false, items: ls, honest: true });
     }
+    // capped per payout tab, not overall: the likeliest combos are the low-payout ones and would crowd the 5–10x and 10x+ tabs out
     found.sort((a, b) => b.q_low - a.q_low);
-    if (found.length) out.push({ size, combos: found.slice(0, HONEST_PER_SIZE) });
+    const kept: HonestCombo[] = [];
+    const per = new Map<number, number>();
+    for (const c of found) {
+      const b = COMBO_TABS.findIndex((t) => c.pays < t.max);
+      const n = per.get(b) ?? 0;
+      if (n < HONEST_PER_SIZE) { per.set(b, n + 1); kept.push(c); }
+    }
+    if (kept.length) out.push({ size, combos: kept });
   }
   return out;
 }

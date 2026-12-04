@@ -8,6 +8,8 @@ import { comboX } from "@/lib/combos";
 import { chanceOf } from "@/lib/ice-home";
 import type { Side, StoreMarket } from "@/lib/types";
 import { honestCombos, honestLegs, HONEST_PER_SIZE, sameGame } from "./honestCombos";
+import { gameId, sameGameId } from "./gameId";
+import { COMBO_TABS } from "@/lib/combo-tabs";
 import { browseCombos, gateCombos, type ComboGroup } from "./combos";
 import type { Store } from "./store";
 
@@ -212,15 +214,38 @@ describe("non-finite and out-of-range numbers", () => {
 });
 
 describe("the list is capped per size", () => {
-  it("keeps the 500 most likely pairs and the 500 most likely triples", () => {
+  it("keeps at most 500 pairs and 500 triples per payout tab, most likely first", () => {
     const ms = Array.from({ length: 40 }, (_, i) => mk({ event_id: `p${i}`, slug: `nfl-p${i}-q${i}-2026-12-04`, ask: 0.3 + (i % 20) * 0.03 }));
     const groups = honestCombos(honestLegs(ms, NOW));
     expect(HONEST_PER_SIZE).toBe(500);
     expect(groups.map((g) => g.size)).toEqual([2, 3]);
     for (const g of groups) {
-      expect(g.combos).toHaveLength(HONEST_PER_SIZE);
+      const per = COMBO_TABS.map((t) => g.combos.filter((c) => c.pays >= (t.pays === 2 ? 0 : t.pays) && c.pays < t.max).length);
+      expect(Math.max(...per)).toBe(HONEST_PER_SIZE);
+      for (const n of per) expect(n).toBeLessThanOrEqual(HONEST_PER_SIZE);
       expect(g.combos.map((c) => c.q_low)).toEqual([...g.combos.map((c) => c.q_low)].sort((a, b) => b - a));
     }
+  });
+});
+
+describe("the cap is per payout tab", () => {
+  it("keeps high-payout combos when hundreds of likelier low-payout ones exist", () => {
+    const fav = Array.from({ length: 40 }, (_, i) => mk({ event_id: `f${i}`, slug: `nfl-f${i}-g${i}-2026-12-04`, ask: 0.8 }));
+    const long = Array.from({ length: 6 }, (_, i) => mk({ event_id: `l${i}`, slug: `nba-l${i}-m${i}-2026-12-04`, ask: 0.32 }));
+    const triples = honestCombos(honestLegs([...fav, ...long], NOW)).find((g) => g.size === 3)!.combos;
+    expect(triples.filter((c) => c.pays < 3).length).toBe(HONEST_PER_SIZE);   // thousands of likelier ~2x triples exist
+    expect(triples.some((c) => c.pays >= 10)).toBe(true);
+  });
+});
+
+describe("gameId ignores words that aren't teams", () => {
+  it("two simultaneous undated games sharing 'city', 'vs' or a line are different games", () => {
+    const a = gameId({ slug: "epl-man-city-vs-ars", event_id: "a", closes_at: NOW });
+    const b = gameId({ slug: "epl-lei-city-vs-che", event_id: "b", closes_at: NOW });
+    const c = gameId({ slug: "nfl-kc-spread-home-3pt5", event_id: "c", closes_at: NOW });
+    const d = gameId({ slug: "nfl-buf-spread-home-3pt5", event_id: "d", closes_at: NOW });
+    expect(sameGameId(a, b)).toBe(false);
+    expect(sameGameId(c, d)).toBe(false);
   });
 });
 
