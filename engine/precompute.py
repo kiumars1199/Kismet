@@ -90,7 +90,7 @@ def top_rows(flags_file):
 
 def _meta_best(meta, n):
     """M7: meta.tiers.best as the one Best bets count (len of the on-list rows), not the scan's pre-filter engine count.
-    Mirrors apps/web lib/data/store.ts buildStore; meta without tiers stays without."""
+    Approximates apps/web lib/data/store.ts buildStore (the web count also applies the US rule and the request clock, unknown here); meta without tiers stays without."""
     t = meta.get("tiers")
     return {**meta, "tiers": {**t, "best": n}} if isinstance(t, dict) else meta
 

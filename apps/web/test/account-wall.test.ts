@@ -53,7 +53,9 @@ describe("signedOutAccess (lib/auth/public-paths.ts)", () => {
     expect(signedOutAccess("/", q("m=123"))).toBe("bet");
     expect(signedOutAccess("/", q("m="))).toBe("signup");   // no bet named: the wall as before
     expect(betPageFor(q("m=123&side=1&ref=abc&cat=sports"))).toBe("/m/123?side=1&ref=abc");   // the share ref rides along; filters do not
-    expect(betPageFor(q("m=a%2Fb"))).toBe("/m/a%2Fb");
+    expect(betPageFor(q("m=a%2Fb"))).toBeNull();   // not an id: the wall
+    expect(signedOutAccess("/", q("m=a%2Fb"))).toBe("signup");
+    expect(betPageFor(q("m=f05-politics-1"))).toBe("/m/f05-politics-1");
     expect(betPageFor(q("m=7&side=9"))).toBe("/m/7");
     expect(betPageFor(q("cat=sports"))).toBeNull();
     expect(signedOutAccess("/", q("srsltid=a&msclkid=b&_gl=c&cat=sports"))).toBe("public");   // unknown tags: still the landing

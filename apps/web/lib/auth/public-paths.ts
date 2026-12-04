@@ -76,7 +76,7 @@ export type Access = "public" | "api401" | "signup" | "login" | "bet";
 /** Where an old /?m=<id>&side=<n> link goes signed out: the bet's own page. null when the link names no bet. */
 export function betPageFor(search: URLSearchParams): string | null {
   const id = search.get("m")?.trim();
-  if (!id) return null;
+  if (!id || !/^[\w.:-]+$/.test(id)) return null;   // real ids are slugs or numbers; anything else takes the wall
   const keep = new URLSearchParams();
   const side = search.get("side");
   if (side === "0" || side === "1") keep.set("side", side);
