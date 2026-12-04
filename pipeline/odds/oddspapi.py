@@ -24,7 +24,8 @@ from engine.fair.contract import OddsSnapshot
 from . import common
 
 HOST = "https://api.oddspapi.io"
-STOP_AT = 230          # free tier is 250 a month
+STOP_AT = 230          # free tier is 250 a month: hard stop, counted in data/odds/request_log.jsonl (the volume)
+DAILY_CAP = 6          # M5: at most 6 metered requests per UTC day (one board per league, leagues rotate when the cap bites)
 SHARPS = ("pinnacle", "betfair-ex", "singbet")   # preference order; pinnacle first
 MIN_WAIT_S = {"odds-by-tournaments": 1.1, "participants": 1.1, "tournaments": 1.1, "markets": 1.1, "sports": 1.1}
 
@@ -40,7 +41,7 @@ class NoKey(OddsPapiError):
 class OddsPapi:
     def __init__(self, key: str | None = None, budget: common.RequestBudget | None = None, session=None):
         self.key = key if key is not None else os.environ.get("ODDSPAPI_KEY", "")
-        self.budget = budget or common.RequestBudget("oddspapi", STOP_AT)
+        self.budget = budget or common.RequestBudget("oddspapi", STOP_AT, daily_cap=DAILY_CAP)
         self.session = session or requests
         self.cache = common.data_dir() / "oddspapi"
         self._last: dict[str, float] = {}
@@ -236,6 +237,53 @@ def load_snapshots(sports=None) -> list[OddsSnapshot]:
     return out
 
 
+FAIL_COOLDOWN_S = 24 * 3600   # a league whose request failed is not tried again for a day
+
+
+def _attempts_path():
+    return common.data_dir() / "oddspapi" / "attempts.json"
+
+
+def load_attempts() -> dict:
+    """{sport: {"at": unix time of the last odds attempt, "ok": bool}}, kept on the volume beside the request log."""
+    try:
+        d = json.loads(_attempts_path().read_text())
+        return {k: v for k, v in d.items() if isinstance(v, dict) and isinstance(v.get("at"), (int, float))}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def record_attempt(sport: str, ok: bool, now: float | None = None) -> None:
+    d = load_attempts()
+    d[sport] = {"at": time.time() if now is None else now, "ok": bool(ok)}
+    p = _attempts_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(d))
+    os.replace(tmp, p)
+
+
+def _rotation(sports) -> list[str]:
+    """Leagues in the order they get a request: least recently ATTEMPTED first (success or failure; never tried = first,
+    ties and pre-attempt-log leagues by snapshot age). A league that keeps failing therefore cannot sit at the front and
+    burn the daily cap every scan: its attempt moves it to the back."""
+    att = load_attempts()
+
+    def key(sport):
+        if sport in att:
+            return att[sport]["at"]
+        try:
+            return _snap_path(sport).stat().st_mtime
+        except OSError:
+            return 0.0
+    return sorted(sports, key=key)
+
+
+def _cooling_down(sport, att, now) -> bool:
+    a = att.get(sport)
+    return bool(a) and not a.get("ok") and now - a["at"] < FAIL_COOLDOWN_S
+
+
 def refresh(client: OddsPapi | None = None, sports=None, force: bool = False, log=print) -> dict[str, int]:
     """For each league whose snapshots are older than ~20 h: 1 odds request (names and the market catalogue come from
     cache; their first fetch costs 1 request each, once). Returns {sport: snapshot count}. A budget stop or an API error
@@ -245,18 +293,28 @@ def refresh(client: OddsPapi | None = None, sports=None, force: bool = False, lo
     if not c.enabled:
         log("oddspapi: no ODDSPAPI_KEY, skipped")
         return got
-    for sport in sports or LEAGUES:
+    att = load_attempts()
+    for sport in _rotation(sports or LEAGUES):
         sid, tids = LEAGUES[sport]
         p = _snap_path(sport)
         if not force and p.exists() and time.time() - p.stat().st_mtime < REFRESH_S:
             continue
+        if _cooling_down(sport, att, time.time()):
+            log(f"oddspapi {sport}: failed within the last 24 h, waiting")
+            continue
         try:
             cat = catalogue(c.markets())
+            names = c.participants(sid)       # cached ids first, so a budget stop never wastes the odds call
             board = c.league_odds(tids, "pinnacle")
-            snaps = parse_fixtures(board, cat, c.participants(sid), sport, "pinnacle")
-        except (OddsPapiError, common.BudgetExceeded) as e:
+            snaps = parse_fixtures(board, cat, names, sport, "pinnacle")
+        except common.BudgetExceeded as e:
+            log(f"oddspapi {sport}: {common.scrub(e, c.key)}; no more requests until the cap resets")
+            break                              # the day or month is spent: the rest of the leagues wait for their turn
+        except OddsPapiError as e:
+            record_attempt(sport, False)       # moves it to the back and starts its cooldown
             log(f"oddspapi {sport}: {common.scrub(e, c.key)}")
             continue
+        record_attempt(sport, True)
         save_snapshots(sport, snaps)
         got[sport] = len(snaps)
         log(f"oddspapi {sport}: {len(snaps)} snapshots, month requests used {c.budget.used()}")

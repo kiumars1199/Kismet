@@ -114,7 +114,7 @@ def scan_keeping_prev(cfg, run=None):
 def main():
     ap = argparse.ArgumentParser(prog="python -m engine")
     ap.add_argument("--config", default="config/demo.json")
-    ap.add_argument("cmd", choices=["update", "fit", "backtest", "backtest-even", "attach-even", "scan", "all", "grade", "kalshi", "history", "pmindex", "fair", "xvenue", "honest-backtest", "honest-rebuild"])
+    ap.add_argument("cmd", choices=["update", "fit", "backtest", "backtest-even", "attach-even", "scan", "all", "grade", "kalshi", "history", "pmindex", "fair", "xvenue", "honest-backtest", "honest-rebuild", "shadow-grade", "shadow-report"])
     ap.add_argument("--max-games", type=int, default=None)
     ap.add_argument("--divs", default=None, help="honest-backtest: football-data divisions, e.g. E0,SP1")
     ap.add_argument("--venues", default="kalshi,polymarket")
@@ -123,6 +123,8 @@ def main():
     ap.add_argument("--closing", action="store_true", help="honest-backtest: also the closing-line diagnostic")
     ap.add_argument("--research", action="store_true", help="fair: also read Kalshi (analysis runs only)")
     ap.add_argument("--report", default=None, help="fair: write the match report markdown here")
+    ap.add_argument("--ledger", default=None, help="shadow-report: read this ledger file instead of the volume's")
+    ap.add_argument("--fixture", action="store_true", help="shadow-report: mark the report as built from fixture data")
     a = ap.parse_args()
     cfg = config.load(a.config)
     if a.cmd in ("update", "all"):
@@ -166,6 +168,20 @@ def main():
     if a.cmd == "grade":
         from . import ledger
         ledger.grade(cfg)
+    if a.cmd == "shadow-grade":   # M5: settle the shadow ledger (data/shadow_ledger.jsonl)
+        from . import shadow
+        shadow.grade(cfg)
+    if a.cmd == "shadow-report":  # M5: Gate 1 numbers -> data/shadow_report.json (+ markdown at --report)
+        from . import shadow
+        r = shadow.build_report(cfg, ledger=a.ledger, fixture=a.fixture)
+        if a.report:
+            os.makedirs(os.path.dirname(os.path.abspath(a.report)), exist_ok=True)
+            with open(a.report, "w") as f:
+                f.write(r["markdown"] + "\n")
+            print(f"shadow report: {a.report}")
+        if not a.fixture:   # the scheduler uploads this file for the weekly workflow
+            dump_atomic(cfg.path("data", "shadow_report.json"), r)
+            print(f"shadow report: {cfg.path('data', 'shadow_report.json')}")
 
 
 if __name__ == "__main__":
