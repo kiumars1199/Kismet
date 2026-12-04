@@ -130,7 +130,10 @@ def fetch_games(leagues=None, session=None, log=print) -> list[VGame]:
         evs = fetch_events(sid, session)
         n = 0
         for ev in evs:
-            g = parse_event(ev, sport, league)
+            try:
+                g = parse_event(ev, sport, league)
+            except (KeyError, TypeError, ValueError, AttributeError):   # one malformed event never loses the rest
+                continue
             if g:
                 games.append(g)
                 n += 1

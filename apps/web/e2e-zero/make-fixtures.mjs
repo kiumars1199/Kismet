@@ -31,9 +31,29 @@ for (const m of markets.markets) {
   const p0 = Math.min(0.97, Math.max(0.03, Number((m.sides[0].mid + 0.02).toFixed(3))));
   m.sides[0].fair = { prob: p0, source: "sharp", books: 3, at: markets.meta.scanned_at };
   m.sides[1].fair = { prob: Number((1 - p0).toFixed(3)), source: "sharp", books: 3, at: markets.meta.scanned_at };
+  // M3: the same bet on Kalshi (engine/match/xattach.py). Every other matched market has Kalshi cheaper by 2 points (it pays more), the rest dearer
+  // (Polymarket pays more); Kalshi's standard taker fee is 0.07 * p * (1 - p) per share.
+  const kal = nSports % 2 === 0 ? -0.02 : 0.02;
+  const kalshiAt = (mm) => Math.floor(Date.now() / 1000) - (Number(mm.id) % 4 === 0 ? 12 * 60 : 0);   // some quotes 12 min old: the line then says so
+  for (const sd of m.sides) {
+    const ask = Number(Math.min(0.97, Math.max(0.03, sd.ask + kal)).toFixed(2));
+    const fee = Number((0.07 * ask * (1 - ask)).toFixed(4));
+    sd.xvenue = { venue: "kalshi", ticker: `KXFIX-${m.id}-${sd.side_index}`, ask, fee, mult: Number((1 / (ask + fee)).toFixed(4)), url: "https://kalshi.com/markets/kxfix", at: kalshiAt(m) };
+  }
   if (m.best) m.best = { ...m.sides[m.best.side_index] };
 }
 write("markets.json", markets);
+// the drawer and /m/<id> read the flag row of a flagged market (lib/data/respond.ts marketBody), and the engine writes both files from the same scan rows:
+// give the flag rows the same Kalshi quotes
+const xById = new Map(markets.markets.map((m) => [m.id, m]));
+for (const f of flags.flags) {
+  const src = xById.get(f.id);
+  if (!src) continue;
+  for (const sd of f.sides) { const x = src.sides.find((y) => y.side_index === sd.side_index)?.xvenue; if (x) sd.xvenue = x; }
+  const bx = src.sides.find((y) => y.side_index === f.best.side_index)?.xvenue;
+  if (bx) f.best = { ...f.best, xvenue: bx };
+}
+write("flags.json", flags);
 
 // backtest.json: validates nothing. Every return, profit and t-stat it holds is negative.
 const lose = (x) => {

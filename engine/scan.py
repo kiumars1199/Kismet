@@ -284,6 +284,11 @@ def run(cfg, log=print):
         fair_attach.attach(rows, cfg.path("output", "fair.json"), now, log)
     except Exception as err:  # noqa: BLE001  extra data; never fail the scan on it
         log(f"fair: skipped ({err})")
+    try:  # M3: the same bet on Kalshi, priced after its fee, on each matched side (same shape as the fair attach above)
+        from .match import xattach
+        xattach.attach(rows, cfg.path("output", "xvenue.json"), now, log)
+    except Exception as err:  # noqa: BLE001  extra data; never fail the scan on it
+        log(f"xvenue: skipped ({err})")
     flags = [r for r in rows if is_flag(r)]
     edge = [r for r in rows if gate_open and not is_flag(r) and is_edge(cfg, r)]
     # check every flag against the live order book (ask vs mid, depth, capacity)

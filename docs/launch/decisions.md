@@ -2,6 +2,43 @@
 
 Lead log for the launch-readiness run (model → coverage → UI v2 → admin share). Newest first.
 
+## Dec 4 — M3: best price across venues, and the fee table
+- **Matching** (`engine/match/cross.py`, no OddsPapi request): a Polymarket token and a Kalshi token are the same bet when the sport and
+  both teams agree (`names.team_score`, plus a per-league city/nickname table `names.us_team` for NBA/NFL/NHL: Kalshi "Indiana" =
+  Polymarket "Pacers"), the kick-offs are within 15 minutes, the market type is moneyline, spread or total, the line is identical
+  (put on the same team) and the selection is the same. Whole-number spreads and totals are not paired (a push can refund on one venue
+  and not the other). Props, halves, quarters and team totals are never paired. Doubtful or double matches stay unmatched with a reason.
+- **Kalshi kick-off is an estimate (checked live Dec 4: Kalshi time minus Polymarket kick-off has a median of exactly 3.00 h in every sport, so the lead stays).** Kalshi events carry `occurrence_datetime`, 3 to 4 hours after kick-off in the Dec 2026
+  samples, not the start time. `engine/match/kalshi.py` uses occurrence minus 3 h (`KICKOFF_LEAD_S`), and gives a game's spread and total
+  events the game-winner event's time (they differ by an hour for soccer in the samples). I could not check this against the live API
+  from the build container (Kalshi and Polymarket are both blocked), so the 15-minute window may reject true matches; the report
+  counts those under `kickoff_gap` so it shows. Change `KICKOFF_LEAD_S` after a live run, not the 15 minutes.
+- **Ask size: not available.** Nothing in the repo's Kalshi data (fixtures, `fetch_kalshi.py`) carries an ask size or depth, and the live market object could not be read from here. `engine/match/kalshi.py` reads `yes_ask_size_fp` / `no_ask_size_fp` (or the `_size` forms) when present and drops quotes under 10 contracts, but those field names are a guess: until a live run shows them, the 10-contract rule does nothing and the quotes are top-of-book prices of unknown depth. Asks that round to under 1 or over 99 cents are dropped.
+- **Live calibration** runs in CI (web-ci `python` job, best effort, no secrets, `KALSHI_DATA_PERMISSION` set for that step only; the fetch is gated on it or `--research`): per-sport eligible / matched / reasons and the distribution of Kalshi's raw event time minus Polymarket's kick-off, in the job summary.
+- **Names:** a women's, youth or "(XX)" marker on exactly one name (`Arsenal Women`, `Brazil U20`, `Miami (OH)`) scores 0. Two Polymarket games of the same teams starting 5 to 30 minutes apart are not paired (doubleheader).
+- **Payout** = 1 / (ask + fee) on each venue, shown as a multiplier. The comparison line is
+  "Pays more on Kalshi: 1.92x vs 1.85x" (a tie at the printed figure reads "Pays the same on both"). Kalshi quotes ride `side.xvenue`
+  (`output/xvenue.json`, written by the `fair` step, attached in the scan, dropped after 15 minutes; the line adds "Kalshi price N min old" past 5). The payout a card, row, filter or sort uses stays the card's own venue's: the comparison is a line and a block, with an "Open on Kalshi" link when Kalshi pays more. Kalshi data stays behind
+  `KALSHI_DATA_PERMISSION` (the data-terms row above still applies: no written agreement yet).
+- **Fees checked on Dec 4.** `kalshi.com`, `help.kalshi.com` and `docs.polymarket.com` do not resolve from the build container
+  (allowed-domain list), so no fee page could be fetched whole. A web search restricted to the venues' own domains returned the following
+  summaries, which is the only evidence; nothing was invented.
+
+| Fee | Code value | What the venue's pages said (search summary) | Status |
+|---|---|---|---|
+| Kalshi taker, event contracts | `ceil(0.07 x C x P x (1-P))` to the cent, times a per-series multiplier M (default 1) | [Fee schedule PDF](https://kalshi.com/docs/kalshi-fee-schedule.pdf), "Fee Schedule for July 2026 - 7.7.26 Update": taker `round-up(M x 0.07 x C x P x (1-P))`; [fee page](https://kalshi.com/fee-schedule) lists M = 1 for most markets. Maker coefficient 0.0175 (resting orders only). | Matches the code. The PDF itself was not opened; series with M != 1 are why the web says "standard fee". |
+| Polymarket weather | 0.05 | [Fees](https://docs.polymarket.com/trading/fees): weather 0.01. [Upcoming Fee and Rebate Changes](https://docs.polymarket.com/programs/fee-and-rebate-changes-november-2026): weather 0.01. Older help-center and maker-rebate pages still say 0.05. | **Changed to 0.01** (`pipeline/common.py`, `apps/web/lib/execution.ts`). Agrees with the handoff. |
+| Polymarket sports | 0.05 | Fees page: sports 0.05. | Matches the code. |
+| Polymarket geopolitics | 0.0 | Fees page and changelog: geopolitics fee-free. | Matches the code. |
+| Polymarket crypto | 0.07 | Fees page: other crypto 0.01, BTC 5- and 15-minute up/down 0.05. Help center and maker-rebate pages: 0.07. | **Unverified, kept.** The newest page suggests the code overcharges crypto; fix with the page in hand. |
+| Polymarket finance | 0.04 | Upcoming-changes page: finance 0.05. Maker-rebate page: 0.04. | **Unverified, kept.** |
+| Polymarket culture, politics, tech, other | 0.05, 0.04, 0.04, 0.05 | Upcoming-changes page: other/general 0.05; the rest not seen. | **Unverified, kept.** |
+
+  Formula both pages give for Polymarket takers: `fee = C x rate x p x (1 - p)`, makers pay nothing. `pipeline/buyprices/fees.py` already
+  prices each market from its own `feeSchedule`, which is the exact source; the category table is the fallback (execution checks and
+  the web's price checks). Follow-up: allow `docs.polymarket.com` and `kalshi.com` for the session, re-read the fee pages and settle the
+  unverified rows.
+
 ## Dec 1 — Q: zero-cost data only
 - Never sign up for or recommend a paid plan. This replaces the "budget check first" step.
 - Backtest sources: football-data.co.uk (soccer, free CSVs from 2005/06; Pinnacle collection-time `PS*` and closing `PSC*` columns only in the seasons that carry them, so check each file);
