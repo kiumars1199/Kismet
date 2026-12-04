@@ -53,7 +53,9 @@ jobs:
   # T-hon1: a scan with no Best bet at all (the engine fails closed). Its own data and production build (playwright.zero.config.ts).
   e2e-zero:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 40, not 20: a browser-cache miss runs apt install-deps, and a slow Ubuntu mirror once took 19 min of it before any test
+    # (Dec 4, #211: cancelled in web-setup)
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: apps/web
