@@ -29,7 +29,7 @@ You need: a Google account that has never signed up to Kismet, and a second phon
 - [ ] Open the person icon, then **/account**. Your email, plan **Free**, and sign-in method (Google) show at the top. Sign out works.
 
 ## 7. /admin/share (2 min, Marc or Q's admin account only)
-- [ ] Open kismetodds.com/admin/share. Tap **New link**, give it a name.
+- [ ] Open kismetodds.com/admin/share. Tap **+ New** (beside "Campaign links"), give it a name and a link, then **Create link**.
 - [ ] Tap **Full screen QR**. Scan it with the second phone: the second phone opens Kismet.
 - [ ] Back on /admin/share, the link's **scans** count went up by 1 (refresh if needed).
 - [ ] On the second phone, sign up. The link's **sign-ups** count goes up by 1.
