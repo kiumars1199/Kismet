@@ -9,17 +9,21 @@ import { can, type Tier } from "@/lib/entitlements";
 import type { ComboBacktestRecord } from "@/lib/types";
 import { nowFor } from "@/lib/filters/apply";
 import { edgeList } from "./edge";
+import { honestList } from "./honest";
+import { honestCombos, honestLegs } from "./honestCombos";
 import { gameKey } from "./parlays";
 import type { Store } from "./store";
 
-export interface SuggestedCombo extends Combo { items: Leg[]; ret_range?: [number | null, number | null] }
-export interface ComboGroup { size: 2 | 3; record: ComboBacktestRecord; combos: SuggestedCombo[] }
+/** `honest`: built from the honest list (nothing validates), so it carries a chance and a payout and nothing that reads as value (lib/data/honestCombos.ts). */
+export interface SuggestedCombo extends Combo { items: Leg[]; ret_range?: [number | null, number | null]; honest?: true }
+export interface ComboGroup { size: 2 | 3; record?: ComboBacktestRecord; combos: SuggestedCombo[] }
 export interface CombosResponse { groups: ComboGroup[] }
 
 const POOL = 40;   // ponytail: top 40 legs by return → ≤ 9,880 triples; widen if suggestions look samey
 const TOP = 5;
 const cache = new WeakMap<Store, ComboGroup[]>();
 const allCache = new WeakMap<Store, ComboGroup[]>();
+const honestCache = new WeakMap<Store, ComboGroup[]>();
 const BROWSE_TOP = 20;
 
 function* choose<T>(xs: T[], k: number, start = 0, acc: T[] = []): Generator<T[]> {
@@ -34,8 +38,19 @@ const legOk = (l: Pick<Leg, "question" | "event">, closesAt: number, now: number
 const open = (store: Store, groups: ComboGroup[], now: number) =>
   groups.map((g) => ({ ...g, combos: g.combos.filter((c) => c.items.every((l) => legOk(l, store.byId.get(l.market_id)?.closes_at ?? 0, now))) })).filter((g) => g.combos.length);
 
-/** Every combo with an edge, by leg count (best return first), for leg counts whose combo backtest made money. */
+/** M4: while nothing validates, the Combos page lists combos of the honest list's real bets (most likely first); once a segment validates,
+ *  validated picks only (pickCombos). The Best bets row (suggestCombos) stays picks-only. */
 function allCombos(store: Store): ComboGroup[] {
+  if (!honestList(store.meta)) return pickCombos(store);
+  const hit = honestCache.get(store);
+  if (hit) return hit;
+  const groups = honestCombos(honestLegs(store.markets, nowFor(store))).map((g) => ({ size: g.size, combos: g.combos as SuggestedCombo[] }));
+  honestCache.set(store, groups);
+  return groups;
+}
+
+/** Every combo with an edge, by leg count (best return first), for leg counts whose combo backtest made money. */
+function pickCombos(store: Store): ComboGroup[] {
   const hit = allCache.get(store);
   if (hit) return hit;
   const now = nowFor(store);
@@ -73,7 +88,7 @@ export function suggestCombos(store: Store): ComboGroup[] {
   // a leg that closed (or left the day) since the cache was built takes its combos with it; allCombos may have been
   // built for an earlier request, so the check runs on a fresh build too
   let groups = cache.get(store);
-  if (!groups) cache.set(store, (groups = allCombos(store).map((g) => ({ ...g, combos: g.combos.slice(0, TOP) }))));
+  if (!groups) cache.set(store, (groups = pickCombos(store).map((g) => ({ ...g, combos: g.combos.slice(0, TOP) }))));
   return open(store, groups, now);
 }
 
