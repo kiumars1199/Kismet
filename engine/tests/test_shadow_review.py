@@ -6,6 +6,7 @@ import threading
 import pytest
 
 from engine import shadow
+from engine.config import Config
 from engine.tests.test_shadow import (DAY, KEY, NOW, cfg_for, gamma, log, market, no_books, settled, side)
 from pipeline.common import jl_read
 from pipeline.odds.common import BudgetExceeded, RequestBudget
@@ -41,7 +42,7 @@ def test_grade_stops_at_200_lookups(tmp_path):
     assert shadow.grade(cfg, get_market=lambda m: asked.append(m) or gamma(True), now=NOW + 7200, log=quiet) == 30
 
 
-def test_grade_stops_at_90_seconds_of_wall_clock(tmp_path):
+def test_grade_stops_at_60_seconds_of_wall_clock(tmp_path):
     cfg = cfg_for(tmp_path)
     log(cfg, [fair_market(i) for i in range(20)])
     t = [0.0]
@@ -56,7 +57,7 @@ def test_grade_stops_at_90_seconds_of_wall_clock(tmp_path):
         t[0] += 10                      # each lookup takes 10 s
         return gamma(True)
     shadow.grade(cfg, get_market=get, now=NOW + 3600, log=quiet, clock=clock)
-    assert len(asked) == 10             # 0..90 s inclusive, then the budget is spent
+    assert len(asked) == 7              # started at 0, 10, ... 60 s; the next would start at 70 s
 
 
 def test_gamma_lookup_uses_two_tries_and_a_10_second_timeout(monkeypatch):
@@ -121,14 +122,13 @@ def test_books_give_up_after_10_seconds_of_wall_clock(monkeypatch):
     monkeypatch.setattr("pipeline.common.http", http)
     lines = []
     out = shadow._books([f"t{i}" for i in range(250)], lines.append, clock=lambda: t[0])   # 3 chunks of 100 would need 12 s
-    assert len(calls) == 3 and calls[2] <= 2 + 1e-9 or len(calls) < 3
-    assert t[0] <= 12
+    assert calls == [5, 5, 2]                      # the last chunk gets only the 2 s left of the 10 s
+    assert set(out) == {"t0"}
     # a budget already spent asks for nothing and says so
     t[0] = 0
     calls.clear()
     shadow._books(["x"], lines.append, budget_s=0, clock=lambda: t[0])
     assert calls == [] and any("out of time" in l for l in lines)
-    assert out is not None
 
 
 def test_slow_books_fall_back_to_the_gamma_ask_with_size_null(tmp_path):
@@ -251,3 +251,86 @@ def test_two_writers_cannot_both_pass_the_cap(tmp_path):
     [t.join() for t in ts]
     assert len(ok) == 5 and len(refused) == 55
     assert RequestBudget("oddspapi", 230, p, daily_cap=5).used("2026-12") == 5
+
+
+# --- round 2 -------------------------------------------------------------------------------------------------------
+
+def test_a_killed_grade_run_keeps_the_work_done_so_far(tmp_path):
+    cfg = cfg_for(tmp_path)
+    log(cfg, [fair_market(i) for i in range(120)])
+    n = [0]
+
+    def get(m):
+        n[0] += 1
+        if n[0] == 120:
+            raise KeyboardInterrupt                  # the process is killed during lookup 120
+        return gamma(True)
+    with pytest.raises(KeyboardInterrupt):
+        shadow.grade(cfg, get_market=get, now=NOW + 3600, log=quiet)
+    done = [r for r in jl_read(shadow.ledger_path(cfg)) if "result" in r]
+    assert len(done) == 119                          # flushed at 50 and 100, and the finally-flush saved the rest
+
+
+def test_stuck_rows_cannot_starve_newer_ones(tmp_path):
+    cfg = cfg_for(tmp_path)
+    log(cfg, [market(f"s{i}", [side(0, 0.4, 0.55)], closes=NOW + 100, event_id=f"s{i}") for i in range(230)])
+    log(cfg, [market(f"n{i}", [side(0, 0.4, 0.55)], closes=NOW + 2000, event_id=f"n{i}") for i in range(5)], now=NOW + 60)
+    asked = []
+
+    def get(m):
+        asked.append(m)
+        return gamma(True) if m.startswith("n") else gamma(True, closed=False)     # the old ones never close
+    now = NOW + 3600
+    assert shadow.grade(cfg, get_market=get, now=now, log=quiet) == 0
+    assert len(asked) == 200 and not any(m.startswith("n") for m in asked)         # oldest first
+    asked.clear()
+    assert shadow.grade(cfg, get_market=get, now=now, log=quiet) == 5              # 200 are waiting 3 h; the rest and the new ones go
+    assert len(asked) == 35
+    asked.clear()
+    shadow.grade(cfg, get_market=get, now=now + 3600, log=quiet)
+    assert asked == []                                                              # all stuck rows rest for 3 h
+    shadow.grade(cfg, get_market=get, now=now + 3 * 3600 + 1, log=quiet)
+    assert len(asked) == 200
+
+
+def test_lookup_errors_rest_for_3_hours(tmp_path):
+    cfg = cfg_for(tmp_path)
+    log(cfg, [fair_market(1)])
+    calls = []
+
+    def boom(m):
+        calls.append(m)
+        raise RuntimeError("gamma 500")
+    shadow.grade(cfg, get_market=boom, now=NOW + 3600, log=quiet)
+    shadow.grade(cfg, get_market=boom, now=NOW + 3600 + 2 * 3600, log=quiet)
+    assert len(calls) == 1
+    shadow.grade(cfg, get_market=boom, now=NOW + 3600 + 3 * 3600 + 1, log=quiet)
+    assert len(calls) == 2
+
+
+def test_free_share_is_volume_aware_and_shared_with_the_scheduler(tmp_path, monkeypatch):
+    from pipeline import volume
+    d = tmp_path / "data"
+    d.mkdir()
+    (d / "x").write_bytes(b"x" * 960)
+    assert volume.free_share(str(d), volume_bytes=1000.0) == pytest.approx(0.04)     # the host disk is nearly empty; the volume is not
+    monkeypatch.setattr(volume, "VOLUME_BYTES", 1000.0)
+    cfg = Config(data_dir=str(d), output_dir=str(tmp_path / "o"))
+    lines = []
+    assert shadow.log_scan(cfg, [market("a", [side(0, 0.4, 0.55)])], NOW, log=lines.append, books_fn=no_books,
+                           env={"ODDSPAPI_KEY": KEY}) == 0
+    assert any("under 10%" in l for l in lines)
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "ops"))
+    import scheduler
+    assert scheduler.free_share is volume.free_share and scheduler.dir_bytes is volume.dir_bytes
+
+
+def test_stale_tmp_files_are_cleaned_before_writing(tmp_path):
+    cfg = cfg_for(tmp_path)
+    log(cfg, [fair_market(1)])
+    for p in (shadow.ledger_path(cfg) + ".tmp", shadow._seen_path(cfg) + ".tmp"):
+        open(p, "w").write("junk")
+    shadow.grade(cfg, get_market=lambda m: gamma(True), now=NOW + 3600, log=quiet)
+    log(cfg, [fair_market(2)], now=NOW + 60)
+    assert not os.path.exists(shadow.ledger_path(cfg) + ".tmp") and not os.path.exists(shadow._seen_path(cfg) + ".tmp")

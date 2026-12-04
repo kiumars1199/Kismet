@@ -29,13 +29,13 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import time
 from datetime import datetime, timezone
 
 from pipeline.common import jl_read, taker_fee
 from pipeline.fetch_closed import resolved_yes
 from pipeline.odds.common import flock
+from pipeline.volume import LOW_DISK, free_share
 
 MIN_GAP = 0.02
 SPORTS = {"soccer", "nba", "nfl", "nhl", "mlb", "cfb", "ncaab"}          # soccer and US sports
@@ -44,11 +44,12 @@ BOOK_TOKENS_PER_SCAN = 300
 BOOK_BUDGET_S = 10                                                     # whole CLOB refine, wall clock
 BOOK_TIMEOUT_S = 5
 GRADE_MAX_LOOKUPS = 200
-GRADE_MAX_SECONDS = 90
+GRADE_MAX_SECONDS = 60
+GRADE_FLUSH_EVERY = 50
+RETRY_NOT_CLOSED_S = 3 * 3600                                          # not closed yet / lookup error: try again in 3 h
 GRADE_TIMEOUT_S = 10
 RETRY_UNRESOLVED_S = 86400                                             # a void / 50-50 market is not asked about for 24 h
 VENUE_ONLY_KEEP_S = 30 * 86400                                         # venue-only rows older than this are pruned on grade
-LOW_DISK = 0.10
 MAX_FAIR_AGE_S = 12 * 3600                                             # the report scores only fair prices this fresh
 GIVE_UP_S = 30 * 86400                                                 # an unsettled row this long past its close is left alone
 GATE_MIN_PICKS, GATE_MIN_T = 100, 2.0                                  # Gate 1 (model-audit.md section 11)
@@ -56,6 +57,13 @@ GATE_MIN_PICKS, GATE_MIN_T = 100, 2.0                                  # Gate 1 
 
 def ledger_path(cfg):
     return cfg.path("data", "shadow_ledger.jsonl")
+
+
+def _rm(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
 
 
 def _lock_path(cfg):
@@ -97,6 +105,7 @@ def _load_seen(cfg, day, rows_fn=jl_read):
 def _save_seen(cfg, day, fair, venue, now):
     venue = {k: v for k, v in venue.items() if v > now - 86400}            # a closed market is never re-logged
     tmp = _seen_path(cfg) + ".tmp"
+    _rm(tmp)
     with open(tmp, "w") as f:
         json.dump({"day": day, "fair_today": sorted(fair), "venue": venue}, f, separators=(",", ":"))
     os.replace(tmp, _seen_path(cfg))
@@ -194,8 +203,8 @@ def _refine(rows, books):
 
 
 def _free_share(path):
-    du = shutil.disk_usage(os.path.dirname(path) or ".")
-    return du.free / du.total if du.total else 1.0
+    """Volume-aware share free (pipeline/volume.py, also used by the scheduler): statvfs alone reports the host disk."""
+    return free_share(os.path.dirname(path) or ".")
 
 
 def _low_disk(cfg, day, log, free_fn=_free_share):
@@ -270,43 +279,10 @@ def _rowkey(e):
     return (e.get("id"), e.get("side_index"), e.get("ts"), e.get("mode"))
 
 
-def grade(cfg, get_market=None, now=None, log=print, clock=time.monotonic) -> int:
-    """Settle open fair rows whose scheduled close has passed. At most GRADE_MAX_LOOKUPS Gamma lookups and
-    GRADE_MAX_SECONDS of wall clock per run (the rest wait for the next hour); a closed market that did not resolve
-    (void, 50-50) is not asked about again for 24 h. Results are applied to a fresh read of the file under the ledger
-    lock, so a row appended while grading is never lost. Venue-only rows older than 30 days are pruned. -> rows graded."""
-    get_market = get_market or _get_market
-    now = time.time() if now is None else now
+def _apply(cfg, patch, now):
+    """Write `patch` ({rowkey: fields}) into a fresh read of the ledger under the lock, and prune old venue-only rows.
+    -> (rows in the file, rows graded in the file)."""
     p = ledger_path(cfg)
-    start, looked = clock(), 0
-    markets, patch, graded = {}, {}, 0
-    for e in jl_read(p):
-        c = e.get("closes_at") or 0
-        if (e.get("mode") != "fair" or "result" in e or c > now or now - c > GIVE_UP_S
-                or (e.get("retry_after") or 0) > now):
-            continue
-        if e["id"] not in markets:
-            if looked >= GRADE_MAX_LOOKUPS or clock() - start > GRADE_MAX_SECONDS:
-                continue                                          # over this run's budget: next run
-            looked += 1
-            try:
-                markets[e["id"]] = get_market(e["id"])
-            except RuntimeError as err:   # retried next run
-                log(f"shadow-grade: {e['id']}: {err}")
-                markets[e["id"]] = None
-        m = markets[e["id"]]
-        if not m:
-            continue
-        y = resolved_yes(m) if m.get("closed") else None
-        if y is None:
-            if m.get("closed"):
-                patch[_rowkey(e)] = dict(retry_after=int(now) + RETRY_UNRESOLVED_S)
-            continue
-        won = (y == 1) if e["side_index"] == 0 else (y == 0)
-        cost = e["ask"] + e["fee"]
-        patch[_rowkey(e)] = dict(result="won" if won else "lost", pnl=round(int(won) - cost, 4),
-                                 ret=round((int(won) - cost) / cost, 4), graded_at=int(now))
-        graded += 1
     with flock(_lock_path(cfg)):
         entries = jl_read(p)
         keep = [e for e in entries if not (e.get("mode") == "venue_only" and e.get("ts", now) < now - VENUE_ONLY_KEEP_S)]
@@ -314,11 +290,62 @@ def grade(cfg, get_market=None, now=None, log=print, clock=time.monotonic) -> in
             e.update(patch.get(_rowkey(e), {}))
         if patch or len(keep) != len(entries):
             tmp = p + ".tmp"
+            _rm(tmp)
             with open(tmp, "w") as f:
                 for e in keep:
                     f.write(json.dumps(e) + "\n")
             os.replace(tmp, p)
-    log(f"shadow-grade: {graded} graded now ({looked} lookups), {sum('result' in e for e in keep)}/{len(keep)} graded in total")
+        return len(keep), sum("result" in e for e in keep)
+
+
+def grade(cfg, get_market=None, now=None, log=print, clock=time.monotonic) -> int:
+    """Settle open fair rows whose scheduled close has passed.
+
+    Limits per run: GRADE_MAX_LOOKUPS Gamma lookups and GRADE_MAX_SECONDS of wall clock (the rest wait). Applied results
+    are written to the file every GRADE_FLUSH_EVERY lookups, so a killed run keeps its work. Lookups go to the rows that
+    have waited longest (oldest retry_after, else closes_at); a market that is not closed yet or whose lookup failed is
+    left for 3 h, a closed one that did not resolve (void, 50-50) for 24 h, so stuck rows cannot starve newer ones.
+    Results go into a fresh read of the file under the ledger lock (a row appended meanwhile is kept); venue-only rows
+    older than 30 days are pruned. -> rows graded now."""
+    get_market = get_market or _get_market
+    now = time.time() if now is None else now
+    start, looked = clock(), 0
+    due = [e for e in jl_read(ledger_path(cfg))
+           if e.get("mode") == "fair" and "result" not in e and (e.get("closes_at") or 0) <= now
+           and now - (e.get("closes_at") or 0) <= GIVE_UP_S and (e.get("retry_after") or 0) <= now]
+    due.sort(key=lambda e: e.get("retry_after") or e.get("closes_at") or 0)
+    markets, patch, graded, since_flush = {}, {}, 0, 0
+    try:
+        for e in due:
+            if e["id"] not in markets:
+                if looked >= GRADE_MAX_LOOKUPS or clock() - start > GRADE_MAX_SECONDS:
+                    continue                                      # over this run's budget: next run
+                looked += 1
+                since_flush += 1
+                try:
+                    markets[e["id"]] = get_market(e["id"])
+                except RuntimeError as err:   # retried in 3 h
+                    log(f"shadow-grade: {e['id']}: {err}")
+                    markets[e["id"]] = None
+                if since_flush >= GRADE_FLUSH_EVERY:
+                    _apply(cfg, patch, now)
+                    patch, since_flush = {}, 0
+            m = markets[e["id"]]
+            if not m:
+                patch[_rowkey(e)] = dict(retry_after=int(now) + RETRY_NOT_CLOSED_S)
+                continue
+            y = resolved_yes(m) if m.get("closed") else None
+            if y is None:
+                patch[_rowkey(e)] = dict(retry_after=int(now) + (RETRY_UNRESOLVED_S if m.get("closed") else RETRY_NOT_CLOSED_S))
+                continue
+            won = (y == 1) if e["side_index"] == 0 else (y == 0)
+            cost = e["ask"] + e["fee"]
+            patch[_rowkey(e)] = dict(result="won" if won else "lost", pnl=round(int(won) - cost, 4),
+                                     ret=round((int(won) - cost) / cost, 4), graded_at=int(now))
+            graded += 1
+    finally:
+        total, done = _apply(cfg, patch, now)          # also on a kill signal that raises: keep what was done
+    log(f"shadow-grade: {graded} graded now ({looked} lookups), {done}/{total} graded in total")
     return graded
 
 

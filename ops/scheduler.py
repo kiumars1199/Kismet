@@ -27,21 +27,8 @@ EVEN_DIR = os.path.join("data", "even")
 # M5: the shadow ledger's Gate 1 report, once a week (its last run survives restarts in scheduler_state.json)
 SHADOW_REPORT_EVERY_DAYS = float(os.environ.get("SHADOW_REPORT_EVERY_DAYS") or 7)
 KALSHI_CACHE = os.path.join(ROOT, "data", "kalshi_cache")
-LOW_DISK = 0.10   # below this share free, every tick logs what uses the volume
-# The Railway volume (mounted at data/) is 5 GB, but statvfs there reports the host disk (3 TB), so the share free is
-# worked out from what data/ actually holds. Change VOLUME_GB if the volume is resized.
-VOLUME_BYTES = float(os.environ.get("VOLUME_GB", "5")) * 1e9
-
-
-def dir_bytes(path):
-    total = 0
-    for base, _, files in os.walk(path):
-        for n in files:
-            try:
-                total += os.path.getsize(os.path.join(base, n))
-            except OSError:
-                pass
-    return total
+sys.path.insert(0, ROOT)
+from pipeline.volume import LOW_DISK, VOLUME_BYTES, dir_bytes, free_share  # noqa: E402,F401  shared with engine/shadow.py
 
 
 def housekeep(force_report=False):
@@ -58,8 +45,7 @@ def housekeep(force_report=False):
     try:
         data = os.path.join(ROOT, "data")
         used = dir_bytes(data)
-        du = shutil.disk_usage(data if os.path.isdir(data) else ROOT)
-        free = min(1 - used / VOLUME_BYTES, du.free / du.total if du.total else 1.0)
+        free = free_share(data if os.path.isdir(data) else ROOT, volume_bytes=VOLUME_BYTES, used=used)
         if force_report or free < LOW_DISK:
             parts = []
             for top in ("data", "output"):
@@ -117,7 +103,7 @@ CMDS = {
     "fit": [["-m", "engine", "fit"]],
     "backtest": [["-m", "engine", "backtest"]],
     "grade": [["-m", "engine", "grade"]],
-    "shadow_grade": [["-m", "engine", "shadow-grade"]],   # M5: its own hourly job after the scan: never blocks, never blocked
+    "shadow_grade": [["-m", "engine", "shadow-grade"]],   # M5: its own hourly job after the scan: a failed grade does not skip it, and a failure here stops no other job
     # M5 weekly: write the report, upload data/shadow_report.json (the weekly GitHub workflow turns it into a PR)
     "shadow_report": [["-m", "engine", "shadow-report"], ["ops/upload.py", "--only", "data/shadow_report.json"]],
     # Even sample (docs/qa/nov21.md): same flags as engine.__main__.EVEN_SAMPLE, in data/even (KISMET_DATA_DIR).

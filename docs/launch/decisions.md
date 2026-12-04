@@ -162,3 +162,15 @@ Lead log for the launch-readiness run (model → coverage → UI v2 → admin sh
   pull requests" must be on, or PR creation fails. (2) A PR opened by Actions does not trigger CI; it changes one markdown
   file, but a person should read it before merging. Every run also uploads the report as a workflow artifact, so there is
   output even when PR creation fails.
+
+### M5 review round 2 changes (Dec 4)
+- **A failing OddsPapi league cannot burn the daily cap.** Each league's last attempt (success or failure) is kept in
+  `data/odds/oddspapi/attempts.json` on the volume; rotation is by least recent attempt, and a league that failed waits
+  24 h. A league that 404s is tried once a day; the others still take their turns.
+- **Free-disk check is volume-aware.** `pipeline/volume.py` (`free_share`, `dir_bytes`, `VOLUME_BYTES`, `LOW_DISK`) is shared
+  by `ops/scheduler.py` and `engine/shadow.py`; statvfs alone reports the host disk on Railway.
+- **Grading budget** is 60 s; results are flushed to the ledger every 50 lookups and in a `finally`, so a kill keeps the work.
+  Not-closed markets and lookup errors rest 3 h (closed but unresolved: 24 h); lookups go oldest-waiting first, so stuck rows
+  cannot starve newer ones.
+- Workflow: the artifact is uploaded only from a freshly fetched report; "changed" uses `git status --porcelain`; the push
+  uses an `http.extraheader`, not a token in the URL.

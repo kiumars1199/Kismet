@@ -127,3 +127,50 @@ def test_budget_log_holds_no_key_or_url(tmp_path):
     assert "http" not in text and "apiKey" not in text
     assert all(set(json.loads(l)) == {"source", "month", "count", "ts", "endpoint"} for l in text.splitlines())
     assert common.day_key(D1) == "2026-12-01"
+
+
+class FailingNba(FakeClient):
+    nba_tries = 0
+
+    def league_odds(self, tids, book="pinnacle"):
+        self.budget.spend(now=self.now, endpoint="odds-by-tournaments")
+        if tids[0] == oddspapi.LEAGUES["nba"][1][0]:
+            FailingNba.nba_tries += 1
+            raise oddspapi.OddsPapiError("odds-by-tournaments: HTTP 404 not found")
+        self.boards.append(tids[0])
+        return []
+
+
+def test_a_failing_league_is_tried_once_a_day_and_the_others_still_get_their_turn(tmp_path, monkeypatch):
+    import time as _time
+    monkeypatch.setenv("KISMET_ODDS_DIR", str(tmp_path / "odds"))
+    monkeypatch.setattr(oddspapi, "catalogue", lambda m: {})
+    real = _time.time()
+    clock = [real]
+    monkeypatch.setattr(oddspapi.time, "time", lambda: clock[0])
+    b = RequestBudget("oddspapi", 230, tmp_path / "request_log.jsonl", daily_cap=6)
+    FailingNba.nba_tries = 0
+    tried = []
+    for step in range(30):                                   # 30 scans over the first day, 2 minutes apart
+        c = FailingNba(b)
+        c.now = clock[0]
+        oddspapi.refresh(client=c, log=lambda m: None)
+        tried += c.boards
+        clock[0] += 120
+    assert b.used_today(real) == 4                           # nba once (failed) + soccer, nfl, nhl once each
+    att = oddspapi.load_attempts()
+    assert att["nba"]["ok"] is False and all(att[s]["ok"] for s in ("soccer", "nfl", "nhl"))
+    assert sorted(tried) == sorted(oddspapi.LEAGUES[s][1][0] for s in ("soccer", "nfl", "nhl"))
+    # a day later the cooldown is over: nba is tried again, once
+    clock[0] = real + 25 * 3600
+    assert FailingNba.nba_tries == 1
+    for _ in range(5):
+        c = FailingNba(b)
+        c.now = clock[0]
+        oddspapi.refresh(client=c, log=lambda m: None)
+        clock[0] += 120
+    assert FailingNba.nba_tries == 2
+    # attempts decide the order, not snapshot age: the league tried last is last
+    att = oddspapi.load_attempts()
+    order = oddspapi._rotation(list(oddspapi.LEAGUES))
+    assert [att[x]["at"] for x in order] == sorted(att[x]["at"] for x in order)

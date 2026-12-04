@@ -47,28 +47,32 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python ops/fetch_shadow_report.py
 
-      # Every run keeps the report, even if the PR step below fails.
+      - name: Did the fetch write a report?
+        id: fresh
+        run: |
+          if [ -n "$(git status --porcelain -- docs/launch/shadow-ledger.md)" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+
+      # Every run with a freshly fetched report keeps it, even if the PR step below fails.
       - name: Keep the report as an artifact
+        if: steps.fresh.outputs.changed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: shadow-ledger
           path: docs/launch/shadow-ledger.md
-          if-no-files-found: ignore
+          if-no-files-found: error
 
       - name: Open or update the PR
+        if: steps.fresh.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet -- docs/launch/shadow-ledger.md; then
-            echo "docs/launch/shadow-ledger.md is unchanged; no PR"
-            exit 0
-          fi
           git config user.name "kismet-bot"
           git config user.email "kismet-bot@users.noreply.github.com"
           git checkout -B "$BRANCH"
           git add docs/launch/shadow-ledger.md
           git commit -m "Shadow ledger: weekly Gate 1 report"
-          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH"
+          AUTH="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c http.https://github.com/.extraheader="$AUTH" push --force "https://github.com/${GITHUB_REPOSITORY}.git" "$BRANCH"
           if [ -z "$(gh pr list --head "$BRANCH" --base final --state open --json number --jq '.[0].number')" ]; then
             gh pr create --base final --head "$BRANCH" \
               --title "Shadow ledger: weekly Gate 1 report" \
