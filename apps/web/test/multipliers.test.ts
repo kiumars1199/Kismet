@@ -50,7 +50,7 @@ describe("combos page (docs/19 P5)", () => {
       counts.push(groups.reduce((n, g) => n + g.combos.length, 0));
       for (const g of groups) {
         expect(g.combos.length).toBeLessThanOrEqual(20);
-        expect(g.record.roi_pct).toBeGreaterThan(0);
+        expect(g.record!.roi_pct).toBeGreaterThan(0);
         for (const c of g.combos) {
           expect(c.pays).toBeGreaterThanOrEqual(min);
           expect(new Set(c.items.map((l) => l.event_id)).size).toBe(g.size);

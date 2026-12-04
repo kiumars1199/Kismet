@@ -1,17 +1,20 @@
 "use client";
 // UI v2 Combos (docs/design/ui-v2 A-Combos, ComboDetail). Payout tabs (?pays=2|3|5|10: ~2x, 3–5x, 5–10x, 10x+), each with its count;
 // rows with the combined chance (ours, cautious, in Ice) and the price, the legs, the payout; a tap opens the combo's detail. Combos are
-// built only from validated Best bets (app/combos/page.tsx). With none, the page says so plainly, with Alert me and Check a combo.
+// built from validated picks, or (M4) while nothing validates from the honest list's real bets: each combo shows the chance all legs win, its
+// payout and, for Kalshi, what Kalshi's combo price adds (lib/comboHonest.ts). Never called good value unless every leg is a validated pick.
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { RiskNote } from "@/components/trade/RiskNote";
+import { aboutPct, basisLine, honestComboLine, honestExplain, kalshiExtraLine, kalshiLegSide, kalshiPricedLegs } from "@/lib/comboHonest";
+import { CHANCE_BASIS_LABEL } from "@/lib/ice-home";
 import { useCombo } from "@/components/combo/useCombo";
 import { fetchCombos } from "@/lib/api";
 import { chancePct } from "@/lib/chance";
 import { multX, plainTitle } from "@/lib/card";
 import type { Leg } from "@/lib/combos";
-import { COMBO_PAYS, rangeLine, type ComboPays } from "@/lib/combos";
+import { COMBO_PAYS, comboX, rangeLine, type ComboPays } from "@/lib/combos";
 import type { CombosResponse, SuggestedCombo } from "@/lib/data/combos";
 import { noLiveRecord } from "@/lib/proof";
 import { softNav } from "@/lib/softNav";
@@ -71,7 +74,9 @@ export function ComboBrowser({ lists, counts }: { lists?: Record<ComboPays, Comb
         <CombosEmpty none={none} label={tab.label} />
       ) : (
         <>
-          <p data-testid="combos-range" className="text-[13px] text-muted">{rangeLine(shown)}. {noLiveRecord("combos")}</p>
+          <p data-testid="combos-range" className="text-[13px] text-muted">
+            {rangeLine(shown)}{shown.some((c) => c.honest) ? ", built from the most likely bets in different games" : ""}. {noLiveRecord("combos")}
+          </p>
           <ul aria-label="Combos" className="flex flex-col gap-2.5 md:grid md:grid-cols-2 xl:grid-cols-3">
             {shown.map((c) => <ComboRow key={keyOf(c)} c={c} onOpen={() => setOpen(c)} />)}
           </ul>
@@ -90,7 +95,7 @@ export function CombosEmpty({ none, label }: { none: boolean; label?: string }) 
     <h2 className={`${tight} text-[22px] font-extrabold leading-tight`}>{none ? "No combos today" : `No ${label} combos today`}</h2>
     <p className="max-w-[34ch] text-[15px] text-muted">
       {none
-        ? "No bet beats its price right now, so we don't suggest combos. You can still check any combo you build."
+        ? "There aren't enough open bets in different games to build a combo right now. You can still check any combo you build."
         : "No combo in this range is available right now. We check every 2 minutes."}
     </p>
     <Link href="/alerts" className="mt-1 inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-accent px-4 text-[15px] font-bold text-on-accent hover:bg-accent-hover">Alert me when one shows up</Link>
@@ -101,30 +106,85 @@ export function CombosEmpty({ none, label }: { none: boolean; label?: string }) 
 
 /** One combo: our combined chance (cautious) in Ice with the price under it, the legs, the payout. */
 function ComboRow({ c, onOpen }: { c: SuggestedCombo; onOpen: () => void }) {
+  const pay = c.honest ? comboX(c.pays) : multX(c.pays);
   return (
     <li data-testid="combo-card" data-pays={c.pays.toFixed(3)} className="relative flex items-center gap-3.5 rounded-[18px] border border-border bg-surface px-4 py-3">
-      <span className="flex w-[74px] flex-none flex-col items-start">
-        <span className={`${tight} text-[30px] font-extrabold leading-none text-accent`}>{chancePct(c.q_low)}</span>
-        <span className="mt-1 text-xs text-faint">price {chancePct(c.price)}</span>
+      <span className={`flex ${c.honest ? "w-[88px]" : "w-[74px]"} flex-none flex-col items-start`}>
+        <span data-testid="combo-row-chance" className={`${tight} ${c.honest ? "text-[20px]" : "text-[30px]"} font-extrabold leading-none text-accent`}>{c.honest ? aboutPct(c.q_low) : chancePct(c.q_low)}</span>
+        <span className="mt-1 text-xs text-faint">{c.honest ? "all win" : `price ${chancePct(c.price)}`}</span>
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         {c.items.map((l) => <span key={l.market_id} data-testid="combo-row-leg" className={`${tight} line-clamp-2 text-[14px] font-bold leading-tight text-text before:mr-1 before:text-faint before:content-["•"]`}>{legTitle(l)}</span>)}
+        {c.honest && <span data-testid="combo-plain" className="text-xs text-muted">{honestComboLine(c.legs, c.q_low, c.pays)}</span>}
       </span>
       <span className="flex-none text-right">
-        <span className={`${tight} block text-xl font-bold text-text`}>{multX(c.pays)}</span>
+        <span data-testid="combo-row-pays" className={`${tight} block text-xl font-bold text-text`}>{pay}</span>
         <span className="text-xs text-faint">payout</span>
       </span>
-      <button type="button" onClick={onOpen} aria-label={`Open the ${c.legs}-leg combo paying ${multX(c.pays)}`} className="absolute inset-0 rounded-[18px]" />
+      <button type="button" onClick={onOpen} aria-label={`Open the ${c.legs}-leg combo paying ${pay}`} className="absolute inset-0 rounded-[18px]" />
     </li>
   );
 }
 
-/** ComboDetail (docs/design/ui-v2 ComboDetail): the hero, the legs (each opens its bet), how the chance is worked out, where to place it. */
+let kalshiOnP: Promise<boolean> | null = null;
+/** Whether the Kalshi combo-price check is on for this person (Premium and KALSHI_DATA_PERMISSION; the server decides, the browser can't read the env). */
+function useKalshiOn(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    kalshiOnP ??= fetch("/api/combos/kalshi").then((r) => (r.ok ? r.json() : { enabled: false })).then((b) => !!b.enabled, () => false);
+    kalshiOnP.then((v) => live && setOn(v));
+    return () => { live = false; };
+  }, []);
+  return on;
+}
+
+/** The third number, for a combo whose legs all trade on Kalshi: what Kalshi's own combo price adds over the legs' prices. One tap (each check is
+ *  two Kalshi requests); nothing shows unless Kalshi quotes the combo. */
+function KalshiExtra({ legs }: { legs: Leg[] }) {
+  const enabled = useKalshiOn();
+  const [state, setState] = useState<{ ask?: number; error?: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const sides = legs.map(kalshiLegSide);
+  if (!enabled || !kalshiPricedLegs(legs) || sides.some((x) => !x)) return null;   // only Kalshi-priced legs whose yes/no the labels confirm
+  const check = async () => {
+    setBusy(true);
+    try {
+      const r = await fetch("/api/combos/kalshi", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ legs: legs.map((l, i) => ({ ticker: l.kalshi_ticker, side: sides[i] })) }),
+      });
+      const q = r.ok ? await r.json() : null;
+      setState(q?.ok ? { ask: q.ask_cents } : { error: q?.error ?? "Couldn't check Kalshi right now." });
+    } catch {
+      setState({ error: "Couldn't check Kalshi right now." });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const line = kalshiExtraLine({ enabled, askCents: state?.ask, legs });
+  return (
+    <section aria-labelledby="kalshi-h" data-testid="kalshi-extra" className="flex flex-col gap-1.5">
+      <h3 id="kalshi-h" className={`${tight} text-lg font-bold`}>Kalshi&apos;s combo price</h3>
+      {line ? <p data-testid="kalshi-extra-line" className="text-[15px] text-text">{line}.</p>
+        : state?.error ? <p className="text-[15px] text-muted">{state.error}</p>
+        : <p className="text-[15px] text-muted">Kalshi sells this combo as one bet. Its price can be higher than buying each leg on its own.</p>}
+      {!line && <button type="button" onClick={check} disabled={busy} className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] border border-border px-4 text-[15px] font-bold text-text hover:bg-raised">{busy ? "Checking Kalshi…" : "Check Kalshi's combo price"}</button>}
+      <p className="text-[13px] text-muted">Compared with the legs&apos; own prices multiplied together, both before fees.</p>
+    </section>
+  );
+}
+
+/** ComboDetail (docs/design/ui-v2 ComboDetail): the hero, the legs (each opens its bet), how the chance and the payout are worked out in plain
+ *  sentences with where each chance comes from one tap away, Kalshi's extra cost where it quotes the combo, where to place it. */
 function ComboDetail({ c, onClose }: { c: SuggestedCombo; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   const both = c.legs === 2 ? "Both have" : `All ${c.legs} have`;
   const build = () => { useCombo.setState({ legs: c.items, open: true }); onClose(); };
+  const honest = !!c.honest;
+  const pay = honest ? comboX(c.pays) : multX(c.pays);
+  const why = honestExplain(c.items, c.q_low, c.pays);
   return (
     <dialog ref={ref} aria-label="Combo details" data-testid="combo-detail" onClose={onClose}
       className="m-0 h-full max-h-none w-full max-w-none overflow-y-auto bg-surface p-5 text-text backdrop:bg-black/50 md:ml-auto md:w-[460px]">
@@ -132,7 +192,8 @@ function ComboDetail({ c, onClose }: { c: SuggestedCombo; onClose: () => void })
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs text-muted">Combo · every leg has to win</p>
-            <h2 className={`${tight} mt-1 text-[24px] font-extrabold leading-tight`}>{c.legs}-leg combo paying {multX(c.pays)}</h2>
+            <h2 className={`${tight} mt-1 text-[24px] font-extrabold leading-tight`}>{c.legs}-leg combo paying {pay}</h2>
+            {honest && <p data-testid="combo-plain" className="mt-1 text-[14px] text-muted">{honestComboLine(c.legs, c.q_low, c.pays)}</p>}
           </div>
           <button type="button" onClick={() => ref.current?.close()} aria-label="Close" className="flex size-11 flex-none items-center justify-center rounded-input bg-muted-bg text-muted hover:text-text">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -141,12 +202,12 @@ function ComboDetail({ c, onClose }: { c: SuggestedCombo; onClose: () => void })
         <section aria-label="Chance and payout" className="flex items-end justify-between gap-3 rounded-[22px] border border-border p-5">
           <div>
             <p className="text-[13px] text-muted">Chance all win</p>
-            <p data-testid="combo-chance-hero" className={`${tight} text-[44px] font-extrabold leading-none text-accent`}>{chancePct(c.q_low)}</p>
-            <p className="mt-1 text-[13px] text-muted">price {chancePct(c.price)}</p>
+            <p data-testid="combo-chance-hero" className={`${tight} text-[44px] font-extrabold leading-none text-accent`}>{honest ? aboutPct(c.q_low) : chancePct(c.q_low)}</p>
+            {!honest && <p className="mt-1 text-[13px] text-muted">price {chancePct(c.price)}</p>}
           </div>
           <div className="text-right">
             <p className="text-[13px] text-muted">Payout</p>
-            <p className={`${tight} text-[44px] font-extrabold leading-none`}>{multX(c.pays)}</p>
+            <p data-testid="combo-pays-hero" className={`${tight} text-[44px] font-extrabold leading-none`}>{pay}</p>
             <p className="mt-1 text-[13px] text-muted">after fees</p>
           </div>
         </section>
@@ -167,18 +228,42 @@ function ComboDetail({ c, onClose }: { c: SuggestedCombo; onClose: () => void })
           </ul>
         </section>
         <section aria-labelledby="how-h" className="flex flex-col gap-1.5">
-          <h3 id="how-h" className={`${tight} text-lg font-bold`}>How we got {chancePct(c.q_low)}</h3>
-          <p data-testid="combo-how" className="text-[15px] text-text">
-            {both} to win, so the chances multiply: {c.items.map((l) => chancePct(l.q_low)).join(" × ")} ≈ {chancePct(c.q_low)}. The price for {c.legs === 2 ? "both" : "all of them"} together is {chancePct(c.price)}.
-          </p>
-          <p className="text-[13px] text-muted">These are our cautious chances, from bets that passed our checks. {noLiveRecord("combos")}</p>
+          <h3 id="how-h" className={`${tight} text-lg font-bold`}>{honest ? "What the numbers mean" : `How we got ${chancePct(c.q_low)}`}</h3>
+          {honest ? (
+            <>
+              <p data-testid="combo-how" className="text-[15px] text-text">{why.chance}</p>
+              <p data-testid="combo-how-pays" className="text-[15px] text-text">{why.pays}</p>
+              <details data-testid="combo-why" className="rounded-[14px] border border-border px-3 py-2">
+                <summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-semibold">Why these numbers?</summary>
+                <div className="flex flex-col gap-1.5 pb-1 text-[14px] text-muted">
+                  <p data-testid="combo-basis">Where each chance comes from: {basisLine(c.items)}.</p>
+                  {(["sharp", "market"] as const).some((b) => c.items.some((l) => (l.basis ?? "market") === b)) && (
+                    <p>
+                      {c.items.some((l) => l.basis === "sharp") && <>{CHANCE_BASIS_LABEL.sharp} is what sharp sportsbooks give the bet, with their margin taken out. </>}
+                      {c.items.some((l) => (l.basis ?? "market") === "market") && <>{CHANCE_BASIS_LABEL.market} is the market&apos;s own chance after fees. </>}
+                    </p>
+                  )}
+                  <p>No bet here beats its price. These are the most likely winners, so a combo of them is still a long shot. {noLiveRecord("combos")}</p>
+                </div>
+              </details>
+            </>
+          ) : (
+            <>
+              <p data-testid="combo-how" className="text-[15px] text-text">
+                {both} to win, so the chances multiply: {c.items.map((l) => chancePct(l.q_low)).join(" × ")} ≈ {chancePct(c.q_low)}. The price for {c.legs === 2 ? "both" : "all of them"} together is {chancePct(c.price)}.
+              </p>
+              <p className="text-[13px] text-muted">These are our cautious chances, from bets that passed our checks. {noLiveRecord("combos")}</p>
+            </>
+          )}
         </section>
+        <KalshiExtra legs={c.items} />
         <section aria-labelledby="where-h" className="flex flex-col gap-1.5">
           <h3 id="where-h" className={`${tight} text-lg font-bold`}>Where to place it</h3>
-          <p className="text-[15px] text-text">Polymarket doesn&apos;t sell combos, so place each bet on its own. They are in different games, so one result doesn&apos;t affect another. The combo tray tracks them together.</p>
+          <p className="text-[15px] text-text">Polymarket doesn&apos;t sell combos, so place each bet on its own. They are in different games, so we treat each result as separate.{honest ? "" : " The combo tray tracks them together."}</p>
         </section>
         <div className="sticky bottom-0 -mx-5 border-t border-border bg-surface/95 px-5 pb-3 pt-3">
-          <button type="button" onClick={build} className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-accent px-4 text-[15px] font-bold text-on-accent hover:bg-accent-hover">Build this combo</button>
+          {/* the tray scores a combo against its price ("beats it"); a combo of legs nothing validated is not scored, so it has no tray button */}
+          {!honest && <button type="button" onClick={build} className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-accent px-4 text-[15px] font-bold text-on-accent hover:bg-accent-hover">Build this combo</button>}
           <RiskNote className="mt-1" />
         </div>
       </div>

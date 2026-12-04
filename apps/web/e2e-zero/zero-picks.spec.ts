@@ -61,14 +61,14 @@ test("a payout range on home: bets in that range, still no parlays from non-pick
   expect(errors).toEqual([]);
 });
 
-test("combos: none built, and the page says so", async ({ page }) => {
+test("combos: built from the honest list, with a chance and a payout, and never called good value", async ({ page }) => {
   const errors = await open(page, "/combos");
-  // Gate 2: every plan gets the honest answer (No combos today, Alert me, Check a combo); an upsell may follow it
-  const empty = page.getByTestId("combos-empty");
-  await expect(empty).toBeVisible();
-  await expect(empty).toContainText("No combos today");
-  await expect(empty.getByRole("link", { name: /Alert me/ })).toBeVisible();
-  await expect(page.getByTestId("combo-card")).toHaveCount(0);
+  // M4: real legs, the same bets the home lists; the full three-number and banned-word checks are e2e-zero/honest-combos.spec.ts
+  const cards = page.getByTestId("combo-card");
+  await expect(cards.first()).toBeVisible();
+  await expect(page.getByTestId("combos-empty")).toHaveCount(0);
+  await expect(cards.first().getByTestId("combo-plain")).toContainText(/win about \d+% of the time\. Pays \d+(\.\d)?x\./);
+  await expect(page.locator("main")).not.toContainText(CLAIMS);
   expect(errors).toEqual([]);
 });
 

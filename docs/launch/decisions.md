@@ -117,3 +117,6 @@ Lead log for the launch-readiness run (model → coverage → UI v2 → admin sh
   - UI: layout/nav/tokens/types.ts, on branch `ui-v2`
   - Admin share: app/admin/share, app/j, supabase migration
 - A separate reviewer agent checks each PR before the lead merges it.
+
+## M4: Kalshi's combo price loads on a tap (2026-12-04)
+The combo detail shows "Kalshi's combo price takes about N% more than the legs do" only after the person taps "Check Kalshi's combo price", never on open or in the list. Each check is two or more Kalshi requests, rate-limited (`/api/combos/kalshi`), and Kalshi's data permission is a flag: a list of 20 combos would spend 40+ requests a view. The line shows only when every leg is priced on Kalshi and its yes/no is confirmed by its outcome label.

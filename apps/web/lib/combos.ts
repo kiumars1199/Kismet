@@ -16,6 +16,8 @@ export interface Leg {
   q: number;        // our win chance (win_prob)
   q_low: number;    // cautious win chance (win_prob_low)
   closes_at?: number;   // unix s; legs saved before Nov 21 have none
+  p?: number;           // honest combos (M4): the chance the honest list shows for this leg (sharp fair chance, else the market's own after fees)
+  basis?: "sharp" | "market";   // where `p` comes from (lib/ice-home chanceOf)
   v?: number;           // price version: LEG_V = priced through betQuote (T-wt3c); older saved legs keep the international ask and fee until re-quoted
 }
 /** Legs written by legOf carry this; a saved leg without it is re-quoted on load (requoteLeg). */
@@ -135,7 +137,9 @@ export function legProblem(leg: Pick<Leg, "market_id" | "event_id" | "event" | "
 export const legGone = (l: Pick<Leg, "closes_at" | "question" | "event">, now: number) =>
   (l.closes_at !== undefined && l.closes_at <= now) || pastDated(`${l.question} ${l.event}`, now, l.closes_at);
 
-const x = (p: number) => `${p >= 10 ? Math.round(p) : p.toFixed(1)}x`;
+/** A combo payout as a multiplier, never cents: 5.4x, 12x. */
+export const comboX = (p: number) => `${p >= 10 ? Math.round(p) : p.toFixed(1)}x`;
+const x = comboX;
 const words = ["", "One", "Two", "Three", "Four", "Five", "Six"];
 /** Marc #65: the intro line built from the combos actually on screen, never a fixed "two or three":
  *  "Two-leg combos paying 2.1x to 4.5x", "Two- and three-leg combos paying 2.1x to 12x", "A two-leg combo paying 3.2x". */

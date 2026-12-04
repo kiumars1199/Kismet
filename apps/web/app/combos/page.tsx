@@ -1,16 +1,17 @@
 // Combos (docs/19 P5, docs/18 §5): browse combos by payout (2x+, 3x+, 5x+, 10x+). Same for every Premium user:
-// Best bets on different events closing within a day, only combos whose cautious chance still beats the price.
+// validated Best bets on different events closing within a day (cautious chance beats the price); while nothing validates (M4), the honest
+// list's most likely bets, each combo with its chance, payout and, for Kalshi, what Kalshi's combo price adds.
 // Live since Nov 21 (owner decision). Premium (lib/entitlements); Free and Pro get what it is and the upgrade link.
 import Link from "next/link";
 import { getMe } from "@/lib/auth/server";
 import { canBeta } from "@/lib/beta";
 import { COMBOS_PAGE_FREE_PRO } from "@/lib/check/copy";
 import { pausedResponse } from "@/lib/account/pause";
-import { browseCombos, comboCounts, gateCombos, type CombosResponse, type ComboPays } from "@/lib/data/combos";
+import { browseAll, gateCombos, type CombosResponse, type ComboPays } from "@/lib/data/combos";
 import { COMBO_TABS } from "@/lib/combo-tabs";
 import { getStoreFor } from "@/lib/data/store";
-import { ComboBrowser, CombosEmpty } from "./ComboBrowser";
-import { noPicks } from "@/lib/zeroPicks";
+import { ComboBrowser } from "./ComboBrowser";
+import { HONEST_LINE, noPicks } from "@/lib/zeroPicks";
 
 export const metadata = { title: "Combos", description: "Two- and three-leg combos on different events, by payout.", alternates: { canonical: "/combos" } };
 export const dynamic = "force-dynamic";
@@ -24,8 +25,9 @@ async function firstLists(me: Awaited<ReturnType<typeof getMe>>): Promise<{ list
     if (!canBeta(me, "combos") || pausedResponse(me)) return undefined;
     const store = await getStoreFor(me.tier);
     // each tab's own bucket [floor, next floor), so a list isn't filled by combos of the next tab (validated legs only: lib/data/combos.ts)
-    const lists = Object.fromEntries(COMBO_TABS.map((t) => [t.pays, gateCombos(browseCombos(store, t.pays, t.max), me.tier)])) as Record<ComboPays, CombosResponse>;
-    return { lists, counts: comboCounts(store, COMBO_TABS.map((t) => ({ min: t.pays, max: t.max }))) };
+    const all = browseAll(store, COMBO_TABS);   // one filtered list for the four tabs and their counts
+    const lists = Object.fromEntries(COMBO_TABS.map((t) => [t.pays, gateCombos(all.lists[t.pays] ?? [], me.tier)])) as Record<ComboPays, CombosResponse>;
+    return { lists, counts: all.counts };
   } catch {
     return undefined;
   }
@@ -37,7 +39,7 @@ export default async function Page() {
   // The page is dynamic (getMe reads the cookies), so useSearchParams in the browser needs no boundary: it reads the URL itself, which stays right when Back or Forward restores the page from the router cache.
   const allowed = canBeta(me, "combos");
   const first = allowed ? await firstLists(me) : undefined;
-  // Gate 2: on a zero-picks day every plan gets the honest answer first (no combo exists for anyone), then its upsell
+  // M4: on a zero-picks day every plan reads the honest line first; Premium then gets combos of the most likely bets, the others their upsell
   const none = !allowed && await getStoreFor(me.tier).then((st) => noPicks(st.meta), () => false);
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 md:max-w-[960px]">
@@ -49,7 +51,7 @@ export default async function Page() {
         <ComboBrowser lists={first?.lists} counts={first?.counts} />
       ) : (
         <>
-        {none && <CombosEmpty none />}
+        {none && <p data-testid="combos-honest" className="text-[15px] text-muted">{HONEST_LINE}</p>}
         <div data-testid="combos-upgrade" className="flex flex-col items-start gap-3 rounded-card border border-border bg-surface p-5">
           <p className="text-sm text-soft">
             <Link href="/check/combo" className="text-accent-hover underline-offset-4 hover:underline">{COMBOS_PAGE_FREE_PRO.have}</Link>{" "}
