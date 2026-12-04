@@ -128,11 +128,14 @@ CMDS = {
              ["-m", "engine", "history"], ["ops/upload.py", "--only", "output/history.json"],   # F14: price history
              ["-m", "engine", "pmindex"], ["ops/upload.py", "--only", "output/polymarket_index.json"],
              ["ops/upload.py", "--only", "output/polymarket_index_meta.json"],
+             ["-m", "engine", "xvenue"],   # M3: Kalshi's price for the same bet -> output/xvenue.json, attached by the next scan (no-op without KALSHI_DATA_PERMISSION; refreshes at most every 5 min)
              ["-m", "engine", "fair"]],   # M2a LAST: refreshes output/fair.json (OddsPapi at most ~daily); the next scan attaches it
 }
 
 # M2a: steps that must never stretch the cycle (slow Gamma / OddsPapi); the step is killed and fair.json stays as it was
-STEP_TIMEOUT_S = {("-m", "engine", "fair"): 300}
+STEP_TIMEOUT_S = {("-m", "engine", "fair"): 300, ("-m", "engine", "xvenue"): 120}
+# M3: extras whose failure is logged and skipped, so a Kalshi outage never stops the steps after it (xvenue.json stays as it was)
+BEST_EFFORT = {("-m", "engine", "xvenue")}
 
 
 def run(job):
@@ -147,6 +150,9 @@ def run(job):
         except subprocess.TimeoutExpired:
             code = None
             print(f"[scheduler] {job}: python {' '.join(args)} timed out", flush=True)
+        if code != 0 and tuple(args) in BEST_EFFORT:
+            print(f"[scheduler] {job}: python {' '.join(args)} failed; skipped", flush=True)
+            continue
         if code != 0:
             print(f"[scheduler] {job} failed; previous data stays live", flush=True)
             return False
