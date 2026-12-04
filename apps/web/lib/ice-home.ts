@@ -40,7 +40,7 @@ export function rangeJumpTarget(a: { q: string; byPayout: boolean; zeroNow: bool
   if (a.counts[RANGES.findIndex((r) => r.key === a.on!.key)] !== 0) return undefined;
   return nextRangeWithBets(a.on, a.counts);
 }
-export const byPayout =(s: Pick<FilterState, "sort">) => s.sort.key === "pays";
+export const byPayout = (s: Pick<FilterState, "sort">) => s.sort.key === "pays";
 
 /** The home with nothing chosen in the URL opens on the first range, highest chance first. A URL that names a range or
  *  a sort is the user's own and is left alone (so "Highest payout" can clear the range). */
