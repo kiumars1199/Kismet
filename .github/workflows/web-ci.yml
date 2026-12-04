@@ -53,9 +53,7 @@ jobs:
   # T-hon1: a scan with no Best bet at all (the engine fails closed). Its own data and production build (playwright.zero.config.ts).
   e2e-zero:
     runs-on: ubuntu-latest
-    # 40, not 20: a browser-cache miss runs apt install-deps, and a slow Ubuntu mirror once took 19 min of it before any test
-    # (Dec 4, #211: cancelled in web-setup)
-    timeout-minutes: 40
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: apps/web
@@ -64,6 +62,8 @@ jobs:
       - uses: ./.github/actions/web-setup
         with:
           browsers: "true"
+          webkit-deps: "false"   # e2e-zero runs Chromium only; WebKit's ~140 MB of apt libraries on a slow mirror ran setup
+                                 # past the timeout twice (Dec 4, #211: 20 and 40 min, no test started)
       - run: pnpm e2e:zero
       - uses: actions/upload-artifact@v4
         if: failure()
