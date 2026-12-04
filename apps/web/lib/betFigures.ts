@@ -146,6 +146,61 @@ export function betQuote(m: Pick<Market, "us" | "best"> | null | undefined, s: S
   };
 }
 
+export interface VenuePay { venue: "polymarket" | "us" | "kalshi"; label: string; pays: number; paysText: string }
+export interface BestPay {
+  /** The best payout across the venues that list this bet, after each venue's fee. A number so a sort and a range filter use exactly what the row shows. */
+  pays: number | null;
+  paysText: string | null;
+  /** The venue paying most, or null when only one venue lists the bet or the two pay the same at the figures shown. */
+  best: VenuePay | null;
+  /** Every venue with a payout, the card's own venue first. Two entries = the bet is matched on Kalshi. */
+  venues: VenuePay[];
+  /** "Pays more on Kalshi: 1.92x vs 1.85x" (M3); "Pays the same on both: 1.85x" on a tie at the figures shown; null when not matched. */
+  line: string | null;
+  kalshi: { ask: number; fee: number; ticker: string; url: string; at: number } | null;
+}
+
+// The engine attaches a Kalshi quote only while it is under 15 minutes old (engine/match/xattach.py); the page can be older than that, so the
+// comparison line adds the quote's age once it is over 5 minutes.
+export const KALSHI_AGE_NOTE_S = 5 * 60;
+/** A Kalshi quote older than this when the page shows it is not shown (the same 15 min as engine/match/xattach.py MAX_AGE_S): Free's delayed
+ *  store and a cached page are older than the scan that attached it. */
+export const KALSHI_MAX_SHOW_S = 15 * 60;
+/** The only links "Open on Kalshi" may carry. */
+export const KALSHI_URL_RE = /^https:\/\/kalshi\.com\/markets\/[^\s]+$/;
+/** Whether side.xvenue may be shown: a kalshi.com market link and, when `nowS` is known, a quote at most 15 min old. */
+export const xvenueShowable = (x: Side["xvenue"], nowS?: number): x is NonNullable<Side["xvenue"]> =>
+  !!x && KALSHI_URL_RE.test(x.url) && (nowS === undefined || !ok(x.at) || nowS - x.at <= KALSHI_MAX_SHOW_S);
+const ageNote = (ageS: number) => ` · Kalshi price ${ageS >= 7200 ? `${Math.floor(ageS / 3600)} h` : `${Math.floor(ageS / 60)} min`} old`;
+
+/** M3: the comparison of payouts across venues, for the line and block on rows and the detail ONLY. The card's own venue (betQuote: the Polymarket US
+ *  price on a US card, else Polymarket) against Kalshi's price for the same bet (side.xvenue, matched by engine/match/cross.py: same game, market type
+ *  and line), each after its own fee. `line` says which pays more and by how much, in the only wording that may be used for it. The payout a card,
+ *  row, filter or sort uses stays betQuote's (the venue its price, gap sentence and "How to place it" are for). `nowS` (unix s) adds the Kalshi
+ *  quote's age to the line once it is over 5 minutes old. */
+export function bestPay(m: Pick<Market, "us" | "best"> | null | undefined, s: Side, nowS?: number): BestPay {
+  const q = betQuote(m, s);
+  const here: VenuePay | null = q.pays !== null && q.paysText ? { venue: q.venue === "us" ? "us" : "polymarket", label: q.venue === "us" ? "Polymarket US" : "Polymarket", pays: q.pays, paysText: q.paysText } : null;
+  const x = xvenueShowable(s.xvenue, nowS) ? s.xvenue : undefined;
+  const cost = x && ok(x.ask) && ok(x.fee) ? x.ask + x.fee : null;
+  const kalshi: VenuePay | null = x && cost !== null && cost > 0 && cost < 1 ? { venue: "kalshi", label: "Kalshi", pays: 1 / cost, paysText: multX(1 / cost) } : null;
+  const venues = [here, kalshi].filter((v): v is VenuePay => v !== null);
+  const kInfo = kalshi && x ? { ask: x.ask, fee: x.fee, ticker: x.ticker, url: x.url, at: x.at } : null;
+  if (!here || !kalshi) {
+    const only = here ?? kalshi;
+    return { pays: only?.pays ?? null, paysText: only?.paysText ?? null, best: null, venues, line: null, kalshi: kInfo };
+  }
+  const same = here.paysText === kalshi.paysText;   // judged on what is printed: "1.85x vs 1.85x" is never "more"
+  const win = same || here.pays >= kalshi.pays ? here : kalshi;
+  const lose = win === here ? kalshi : here;
+  return {
+    pays: win.pays, paysText: win.paysText, best: same ? null : win, venues,
+    line: (same ? `Pays the same on both: ${here.paysText}` : `Pays more on ${win.label}: ${win.paysText} vs ${lose.paysText}`)
+      + (nowS !== undefined && x && ok(x.at) && nowS - x.at > KALSHI_AGE_NOTE_S ? ageNote(nowS - x.at) : ""),
+    kalshi: kInfo,
+  };
+}
+
 /** The side as seen at the quote's price, so labels (points, verdict, chance, record) come from the same numbers as
  *  the payout and return beside them (#5). A Free side keeps its bands, rebuilt for the US price on a US card. */
 export function atQuote(s: Side, q: BetQuote): Side {

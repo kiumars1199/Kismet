@@ -40,9 +40,14 @@ NICHE_TAGS = ["nba", "nfl", "mlb", "nhl", "cfb", "ncaab", "soccer", "tennis", "u
 
 # Polymarket taker fee rate by category (docs.polymarket.com/trading/fees).
 # fee per share = rate * p * (1 - p). Makers pay 0.
+# M3 fee check (Dec 4 2026, docs/launch/decisions.md): docs.polymarket.com could not be fetched from the build container (host
+# blocked), so only what a search of the venue's own pages returned is applied. Weather is 0.01 there (was 0.05): changed.
+# Sports 0.05 and geopolitics 0.0 agree with the code. Crypto (0.01, 0.05 for BTC 5/15-minute markets), finance (0.05) and the
+# rest disagree between Polymarket's pages or were not seen: UNVERIFIED, kept as they were. buyprices/fees.py already reads each
+# market's own feeSchedule, which is the exact source; this table is the fallback.
 FEE_RATE = {
     "crypto": 0.07, "sports": 0.05, "finance": 0.04, "politics": 0.04,
-    "culture": 0.05, "weather": 0.05, "tech": 0.04, "geopolitics": 0.0,
+    "culture": 0.05, "weather": 0.01, "tech": 0.04, "geopolitics": 0.0,
     "other": 0.05,
 }
 

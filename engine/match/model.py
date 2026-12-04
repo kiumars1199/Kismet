@@ -34,6 +34,10 @@ class VMarket:
     spread_team: Optional[str] = None  # spread: the team whose handicap `line` is
     unsupported: Optional[str] = None  # reason when kind == "other" ("prop_unsupported", "period_unsupported", ...)
     label: str = ""
+    # Kalshi only (M3): what the "yes" and "no" token cost to buy, 0-1, before the fee. None = no ask.
+    yes_ask: Optional[float] = None
+    no_ask: Optional[float] = None
+    url: str = ""
 
 
 @dataclass(frozen=True)
@@ -47,3 +51,5 @@ class VGame:
     start_ts: int                     # best estimate of kick-off (UTC)
     start_slack_s: tuple[int, int] = (2 * 3600, 2 * 3600)   # the odds fixture's start must be in [start_ts - a, start_ts + b]
     markets: tuple[VMarket, ...] = field(default_factory=tuple)
+    raw_ts: Optional[int] = None      # Kalshi only: its raw occurrence_datetime (the estimate above is this minus KICKOFF_LEAD_S), kept for calibration
+    kickoff_ts: Optional[int] = None  # M3: the venue's own kick-off estimate for cross-venue matching (None = start_ts)

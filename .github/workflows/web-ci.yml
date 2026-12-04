@@ -170,7 +170,7 @@ jobs:
 
   python:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25   # 15 for install + tests, plus the best-effort live report's own 6 min, so the report can never time the job out
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -179,3 +179,16 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python -m pytest -q engine/tests ops/tests
+      # M3 calibration, best effort: GitHub runners reach the public Kalshi and Polymarket APIs (the build container does not). Runs the live
+      # Polymarket-to-Kalshi match report and prints it to the log and the job summary: per sport eligible / matched / miss reasons, and the
+      # distribution of Kalshi's raw event time minus Polymarket's kick-off (calibrates engine/match/kalshi.py KICKOFF_LEAD_S).
+      # No secrets, no OddsPapi, nothing stored or shown: KALSHI_DATA_PERMISSION=true is set for this step only because the fetch is gated on it
+      # (pipeline/fetch_kalshi.enabled; `--research` also lifts the gate). Never fails the job.
+      - name: Live Polymarket-Kalshi match report (best effort)
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          KALSHI_DATA_PERMISSION: "true"
+        run: |
+          python -m engine --config config/demo.json xvenue --research --report "$RUNNER_TEMP/m3-report.md"
+          sed -n '/<!-- generated:cross -->/,/<!-- \/generated:cross -->/p' "$RUNNER_TEMP/m3-report.md" | tee -a "$GITHUB_STEP_SUMMARY"

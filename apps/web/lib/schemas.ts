@@ -28,6 +28,7 @@ export const Side = z.object({
   model_level: ModelLevel, model_neff: z.number(), model_events: z.number(),
   realistic_edge: z.number().nullable().optional(),
   fair: z.object({ prob: z.number(), source: z.literal("sharp"), books: z.number(), at: z.number() }).optional(),
+  xvenue: z.object({ venue: z.literal("kalshi"), ticker: z.string(), ask: z.number(), fee: z.number(), mult: z.number(), url: z.string().regex(/^https:\/\/kalshi\.com\/markets\/\S+$/), at: z.number() }).optional(),
 });
 
 const opt = z.number().optional();

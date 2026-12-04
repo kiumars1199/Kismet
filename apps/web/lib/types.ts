@@ -30,6 +30,10 @@ export type ModelLevel = "all" | "cat" | "niche" | "nmt";   // nmt = niche + mar
 /** Sharp-sportsbook fair chance for a side: prob 0-1 with the vig removed, books priced, at = snapshot unix seconds. */
 export interface SideFair { prob: number; source: "sharp"; books: number; at: number }
 
+/** The same bet on Kalshi (engine/match/cross.py, attached by engine/match/xattach.py): Kalshi's price for this side, its standard taker
+ *  fee per share at that price, and mult = 1 / (ask + fee), the payout per $1 after the fee. at = quote time, unix seconds. */
+export interface SideXvenue { venue: "kalshi"; ticker: string; ask: number; fee: number; mult: number; url: string; at: number }
+
 export interface Side {
   side_index: 0 | 1;
   outcome: string;          // "Yes", "No", "Lakers", "Over", ...
@@ -45,6 +49,7 @@ export interface Side {
   model_neff: number;       // effective independent sample behind the estimate
   model_events: number;     // distinct past events behind the estimate
   realistic_edge?: number | null;   // flags only: what similar predicted edges actually earned
+  xvenue?: SideXvenue;      // matched sports sides only: the same bet on Kalshi, after its fee (engine/match/xattach.py)
   fair?: SideFair;          // matched sports sides only: sharp-sportsbook fair chance (engine/fair/attach.py)
   ranges?: SideRanges;      // API only, Free tier: exact numbers replaced by bands (lib/data/gate.ts)
 }
