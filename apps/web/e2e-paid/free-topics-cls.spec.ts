@@ -50,8 +50,8 @@ async function slowFlags(page: Page, shape: (j: Flags, url: URL) => Flags) {
 }
 /** Free's empty sample: bets match the filters (total > 0) but none is in today's sample. */
 const empty = (j: Flags): Flags => ({ ...j, rows: [], groups: [], total: Math.max(j.total, 5), free_daily: j.free_daily ?? 10 });
-/** A short sample: the first few rows. */
-const few = (j: Flags): Flags => ({ ...j, rows: j.rows.slice(0, 3), groups: undefined, total: Math.max(j.total, 5), free_daily: j.free_daily ?? 10 });
+/** A short sample: the first row (M2b: Free's full list on one payout range is its top 3, so "a few" is fewer than that). */
+const few = (j: Flags): Flags => ({ ...j, rows: j.rows.slice(0, 1), groups: undefined, total: Math.max(j.total, 5), free_daily: j.free_daily ?? 10 });
 const EMPTY_URL = "/?fav=1&t=sports.nfl";   // any topic: the answer for t= is shaped empty
 const push = (page: Page, u: string) => page.evaluate((x) => { window.history.pushState(null, "", x); }, u);
 const loadFull = async (page: Page, url = "/?fav=0") => {
@@ -119,7 +119,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
       await push(page, "/?fav=0&val=1");   // a real pill ("Tested on past data"), answered with a few rows
       const pill = page.getByRole("link", { name: "Remove filter: Tested on past data" });
       await expect(pill).toBeVisible({ timeout: 30_000 });
-      await expect(async () => { expect(await page.getByTestId("bets-list").locator("article").count()).toBeLessThanOrEqual(3); }).toPass({ timeout: 30_000 });
+      await expect(async () => { expect(await page.getByTestId("bets-list").locator("article").count()).toBeLessThanOrEqual(1); }).toPass({ timeout: 30_000 });
       await page.waitForLoadState("networkidle");
       await observeCls(page);
       await push(page, EMPTY_URL);   // a few → empty
@@ -133,7 +133,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
       await resetCls(page);
       await pill.click();   // a few → full, by removing the pill
       await expect(page).not.toHaveURL(/[?&]val=/);
-      await expect(async () => { expect(await page.getByTestId("bets-list").locator("article").count()).toBeGreaterThan(3); }).toPass({ timeout: 30_000 });
+      await expect(async () => { expect(await page.getByTestId("bets-list").locator("article").count()).toBeGreaterThan(1); }).toPass({ timeout: 30_000 });
       const grow = await readCls(page);
       if (grow >= 0.1) console.log(await sources(page));
       console.log(`CLS remove pill at ${w}px: ${grow.toFixed(3)}`);
