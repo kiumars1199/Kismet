@@ -3,15 +3,13 @@
 Branch `final` (from `demo`), built overnight by one agent per lane, merged by the lead. `SETUP.md` covers accounts and
 deploy; `LAUNCH_TODO.md` covers owner-only steps; `AUDIT.md` holds the final audit.
 
-## Current state (Dec 1, 2026): launch on hold
-- **Read `docs/launch/handoff.md` first.** Decisions are in `docs/launch/decisions.md`.
-- **The price-only model is retired.** The live record lost about 3 pts per bet in every band. The +13.9% backtest
-  above came from book mids nobody could buy at, so ignore it.
-- The scan fails closed, so production shows **zero picks**.
-- **Next model:** fair value from de-vigged sharp sportsbook odds, crypto spot/vol and weather forecasts. Nothing is
-  shown unless it validates on real Kalshi asks or Polymarket BUY trades (≥100 flags, t ≥ 2, out of sample).
-- **Open PRs:** #165–#172. Merge order and state are in the handoff.
-- **UI v2:** the work is on branch `ui-v2` (#169 is the shell).
+## Current state (Dec 4, 2026): live, zero picks, ready for the phone tests
+- **Read `docs/launch/handoff.md` first** (what shipped, production check, Blocked, Q's steps, Stripe go-live). Plan: `docs/launch/PLAN-dec3.md`; log: `docs/launch/progress.md`.
+- kismetodds.com runs UI v2. Nothing validates, so the scan fails closed: **zero picks**. The home lists the most likely open bets per payout range, each with its chance source ("Sharp sportsbooks" or "Market price").
+- Combos are built from that list; best price across Kalshi and Polymarket is in, shown only after the Kalshi data permission.
+- Every listed bet is logged and graded (shadow ledger, `docs/launch/shadow-ledger.md`); an hourly monitor opens a `prod-alert` issue if production breaks.
+- Stripe is in **test mode** until Q pastes the live keys.
+- Next: Marc and Q run `docs/launch/prod-check.md`, then Q runs `docs/launch/5-person-test.md`.
 
 ## Free-data request log (per source, per month; stop before the limit)
 | Month | OddsPapi (250, stop 230) | The Odds API (500 credits, stop 450) | Kalshi | Polymarket | NOAA | Coinbase/Kraken |

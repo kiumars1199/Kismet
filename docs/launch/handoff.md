@@ -1,50 +1,83 @@
-# Handoff — Dec 2, 2026
+# Handoff — Dec 4, 2026
 
-## Where things stand
-- **Model (Gate 1): nothing validates.** See `model-audit.md` §11. Production publishes **zero picks**, and that is correct.
-  - Best segment, soccer on Polymarket: 443 out-of-sample picks, +4.1 pts, t 1.67. The gate needs t ≥ 2 on ≥100 picks.
-  - Soccer on Kalshi: 29 picks, −5.8 pts, t −0.67.
-  - Crypto: 185 picks, +2.1 pts, t 1.08. Brier 0.04183 vs the market's 0.04184, so no better than the price.
-  - Weather: 85 picks, −2.0 pts, t −0.83. It loses.
-  - NFL, NBA and NHL can't be tested with free data (no free US historical odds).
-  - Model work stopped there, per the gate.
-- **Edge counts per topic today:** 0 in every topic: soccer, US sports, crypto, weather and everything else. The scan fails closed, so nothing shows as a Best bet or a combo leg until a segment validates.
-- **UI v2:** all 18 screens are built and merged into `ui-v2`. [#195](https://github.com/kiumars1199/kismet/pull/195) merges `ui-v2` into `final`; it is reviewed and green but **not merged**, because it waits on the database step below.
-  - An independent final review matched each screen to `docs/design/ui-v2` at 390, 820 and 1440; small differences are logged in `later.md`.
-  - Rule checks passed on every page:
-    - no cents;
-    - the footer disclaimer;
-    - "Bet only what you can afford to lose." under every bet button;
-    - no backtest return claims;
-    - 44px tap targets;
-    - 4.5:1 contrast;
-    - no horizontal scroll.
-- **Walk-throughs (Gate 2):** round 3 passed all three journeys with one tap-target nit, fixed after. Rounds 1 and 2 found real problems, now fixed. The biggest: Best bets judged rows at the international price while showing the US price, so no-edge rows got a TOP PICK. The rule now lives once in `lib/data/edge.ts` and in `engine/precompute.py`.
-  - The journeys:
-    1. A TikTok visitor via `/j/<slug>`.
-    2. A new Free user.
-    3. A Pro user on a zero-picks day.
-  - They ran on a local production build (`next build` + `next start`) with mock Supabase and Stripe, **not on kismetodds.com**. The production smoke check runs after #195 deploys.
-- **/admin/share:** works end to end in the mock environment: scan counted, sign-up counted, full-screen QR, Copy link and New link. In production it needs the migration below.
+Plan: `PLAN-dec3.md` (M1–M8). Step-by-step log: `progress.md`. The Dec 2 handoff is in git history (`git log -p docs/launch/handoff.md`).
 
-## Q's steps
-1. **Apply three Supabase migrations.** All three add things; none drops or rewrites data. Run `ops/supabase-setup.sh nvyoyqfizghbxzwoycac --yes`, or tell the lead to apply them. Then #195 can merge.
-   - `20261201000000_campaign_links`: campaign links and scans, RLS on.
-   - `20261202000000_alert_kind_weekly_results`: the weekly results alert.
-   - `20261202000100_profile_payout_pref`: the payout preference from onboarding.
-2. **5-person real-phone test** after #195 deploys. Use one campaign link per person from /admin/share, so the sign-ups show per link.
-3. **Live Stripe keys:** later, only when you choose to charge. Until then checkout stays in test mode.
-4. **Data terms before charging** (see `decisions.md`, source terms table):
-   - Kalshi needs a data agreement. The Plans page currently mentions Kalshi markets in search and All markets; drop that or get the agreement.
+## What shipped (all merged into `final`, CI green, checked on kismetodds.com)
+| PR | Merge | What |
+|---|---|---|
+| #203 | abe34010 | Plan and progress log |
+| #195 | a3eb154f | M1: UI v2 live (ice theme, 4 bottom tabs) |
+| #205 | bc70f355 | M1: signed-out production check (`e2e-prod/`), tap-target fixes |
+| #204 | d34b3d01 | M2a: sharp-sportsbook fair chance on each matched side |
+| #207 | fbe1bab8 | M2b: honest home: real open bets per payout range, most likely first, each with its chance source |
+| #208 | 050049c9 | M2 follow-up: share-image alt text |
+| #209 | 5d4fee0e | dompurify pinned (supply chain) |
+| #210 | b202d3b6 | M3: best price across Kalshi and Polymarket |
+| #211 | f119dd9a | M3: Kalshi match on the Railway scheduler |
+| #212 | a17ff765 | M4: combos built from the honest list |
+| #213 | 8c6d62bf | M5: shadow ledger (every listed bet logged, graded hourly, weekly report) |
+| #214 | 8975991e | M6: hourly production monitor (`prod-alert` issue) |
+| #216 | 4d3ac8a7 | Hotfix: Sport / Multiplier / Date filter bar back on top of the list, always open, More filters (activity) beside the count |
+| #217 | b289b01f | M7: launch polish (Free bet page, one Best-bets count, emails on Ice, /account tidy, chance wording) |
+
+## Production check (Dec 4, after #217)
+- `e2e-prod/prod-check.spec.ts` on kismetodds.com: **3 of 3 passed** (390, 820, 1440 px) over `/`, `/about`, `/pricing`, `/track-record`, a bet page, `/login` and a 404. No cents, no backtest return claims, the footer disclaimer on each, 44 px tap targets, no sideways scroll.
+- Signed-out walk-through at 390 px:
+  - Home: "Which Polymarket bets are most likely to win?", disclaimer present.
+  - Sign up free → `/signup` with Google and email.
+  - `/combos` → `/signup?next=/combos` (expected).
+  - A bet page `/m/<id>`: market price and a sign-up prompt (chance and payout need an account, by design).
+  - `/j/<unknown>` → home.
+- `/api/health` ok. Scan 22 minutes old. `tiers.best` 0: nothing validates, so the site lists the most likely bets, not picks (correct).
+- **Not checked yet (needs a person):** the signed-in journeys and a real `/j/<slug>` link. Use `prod-check.md` (10 minutes on a phone).
+
+## Data and model status
+- **Model:** nothing validates (`model-audit.md` §11), so production shows **zero picks** and says so. Unchanged.
+- **Shadow ledger (M5):** each scan logs every listed bet to `data/shadow_ledger.jsonl` on the Railway volume; graded hourly; the weekly report goes to `shadow-ledger.md`. The GitHub job (`shadow-ledger.yml`) first runs Monday Dec 7, 14:41 UTC. It reads the same `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` secrets as `refresh.yml`.
+- **OddsPapi:** capped at 6 requests a UTC day, stop at 230 a month. Live `/api/meta` today: key set, **0 of 230 used** in December by the new counter. If it still reads 0 tomorrow, the fair-chance step isn't calling OddsPapi: check the Railway logs for `engine fair`.
+- **Prod monitor (M6):** the forced test opened and closed issue #215 as designed. GitHub hasn't fired the hourly schedule yet (its cron is best effort, and a new schedule can take hours to start). If no `prod-monitor` run shows under Actions by Dec 5, run it once by hand (Actions → prod-monitor → Run workflow); the agent's token can't (403).
+
+## Blocked (who must act)
+1. **Marc or Q: "Allow GitHub Actions to create and approve pull requests"** (Settings → Actions → General). The weekly shadow report opens a PR; without this setting the report is only saved as the run's artifact.
+2. **Q: `KALSHI_DATA_PERMISSION=true` on Railway**, only after the Kalshi data agreement. Until then "Pays more on Kalshi" never shows, even when Kalshi pays more (33% of game markets match: `match-report.md`).
+3. **Marc: one `/j/` link** from /admin/share, with its slug in `progress.md`, so the TikTok-visitor walk-through can run on production.
+4. **Q: the migration-history repair** (below). Nothing in this plan needed a new migration.
+
+## Q's remaining steps
+1. **Migration-history repair** (your Supabase account; the agent never touches the database). Production's migration history uses different version numbers from `supabase/migrations/`, so `supabase db push` would try to re-apply them all. First compare:
+   ```bash
+   supabase migration list
+   ```
+   then, for each local version already applied in production but shown as missing remotely:
+   ```bash
+   supabase migration repair --status applied <version>
+   ```
+   Run `supabase migration list` again until local and remote match. Don't run `db push` before that.
+2. **10-minute phone check:** `prod-check.md`.
+3. **5-person test:** `5-person-test.md` (one campaign link per person).
+4. **Data terms before charging** (`decisions.md`, source terms table):
+   - Kalshi needs a data agreement. The Plans page mentions Kalshi markets in search and All markets; drop that or get the agreement.
    - OddsPapi and Polymarket need a written OK for commercial use.
-   - football-data.co.uk is research-only.
+   - football-data.co.uk is research only.
+5. **Live Stripe keys:** you paste them yourself, only when you choose to charge. Checklist below.
 
-## Open follow-ups
-- Small polish items are in `later.md`, none blocking. Two worth doing first:
-  - Free users opening a Best bet directly by link can still see "X% / price X%".
-  - `counts.json` `meta.tiers.best` uses the engine count from before the US-price rule.
-- **Free-data budget** (`STATUS.md`): OddsPapi has used 16 of 250 this month and stops at 230. The Odds API is unused.
-- **CI:**
-  - Paid shard 3 runs about 17 minutes against a 25-minute limit.
-  - `trading-paper` and the WebKit iPhone tests only run in CI, not in the cloud container.
-- **Lesson:** a merge into `ui-v2` once silently dropped two screens because it also removed their tests. `test/ui-v2-guard.test.ts` now checks for those modules. Before merging a branch that conflicts, diff the merged tree against each earlier PR.
+## Stripe go-live checklist (Q only)
+Full detail in `go-live.md`. Test or live is picked by the key: `sk_test_` is test, `sk_live_` is live.
+
+1. **Env vars** (Vercel → Production; mark the secret ones Sensitive), all from **live** mode:
+   - `STRIPE_SECRET_KEY` (`sk_live_...`)
+   - `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_PRO_YEARLY`, `STRIPE_PRICE_PREMIUM_MONTHLY`, `STRIPE_PRICE_PREMIUM_YEARLY` (`node ops/stripe-setup.mjs --yes --live` creates them from `config/site.json`)
+   - `STRIPE_WEBHOOK_SECRET` (`whsec_...`)
+   - `STRIPE_API_BASE` stays empty.
+2. **Webhook:** `https://kismetodds.com/api/stripe/webhook`, sending `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`.
+3. **Payment Links:** not needed when the key and all 4 price IDs are set (Checkout is used). They are only the fallback: fill all 4 in `config/site.json` → `stripe.paymentLinks`, or leave all 4 empty.
+4. **Customer Portal:** save a configuration (cancel, switch plans, update card), or "Manage billing" fails.
+5. **Receipts:** Settings → Business → Customer emails → Successful payments and Refunds on.
+6. `cd apps/web && pnpm preflight --live` shows no blockers. Then redeploy (push to `final`).
+7. **$1 live test, then refund:** create a $1 live price (or use Pro monthly), sign up with a real email, pay with a real card, see `/account` turn Pro and the webhook deliveries show 200. Then refund the charge and cancel; `/account` goes back to Free.
+8. **Roll back:** put the test key, test price IDs and test webhook secret back, and redeploy.
+
+## Open follow-ups (none blocking)
+- M7 review nits: Check's chance stat, the `/m/<id>` chance line without its source label, the SuggestedCombos payout round trip.
+- `/api/meta` answers 503 for about 15 minutes after a deploy (Free's delayed copy); the monitor could read that as an outage if a deploy lands just before its run.
+- `launch-f13-invite` waits for `networkidle`, which never comes without outbound network; it passes in CI.
