@@ -1,0 +1,61 @@
+# M5: weekly shadow-ledger report. The Railway engine writes the report (python -m engine shadow-report, a weekly
+# scheduler job) and uploads it to the private `scan` bucket as shadow_report.json. This job downloads it with the same
+# Supabase secrets refresh.yml uses and opens or updates ONE pull request that changes docs/launch/shadow-ledger.md.
+# Nothing is merged or deployed by it; a person merges the PR. No secrets set, or no report uploaded yet: no PR.
+name: shadow-ledger
+
+on:
+  schedule:
+    - cron: "41 14 * * 1"   # Mondays, a few hours after the engine's weekly report
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: shadow-ledger
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BRANCH: bot/shadow-ledger
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: final
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install requests
+
+      - name: Download the engine's report
+        run: python ops/fetch_shadow_report.py
+
+      - name: Open or update the PR
+        run: |
+          if git diff --quiet -- docs/launch/shadow-ledger.md; then
+            echo "docs/launch/shadow-ledger.md is unchanged; no PR"
+            exit 0
+          fi
+          git config user.name "kismet-bot"
+          git config user.email "kismet-bot@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add docs/launch/shadow-ledger.md
+          git commit -m "Shadow ledger: weekly Gate 1 report"
+          git push --force origin "$BRANCH"
+          if [ -z "$(gh pr list --head "$BRANCH" --base final --state open --json number --jq '.[0].number')" ]; then
+            gh pr create --base final --head "$BRANCH" \
+              --title "Shadow ledger: weekly Gate 1 report" \
+              --body "Weekly numbers from the engine's shadow ledger (docs/launch/model-audit.md section 11 method). Written by .github/workflows/shadow-ledger.yml from the report the engine uploaded. Numbers only; no claims."
+          else
+            echo "PR already open; branch updated"
+          fi

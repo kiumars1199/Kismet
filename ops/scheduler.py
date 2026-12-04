@@ -24,6 +24,8 @@ BACKTEST_HOUR_UTC = int(os.environ.get("BACKTEST_HOUR_UTC", "6"))
 # test take a long while, so they run in a background thread beside the scans, at most once a week (EVEN_EVERY_DAYS).
 EVEN_EVERY_DAYS = float(os.environ.get("EVEN_EVERY_DAYS") or 7)
 EVEN_DIR = os.path.join("data", "even")
+# M5: the shadow ledger's Gate 1 report, once a week (its last run survives restarts in scheduler_state.json)
+SHADOW_REPORT_EVERY_DAYS = float(os.environ.get("SHADOW_REPORT_EVERY_DAYS") or 7)
 KALSHI_CACHE = os.path.join(ROOT, "data", "kalshi_cache")
 LOW_DISK = 0.10   # below this share free, every tick logs what uses the volume
 # The Railway volume (mounted at data/) is 5 GB, but statvfs there reports the host disk (3 TB), so the share free is
@@ -88,6 +90,8 @@ def plan(now, last):
     if int(last.get("fit", -1) // 3600) < hour:
         jobs += ["update", "fit", "grade"]
     jobs.append("scan")
+    if now - last.get("shadow_report", 0) >= SHADOW_REPORT_EVERY_DAYS * 86400:
+        jobs.append("shadow_report")   # M5: after the scan, so it never delays one; a failure waits for the next week
     return jobs
 
 
@@ -109,7 +113,9 @@ CMDS = {
     "update": [["-m", "engine", "update"]],
     "fit": [["-m", "engine", "fit"]],
     "backtest": [["-m", "engine", "backtest"]],
-    "grade": [["-m", "engine", "grade"]],
+    "grade": [["-m", "engine", "grade"], ["-m", "engine", "shadow-grade"]],   # M5: shadow-grade settles data/shadow_ledger.jsonl
+    # M5 weekly: write the report, upload data/shadow_report.json (the weekly GitHub workflow turns it into a PR)
+    "shadow_report": [["-m", "engine", "shadow-report"], ["ops/upload.py", "--only", "data/shadow_report.json"]],
     # Even sample (docs/qa/nov21.md): same flags as engine.__main__.EVEN_SAMPLE, in data/even (KISMET_DATA_DIR).
     "backtest_even": [["pipeline/fetch_closed.py", "--days", "365", "--window-days", "30", "--per-window", "150"],
                       ["pipeline/fetch_prices.py", "--extend", "--per-niche-month", "300", "--threads", "4"],

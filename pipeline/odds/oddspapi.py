@@ -24,7 +24,8 @@ from engine.fair.contract import OddsSnapshot
 from . import common
 
 HOST = "https://api.oddspapi.io"
-STOP_AT = 230          # free tier is 250 a month
+STOP_AT = 230          # free tier is 250 a month: hard stop, counted in data/odds/request_log.jsonl (the volume)
+DAILY_CAP = 6          # M5: at most 6 metered requests per UTC day (one board per league, leagues rotate when the cap bites)
 SHARPS = ("pinnacle", "betfair-ex", "singbet")   # preference order; pinnacle first
 MIN_WAIT_S = {"odds-by-tournaments": 1.1, "participants": 1.1, "tournaments": 1.1, "markets": 1.1, "sports": 1.1}
 
@@ -40,7 +41,7 @@ class NoKey(OddsPapiError):
 class OddsPapi:
     def __init__(self, key: str | None = None, budget: common.RequestBudget | None = None, session=None):
         self.key = key if key is not None else os.environ.get("ODDSPAPI_KEY", "")
-        self.budget = budget or common.RequestBudget("oddspapi", STOP_AT)
+        self.budget = budget or common.RequestBudget("oddspapi", STOP_AT, daily_cap=DAILY_CAP)
         self.session = session or requests
         self.cache = common.data_dir() / "oddspapi"
         self._last: dict[str, float] = {}
@@ -236,6 +237,17 @@ def load_snapshots(sports=None) -> list[OddsSnapshot]:
     return out
 
 
+def _rotation(sports) -> list[str]:
+    """Leagues in the order they get a request: never-fetched first, then the oldest snapshot. With the daily cap this
+    makes the leagues take turns instead of the first one in LEAGUES eating every day's requests."""
+    def age_key(sport):
+        try:
+            return _snap_path(sport).stat().st_mtime
+        except OSError:
+            return 0.0
+    return sorted(sports, key=age_key)
+
+
 def refresh(client: OddsPapi | None = None, sports=None, force: bool = False, log=print) -> dict[str, int]:
     """For each league whose snapshots are older than ~20 h: 1 odds request (names and the market catalogue come from
     cache; their first fetch costs 1 request each, once). Returns {sport: snapshot count}. A budget stop or an API error
@@ -245,16 +257,20 @@ def refresh(client: OddsPapi | None = None, sports=None, force: bool = False, lo
     if not c.enabled:
         log("oddspapi: no ODDSPAPI_KEY, skipped")
         return got
-    for sport in sports or LEAGUES:
+    for sport in _rotation(sports or LEAGUES):
         sid, tids = LEAGUES[sport]
         p = _snap_path(sport)
         if not force and p.exists() and time.time() - p.stat().st_mtime < REFRESH_S:
             continue
         try:
             cat = catalogue(c.markets())
+            names = c.participants(sid)       # cached ids first, so a budget stop never wastes the odds call
             board = c.league_odds(tids, "pinnacle")
-            snaps = parse_fixtures(board, cat, c.participants(sid), sport, "pinnacle")
-        except (OddsPapiError, common.BudgetExceeded) as e:
+            snaps = parse_fixtures(board, cat, names, sport, "pinnacle")
+        except common.BudgetExceeded as e:
+            log(f"oddspapi {sport}: {common.scrub(e, c.key)}; no more requests until the cap resets")
+            break                              # the day or month is spent: the rest of the leagues wait for their turn
+        except OddsPapiError as e:
             log(f"oddspapi {sport}: {common.scrub(e, c.key)}")
             continue
         save_snapshots(sport, snaps)

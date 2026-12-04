@@ -1,0 +1,356 @@
+"""M5 shadow ledger: forward evidence for the fair-value model, never shown to users.
+
+data/shadow_ledger.jsonl   (the Railway volume; append-only, graded rows are rewritten in place by `shadow-grade`)
+    On every scan, for matched soccer and US-sports sides: when fair - best real ask - fee >= MIN_GAP (2 pts), one row
+    {ts, day, venue, market_id, id, side_index, outcome, event, event_id, sport, ask, size, fee, fair, fair_source,
+     fair_status, gap_pts, closes_at, token, kalshi_ticker, mode}.
+    "Best real ask": the cheaper (ask + fee) of Polymarket and, when the scan matched it, Kalshi (side.xvenue). A
+    Polymarket ask is refined to the live CLOB book (best ask and the shares there); Kalshi's size is not known (null).
+    `fair` is the de-vigged sharp-book chance attached by engine/fair/attach.py (side.fair).
+
+    Dedupe (so a 2-minute scan does not write 700 rows a day for one bet):
+      * fair rows (mode "fair"): one row per (market, side) per UTC day, the first scan of that day that crosses 2 pts.
+        The first-ever such row is the pick (what Gate 1 and the flag ledger count); later days' rows are re-observations
+        and the report scores only the first.
+      * venue-only rows (mode "venue_only", fair null): one row per (market, side), ever. Written when no fair price is
+        attached: ODDSPAPI_KEY missing (fair_status "no_key") or the side did not match a sportsbook line ("no_match").
+        At most VENUE_ONLY_PER_SCAN new ones per scan (disk).
+    The dedupe index is data/shadow_seen.json (rebuilt from the ledger if missing or unreadable).
+
+`python -m engine shadow-grade`   settles open rows from Gamma (same source as engine/ledger.py): result, pnl per share
+                                  = won - ask - fee, ret per $1 staked = pnl / (ask + fee). Only rows whose scheduled
+                                  close has passed are looked up.
+`python -m engine shadow-report`  Gate 1 numbers (docs/launch/model-audit.md section 11) on the settled fair rows.
+
+Nothing here reads or writes a URL with the OddsPapi key; it never touches OddsPapi itself (the budget lives in
+pipeline/odds/common.py and oddspapi.py).
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+from datetime import datetime, timezone
+
+from pipeline.common import jl_read, taker_fee
+from pipeline.fetch_closed import resolved_yes
+
+MIN_GAP = 0.02
+SPORTS = {"soccer", "nba", "nfl", "nhl", "mlb", "cfb", "ncaab"}          # soccer and US sports
+VENUE_ONLY_PER_SCAN = 500
+BOOK_TOKENS_PER_SCAN = 300
+GIVE_UP_S = 30 * 86400                                                 # an unsettled row this long past its close is left alone
+GATE_MIN_PICKS, GATE_MIN_T = 100, 2.0                                  # Gate 1 (model-audit.md section 11)
+
+
+def ledger_path(cfg):
+    return cfg.path("data", "shadow_ledger.jsonl")
+
+
+def _seen_path(cfg):
+    return cfg.path("data", "shadow_seen.json")
+
+
+def _day(ts):
+    return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%d")
+
+
+def key_set(env=None) -> bool:
+    return bool((os.environ if env is None else env).get("ODDSPAPI_KEY"))
+
+
+# --- logging -------------------------------------------------------------------------------------------------------
+
+def _load_seen(cfg, day, rows_fn=jl_read):
+    try:
+        with open(_seen_path(cfg)) as f:
+            d = json.load(f)
+        venue = {str(k): float(v) for k, v in d["venue"].items()}
+        fair = set(d["fair_today"]) if d.get("day") == day else set()
+        return fair, venue
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        fair, venue = set(), {}
+        for e in rows_fn(ledger_path(cfg)):                               # self-heal from the ledger itself
+            k = f"{e.get('id')}|{e.get('side_index')}"
+            if e.get("mode") == "venue_only":
+                venue[k] = float(e.get("closes_at") or 0)
+            elif e.get("day") == day:
+                fair.add(k)
+        return fair, venue
+
+
+def _save_seen(cfg, day, fair, venue, now):
+    venue = {k: v for k, v in venue.items() if v > now - 86400}            # a closed market is never re-logged
+    tmp = _seen_path(cfg) + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump({"day": day, "fair_today": sorted(fair), "venue": venue}, f, separators=(",", ":"))
+    os.replace(tmp, _seen_path(cfg))
+
+
+def _best_venue(s):
+    """(venue, ask, fee, ticker) of the cheapest ask + fee across the venues this side is priced on."""
+    opts = [("polymarket", s.get("ask"), s.get("fee"), None)]
+    x = s.get("xvenue")
+    if x and x.get("ask") is not None and x.get("fee") is not None:
+        opts.append((x.get("venue") or "kalshi", x["ask"], x["fee"], x.get("ticker")))
+    opts = [o for o in opts if o[1] is not None and o[2] is not None and 0 < o[1] < 1]
+    return min(opts, key=lambda o: o[1] + o[2]) if opts else None
+
+
+def candidates(rows, now, ok_key, fair_seen, venue_seen):
+    """Rows to log from this scan's markets. -> (new rows, new fair keys, new venue-only keys)."""
+    out, kf, kv = [], set(), {}
+    day = _day(now)
+    for r in rows:
+        if r.get("venue") == "us" or r.get("niche") not in SPORTS or not r.get("closes_at") or r["closes_at"] <= now:
+            continue
+        toks = r.get("tokens") or []
+        for s in r.get("sides") or []:
+            best = _best_venue(s)
+            if best is None:
+                continue
+            venue, ask, fee, ticker = best
+            i = s.get("side_index")
+            k = f"{r['id']}|{i}"
+            f = s.get("fair") or {}
+            base = dict(ts=int(now), day=day, venue=venue, market_id=ticker or r["id"], id=r["id"], side_index=i,
+                        outcome=s.get("outcome"), event=r.get("event") or r.get("question"), event_id=r.get("event_id"),
+                        sport=r.get("niche"), category=r.get("category"), ask=round(ask, 4), size=None,
+                        fee=round(fee, 4), closes_at=r["closes_at"],
+                        token=(toks[i] or None) if len(toks) == 2 and i in (0, 1) else None, kalshi_ticker=ticker)
+            if f.get("prob") is not None:
+                gap = f["prob"] - ask - fee
+                if gap < MIN_GAP or k in fair_seen:
+                    continue
+                kf.add(k)
+                out.append(dict(base, mode="fair", fair=round(f["prob"], 4), fair_source=f.get("source"),
+                                fair_status="ok", fair_books=f.get("books"), fair_at=f.get("at"),
+                                gap_pts=round(gap * 100, 2)))
+            elif k not in venue_seen and 0.02 < ask < 0.98 and len(kv) < VENUE_ONLY_PER_SCAN:
+                kv[k] = float(r["closes_at"])
+                out.append(dict(base, mode="venue_only", fair=None, fair_source=None, gap_pts=None,
+                                fair_status="no_match" if ok_key else "no_key"))
+    return out, kf, kv
+
+
+def _books(tokens, log):
+    """{token: book} from the CLOB, two tries per chunk; empty on any failure (rows then keep the Gamma ask, size null)."""
+    from pipeline.common import CLOB, http
+    out = {}
+    toks = list(dict.fromkeys(tokens))[:BOOK_TOKENS_PER_SCAN]
+    for i in range(0, len(toks), 100):
+        try:
+            for b in http("POST", f"{CLOB}/books", tries=2, json=[{"token_id": t} for t in toks[i:i + 100]]) or []:
+                out[b.get("asset_id")] = b
+        except Exception as err:  # noqa: BLE001  best effort
+            log(f"shadow: books skipped ({type(err).__name__})")
+            break
+    return out
+
+
+def _refine(rows, books):
+    """Polymarket rows take the live book's best ask and the shares there; a fair row whose gap closes at that ask is
+    dropped. Returns the rows to keep."""
+    from .execution import _levels
+    keep = []
+    for e in rows:
+        b = books.get(e["token"]) if e["venue"] == "polymarket" and e.get("token") else None
+        lv = _levels(b, "asks") if b else []
+        if lv:
+            ask, size = lv[0]
+            if 0 < ask < 1:
+                e["ask"], e["size"] = round(ask, 4), round(size, 2)
+                e["fee"] = round(taker_fee(e.get("category"), ask), 4)
+                if e["mode"] == "fair":
+                    e["gap_pts"] = round((e["fair"] - ask - e["fee"]) * 100, 2)
+                    if e["gap_pts"] < MIN_GAP * 100:
+                        continue
+        keep.append(e)
+    return keep
+
+
+def log_scan(cfg, rows, now, log=print, books_fn=None, env=None) -> int:
+    """Append this scan's shadow rows. Raises on nothing it can recover from; the caller still wraps it."""
+    day = _day(now)
+    ok_key = key_set(env)
+    fair_seen, venue_seen = _load_seen(cfg, day)
+    new, kf, kv = candidates(rows, now, ok_key, fair_seen, venue_seen)
+    if not new:
+        return 0
+    try:
+        new = _refine(new, (books_fn or _books)([e["token"] for e in new if e["venue"] == "polymarket" and e.get("token")], log))
+    except Exception as err:  # noqa: BLE001  the Gamma ask is still a real quote
+        log(f"shadow: book check skipped ({type(err).__name__})")
+    kept = {f"{e['id']}|{e['side_index']}" for e in new if e["mode"] == "fair"}
+    with open(ledger_path(cfg), "a") as f:
+        for e in new:
+            f.write(json.dumps(e) + "\n")
+    _save_seen(cfg, day, fair_seen | kept, {**venue_seen, **kv}, now)
+    nf = sum(e["mode"] == "fair" for e in new)
+    log(f"shadow: {nf} fair rows, {len(new) - nf} venue-only rows{'' if ok_key else ' (ODDSPAPI_KEY not set: venue prices only)'}")
+    return len(new)
+
+
+# --- grading -------------------------------------------------------------------------------------------------------
+
+def grade(cfg, get_market=None, now=None, log=print) -> int:
+    """Settle open rows whose scheduled close has passed. Rewrites the file atomically. -> rows graded now."""
+    if get_market is None:
+        from .ledger import get_market
+    now = time.time() if now is None else now
+    p = ledger_path(cfg)
+    entries = jl_read(p)
+    markets, graded = {}, 0
+    for e in entries:
+        if "result" in e or (e.get("closes_at") or 0) > now or now - (e.get("closes_at") or 0) > GIVE_UP_S:
+            continue
+        if e["id"] not in markets:
+            try:
+                markets[e["id"]] = get_market(e["id"])
+            except RuntimeError as err:   # retried next run
+                log(f"shadow-grade: {e['id']}: {err}")
+                markets[e["id"]] = None
+        m = markets[e["id"]]
+        y = resolved_yes(m) if m and m.get("closed") else None
+        if y is None:
+            continue
+        won = (y == 1) if e["side_index"] == 0 else (y == 0)
+        cost = e["ask"] + e["fee"]
+        e.update(result="won" if won else "lost", pnl=round(int(won) - cost, 4), ret=round((int(won) - cost) / cost, 4),
+                 graded_at=int(now))
+        graded += 1
+    if graded:
+        tmp = p + ".tmp"
+        with open(tmp, "w") as f:
+            for e in entries:
+                f.write(json.dumps(e) + "\n")
+        os.replace(tmp, p)
+    log(f"shadow-grade: {graded} graded now, {sum('result' in e for e in entries)}/{len(entries)} graded in total")
+    return graded
+
+
+# --- report --------------------------------------------------------------------------------------------------------
+
+def _stats(es):
+    """Gate 1 numbers on settled rows: n, events, hit rate, mean fair, pts per share, return per $1, clustered t."""
+    import numpy as np
+    from .backtest import clustered_t
+    n = len(es)
+    if n == 0:
+        return dict(n=0, events=0)
+    pnl = np.array([e["pnl"] for e in es])
+    evs = {}
+    ev = np.array([evs.setdefault(e.get("event_id") or e["id"], len(evs)) for e in es])
+    return dict(n=n, events=len(evs), hit=sum(e["result"] == "won" for e in es) / n,
+                fair=sum(e["fair"] for e in es) / n, ask=sum(e["ask"] for e in es) / n,
+                pts=float(pnl.mean() * 100), ret=float(np.mean([e["ret"] for e in es])),
+                t=(clustered_t(pnl, ev) if len(evs) >= 2 else None))
+
+
+def compute(entries, now, env=None, budget=None) -> dict:
+    fair = [e for e in entries if e.get("mode") == "fair" and e.get("fair") is not None]
+    venue = [e for e in entries if e.get("mode") == "venue_only"]
+    first, seen = [], set()
+    for e in sorted(fair, key=lambda e: e["ts"]):
+        k = (e["id"], e["side_index"])
+        if k not in seen:
+            seen.add(k)
+            first.append(e)
+    settled = [e for e in first if e.get("result") in ("won", "lost") and e.get("pnl") is not None]
+    # out of sample: logged before the market's close and before it was graded. (The fair model has no fitted
+    # parameters, so nothing was tuned on any of these rows either.)
+    oos = [e for e in settled if e["ts"] < (e.get("closes_at") or 0) and e["ts"] <= e.get("graded_at", e["ts"])]
+    out = dict(
+        rows=len(entries), fair_rows=len(fair), venue_only_rows=len(venue), picks=len(first), settled=len(settled),
+        open=len(first) - len(settled), excluded_not_oos=len(settled) - len(oos),
+        no_key_rows=sum(e.get("fair_status") == "no_key" for e in venue),
+        first_ts=min((e["ts"] for e in entries), default=None), last_ts=max((e["ts"] for e in entries), default=None),
+        all=_stats(oos), soccer=_stats([e for e in oos if e["sport"] == "soccer"]),
+        us=_stats([e for e in oos if e["sport"] != "soccer"]),
+        with_size=sum(e.get("size") is not None for e in first),
+        key_set=key_set(env), generated_at=int(now))
+    if budget is not None:
+        out["oddspapi"] = dict(month=budget.used(), today=budget.used_today(), stop_at=budget.stop_at, daily_cap=budget.daily_cap)
+    return out
+
+
+def _f(x, spec):
+    return "n/a" if x is None else format(x, spec)
+
+
+def _row(label, s):
+    if not s["n"]:
+        return f"| {label} | 0 | 0 | n/a | n/a | n/a | n/a | n/a |"
+    return (f"| {label} | {s['n']} | {s['events']} | {s['hit']:.1%} | {s['fair']:.1%} | {s['pts']:+.2f} | "
+            f"{s['ret'] * 100:+.1f}% | {_f(s['t'], '+.2f')} |")
+
+
+def render(c: dict, fixture: bool = False) -> str:
+    when = datetime.fromtimestamp(c["generated_at"], timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    span = ("no rows yet" if c["first_ts"] is None else
+            f"{_day(c['first_ts'])} to {_day(c['last_ts'])}")
+    L = ["# Shadow ledger: Gate 1 on live data", ""]
+    if fixture:
+        L += ["> **FIXTURE DATA, NOT REAL.** This report was generated from synthetic rows in",
+              "> `engine/tests/fixtures/shadow_ledger_sample.jsonl` to show the layout. None of these numbers describe the",
+              "> model or any market. The production report replaces this file.", ""]
+    L += [f"Generated {when}. Rows logged {span}. Internal evidence only: nothing here is shown to users, and nothing here is",
+          "a claim about future returns.", "",
+          "## Status", ""]
+    if fixture:
+        L += ["- Key status: not applicable to fixture data."]
+    elif not c["key_set"]:
+        L += ["- **ODDSPAPI_KEY is missing on this engine.** With no key there is no sharp-book fair price, so the ledger logs",
+              f"  venue prices only ({c['venue_only_rows']} such rows, {c['no_key_rows']} marked `no_key`) and no fair-value bets can be",
+              "  logged or scored until the key is set."]
+    else:
+        L += ["- ODDSPAPI_KEY is set. Fair prices come from de-vigged Pinnacle boards (engine/fair), refreshed within the",
+              "  OddsPapi budget below."]
+    if "oddspapi" in c:
+        o = c["oddspapi"]
+        L += [f"- OddsPapi requests: {o['today']} today (cap {o['daily_cap']} a day), {o['month']} this month (hard stop {o['stop_at']})."]
+    L += [f"- Rows logged: {c['rows']} ({c['fair_rows']} fair-value bets, {c['venue_only_rows']} venue-only).",
+          f"- Picks (first crossing of 2 pts per market and side): {c['picks']}, of which settled {c['settled']}, open {c['open']}.",
+          f"- Scored out of sample: {c['all']['n']} (settled picks logged before their market closed"
+          + (f"; {c['excluded_not_oos']} settled picks left out for failing that" if c["excluded_not_oos"] else "") + ").",
+          f"- Picks with a book size recorded: {c['with_size']} of {c['picks']} (Kalshi sizes are not available).", ""]
+    n = c["all"]["n"]
+    L += ["## Gate 1 numbers", "",
+          "Same method as `model-audit.md` section 11: edge = fair - real ask - fee, scored at the logged ask after the fee,",
+          "t clustered by event, a pick is the first crossing of 2 pts for a market and side. Every row was logged before its",
+          "market settled and the fair price has no fitted parameters, so all settled rows are out of sample.", "",
+          "| Group | Picks | Events | Hit rate | Avg fair | Pts per share | Return per $1 | Clustered t |",
+          "|---|---|---|---|---|---|---|---|",
+          _row("All", c["all"]), _row("Soccer", c["soccer"]), _row("US sports", c["us"]), "",
+          "Pts per share = mean of (win - ask - fee) in points; return per $1 = the same per dollar staked at the ask after fee.",
+          "If the model were right, the hit rate would sit near the average fair chance.", ""]
+    if n == 0:
+        L += ["**No settled out-of-sample picks yet, so there is nothing to score.**"]
+    elif n < 30:
+        L += [f"**n is too small ({n}). The numbers above cannot support any reading either way.**"]
+    elif n < GATE_MIN_PICKS:
+        L += [f"**n = {n} is below Gate 1's {GATE_MIN_PICKS} picks. Report the numbers; draw no conclusion.**"]
+    else:
+        t = c["all"]["t"]
+        L += [f"n = {n} reaches Gate 1's {GATE_MIN_PICKS}-pick floor pooled; Gate 1 itself is per segment (topic x payout range x edge size)",
+              f"and needs t >= {GATE_MIN_T:.0f} with a positive result. Pooled t is {_f(t, '+.2f')}. Segment cells are not split here: "
+              "re-run the honest-backtest cell split on the ledger before reading this as a pass."]
+    L += ["", "## How the ledger works", "",
+          "- Logged on every scan for matched soccer and US-sports sides when fair - best real ask - fee is at least 2 pts; the",
+          "  best ask is the cheaper of Polymarket (live book) and Kalshi (when matched).",
+          "- One row per market and side per UTC day (first crossing that day); venue-only rows once per market and side.",
+          "- Settled from Gamma when the market resolves. Void or disputed markets stay open.",
+          "- Lives on the engine volume as `data/shadow_ledger.jsonl`; this report is written weekly by the scheduler.", ""]
+    return "\n".join(L)
+
+
+def build_report(cfg, now=None, env=None, ledger=None, fixture=False, budget="default") -> dict:
+    """-> {"markdown", "computed"}. `ledger`: read this file instead of the volume's (fixture runs)."""
+    now = time.time() if now is None else now
+    if budget == "default":
+        from pipeline.odds.common import RequestBudget
+        from pipeline.odds import oddspapi
+        budget = RequestBudget("oddspapi", oddspapi.STOP_AT, daily_cap=oddspapi.DAILY_CAP) if not fixture else None
+    entries = jl_read(ledger or ledger_path(cfg))
+    c = compute(entries, now, env, budget)
+    return dict(markdown=render(c, fixture), computed=c, generated_at=int(now), fixture=fixture)

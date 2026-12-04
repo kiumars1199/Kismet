@@ -117,3 +117,29 @@ Lead log for the launch-readiness run (model → coverage → UI v2 → admin sh
   - UI: layout/nav/tokens/types.ts, on branch `ui-v2`
   - Admin share: app/admin/share, app/j, supabase migration
 - A separate reviewer agent checks each PR before the lead merges it.
+
+## Dec 4 — M5 shadow ledger: what is logged, the budget, how the weekly report gets out
+- **Ledger.** `data/shadow_ledger.jsonl` on the Railway volume (not `output/`, so `ops/upload.py` never publishes it). Written
+  by the scan as a best-effort step after the outputs are written (try/except; `BEST_EFFORT` is not on `final`).
+  A fair row is any matched soccer or US-sports side with fair − best real ask − fee ≥ 2 pts. Best real ask is the cheaper of
+  Polymarket (live CLOB book, with the shares at that ask) and Kalshi (`side.xvenue`, size unknown).
+- **Dedupe.** One fair row per market and side per UTC day (the first scan that day that crosses). The report scores only the
+  first-ever crossing per market and side, which is Gate 1's definition of a pick and the flag ledger's; later days are kept
+  as re-observations. Venue-only rows (no fair price) are logged once per market and side, ever, at most 500 new a scan.
+- **No key.** With `ODDSPAPI_KEY` unset there is no fair price, so only venue-only rows are written (`fair` null,
+  `fair_status: no_key`) and the report says the key is missing. A matched-nothing side with a key is `no_match`.
+- **Grading.** `engine shadow-grade` (hourly, after `grade`) settles rows from Gamma once the scheduled close has passed;
+  pnl per share = won − ask − fee, return per $1 = pnl / (ask + fee). Kalshi-venue rows settle on the matched Polymarket
+  market (same outcome). 50-50 and disputed markets stay open.
+- **OddsPapi budget.** The monthly 230 hard stop already existed (`RequestBudget`, `data/odds/request_log.jsonl` on the
+  volume, reconciled to `/v4/account`). M5 adds a 6-a-day cap per UTC day (reconcile top-ups do not count), spent
+  one board per league with the least recently fetched league first, so leagues take turns when the cap bites. On a stop
+  the refresh loop ends instead of retrying every league.
+- **Weekly report path.** The engine cannot open PRs, so: a scheduler job (`shadow_report`, every 7 days, after a scan) runs
+  `engine shadow-report` and uploads `data/shadow_report.json` to the `scan` bucket via `ops/upload.py --only`; a weekly
+  workflow (`.github/workflows/shadow-ledger.yml`) downloads it with `ops/fetch_shadow_report.py` and opens or updates one PR
+  (`bot/shadow-ledger`) that changes `docs/launch/shadow-ledger.md`. The bucket is private (the plan said "public bucket URL"),
+  so the workflow reads it with the `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` secrets that `refresh.yml` already uses.
+  With no secrets or no report yet, the workflow makes no PR.
+- The first `docs/launch/shadow-ledger.md` is built from synthetic fixture rows and says so. The first production report is
+  written by the scheduler on its first start after deploy and reaches the repo with the next Monday run.

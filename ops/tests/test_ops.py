@@ -186,11 +186,11 @@ def test_scheduler_plan(monkeypatch):
     monkeypatch.setattr(scheduler.os.path, "exists", lambda p: True)
     monkeypatch.setattr(scheduler, "even_due", lambda now, last: False)
     t = calendar.timegm((2026, 11, 17, 7, 20, 0))
-    assert scheduler.plan(t, {"backtest": t - 600, "fit": t - 600}) == ["scan"]
-    assert scheduler.plan(t, {"backtest": t - 600, "fit": t - 3600}) == ["update", "fit", "grade", "scan"]
-    assert scheduler.plan(t, {"backtest": t - 86400, "fit": t - 600}) == ["backtest", "scan"]
+    assert scheduler.plan(t, {"backtest": t - 600, "fit": t - 600, "shadow_report": t}) == ["scan"]
+    assert scheduler.plan(t, {"backtest": t - 600, "fit": t - 3600, "shadow_report": t}) == ["update", "fit", "grade", "scan"]
+    assert scheduler.plan(t, {"backtest": t - 86400, "fit": t - 600, "shadow_report": t}) == ["backtest", "scan"]
     early = calendar.timegm((2026, 11, 17, 5, 0, 0))  # before the 06:00 UTC backtest slot
-    assert scheduler.plan(early, {"backtest": early - 86400, "fit": early}) == ["scan"]
+    assert scheduler.plan(early, {"backtest": early - 86400, "fit": early, "shadow_report": early}) == ["scan"]
     monkeypatch.setattr(scheduler.os.path, "exists", lambda p: False)
     assert scheduler.plan(t, {})[:2] == ["bootstrap", "backtest"]
 
@@ -211,7 +211,7 @@ def test_scheduler_even_weeks(monkeypatch, tmp_path):
     assert scheduler.even_due(t, {})
     monkeypatch.setattr(scheduler.os.path, "exists", lambda p: True)
     monkeypatch.setattr(scheduler, "even_due", lambda now, last: False)
-    last = {"backtest": t, "fit": t, "even_done": True}
+    last = {"backtest": t, "fit": t, "even_done": True, "shadow_report": t}
     assert scheduler.plan(t, last) == ["attach_even", "scan"]
     assert scheduler.plan(t, last) == ["scan"]  # attached once
     assert scheduler.CMDS["backtest_even"][-1] == ["-m", "engine", "backtest-even"]
