@@ -98,7 +98,8 @@ XREASON_TEXT = {
     "no_kalshi_market": "same game on Kalshi, but not this market type",
     "line_mismatch": "same game and market type on Kalshi, but not this line",
     "whole_line": "whole-number spread or total: a push is possible, never paired",
-    "no_quote": "paired market but Kalshi has no ask for the token",
+    "no_quote": "paired market but Kalshi has no usable ask (none, under 1 or over 99 cents, or under 10 contracts)",
+    "match_error": "a malformed row; the game was skipped",
 }
 # Polymarket market_type (output/markets.json) -> the types cross.py pairs; sports Kalshi lists game markets for
 PAIRED_TYPES = {"moneyline", "spreads", "totals"}
@@ -129,8 +130,24 @@ def render_cross(stats: dict, meta: dict) -> str:
     L += ["", "Examples:", ""]
     for r, a in sorted(agg.items(), key=lambda kv: -kv[1]["n"]):
         L.append(f"- `{r}`: " + "; ".join(a["ex"][:2]))
+    gaps = meta.get("gaps") or {}
+    if gaps:
+        from engine.match import cross
+        L += ["", "### Kalshi event time minus Polymarket kick-off (calibrates `KICKOFF_LEAD_S`)", "",
+              "Pairs that agree on teams, market type and line, whatever their kick-off gap. Hours; the matcher assumes Kalshi's time is kick-off + "
+              f"{kalshi_lead_h():g} h, so a median far from that means the lead is wrong.", "",
+              "| Sport | Pairs | Min | P25 | Median | P75 | Max |", "|---|---:|---:|---:|---:|---:|---:|"]
+        for sport, xs in sorted(gaps.items()):
+            q = cross.percentiles(xs)
+            if q:
+                L.append(f"| {sport} | {len(xs)} | " + " | ".join(f"{x / 3600:.2f}" for x in q) + " |")
     L += ["", XEND]
     return "\n".join(L)
+
+
+def kalshi_lead_h() -> float:
+    from engine.match import kalshi
+    return kalshi.KICKOFF_LEAD_S / 3600
 
 
 def scan_eligibility(markets: list[dict]) -> dict:
@@ -168,9 +185,9 @@ def render_cross_offline(st: dict, meta: dict) -> str:
     return "\n".join(L)
 
 
-def write_cross(path, rows, now, pm_games=0, kalshi_games=0) -> None:
+def write_cross(path, rows, now, pm_games=0, kalshi_games=0, gaps=None) -> None:
     from engine.match import cross
-    block = render_cross(cross.summarize(rows), {"now": now, "pm_games": pm_games, "kalshi_games": kalshi_games})
+    block = render_cross(cross.summarize(rows), {"now": now, "pm_games": pm_games, "kalshi_games": kalshi_games, "gaps": gaps})
     _write_block(path, block, XBEGIN, XEND)
 
 

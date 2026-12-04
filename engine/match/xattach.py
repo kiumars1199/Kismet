@@ -11,7 +11,7 @@ import json
 import os
 import time
 
-MAX_AGE_S = 30 * 60   # a Kalshi quote older than this is not shown as a price you can take
+MAX_AGE_S = 15 * 60   # a Kalshi quote older than this is not shown as a price you can take
 
 
 def write(crosses, path, now: int | None = None) -> int:

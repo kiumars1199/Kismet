@@ -34,10 +34,11 @@ for (const m of markets.markets) {
   // M3: the same bet on Kalshi (engine/match/xattach.py). Every other matched market has Kalshi cheaper by 2 points (it pays more), the rest dearer
   // (Polymarket pays more); Kalshi's standard taker fee is 0.07 * p * (1 - p) per share.
   const kal = nSports % 2 === 0 ? -0.02 : 0.02;
+  const kalshiAt = (mm) => Math.floor(Date.now() / 1000) - (Number(mm.id) % 4 === 0 ? 12 * 60 : 0);   // some quotes 12 min old: the line then says so
   for (const sd of m.sides) {
     const ask = Number(Math.min(0.97, Math.max(0.03, sd.ask + kal)).toFixed(2));
     const fee = Number((0.07 * ask * (1 - ask)).toFixed(4));
-    sd.xvenue = { venue: "kalshi", ticker: `KXFIX-${m.id}-${sd.side_index}`, ask, fee, mult: Number((1 / (ask + fee)).toFixed(4)), url: "https://kalshi.com/markets/kxfix", at: markets.meta.scanned_at };
+    sd.xvenue = { venue: "kalshi", ticker: `KXFIX-${m.id}-${sd.side_index}`, ask, fee, mult: Number((1 / (ask + fee)).toFixed(4)), url: "https://kalshi.com/markets/kxfix", at: kalshiAt(m) };
   }
   if (m.best) m.best = { ...m.sides[m.best.side_index] };
 }

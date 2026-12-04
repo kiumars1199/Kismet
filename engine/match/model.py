@@ -51,4 +51,5 @@ class VGame:
     start_ts: int                     # best estimate of kick-off (UTC)
     start_slack_s: tuple[int, int] = (2 * 3600, 2 * 3600)   # the odds fixture's start must be in [start_ts - a, start_ts + b]
     markets: tuple[VMarket, ...] = field(default_factory=tuple)
+    raw_ts: Optional[int] = None      # Kalshi only: its raw occurrence_datetime (the estimate above is this minus KICKOFF_LEAD_S), kept for calibration
     kickoff_ts: Optional[int] = None  # M3: the venue's own kick-off estimate for cross-venue matching (None = start_ts)

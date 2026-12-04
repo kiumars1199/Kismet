@@ -160,13 +160,17 @@ export interface BestPay {
   kalshi: { ask: number; fee: number; ticker: string; url: string; at: number } | null;
 }
 
-// Freshness is the engine's job: engine/match/xattach.py attaches a Kalshi quote only while it is under 30 minutes old, so the quote is
-// as old as the scan that carries it (the app already shows the scan's age). `at` is kept for "as of" in the basis.
+// The engine attaches a Kalshi quote only while it is under 15 minutes old (engine/match/xattach.py); the page can be older than that, so the
+// comparison line adds the quote's age once it is over 5 minutes.
+export const KALSHI_AGE_NOTE_S = 5 * 60;
+const ageNote = (ageS: number) => ` · Kalshi price ${ageS >= 7200 ? `${Math.floor(ageS / 3600)} h` : `${Math.floor(ageS / 60)} min`} old`;
 
-/** M3: THE one payout a row or detail shows. The card's own venue (betQuote: the Polymarket US price on a US card, else Polymarket) against Kalshi's
- *  price for the same bet (side.xvenue, matched by engine/match/cross.py: same game, market type and line), each after its own fee. The better one
- *  is the payout; `line` says which and by how much, in the only wording that may be used for it. Nothing else: no ranking, no advice. */
-export function bestPay(m: Pick<Market, "us" | "best"> | null | undefined, s: Side): BestPay {
+/** M3: the comparison of payouts across venues, for the line and block on rows and the detail ONLY. The card's own venue (betQuote: the Polymarket US
+ *  price on a US card, else Polymarket) against Kalshi's price for the same bet (side.xvenue, matched by engine/match/cross.py: same game, market type
+ *  and line), each after its own fee. `line` says which pays more and by how much, in the only wording that may be used for it. The payout a card,
+ *  row, filter or sort uses stays betQuote's (the venue its price, gap sentence and "How to place it" are for). `nowS` (unix s) adds the Kalshi
+ *  quote's age to the line once it is over 5 minutes old. */
+export function bestPay(m: Pick<Market, "us" | "best"> | null | undefined, s: Side, nowS?: number): BestPay {
   const q = betQuote(m, s);
   const here: VenuePay | null = q.pays !== null && q.paysText ? { venue: q.venue === "us" ? "us" : "polymarket", label: q.venue === "us" ? "Polymarket US" : "Polymarket", pays: q.pays, paysText: q.paysText } : null;
   const x = s.xvenue;
@@ -183,7 +187,8 @@ export function bestPay(m: Pick<Market, "us" | "best"> | null | undefined, s: Si
   const lose = win === here ? kalshi : here;
   return {
     pays: win.pays, paysText: win.paysText, best: same ? null : win, venues,
-    line: same ? `Pays the same on both: ${here.paysText}` : `Pays more on ${win.label}: ${win.paysText} vs ${lose.paysText}`,
+    line: (same ? `Pays the same on both: ${here.paysText}` : `Pays more on ${win.label}: ${win.paysText} vs ${lose.paysText}`)
+      + (nowS !== undefined && x && ok(x.at) && nowS - x.at > KALSHI_AGE_NOTE_S ? ageNote(nowS - x.at) : ""),
     kalshi: kInfo,
   };
 }

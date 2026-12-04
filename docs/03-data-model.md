@@ -48,7 +48,7 @@ export interface Side {
   model_events: number;     // distinct past events behind the estimate
   realistic_edge?: number | null;   // flags only: what similar predicted edges actually earned
   fair?: { prob: number; source: "sharp"; books: number; at: number }  // matched sports sides only: sharp-sportsbook fair chance (0-1, vig removed), books priced, snapshot unix s; engine/fair/attach.py
-  xvenue?: { venue: "kalshi"; ticker: string; ask: number; fee: number; mult: number; url: string; at: number }  // matched sports sides only: the same bet on Kalshi (same game within 15 min, market type and line; engine/match/cross.py): Kalshi's ask (0-1), its standard taker fee per share, mult = 1/(ask+fee) the payout per $1 after the fee, quote unix s; read from output/xvenue.json by engine/match/xattach.py, only while under 30 min old
+  xvenue?: { venue: "kalshi"; ticker: string; ask: number; fee: number; mult: number; url: string; at: number }  // matched sports sides only: the same bet on Kalshi (same game within 15 min, market type and line; engine/match/cross.py): Kalshi's ask (0-1), its standard taker fee per share, mult = 1/(ask+fee) the payout per $1 after the fee, quote unix s; read from output/xvenue.json by engine/match/xattach.py, only while under 15 min old
   ranges?: { roi_pct: [lo|null, hi|null]; edge: [lo|null, hi|null] }  // API only, Free tier: return/edge as bands
                                     // ("+5–10%", "2–5¢"); numeric fields then hold the band's low end, win_prob floored to 5%
 }

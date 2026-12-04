@@ -169,3 +169,127 @@ def test_fixture_end_to_end_parsers_and_summary():
     assert nba == {"KXNBAGAME-26DEC01INDCLE-IND", "KXNBAGAME-26DEC01INDCLE-CLE", "KXNBASPREAD-26DEC01INDCLE-CLE5"}
     assert st["nba"]["matched"] == 2 and st["soccer"]["matched"] == 7, {k: (v["matched"], v["eligible"]) for k, v in st.items()}
     assert all(c.mult > 1 for c in cs)
+
+
+# --- review round 1 ---------------------------------------------------------------------------------------------------------
+import pytest  # noqa: E402
+
+from engine.match.names import team_score, us_team  # noqa: E402
+
+
+@pytest.mark.parametrize("ask", [0.004, 0.995, 0.0, 1.0])
+def test_sub_cent_and_100_cent_asks_are_no_quote_and_never_crash(ask):
+    # straight into the matcher (a VMarket built by hand) and through the Kalshi parser
+    got, rows = run(pm_game(markets=[pm_ml()]), [k_game(markets=[k_team("Indiana", ask, ask), k_team("Cleveland", ask, ask)])])
+    assert got == {} and rows[0][3] == "no_quote"
+    m = {"ticker": "T", "yes_sub_title": "Indiana", "yes_ask_dollars": f"{ask:.4f}", "no_ask_dollars": f"{ask:.4f}", "occurrence_datetime": "2026-12-02T03:00:00Z"}
+    ev = {"event_ticker": "KXNBAGAME-26DEC01INDCLE", "series_ticker": "KXNBAGAME", "title": "Indiana vs Cleveland", "markets": [m]}
+    km = kalshi.parse_event(ev, "moneyline", "nba", "nba").markets[0]
+    assert km.yes_ask is None and km.no_ask is None
+
+
+def test_one_cent_and_99_cent_asks_are_priced():
+    got, _ = run(pm_game(markets=[pm_ml()]), [k_game(markets=[k_team("Indiana", 0.01, 0.99), k_team("Cleveland", 0.99, 0.01)])])
+    assert got["tA"].ask == 0.01 and got["tA"].mult > 1
+
+
+def test_ask_size_under_ten_contracts_is_no_quote_and_absent_size_is_unknown():
+    base = {"ticker": "T", "yes_sub_title": "Indiana", "yes_ask_dollars": "0.5000", "no_ask_dollars": "0.5200", "occurrence_datetime": "2026-12-02T03:00:00Z"}
+    ev = lambda m: {"event_ticker": "KXNBAGAME-26DEC01INDCLE", "series_ticker": "KXNBAGAME", "title": "Indiana vs Cleveland", "markets": [m]}  # noqa: E731
+    thin = kalshi.parse_event(ev({**base, "yes_ask_size_fp": "9.00", "no_ask_size_fp": "500.00"}), "moneyline", "nba", "nba").markets[0]
+    assert thin.yes_ask is None and thin.no_ask == 0.52
+    ok10 = kalshi.parse_event(ev({**base, "yes_ask_size_fp": "10.00"}), "moneyline", "nba", "nba").markets[0]
+    assert ok10.yes_ask == 0.5
+    unknown = kalshi.parse_event(ev(base), "moneyline", "nba", "nba").markets[0]
+    assert unknown.yes_ask == 0.5
+
+
+def test_a_bad_row_does_not_take_the_run_down():
+    bad = VMarket("kalshi", "bad", "moneyline", (Leg("yes", Sel("team", "Indiana")),), yes_ask=0.5)    # one leg: skipped, not an error
+    good = k_team("Cleveland")
+    got, _ = run(pm_game(markets=[pm_ml()]), [k_game(markets=[bad, good])])
+    assert got["tB"].kalshi_ticker == "K-Cleveland"
+    boom = VMarket("polymarket", "x", "spread", (Leg("a", Sel("team", "Pacers")), Leg("b", Sel("team", "Pacers", True))), line="oops", spread_team="Pacers")
+    cs, rows = cross.match_cross([pm_game(markets=[boom, pm_ml()])], [k_game(markets=[k_team("Indiana"), k_team("Cleveland")])])
+    assert cs == [] and any(r[3] == "match_error" for r in rows)
+
+
+@pytest.mark.parametrize("a,b", [("Arsenal Women", "Arsenal"), ("Arsenal W", "Arsenal"), ("Brazil U20", "Brazil"), ("Brazil U-21", "Brazil"),
+                                 ("Miami (OH)", "Miami"), ("Chelsea FC Women", "Chelsea")])
+def test_women_youth_and_parenthetical_markers_never_match_the_plain_name(a, b):
+    assert team_score(a, b) == 0.0 and team_score(b, a) == 0.0
+
+
+def test_markers_on_both_names_still_compare_normally():
+    assert team_score("Brazil U20", "Brazil U20") == 1.0
+    assert team_score("Arsenal", "Arsenal FC") >= 0.85
+
+
+def test_women_game_does_not_pair_with_the_mens_game_on_kalshi():
+    pm = VGame("polymarket", "p", "soccer", "epl", "Arsenal Women vs. Chelsea Women", ("Arsenal Women", "Chelsea Women"), T0,
+               markets=(VMarket("polymarket", "m", "moneyline", (Leg("a", Sel("team", "Arsenal Women")), Leg("b", Sel("team", "Chelsea Women")))),))
+    k = VGame("kalshi", "KXEPLGAME-26DEC01ARSCHE", "soccer", "epl", "Arsenal vs Chelsea", ("Arsenal", "Chelsea"), T0, kickoff_ts=T0,
+              markets=(VMarket("kalshi", "KX-ARS", "moneyline", yes_no(Sel("team", "Arsenal")), yes_ask=0.5, no_ask=0.52),))
+    got, rows = run(pm, [k])
+    assert got == {} and rows[0][3] == "no_kalshi_game"
+
+
+def test_us_team_edges():
+    assert us_team("Los Angeles", "nfl") is None          # Rams and Chargers
+    assert us_team("Los Angeles", "nba") is None
+    assert us_team("New York", "nhl") is None             # Islanders and Rangers
+    assert us_team("Los Angeles R", "nfl") == "los angeles rams"
+    assert us_team("Knights", "nhl") == "vegas golden knights"
+    assert us_team("Vegas", "nhl") == "vegas golden knights"
+    assert us_team("Knights", "ncaab") is None            # no table for college: never guessed
+    assert us_team("Washington", "nfl") == "washington commanders"
+    assert us_team("Pacers", "nhl") is None               # right team, wrong league
+
+
+def test_an_ambiguous_city_never_pairs():
+    pm = VGame("polymarket", "p", "nfl", "nfl", "Rams vs. Chiefs", ("Rams", "Chiefs"), T0,
+               markets=(VMarket("polymarket", "m", "moneyline", (Leg("a", Sel("team", "Rams")), Leg("b", Sel("team", "Chiefs")))),))
+    k = VGame("kalshi", "KXNFLGAME-26DEC01LAKC", "nfl", "nfl", "Los Angeles vs Kansas City", ("Los Angeles", "Kansas City"), T0, kickoff_ts=T0,
+              markets=(VMarket("kalshi", "KX-LA", "moneyline", yes_no(Sel("team", "Los Angeles")), yes_ask=0.5, no_ask=0.52),
+                       VMarket("kalshi", "KX-KC", "moneyline", yes_no(Sel("team", "Kansas City")), yes_ask=0.5, no_ask=0.52)))
+    got, _ = run(pm, [k])
+    # both teams must agree: "Los Angeles" fits two NFL teams, so the Rams game does not pair on the strength of the city
+    assert got.get("a") is None
+
+
+def test_share_kickoff_gives_spread_and_total_the_game_winner_time():
+    mk = lambda gid, kick: dataclasses.replace(k_game(gid=gid, kick=kick), raw_ts=kick + kalshi.KICKOFF_LEAD_S)  # noqa: E731
+    games = [mk("KXEPLGAME-26DEC01COVIPS", T0), mk("KXEPLSPREAD-26DEC01COVIPS", T0 + 3600), mk("KXEPLTOTAL-26DEC01COVIPS", T0 + 3600),
+             mk("KXEPLGAME-26DEC02AAABBB", T0 + 86400), mk("KXEPLSPREAD-26DEC03CCCDDD", T0 + 99999)]
+    out = {g.game_id: g for g in kalshi.share_kickoff(games)}
+    assert out["KXEPLSPREAD-26DEC01COVIPS"].kickoff_ts == T0 and out["KXEPLTOTAL-26DEC01COVIPS"].kickoff_ts == T0
+    assert out["KXEPLSPREAD-26DEC01COVIPS"].raw_ts == T0 + kalshi.KICKOFF_LEAD_S
+    assert out["KXEPLGAME-26DEC02AAABBB"].kickoff_ts == T0 + 86400                      # untouched
+    assert out["KXEPLSPREAD-26DEC03CCCDDD"].kickoff_ts == T0 + 99999                    # no game-winner event for it: keeps its own
+
+
+def test_a_doubleheader_inside_the_window_never_cross_pairs():
+    ml = lambda mid: VMarket("polymarket", mid, "moneyline", (Leg("a" + mid, Sel("team", "Pacers")), Leg("b" + mid, Sel("team", "Cavaliers"))))  # noqa: E731
+    g1 = dataclasses.replace(pm_game(markets=[ml("1")]), game_id="g1")
+    g2 = dataclasses.replace(pm_game(start=T0 + 10 * 60, markets=[ml("2")]), game_id="g2")
+    k = k_game(markets=[k_team("Indiana"), k_team("Cleveland")])
+    cs, rows = cross.match_cross([g1, g2], [k])
+    assert cs == [] and {r[3] for r in rows} == {"ambiguous_game"}
+    # two Polymarket events of ONE game (same start: main and More Markets) are not a doubleheader
+    g3 = dataclasses.replace(pm_game(markets=[ml("3")]), game_id="g3")
+    cs, _ = cross.match_cross([g1, g3], [k])
+    assert {c.pm_market_id for c in cs} == {"1", "3"}
+    # two Kalshi events for the same teams inside the window: ambiguous too
+    k2 = dataclasses.replace(k, game_id="KXNBAGAME-26DEC01INDCLE-G2", kickoff_ts=T0 + 600)
+    assert cross.match_cross([g1], [k, k2])[0] == []
+
+
+def test_gap_samples_and_percentiles():
+    k = dataclasses.replace(k_game(markets=[k_team("Indiana"), k_team("Cleveland")], kick=T0 - 3 * 3600 + 7200), raw_ts=T0 + 3 * 3600 + 1800)   # 20 min past the window
+    pm = pm_game(markets=[pm_ml()])
+    assert cross.match_cross([pm], [k])[1][0][3] == "kickoff_gap"
+    g = cross.gap_samples([pm], [k])
+    assert g == {"nba": [3 * 3600 + 1800]}
+    assert cross.percentiles([1, 2, 3, 4, 5]) == (1, 2, 3, 4, 5) and cross.percentiles([]) is None
+    other_team = k_game(teams=("Indiana", "Boston"), markets=[k_team("Indiana")])
+    assert cross.gap_samples([pm], [dataclasses.replace(other_team, raw_ts=T0)]) == {}

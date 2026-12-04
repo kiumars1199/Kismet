@@ -1,9 +1,9 @@
 // M3: a bet matched on Kalshi shows both venues. On the zero-picks fixtures (e2e-zero/make-fixtures.mjs) every third sports market carries side.xvenue
-// (Kalshi cheaper on every other one). At 390 and 1440 px: a home row says "Pays more on <venue>: Nx vs Nx", its payout is the better of the two, and the
-// detail page lists the payout on each venue after its fee with the same line. No "edge", "value" or "best bet" wording anywhere on those pages.
+// (Kalshi cheaper on every other one; some quotes 12 minutes old). At 390 and 1440 px: a home row says "Pays more on <venue>: Nx vs Nx", its own payout stays the
+// Polymarket figure, and the detail page lists the payout on each venue after its fee with the same line, an "Open on Kalshi" link only when Kalshi pays more. No "edge", "value" or "best bet" wording anywhere on those pages.
 import { expect, test, type Page } from "@playwright/test";
 
-const LINE = /^Pays more on (Kalshi|Polymarket|Polymarket US): (\d+(?:\.\d+)?)x vs (\d+(?:\.\d+)?)x$/;
+const LINE = /^Pays more on (Kalshi|Polymarket|Polymarket US): (\d+(?:\.\d+)?)x vs (\d+(?:\.\d+)?)x(?: · Kalshi price (\d+) min old)?$/;
 const BANNED = /\bbest bets?\b|\btop picks?\b|\bedges?\b|\bvalues?\b|\bworth it\b/i;
 const DISCLAIMER = "Market analytics, not financial advice. Based on past results. 18+.";
 
@@ -36,9 +36,11 @@ for (const width of [390, 1440]) {
         const { row, line, m, id } = hit!;
         const better = Number(m[2]), worse = Number(m[3]);
         expect(better).toBeGreaterThan(worse);
-        // the row's payout is the better figure (rows print 2 decimals under 10x, 1 decimal from 10x)
+        // the row's payout stays Polymarket's: the lower figure when Kalshi pays more, the higher when Polymarket does
+        const polyPays = want === "Kalshi" ? m[3] : m[2];
         const pays = (await row.locator("[data-slot=pays]").innerText()).trim();
-        expect(pays).toBe(`${m[2]}x`);
+        expect(pays).toBe(`${polyPays}x`);
+        if (m[4]) expect(Number(m[4])).toBeGreaterThanOrEqual(5);
         expect(await row.innerText()).not.toMatch(/¢|\$/);
 
         const href = await row.locator("h3 a").getAttribute("href");
@@ -46,10 +48,18 @@ for (const width of [390, 1440]) {
         await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
         const block = page.getByTestId("best-price");
         await expect(block).toBeVisible();
-        await expect(block.getByTestId("best-price-line")).toHaveText(line);
+        await expect(block.getByTestId("best-price-line")).toHaveText(new RegExp(`^${line.replace(/ · Kalshi price.*$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));   // the age, when there is one, ticks on
         await expect(block.locator("[data-venue=kalshi]")).toBeVisible();
         await expect(block.locator("[data-venue=polymarket], [data-venue=us]").first()).toBeVisible();
-        await expect(page.getByTestId("hero-pays")).toHaveText(`${m[2]}x`);
+        await expect(page.getByTestId("hero-pays")).toHaveText(`${polyPays}x`);
+        if (want === "Kalshi") {
+          const open = block.getByTestId("open-kalshi");
+          await expect(open).toHaveText("Open on Kalshi");
+          await expect(open).toHaveAttribute("href", /^https:\/\/kalshi\.com\//);
+          await expect(block.getByText("Bet only what you can afford to lose.")).toBeVisible();
+        } else {
+          await expect(block.getByTestId("open-kalshi")).toHaveCount(0);
+        }
         await block.getByTestId("best-price-basis").locator("summary").click();
         await expect(block.getByTestId("best-price-basis")).toContainText("standard fee");
         await expect(page.getByText(DISCLAIMER).first()).toBeVisible();

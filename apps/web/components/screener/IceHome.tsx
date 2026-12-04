@@ -124,7 +124,8 @@ function useDay(closesAt: number | null | undefined) {
 export function IceRow({ r, top, payoutFirst, more = 0, plain = false }: { r: ApiRow; top?: boolean; payoutFirst?: boolean; more?: number; plain?: boolean }) {
   const { open } = useOpenDrawer();
   const day = useDay(r.market.closes_at);
-  const f = rowFigures(r.market, r.side);
+  const nowS = Math.floor(useNow(60_000) / 1000);   // the request time while hydrating, so the Kalshi age in the line matches the server's
+  const f = rowFigures(r.market, r.side, nowS);
   // M2b: a row that passes the one pick rule (lib/data/edge.ts hasEdge) keeps the validated-pick layout (our chance, the price, the payout,
   // TOP PICK on the first). Every other row, which is every row while nothing validates, is a plain open bet: the payout leads and one
   // chance line says what the chance is and where it comes from. Nothing there calls it a pick.

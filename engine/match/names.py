@@ -37,6 +37,14 @@ NAME_ALIAS = {"real sociedad de futbol": "real sociedad", "la clippers": "los an
 AMBIGUOUS_CITIES = {frozenset({"los", "angeles"}), frozenset({"new", "york"})}   # two NBA/NHL/NFL teams share these: need the nickname
 
 
+_MARKER = re.compile(r"\bwomen'?s?\b|\bw\b|\bu-?\d{2}\b|\([A-Za-z]{2,5}\)", re.I)
+
+
+def marker(name: str) -> bool:
+    """A women's, youth or disambiguation marker: "Arsenal Women", "Arsenal W", "Brazil U20", "Miami (OH)"."""
+    return bool(_MARKER.search(name or ""))
+
+
 def normalize(name: str) -> str:
     s = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower()
     s = s.replace("&", " and ").replace("'", "").replace(".", " ")
@@ -65,7 +73,10 @@ def _city_initial(name: str):
 
 
 def team_score(a: str, b: str) -> float:
-    """0..1 that two names are the same team. 1.0 identical tokens, .95 one name's tokens inside the other's, else fuzzy."""
+    """0..1 that two names are the same team. 1.0 identical tokens, .95 one name's tokens inside the other's, else fuzzy.
+    0 when exactly one name carries a women's, youth or "(XX)" marker (a different team that shares the rest of the name)."""
+    if marker(a) != marker(b):
+        return 0.0
     for x, y in ((a, b), (b, a)):
         ci = _city_initial(x)
         if ci:

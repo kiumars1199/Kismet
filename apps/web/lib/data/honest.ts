@@ -2,7 +2,7 @@
 // failed closed), the home lists the real open bets in each payout range, most likely winner first, and says so. This
 // file holds the pure parts: the gate, which side of a market is the bet, and the ladder collapse. lib/data/edge.ts stays
 // the only "is this a pick" rule: nothing here ever calls a bet a pick.
-import { bestPay } from "@/lib/betFigures";
+import { betQuote } from "@/lib/betFigures";
 import { chanceOf } from "@/lib/ice-home";
 import { noPicks } from "@/lib/zeroPicks";
 import type { Market, Side, StoreMarket } from "@/lib/types";
@@ -28,7 +28,7 @@ export function honestBetOk(m: Pick<StoreMarket, "closes_at" | "hours_to_close" 
 export function honestSide(m: StoreMarket, range: { min?: number; max?: number }, byPayout = false): Side | undefined {
   let best: { s: Side; p: number; inRange: boolean } | undefined;
   for (const s of m.sides) {
-    const pays = bestPay(m, s).pays;   // M3: the payout the row prints: the best across venues
+    const pays = betQuote(m, s).pays;
     if (pays === null) continue;
     const inRange = (range.min === undefined || pays >= range.min) && (range.max === undefined || pays < range.max);
     const p = byPayout ? pays : chanceOf(m, s).p;

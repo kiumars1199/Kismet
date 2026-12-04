@@ -10,7 +10,7 @@ import { tierOf, type FilterState, type SortKey } from "./state";
 import { PAYS_BANDS, band, paysBand } from "./bands";
 export { PAYS_BANDS, paysBand };   // T-295: moved to ./bands (light, for the bet cards)
 import { onUs, usActive, usRoi } from "./us";
-import { bestPay, betQuote } from "@/lib/betFigures";
+import { betQuote } from "@/lib/betFigures";
 import { chanceOf } from "@/lib/ice-home";
 import { collapseLadders, honestBetOk, honestList, honestSide, ladderKey } from "@/lib/data/honest";
 
@@ -139,7 +139,7 @@ const SORT_VALUE: Record<SortKey, (r: Row) => number | null | undefined> = {
   evidence: (r) => r.side.model_events,
   competitive: (r) => r.market.competitive,
   newest: (r) => r.market.created_at,
-  pays: (r) => bestPay(r.market, r.side).pays,   // QA-A #69 + M3: the after-fee payout the row shows: the best across venues (US price on a US card, Kalshi when it pays more)
+  pays: (r) => betQuote(r.market, r.side).pays,   // QA-A #69: the after-fee payout the card shows (US price on a US card)
 };
 
 /** Missing values last in either direction; ties by closes_at asc, then id. `us`: the "On Polymarket US" filter is on,
@@ -248,7 +248,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     // UI v2 home (strict_tier): the row shows the price the user would pay on its venue (the Polymarket US quote on a US card)
     const shown = f.strict_tier ? betQuote(m, s) : null;
     // UI v2 home (strict_tier): the payout ranges bucket the payout the row shows, so a 1.34x row never sits in the 1.5–3x tab
-    const pays = shown ? bestPay(m, s).pays : paysOf(s);   // M3: the best payout across venues, the one the row prints
+    const pays = shown ? shown.pays : paysOf(s);
     if (!gte(pays, f.pays_min) || !below(pays, f.pays_max)) mask |= PAYS;
     if (!gte(wp, floor) || !lte(wp, f.win_prob_max)) mask |= CHANCE;
     if (!gte(s.roi_pct, f.roi_min)) mask |= ROI;

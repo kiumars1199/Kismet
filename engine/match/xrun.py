@@ -28,9 +28,14 @@ def run(cfg, research: bool = False, report_path: str | None = None, log=print, 
     client = kalshi_client or fetch_kalshi.Client(cfg.path("data", "kalshi_cache"), ttl=120, delay=0.4)
     ka = kalshi.fetch_games(client)
     crosses, rows = cross.match_cross(pm, ka)
+    try:
+        gaps = cross.gap_samples(pm, ka)
+    except Exception as err:  # noqa: BLE001  calibration is extra
+        gaps = {}
+        log(f"gaps: skipped ({type(err).__name__})")
     n = xattach.write(crosses, cfg.path("output", "xvenue.json"), now)
     log(f"xvenue.json: {n} tokens, {sum(1 for r in rows if r[2])} of {sum(1 for r in rows if r[1] != 'other')} eligible markets matched")
     if report_path:
-        report.write_cross(report_path, rows, now, len(pm), len(ka))
+        report.write_cross(report_path, rows, now, len(pm), len(ka), gaps)
         log(f"report: {report_path}")
     return rows

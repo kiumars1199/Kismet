@@ -1,4 +1,5 @@
-// M3: the best payout across venues and the "Pays more on X" line (lib/betFigures.ts bestPay, lib/ice-home.ts rowFigures, the honest list's side pick).
+// M3: the comparison across venues and the "Pays more on X" line (lib/betFigures.ts bestPay, lib/ice-home.ts rowFigures). The payout a row, filter or
+// sort uses stays the card's own venue's (betQuote): the comparison never changes it.
 import { describe, expect, it } from "vitest";
 import { bestPay } from "@/lib/betFigures";
 import { honestSide } from "@/lib/data/honest";
@@ -55,22 +56,35 @@ describe("bestPay", () => {
   });
 });
 
-describe("rows and the honest list use the best payout", () => {
-  it("rowFigures prints the better payout and the line; the price stays the card's venue price", () => {
+describe("rows keep the card's own payout; the line carries the comparison", () => {
+  it("rowFigures prints the card's venue payout and the comparison line, and the price stays the card's venue price", () => {
     const f = rowFigures(m, side({ xvenue: kalshi(0.5, 0.0175) }));
-    expect(f.pays).toBe("1.93x");
+    expect(f.pays).toBe("1.88x");   // Polymarket's, though Kalshi pays 1.93x: the price, the button and the gap sentence are Polymarket's
     expect(f.price).toBe("52%");
     expect(f.venueLine).toBe("Pays more on Kalshi: 1.93x vs 1.88x");
   });
   it("an unmatched row has no venue line", () => {
     expect(rowFigures(m, side()).venueLine).toBeNull();
   });
-  it("a payout range is judged on the best payout: 1.48x on Polymarket and 1.55x on Kalshi sits in 1.5–3x", () => {
-    const a = side({ ask: 0.66, fee: 0.0156, win_prob: 0.7 });                                        // 1 / 0.6756 = 1.48x
-    const b = side({ side_index: 1, outcome: "Pacers", ask: 0.34, fee: 0.0156, win_prob: 0.3 });     // 1 / 0.3556 = 2.81x
-    const none = { ...m, sides: [a, b] } as unknown as StoreMarket;
-    expect(honestSide(none, { min: 1.5, max: 3 })?.outcome).toBe("Pacers");                          // only Pacers is in range on Polymarket alone
-    const both = { ...m, sides: [{ ...a, xvenue: kalshi(0.63, 0.0163) }, b] } as unknown as StoreMarket;   // Cavaliers on Kalshi: 1 / 0.6463 = 1.55x
-    expect(honestSide(both, { min: 1.5, max: 3 })?.outcome).toBe("Cavaliers");                       // now in range, and the likelier of the two
+  it("the payout range and the honest list's side pick are judged on the card's venue only", () => {
+    const a = side({ ask: 0.66, fee: 0.0156, win_prob: 0.7 });                                        // Polymarket 1 / 0.6756 = 1.48x
+    const b = side({ side_index: 1, outcome: "Pacers", ask: 0.34, fee: 0.0156, win_prob: 0.3 });     // 2.81x
+    const both = { ...m, sides: [{ ...a, xvenue: kalshi(0.63, 0.0163) }, b] } as unknown as StoreMarket;   // Kalshi 1.55x would put Cavaliers in 1.5-3x
+    expect(honestSide(both, { min: 1.5, max: 3 })?.outcome).toBe("Pacers");   // it does not: the range is Polymarket's 1.48x
+  });
+});
+
+describe("the age of the Kalshi quote", () => {
+  const T = 1_800_000_000;
+  const x = (age: number) => side({ xvenue: kalshi(0.5, 0.0175, { at: T - age }) });
+  it("is not mentioned up to 5 minutes", () => {
+    expect(bestPay(m, x(0), T).line).toBe("Pays more on Kalshi: 1.93x vs 1.88x");
+    expect(bestPay(m, x(300), T).line).toBe("Pays more on Kalshi: 1.93x vs 1.88x");
+    expect(bestPay(m, x(30), undefined).line).toBe("Pays more on Kalshi: 1.93x vs 1.88x");
+  });
+  it("is added after 5 minutes, in minutes", () => {
+    expect(bestPay(m, x(301), T).line).toBe("Pays more on Kalshi: 1.93x vs 1.88x · Kalshi price 5 min old");
+    expect(bestPay(m, x(12 * 60), T).line).toBe("Pays more on Kalshi: 1.93x vs 1.88x · Kalshi price 12 min old");
+    expect(rowFigures(m, x(12 * 60), T).venueLine).toMatch(/· Kalshi price 12 min old$/);
   });
 });

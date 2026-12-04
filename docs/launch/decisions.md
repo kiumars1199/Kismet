@@ -13,9 +13,12 @@ Lead log for the launch-readiness run (model → coverage → UI v2 → admin sh
   events the game-winner event's time (they differ by an hour for soccer in the samples). I could not check this against the live API
   from the build container (Kalshi and Polymarket are both blocked), so the 15-minute window may reject true matches; the report
   counts those under `kickoff_gap` so it shows. Change `KICKOFF_LEAD_S` after a live run, not the 15 minutes.
-- **Payout** = 1 / (ask + fee) on each venue, shown as a multiplier. The row and detail payout is the better venue's, and the line is
+- **Ask size: not available.** Nothing in the repo's Kalshi data (fixtures, `fetch_kalshi.py`) carries an ask size or depth, and the live market object could not be read from here. `engine/match/kalshi.py` reads `yes_ask_size_fp` / `no_ask_size_fp` (or the `_size` forms) when present and drops quotes under 10 contracts, but those field names are a guess: until a live run shows them, the 10-contract rule does nothing and the quotes are top-of-book prices of unknown depth. Asks that round to under 1 or over 99 cents are dropped.
+- **Live calibration** runs in CI (web-ci `python` job, best effort, no secrets, `KALSHI_DATA_PERMISSION` set for that step only; the fetch is gated on it or `--research`): per-sport eligible / matched / reasons and the distribution of Kalshi's raw event time minus Polymarket's kick-off, in the job summary.
+- **Names:** a women's, youth or "(XX)" marker on exactly one name (`Arsenal Women`, `Brazil U20`, `Miami (OH)`) scores 0. Two Polymarket games of the same teams starting 5 to 30 minutes apart are not paired (doubleheader).
+- **Payout** = 1 / (ask + fee) on each venue, shown as a multiplier. The comparison line is
   "Pays more on Kalshi: 1.92x vs 1.85x" (a tie at the printed figure reads "Pays the same on both"). Kalshi quotes ride `side.xvenue`
-  (`output/xvenue.json`, written by the `fair` step, attached in the scan, dropped after 30 minutes). Kalshi data stays behind
+  (`output/xvenue.json`, written by the `fair` step, attached in the scan, dropped after 15 minutes; the line adds "Kalshi price N min old" past 5). The payout a card, row, filter or sort uses stays the card's own venue's: the comparison is a line and a block, with an "Open on Kalshi" link when Kalshi pays more. Kalshi data stays behind
   `KALSHI_DATA_PERMISSION` (the data-terms row above still applies: no written agreement yet).
 - **Fees checked on Dec 4.** `kalshi.com`, `help.kalshi.com` and `docs.polymarket.com` do not resolve from the build container
   (allowed-domain list), so no fee page could be fetched whole. A web search restricted to the venues' own domains returned the following

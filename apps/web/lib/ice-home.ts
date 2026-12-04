@@ -61,12 +61,12 @@ export const chanceLineText = (c: { p: number; basis: "sharp" | "market" }) => `
 export const chanceLine = (m: Pick<Market, "us" | "best"> | null | undefined, s: Side) => chanceLineText(chanceOf(m, s));
 
 /** What a row prints: chance, price, payout. All from the data contract (side.win_prob, the venue price, betQuote, side.xvenue).
- *  `pays` is THE place a row's payout comes from (M3): the best payout across the venues that list the bet, after each venue's fee
- *  (lib/betFigures bestPay). `venueLine` is "Pays more on Kalshi: 1.92x vs 1.85x" on a matched bet, else null. `price` stays the card's own venue price. */
-export function rowFigures(m: Pick<Market, "us" | "best">, s: Side) {
+ *  `pays` is THE place a row's payout comes from: at the price the row already uses (the Polymarket US quote on a US card, else the side's own),
+ *  the venue its price and its bet button are for. `venueLine` (M3) is the comparison "Pays more on Kalshi: 1.92x vs 1.85x" on a bet matched on
+ *  Kalshi, else null; `nowS` adds the age of an old Kalshi quote. It never changes the payout above. */
+export function rowFigures(m: Pick<Market, "us" | "best">, s: Side, nowS?: number) {
   const q = betQuote(m, s);
-  const b = bestPay(m, s);
-  return { chance: wholePct(shownChance(s)), price: wholePct(q.ask), pays: b.paysText ?? "—", venueLine: b.line };
+  return { chance: wholePct(shownChance(s)), price: wholePct(q.ask), pays: q.paysText ?? "—", venueLine: bestPay(m, s, nowS).line };
 }
 
 /** "Soccer", "NFL", "Crypto": the sport on a row. Sports show their topic, everything else its category. */
