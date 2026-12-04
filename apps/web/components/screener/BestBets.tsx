@@ -11,7 +11,7 @@
 // bets come in through a payout filter (tierOf), Combos has its own page, results are one link away.
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { timeWindow } from "@/lib/search/parse";
 import { FilterBar } from "./FilterBar";
 import type { ApiGroup, ApiRow, MarketsResponse } from "@/lib/api";
@@ -38,7 +38,7 @@ import { OtherMarkets, SearchBestCaption, SearchHead, SearchNoBest } from "./Ice
 import { SearchChips } from "@/components/search/SearchChips";
 import { HONEST_LINE, LIST_NAME } from "@/lib/zeroPicks";
 import { IceEmpty, IceRow, PayoutTabs, SortSelect, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
-import { ownsHome, RANGES, byPayout, homeDefaults, rangeOf } from "@/lib/ice-home";
+import { ownsHome, RANGES, byPayout, homeDefaults, nextRangeWithBets, rangeOf, rangePatch } from "@/lib/ice-home";
 
 const H = 3_600_000;
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -125,6 +125,19 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }
   const [firstOther, setFirstOther] = useState<ApiRow | null | undefined>();
   const counts = useRangeCounts(state, scanned);
   // the topic has no best bet in ANY range: a range tab picked over a sport with bets elsewhere is the Ice empty state instead (next range)
+  // M7: a payout range with no bets is never the view: go to the next range that has some (nearest after it). Once per range, so two
+  // inconsistent answers can't bounce the page between tabs. The tabs' own counts say where; nothing moves while they load, in a search,
+  // or on the by-payout view (it has no range).
+  const jumped = useRef(new Set<string>());
+  const onRange = rangeOf(state);
+  const jumpTo = !q && !byPayout(state) && zeroNow && onRange && counts[RANGES.findIndex((r) => r.key === onRange.key)] === 0 ? nextRangeWithBets(onRange, counts) : undefined;
+  useEffect(() => {
+    if (!onRange) return;
+    if (counts[RANGES.findIndex((r) => r.key === onRange.key)]) jumped.current.clear();   // a range with bets: the next empty one jumps again
+    if (!jumpTo || jumped.current.has(onRange.key)) return;
+    jumped.current.add(onRange.key);
+    set(rangePatch(jumpTo));
+  }, [jumpTo, onRange, counts, set]);
   const honest = !!data?.honest;   // M2b: the scan flagged no pick, so the rows are the ranked open bets (the server says so in the response)
   const namedEmpty = !q && (!!topic || yoursOnly) && (!rangeOf(state) || counts.every((c) => c === 0));
   const emptyTitle = topic ? `No open bets in ${topic} right now` : "No open bets in your topics right now";

@@ -58,14 +58,22 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         <span aria-hidden="true" className="flex size-14 flex-none items-center justify-center rounded-full bg-accent-bg font-heading text-2xl font-extrabold text-accent">{(me.user.email?.[0] ?? "?").toUpperCase()}</span>
         <span className="flex min-w-0 flex-col">
           <span data-testid="account-email" className="truncate text-[17px] font-bold">{me.user.email}</span>
-          <span className="text-sm text-muted">{PLAN[me.tier]} plan</span>
+          {/* M7: the old Plan card lives here now: the plan, its status and when it renews */}
+          <span className="text-sm text-muted"><span data-testid="plan-name">{PLAN[me.tier]}</span> plan{me.status && <> · <span className={me.status === "past_due" ? "text-warning" : undefined}>{STATUS[me.status] ?? me.status}</span></>}</span>
+          {renew && (
+            <span className="text-sm text-muted">
+              {me.cancel_at_period_end || me.status === "canceled" ? `Access ends ${renew}` : me.status === "trialing" ? `Trial ends ${renew}` : `Renews ${renew}`}
+            </span>
+          )}
         </span>
       </section>
-      {me.tier === "free" && (
+      {me.tier === "free" ? (
         <Link href="/pricing" data-testid="account-upgrade" className="flex min-h-16 items-center justify-between gap-3 rounded-card border border-accent bg-surface p-4 hover:bg-surface-2">
           <span className="flex flex-col"><span className="text-[17px] font-bold">Upgrade to Pro</span><span className="text-sm text-muted">Every bet, unlimited checks, alerts</span></span>
           <span aria-hidden="true" className="text-xl text-accent">›</span>
         </Link>
+      ) : (
+        <AccountActions kind="billing" tier={me.tier} billing={billing} hasCustomer={!!me.status} />
       )}
       <InviteCard />
       <AccountRows admin={admin} supportEmail={SITE.supportEmail} />
@@ -73,32 +81,22 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         Market analytics, not financial advice. Based on past results. 18+. Gambling problem? Call {HELPLINE.number_display}.
       </p>
 
-      <section aria-labelledby="plan-h" className={`${card} flex flex-col gap-4 p-5 md:p-6`}>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 id="plan-h" className="text-xs font-medium text-muted">Plan</h2>
-            <p className="mt-1 font-heading text-[28px] font-bold leading-tight tracking-[-0.02em]" data-testid="plan-name">{PLAN[me.tier]}</p>
-            {me.status && <p className={`text-sm ${me.status === "past_due" ? "text-warning" : "text-soft"}`}>{STATUS[me.status] ?? me.status}</p>}
-            {renew && (
-              <p className="mt-1 text-sm text-muted">
-                {me.cancel_at_period_end || me.status === "canceled" ? `Access ends ${renew}` : me.status === "trialing" ? `Trial ends ${renew}` : `Renews ${renew}`}
-              </p>
-            )}
-          </div>
-          <AccountActions kind="billing" tier={me.tier} billing={billing} hasCustomer={!!me.status} />
-        </div>
-      </section>
-
-      <section aria-labelledby="acct-h" className={`${card} flex flex-col gap-4 p-5 md:p-6`}>
-        <h2 id="acct-h" className="text-lg font-semibold">Sign-in</h2>
-        <p className="text-sm text-soft">Signed in as <span className="font-medium text-text">{me.user.email}</span>{signInClause(me.user.method)}.</p>
-        <p className="text-sm text-muted">An account can be signed in on up to 3 devices. Signing in on a 4th signs out the oldest.</p>
-        <AccountActions kind="signout" tier={me.tier} billing={billing} hasCustomer={!!me.status} />
-      </section>
-
       <div id="limits" className="scroll-mt-24"><PauseCard /></div>
 
-      <McpSetup tier={me.tier} url={`${siteUrl()}/api/mcp`} />
+      {/* M7: the connector steps are not in the Ice mockup: one closed row, not a card of their own */}
+      <details data-testid="mcp-details" className="group">
+        <summary className="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-3 border-b border-border py-2 font-semibold">
+          Use Kismet in Claude
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-none text-faint transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
+        </summary>
+        <div className="mt-4"><McpSetup tier={me.tier} url={`${siteUrl()}/api/mcp`} /></div>
+      </details>
+
+      <section aria-label="Sign out" className="flex flex-col gap-2">
+        <p data-testid="signin-method" className="text-sm text-soft">Signed in as <span className="font-medium text-text">{me.user.email}</span>{signInClause(me.user.method)}.</p>
+        <AccountActions kind="signout" tier={me.tier} billing={billing} hasCustomer={!!me.status} />
+        <p className="text-xs text-faint">An account can be signed in on up to 3 devices. Signing in on a 4th signs out the oldest.</p>
+      </section>
 
       <section aria-labelledby="data-h" className={`${card} flex flex-col gap-4 p-5 md:p-6`}>
         <h2 id="data-h" className="text-lg font-semibold">Your data</h2>

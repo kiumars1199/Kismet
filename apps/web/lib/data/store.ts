@@ -22,6 +22,7 @@ import { buildSearch, type SearchIndex } from "@/lib/search/index";
 import { DELAYED_PENDING } from "@/lib/api";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { KALSHI_URL_RE } from "@/lib/betFigures";
+import { bestBetsRows } from "./counts";
 
 /** Free can't be served yet: no older scan to show inside the delay window (docs/15). Pages render an honest
  *  "first update shortly" state and the API answers 503; Free never falls through to the live scan. */
@@ -179,7 +180,7 @@ export function buildStore(raw: RawData, loadedAt = Date.now()): Store {
     for (const f of m.derived.frequency) inc(facets.frequency, f);
   }
 
-  return {
+  const store: Store = {
     loadedAt,
     meta: raw.markets.meta,
     markets,
@@ -200,6 +201,12 @@ export function buildStore(raw: RawData, loadedAt = Date.now()): Store {
     hashes: raw.hashes,
     fetchedAt: loadedAt,
   };
+  // M7: meta.tiers.best is the engine's own count, taken before the US-price rule, the price check and the chance floor. Every page
+  // reads "no pick at all" (zeroPicks noPicks, honestList) from it, so it must be the one Best bets count (lib/data/counts.ts),
+  // the number /status, /about and the list itself show. Counted on the store as built (apply needs it), then written back.
+  const best = bestBetsRows(store).length;
+  if (store.meta.tiers && store.meta.tiers.best !== best) store.meta = { ...store.meta, tiers: { ...store.meta.tiers, best } };
+  return store;
 }
 
 /** Sources tried in order (docs/14 §4): supabase → GitHub `live` branch; getStore adds the last good copy. */

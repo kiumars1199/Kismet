@@ -15,11 +15,16 @@ test("signed out: data APIs are 401, app pages redirect with next, public pages 
     expect(res.status(), api).toBe(401);
     expect(await res.json()).toMatchObject({ error: "Sign in to use this." });
   }
-  for (const path of ["/bets", "/markets", "/watchlist", "/tools", "/account", `/?m=${m.id}`]) {
+  for (const path of ["/bets", "/markets", "/watchlist", "/tools", "/account"]) {
     const res = await request.get(path, { maxRedirects: 0 });
     expect(res.status(), path).toBe(307);
     expect(new URL(res.headers()["location"]!, "http://x").pathname + new URL(res.headers()["location"]!, "http://x").search, path)
       .toBe(`/signup?next=${encodeURIComponent(path)}`);
+  }
+  {   // M7: an old bet link shows the bet (its teaser), not the sign-up wall
+    const res = await request.get(`/?m=${m.id}`, { maxRedirects: 0 });
+    expect(res.status()).toBe(307);
+    expect(new URL(res.headers()["location"]!, "http://x").pathname).toBe(`/m/${m.id}`);
   }
 
   for (const path of ["/", "/about", "/pricing", "/results", `/m/${m.id}`, `/event/${m.event_id}`]) {

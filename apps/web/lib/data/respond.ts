@@ -167,11 +167,20 @@ export function categoryProof(store: Store, cat: string): Proof {
   });
 }
 
+/** M7: Free sees its chance in 5-point steps, so a Best bet whose banded chance reads at or below its price would print "90% / price 90%"
+ *  on its own page (a direct /m/<id> link). It is not a pick for Free, the same rule that keeps it out of Free's list (readsAbovePrice):
+ *  the page gets the plain chance view every other non-pick gets (no gap sentence, no edge). Exact tiers and counted reveals are untouched. */
+export function plainForFree(m: StoreMarket, shown: Tier): StoreMarket {
+  if (can(shown, "exact_edge") || !hasEdge(m) || readsAbovePrice(m, m.best)) return m;
+  const { tier: _t, ...rest } = m;
+  return { ...rest, has_edge: false };
+}
+
 export function marketBody(store: Store, m: StoreMarket, tier: Tier, shown: Tier = tier, live?: Map<string, StoreMarket>): MarketResponse {
   const segment = segmentOf(m);
   const at = (x: StoreMarket) => live?.get(x.id) ?? x;
   return {
-    market: gateMarket(at(store.flagsById.get(m.id) ?? m), shown),   // the flag row carries best.realistic_edge
+    market: plainForFree(gateMarket(at(store.flagsById.get(m.id) ?? m), shown), shown),   // the flag row carries best.realistic_edge
     segment,
     curve: can(shown, "exact_edge") ? curve(store.model, segment, m.horizon_h) : null,   // RT3-01: curve + mid = exact win chance
     backtest: categoryRecord(store.backtest, m.category),

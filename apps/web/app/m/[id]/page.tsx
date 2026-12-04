@@ -6,7 +6,10 @@ import type { MarketResponse } from "@/lib/api";
 import { SlowDown, liveMarketBody, pageBudget, pageStore, pendingLine } from "@/lib/data/respond";
 import { PendingState } from "@/components/screener/States";
 import { SlowDownState } from "@/components/screener/SlowDownState";
-import { betLine, cleanEventLine, sideRet } from "@/lib/format";
+import { cleanEventLine } from "@/lib/format";
+import { betQuote } from "@/lib/betFigures";
+import { chanceOf, wholePct } from "@/lib/ice-home";
+import type { StoreMarket } from "@/lib/types";
 import { MarketDetail } from "@/components/market/MarketDetail";
 import { actionReserve } from "@/lib/trade/reserve";
 import { InviteRef } from "@/components/share/InviteRef";
@@ -18,6 +21,12 @@ import { topicCrumb } from "@/components/market/labels";
 import { authEnabled, getUser } from "@/lib/auth/server";
 import { TEASER_DESCRIPTION, marketTeaser } from "@/lib/teaser";
 import { shareableFacts } from "@/lib/share/card-data";
+
+/** M7: the share description in chance language: "70% chance to win, pays 1.47x". No return claim. */
+const chanceToWin = (m: StoreMarket): string => {
+  const pays = betQuote(m, m.best).paysText;
+  return `${wholePct(chanceOf(m, m.best).p)} chance to win${pays ? `, pays ${pays}` : ""}`;
+};
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +76,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   }
   if (!data) return { title: "Market" };
   const m = data.market;
-  return preview(m.id, m.question, `${betLine(m.best)} · ${sideRet(m.best)} estimated return, based on past results. Market analytics, not financial advice.`, sp);
+  return preview(m.id, m.question, `${chanceToWin(m)}, based on past results. Market analytics, not financial advice.`, sp);
 }
 
 export default async function Page({ params, searchParams }: Props) {

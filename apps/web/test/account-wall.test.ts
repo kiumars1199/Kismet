@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { APP_PAGES, LOGIN_FIRST, PUBLIC_FILES, PUBLIC_PAGES, SELF_GUARDED, signedOutAccess } from "@/lib/auth/public-paths";
+import { APP_PAGES, LOGIN_FIRST, betPageFor, PUBLIC_FILES, PUBLIC_PAGES, SELF_GUARDED, signedOutAccess } from "@/lib/auth/public-paths";
 
 const q = (s: string) => new URLSearchParams(s);
 
@@ -47,10 +47,15 @@ describe("signedOutAccess (lib/auth/public-paths.ts)", () => {
     expect(signedOutAccess("/e2e-mock/auth/v1/user")).toBe("public");
   });
 
-  it("/ is the landing whatever the query; only a market deep link (?m=) needs an account", () => {
+  it("/ is the landing whatever the query; a market deep link (?m=) goes to that bet's page, not the sign-up wall (M7)", () => {
     expect(signedOutAccess("/", q("utm_source=x&gclid=1&ref=hn"))).toBe("public");
     expect(signedOutAccess("/", q("deleted=1"))).toBe("public");
-    expect(signedOutAccess("/", q("m=123"))).toBe("signup");
+    expect(signedOutAccess("/", q("m=123"))).toBe("bet");
+    expect(signedOutAccess("/", q("m="))).toBe("signup");   // no bet named: the wall as before
+    expect(betPageFor(q("m=123&side=1&ref=abc&cat=sports"))).toBe("/m/123?side=1&ref=abc");   // the share ref rides along; filters do not
+    expect(betPageFor(q("m=a%2Fb"))).toBe("/m/a%2Fb");
+    expect(betPageFor(q("m=7&side=9"))).toBe("/m/7");
+    expect(betPageFor(q("cat=sports"))).toBeNull();
     expect(signedOutAccess("/", q("srsltid=a&msclkid=b&_gl=c&cat=sports"))).toBe("public");   // unknown tags: still the landing
   });
 
@@ -83,7 +88,7 @@ describe("middleware account wall", () => {
 
   it("signed out: app pages redirect to /signup with the page (and query) as next", async () => {
     const hit = await mw(null);
-    for (const [path, next] of [["/bets", "/bets"], ["/markets?cat=sports&sort=edge", "/markets?cat=sports&sort=edge"], ["/account", "/account"], ["/?m=123", "/?m=123"]]) {
+    for (const [path, next] of [["/bets", "/bets"], ["/markets?cat=sports&sort=edge", "/markets?cat=sports&sort=edge"], ["/account", "/account"]]) {
       const res = await hit(path);
       expect(res.status, path).toBe(307);
       const to = new URL(res.headers.get("location")!);
@@ -92,6 +97,17 @@ describe("middleware account wall", () => {
       expect(to.searchParams.get("next")).toBe(next);
       expect([...to.searchParams.keys()]).toEqual(["next"]);   // nothing else from the original query leaks into /signup
     }
+  });
+
+  it("signed out: an old /?m=<id> link goes to that bet's page (the teaser with sign-up and log-in), keeping side and the share ref (M7)", async () => {
+    const hit = await mw(null);
+    const res = await hit("/?m=123&side=1&ref=abc&cat=sports");
+    expect(res.status).toBe(307);
+    const to = new URL(res.headers.get("location")!);
+    expect(to.origin).toBe("https://kismet.test");
+    expect(to.pathname + to.search).toBe("/m/123?side=1&ref=abc");
+    const bare = await hit("/?m=");   // no bet named: the wall, as before
+    expect(new URL(bare.headers.get("location")!).pathname).toBe("/signup");
   });
 
   it("signed out: /oauth/* goes to /login, keeping the full consent URL as next", async () => {

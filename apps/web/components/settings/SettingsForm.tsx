@@ -54,7 +54,7 @@ export function SettingsForm() {
             options={ODDS_CHOICES.map((v) => ({ value: v, label: ODDS_LABEL[v] }))}
           />
         </Row>
-        <Row title="Show numbers as" sub="Simple shows estimated return. Pro adds edge in percentage points.">
+        <Row title="Show numbers as" sub="Simple shows chance to win and payout. Pro adds the gap in percentage points.">
           <Segmented label="Show numbers as" value={profile.numbers_mode} onChange={(v) => patch({ numbers_mode: v })}
             options={[{ value: "simple", label: "Simple" }, { value: "pro", label: "Pro (edge in points)" }]} />
         </Row>

@@ -33,16 +33,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     return new ImageResponse(frame(
       <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
         <div style={{ display: "flex", color: C.muted, fontSize: 26, textTransform: "uppercase", letterSpacing: 2 }}>{t.category}</div>
-        <div style={{ display: "block", fontFamily: "Space Grotesk", fontWeight: 700, fontSize: 54, lineHeight: 1.15, lineClamp: 3 }}>{t.title}</div>
+        <div style={{ display: "block", fontFamily: "Inter Tight", fontWeight: 700, fontSize: 54, lineHeight: 1.15, lineClamp: 3 }}>{t.title}</div>
         <div style={{ display: "block", fontSize: 32, color: C.accent, lineClamp: 2 }}>{TEASER_LINE}</div>
       </div>), { ...SIZE, fonts, headers });
   }
   const f = card.facts;
   return new ImageResponse(frame(
     <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
-      <div style={{ display: "block", fontFamily: "Space Grotesk", fontWeight: 700, fontSize: 52, lineHeight: 1.15, lineClamp: 3 }}>{f.title}</div>
+      <div style={{ display: "block", fontFamily: "Inter Tight", fontWeight: 700, fontSize: 52, lineHeight: 1.15, lineClamp: 3 }}>{f.title}</div>
       <div style={{ display: "flex", color: C.soft, fontSize: 30 }}>{f.side}</div>
-      {f.mult && <div style={{ display: "flex", whiteSpace: "nowrap", fontFamily: "Space Grotesk", fontWeight: 700, fontSize: 120, lineHeight: 1, color: C.accent }}>{`Pays ${f.mult}`}</div>}
+      {f.mult && <div style={{ display: "flex", whiteSpace: "nowrap", fontFamily: "Inter Tight", fontWeight: 700, fontSize: 120, lineHeight: 1, color: C.accent }}>{`Pays ${f.mult}`}</div>}
       {f.chance && <div style={{ display: "flex", fontSize: 38, color: C.muted }}>{f.chance}</div>}
     </div>), { ...SIZE, fonts, headers });
 }

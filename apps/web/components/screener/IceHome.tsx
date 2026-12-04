@@ -13,7 +13,7 @@ import type { FilterState } from "@/lib/filters/state";
 import { TAXONOMY } from "@/lib/taxonomy";
 import { multiLabel } from "./FilterBar";
 import { hasEdge } from "@/lib/data/edge";
-import { BY_CHANCE, BY_PAYOUT, RANGES, betsText, byPayout, chanceLine, rangeOf, rangePatch, rowFigures, sportChips, sportLabel, type Range } from "@/lib/ice-home";
+import { BY_CHANCE, BY_PAYOUT, RANGES, betsText, byPayout, chanceLine, nextRangeWithBets, rangeOf, rangePatch, rowFigures, sportChips, sportLabel } from "@/lib/ice-home";
 
 type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
 
@@ -186,7 +186,7 @@ export function IceRow({ r, top, payoutFirst, more = 0, plain = false }: { r: Ap
 /** Zero bets in a range (or at all): never a dead end. Alert me, jump to the next range that has bets, Check a bet. */
 export function IceEmpty({ state, counts, set, allEmpty, actionsOnly = false }: { state: FilterState; counts: (number | null)[]; set: Change; allEmpty: boolean; actionsOnly?: boolean }) {
   const on = rangeOf(state);
-  const next = RANGES.map((r, i) => ({ r, n: counts[i] })).find((x) => x.r.key !== on?.key && (x.n ?? 0) > 0)?.r as Range | undefined;
+  const next = nextRangeWithBets(on, counts);   // M7: the nearest range after this one that has bets
   const btn = "inline-flex min-h-12 w-full items-center justify-center rounded-[14px] px-4 text-[15px] font-bold";
   const bell = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>;
   if (actionsOnly) return (   // zero picks: the heading and line are already above (T-hon1); here only the ways forward

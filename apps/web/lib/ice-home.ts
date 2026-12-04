@@ -23,7 +23,17 @@ export const rangePatch = (r: Range): Partial<FilterState> => ({ pays_min: r.min
 /** Which tab the state is on, if it is on one. */
 export const rangeOf = (s: Pick<FilterState, "pays_min" | "pays_max">): Range | undefined =>
   RANGES.find((r) => r.min === s.pays_min && r.max === s.pays_max);
-export const byPayout = (s: Pick<FilterState, "sort">) => s.sort.key === "pays";
+/** M7: the range to go to from an empty one: the nearest range after it (wrapping round) that has bets. `counts` is per RANGES entry;
+ *  null (not loaded yet) and 0 never count, and the range it is on never answers. undefined = no range has bets (or none is known yet). */
+export function nextRangeWithBets(on: Range | undefined, counts: readonly (number | null)[]): Range | undefined {
+  const from = on ? RANGES.findIndex((r) => r.key === on.key) : -1;
+  for (let k = 1; k <= RANGES.length; k++) {
+    const i = (from + k) % RANGES.length;
+    if (i !== from && (counts[i] ?? 0) > 0) return RANGES[i];
+  }
+  return undefined;
+}
+export const byPayout =(s: Pick<FilterState, "sort">) => s.sort.key === "pays";
 
 /** The home with nothing chosen in the URL opens on the first range, highest chance first. A URL that names a range or
  *  a sort is the user's own and is left alone (so "Highest payout" can clear the range). */

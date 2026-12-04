@@ -2,7 +2,7 @@
 // on the server for signed-in users (lib/alerts-server.ts, /api/alerts/run).
 // Pure over injected fetchers so it is unit-testable. Messages never say "bet this".
 import type { MarketsResponse } from "@/lib/api";
-import { closesIn, pct, ret } from "@/lib/format";
+import { closesIn, pct } from "@/lib/format";
 import { formatOdds } from "@/lib/odds";
 import { FilterState } from "@/lib/filters/state";
 import { hasEdge } from "@/lib/data/edge";
@@ -43,11 +43,10 @@ function closesAt(unixSec: number, timeZone: string): string {
 }
 
 /** "Jaguars · pays 1.39x · Sharp sportsbooks: 79% · closes Sun 1:00 PM". A bet that passes the one pick rule (lib/data/edge.ts) keeps
- *  "won 79% before · estimated return +7%"; every other bet, which is every bet while nothing validates, gets the plain chance line (M2b). */
+ *  "79% chance to win"; every other bet, which is every bet while nothing validates, gets the plain chance line (M2b). */
 export function message(m: Market, s: Side, timeZone: string, live?: { ask: number; roi: number } | null, odds: OddsFormat = "percent"): string {
   const ask = live?.ask ?? s.ask;
-  const roi = live?.roi ?? s.roi_pct;
-  const parts = hasEdge(m) ? [`won ${pct(s.win_prob)} before`, `estimated return ${ret(roi)}`] : [chanceLine(m, s)];
+  const parts = hasEdge(m) ? [`${pct(s.win_prob)} chance to win`] : [chanceLine(m, s)];
   return [`${s.outcome} · pays ${odds === "american" ? formatOdds(ask, odds) : formatOdds(ask, "decimal")}`, ...parts,
     m.closes_at ? `closes ${closesAt(m.closes_at, timeZone)} (${closesIn(m.closes_at)})` : null].filter(Boolean).join(" · ");
 }

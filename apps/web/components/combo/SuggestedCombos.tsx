@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { fetchCombos } from "@/lib/api";
 import { comboLabel, multiplyLine, rangeLine } from "@/lib/combos";
 import type { CombosResponse, SuggestedCombo } from "@/lib/data/combos";
-import { pays, price, ret, testedLine, winsAbout } from "@/lib/format";
+import { pays, price, testedLine, winsAbout } from "@/lib/format";
 import { chancePct } from "@/lib/chance";
 import { noLiveRecord } from "@/lib/proof";
 import { useCombo } from "./useCombo";
@@ -15,8 +15,6 @@ import { useNear } from "@/components/screener/useNear";
 import Link from "next/link";
 import { BetaBadge } from "@/components/beta/BetaBadge";
 
-const retText = (c: SuggestedCombo) =>
-  c.ret_range ? (c.ret_range[1] === null ? `over ${ret(c.ret_range[0]!)}` : `${ret(c.ret_range[0] ?? 0)}–${ret(c.ret_range[1]).replace(/^\+/, "")}`) : ret(c.ret * 100);
 
 export function SuggestedCombos() {
   const [data, setData] = useState<CombosResponse | null>(null);
@@ -69,7 +67,7 @@ export function ComboCard({ c, wide = false }: { c: SuggestedCombo; wide?: boole
         ))}
       </ol>
       <p className="mt-auto text-[13px] text-muted">
-        Estimated return <span className="font-semibold text-accent">{retText(c)}</span> at a {chancePct(c.q_low)} chance to win
+        Pays <span className="font-semibold text-accent">{pays(1 / c.pays)}</span> at a {chancePct(c.q_low)} chance to win
         <span className="block text-xs">Chances are our cautious ones; payouts include fees. {multiplyLine(c.items)}</span>
       </p>
       <button type="button" onClick={load} aria-label={`Build this combo: ${comboLabel(c, winsAbout(c.q_low))}`}
