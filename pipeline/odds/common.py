@@ -1,6 +1,8 @@
 """Shared bits for the odds fetchers: cache dir, request budget (monthly quota), key scrubbing, polite downloads."""
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import json
 import os
 import re
@@ -22,6 +24,19 @@ def data_dir() -> Path:
 
 def month_key(now: float | None = None) -> str:
     return datetime.fromtimestamp(time.time() if now is None else now, timezone.utc).strftime("%Y-%m")
+
+
+@contextlib.contextmanager
+def flock(lock_path):
+    """Exclusive advisory lock on `lock_path` (created if missing), held for the with block. Different open file
+    descriptions conflict, so it serialises threads and processes alike."""
+    Path(lock_path).parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_path, "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
 
 
 def day_key(now: float | None = None) -> str:
@@ -94,6 +109,10 @@ class RequestBudget:
     def reconcile(self, remote_count: int, now: float | None = None, endpoint: str = "reconcile") -> int:
         """Raise the local count to the provider's own count for this month (never lower it). Returns the count."""
         now = time.time() if now is None else now
+        with flock(str(self.path) + ".lock"):
+            return self._reconcile(remote_count, now, endpoint)
+
+    def _reconcile(self, remote_count, now, endpoint):
         used = self.used(month_key(now))
         if remote_count > used:
             self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -104,7 +123,12 @@ class RequestBudget:
         return used
 
     def spend(self, now: float | None = None, endpoint: str = "", cost: int = 1) -> int:
+        """Check and append under one file lock (M5): two writers can never both pass the check at the cap."""
         now = time.time() if now is None else now
+        with flock(str(self.path) + ".lock"):
+            return self._spend(now, endpoint, cost)
+
+    def _spend(self, now, endpoint, cost):
         month = month_key(now)
         used = self.used(month)
         if used + cost > self.stop_at:

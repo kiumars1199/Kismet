@@ -2,6 +2,12 @@
 # scheduler job) and uploads it to the private `scan` bucket as shadow_report.json. This job downloads it with the same
 # Supabase secrets refresh.yml uses and opens or updates ONE pull request that changes docs/launch/shadow-ledger.md.
 # Nothing is merged or deployed by it; a person merges the PR. No secrets set, or no report uploaded yet: no PR.
+#
+# Two things to know:
+#  * The repo setting "Allow GitHub Actions to create and approve pull requests" (Settings > Actions > General) must be on,
+#    or `gh pr create` fails. The report is still saved as the run's artifact (below), so nothing is lost.
+#  * A PR opened with GITHUB_TOKEN does not trigger other workflows, so CI does not run on it. It only changes a markdown
+#    file under docs/, but a person should look at it before merging.
 name: shadow-ledger
 
 on:
@@ -23,13 +29,11 @@ jobs:
     timeout-minutes: 10
     env:
       BRANCH: bot/shadow-ledger
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: final
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
@@ -38,9 +42,22 @@ jobs:
       - run: pip install requests
 
       - name: Download the engine's report
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python ops/fetch_shadow_report.py
 
+      # Every run keeps the report, even if the PR step below fails.
+      - name: Keep the report as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shadow-ledger
+          path: docs/launch/shadow-ledger.md
+          if-no-files-found: ignore
+
       - name: Open or update the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if git diff --quiet -- docs/launch/shadow-ledger.md; then
             echo "docs/launch/shadow-ledger.md is unchanged; no PR"
@@ -51,11 +68,11 @@ jobs:
           git checkout -B "$BRANCH"
           git add docs/launch/shadow-ledger.md
           git commit -m "Shadow ledger: weekly Gate 1 report"
-          git push --force origin "$BRANCH"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH"
           if [ -z "$(gh pr list --head "$BRANCH" --base final --state open --json number --jq '.[0].number')" ]; then
             gh pr create --base final --head "$BRANCH" \
               --title "Shadow ledger: weekly Gate 1 report" \
-              --body "Weekly numbers from the engine's shadow ledger (docs/launch/model-audit.md section 11 method). Written by .github/workflows/shadow-ledger.yml from the report the engine uploaded. Numbers only; no claims."
+              --body "Weekly numbers from the engine's shadow ledger (docs/launch/model-audit.md section 11 method). Written by .github/workflows/shadow-ledger.yml from the report the engine uploaded. Numbers only; no claims. CI does not run on PRs opened by Actions; this changes one markdown file."
           else
             echo "PR already open; branch updated"
           fi

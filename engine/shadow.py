@@ -29,22 +29,37 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import time
 from datetime import datetime, timezone
 
 from pipeline.common import jl_read, taker_fee
 from pipeline.fetch_closed import resolved_yes
+from pipeline.odds.common import flock
 
 MIN_GAP = 0.02
 SPORTS = {"soccer", "nba", "nfl", "nhl", "mlb", "cfb", "ncaab"}          # soccer and US sports
 VENUE_ONLY_PER_SCAN = 500
 BOOK_TOKENS_PER_SCAN = 300
+BOOK_BUDGET_S = 10                                                     # whole CLOB refine, wall clock
+BOOK_TIMEOUT_S = 5
+GRADE_MAX_LOOKUPS = 200
+GRADE_MAX_SECONDS = 90
+GRADE_TIMEOUT_S = 10
+RETRY_UNRESOLVED_S = 86400                                             # a void / 50-50 market is not asked about for 24 h
+VENUE_ONLY_KEEP_S = 30 * 86400                                         # venue-only rows older than this are pruned on grade
+LOW_DISK = 0.10
+MAX_FAIR_AGE_S = 12 * 3600                                             # the report scores only fair prices this fresh
 GIVE_UP_S = 30 * 86400                                                 # an unsettled row this long past its close is left alone
 GATE_MIN_PICKS, GATE_MIN_T = 100, 2.0                                  # Gate 1 (model-audit.md section 11)
 
 
 def ledger_path(cfg):
     return cfg.path("data", "shadow_ledger.jsonl")
+
+
+def _lock_path(cfg):
+    return ledger_path(cfg) + ".lock"
 
 
 def _seen_path(cfg):
@@ -97,9 +112,10 @@ def _best_venue(s):
     return min(opts, key=lambda o: o[1] + o[2]) if opts else None
 
 
-def candidates(rows, now, ok_key, fair_seen, venue_seen):
+def candidates(rows, now, ok_key, fair_seen, venue_seen, starts=None):
     """Rows to log from this scan's markets. -> (new rows, new fair keys, new venue-only keys)."""
     out, kf, kv = [], set(), {}
+    starts = starts or {}
     day = _day(now)
     for r in rows:
         if r.get("venue") == "us" or r.get("niche") not in SPORTS or not r.get("closes_at") or r["closes_at"] <= now:
@@ -125,6 +141,7 @@ def candidates(rows, now, ok_key, fair_seen, venue_seen):
                 kf.add(k)
                 out.append(dict(base, mode="fair", fair=round(f["prob"], 4), fair_source=f.get("source"),
                                 fair_status="ok", fair_books=f.get("books"), fair_at=f.get("at"),
+                                start_ts=starts.get(str(base["token"])),
                                 gap_pts=round(gap * 100, 2)))
             elif k not in venue_seen and 0.02 < ask < 0.98 and len(kv) < VENUE_ONLY_PER_SCAN:
                 kv[k] = float(r["closes_at"])
@@ -133,14 +150,21 @@ def candidates(rows, now, ok_key, fair_seen, venue_seen):
     return out, kf, kv
 
 
-def _books(tokens, log):
-    """{token: book} from the CLOB, two tries per chunk; empty on any failure (rows then keep the Gamma ask, size null)."""
+def _books(tokens, log, budget_s=BOOK_BUDGET_S, clock=time.monotonic):
+    """{token: book} from the CLOB: one try per chunk, 5 s timeout, 10 s wall clock for all chunks. Whatever is missing
+    (failure or out of time) is simply absent: those rows keep the Gamma ask with size null."""
     from pipeline.common import CLOB, http
     out = {}
+    start = clock()
     toks = list(dict.fromkeys(tokens))[:BOOK_TOKENS_PER_SCAN]
     for i in range(0, len(toks), 100):
+        left = budget_s - (clock() - start)
+        if left <= 0:
+            log("shadow: books out of time; rest keep the Gamma ask")
+            break
         try:
-            for b in http("POST", f"{CLOB}/books", tries=2, json=[{"token_id": t} for t in toks[i:i + 100]]) or []:
+            for b in http("POST", f"{CLOB}/books", tries=1, timeout=min(BOOK_TIMEOUT_S, left),
+                          json=[{"token_id": t} for t in toks[i:i + 100]]) or []:
                 out[b.get("asset_id")] = b
         except Exception as err:  # noqa: BLE001  best effort
             log(f"shadow: books skipped ({type(err).__name__})")
@@ -169,23 +193,67 @@ def _refine(rows, books):
     return keep
 
 
-def log_scan(cfg, rows, now, log=print, books_fn=None, env=None) -> int:
+def _free_share(path):
+    du = shutil.disk_usage(os.path.dirname(path) or ".")
+    return du.free / du.total if du.total else 1.0
+
+
+def _low_disk(cfg, day, log, free_fn=_free_share):
+    """True (and one log line a day) when the volume has under LOW_DISK free: the ledger then stops growing."""
+    if free_fn(ledger_path(cfg)) >= LOW_DISK:
+        return False
+    mark = cfg.path("data", "shadow_lowdisk")
+    try:
+        said = open(mark).read().strip()
+    except OSError:
+        said = ""
+    if said != day:
+        log(f"shadow: volume under {LOW_DISK:.0%} free; not logging until it recovers")
+        with open(mark, "w") as f:
+            f.write(day)
+    return True
+
+
+def _append(path, rows):
+    """Append rows, first closing a half-written last line (a killed write) so the next row starts on its own line."""
+    with open(path, "ab+") as f:
+        if f.seek(0, 2):
+            f.seek(-1, 2)
+            if f.read(1) != b"\n":
+                f.write(b"\n")
+        for e in rows:
+            f.write((json.dumps(e) + "\n").encode())
+
+
+def _fair_starts(cfg, now):
+    """{token: scheduled start} from output/fair.json (side.fair itself carries no start; its shape is a data contract)."""
+    from .fair import attach as fair_attach
+    return {t: r["_start"] for t, r in fair_attach.load(cfg.path("output", "fair.json"), now).items() if "_start" in r}
+
+
+def log_scan(cfg, rows, now, log=print, books_fn=None, env=None, free_fn=_free_share) -> int:
     """Append this scan's shadow rows. Raises on nothing it can recover from; the caller still wraps it."""
     day = _day(now)
+    if _low_disk(cfg, day, log, free_fn):
+        return 0
     ok_key = key_set(env)
     fair_seen, venue_seen = _load_seen(cfg, day)
-    new, kf, kv = candidates(rows, now, ok_key, fair_seen, venue_seen)
+    try:
+        starts = _fair_starts(cfg, now)
+    except Exception:  # noqa: BLE001  start is extra; rows then fall back to closes_at
+        starts = {}
+    new, kf, kv = candidates(rows, now, ok_key, fair_seen, venue_seen, starts)
     if not new:
         return 0
     try:
         new = _refine(new, (books_fn or _books)([e["token"] for e in new if e["venue"] == "polymarket" and e.get("token")], log))
     except Exception as err:  # noqa: BLE001  the Gamma ask is still a real quote
         log(f"shadow: book check skipped ({type(err).__name__})")
-    kept = {f"{e['id']}|{e['side_index']}" for e in new if e["mode"] == "fair"}
-    with open(ledger_path(cfg), "a") as f:
-        for e in new:
-            f.write(json.dumps(e) + "\n")
-    _save_seen(cfg, day, fair_seen | kept, {**venue_seen, **kv}, now)
+    # the index first (atomic), then the rows: a crash in between loses rows, never doubles them. Every candidate
+    # key counts as seen for the day, including fair rows the live book dropped (they are not re-checked every scan).
+    _save_seen(cfg, day, fair_seen | kf, {**venue_seen, **kv}, now)
+    with flock(_lock_path(cfg)):
+        _append(ledger_path(cfg), new)
     nf = sum(e["mode"] == "fair" for e in new)
     log(f"shadow: {nf} fair rows, {len(new) - nf} venue-only rows{'' if ok_key else ' (ODDSPAPI_KEY not set: venue prices only)'}")
     return len(new)
@@ -193,39 +261,64 @@ def log_scan(cfg, rows, now, log=print, books_fn=None, env=None) -> int:
 
 # --- grading -------------------------------------------------------------------------------------------------------
 
-def grade(cfg, get_market=None, now=None, log=print) -> int:
-    """Settle open rows whose scheduled close has passed. Rewrites the file atomically. -> rows graded now."""
-    if get_market is None:
-        from .ledger import get_market
+def _get_market(mid):
+    from pipeline.common import GAMMA, http
+    return http("GET", f"{GAMMA}/markets/{mid}", tries=2, timeout=GRADE_TIMEOUT_S)
+
+
+def _rowkey(e):
+    return (e.get("id"), e.get("side_index"), e.get("ts"), e.get("mode"))
+
+
+def grade(cfg, get_market=None, now=None, log=print, clock=time.monotonic) -> int:
+    """Settle open fair rows whose scheduled close has passed. At most GRADE_MAX_LOOKUPS Gamma lookups and
+    GRADE_MAX_SECONDS of wall clock per run (the rest wait for the next hour); a closed market that did not resolve
+    (void, 50-50) is not asked about again for 24 h. Results are applied to a fresh read of the file under the ledger
+    lock, so a row appended while grading is never lost. Venue-only rows older than 30 days are pruned. -> rows graded."""
+    get_market = get_market or _get_market
     now = time.time() if now is None else now
     p = ledger_path(cfg)
-    entries = jl_read(p)
-    markets, graded = {}, 0
-    for e in entries:
-        if "result" in e or (e.get("closes_at") or 0) > now or now - (e.get("closes_at") or 0) > GIVE_UP_S:
+    start, looked = clock(), 0
+    markets, patch, graded = {}, {}, 0
+    for e in jl_read(p):
+        c = e.get("closes_at") or 0
+        if (e.get("mode") != "fair" or "result" in e or c > now or now - c > GIVE_UP_S
+                or (e.get("retry_after") or 0) > now):
             continue
         if e["id"] not in markets:
+            if looked >= GRADE_MAX_LOOKUPS or clock() - start > GRADE_MAX_SECONDS:
+                continue                                          # over this run's budget: next run
+            looked += 1
             try:
                 markets[e["id"]] = get_market(e["id"])
             except RuntimeError as err:   # retried next run
                 log(f"shadow-grade: {e['id']}: {err}")
                 markets[e["id"]] = None
         m = markets[e["id"]]
-        y = resolved_yes(m) if m and m.get("closed") else None
+        if not m:
+            continue
+        y = resolved_yes(m) if m.get("closed") else None
         if y is None:
+            if m.get("closed"):
+                patch[_rowkey(e)] = dict(retry_after=int(now) + RETRY_UNRESOLVED_S)
             continue
         won = (y == 1) if e["side_index"] == 0 else (y == 0)
         cost = e["ask"] + e["fee"]
-        e.update(result="won" if won else "lost", pnl=round(int(won) - cost, 4), ret=round((int(won) - cost) / cost, 4),
-                 graded_at=int(now))
+        patch[_rowkey(e)] = dict(result="won" if won else "lost", pnl=round(int(won) - cost, 4),
+                                 ret=round((int(won) - cost) / cost, 4), graded_at=int(now))
         graded += 1
-    if graded:
-        tmp = p + ".tmp"
-        with open(tmp, "w") as f:
-            for e in entries:
-                f.write(json.dumps(e) + "\n")
-        os.replace(tmp, p)
-    log(f"shadow-grade: {graded} graded now, {sum('result' in e for e in entries)}/{len(entries)} graded in total")
+    with flock(_lock_path(cfg)):
+        entries = jl_read(p)
+        keep = [e for e in entries if not (e.get("mode") == "venue_only" and e.get("ts", now) < now - VENUE_ONLY_KEEP_S)]
+        for e in keep:
+            e.update(patch.get(_rowkey(e), {}))
+        if patch or len(keep) != len(entries):
+            tmp = p + ".tmp"
+            with open(tmp, "w") as f:
+                for e in keep:
+                    f.write(json.dumps(e) + "\n")
+            os.replace(tmp, p)
+    log(f"shadow-grade: {graded} graded now ({looked} lookups), {sum('result' in e for e in keep)}/{len(keep)} graded in total")
     return graded
 
 
@@ -248,6 +341,7 @@ def _stats(es):
 
 
 def compute(entries, now, env=None, budget=None) -> dict:
+    import numpy as np
     fair = [e for e in entries if e.get("mode") == "fair" and e.get("fair") is not None]
     venue = [e for e in entries if e.get("mode") == "venue_only"]
     first, seen = [], set()
@@ -259,10 +353,14 @@ def compute(entries, now, env=None, budget=None) -> dict:
     settled = [e for e in first if e.get("result") in ("won", "lost") and e.get("pnl") is not None]
     # out of sample: logged before the market's close and before it was graded. (The fair model has no fitted
     # parameters, so nothing was tuned on any of these rows either.)
-    oos = [e for e in settled if e["ts"] < (e.get("closes_at") or 0) and e["ts"] <= e.get("graded_at", e["ts"])]
+    timely = [e for e in settled if e["ts"] < (e.get("start_ts") or e.get("closes_at") or 0)
+              and e["ts"] <= e.get("graded_at", e["ts"])]
+    ages = [e["ts"] - e["fair_at"] for e in timely if e.get("fair_at") is not None]
+    oos = [e for e in timely if e.get("fair_at") is not None and 0 <= e["ts"] - e["fair_at"] <= MAX_FAIR_AGE_S]
     out = dict(
         rows=len(entries), fair_rows=len(fair), venue_only_rows=len(venue), picks=len(first), settled=len(settled),
-        open=len(first) - len(settled), excluded_not_oos=len(settled) - len(oos),
+        open=len(first) - len(settled), excluded_not_oos=len(settled) - len(timely), excluded_stale=len(timely) - len(oos),
+        median_fair_age_s=(float(np.median(ages)) if ages else None),
         no_key_rows=sum(e.get("fair_status") == "no_key" for e in venue),
         first_ts=min((e["ts"] for e in entries), default=None), last_ts=max((e["ts"] for e in entries), default=None),
         all=_stats(oos), soccer=_stats([e for e in oos if e["sport"] == "soccer"]),
@@ -272,6 +370,10 @@ def compute(entries, now, env=None, budget=None) -> dict:
     if budget is not None:
         out["oddspapi"] = dict(month=budget.used(), today=budget.used_today(), stop_at=budget.stop_at, daily_cap=budget.daily_cap)
     return out
+
+
+def _age(s):
+    return "n/a" if s is None else f"{s / 3600:.1f} h"
 
 
 def _f(x, spec):
@@ -313,6 +415,8 @@ def render(c: dict, fixture: bool = False) -> str:
           f"- Picks (first crossing of 2 pts per market and side): {c['picks']}, of which settled {c['settled']}, open {c['open']}.",
           f"- Scored out of sample: {c['all']['n']} (settled picks logged before their market closed"
           + (f"; {c['excluded_not_oos']} settled picks left out for failing that" if c["excluded_not_oos"] else "") + ").",
+          f"- Fair price age at logging: median {_age(c['median_fair_age_s'])}; {c['excluded_stale']} settled picks left out for a fair "
+          f"price older than {MAX_FAIR_AGE_S // 3600} h (or of unknown age).",
           f"- Picks with a book size recorded: {c['with_size']} of {c['picks']} (Kalshi sizes are not available).", ""]
     n = c["all"]["n"]
     L += ["## Gate 1 numbers", "",
@@ -338,6 +442,7 @@ def render(c: dict, fixture: bool = False) -> str:
     L += ["", "## How the ledger works", "",
           "- Logged on every scan for matched soccer and US-sports sides when fair - best real ask - fee is at least 2 pts; the",
           "  best ask is the cheaper of Polymarket (live book) and Kalshi (when matched).",
+          "- Scored only when logged before the scheduled start (or close) and the fair price was at most 12 h old.",
           "- One row per market and side per UTC day (first crossing that day); venue-only rows once per market and side.",
           "- Settled from Gamma when the market resolves. Void or disputed markets stay open.",
           "- Lives on the engine volume as `data/shadow_ledger.jsonl`; this report is written weekly by the scheduler.", ""]

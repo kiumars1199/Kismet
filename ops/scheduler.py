@@ -90,8 +90,11 @@ def plan(now, last):
     if int(last.get("fit", -1) // 3600) < hour:
         jobs += ["update", "fit", "grade"]
     jobs.append("scan")
-    if now - last.get("shadow_report", 0) >= SHADOW_REPORT_EVERY_DAYS * 86400:
-        jobs.append("shadow_report")   # M5: after the scan, so it never delays one; a failure waits for the next week
+    if int(last.get("shadow_grade", -1) // 3600) < hour:
+        jobs.append("shadow_grade")    # M5: hourly, after the scan (best effort: a failure here stops nothing else)
+    if (now - last.get("shadow_report", 0) >= SHADOW_REPORT_EVERY_DAYS * 86400
+            and now - last.get("shadow_report_try", 0) >= 3600):
+        jobs.append("shadow_report")   # M5: weekly, after the scan; a failed try is repeated at most once an hour
     return jobs
 
 
@@ -113,7 +116,8 @@ CMDS = {
     "update": [["-m", "engine", "update"]],
     "fit": [["-m", "engine", "fit"]],
     "backtest": [["-m", "engine", "backtest"]],
-    "grade": [["-m", "engine", "grade"], ["-m", "engine", "shadow-grade"]],   # M5: shadow-grade settles data/shadow_ledger.jsonl
+    "grade": [["-m", "engine", "grade"]],
+    "shadow_grade": [["-m", "engine", "shadow-grade"]],   # M5: its own hourly job after the scan: never blocks, never blocked
     # M5 weekly: write the report, upload data/shadow_report.json (the weekly GitHub workflow turns it into a PR)
     "shadow_report": [["-m", "engine", "shadow-report"], ["ops/upload.py", "--only", "data/shadow_report.json"]],
     # Even sample (docs/qa/nov21.md): same flags as engine.__main__.EVEN_SAMPLE, in data/even (KISMET_DATA_DIR).
@@ -138,7 +142,7 @@ CMDS = {
 }
 
 # M2a: steps that must never stretch the cycle (slow Gamma / OddsPapi); the step is killed and fair.json stays as it was
-STEP_TIMEOUT_S = {("-m", "engine", "fair"): 300}
+STEP_TIMEOUT_S = {("-m", "engine", "fair"): 300, ("-m", "engine", "shadow-grade"): 120, ("-m", "engine", "shadow-report"): 120}
 
 
 def run(job):
@@ -210,6 +214,10 @@ def tick(last, save=save_state):
             start_even(last)
             continue
         ok = run(job)
+        if job == "shadow_report" and not ok:
+            last["shadow_report_try"] = now   # not "done": plan() offers it again after an hour
+            save(last)
+            continue
         last[job] = now  # a failed job waits for its next slot instead of retrying every tick
         save(last)
         if job == "bootstrap" and not ok:

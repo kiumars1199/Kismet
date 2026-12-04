@@ -191,12 +191,12 @@ def test_grade_survives_a_lookup_error_and_a_50_50(tmp_path):
 
 # --- report --------------------------------------------------------------------------------------------------------
 
-def settled(i, won, ask=0.40, fair=0.55, ev=None, sport="soccer", ts=NOW, closes=NOW + 100):
+def settled(i, won, ask=0.40, fair=0.55, ev=None, sport="soccer", ts=NOW, closes=NOW + 100, fair_age=600, start=None):
     fee = round(taker_fee("sports", ask), 4)
     pnl = round(int(won) - ask - fee, 4)
     return dict(ts=ts, day="2026-12-04", mode="fair", venue="polymarket", id=f"m{i}", side_index=0, event_id=ev or f"e{i}",
                 sport=sport, ask=ask, fee=fee, fair=fair, size=10.0, fair_status="ok", gap_pts=10.0, closes_at=closes,
-                result="won" if won else "lost", pnl=pnl, ret=round(pnl / (ask + fee), 4), graded_at=closes + 3600)
+                fair_at=ts - fair_age, start_ts=start, result="won" if won else "lost", pnl=pnl, ret=round(pnl / (ask + fee), 4), graded_at=closes + 3600)
 
 
 def test_report_numbers_match_the_gate_1_method_and_use_first_crossing_only(tmp_path):

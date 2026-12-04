@@ -33,7 +33,7 @@ def load(path, now: float | None = None) -> dict[str, dict]:
                 cur = out.get(str(r["token"]))
                 if cur is None or ts > cur["_ts"]:
                     out[str(r["token"])] = dict(prob=round(p, 4), source="sharp", books=len(r.get("books") or []) or 1,
-                                                at=int(ts), _ts=ts)
+                                                at=int(ts), _ts=ts, _start=int(start))
             except (TypeError, ValueError, KeyError, AttributeError):
                 continue
         return out

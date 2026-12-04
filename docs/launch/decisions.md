@@ -143,3 +143,22 @@ Lead log for the launch-readiness run (model → coverage → UI v2 → admin sh
   With no secrets or no report yet, the workflow makes no PR.
 - The first `docs/launch/shadow-ledger.md` is built from synthetic fixture rows and says so. The first production report is
   written by the scheduler on its first start after deploy and reaches the repo with the next Monday run.
+
+### M5 review round 1 changes (Dec 4)
+- **Grading is bounded.** `shadow-grade` is its own hourly scheduler job after the scan (120 s step timeout), so an
+  `engine grade` failure does not skip it and it never blocks another job. It grades fair rows only, makes at most 200 Gamma
+  lookups and 90 s of wall clock per run (Gamma `tries=2`, 10 s timeout), and leaves a void or 50-50 market alone for 24 h.
+  It applies results to a fresh read of the file under a file lock, so a row appended during grading is not lost, and prunes
+  venue-only rows older than 30 days. A failed weekly report is retried at most once an hour.
+- **Scan-time CLOB check is bounded.** `/books`: one try, 5 s timeout, 10 s for the whole refine; past that the row keeps
+  the Gamma ask with size null. A fair row the live book drops is marked seen for the day.
+- **Durability.** The dedupe index is written (atomically) before the rows; a half-written last line is closed before
+  appending; nothing is logged (one line a day) when the volume has under 10% free (plain `statvfs`; the scheduler's own
+  volume report is separate).
+- **Fair age.** Fair rows record `fair_at` and, from fair.json, `start_ts`. The report scores only picks logged before the
+  start (else the close) with a fair price at most 12 h old, and states the median age and how many picks the filter left out.
+- **Budget lock.** `RequestBudget.spend` and `reconcile` check-and-append under an `flock` on `request_log.jsonl.lock`.
+- **Weekly PR, plainly.** The workflow uses `GITHUB_TOKEN`. (1) The repo setting "Allow GitHub Actions to create and approve
+  pull requests" must be on, or PR creation fails. (2) A PR opened by Actions does not trigger CI; it changes one markdown
+  file, but a person should read it before merging. Every run also uploads the report as a workflow artifact, so there is
+  output even when PR creation fails.
