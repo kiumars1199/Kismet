@@ -52,7 +52,7 @@ test("checker = card = drawer on 3 fixture markets: chance, market %, multiplier
     await expect(page.getByTestId("chk-market")).toHaveText(p.market);
     await expect(page.getByTestId("chk-mult")).toHaveText(p.pays);
     await expect(page.getByTestId("chk-edge")).toHaveText(p.edge);
-    await expect(page.getByTestId("chk-return")).toHaveText(p.ret);
+    await expect(page.getByTestId("chk-win-chance")).toHaveText(p.chance);   // M7: Check shows the chance to win, not an estimated return
   }
 });
 
@@ -197,7 +197,7 @@ test("a US card with no US price or no US edge: NOT RATED, no edge numbers", asy
     await expect(page.getByTestId("check-verdict-line")).not.toContainText("point");
     await expect(page.getByTestId("chk-edge")).toHaveText("—");
     await expect(page.getByTestId("chk-score")).toHaveText("—");
-    await expect(page.getByTestId("chk-return")).toHaveText("—");
+    await expect(page.getByTestId("chk-win-chance")).toHaveText("—");
     await expect(page.getByTestId("chk-netedge")).toHaveCount(0);
     await expect(page.getByTestId("chk-pick")).toHaveCount(0);
   }

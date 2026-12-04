@@ -50,7 +50,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
     expect(await txt(page, "chk-market")).toBe(">99%");
     expect(await txt(page, "chk-mult")).not.toBe("—");
     // not a Best bet, so not rated (Gate 2): chance and price only, no edge, return or score
-    for (const id of ["chk-edge", "chk-return", "chk-score"]) expect(await txt(page, id), id).toBe("—");
+    for (const id of ["chk-edge", "chk-win-chance", "chk-score"]) expect(await txt(page, id), id).toBe("—");
     await shot(page, `check-99-9-${w}.png`);
     await page.getByTestId("check-price").fill("99.9");   // typed (even the same text) is still the field's value: unchanged text keeps the exact price
     await expect(page.getByTestId("check-error")).toHaveText("");

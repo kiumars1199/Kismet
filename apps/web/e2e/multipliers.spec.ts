@@ -99,9 +99,9 @@ test("combos page: payout tabs, each card pays at least the floor, Build this co
   await detail.getByRole("button", { name: "Build this combo" }).click();
   const tray = page.getByTestId("combo-tray");
   await expect(tray).toBeVisible();
-  // the tray's return and chance are the card's (one chance: the cautious one)
-  const chance = (await tray.getByTestId("combo-chance").innerText()).match(/^\d+%/)![0];
-  await expect(tray.getByText(`Estimated return at ${chance}`)).toBeVisible();
+  // the tray's chance is the card's (one chance: the cautious one); M7: no estimated return
+  await expect(tray.getByTestId("combo-chance")).toHaveText(/^\d+%/);
+  await expect(tray).not.toContainText(/Estimated return/);
 });
 
 test("combo #42: a saved leg that has closed leaves the tray, with a note", async ({ page }) => {

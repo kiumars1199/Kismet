@@ -234,7 +234,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
               <>
                 {!plain && <dl className="grid grid-cols-2 gap-2">
                   <Stat id="edge" label="Edge (points)" value={!rated || r.gap === null || r.chance === null ? "—" : gapPts({ ask: r.price, win_prob: r.chance, fee: 0, edge: 0 })} />
-                  <Stat id="return" label="Chance to win" value={r.chance === null || r.error || !rated ? "—" : chancePct(r.chance)} />
+                  <Stat id="win-chance" label="Chance to win" value={r.chance === null || r.error || !rated ? "—" : chancePct(r.chance)} />
                 </dl>}
                 <div className="rounded-inner border border-border bg-surface-2 p-4">
                   {!plain && <div className="flex items-baseline gap-3">
