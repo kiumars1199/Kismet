@@ -45,3 +45,33 @@ def test_scrub_removes_key_everywhere():
     assert "apiKey=abc" not in scrub("u?apiKey=abc&y=2")
     assert "abc" not in scrub("u?apikey=abc&y=2")
     assert scrub(None) == ""
+
+
+def test_scan_odds_budget_meta(tmp_path, monkeypatch):
+    """M6: the scan meta carries the month's count and whether a key is set, never the key."""
+    from engine import scan
+    monkeypatch.setenv("KISMET_ODDS_DIR", str(tmp_path))
+    monkeypatch.setenv("ODDSPAPI_KEY", "sekret-value")
+    RequestBudget("oddspapi", 230, tmp_path / "request_log.jsonl").spend(now=1796083200, endpoint="x")
+    b = scan.odds_budget(now=1796083200)
+    assert b == {"month": "2026-12", "used": 1, "limit": 230, "key": True}
+    assert "sekret" not in json.dumps(b)
+    monkeypatch.delenv("ODDSPAPI_KEY")
+    assert scan.odds_budget(now=1796083200)["key"] is False
+
+
+def test_scan_odds_budget_never_raises(tmp_path, monkeypatch):
+    """M6: a broken request log or import must not stop the scan; the field falls back to unknown."""
+    from engine import scan
+    monkeypatch.setenv("KISMET_ODDS_DIR", str(tmp_path))
+    monkeypatch.setenv("ODDSPAPI_KEY", "k")
+
+    def boom(self, month=None):
+        raise RuntimeError("log gone")
+    monkeypatch.setattr(RequestBudget, "used", boom)
+    assert scan.odds_budget(now=1796083200) == {"month": "2026-12", "used": None, "limit": 230, "key": True}
+
+    def boom2(now=None):
+        raise RuntimeError("clock")
+    monkeypatch.setattr(common, "month_key", boom2)
+    assert scan.odds_budget() == {"month": None, "used": None, "limit": 230, "key": False}
