@@ -6,7 +6,8 @@
 // the live ledger); the pro sections stay under "More numbers" in MarketDetail.
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { betQuote, edgeAbove0 } from "@/lib/betFigures";
+import { bestPay, betQuote, edgeAbove0 } from "@/lib/betFigures";
+import { Ago } from "@/components/clock";
 import { primaryVenue } from "@/components/trade/VenueButton";
 import { CHANCE_BASIS_LABEL, chanceLineText, chanceOf, shownChance, wholePct } from "@/lib/ice-home";
 import { HowToBet } from "@/components/check/HowToBet";
@@ -50,6 +51,7 @@ export function IceHero({ m, s, nonPick = false }: { m: Market; s: Side; nonPick
   const c = nonPick ? chanceOf(m, s) : null;
   const chance = c ? c.p : shownChance(s);
   const price = q.ask;
+  const bp = bestPay(m, s);   // M3: the best payout across the venues that list this bet (Polymarket, Polymarket US, Kalshi), after each fee
   return (
     <section aria-label="Chance and payout" data-testid="ice-hero" className="flex flex-col gap-4 rounded-[22px] border border-border bg-surface p-5">
       <div className="flex items-end justify-between gap-3">
@@ -60,7 +62,7 @@ export function IceHero({ m, s, nonPick = false }: { m: Market; s: Side; nonPick
         </div>
         <div className="text-right">
           <p className="text-[13px] text-muted">Payout</p>
-          <p data-testid="hero-pays" className={`${tight} text-[48px] font-extrabold leading-none tracking-[-0.02em] text-text`}>{q.paysText ?? "—"}</p>
+          <p data-testid="hero-pays" className={`${tight} text-[48px] font-extrabold leading-none tracking-[-0.02em] text-text`}>{bp.paysText ?? "—"}</p>
         </div>
       </div>
       <div className="flex flex-col gap-2">
@@ -169,6 +171,35 @@ export function HowToPlace({ m, s, nonPick = false }: { m: Market; s: Side; nonP
         ))}
       </ol>
       <HowToBet links={venueLinks(m)} />   {/* the longer guide: pick a venue, its steps and where they come from */}
+    </section>
+  );
+}
+
+
+/** M3: the same bet on both venues, each payout after that venue's own fee, the better one named. Shown only when the bet is matched on
+ *  Kalshi (same game within 15 minutes, market type and line: engine/match/cross.py). The basis is one tap away. */
+export function BestPriceBlock({ m, s }: { m: Market; s: Side }) {
+  const bp = bestPay(m, s);
+  if (bp.venues.length < 2 || !bp.kalshi) return null;
+  return (
+    <section aria-labelledby="bestprice-h" data-testid="best-price" className="flex flex-col gap-2 rounded-[18px] border border-border bg-surface p-4">
+      <h3 id="bestprice-h" className={`${tight} text-lg font-bold`}>Payout on each venue</h3>
+      {bp.line && <p data-testid="best-price-line" className="text-[15px] font-semibold text-accent-soft">{bp.line}</p>}
+      <ul className="flex flex-col">
+        {bp.venues.map((v) => (
+          <li key={v.venue} data-venue={v.venue} className="flex items-center justify-between gap-3 border-t border-border py-2 text-[15px] first:border-t-0">
+            <span className="text-text">{v.label}</span>
+            <span className="tabular-nums font-semibold text-text">{v.paysText}<span className="ml-1 font-normal text-muted">after the fee</span></span>
+          </li>
+        ))}
+      </ul>
+      <details data-testid="best-price-basis" className="text-[13px] text-muted">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center text-soft">Where these payouts come from</summary>
+        <ul className="mt-1 flex flex-col gap-1">
+          <li>Polymarket: its best price for this outcome, {wholePct(betQuote(m, s).ask)}, plus its fee.</li>
+          <li>Kalshi: its price for the same game, market and line, {wholePct(bp.kalshi.ask)}, plus Kalshi&apos;s standard fee, worked out for a $100 bet (some Kalshi markets charge a different fee) · as of <Ago at={bp.kalshi.at} />.</li>
+        </ul>
+      </details>
     </section>
   );
 }

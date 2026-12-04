@@ -146,6 +146,48 @@ export function betQuote(m: Pick<Market, "us" | "best"> | null | undefined, s: S
   };
 }
 
+export interface VenuePay { venue: "polymarket" | "us" | "kalshi"; label: string; pays: number; paysText: string }
+export interface BestPay {
+  /** The best payout across the venues that list this bet, after each venue's fee. A number so a sort and a range filter use exactly what the row shows. */
+  pays: number | null;
+  paysText: string | null;
+  /** The venue paying most, or null when only one venue lists the bet or the two pay the same at the figures shown. */
+  best: VenuePay | null;
+  /** Every venue with a payout, the card's own venue first. Two entries = the bet is matched on Kalshi. */
+  venues: VenuePay[];
+  /** "Pays more on Kalshi: 1.92x vs 1.85x" (M3); "Pays the same on both: 1.85x" on a tie at the figures shown; null when not matched. */
+  line: string | null;
+  kalshi: { ask: number; fee: number; ticker: string; url: string; at: number } | null;
+}
+
+// Freshness is the engine's job: engine/match/xattach.py attaches a Kalshi quote only while it is under 30 minutes old, so the quote is
+// as old as the scan that carries it (the app already shows the scan's age). `at` is kept for "as of" in the basis.
+
+/** M3: THE one payout a row or detail shows. The card's own venue (betQuote: the Polymarket US price on a US card, else Polymarket) against Kalshi's
+ *  price for the same bet (side.xvenue, matched by engine/match/cross.py: same game, market type and line), each after its own fee. The better one
+ *  is the payout; `line` says which and by how much, in the only wording that may be used for it. Nothing else: no ranking, no advice. */
+export function bestPay(m: Pick<Market, "us" | "best"> | null | undefined, s: Side): BestPay {
+  const q = betQuote(m, s);
+  const here: VenuePay | null = q.pays !== null && q.paysText ? { venue: q.venue === "us" ? "us" : "polymarket", label: q.venue === "us" ? "Polymarket US" : "Polymarket", pays: q.pays, paysText: q.paysText } : null;
+  const x = s.xvenue;
+  const cost = x && ok(x.ask) && ok(x.fee) ? x.ask + x.fee : null;
+  const kalshi: VenuePay | null = x && cost !== null && cost > 0 && cost < 1 ? { venue: "kalshi", label: "Kalshi", pays: 1 / cost, paysText: multX(1 / cost) } : null;
+  const venues = [here, kalshi].filter((v): v is VenuePay => v !== null);
+  const kInfo = kalshi && x ? { ask: x.ask, fee: x.fee, ticker: x.ticker, url: x.url, at: x.at } : null;
+  if (!here || !kalshi) {
+    const only = here ?? kalshi;
+    return { pays: only?.pays ?? null, paysText: only?.paysText ?? null, best: null, venues, line: null, kalshi: kInfo };
+  }
+  const same = here.paysText === kalshi.paysText;   // judged on what is printed: "1.85x vs 1.85x" is never "more"
+  const win = same || here.pays >= kalshi.pays ? here : kalshi;
+  const lose = win === here ? kalshi : here;
+  return {
+    pays: win.pays, paysText: win.paysText, best: same ? null : win, venues,
+    line: same ? `Pays the same on both: ${here.paysText}` : `Pays more on ${win.label}: ${win.paysText} vs ${lose.paysText}`,
+    kalshi: kInfo,
+  };
+}
+
 /** The side as seen at the quote's price, so labels (points, verdict, chance, record) come from the same numbers as
  *  the payout and return beside them (#5). A Free side keeps its bands, rebuilt for the US price on a US card. */
 export function atQuote(s: Side, q: BetQuote): Side {

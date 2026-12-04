@@ -1,6 +1,6 @@
 // UI v2 home (docs/design/ui-v2 Main, A-HomeByPayout, Empty): the pure parts. Payout ranges, the default view, the one
 // "chance we show" accessor and the sport label on a row. No React, so it is unit-tested (test/ice-home.test.ts).
-import { betQuote } from "@/lib/betFigures";
+import { bestPay, betQuote } from "@/lib/betFigures";
 import { chancePct } from "@/lib/chance";
 import type { FilterState } from "@/lib/filters/state";
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
@@ -60,12 +60,13 @@ export const CHANCE_BASIS_LABEL = { sharp: "Sharp sportsbooks", market: "Market 
 export const chanceLineText = (c: { p: number; basis: "sharp" | "market" }) => `${CHANCE_BASIS_LABEL[c.basis]}: ${wholePct(c.p)}`;
 export const chanceLine = (m: Pick<Market, "us" | "best"> | null | undefined, s: Side) => chanceLineText(chanceOf(m, s));
 
-/** What a row prints: chance, price, payout. All from the data contract (side.win_prob, the venue price, betQuote).
- *  `pays` is THE place a row's payout comes from: at the price the row already uses (the Polymarket US quote on a US card, else the
- *  side's own). M3 (best price across venues) changes this one line to the better venue's payout. */
+/** What a row prints: chance, price, payout. All from the data contract (side.win_prob, the venue price, betQuote, side.xvenue).
+ *  `pays` is THE place a row's payout comes from (M3): the best payout across the venues that list the bet, after each venue's fee
+ *  (lib/betFigures bestPay). `venueLine` is "Pays more on Kalshi: 1.92x vs 1.85x" on a matched bet, else null. `price` stays the card's own venue price. */
 export function rowFigures(m: Pick<Market, "us" | "best">, s: Side) {
   const q = betQuote(m, s);
-  return { chance: wholePct(shownChance(s)), price: wholePct(q.ask), pays: q.paysText ?? "—" };
+  const b = bestPay(m, s);
+  return { chance: wholePct(shownChance(s)), price: wholePct(q.ask), pays: b.paysText ?? "—", venueLine: b.line };
 }
 
 /** "Soccer", "NFL", "Crypto": the sport on a row. Sports show their topic, everything else its category. */

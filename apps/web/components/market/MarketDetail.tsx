@@ -19,7 +19,7 @@ import { WatchStar } from "@/components/watch/WatchStar";
 import { DrawerExtras, DrawerHistory, DrawerVenues } from "./DrawerExtras";
 import { sideHasEdge } from "@/lib/data/edge";
 import { chanceOf } from "@/lib/ice-home";
-import { HowToPlace, IceHero, PriceToday, RatedCard } from "./IceDetail";
+import { BestPriceBlock, HowToPlace, IceHero, PriceToday, RatedCard } from "./IceDetail";
 import { Why } from "./card/Why";
 import { LogBetButton } from "@/components/journal/LogBetButton";
 // Recharts (~390 KB) loads only when a drawer opens, not with Best bets; the placeholder keeps the chart's height.
@@ -171,6 +171,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
       }
     >
       <IceHero m={m} s={s} nonPick={!pick} />
+      <BestPriceBlock m={m} s={s} />
       <PriceToday m={m} s={s} nonPick={!pick} />
       <Why r={{ market: m as StoreMarket, side: s }} open nonPick={!pick} />
       {pick && <RatedCard />}

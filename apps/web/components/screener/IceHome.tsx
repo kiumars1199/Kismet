@@ -148,6 +148,7 @@ export function IceRow({ r, top, payoutFirst, more = 0, plain = false }: { r: Ap
           </h3>
           <span data-slot="chance-line" className="text-[14px] font-semibold text-text">{chanceLine(r.market, r.side)}</span>
           <span data-slot="side" className="truncate text-[13px] text-muted">{meta}</span>
+          {f.venueLine && <span data-slot="venue-line" data-testid="venue-line" className="text-[13px] font-medium text-accent-soft">{f.venueLine}</span>}
         </span>
       </div>
     </article>
@@ -170,6 +171,7 @@ export function IceRow({ r, top, payoutFirst, more = 0, plain = false }: { r: Ap
           </h3>
           {/* one line, day only (the mockup's "Bet Browns · NFL · Sun"); the other bets in the same game are one tap away in the detail */}
           <span data-slot="side" className="truncate text-[13px] text-muted">{meta}</span>
+          {f.venueLine && <span data-slot="venue-line" data-testid="venue-line" className="text-[13px] font-medium text-accent-soft">{f.venueLine}</span>}
         </span>
         <span className="flex-none text-right">
           <span data-slot={payoutFirst ? "chance" : "pays"} className={`${tight} block text-xl font-bold text-text`}>{trail.big}</span>
