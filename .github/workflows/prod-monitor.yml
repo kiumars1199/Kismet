@@ -4,9 +4,11 @@
 # when the checks pass again it comments "checks passing again" and closes it. The decision is ops/monitor.py
 # --issue-action (unit-tested); this file only carries it out with the run's GITHUB_TOKEN.
 #
-# Test the alert path: push a branch named monitor-test/<anything> (the run forces a failure, so the issue opens, even
-# though the workflow is not on the default branch yet), then run "prod-monitor" from the Actions tab on that branch
-# with force_fail off: the passing run closes the issue. Scheduled runs use the DEFAULT branch's copy of this file.
+# Test the alert path before merge: push a branch named monitor-test/<anything>. A push forces a failure, so the issue
+# opens. A later push to that branch whose commit message contains [monitor-pass] runs the real checks, so the passing
+# run closes the issue. After merge, "Run workflow" (workflow_dispatch, force_fail on or off) does the same.
+# Scheduled runs use the DEFAULT branch's copy of this file, and GitHub pauses scheduled workflows after 60 days
+# without commits to the repo (re-enable in the Actions tab; any commit resets it).
 # Optional repo variable: SITE_URL (default https://kismetodds.com).
 name: prod-monitor
 
@@ -38,8 +40,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       SITE_URL: ${{ vars.SITE_URL || 'https://kismetodds.com' }}
-      # a push to monitor-test/** always forces the failure; a manual run only when asked
-      FORCE_FAIL: ${{ (github.event_name == 'push' || inputs.force_fail) && '1' || '' }}
+      # a push to monitor-test/** forces the failure unless its commit message has [monitor-pass]; a manual run only when asked
+      FORCE_FAIL: ${{ ((github.event_name == 'push' && !contains(github.event.head_commit.message, '[monitor-pass]')) || inputs.force_fail) && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,8 +55,9 @@ jobs:
         id: checks
         run: |
           set +e
-          if [ -n "$FORCE_FAIL" ]; then python ops/monitor.py "$SITE_URL" --force-fail > report.txt; else python ops/monitor.py "$SITE_URL" > report.txt; fi
+          if [ -n "$FORCE_FAIL" ]; then python ops/monitor.py "$SITE_URL" --force-fail > report.txt 2>&1; else python ops/monitor.py "$SITE_URL" > report.txt 2>&1; fi
           code=$?
+          if [ ! -s report.txt ]; then echo "monitor crashed" > report.txt; fi
           cat report.txt
           { echo '```'; cat report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ "$code" -eq 0 ]; then echo "result=pass" >> "$GITHUB_OUTPUT"; else echo "result=fail" >> "$GITHUB_OUTPUT"; fi
@@ -70,7 +73,7 @@ jobs:
           if ! gh api "repos/$REPO/labels/$LABEL" >/dev/null 2>&1; then
             gh api "repos/$REPO/labels" -f name="$LABEL" -f color=B60205 -f description="Production monitor failure" >/dev/null
           fi
-          OPEN=$(gh api "repos/$REPO/issues?labels=$LABEL&state=open&per_page=1" --jq '.[0].number // empty')
+          OPEN=$(gh api "repos/$REPO/issues?labels=$LABEL&state=open&per_page=100" --jq "[.[]|select(.pull_request|not)|select(.title==\"$TITLE\")]|.[0].number // empty")
           ACTION=$(python ops/monitor.py --issue-action "$RESULT" ${OPEN:+--open "$OPEN"})
           echo "issue action: $ACTION"
           report=$(cat report.txt)

@@ -10,8 +10,10 @@ Public, unauthenticated endpoints only, no secrets:
   health       GET /api/health         200 and {"ok": true}
   scan_age     GET /api/meta           meta.scanned_at, fail when older than MAX_SCAN_AGE_MIN (120). The anonymous copy is
                                        the Free-delayed scan (15 to 32 min old when healthy), so 120 means the engine is dead.
-  home         GET /                   200, the honest lists rendered (data-testid="landing-hero-bet", which Landing.tsx
-                                       renders only when it has real bets) and the footer disclaimer
+  home         GET /                   200, the landing (data-testid="landing-hero") and the footer disclaimer; the honest
+                                       lists (data-testid="landing-hero-bet") too when meta.flags > 0 (a day with no bets is
+                                       not an outage)
+Any failing check is re-run once after ~60 s before the run counts as failed (blips, cold starts).
   oddspapi     GET /api/meta           meta.odds_budget {month, used, limit, key}, written by engine/scan.odds_budget from
                                        data/odds/request_log.jsonl. Fail at used >= 230, or used unreadable while key is true.
                                        key false: SKIP (no key). Field absent (deploy older than M6) or meta down: SKIP.
@@ -30,11 +32,18 @@ DEFAULT_BASE = "https://kismetodds.com"
 MAX_SCAN_AGE_MIN = 120
 FUTURE_SLACK_S = 300
 ODDSPAPI_FAIL_AT = 230
-HOME_MARKER = 'data-testid="landing-hero-bet"'
+RETRY_WAIT_S = 60
+RETRY_STATUS = (408, 425, 429)
+READ_LIMIT = 3_000_000   # /api/meta is tens of KB; a body this big is cut off and reported as truncated, not "no meta"
+HOME_ALWAYS = 'data-testid="landing-hero"'        # Landing.tsx renders this on every load
+HOME_MARKER = 'data-testid="landing-hero-bet"'     # rendered only when real bets are listed
 DISCLAIMER = "Market analytics, not financial advice."
 UA = "kismet-prod-monitor"
 ISSUE_TITLE = "Prod alert: kismetodds.com checks failing"
 ISSUE_LABEL = "prod-alert"
+
+
+sleep = time.sleep
 
 
 def fetch(url: str, timeout: float = 20.0) -> tuple[int | None, str]:
@@ -42,14 +51,17 @@ def fetch(url: str, timeout: float = 20.0) -> tuple[int | None, str]:
     last: tuple[int | None, str] = (None, "")
     for attempt in range(2):
         if attempt:
-            time.sleep(3)
+            sleep(3)
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
-                return r.status, r.read(3_000_000).decode("utf-8", "replace")
+                raw = r.read(READ_LIMIT + 1)
+                if len(raw) > READ_LIMIT:
+                    return r.status, "truncated"
+                return r.status, raw.decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
             last = (e.code, "")
-            if e.code < 500:
+            if e.code < 500 and e.code not in RETRY_STATUS:
                 return last
         except Exception as e:  # noqa: BLE001  report the kind of failure, never the URL
             last = (None, type(e).__name__)
@@ -82,6 +94,8 @@ def load_meta(base: str) -> tuple[dict | None, str]:
         return None, f"no answer ({body})"
     if status != 200:
         return None, f"HTTP {status} from /api/meta"
+    if body == "truncated":
+        return None, f"/api/meta body truncated (over {READ_LIMIT} bytes)"
     j = _json(body)
     meta = j.get("meta") if isinstance(j, dict) else None
     if not isinstance(meta, dict):
@@ -103,17 +117,20 @@ def check_scan_age(meta: dict | None, why: str, now: float) -> tuple[str, str]:
     return "PASS", f"scan is {age} min old (limit {MAX_SCAN_AGE_MIN})"
 
 
-def check_home(base: str) -> tuple[str, str]:
+def check_home(base: str, meta: dict | None = None) -> tuple[str, str]:
     status, body = fetch(f"{base}/")
     if status is None:
         return "FAIL", f"no answer ({body})"
     if status != 200:
         return "FAIL", f"HTTP {status}"
-    if HOME_MARKER not in body:
-        return "FAIL", f"HTTP 200 but the lists did not render (no {HOME_MARKER})"
+    if HOME_ALWAYS not in body:
+        return "FAIL", f"HTTP 200 but the landing did not render (no {HOME_ALWAYS})"
     if DISCLAIMER not in body:
         return "FAIL", "HTTP 200 but the footer disclaimer is missing"
-    return "PASS", "HTTP 200, lists and disclaimer present"
+    flags = (meta or {}).get("flags")
+    if isinstance(flags, (int, float)) and not isinstance(flags, bool) and flags > 0 and HOME_MARKER not in body:
+        return "FAIL", f"HTTP 200 but the lists did not render with {int(flags)} flags in the scan (no {HOME_MARKER})"
+    return "PASS", "HTTP 200, landing and disclaimer present" + ("" if HOME_MARKER in body else " (no bets listed)")
 
 
 def check_oddspapi(meta: dict | None, why: str) -> tuple[str, str]:
@@ -132,14 +149,27 @@ def check_oddspapi(meta: dict | None, why: str) -> tuple[str, str]:
     return "PASS", f"{int(used)} requests this month (stop at {ODDSPAPI_FAIL_AT})"
 
 
+META_CHECKS = ("scan_age", "home", "oddspapi")
+
+
+def _round(base: str, names, now: float) -> dict[str, tuple[str, str]]:
+    meta, why = load_meta(base) if any(n in META_CHECKS for n in names) else (None, "")
+    fns = {"health": lambda: check_health(base), "scan_age": lambda: check_scan_age(meta, why, now),
+           "home": lambda: check_home(base, meta), "oddspapi": lambda: check_oddspapi(meta, why)}
+    return {n: fns[n]() for n in names}
+
+
 def run_checks(base: str, now: float | None = None, force_fail: bool = False) -> list[tuple[str, str, str]]:
-    """-> [(status, name, reason)]. Fetches go through the module-level fetch(), which tests replace."""
-    now = time.time() if now is None else now
+    """-> [(status, name, reason)]. Fetches go through the module-level fetch(), which tests replace. A failing check
+    is re-run once after RETRY_WAIT_S (module-level sleep, replaced in tests); the second answer is the one reported."""
     base = base.rstrip("/")
-    meta, why = load_meta(base)
-    out = [("health", *check_health(base)), ("scan_age", *check_scan_age(meta, why, now)),
-           ("home", *check_home(base)), ("oddspapi", *check_oddspapi(meta, why))]
-    rows = [(s, n, r) for n, s, r in out]
+    names = ["health", "scan_age", "home", "oddspapi"]
+    res = _round(base, names, time.time() if now is None else now)
+    failing = [n for n in names if res[n][0] == "FAIL"]
+    if failing:
+        sleep(RETRY_WAIT_S)
+        res.update(_round(base, failing, time.time() if now is None else now))
+    rows = [(res[n][0], n, res[n][1]) for n in names]
     if force_fail:
         rows.append(("FAIL", "forced", "force_fail requested (test run)"))
     return rows
