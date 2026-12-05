@@ -57,7 +57,7 @@ for (const size of SIZES) {
       expect(ys[0]!).toBeLessThan(ys[3]!);
     } else expect(ys).toEqual([...ys].sort((a, b) => a - b));
     await expect(page.getByTestId("landing-steps").locator("ol > li")).toHaveCount(3);
-    await expect(page.getByTestId("landing-bets").locator("ul > li")).toHaveCount(3);
+    await expect(page.getByTestId("landing-bets").getByTestId("bet-card")).toHaveCount(3);
     await expect(page.getByTestId("landing-faq").locator("details")).toHaveCount(5);
     const results = page.getByTestId("landing-results").getByRole("link");
     await expect(results).toHaveText("See how we track results");

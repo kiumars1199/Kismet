@@ -24,7 +24,9 @@ for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) 
     await page.getByTestId("state-select").selectOption("NV");
     await expect.poll(() => new URL(page.url()).pathname, { timeout: 60_000 }).toBe("/");
     await expect(page).not.toHaveURL(/signup|login/);
-    await expect(page.getByTestId("venue-availability").filter({ hasText: "Nevada" }).first()).toContainText("not available in Nevada", { timeout: 30_000 });
+    // the note now names the picked state. Polymarket US cards say it isn't available there; Kalshi cards (Kalshi switch on, Dec 5) say
+    // to check Kalshi, since lib/venues has Kalshi's Nevada status as unverified
+    await expect(page.getByTestId("venue-availability").filter({ hasText: "Nevada" }).first()).toContainText(/not available in Nevada|Check Kalshi for Nevada/, { timeout: 30_000 });
     await page.waitForTimeout(1_000);
     expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls)).toBeLessThan(0.1);
   });
