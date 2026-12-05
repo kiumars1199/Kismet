@@ -259,6 +259,33 @@ def _short(err) -> str:
     return re.sub(r"https?://\S+", "<url>", str(err))[:120]
 
 
+def _status_path():
+    return common.data_dir() / "oddspapi" / "status.json"
+
+
+def write_status(**fields) -> None:
+    """Dec 5: what the last `engine fair` run did, for the public meta (engine/scan.odds_budget): when it ran, whether it
+    finished, a key-scrubbed URL-free error, and per league why it did or didn't call OddsPapi. Never raises."""
+    try:
+        d = load_status()
+        d.update(fields)
+        p = _status_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(d))
+        os.replace(tmp, p)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def load_status() -> dict:
+    try:
+        d = json.loads(_status_path().read_text())
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def record_attempt(sport: str, ok: bool, now: float | None = None, err: str | None = None) -> None:
     d = load_attempts()
     d[sport] = {"at": time.time() if now is None else now, "ok": bool(ok), **({} if ok or not err else {"err": _short(err)})}
@@ -296,9 +323,48 @@ def refresh(client: OddsPapi | None = None, sports=None, force: bool = False, lo
     ends that league and goes on; with no key it does nothing."""
     c = client or OddsPapi()
     got: dict[str, int] = {}
+    why: dict[str, str] = {}
     if not c.enabled:
         log("oddspapi: no ODDSPAPI_KEY, skipped")
+        write_status(leagues={s: "no key" for s in (sports or LEAGUES)})
         return got
+    att = load_attempts()
+    for sport in _rotation(sports or LEAGUES):
+        sid, tids = LEAGUES[sport]
+        p = _snap_path(sport)
+        if not force and p.exists() and time.time() - p.stat().st_mtime < REFRESH_S:
+            why[sport] = "fresh"
+            continue
+        if _cooling_down(sport, att, time.time()):
+            log(f"oddspapi {sport}: failed within the last 24 h, waiting")
+            why[sport] = "waiting after a failure"
+            continue
+        try:
+            cat = catalogue(c.markets())
+            names = c.participants(sid)       # cached ids first, so a budget stop never wastes the odds call
+            board = c.league_odds(tids, "pinnacle")
+            snaps = parse_fixtures(board, cat, names, sport, "pinnacle")
+        except common.BudgetExceeded as e:
+            log(f"oddspapi {sport}: {common.scrub(e, c.key)}; no more requests until the cap resets")
+            why[sport] = "budget: " + _short(common.scrub(e, c.key))
+            break                              # the day or month is spent: the rest of the leagues wait for their turn
+        except OddsPapiError as e:
+            record_attempt(sport, False, err=common.scrub(e, c.key))   # moves it to the back and starts its cooldown
+            log(f"oddspapi {sport}: {common.scrub(e, c.key)}")
+            why[sport] = "failed: " + _short(common.scrub(e, c.key))
+            continue
+        except Exception as e:  # noqa: BLE001  anything else (a parse bug): logged and shown, never a silent stop
+            record_attempt(sport, False, err=f"{type(e).__name__}: {common.scrub(e, c.key)}")
+            why[sport] = "failed: " + _short(f"{type(e).__name__}: {common.scrub(e, c.key)}")
+            log(f"oddspapi {sport}: {why[sport]}")
+            continue
+        record_attempt(sport, True)
+        save_snapshots(sport, snaps)
+        got[sport] = len(snaps)
+        why[sport] = f"ok: {len(snaps)} games"
+        log(f"oddspapi {sport}: {len(snaps)} snapshots, month requests used {c.budget.used()}")
+    write_status(leagues=why)
+    return got
     att = load_attempts()
     for sport in _rotation(sports or LEAGUES):
         sid, tids = LEAGUES[sport]

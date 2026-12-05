@@ -160,8 +160,17 @@ def main():
         from .honest_backtest import cli
         cli.rebuild(cfg)
     if a.cmd == "fair":
+        import time as _t
+        from pipeline.odds import common as _oc, oddspapi as _op
         from .fair import run as fair_run
-        fair_run.run(cfg, research=a.research, report_path=a.report)
+        _op.write_status(started=int(_t.time()))
+        try:
+            fair_run.run(cfg, research=a.research, report_path=a.report)
+        except BaseException as e:  # Dec 5: the public meta says the fair run failed and why (key-scrubbed, URL-free)
+            _op.write_status(finished=int(_t.time()), ok=False,
+                             error=_op._short(f"{type(e).__name__}: {_oc.scrub(e, os.environ.get('ODDSPAPI_KEY', ''))}"))
+            raise
+        _op.write_status(finished=int(_t.time()), ok=True, error=None)
     if a.cmd == "xvenue":   # M3: Polymarket vs Kalshi directly. Without Kalshi access: the offline eligibility block of the report
         from .match import xrun
         xrun.run(cfg, research=a.research, report_path=a.report)
