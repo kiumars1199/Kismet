@@ -183,4 +183,6 @@ The home list is Kalshi bets when `KALSHI_DATA_PERMISSION=true` (default; a Kals
 
 - List cleanup (2026-12-05, owner): one sort control ("Sort by": most likely to win, biggest payout, closing soonest), the sport only as chips (a "More" chip opens every other sport and topic; the Sport or topic dropdown is gone, t= / c= links unchanged), and sports first server-side in `lib/filters/apply.ts` (`sportsFirstOn`) on the default home list for both Kalshi and Polymarket, with Free's sample following the same preference.
 
+- Landing and signed-out copy name Kalshi (2026-12-05, owner): with `KALSHI_DATA_PERMISSION=true` the landing samples are Kalshi rows (Free-banded sides, Kalshi price, 1 / ask payout, "Bet on Kalshi"; Polymarket samples if no Kalshi data), and the landing steps/FAQ, /about copy, /pricing FAQ and social card say Kalshi, with "Kalshi (or Polymarket)" where both matter (`lib/venueCopy.ts`). Switch off: today's Polymarket wording. /about counters and cards still read the Polymarket store.
+
 - K2 Kalshi bet detail (2026-12-05): tapping a Kalshi row opens `/m/kalshi:<ticker>` (a page, no drawer) with the live Kalshi ask, 1 / ask payout, fee line and "Why this bet?"; Free sees the same live numbers, signed out goes to login, switch off is a 404; no `/api/markets/[id]` Kalshi route.

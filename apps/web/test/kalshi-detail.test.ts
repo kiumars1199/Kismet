@@ -1,7 +1,7 @@
 // K2: the detail of one Kalshi bet: price = Kalshi's ask exactly, payout 1 / ask, the fee line, the age of a crawled price, and the switch-off 404.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { _setKalshiFetch } from "@/lib/data/kalshi-live";
-import { kalshiDetailFigures } from "@/lib/kalshiHome";
+import { kalshiDetailFigures } from "@/lib/kalshiChance";
 
 vi.mock("@/lib/auth/server", () => ({ getMe: async () => ({ user: { id: "u1", email: "u@x.test" }, tier: "premium", beta: false }) }));
 

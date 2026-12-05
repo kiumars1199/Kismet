@@ -1,6 +1,7 @@
 // K2: "Why this bet?" for a Kalshi bet (the /m/kalshi:<ticker> page). Server component: every number is Kalshi's own quote, read on the server.
 import Link from "next/link";
-import { KALSHI_CREDIT_URL, kalshiDetailFigures, kalshiPct } from "@/lib/kalshiHome";
+import { KALSHI_CREDIT_URL, kalshiPct } from "@/lib/kalshiHome";
+import { kalshiDetailFigures } from "@/lib/kalshiChance";
 import { KALSHI_URL_RE } from "@/lib/betFigures";
 import { gameTime } from "@/lib/format";
 import { sideLabel } from "@/lib/card";

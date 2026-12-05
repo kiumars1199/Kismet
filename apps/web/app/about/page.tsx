@@ -21,6 +21,8 @@ import type { Store } from "@/lib/data/store";
 import { topOrStore } from "@/lib/data/top";
 import { pendingLine } from "@/lib/data/respond";
 import { PendingState } from "@/components/screener/States";
+import { kalshiDataEnabled } from "@/lib/kalshiCombo";
+import { venueCopy } from "@/lib/venueCopy";
 import { RETURN_HELP, formatCount, pays } from "@/lib/format";
 import { chancePct, pricePct } from "@/lib/chance";
 import { betQuote } from "@/lib/betFigures";
@@ -35,21 +37,22 @@ export const metadata = { title: "How it works" };
 
 const n = (x: number | undefined) => formatCount(x);   // docs/18 §4
 
-const STEPS: [string, string][] = [
-  ["Read the price", `A Yes priced at 68% means the market gives it a 68% chance, and it pays about 1.47x. We check every open Polymarket market, ${REFRESH_WORDS}.`],
+const steps = (c: ReturnType<typeof venueCopy>): [string, string][] => [
+  ["Read the price", `A Yes priced at 68% means the market gives it a 68% chance, and it pays about 1.47x. ${c.aboutRead}, ${REFRESH_WORDS}.`],
   ["Check the sportsbooks", "For sports we also look up what sharp sportsbooks, the ones pros watch, give the same bet, with their margin taken out. That is the chance we show when we have it. When we don't, it is the market's own price after fees."],
   ["Pick your payout", "Choose a payout range: 1.1–1.5x, 1.5–3x or 3x+. Inside it the most likely winner comes first, and every row says where its chance comes from. You decide what to do with it."],
 ];
 
-const FAQ: { q: string; a: React.ReactNode; id?: string; open?: boolean }[] = [
+const faqs = (c: ReturnType<typeof venueCopy>): { q: string; a: React.ReactNode; id?: string; open?: boolean }[] => [
   { q: "Where does the chance come from?", a: "From sharp sportsbooks when we can match the bet to their odds, with their margin taken out: the row says “Sharp sportsbooks”. When we can't, it is the market's own price after fees: the row says “Market price”. Either way it is a guide, not a promise." },
   { q: "Do these bets usually win?", a: HIT_RATE_VS_PROFIT },
   { q: "Is this betting advice?", a: `No. It's market analytics, based on how past markets settled. ${SAME_FOR_EVERYONE} Any single bet can lose.` },
   { q: "How do you track results?", a: <>Every bet we list is logged the moment we show it and graded when its market settles, at the asking price plus the fee. That live record is on <Link href="/results" className="text-accent-hover underline-offset-4 hover:underline">Results</Link>. Our earlier backtest used prices you couldn&apos;t actually get, so we don&apos;t quote it as a result.</> },
-  { q: "Which markets do you cover?", a: "Polymarket today. Kalshi later, once we have their permission to use the data." },
+  { q: "Which markets do you cover?", a: c.aboutCover },
 ];
 
 export default async function Page() {
+  const copy = venueCopy(kalshiDataEnabled());
   const me = await getMe();
   const tier = me.tier;   // landing preview: same tier shaping and Free delay as the API (docs/15)
   let store: Store;
@@ -75,7 +78,7 @@ export default async function Page() {
         <div className="flex w-full min-w-0 flex-col gap-6">
           <h1 className="font-heading text-[40px] font-extrabold leading-[1.05] tracking-[-0.02em] md:text-[56px]">See the most likely winners at every payout.</h1>
           <p className="max-w-xl text-[17px] leading-relaxed text-muted">
-            Kismet checks thousands of Polymarket bets and lists the most likely winners at each payout, with where each chance comes from: sharp sportsbooks when we can match the bet, otherwise the market&apos;s own price.
+            {copy.aboutIntro} and lists the most likely winners at each payout, with where each chance comes from: sharp sportsbooks when we can match the bet, otherwise the market&apos;s own price.
           </p>
           {top[0] && (
             <div data-testid="welcome-top" className="flex w-full min-w-0 max-w-md items-center gap-3.5 rounded-card border border-accent bg-surface p-4">
@@ -118,7 +121,7 @@ export default async function Page() {
       <section aria-labelledby="how-h" className="flex flex-col gap-6">
         <h2 id="how-h" className="text-[28px] font-semibold tracking-[-0.01em]">How it works</h2>
         <ol className="grid gap-6 md:grid-cols-3 md:gap-8">
-          {STEPS.map(([t, d], i) => (
+          {steps(copy).map(([t, d], i) => (
             <li key={t} className="flex flex-col gap-2 border-t border-border pt-4">
               <span className="font-heading text-sm font-semibold text-accent">Step {i + 1}</span>
               <h3 className="text-lg font-semibold">{t}</h3>
@@ -164,7 +167,7 @@ export default async function Page() {
 
       <section aria-labelledby="faq-h" className="flex flex-col gap-6">
         <h2 id="faq-h" className="text-[28px] font-semibold tracking-[-0.01em]">Questions</h2>
-        <Faq items={withLiveHitRate(FAQ, hitRateLive(store.ledgerSummary))} />
+        <Faq items={withLiveHitRate(faqs(copy), hitRateLive(store.ledgerSummary))} />
       </section>
     </article>
   );

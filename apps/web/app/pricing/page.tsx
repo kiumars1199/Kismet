@@ -1,4 +1,6 @@
 // Pricing (T-28, F-20): tier cards, feature table (docs/01 § Tiers, in display language), FAQ.
+import { kalshiDataEnabled } from "@/lib/kalshiCombo";
+import { venueCopy } from "@/lib/venueCopy";
 import Link from "next/link";
 import { Plans } from "@/components/pricing/Plans";
 import { planBodies } from "@/components/pricing/plan-copy";
@@ -47,7 +49,7 @@ const PRICING_FAQ: { q: string; a: React.ReactNode }[] = [
   { q: "Is this betting advice?", a: `No. Kismet is market analytics, based on how past markets settled. ${SAME_FOR_EVERYONE} Any single bet can lose.` },
   { q: "Do you place bets for me?", a: tradingEnv()
     ? "No. Each market links to Polymarket or Kalshi, where you decide and bet yourself. Paper trading on Kalshi's demo exchange (fake money) sends an order only after you confirm it, every time."
-    : "No. Kismet never places orders. Each market links to Polymarket, where you decide and bet yourself." },
+    : venueCopy(kalshiDataEnabled()).pricingPlace },
   { q: "Who can use it?", a: "Adults 18 and over, where prediction markets are legal for them." },
 ];
 
