@@ -31,7 +31,13 @@ def odds_budget(now=None) -> dict:
             used = common.RequestBudget("oddspapi", oddspapi.STOP_AT).used(month)
         except Exception:  # noqa: BLE001
             used = None
-        return dict(month=month, used=used, limit=oddspapi.STOP_AT, key=bool(os.environ.get("ODDSPAPI_KEY")))
+        out = dict(month=month, used=used, limit=oddspapi.STOP_AT, key=bool(os.environ.get("ODDSPAPI_KEY")))
+        try:  # Dec 5: why OddsPapi made no request (the latest failed league's reason, key-scrubbed and URL-free), else None
+            bad = [v for v in oddspapi.load_attempts().values() if not v.get("ok") and v.get("err")]
+            out["last_error"] = max(bad, key=lambda v: v["at"])["err"] if bad else None
+        except Exception:  # noqa: BLE001
+            out["last_error"] = None
+        return out
     except Exception:  # noqa: BLE001
         return dict(month=None, used=None, limit=230, key=False)
 

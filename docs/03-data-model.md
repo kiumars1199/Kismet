@@ -24,7 +24,7 @@ export interface ScanMeta {
   // Polymarket US coverage of this scan (absent before the US venue shipped; ok=false when the US fetch failed)
   // native = US-only markets scored directly (engine/us_native.py, behind US_NATIVE_SCAN; 0 when off)
   us?: { ok: boolean; markets: number; matched: number; best_on_us: number; best_us_edge: number; native?: number };
-  odds_budget?: { month: string | null; used: number | null; limit: number; key: boolean };   // M6: OddsPapi requests this month (engine/scan.odds_budget); key = a key is configured, never the key itself
+  odds_budget?: { month: string | null; used: number | null; limit: number; key: boolean; last_error?: string | null };   // last_error (Dec 5): why the latest failed league made no OddsPapi request, key-scrubbed, URLs cut, <=120 chars, null when none. M6: OddsPapi requests this month (engine/scan.odds_budget); key = a key is configured, never the key itself
   capped?: number;               // Best bets moved to Edge by max_best_per_event (engine/scan.cap_per_event)
 }
 

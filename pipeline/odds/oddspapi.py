@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from datetime import datetime, timezone
 
@@ -253,9 +254,14 @@ def load_attempts() -> dict:
         return {}
 
 
-def record_attempt(sport: str, ok: bool, now: float | None = None) -> None:
+def _short(err) -> str:
+    """A failure reason safe for the public meta: already key-scrubbed by the caller, every URL cut out, at most 120 chars."""
+    return re.sub(r"https?://\S+", "<url>", str(err))[:120]
+
+
+def record_attempt(sport: str, ok: bool, now: float | None = None, err: str | None = None) -> None:
     d = load_attempts()
-    d[sport] = {"at": time.time() if now is None else now, "ok": bool(ok)}
+    d[sport] = {"at": time.time() if now is None else now, "ok": bool(ok), **({} if ok or not err else {"err": _short(err)})}
     p = _attempts_path()
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".json.tmp")
@@ -311,7 +317,7 @@ def refresh(client: OddsPapi | None = None, sports=None, force: bool = False, lo
             log(f"oddspapi {sport}: {common.scrub(e, c.key)}; no more requests until the cap resets")
             break                              # the day or month is spent: the rest of the leagues wait for their turn
         except OddsPapiError as e:
-            record_attempt(sport, False)       # moves it to the back and starts its cooldown
+            record_attempt(sport, False, err=common.scrub(e, c.key))   # moves it to the back and starts its cooldown
             log(f"oddspapi {sport}: {common.scrub(e, c.key)}")
             continue
         record_attempt(sport, True)
