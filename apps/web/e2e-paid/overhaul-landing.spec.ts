@@ -36,7 +36,7 @@ for (const size of SIZES) {
     await page.setViewportSize(size);
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Which Polymarket bets are most likely to win?");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Which Kalshi bets are most likely to win?");   // K1: the paid run has Kalshi data on
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), "no sideways scroll").toBeLessThanOrEqual(0);
     // §A: no stats table and no chart anywhere on the landing
     await expect(page.locator("main").locator("table, [role=table], [role=grid], .recharts-wrapper, canvas, svg[aria-label*=chart i]")).toHaveCount(0);

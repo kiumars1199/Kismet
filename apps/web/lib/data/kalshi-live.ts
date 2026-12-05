@@ -1,0 +1,74 @@
+// K1: Kalshi's live BUY prices for the rows a page shows (never the crawl's, which is minutes old). One batched call per page:
+//   GET {base}/markets?tickers=a,b,...   (public market data, no key; the host lib/kalshiCombo.ts and pipeline/fetch_kalshi.py use)
+// The number is Kalshi's own ask for the side bought: yes_ask for Yes, no_ask for No. Read from the exact `*_dollars` string when present
+// ("0.5250"), else the integer cents. Never last_price, mid or bid. Cached 10 s per ticker, one request in flight per batch, 3 s timeout:
+// on any failure the caller keeps the crawled price and says how old it is. Kalshi quotes are live for every plan (no Free delay): a Kalshi
+// price shown 15 minutes old would not match kalshi.com. Server only; the browser never calls Kalshi.
+import { e2eMockOn } from "@/lib/e2e-mock";
+
+export interface LiveQuote { yes: number | null; no: number | null; at: number }   // dollars (0-1), exactly as Kalshi sends them; at = unix s
+type Fetch = typeof fetch;
+
+export const LIVE_TTL_MS = 10_000;
+export const LIVE_TIMEOUT_MS = 3_000;
+export const LIVE_BATCH_MAX = 100;
+
+/** Same host as lib/kalshiCombo.ts. The e2e run points it at its in-app Kalshi stand-in (never on a real deployment: e2eMockOn). */
+const base = () => (e2eMockOn() && process.env.KALSHI_API_BASE) || "https://api.elections.kalshi.com/trade-api/v2";
+
+/** Live quotes are on unless KALSHI_LIVE=0; off under Vitest and DATA_CLOCK=scan (frozen fixtures) unless a stand-in host is set or a test forces them. */
+let forced: Fetch | null = null;
+export const _setKalshiFetch = (f: Fetch | null) => { forced = f; cache.clear(); inflight.clear(); };
+export const liveQuotesOn = () =>
+  !!forced || (process.env.KALSHI_LIVE !== "0" && (!!(e2eMockOn() && process.env.KALSHI_API_BASE) || (!process.env.VITEST && process.env.DATA_CLOCK !== "scan")));
+
+const cache = new Map<string, { q: LiveQuote; until: number }>();
+const inflight = new Map<string, Promise<void>>();
+
+/** A Kalshi price field as dollars: the `*_dollars` string when it parses (exact, sub-cent allowed), else the integer cents / 100. A price of
+ *  0 or less, or 1 or more, is "no ask" (null). */
+export function askDollars(m: Record<string, unknown>, side: "yes" | "no"): number | null {
+  const ok = (x: number) => (Number.isFinite(x) && x > 0 && x < 1 ? x : null);
+  const d = m[`${side}_ask_dollars`];
+  if (typeof d === "string" && d.trim() !== "") return ok(Number(d));
+  const c = m[`${side}_ask`];
+  return typeof c === "number" ? ok(c / 100) : null;
+}
+
+/** Quotes for `tickers` (deduped, at most LIVE_BATCH_MAX): fresh ones from the 10 s cache, the rest in one request. Tickers Kalshi did not
+ *  answer for, and everything on a timeout or error, are simply absent from the result. `allow` runs only before a real Kalshi request (the
+ *  caller's rate limit); false skips the request. */
+export async function liveQuotes(tickers: string[], opts: { fetch?: Fetch; now?: () => number; allow?: () => Promise<boolean> } = {}): Promise<Map<string, LiveQuote>> {
+  const now = opts.now ?? Date.now;
+  const f = opts.fetch ?? forced ?? fetch;
+  const want = [...new Set(tickers)].slice(0, LIVE_BATCH_MAX);
+  const missing = want.filter((t) => !((cache.get(t)?.until ?? 0) > now()));
+  if (missing.length) {
+    const key = [...missing].sort().join(",");
+    let p = inflight.get(key);
+    if (!p) {
+      p = (async () => {
+        if (opts.allow && !(await opts.allow())) return;
+        try {
+          const res = await f(`${base()}/markets?tickers=${encodeURIComponent(missing.join(","))}&limit=${LIVE_BATCH_MAX}`, {
+            cache: "no-store", signal: AbortSignal.timeout(LIVE_TIMEOUT_MS), headers: { accept: "application/json" },
+          });
+          if (!res.ok) throw new Error(`Kalshi ${res.status}`);
+          const body = (await res.json()) as { markets?: Record<string, unknown>[] };
+          const at = Math.floor(now() / 1000);
+          for (const m of body.markets ?? []) {
+            if (typeof m.ticker !== "string") continue;
+            cache.set(m.ticker, { q: { yes: askDollars(m, "yes"), no: askDollars(m, "no"), at }, until: now() + LIVE_TTL_MS });
+          }
+        } catch (e) {
+          console.warn("[kalshi live]", (e as Error).message);   // the crawled price stays, with its age
+        }
+      })().finally(() => inflight.delete(key));
+      inflight.set(key, p);
+    }
+    await p;
+  }
+  const out = new Map<string, LiveQuote>();
+  for (const t of want) { const c = cache.get(t); if (c && c.until > now()) out.set(t, c.q); }
+  return out;
+}

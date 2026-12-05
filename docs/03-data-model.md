@@ -395,6 +395,31 @@ export interface KalshiFile {
 }
 ```
 
+### Kalshi bets on the home (K1, Dec 5; `lib/data/kalshi-home.ts`, `lib/data/kalshi-live.ts`; only with `KALSHI_DATA_PERMISSION=true`)
+No type changes. Kalshi is the main platform: the home "Most likely" list is Kalshi bets (a "Kalshi | Polymarket" switch on the list,
+default Kalshi, `ven=polymarket` for the other; Polymarket bets that are not on Kalshi are on the other side of the switch). Every open
+Kalshi market in `kalshi_index.json` (server side only, the browser gets one page of rows) with a live ask becomes a two-sided `Market`
+row (`id` = `kalshi:<ticker>`, side 0 Yes, side 1 No) so the same filters (Sport or topic, Multiplier, Date), sort (highest chance first),
+pagination and Free sample apply. Switch off: no Kalshi row, no Kalshi wording, no Kalshi request.
+- **The price is Kalshi's own BUY price**: `yes_ask` for Yes, `no_ask` for No, from the `*_dollars` string when present (exact, sub-cent
+  allowed), else the integer cents. Never last price, mid or bid. (The crawl keeps only the Yes ask and bid, so a crawled No ask is
+  1 - the Yes bid.)
+- **Live, not crawled.** For the rows a page shows, the server asks Kalshi `GET /markets?tickers=a,b,...` once per page (cache 10 s per
+  ticker, one request in flight per batch, 3 s timeout, rate limit `book` like `/api/combos/kalshi`). On any failure the crawled price
+  stays and the row says "Kalshi price N min old" (`side.xvenue.at` is the quote time).
+- **Payout = 1 / ask, no fee in the headline** (52c is 1.92x, two decimals, from the exact ask), the way Kalshi shows it. Kalshi's fee is a
+  separate line in Details ("Kalshi fee: about 1¢ a contract. After the fee it pays 1.89x."): `ceil(0.07 x C x P x (1-P))` on the $100
+  reference order via `feeCents`, per contract. `side.fee` is 0 on these rows so every list, range and sort reads 1 / ask; the fee and
+  after-fee multiplier ride in `side.xvenue`.
+- **Chance**: "Sharp sportsbooks: N%" when the bet is matched to a Polymarket side with a sharp-sportsbook `fair` (`side.xvenue.ticker` +
+  `side.fair`; Yes or No decided by the nearer ask), else "Kalshi price: N%", the ask exactly (whole percent when the ask is whole cents,
+  one decimal for a sub-cent ask, 52.5%).
+- **Not delayed for Free.** The 15-minute Free delay and the Free bands apply to Kismet's own numbers. A Kalshi price shown 15 minutes
+  old would not match kalshi.com, so Kalshi quotes are live and exact for every plan. Free keeps its allowance (the top 3 bets of each
+  payout range).
+- Every Kalshi row has "Bet on Kalshi" (the index's own `kalshi.com/markets/<series>` link), "Bet only what you can afford to lose.",
+  and a "Kalshi" credit with a link.
+
 ## 2. Topic taxonomy (filters, favorite topics, presets)
 
 Built from Kalshi's category tree (`GET /search/tags_by_categories`) and Polymarket's tags, so a

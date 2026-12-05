@@ -14,6 +14,8 @@ import { listBody } from "@/lib/data/respond";
 import { topOrStore } from "@/lib/data/top";
 import { bestBetsQuery } from "@/lib/data/counts";
 import { bannedHits } from "@/lib/banned";
+import { kalshiDataEnabled } from "@/lib/kalshiCombo";
+import { KALSHI_HEADLINE, KALSHI_SENTENCE } from "@/lib/kalshiHome";
 import { behindWords } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
 import { SITE } from "@/lib/site";
@@ -69,6 +71,7 @@ async function bets(): Promise<{ rows: ApiRow[]; honest: boolean }> {
 }
 
 export async function Landing() {
+  const kalshiOn = kalshiDataEnabled();   // K1: Kalshi data on (the owner's switch): the hero names Kalshi, not Polymarket
   const [{ rows, honest }, settings] = await Promise.all([bets(), getSettings()]);
   const hero = rows.slice(0, LANDING_HERO);
   const more = rows.slice(LANDING_HERO);
@@ -81,9 +84,9 @@ export async function Landing() {
         className={`${s.hero} grid items-center gap-8 pt-4 md:pt-12 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pt-20`}>
         <div className="flex max-w-2xl flex-col gap-5 md:gap-6">
           <h1 id="hero-h" className="font-heading text-[34px] font-bold leading-[1.05] tracking-[-0.03em] text-balance sm:text-[44px] lg:text-[60px]">
-            {HEADLINE}
+            {kalshiOn ? KALSHI_HEADLINE : HEADLINE}
           </h1>
-          <p className="max-w-[44ch] text-[17px] leading-snug text-soft md:text-[20px]">{SENTENCE}</p>
+          <p className="max-w-[44ch] text-[17px] leading-snug text-soft md:text-[20px]">{kalshiOn ? KALSHI_SENTENCE : SENTENCE}</p>
           <div className="flex flex-col items-start gap-2.5">
             <Link href={SIGNUP} className={CTA} data-testid="landing-cta">Sign up free</Link>
             <p className="text-[15px] text-muted" data-testid="landing-no-risk">{NO_RISK}</p>

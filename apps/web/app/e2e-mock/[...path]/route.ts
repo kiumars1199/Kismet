@@ -33,9 +33,23 @@ const handle = async (req: Request, { params }: Ctx) => {
   const [svc, ...rest] = (await params).path;
   if (svc === "supabase") return supabase(req, rest);
   if (svc === "stripe") return stripe(req, rest);
+  if (svc === "kalshi") return kalshi(req, rest);
   return json({ error: "unknown mock" }, 404);
 };
 export { handle as GET, handle as HEAD, handle as POST, handle as PUT, handle as PATCH, handle as DELETE };
+
+// ------------------------------------------------------------------ Kalshi (K1: GET /markets?tickers=a,b,...)
+/** Known live quotes, in Kalshi's own `*_dollars` encoding (strings; one is sub-cent). Any other ticker is not answered, so the page keeps
+ *  its crawled price and says how old it is. e2e-paid/k1-kalshi-first.spec.ts asserts the page shows exactly these. */
+const KALSHI_QUOTES: Record<string, { yes_ask_dollars: string; no_ask_dollars: string }> = {
+  "KXNFLGAME-26DEC00-X": { yes_ask_dollars: "0.8200", no_ask_dollars: "0.1900" },
+  "KXINXU-26DEC17-X": { yes_ask_dollars: "0.5250", no_ask_dollars: "0.4800" },
+};
+function kalshi(req: Request, rest: string[]) {
+  if (req.method !== "GET" || rest[0] !== "markets") return json({ error: "unknown mock" }, 404);
+  const want = (new URL(req.url).searchParams.get("tickers") ?? "").split(",").filter(Boolean);
+  return json({ markets: want.flatMap((ticker) => (KALSHI_QUOTES[ticker] ? [{ ticker, status: "active", ...KALSHI_QUOTES[ticker] }] : [])) });
+}
 
 // ------------------------------------------------------------------ Supabase
 /** How each user last signed in (the real GoTrue puts it in the access token's amr claim and keeps it across refreshes). */

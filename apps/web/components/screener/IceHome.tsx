@@ -13,6 +13,9 @@ import type { FilterState } from "@/lib/filters/state";
 import { TAXONOMY } from "@/lib/taxonomy";
 import { multiLabel } from "./FilterBar";
 import { hasEdge } from "@/lib/data/edge";
+import { KALSHI_CREDIT_URL, isKalshiBet, kalshiAgeNote, kalshiChanceLine, kalshiFeeLine, kalshiPaysText, kalshiPct } from "@/lib/kalshiHome";
+import { KALSHI_URL_RE } from "@/lib/betFigures";
+import { RiskNote } from "@/components/trade/RiskNote";
 import { BY_CHANCE, BY_PAYOUT, RANGES, betsText, byPayout, chanceLine, nextRangeWithBets, rangeOf, rangePatch, rowFigures, sportChips, sportLabel } from "@/lib/ice-home";
 
 type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
@@ -33,6 +36,18 @@ function useRangeCounts(state: FilterState, scanned: number | undefined): (numbe
     return () => ac.abort();
   }, [base, scanned]);
   return counts;
+}
+
+/** K1: "Kalshi | Polymarket", on the home while Kalshi data is on. Kalshi is the default (the URL carries ven=polymarket for the other). */
+export function VenueSwitch({ state, set }: { state: FilterState; set: Change }) {
+  const kalshi = state.venue === "kalshi";
+  const btn = (on: boolean) => `flex min-h-11 items-center justify-center rounded-xl px-4 text-[15px] font-bold ${on ? "bg-accent text-on-accent" : "text-text hover:bg-raised"}`;
+  return (
+    <div role="group" aria-label="Venue" data-testid="venue-switch" className="grid grid-cols-2 gap-1.5 rounded-2xl border border-border bg-surface p-1 md:w-[240px] md:flex-none">
+      <button type="button" aria-pressed={kalshi} className={btn(kalshi)} onClick={() => set({ venue: "kalshi" })}>Kalshi</button>
+      <button type="button" aria-pressed={!kalshi} className={btn(!kalshi)} onClick={() => set({ venue: "polymarket" })}>Polymarket</button>
+    </div>
+  );
 }
 
 export function PayoutTabs({ state, counts, set }: { state: FilterState; counts: (number | null)[]; set: Change }) {
@@ -121,7 +136,56 @@ function useDay(closesAt: number | null | undefined) {
 
 /** One ranked row: chance (ours, accent) with the price under it, the bet in the middle, the payout on the right.
  *  By payout, the payout leads and the chance moves right (A-HomeByPayout). */
-export function IceRow({ r, top, payoutFirst, more = 0, plain = false }: { r: ApiRow; top?: boolean; payoutFirst?: boolean; more?: number; plain?: boolean }) {
+export function IceRow(p: { r: ApiRow; top?: boolean; payoutFirst?: boolean; more?: number; plain?: boolean }) {
+  return isKalshiBet(p.r.market) ? <KalshiRow r={p.r} more={p.more} /> : <PolymarketRow {...p} />;   // K1: a Kalshi bet has its own row (no drawer, its own button)
+}
+
+/** K1: one Kalshi bet. The payout leads (1 / (ask + Kalshi's fee)), one chance line says where the chance comes from, the basis is one tap away
+ *  ("Where this comes from"), the button goes to Kalshi, and the row credits Kalshi. No drawer: Kalshi bets have no Polymarket detail page. */
+function KalshiRow({ r, more = 0 }: { r: ApiRow; more?: number }) {
+  const day = useDay(r.market.closes_at);
+  const nowS = Math.floor(useNow(60_000) / 1000);
+  const old = kalshiAgeNote(r.side, nowS);
+  const feeLine = kalshiFeeLine(r.side);
+  const url = KALSHI_URL_RE.test(r.market.url) ? r.market.url : null;
+  return (
+    <article data-testid="bet-card" data-row data-honest="1" data-kalshi="1" data-market-id={r.market.id} data-venue="kalshi"
+      className="relative flex flex-col gap-2 rounded-[18px] border border-border bg-surface px-4 py-3">
+      <div className="flex items-center gap-3.5">
+        <span className="flex w-[74px] flex-none flex-col items-start">
+          <span data-slot="pays" className={`${tight} text-[30px] font-extrabold leading-none text-accent`}>{kalshiPaysText(r.side.ask)}</span>
+          <span data-slot="caption" className="mt-1 text-xs text-faint">payout</span>
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+          <h3 data-slot="title" className={`${tight} line-clamp-2 text-base font-bold leading-tight text-text`}>{r.market.question}: {r.side.outcome}</h3>
+          <span data-slot="chance-line" className="text-[14px] font-semibold text-text">{kalshiChanceLine(r.market, r.side)}</span>
+          <span data-slot="side" className="truncate text-[13px] text-muted">{`${sideLabel(r.side)} · ${sportLabel(r.market)} · `}{day}{more > 0 ? ` · +${more} more in this event` : ""}</span>
+        </span>
+      </div>
+      <details data-testid="kalshi-basis" className="text-[13px] text-muted">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center text-soft">Where this comes from</summary>
+        <ul className="mt-1 flex flex-col gap-1">
+          <li data-testid="kalshi-payout-basis">Payout: $1 ÷ Kalshi&apos;s price ({kalshiPct(r.side.ask)}), the way Kalshi shows it.</li>
+          {feeLine && <li data-testid="kalshi-fee-line">{feeLine} Some Kalshi markets charge a different fee.</li>}
+          {old && <li data-testid="kalshi-age">{old}</li>}
+          <li>{r.side.fair ? `Chance: what sharp sportsbooks give the same bet (${r.side.fair.books} books), after taking out their margin.` : "Chance: Kalshi's own price for this bet. No sportsbook line was matched to it."}</li>
+        </ul>
+      </details>
+      <div className="flex flex-col gap-1">
+        {url && (
+          <a data-venue="kalshi" data-testid="venue-button" href={url} target="_blank" rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            Bet on Kalshi
+          </a>
+        )}
+        <RiskNote />
+        <span data-kalshi-credit className="text-center text-xs text-faint">Prices from <a href={KALSHI_CREDIT_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Kalshi</a></span>
+      </div>
+    </article>
+  );
+}
+
+function PolymarketRow({ r, top, payoutFirst, more = 0, plain = false }: { r: ApiRow; top?: boolean; payoutFirst?: boolean; more?: number; plain?: boolean }) {
   const { open } = useOpenDrawer();
   const day = useDay(r.market.closes_at);
   const nowS = Math.floor(useNow(60_000) / 1000);   // the request time while hydrating, so the Kalshi age in the line matches the server's

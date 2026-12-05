@@ -37,7 +37,8 @@ import { useMeta, useScreener } from "./useScreener";
 import { OtherMarkets, SearchBestCaption, SearchHead, SearchNoBest } from "./IceSearch";
 import { SearchChips } from "@/components/search/SearchChips";
 import { HONEST_LINE, LIST_NAME } from "@/lib/zeroPicks";
-import { IceEmpty, IceRow, PayoutTabs, SortSelect, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
+import { IceEmpty, IceRow, PayoutTabs, SortSelect, SportChips, UpdatedLine, VenueSwitch, useRangeCounts } from "./IceHome";
+import { KALSHI_LIST_LINE } from "@/lib/kalshiHome";
 import { ownsHome, RANGES, byPayout, homeDefaults, rangeJumpTarget, rangeOf, rangePatch } from "@/lib/ice-home";
 
 const H = 3_600_000;
@@ -77,12 +78,14 @@ const ownsSavedOrHome = (p: URLSearchParams) => ownsHome(p) || p.get("fav") === 
 /** `homeRange`: the range the home opens on (the payout preference), always; every view the user moves to without naming a range gets it.
  *  `bareLanding`: the server left this saved-topics landing without a range (no best bet in the topics in any range today: their own
  *  empty state or Free's whole-sample fallback), so the client shows no range while the URL is still those saved topics. */
-export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }: { initial?: { main: MarketsResponse; soon?: MarketsResponse; scanned_at?: number }; homeRange?: { min: number; max?: number }; bareLanding?: boolean }) {
+export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, kalshi = false, kalshiDefault = false }: { initial?: { main: MarketsResponse; soon?: MarketsResponse; scanned_at?: number }; homeRange?: { min: number; max?: number }; bareLanding?: boolean; kalshi?: boolean; kalshiDefault?: boolean }) {
   const noHome = bareLanding;
   // the opening range: the user's payout preference, decided on the server (app/signed-in/best/page.tsx); a stable reference per range
-  const homeArg = useMemo(() => ({ patch: homeDefaults(homeRange), owns: noHome ? ownsSavedOrHome : ownsHome, always: { strict_tier: true } }), [homeRange.min, homeRange.max, noHome]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // K1: `kalshi` = Kalshi data is on and loaded (decided on the server, app/signed-in/best/page.tsx): the home lists Kalshi bets unless the URL says ven=polymarket
+  const homeArg = useMemo(() => ({ patch: homeDefaults(homeRange), owns: noHome ? ownsSavedOrHome : ownsHome, always: { strict_tier: true }, ...(kalshiDefault ? { venue: "kalshi" as const } : {}) }), [homeRange.min, homeRange.max, noHome, kalshiDefault]);   // eslint-disable-line react-hooks/exhaustive-deps
   const sc = useScreener("flags", initial?.main, homeArg);
   const { state, set, reset, error } = sc;
+  const kal = kalshi && state.venue === "kalshi";   // the list on screen is Kalshi bets
   const meta = useMeta();
     // R2-6: keep the last answer on screen while the next one loads (dimmed, aria-busy), never a skeleton flash.
   const fresh = sc.data ? { data: sc.data, more: sc.more, moreGroups: sc.moreGroups } : null;
@@ -182,7 +185,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }
           <div className={sample ? "min-h-[136px] max-md:min-h-[190px]" : ""}>
             <p data-testid="bets-subline" className={`text-[15px] text-muted ${sample ? "min-h-[44px]" : ""}`}>
               {sample && data ? `${rows.length < data.total ? `${rows.length} of ` : ""}${nf(data.total)} today on Free. ` : ""}
-              {honest ? HONEST_LINE : q ? "Open bets that match come first, then the other markets." : pay ? "Biggest payouts first." : "Pick a payout range. Highest chance comes first."}
+              {kal && !q ? (pay ? "Open Kalshi bets, biggest payouts first." : KALSHI_LIST_LINE) : honest ? HONEST_LINE : q ? "Open bets that match come first, then the other markets." : pay ? "Biggest payouts first." : "Pick a payout range. Highest chance comes first."}
             </p>
           </div>
         </BestBetsHeading>
@@ -190,7 +193,10 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }
 
       {q && <SearchHead q={q} onSearch={(v) => set({ q: v })} />}
       {q && <SearchChips q={state.q} search={data?.search} onChange={set} />}
-      {!pay && !q && <PayoutTabs state={state} counts={counts.map((c, i) => (rangeOf(state)?.key === RANGES[i]!.key && data && !busy ? data.total : c))} set={set} />}
+      <div className={kalshi && !q ? "flex flex-col gap-4 md:flex-row md:items-stretch" : "contents"}>   {/* K1: the venue switch shares the tabs' row on a wide screen, so the first bet does not move down */}
+      {kalshi && !q && <VenueSwitch state={state} set={set} />}
+      {!pay && !q && <div className={kalshi ? "md:min-w-0 md:flex-1" : "contents"}><PayoutTabs state={state} counts={counts.map((c, i) => (rangeOf(state)?.key === RANGES[i]!.key && data && !busy ? data.total : c))} set={set} /></div>}
+      </div>
       {!pay && !q && <SportChips state={state} facets={sc.facets} set={set} saved={savedTopics} sort={allEmpty ? undefined : <SortSelect state={state} set={set} />} />}
       {pay && (
         <div className="flex items-center justify-between gap-3">
@@ -203,7 +209,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }
       {(() => {
         const more = (
           <div role="group" aria-label="More filters" className="flex flex-wrap items-center gap-2">
-            {usOn && (
+            {usOn && !kal && (
               <button type="button" aria-pressed={state.us} data-testid="us-chip" className={chip(state.us)}
                 title="Only bets you can place on Polymarket US, at its price and fee" onClick={() => set({ us: !state.us })}>
                 On Polymarket US
@@ -237,7 +243,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false }
             : !namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />}
           {q && <OtherMarkets q={q} exclude={new Set()} onFirst={setFirstOther} />}
           {!honest && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}
-          {!q && <div className="min-h-[64px]"><Closest state={state} /></div>}   {/* it lands late: hold the one-line "nothing fits" height so the controls under it stay put (CLS) */}
+          {!q && !kal && <div className="min-h-[64px]"><Closest state={state} /></div>}   {/* it lands late: hold the one-line "nothing fits" height so the controls under it stay put (CLS) */}
         </>
       ) : (
         <>

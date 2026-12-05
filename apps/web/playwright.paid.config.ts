@@ -30,6 +30,8 @@ export default defineConfig({
       UNSUBSCRIBE_SECRET: "e2e-only-".padEnd(40, "0"),   // a production build has no dev fallback key: share-link signatures and the lifecycle hook need one (lib/share/sig.ts)
       NEXT_PUBLIC_SITE_URL: ORIGIN, ADMIN_EMAILS: "admin-e2e@example.com",   // e2e admin (e2e-paid/admin.spec.ts), never the owners
       NEXT_PUBLIC_GOOGLE_AUTH: "1",   // as production: the Google button (and the 18+ box above it) is on, so every auth e2e sees the taller first view
+      KALSHI_API_BASE: `${ORIGIN}/e2e-mock/kalshi`,   // K1: Kalshi's live quotes come from the in-app stand-in (honoured only where e2eMockOn())
+      KALSHI_HOME_DEFAULT: "0",   // K1: the Kalshi / Polymarket switch is on, but a bare home stays Polymarket here so the older Polymarket-home specs keep running; k1-kalshi-first.spec.ts asks for ven=kalshi
       KALSHI_DATA_PERMISSION: "true",   // as production (owner decision, Nov 21): /kalshi and the Kalshi combo check are on
       NEXT_PUBLIC_SUPABASE_URL: `${ORIGIN}/e2e-mock/supabase`, NEXT_PUBLIC_SUPABASE_ANON_KEY: "e2e-anon", SUPABASE_SERVICE_ROLE_KEY: "e2e-service",
       STRIPE_SECRET_KEY: "sk_test_e2e", STRIPE_WEBHOOK_SECRET: "whsec_e2e", STRIPE_API_BASE: ORIGIN,
