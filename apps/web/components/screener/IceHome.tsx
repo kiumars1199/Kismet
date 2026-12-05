@@ -11,12 +11,12 @@ import { fetchFlags, type ApiRow } from "@/lib/api";
 import { cardVenue, plainTitle, sideLabel } from "@/lib/card";
 import type { FilterState } from "@/lib/filters/state";
 import { TAXONOMY } from "@/lib/taxonomy";
-import { multiLabel } from "./FilterBar";
+import { GROUPS, multiLabel } from "./FilterBar";
 import { hasEdge } from "@/lib/data/edge";
 import { KALSHI_CREDIT_URL, isKalshiBet, kalshiAgeNote, kalshiChanceLine, kalshiFeeLine, kalshiPaysText, kalshiPct } from "@/lib/kalshiHome";
 import { KALSHI_URL_RE } from "@/lib/betFigures";
 import { RiskNote } from "@/components/trade/RiskNote";
-import { BY_CHANCE, BY_PAYOUT, RANGES, betsText, byPayout, chanceLine, nextRangeWithBets, rangeOf, rangePatch, rowFigures, sportChips, sportLabel } from "@/lib/ice-home";
+import { BY_CHANCE, RANGES, betsText, chanceLine, nextRangeWithBets, rangeOf, rangePatch, rowFigures, sportChips, sportLabel } from "@/lib/ice-home";
 
 type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
 
@@ -68,7 +68,8 @@ export function PayoutTabs({ state, counts, set }: { state: FilterState; counts:
   );
 }
 
-export function SportChips({ state, facets, set, saved = [], sort }: { state: FilterState; facets: Parameters<typeof sportChips>[0]; set: Change; saved?: string[]; sort?: React.ReactNode }) {
+export function SportChips({ state, facets, set, saved = [] }: { state: FilterState; facets: Parameters<typeof sportChips>[0]; set: Change; saved?: string[] }) {
+  const [more, setMore] = useState(false);   // the "More" panel: every other sport and topic (the bar has no Sport or topic dropdown any more)
   const found = sportChips(facets);
   const topic = state.topics?.length === 1 ? state.topics[0] : undefined;
   const cat = !topic && state.categories?.length === 1 ? state.categories[0] : undefined;
@@ -77,9 +78,11 @@ export function SportChips({ state, facets, set, saved = [], sort }: { state: Fi
   // the chosen sport stays visible and pressed even when this range has no bet in it (review: it vanished with its count)
   const picked = topic ?? cat;
   const chips = picked && !found.some((c) => c.id === picked) ? [{ id: picked, label: TAXONOMY[picked]?.label ?? picked, cat: !topic, n: 0 }, ...found] : found;
-  if (!chips.length && none && !saved.length && !sort) return null;   // nothing to pick (the zero-picks state): no lone "All sports" chip
+  if (!chips.length && none && !saved.length) return null;   // nothing to pick (the zero-picks state): no lone "All sports" chip
   const chip = (on: boolean) => `inline-flex min-h-11 flex-none items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold ${on ? "border-accent bg-accent/12 text-accent" : "border-border text-muted hover:text-text"}`;
+  const pick = (id: string) => { set(id.includes(".") ? { topics: [id], categories: undefined, favorites_only: undefined } : { categories: [id as never], topics: undefined, favorites_only: undefined }); setMore(false); };
   return (
+    <>
     <div role="group" aria-label="Sport" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-0.5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
       {(many || saved.length > 0) && (
         <button type="button" data-testid="chip-yours" aria-pressed={many} className={chip(many)}
@@ -97,26 +100,24 @@ export function SportChips({ state, facets, set, saved = [], sort }: { state: Fi
           </button>
         );
       })}
-      {sort && <span className="ml-auto flex-none">{sort}</span>}
+      <button type="button" data-testid="chip-more" aria-expanded={more} aria-controls="sport-more" className={chip(more)} onClick={() => setMore((v) => !v)}>More</button>
     </div>
-  );
-}
-
-/** "Highest chance" / "Highest payout": the A-HomeByPayout sort control (native select, so phones get their own picker). */
-export function SortSelect({ state, set }: { state: FilterState; set: Change }) {
-  const pay = byPayout(state);
-  return (
-    <label className="relative inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-semibold">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M6 12h12M10 18h4" /></svg>
-      <span className="sr-only">Sort bets by</span>
-      <select value={pay ? "pays" : "chance"} aria-label="Sort bets by" data-testid="ice-sort"
-        onChange={(e) => set(e.target.value === "pays" ? { sort: BY_PAYOUT, pays_min: undefined, pays_max: undefined, win_prob_min: 0, strict_tier: true } : { ...rangePatch(RANGES[0]), win_prob_min: undefined })}
-        className="min-h-11 cursor-pointer appearance-none bg-transparent pr-5 text-[13px] font-semibold text-text focus:outline-none">
-        <option value="chance">Highest chance</option>
-        <option value="pays">Highest payout</option>
-      </select>
-      <svg className="pointer-events-none absolute right-3" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-    </label>
+    {more && (
+      <div id="sport-more" data-testid="sport-more" role="group" aria-label="Other topics" className="flex flex-col gap-2 rounded-[18px] border border-border bg-surface p-3">
+        {GROUPS.map((g) => (
+          <div key={g.id} className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold text-faint">{g.label}</span>
+            <div className="flex flex-wrap gap-2">
+              {[{ id: g.id, label: `All ${g.label}` }, ...g.topics].map((t) => {
+                const on = (t.id === picked) || (!t.id.includes(".") && t.id === cat);
+                return <button key={t.id} type="button" aria-pressed={on} data-testid={`more-${t.id}`} className={chip(on)} onClick={() => pick(t.id)}>{t.label}</button>;
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+    </>
   );
 }
 

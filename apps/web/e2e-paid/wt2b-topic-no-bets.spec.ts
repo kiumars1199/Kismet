@@ -71,7 +71,7 @@ for (const { w, h } of SIZES) {
     expect(shown, "today's free bets: the top 3 of each payout range").toBeGreaterThan(0);
     expect(shown).toBeLessThanOrEqual(9);
     // the filter bar describes the cards: no topic chip, a count of the bets shown
-    await expect(page.getByTestId("bar-sport")).toHaveValue("");
+    await expect(page.getByTestId("bar-sport")).toHaveCount(0);   // the bar has no Sport or topic dropdown any more (owner, Dec 5): it cannot name the topics
     await expect(page.getByTestId("bar-count")).toHaveText(new RegExp(`^Showing ${shown} of `));
     await expect(page.getByRole("link", { name: "Remove filter: Your topics" })).toBeVisible();   // the pill stays
 

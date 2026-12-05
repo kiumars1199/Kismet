@@ -19,7 +19,7 @@ import { betQuote } from "@/lib/betFigures";
 import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
 import { delayMin, rowCap } from "@/lib/settings-core";
-import { apply, comparator, nowFor, openOnly, type Row } from "@/lib/filters/apply";
+import { apply, comparator, isSports, nowFor, openOnly, sportsFirstOn, withSportsFirst, type Row } from "@/lib/filters/apply";
 import { parse, serialize } from "@/lib/filters/url";
 import { RELAX_STEPS, relax, relaxedNote, type ParsedQuery } from "@/lib/search/parse";
 import { BEST_BETS_VERDICTS, CLOSING_SOON, defaultState, tierOf, type FilterState } from "@/lib/filters/state";
@@ -214,7 +214,7 @@ const bandedReadsAbove = (r: Row): boolean => {
   return readsAbovePrice(g, g.sides.find((s) => s.side_index === r.side.side_index) ?? r.side);
 };
 
-export function freeTopRows(rows: Row[], honest: boolean): Set<string> {
+export function freeTopRows(rows: Row[], honest: boolean, sportsFirst = false): Set<string> {
   const chance = (r: Row) => (honest ? chanceOf(r.market, r.side).p : r.side.win_prob);
   const buckets: Row[][] = RANGES.map(() => []);
   for (const r of rows) {
@@ -225,7 +225,7 @@ export function freeTopRows(rows: Row[], honest: boolean): Set<string> {
   }
   const ids = new Set<string>();
   for (const b of buckets) {
-    b.sort((x, y) => chance(y) - chance(x) || x.market.closes_at - y.market.closes_at || (x.market.id < y.market.id ? -1 : 1));
+    b.sort((x, y) => (sportsFirst ? Number(isSports(y)) - Number(isSports(x)) : 0) || chance(y) - chance(x) || x.market.closes_at - y.market.closes_at || (x.market.id < y.market.id ? -1 : 1));
     b.slice(0, FREE_PER_RANGE).forEach((r) => ids.add(r.market.id));
   }
   return ids;
@@ -239,7 +239,7 @@ export function freeTop(store: Store, f: FilterState = defaultState()): Set<stri
   const honest = honestList(store.meta);
   const q = { ...f, view: "flags" as const, strict_tier: honest || f.strict_tier, verdicts: honest ? undefined : f.verdicts ?? BEST_BETS_VERDICTS, page: 1, page_size: Number.MAX_SAFE_INTEGER, group_by_event: false };
   if (honest) return new Set(honestFreeRows(store, q).map((r) => r.market.id));
-  return freeTopRows(marketsPage(store, q).rows, false);
+  return freeTopRows(marketsPage(store, q).rows, false, sportsFirstOn(q, true));
 }
 
 /** The honest list's Free allowance: the list run once per payout range (the range's own pays_min/pays_max, so each market's bet is the side
@@ -252,10 +252,10 @@ function honestFreeRows(store: Store, f: FilterState): Row[] {
   const out: Row[] = [];
   for (const q of runs) {
     const rows = marketsPage(store, q).rows;
-    const keep = freeTopRows(rows.filter((r) => !seen.has(r.market.id)), true);   // a market an earlier range took doesn't use up this range's places
+    const keep = freeTopRows(rows.filter((r) => !seen.has(r.market.id)), true, sportsFirstOn(f, true));   // a market an earlier range took doesn't use up this range's places
     for (const r of rows) if (keep.has(r.market.id) && !seen.has(r.market.id)) { seen.add(r.market.id); out.push(r); }
   }
-  return named ? out : out.sort(comparator(f.sort, f.us, true));
+  return named ? out : out.sort(withSportsFirst(comparator(f.sort, f.us, true), sportsFirstOn(f)));
 }
 
 /** Free's allowance on an unfiltered home: the top 3 of each range. `_key` and `_now` stay so old callers compile: nothing
@@ -270,7 +270,7 @@ function freeFlagsPage(store: Store, f: FilterState, key: string, fallback = fal
   const q = { ...f, us, page: 1, page_size: Number.MAX_SAFE_INTEGER, group_by_event: false };
   const page = marketsPage(store, q);
   const honest = honestList(store.meta);
-  const keep = honest && f.view === "flags" && f.strict_tier ? null : freeTopRows(page.rows, honest);
+  const keep = honest && f.view === "flags" && f.strict_tier ? null : freeTopRows(page.rows, honest, sportsFirstOn(q, true));
   const rows = keep ? page.rows.filter((r) => keep.has(r.market.id)) : honestFreeRows(store, q);
   // First screen after onboarding (fav=1, "Your topics"): when none of the day's sample is in the chosen topics, answer with
   // that user's own unfiltered sample instead (same freeSample, nothing from positions or history), marked so the page says so.

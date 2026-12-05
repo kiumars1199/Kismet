@@ -3,11 +3,12 @@
 // and Sort. Patterned on the sites the owners rank most usable (Google Flights, Airbnb, Kalshi): few controls, plain
 // labels, one obvious button. Native <select>s, so phones get their own picker. The draft only reaches the URL on
 // Apply, so picking three values starts one load, not three (#45: no half-filtered list in between).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { MarketsResponse } from "@/lib/api";
 import type { FilterState } from "@/lib/filters/state";
 import { SortNote } from "./SortNote";
 import { TAXONOMY, TAXONOMY_TREE } from "@/lib/taxonomy";
+import { BY_PAYOUT, RANGES, rangePatch } from "@/lib/ice-home";
 import { formatCount, plural } from "@/lib/format";
 import { useProfile } from "@/lib/repo/hooks";
 
@@ -15,10 +16,11 @@ type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
 type Win = { closes_after_h: number | undefined; closes_within_h: number };
 
 /** Every category and its topics, always listed (Marc, Nov 22: tennis, cricket, politics, stocks, culture must be
- *  pickable even when they have no best bets right now; the count says so). "Other" buckets are left out. */
-const GROUPS = TAXONOMY_TREE.filter((n) => n.id !== "other").map((n) => ({
+ *  pickable even when they have no best bets right now). "Other" buckets are left out. They are reached from the "More" sport chip
+ *  (components/screener/IceHome.tsx SportChips): the bar's own Sport or topic dropdown is gone (one place for the sport, owner Dec 5). */
+export const GROUPS = TAXONOMY_TREE.filter((n) => n.id !== "other").map((n) => ({
   id: n.id, label: n.label, topics: (n.children ?? []).filter((c) => !c.id.endsWith(".other")).map((c) => ({ id: c.id, label: c.label })),
-}));
+})).sort((a, b) => Number(b.id === "sports") - Number(a.id === "sports"));   // sports first (owner, Dec 5)
 
 /** Local calendar day "YYYY-MM-DD" <-> unix s at its start / end, in the visitor's own time zone. */
 export const dayStart = (d: string) => { const [y, m, dd] = d.split("-").map(Number); return new Date(y!, m! - 1, dd!).getTime() / 1000; };
@@ -38,6 +40,14 @@ export const SORTS: { key: string; label: string; sort: FilterState["sort"] }[] 
   { key: "pays", label: "Biggest payout", sort: { key: "pays", dir: "desc" } },
   { key: "closes", label: "Closing soonest", sort: { key: "closes", dir: "asc" } },
 ];
+
+/** The one sort control's patch. Biggest payout leaves the payout range (that view has no range tabs, lib/ice-home BY_PAYOUT); coming
+ *  back from it to the highest chance goes to the first range again (the tabs' home). Any other change is the sort alone. */
+export function sortPatch(o: { key: string; sort: FilterState["sort"] }, from: Pick<FilterState, "sort">): Partial<FilterState> {
+  if (o.key === "pays") return { sort: BY_PAYOUT, pays_min: undefined, pays_max: undefined, win_prob_min: 0, strict_tier: true };
+  if (o.key === "win_prob" && from.sort.key === "pays") return { ...rangePatch(RANGES[0]), win_prob_min: undefined };
+  return { sort: o.sort };
+}
 
 /** Sport value when 2+ topics filter the list (saved "Your topics"): shown as "Your topics (N)", left as they are on Apply. */
 export const MULTI = "multi";
@@ -94,12 +104,11 @@ function Field({ label, icon, value, onChange, children, testid, wide }: {
 }
 
 const ICON = {
-  sport: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3" /></svg>,
   mult: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 13l9 5 9-5M3 17l9 5 9-5" /></svg>,
   date: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>,
 };
 
-export function FilterBar({ state, facets, win, total, shown, fallback = false, honest = false, tools, onChange }: {
+export function FilterBar({ state, win, total, shown, fallback = false, honest = false, tools, onChange }: {
   state: FilterState; facets?: MarketsResponse["facets"]; win: { today: Win; week: Win }; total?: number; shown?: number; fallback?: boolean; honest?: boolean; tools?: React.ReactNode; onChange: Change;
 }) {
   // T-wt2b: on the first-screen fallback the cards are NOT in the saved topics, so the bar must not name them: Sport or topic reads
@@ -113,9 +122,6 @@ export function FilterBar({ state, facets, win, total, shown, fallback = false, 
   useEffect(() => setDraft(applied), [key]);   // eslint-disable-line react-hooks/exhaustive-deps -- follow the URL (back, pills, reset)
   const dirty = (Object.keys(draft) as (keyof Bar)[]).some((k) => draft[k] !== applied[k]);
 
-  // Topics with bets first, then the rest; each group keeps every topic so nothing "disappears".
-  const groups = useMemo(() => GROUPS.map((g) => ({ ...g, topics: [...g.topics].sort((a, b) => (facets?.topics[b.id] ?? 0) - (facets?.topics[a.id] ?? 0)) })), [facets]);
-  const n = (x: number | undefined) => (facets ? (x ? ` (${x})` : " (0 now)") : "");
   // While nothing validates (honest), no "Best value" sort: the page can't stand behind that word (M2b).
   const sorts = honest ? SORTS.filter((o) => o.key !== "roi") : SORTS;
   const sortKey = sorts.find((o) => o.sort.key === state.sort.key && o.sort.dir === state.sort.dir)?.key ?? "";
@@ -123,18 +129,12 @@ export function FilterBar({ state, facets, win, total, shown, fallback = false, 
   return (
     <div className="flex flex-col gap-3 md:gap-2">
       <form data-testid="filter-bar" className="grid grid-cols-2 gap-2 rounded-2xl border border-border bg-raised p-2 md:p-1.5 md:flex md:flex-row md:items-stretch"
-        onSubmit={(e) => { e.preventDefault(); onChange({ ...barPatch(draft, win), ...(!draft.sport && state.favorites_only ? { favorites_only: false } : {}) }); }}>
-        <Field wide label="Sport or topic" icon={ICON.sport} value={draft.sport} testid="bar-sport" onChange={(sport) => setDraft((d) => ({ ...d, sport }))}>
-          <option value="">Everything</option>
-          {(draft.sport === MULTI || applied.sport === MULTI) && <option value={MULTI}>{multiLabel(shownState)}</option>}
-          {groups.map((g) => (
-            <optgroup key={g.id} label={g.label}>
-              <option value={`t:${g.id}`}>All {g.label}{n(facets?.topics[g.id] ?? facets?.categories[g.id])}</option>
-              {g.topics.map((t) => <option key={t.id} value={`t:${t.id}`}>{t.label}{n(facets?.topics[t.id])}</option>)}
-            </optgroup>
-          ))}
-          {draft.sport.startsWith("c:") && <option value={draft.sport}>{TAXONOMY[draft.sport.slice(2)]?.label ?? draft.sport.slice(2)}</option>}
-        </Field>
+        onSubmit={(e) => {
+          e.preventDefault();
+          // the sport is the chips' to change (one place, owner Dec 5): Apply sets the multiplier and the date, never the topics
+          const { topics: _t, categories: _c, ...rest } = barPatch(draft, win);
+          onChange(rest);
+        }}>
         <Field label="Multiplier" icon={ICON.mult} value={draft.mult} testid="bar-mult" onChange={(mult) => setDraft((d) => ({ ...d, mult }))}>
           <option value="">Any</option>
           {MULTIPLIERS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
@@ -169,11 +169,11 @@ export function FilterBar({ state, facets, win, total, shown, fallback = false, 
         <p data-testid="bar-count" className="text-sm font-medium text-soft" aria-live="polite">
           {total === undefined ? " " : shown !== undefined ? `Showing ${formatCount(shown)} of ${plural(total, "bet")}` : plural(total, "bet")}
         </p>
-        {tools}   {/* the page's "More filters" row (activity and the rest), on the count line so the first card stays in view (owner, Dec 4) */}
+        <div className="order-last w-full md:order-none md:w-auto">{tools}</div>   {/* the "More filters" row (activity and the rest): under the count and the one Sort on a phone, so the sort shares the count line and the first card sits higher (owner, Dec 5) */}
         <label className="ml-auto flex items-center gap-2 text-sm text-muted">
           Sort by
           <span className="relative">
-            <select data-testid="bar-sort" value={sortKey} onChange={(e) => { const o = sorts.find((x) => x.key === e.target.value); if (o) onChange({ sort: o.sort }); }}
+            <select data-testid="bar-sort" value={sortKey} onChange={(e) => { const o = sorts.find((x) => x.key === e.target.value); if (o) onChange(sortPatch(o, state)); }}
               className="min-h-11 cursor-pointer appearance-none rounded-full border border-border bg-surface py-1 pl-4 pr-9 font-medium text-text hover:border-accent-border">
               {!sortKey && <option value="">Custom</option>}
               {sorts.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}

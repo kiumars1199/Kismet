@@ -120,20 +120,29 @@ test("'On Polymarket US' is off by default (owner, Dec 1); turning it on narrows
   for (const v of await page.locator("article[data-testid=bet-card]").evaluateAll((els) => els.map((e) => e.getAttribute("data-venue")))) expect(v).toBe("us");
 });
 
-// Mark's filter bar (Nov 20): Sport · Multiplier · Date apply together on Apply; the count and Sort sit under it. It is always open,
-// under the payout tabs and sport chips and above the list (owner, Dec 4).
+// Mark's filter bar (Nov 20): Multiplier · Date apply together on Apply; the count and the one Sort sit under it. It is always open,
+// under the payout tabs and sport chips and above the list (owner, Dec 4). The sport is the chips' alone (the "More" chip opens the
+// rest; owner, Dec 5), so there is no Sport or topic dropdown.
+const chipRow = (page: Page) => page.getByRole("group", { name: "Sport" });
+const moreSport = async (page: Page, id: string) => {
+  const more = page.getByTestId("chip-more");
+  if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+  await page.getByTestId(`more-${id}`).click();
+};
 const openBar = async (page: Page) => page.getByTestId("filter-bar");
-test("filter bar: three dropdowns land in the URL on Apply, and stay after a reload", async ({ page }) => {
+test("filter bar: sport chip, multiplier and date land in the URL, and stay after a reload", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("networkidle");   // hydrated: the selects' handlers are attached
   const bar = await openBar(page);
   await expect(bar).toBeVisible();
-  await bar.getByTestId("bar-sport").selectOption("t:sports.soccer");
+  await expect(bar.getByTestId("bar-sport")).toHaveCount(0);   // one place for the sport: the chips
+  await moreSport(page, "sports.soccer");
+  await expect(page).toHaveURL(/t=sports\.soccer/);
   await bar.getByTestId("bar-mult").selectOption("1.5-2");
   await bar.getByTestId("bar-date").selectOption("week");
-  await expect(page).not.toHaveURL(/t=sports\.soccer/);   // nothing moves until Apply
+  await expect(page).not.toHaveURL(/cw=/);   // the multiplier and date wait for Apply
   await bar.getByTestId("bar-apply").click();
-  await expect(page).toHaveURL(/t=sports\.soccer/);
+  await expect(page).toHaveURL(/t=sports\.soccer/);   // Apply leaves the chosen sport alone
   await expect(page).toHaveURL(/x0=1\.5/);
   await expect(page).toHaveURL(/x1=2/);
   await expect(page).toHaveURL(/cw=/);
@@ -142,18 +151,18 @@ test("filter bar: three dropdowns land in the URL on Apply, and stay after a rel
   await expect(page.getByLabel("Applied filters").getByRole("link", { name: /Closes|Pays|Soccer/ })).toHaveCount(0);
   await page.reload();
   const again = await openBar(page);
-  await expect(again.getByTestId("bar-sport")).toHaveValue("t:sports.soccer");
+  await expect(chipRow(page).getByRole("button", { name: "Soccer", pressed: true })).toBeVisible();
   await expect(again.getByTestId("bar-mult")).toHaveValue("1.5-2");
   await expect(again.getByTestId("bar-date")).toHaveValue("week");
   await expect(page.getByTestId("bar-count")).toContainText(/\d+ bets?/);
 });
 
-test("filter bar: every sport and topic is listed, and dates can be picked as a range (Marc, Nov 22)", async ({ page }) => {
+test("filter bar: every sport and topic is reachable from the More chip, and dates can be picked as a range (Marc, Nov 22)", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   const bar = await openBar(page);
-  const values = await bar.getByTestId("bar-sport").locator("option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
-  for (const v of ["t:sports.tennis", "t:sports.cricket", "t:politics", "t:finance.stocks", "t:culture"]) expect(values).toContain(v);
+  await page.getByTestId("chip-more").click();
+  for (const v of ["sports.tennis", "sports.cricket", "politics", "finance.stocks", "culture"]) await expect(page.getByTestId(`more-${v}`)).toBeVisible();
   await bar.getByTestId("bar-date").selectOption("custom");
   await bar.getByTestId("bar-from").fill("2026-11-20");
   await bar.getByTestId("bar-to").fill("2026-11-23");
@@ -173,8 +182,10 @@ test("sort menu changes the order in the URL", async ({ page }) => {
   await openBar(page);
   await page.getByTestId("bar-sort").selectOption("pays");
   await expect(page).toHaveURL(/pays/);
-  // and the v2 sort control above the list says the same thing
-  await expect(page.getByTestId("ice-sort")).toHaveValue("pays");
+  // it is the only sort control (the second one above the list is gone, owner Dec 5)
+  await expect(page.getByTestId("bar-sort")).toHaveValue("pays");
+  await expect(page.getByTestId("ice-sort")).toHaveCount(0);
+  await expect(page.getByLabel("Sort bets by")).toHaveCount(0);
 });
 
 test("a filter set outside the bar keeps its removable pill", async ({ page }) => {
@@ -190,7 +201,7 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
     const small = await page.evaluate(() => {
       const sel = [
         "[data-testid=filter-bar] select", "[data-testid=bar-apply]", "[data-testid=bar-sort]", "[aria-label='More filters'] button", "article[data-testid=bet-card]",   // the row's title link stretches over the whole row (::after), so the row is the target
-        "[role=tab]", "[aria-label=Sport] button", "[data-testid=ice-sort]", "[aria-label='Applied filters'] a",
+        "[role=tab]", "[aria-label=Sport] button", "[aria-label='Applied filters'] a",
       ].join(",");
       return [...document.querySelectorAll<HTMLElement>(sel)]
         .map((e) => ({ t: (e.textContent ?? "").trim().slice(0, 40), h: e.getBoundingClientRect().height }))
@@ -235,4 +246,17 @@ test("390×844: rows hold 6 slots and nothing overflows; one return figure in th
   const ret = (await d.getByTestId("why-return").innerText()).trim();
   await openMore(d);
   await expect(d.getByTestId("bet-return")).toHaveText(ret);
+});
+
+test("390x844: with one sort and one sport place, the first bet row sits higher on the first screen (owner, Dec 5)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const first = page.locator("article[data-testid=bet-card]").first();
+  await expect(first).toBeVisible();
+  const box = (await first.boundingBox())!;
+  // guard, not a target: the fixture scan is old, so its stale-price banner is in this number (the row begins near 812 px with it)
+  expect(box.y, "the first row begins higher on the first screen").toBeLessThan(830);
+  await expect(page.getByTestId("bar-sort")).toHaveCount(1);
+  await expect(page.getByTestId("ice-sort")).toHaveCount(0);
+  await expect(page.getByTestId("bar-sport")).toHaveCount(0);
 });
