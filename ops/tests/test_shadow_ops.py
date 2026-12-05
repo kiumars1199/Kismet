@@ -16,12 +16,12 @@ def test_scheduler_shadow_report_weekly(monkeypatch):
     monkeypatch.setattr(scheduler, "even_due", lambda now, last: False)
     t = calendar.timegm((2026, 12, 4, 7, 20, 0))
     base = {"backtest": t - 600, "fit": t - 600, "shadow_grade": t}
-    assert scheduler.plan(t, dict(base)) == ["scan", "shadow_report"]                      # never ran: due now
-    assert scheduler.plan(t, {**base, "shadow_report": t - 6 * 86400}) == ["scan"]
-    assert scheduler.plan(t, {**base, "shadow_report": t - 7 * 86400}) == ["scan", "shadow_report"]
+    assert scheduler.plan(t, dict(base)) == ["scan", "shadow_report", "fair"]                      # never ran: due now
+    assert scheduler.plan(t, {**base, "shadow_report": t - 6 * 86400}) == ["scan", "fair"]
+    assert scheduler.plan(t, {**base, "shadow_report": t - 7 * 86400}) == ["scan", "shadow_report", "fair"]
     # a failed try is offered again only after an hour
-    assert scheduler.plan(t, {**base, "shadow_report_try": t - 600}) == ["scan"]
-    assert scheduler.plan(t, {**base, "shadow_report_try": t - 3600}) == ["scan", "shadow_report"]
+    assert scheduler.plan(t, {**base, "shadow_report_try": t - 600}) == ["scan", "fair"]
+    assert scheduler.plan(t, {**base, "shadow_report_try": t - 3600}) == ["scan", "shadow_report", "fair"]
 
 
 def test_shadow_grade_is_its_own_hourly_job_with_a_timeout(monkeypatch):
@@ -29,8 +29,8 @@ def test_shadow_grade_is_its_own_hourly_job_with_a_timeout(monkeypatch):
     monkeypatch.setattr(scheduler, "even_due", lambda now, last: False)
     t = calendar.timegm((2026, 12, 4, 7, 20, 0))
     base = {"backtest": t - 600, "fit": t - 600, "shadow_report": t}
-    assert scheduler.plan(t, {**base, "shadow_grade": t - 600}) == ["scan"]
-    assert scheduler.plan(t, {**base, "shadow_grade": t - 3600}) == ["scan", "shadow_grade"]
+    assert scheduler.plan(t, {**base, "shadow_grade": t - 600}) == ["scan", "fair"]
+    assert scheduler.plan(t, {**base, "shadow_grade": t - 3600}) == ["scan", "shadow_grade", "fair"]
     assert scheduler.CMDS["shadow_grade"] == [["-m", "engine", "shadow-grade"]]
     assert ["-m", "engine", "shadow-grade"] not in scheduler.CMDS["grade"]
     assert scheduler.STEP_TIMEOUT_S[("-m", "engine", "shadow-grade")] == 120
