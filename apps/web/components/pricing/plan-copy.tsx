@@ -1,0 +1,47 @@
+// Plan copy (docs/01 § Tiers, docs/design/ui-v2/Plans), rendered on the server: each card's short list and its full list one tap
+// away. Kept out of Plans.tsx (a client component the landing also loads) so these strings cost the `/` JS budget nothing.
+import { behindWords } from "@/lib/format";
+import { SITE } from "@/lib/site";
+import { FREE_BETS_LINE } from "@/lib/entitlements";
+import { FREE_CHECK_LIMIT_LINE, PRO_CHECKER_POINT } from "@/lib/check/copy";
+import { CONNECTOR_NAME, connectorAllowance } from "@/lib/connector-plan";
+
+export const PLANS = [
+  { id: "free", name: "Free", monthly: 0, yearly: 0, line: "See how it works.",
+    points: [FREE_BETS_LINE, "Prices {delay}", FREE_CHECK_LIMIT_LINE, "1 saved view · 10 bets in My list", "Results and win-chance charts", "Kalshi markets in search and All markets"] },
+  { id: "pro", name: "Pro", monthly: SITE.prices.pro_monthly, yearly: SITE.prices.pro_yearly, line: "For people who bet every week.",
+    points: ["Every bet in each payout range, live prices, no row limit", "Every filter", "Full price check: order book, stake table, how much you can bet", PRO_CHECKER_POINT, "Alerts by email (checked once a day) and in the browser while Kismet is open, 20 rules", `${CONNECTOR_NAME}: ${connectorAllowance("pro")}`, "My bets with profit and closing-price tracking", "25 saved views · 3 dashboards · CSV export", "Kalshi markets in search and All markets"] },
+  { id: "premium", name: "Premium", monthly: SITE.prices.premium_monthly, yearly: SITE.prices.premium_yearly, line: "Everything in Pro, plus new features first.",
+    points: ["Everything in Pro", `${CONNECTOR_NAME}: ${connectorAllowance("premium")}`, "Combos: the combo tray, with no limit on legs", "100 alert rules", "Unlimited saved views and dashboards"] },
+] as const;
+
+const KALSHI_POINT = "Kalshi markets in search and All markets";
+/** UI v2 (docs/design/ui-v2/Plans): the short list each card shows; the full list is the Compare plans table below the cards. */
+export const SHORT: Record<string, readonly string[]> = {
+  pro: ["Every bet in each payout range", PRO_CHECKER_POINT, "Alerts by email and in the browser", KALSHI_POINT],
+  premium: ["Everything in Pro", "Combos: the combo tray, with no limit on legs", "New features first"],
+  free: [FREE_BETS_LINE, FREE_CHECK_LIMIT_LINE, "Results and win-chance charts", KALSHI_POINT],
+};
+
+/** Each card's lists, for <Plans bodies={...}>: the short list, then "Everything in <plan>" (the Compare plans table has it too). */
+export function planBodies(delay: number) {
+  const words = (x: string) => x.replace("{delay}", behindWords(delay));
+  return Object.fromEntries(PLANS.map((p) => [p.id, (
+    <div key={p.id} className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-1.5 text-sm leading-snug">
+        {SHORT[p.id]!.map((x) => (
+          <li key={x} className="flex gap-2">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.4" className="mt-0.5 shrink-0" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            {words(x)}
+          </li>
+        ))}
+      </ul>
+      <details className="text-sm">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center font-semibold text-accent [&::-webkit-details-marker]:hidden">Everything in {p.name}</summary>
+        <div className="flex flex-col gap-1.5 pb-1 text-soft">
+          {p.points.map((x) => <p key={x}>{words(x)}</p>)}
+        </div>
+      </details>
+    </div>
+  )]));
+}

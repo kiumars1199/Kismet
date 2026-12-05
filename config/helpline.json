@@ -1,0 +1,12 @@
+{
+  "name": "National Problem Gambling Helpline",
+  "operator": "National Council on Problem Gambling",
+  "number_display": "1-800-GAMBLER",
+  "number_tel": "+18004262537",
+  "text_sms": "+18004262537",
+  "chat_url": "https://www.ncpgambling.org/chat/",
+  "hours": "24/7/365, call, text and chat",
+  "source_url": "https://www.ncpgambling.org/help-treatment/about-the-national-problem-gambling-helpline/",
+  "checked": "2026-11-22",
+  "_note": "One helpline everywhere (docs/design/ui-v2/README.md: 1-800-GAMBLER = 1-800-426-2537, the National Problem Gambling Helpline's number; the operator also lists 1-800-MY-RESET for the same line). Recheck before launch."
+}

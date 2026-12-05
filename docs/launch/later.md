@@ -1,0 +1,33 @@
+# Later (scope frozen Dec 1–2, 2026)
+
+Ideas and review nice-to-haves logged instead of built. None blocks launch.
+
+## From reviews and walk-throughs (Dec 2)
+- payout.py: makedirs order
+- refresh.yml: turn book_log off in the GitHub refresh
+- Coinbase/Kraken/NOAA terms check (hosts refused here)
+- weather: NBM TXN vs midnight high
+- US chip flash before meta loads
+- DONE in M7: email templates (own mail, Supabase Auth files) now Ice #8CCBFF on #0A0D12 with an Inter Tight heading; share images (default and /api/og/bet) use Inter Tight (app/InterTight-Bold.ttf, cut from the site font); Space Grotesk file removed
+- admin page -mx-4 -my-6 after #169; duplicate Inter Tight load in (share) layout
+- #184 Check: second card stacks score+formula+"Estimated return"; move to Details; gap above result
+- #188 PickSports: tiles show "N open" not "N bets now"
+- #192 AdminShare: page back header duplicates app header
+- #180 bet bar "Pays 1.16x on…" line repeats hero; clipped at 820/1440
+- #180 save/alert/share in action row, not top bar (mockup has top bar)
+- DONE in M7: #186 Account: the Plan card is merged into the identity row (plan, status, renewal) with "Manage billing or cancel" for paid plans; Sign-in is one plain sign-out group (method line, Sign out, Sign out everywhere); the MCP setup is one closed "Use Kismet in Claude" row
+- #190 weekly alert can be crowded out Monday when cap used; Price-moves change inside 60-min cooldown dropped
+- DONE in M7 (copy): "estimated return" reworded to chance/payout language on /about, /markets, /disclaimer, /tools, the extension connect page, settings, the /m/<id> share description, My list, combo rows and tray, trade ticket, Check, alert messages, the fill line.
+- LEFT (needs a coordinated rewrite of test/one-return, s3/s6/overhaul-cards/launch-f01 specs): the per-bet "est. return" figure on a validated pick's BetCard, Why this bet?, compact MarketCard and drawer headline, the All markets "Estimated return" column and its filter/sort, the "Estimated return crosses a level" alert rule (its threshold is a return %), CSV export, dashboards panel, My bets/Results return rows, the extension side panel. None shows while nothing validates (zero-picks e2e).
+- #194 Combos: subtitle/detail header wording drift from mockup ("2 bets in one…", "Chance both win")
+- #194 Free combo chances rounded to 5% so "How we got" numbers don't multiply out
+- check:js headroom ~0.8 kB on / — budget for any new landing code
+- My bets fill rows show raw market question while detail title shows row label ('X to win'): unify labels
+- DONE in M7: Empty range: an empty payout range moves to the nearest next range that has bets (nearest after it, wrapping, once per range); the empty state's button uses the same rule (lib/ice-home nextRangeWithBets)
+- DONE in M7: stale-price banner and the Updated dot/text (header pill and /status) use the Ice palette (solid ice dot fresh, hollow ice ring after 3 h, grey ring after 6 h). --warning stays for other warnings (payment failed, etc.)
+- DONE in M7: Signed-out /?m=<id> (old /bets?m= links) now redirects to /m/<id> (the teaser with Sign up free and Log in; side and ?ref= kept)
+- Process lesson: #191 merge silently dropped #188/#190; CI stayed green because the merge removed their tests too
+- DONE in M7: My list rows show estimated return whether or not the bet is a pick: rows now show the chance to win
+- DONE in M7: zeroPicks.ts / counts.json meta.tiers.best use the engine count (pre US-price rule): buildStore and engine/precompute.py now write the one Best bets count (lib/data/counts.ts) into meta.tiers.best
+- LEFT: /markets card estimated-return hide keyed on exact text
+- DONE in M7: Free opening a Best bet directly (/m/id) whose 5-pt floor <= price still reads 'X% / price X%': it now gets the plain chance view (respond.ts plainForFree)

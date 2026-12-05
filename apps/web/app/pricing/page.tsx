@@ -1,0 +1,126 @@
+// Pricing (T-28, F-20): tier cards, feature table (docs/01 § Tiers, in display language), FAQ.
+import Link from "next/link";
+import { Plans } from "@/components/pricing/Plans";
+import { planBodies } from "@/components/pricing/plan-copy";
+import { Faq } from "@/components/pricing/Faq";
+import { ProofLine } from "@/components/results/ProofLine";
+import { getResults } from "@/lib/data/top";
+import { HIT_RATE_VS_PROFIT, SAME_FOR_EVERYONE, hitRateLive, proofSummary, siteProof, withLiveHitRate } from "@/lib/proof";
+import { planCtx } from "@/lib/billing/planCtx";
+import { getSettings } from "@/lib/settings";
+import { tradingEnv } from "@/lib/trade/server";
+import { behindWords, usd } from "@/lib/format";
+import { SITE } from "@/lib/site";
+import { FREE_BETS_LINE, FREE_BETS_PHRASE, quota } from "@/lib/entitlements";
+import { CONNECTOR_NAME, connectorAllowance } from "@/lib/connector-plan";
+import { HONEST_LINE, noPicks } from "@/lib/zeroPicks";
+
+export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
+export const revalidate = 300;
+export const metadata = { title: "Pricing", description: "Free, Pro and Premium plans for Kismet. Start free; paid plans include a 7-day trial and cancel any time.", alternates: { canonical: "/pricing" } };
+
+const up = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
+const rows = (delay: number): [string, string, string, string][] => [
+  ["Bets in each payout range", FREE_BETS_LINE, "Every bet", "Every bet"],
+  ["Prices", behindWords(delay).replace(/^./, (c) => c.toUpperCase()), "Updated every ~15 min", "Updated every ~15 min"],
+  ["All open markets", "Top 10 rows", "Unlimited", "Unlimited"],
+  ["Bet and combo checker", `${quota("free", "checks_day")} check a day`, "Unlimited", "Unlimited"],
+  ["Legs per combo", `Up to ${quota("free", "combo_legs")}`, `Up to ${quota("pro", "combo_legs")}`, "Unlimited"],
+  ["Combo tray", "—", "—", "Yes"],
+  ["Kalshi markets in search and All markets, and Kalshi links in the bet checker", "Yes", "Yes", "Yes"],
+  ["Filters", "Topic, sport, price", "All", "All"],
+  ["Saved views", "1", "25", "Unlimited"],
+  ["Dashboards", "—", "3", "Unlimited"],
+  ["My list", "10 bets", "Unlimited", "Unlimited"],
+  ["Alerts", "—", "Email (checked once a day) + browser while Kismet is open, 20 rules", "Same as Pro, 100 rules"],
+  ["Price check (order book, stake table)", "First share only", "Full", "Full"],
+  ["My bets: profit and closing-price tracking", "—", "Yes", "Yes"],
+  ["Results and win-chance charts", "Yes", "Yes", "Yes"],
+  [CONNECTOR_NAME, "—", up(connectorAllowance("pro")), up(connectorAllowance("premium"))],   // #38/#58/#72: lib/connector-plan.ts
+  ["CSV export", "—", "Yes", "Yes"],
+];
+
+const PRICING_FAQ: { q: string; a: React.ReactNode }[] = [
+  { q: "What happens after the free trial?", a: "Pro and Premium start with 7 days free. Cancel before day 7 and you pay nothing. After that the plan renews monthly or yearly until you cancel." },
+  { q: "Can I cancel any time?", a: <>Yes. Open your <Link href="/account" className="text-accent-hover underline-offset-4 hover:underline">account page</Link> and choose <strong>Manage billing or cancel</strong>. You keep your plan until the end of the period you paid for.</> },
+  { q: "Do these bets usually win?", a: HIT_RATE_VS_PROFIT },
+  { q: "Is this betting advice?", a: `No. Kismet is market analytics, based on how past markets settled. ${SAME_FOR_EVERYONE} Any single bet can lose.` },
+  { q: "Do you place bets for me?", a: tradingEnv()
+    ? "No. Each market links to Polymarket or Kalshi, where you decide and bet yourself. Paper trading on Kalshi's demo exchange (fake money) sends an order only after you confirm it, every time."
+    : "No. Kismet never places orders. Each market links to Polymarket, where you decide and bet yourself." },
+  { q: "Who can use it?", a: "Adults 18 and over, where prediction markets are legal for them." },
+];
+
+export default async function Page() {
+  const [delay, ctx] = await Promise.all([getSettings().then((s) => s.free_delay_min), planCtx()]);   // Free delay from site settings, the one place it is set
+  // T-290: the test result never stands alone; no engine output yet → no line (the page still sells the plans)
+  const res = await getResults().catch(() => null);
+  const proof = res ? siteProof({ backtest: res.backtest, ledger: res.ledgerSummary, since: res.ledgerSince }) : null;
+  const faq = withLiveHitRate(PRICING_FAQ, hitRateLive(res?.ledgerSummary));
+  // nothing settled yet: the live line itself ("starts with the first logged bet"), never the backtest
+  const summary = proofSummary({ ledger: res?.ledgerSummary }) ?? proof?.live ?? null;
+  const none = noPicks(res?.meta);
+  return (
+    <article className="mx-auto flex max-w-6xl flex-col gap-8 pb-8 md:gap-14">
+      <header className="-mt-3 flex max-w-2xl flex-col gap-3">
+        <Link href={ctx.signedIn ? "/account" : "/"} prefetch={false} aria-label="Close" className="-mr-2 inline-flex h-11 w-11 items-center justify-center self-end rounded-full text-muted hover:text-text">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </Link>
+        <h1 className="font-heading text-[30px] font-extrabold leading-tight tracking-[-0.02em]">See every bet</h1>
+        <p className="text-[15px] leading-relaxed text-muted">
+          Free shows {FREE_BETS_PHRASE}. Upgrade for every bet in each range. Results are free for everyone. <Link href="/results" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-4 hover:underline max-md:-my-3">See results</Link>
+        </p>
+        {/* Rule 3: plain by default. One plain proof line stays visible (it is also the Details' summary, with a chevron that says it opens);
+            the full test numbers and their basis are one tap away, not above the plans */}
+        {/* M2b: while nothing validates, say so and sell only what exists: the ranked bets, the checker, alerts and Results */}
+        {none && (
+          <p data-testid="no-picks" className="rounded-card border border-border bg-surface p-4 text-[15px] leading-relaxed text-soft">
+            <strong className="text-text">{HONEST_LINE}</strong> Every plan lists the same bets; paid plans show more of them in each range, plus unlimited bet checks, combos and alerts.
+          </p>
+        )}
+        {/* T-hon1: the live record only (the backtest priced at mids nobody could buy) */}
+        {proof && summary ? (
+          <details data-testid="proof-details" className="group text-[15px] leading-relaxed text-soft">
+            <summary className="flex min-h-11 cursor-pointer items-center gap-2 py-1 marker:content-none [&::-webkit-details-marker]:hidden">
+              <span data-testid="proof-summary" className="min-w-0 flex-1">{summary}</span>
+              <svg data-testid="proof-chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="flex-none text-accent-hover transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
+              <span className="sr-only">Show the full live record</span>
+            </summary>
+            <ProofLine p={proof} className="pb-2 text-[15px] leading-relaxed text-soft" />
+          </details>
+        ) : null}
+      </header>
+
+      <Plans bodies={planBodies(delay)} ctx={ctx} sticky />
+
+      <section aria-labelledby="compare-h" className="flex flex-col gap-4">
+        <h2 id="compare-h" className="text-2xl font-semibold">Compare plans</h2>
+        <div tabIndex={0} role="region" aria-labelledby="compare-h" className="overflow-x-auto rounded-card border border-border bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+          <table className="w-full min-w-[620px] border-collapse text-sm">
+            <thead>
+              <tr className="text-left text-xs text-muted">
+                <th scope="col" className="sticky left-0 bg-surface px-4 py-3 font-medium max-sm:w-32 max-sm:px-3 max-sm:shadow-[1px_0_0_var(--border)]">Feature</th>
+                <th scope="col" className="px-4 py-3 font-medium">Free</th>
+                <th scope="col" className="px-4 py-3 font-medium text-accent-softer">Pro · {usd(SITE.prices.pro_monthly)}</th>
+                <th scope="col" className="px-4 py-3 font-medium">Premium · {usd(SITE.prices.premium_monthly)}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows(delay).map(([f, ...v]) => (
+                <tr key={f} className="border-t border-border">
+                  <th scope="row" className="sticky left-0 bg-surface px-4 py-2.5 text-left font-normal text-soft max-sm:w-32 max-sm:px-3 max-sm:shadow-[1px_0_0_var(--border)]">{f}</th>
+                  {v.map((x, i) => <td key={i} className={`px-4 py-2.5 ${x === "—" ? "text-muted" : ""}`} title={x === "—" ? "not included" : undefined}>{x}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="faq-h" className="flex flex-col gap-4">
+        <h2 id="faq-h" className="text-2xl font-semibold">Questions</h2>
+        <Faq items={faq} />
+      </section>
+    </article>
+  );
+}
