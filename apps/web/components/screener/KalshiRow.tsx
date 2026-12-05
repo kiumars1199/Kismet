@@ -5,6 +5,7 @@ import type { ApiRow } from "@/lib/api";
 import { sideLabel } from "@/lib/card";
 import { KALSHI_CREDIT_URL, kalshiFeeLine, kalshiPaysText, kalshiPct } from "@/lib/kalshiHome";
 import { RiskNote } from "@/components/trade/RiskNote";
+import { VenueAvailability } from "@/components/venues/VenueAvailability";
 
 const KALSHI_URL_RE = /^https:\/\/kalshi\.com\/markets\/[^\s]+$/;   // same as lib/betFigures.ts (kept local: this row is on the landing, which must stay light)
 const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
@@ -40,6 +41,7 @@ export function KalshiRowView({ r, more = 0, sport, chance, day, old }: { r: Api
         </ul>
       </details>
       <div className="flex flex-col gap-1">
+        <VenueAvailability venue="kalshi" />
         {url && (
           <a data-venue="kalshi" data-testid="venue-button" href={url} target="_blank" rel="noopener noreferrer"
             className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
@@ -47,7 +49,7 @@ export function KalshiRowView({ r, more = 0, sport, chance, day, old }: { r: Api
           </a>
         )}
         <RiskNote />
-        <span data-kalshi-credit className="text-center text-xs text-faint">Prices from <a href={KALSHI_CREDIT_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Kalshi</a></span>
+        <p data-kalshi-credit className="text-center text-xs text-faint">Prices from <a href={KALSHI_CREDIT_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Kalshi</a></p>
       </div>
     </article>
   );
