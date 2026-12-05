@@ -37,6 +37,11 @@ def odds_budget(now=None) -> dict:
             out["last_error"] = max(bad, key=lambda v: v["at"])["err"] if bad else None
         except Exception:  # noqa: BLE001
             out["last_error"] = None
+        try:  # Dec 5: the last `engine fair` run (started/finished unix s, ok, error) and per-league reasons
+            st = oddspapi.load_status()
+            out["fair"] = {k: st.get(k) for k in ("started", "finished", "ok", "error", "leagues")} if st else None
+        except Exception:  # noqa: BLE001
+            out["fair"] = None
         return out
     except Exception:  # noqa: BLE001
         return dict(month=None, used=None, limit=230, key=False)
