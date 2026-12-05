@@ -12,6 +12,7 @@ type Fetch = typeof fetch;
 export const LIVE_TTL_MS = 10_000;
 export const LIVE_TIMEOUT_MS = 3_000;
 export const LIVE_BATCH_MAX = 100;
+export const LIVE_CHUNK = 20;
 
 /** Same host as lib/kalshiCombo.ts. The e2e run points it at its in-app Kalshi stand-in (never on a real deployment: e2eMockOn). */
 const base = () => (e2eMockOn() && process.env.KALSHI_API_BASE) || "https://api.elections.kalshi.com/trade-api/v2";
@@ -50,13 +51,20 @@ export async function liveQuotes(tickers: string[], opts: { fetch?: Fetch; now?:
       p = (async () => {
         if (opts.allow && !(await opts.allow())) return;
         try {
-          const res = await f(`${base()}/markets?tickers=${encodeURIComponent(missing.join(","))}&limit=${LIVE_BATCH_MAX}`, {
-            cache: "no-store", signal: AbortSignal.timeout(LIVE_TIMEOUT_MS), headers: { accept: "application/json" },
-          });
-          if (!res.ok) throw new Error(`Kalshi ${res.status}`);
-          const body = (await res.json()) as { markets?: Record<string, unknown>[] };
+          // chunks of LIVE_CHUNK tickers, as pipeline/fetch_kalshi.py does (TICKER_BATCH); a failed chunk leaves only its rows on the crawl
+          const chunks: string[][] = [];
+          for (let i = 0; i < missing.length; i += LIVE_CHUNK) chunks.push(missing.slice(i, i + LIVE_CHUNK));
+          const bodies = await Promise.all(chunks.map(async (c) => {
+            try {
+              const res = await f(`${base()}/markets?tickers=${encodeURIComponent(c.join(","))}&limit=${LIVE_CHUNK}`, {
+                cache: "no-store", signal: AbortSignal.timeout(LIVE_TIMEOUT_MS), headers: { accept: "application/json" },
+              });
+              if (!res.ok) throw new Error(`Kalshi ${res.status}`);
+              return (await res.json()) as { markets?: Record<string, unknown>[] };
+            } catch (e) { console.warn("[kalshi live]", (e as Error).message); return {}; }
+          }));
           const at = Math.floor(now() / 1000);
-          for (const m of body.markets ?? []) {
+          for (const m of bodies.flatMap((b) => b.markets ?? [])) {
             if (typeof m.ticker !== "string") continue;
             cache.set(m.ticker, { q: { yes: askDollars(m, "yes"), no: askDollars(m, "no"), at }, until: now() + LIVE_TTL_MS });
           }
