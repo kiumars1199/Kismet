@@ -417,6 +417,12 @@ pagination and Free sample apply. Switch off: no Kalshi row, no Kalshi wording, 
 - **Not delayed for Free.** The 15-minute Free delay and the Free bands apply to Kismet's own numbers. A Kalshi price shown 15 minutes
   old would not match kalshi.com, so Kalshi quotes are live and exact for every plan. Free keeps its allowance (the top 3 bets of each
   payout range).
+- **Detail (K2)**: tapping a Kalshi row opens `/m/kalshi:<ticker>` (server rendered, `lib/data/kalshi-detail.ts`, `components/market/KalshiDetail.tsx`; no type
+  change, no browser download of the index). It looks the bet up in the Kalshi bets store, re-reads Kalshi's live quote for that one ticker
+  (`liveQuotes`: same 10 s cache, `book` rate limit, 3 s timeout; on failure the crawled price and "Kalshi price N min old"), and shows for the
+  chosen side (`?side=0|1`, default the likelier one) the price (the ask exactly), payout 1 / ask, the chance line, fee and after-fee payout, closing
+  time, "Bet on Kalshi" with the risk note, and "Why this bet?" (where the number comes from, quote time). Same Free treatment as the list: live and
+  exact, plus the Free distinct-row budget; signed out goes to login. Switch off, unknown or closed bet: 404.
 - Every Kalshi row has "Bet on Kalshi" (the index's own `kalshi.com/markets/<series>` link), "Bet only what you can afford to lose.",
   and a "Kalshi" credit with a link.
 

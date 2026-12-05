@@ -1,0 +1,54 @@
+// K2: "Why this bet?" for a Kalshi bet (the /m/kalshi:<ticker> page). Server component: every number is Kalshi's own quote, read on the server.
+import Link from "next/link";
+import { KALSHI_CREDIT_URL, kalshiDetailFigures, kalshiPct } from "@/lib/kalshiHome";
+import { KALSHI_URL_RE } from "@/lib/betFigures";
+import { gameTime } from "@/lib/format";
+import { sideLabel } from "@/lib/card";
+import { RiskNote } from "@/components/trade/RiskNote";
+import type { Market } from "@/lib/types";
+
+export function KalshiDetail({ m, sideIndex, nowS, zone }: { m: Market; sideIndex: 0 | 1; nowS: number; zone?: string }) {
+  const s = m.sides[sideIndex]!;
+  const f = kalshiDetailFigures(m, s, nowS);
+  const url = KALSHI_URL_RE.test(m.url) ? m.url : null;
+  const chip = (i: 0 | 1) => `inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${i === sideIndex ? "border-accent bg-accent text-on-accent" : "border-border text-soft"}`;
+  return (
+    <article data-testid="kalshi-detail" data-market-id={m.id} data-venue="kalshi" className="flex flex-col gap-4 rounded-[18px] border border-border bg-surface p-5">
+      <header className="flex flex-col gap-1">
+        <h1 data-slot="title" className="text-xl font-bold leading-tight text-text">{m.question}</h1>
+        <p className="text-sm text-muted">{sideLabel(s)} · Closes {gameTime(m.closes_at, nowS * 1000, zone)}</p>
+      </header>
+      <nav aria-label="Side" className="flex gap-2">
+        {m.sides.map((x) => (
+          <Link key={x.side_index} href={`/m/${encodeURIComponent(m.id)}?side=${x.side_index}`} replace scroll={false} aria-current={x.side_index === sideIndex ? "true" : undefined}
+            className={chip(x.side_index as 0 | 1)}>{x.outcome}</Link>
+        ))}
+      </nav>
+      <div className="flex items-end gap-6">
+        <div className="flex flex-col"><span data-slot="pays" className="text-[34px] font-extrabold leading-none text-accent">{f.pays}</span><span className="mt-1 text-xs text-faint">payout</span></div>
+        <div className="flex flex-col"><span data-slot="price" className="text-[34px] font-extrabold leading-none text-text">{f.price}</span><span className="mt-1 text-xs text-faint">Kalshi price</span></div>
+      </div>
+      <p data-slot="chance-line" className="text-[15px] font-semibold text-text">{f.chance}</p>
+      {f.fee && <p data-testid="kalshi-fee-line" className="text-sm text-muted">{f.fee}</p>}
+      {f.age && <p data-testid="kalshi-age" className="text-sm text-muted">{f.age}</p>}
+      <details data-testid="kalshi-basis" className="text-[13px] text-muted">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center text-soft">Why this bet?</summary>
+        <ul className="mt-1 flex flex-col gap-1">
+          <li data-testid="kalshi-payout-basis">Price: Kalshi&apos;s own buy price for this side ({kalshiPct(s.ask)}), read from Kalshi{s.xvenue?.at ? ` at ${gameTime(s.xvenue.at, nowS * 1000, zone)}` : ""}. Payout: $1 ÷ that price, the way Kalshi shows it.</li>
+          <li>{s.fair ? `Chance: what sharp sportsbooks give the same bet (${s.fair.books} books), after taking out their margin.` : "Chance: Kalshi's own price for this bet. No sportsbook line was matched to it."}</li>
+          <li>Based on past results. A price can move before you place the bet; Kalshi shows the final one.</li>
+        </ul>
+      </details>
+      <div className="flex flex-col gap-1">
+        {url && (
+          <a data-venue="kalshi" data-testid="venue-button" href={url} target="_blank" rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            Bet on Kalshi
+          </a>
+        )}
+        <RiskNote />
+        <span data-kalshi-credit className="text-center text-xs text-faint">Prices from <a href={KALSHI_CREDIT_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Kalshi</a></span>
+      </div>
+    </article>
+  );
+}

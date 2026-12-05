@@ -142,7 +142,7 @@ export function IceRow(p: { r: ApiRow; top?: boolean; payoutFirst?: boolean; mor
 }
 
 /** K1: one Kalshi bet. The payout leads (1 / (ask + Kalshi's fee)), one chance line says where the chance comes from, the basis is one tap away
- *  ("Where this comes from"), the button goes to Kalshi, and the row credits Kalshi. No drawer: Kalshi bets have no Polymarket detail page. */
+ *  ("Where this comes from"), the button goes to Kalshi, and the row credits Kalshi. The title opens its own detail page (/m/kalshi:<ticker>, K2), not the Polymarket drawer. */
 function KalshiRow({ r, more = 0 }: { r: ApiRow; more?: number }) {
   const day = useDay(r.market.closes_at);
   const nowS = Math.floor(useNow(60_000) / 1000);
@@ -158,12 +158,12 @@ function KalshiRow({ r, more = 0 }: { r: ApiRow; more?: number }) {
           <span data-slot="caption" className="mt-1 text-xs text-faint">payout</span>
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <h3 data-slot="title" className={`${tight} line-clamp-2 text-base font-bold leading-tight text-text`}>{r.market.question}: {r.side.outcome}</h3>
+          <h3 data-slot="title" className={`${tight} line-clamp-2 text-base font-bold leading-tight text-text`}><Link data-testid="kalshi-open" href={`/m/${encodeURIComponent(r.market.id)}?side=${r.side.side_index}`} className="after:absolute after:inset-0 after:content-['']">{r.market.question}: {r.side.outcome}</Link></h3>
           <span data-slot="chance-line" className="text-[14px] font-semibold text-text">{kalshiChanceLine(r.market, r.side)}</span>
           <span data-slot="side" className="truncate text-[13px] text-muted">{`${sideLabel(r.side)} · ${sportLabel(r.market)} · `}{day}{more > 0 ? ` · +${more} more in this event` : ""}</span>
         </span>
       </div>
-      <details data-testid="kalshi-basis" className="text-[13px] text-muted">
+      <details data-testid="kalshi-basis" className="relative z-10 text-[13px] text-muted">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-soft">Where this comes from</summary>
         <ul className="mt-1 flex flex-col gap-1">
           <li data-testid="kalshi-payout-basis">Payout: $1 ÷ Kalshi&apos;s price ({kalshiPct(r.side.ask)}), the way Kalshi shows it.</li>
@@ -172,7 +172,7 @@ function KalshiRow({ r, more = 0 }: { r: ApiRow; more?: number }) {
           <li>{r.side.fair ? `Chance: what sharp sportsbooks give the same bet (${r.side.fair.books} books), after taking out their margin.` : "Chance: Kalshi's own price for this bet. No sportsbook line was matched to it."}</li>
         </ul>
       </details>
-      <div className="flex flex-col gap-1">
+      <div className="relative z-10 flex flex-col gap-1">
         {url && (
           <a data-venue="kalshi" data-testid="venue-button" href={url} target="_blank" rel="noopener noreferrer"
             className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">

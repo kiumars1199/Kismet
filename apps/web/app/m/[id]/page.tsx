@@ -1,6 +1,6 @@
 // Shareable market page (T-25): the drawer's content as a page, server-rendered from the store.
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense, cache } from "react";
 import type { MarketResponse } from "@/lib/api";
 import { SlowDown, liveMarketBody, pageBudget, pageStore, pendingLine } from "@/lib/data/respond";
@@ -18,9 +18,13 @@ import { TeaserView } from "@/components/market/Teaser";
 import { requestZone } from "@/lib/zone-server";
 import { Breadcrumbs } from "@/components/shell/Breadcrumbs";
 import { topicCrumb } from "@/components/market/labels";
-import { authEnabled, getUser } from "@/lib/auth/server";
+import { authEnabled, getMe, getUser } from "@/lib/auth/server";
 import { TEASER_DESCRIPTION, marketTeaser } from "@/lib/teaser";
 import { shareableFacts } from "@/lib/share/card-data";
+import { canBeta } from "@/lib/beta";
+import { kalshiDetail, isKalshiId } from "@/lib/data/kalshi-detail";
+import { KalshiDetail } from "@/components/market/KalshiDetail";
+import { clientKey, rateLimit } from "@/lib/abuse";
 
 /** M7: the share description in chance language: "70% chance to win, pays 1.47x". No return claim. */
 const chanceToWin = (m: StoreMarket): string => {
@@ -61,8 +65,25 @@ const preview = async (id: string, title: string, fallback: string, sp: { s?: st
   return { title, description, openGraph: { title, description, type: "website", images }, twitter: { card: "summary_large_image", title, description, images: [url] } };
 };
 
+const pid = (raw: string): string => { try { return decodeURIComponent(raw); } catch { return raw; } };
+
+// K2: a Kalshi bet ("kalshi:<ticker>"): server-side lookup + Kalshi's live quote. Switch off, unknown bet or signed out: no page (a 404 / the login).
+const loadKalshi = cache(async (id: string) => {
+  const ctx = await pageStore();
+  if (!canBeta(ctx.me, "kalshi")) return null;
+  const m = await kalshiDetail(ctx.store, id, async () => !(await rateLimit("book", clientKey(ctx.req, ctx.me.user?.id))));
+  if (!m) return null;
+  await pageBudget(ctx, [m.id]);   // Free: the same distinct-row budget as the Polymarket page
+  return m;
+});
+
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const sp = await searchParams;
+  const kid = pid((await params).id);
+  if (isKalshiId(kid)) {
+    if (!canBeta(await getMe(), "kalshi")) return { title: "Market" };
+    return { title: "Kalshi bet", robots: { index: false } };
+  }
   if (await teaser()) {
     const id = (await params).id;
     const t = await marketTeaser(id).catch(() => null);
@@ -80,7 +101,26 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 }
 
 export default async function Page({ params, searchParams }: Props) {
-  const [{ id }, { side }] = await Promise.all([params, searchParams]);
+  const [{ id: rawId }, { side }] = await Promise.all([params, searchParams]);
+  const id = pid(rawId);
+  if (isKalshiId(id)) {
+    if (authEnabled() && !(await getUser())) redirect(`/login?next=${encodeURIComponent(`/m/${encodeURIComponent(id)}`)}`);
+    let km: Awaited<ReturnType<typeof loadKalshi>>;
+    try {
+      km = await loadKalshi(id);
+    } catch (e) {
+      if (e instanceof SlowDown) return <div className="mx-auto w-full max-w-[720px]"><SlowDownState /></div>;
+      return <div className="mx-auto w-full max-w-[720px]"><PendingState line={pendingLine(e)} /></div>;
+    }
+    if (!km) notFound();
+    const sideIndex = side === "0" ? 0 : side === "1" ? 1 : km.best.side_index === 1 ? 1 : 0;
+    return (
+      <div className="mx-auto w-full max-w-[720px]">
+        <Breadcrumbs className="mb-3" items={[{ label: "Most likely", href: "/" }, { label: km.question }]} />
+        <KalshiDetail m={km} sideIndex={sideIndex} nowS={Math.floor(Date.now() / 1000)} zone={(await requestZone()) ?? undefined} />
+      </div>
+    );
+  }
   if (await teaser()) {
     let t: Awaited<ReturnType<typeof marketTeaser>>;
     try {
