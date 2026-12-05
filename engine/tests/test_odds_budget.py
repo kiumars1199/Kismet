@@ -54,7 +54,7 @@ def test_scan_odds_budget_meta(tmp_path, monkeypatch):
     monkeypatch.setenv("ODDSPAPI_KEY", "sekret-value")
     RequestBudget("oddspapi", 230, tmp_path / "request_log.jsonl").spend(now=1796083200, endpoint="x")
     b = scan.odds_budget(now=1796083200)
-    assert b == {"month": "2026-12", "used": 1, "limit": 230, "key": True}
+    assert b == {"month": "2026-12", "used": 1, "limit": 230, "key": True, "last_error": None}
     assert "sekret" not in json.dumps(b)
     monkeypatch.delenv("ODDSPAPI_KEY")
     assert scan.odds_budget(now=1796083200)["key"] is False
@@ -69,9 +69,26 @@ def test_scan_odds_budget_never_raises(tmp_path, monkeypatch):
     def boom(self, month=None):
         raise RuntimeError("log gone")
     monkeypatch.setattr(RequestBudget, "used", boom)
-    assert scan.odds_budget(now=1796083200) == {"month": "2026-12", "used": None, "limit": 230, "key": True}
+    assert scan.odds_budget(now=1796083200) == {"month": "2026-12", "used": None, "limit": 230, "key": True, "last_error": None}
 
     def boom2(now=None):
         raise RuntimeError("clock")
     monkeypatch.setattr(common, "month_key", boom2)
     assert scan.odds_budget() == {"month": None, "used": None, "limit": 230, "key": False}
+
+
+def test_scan_odds_budget_shows_why_oddspapi_failed_without_key_or_url(tmp_path, monkeypatch):
+    """Dec 5: the latest failed league's reason reaches the public meta, with the key and any URL removed."""
+    from engine import scan
+    from pipeline.odds import oddspapi
+    monkeypatch.setenv("KISMET_ODDS_DIR", str(tmp_path))
+    monkeypatch.setenv("ODDSPAPI_KEY", "sekret-value")
+    assert scan.odds_budget()["last_error"] is None
+    oddspapi.record_attempt("nba", False, now=100, err=scrub("account: HTTP 401 at https://x.io/v4/account?apiKey=sekret-value", "sekret-value"))
+    oddspapi.record_attempt("nfl", False, now=200, err="account: usage fields missing; refusing metered calls")
+    oddspapi.record_attempt("nhl", True, now=300, err="ignored")
+    m = scan.odds_budget()
+    assert m["last_error"] == "account: usage fields missing; refusing metered calls"
+    nba = oddspapi.load_attempts()["nba"]["err"]
+    assert "sekret" not in json.dumps(oddspapi.load_attempts()) and "http" not in nba and nba.startswith("account: HTTP 401")
+    assert "err" not in oddspapi.load_attempts()["nhl"]

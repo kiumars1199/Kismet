@@ -16,7 +16,7 @@ export const ScanMeta = z.object({
   flags: z.number(),
   verdicts: z.record(z.string(), z.number()).optional(),
   tiers: z.object({ best: z.number(), edge: z.number() }).optional(),
-  odds_budget: z.object({ month: z.string().nullable(), used: z.number().nullable(), limit: z.number(), key: z.boolean() }).optional(),   // M6: OddsPapi requests this month (ops/monitor.py)
+  odds_budget: z.object({ month: z.string().nullable(), used: z.number().nullable(), limit: z.number(), key: z.boolean(), last_error: z.string().nullable().optional() }).optional(),   // M6: OddsPapi requests this month (ops/monitor.py)
   rule: z.object({ min_edge: z.number(), confidence_z: z.number(), price_range: z.tuple([z.number(), z.number()]), max_lift: z.number().nullable().optional() }),
 });
 
