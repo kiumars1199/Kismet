@@ -15,6 +15,6 @@ export default defineConfig({
     timeout: 600_000,
     port: PORT,
     reuseExistingServer: false,
-    env: { DATA_DIR: "test-results/zero-fixtures", HISTORY_LIVE: "off", DATA_SOURCE: "local", DATA_CLOCK: "scan", DEMO_MODE: "true", KALSHI_DATA_PERMISSION: "true" },
+    env: { DATA_DIR: "test-results/zero-fixtures", HISTORY_LIVE: "off", DATA_SOURCE: "local", DATA_CLOCK: "scan", DEMO_MODE: "true", KALSHI_DATA_PERMISSION: "true", KALSHI_HOME_DEFAULT: "0" },   // K1: as playwright.paid.config.ts
   },
 });

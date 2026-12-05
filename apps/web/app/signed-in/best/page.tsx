@@ -2,6 +2,9 @@ import { OnboardingNudge } from "@/components/onboarding/OnboardingNudge";
 import { BestBets } from "@/components/screener/BestBets";
 import { BetsScrollRestore } from "@/components/screener/BetsScrollRestore";
 import { firstPage } from "@/lib/data/respond";
+import { kalshiHomeOn } from "@/lib/data/kalshi-home";
+import { getMe } from "@/lib/auth/server";
+import { kalshiHomeDefault } from "@/lib/kalshiHome";
 import { authEnabled, getUser } from "@/lib/auth/server";
 import { HOME_DEFAULTS, ownsHome } from "@/lib/ice-home";
 import { defaultPayoutRange } from "@/lib/payout-pref";
@@ -18,6 +21,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   // UI v2: a bare Best bets (/) opens on the range the user's payout preference names (onboarding; the first range without one), highest
   // chance first, tier best. Decided here, so the first HTML is already that tab (no shift); the client applies the same range (BestBets homeRange).
   const user = await getUser();
+  const kalshi = await kalshiHomeOn(await getMe());   // K1: Kalshi data is on and loaded: the Kalshi / Polymarket switch exists
   const range = defaultPayoutRange(user ? await profilePayoutPref(user.id) : null);
   const bare = new URLSearchParams(params);
   bare.set("bt", "1");   // the home always judges Best bets at the price its rows show (search, topics and by-payout too), as the client does
@@ -45,7 +49,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
       <OnboardingNudge initial={nudge} />
       {/* no Suspense: the page is dynamic (searchParams), and a boundary here made React hold the reveal of the
           server-rendered cards for up to 300 ms, which Lighthouse counted as a late LCP */}
-      <BestBets initial={initial} homeRange={{ min: range.min, max: range.max }} bareLanding={bareLanding} />
+      <BestBets initial={initial} homeRange={{ min: range.min, max: range.max }} bareLanding={bareLanding} kalshi={kalshi} kalshiDefault={kalshi && kalshiHomeDefault()} />
       <BetsScrollRestore />
     </div>
   );

@@ -2,6 +2,9 @@
 import { ctxOf, livePrices, repriceMarkets, repricePage, type QuoteSource } from "@/lib/reprice";
 import { DelayedPending, getKalshiIndex, getPolymarketIndex, getStore, getStoreFor, type Store } from "./store";
 import { searchKalshi } from "./kalshi-index";
+import { getKalshiHomeStore, withLiveAsks } from "./kalshi-home";
+import { liveQuotes, liveQuotesOn } from "./kalshi-live";
+import { kalshiHomeDefault, kalshiTickerOf } from "@/lib/kalshiHome";
 import { searchUnpriced } from "./polymarket-index";
 import { canBeta } from "@/lib/beta";
 import { botCheck, clientIp, clientKey, noteRows, rateLimit, rowBudget, verifiedBot, type Rule } from "@/lib/abuse";
@@ -316,6 +319,32 @@ async function listBodyOf(store: Store, f: FilterState, tier: Tier, sampleKey: s
   return gateMarkets(f.view === "flags" ? { ...priced, total: page.total, total_groups: page.total_groups } : priced, tier);
 }
 
+/** K1: the home list as Kalshi bets (lib/data/kalshi-home.ts), same filters, sort, pagination and Free sample as the Polymarket list, over
+ *  the Kalshi bets store. Prices are Kalshi's own, so no live re-pricing runs (that reads Polymarket's order books). null = a paid page
+ *  past the last one; undefined = no Kalshi data (switch off or nothing crawled): the caller serves the Polymarket list. Callers check
+ *  canBeta(me, "kalshi") first. */
+export async function kalshiListBody(store: Store, f: FilterState, tier: Tier, sampleKey: string, allow?: () => Promise<boolean>): Promise<MarketsResponse | null | undefined> {
+  const ks = await getKalshiHomeStore(store);   // Kalshi's numbers are the same for every plan: no Free banding, no Free delay (docs/03 Kalshi bets)
+  if (!ks) return undefined;
+  const fallback = !!f.favorites_only && !!f.topics?.length;
+  const q: FilterState = { ...f, view: "flags", strict_tier: true, us: false, venue: "all", favorites_only: undefined };
+  const live = can(tier, "live_data");
+  const page = live ? marketsPage(ks, q) : freeFlagsPage(ks, q, sampleKey, fallback);
+  if (live && q.page > Math.max(1, page.pages)) return null;
+  // Kalshi's live BUY prices for the rows on this page (one batched call, 10 s cache); a failure keeps the crawled price (xvenue.at says how old)
+  let rows = page.rows;
+  if (rows.length && liveQuotesOn()) {
+    const quotes = await liveQuotes(rows.map((r) => kalshiTickerOf(r.market)), { allow });
+    rows = rows.map((r) => {
+      const lq = quotes.get(kalshiTickerOf(r.market));
+      if (!lq) return r;
+      const market = withLiveAsks(r.market, lq.yes, lq.no, lq.at);
+      return { ...r, market, side: market.sides.find((s) => s.side_index === r.side.side_index) ?? r.side };
+    });
+  }
+  return { ...page, rows, scanned_at: ks.meta.scanned_at, honest: true };
+}
+
 const sampleKeyOf = (req: Request, me: Me) => (me.user?.id ? `u:${me.user.id}` : `ip:${clientIp(req)}`);
 
 const emptyFacets = (): MarketsResponse["facets"] => ({ categories: {}, topics: {}, market_types: {}, periods: {}, verdicts: {}, pays: {}, chance: {}, roi: {}, closes_h: [] });
@@ -352,6 +381,7 @@ export const listRoute = (req: Request, view?: "flags") =>
     const f = { ...parse(new URL(req.url).searchParams), ...(view ? { view } : {}) };
     const live = can(tier, "live_data");
     // F3: Kalshi rows (no model chance: never flags) come from their own index, behind the same permission as /api/kalshi.
+    const kalshiHome = view === "flags" && f.venue === "kalshi" && canBeta(me, "kalshi");   // K1 (read before the line below resets ven=kalshi on the Best bets view)
     const kalshiOk = !view && canBeta(me, "kalshi");
     if (f.venue === "kalshi" && !kalshiOk) f.venue = "all";   // an old ?ven=kalshi link with Kalshi off: the normal list, not an error
     const kalshi = kalshiOk && (f.venue === "kalshi" || (f.venue === "all" && !!f.q?.trim())) ? await kalshiPage(f, store) : undefined;
@@ -359,6 +389,19 @@ export const listRoute = (req: Request, view?: "flags") =>
       const refused = await rateLimit(live ? "pages" : "list_free", clientKey(req, me.user?.id));   // no Polymarket page below to count it
       if (refused) return refused;
       return Response.json({ total: 0, page: 1, page_size: f.page_size, pages: 1, rows: [], facets: emptyFacets(), scanned_at: store.meta.scanned_at, kalshi });
+    }
+    if (kalshiHome) {   // K1: the home list as Kalshi bets (switch on only)
+      const refused = live && f.page <= 1 ? null : await rateLimit(live ? "pages" : "list_free", clientKey(req, me.user?.id));   // as the Polymarket list below
+      if (refused) return refused;
+      const kb = await kalshiListBody(store, f, tier, sampleKeyOf(req, me), async () => !(await rateLimit("book", clientKey(req, me.user?.id))));   // a real Kalshi request counts like /api/combos/kalshi's
+      if (kb === null) return Response.json({ error: "page is past the last page" }, { status: 400 });
+      if (kb) {
+        const over = live ? null : await rowBudget(req, me.user?.id, kb.rows.map((r) => r.market.id));
+        if (over) return over;
+        await noteRows(req, me.user?.id, kb.rows.length);
+        return Response.json(kb);
+      }
+      f.venue = "all";   // no Kalshi data: the Polymarket list
     }
     if (live && f.page > 1) {
       const refused = await rateLimit("pages", clientKey(req, me.user?.id));   // max 50 pages a minute
@@ -400,6 +443,7 @@ export async function firstPage(params: URLSearchParams, view: "flags" | "market
     const store = can(ctx.tier, "exact_edge") ? ctx.store : freeView(ctx.store);
     const kalshiOk = view === "markets" && canBeta(ctx.me, "kalshi");
     const f = parse(params);   // fav=1 is only the pill (and the Free first-screen fallback marker); t=<ids> is the filter
+    const kalshiHome = view === "flags" && canBeta(ctx.me, "kalshi") && (f.venue === "kalshi" || (!params.has("ven") && kalshiHomeDefault()));   // K1: read before the next line resets ven=kalshi on the Best bets view
     if (f.venue === "kalshi" && !kalshiOk) f.venue = "all";   // Kalshi off: ignore the param, like /api/markets
     if (kalshiOk && f.venue === "kalshi") {   // the Kalshi page ships with the HTML too
       const kalshi = await kalshiPage(f, store);
@@ -408,6 +452,15 @@ export async function firstPage(params: URLSearchParams, view: "flags" | "market
       return { main, scanned_at: store.meta.scanned_at };
     }
     const key = sampleKeyOf(ctx.req, ctx.me);
+    // K1: with Kalshi on, a bare home (no ven in the URL) and ven=kalshi are Kalshi bets, like the client's default (components/screener/BestBets)
+    if (kalshiHome) {
+      const main = await kalshiListBody(store, { ...f, view: "flags", venue: "kalshi", page: 1 }, ctx.tier, key, async () => !(await rateLimit("book", clientKey(ctx.req, ctx.me.user?.id))));
+      if (main === null) return undefined;
+      if (main) {
+        await pageBudget(ctx, main.rows.map((r) => r.market.id));
+        return { main, scanned_at: main.scanned_at ?? store.meta.scanned_at };
+      }
+    }
     const state = view === "flags"
       ? { ...f, view: "flags" as const, verdicts: params.has("vd") ? f.verdicts : BEST_BETS_VERDICTS, page: 1 }
       : { ...f, page: 1 };

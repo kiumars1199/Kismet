@@ -47,7 +47,7 @@ test("signed out: data APIs are 401, app pages redirect with next, public pages 
 
   // docs/19 P1 + T-301: the landing. Up to 1 + 3 real cards (the Free gate's rows), no blurred placeholders.
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Which Polymarket bets are most likely to win?");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Which Kalshi bets are most likely to win?");   // K1: the paid run has Kalshi data on
   const cards = page.locator("[data-row]");
   expect(await cards.count()).toBeLessThanOrEqual(4);
   if (await cards.count()) await expect(cards.first()).toContainText(/–|under|over/);   // a band, not an exact figure

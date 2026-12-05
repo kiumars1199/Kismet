@@ -4,13 +4,16 @@
 // configured keeps the old rule: bare / is the landing, any product query shows the Free Best bets (also a rewrite).
 import { Landing } from "@/components/landing/Landing";
 import { FREE_BETS_LINE } from "@/lib/entitlements";
+import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 
 export const dynamic = "force-static";
 export const revalidate = 300;   // STATIC_REVALIDATE_S; ops/upload.py also revalidates after each scan
 
+const venue = kalshiDataEnabled() ? "Kalshi" : "Polymarket";   // K1: Kalshi data on (the owner's switch): the page names Kalshi
+
 export const metadata = {
-  title: { absolute: "Kismet · Which Polymarket bets are most likely to win?" },
-  description: `Placing a bet or two? See the open Polymarket bets most likely to win at each payout, where each chance comes from, and what $10 pays. ${FREE_BETS_LINE}, free. No card.`,
+  title: { absolute: `Kismet · Which ${venue} bets are most likely to win?` },
+  description: `Placing a bet or two? See the open ${venue} bets most likely to win at each payout, where each chance comes from, and what $10 pays. ${FREE_BETS_LINE}, free. No card.`,
 };
 
 export default function Page() {

@@ -17,9 +17,9 @@ import { leaveSavedTopics } from "@/lib/filters/default-topics";
 export { BEST_BETS_VERDICTS };
 
 /** `defaults` (the Ice home's first range): applied only when `owns` says the URL doesn't choose the view itself (lib/ice-home ownsHome). */
-export type Defaults = { patch: Partial<FilterState>; owns: (params: URLSearchParams) => boolean; always?: Partial<FilterState> };
+export type Defaults = { patch: Partial<FilterState>; owns: (params: URLSearchParams) => boolean; always?: Partial<FilterState>; venue?: FilterState["venue"] };   // venue: the home's venue while the URL has no ven (K1: Kalshi, when its data is on)
 function stateFrom(params: URLSearchParams, mode: Mode, defaults?: Defaults): FilterState {
-  const base = { ...parse(params), ...(defaults?.always ?? {}) };   // `always`: applied whatever the URL says (the Ice home's strict tier)
+  const base = { ...parse(params), ...(defaults?.always ?? {}), ...(defaults?.venue && !params.has("ven") ? { venue: defaults.venue } : {}) };   // `always`: applied whatever the URL says (the Ice home's strict tier)
   const s = defaults && !defaults.owns(params) ? { ...base, ...defaults.patch } : base;
   if (mode === "markets") return s;
   return {
