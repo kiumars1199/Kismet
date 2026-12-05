@@ -7,9 +7,10 @@ import type { MarketsResponse } from "@/lib/api";
 import { indexFromKalshi } from "@/lib/data/kalshi-index";
 import { buildKalshiHomeStore, fairByTicker, kalshiBetMarket, kalshiFeePerShare, kalshiPays, kalshiPaysAfterFee, withLiveAsks } from "@/lib/data/kalshi-home";
 import { LIVE_TTL_MS, _setKalshiFetch, askDollars, liveQuotes } from "@/lib/data/kalshi-live";
-import { isKalshiBet, kalshiAgeNote, kalshiChanceLine, kalshiFeeLine, kalshiPaysText, kalshiPct } from "@/lib/kalshiHome";
+import { isKalshiBet, kalshiAgeNote, kalshiFeeLine, kalshiPaysText, kalshiPct } from "@/lib/kalshiHome";
 import { feeCents } from "@/lib/trade/intent";
 import type { KalshiFile, Market } from "@/lib/types";
+import { kalshiChanceLine } from "@/lib/kalshiChance";
 import fixture from "./fixtures/kalshi.json";
 
 vi.mock("@/lib/auth/server", () => ({ getMe: async () => ({ user: { id: "u1", email: "u@x.test" }, tier: "premium", beta: false }) }));

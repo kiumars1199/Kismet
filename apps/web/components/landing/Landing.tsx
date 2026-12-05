@@ -6,7 +6,8 @@
 // the plan cards. Bets come through the Free gate, the same as a Free account's Best bets.
 import Link from "next/link";
 import { BetCard } from "@/components/market/BetCard";
-import { IceRow } from "@/components/screener/IceHome";
+import { KalshiRowView } from "@/components/screener/KalshiRow";
+import { ClosesLine } from "@/components/clock";
 import { kalshiListBody } from "@/lib/data/respond";
 import { venueCopy } from "@/lib/venueCopy";
 import { Plans } from "@/components/pricing/Plans";
@@ -18,13 +19,14 @@ import { topOrStore } from "@/lib/data/top";
 import { bestBetsQuery } from "@/lib/data/counts";
 import { bannedHits } from "@/lib/banned";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
-import { KALSHI_HEADLINE, KALSHI_SENTENCE, isKalshiBet } from "@/lib/kalshiHome";
+import { KALSHI_HEADLINE, KALSHI_SENTENCE, isKalshiBet, kalshiAgeNote } from "@/lib/kalshiHome";
 import { behindWords } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
 import { SITE } from "@/lib/site";
 import { FREE_BEST_BETS_A_DAY, FREE_BETS_LINE, FREE_BETS_PHRASE } from "@/lib/entitlements";
 import { honestList } from "@/lib/data/honest";
-import { BY_CHANCE } from "@/lib/ice-home";
+import { BY_CHANCE, sportLabel } from "@/lib/ice-home";
+import { kalshiChanceLine } from "@/lib/kalshiChance";
 import { planCtx } from "@/lib/billing/planCtx";
 import type { ApiRow } from "@/lib/api";
 import s from "./landing.module.css";
@@ -88,7 +90,7 @@ export async function Landing() {
   const delay = behindWords(settings.free_delay_min);
   // a Kalshi sample is a Kalshi row (its own "Bet on Kalshi" button, price and payout); Polymarket samples stay BetCards
   const wrap = kalshiOn ? "flex flex-col" : "flex";   // switch off: the markup is today's, byte for byte
-  const card = (r: ApiRow) => (isKalshiBet(r.market) ? <IceRow r={r} /> : <BetCard r={r} nonPick={honest} />);
+  const card = (r: ApiRow) => (isKalshiBet(r.market) ? <KalshiRowView r={r} sport={sportLabel(r.market)} chance={kalshiChanceLine(r.market, r.side)} day={<ClosesLine at={r.market.closes_at} />} old={kalshiAgeNote(r.side, Math.floor(Date.now() / 1000))} /> : <BetCard r={r} nonPick={honest} />);
 
   return (
     <article className="mx-auto flex w-full max-w-6xl flex-col gap-20 pb-12 md:gap-28">
