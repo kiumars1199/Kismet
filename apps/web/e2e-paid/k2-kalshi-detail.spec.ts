@@ -1,0 +1,66 @@
+// K2: a Kalshi bet's detail page ("Why this bet?"): /m/kalshi:<ticker>, opened by tapping the row. Every number equals the in-app Kalshi stand-in's
+// live quote exactly (KXNFLGAME-26DEC00-X Yes 0.8200 / No 0.1900, KXINXU-26DEC17-X Yes 0.5250 sub-cent); a bet it does not answer for keeps the
+// crawled price and says how old it is.
+import { expect, test, type Page } from "./fixtures";
+
+async function signIn(page: Page, email: string) {
+  await page.goto("/login?next=/account");
+  await expect(async () => {
+    await page.getByRole("tab", { name: "Email link" }).click();
+    await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  for (const box of await page.getByRole("checkbox").all()) if (!(await box.isChecked())) await box.check();
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible({ timeout: 30_000 });
+  const { url } = await (await page.request.get(`/e2e-mock/supabase/_inbox?email=${encodeURIComponent(email)}`)).json();
+  await page.goto(url);
+  await expect(async () => {
+    if (new URL(page.url()).pathname === "/onboarding") await page.getByRole("button", { name: "Skip setup" }).click({ timeout: 10_000 });
+    await expect(page).toHaveURL(/\/account$/, { timeout: 10_000 });
+  }).toPass({ timeout: 90_000 });
+}
+
+test("tap a Kalshi row: the detail shows the live quote exactly, the basis, Bet on Kalshi", async ({ page }) => {
+  test.setTimeout(240_000);
+  await signIn(page, `k2-${Date.now()}@example.com`);
+  await page.goto("/?x0=1.1&x1=1.5&s=win_prob.desc&t=sports.nfl&ven=kalshi");
+  const texans = page.locator('[data-kalshi][data-market-id="kalshi:KXNFLGAME-26DEC00-X"]');
+  await expect(texans).toBeVisible({ timeout: 30_000 });
+  await texans.getByTestId("kalshi-open").click();
+  await expect(page).toHaveURL(/\/m\/kalshi(%3A|:)KXNFLGAME-26DEC00-X/);
+  const d = page.getByTestId("kalshi-detail");
+  await expect(d.locator('[data-slot="price"]')).toHaveText("82%");
+  await expect(d.locator('[data-slot="pays"]')).toHaveText("1.22x");
+  await expect(d.locator('[data-slot="chance-line"]')).toHaveText("Kalshi price: 82%");
+  await expect(d.getByTestId("kalshi-fee-line")).toContainText(/Kalshi fee: about \d+¢ a contract\. After the fee it pays 1\.\d\dx\./);
+  await expect(d.getByTestId("kalshi-age")).toHaveCount(0);
+  await expect(d.getByText("Closes")).toBeVisible();
+  await expect(d.getByTestId("venue-button")).toHaveText("Bet on Kalshi");
+  await expect(d.getByTestId("risk-note")).toHaveText("Bet only what you can afford to lose.");
+  await d.getByText("Why this bet?").click();
+  await expect(d.getByTestId("kalshi-payout-basis")).toContainText("Kalshi's own buy price");
+  // the No side: 0.1900 -> 19%, 1 / 0.19 = 5.26x
+  await d.getByRole("link", { name: /^Not |^No$/ }).click();
+  await expect(d.locator('[data-slot="price"]')).toHaveText("19%");
+  await expect(d.locator('[data-slot="pays"]')).toHaveText("5.26x");
+  await expect(page.getByText("Market analytics, not financial advice.")).toBeVisible();
+});
+
+test("detail: a sub-cent quote reads one decimal and its payout comes from the exact ask", async ({ page }) => {
+  test.setTimeout(240_000);
+  await signIn(page, `k2-sub-${Date.now()}@example.com`);
+  await page.goto("/m/kalshi%3AKXINXU-26DEC17-X?side=0");
+  const d = page.getByTestId("kalshi-detail");
+  await expect(d.locator('[data-slot="price"]')).toHaveText("52.5%");
+  await expect(d.locator('[data-slot="pays"]')).toHaveText("1.90x");
+});
+
+test("detail: a bet the quote service does not answer keeps the crawled price and says its age; an unknown bet is a 404", async ({ page }) => {
+  test.setTimeout(240_000);
+  await signIn(page, `k2-old-${Date.now()}@example.com`);
+  await page.goto("/m/kalshi%3AKXNFLGAME-26DEC01-X?side=0");
+  await expect(page.getByTestId("kalshi-age")).toContainText(/^Kalshi price .* old$/);
+  const res = await page.goto("/m/kalshi%3ANOPE-1");
+  expect(res?.status()).toBe(404);
+});

@@ -134,7 +134,8 @@ export function IceRow(p: { r: ApiRow; top?: boolean; payoutFirst?: boolean; mor
 function KalshiRow({ r, more = 0 }: { r: ApiRow; more?: number }) {
   const day = useDay(r.market.closes_at);
   const nowS = Math.floor(useNow(60_000) / 1000);
-  return <KalshiRowView r={r} more={more} sport={sportLabel(r.market)} chance={kalshiChanceLine(r.market, r.side)} day={day} old={kalshiAgeNote(r.side, nowS)} />;
+  return <KalshiRowView r={r} more={more} sport={sportLabel(r.market)} chance={kalshiChanceLine(r.market, r.side)} day={day} old={kalshiAgeNote(r.side, nowS)}
+    href={`/m/${encodeURIComponent(r.market.id)}?side=${r.side.side_index}`} />;
 }
 
 function PolymarketRow({ r, top, payoutFirst, more = 0, plain = false }: { r: ApiRow; top?: boolean; payoutFirst?: boolean; more?: number; plain?: boolean }) {

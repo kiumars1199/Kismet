@@ -1,5 +1,6 @@
 // K1: one Kalshi bet's row. No hooks and no "use client": the landing renders it on the server (no extra JS for the sample cards), and the
 // screener (IceHome, a client module) wraps it with the live day label and quote age. The day label is components/screener/KalshiDay.tsx.
+import Link from "next/link";
 import type { ReactNode } from "react";
 import type { ApiRow } from "@/lib/api";
 import { sideLabel } from "@/lib/card";
@@ -14,7 +15,8 @@ const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
 /** K1: one Kalshi bet. The payout leads (1 / (ask + Kalshi's fee)), one chance line says where the chance comes from, the basis is one tap away
  *  ("Where this comes from"), the button goes to Kalshi, and the row credits Kalshi. No drawer: Kalshi bets have no Polymarket detail page. */
 /** `sport` and `chance` are worked out by the caller (sportLabel, kalshiChanceLine), so this module stays out of the screener's taxonomy code. */
-export function KalshiRowView({ r, more = 0, sport, chance, day, old }: { r: ApiRow; more?: number; sport: string; chance: string; day: ReactNode; old: string | null }) {
+/** `href`: the bet's own detail page (/m/kalshi:<ticker>?side=N, K2); the whole card opens it, the details and buttons stay on top. The landing passes none. */
+export function KalshiRowView({ r, more = 0, sport, chance, day, old, href }: { r: ApiRow; more?: number; sport: string; chance: string; day: ReactNode; old: string | null; href?: string }) {
   const feeLine = kalshiFeeLine(r.side);
   const url = KALSHI_URL_RE.test(r.market.url) ? r.market.url : null;
   return (
@@ -26,12 +28,12 @@ export function KalshiRowView({ r, more = 0, sport, chance, day, old }: { r: Api
           <span data-slot="caption" className="mt-1 text-xs text-faint">payout</span>
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <h3 data-slot="title" className={`${tight} line-clamp-2 text-base font-bold leading-tight text-text`}>{r.market.question}: {r.side.outcome}</h3>
+          <h3 data-slot="title" className={`${tight} line-clamp-2 text-base font-bold leading-tight text-text`}>{href ? <Link data-testid="kalshi-open" href={href} className="after:absolute after:inset-0 after:content-['']">{r.market.question}: {r.side.outcome}</Link> : <>{r.market.question}: {r.side.outcome}</>}</h3>
           <span data-slot="chance-line" className="text-[14px] font-semibold text-text">{chance}</span>
           <span data-slot="side" className="truncate text-[13px] text-muted">{`${sideLabel(r.side)} · ${sport} · `}{day}{more > 0 ? ` · +${more} more in this event` : ""}</span>
         </span>
       </div>
-      <details data-testid="kalshi-basis" className="text-[13px] text-muted">
+      <details data-testid="kalshi-basis" className="relative z-10 text-[13px] text-muted">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-soft">Where this comes from</summary>
         <ul className="mt-1 flex flex-col gap-1">
           <li data-testid="kalshi-payout-basis">Payout: $1 ÷ Kalshi&apos;s price ({kalshiPct(r.side.ask)}), the way Kalshi shows it.</li>
@@ -40,7 +42,7 @@ export function KalshiRowView({ r, more = 0, sport, chance, day, old }: { r: Api
           <li>{r.side.fair ? `Chance: what sharp sportsbooks give the same bet (${r.side.fair.books} books), after taking out their margin.` : "Chance: Kalshi's own price for this bet. No sportsbook line was matched to it."}</li>
         </ul>
       </details>
-      <div className="flex flex-col gap-1">
+      <div className="relative z-10 flex flex-col gap-1">
         <VenueAvailability venue="kalshi" />
         {url && (
           <a data-venue="kalshi" data-testid="venue-button" href={url} target="_blank" rel="noopener noreferrer"
