@@ -53,8 +53,13 @@ describe("ranking by chanceOf inside a range", () => {
         expect(x.market.closes_at).toBeGreaterThan(base.meta.scanned_at);
         expect(x.market.spread).toBeLessThanOrEqual(HONEST_MAX_SPREAD);
       }
-      const p = rows.map((x) => chanceOf(x.market, x.side).p);
-      expect(p).toEqual([...p].sort((a, b) => b - a));
+      // owner, Dec 5: sports first (lib/filters/apply.ts sportsFirstOn), then every other category; highest chance first inside each
+      const sports = rows.filter((x) => x.market.category === "sports");
+      expect(rows.slice(0, sports.length)).toEqual(sports);
+      for (const block of [sports, rows.slice(sports.length)]) {
+        const p = block.map((x) => chanceOf(x.market, x.side).p);
+        expect(p).toEqual([...p].sort((a, b) => b - a));
+      }
     });
   }
   it("is not the tier-best list: it holds bets the scan never flagged", () => {

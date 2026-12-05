@@ -1,6 +1,7 @@
 // Mark's filter bar (Nov 20, date range Nov 22): bar values ↔ FilterState, round trip.
 import { describe, expect, it } from "vitest";
-import { barPatch, barValues, dayEnd, dayOf, dayStart } from "@/components/screener/FilterBar";
+import { GROUPS, SORTS, barPatch, barValues, dayEnd, dayOf, dayStart, sortPatch } from "@/components/screener/FilterBar";
+import { parse } from "@/lib/filters/url";
 import { defaultState } from "@/lib/filters/state";
 
 const win = { today: { closes_after_h: undefined, closes_within_h: 8.5 }, week: { closes_after_h: undefined, closes_within_h: 100 } };
@@ -42,5 +43,30 @@ describe("filter bar", () => {
     expect(barPatch({ sport: "", mult: "", date: "", ...none }, win)).toEqual({
       closes_from: undefined, closes_to: undefined,
       topics: undefined, categories: undefined, pays_min: undefined, pays_max: undefined, closes_after_h: undefined, closes_within_h: undefined });
+  });
+});
+
+describe("one sort control, one sport place (owner, Dec 5)", () => {
+  const from = (key: string, dir: "asc" | "desc" = "desc") => ({ sort: { key, dir } }) as Pick<ReturnType<typeof defaultState>, "sort">;
+  const opt = (k: string) => SORTS.find((o) => o.key === k)!;
+  it("keeps every sort inside the one control: highest chance first, biggest payout, closing soonest", () => {
+    expect(SORTS.map((o) => o.key)).toEqual(expect.arrayContaining(["win_prob", "pays", "closes"]));
+    expect(opt("win_prob").label).toBe("Most likely to win");
+  });
+  it("biggest payout leaves the range; back to highest chance returns to the first range; closing soonest is the sort alone", () => {
+    expect(sortPatch(opt("pays"), from("win_prob"))).toMatchObject({ sort: { key: "pays", dir: "desc" }, pays_min: undefined, pays_max: undefined });
+    expect(sortPatch(opt("win_prob"), from("pays"))).toMatchObject({ sort: { key: "win_prob", dir: "desc" }, pays_min: 1.1, pays_max: 1.5 });
+    expect(sortPatch(opt("win_prob"), from("closes", "asc"))).toEqual({ sort: { key: "win_prob", dir: "desc" } });
+    expect(sortPatch(opt("closes"), from("win_prob"))).toEqual({ sort: { key: "closes", dir: "asc" } });
+  });
+  it("the More chip's groups list every category with sports first, and every topic the old dropdown offered", () => {
+    expect(GROUPS[0]!.id).toBe("sports");
+    const ids = GROUPS.flatMap((g) => g.topics.map((t) => t.id));
+    for (const id of ["sports.tennis", "sports.cricket", "finance.stocks"]) expect(ids).toContain(id);
+    expect(GROUPS.some((g) => g.id === "crypto")).toBe(true);
+  });
+  it("a topic link still reads into the state (t= and c=)", () => {
+    expect(parse(new URLSearchParams("t=sports.tennis")).topics).toEqual(["sports.tennis"]);
+    expect(parse(new URLSearchParams("c=weather")).categories).toEqual(["weather"]);
   });
 });

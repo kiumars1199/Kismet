@@ -190,8 +190,13 @@ describe("the Kalshi bets list", () => {
     expect(body.honest).toBe(true);
     expect(body.rows.length).toBeGreaterThan(2);
     expect(body.rows.every((r) => isKalshiBet(r.market))).toBe(true);
-    const chances = body.rows.map((r) => r.side.fair?.prob ?? r.side.ask);
-    expect(chances).toEqual([...chances].sort((a, b) => b - a));
+    // sports first (owner, Dec 5; test/sports-first.test.ts), highest chance first inside the sports and inside the rest
+    const sports = body.rows.filter((r) => r.market.category === "sports");
+    expect(body.rows.slice(0, sports.length)).toEqual(sports);
+    for (const block of [sports, body.rows.slice(sports.length)]) {
+      const chances = block.map((r) => r.side.fair?.prob ?? r.side.ask);
+      expect(chances).toEqual([...chances].sort((a, b) => b - a));
+    }
     for (const r of body.rows) {
       const pays = 1 / r.side.ask;
       expect(pays).toBeGreaterThanOrEqual(1.1);

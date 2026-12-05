@@ -37,7 +37,7 @@ import { useMeta, useScreener } from "./useScreener";
 import { OtherMarkets, SearchBestCaption, SearchHead, SearchNoBest } from "./IceSearch";
 import { SearchChips } from "@/components/search/SearchChips";
 import { HONEST_LINE, LIST_NAME } from "@/lib/zeroPicks";
-import { IceEmpty, IceRow, PayoutTabs, SortSelect, SportChips, UpdatedLine, VenueSwitch, useRangeCounts } from "./IceHome";
+import { IceEmpty, IceRow, PayoutTabs, SportChips, UpdatedLine, VenueSwitch, useRangeCounts } from "./IceHome";
 import { KALSHI_LIST_LINE } from "@/lib/kalshiHome";
 import { ownsHome, RANGES, byPayout, homeDefaults, rangeJumpTarget, rangeOf, rangePatch } from "@/lib/ice-home";
 
@@ -197,11 +197,10 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
       {kalshi && !q && <VenueSwitch state={state} set={set} />}
       {!pay && !q && <div className={kalshi ? "md:min-w-0 md:flex-1" : "contents"}><PayoutTabs state={state} counts={counts.map((c, i) => (rangeOf(state)?.key === RANGES[i]!.key && data && !busy ? data.total : c))} set={set} /></div>}
       </div>
-      {!pay && !q && <SportChips state={state} facets={sc.facets} set={set} saved={savedTopics} sort={allEmpty ? undefined : <SortSelect state={state} set={set} />} />}
+      {!pay && !q && <SportChips state={state} facets={sc.facets} set={set} saved={savedTopics} />}
       {pay && (
         <div className="flex items-center justify-between gap-3">
           <UpdatedLine scanned={scanned} />
-          <SortSelect state={state} set={set} />
         </div>
       )}
       {/* Mark's filter bar (Nov 20, Nov 22), back on top and always open (owner, Dec 4): every sport and topic, a payout band (multiplier)

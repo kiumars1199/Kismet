@@ -158,6 +158,19 @@ export function comparator(sort: FilterState["sort"], us = false, honest = false
   };
 }
 
+/** Sports first: on the home list (flags view, the home's own view) with no topic, category, search or saved topics chosen and the default
+ *  highest-chance sort, sports bets come before every other category; each group keeps the sort inside it. It is part of the one
+ *  comparator, so pages, the Free sample and both venues (Polymarket and Kalshi, lib/data/respond.ts) agree. A chosen topic, a search or
+ *  another sort is the user's own order and is left alone. `anySort`: the Free sample ranks by chance whatever the sort, so it asks only about the topic. */
+export function sportsFirstOn(f: Pick<FilterState, "view" | "strict_tier" | "q" | "topics" | "categories" | "favorites_only" | "sort">, anySort = false): boolean {
+  return f.view === "flags" && !!f.strict_tier && !f.q?.trim() && !f.topics?.length && !f.categories?.length && !f.favorites_only
+    && (anySort || (f.sort.key === "win_prob" && f.sort.dir === "desc"));
+}
+export const isSports = (r: Row): boolean => r.market.category === "sports";
+export function withSportsFirst(cmp: (a: Row, b: Row) => number, on: boolean): (a: Row, b: Row) => number {
+  return on ? (a, b) => Number(isSports(b)) - Number(isSports(a)) || cmp(a, b) : cmp;
+}
+
 function groupByEvent(rows: Row[], flagIds?: Map<string, unknown>): Group[] {
   const groups = new Map<string, Group>();
   for (const r of rows) {
@@ -292,7 +305,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (mask === 0) rows.push({ market: m, side: s });
   }
 
-  const cmp = comparator(f.sort, us, honest);
+  const cmp = withSportsFirst(comparator(f.sort, us, honest), sportsFirstOn(f));
   if (plan?.relevance && hits) {
     // text score × (1 + 0.5 × estimated return, 0–50% scaled to 0–1) + 10% if it closes within 24 h
     const score = new Map(rows.map((r) => {
