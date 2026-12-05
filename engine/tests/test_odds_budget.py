@@ -54,7 +54,7 @@ def test_scan_odds_budget_meta(tmp_path, monkeypatch):
     monkeypatch.setenv("ODDSPAPI_KEY", "sekret-value")
     RequestBudget("oddspapi", 230, tmp_path / "request_log.jsonl").spend(now=1796083200, endpoint="x")
     b = scan.odds_budget(now=1796083200)
-    assert b == {"month": "2026-12", "used": 1, "limit": 230, "key": True, "last_error": None}
+    assert b == {"month": "2026-12", "used": 1, "limit": 230, "key": True, "last_error": None, "fair": None}
     assert "sekret" not in json.dumps(b)
     monkeypatch.delenv("ODDSPAPI_KEY")
     assert scan.odds_budget(now=1796083200)["key"] is False
@@ -69,7 +69,7 @@ def test_scan_odds_budget_never_raises(tmp_path, monkeypatch):
     def boom(self, month=None):
         raise RuntimeError("log gone")
     monkeypatch.setattr(RequestBudget, "used", boom)
-    assert scan.odds_budget(now=1796083200) == {"month": "2026-12", "used": None, "limit": 230, "key": True, "last_error": None}
+    assert scan.odds_budget(now=1796083200) == {"month": "2026-12", "used": None, "limit": 230, "key": True, "last_error": None, "fair": None}
 
     def boom2(now=None):
         raise RuntimeError("clock")
@@ -92,3 +92,25 @@ def test_scan_odds_budget_shows_why_oddspapi_failed_without_key_or_url(tmp_path,
     nba = oddspapi.load_attempts()["nba"]["err"]
     assert "sekret" not in json.dumps(oddspapi.load_attempts()) and "http" not in nba and nba.startswith("account: HTTP 401")
     assert "err" not in oddspapi.load_attempts()["nhl"]
+
+
+def test_scan_odds_budget_shows_the_last_fair_run_and_league_reasons(tmp_path, monkeypatch):
+    """Dec 5: meta.odds_budget.fair says when `engine fair` last ran, whether it finished, and per league why it did or
+    didn't call OddsPapi, with no key and no URL."""
+    from engine import scan
+    from pipeline.odds import oddspapi
+    monkeypatch.setenv("KISMET_ODDS_DIR", str(tmp_path))
+    monkeypatch.setenv("ODDSPAPI_KEY", "sekret-value")
+    assert scan.odds_budget()["fair"] is None
+
+    class Boom(oddspapi.OddsPapi):
+        def markets(self):
+            raise oddspapi.OddsPapiError("account: HTTP 401 https://api.x/v4/account?apiKey=sekret-value")
+    oddspapi.refresh(client=Boom(key="sekret-value"), sports=["nba"], log=lambda *_: None)
+    oddspapi.write_status(started=10, finished=20, ok=True, error=None)
+    f = scan.odds_budget()["fair"]
+    assert f["started"] == 10 and f["finished"] == 20 and f["ok"] is True
+    assert f["leagues"]["nba"].startswith("failed: account: HTTP 401")
+    assert "sekret" not in json.dumps(f) and "http" not in json.dumps(f)
+    oddspapi.refresh(client=Boom(key="sekret-value"), sports=["nba"], log=lambda *_: None)
+    assert scan.odds_budget()["fair"]["leagues"] == {"nba": "waiting after a failure"}
