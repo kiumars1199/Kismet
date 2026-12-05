@@ -186,11 +186,11 @@ def test_scheduler_plan(monkeypatch):
     monkeypatch.setattr(scheduler.os.path, "exists", lambda p: True)
     monkeypatch.setattr(scheduler, "even_due", lambda now, last: False)
     t = calendar.timegm((2026, 11, 17, 7, 20, 0))
-    assert scheduler.plan(t, {"backtest": t - 600, "fit": t - 600, "shadow_report": t, "shadow_grade": t}) == ["scan"]
-    assert scheduler.plan(t, {"backtest": t - 600, "fit": t - 3600, "shadow_report": t, "shadow_grade": t}) == ["update", "fit", "grade", "scan"]
-    assert scheduler.plan(t, {"backtest": t - 86400, "fit": t - 600, "shadow_report": t, "shadow_grade": t}) == ["backtest", "scan"]
+    assert scheduler.plan(t, {"backtest": t - 600, "fit": t - 600, "shadow_report": t, "shadow_grade": t}) == ["scan", "fair"]
+    assert scheduler.plan(t, {"backtest": t - 600, "fit": t - 3600, "shadow_report": t, "shadow_grade": t}) == ["update", "fit", "grade", "scan", "fair"]
+    assert scheduler.plan(t, {"backtest": t - 86400, "fit": t - 600, "shadow_report": t, "shadow_grade": t}) == ["backtest", "scan", "fair"]
     early = calendar.timegm((2026, 11, 17, 5, 0, 0))  # before the 06:00 UTC backtest slot
-    assert scheduler.plan(early, {"backtest": early - 86400, "fit": early, "shadow_report": early, "shadow_grade": early}) == ["scan"]
+    assert scheduler.plan(early, {"backtest": early - 86400, "fit": early, "shadow_report": early, "shadow_grade": early}) == ["scan", "fair"]
     monkeypatch.setattr(scheduler.os.path, "exists", lambda p: False)
     assert scheduler.plan(t, {})[:2] == ["bootstrap", "backtest"]
 
@@ -212,8 +212,8 @@ def test_scheduler_even_weeks(monkeypatch, tmp_path):
     monkeypatch.setattr(scheduler.os.path, "exists", lambda p: True)
     monkeypatch.setattr(scheduler, "even_due", lambda now, last: False)
     last = {"backtest": t, "fit": t, "even_done": True, "shadow_report": t, "shadow_grade": t}
-    assert scheduler.plan(t, last) == ["attach_even", "scan"]
-    assert scheduler.plan(t, last) == ["scan"]  # attached once
+    assert scheduler.plan(t, last) == ["attach_even", "scan", "fair"]
+    assert scheduler.plan(t, last) == ["scan", "fair"]  # attached once
     assert scheduler.CMDS["backtest_even"][-1] == ["-m", "engine", "backtest-even"]
 
 
@@ -255,7 +255,7 @@ def test_scheduler_state_survives_restart(monkeypatch, tmp_path):
     assert set(last) >= {"update", "fit", "grade", "scan"}
     resumed = scheduler.load_state(path)
     assert resumed == {k: v for k, v in last.items() if not isinstance(v, bool)}   # times only; even-job flags stay in memory
-    assert scheduler.plan(time.time(), resumed) == ["scan"]
+    assert scheduler.plan(time.time(), resumed) == ["scan", "fair"]
     with open(path, "w") as f:
         f.write("{not json")
     assert scheduler.load_state(path) == {}
@@ -537,19 +537,25 @@ def test_upload_failure_before_the_manifest_leaves_the_old_one(tmp_path):
     assert b.objects["version.json"] == before
 
 
-def test_scheduler_runs_the_fair_refresh_last_so_a_failure_never_blocks_scan_or_upload():
-    """M2a: `engine fair` writes output/fair.json for the NEXT scan to attach. Each failing step stops the rest, so it goes last."""
-    steps = [" ".join(a) for a in scheduler.CMDS["scan"]]
-    assert steps[-1] == "-m engine fair" and steps.count("-m engine fair") == 1
-    assert steps.index("-m engine scan") < steps.index("ops/upload.py output") < steps.index("-m engine fair")
+def test_scheduler_runs_the_fair_refresh_as_its_own_job_every_tick():
+    """M2a: `engine fair` writes output/fair.json for the NEXT scan to attach. Dec 5: it is its own job, planned last on every tick, so a
+    failing scan step (any of the ten before it) never stops it, and it never delays the scan or its upload."""
+    scan = [" ".join(a) for a in scheduler.CMDS["scan"]]
+    assert "-m engine fair" not in scan and "-m engine xvenue" not in scan
+    steps = [" ".join(a) for a in scheduler.CMDS["fair"]]
+    assert steps == ["-m engine xvenue", "-m engine fair"]
+    t = 1_000_000 * 3600 + 7 * 3600
+    for last in ({}, {"backtest": t, "fit": t, "shadow_report": t, "shadow_grade": t}):
+        jobs = scheduler.plan(t, dict(last))
+        assert jobs[-1] == "fair" and jobs.index("scan") < jobs.index("fair")
 
 
 def test_scheduler_runs_the_cross_venue_match_after_upload_and_before_fair():
     """M3: `engine xvenue` writes output/xvenue.json for the NEXT scan to attach (Kalshi payout next to Polymarket's). It is a
     no-op unless KALSHI_DATA_PERMISSION=true, comes after the upload so a failure never blocks fresh data, and is time-boxed."""
-    steps = [" ".join(a) for a in scheduler.CMDS["scan"]]
+    steps = [" ".join(a) for a in scheduler.CMDS["fair"]]
     assert steps.count("-m engine xvenue") == 1
-    assert steps.index("ops/upload.py output") < steps.index("-m engine xvenue") < steps.index("-m engine fair")
+    assert steps.index("-m engine xvenue") < steps.index("-m engine fair")
     assert scheduler.STEP_TIMEOUT_S[("-m", "engine", "xvenue")] <= 120
 
 
@@ -563,8 +569,8 @@ def test_a_failing_cross_venue_step_never_stops_the_fair_refresh(monkeypatch):
         return scheduler.subprocess.CompletedProcess(cmd, 0)
 
     monkeypatch.setattr(scheduler.subprocess, "run", fake_run)
-    assert scheduler.run("scan") is True
-    assert calls[-1] == ("-m", "engine", "fair")
+    assert scheduler.run("fair") is True
+    assert calls == [("-m", "engine", "xvenue"), ("-m", "engine", "fair")]
 
 
 def test_scheduler_kills_a_slow_fair_step(monkeypatch):
@@ -577,6 +583,23 @@ def test_scheduler_kills_a_slow_fair_step(monkeypatch):
         return scheduler.subprocess.CompletedProcess(cmd, 0)
 
     monkeypatch.setattr(scheduler.subprocess, "run", fake_run)
-    assert scheduler.run("scan") is False   # reported, and it is the last step, so everything before it ran
+    assert scheduler.run("fair") is False   # reported; the scan job is separate, so it already ran
     assert calls[-1] == (("-m", "engine", "fair"), 300)
-    assert all(t is None for a, t in calls[:-1] if a != ("-m", "engine", "xvenue"))
+
+
+def test_a_failing_scan_step_still_runs_the_fair_job(monkeypatch):
+    """Dec 5: OddsPapi showed 0 requests because a failing step inside "scan" stopped the fair refresh at its end."""
+    calls = []
+
+    def fake_run(cmd, cwd=None, env=None, timeout=None):
+        calls.append(tuple(cmd[1:]))
+        code = 1 if tuple(cmd[1:]) == ("-m", "engine", "pmindex") else 0
+        return scheduler.subprocess.CompletedProcess(cmd, code)
+
+    monkeypatch.setattr(scheduler.subprocess, "run", fake_run)
+    t = 1_000_000 * 3600 + 7 * 3600
+    last = {"backtest": t, "fit": t, "shadow_report": t, "shadow_grade": t}
+    monkeypatch.setattr(scheduler.time, "time", lambda: t)
+    scheduler.tick(last, save=lambda _l: None)
+    assert ("-m", "engine", "pmindex") in calls
+    assert calls[-2:] == [("-m", "engine", "xvenue"), ("-m", "engine", "fair")]

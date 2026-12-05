@@ -36,12 +36,12 @@ Plan: `PLAN-dec3.md` (M1–M8). Step-by-step log: `progress.md`. The Dec 2 hando
 ## Data and model status
 - **Model:** nothing validates (`model-audit.md` §11), so production shows **zero picks** and says so. Unchanged.
 - **Shadow ledger (M5):** each scan logs every listed bet to `data/shadow_ledger.jsonl` on the Railway volume; graded hourly; the weekly report goes to `shadow-ledger.md`. The GitHub job (`shadow-ledger.yml`) first runs Monday Dec 7, 14:41 UTC. It reads the same `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` secrets as `refresh.yml`.
-- **OddsPapi:** capped at 6 requests a UTC day, stop at 230 a month. Live `/api/meta` today: key set, **0 of 230 used** in December by the new counter. If it still reads 0 tomorrow, the fair-chance step isn't calling OddsPapi: check the Railway logs for `engine fair`.
+- **OddsPapi:** capped at 6 requests a UTC day, stop at 230 a month. Live `/api/meta` today: key set, **0 of 230 used** in December by the new counter. Still 0 on Dec 5: `engine fair` was the last of eleven steps inside the scan job, so any failing step before it stopped it. It is now its own job, run after every scan (`ops/scheduler.py` CMDS["fair"]). If the counter still reads 0 a day after that deploy, read the Railway logs for `engine fair`.
 - **Prod monitor (M6):** the forced test opened and closed issue #215 as designed. GitHub hasn't fired the hourly schedule yet (its cron is best effort, and a new schedule can take hours to start). If no `prod-monitor` run shows under Actions by Dec 5, run it once by hand (Actions → prod-monitor → Run workflow); the agent's token can't (403).
 
 ## Blocked (who must act)
 1. **Marc or Q: "Allow GitHub Actions to create and approve pull requests"** (Settings → Actions → General). The weekly shadow report opens a PR; without this setting the report is only saved as the run's artifact.
-2. **Q: `KALSHI_DATA_PERMISSION=true` on Railway**, only after the Kalshi data agreement. Until then "Pays more on Kalshi" never shows, even when Kalshi pays more (33% of game markets match: `match-report.md`).
+2. **Marc and Q: the Kalshi data agreement.** Correction (Dec 5): `KALSHI_DATA_PERMISSION` is already `true` in production (owner decision, Nov 21: live `/api/meta` counts 165,710 open Kalshi markets). What is missing is Kalshi's written permission: its Developer Agreement bars commercial reuse of its data without it (`decisions.md`, terms table). Kalshi becoming the main platform (Dec 5 request) raises that exposure.
 3. **Q: the migration-history repair** (below). Nothing in this plan needed a new migration.
 
 ## Q's remaining steps

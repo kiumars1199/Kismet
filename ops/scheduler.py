@@ -81,6 +81,7 @@ def plan(now, last):
     if (now - last.get("shadow_report", 0) >= SHADOW_REPORT_EVERY_DAYS * 86400
             and now - last.get("shadow_report_try", 0) >= 3600):
         jobs.append("shadow_report")   # M5: weekly, after the scan; a failed try is repeated at most once an hour
+    jobs.append("fair")                # Dec 5: every tick, last, whatever the scan's outcome (CMDS["fair"])
     return jobs
 
 
@@ -123,9 +124,11 @@ CMDS = {
              ["ops/upload.py", "--only", "output/venues.json"],   # F4: the same outcome on every venue
              ["-m", "engine", "history"], ["ops/upload.py", "--only", "output/history.json"],   # F14: price history
              ["-m", "engine", "pmindex"], ["ops/upload.py", "--only", "output/polymarket_index.json"],
-             ["ops/upload.py", "--only", "output/polymarket_index_meta.json"],
-             ["-m", "engine", "xvenue"],   # M3: Kalshi's price for the same bet -> output/xvenue.json, attached by the next scan (no-op without KALSHI_DATA_PERMISSION; refreshes at most every 5 min)
-             ["-m", "engine", "fair"]],   # M2a LAST: refreshes output/fair.json (OddsPapi at most ~daily); the next scan attaches it
+             ["ops/upload.py", "--only", "output/polymarket_index_meta.json"]],
+    # Dec 5: its own job after every scan, run even when a scan step failed. Inside "scan" it came after ten other steps, and any
+    # failure among them stopped it, so OddsPapi was never called (0 of 230 used on Dec 4 and 5) and Kalshi prices went stale.
+    "fair": [["-m", "engine", "xvenue"],   # M3: Kalshi's price for the same bet -> output/xvenue.json, attached by the next scan (no-op without KALSHI_DATA_PERMISSION; refreshes at most every 5 min)
+             ["-m", "engine", "fair"]],    # M2a: refreshes output/fair.json (OddsPapi at most ~daily per league); the next scan attaches it
 }
 
 # M2a: steps that must never stretch the cycle (slow Gamma / OddsPapi); the step is killed and fair.json stays as it was
