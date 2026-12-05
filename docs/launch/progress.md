@@ -23,10 +23,11 @@ One dated line per step: what changed, PR, tests, production check. Newest last.
 - 2026-12-04 M7 done: #217 merged (b289b01f) after 2 reviews; demo e2e followed the chance wording (chk-win-chance). Prod: home 200, /check 200, /combos 307, health ok, footer 1.
 - 2026-12-04 M8: prod check `e2e-prod/prod-check.spec.ts` 3/3 passed on kismetodds.com (PROD_MARKET=/m/7477781: the signed-out home has no /m/ links). Signed-out walk-through: home, sign-up (Google + email), /combos to sign-up, /m/<id> teaser, /j/<unknown> to home. /api/meta: scan 22 min old, tiers.best 0, OddsPapi 0 of 230 used. TikTok /j/ walk-through blocked: needs Marc's slug. Wrote prod-check.md, 5-person-test.md, handoff.md (Dec 4, Stripe go-live checklist), STATUS.md current state.
 - 2026-12-04 M8 done: #218 merged (b799560c); prod: home 200, health ok, footer present. Marc made `/j/tiktok`: phone visit 307 → /about, campaign cookie (30 days) set, Google + email sign-up shown, disclaimer, no sideways scroll (3 agent test scans on the link).
+- 2026-12-05 OddsPapi still 0 of 230: `engine fair` (and `engine xvenue`) ran only if all ten scan steps before them succeeded. Moved into their own scheduler job, run after every scan whatever its outcome (ops tests: 36 pass). Correction: KALSHI_DATA_PERMISSION is already on in production (165,710 Kalshi markets in /api/meta); only Kalshi's written agreement is missing.
 
 ## Summary (Dec 4)
 1. M1–M7 merged with green CI and checked on kismetodds.com; plus the urgent filter-bar hotfix (#216).
 2. The site is honest while nothing validates: the most likely bets per payout, each with its chance source; zero picks.
 3. Shadow ledger logs every listed bet; an hourly monitor watches production (first scheduled run pending on GitHub).
-4. Blocked: Actions PR setting, KALSHI_DATA_PERMISSION after the data agreement, Q's migration-history repair.
+4. Blocked: Actions PR setting, Kalshi's written data agreement (the switch itself is already on), Q's migration-history repair.
 5. Next: the 10-minute phone check (prod-check.md), the 5-person test, then Q's live Stripe keys (handoff.md checklist).
