@@ -28,12 +28,23 @@ test("landing (/about): headline, counters, preview cards, Open screener", async
   // Free), with the same payout line and the same $10 stake inside "Why this bet?"
   const cards = page.locator("article[data-testid=bet-card]");
   await expect(cards.first()).toBeVisible();
-  const rets = (await cards.getByTestId("card-return").allTextContents()).map((t) => Number(/[+−-]?[\d.]+/.exec(t)![0].replace("−", "-")));
-  expect(rets.length).toBeGreaterThan(0);
-  expect([...rets].sort((x, y) => y - x)).toEqual(rets);
-  for (const t of await cards.getByTestId("card-money").allTextContents()) expect(t).toMatch(/^Pays [\d.]+x/);
-  await cards.first().getByText("Why this bet?").click();
-  await expect(cards.first().getByTestId("why-back").locator("p")).toHaveText(/^If it wins you get \$[\d,.]+ back \(\$10 \+ \$[\d,.]+\)$/);
+  if (await cards.first().getAttribute("data-kalshi")) {
+    // K1: with the Kalshi switch on (these configs) the counters and the cards are Kalshi's: the landing's Free sample, payout 1 / ask, basis one tap away
+    await expect(page.getByText("Kalshi markets checked")).toBeVisible();
+    await expect(page.getByText("open Kalshi bets listed")).toBeVisible();
+    await expect(cards).not.toHaveCount(0);
+    for (const t of await cards.locator("[data-slot=pays]").allTextContents()) expect(t).toMatch(/^[\d.]+x$/);
+    await cards.first().getByText("Where this comes from").click();
+    await expect(cards.first().getByTestId("kalshi-payout-basis")).toBeVisible();
+    await expect(cards.first().getByTestId("venue-button")).toHaveText(/Bet on Kalshi/);
+  } else {
+    const rets = (await cards.getByTestId("card-return").allTextContents()).map((t) => Number(/[+−-]?[\d.]+/.exec(t)![0].replace("−", "-")));
+    expect(rets.length).toBeGreaterThan(0);
+    expect([...rets].sort((x, y) => y - x)).toEqual(rets);
+    for (const t of await cards.getByTestId("card-money").allTextContents()) expect(t).toMatch(/^Pays [\d.]+x/);
+    await cards.first().getByText("Why this bet?").click();
+    await expect(cards.first().getByTestId("why-back").locator("p")).toHaveText(/^If it wins you get \$[\d,.]+ back \(\$10 \+ \$[\d,.]+\)$/);
+  }
   await expect(page.getByTestId("freshness")).toBeVisible();
   await page.getByRole("link", { name: "Open screener", exact: true }).click();
   await expect(page).toHaveURL(/\/markets/);

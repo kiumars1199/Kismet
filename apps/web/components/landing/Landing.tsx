@@ -29,6 +29,7 @@ import { BY_CHANCE, sportLabel } from "@/lib/ice-home";
 import { kalshiChanceLine } from "@/lib/kalshiChance";
 import { planCtx } from "@/lib/billing/planCtx";
 import type { ApiRow } from "@/lib/api";
+import type { Store } from "@/lib/data/store";
 import s from "./landing.module.css";
 
 /** The chosen value proposition (docs/research/overhaul.md, R1-1, R1-2, R1-3). Alternatives: docs/overhaul-evidence/A/NOTES.md. */
@@ -62,15 +63,20 @@ export function landingBets(rows: ApiRow[], n = LANDING_HERO + LANDING_MORE): Ap
   return [...first, ...ordered.filter((r) => !first.includes(r))].slice(0, n);
 }
 
+/** K1: the Free sample as Kalshi rows (the home list's own Kalshi rows, prices and 1 / ask payouts), `n` of them, through Free's gate. [] when there
+ *  is no Kalshi data. `store` is the Free view (freeView). Shared with /about (lib/aboutKalshi.ts), so both pages show the same bets. */
+export async function kalshiSampleRows(store: Store, n = LANDING_HERO + LANDING_MORE): Promise<ApiRow[]> {
+  const kb = await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi" }), "free", LANDING_SAMPLE).catch(() => undefined);
+  // the public page's payload carries Free's banded sides, like every other Free surface (price and payout come from the ask, which banding leaves alone)
+  return kb ? landingBets(kb.rows as ApiRow[], n).map(({ market, side }) => { const m = gateMarket(market, "free"); return { market: m, side: m.sides.find((x) => x.side_index === side.side_index) ?? m.best }; }) : [];
+}
+
 async function bets(kalshiOn: boolean): Promise<{ rows: ApiRow[]; honest: boolean }> {
   try {
     // A signed-out visitor is Free: the same delayed store, Best bets query, daily sample and gate as a Free account.
     const store = freeView(await topOrStore("free"));   // T-295: top.json when it can serve Free, else the full store
     if (kalshiOn) {
-      // K1: the samples are Kalshi bets (the home list's own Kalshi rows, prices and 1 / ask payouts); none loaded: the Polymarket samples below
-      const kb = await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi" }), "free", LANDING_SAMPLE).catch(() => undefined);
-      // the public page's payload carries Free's banded sides, like every other Free surface (price and payout come from the ask, which banding leaves alone)
-      const kr = kb ? landingBets(kb.rows as ApiRow[]).map(({ market, side }) => { const m = gateMarket(market, "free"); return { market: m, side: m.sides.find((x) => x.side_index === side.side_index) ?? m.best }; }) : [];
+      const kr = await kalshiSampleRows(store);   // K1: the samples are Kalshi bets; none loaded: the Polymarket samples below
       if (kr.length) return { rows: kr, honest: true };
     }
     // M2b: while nothing validates the Free sample is the top 3 of each payout range (strict_tier: the home's own query), most likely first
