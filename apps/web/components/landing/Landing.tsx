@@ -6,16 +6,19 @@
 // the plan cards. Bets come through the Free gate, the same as a Free account's Best bets.
 import Link from "next/link";
 import { BetCard } from "@/components/market/BetCard";
+import { IceRow } from "@/components/screener/IceHome";
+import { kalshiListBody } from "@/lib/data/respond";
+import { venueCopy } from "@/lib/venueCopy";
 import { Plans } from "@/components/pricing/Plans";
 import { planBodies } from "@/components/pricing/plan-copy";
 import { Faq } from "@/components/pricing/Faq";
-import { freeView } from "@/lib/data/gate";
+import { freeView, gateMarket } from "@/lib/data/gate";
 import { listBody } from "@/lib/data/respond";
 import { topOrStore } from "@/lib/data/top";
 import { bestBetsQuery } from "@/lib/data/counts";
 import { bannedHits } from "@/lib/banned";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
-import { KALSHI_HEADLINE, KALSHI_SENTENCE } from "@/lib/kalshiHome";
+import { KALSHI_HEADLINE, KALSHI_SENTENCE, isKalshiBet } from "@/lib/kalshiHome";
 import { behindWords } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
 import { SITE } from "@/lib/site";
@@ -57,10 +60,17 @@ export function landingBets(rows: ApiRow[], n = LANDING_HERO + LANDING_MORE): Ap
   return [...first, ...ordered.filter((r) => !first.includes(r))].slice(0, n);
 }
 
-async function bets(): Promise<{ rows: ApiRow[]; honest: boolean }> {
+async function bets(kalshiOn: boolean): Promise<{ rows: ApiRow[]; honest: boolean }> {
   try {
     // A signed-out visitor is Free: the same delayed store, Best bets query, daily sample and gate as a Free account.
     const store = freeView(await topOrStore("free"));   // T-295: top.json when it can serve Free, else the full store
+    if (kalshiOn) {
+      // K1: the samples are Kalshi bets (the home list's own Kalshi rows, prices and 1 / ask payouts); none loaded: the Polymarket samples below
+      const kb = await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi" }), "free", LANDING_SAMPLE).catch(() => undefined);
+      // the public page's payload carries Free's banded sides, like every other Free surface (price and payout come from the ask, which banding leaves alone)
+      const kr = kb ? landingBets(kb.rows as ApiRow[]).map(({ market, side }) => { const m = gateMarket(market, "free"); return { market: m, side: m.sides.find((x) => x.side_index === side.side_index) ?? m.best }; }) : [];
+      if (kr.length) return { rows: kr, honest: true };
+    }
     // M2b: while nothing validates the Free sample is the top 3 of each payout range (strict_tier: the home's own query), most likely first
     const patch = honestList(store.meta) ? { strict_tier: true, sort: BY_CHANCE } : {};
     const page = await listBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, ...patch }), "free", LANDING_SAMPLE);
@@ -72,10 +82,13 @@ async function bets(): Promise<{ rows: ApiRow[]; honest: boolean }> {
 
 export async function Landing() {
   const kalshiOn = kalshiDataEnabled();   // K1: Kalshi data on (the owner's switch): the hero names Kalshi, not Polymarket
-  const [{ rows, honest }, settings] = await Promise.all([bets(), getSettings()]);
+  const [{ rows, honest }, settings] = await Promise.all([bets(kalshiOn), getSettings()]);
   const hero = rows.slice(0, LANDING_HERO);
   const more = rows.slice(LANDING_HERO);
   const delay = behindWords(settings.free_delay_min);
+  // a Kalshi sample is a Kalshi row (its own "Bet on Kalshi" button, price and payout); Polymarket samples stay BetCards
+  const wrap = kalshiOn ? "flex flex-col" : "flex";   // switch off: the markup is today's, byte for byte
+  const card = (r: ApiRow) => (isKalshiBet(r.market) ? <IceRow r={r} /> : <BetCard r={r} nonPick={honest} />);
 
   return (
     <article className="mx-auto flex w-full max-w-6xl flex-col gap-20 pb-12 md:gap-28">
@@ -95,7 +108,7 @@ export async function Landing() {
         {hero.length > 0 && (
           <div className="flex w-full max-w-md flex-col gap-2.5 lg:justify-self-end" data-testid="landing-hero-bet">
             <p className="text-[13px] font-medium uppercase tracking-[0.08em] text-muted">One of today&apos;s bets</p>
-            {hero.map((r) => <div key={key(r)} className="flex"><BetCard r={r} nonPick={honest} /></div>)}
+            {hero.map((r) => <div key={key(r)} className={wrap}>{card(r)}</div>)}
           </div>
         )}
       </section>
@@ -104,7 +117,7 @@ export async function Landing() {
       <section aria-labelledby="steps-h" data-testid="landing-steps" className="flex flex-col gap-8">
         <h2 id="steps-h" className={H2}>How it works</h2>
         <ol className="grid gap-4 md:grid-cols-3">
-          {STEPS.map(([title, text], i) => (
+          {steps(kalshiOn).map(([title, text], i) => (
             <li key={title} className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5 shadow-sm md:p-6">
               <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-accent-bg font-heading text-[15px] font-bold text-accent-hover">{i + 1}</span>
               <h3 className="text-lg font-semibold">{title}</h3>
@@ -124,7 +137,7 @@ export async function Landing() {
             </p>
           </div>
           <ul className="grid gap-4 md:grid-cols-3">
-            {more.map((r) => <li key={key(r)} className="flex"><BetCard r={r} nonPick={honest} /></li>)}
+            {more.map((r) => <li key={key(r)} className={wrap}>{card(r)}</li>)}
           </ul>
         </section>
       )}
@@ -144,7 +157,7 @@ export async function Landing() {
       {/* 5. FAQ: the five questions a casual bettor asks before signing up (R1-7: no promise of winnings) */}
       <section aria-labelledby="faq-h" data-testid="landing-faq" className="grid gap-8 lg:grid-cols-[1fr_1.6fr]">
         <h2 id="faq-h" className={H2}>Questions</h2>
-        <Faq items={faq(delay)} />
+        <Faq items={faq(delay, kalshiOn)} />
       </section>
 
       {/* 6. Results live on their own page, never here (§E) */}
@@ -157,17 +170,18 @@ export async function Landing() {
 
 const key = (r: ApiRow) => `${r.market.id}:${r.side.side_index}`;
 
-export const STEPS: [string, string][] = [
+export const steps = (kalshiOn = false): [string, string][] => [
   ["Sign up free", "Use Google or your email. It takes a minute and needs no card."],
   ["See today's bets", "Each bet shows its chance to win, where that chance comes from, and what $10 pays if it wins. Tap “Why this bet?” for the details."],
-  ["Bet on Polymarket, or don't", "Like one? Tap through and place it yourself on Polymarket. Kismet never places bets for you."],
+  venueCopy(kalshiOn).step,
 ];
+export const STEPS = steps();
 
 /** Five questions, plain answers (R1-7). */
-export const faq = (delay: string) => [
+export const faq = (delay: string, kalshiOn = false) => [
   { q: "Is it really free?", a: `Yes. A free account shows ${FREE_BETS_PHRASE}, ${delay}, with no card. Pro and Premium show every bet in each range, live, and start with 7 days free. Cancel any time.` },
-  { q: "Does Kismet place bets for me?", a: "No. Kismet shows bets; you decide and place them yourself on Polymarket, or not at all. The list is the same for everyone: it's market analytics, not advice." },
+  { q: "Does Kismet place bets for me?", a: venueCopy(kalshiOn).placeAnswer },
   { q: "What does “72%” mean?", a: "Out of 100 bets like this one, about 72 should win. It is the sharp sportsbooks' chance when we have it, otherwise the market's own price. It's a guide, not a promise." },
   { q: "Can I lose money?", a: "Yes. Any single bet can lose, including the likely ones, and past results don't promise future ones. Only bet what you can afford to lose." },
-  { q: "Who can use it?", a: `Adults ${SITE.minAge}+ in the ${SITE.countries}. Polymarket US isn't open in every state, so check your local rules before you bet.` },
+  { q: "Who can use it?", a: venueCopy(kalshiOn).whoAnswer(SITE.minAge, SITE.countries) },
 ];

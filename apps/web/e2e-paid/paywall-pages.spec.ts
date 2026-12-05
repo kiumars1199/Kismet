@@ -50,7 +50,8 @@ test("signed out: data APIs are 401, app pages redirect with next, public pages 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Which Kalshi bets are most likely to win?");   // K1: the paid run has Kalshi data on
   const cards = page.locator("[data-row]");
   expect(await cards.count()).toBeLessThanOrEqual(4);
-  if (await cards.count()) await expect(cards.first()).toContainText(/–|under|over/);   // a band, not an exact figure
+  // a band, not an exact figure; a Kalshi sample shows Kalshi's own price and 1 / ask payout (the same for every plan, docs/03 Kalshi bets)
+  if (await cards.count()) await expect(cards.first()).toContainText(await cards.first().getAttribute("data-kalshi") ? /Bet on Kalshi/ : /–|under|over/);
   await expect(page.getByTestId("placeholder")).toHaveCount(0);
   await expect(page.getByTestId("landing-cta")).toHaveAttribute("href", "/signup");
 
