@@ -199,7 +199,7 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
           </p>
           {k && quote?.ok && (
             <p data-testid="kalshi-quote" className="rounded-input border border-border bg-raised px-3 py-2 text-[13px] text-soft">
-              Kalshi combo <span className="font-mono text-xs">{quote.ticker}</span> pays {paysX(100 / quote.ask_cents)}:{" "}
+              Kalshi combo <span className="font-mono text-xs">{quote.ticker}</span> pays {paysX(1 / (quote.ask_cents / 100 + k.fee))} after the fee:{" "}
               {k.edge > 0 ? <span className="text-accent">better than our price by {Math.round(k.edge * 100)} pts after Kalshi&apos;s fee</span>
                 : <span className="text-warning">doesn&apos;t beat our price after Kalshi&apos;s fee</span>}
             </p>

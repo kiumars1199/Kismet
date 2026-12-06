@@ -1,14 +1,14 @@
 // K1: the home "Most likely" list as Kalshi bets (lib/data/kalshi-home.ts, lib/data/kalshi-live.ts, kalshiListBody in respond.ts,
-// /api/flags?ven=kalshi). The price is Kalshi's own BUY price (yes_ask / no_ask, exact), the payout is 1 / ask with no fee in the headline,
+// /api/flags?ven=kalshi). The price is Kalshi's own BUY price (yes_ask / no_ask, exact), the payout is after Kalshi's fee (1 / (ask + 0.07 x ask x (1 - ask)), as Kalshi's app shows it),
 // the chance is the sharp-sportsbook fair chance of a matched Polymarket side else Kalshi's price, and with KALSHI_DATA_PERMISSION off
 // there is no Kalshi row anywhere.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MarketsResponse } from "@/lib/api";
 import { indexFromKalshi } from "@/lib/data/kalshi-index";
-import { buildKalshiHomeStore, fairByTicker, kalshiBetMarket, kalshiFeePerShare, kalshiPays, kalshiPaysAfterFee, withLiveAsks } from "@/lib/data/kalshi-home";
+import { buildKalshiHomeStore, fairByTicker, kalshiBetMarket, withLiveAsks } from "@/lib/data/kalshi-home";
 import { LIVE_TTL_MS, _setKalshiFetch, askDollars, liveQuotes } from "@/lib/data/kalshi-live";
-import { isKalshiBet, kalshiAgeNote, kalshiFeeLine, kalshiPaysText, kalshiPct } from "@/lib/kalshiHome";
-import { feeCents } from "@/lib/trade/intent";
+import { isKalshiBet, kalshiAgeNote, kalshiFee, kalshiFeeLine, kalshiPays, kalshiPaysText, kalshiPct, kalshiStakePays } from "@/lib/kalshiHome";
+import { betQuote } from "@/lib/betFigures";
 import type { KalshiFile, Market } from "@/lib/types";
 import { kalshiChanceLine } from "@/lib/kalshiChance";
 import fixture from "./fixtures/kalshi.json";
@@ -36,14 +36,18 @@ describe("Kalshi's buy price and the payout Kalshi shows", () => {
     expect(askDollars({ yes_ask_dollars: "0.0000", yes_ask: 0 }, "yes")).toBeNull();
     expect(askDollars({ no_ask_dollars: "1.0000" }, "no")).toBeNull();
   });
-  it("the headline payout is 1 / ask with no fee: 52c is 1.92x, to two decimals, from the exact ask", () => {
-    expect(kalshiPays(0.52)).toBeCloseTo(1.923, 3);
-    expect(kalshiPaysText(0.52)).toBe("1.92x");
-    expect(kalshiPaysText(0.525)).toBe("1.90x");   // 1 / 0.525 = 1.9048: computed from the exact value, not from 52 or 53
-    expect(kalshiPaysText(0.1)).toBe("10.00x");
+  it("the headline payout is after Kalshi's fee, as Kalshi's app shows it: 66c is 1.48x (not 1.52x)", () => {
+    expect(kalshiPaysText(0.66)).toBe("1.48x");
+    expect(kalshiFee(0.66)).toBeCloseTo(0.0157, 4);
+    expect(kalshiPays(0.52)).toBeCloseTo(1 / (0.52 + 0.07 * 0.52 * 0.48), 9);
+    expect(kalshiPaysText(0.52)).toBe("1.86x");
+    expect(kalshiPaysText(0.1)).toBe("9.41x");
     expect(kalshiPays(null)).toBeNull();
     expect(kalshiPays(0)).toBeNull();
     expect(kalshiPays(1)).toBeNull();
+  });
+  it("$10 at 91c pays $10.92 on Kalshi", () => {
+    expect(kalshiStakePays(0.91, 10)).toBe("$10.92");
   });
   it("the price is a whole percent when the ask is whole cents, one decimal when Kalshi quotes sub-cent", () => {
     expect(kalshiPct(0.52)).toBe("52%");
@@ -51,18 +55,16 @@ describe("Kalshi's buy price and the payout Kalshi shows", () => {
     expect(kalshiPct(0.525)).toBe("52.5%");
     expect(kalshiPct(0.005)).toBe("0.5%");
   });
-  it("Kalshi's fee is a separate line: ceil(0.07 x C x P x (1-P)) on the $100 order from the existing feeCents, with the after-fee payout", () => {
-    expect(feeCents(Math.floor(10_000 / 64), 64)).toBe(252);   // $2.52 on 156 contracts, the engine's kalshi_fee_total(0.64)
-    expect(kalshiFeePerShare(0.64)).toBe(0.0162);
-    expect(kalshiPaysAfterFee(0.64)).toBeCloseTo(1 / (0.64 + 0.0162), 6);
+  it("Kalshi's fee is the unrounded 0.07 x P x (1-P) per contract, and the Details line says it is already in the payout", () => {
+    expect(kalshiFee(0.64)).toBeCloseTo(0.0161, 4);
     const m = kalshiBetMarket(row({ 5: 51, 6: 52 }), new Map(), SCAN)!;
-    expect(kalshiFeeLine(m.sides[0]!)).toMatch(/^Kalshi fee: about \d+¢ a contract\. After the fee it pays 1\.\d\dx\.$/);
-    expect(kalshiPays(m.sides[0]!.ask)).toBeCloseTo(1.923, 3);   // the headline does not move with the fee
+    expect(kalshiFeeLine(m.sides[0]!)).toMatch(/^Kalshi fee: about \d+¢ a contract, already in the payout above\.$/);
+    expect(betQuote(m, m.sides[0]!).pays).toBeCloseTo(kalshiPays(0.52)!, 9);   // every list read of the payout is the after-fee one
   });
 });
 
 describe("kalshiBetMarket", () => {
-  it("Yes is bought at the Yes ask, No at 1 - the Yes bid; side.fee is 0 so every payout read is 1 / ask", () => {
+  it("Yes is bought at the Yes ask, No at 1 - the Yes bid; side.fee is Kalshi's fee so every payout read is after the fee", () => {
     const m = kalshiBetMarket(row(), new Map(), SCAN)!;
     expect(isKalshiBet(m)).toBe(true);
     expect(m.id).toBe("kalshi:KXNFLGAME-26DEC00-X");
@@ -71,10 +73,10 @@ describe("kalshiBetMarket", () => {
     const [yes, no] = m.sides;
     expect(yes!.ask).toBe(0.84);
     expect(yes!.outcome).toBe("Houston");
-    expect(yes!.fee).toBe(0);
+    expect(yes!.fee).toBeCloseTo(0.07 * 0.84 * 0.16, 12);
     expect(no!.ask).toBeCloseTo(0.18, 9);   // 100 - 82, not the last trade (83) and not the Yes ask
     expect(no!.outcome).toBe("Not Houston");
-    expect(yes!.xvenue?.fee).toBe(kalshiFeePerShare(0.84));
+    expect(yes!.xvenue?.fee).toBe(yes!.fee);
   });
   it("a market that is closed, or has no ask that pays at least 1.1x, is not a bet", () => {
     expect(kalshiBetMarket(row({ 9: SCAN - 1 }), new Map(), SCAN)).toBeNull();
@@ -99,12 +101,12 @@ describe("kalshiBetMarket", () => {
     expect(no.sides[1]!.fair?.prob).toBe(0.2);
     expect(no.sides[0]!.fair).toBeUndefined();
   });
-  it("live asks replace the crawled ones, exactly (a sub-cent ask prints 52.5% and 1.90x)", () => {
+  it("live asks replace the crawled ones, exactly (a sub-cent ask prints 52.5% and 1.84x)", () => {
     const m = kalshiBetMarket(row(), new Map(), SCAN)!;
     const live = withLiveAsks(m, 0.525, null, SCAN + 5);
     expect(live.sides[0]!.ask).toBe(0.525);
     expect(kalshiChanceLine(live, live.sides[0]!)).toBe("Kalshi price: 52.5%");
-    expect(kalshiPaysText(live.sides[0]!.ask)).toBe("1.90x");
+    expect(kalshiPaysText(live.sides[0]!.ask)).toBe("1.84x");
     expect(live.sides[0]!.xvenue?.at).toBe(SCAN + 5);
     expect(live.sides[1]).toBe(m.sides[1]);   // no live No ask: the crawled one stays
     expect(kalshiAgeNote(live.sides[0]!, SCAN + 30)).toBeNull();                  // seconds old: no note
@@ -183,7 +185,7 @@ describe("the Kalshi bets list", () => {
     expect(JSON.stringify(body)).not.toMatch(/kalshi:|Kalshi price|Bet on Kalshi/);
   });
 
-  it("switch on: ven=kalshi lists Kalshi bets in the range, highest chance first, payout 1 / ask", async () => {
+  it("switch on: ven=kalshi lists Kalshi bets in the range, highest chance first, payout after the fee", async () => {
     vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
     const { GET } = await load();
     const { status, body } = await get(GET, "ven=kalshi&x0=1.1&x1=1.5&s=win_prob.desc&bt=1&ps=50");
@@ -199,10 +201,10 @@ describe("the Kalshi bets list", () => {
       expect(chances).toEqual([...chances].sort((a, b) => b - a));
     }
     for (const r of body.rows) {
-      const pays = 1 / r.side.ask;
+      const pays = kalshiPays(r.side.ask)!;
       expect(pays).toBeGreaterThanOrEqual(1.1);
       expect(pays).toBeLessThan(1.5);
-      expect(r.side.fee).toBe(0);
+      expect(r.side.fee).toBeCloseTo(kalshiFee(r.side.ask), 12);
       expect(r.market.url).toMatch(/^https:\/\/kalshi\.com\/markets\/\S+$/);
     }
   });

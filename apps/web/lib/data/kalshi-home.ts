@@ -2,12 +2,11 @@
 // Every open Kalshi market with a live ask is turned into the same Market shape the Polymarket list uses (two sides, Yes and No), so
 // the one filter / sort / paginate / Free-sample path (lib/filters/apply.ts, lib/data/respond.ts) runs over it unchanged: Sport or
 // topic, Multiplier, Date, highest chance first. Nothing is a second loader: the rows come from getKalshiIndex (the same 120 s cache
-// as /api/markets?venue=kalshi), the fee is lib/trade/intent.ts feeCents, the link is the index's own kalshi.com URL.
+// as /api/markets?venue=kalshi), the fee is lib/kalshiHome.ts kalshiFee, the link is the index's own kalshi.com URL.
 // Behind KALSHI_DATA_PERMISSION=true only (Kalshi's Developer Agreement): with it off nothing here runs and no Kalshi row exists.
 import { canBeta } from "@/lib/beta";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
-import { feeCents } from "@/lib/trade/intent";
-import { KALSHI_ID_PREFIX } from "@/lib/kalshiHome";
+import { KALSHI_ID_PREFIX, kalshiFee, kalshiPays } from "@/lib/kalshiHome";
 import type { KalshiFairFile, Market, Side, SideFair, ScanMeta } from "@/lib/types";
 import { buildStore, getKalshiFair, getKalshiIndex, type Store } from "./store";
 import type { KalshiIndex } from "./kalshi-index";
@@ -16,40 +15,23 @@ type Tuple = KalshiIndex["rows"][number];
 const CATEGORIES = new Set(["sports", "crypto", "politics", "finance", "culture", "weather", "tech", "geopolitics"]);
 const round4 = (x: number) => Math.round(x * 10_000) / 10_000;
 
-/** Kalshi's standard taker fee per contract (dollars) at an ask in dollars (0.525 = 52.5 cents): the fee on the $100 reference order
- *  (ceil(0.07 x C x P x (1-P)), the existing feeCents) divided by the C contracts it buys, so one contract's rounding up to a cent does not
- *  inflate a longshot. The same figure engine/venues.py kalshi_fee_total / kalshi_contracts gives (what side.xvenue.fee carries). */
-export function kalshiFeePerShare(ask: number): number {
-  const cents = Math.round(ask * 10_000) / 100;
-  const contracts = Math.floor(10_000 / cents);
-  return round4(feeCents(contracts, cents) / contracts / 100);
-}
-
-// THE PAYOUT RULE (owner, Dec 5; docs/03 Kalshi bets): a Kalshi row's payout is shown the way Kalshi shows it, so it matches kalshi.com:
-// payout = 1 / ask, NO fee in that headline number (52c -> 1.92x). The fee is a separate line in Details ("Kalshi fee: about 1c a contract")
-// with the after-fee payout beside it (1 / (ask + fee)). The ask is Kalshi's own BUY price: yes_ask for Yes, no_ask for No (the crawl
-// has only the Yes ask and bid, so a No ask is 1 - the Yes bid there; a live quote reads no_ask itself). Never last price, mid or bid.
-/** Headline payout, 1 / ask (ask in dollars, 0-1 exclusive). null without a usable price. */
-export function kalshiPays(ask: number | null | undefined): number | null {
-  return ask == null || !(ask > 0 && ask < 1) ? null : 1 / ask;
-}
-/** Payout after Kalshi's taker fee, 1 / (ask + fee): shown in Details only. */
-export function kalshiPaysAfterFee(ask: number | null | undefined): number | null {
-  return ask == null || !(ask > 0 && ask < 1) ? null : 1 / (ask + kalshiFeePerShare(ask));
-}
+// THE PAYOUT RULE (owner, Dec 6; docs/launch/decisions.md): a Kalshi row's payout is the one Kalshi's app shows, AFTER its fee:
+// 1 / (ask + 0.07 x ask x (1 - ask)), from lib/kalshiHome.ts kalshiFee / kalshiPays (66c -> 1.48x). The ask is Kalshi's own BUY price:
+// yes_ask for Yes, no_ask for No (the crawl has only the Yes ask and bid, so a No ask is 1 - the Yes bid there; a live quote reads no_ask
+// itself). Never last price, mid or bid.
 
 /** One side of a Kalshi bet at Kalshi's ask (dollars; null = no live ask, a price of 1 that pays nothing so no range or sort picks it).
- *  side.fee is 0 so every payout the list code reads (betQuote: 1 / (ask + fee)) is the headline 1 / ask; Kalshi's fee, the after-fee
- *  payout and the quote time ride in side.xvenue (the same shape the matched-bet comparison uses). */
+ *  side.fee is Kalshi's per-contract fee, so every payout the list code reads (betQuote: 1 / (ask + fee)) is the after-fee payout Kalshi
+ *  shows; the fee, that payout and the quote time also ride in side.xvenue. side.edge stays the chance gap against the ask alone. */
 export function kalshiSide(i: 0 | 1, outcome: string, ask: number | null, fair: SideFair | undefined, ticker: string, url: string, at: number): Side {
   const a = ask === null ? 1 : ask;
   const p = ask === null ? 0 : fair?.prob ?? a;
-  const fee = ask === null ? 0 : kalshiFeePerShare(a);
+  const fee = ask === null ? 0 : kalshiFee(a);
   return {
-    side_index: i, outcome, ask: a, mid: a, fee: 0, win_prob: p, win_prob_low: p, edge: ask === null ? 0 : p - a, edge_low: ask === null ? 0 : p - a,
+    side_index: i, outcome, ask: a, mid: a, fee, win_prob: p, win_prob_low: p, edge: ask === null ? 0 : p - a, edge_low: ask === null ? 0 : p - a,
     roi_pct: ask === null ? 0 : ((p - a) / a) * 100, model_level: "all", model_neff: 0, model_events: 0,
     ...(fair ? { fair } : {}),
-    ...(ask === null ? {} : { xvenue: { venue: "kalshi" as const, ticker, ask: a, fee, mult: round4(1 / (a + fee)), url, at } }),
+    ...(ask === null ? {} : { xvenue: { venue: "kalshi" as const, ticker, ask: a, fee, mult: round4(kalshiPays(a) ?? 0), url, at } }),
   };
 }
 
