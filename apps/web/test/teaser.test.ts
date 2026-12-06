@@ -32,7 +32,7 @@ const { TEASER_DESCRIPTION, TEASER_LINE } = await import("@/lib/teaser");
 const { price, pct } = await import("@/lib/format");
 const market = await import("@/app/m/[id]/page");
 const event = await import("@/app/event/[id]/page");
-const { HEADLINE, Landing, LANDING_HERO, LANDING_MORE, LANDING_SAMPLE, landingBets } = await import("@/components/landing/Landing");
+const { HEADLINE, Landing, LANDING_HERO, LANDING_MORE, LANDING_SAMPLE, landingBets, isKalshiGame } = await import("@/components/landing/Landing");
 const { bannedHits } = await import("@/lib/banned");
 const { freeSample } = await import("@/lib/data/respond");
 const { DELAY_MIN } = await import("@/lib/entitlements");
@@ -169,6 +169,19 @@ describe("signed-out landing (T-301)", () => {
     expect(landingBets(rows).map((r) => r.market.id)).toEqual(["c", "a", "e", "g"]);
     expect(landingBets(rows, 2).map((r) => r.market.id)).toEqual(["c", "a"]);
     expect(landingBets(rows, 6).map((r) => r.market.id)).toEqual(["c", "a", "e", "g", "d"]);   // short of games: a 2nd line fills in
+  });
+
+  it("landingBets: Kalshi real games before fantasy and esports, list order kept within each (owner, Dec 6)", () => {
+    const k = (id: string, ticker: string, niche = "nfl") =>
+      ({ market: { id, event_id: id, question: id, us: null, kalshi_ticker: ticker, niche }, side: { side_index: 1 } }) as unknown as ApiRow;
+    const rows = [k("regain", "KXCS2GAME-26DEC07REGMAR-REG", "esports"), k("bijan", "KXNFLFFWEEKLEAD-26W13-BIJ"),
+      k("juve", "KXSERIEAGAME-26DEC07JUVUDI-JUV", "soccer"), k("lol", "KXLOLGAME-26DEC07T1GEN-T1", "esports"), k("okc", "KXNBASPREAD-26DEC06LALOKC-OKC5", "nba")];
+    expect(landingBets(rows).map((r) => r.market.id)).toEqual(["juve", "okc", "regain", "bijan"]);
+    expect(isKalshiGame({ kalshi_ticker: "KXNCAAFGAME-26DEC06OSUMICH-OSU", niche: "cfb" })).toBe(true);
+    expect(isKalshiGame({ kalshi_ticker: "KXNHLTOTAL-26DEC06BOSNYR-6", niche: "nhl" })).toBe(true);
+    expect(isKalshiGame({ kalshi_ticker: "KXNFLFFWEEKTOP-26W13-JAC", niche: "nfl" })).toBe(false);
+    expect(isKalshiGame({ kalshi_ticker: "KXCS2GAME-26DEC07REGMAR-REG", niche: "esports" })).toBe(false);
+    expect(isKalshiGame({ kalshi_ticker: undefined, niche: "nba" })).toBe(false);
   });
 
   it("order: hero, 3 steps, bets, plans, FAQ (5 questions), results link; no proof, counts or banned words", async () => {
