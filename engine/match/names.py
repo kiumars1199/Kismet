@@ -19,7 +19,8 @@ NOISE = {"fc", "afc", "cf", "sc", "ac", "fk", "sk", "bk", "ssc", "as", "ss", "us
 TOKEN_ALIAS = {"man": "manchester", "utd": "united", "spurs": "tottenham", "wolves": "wolverhampton", "nott": "nottingham",
                "nottm": "nottingham", "psg": "paris", "gladbach": "monchengladbach",
                "la": "los angeles", "ny": "new york", "sf": "san francisco", "tb": "tampa bay", "gs": "golden state",
-               "sixers": "76ers", "habs": "canadiens"}
+               "sixers": "76ers", "habs": "canadiens",
+               "st": "state"}   # college: Kalshi "Ohio St." vs the book "Ohio State Buckeyes"; both sides alias alike, so "St Louis" still equals "St. Louis"
 NAME_ALIAS = {"real sociedad de futbol": "real sociedad", "la clippers": "los angeles clippers", "la lakers": "los angeles lakers",
               "la rams": "los angeles rams", "la chargers": "los angeles chargers", "la kings": "los angeles kings",
               "los angeles fc": "lafc", "la galaxy": "los angeles galaxy", "manchester city": "manchester city", "paris saint germain": "paris", "psg": "paris",

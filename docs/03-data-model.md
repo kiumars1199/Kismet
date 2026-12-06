@@ -398,6 +398,7 @@ export interface KalshiFile {
 ### kalshi_fair.json (Dec 6; side file, uploaded on its own after `engine fair`; `engine/fair/attach.py` `kalshi_rows` / `write_kalshi`)
 The sharp-sportsbook fair chance of Kalshi markets that OddsPapi has, from the Kalshi rows of `fair.json`. Written only when Kalshi games were
 fetched; a missing file means no direct chance (the web falls back to a matched Polymarket side's, then to Kalshi's price).
+OddsPapi coverage (`pipeline/odds/oddspapi.py` `LEAGUES`): soccer, nba, nfl, nhl with fixed tournament ids, plus `cfb` (college football) and `ncaab` (men's college basketball), whose ids are resolved by name from `/v4/tournaments` at run time (cached 14 days, at most 5 per request; none found = `why` "no tournament found" and no odds request). Per-league status is `odds_budget.fair.leagues`.
 ```ts
 interface KalshiFairFile {                       // types.ts
   generated_at: number; max_age_s: number;       // unix s; same max_age_s as fair.json

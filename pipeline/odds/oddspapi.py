@@ -203,13 +203,63 @@ def parse_fixtures(fixtures: list[dict], cat: dict[str, dict], names: dict, spor
 
 # --- the daily job ------------------------------------------------------------------------------------------------
 
-# our sport slug -> (OddsPapi sportId, [tournamentIds]). One odds request per entry per run, at most daily.
-LEAGUES = {
+MAX_TOURNAMENTS = 5          # one odds-by-tournaments call takes at most 5 ids
+_FIXTURE_COUNTS = ("upcomingFixtures", "futureFixtures", "liveFixtures")
+
+
+class Resolver:
+    """Picks a league's tournament ids by NAME from /v4/tournaments (cached 14 days: about 2 extra metered requests per
+    2 weeks for both college leagues) instead of hard-coded numeric ids.
+
+    A tournament counts when `include` (a regex, case-insensitive) hits its tournamentName + categoryName and `exclude`
+    does not. If the payload carries fixture counts (upcomingFixtures / futureFixtures / liveFixtures) only tournaments
+    with at least one are kept; if no tournament has such a field, every name match is kept. `prefer` (a regex) ranks
+    first, then more upcoming fixtures, then lower id. At most MAX_TOURNAMENTS ids."""
+
+    def __init__(self, include: str, exclude: str = "", prefer: str = ""):
+        self.include, self.exclude, self.prefer = (re.compile(x, re.I) if x else None for x in (include, exclude, prefer))
+
+    def pick(self, tournaments) -> list[int]:
+        if isinstance(tournaments, dict):                 # tolerate {"tournaments": [...]} / {"data": [...]}
+            tournaments = tournaments.get("tournaments") or tournaments.get("data") or []
+        hits = []
+        for t in tournaments if isinstance(tournaments, list) else []:
+            if not isinstance(t, dict):
+                continue
+            tid = t.get("tournamentId", t.get("id"))
+            text = f"{t.get('tournamentName') or t.get('name') or ''} {t.get('categoryName') or ''}"
+            if not isinstance(tid, int) or isinstance(tid, bool) or not self.include.search(text):
+                continue
+            if self.exclude and self.exclude.search(text):
+                continue
+            n = [t[k] for k in _FIXTURE_COUNTS if isinstance(t.get(k), (int, float))]
+            hits.append((tid, text, n, sum(n)))
+        if any(h[2] for h in hits):
+            hits = [h for h in hits if h[3] > 0]
+        hits.sort(key=lambda h: (not (self.prefer and self.prefer.search(h[1])), -h[3], h[0]))
+        return [h[0] for h in hits[:MAX_TOURNAMENTS]]
+
+
+_WOMEN = r"women|ncaaw|\bwnba\b|\(w\)|\bw\b"
+
+# our sport slug -> (OddsPapi sportId, [tournamentIds] or a Resolver). One odds request per entry per run, at most daily.
+# Ids are fixed for the first four; college football (American football, sportId 14) and men's college basketball
+# (basketball, sportId 11) are looked up by name because their ids are not known offline.
+LEAGUES: dict[str, tuple[int, list[int] | Resolver]] = {
     "soccer": (10, [17, 8, 23, 35, 7]),   # Premier League, LaLiga, Serie A, Bundesliga, Champions League
     "nba": (11, [132]),
     "nfl": (14, [31]),
     "nhl": (15, [234]),
+    "cfb": (14, Resolver(r"ncaa|college football", exclude=_WOMEN, prefer=r"fbs|division i\b|college football|bowl")),
+    "ncaab": (11, Resolver(r"ncaa|college basketball", exclude=_WOMEN, prefer=r"division i\b|\bmen")),
 }
+
+
+def resolve_tournaments(c, sid: int, spec) -> list[int]:
+    """A fixed id list as is; a Resolver reads /v4/tournaments (cached)."""
+    return list(spec) if isinstance(spec, (list, tuple)) else spec.pick(c.tournaments(sid))
+
+
 REFRESH_S = 20 * 3600
 
 
@@ -330,7 +380,7 @@ def refresh(client: OddsPapi | None = None, sports=None, force: bool = False, lo
         return got
     att = load_attempts()
     for sport in _rotation(sports or LEAGUES):
-        sid, tids = LEAGUES[sport]
+        sid, spec = LEAGUES[sport]
         p = _snap_path(sport)
         if not force and p.exists() and time.time() - p.stat().st_mtime < REFRESH_S:
             why[sport] = "fresh"
@@ -340,6 +390,11 @@ def refresh(client: OddsPapi | None = None, sports=None, force: bool = False, lo
             why[sport] = "waiting after a failure"
             continue
         try:
+            tids = resolve_tournaments(c, sid, spec)
+            if not tids:                       # nothing to ask for: no odds request is spent
+                log(f"oddspapi {sport}: no tournament found")
+                why[sport] = "no tournament found"
+                continue
             cat = catalogue(c.markets())
             names = c.participants(sid)       # cached ids first, so a budget stop never wastes the odds call
             board = c.league_odds(tids, "pinnacle")
@@ -364,30 +419,4 @@ def refresh(client: OddsPapi | None = None, sports=None, force: bool = False, lo
         why[sport] = f"ok: {len(snaps)} games"
         log(f"oddspapi {sport}: {len(snaps)} snapshots, month requests used {c.budget.used()}")
     write_status(leagues=why)
-    return got
-    att = load_attempts()
-    for sport in _rotation(sports or LEAGUES):
-        sid, tids = LEAGUES[sport]
-        p = _snap_path(sport)
-        if not force and p.exists() and time.time() - p.stat().st_mtime < REFRESH_S:
-            continue
-        if _cooling_down(sport, att, time.time()):
-            log(f"oddspapi {sport}: failed within the last 24 h, waiting")
-            continue
-        try:
-            cat = catalogue(c.markets())
-            names = c.participants(sid)       # cached ids first, so a budget stop never wastes the odds call
-            board = c.league_odds(tids, "pinnacle")
-            snaps = parse_fixtures(board, cat, names, sport, "pinnacle")
-        except common.BudgetExceeded as e:
-            log(f"oddspapi {sport}: {common.scrub(e, c.key)}; no more requests until the cap resets")
-            break                              # the day or month is spent: the rest of the leagues wait for their turn
-        except OddsPapiError as e:
-            record_attempt(sport, False, err=common.scrub(e, c.key))   # moves it to the back and starts its cooldown
-            log(f"oddspapi {sport}: {common.scrub(e, c.key)}")
-            continue
-        record_attempt(sport, True)
-        save_snapshots(sport, snaps)
-        got[sport] = len(snaps)
-        log(f"oddspapi {sport}: {len(snaps)} snapshots, month requests used {c.budget.used()}")
     return got
