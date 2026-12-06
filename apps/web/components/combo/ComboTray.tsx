@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { btn, btnGhost, btnPrimary } from "@/components/kit";
 import { combo, droppedNote, kalshiComboEdge, LEG_V, MIN_LEGS, multiplyLine, requoteLeg, type Leg } from "@/lib/combos";
 import type { MarketResponse } from "@/lib/api";
+import { kalshiPaysText } from "@/lib/kalshiHome";
 import { LONG_SHOT_LINE, pays, winsAbout } from "@/lib/format";
 import { chancePct } from "@/lib/chance";
 import { noLiveRecord } from "@/lib/proof";
@@ -19,7 +20,8 @@ import { BetaBadge } from "@/components/beta/BetaBadge";
 import { useEntitlements } from "@/lib/entitlements";
 
 const paysX = (x: number) => `${x >= 10 ? Math.round(x) : x.toFixed(1)}x`;
-type Quote = { ok: true; ticker: string; ask_cents: number } | { ok: false; error: string };
+type Quote = { ok: true; ticker: string; ask: number; ask_cents: number } | { ok: false; error: string; code?: string };
+const x2 = (x: number) => `${(Math.round(x * 100) / 100).toFixed(2)}x`;
 
 let kalshiP: Promise<boolean> | null = null;
 function useKalshiCheck(): boolean {
@@ -143,14 +145,14 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
       setChecking(false);
     }
   };
-  const k = quote?.ok ? kalshiComboEdge(c.q_low, quote.ask_cents) : null;
+  const k = quote?.ok ? kalshiComboEdge(c.q_low, quote.ask * 100) : null;
   const paper = () =>
     openTicket({
       title: `Combo: ${legs.map((l) => `${l.outcome} (${l.question})`).join(" + ")}`,
       ticker: quote?.ok ? quote.ticker : null,
       side: 0,
       sides: [
-        { label: "Yes, every leg wins", winProb: c.q_low, ask: quote?.ok ? quote.ask_cents / 100 : null },
+        { label: "Yes, every leg wins", winProb: c.q_low, ask: quote?.ok ? quote.ask : null },
         { label: "No", winProb: 1 - c.q_low, ask: null },
       ],
       journal: {
@@ -184,7 +186,7 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
         <>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
             <div><dt className="text-xs text-muted">Chance to win</dt><dd data-testid="combo-chance" className="font-semibold">{chancePct(c.q_low)} <span className="font-normal text-muted">(about {winsAbout(c.q_low)})</span></dd></div>
-            <div><dt className="text-xs text-muted">Pays</dt><dd data-testid="combo-pays" className="font-semibold">{paysX(c.pays)}</dd></div>
+            <div><dt className="text-xs text-muted">{k && quote?.ok ? "Kalshi pays" : "Pays"}</dt><dd data-testid="combo-pays" className="font-semibold">{k && quote?.ok ? kalshiPaysText(quote.ask) : paysX(c.pays)}</dd></div>
             <div title="The chance to win, against the combo's price after fees. The combo only counts as a better price than usual if the chance still beats the price.">
               <dt className="text-xs text-muted">Against the price</dt>
               <dd className={`font-semibold ${c.has_edge ? "text-accent-softer" : "text-warning"}`}>{c.has_edge ? "Beats it" : "Doesn't beat it"}</dd>
@@ -198,13 +200,17 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
             {" "}{noLiveRecord("combos")}
           </p>
           {k && quote?.ok && (
-            <p data-testid="kalshi-quote" className="rounded-input border border-border bg-raised px-3 py-2 text-[13px] text-soft">
-              Kalshi combo <span className="font-mono text-xs">{quote.ticker}</span> pays {paysX(1 / (quote.ask_cents / 100 + k.fee))} after the fee:{" "}
-              {k.edge > 0 ? <span className="text-accent">better than our price by {Math.round(k.edge * 100)} pts after Kalshi&apos;s fee</span>
-                : <span className="text-warning">doesn&apos;t beat our price after Kalshi&apos;s fee</span>}
-            </p>
+            <div data-testid="kalshi-quote" className="flex flex-col gap-1 rounded-input border border-border bg-raised px-3 py-2 text-[13px] text-soft">
+              <p className="text-[15px] font-semibold text-text">Kalshi&apos;s price for this parlay: {kalshiPaysText(quote.ask)}</p>
+              <p>
+                {k.edge > 0 ? <span className="text-accent">Better than our price by {Math.round(k.edge * 100)} pts after Kalshi&apos;s fee.</span>
+                  : <span className="text-warning">Doesn&apos;t beat our price after Kalshi&apos;s fee.</span>}
+              </p>
+              <p className="text-muted">Legs multiplied: {x2(c.pays)}. Kalshi prices parlays on their own.</p>
+            </div>
           )}
           {quote && !quote.ok && <p className="text-[13px] text-muted">{quote.error}</p>}
+          {kalshiOn && allKalshi && !quote?.ok && <p data-testid="kalshi-estimate-note" className="text-[13px] text-muted">Estimate: legs multiplied. Kalshi&apos;s own parlay price can be lower.</p>}
         </>
       )}
 
@@ -215,6 +221,7 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
         {ready && trade && <button type="button" onClick={paper} className={btnPrimary}>Trade combo <span className="rounded-full bg-on-accent/15 px-1.5 text-[11px] font-medium">paper</span></button>}
         <button type="button" onClick={onClear} className={`${btnGhost} ml-auto`}>Clear combo</button>
       </div>
+      {ready && <p className="text-xs text-muted">Bet only what you can afford to lose.</p>}
     </div>
   );
 }

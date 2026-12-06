@@ -50,8 +50,13 @@ Unit test the edges (999, 1,000, 9,999, 10,000, 999,999).
 ## 5. Combos (parlays)
 How combos work at each venue:
 - **Kalshi Combos**: one contract that pays $1 if every leg wins. Price comes from Kalshi's market makers.
-  API: `GET /multivariate_event_collections`, `POST /multivariate_event_collections/{ticker}/lookup` (find the
-  combo market for chosen legs), `GET /events/multivariate`, then a normal order on the combo market.
+  API (Dec 6; `/lookup` is gone): `GET /multivariate_event_collections?associated_event_ticker=<first leg's event>` (public;
+  pick the collection covering every leg's event, honour `is_yes_only` and size_min/size_max), then the signed
+  `POST /multivariate_event_collections/{collection}` with `{selected_markets:[{market_ticker,event_ticker,side}], with_market_payload:true}`
+  (creates or returns the combo market; auth headers `KALSHI-ACCESS-KEY/TIMESTAMP/SIGNATURE`, `lib/kalshiAuth.ts`, env
+  `KALSHI_API_KEY_ID` + `KALSHI_PRIVATE_KEY`). Price = the combo's `yes_ask_dollars` (exact; sub-cent ticks), payout `kalshiPays(ask)`
+  after the fee. Results cached 10 min by sorted legs (5000 new combo markets per user per 7 days). Without a key the tray says so and
+  keeps the legs-multiplied estimate. Then a normal order on the combo market.
 - **Polymarket**: no single combo contract. A "combo" there is just the legs bought separately.
 
 The math (legs from **different events only**; same-event legs are correlated and the simple product is wrong):
