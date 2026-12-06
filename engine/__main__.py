@@ -162,9 +162,9 @@ def main():
     if a.cmd == "fair":
         import time as _t
         from pipeline.odds import common as _oc, oddspapi as _op
-        from .fair import run as fair_run
         _op.write_status(started=int(_t.time()))
-        try:
+        try:  # Dec 6: the import is inside, so a missing package shows in the meta too (it failed silently on Railway)
+            from .fair import run as fair_run
             fair_run.run(cfg, research=a.research, report_path=a.report)
         except BaseException as e:  # Dec 5: the public meta says the fair run failed and why (key-scrubbed, URL-free)
             _op.write_status(finished=int(_t.time()), ok=False,
