@@ -1,0 +1,76 @@
+// K2: the detail of one Kalshi bet: price = Kalshi's ask exactly, payout after Kalshi's fee, the fee line, the age of a crawled price, and the switch-off 404.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { _setKalshiFetch } from "@/lib/data/kalshi-live";
+import { kalshiDetailFigures } from "@/lib/kalshiChance";
+
+vi.mock("@/lib/auth/server", () => ({ getMe: async () => ({ user: { id: "u1", email: "u@x.test" }, tier: "premium", beta: false }) }));
+
+const SCAN = 1795111601;
+const TICKER = "KXNFLGAME-26DEC00-X";
+
+describe("Kalshi bet detail", () => {
+  afterEach(() => { vi.unstubAllEnvs(); _setKalshiFetch(null); });
+  const setup = async () => {
+    vi.resetModules();
+    vi.stubEnv("DATA_CLOCK", "scan");
+    vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
+    const { getStore } = await import("@/lib/data/store");
+    const store = await getStore();
+    const kd = await import("@/lib/data/kalshi-detail");
+    const live = await import("@/lib/data/kalshi-live");
+    return { store, kd, live };
+  };
+  const quote = (yes: string, no: string) => (async () => new Response(JSON.stringify({ markets: [{ ticker: TICKER, yes_ask_dollars: yes, no_ask_dollars: no }] }), { status: 200 })) as unknown as typeof fetch;
+
+  it("live quote: price, payout and fee come from Kalshi's ask exactly", async () => {
+    const { store, kd, live } = await setup();
+    live._setKalshiFetch(quote("0.8200", "0.1900"));
+    const m = await kd.kalshiDetail(store, `kalshi:${TICKER}`);
+    expect(m).not.toBeNull();
+    const nowS = m!.sides[0]!.xvenue!.at;
+    const yes = kalshiDetailFigures(m!, m!.sides[0]!, nowS);
+    expect(yes.price).toBe("82%");
+    expect(yes.pays).toBe("1.20x");
+    expect(yes.fee).toMatch(/^Kalshi fee: (about \d+|under 1)¢ a contract, already in the payout above\.$/);
+    expect(yes.age).toBeNull();
+    const no = kalshiDetailFigures(m!, m!.sides[1]!, nowS);
+    expect(no.price).toBe("19%");
+    expect(no.pays).toBe("4.98x");
+  });
+
+  it("sub-cent ask: one decimal, payout from the exact value", async () => {
+    const { store, kd, live } = await setup();
+    live._setKalshiFetch(quote("0.5250", "0.4800"));
+    const m = (await kd.kalshiDetail(store, `kalshi:${TICKER}`))!;
+    const f = kalshiDetailFigures(m, m.sides[0]!, m.sides[0]!.xvenue!.at);
+    expect(f.price).toBe("52.5%");
+    expect(f.pays).toBe("1.84x");
+    expect(f.chance).toBe("Kalshi price: 52.5%");   // no sportsbook line matched: Kalshi's own price
+  });
+
+  it("quote failure: the crawled price stays and says how old it is", async () => {
+    const { store, kd, live } = await setup();
+    live._setKalshiFetch((async () => new Response("no", { status: 500 })) as unknown as typeof fetch);
+    const m = (await kd.kalshiDetail(store, `kalshi:${TICKER}`))!;
+    const s = m.sides[0]!;
+    expect(kalshiDetailFigures(m, s, s.xvenue!.at + 60).age).toBeNull();
+    expect(kalshiDetailFigures(m, s, s.xvenue!.at + 12 * 60).age).toBe("Kalshi price 12 min old");
+  });
+
+  it("a matched bet reads 'Sharp sportsbooks: N%'", async () => {
+    const { store, kd, live } = await setup();
+    live._setKalshiFetch(quote("0.8200", "0.1900"));
+    const m = (await kd.kalshiDetail(store, `kalshi:${TICKER}`))!;
+    const side = { ...m.sides[0]!, fair: { prob: 0.64, source: "sharp" as const, books: 5, at: SCAN } };
+    expect(kalshiDetailFigures(m, side, SCAN).chance).toMatch(/^Sharp sportsbooks: 64%/);
+    expect(kalshiDetailFigures(m, side, SCAN).sharp).toBe(true);
+  });
+
+  it("switch off, a Polymarket id or an unknown ticker: no detail (the page is a 404)", async () => {
+    const { store, kd } = await setup();
+    expect(await kd.kalshiDetail(store, "kalshi:NOPE-1")).toBeNull();
+    expect(await kd.kalshiDetail(store, "0xabc")).toBeNull();
+    vi.stubEnv("KALSHI_DATA_PERMISSION", "false");
+    expect(await kd.kalshiDetail(store, `kalshi:${TICKER}`)).toBeNull();
+  });
+});

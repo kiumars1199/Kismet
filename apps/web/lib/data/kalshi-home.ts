@@ -1,0 +1,156 @@
+// K1 (owner, Dec 5): the home "Most likely" list made of Kalshi bets (server only; the browser never gets kalshi_index.json).
+// Every open Kalshi market with a live ask is turned into the same Market shape the Polymarket list uses (two sides, Yes and No), so
+// the one filter / sort / paginate / Free-sample path (lib/filters/apply.ts, lib/data/respond.ts) runs over it unchanged: Sport or
+// topic, Multiplier, Date, highest chance first. Nothing is a second loader: the rows come from getKalshiIndex (the same 120 s cache
+// as /api/markets?venue=kalshi), the fee is lib/kalshiHome.ts kalshiFee, the link is the index's own kalshi.com URL.
+// Behind KALSHI_DATA_PERMISSION=true only (Kalshi's Developer Agreement): with it off nothing here runs and no Kalshi row exists.
+import { canBeta } from "@/lib/beta";
+import { kalshiDataEnabled } from "@/lib/kalshiCombo";
+import { KALSHI_ID_PREFIX, kalshiFee, kalshiPays } from "@/lib/kalshiHome";
+import type { KalshiFairFile, Market, Side, SideFair, ScanMeta } from "@/lib/types";
+import { buildStore, getKalshiFair, getKalshiIndex, type Store } from "./store";
+import type { KalshiIndex } from "./kalshi-index";
+
+type Tuple = KalshiIndex["rows"][number];
+const CATEGORIES = new Set(["sports", "crypto", "politics", "finance", "culture", "weather", "tech", "geopolitics"]);
+const round4 = (x: number) => Math.round(x * 10_000) / 10_000;
+
+// THE PAYOUT RULE (owner, Dec 6; docs/launch/decisions.md): a Kalshi row's payout is the one Kalshi's app shows, AFTER its fee:
+// 1 / (ask + 0.07 x ask x (1 - ask)), from lib/kalshiHome.ts kalshiFee / kalshiPays (66c -> 1.48x). The ask is Kalshi's own BUY price:
+// yes_ask for Yes, no_ask for No (the crawl has only the Yes ask and bid, so a No ask is 1 - the Yes bid there; a live quote reads no_ask
+// itself). Never last price, mid or bid.
+
+/** One side of a Kalshi bet at Kalshi's ask (dollars; null = no live ask, a price of 1 that pays nothing so no range or sort picks it).
+ *  side.fee is Kalshi's per-contract fee, so every payout the list code reads (betQuote: 1 / (ask + fee)) is the after-fee payout Kalshi
+ *  shows; the fee, that payout and the quote time also ride in side.xvenue. side.edge stays the chance gap against the ask alone. */
+export function kalshiSide(i: 0 | 1, outcome: string, ask: number | null, fair: SideFair | undefined, ticker: string, url: string, at: number): Side {
+  const a = ask === null ? 1 : ask;
+  const p = ask === null ? 0 : fair?.prob ?? a;
+  const fee = ask === null ? 0 : kalshiFee(a);
+  return {
+    side_index: i, outcome, ask: a, mid: a, fee, win_prob: p, win_prob_low: p, edge: ask === null ? 0 : p - a, edge_low: ask === null ? 0 : p - a,
+    roi_pct: ask === null ? 0 : ((p - a) / a) * 100, model_level: "all", model_neff: 0, model_events: 0,
+    ...(fair ? { fair } : {}),
+    ...(ask === null ? {} : { xvenue: { venue: "kalshi" as const, ticker, ask: a, fee, mult: round4(kalshiPays(a) ?? 0), url, at } }),
+  };
+}
+
+/** The same row with Kalshi's live asks (dollars; null keeps the crawled price of that side). `at` = unix s of the live read. */
+export function withLiveAsks<T extends Market>(m: T, yes: number | null, no: number | null, at: number): T {
+  const ticker = m.kalshi_ticker ?? m.id;
+  const sides = m.sides.map((s, i) => {
+    const live = i === 0 ? yes : no;
+    return live === null ? s : kalshiSide(s.side_index, s.outcome, live, s.fair, ticker, m.url, at);
+  }) as [Side, Side];
+  const best = sides[1].win_prob > sides[0].win_prob ? sides[1] : sides[0];
+  return { ...m, sides, best };
+}
+
+/** Sharp-sportsbook fair chances of Polymarket sides that are matched to a Kalshi market (side.xvenue + side.fair), by Kalshi ticker. */
+type FairHit = { ask: number; fair: SideFair };
+export function fairByTicker(markets: readonly Pick<Market, "sides">[]): Map<string, FairHit[]> {
+  const out = new Map<string, FairHit[]>();
+  for (const m of markets) {
+    for (const s of m.sides) {
+      if (!s.xvenue || !s.fair || !Number.isFinite(s.fair.prob)) continue;
+      const list = out.get(s.xvenue.ticker);
+      if (list) list.push({ ask: s.xvenue.ask, fair: s.fair });
+      else out.set(s.xvenue.ticker, [{ ask: s.xvenue.ask, fair: s.fair }]);
+    }
+  }
+  return out;
+}
+
+/** The matched side's fair chance for each of a Kalshi market's two sides. A matched Polymarket side names the Kalshi market, not whether
+ *  it is Kalshi's Yes or No, so a quote goes to the side whose price is nearer its own Kalshi ask (within 10 points: a quote can have moved). */
+function fairFor(hits: FairHit[] | undefined, yesAsk: number | null, noAsk: number | null): [SideFair | undefined, SideFair | undefined] {
+  const out: [SideFair | undefined, SideFair | undefined] = [undefined, undefined];
+  if (!hits) return out;
+  const best: [number, number] = [0.1 + 1e-9, 0.1 + 1e-9];
+  for (const h of hits) {
+    const d: [number, number] = [yesAsk === null ? Infinity : Math.abs(h.ask - yesAsk), noAsk === null ? Infinity : Math.abs(h.ask - noAsk)];
+    const i = d[0] <= d[1] ? 0 : 1;
+    if (d[i]! < best[i]!) { best[i] = d[i]!; out[i] = h.fair; }
+  }
+  return out;
+}
+
+/** The sharp-sportsbook fair chance written for this ticker itself (output/kalshi_fair.json): Yes is side 0, No is side 1. A side whose game
+ *  started (start <= now) or whose snapshot is older than the file's max_age_s is dropped. `start` is not part of SideFair and is stripped. */
+export function directFair(file: KalshiFairFile | undefined, ticker: string, now: number): [SideFair | undefined, SideFair | undefined] {
+  const row = file?.rows[ticker];
+  const pick = (s: NonNullable<typeof row>["yes"]): SideFair | undefined =>
+    s && Number.isFinite(s.prob) && s.prob > 0 && s.prob < 1 && s.start > now && now - s.at <= file!.max_age_s
+      ? { prob: s.prob, source: "sharp", books: s.books, at: s.at } : undefined;
+  return row ? [pick(row.yes), pick(row.no)] : [undefined, undefined];
+}
+
+const horizonOf = (h: number): Market["horizon_h"] => (h <= 1 ? 1 : h <= 6 ? 6 : h <= 24 ? 24 : h <= 72 ? 72 : 168);
+
+/** One Kalshi market as a two-sided Market row, or null when neither side has a live ask in 1 to 99 cents that pays at least 1.1x or the
+ *  market is closed (at `scanned`, unix s). Side 0 = Yes (bought at Kalshi's Yes ask), side 1 = No (bought at 1 - Kalshi's Yes bid). */
+export function kalshiBetMarket(t: Tuple, fairs: Map<string, FairHit[]>, scanned: number, direct?: KalshiFairFile): Market | null {
+  const [ticker, title, subtitle, topic, series, yesBid, yesAsk, , volume, closeEpoch] = t;
+  if (closeEpoch === null || closeEpoch <= scanned || !title.trim()) return null;
+  const yes = yesAsk !== null && yesAsk >= 1 && yesAsk <= 99 ? yesAsk / 100 : null;   // the crawl: whole cents; No ask = 1 - the Yes bid
+  const no = yesBid !== null && 100 - yesBid >= 1 && 100 - yesBid <= 99 ? (100 - yesBid) / 100 : null;
+  if (!((kalshiPays(yes) ?? 0) >= 1.1 || (kalshiPays(no) ?? 0) >= 1.1)) return null;
+  // The ticker's own sharp-book chance first; with none, the matched Polymarket side's (nearest price).
+  const d = directFair(direct, ticker, scanned);
+  const [yesFair, noFair] = d[0] || d[1] ? d : fairFor(fairs.get(ticker), yes, no);
+  const label = subtitle.trim();
+  const url = `https://kalshi.com/markets/${series.toLowerCase()}`;   // the index's own link, never a guess from the ticker
+  const sides: [Side, Side] = [
+    kalshiSide(0, label || "Yes", yes, yesFair, ticker, url, scanned), kalshiSide(1, label ? `Not ${label}` : "No", no, noFair, ticker, url, scanned),
+  ];
+  const best = sides[1].win_prob > sides[0].win_prob ? sides[1] : sides[0];
+  const parts = topic.split(".");
+  const category = (CATEGORIES.has(parts[0]!) ? parts[0] : "other") as Market["category"];
+  const hours = (closeEpoch - scanned) / 3600;
+  const eventTicker = ticker.includes("-") ? ticker.slice(0, ticker.lastIndexOf("-")) : ticker;
+  return {
+    id: `${KALSHI_ID_PREFIX}${ticker}`, question: title, event: title, event_id: `${KALSHI_ID_PREFIX}${eventTicker}`, slug: ticker.toLowerCase(), url,
+    tokens: ["", ""], category, niche: parts[1] ?? parts[0]!, market_type: "yes/no", tags: [...new Set(parts)],
+    hours_to_close: hours, closes_at: closeEpoch, horizon_h: horizonOf(hours),
+    volume, liquidity: 0, spread: yesBid !== null && yesAsk !== null ? Math.max(0, (yesAsk - yesBid) / 100) : 0,
+    validated: false, backtest: null, sides, best, kalshi_ticker: ticker,
+  };
+}
+
+/** Every Kalshi bet as the store the list code reads. meta.tiers.best = 0 puts the list on the honest path (ranked by the chance shown,
+ *  nothing called a pick); the scan time is the Kalshi crawl's, so "Updated N min ago" is Kalshi's own age. */
+export function buildKalshiHomeStore(ix: KalshiIndex, base: Pick<Store, "markets" | "meta" | "model" | "backtest">, direct?: KalshiFairFile): Store {
+  const fairs = fairByTicker(base.markets);
+  const scanned = Math.floor(ix.fetchedAt);
+  const markets: Market[] = [];
+  for (const t of ix.rows) {
+    const m = kalshiBetMarket(t, fairs, scanned, direct);
+    if (m) markets.push(m);
+  }
+  const meta: ScanMeta = { instance: "kismet", platform: "kalshi", scanned_at: scanned, model_half_life_days: null, markets_scanned: markets.length, flags: 0, tiers: { best: 0, edge: 0 }, rule: base.meta.rule };
+  return buildStore({ markets: { meta, markets }, flags: { meta, flags: [] }, model: base.model, backtest: base.backtest });
+}
+
+// Built once per (Kalshi index, Polymarket store) pair: the index is cached 120 s and so is each store, so a request rebuilds nothing.
+const built = new WeakMap<KalshiIndex, WeakMap<Store, { fair: KalshiFairFile; store: Store }>>();
+
+/** The Kalshi bets store for `store`'s scan (its fair chances), or undefined when the switch is off or there is no Kalshi data. */
+export async function getKalshiHomeStore(store: Store): Promise<Store | undefined> {
+  if (!kalshiDataEnabled()) return undefined;
+  const ix = await getKalshiIndex();
+  if (!ix || !ix.rows.length) return undefined;
+  const fair = await getKalshiFair();   // never throws; empty without the file. The same object until its 120 s cache refreshes
+  let per = built.get(ix);
+  if (!per) built.set(ix, (per = new WeakMap()));
+  let hit = per.get(store);
+  if (!hit || hit.fair !== fair) per.set(store, (hit = { fair, store: buildKalshiHomeStore(ix, store, fair) }));
+  return hit.store.markets.length ? hit.store : undefined;
+}
+
+/** Does the home list Kalshi bets for this visitor: the switch is on for them (canBeta) and a crawl is loaded. The page passes it to
+ *  BestBets, so the venue switch and the default only exist when there is something behind them. */
+export async function kalshiHomeOn(me: Parameters<typeof canBeta>[0]): Promise<boolean> {
+  if (!canBeta(me, "kalshi")) return false;
+  const ix = await getKalshiIndex();
+  return !!ix && ix.rows.length > 0;
+}

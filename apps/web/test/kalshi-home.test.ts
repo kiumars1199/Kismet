@@ -1,0 +1,255 @@
+// K1: the home "Most likely" list as Kalshi bets (lib/data/kalshi-home.ts, lib/data/kalshi-live.ts, kalshiListBody in respond.ts,
+// /api/flags?ven=kalshi). The price is Kalshi's own BUY price (yes_ask / no_ask, exact), the payout is after Kalshi's fee (1 / (ask + 0.07 x ask x (1 - ask)), as Kalshi's app shows it),
+// the chance is the sharp-sportsbook fair chance of a matched Polymarket side else Kalshi's price, and with KALSHI_DATA_PERMISSION off
+// there is no Kalshi row anywhere.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { MarketsResponse } from "@/lib/api";
+import { indexFromKalshi } from "@/lib/data/kalshi-index";
+import { buildKalshiHomeStore, fairByTicker, kalshiBetMarket, withLiveAsks } from "@/lib/data/kalshi-home";
+import { LIVE_TTL_MS, _setKalshiFetch, askDollars, liveQuotes } from "@/lib/data/kalshi-live";
+import { isKalshiBet, kalshiAgeNote, kalshiFee, kalshiFeeLine, kalshiPays, kalshiPaysText, kalshiPct, kalshiStakePays } from "@/lib/kalshiHome";
+import { betQuote } from "@/lib/betFigures";
+import type { KalshiFile, Market } from "@/lib/types";
+import { kalshiChanceLine } from "@/lib/kalshiChance";
+import fixture from "./fixtures/kalshi.json";
+
+vi.mock("@/lib/auth/server", () => ({ getMe: async () => ({ user: { id: "u1", email: "u@x.test" }, tier: "premium", beta: false }) }));
+
+const SCAN = 1795111601;   // the Kalshi fixture's fetched_at: "now" under DATA_CLOCK=scan
+type Tuple = ReturnType<typeof indexFromKalshi>["rows"][number];
+// [ticker, title, subtitle, topic, series, yes_bid, yes_ask, last, volume, close_epoch]
+const row = (over: Partial<Record<number, unknown>> = {}): Tuple =>
+  Object.assign(["KXNFLGAME-26DEC00-X", "Colts at Texans", "Houston", "sports.nfl", "KXNFLGAME", 82, 84, 83, 1000, SCAN + 86_400], over) as Tuple;
+const fair = (prob: number) => ({ prob, source: "sharp" as const, books: 5, at: SCAN });
+const matched = (ticker: string, ask: number, prob: number): Pick<Market, "sides"> =>
+  ({ sides: [{ side_index: 0, xvenue: { venue: "kalshi", ticker, ask, fee: 0.011, mult: 1.17, url: "https://kalshi.com/markets/kxnflgame", at: SCAN }, fair: fair(prob) }] }) as unknown as Pick<Market, "sides">;
+
+describe("Kalshi's buy price and the payout Kalshi shows", () => {
+  it("the ask is yes_ask / no_ask: the *_dollars string when present (exact), else the integer cents; never last_price or bid", () => {
+    expect(askDollars({ yes_ask_dollars: "0.5200", no_ask_dollars: "0.4800" }, "yes")).toBe(0.52);
+    expect(askDollars({ yes_ask_dollars: "0.5250", no_ask_dollars: "0.4750" }, "yes")).toBe(0.525);   // sub-cent
+    expect(askDollars({ yes_ask_dollars: "0.5250", no_ask_dollars: "0.4750" }, "no")).toBe(0.475);
+    expect(askDollars({ yes_ask: 52, no_ask: 48 }, "yes")).toBe(0.52);                                  // the older integer cents
+    expect(askDollars({ yes_ask: 52, no_ask: 48 }, "no")).toBe(0.48);
+    expect(askDollars({ yes_ask_dollars: "0.5300", yes_ask: 52 }, "yes")).toBe(0.53);                    // dollars win
+    expect(askDollars({ last_price_dollars: "0.5100", yes_bid_dollars: "0.5000", yes_ask_dollars: "" }, "yes")).toBeNull();   // no ask = no price
+    expect(askDollars({ yes_ask_dollars: "0.0000", yes_ask: 0 }, "yes")).toBeNull();
+    expect(askDollars({ no_ask_dollars: "1.0000" }, "no")).toBeNull();
+  });
+  it("the headline payout is after Kalshi's fee, as Kalshi's app shows it: 66c is 1.48x (not 1.52x)", () => {
+    expect(kalshiPaysText(0.66)).toBe("1.48x");
+    expect(kalshiFee(0.66)).toBeCloseTo(0.0157, 4);
+    expect(kalshiPays(0.52)).toBeCloseTo(1 / (0.52 + 0.07 * 0.52 * 0.48), 9);
+    expect(kalshiPaysText(0.52)).toBe("1.86x");
+    expect(kalshiPaysText(0.1)).toBe("9.41x");
+    expect(kalshiPays(null)).toBeNull();
+    expect(kalshiPays(0)).toBeNull();
+    expect(kalshiPays(1)).toBeNull();
+  });
+  it("$10 at 91c pays $10.92 on Kalshi", () => {
+    expect(kalshiStakePays(0.91, 10)).toBe("$10.92");
+  });
+  it("the price is a whole percent when the ask is whole cents, one decimal when Kalshi quotes sub-cent", () => {
+    expect(kalshiPct(0.52)).toBe("52%");
+    expect(kalshiPct(0.07)).toBe("7%");
+    expect(kalshiPct(0.525)).toBe("52.5%");
+    expect(kalshiPct(0.005)).toBe("0.5%");
+  });
+  it("Kalshi's fee is the unrounded 0.07 x P x (1-P) per contract, and the Details line says it is already in the payout", () => {
+    expect(kalshiFee(0.64)).toBeCloseTo(0.0161, 4);
+    const m = kalshiBetMarket(row({ 5: 51, 6: 52 }), new Map(), SCAN)!;
+    expect(kalshiFeeLine(m.sides[0]!)).toMatch(/^Kalshi fee: about \d+¢ a contract, already in the payout above\.$/);
+    expect(betQuote(m, m.sides[0]!).pays).toBeCloseTo(kalshiPays(0.52)!, 9);   // every list read of the payout is the after-fee one
+  });
+});
+
+describe("kalshiBetMarket", () => {
+  it("Yes is bought at the Yes ask, No at 1 - the Yes bid; side.fee is Kalshi's fee so every payout read is after the fee", () => {
+    const m = kalshiBetMarket(row(), new Map(), SCAN)!;
+    expect(isKalshiBet(m)).toBe(true);
+    expect(m.id).toBe("kalshi:KXNFLGAME-26DEC00-X");
+    expect(m.kalshi_ticker).toBe("KXNFLGAME-26DEC00-X");
+    expect(m.url).toBe("https://kalshi.com/markets/kxnflgame");
+    const [yes, no] = m.sides;
+    expect(yes!.ask).toBe(0.84);
+    expect(yes!.outcome).toBe("Houston");
+    expect(yes!.fee).toBeCloseTo(0.07 * 0.84 * 0.16, 12);
+    expect(no!.ask).toBeCloseTo(0.18, 9);   // 100 - 82, not the last trade (83) and not the Yes ask
+    expect(no!.outcome).toBe("Not Houston");
+    expect(yes!.xvenue?.fee).toBe(yes!.fee);
+  });
+  it("a market that is closed, or has no ask that pays at least 1.1x, is not a bet", () => {
+    expect(kalshiBetMarket(row({ 9: SCAN - 1 }), new Map(), SCAN)).toBeNull();
+    expect(kalshiBetMarket(row({ 9: null }), new Map(), SCAN)).toBeNull();
+    expect(kalshiBetMarket(row({ 5: 2, 6: 98 }), new Map(), SCAN)).toBeNull();   // Yes at 98c and No at 98c: both pay about 1.02x
+  });
+  it("a side with no live ask is never the bet (a price of 1 pays nothing)", () => {
+    const m = kalshiBetMarket(row({ 5: null }), new Map(), SCAN)!;
+    expect(m.sides[1]!.ask).toBe(1);
+    expect(m.sides[1]!.xvenue).toBeUndefined();
+  });
+  it("the chance is the matched Polymarket side's sharp-sportsbook fair chance, else Kalshi's own price", () => {
+    const plain = kalshiBetMarket(row(), new Map(), SCAN)!;
+    expect(kalshiChanceLine(plain, plain.sides[0]!)).toBe("Kalshi price: 84%");
+    const hits = fairByTicker([matched("KXNFLGAME-26DEC00-X", 0.84, 0.64)]);
+    const m = kalshiBetMarket(row(), hits, SCAN)!;
+    expect(m.sides[0]!.fair?.prob).toBe(0.64);
+    expect(m.sides[1]!.fair).toBeUndefined();   // the quote is nearer Yes (84c) than No (18c)
+    expect(kalshiChanceLine(m, m.sides[0]!)).toBe("Sharp sportsbooks: 64%");
+    expect(kalshiChanceLine(m, m.sides[1]!)).toBe("Kalshi price: 18%");
+    const no = kalshiBetMarket(row(), fairByTicker([matched("KXNFLGAME-26DEC00-X", 0.18, 0.2)]), SCAN)!;
+    expect(no.sides[1]!.fair?.prob).toBe(0.2);
+    expect(no.sides[0]!.fair).toBeUndefined();
+  });
+  it("live asks replace the crawled ones, exactly (a sub-cent ask prints 52.5% and 1.84x)", () => {
+    const m = kalshiBetMarket(row(), new Map(), SCAN)!;
+    const live = withLiveAsks(m, 0.525, null, SCAN + 5);
+    expect(live.sides[0]!.ask).toBe(0.525);
+    expect(kalshiChanceLine(live, live.sides[0]!)).toBe("Kalshi price: 52.5%");
+    expect(kalshiPaysText(live.sides[0]!.ask)).toBe("1.84x");
+    expect(live.sides[0]!.xvenue?.at).toBe(SCAN + 5);
+    expect(live.sides[1]).toBe(m.sides[1]);   // no live No ask: the crawled one stays
+    expect(kalshiAgeNote(live.sides[0]!, SCAN + 30)).toBeNull();                  // seconds old: no note
+    expect(kalshiAgeNote(m.sides[0]!, SCAN + 12 * 60)).toBe("Kalshi price 12 min old");   // the crawled price says how old it is
+  });
+});
+
+describe("live quotes: one batched call, 10 s cache, 3 s timeout, fall back to the crawl", () => {
+  afterEach(() => _setKalshiFetch(null));
+  const body = (...ms: Record<string, unknown>[]) => new Response(JSON.stringify({ markets: ms }), { status: 200 });
+  const m1 = { ticker: "A-1", yes_ask_dollars: "0.5200", no_ask_dollars: "0.4800" };
+  const m2 = { ticker: "B-1", yes_ask: 30, no_ask: 71 };
+
+  it("fetches the batch once, with every ticker, and serves the next 10 s from memory", async () => {
+    const f = vi.fn(async () => body(m1, m2));
+    let t = 1_000_000;
+    const now = () => t;
+    const a = await liveQuotes(["A-1", "B-1", "A-1"], { fetch: f as unknown as typeof fetch, now });
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(String((f.mock.calls[0] as unknown[])[0])).toMatch(/\/markets\?tickers=A-1%2CB-1/);
+    expect(a.get("A-1")).toMatchObject({ yes: 0.52, no: 0.48 });
+    expect(a.get("B-1")).toMatchObject({ yes: 0.3, no: 0.71 });
+    t += LIVE_TTL_MS - 1;
+    await liveQuotes(["A-1"], { fetch: f as unknown as typeof fetch, now });
+    expect(f).toHaveBeenCalledTimes(1);   // still fresh
+    t += 2;
+    await liveQuotes(["A-1"], { fetch: f as unknown as typeof fetch, now });
+    expect(f).toHaveBeenCalledTimes(2);   // 10 s later: asked again
+  });
+  it("two requests for the same batch share one call in flight", async () => {
+    let n = 0;
+    const f = vi.fn(async () => { n++; await new Promise((r) => setTimeout(r, 20)); return body({ ...m1, ticker: "C-1" }); });
+    const [a, b] = await Promise.all([liveQuotes(["C-1"], { fetch: f as unknown as typeof fetch }), liveQuotes(["C-1"], { fetch: f as unknown as typeof fetch })]);
+    expect(n).toBe(1);
+    expect(a.get("C-1")?.yes).toBe(0.52);
+    expect(b.get("C-1")?.yes).toBe(0.52);
+  });
+  it("a failure, a bad status, or a refused rate limit returns nothing (the crawled price stays)", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect((await liveQuotes(["D-1"], { fetch: (async () => { throw new Error("timeout"); }) as unknown as typeof fetch })).size).toBe(0);
+    expect((await liveQuotes(["E-1"], { fetch: (async () => new Response("no", { status: 503 })) as unknown as typeof fetch })).size).toBe(0);
+    const f = vi.fn(async () => body({ ...m1, ticker: "F-1" }));
+    expect((await liveQuotes(["F-1"], { fetch: f as unknown as typeof fetch, allow: async () => false })).size).toBe(0);
+    expect(f).not.toHaveBeenCalled();
+  });
+});
+
+describe("the Kalshi bets list", () => {
+  afterEach(() => { vi.unstubAllEnvs(); _setKalshiFetch(null); });
+  const load = async () => {
+    vi.resetModules();
+    vi.stubEnv("DATA_CLOCK", "scan");
+    return import("@/app/api/flags/route");
+  };
+  const get = async (GET: (r: Request) => Promise<Response>, qs: string) => {
+    const res = await GET(new Request(`http://test/api/flags?${qs}`));
+    return { status: res.status, body: (await res.json()) as MarketsResponse };
+  };
+
+  it("builds the store from the fixture's crawl", async () => {
+    const { getStore } = await import("@/lib/data/store");
+    const ks = buildKalshiHomeStore(indexFromKalshi(fixture as unknown as KalshiFile), await getStore());
+    expect(ks.markets.length).toBeGreaterThan(10);
+    expect(ks.markets.every(isKalshiBet)).toBe(true);
+    expect(ks.meta.platform).toBe("kalshi");
+    expect(ks.meta.scanned_at).toBe(SCAN);
+  });
+
+  it("switch off: ven=kalshi is the Polymarket list (no Kalshi row, no Kalshi wording)", async () => {
+    vi.stubEnv("KALSHI_DATA_PERMISSION", "false");
+    const { GET } = await load();
+    const { status, body } = await get(GET, "ven=kalshi&x0=1.1&x1=1.5&s=win_prob.desc&bt=1");
+    expect(status).toBe(200);
+    expect(body.rows.length).toBeGreaterThan(0);
+    expect(body.rows.some((r) => isKalshiBet(r.market))).toBe(false);
+    expect(JSON.stringify(body)).not.toMatch(/kalshi:|Kalshi price|Bet on Kalshi/);
+  });
+
+  it("switch on: ven=kalshi lists Kalshi bets in the range, highest chance first, payout after the fee", async () => {
+    vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
+    const { GET } = await load();
+    const { status, body } = await get(GET, "ven=kalshi&x0=1.1&x1=1.5&s=win_prob.desc&bt=1&ps=50");
+    expect(status).toBe(200);
+    expect(body.honest).toBe(true);
+    expect(body.rows.length).toBeGreaterThan(2);
+    expect(body.rows.every((r) => isKalshiBet(r.market))).toBe(true);
+    // sports first (owner, Dec 5; test/sports-first.test.ts), highest chance first inside the sports and inside the rest
+    const sports = body.rows.filter((r) => r.market.category === "sports");
+    expect(body.rows.slice(0, sports.length)).toEqual(sports);
+    for (const block of [sports, body.rows.slice(sports.length)]) {
+      const chances = block.map((r) => r.side.fair?.prob ?? r.side.ask);
+      expect(chances).toEqual([...chances].sort((a, b) => b - a));
+    }
+    for (const r of body.rows) {
+      const pays = kalshiPays(r.side.ask)!;
+      expect(pays).toBeGreaterThanOrEqual(1.1);
+      expect(pays).toBeLessThan(1.5);
+      expect(r.side.fee).toBeCloseTo(kalshiFee(r.side.ask), 12);
+      expect(r.market.url).toMatch(/^https:\/\/kalshi\.com\/markets\/\S+$/);
+    }
+  });
+
+  it("switch on: Sport or topic and Date narrow the Kalshi rows", async () => {
+    vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
+    const { GET } = await load();
+    const all = await get(GET, "ven=kalshi&x0=1.1&s=win_prob.desc&bt=1&ps=50");
+    const nfl = await get(GET, "ven=kalshi&x0=1.1&s=win_prob.desc&bt=1&ps=50&t=sports.nfl");
+    expect(nfl.body.total).toBeGreaterThan(0);
+    expect(nfl.body.total).toBeLessThan(all.body.total);
+    expect(nfl.body.rows.every((r) => isKalshiBet(r.market) && r.market.tags.includes("nfl"))).toBe(true);
+    const soon = await get(GET, "ven=kalshi&x0=1.1&s=win_prob.desc&bt=1&ps=50&cw=24");
+    expect(soon.body.total).toBeLessThan(all.body.total);
+  });
+
+  it("switch on: venue=polymarket is the existing Polymarket list, untouched", async () => {
+    vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
+    const { GET } = await load();
+    const { body } = await get(GET, "ven=polymarket&x0=1.1&x1=1.5&s=win_prob.desc&bt=1");
+    expect(body.rows.length).toBeGreaterThan(0);
+    expect(body.rows.some((r) => isKalshiBet(r.market))).toBe(false);
+  });
+
+  it("Free gets Kalshi's live price too: exact, not banded, from the live quote (no 15-minute delay)", async () => {
+    vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
+    vi.resetModules();
+    vi.stubEnv("DATA_CLOCK", "scan");
+    const live = await import("@/lib/data/kalshi-live");
+    const f = vi.fn(async (u: string | URL | Request) => {
+      const want = new URL(String(u)).searchParams.get("tickers")!.split(",");
+      return new Response(JSON.stringify({ markets: want.map((ticker) => ({ ticker, yes_ask_dollars: "0.8250", no_ask_dollars: "0.1750" })) }), { status: 200 });
+    });
+    live._setKalshiFetch(f as unknown as typeof fetch);
+    const { kalshiListBody } = await import("@/lib/data/respond");
+    const { getStore } = await import("@/lib/data/store");
+    const state = (await import("@/lib/filters/state")).defaultState();
+    const body = (await kalshiListBody(await getStore(), { ...state, view: "flags", strict_tier: true, pays_min: 1.1, pays_max: 1.5, sort: { key: "win_prob", dir: "desc" }, venue: "kalshi" }, "free", "k"))!;
+    expect(f).toHaveBeenCalledTimes(1);   // one batched call for the page
+    expect(body.free_daily).toBeGreaterThan(0);   // Free keeps its sample of top bets per range ...
+    expect(body.rows.length).toBeGreaterThan(0);
+    for (const r of body.rows) {          // ... but every number it sees is Kalshi's live one
+      expect(r.side.ranges).toBeUndefined();
+      expect(r.side.xvenue?.at).toBeGreaterThan(SCAN);
+      expect([0.825, 0.175]).toContain(r.side.ask);
+    }
+  });
+});
