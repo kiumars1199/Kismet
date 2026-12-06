@@ -12,6 +12,7 @@ import { CHANCE_BASIS_LABEL } from "@/lib/ice-home";
 import { useCombo } from "@/components/combo/useCombo";
 import { fetchCombos } from "@/lib/api";
 import { chancePct } from "@/lib/chance";
+import { kalshiPaysText } from "@/lib/kalshiHome";
 import { multX, plainTitle } from "@/lib/card";
 import type { Leg } from "@/lib/combos";
 import { COMBO_PAYS, comboX, rangeLine, type ComboPays } from "@/lib/combos";
@@ -141,7 +142,7 @@ function useKalshiOn(): boolean {
 
 /** The third number, for a combo whose legs all trade on Kalshi: what Kalshi's own combo price adds over the legs' prices. One tap (each check is
  *  two Kalshi requests); nothing shows unless Kalshi quotes the combo. */
-function KalshiExtra({ legs }: { legs: Leg[] }) {
+function KalshiExtra({ legs, legsPay, onPrice }: { legs: Leg[]; legsPay: string; onPrice: (ask: number | null) => void }) {
   const enabled = useKalshiOn();
   const [state, setState] = useState<{ ask?: number; error?: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -155,21 +156,30 @@ function KalshiExtra({ legs }: { legs: Leg[] }) {
         body: JSON.stringify({ legs: legs.map((l, i) => ({ ticker: l.kalshi_ticker, side: sides[i] })) }),
       });
       const q = r.ok ? await r.json() : null;
-      setState(q?.ok ? { ask: q.ask_cents } : { error: q?.error ?? "Couldn't check Kalshi right now." });
+      setState(q?.ok ? { ask: q.ask } : { error: q?.error ?? "Couldn't check Kalshi right now." });
+      onPrice(q?.ok ? q.ask : null);
     } catch {
       setState({ error: "Couldn't check Kalshi right now." });
+      onPrice(null);
     } finally {
       setBusy(false);
     }
   };
-  const line = kalshiExtraLine({ enabled, askCents: state?.ask, legs });
+  const line = kalshiExtraLine({ enabled, askCents: state?.ask === undefined ? undefined : state.ask * 100, legs });
   return (
     <section aria-labelledby="kalshi-h" data-testid="kalshi-extra" className="flex flex-col gap-1.5">
       <h3 id="kalshi-h" className={`${tight} text-lg font-bold`}>Kalshi&apos;s combo price</h3>
+      {state?.ask !== undefined && (
+        <>
+          <p data-testid="kalshi-parlay-price" className="text-[15px] font-semibold text-text">Kalshi&apos;s price for this parlay: {kalshiPaysText(state.ask)}</p>
+          <p className="text-[13px] text-muted">Legs multiplied: {legsPay}. Kalshi prices parlays on their own.</p>
+        </>
+      )}
       {line ? <p data-testid="kalshi-extra-line" className="text-[15px] text-text">{line}.</p>
         : state?.error ? <p className="text-[15px] text-muted">{state.error}</p>
         : <p className="text-[15px] text-muted">Kalshi sells this combo as one bet. Its price can be higher than buying each leg on its own.</p>}
       {!line && <button type="button" onClick={check} disabled={busy} className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] border border-border px-4 text-[15px] font-bold text-text hover:bg-raised">{busy ? "Checking Kalshi…" : "Check Kalshi's combo price"}</button>}
+      {state?.ask === undefined && <p data-testid="kalshi-estimate-note" className="text-[13px] text-muted">Estimate: legs multiplied. Kalshi&apos;s own parlay price can be lower.</p>}
       <p className="text-[13px] text-muted">Compared with the legs&apos; own prices multiplied together, both before fees.</p>
     </section>
   );
@@ -183,7 +193,9 @@ function ComboDetail({ c, onClose }: { c: SuggestedCombo; onClose: () => void })
   const both = c.legs === 2 ? "Both have" : `All ${c.legs} have`;
   const build = () => { useCombo.setState({ legs: c.items, open: true }); onClose(); };
   const honest = !!c.honest;
-  const pay = honest ? comboX(c.pays) : multX(c.pays);
+  const [kAsk, setKAsk] = useState<number | null>(null);   // Kalshi's own parlay ask (dollars), once checked
+  const legsPay = honest ? comboX(c.pays) : multX(c.pays);
+  const pay = kAsk !== null ? kalshiPaysText(kAsk) : legsPay;
   const why = honestExplain(c.items, c.q_low, c.pays);
   return (
     <dialog ref={ref} aria-label="Combo details" data-testid="combo-detail" onClose={onClose}
@@ -256,7 +268,7 @@ function ComboDetail({ c, onClose }: { c: SuggestedCombo; onClose: () => void })
             </>
           )}
         </section>
-        <KalshiExtra legs={c.items} />
+        <KalshiExtra legs={c.items} legsPay={legsPay} onPrice={setKAsk} />
         <section aria-labelledby="where-h" className="flex flex-col gap-1.5">
           <h3 id="where-h" className={`${tight} text-lg font-bold`}>Where to place it</h3>
           <p className="text-[15px] text-text">Polymarket doesn&apos;t sell combos, so place each bet on its own. They are in different games, so we treat each result as separate.{honest ? "" : " The combo tray tracks them together."}</p>

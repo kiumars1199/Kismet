@@ -45,7 +45,23 @@ const KALSHI_QUOTES: Record<string, { yes_ask_dollars: string; no_ask_dollars: s
   "KXNFLGAME-26DEC00-X": { yes_ask_dollars: "0.8200", no_ask_dollars: "0.1900" },
   "KXINXU-26DEC17-X": { yes_ask_dollars: "0.5250", no_ask_dollars: "0.4800" },
 };
+/** The combo flow (lib/kalshiCombo.ts): leg -> event, collections for an event, and the signed POST that returns the combo market.
+ *  The POST needs the three auth headers (any values; the e2e run sets a dummy KALSHI_PRIVATE_KEY, never a real one). */
+function kalshiCombo(req: Request, rest: string[]) {
+  if (req.method === "GET" && rest[0] === "markets" && rest[1]) return json({ market: { ticker: rest[1], event_ticker: `EV-${rest[1]}` } });
+  if (req.method === "GET" && rest[0] === "multivariate_event_collections" && !rest[1]) {
+    const ev = new URL(req.url).searchParams.get("associated_event_ticker") ?? "";
+    return json({ multivariate_contracts: [{ collection_ticker: "KXMVE-E2E", size_min: 2, size_max: 6, associated_events: [{ ticker: ev, is_yes_only: false }, ...[1, 2, 3, 4, 5].map((i) => ({ ticker: `EV-${i}`, is_yes_only: false }))] }] });
+  }
+  if (req.method === "POST" && rest[0] === "multivariate_event_collections" && rest[1]) {
+    if (!["KALSHI-ACCESS-KEY", "KALSHI-ACCESS-TIMESTAMP", "KALSHI-ACCESS-SIGNATURE"].every((h) => req.headers.get(h))) return json({ error: "unauthorized" }, 401);
+    return json({ event_ticker: "KXMVE-E2E-EV", market_ticker: "KXMVE-E2E-COMBO", market: { yes_ask_dollars: "0.2735" } });
+  }
+  return null;
+}
 function kalshi(req: Request, rest: string[]) {
+  const combo = kalshiCombo(req, rest);
+  if (combo) return combo;
   if (req.method !== "GET" || rest[0] !== "markets") return json({ error: "unknown mock" }, 404);
   const want = (new URL(req.url).searchParams.get("tickers") ?? "").split(",").filter(Boolean);
   return json({ markets: want.flatMap((ticker) => (KALSHI_QUOTES[ticker] ? [{ ticker, status: "active", ...KALSHI_QUOTES[ticker] }] : [])) });
