@@ -12,8 +12,8 @@ import { DATA_SOURCE, dataDirSetting, type DataSource } from "@/lib/config";
 import type { Tier } from "@/lib/entitlements";
 import { getSettings } from "@/lib/settings";
 import { delayMin } from "@/lib/settings-core";
-import { Flag as FlagSchema, Market as MarketSchema, ScanMeta as MetaSchema } from "@/lib/schemas";
-import type { BacktestFile, EventsFile, FlagsFile, KalshiFile, KalshiIndexFile, VenuesFile, VenuesSnapshot, VenueQuote, LedgerSummary, Market, MarketsFile, ModelFile, PolymarketIndexFile, ScanMeta, StoreMarket } from "@/lib/types";
+import { Flag as FlagSchema, KalshiFair as KalshiFairSchema, Market as MarketSchema, ScanMeta as MetaSchema } from "@/lib/schemas";
+import type { BacktestFile, EventsFile, FlagsFile, KalshiFairFile, KalshiFile, KalshiIndexFile, VenuesFile, VenuesSnapshot, VenueQuote, LedgerSummary, Market, MarketsFile, ModelFile, PolymarketIndexFile, ScanMeta, StoreMarket } from "@/lib/types";
 import { derive } from "./derive";
 import { indexFromFile, indexFromKalshi, type KalshiIndex } from "./kalshi-index";
 import { indexFromPmFile, type PolymarketIndex } from "./polymarket-index";
@@ -607,6 +607,23 @@ export function getKalshiIndex(): Promise<KalshiIndex | undefined> {
     .then((ix) => (kalshiIx.data = ix))
     .catch((e) => { console.warn(`[store] kalshi index failed: ${(e as Error).message}`); return kalshiIx.data; })
     .finally(() => { kalshiIx.at = Date.now(); kalshiIx.inflight = undefined; }));
+}
+
+/** output/kalshi_fair.json: the sharp-sportsbook fair chance of Kalshi markets, by ticker (engine/fair/attach.py write_kalshi). Own 120 s cache,
+ *  concurrent loads de-duplicated. A missing, torn or invalid file is an empty map and never throws; a failed refresh keeps the last good one. */
+const EMPTY_KALSHI_FAIR: KalshiFairFile = { generated_at: 0, max_age_s: 0, rows: {} };
+const kalshiFairC: { at?: number; data?: KalshiFairFile; inflight?: Promise<KalshiFairFile> } = {};
+export function getKalshiFair(): Promise<KalshiFairFile> {
+  if (kalshiFairC.at && Date.now() - kalshiFairC.at < TTL_MS) return Promise.resolve(kalshiFairC.data ?? EMPTY_KALSHI_FAIR);
+  return (kalshiFairC.inflight ??= (async () => {
+    const text = await readSource("kalshi_fair.json");
+    if (text === undefined) return EMPTY_KALSHI_FAIR;
+    const parsed = KalshiFairSchema.safeParse(JSON.parse(text));
+    return parsed.success ? (parsed.data as KalshiFairFile) : EMPTY_KALSHI_FAIR;
+  })()
+    .then((f) => (kalshiFairC.data = f))
+    .catch((e) => { console.warn(`[store] kalshi_fair.json failed: ${(e as Error).message}`); return kalshiFairC.data ?? EMPTY_KALSHI_FAIR; })
+    .finally(() => { kalshiFairC.at = Date.now(); kalshiFairC.inflight = undefined; }));
 }
 
 /** F3 fix: every open Polymarket market the model does not price (lib/data/polymarket-index.ts), from

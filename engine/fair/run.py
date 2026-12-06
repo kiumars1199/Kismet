@@ -12,7 +12,7 @@ import time
 from engine.match import kalshi, matcher, polymarket, report
 from pipeline.odds import oddspapi
 
-from . import build
+from . import attach, build
 
 
 def run(cfg, research: bool = False, report_path: str | None = None, log=print, now: int | None = None,
@@ -41,6 +41,9 @@ def run(cfg, research: bool = False, report_path: str | None = None, log=print, 
     os.makedirs(os.path.dirname(fair_path), exist_ok=True)
     build.write(out, fair_path)
     log(f"fair.json: {out['counts']}")
+    if "kalshi" in venues:   # direct Kalshi fair chances for the web (never fails the step)
+        n = attach.write_kalshi(out, cfg.path("output", "kalshi_fair.json"), now)
+        log(f"kalshi_fair.json: {n} tickers")
     if report_path and cross_rows is not None:
         report.write_cross(report_path, cross_rows, now, sum(g.venue == 'polymarket' for g in games), sum(g.venue == 'kalshi' for g in games))
     if report_path:

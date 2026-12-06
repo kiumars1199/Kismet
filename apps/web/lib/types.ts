@@ -32,6 +32,10 @@ export type ModelLevel = "all" | "cat" | "niche" | "nmt";   // nmt = niche + mar
 /** Sharp-sportsbook fair chance for a side: prob 0-1 with the vig removed, books priced, at = snapshot unix seconds. */
 export interface SideFair { prob: number; source: "sharp"; books: number; at: number }
 
+/** output/kalshi_fair.json (engine/fair/attach.py write_kalshi, uploaded on its own after `engine fair`): the sharp-sportsbook fair chance of a Kalshi
+ *  market's Yes and No by ticker. Each side is a SideFair plus `start` (the game's start, unix s) so a game that started since the write is dropped. */
+export interface KalshiFairFile { generated_at: number; max_age_s: number; rows: Record<string, { yes?: SideFair & { start: number }; no?: SideFair & { start: number } }> }
+
 /** The same bet on Kalshi (engine/match/cross.py, attached by engine/match/xattach.py): Kalshi's price for this side, its standard taker
  *  fee per share at that price, and mult = 1 / (ask + fee), the payout per $1 after the fee. at = quote time, unix seconds. */
 export interface SideXvenue { venue: "kalshi"; ticker: string; ask: number; fee: number; mult: number; url: string; at: number }
