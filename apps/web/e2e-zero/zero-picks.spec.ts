@@ -103,7 +103,7 @@ test("onboarding: sport counts are open markets, not picks", async ({ page }) =>
 test("/about: the hero says no bet beats its price, shows the most likely bet in each range, and claims no return", async ({ page }) => {
   const errors = await open(page, "/about");
   await expect(page.getByTestId("no-picks").first()).toContainText(NO_PICKS);
-  await expect(page.locator("dl").first()).toContainText(/open bets listed\s*[1-9]/);   // dt then dd in the DOM (flex-col-reverse shows the number on top)
+  await expect(page.locator("dl").first()).toContainText(/open (Kalshi )?bets listed\s*[1-9]/);   // Kalshi's with the switch on (these configs), Polymarket's with it off or no Kalshi data   // dt then dd in the DOM (flex-col-reverse shows the number on top)
   await expect(page.getByTestId("bet-card")).toHaveCount(3);   // the top of each payout range
   for (const l of await page.getByTestId("card-chance").allInnerTexts()) expect(l).toMatch(CHANCE);
   await expect(page.locator("main")).not.toContainText(CLAIMS);

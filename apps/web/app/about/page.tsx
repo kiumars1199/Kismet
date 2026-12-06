@@ -13,7 +13,7 @@ import { getSettings } from "@/lib/settings";
 import { getMe } from "@/lib/auth/server";
 import { HONEST_LINE, noPicks } from "@/lib/zeroPicks";
 import { honestList } from "@/lib/data/honest";
-import { gateMarket } from "@/lib/data/gate";
+import { freeView, gateMarket } from "@/lib/data/gate";
 import { apply } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
 import { BY_CHANCE, RANGES, chanceLine, rangePatch } from "@/lib/ice-home";
@@ -28,6 +28,12 @@ import { chancePct, pricePct } from "@/lib/chance";
 import { betQuote } from "@/lib/betFigures";
 import { BetCard } from "@/components/market/BetCard";
 import { allRows, topByReturn } from "@/lib/topBets";
+import { aboutKalshi } from "@/lib/aboutKalshi";
+import { KalshiRowView } from "@/components/screener/KalshiRow";
+import { ClosesLine } from "@/components/clock";
+import { kalshiAgeNote, kalshiPaysText } from "@/lib/kalshiHome";
+import { kalshiChanceLine } from "@/lib/kalshiChance";
+import { sportLabel } from "@/lib/ice-home";
 
 export const dynamic = "force-static";
 /** Google sign-in is offered only once the owner has configured the provider (as on /login, components/auth/LoginForm.tsx). */
@@ -51,6 +57,9 @@ const faqs = (c: ReturnType<typeof venueCopy>): { q: string; a: React.ReactNode;
   { q: "Which markets do you cover?", a: c.aboutCover },
 ];
 
+/** Kalshi counters and sample rows from the Free view of the scan (the landing's own); undefined: switch off, no Kalshi data, or any failure. */
+const freeKalshi = () => topOrStore("free").then((s) => aboutKalshi(freeView(s))).catch(() => undefined);
+
 export default async function Page() {
   const copy = venueCopy(kalshiDataEnabled());
   const me = await getMe();
@@ -70,7 +79,12 @@ export default async function Page() {
     : topByReturn(allRows(store, { view: "flags", verdicts: ["worth it"] }), 3, tier);
   const bestCount = honest ? ranges.reduce((a, p) => a + p.total, 0) : bestBetsCount(store, { free: !can(tier, "live_data") }).total;   // T-288 + QA-A #26: the one count, as this tier's list counts
   const settled = liveBase(store.ledgerSummary)?.graded;
+  // K1: with the Kalshi switch on, the counters and preview cards are Kalshi's (the Free sample, like the landing); none loaded: the Polymarket ones above
+  const k = kalshiDataEnabled() ? await freeKalshi() : undefined;
+  const kRows = k?.rows ?? [];
   const none = noPicks(store.meta);   // the scan flagged no pick at all
+  const now = Math.floor(Date.now() / 1000);
+  const kcard = (r: (typeof kRows)[number]) => <KalshiRowView r={r} sport={sportLabel(r.market)} chance={kalshiChanceLine(r.market, r.side)} day={<ClosesLine at={r.market.closes_at} />} old={kalshiAgeNote(r.side, now)} />;
 
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-20 pb-8 md:gap-24">
@@ -80,7 +94,15 @@ export default async function Page() {
           <p className="max-w-xl text-[17px] leading-relaxed text-muted">
             {copy.aboutIntro} and lists the most likely winners at each payout, with where each chance comes from: sharp sportsbooks when we can match the bet, otherwise the market&apos;s own price.
           </p>
-          {top[0] && (
+          {kRows[0] ? (
+            <div data-testid="welcome-top" className="flex w-full min-w-0 max-w-md items-center gap-3.5 rounded-card border border-accent bg-surface p-4">
+              <span className="font-heading text-[34px] font-extrabold leading-none text-accent">{kalshiPaysText(kRows[0].side.ask)}</span>
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate text-[17px] font-bold">{kRows[0].market.question}</span>
+                <span className="text-[13px] text-faint">{kalshiChanceLine(kRows[0].market, kRows[0].side)}</span>
+              </span>
+            </div>
+          ) : top[0] && (
             <div data-testid="welcome-top" className="flex w-full min-w-0 max-w-md items-center gap-3.5 rounded-card border border-accent bg-surface p-4">
               <span className="font-heading text-[34px] font-extrabold leading-none text-accent">{honest ? betQuote(top[0].market, top[0].side).paysText : chancePct(top[0].side.win_prob)}</span>
               <span className="flex min-w-0 flex-col">
@@ -111,8 +133,8 @@ export default async function Page() {
           </div>
         </div>
         <dl className="grid min-w-0 grid-cols-3 gap-4 border-t border-border pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-          <Counter label="markets checked" value={n(store.meta.markets_scanned)} />
-          <Counter label={honest ? "open bets listed" : "best bets right now"} value={n(bestCount)} accent />
+          <Counter label={k ? "Kalshi markets checked" : "markets checked"} value={n(k ? k.checked : store.meta.markets_scanned)} />
+          <Counter label={k ? "open Kalshi bets listed" : honest ? "open bets listed" : "best bets right now"} value={n(k ? k.listed : bestCount)} accent />
           <Counter label="live bets settled" value={n(settled)} />
         </dl>
         {none && <p data-testid="no-picks" className="text-[15px] leading-relaxed text-soft lg:col-span-2"><strong className="text-text">{HONEST_LINE}</strong></p>}
@@ -134,12 +156,16 @@ export default async function Page() {
       <section aria-labelledby="now-h" className="flex flex-col gap-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="now-h" className="text-[28px] font-semibold tracking-[-0.01em]">{honest ? "Most likely right now" : "Best bets right now"}</h2>
-            <p className="mt-1 text-sm text-muted" title={honest ? undefined : RETURN_HELP}>{honest ? "The most likely winner in each payout range. Live from the last scan." : "Top 3 by chance to win and payout, among bets with at least a 40% chance. Live from the last scan."}</p>
+            <h2 id="now-h" className="text-[28px] font-semibold tracking-[-0.01em]">{honest || k ? "Most likely right now" : "Best bets right now"}</h2>
+            <p className="mt-1 text-sm text-muted" title={honest || k ? undefined : RETURN_HELP}>{kRows.length ? "The open Kalshi bets most likely to win. Live from the last scan." : honest ? "The most likely winner in each payout range. Live from the last scan." : "Top 3 by chance to win and payout, among bets with at least a 40% chance. Live from the last scan."}</p>
           </div>
-          <Link href="/" className="flex min-h-11 items-center text-accent-hover hover:underline">{honest ? `All ${n(bestCount)} open bets` : `All ${n(bestCount)} best bets`}</Link>
+          <Link href="/" className="flex min-h-11 items-center text-accent-hover hover:underline">{k ? `All ${n(k.listed)} open bets` : honest ? `All ${n(bestCount)} open bets` : `All ${n(bestCount)} best bets`}</Link>
         </div>
-        {top.length ? (
+        {kRows.length ? (
+          <div className="grid gap-3.5 md:grid-cols-3">
+            {kRows.map((r) => <div key={`${r.market.id}:${r.side.side_index}`} className="flex flex-col">{kcard(r)}</div>)}
+          </div>
+        ) : top.length ? (
           <div className="grid gap-3.5 md:grid-cols-3">
             {top.map((r) => <BetCard key={r.market.id} r={{ market: r.market, side: r.side }} nonPick={honest} />)}
           </div>

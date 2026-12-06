@@ -42,7 +42,9 @@ test("admin 30-day table: counts, dollars from cents, dashes before the ledger",
   await expect(today.getByTestId("admin-day-revenue")).toHaveText("$31.98");   // dollars, never cents
   await expect(today.locator("td").nth(2)).toHaveText("2");   // payments: the $0 invoice is not one
   await expect(today.locator("td").nth(4)).toHaveText("1");   // canceled
-  await expect(today.locator("td").nth(0)).toHaveText(/^[1-9]/);   // the admin signed up today
+  // the admin signed up when the mock server started: today, or yesterday (UTC) when the run crosses midnight (Dec 6: a 23:55 start failed here)
+  const signups = async (i: number) => Number((await m.locator("tbody tr").nth(i).locator("td").nth(0).innerText()).replace(/\D/g, "") || 0);
+  expect((await signups(0)) + (await signups(1))).toBeGreaterThan(0);
   await expect(m.getByTestId("admin-revenue-30d")).toHaveText("$31.98");
   await expect(m.getByTestId("admin-payments-30d")).toHaveText("2");
 
