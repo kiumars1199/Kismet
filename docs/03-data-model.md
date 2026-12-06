@@ -420,10 +420,11 @@ pagination and Free sample apply. Switch off: no Kalshi row, no Kalshi wording, 
 - **Live, not crawled.** For the rows a page shows, the server asks Kalshi `GET /markets?tickers=a,b,...` once per page (cache 10 s per
   ticker, one request in flight per batch, 3 s timeout, rate limit `book` like `/api/combos/kalshi`). On any failure the crawled price
   stays and the row says "Kalshi price N min old" (`side.xvenue.at` is the quote time).
-- **Payout = 1 / ask, no fee in the headline** (52c is 1.92x, two decimals, from the exact ask), the way Kalshi shows it. Kalshi's fee is a
-  separate line in Details ("Kalshi fee: about 1¢ a contract. After the fee it pays 1.89x."): `ceil(0.07 x C x P x (1-P))` on the $100
-  reference order via `feeCents`, per contract. `side.fee` is 0 on these rows so every list, range and sort reads 1 / ask; the fee and
-  after-fee multiplier ride in `side.xvenue`.
+- **Payout = after Kalshi's fee** (Dec 6, owner-verified against Kalshi's app): `1 / (ask + fee)`, fee per contract `0.07 x P x (1-P)`
+  unrounded (`kalshiFee` / `kalshiPays` in `lib/kalshiHome.ts`, the one helper). 66c is 1.48x, 91c with $10 pays $10.92; two decimals. Details
+  says "Kalshi fee: about 2¢ a contract, already in the payout above." `side.fee` on these rows is that fee, so every list, range, sort,
+  combo leg and parlay (product of after-fee leg payouts) reads the after-fee payout; `side.edge` stays the chance gap against the ask
+  alone. The fee and after-fee multiplier also ride in `side.xvenue`. Some Kalshi series charge a different fee.
 - **Chance**: "Sharp sportsbooks: N%" when the bet is matched to a Polymarket side with a sharp-sportsbook `fair` (`side.xvenue.ticker` +
   `side.fair`; Yes or No decided by the nearer ask), else "Kalshi price: N%", the ask exactly (whole percent when the ask is whole cents,
   one decimal for a sub-cent ask, 52.5%).

@@ -12,7 +12,7 @@ const KALSHI_URL_RE = /^https:\/\/kalshi\.com\/markets\/[^\s]+$/;   // same as l
 const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
 
 
-/** K1: one Kalshi bet. The payout leads (1 / (ask + Kalshi's fee)), one chance line says where the chance comes from, the basis is one tap away
+/** K1: one Kalshi bet. The payout leads (after Kalshi's fee, 1 / (ask + fee)), one chance line says where the chance comes from, the basis is one tap away
  *  ("Where this comes from"), the button goes to Kalshi, and the row credits Kalshi. No drawer: Kalshi bets have no Polymarket detail page. */
 /** `sport` and `chance` are worked out by the caller (sportLabel, kalshiChanceLine), so this module stays out of the screener's taxonomy code. */
 /** `href`: the bet's own detail page (/m/kalshi:<ticker>?side=N, K2); the whole card opens it, the details and buttons stay on top. The landing passes none. */
@@ -36,7 +36,7 @@ export function KalshiRowView({ r, more = 0, sport, chance, day, old, href }: { 
       <details data-testid="kalshi-basis" className="relative z-10 text-[13px] text-muted">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-soft">Where this comes from</summary>
         <ul className="mt-1 flex flex-col gap-1">
-          <li data-testid="kalshi-payout-basis">Payout: $1 ÷ Kalshi&apos;s price ({kalshiPct(r.side.ask)}), the way Kalshi shows it.</li>
+          <li data-testid="kalshi-payout-basis">Payout: after Kalshi&apos;s fee, the way Kalshi shows it (price {kalshiPct(r.side.ask)} plus the fee).</li>
           {feeLine && <li data-testid="kalshi-fee-line">{feeLine} Some Kalshi markets charge a different fee.</li>}
           {old && <li data-testid="kalshi-age">{old}</li>}
           <li>{r.side.fair ? `Chance: what sharp sportsbooks give the same bet (${r.side.fair.books} books), after taking out their margin.` : "Chance: Kalshi's own price for this bet. No sportsbook line was matched to it."}</li>

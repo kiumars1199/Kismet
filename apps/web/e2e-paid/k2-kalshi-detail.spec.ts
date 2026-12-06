@@ -31,19 +31,19 @@ test("tap a Kalshi row: the detail shows the live quote exactly, the basis, Bet 
   await expect(page).toHaveURL(/\/m\/kalshi(%3A|:)KXNFLGAME-26DEC00-X/);
   const d = page.getByTestId("kalshi-detail");
   await expect(d.locator('[data-slot="price"]')).toHaveText("82%");
-  await expect(d.locator('[data-slot="pays"]')).toHaveText("1.22x");
+  await expect(d.locator('[data-slot="pays"]')).toHaveText("1.20x");
   await expect(d.locator('[data-slot="chance-line"]')).toHaveText("Kalshi price: 82%");
-  await expect(d.getByTestId("kalshi-fee-line")).toContainText(/Kalshi fee: about \d+¢ a contract\. After the fee it pays 1\.\d\dx\./);
+  await expect(d.getByTestId("kalshi-fee-line")).toContainText(/Kalshi fee: about \d+¢ a contract, already in the payout above\./);
   await expect(d.getByTestId("kalshi-age")).toHaveCount(0);
   await expect(d.getByText("Closes")).toBeVisible();
   await expect(d.getByTestId("venue-button")).toHaveText("Bet on Kalshi");
   await expect(d.getByTestId("risk-note")).toHaveText("Bet only what you can afford to lose.");
   await d.getByText("Why this bet?").click();
   await expect(d.getByTestId("kalshi-payout-basis")).toContainText("Kalshi's own buy price");
-  // the No side: 0.1900 -> 19%, 1 / 0.19 = 5.26x
+  // the No side: 0.1900 -> 19%, 1 / (0.19 + fee) = 4.98x
   await d.getByRole("link", { name: /^Not |^No$/ }).click();
   await expect(d.locator('[data-slot="price"]')).toHaveText("19%");
-  await expect(d.locator('[data-slot="pays"]')).toHaveText("5.26x");
+  await expect(d.locator('[data-slot="pays"]')).toHaveText("4.98x");
   await expect(page.getByText("Market analytics, not financial advice.")).toBeVisible();
 });
 
@@ -53,7 +53,7 @@ test("detail: a sub-cent quote reads one decimal and its payout comes from the e
   await page.goto("/m/kalshi%3AKXINXU-26DEC17-X?side=0");
   const d = page.getByTestId("kalshi-detail");
   await expect(d.locator('[data-slot="price"]')).toHaveText("52.5%");
-  await expect(d.locator('[data-slot="pays"]')).toHaveText("1.90x");
+  await expect(d.locator('[data-slot="pays"]')).toHaveText("1.84x");
 });
 
 test("detail: a bet the quote service does not answer keeps the crawled price and says its age; an unknown bet is a 404", async ({ page }) => {

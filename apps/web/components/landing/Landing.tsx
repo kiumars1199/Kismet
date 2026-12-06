@@ -63,7 +63,7 @@ export function landingBets(rows: ApiRow[], n = LANDING_HERO + LANDING_MORE): Ap
   return [...first, ...ordered.filter((r) => !first.includes(r))].slice(0, n);
 }
 
-/** K1: the Free sample as Kalshi rows (the home list's own Kalshi rows, prices and 1 / ask payouts), `n` of them, through Free's gate. [] when there
+/** K1: the Free sample as Kalshi rows (the home list's own Kalshi rows, prices and after-fee payouts), `n` of them, through Free's gate. [] when there
  *  is no Kalshi data. `store` is the Free view (freeView). Shared with /about (lib/aboutKalshi.ts), so both pages show the same bets. */
 export async function kalshiSampleRows(store: Store, n = LANDING_HERO + LANDING_MORE): Promise<ApiRow[]> {
   const kb = await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi" }), "free", LANDING_SAMPLE).catch(() => undefined);

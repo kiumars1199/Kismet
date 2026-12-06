@@ -5,7 +5,7 @@
 // One chance everywhere (Marc #15, #74): the return, "wins about" and every leg's chance use the cautious chance.
 import { chancePct } from "@/lib/chance";
 import { betQuote } from "@/lib/betFigures";
-import { feeCents } from "@/lib/trade/intent";
+import { kalshiFee } from "@/lib/kalshiHome";
 import type { Side, StoreMarket } from "@/lib/types";
 
 export interface Leg {
@@ -88,8 +88,8 @@ export function multiplyLine(legs: Pick<Leg, "q_low">[]): string | null {
 
 /** Kalshi combo (one contract that pays $1 if every leg wins): edge = Q − ask − fee(ask), fee per contract. */
 export function kalshiComboEdge(q: number, askCents: number): { fee: number; edge: number; ret: number } {
-  const fee = feeCents(1, askCents) / 100;
   const ask = askCents / 100;
+  const fee = kalshiFee(ask);
   return { fee, edge: q - ask - fee, ret: (q - ask - fee) / (ask + fee) };
 }
 

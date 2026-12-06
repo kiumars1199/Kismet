@@ -27,15 +27,27 @@ export function kalshiPct(ask: number): string {
 }
 
 
-/** The payout Kalshi shows, 1 / ask, two decimals ("1.92x"): no fee in the headline (docs/03 Kalshi bets). From the exact ask. */
-export const kalshiPaysText = (ask: number): string => `${(Math.round((1 / ask) * 100) / 100).toFixed(2)}x`;
+/** THE Kalshi fee and payout rule (owner, Dec 6, checked against Kalshi's app): Kalshi shows the payout AFTER its taker fee.
+ *  Fee per contract = 0.07 x P x (1 - P), unrounded (the general schedule; some series differ). Payout = 1 / (ask + fee):
+ *  66c -> 1.48x, 91c -> $10 pays $10.92. Every Kalshi payout Kismet shows (card, detail, sort, ranges, combo legs) comes from here. */
+export const kalshiFee = (ask: number): number => 0.07 * ask * (1 - ask);
+/** Payout multiplier after the fee, 1 / (ask + fee). null without a usable price (ask in dollars, 0-1 exclusive). */
+export function kalshiPays(ask: number | null | undefined): number | null {
+  return ask == null || !(ask > 0 && ask < 1) ? null : 1 / (ask + kalshiFee(ask));
+}
+/** The payout Kalshi shows, after the fee, two decimals ("1.48x"). */
+export const kalshiPaysText = (ask: number): string => `${(Math.round((kalshiPays(ask) ?? 0) * 100) / 100).toFixed(2)}x`;
+/** What `stake` dollars pays if the bet wins, after the fee, as dollars ("$10.92" for $10 at 91c). */
+export function kalshiStakePays(ask: number, stake: number): string {
+  return `$${(Math.round(stake * (kalshiPays(ask) ?? 0) * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
 
-/** Details lines: Kalshi's fee per contract and the payout after it. Cents are the owner's wording for this one line. */
+/** Details line: Kalshi's fee per contract (the payout shown already includes it). Cents are the owner's wording for this one line. */
 export function kalshiFeeLine(s: Pick<Side, "ask" | "xvenue">): string | null {
   const x = s.xvenue;
   if (!x || !(x.fee >= 0)) return null;
   const c = x.fee * 100;
-  return `Kalshi fee: ${c < 0.5 ? "under 1" : `about ${Math.round(c)}`}¢ a contract. After the fee it pays ${(Math.round(x.mult * 100) / 100).toFixed(2)}x.`;
+  return `Kalshi fee: ${c < 0.5 ? "under 1" : `about ${Math.round(c)}`}¢ a contract, already in the payout above.`;
 }
 
 /** "Kalshi price 12 min old" when the quote on a row is older than 2 minutes (live quotes are seconds old; a crawled price is not). */

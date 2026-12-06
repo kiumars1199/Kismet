@@ -27,6 +27,11 @@ One dated line per step: what changed, PR, tests, production check. Newest last.
 - 2026-12-05 K1 done: #221 merged (cb922196). Home list is Kalshi bets at Kalshi's own live buy price (re-asked every 10 s, 20 tickers per call), payout 1/ask with the fee in Details, live for every plan. Prod: home 200, health ok, title names Kalshi. Not yet checked against a real Kalshi quote from here (the sandbox can't reach Kalshi): Marc to compare side by side.
 - 2026-12-05 OddsPapi still 0 after #220. Likely the unmetered /v4/account check fails, so no metered call is made and each league waits 24 h. #222 merged (7aac2880): meta.odds_budget.last_error shows the reason (key-scrubbed, no URLs). It appears after the next retry (up to 24 h).
 
+- 2026-12-05 #223–#226 merged: list cleanup (one sort control, Sport once, sports first); front page names and shows Kalshi; Kalshi bet detail page (/m/kalshi:<ticker>). #224: meta.odds_budget.fair shows the last `engine fair` run and per-league reasons.
+- 2026-12-06 #227 merged: /about counters and cards come from Kalshi. #228 merged: the engine image lacked shin and rapidfuzz (ops/requirements.lock), so `engine fair` died on import on Railway; OddsPapi then ran (22 of 230, 6 a day). New test: every engine import must be in the image lock.
+- 2026-12-06 #229 merged: output/kalshi_fair.json gives Kalshi bets their own sharp-sportsbook chance (1 of 4 front-page Kalshi cards at 07:00 UTC).
+- 2026-12-06 Marc compared on Kalshi's app: Juventus 66% shows 1.48x, regain No ~91¢ pays $10.92 on $10. Kalshi's payout is after its fee (1 / (ask + 0.07·P·(1−P))); Kismet's headline was 1/ask. #230: every Kalshi payout (cards, detail, sort, ranges, combo legs) is after fee. Exact Kalshi parlay prices wait on Kalshi API key (Marc created it, Ed25519; Q to add KALSHI_API_KEY_ID and KALSHI_PRIVATE_KEY in Vercel).
+
 ## Summary (Dec 4)
 1. M1–M7 merged with green CI and checked on kismetodds.com; plus the urgent filter-bar hotfix (#216).
 2. The site is honest while nothing validates: the most likely bets per payout, each with its chance source; zero picks.

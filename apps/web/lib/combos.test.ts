@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { kalshiFee, kalshiPays } from "./kalshiHome";
 import { closesWithinDay, combo, comboLabel, kalshiComboEdge, legGone, legProblem, multiplyLine, pastDated, rangeLine, titleDateEnds } from "./combos";
 import { winsAbout } from "./format";
 
@@ -41,10 +42,17 @@ describe("combo math", () => {
     expect(combo([A, { ...B, event_id: "e1", event: "Event 1" }, C]).same_event).toEqual(["Event 1"]);
   });
   it("Kalshi combo edge = Q − ask − fee(ask)", () => {
-    const k = kalshiComboEdge(0.406, 30);   // fee = ceil(7 × 0.30 × 0.70)¢ = ceil(1.47)¢ = 2¢
-    expect(k.fee).toBeCloseTo(0.02, 6);
-    expect(k.edge).toBeCloseTo(0.086, 6);   // 0.406 − 0.30 − 0.02
-    expect(k.ret).toBeCloseTo(0.26875, 5);  // 0.086 / 0.32
+    const k = kalshiComboEdge(0.406, 30);   // fee = 0.07 × 0.30 × 0.70 = 0.0147
+    expect(k.fee).toBeCloseTo(0.0147, 6);
+    expect(k.edge).toBeCloseTo(0.0913, 6);  // 0.406 − 0.30 − 0.0147
+    expect(k.ret).toBeCloseTo(0.0913 / 0.3147, 5);
+  });
+  it("two Kalshi legs pay the product of their after-fee payouts (Kalshi's own 1.48x and 1.30x style figures)", () => {
+    const leg = (ask: number) => ({ ask, fee: kalshiFee(ask), q: 0.7, q_low: 0.65, event_id: `e${ask}`, event: `E${ask}` });
+    const c = combo([leg(0.66), leg(0.75)]);
+    expect(c.pays).toBeCloseTo((kalshiPays(0.66) as number) * (kalshiPays(0.75) as number), 9);
+    expect(c.pays).toBeLessThan((1 / 0.66) * (1 / 0.75));
+    expect((kalshiPays(0.66) as number).toFixed(2)).toBe("1.48");
   });
 });
 

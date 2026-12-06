@@ -1,4 +1,4 @@
-// K2: the detail of one Kalshi bet: price = Kalshi's ask exactly, payout 1 / ask, the fee line, the age of a crawled price, and the switch-off 404.
+// K2: the detail of one Kalshi bet: price = Kalshi's ask exactly, payout after Kalshi's fee, the fee line, the age of a crawled price, and the switch-off 404.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { _setKalshiFetch } from "@/lib/data/kalshi-live";
 import { kalshiDetailFigures } from "@/lib/kalshiChance";
@@ -30,12 +30,12 @@ describe("Kalshi bet detail", () => {
     const nowS = m!.sides[0]!.xvenue!.at;
     const yes = kalshiDetailFigures(m!, m!.sides[0]!, nowS);
     expect(yes.price).toBe("82%");
-    expect(yes.pays).toBe("1.22x");
-    expect(yes.fee).toMatch(/^Kalshi fee: (about \d+|under 1)¢ a contract\. After the fee it pays 1\.\d\dx\.$/);
+    expect(yes.pays).toBe("1.20x");
+    expect(yes.fee).toMatch(/^Kalshi fee: (about \d+|under 1)¢ a contract, already in the payout above\.$/);
     expect(yes.age).toBeNull();
     const no = kalshiDetailFigures(m!, m!.sides[1]!, nowS);
     expect(no.price).toBe("19%");
-    expect(no.pays).toBe("5.26x");
+    expect(no.pays).toBe("4.98x");
   });
 
   it("sub-cent ask: one decimal, payout from the exact value", async () => {
@@ -44,7 +44,7 @@ describe("Kalshi bet detail", () => {
     const m = (await kd.kalshiDetail(store, `kalshi:${TICKER}`))!;
     const f = kalshiDetailFigures(m, m.sides[0]!, m.sides[0]!.xvenue!.at);
     expect(f.price).toBe("52.5%");
-    expect(f.pays).toBe("1.90x");
+    expect(f.pays).toBe("1.84x");
     expect(f.chance).toBe("Kalshi price: 52.5%");   // no sportsbook line matched: Kalshi's own price
   });
 

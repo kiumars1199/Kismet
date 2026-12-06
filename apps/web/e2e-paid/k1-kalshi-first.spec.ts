@@ -27,7 +27,7 @@ async function signIn(page: Page, email: string) {
 test("signed out: the landing names Kalshi", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Which Kalshi bets are most likely to win?");
-  // the samples, steps and FAQ say Kalshi too: Kalshi price and 1 / ask payout, "Bet on Kalshi" and the risk line under it
+  // the samples, steps and FAQ say Kalshi too: Kalshi price and after-fee payout, "Bet on Kalshi" and the risk line under it
   const hero = page.getByTestId("landing-hero-bet").getByTestId("bet-card");
   await expect(hero).toHaveAttribute("data-venue", "kalshi");
   await expect(hero.getByTestId("venue-button")).toHaveText("Bet on Kalshi");
@@ -42,30 +42,30 @@ test("home: Kalshi bets first, live Kalshi price and payout to the digit, Bet on
   test.setTimeout(240_000);
   await signIn(page, `k1-${Date.now()}@example.com`);   // a new account is Free: the live Kalshi price is not delayed or banded for it
 
-  // 1.1-1.5x, NFL: Texans Yes. Kalshi's live ask is 0.8200 (the crawl said 84c): price 82%, payout 1 / 0.82 = 1.22x, no fee in the headline
+  // 1.1-1.5x, NFL: Texans Yes. Kalshi's live ask is 0.8200 (the crawl said 84c): price 82%, payout 1 / (0.82 + 0.07 x 0.82 x 0.18) = 1.20x, after Kalshi's fee
   await page.goto("/?x0=1.1&x1=1.5&s=win_prob.desc&t=sports.nfl&ven=kalshi");
   await expect(page.getByTestId("venue-switch").getByRole("button", { name: "Kalshi" })).toHaveAttribute("aria-pressed", "true");
   const texans = page.locator('[data-kalshi][data-market-id="kalshi:KXNFLGAME-26DEC00-X"]');
   await expect(texans).toBeVisible({ timeout: 30_000 });
   await expect(texans.locator('[data-slot="chance-line"]')).toHaveText("Kalshi price: 82%");
-  await expect(texans.locator('[data-slot="pays"]')).toHaveText("1.22x");
+  await expect(texans.locator('[data-slot="pays"]')).toHaveText("1.20x");
   const bet = texans.getByTestId("venue-button");
   await expect(bet).toHaveText("Bet on Kalshi");
   await expect(bet).toHaveAttribute("href", "https://kalshi.com/markets/kxnflgame");
   await expect(texans.getByTestId("risk-note")).toHaveText("Bet only what you can afford to lose.");
   await expect(texans.locator("[data-kalshi-credit] a")).toHaveAttribute("href", "https://kalshi.com");
   await texans.getByText("Where this comes from").click();
-  await expect(texans.getByTestId("kalshi-fee-line")).toContainText(/Kalshi fee: about \d+¢ a contract\. After the fee it pays 1\.\d\dx\./);
+  await expect(texans.getByTestId("kalshi-fee-line")).toContainText(/Kalshi fee: about \d+¢ a contract, already in the payout above\./);
   await expect(texans.getByTestId("kalshi-age")).toHaveCount(0);   // a live quote carries no age note
   // no Polymarket row sits in this list and no cents anywhere but that one fee line
   await expect(page.locator('[data-row]:not([data-kalshi])')).toHaveCount(0);
 
-  // 1.5-3x, S&P: Kalshi quotes a sub-cent ask, 0.5250: the price reads 52.5% and the payout comes from the exact value, 1 / 0.525 = 1.90x
+  // 1.5-3x, S&P: Kalshi quotes a sub-cent ask, 0.5250: the price reads 52.5% and the payout comes from the exact value, 1 / (0.525 + fee) = 1.84x
   await page.goto("/?x0=1.5&x1=3&s=win_prob.desc&t=finance.finance-updown&ven=kalshi");
   const spx = page.locator('[data-kalshi][data-market-id="kalshi:KXINXU-26DEC17-X"]');
   await expect(spx).toBeVisible({ timeout: 30_000 });
   await expect(spx.locator('[data-slot="chance-line"]')).toHaveText("Kalshi price: 52.5%");
-  await expect(spx.locator('[data-slot="pays"]')).toHaveText("1.90x");
+  await expect(spx.locator('[data-slot="pays"]')).toHaveText("1.84x");
 
   // the switch: Polymarket is one tap away and puts ven=polymarket in the URL
   await page.getByTestId("venue-switch").getByRole("button", { name: "Polymarket" }).click();

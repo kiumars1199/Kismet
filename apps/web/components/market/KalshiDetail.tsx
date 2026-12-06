@@ -35,7 +35,7 @@ export function KalshiDetail({ m, sideIndex, nowS, zone }: { m: Market; sideInde
       <details data-testid="kalshi-basis" className="text-[13px] text-muted">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-soft">Why this bet?</summary>
         <ul className="mt-1 flex flex-col gap-1">
-          <li data-testid="kalshi-payout-basis">Price: Kalshi&apos;s own buy price for this side ({kalshiPct(s.ask)}), read from Kalshi{s.xvenue?.at ? ` at ${gameTime(s.xvenue.at, nowS * 1000, zone)}` : ""}. Payout: $1 ÷ that price, the way Kalshi shows it.</li>
+          <li data-testid="kalshi-payout-basis">Price: Kalshi&apos;s own buy price for this side, read from Kalshi{s.xvenue?.at ? ` at ${gameTime(s.xvenue.at, nowS * 1000, zone)}` : ""}. Payout: after Kalshi&apos;s fee, the way Kalshi shows it (price {kalshiPct(s.ask)} plus the fee).</li>
           <li>{s.fair ? `Chance: what sharp sportsbooks give the same bet (${s.fair.books} books), after taking out their margin.` : "Chance: Kalshi's own price for this bet. No sportsbook line was matched to it."}</li>
           <li>Based on past results. A price can move before you place the bet; Kalshi shows the final one.</li>
         </ul>
