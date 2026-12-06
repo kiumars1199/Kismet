@@ -5,3 +5,6 @@ certifi==2026.10.18
 idna==3.15
 charset-normalizer==3.4.4
 numpy==2.5.3
+# Dec 6: engine fair / xvenue (engine/fair/devig.py, engine/match/names.py). Missing here, `engine fair` died on import on Railway.
+shin==0.2.2
+rapidfuzz==3.14.7
