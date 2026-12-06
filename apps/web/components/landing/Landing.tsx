@@ -48,12 +48,22 @@ const H2 = "font-heading text-[28px] font-semibold leading-tight tracking-[-0.02
 const CTA = "inline-flex min-h-14 items-center justify-center rounded-input bg-accent px-8 text-[17px] font-semibold text-on-accent shadow-[0_8px_24px_-8px_rgba(140,203,255,0.45)] transition-colors hover:bg-accent-hover";
 const LINK = "inline-flex min-h-11 items-center font-medium text-accent-hover underline-offset-4 hover:underline";
 
+/** A Kalshi bet on a real game: its series is a game, spread or total market (KXNBAGAME, KXSERIEAGAME, KXNFLSPREAD...), not fantasy
+ *  (KXNFLFFWEEK...), not esports (KXCS2GAME, KXLOLGAME...). Polymarket rows have no kalshi_ticker and are never "games" here. */
+const ESPORTS = /CS2|CSGO|LOL|DOTA|VALORANT|ESPORT/;
+export function isKalshiGame(m: Pick<ApiRow["market"], "kalshi_ticker" | "niche">): boolean {
+  const series = (m.kalshi_ticker ?? "").split("-")[0]!.toUpperCase();
+  return /^KX[A-Z0-9]+(GAME|SPREAD|TOTAL)$/.test(series) && !ESPORTS.test(series) && !/esport/i.test(m.niche ?? "");
+}
+
 /** Which of the Free sample's rows the landing shows, in order. The sample arrives in Best bets order; bets on
  *  Polymarket US come first (§G2: the site serves the US), one bet per game while there are enough games (then a
  *  second line of a game fills the gap), and never a title that would put a banned word or a big number on the page
  *  (e.g. "Spread: …" lines). */
 export function landingBets(rows: ApiRow[], n = LANDING_HERO + LANDING_MORE): ApiRow[] {
-  const clean = rows.filter((r) => bannedHits(r.market.question, { counts: true }).length === 0);
+  const all = rows.filter((r) => bannedHits(r.market.question, { counts: true }).length === 0);
+  // Owner, Dec 6: real games (NBA, NFL, soccer, college...) come before fantasy, esports and other Kalshi bets; order is kept within each group
+  const clean = [...all.filter((r) => isKalshiGame(r.market)), ...all.filter((r) => !isKalshiGame(r.market))];
   const ordered = [...clean.filter((r) => r.market.us?.url), ...clean.filter((r) => !r.market.us?.url)];
   const seen = new Set<string>();
   const first = ordered.filter((r) => {
