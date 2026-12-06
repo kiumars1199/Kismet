@@ -33,6 +33,37 @@ def test_each_side_gets_its_own_token_row_including_the_negated_side(tmp_path):
     assert m["sides"][1]["fair"]["prob"] == 0.28 and m["sides"][1]["fair"]["books"] == 1
 
 
+def krow(ticker, token, p, **kw):
+    r = frow(token, p, venue="kalshi", **kw)
+    r["market_id"] = ticker
+    return r
+
+
+def test_kalshi_rows_keys_yes_no_and_ignores_polymarket_and_malformed():
+    d = {"max_age_s": 36 * 3600, "rows": [krow("KXA-1", "yes", 0.7), krow("KXA-1", "no", 0.3, books=("pinnacle",)),
+                                          frow("tokYes", 0.5), {"venue": "kalshi", "token": "yes"}, "junk", krow("KXB-1", "maybe", 0.5)]}
+    out = attach.kalshi_rows(d, NOW)
+    assert set(out) == {"KXA-1"}
+    assert out["KXA-1"]["yes"] == dict(prob=0.7, source="sharp", books=2, at=NOW - 600, start=NOW + 7200)
+    assert out["KXA-1"]["no"]["prob"] == 0.3 and out["KXA-1"]["no"]["books"] == 1
+
+
+def test_kalshi_rows_filters_and_newest_wins():
+    d = {"max_age_s": 3600, "rows": [krow("K-1", "yes", 1.0), krow("K-2", "yes", 0.5, ts=NOW - 4000), krow("K-3", "yes", 0.5, start=NOW - 1),
+                                     krow("K-4", "yes", 0.4, ts=NOW - 900), krow("K-4", "yes", 0.6, ts=NOW - 100), krow("K-4", "yes", 0.9, ts=NOW - 2000)]}
+    out = attach.kalshi_rows(d, NOW)
+    assert set(out) == {"K-4"} and out["K-4"]["yes"]["prob"] == 0.6
+    assert attach.kalshi_rows({"rows": None}, NOW) == {} and attach.kalshi_rows(None, NOW) == {}
+
+
+def test_write_kalshi_writes_compact_file_and_never_raises(tmp_path):
+    p = tmp_path / "kalshi_fair.json"
+    assert attach.write_kalshi({"max_age_s": 3600, "rows": [krow("K-1", "yes", 0.6)]}, p, NOW) == 1
+    d = json.loads(p.read_text())
+    assert d["generated_at"] == NOW and d["max_age_s"] == 3600 and d["rows"]["K-1"]["yes"]["prob"] == 0.6
+    assert attach.write_kalshi({"rows": []}, tmp_path / "no" / "dir" / "x.json", NOW) == 0
+
+
 def test_build_gives_the_no_token_one_minus_p_and_attach_keeps_it(tmp_path):
     """End to end through build.py: a "not:" side is complemented there, so the No token's row is 1 - p."""
     from engine.tests.test_match import kgames, pgames  # noqa: F401

@@ -65,3 +65,17 @@ export const Execution = z.object({
   ask_size: z.number().nullable().optional(), bid_size: z.number().nullable().optional(),
 });
 export const Flag = Market.extend({ execution: Execution, tier: z.enum(["best", "edge"]).optional() });
+
+/** output/kalshi_fair.json (docs/03-data-model.md): each side is checked on its own, so one bad row never drops the file. */
+const KalshiSideFairSchema = z.object({ prob: z.number().gt(0).lt(1), source: z.literal("sharp"), books: z.number(), at: z.number(), start: z.number() });
+export const KalshiFair = z.object({
+  generated_at: z.number(), max_age_s: z.number(),
+  rows: z.record(z.string(), z.object({ yes: z.unknown().optional(), no: z.unknown().optional() })),
+}).transform((f) => {
+  const rows: Record<string, { yes?: z.infer<typeof KalshiSideFairSchema>; no?: z.infer<typeof KalshiSideFairSchema> }> = {};
+  for (const [t, r] of Object.entries(f.rows)) {
+    const yes = KalshiSideFairSchema.safeParse(r.yes), no = KalshiSideFairSchema.safeParse(r.no);
+    if (yes.success || no.success) rows[t] = { ...(yes.success ? { yes: yes.data } : {}), ...(no.success ? { no: no.data } : {}) };
+  }
+  return { ...f, rows };
+});

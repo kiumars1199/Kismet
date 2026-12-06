@@ -128,7 +128,8 @@ CMDS = {
     # Dec 5: its own job after every scan, run even when a scan step failed. Inside "scan" it came after ten other steps, and any
     # failure among them stopped it, so OddsPapi was never called (0 of 230 used on Dec 4 and 5) and Kalshi prices went stale.
     "fair": [["-m", "engine", "xvenue"],   # M3: Kalshi's price for the same bet -> output/xvenue.json, attached by the next scan (no-op without KALSHI_DATA_PERMISSION; refreshes at most every 5 min)
-             ["-m", "engine", "fair"]],    # M2a: refreshes output/fair.json (OddsPapi at most ~daily per league); the next scan attaches it
+             ["-m", "engine", "fair"],     # M2a: refreshes output/fair.json (OddsPapi at most ~daily per league); the next scan attaches it
+             ["ops/upload.py", "--only", "output/kalshi_fair.json"]],   # Dec 6: direct Kalshi fair chances for the web (missing file = no-op)
 }
 
 # M2a: steps that must never stretch the cycle (slow Gamma / OddsPapi); the step is killed and fair.json stays as it was

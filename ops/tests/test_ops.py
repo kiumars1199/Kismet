@@ -439,6 +439,15 @@ def test_scheduler_uploads_the_index_meta_after_the_index():
     assert "polymarket_index_meta.json" in upload.SIDE_FILES
 
 
+def test_scheduler_uploads_kalshi_fair_after_the_fair_step_and_a_missing_file_is_fine(tmp_path):
+    steps = [" ".join(a) for a in scheduler.CMDS["fair"]]
+    assert steps.index("-m engine fair") < steps.index("ops/upload.py --only output/kalshi_fair.json")
+    assert "kalshi_fair.json" in upload.SIDE_FILES
+    http = FakeHttp(prev=None)
+    assert upload.publish_one(str(tmp_path / "kalshi_fair.json"), upload.Storage("https://x.supabase.co/", "svc", http), log=lambda *_: None)
+    assert http.calls == []
+
+
 def test_upload_counts_json_goes_after_teasers_and_top_and_before_flags(tmp_path):
     """T-hydr4: the web compares counts.json with teasers.json and top.json (a leftover is older than the counts of its scan). Uploaded
     alphabetically, counts.json went up before markets.json (26 MB) and teasers/top after it, so for the length of every upload the
@@ -543,7 +552,7 @@ def test_scheduler_runs_the_fair_refresh_as_its_own_job_every_tick():
     scan = [" ".join(a) for a in scheduler.CMDS["scan"]]
     assert "-m engine fair" not in scan and "-m engine xvenue" not in scan
     steps = [" ".join(a) for a in scheduler.CMDS["fair"]]
-    assert steps == ["-m engine xvenue", "-m engine fair"]
+    assert steps == ["-m engine xvenue", "-m engine fair", "ops/upload.py --only output/kalshi_fair.json"]
     t = 1_000_000 * 3600 + 7 * 3600
     for last in ({}, {"backtest": t, "fit": t, "shadow_report": t, "shadow_grade": t}):
         jobs = scheduler.plan(t, dict(last))
@@ -570,7 +579,7 @@ def test_a_failing_cross_venue_step_never_stops_the_fair_refresh(monkeypatch):
 
     monkeypatch.setattr(scheduler.subprocess, "run", fake_run)
     assert scheduler.run("fair") is True
-    assert calls == [("-m", "engine", "xvenue"), ("-m", "engine", "fair")]
+    assert calls == [("-m", "engine", "xvenue"), ("-m", "engine", "fair"), ("ops/upload.py", "--only", "output/kalshi_fair.json")]
 
 
 def test_scheduler_kills_a_slow_fair_step(monkeypatch):
@@ -602,4 +611,4 @@ def test_a_failing_scan_step_still_runs_the_fair_job(monkeypatch):
     monkeypatch.setattr(scheduler.time, "time", lambda: t)
     scheduler.tick(last, save=lambda _l: None)
     assert ("-m", "engine", "pmindex") in calls
-    assert calls[-2:] == [("-m", "engine", "xvenue"), ("-m", "engine", "fair")]
+    assert calls[-3:] == [("-m", "engine", "xvenue"), ("-m", "engine", "fair"), ("ops/upload.py", "--only", "output/kalshi_fair.json")]

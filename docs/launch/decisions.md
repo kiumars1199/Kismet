@@ -188,3 +188,5 @@ The home list is Kalshi bets when `KALSHI_DATA_PERMISSION=true` (default; a Kals
 - K2 Kalshi bet detail (2026-12-05): tapping a Kalshi row opens `/m/kalshi:<ticker>` (a page, no drawer) with the live Kalshi ask, 1 / ask payout, fee line and "Why this bet?"; Free sees the same live numbers, signed out goes to login, switch off is a 404; no `/api/markets/[id]` Kalshi route.
 
 - /about on Kalshi (2026-12-05): with `KALSHI_DATA_PERMISSION=true` /about's counters ("Kalshi markets checked" = open markets in the Kalshi index, "open Kalshi bets listed" = the Kalshi home list's count) and its three preview cards (the landing's Free sample, `KalshiRowView`, no link) come from Kalshi (`lib/aboutKalshi.ts`); no Kalshi data or switch off: today's Polymarket counters and cards. "live bets settled" is still the live record.
+
+- Direct Kalshi fair chances (2026-12-06): `engine fair` also writes `output/kalshi_fair.json` (Kalshi rows of fair.json, by ticker, Yes and No) and the scheduler uploads it after the fair step; the web prefers it for a Kalshi bet's chance and falls back to the matched Polymarket side (`fairByTicker`). See docs/03 "kalshi_fair.json".

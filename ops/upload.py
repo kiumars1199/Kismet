@@ -121,7 +121,7 @@ def _rotate(storage, prev_at, gap, log):
     return False
 
 
-SIDE_FILES = ("kalshi.json", "kalshi_index.json", "venues.json", "history.json", "polymarket_index.json", "polymarket_index_meta.json")   # uploaded on their own with --only
+SIDE_FILES = ("kalshi.json", "kalshi_index.json", "venues.json", "history.json", "polymarket_index.json", "polymarket_index_meta.json", "kalshi_fair.json")   # uploaded on their own with --only
 
 
 def _manifest(storage):

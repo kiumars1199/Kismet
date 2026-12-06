@@ -395,6 +395,19 @@ export interface KalshiFile {
 }
 ```
 
+### kalshi_fair.json (Dec 6; side file, uploaded on its own after `engine fair`; `engine/fair/attach.py` `kalshi_rows` / `write_kalshi`)
+The sharp-sportsbook fair chance of Kalshi markets that OddsPapi has, from the Kalshi rows of `fair.json`. Written only when Kalshi games were
+fetched; a missing file means no direct chance (the web falls back to a matched Polymarket side's, then to Kalshi's price).
+```ts
+interface KalshiFairFile {                       // types.ts
+  generated_at: number; max_age_s: number;       // unix s; same max_age_s as fair.json
+  rows: Record<string /* Kalshi ticker */, { yes?: KalshiSideFair; no?: KalshiSideFair }>;
+}
+type KalshiSideFair = SideFair & { start: number };   // prob 0-1 for THAT side; at = snapshot unix s; start = game start, unix s
+```
+Same usability rules as `Side.fair`: 0 < prob < 1, snapshot within `max_age_s`, game not started, newest snapshot wins per ticker and side.
+The web (`lib/data/kalshi-home.ts` `directFair`) drops a side whose `start` has passed or whose `at` is older than `max_age_s`, and strips `start`.
+
 ### Kalshi bets on the home (K1, Dec 5; `lib/data/kalshi-home.ts`, `lib/data/kalshi-live.ts`; only with `KALSHI_DATA_PERMISSION=true`)
 No type changes. Kalshi is the main platform: the home "Most likely" list is Kalshi bets (a "Kalshi | Polymarket" switch on the list,
 default Kalshi, `ven=polymarket` for the other; Polymarket bets that are not on Kalshi are on the other side of the switch). Every open

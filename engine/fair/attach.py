@@ -57,3 +57,46 @@ def attach(rows: list[dict], path, now: float | None = None, log=print) -> int:
     if n:
         log(f"fair: {n} sides carry a sharp-book chance")
     return n
+
+
+def kalshi_rows(fair: dict, now: float | None = None) -> dict[str, dict]:
+    """{ticker: {"yes": SideFair, "no": SideFair}} from a parsed fair.json: Kalshi rows only, with the same usability filters as `load`
+    (0 < prob < 1, snapshot within max_age_s at `now`, game not started; newest snapshot wins per ticker and side). Each SideFair also
+    carries "start" (unix s) so the web can drop a game that started after the file was written. Malformed rows are skipped."""
+    now = time.time() if now is None else now
+    try:
+        max_age = float(fair.get("max_age_s", MAX_AGE_S))
+        rows = fair["rows"]
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return {}
+    best: dict[tuple[str, str], tuple[float, dict]] = {}
+    for r in rows if isinstance(rows, list) else []:
+        try:
+            tok = str(r["token"]).lower()
+            if r.get("venue") != "kalshi" or tok not in ("yes", "no") or not r.get("market_id"):
+                continue
+            p, ts, start = float(r["fair_prob"]), float(r["snapshot_ts"]), float(r["start_ts"])
+            if not 0 < p < 1 or now - ts > max_age or start <= now:
+                continue
+            key = (str(r["market_id"]), tok)
+            if key not in best or ts > best[key][0]:
+                best[key] = (ts, dict(prob=round(p, 4), source="sharp", books=len(r.get("books") or []) or 1, at=int(ts), start=int(start)))
+        except (TypeError, ValueError, KeyError, AttributeError):
+            continue
+    out: dict[str, dict] = {}
+    for (ticker, tok), (_, side) in best.items():
+        out.setdefault(ticker, {})[tok] = side
+    return out
+
+
+def write_kalshi(fair: dict, path, now: float | None = None) -> int:
+    """Write output/kalshi_fair.json from a fair.json dict. -> number of tickers written. Never raises: the fair step must not fail on it."""
+    from engine.jsonio import dump_atomic
+    now = time.time() if now is None else now
+    try:
+        rows = kalshi_rows(fair, now)
+        dump_atomic(str(path), {"generated_at": int(now), "max_age_s": fair.get("max_age_s", MAX_AGE_S), "rows": rows})
+        return len(rows)
+    except Exception as err:  # noqa: BLE001
+        print(f"kalshi_fair.json: skipped ({err})")
+        return 0
