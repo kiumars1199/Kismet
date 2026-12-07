@@ -7,3 +7,28 @@ export function isKalshiGame(m: Pick<Market, "kalshi_ticker" | "niche">): boolea
   const series = (m.kalshi_ticker ?? "").split("-")[0]!.toUpperCase();
   return /^KX[A-Z0-9]+(GAME|SPREAD|TOTAL)$/.test(series) && !ESPORTS.test(series) && !/esport/i.test(m.niche ?? "");
 }
+
+type Tick = Pick<Market, "kalshi_ticker">;
+const seriesOf = (m: Tick) => (m.kalshi_ticker ?? "").split("-")[0]!.toUpperCase();
+
+/** One game, whatever event the bet sits in: the ticker tail ("26DEC06SACDEN" of "KXNBA1QTOTAL-26DEC06SACDEN-210"). A game's winner,
+ *  spread, total and quarter/half events share it (engine match/kalshi.py share_kickoff and pipeline event_kickoffs use the same rule),
+ *  while their event ids differ. undefined: not a Kalshi bet, or a ticker with no tail. */
+export function kalshiGameKey(m: Tick): string | undefined {
+  const tail = (m.kalshi_ticker ?? "").split("-")[1];
+  return tail ? tail.toUpperCase() : undefined;
+}
+
+/** Part of a game, not the whole game: quarter, half, period, inning, map, set. Read from the series (KXNBA1QTOTAL, KXNBA1HTOTAL,
+ *  KXNHL2PSPREAD...) and from the title text, so either one is enough. */
+const PART_SERIES = /[A-Z]\d(?:Q|H|P|INN|MAP|SET)(?=[A-Z])|QTR|QUARTER|HALF|PERIOD|INNING|F5/;
+const PART_TITLE = /\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\s+(?:quarter|half|period|inning|set|map)s?\b|\b(?:quarter|half|period|inning|set|map)\s*#?[1-9]\b|\b[1-4]Q\b|\b[12]H\b|\b(?:quarters?|half|halves|halftime|periods?|innings?|regulation)\b/i;
+export function isPartOfGame(m: Tick & { question?: string }): boolean {
+  return PART_SERIES.test(seriesOf(m)) || PART_TITLE.test(m.question ?? "");
+}
+
+/** 0 = a game winner, 1 = a full-game spread or total, 2 = anything else (fantasy, esports, props, Polymarket). */
+export function kalshiGameRank(m: Pick<Market, "kalshi_ticker" | "niche">): 0 | 1 | 2 {
+  if (!isKalshiGame(m)) return 2;
+  return seriesOf(m).endsWith("GAME") ? 0 : 1;
+}

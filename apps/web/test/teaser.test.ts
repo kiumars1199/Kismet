@@ -1,6 +1,6 @@
 // T-276: what a signed-out visitor's HTML carries. /m/* and /event/* are teasers (title, category, closing time,
-// sign-up), with no verdict or model number in the page or its metadata. The landing (T-301) shows 1 + 3 real bets
-// through the Free gate and no performance numbers.
+// sign-up), with no verdict or model number in the page or its metadata. The landing (T-301) shows 3 real bets
+// through the Free gate and no performance numbers (Dec 7: now 3 in all, one short page).
 import type { ReactElement } from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -32,7 +32,8 @@ const { TEASER_DESCRIPTION, TEASER_LINE } = await import("@/lib/teaser");
 const { price, pct } = await import("@/lib/format");
 const market = await import("@/app/m/[id]/page");
 const event = await import("@/app/event/[id]/page");
-const { HEADLINE, Landing, LANDING_HERO, LANDING_MORE, LANDING_SAMPLE, landingBets, isKalshiGame } = await import("@/components/landing/Landing");
+const { HEADLINE, Landing, LANDING_BETS, LANDING_SAMPLE, landingBets, isKalshiGame } = await import("@/components/landing/Landing");
+const { isPartOfGame } = await import("@/lib/kalshiGame");
 const { bannedHits } = await import("@/lib/banned");
 const { freeSample } = await import("@/lib/data/respond");
 const { DELAY_MIN } = await import("@/lib/entitlements");
@@ -145,16 +146,16 @@ describe("signed-out landing (T-301)", () => {
   });
   afterAll(() => { vi.useRealTimers(); });
 
-  it(`shows ${LANDING_HERO} + ${LANDING_MORE} real bets from the Free daily sample, one per game, clean titles`, async () => {
+  it(`shows ${LANDING_BETS} real bets from the Free daily sample, one per game, clean titles`, async () => {
     const out = await html(Landing());
     const real = [...out.matchAll(/data-market-id="([^"]+)"/g)].map((x) => x[1]!);
     expect(real.length).toBeGreaterThan(0);
-    expect(real.length).toBeLessThanOrEqual(LANDING_HERO + LANDING_MORE);
+    expect(real.length).toBeLessThanOrEqual(LANDING_BETS);
     const free = await getStoreFor("free");
     const sample = freeSample((await import("@/lib/data/gate")).freeView(free), LANDING_SAMPLE);   // Free's top 3 of each range, as a Free account sees them (banded), like its /api/flags
     for (const id of real) expect(sample.has(id), id).toBe(true);
     const byId = (await getStore()).byId;
-    const games = real.map((id) => byId.get(id)?.event_id || id);
+    const games = real.map((id) => (byId.get(id)?.kalshi_ticker?.split("-")[1] ?? byId.get(id)?.event_id) || id);
     expect(new Set(games).size, "one bet per game").toBe(games.length);
     for (const id of real) expect(bannedHits(byId.get(id)!.question, { counts: true }), id).toEqual([]);
     expect(out).not.toContain('data-testid="placeholder"');   // no blurred stand-ins (§B: they look like a glitch)
@@ -166,7 +167,8 @@ describe("signed-out landing (T-301)", () => {
       ({ market: { id, event_id: ev, question: q, us: us ? { url: `https://polymarket.us/event/${id}` } : null }, side: { side_index: 0 } }) as unknown as ApiRow;
     const rows = [row("a", "e1", "Will Arsenal win?"), row("b", "e2", "Spread: Brazil (-3.5)", true), row("c", "e3", "Will Leeds win?", true),
       row("d", "e3", "Will Leeds draw?", true), row("e", "e4", "Will Spurs win?"), row("f", "e5", "Will BTC hit 120,000?"), row("g", "e6", "Will Celtic win?")];
-    expect(landingBets(rows).map((r) => r.market.id)).toEqual(["c", "a", "e", "g"]);
+    expect(landingBets(rows).map((r) => r.market.id)).toEqual(["c", "a", "e"]);
+    expect(landingBets(rows, 4).map((r) => r.market.id)).toEqual(["c", "a", "e", "g"]);
     expect(landingBets(rows, 2).map((r) => r.market.id)).toEqual(["c", "a"]);
     expect(landingBets(rows, 6).map((r) => r.market.id)).toEqual(["c", "a", "e", "g", "d"]);   // short of games: a 2nd line fills in
   });
@@ -175,8 +177,8 @@ describe("signed-out landing (T-301)", () => {
     const k = (id: string, ticker: string, niche = "nfl") =>
       ({ market: { id, event_id: id, question: id, us: null, kalshi_ticker: ticker, niche }, side: { side_index: 1 } }) as unknown as ApiRow;
     const rows = [k("regain", "KXCS2GAME-26DEC07REGMAR-REG", "esports"), k("bijan", "KXNFLFFWEEKLEAD-26W13-BIJ"),
-      k("juve", "KXSERIEAGAME-26DEC07JUVUDI-JUV", "soccer"), k("lol", "KXLOLGAME-26DEC07T1GEN-T1", "esports"), k("okc", "KXNBASPREAD-26DEC06LALOKC-OKC5", "nba")];
-    expect(landingBets(rows).map((r) => r.market.id)).toEqual(["juve", "okc", "regain", "bijan"]);
+      k("juve", "KXSERIEAGAME-26DEC07JUVUDI-JUV", "soccer"), k("lol", "KXLOLGAME-26DEC07T1GEN-T1", "esports"), k("okc", "KXNBATOTAL-26DEC06LALOKC-210", "nba")];
+    expect(landingBets(rows, 9).map((r) => r.market.id)).toEqual(["juve", "okc", "regain", "bijan", "lol"]);
     expect(isKalshiGame({ kalshi_ticker: "KXNCAAFGAME-26DEC06OSUMICH-OSU", niche: "cfb" })).toBe(true);
     expect(isKalshiGame({ kalshi_ticker: "KXNHLTOTAL-26DEC06BOSNYR-6", niche: "nhl" })).toBe(true);
     expect(isKalshiGame({ kalshi_ticker: "KXNFLFFWEEKTOP-26W13-JAC", niche: "nfl" })).toBe(false);
@@ -184,19 +186,69 @@ describe("signed-out landing (T-301)", () => {
     expect(isKalshiGame({ kalshi_ticker: undefined, niche: "nba" })).toBe(false);
   });
 
-  it("order: hero, 3 steps, bets, plans, FAQ (5 questions), results link; no proof, counts or banned words", async () => {
+  // owner, Dec 7: game winners first, then full-game totals/spreads, then the rest; never a quarter or half while anything else exists;
+  // one bet per game, the game being the ticker tail (the event ids of one game's events all differ)
+  const kb = (id: string, ticker: string, question: string, niche = "nba") =>
+    ({ market: { id, event_id: `kalshi:${ticker.slice(0, ticker.lastIndexOf("-"))}`, question, us: null, kalshi_ticker: ticker, niche }, side: { side_index: 0 } }) as unknown as ApiRow;
+  const ids = (rows: ApiRow[]) => rows.map((r) => r.market.id);
+
+  it("landingBets: never a quarter, half, period, inning, map or set bet while anything else exists (series and title)", () => {
+    const whole = kb("den", "KXNBAGAME-26DEC06SACDEN-DEN", "Denver to win");
+    const parts = [
+      kb("q1", "KXNBA1QTOTAL-26DEC06LALPHX-210", "Lakers at Suns: 1st Quarter Total"),
+      kb("h1", "KXNBA1HTOTAL-26DEC06BOSMIA-110", "Boston at Miami: 1st Half Total"),
+      kb("h2", "KXNBA2HTOTAL-26DEC06NYKCHI-100", "New York at Chicago: 2nd Half Total"),
+      kb("p3", "KXNHL3PTOTAL-26DEC06BOSNYR-2", "Bruins at Rangers: Total Goals"),   // the series alone says it
+      kb("t4", "KXNBATOTAL-26DEC06GSWPOR-3", "Warriors at Blazers: 4th Quarter total points"),   // the title alone says it
+      kb("inn", "KXMLBTOTAL-26DEC06NYYBOS-4", "Yankees at Red Sox: Regulation Time total"),
+    ];
+    for (const p of parts) expect(isPartOfGame(p.market), p.market.id).toBe(true);
+    expect(isPartOfGame(whole.market)).toBe(false);
+    expect(isPartOfGame(kb("g", "KXNBAGAME-26DEC06GSWPOR-GSW", "Golden State to win").market)).toBe(false);
+    expect(ids(landingBets([...parts, whole], 3))).toEqual(["den", "q1", "h1"]);   // quarters only fill what's left
+    const others = [whole, kb("tot", "KXNFLTOTAL-26DEC07KCBUF-47", "Chiefs at Bills: Total Points", "nfl"), kb("ffw", "KXNFLFFWEEKLEAD-26W13-BIJ", "Bijan leads", "nfl")];
+    expect(ids(landingBets([...parts, ...others], 3))).toEqual(["den", "tot", "ffw"]);   // anything else beats a quarter
+  });
+
+  it("landingBets: one bet per game by the ticker tail, whatever the event ids; the game winner is the one kept", () => {
+    // Sacramento at Denver: five events, five event ids, one tail
+    const sac = [
+      kb("sq1", "KXNBA1QTOTAL-26DEC06SACDEN-105", "Sacramento at Denver: 1st Quarter Total"),
+      kb("sq3", "KXNBA3QTOTAL-26DEC06SACDEN-160", "Sacramento at Denver: 3rd Quarter Total"),
+      kb("sh1", "KXNBA1HTOTAL-26DEC06SACDEN-110", "Sacramento at Denver: 1st Half Total"),
+      kb("stot", "KXNBATOTAL-26DEC06SACDEN-230", "Sacramento at Denver: Total Points"),
+      kb("sgame", "KXNBAGAME-26DEC06SACDEN-DEN", "Sacramento at Denver Winner?"),
+    ];
+    expect(new Set(sac.map((r) => r.market.event_id)).size).toBe(5);   // what the old event_id key saw: five games
+    const other = kb("mia", "KXNBAGAME-26DEC06MIAATL-MIA", "Miami to win");
+    expect(ids(landingBets([...sac, other], 2))).toEqual(["sgame", "mia"]);
+    expect(ids(landingBets(sac, 3))).toEqual(["sgame", "stot", "sq1"]);   // short of games: more lines of the game fill in, whole ones first
+    expect(ids(landingBets([...sac, other], 3))).toEqual(["sgame", "mia", "stot"]);   // a whole-game total fills before any quarter
+  });
+
+  it("landingBets: game winners, then full-game totals and spreads, then the rest; list order kept inside each", () => {
+    const rows = [kb("fan", "KXNFLFFWEEKLEAD-26W13-BIJ", "Bijan leads", "nfl"), kb("tot", "KXNHLTOTAL-26DEC06BOSNYR-6", "Boston at New York: Total Goals", "nhl"),
+      kb("g1", "KXNBAGAME-26DEC06LALPHX-LAL", "Lakers to win"), kb("sp", "KXNBASPREAD-26DEC06BOSMIA-BOS5", "Boston wins by over 5.5 points"), kb("g2", "KXSERIEAGAME-26DEC07JUVUDI-JUV", "Juventus to win", "soccer")];
+    expect(ids(landingBets(rows, 9))).toEqual(["g1", "g2", "tot", "sp", "fan"]);
+    expect(ids(landingBets(rows))).toEqual(["g1", "g2", "tot"]);
+  });
+
+  it("order: headline, one button, 3 bets, 3 steps, price line, FAQ (3 questions); no proof, counts, plan cards or banned words", async () => {
     const out = await html(Landing());
     const at = (s: string) => { const i = out.indexOf(s); expect(i, s).toBeGreaterThan(-1); return i; };
-    const order = [at('id="hero-h"'), at('data-testid="landing-cta"'), at('data-testid="landing-hero-bet"'), at('id="steps-h"'), at('id="bets-h"'),
-      at('id="price-h"'), at('id="faq-h"'), at('href="/results"')];
+    const order = [at('id="hero-h"'), at('data-testid="landing-cta"'), at('id="bets-h"'), at('id="steps-h"'),
+      at('id="price-h"'), at('id="faq-h"')];
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(out).toContain(HEADLINE);
-    expect(out.match(/<details/g)).toHaveLength(5);
-    expect(out.match(/<li class="flex flex-col gap-3 rounded-card/g)).toHaveLength(3);   // the 3 steps
-    expect(out.match(/<a [^>]*>Sign up free<\/a>/g)).toHaveLength(1);   // one primary button (R1-3)
-    for (const gone of ['data-testid="proof-line"', "Market says", "Won before", "Bars use", "data-best-bets", "Less luck"]) expect(out).not.toContain(gone);
+    expect(out).toContain(HEADLINE.replace("'", "&#x27;"));
+    expect(out.match(/<details/g)).toHaveLength(3);
+    expect(out.match(/<li class="flex items-start gap-3/g)).toHaveLength(3);   // the 3 steps
+    expect(out.match(/<a [^>]*>See today&#x27;s bets, free<\/a>/g)).toHaveLength(1);   // one primary button (R1-3)
+    expect(out).toContain('href="/pricing"');
+    expect(out).not.toContain("data-plans");   // the plan cards live on /pricing
+    for (const gone of ['data-testid="proof-line"', "Market says", "Won before", "Bars use", "data-best-bets", "Less luck", 'href="/results"', "<dl", "No bet beats"]) expect(out).not.toContain(gone);
     const text = out.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ");
-    expect(bannedHits(text, { counts: true })).toEqual([]);   // BetCard and Plans are mocked: the landing's own words
+    expect(bannedHits(text, { counts: true })).toEqual([]);   // BetCard is mocked: the landing's own words
+    expect(text).not.toMatch(/\b(screener|edge|value|best bets?)\b/i);
   });
 
   it("reads no cookies or headers (static rendering, lane C)", async () => {
@@ -233,7 +285,6 @@ describe("no backtest return as a result; the live line instead (T-290, T-hon1)"
   const text = (h: string) => h.replace(/<[^>]+>/g, "").replace(/&#x27;|&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
   // The landing shows no test or live numbers at all since T-301 (docs/OVERHAUL.md §E), so it isn't in this list.
   const pages: [string, () => Promise<unknown>][] = [
-    ["/about", async () => (await import("@/app/about/page")).default()],
     ["/results", async () => (await import("@/app/results/all/page")).default()],
     ["/pricing", async () => (await import("@/app/pricing/page")).default()],
   ];

@@ -26,10 +26,11 @@ describe("UI v2 pieces are present", () => {
     expect(read("lib/alerts-server.ts")).toMatch(/dailyCap/);
     expect(read("components/onboarding/Onboarding.tsx")).toMatch(/from "@\/lib\/payout-pref"/);
   });
-  it("/about is the Welcome mockup, with the real Google start", () => {
+  it("/about is the plain How it works explainer (Dec 7): one button to /signup, no sign-in form", () => {
     const about = read("app/about/page.tsx");
-    expect(about).toContain("See the most likely winners at every payout.");
-    expect(about).toContain('action="/api/auth/google"');
+    expect(about).toContain("How it works");
+    expect(about).toContain('href="/signup"');
+    expect(about).not.toContain('action="/api/auth/google"');
   });
   it("the migrations they need are in supabase/migrations", () => {
     for (const m of ["20261202000000_alert_kind_weekly_results.sql", "20261202000100_profile_payout_pref.sql"])

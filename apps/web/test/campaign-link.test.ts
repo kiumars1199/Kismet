@@ -33,7 +33,7 @@ describe("/j/<slug>", () => {
   it("a live link: counts the scan, sets the attribution and dedupe cookies, goes to sign-up", async () => {
     const res = await hit("/j/purdue");
     expect(res.status).toBe(307);
-    expect(new URL(res.headers.get("location")!).pathname).toBe("/about");   // Gate 2: the Welcome screen, not a bare form
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/");   // Dec 7: the front page (was /about, the Welcome screen); a live link still sets the campaign cookie
     expect(scans).toEqual(["purdue"]);
     expect(setCookies(res).sort()).toEqual(["me_campaign=purdue", "me_scan=purdue"]);
     expect(cookieAttrs(res, "me_campaign")).toMatch(/HttpOnly/i);
@@ -44,7 +44,7 @@ describe("/j/<slug>", () => {
 
   it("a refresh within a few minutes isn't counted again", async () => {
     const res = await hit("/j/purdue", { cookies: "me_scan=purdue; me_campaign=purdue" });
-    expect(new URL(res.headers.get("location")!).pathname).toBe("/about");   // Gate 2: the Welcome screen, not a bare form
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/");   // Dec 7: the front page (was /about, the Welcome screen); a live link still sets the campaign cookie
     expect(scans).toEqual([]);
     expect(setCookies(res)).toEqual([]);
   });
@@ -78,7 +78,7 @@ describe("/j/<slug>", () => {
   it("HEAD requests and prefetches don't count or attribute", async () => {
     for (const r of [{ method: "HEAD" } as { method?: string; headers?: Record<string, string> }, { headers: { "next-router-prefetch": "1" } }, { headers: { "sec-purpose": "prefetch" } }, { headers: { purpose: "prefetch" } }]) {
       const res = await hit("/j/purdue", r);
-      expect(new URL(res.headers.get("location")!).pathname).toBe("/about");   // Gate 2: the Welcome screen, not a bare form
+      expect(new URL(res.headers.get("location")!).pathname).toBe("/");   // Dec 7: the front page (was /about, the Welcome screen); a live link still sets the campaign cookie
       expect(setCookies(res)).toEqual([]);
       vi.resetModules();
     }
@@ -88,7 +88,7 @@ describe("/j/<slug>", () => {
   it("over the rate limit: still goes to sign-up and keeps the attribution, but the scan isn't counted", async () => {
     limited = true;
     const res = await hit("/j/purdue");
-    expect(new URL(res.headers.get("location")!).pathname).toBe("/about");   // Gate 2: the Welcome screen, not a bare form
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/");   // Dec 7: the front page (was /about, the Welcome screen); a live link still sets the campaign cookie
     expect(scans).toEqual([]);
     expect(setCookies(res)).toContain("me_campaign=purdue");
   });

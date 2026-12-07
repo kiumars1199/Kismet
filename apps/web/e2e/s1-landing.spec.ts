@@ -13,11 +13,11 @@ test("S1 / is Best bets → All markets rows + freshness pill", async ({ page })
   await expect(page.getByText(/markets? match/)).toBeVisible();
 });
 
-test("S1 old landing at /about, linked from the footer; /flags redirects to /", async ({ page }) => {
+test("S1 /about (How it works), linked from the footer; /flags redirects to /", async ({ page }) => {
   await page.goto("/markets");
   await page.getByRole("contentinfo").getByRole("link", { name: "How it works" }).click();
   await expect(page).toHaveURL(/\/about$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("See the most likely winners at every payout.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("How it works");
   await page.goto("/flags?t=weather");
   await expect(page).toHaveURL(/\/\?t=weather$/);
 });

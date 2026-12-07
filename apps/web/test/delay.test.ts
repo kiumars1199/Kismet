@@ -34,7 +34,6 @@ const { GET: flags } = await import("@/app/api/flags/route");
 const { GET: meta } = await import("@/app/api/meta/route");
 const { DELAYED_PENDING, delayedPendingLine } = await import("@/lib/api");
 const { ErrorState } = await import("@/components/screener/States");
-const { default: About } = await import("@/app/about/page");
 const { default: MarketPage } = await import("@/app/m/[id]/page");
 const { default: EventPage } = await import("@/app/event/[id]/page");
 const { default: StatusPage } = await import("@/app/status/page");
@@ -121,10 +120,9 @@ describe("Free delay with no delayed copy yet", () => {
     expect(await res.json()).toEqual({ error: LINE, code: DELAYED_PENDING });
   });
 
-  it("/about, /m/[id], /event/[id] render the pending state, not a crash", async () => {
+  it("/m/[id], /event/[id] render the pending state, not a crash (/about is static since Dec 7)", async () => {
     none();
     const pages = [
-      About(),
       MarketPage({ params: Promise.resolve({ id: "6674492" }), searchParams: Promise.resolve({}) }),
       EventPage({ params: Promise.resolve({ id: "1313371" }) }),
     ];

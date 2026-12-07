@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { openMore, openRow } from "./ice";
 
 // UI v2: the one-screen /results has no proof line; the full record behind "See every graded pick" carries it
-for (const path of ["/results/all", "/about", "/pricing"]) {
+for (const path of ["/results/all", "/pricing"]) {   // Dec 7: /about is the plain explainer, no proof line
   test(`${path}: the live record, no test return`, async ({ page }) => {
     await page.goto(path);
     if (path === "/pricing") await page.getByTestId("proof-details").locator("summary").click();
