@@ -15,6 +15,7 @@ import { FREE_PER_RANGE, can, type Tier } from "@/lib/entitlements";
 import { freeUsOn } from "./counts";
 import { honestList } from "./honest";
 import { RANGES, chanceOf } from "@/lib/ice-home";
+import { isKalshiGame } from "@/lib/kalshiGame";
 import { betQuote } from "@/lib/betFigures";
 import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
@@ -225,7 +226,11 @@ export function freeTopRows(rows: Row[], honest: boolean, sportsFirst = false): 
   }
   const ids = new Set<string>();
   for (const b of buckets) {
-    b.sort((x, y) => (sportsFirst ? Number(isSports(y)) - Number(isSports(x)) : 0) || chance(y) - chance(x) || x.market.closes_at - y.market.closes_at || (x.market.id < y.market.id ? -1 : 1));
+    // Owner, Dec 7: where a range has Kalshi bets on real games (game winners, spreads, totals), they come before Kalshi props, fantasy and esports.
+    // Polymarket rows (no kalshi_ticker) are untouched; the chance order holds inside each group.
+    const hasGame = b.some((x) => isKalshiGame(x.market));
+    const later = (r: Row) => (hasGame && r.market.kalshi_ticker && !isKalshiGame(r.market) ? 1 : 0);
+    b.sort((x, y) => later(x) - later(y) || (sportsFirst ? Number(isSports(y)) - Number(isSports(x)) : 0) || chance(y) - chance(x) || x.market.closes_at - y.market.closes_at || (x.market.id < y.market.id ? -1 : 1));
     b.slice(0, FREE_PER_RANGE).forEach((r) => ids.add(r.market.id));
   }
   return ids;

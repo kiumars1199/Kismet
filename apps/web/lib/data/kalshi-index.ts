@@ -30,7 +30,7 @@ export function indexFromFile(f: KalshiIndexFile): KalshiIndex {
 export function indexFromKalshi(f: KalshiFile): KalshiIndex {
   const rows = f.markets.map((m): Tuple => [
     m.ticker, m.title, m.subtitle, m.topic ?? "other", m.series_ticker, m.yes_bid_cents, m.yes_ask_cents,
-    m.last_price_cents ?? null, m.volume, m.close_time ? Date.parse(m.close_time) / 1000 : null,
+    m.last_price_cents ?? null, m.volume, m.close_time ? Date.parse(m.close_time) / 1000 : null, m.start_ts ?? null,
   ]).sort(byVolume);
   return { fetchedAt: f.meta.fetched_at, rows, hay: rows.map(hayOf) };
 }
@@ -49,7 +49,7 @@ export interface KalshiQuery { q?: string; topics?: string[]; categories?: strin
 const tokens = (q: string) => q.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 
 /** Rows whose title, label or ticker contain every word of q, in the topics asked for (OR within topics and
- *  categories, AND between them and with q), biggest volume first. `now` (unix s) hides markets that already closed. */
+ *  categories, AND between them and with q), biggest volume first. `now` (unix s) hides markets that already closed or whose game started. */
 export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now() / 1000): KalshiPage {
   const words = query.q ? tokens(query.q) : [];
   const topics = query.topics?.length ? query.topics : undefined;
@@ -58,6 +58,7 @@ export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now
   for (let i = 0; i < ix.rows.length; i++) {
     const t = ix.rows[i]!;
     if (t[9] !== null && t[9] <= now) continue;
+    if (t[10] != null && t[10] <= now) continue;   // the game has started: Kismet lists bets before the game only
     if (topics && !topics.some((id) => inTopic(t[3], id))) continue;
     if (cats && !cats.some((id) => inTopic(t[3], id))) continue;
     const h = ix.hay[i]!;

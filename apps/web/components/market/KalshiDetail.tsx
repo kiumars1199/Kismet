@@ -11,7 +11,8 @@ import type { Market } from "@/lib/types";
 export function KalshiDetail({ m, sideIndex, nowS, zone }: { m: Market; sideIndex: 0 | 1; nowS: number; zone?: string }) {
   const s = m.sides[sideIndex]!;
   const f = kalshiDetailFigures(m, s, nowS);
-  const url = KALSHI_URL_RE.test(m.url) ? m.url : null;
+  const started = m.starts_at != null && m.starts_at <= nowS;   // in play: the page says so and has no bet button
+  const url = !started && KALSHI_URL_RE.test(m.url) ? m.url : null;
   const chip = (i: 0 | 1) => `inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${i === sideIndex ? "border-accent bg-accent text-on-accent" : "border-border text-soft"}`;
   return (
     <article data-testid="kalshi-detail" data-market-id={m.id} data-venue="kalshi" className="flex flex-col gap-4 rounded-[18px] border border-border bg-surface p-5">
@@ -29,9 +30,10 @@ export function KalshiDetail({ m, sideIndex, nowS, zone }: { m: Market; sideInde
         <div className="flex flex-col"><span data-slot="pays" className="text-[34px] font-extrabold leading-none text-accent">{f.pays}</span><span className="mt-1 text-xs text-faint">payout</span></div>
         <div className="flex flex-col"><span data-slot="price" className="text-[34px] font-extrabold leading-none text-text">{f.price}</span><span className="mt-1 text-xs text-faint">Kalshi price</span></div>
       </div>
+      {started && <p data-testid="kalshi-started" className="rounded-xl border border-border px-3 py-2 text-sm text-text">This game has started. Kismet lists bets before the game only.</p>}
       <p data-slot="chance-line" className="text-[15px] font-semibold text-text">{f.chance}</p>
       {f.fee && <p data-testid="kalshi-fee-line" className="text-sm text-muted">{f.fee}</p>}
-      {f.age && <p data-testid="kalshi-age" className="text-sm text-muted">{f.age}</p>}
+      {!started && f.age && <p data-testid="kalshi-age" className="text-sm text-muted">{f.age}</p>}
       <details data-testid="kalshi-basis" className="text-[13px] text-muted">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-soft">Why this bet?</summary>
         <ul className="mt-1 flex flex-col gap-1">

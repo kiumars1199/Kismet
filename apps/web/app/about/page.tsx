@@ -162,11 +162,11 @@ export default async function Page() {
           <Link href="/" className="flex min-h-11 items-center text-accent-hover hover:underline">{k ? `All ${n(k.listed)} open bets` : honest ? `All ${n(bestCount)} open bets` : `All ${n(bestCount)} best bets`}</Link>
         </div>
         {kRows.length ? (
-          <div className="grid gap-3.5 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
             {kRows.map((r) => <div key={`${r.market.id}:${r.side.side_index}`} className="flex flex-col">{kcard(r)}</div>)}
           </div>
         ) : top.length ? (
-          <div className="grid gap-3.5 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
             {top.map((r) => <BetCard key={r.market.id} r={{ market: r.market, side: r.side }} nonPick={honest} />)}
           </div>
         ) : (

@@ -45,7 +45,7 @@ export function KalshiPanel() {
       ) : typeof p === "string" ? (
         <p className="text-sm text-muted">{p}</p>
       ) : (
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div>
             <div className="text-xs text-muted">Demo balance</div>
             <div className="font-heading text-[26px] font-bold tabular-nums">{money(p.balanceCents / 100)}</div>

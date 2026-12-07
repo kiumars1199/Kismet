@@ -8,6 +8,7 @@ import Link from "next/link";
 import { BetCard } from "@/components/market/BetCard";
 import { KalshiRowView } from "@/components/screener/KalshiRow";
 import { ClosesLine } from "@/components/clock";
+import { isKalshiGame } from "@/lib/kalshiGame";
 import { kalshiListBody } from "@/lib/data/respond";
 import { venueCopy } from "@/lib/venueCopy";
 import { Plans } from "@/components/pricing/Plans";
@@ -48,13 +49,7 @@ const H2 = "font-heading text-[28px] font-semibold leading-tight tracking-[-0.02
 const CTA = "inline-flex min-h-14 items-center justify-center rounded-input bg-accent px-8 text-[17px] font-semibold text-on-accent shadow-[0_8px_24px_-8px_rgba(140,203,255,0.45)] transition-colors hover:bg-accent-hover";
 const LINK = "inline-flex min-h-11 items-center font-medium text-accent-hover underline-offset-4 hover:underline";
 
-/** A Kalshi bet on a real game: its series is a game, spread or total market (KXNBAGAME, KXSERIEAGAME, KXNFLSPREAD...), not fantasy
- *  (KXNFLFFWEEK...), not esports (KXCS2GAME, KXLOLGAME...). Polymarket rows have no kalshi_ticker and are never "games" here. */
-const ESPORTS = /CS2|CSGO|LOL|DOTA|VALORANT|ESPORT/;
-export function isKalshiGame(m: Pick<ApiRow["market"], "kalshi_ticker" | "niche">): boolean {
-  const series = (m.kalshi_ticker ?? "").split("-")[0]!.toUpperCase();
-  return /^KX[A-Z0-9]+(GAME|SPREAD|TOTAL)$/.test(series) && !ESPORTS.test(series) && !/esport/i.test(m.niche ?? "");
-}
+export { isKalshiGame };
 
 /** Which of the Free sample's rows the landing shows, in order. The sample arrives in Best bets order; bets on
  *  Polymarket US come first (§G2: the site serves the US), one bet per game while there are enough games (then a
@@ -154,7 +149,7 @@ export async function Landing() {
               Free accounts see {FREE_BETS_PHRASE} like these. Any single bet can lose.
             </p>
           </div>
-          <ul className="grid gap-4 md:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {more.map((r) => <li key={key(r)} className={wrap}>{card(r)}</li>)}
           </ul>
         </section>

@@ -36,6 +36,7 @@ from datetime import datetime
 import requests
 
 from engine.kalshi_topics import topic_of
+from engine.match.kalshi import KICKOFF_LEAD_S
 
 BASE = "https://api.elections.kalshi.com/trade-api/v2"
 UA = "Kismet scanner"
@@ -204,6 +205,21 @@ def epoch(iso):
         return None
 
 
+def event_kickoffs(events):
+    """Game start estimate (unix s) per event ticker, from the engine's own rule (engine/match/kalshi.py parse_event):
+    kick-off = earliest `occurrence_datetime` (else `expected_expiration_time`) of the event's markets - KICKOFF_LEAD_S.
+    Events of one game share the ticker tail ("26DEC06MIADEN"): when a game-winner event ("KX...GAME") has that tail, its
+    kick-off is used for the spread, total and prop events too (engine share_kickoff). No time on any market = None."""
+    own = {}
+    for ev in events:
+        occ = [t for t in (epoch(m.get("occurrence_datetime") or m.get("expected_expiration_time"))
+                           for m in ev.get("markets") or []) if t]
+        own[ev.get("event_ticker", "")] = min(occ) - KICKOFF_LEAD_S if occ else None
+    tail = lambda t: t.split("-", 1)[1] if "-" in t else t  # noqa: E731
+    main = {tail(t): v for t, v in own.items() if v and "-" in t and t.split("-")[0].endswith("GAME")}
+    return {t: main.get(tail(t), v) if "-" in t else v for t, v in own.items()}
+
+
 FILLED_FIELDS = ("no_bid_cents", "no_ask_cents", "last_price_cents", "volume_24h", "open_interest", "status")
 
 
@@ -232,6 +248,7 @@ def market_row(m, title, series):
         "open_interest": count(m, "open_interest"),
         "status": m.get("status") if isinstance(m.get("status"), str) else None,
         "close_time": m.get("close_time"),
+        "start_ts": None,   # crawl() fills it per event (event_kickoffs)
         "url": url(series),
         "source": "Kalshi",
     }
@@ -291,7 +308,7 @@ def crawl(client, deadline=None):
     """Every open event, page by page. Returns (markets, by_ticker, info). Stops cleanly at the deadline, at
     MAX_PAGES or on a repeated cursor (`complete` False); raises only if not even the first page came back."""
     client.deadline = deadline
-    markets, by_ticker = [], {}
+    markets, by_ticker, events, owner = [], {}, [], []
     info = {"pages": 0, "events": 0, "complete": False, "stopped": None}
     cursor, seen = None, set()
     while info["pages"] < MAX_PAGES:
@@ -308,10 +325,13 @@ def crawl(client, deadline=None):
         info["pages"] += 1
         for ev in page.get("events") or []:
             info["events"] += 1
+            events.append({"event_ticker": ev.get("event_ticker", ""), "markets": [
+                {k: m.get(k) for k in ("occurrence_datetime", "expected_expiration_time")} for m in ev.get("markets") or []]})
             series = ev.get("series_ticker") or series_of(ev.get("event_ticker", ""))
             for m in ev.get("markets") or []:
                 by_ticker[m["ticker"]] = slim(m, ev.get("title"))
                 markets.append(market_row(m, ev.get("title"), series))
+                owner.append(ev.get("event_ticker", ""))
         cursor = page.get("cursor")
         if not cursor:
             info["complete"] = True
@@ -322,6 +342,9 @@ def crawl(client, deadline=None):
         seen.add(cursor)
     else:
         info["stopped"] = f"page limit {MAX_PAGES}"
+    starts = event_kickoffs(events)
+    for r, et in zip(markets, owner):
+        r["start_ts"] = starts.get(et)
     return markets, by_ticker, info
 
 
@@ -394,7 +417,7 @@ def state_paths(cache_dir):
 
 
 INDEX_COLUMNS = ("ticker", "title", "subtitle", "topic", "series", "yes_bid_cents", "yes_ask_cents", "last_price_cents",
-                 "volume", "close_epoch")
+                 "volume", "close_epoch", "start_ts")
 
 
 def index_of(markets, fetched_at):
@@ -403,7 +426,7 @@ def index_of(markets, fetched_at):
     Kalshi data and credit; the web reads it server-side only."""
     rows = [[m["ticker"], m["title"], m.get("subtitle") or "", m.get("topic") or "other", m.get("series_ticker") or "",
              m.get("yes_bid_cents"), m.get("yes_ask_cents"), m.get("last_price_cents"), m.get("volume") or 0,
-             epoch(m.get("close_time"))] for m in markets]
+             epoch(m.get("close_time")), m.get("start_ts")] for m in markets]
     return {"meta": {"source": "Kalshi", "attribution": "Market data from Kalshi (kalshi.com)", "fetched_at": fetched_at,
                      "n": len(rows), "columns": list(INDEX_COLUMNS)}, "rows": rows}
 
