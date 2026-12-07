@@ -88,10 +88,12 @@ export function directFair(file: KalshiFairFile | undefined, ticker: string, now
 const horizonOf = (h: number): Market["horizon_h"] => (h <= 1 ? 1 : h <= 6 ? 6 : h <= 24 ? 24 : h <= 72 ? 72 : 168);
 
 /** One Kalshi market as a two-sided Market row, or null when neither side has a live ask in 1 to 99 cents that pays at least 1.1x or the
- *  market is closed (at `scanned`, unix s). Side 0 = Yes (bought at Kalshi's Yes ask), side 1 = No (bought at 1 - Kalshi's Yes bid). */
-export function kalshiBetMarket(t: Tuple, fairs: Map<string, FairHit[]>, scanned: number, direct?: KalshiFairFile): Market | null {
+ *  market is closed or its game has started (at `scanned`, unix s; `keepStarted` is for the detail page, which says so). Side 0 = Yes (bought at Kalshi's Yes ask), side 1 = No (bought at 1 - Kalshi's Yes bid). */
+export function kalshiBetMarket(t: Tuple, fairs: Map<string, FairHit[]>, scanned: number, direct?: KalshiFairFile, keepStarted = false): Market | null {
   const [ticker, title, subtitle, topic, series, yesBid, yesAsk, , volume, closeEpoch] = t;
+  const start = t[10] ?? null;   // estimated game start (unix s); old index files have no 11th element
   if (closeEpoch === null || closeEpoch <= scanned || !title.trim()) return null;
+  if (!keepStarted && start !== null && start <= scanned) return null;   // Kismet lists bets before the game only: in play is never a bet
   const yes = yesAsk !== null && yesAsk >= 1 && yesAsk <= 99 ? yesAsk / 100 : null;   // the crawl: whole cents; No ask = 1 - the Yes bid
   const no = yesBid !== null && 100 - yesBid >= 1 && 100 - yesBid <= 99 ? (100 - yesBid) / 100 : null;
   if (!((kalshiPays(yes) ?? 0) >= 1.1 || (kalshiPays(no) ?? 0) >= 1.1)) return null;
@@ -114,6 +116,7 @@ export function kalshiBetMarket(t: Tuple, fairs: Map<string, FairHit[]>, scanned
     hours_to_close: hours, closes_at: closeEpoch, horizon_h: horizonOf(hours),
     volume, liquidity: 0, spread: yesBid !== null && yesAsk !== null ? Math.max(0, (yesAsk - yesBid) / 100) : 0,
     validated: false, backtest: null, sides, best, kalshi_ticker: ticker,
+    ...(start !== null ? { starts_at: start } : {}),
   };
 }
 

@@ -83,6 +83,7 @@ export interface Market {
   competitive?: number;         // abs(mid - 0.5) of the market mid
   // docs/16 §3 market matching (engine job kalshi_match, not built yet). Set only when confidence >= 0.9.
   kalshi_ticker?: string | null;
+  starts_at?: number | null;   // Kalshi bets: estimated game start, unix s (docs/03); null/absent = unknown. A bet whose start has passed is never listed.
   kalshi_unavailable?: true;   // F4: Kalshi lists this market but its snapshot is filtered out by age or delay for this store: the block says "Not available right now"
   kalshi_matched_ticker?: string;   // F4 (#52): the matcher's Kalshi ticker, kept apart from kalshi_ticker so the bet venue doesn't flip to Kalshi
   kalshi_match_conf?: number;
@@ -280,6 +281,7 @@ export interface PayoutStats { entries: number; graded: number; wins: number; av
 export interface KalshiMarket {
   ticker: string; event_ticker: string; series_ticker: string;
   title: string; subtitle: string;
+  start_ts?: number | null;   // Dec 7: estimated game start, unix s (engine kick-off rule); null/absent = unknown
   topic?: string;           // F3: a taxonomy id from lib/taxonomy.ts ("sports.nfl", "crypto.other", "other"); absent in older files
   yes_bid_cents: number | null; yes_ask_cents: number | null;
   // added Nov 2026 (optional: files written before then lack them; null = Kalshi sent no value)
@@ -317,7 +319,8 @@ export interface KalshiSettled {
  *  "close_epoch"). Server only: the browser gets filtered pages from /api/markets?venue=kalshi. */
 export interface KalshiIndexFile {
   meta: { source: "Kalshi"; attribution: string; fetched_at: number; n: number; columns: string[] };
-  rows: [string, string, string, string, string, number | null, number | null, number | null, number, number | null][];
+  /** The 11th element (start_ts: estimated game start, unix s, null = unknown) was appended Dec 7: older files have 10 and read as unknown. */
+  rows: [string, string, string, string, string, number | null, number | null, number | null, number, number | null, (number | null)?][];
 }
 /** output/polymarket_index.json (F3 fix, engine/pm_index.py): every open two-outcome Polymarket market, one array per row
  *  in `meta.columns` order ("id", "question", "event", "slug", "category", "niche", "tags", "volume", "close_epoch").

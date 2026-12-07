@@ -367,8 +367,12 @@ export interface KalshiSettled {
 export interface KalshiIndexFile {
   meta: { source: "Kalshi"; attribution: string; fetched_at: number; n: number; columns: string[] };
   rows: [ticker: string, title: string, subtitle: string, topic: string, series: string, yes_bid_cents: number | null,
-         yes_ask_cents: number | null, last_price_cents: number | null, volume: number, close_epoch: number | null][];
+         yes_ask_cents: number | null, last_price_cents: number | null, volume: number, close_epoch: number | null,
+         start_ts?: number | null][];   // Dec 7: appended; files with 10 elements still parse and read as null
 }
+// start_ts = estimated game start, unix s (pipeline/fetch_kalshi.py `event_kickoffs`, the engine's kick-off rule): the earliest
+// occurrence_datetime (else expected_expiration_time) of the event's markets minus KICKOFF_LEAD_S (3 h); an event whose ticker tail
+// ("26DEC06MIADEN") matches a "KX...GAME" event takes that game's start, so a game's props share it. null = no time known.
 // F3 fix, output/polymarket_index.json (engine/pm_index.py, rebuilt hourly after the scan, uploaded on its own): EVERY
 // open, order-accepting, two-outcome Polymarket market, no price and no model chance. markets.json holds only the ~14-16K
 // the model prices (a live bid and ask, closing 0.5 h to 10 days out); this feeds search and topic filters, shown as
@@ -415,6 +419,10 @@ default Kalshi, `ven=polymarket` for the other; Polymarket bets that are not on 
 Kalshi market in `kalshi_index.json` (server side only, the browser gets one page of rows) with a live ask becomes a two-sided `Market`
 row (`id` = `kalshi:<ticker>`, side 0 Yes, side 1 No) so the same filters (Sport or topic, Multiplier, Date), sort (highest chance first),
 pagination and Free sample apply. Switch off: no Kalshi row, no Kalshi wording, no Kalshi request.
+- **Pre-game only (Dec 7)**: a market whose `start_ts` is at or before the scan time is never a `Market` (and is hidden from /markets search);
+  `Market.starts_at?: number | null` (unix s) carries the start of the others. Its detail page (`/m/kalshi:<ticker>`) shows "This game has
+  started. Kismet lists bets before the game only." and no bet button. Free sample: within a payout range, Kalshi game winners, spreads and
+  totals (`lib/kalshiGame.ts` `isKalshiGame`) come before props, fantasy and esports; chance order inside each group.
 - **The price is Kalshi's own BUY price**: `yes_ask` for Yes, `no_ask` for No, from the `*_dollars` string when present (exact, sub-cent
   allowed), else the integer cents. Never last price, mid or bid. (The crawl keeps only the Yes ask and bid, so a crawled No ask is
   1 - the Yes bid.)

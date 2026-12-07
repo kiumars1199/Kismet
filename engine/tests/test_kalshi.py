@@ -63,7 +63,7 @@ def test_builds_markets_and_combos_from_fixtures(tmp_path):
                     "title": "Will Elon Musk visit Mars before Aug 1, 2099?", "subtitle": "Mars", "topic": "tech.other",
                     "yes_bid_cents": 10, "yes_ask_cents": 12, "no_bid_cents": None, "no_ask_cents": 90,
                     "last_price_cents": None, "volume": 127577, "volume_24h": None, "open_interest": None,
-                    "status": None, "close_time": "2099-08-01T04:59:00Z",
+                    "status": None, "close_time": "2099-08-01T04:59:00Z", "start_ts": None,
                     "url": "https://kalshi.com/markets/kxelonmars", "source": "Kalshi"}
     lac = data["markets"][2]
     assert (lac["yes_bid_cents"], lac["yes_ask_cents"]) == (None, None)   # 0 / 100 = no quote
