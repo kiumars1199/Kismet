@@ -26,10 +26,10 @@ export default function Page() {
   ];
   return (
     <article className="mx-auto flex w-full max-w-2xl flex-col gap-7 pb-10 pt-2 md:pt-10">
-      <header className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2.5">
         <h1 className="font-heading text-[32px] font-bold leading-[1.08] tracking-[-0.03em] sm:text-[44px]">How it works</h1>
         <p className="text-[17px] leading-snug text-soft">Kismet lists today&apos;s {venue} bets most likely to win, with the chance, the payout and what $10 pays.</p>
-      </header>
+      </div>
 
       <div className="flex flex-col gap-5">
         {items.map(([h, p]) => (
