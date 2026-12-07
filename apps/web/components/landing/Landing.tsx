@@ -149,7 +149,7 @@ export async function Landing() {
               Free accounts see {FREE_BETS_PHRASE} like these. Any single bet can lose.
             </p>
           </div>
-          <ul className="grid gap-4 md:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {more.map((r) => <li key={key(r)} className={wrap}>{card(r)}</li>)}
           </ul>
         </section>
