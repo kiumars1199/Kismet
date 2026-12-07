@@ -38,13 +38,15 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href }: { r: ApiRo
           </a>
         )}
       </div>
-      <details data-testid="kalshi-basis" className="relative z-10 text-[13px] text-muted">
-        {/* an interactive child (the Kalshi link) does not toggle the details; the rest of the line does */}
-        <summary data-slot="side" className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-1.5 text-xs text-muted [&::-webkit-details-marker]:hidden">
-          <span>{sport} · {day}</span>
-          <span data-kalshi-credit>· <a href={KALSHI_CREDIT_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-11 items-center justify-center underline underline-offset-2">Kalshi</a></span>
-          <span>·</span>
-          <span className="font-medium text-accent">Why this bet?</span>
+      {/* One line: sport · day · Kalshi credit, then "Why this bet?". The link stays outside <summary> (no link inside a
+          toggle, axe nested-interactive); opening the details wraps it onto its own full-width line. */}
+      <div data-slot="side" className="relative z-10 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+        <span>{sport} · {day}</span>
+        <span data-kalshi-credit>· <a href={KALSHI_CREDIT_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-11 items-center justify-center underline underline-offset-2">Kalshi</a></span>
+        <span aria-hidden>·</span>
+      <details data-testid="kalshi-basis" className="text-[13px] text-muted [&[open]]:basis-full">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-medium text-accent [&::-webkit-details-marker]:hidden">
+          Why this bet?
         </summary>
         <ul className="mb-1 flex flex-col gap-1.5 pb-1">
           <li>{s.fair ? `Chance: what sharp sportsbooks give the same bet (${s.fair.books} books), after taking out their margin.` : `Chance: Kalshi's own price for this bet (${kalshiPct(s.ask)}). No sportsbook line was matched to it.`}</li>
@@ -56,6 +58,7 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href }: { r: ApiRo
           <li>Prices from Kalshi.</li>
         </ul>
       </details>
+      </div>
       <p data-testid="risk-note" className="-mt-1 pb-1 text-xs text-muted">{RISK_NOTE}</p>
     </article>
   );

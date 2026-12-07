@@ -31,7 +31,7 @@ describe("simple bet card", () => {
   });
   it("Why this bet? is a collapsed details holding the basis and the state link", () => {
     const h = html(row({ fairProb: 0.7 }), 2);
-    expect(h).toMatch(/<details data-testid="kalshi-basis"(?![^>]*\bopen\b)/);
+    expect(h).toMatch(/<details data-testid="kalshi-basis"(?![^>]*\sopen(?:[=\s>]|$))/);
     const inside = h.slice(h.indexOf("</summary>"));
     expect(h).toContain("Why this bet?");
     expect(inside).toContain("kalshi-payout-basis");
