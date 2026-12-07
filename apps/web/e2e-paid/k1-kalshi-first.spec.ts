@@ -47,14 +47,14 @@ test("home: Kalshi bets first, live Kalshi price and payout to the digit, Bet on
   await expect(page.getByTestId("venue-switch").getByRole("button", { name: "Kalshi" })).toHaveAttribute("aria-pressed", "true");
   const texans = page.locator('[data-kalshi][data-market-id="kalshi:KXNFLGAME-26DEC00-X"]');
   await expect(texans).toBeVisible({ timeout: 30_000 });
-  await expect(texans.locator('[data-slot="chance-line"]')).toHaveText("Kalshi price: 82%");
+  await expect(texans.locator('[data-slot="chance-line"]')).toHaveText("82% chance · pays 1.20x");
   await expect(texans.locator('[data-slot="pays"]')).toHaveText("1.20x");
   const bet = texans.getByTestId("venue-button");
   await expect(bet).toHaveText("Bet on Kalshi");
   await expect(bet).toHaveAttribute("href", "https://kalshi.com/markets/kxnflgame");
   await expect(texans.getByTestId("risk-note")).toHaveText("Bet only what you can afford to lose.");
   await expect(texans.locator("[data-kalshi-credit] a")).toHaveAttribute("href", "https://kalshi.com");
-  await texans.getByText("Where this comes from").click();
+  await texans.getByText("Why this bet?").click();
   await expect(texans.getByTestId("kalshi-fee-line")).toContainText(/Kalshi fee: about \d+¢ a contract, already in the payout above\./);
   await expect(texans.getByTestId("kalshi-age")).toHaveCount(0);   // a live quote carries no age note
   // no Polymarket row sits in this list and no cents anywhere but that one fee line
@@ -64,7 +64,7 @@ test("home: Kalshi bets first, live Kalshi price and payout to the digit, Bet on
   await page.goto("/?x0=1.5&x1=3&s=win_prob.desc&t=finance.finance-updown&ven=kalshi");
   const spx = page.locator('[data-kalshi][data-market-id="kalshi:KXINXU-26DEC17-X"]');
   await expect(spx).toBeVisible({ timeout: 30_000 });
-  await expect(spx.locator('[data-slot="chance-line"]')).toHaveText("Kalshi price: 52.5%");
+  await expect(spx.locator('[data-slot="chance-line"]')).toHaveText("52.5% chance · pays 1.84x");
   await expect(spx.locator('[data-slot="pays"]')).toHaveText("1.84x");
 
   // the switch: Polymarket is one tap away and puts ven=polymarket in the URL
@@ -80,6 +80,6 @@ test("a crawled price (no live quote) says how old it is", async ({ page }) => {
   await page.goto("/?x0=1.5&x1=3&s=win_prob.desc&t=sports.nfl&ven=kalshi");
   const chiefs = page.locator('[data-kalshi][data-market-id="kalshi:KXNFLGAME-26DEC01-X"]');
   await expect(chiefs).toBeVisible({ timeout: 30_000 });
-  await chiefs.getByText("Where this comes from").click();
+  await chiefs.getByText("Why this bet?").click();
   await expect(chiefs.getByTestId("kalshi-age")).toContainText(/^Kalshi price .* old$/);
 });

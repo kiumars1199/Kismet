@@ -34,7 +34,7 @@ test("landing (/about): headline, counters, preview cards, Open screener", async
     await expect(page.getByText("open Kalshi bets listed")).toBeVisible();
     await expect(cards).not.toHaveCount(0);
     for (const t of await cards.locator("[data-slot=pays]").allTextContents()) expect(t).toMatch(/^[\d.]+x$/);
-    await cards.first().getByText("Where this comes from").click();
+    await cards.first().getByText("Why this bet?").click();
     await expect(cards.first().getByTestId("kalshi-payout-basis")).toBeVisible();
     await expect(cards.first().getByTestId("venue-button")).toHaveText(/Bet on Kalshi/);
   } else {

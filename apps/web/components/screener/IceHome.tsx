@@ -17,7 +17,6 @@ import { isKalshiBet, kalshiAgeNote } from "@/lib/kalshiHome";
 import { KalshiRowView } from "./KalshiRow";
 import { useDay } from "./KalshiDay";
 import { BY_CHANCE, RANGES, betsText, chanceLine, nextRangeWithBets, rangeOf, rangePatch, rowFigures, sportChips, sportLabel } from "@/lib/ice-home";
-import { kalshiChanceLine } from "@/lib/kalshiChance";
 
 type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
 
@@ -134,7 +133,7 @@ export function IceRow(p: { r: ApiRow; top?: boolean; payoutFirst?: boolean; mor
 function KalshiRow({ r, more = 0 }: { r: ApiRow; more?: number }) {
   const day = useDay(r.market.closes_at);
   const nowS = Math.floor(useNow(60_000) / 1000);
-  return <KalshiRowView r={r} more={more} sport={sportLabel(r.market)} chance={kalshiChanceLine(r.market, r.side)} day={day} old={kalshiAgeNote(r.side, nowS)}
+  return <KalshiRowView r={r} more={more} sport={sportLabel(r.market)} day={day} old={kalshiAgeNote(r.side, nowS)}
     href={`/m/${encodeURIComponent(r.market.id)}?side=${r.side.side_index}`} />;
 }
 
