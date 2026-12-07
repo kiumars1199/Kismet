@@ -27,6 +27,24 @@ export function kalshiPct(ask: number): string {
 }
 
 
+/** The chance on the simple card: the sharp-sportsbook chance when the bet is matched to one ("66%"), else Kalshi's own buy price. */
+export function kalshiChancePct(s: Pick<Side, "ask" | "fair">): string {
+  return s.fair && Number.isFinite(s.fair.prob) ? `${Math.round(s.fair.prob * 100)}%` : kalshiPct(s.ask);
+}
+
+/** The plain title: "Juventus to beat Udinese" when the question is "A vs B" / "A at B" and the side is exactly A or B; else "Question: Outcome" as before
+ *  (ties, totals, and sides whose name is not one of the two written in the question, e.g. a city for a team). */
+export function kalshiTitle(question: string, outcome: string): string {
+  const q = question.replace(/\s+/g, " ").trim(), o = outcome.replace(/\s+/g, " ").trim();
+  const m = /^([^:]+?) (?:vs\.?|at) ([^:]+)$/i.exec(q);
+  if (m && o) {
+    const [a, b] = [m[1]!, m[2]!];
+    if (o.toLowerCase() === a.toLowerCase()) return `${a} to beat ${b}`;
+    if (o.toLowerCase() === b.toLowerCase()) return `${b} to beat ${a}`;
+  }
+  return `${q}: ${o}`;
+}
+
 /** THE Kalshi fee and payout rule (owner, Dec 6, checked against Kalshi's app): Kalshi shows the payout AFTER its taker fee.
  *  Fee per contract = 0.07 x P x (1 - P), unrounded (the general schedule; some series differ). Payout = 1 / (ask + fee):
  *  66c -> 1.48x, 91c -> $10 pays $10.92. Every Kalshi payout Kismet shows (card, detail, sort, ranges, combo legs) comes from here. */

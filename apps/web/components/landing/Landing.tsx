@@ -27,7 +27,6 @@ import { SITE } from "@/lib/site";
 import { FREE_BEST_BETS_A_DAY, FREE_BETS_LINE, FREE_BETS_PHRASE } from "@/lib/entitlements";
 import { honestList } from "@/lib/data/honest";
 import { BY_CHANCE, sportLabel } from "@/lib/ice-home";
-import { kalshiChanceLine } from "@/lib/kalshiChance";
 import { planCtx } from "@/lib/billing/planCtx";
 import type { ApiRow } from "@/lib/api";
 import type { Store } from "@/lib/data/store";
@@ -101,7 +100,7 @@ export async function Landing() {
   const delay = behindWords(settings.free_delay_min);
   // a Kalshi sample is a Kalshi row (its own "Bet on Kalshi" button, price and payout); Polymarket samples stay BetCards
   const wrap = kalshiOn ? "flex flex-col" : "flex";   // switch off: the markup is today's, byte for byte
-  const card = (r: ApiRow) => (isKalshiBet(r.market) ? <KalshiRowView r={r} sport={sportLabel(r.market)} chance={kalshiChanceLine(r.market, r.side)} day={<ClosesLine at={r.market.closes_at} />} old={kalshiAgeNote(r.side, Math.floor(Date.now() / 1000))} /> : <BetCard r={r} nonPick={honest} />);
+  const card = (r: ApiRow) => (isKalshiBet(r.market) ? <KalshiRowView r={r} sport={sportLabel(r.market)} day={<ClosesLine at={r.market.closes_at} />} old={kalshiAgeNote(r.side, Math.floor(Date.now() / 1000))} /> : <BetCard r={r} nonPick={honest} />);
 
   return (
     <article className="mx-auto flex w-full max-w-6xl flex-col gap-20 pb-12 md:gap-28">

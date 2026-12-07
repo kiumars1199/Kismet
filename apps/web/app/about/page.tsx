@@ -84,7 +84,7 @@ export default async function Page() {
   const kRows = k?.rows ?? [];
   const none = noPicks(store.meta);   // the scan flagged no pick at all
   const now = Math.floor(Date.now() / 1000);
-  const kcard = (r: (typeof kRows)[number]) => <KalshiRowView r={r} sport={sportLabel(r.market)} chance={kalshiChanceLine(r.market, r.side)} day={<ClosesLine at={r.market.closes_at} />} old={kalshiAgeNote(r.side, now)} />;
+  const kcard = (r: (typeof kRows)[number]) => <KalshiRowView r={r} sport={sportLabel(r.market)} day={<ClosesLine at={r.market.closes_at} />} old={kalshiAgeNote(r.side, now)} />;
 
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-20 pb-8 md:gap-24">
