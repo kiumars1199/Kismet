@@ -87,7 +87,7 @@ describe("server: snapshot cache and the gate", () => {
     vi.resetModules();
     vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
     vi.doMock("@/lib/auth/server", () => ({ getMe: async () => ({ beta: false, paused_until: null, ...me }) }));
-    vi.doMock("@/lib/abuse", () => ({ guard: async () => null }));
+    vi.doMock("@/lib/abuse", () => ({ clientKey: () => "k", rateLimit: async () => null }));
     const nowS = Math.floor(Date.now() / 1000);
     vi.doMock("@/lib/data/store", () => ({ getKalshiIndex: async () => ({ fetchedAt: nowS, hay: [], rows: ROWS.map((r) => { const c = r.slice() as Tuple; if (c[10] != null) c[10] = nowS - (NOW - c[10]); if (c[9] != null) c[9] = nowS + (c[9] - NOW); return c; }) }) }));
     const fetched: string[] = [];
