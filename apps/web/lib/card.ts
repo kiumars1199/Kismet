@@ -48,7 +48,8 @@ function unitOf(m: M, text: string): string {
   if (/\bgames?\b/i.test(text)) return "games";
   const n = m.niche.toLowerCase();
   if (/soccer|football(?!.*american)|nhl|hockey/.test(n) && !/nfl|cfb/.test(n)) return "goals";
-  if (/mlb|baseball/.test(n)) return "runs";
+  if (/mlb|baseball|cricket/.test(n)) return "runs";
+  if (/tennis/.test(n)) return "games";   // a tennis match total ("Match O/U 21.5") counts games, never points
   return "points";
 }
 const one = (n: number, unit: string) => (n === 1 ? unit.replace(/s$/, "") : unit);   // "more than 1 point"
@@ -113,7 +114,7 @@ const RULES: Rule[] = [
     const teamTotal = /^(.*?)\s*Team Total$/i.exec(head) ?? /^(.*?)\s*(?:\d\w*\s+)?Team Total$/i.exec(midNoPer ? `${head} ${midNoPer}` : head);
     const unit = unitOf(m, `${q} ${tail}`);
     const game0 = teams ? `${teams[0]} vs ${teams[1]}` : null;
-    if (/^total\b/i.test(midNoPer) && game0) return `${game0}: ${overUnder(over, line, unit)}${perText}`;
+    if (/^(?:total|match|game)\b/i.test(midNoPer) && game0) return `${game0}: ${overUnder(over, line, unit)}${perText}`;
     if (teamTotal?.[1]) return `${team(teamTotal[1].replace(/\s+(1H|2H|1Q|2Q|3Q|4Q)$/, ""))} to score ${overUnder(over, line, unit)}${perText}`;
     if (midNoPer && teams) return `${team(midNoPer)} to score ${overUnder(over, line, unit)}${perText}`;
     const game = game0 ?? (m.event && m.event !== q ? tidy(m.event) : null);

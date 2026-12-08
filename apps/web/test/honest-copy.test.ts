@@ -10,6 +10,7 @@ import { buildStore, loadRaw } from "@/lib/data/store";
 import { apply } from "@/lib/filters/apply";
 
 vi.mock("@/lib/telemetry", () => ({ track: () => {} }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));   // the Polymarket row carries the state line (VenueAvailability)
 vi.mock("@/components/market/drawer", () => ({ useOpenDrawer: () => ({ open: () => {} }), drawerHref: (id: string) => `/m/${id}` }));
 
 const { HONEST_LINE, LIST_NAME, NO_PICKS_LINE, NO_PICKS_TITLE } = await import("@/lib/zeroPicks");
@@ -90,7 +91,9 @@ describe("rendered components", () => {
         const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
         bad("row", text);
         expect(html).toContain('data-honest="1"');
-        expect(text).toMatch(/(Sharp sportsbooks|Market price): \d{1,2}%/);
+        expect(text).toMatch(/\d{1,2}% chance · pays \d+(\.\d+)?x/);   // step 7: the Kalshi card's line
+        expect(html).toMatch(/data-chance-basis="(sharp|market)"/);   // and where the chance comes from, in "Why this bet?"
+        expect(text).toContain("Why this bet?");
         expect(text).not.toMatch(/TOP PICK|¢/);
         expect(html).not.toContain('data-top="1"');
       }
@@ -117,14 +120,14 @@ describe("rendered components", () => {
 });
 
 describe("the validated-pick UI is still in the code, behind the gate", () => {
-  it("a row that passes the one pick rule keeps TOP PICK and our chance; the same row is plain when the response says nothing validates", async () => {
+  it("a row that passes the one pick rule shows our own estimate (no badge); the same row shows the sharp or market chance when the response says nothing validates", async () => {
     const store = buildStore(await loadRaw());
     const row = apply(store, FilterState.parse({ view: "flags", ...rangePatch(RANGES[0]), group_by_event: false, page_size: 1 })).rows[0]!;
     const pick = renderToStaticMarkup(createElement(IceRow, { r: row, top: true })).replace(/<[^>]+>/g, " ");
-    expect(pick).toContain("TOP PICK");
-    expect(pick).not.toMatch(/Sharp sportsbooks|Market price/);
+    expect(pick).not.toContain("TOP PICK");   // step 7: no badge on the one card shape
+    expect(pick).toContain("our own estimate");
     const plain = renderToStaticMarkup(createElement(IceRow, { r: row, top: true, plain: true })).replace(/<[^>]+>/g, " ");
-    expect(plain).not.toContain("TOP PICK");
-    expect(plain).toMatch(/Sharp sportsbooks|Market price/);
+    expect(plain).not.toContain("our own estimate");
+    expect(plain).toMatch(/sharp sportsbooks give|market.{1,6}s own price/);
   });
 });

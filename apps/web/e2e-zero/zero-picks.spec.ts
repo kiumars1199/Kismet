@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const NO_PICKS = "No bet beats its price right now";
 const CHANCE = /^(Sharp sportsbooks|Market price): \d{1,2}%$/;
+const ROW_CHANCE = /^\d{1,2}% chance · pays \d+(\.\d+)?x$/;   // step 7: a row says it the way the Kalshi card does
 const DISCLAIMER = "Market analytics, not financial advice. Based on past results. 18+.";
 /** Copy that would claim value or a return the zero state can't back. */
 const CLAIMS = /good value|great value|fair value|13\.9%|\+\d+(\.\d+)?% (roi|return)|beat(s)? the market/i;
@@ -34,7 +35,7 @@ test("home: says no bet beats its price, lists the open bets by chance with a pl
   await expect(page.getByText(`${NO_PICKS}. These are the most likely winners at each payout.`)).toBeVisible();
   const rows = page.getByTestId("bet-card");
   await expect(rows.first()).toBeVisible();
-  await expect(rows.first().locator('[data-slot="chance-line"]')).toHaveText(CHANCE);
+  await expect(rows.first().locator('[data-slot="chance-line"]')).toHaveText(ROW_CHANCE);
   await expect(page.locator('[data-slot="top"]')).toHaveCount(0);   // no TOP PICK badge
   await expect(page.getByTestId("card-value")).toHaveCount(0);       // no stars
   await expect(page.locator("main")).not.toContainText(CLAIMS);
@@ -131,7 +132,7 @@ test("search on home while nothing validates: the open bets that match, most lik
   const word: string = home.rows[0].market.question.split(/\W+/).filter((x: string) => x.length > 4)[0];
   const errors = await open(page, `/?q=${encodeURIComponent(word)}`);
   await expect(page.getByTestId("search-best-h")).toHaveText(/^Open bets · [1-9]/);
-  await expect(page.locator("article[data-row]").first().locator('[data-slot="chance-line"]')).toHaveText(CHANCE);
+  await expect(page.locator("article[data-row]").first().locator('[data-slot="chance-line"]')).toHaveText(ROW_CHANCE);
   await expect(page.locator("main")).not.toContainText(CLAIMS);
   expect(errors).toEqual([]);
 });

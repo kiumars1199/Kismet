@@ -16,14 +16,17 @@ for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { wid
     await page.goto("/");
     await expect(row(page).first()).toBeVisible({ timeout: 30_000 });
     await page.waitForLoadState("networkidle");
-    // the rows carry no bet button; the detail does, and every button in it is followed directly by its note
+    // step 7: a row is the simple card (bet button, then its risk note, as on the Kalshi card); in the detail every button is followed directly by its note
+    const cardButtons = await page.locator("article[data-testid=bet-card] [data-testid=venue-button]").count();
+    expect(cardButtons).toBeGreaterThan(0);
+    await expect(page.locator("article[data-testid=bet-card]").first().getByTestId("risk-note")).toHaveText("Bet only what you can afford to lose.");
+    for (const c of await page.locator("article[data-testid=bet-card]:has([data-testid=venue-button])").all()) await expect(c.getByTestId("risk-note")).toHaveCount(1);
     const d = await openFirst(page, "us");
     const buttons = await d.getByTestId("venue-button").count();
     expect(buttons).toBeGreaterThan(0);
     const paired = await d.locator('[data-testid="venue-button"] + [data-testid="risk-note"]').count();
     expect(paired).toBe(buttons);
     await expect(d.getByTestId("risk-note").first()).toHaveText("Bet only what you can afford to lose.");
-    await expect(page.locator("article[data-testid=bet-card] [data-testid=venue-button]")).toHaveCount(0);
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls)).toBeLessThan(0.1);

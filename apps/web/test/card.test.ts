@@ -34,6 +34,10 @@ describe("plainTitle", () => {
     expect(title("Denmark vs. Norway: 1st Half O/U 0.5", "Under", { niche: "soccer" }, 1)).toBe("Denmark vs Norway: no goals in the 1st half");
     expect(title("Wales vs. Portugal: Wales 1st Half O/U 0.5", "Over", { niche: "soccer" })).toBe("Wales to score 1 or more goals in the 1st half");
     expect(title("Steelers Team Total: O/U 20.5", "Over")).toBe("Steelers to score 21 or more points");
+    // step 7: a tennis match total counts games and is about the match, a cricket total counts runs
+    expect(title("Glinka vs. Basavareddy: Match O/U 21.5", "Over", { niche: "tennis" })).toBe("Glinka vs Basavareddy: 22 or more games");
+    expect(title("Glinka vs. Basavareddy: Total Sets O/U 2.5", "Under", { niche: "tennis" }, 1)).toBe("Glinka vs Basavareddy: 2 or fewer sets");
+    expect(title("India vs. Australia: Total O/U 310.5", "Over", { niche: "cricket" })).toBe("India vs Australia: 311 or more runs");
     expect(title("Jalen Green: Assists O/U 1.5", "Yes", { niche: "nba" })).toBe("Jalen Green: 2 or more assists");
     expect(title("O/U 2.5 Rounds", "Over", { event: "UFC Fight Night: Kyoji Horiguchi vs. Asu Almabayev", niche: "ufc" })).toBe("Kyoji Horiguchi vs Asu Almabayev: over 2.5 rounds");
   });
