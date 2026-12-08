@@ -102,6 +102,7 @@ test("search hits are a dropdown over the page: the legs and the result below do
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/check/combo");
   const legs = page.getByTestId("combo-legs");
+  await expect(legs).toBeVisible({ timeout: 20_000 });   // boundingBox() does not wait: it is null until the checker has rendered
   const before = (await legs.boundingBox())!.y;
   await page.getByLabel("Add a bet by link or words").fill("Denmark");
   await page.getByRole("button", { name: "Add", exact: true }).click();
