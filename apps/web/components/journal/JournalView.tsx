@@ -110,7 +110,7 @@ export function JournalView({ more }: { more?: ReactNode }) {
 
       {/* Everything advanced sits behind this one tap: saved bets, CSV, profit totals and charts, the paper account. */}
       <details data-testid="mybets-more" className="group">
-        <summary className="inline-flex min-h-11 cursor-pointer items-center text-[15px] font-semibold text-accent [&::-webkit-details-marker]:hidden">More</summary>
+        <summary className="inline-flex min-h-11 min-w-11 cursor-pointer items-center text-[15px] font-semibold text-accent [&::-webkit-details-marker]:hidden">More</summary>
         <div className="mt-3 grid grid-cols-1 gap-6">
           <Link href="/watchlist" data-testid="mybets-saved" className={`${card} flex min-h-14 items-center justify-between gap-3 px-4 py-3 hover:border-accent-border`}>
             <span className="flex flex-col">
