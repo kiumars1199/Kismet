@@ -181,3 +181,27 @@ export function fromCsv(text: string): { rows: JournalImport[]; skipped: number 
   }
   return { rows, skipped };
 }
+
+// My bets page (UI v2): the user's own record in plain words. Never a model claim.
+export interface SettledLine { won: number; lost: number; other: number; net: number }
+
+/** "N won · N lost" counts and the net dollars of the settled bets (voids and splits count in `other`). */
+export function settledLine(rows: JournalEntry[]): SettledLine {
+  const done = rows.filter((r) => r.result !== null);
+  return {
+    won: done.filter((r) => r.result === "won").length,
+    lost: done.filter((r) => r.result === "lost").length,
+    other: done.filter((r) => r.result === "void" || r.result === "split").length,
+    net: done.reduce((a, r) => a + (r.pnl_usd ?? pnl(r, r.result!)), 0),
+  };
+}
+
+/** What a bet pays per $1 staked, after the fee, as it was when logged: 1 / (price + fee). null without a usable price. */
+export const betPays = (b: Pick<JournalEntry, "price" | "fee">): number | null => (b.price > 0 && b.price + b.fee > 0 ? 1 / (b.price + b.fee) : null);
+
+/** Open bets newest first, then settled bets by when they settled, newest first. */
+export function splitBets(rows: JournalEntry[]): { open: JournalEntry[]; settled: JournalEntry[] } {
+  const open = rows.filter((r) => r.result === null).sort((a, b) => b.placed_at.localeCompare(a.placed_at));
+  const settled = rows.filter((r) => r.result !== null).sort((a, b) => (b.settled_at ?? b.placed_at).localeCompare(a.settled_at ?? a.placed_at));
+  return { open, settled };
+}
