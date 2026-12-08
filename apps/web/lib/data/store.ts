@@ -595,9 +595,13 @@ export function getKalshi(): Promise<KalshiFile | undefined> {
 const kalshiIx: { at?: number; data?: KalshiIndex; inflight?: Promise<KalshiIndex | undefined> } = {};
 export function getKalshiIndex(): Promise<KalshiIndex | undefined> {
   if (kalshiIx.at && Date.now() - kalshiIx.at < TTL_MS) return Promise.resolve(kalshiIx.data);
-  return (kalshiIx.inflight ??= (async () => {
+  const load = (kalshiIx.inflight ??= (async () => {
     const text = await readSource("kalshi_index.json");
-    if (text !== undefined) return indexFromFile(JSON.parse(text) as KalshiIndexFile);
+    if (text !== undefined) {
+      const f = JSON.parse(text) as KalshiIndexFile;
+      // the same crawl: keep the object in hand, so the Kalshi bets store built from it (lib/data/kalshi-home.ts) is reused, not rebuilt
+      return kalshiIx.data && kalshiIx.data.fetchedAt === f.meta.fetched_at ? kalshiIx.data : indexFromFile(f);
+    }
     const f = await getKalshi();
     const top = f && indexFromKalshi(f);
     // A source with no kalshi_index.json (a crawl that wrote none) must not shrink a full index already held to the top
@@ -607,6 +611,10 @@ export function getKalshiIndex(): Promise<KalshiIndex | undefined> {
     .then((ix) => (kalshiIx.data = ix))
     .catch((e) => { console.warn(`[store] kalshi index failed: ${(e as Error).message}`); return kalshiIx.data; })
     .finally(() => { kalshiIx.at = Date.now(); kalshiIx.inflight = undefined; }));
+  // Marc, Dec 8 (a payout range took 15-20 s): with an index in hand, answer with it now and let the refresh (every open Kalshi market,
+  // the biggest file the app reads) finish in the background, like getStore. Only an instance with no index yet waits for it.
+  if (kalshiIx.data) { keepAlive(load); return Promise.resolve(kalshiIx.data); }
+  return load;
 }
 
 /** output/kalshi_fair.json: the sharp-sportsbook fair chance of Kalshi markets, by ticker (engine/fair/attach.py write_kalshi). Own 120 s cache,
@@ -615,15 +623,19 @@ const EMPTY_KALSHI_FAIR: KalshiFairFile = { generated_at: 0, max_age_s: 0, rows:
 const kalshiFairC: { at?: number; data?: KalshiFairFile; inflight?: Promise<KalshiFairFile> } = {};
 export function getKalshiFair(): Promise<KalshiFairFile> {
   if (kalshiFairC.at && Date.now() - kalshiFairC.at < TTL_MS) return Promise.resolve(kalshiFairC.data ?? EMPTY_KALSHI_FAIR);
-  return (kalshiFairC.inflight ??= (async () => {
+  const load = (kalshiFairC.inflight ??= (async () => {
     const text = await readSource("kalshi_fair.json");
     if (text === undefined) return EMPTY_KALSHI_FAIR;
     const parsed = KalshiFairSchema.safeParse(JSON.parse(text));
-    return parsed.success ? (parsed.data as KalshiFairFile) : EMPTY_KALSHI_FAIR;
+    if (!parsed.success) return EMPTY_KALSHI_FAIR;
+    const f = parsed.data as KalshiFairFile;
+    return kalshiFairC.data && kalshiFairC.data.generated_at === f.generated_at ? kalshiFairC.data : f;   // unchanged: the same object, so nothing is rebuilt
   })()
     .then((f) => (kalshiFairC.data = f))
     .catch((e) => { console.warn(`[store] kalshi_fair.json failed: ${(e as Error).message}`); return kalshiFairC.data ?? EMPTY_KALSHI_FAIR; })
     .finally(() => { kalshiFairC.at = Date.now(); kalshiFairC.inflight = undefined; }));
+  if (kalshiFairC.data) { keepAlive(load); return Promise.resolve(kalshiFairC.data); }   // stale-while-revalidate, as getKalshiIndex
+  return load;
 }
 
 /** F3 fix: every open Polymarket market the model does not price (lib/data/polymarket-index.ts), from

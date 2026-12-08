@@ -87,3 +87,15 @@ test("a crawled price (no live quote) says how old it is", async ({ page }) => {
   await chiefs.getByText("Why this bet?").click();
   await expect(chiefs.getByTestId("kalshi-age")).toContainText(/^Kalshi price .* old$/);
 });
+
+test("never a dead end: a sport and a day with no Kalshi bets still show the next open games", async ({ page }) => {
+  test.setTimeout(240_000);
+  await signIn(page, `k1-near-${Date.now()}@example.com`);
+  // NFL, a closing window nothing falls in (Marc, Dec 8: soccer + "closes today" said no results in every range)
+  await page.goto("/?x0=1.1&x1=1.5&s=win_prob.desc&t=sports.nfl&ven=kalshi&cf=1&ct=2");
+  await expect(page.getByTestId("ice-empty")).toBeVisible({ timeout: 60_000 });
+  const near = page.getByTestId("kalshi-nearest");
+  await expect(near).toBeVisible({ timeout: 30_000 });
+  await expect(near.getByRole("heading", { level: 2 })).toHaveText("Next games in this sport");
+  await expect(near.getByTestId("bet-card").first()).toHaveAttribute("data-venue", "kalshi");
+});
