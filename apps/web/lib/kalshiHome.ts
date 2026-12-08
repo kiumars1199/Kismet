@@ -40,8 +40,14 @@ export function kalshiTitle(question: string, outcome: string): string {
   const neg = /^not /i.test(o0), o = neg ? o0.slice(4) : o0;
   const ou = /^(over|under) (\d+(?:\.\d+)?)(?: ([a-z]+))?(?: scored)?$/i.exec(o);   // Kalshi soccer: "Over 3.5 goals scored"
   // A total: "Sacramento at Denver: Total Points" + "Over 225.5 points" -> "Sacramento at Denver: 226 or more points" (the Polymarket card's wording)
-  const t = /^(.+?): ?total ([a-z]+)$/i.exec(q);
-  if (t && ou) return `${t[1]}: ${overUnder(ou, (ou[3] ?? t[2]!).toLowerCase(), neg)}`;
+  const t = /^(.+?): ?total ([a-z]+)$/i.exec(q) ?? /^(.+?): ?([a-z]+?)s? total$/i.exec(q);   // "Total Points" or "Point Total" (college basketball)
+  if (t && ou && !/^team$/i.test(t[2]!)) return `${t[1]}: ${overUnder(ou, (ou[3] ?? `${t[2]!}s`.replace(/ss$/, "s")).toLowerCase(), neg)}`;
+  // One team's total: "Houston vs Alabama: Team Total" + "Houston over 79.5 points" -> "Houston vs Alabama: Houston 80 or more points"
+  const tt = /^(.+?): ?team total$/i.exec(q), tou = /^(.+?) (over|under) (\d+(?:\.\d+)?)(?: ([a-z]+))?(?: scored)?$/i.exec(o);
+  if (tt && tou) {
+    const r = /^(over|under) (\d+(?:\.\d+)?)(?: ([a-z]+))?$/i.exec(`${tou[2]} ${tou[3]}${tou[4] ? ` ${tou[4]}` : ""}`)!;
+    return `${tt[1]}: ${tou[1]} ${overUnder(r, (tou[4] ?? "points").toLowerCase(), neg)}`;
+  }
   // A player's numbers: "Nikola Jokic points" + "Over 28.5" -> "Nikola Jokic: 29 or more points"
   const stat = /^(.+?) (points|rebounds|assists|goals|shots|saves|strikeouts|hits|runs|yards|touchdowns|receptions|aces|games|sets)$/i.exec(q);
   if (stat && ou) return `${stat[1]}: ${overUnder(ou, (ou[3] ?? stat[2]!).toLowerCase(), neg)}`;

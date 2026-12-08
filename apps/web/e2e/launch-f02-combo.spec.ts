@@ -63,6 +63,9 @@ test("a 2nd leg from the same event shows the same-event warning; a duplicate is
   await addByUrl(page, b!);
   await page.getByTestId("combo-check-btn").click();
   await expect(page.getByTestId("combo-same-event")).toContainText("move together");
+  // wait for the score to land first: a URL change while "Scoring your combo…" is in flight re-renders the page with a second checker
+  // still on screen, and the old one's note matched too (Dec 8, #253 CI: two combo-note elements)
+  await expect(page.getByTestId("combo-note")).not.toHaveText(/Scoring your combo|Looking it up/, { timeout: 30_000 });
   await page.evaluate(([m, s]) => window.history.pushState(null, "", `/check/combo?m=${m}&side=${s}&x=1`), [a!.market.id, String(a!.side.side_index)]);
   await expect(page.getByTestId("combo-note")).toContainText("already in your combo");
   await expect(page.getByTestId("combo-leg")).toHaveCount(2);
