@@ -102,7 +102,8 @@ test("search hits are a dropdown over the page: the legs and the result below do
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/check/combo");
   const legs = page.getByTestId("combo-legs");
-  await expect(legs).toBeAttached({ timeout: 20_000 });   // boundingBox() does not wait (null before mount); the empty list is 0px tall, so not "visible"
+  await expect(legs).toHaveCount(1, { timeout: 20_000 });   // one checker on the page (boundingBox() does not wait; the empty list is 0px tall, so not "visible")
+  await expect(page.locator("[data-combo-pending]")).toHaveCount(0, { timeout: 20_000 });   // this tab's legs are in: the region has its final place
   const top = () => legs.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);   // boundingBox() is null for a 0px-tall (empty) list
   const before = await top();
   await page.getByLabel("Add a bet by link or words").fill("Denmark");
