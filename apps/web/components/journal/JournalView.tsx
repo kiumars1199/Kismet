@@ -80,7 +80,7 @@ export function JournalView({ more }: { more?: ReactNode }) {
 
       {!rows.length ? (
         <section data-testid="mybets-empty" className="flex flex-col items-start gap-3">
-          <p className="text-[15px] text-soft">No bets yet. Tap Log bet on any bet in Today.</p>
+          <p className="text-[15px] text-soft">No bets yet. Placed a bet? Tap “I placed this” under it in Today.</p>
           <Link href="/" data-testid="mybets-to-today" className={btnPrimary}>Go to Today</Link>
         </section>
       ) : (

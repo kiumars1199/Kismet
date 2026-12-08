@@ -33,7 +33,7 @@ test("My bets default view: open cards, settled summary; no charts or P&L totals
 test("My bets at 390: empty state, then no horizontal scroll with bets, 44px targets, one header", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/bets");
-  await expect(page.getByText("No bets yet. Tap Log bet on any bet in Today.")).toBeVisible();
+  await expect(page.getByText("No bets yet. Placed a bet? Tap “I placed this” under it in Today.")).toBeVisible();
   await page.getByTestId("mybets-to-today").click();
   await expect(page).toHaveURL(/\/$/);
   await page.addInitScript((rows) => { if (!localStorage.getItem("me:v1:journal")) localStorage.setItem("me:v1:journal", JSON.stringify(rows)); },
