@@ -25,7 +25,7 @@ const STEPS = [
 ];
 
 const TOUR = [
-  { title: "Most likely", body: "Each row is an open bet, most likely winner first. The big number on the left is what it pays: 1.4x turns $100 into $140 if it wins. The line under the bet is its chance and where that comes from: sharp sportsbooks, or the market's own price. Any single bet can lose." },
+  { title: "Today", body: "Each row is an open bet, most likely winner first. The big number on the left is what it pays: 1.4x turns $100 into $140 if it wins. The line under the bet is its chance and where that comes from: sharp sportsbooks, or the market's own price. Any single bet can lose." },
   { title: "Tap a bet for details", body: "The details show the chance against the price, where the chance comes from, and how to place it." },
   { title: "Save views and markets", body: "Save a set of filters as a view to reopen it in one tap, and star markets to follow them on My list." },
 ];

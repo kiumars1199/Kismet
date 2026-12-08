@@ -28,7 +28,7 @@ export function ResetForm() {
       <div role="status" className="flex flex-col gap-3 rounded-card border border-accent-border bg-accent-bg p-5">
         <h2 className="text-lg font-semibold text-accent-soft">Password changed</h2>
         <p className="text-sm leading-relaxed text-accent-softer">You&apos;re signed in. Next time, log in with the new password.</p>
-        <Link href="/" className="w-fit text-sm font-medium text-accent-hover underline-offset-4 hover:underline">Go to Most likely</Link>
+        <Link href="/" className="w-fit text-sm font-medium text-accent-hover underline-offset-4 hover:underline">Go to Today</Link>
       </div>
     );
   }
