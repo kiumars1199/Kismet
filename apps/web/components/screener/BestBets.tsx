@@ -26,6 +26,7 @@ import { FilterPanel } from "./FilterPanel";
 import { EmptyState, ErrorState, StaleBanner } from "./States";
 import { BestBetsHeading } from "./BestBetsHeading";
 import { Closest } from "./Closest";
+import { KalshiNearest } from "./KalshiNearest";
 import { Parlays } from "./Parlays";
 import { LockedBets } from "./LockedBets";
 import { defaultState } from "@/lib/filters/state";
@@ -238,6 +239,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
           {q && <OtherMarkets q={q} exclude={new Set()} onFirst={setFirstOther} />}
           {!honest && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}
           {!q && !kal && <div className="min-h-[64px]"><Closest state={state} /></div>}   {/* it lands late: hold the one-line "nothing fits" height so the controls under it stay put (CLS) */}
+          {!q && kal && <KalshiNearest state={state} />}   {/* Kalshi: never a dead end, the closest open bets (Marc, Dec 8) */}
         </>
       ) : (
         <>
