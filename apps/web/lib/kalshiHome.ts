@@ -42,6 +42,9 @@ export function kalshiTitle(question: string, outcome: string): string {
   // A total: "Sacramento at Denver: Total Points" + "Over 225.5 points" -> "Sacramento at Denver: 226 or more points" (the Polymarket card's wording)
   const t = /^(.+?): ?total ([a-z]+)$/i.exec(q) ?? /^(.+?): ?([a-z]+?)s? total$/i.exec(q);   // "Total Points" or "Point Total" (college basketball)
   if (t && ou && !/^team$/i.test(t[2]!)) return `${t[1]}: ${overUnder(ou, (ou[3] ?? `${t[2]!}s`.replace(/ss$/, "s")).toLowerCase(), neg)}`;
+  // A half's total: "Houston vs Alabama: 1st Half Total" + "Over 79.5 points" -> "Houston vs Alabama: 80 or more points in the 1st half"
+  const ht = /^(.+?): ?(1st|2nd|first|second) half total$/i.exec(q);
+  if (ht && ou) return `${ht[1]}: ${overUnder(ou, (ou[3] ?? "points").toLowerCase(), neg)} in the ${/^(1st|first)$/i.test(ht[2]!) ? "1st" : "2nd"} half`;
   // One team's total: "Houston vs Alabama: Team Total" + "Houston over 79.5 points" -> "Houston vs Alabama: Houston 80 or more points"
   const tt = /^(.+?): ?team total$/i.exec(q), tou = /^(.+?) (over|under) (\d+(?:\.\d+)?)(?: ([a-z]+))?(?: scored)?$/i.exec(o);
   if (tt && tou) {
