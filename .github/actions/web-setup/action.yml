@@ -41,11 +41,12 @@ runs:
         key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-webkit
     # Cache hit: the browsers are on disk, only the OS libraries are missing on a fresh runner.
     # OS libraries come from apt, which occasionally serves a runner at ~150 kB/s (one run spent 15 min here). WebKit's set is
-    # about 140 MB, Chromium's a few MB, so jobs that don't need WebKit skip its libraries. A failed try is retried.
+    # about 140 MB, Chromium's a few MB, so jobs that don't need WebKit skip its libraries. A failed or stalled try is retried.
     - if: inputs.browsers == 'true'
       run: |
-        libs="chromium"; if [ "${{ inputs['webkit-deps'] }}" = "true" ]; then libs="chromium webkit"; fi
-        for i in 1 2 3; do pnpm exec playwright install-deps $libs && exit 0; echo "install-deps try $i failed"; sleep 10; done
+        # Each try is capped (Dec 8, #248: one try hung 24 min and the job was cancelled): a stalled try is killed and retried.
+        libs="chromium"; cap=6m; if [ "${{ inputs['webkit-deps'] }}" = "true" ]; then libs="chromium webkit"; cap=18m; fi
+        for i in 1 2 3; do timeout "$cap" pnpm exec playwright install-deps $libs && exit 0; echo "install-deps try $i failed or passed $cap"; sudo dpkg --configure -a || true; sleep 10; done
         exit 1
       shell: bash
       working-directory: apps/web
