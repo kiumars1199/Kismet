@@ -44,6 +44,12 @@ export { handle as GET, handle as HEAD, handle as POST, handle as PUT, handle as
 const KALSHI_QUOTES: Record<string, { yes_ask_dollars: string; no_ask_dollars: string }> = {
   "KXNFLGAME-26DEC00-X": { yes_ask_dollars: "0.8200", no_ask_dollars: "0.1900" },
   "KXINXU-26DEC17-X": { yes_ask_dollars: "0.5250", no_ask_dollars: "0.4800" },
+  // Live page (step 8): two games in progress. 0.5250 is sub-cent on purpose (52.5%).
+  "KXNBAGAME-26DEC08SACDEN-SAC": { yes_ask_dollars: "0.6200", no_ask_dollars: "0.3900" },
+  "KXNBAGAME-26DEC08SACDEN-DEN": { yes_ask_dollars: "0.3900", no_ask_dollars: "0.6200" },
+  "KXNBATOTAL-26DEC08SACDEN-225": { yes_ask_dollars: "0.5250", no_ask_dollars: "0.4800" },
+  "KXNHLGAME-26DEC08BOSTOR-BOS": { yes_ask_dollars: "0.4500", no_ask_dollars: "0.5600" },
+  "KXNHLGAME-26DEC08BOSTOR-TOR": { yes_ask_dollars: "0.5600", no_ask_dollars: "0.4500" },
 };
 /** The combo flow (lib/kalshiCombo.ts): leg -> event, collections for an event, and the signed POST that returns the combo market.
  *  The POST needs the three auth headers (any values; the e2e run sets a dummy KALSHI_PRIVATE_KEY, never a real one). */

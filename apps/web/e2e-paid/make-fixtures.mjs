@@ -23,3 +23,26 @@ data.markets.push({
   tags: ["politics", "elections"],
 });
 writeFileSync(file, JSON.stringify(data));
+
+// Step 8 (Live page): two games in progress, as of this build. A start in the past and a close in the future make them live; their Kalshi
+// prices come from the in-app stand-in (app/e2e-mock/[...path]/route.ts KALSHI_QUOTES). The home list and search drop started games, so no
+// other spec sees them. The older game is written first on purpose: the page must still show the newer start first.
+{
+  const kf = `${out}/kalshi.json`;
+  const k = JSON.parse(readFileSync(kf, "utf8"));
+  const now = Math.floor(Date.now() / 1000);
+  const close = new Date((now + 3 * 86_400) * 1000).toISOString();
+  const mk = (ticker, title, subtitle, topic, start) => {
+    const series = ticker.split("-")[0];
+    return { ticker, event_ticker: ticker.slice(0, ticker.lastIndexOf("-")), series_ticker: series, title, subtitle, topic, start_ts: start,
+      yes_bid_cents: 40, yes_ask_cents: 42, volume: 1000, close_time: close, url: `https://kalshi.com/markets/${series.toLowerCase()}`, source: "Kalshi" };
+  };
+  k.markets.push(
+    mk("KXNHLGAME-26DEC08BOSTOR-TOR", "Boston at Toronto", "Toronto", "sports.nhl", now - 7_200),
+    mk("KXNHLGAME-26DEC08BOSTOR-BOS", "Boston at Toronto", "Boston", "sports.nhl", now - 7_200),
+    mk("KXNBATOTAL-26DEC08SACDEN-225", "Sacramento at Denver: Total Points", "Over 225.5 points", "sports.nba", now - 3_600),
+    mk("KXNBAGAME-26DEC08SACDEN-DEN", "Sacramento at Denver", "Denver", "sports.nba", now - 3_600),
+    mk("KXNBAGAME-26DEC08SACDEN-SAC", "Sacramento at Denver", "Sacramento", "sports.nba", now - 3_600),
+  );
+  writeFileSync(kf, JSON.stringify(k));
+}

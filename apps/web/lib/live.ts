@@ -1,0 +1,80 @@
+// Live page (overhaul step 8, owner Dec 8): games already in progress, Kalshi's price right now. Pure and client-safe: which index rows are
+// "live", how they group, how they order, and the figures on a line. The server side (quotes, cache) is lib/data/live.ts.
+// Rules: Pro and Premium only; Kalshi's own price only (no sportsbook chance, no model number, no in-game odds feed); grouped by game,
+// the game that started last first; inside a game a NEUTRAL order (the game winner first, then by ticker): nothing is ranked or recommended.
+import type { KalshiIndexFile } from "@/lib/types";
+import { isKalshiGame, isPartOfGame, kalshiGameKey, kalshiGameRank } from "@/lib/kalshiGame";
+import { kalshiPaysText, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
+
+export const LIVE_LABEL = "Live: Kalshi's price right now. No sportsbook chance during the game.";
+export const LIVE_EMPTY = "No games in progress on Kalshi right now.";
+export const LIVE_DOWN = "Kalshi's prices are not available right now. Trying again.";
+export const LIVE_REFRESH_MS = 10_000;
+/** A game whose estimated start is older than this is treated as over (Kalshi markets can stay open long after the final whistle). */
+export const LIVE_WINDOW_S = 12 * 3600;
+export const LIVE_MAX_GAMES = 12;
+export const LIVE_MAX_LINES = 8;   // per game; 12 x 8 = 96 tickers, under the quote batch limit (100)
+
+export interface LiveLine { ticker: string; title: string; ask: number; url: string }   // ask: Kalshi's Yes buy price, dollars (0-1)
+export interface LiveGame { key: string; title: string; startedAt: number; lines: LiveLine[] }
+export interface LiveBody { games: LiveGame[]; at: number; unavailable?: boolean }
+
+type Tuple = KalshiIndexFile["rows"][number];
+export interface LiveCandidate { ticker: string; question: string; label: string; url: string; key: string; startedAt: number }
+
+const KALSHI_URL_RE = /^https:\/\/kalshi\.com\/markets\/[^\s]+$/;
+const rankOf = (c: LiveCandidate) => kalshiGameRank({ kalshi_ticker: c.ticker, niche: "" });
+const byTicker = (a: LiveCandidate, b: LiveCandidate) => (a.ticker < b.ticker ? -1 : a.ticker > b.ticker ? 1 : 0);
+/** Neutral order inside a game: the game winner, then full-game spreads and totals, then by ticker. Never by price or chance. */
+const neutral = (a: LiveCandidate, b: LiveCandidate) => rankOf(a) - rankOf(b) || byTicker(a, b);
+
+/** The open full-game markets (winner, spread, total) of games that have started and are not settled, at `nowS` (unix s). */
+export function liveCandidates(rows: readonly Tuple[], nowS: number): LiveCandidate[] {
+  const out: LiveCandidate[] = [];
+  for (const t of rows) {
+    const [ticker, title, subtitle, topic, series, , , , , close] = t;
+    const start = t[10];
+    if (start == null || start > nowS || nowS - start > LIVE_WINDOW_S) continue;   // not started, unknown start, or long over
+    if (close !== null && close <= nowS) continue;   // settled
+    const m = { kalshi_ticker: ticker, niche: topic.split(".")[1] ?? topic };
+    if (!isKalshiGame(m) || isPartOfGame({ ...m, question: title })) continue;
+    const key = kalshiGameKey(m);
+    if (!key) continue;
+    out.push({ ticker, question: title, label: subtitle, url: `https://kalshi.com/markets/${series.toLowerCase()}`, key, startedAt: start });
+  }
+  return out;
+}
+
+/** The candidates to ask Kalshi about: the most recently started games first, a neutral order inside each, capped so one poll is one small call. */
+export function liveAsk(cands: readonly LiveCandidate[]): LiveCandidate[] {
+  const newest = cands.slice().sort((a, b) => b.startedAt - a.startedAt || (a.key < b.key ? -1 : 1));
+  const keys = [...new Set(newest.map((c) => c.key))].slice(0, LIVE_MAX_GAMES);
+  return keys.flatMap((k) => cands.filter((c) => c.key === k).sort(neutral).slice(0, LIVE_MAX_LINES));
+}
+
+/** Group by game (most recently started first), lines in the neutral order. Lines with no live Yes price are dropped (a finished market has
+ *  none). `quotes`: ticker -> Kalshi's Yes ask in dollars. */
+export function groupLive(cands: readonly LiveCandidate[], quotes: ReadonlyMap<string, number | null>, nowS: number): LiveBody {
+  const byGame = new Map<string, LiveCandidate[]>();
+  for (const c of cands) {
+    const ask = quotes.get(c.ticker);
+    if (ask == null || !(ask > 0 && ask < 1)) continue;
+    const list = byGame.get(c.key);
+    if (list) list.push(c); else byGame.set(c.key, [c]);
+  }
+  const games: LiveGame[] = [...byGame.entries()].map(([key, list]) => {
+    const sorted = list.slice().sort(neutral).slice(0, LIVE_MAX_LINES);
+    return {
+      key, title: sorted[0]!.question, startedAt: Math.max(...list.map((c) => c.startedAt)),
+      lines: sorted.map((c) => ({
+        ticker: c.ticker, title: kalshiTitle(c.question, c.label.trim() || "Yes"), ask: quotes.get(c.ticker)!,
+        url: KALSHI_URL_RE.test(c.url) ? c.url : "https://kalshi.com",
+      })),
+    };
+  });
+  games.sort((a, b) => b.startedAt - a.startedAt || (a.key < b.key ? -1 : 1));
+  return { games: games.slice(0, LIVE_MAX_GAMES), at: nowS };
+}
+
+/** What one line prints: Kalshi's price as a percent and the payout after Kalshi's fee (the fee helper the Kalshi card uses). No cents. */
+export const liveFigures = (ask: number): { price: string; pays: string } => ({ price: `Kalshi price ${kalshiPct(ask)}`, pays: `pays ${kalshiPaysText(ask)}` });

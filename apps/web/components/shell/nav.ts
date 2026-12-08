@@ -23,6 +23,7 @@ export const SALES_TABS = [
 /** The one Menu (signed in), most useful first. Plain labels; `hint` is a small second line. */
 export const MENU_LINKS: readonly { href: string; label: string; hint?: string }[] = [
   { href: "/results", label: "Results", hint: "How bets did" },
+  { href: "/live", label: "Live", hint: "Games in progress" },
   { href: "/alerts", label: "Alerts" },
   { href: "/watchlist", label: "My list" },
   { href: "/markets", label: "All bets" },
