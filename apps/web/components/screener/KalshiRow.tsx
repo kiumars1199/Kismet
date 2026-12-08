@@ -27,7 +27,7 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href }: { r: ApiRo
         {href ? <Link data-testid="kalshi-open" href={href} title={`${m.question}: ${s.outcome}`} className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{title}</Link> : title}
       </h3>
       <p data-slot="chance-line" className="text-[15px] text-soft">
-        <span className="font-semibold text-text">{kalshiChancePct(s)} chance</span> · pays <span data-slot="pays" className="font-bold text-accent">{kalshiPaysText(s.ask)}</span>
+        <span className="font-semibold text-text"><span data-slot="chance">{kalshiChancePct(s)}</span> chance</span> · pays <span data-slot="pays" className="font-bold text-accent">{kalshiPaysText(s.ask)}</span>
       </p>
       <div className="relative z-10 mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <span data-slot="stake" className="text-[15px] font-semibold tabular-nums text-text">${STAKE} → {kalshiStakePays(s.ask, STAKE)}</span>

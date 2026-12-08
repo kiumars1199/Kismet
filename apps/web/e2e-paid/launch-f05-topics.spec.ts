@@ -327,9 +327,9 @@ for (const { w, h } of SIZES) for (const method of ["link", "password"] as const
 
     if (method === "link") {   // one bet shown: the heading reads "Today's top bet"
       await page.goto("/?fav=1&t=sports.nfl");
-      // v2: no "Today's top bet" heading (Main has none); the one bet is the one ranked row, marked TOP PICK
+      // v2: no "Today's top bet" heading (Main has none); the one bet is the one ranked row (step 7: no badge, the one card shape)
       await expect(page.getByTestId("bets-list").locator("article[data-row]")).toHaveCount(1, { timeout: 30_000 });
-      await expect(page.locator('[data-slot="top"]')).toHaveText("TOP PICK");
+      await expect(page.locator('[data-slot="top"]')).toHaveCount(0);
       await page.getByTestId("bets-list").scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${WT2E}/${w}-todays-top-bet.png` });
     }

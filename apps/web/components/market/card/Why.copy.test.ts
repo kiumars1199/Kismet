@@ -14,6 +14,6 @@ describe("Why this bet? counts in words", () => {
   it("the live record has the same rule", () => {
     const t = liveSoFar({ settled: 8_312, liveRoi: 0.05, live: "" } as never).text;
     expect(t).not.toMatch(/over over/);
-    expect(t).toMatch(/over 8 thousand settled best bets$/);
+    expect(t).toMatch(/over 8 thousand settled bets we showed$/);
   });
 });

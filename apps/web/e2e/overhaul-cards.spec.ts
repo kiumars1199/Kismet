@@ -22,6 +22,7 @@ const probe = (page: Page) =>
         if (!t) continue;
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height || getComputedStyle(el).visibility === "hidden") continue;
+        if (el.closest("[data-testid=venue-button], [data-testid=risk-note], [data-testid=intl-only]")) continue;   // step 7: the card's bet button, risk note and international-only note sit outside the slots, as on the Kalshi card
         const slot = el.closest("[data-slot]");
         if (slot) slots.add(slot.getAttribute("data-slot")!);
         else loose.push(t);
@@ -59,9 +60,10 @@ test("venue: a US quote gets 'Bet on Polymarket US' to its US link; us null gets
   await expect(row(page).first()).toBeVisible();
   const cards = await row(page).evaluateAll((els) => els.map((e) => ({ id: e.getAttribute("data-market-id")!, venue: e.getAttribute("data-venue"), buttons: e.querySelectorAll("[data-testid=venue-button]").length })));
   let onUs = 0, off = 0;
-  for (const c of cards) {   // the rows themselves carry the venue kind and never a bet button
+  for (const c of cards) {   // step 7: the rows carry the venue kind; an international-only bet has no bet button, any other has at most one
     const q = us.get(c.id);
-    expect(c.buttons, c.id).toBe(0);
+    expect(c.buttons, c.id).toBeLessThanOrEqual(1);
+    if (c.venue === "intl-only") expect(c.buttons, c.id).toBe(0);
     if (q) { onUs++; expect(c.venue, c.id).toBe("us"); }
     else if (q === null) { off++; expect(c.venue, c.id).toBe("intl-only"); }
   }

@@ -41,7 +41,7 @@ test("card's 'Why this bet?' and the drawer show the same return and win chance"
   await page.route("**/api/book*", (r) => r.fulfill({ json: { book_ok: false, verdict: "no book", stakes: [] } }));
   await page.goto("/?us=0");
   const card = rowOf(page, "intl-only").first();
-  const chance = (await card.locator("[data-slot=chance]").innerText()).trim();
+  const chance = (await card.locator("[data-slot=chance-line] > span").first().innerText()).replace(/ chance$/, "").trim();   // step 7: "NN% chance · pays X" on the card
   expect(chance).toMatch(/^(\d+%|<1%|>99%)$/);
   const drawer = await openRow(page, card);
   await expect(drawer.getByTestId("hero-chance")).toHaveText(chance);   // the row and the detail's hero say the same chance

@@ -6,17 +6,17 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Ago, useNow } from "@/components/clock";
-import { drawerHref, useOpenDrawer } from "@/components/market/drawer";
+import { useOpenDrawer } from "@/components/market/drawer";
 import { fetchFlags, type ApiRow } from "@/lib/api";
-import { cardVenue, plainTitle, sideLabel } from "@/lib/card";
 import type { FilterState } from "@/lib/filters/state";
 import { TAXONOMY } from "@/lib/taxonomy";
 import { GROUPS, multiLabel } from "./FilterBar";
 import { hasEdge } from "@/lib/data/edge";
 import { isKalshiBet, kalshiAgeNote } from "@/lib/kalshiHome";
 import { KalshiRowView } from "./KalshiRow";
+import { PolymarketRowView } from "./PolymarketRow";
 import { useDay } from "./KalshiDay";
-import { BY_CHANCE, RANGES, betsText, chanceLine, nextRangeWithBets, rangeOf, rangePatch, rowFigures, sportChips, sportLabel } from "@/lib/ice-home";
+import { BY_CHANCE, RANGES, betsText, nextRangeWithBets, rangeOf, rangePatch, rowFigures, sportChips, sportLabel } from "@/lib/ice-home";
 
 type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
 
@@ -126,7 +126,7 @@ export function SportChips({ state, facets, set, saved = [] }: { state: FilterSt
 /** One ranked row: chance (ours, accent) with the price under it, the bet in the middle, the payout on the right.
  *  By payout, the payout leads and the chance moves right (A-HomeByPayout). */
 export function IceRow(p: { r: ApiRow; top?: boolean; payoutFirst?: boolean; more?: number; plain?: boolean }) {
-  return isKalshiBet(p.r.market) ? <KalshiRow r={p.r} more={p.more} /> : <PolymarketRow {...p} />;   // K1: a Kalshi bet has its own row (no drawer, its own button)
+  return isKalshiBet(p.r.market) ? <KalshiRow r={p.r} more={p.more} /> : <PolymarketRow r={p.r} more={p.more} plain={p.plain} />;   // K1: a Kalshi bet has its own row (no drawer, its own button)
 }
 
 /** K1: one Kalshi bet in the screener: the shared row with the live day label and how old the Kalshi quote is. */
@@ -137,66 +137,15 @@ function KalshiRow({ r, more = 0 }: { r: ApiRow; more?: number }) {
     href={`/m/${encodeURIComponent(r.market.id)}?side=${r.side.side_index}`} />;
 }
 
-function PolymarketRow({ r, top, payoutFirst, more = 0, plain = false }: { r: ApiRow; top?: boolean; payoutFirst?: boolean; more?: number; plain?: boolean }) {
+/** Step 7: one Polymarket bet in the screener: the same simple card as Kalshi's (PolymarketRow.tsx), with the live day label and the title opening the detail. */
+function PolymarketRow({ r, more = 0, plain = false }: { r: ApiRow; more?: number; plain?: boolean }) {
   const { open } = useOpenDrawer();
   const day = useDay(r.market.closes_at);
   const nowS = Math.floor(useNow(60_000) / 1000);   // the request time while hydrating, so the Kalshi age in the line matches the server's
-  const f = rowFigures(r.market, r.side, nowS);
-  // M2b: a row that passes the one pick rule (lib/data/edge.ts hasEdge) keeps the validated-pick layout (our chance, the price, the payout,
-  // TOP PICK on the first). Every other row, which is every row while nothing validates, is a plain open bet: the payout leads and one
-  // chance line says what the chance is and where it comes from. Nothing there calls it a pick.
-  const pick = !plain && hasEdge(r.market);   // plain: the response says nothing validates (data.honest), so no row is a pick whatever its fields say
-  const lead = payoutFirst ? { big: f.pays, small: "payout" } : { big: f.chance, small: `price ${f.price}` };
-  const trail = payoutFirst ? { big: f.chance, small: `price ${f.price}` } : { big: f.pays, small: "payout" };
-  const meta = `${sideLabel(r.side)} · ${sportLabel(r.market)} · ${day}${more > 0 ? ` · +${more} more in this game` : ""}`;
-  if (!pick) return (
-    <article data-testid="bet-card" data-row data-honest="1" data-market-id={r.market.id} data-venue={cardVenue(r.market, r.side).kind} data-tier={r.market.tier ?? undefined}
-      className="relative flex flex-col gap-2 rounded-[18px] border border-border bg-surface px-4 py-3">
-      <div className="flex items-center gap-3.5">
-        <span className="flex w-[74px] flex-none flex-col items-start">
-          <span data-slot="pays" className={`${tight} text-[30px] font-extrabold leading-none text-accent`}>{f.pays}</span>
-          <span data-slot="caption" className="mt-1 text-xs text-faint">payout</span>
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <h3 data-slot="title" className={`${tight} line-clamp-2 text-base font-bold leading-tight text-text`}>
-            <a href={drawerHref(r.market.id, r.side.side_index)} title={r.market.question}
-              onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); open(r.market.id, r.side.side_index); }}
-              className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{plainTitle(r.market, r.side)}</a>
-          </h3>
-          <span data-slot="chance-line" className="text-[14px] font-semibold text-text">{chanceLine(r.market, r.side)}</span>
-          <span data-slot="side" className="truncate text-[13px] text-muted">{meta}</span>
-          {f.venueLine && <span data-slot="venue-line" data-testid="venue-line" className="text-[13px] font-medium text-accent-soft">{f.venueLine}</span>}
-        </span>
-      </div>
-    </article>
-  );
-  return (
-    <article data-testid="bet-card" data-row data-market-id={r.market.id} data-venue={cardVenue(r.market, r.side).kind} data-tier={r.market.tier ?? undefined} data-top={top ? "1" : undefined}
-      className={`relative flex flex-col gap-2 rounded-[18px] border bg-surface px-4 py-3 ${top ? "border-accent" : "border-border"}`}>
-      {top && <span data-slot="top" className="self-start rounded-full bg-accent px-2 py-[3px] text-[11px] font-extrabold tracking-[0.08em] text-on-accent">TOP PICK</span>}
-      <div className="flex items-center gap-3.5">
-        <span className="flex w-[74px] flex-none flex-col items-start">
-          <span data-slot={payoutFirst ? "pays" : "chance"} className={`${tight} text-[30px] font-extrabold leading-none text-accent`}>{lead.big}</span>
-          <span data-slot="caption" className="mt-1 text-xs text-faint">{lead.small}</span>
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-          <h3 data-slot="title" className={`${tight} line-clamp-2 text-base font-bold leading-tight text-text`}>
-            {/* the title is the link; its ::after stretches over the whole row, so the row is one big tap target */}
-            <a href={drawerHref(r.market.id, r.side.side_index)} title={r.market.question}
-              onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); open(r.market.id, r.side.side_index); }}
-              className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{plainTitle(r.market, r.side)}</a>
-          </h3>
-          {/* one line, day only (the mockup's "Bet Browns · NFL · Sun"); the other bets in the same game are one tap away in the detail */}
-          <span data-slot="side" className="truncate text-[13px] text-muted">{meta}</span>
-          {f.venueLine && <span data-slot="venue-line" data-testid="venue-line" className="text-[13px] font-medium text-accent-soft">{f.venueLine}</span>}
-        </span>
-        <span className="flex-none text-right">
-          <span data-slot={payoutFirst ? "chance" : "pays"} className={`${tight} block text-xl font-bold text-text`}>{trail.big}</span>
-          <span data-slot="caption" className="text-xs text-faint">{trail.small}</span>
-        </span>
-      </div>
-    </article>
-  );
+  // M2b: a row that passes the one pick rule (lib/data/edge.ts hasEdge) shows our own chance; every other row (every row while nothing
+  // validates, `plain`) shows the sharp-sportsbook or market chance and never calls itself a pick.
+  const pick = !plain && hasEdge(r.market);
+  return <PolymarketRowView r={r} more={more} sport={sportLabel(r.market)} day={day} pick={pick} venueLine={rowFigures(r.market, r.side, nowS).venueLine} onOpen={open} />;
 }
 
 /** Zero bets in a range (or at all): never a dead end. Alert me, jump to the next range that has bets, Check a bet. */

@@ -9,7 +9,8 @@ const BANNED: [string, RegExp][] = [
   ["best bet", /\bbest bets?\b/i], ["top pick", /\btop picks?\b/i], ["edge", /\bedges?\b/i],
   ["value", /\bvalues?\b/i], ["worth it", /\bworth it\b/i], ["star rating", /[★☆]|\bstar ratings?\b|\b\d\s*stars?\b|\bstars\b/i],   // "Star a bet" (the save button) is not a rating
 ];
-const CHANCE = /^(Sharp sportsbooks|Market price): \d{1,2}%$/;
+const CHANCE = /^(Sharp sportsbooks|Market price): \d{1,2}%$/;   // the detail's line
+const ROW_CHANCE = /^\d{1,2}% chance · pays \d+(\.\d+)?x$/;   // step 7: a row says it the way the Kalshi card does; the source is in "Why this bet?" (data-chance-basis)
 const DISCLAIMER = "Market analytics, not financial advice. Based on past results. 18+.";
 const HONEST_LINE = "No bet beats its price right now. These are the most likely winners at each payout.";
 const WIDTHS = [390, 820, 1440];
@@ -61,7 +62,8 @@ for (const width of WIDTHS) {
         const lines = await rows.locator('[data-slot="chance-line"]').allInnerTexts();
         expect(lines.length, `${label}: a chance line on every row`).toBe(await rows.count());
         const pct: number[] = [];
-        for (const l of lines) { expect(l, label).toMatch(CHANCE); pct.push(Number(l.match(/(\d+)%/)![1])); if (l.startsWith("Sharp")) sharp++; }
+        for (const l of lines) { expect(l, label).toMatch(ROW_CHANCE); pct.push(Number(l.match(/(\d+)%/)![1])); }
+        sharp += await rows.and(page.locator('[data-chance-basis="sharp"]')).count();
         // Today: the cards sit under sport headings (most bets first); inside a sport, highest chance first (no headings: the whole list)
         const groups = page.getByTestId("sport-group");
         const lists = (await groups.count()) ? await groups.evaluateAll((els) => els.map((e) => [...e.querySelectorAll('[data-slot="chance-line"]')].map((n) => Number((n.textContent ?? "").match(/(\d+)%/)![1])))) : [pct];
