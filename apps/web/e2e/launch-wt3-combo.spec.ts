@@ -6,7 +6,7 @@ const rows = async (page: Page): Promise<Row[]> => (await (await page.request.ge
 const distinctEvents = (all: Row[], n: number) => all.filter((r, i) => all.findIndex((x) => x.market.event_id === r.market.event_id) === i).slice(0, n);
 const addByUrl = async (page: Page, r: Row) => {
   const before = await page.getByTestId("combo-leg").count();
-  await page.evaluate(([m, s]) => window.history.pushState(null, "", `/check/combo?m=${m}&side=${s}`), [r.market.id, String(r.side.side_index)]);
+  await page.goto(`/check/combo?m=${encodeURIComponent(r.market.id)}&side=${r.side.side_index}`);
   await expect(page.getByTestId("combo-leg")).toHaveCount(before + 1, { timeout: 20_000 });
 };
 const SIZES = [["390", { width: 390, height: 844 }], ["1440", { width: 1440, height: 900 }]] as const;
