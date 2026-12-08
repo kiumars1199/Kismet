@@ -22,7 +22,10 @@ import { exactCount, formatCount } from "@/lib/format";
 type Change = (p: Partial<FilterState>) => void;
 type Props = { state: FilterState; mode: Mode; facets?: Facets; meta?: MetaResponse | null; onChange: Change; onReset: () => void;
   /** M2b: nothing validates, the list is the ranked open bets: the Value and Price check sections (edge, verdict and retention filters) have nothing to act on and are left out. */
-  honest?: boolean };
+  honest?: boolean;
+  /** Today: the sheet becomes the page's one "Filters": `top` is its first section (venue, multiplier, date, sort, saved views), `count` the number on
+   *  the button, and the sheet's own Sort chips are left out (the top has the sort). */
+  top?: (close: () => void) => ReactNode; count?: number; buttonClass?: string };
 
 const CATEGORIES = new Set(["sports", "crypto", "politics", "finance", "culture", "weather", "tech", "geopolitics", "other"]);
 const toggle = <T,>(list: T[] | undefined, x: T): T[] | undefined => {
@@ -38,7 +41,9 @@ const fmt = (n: number | undefined) => (n === undefined ? "" : String(n));
 export function FilterPanel(props: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const active = countActive(props.state, props.mode);
+  const today = !!props.top;
+  const active = props.count ?? countActive(props.state, props.mode);
+  const noun = today ? "Filters" : "More filters";
   const show = () => {
     setOpen(true);
     dialog.current?.showModal();
@@ -61,10 +66,11 @@ export function FilterPanel(props: Props) {
       <button
         type="button"
         onClick={show}
-        className={`flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] ${active ? "border-accent-border bg-accent-bg text-accent-softer" : "border-border bg-surface text-soft hover:border-accent-border hover:text-text"}`}
+        data-testid={today ? "filters-button" : undefined}
+        className={`${props.buttonClass ?? ""} flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] ${active ? "border-accent-border bg-accent-bg text-accent-softer" : "border-border bg-surface text-soft hover:border-accent-border hover:text-text"}`}
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
-        More filters{active ? ` (${active})` : ""}
+        {noun}{active ? ` (${active})` : ""}
       </button>
       <dialog
         ref={dialog}
@@ -74,7 +80,7 @@ export function FilterPanel(props: Props) {
         className="m-0 mt-auto max-h-[88dvh] w-full max-w-none rounded-t-2xl border border-border bg-surface p-0 text-text backdrop:bg-black/60 md:ml-auto md:mt-0 md:h-dvh md:max-h-dvh md:w-[380px] md:rounded-none md:rounded-l-2xl"
       >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-surface px-5 py-3">
-          <h2 className="text-lg font-semibold">More filters</h2>
+          <h2 className="text-lg font-semibold">{noun}</h2>
           {/* #9 (Nov 20): on Free most of the sheet is the Pro upgrade pitch; a plain ✕ closes it too (and Escape, and a
               click outside: native <dialog> + onClick above), so it never reads as a modal you can't leave */}
           <div className="flex items-center gap-1">
@@ -84,7 +90,7 @@ export function FilterPanel(props: Props) {
             </button>
           </div>
         </div>
-        {open && <PanelBody {...props} />}
+        {open && <PanelBody {...props} close={() => dialog.current?.close()} />}
       </dialog>
     </>
   );
@@ -96,7 +102,7 @@ function countActive(s: FilterState, mode: Mode) {
   return Object.entries(s).filter(([k, v]) => !skip.has(k) && v !== undefined && v !== false && !(k === "tier" && v === "best")).length + (s.side !== "best" ? 1 : 0);
 }
 
-function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest }: Props) {
+function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, top, close }: Props & { close: () => void }) {
   const [saved, setSaved] = useState<"idle" | "saved" | "error">("idle");
   const save = async () => {
     try {
@@ -115,7 +121,10 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest }: 
         <button type="button" onClick={onReset} className="min-h-11 px-2 text-[13px] text-muted hover:text-text">Reset</button>
       </div>
 
-      <Section title="View">
+      {top?.(close)}
+
+      {/* Today: no "View" (All markets lives in the Menu as "All bets") and no "Save as preset" (the top has "+ Save this view"). */}
+      {!top && <Section title="View">
         <div className="grid grid-cols-2 gap-1 rounded-input bg-input p-1" role="group" aria-label="View">
           {(["markets", "flags"] as const).map((v) => {
             const on = mode === v;
@@ -131,9 +140,9 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest }: 
         <Check label="Group by event" on={s.group_by_event} onChange={(on) => onChange({ group_by_event: on })} />
         <Select label="Per page" value={String(s.page_size)} onChange={(v) => onChange({ page_size: Number(v) })}
           options={[["25", "25"], ["50", "50"], ...(s.group_by_event ? [] : [["100", "100"], ["200", "200"]] as [string, string][])]} />
-      </Section>
+      </Section>}
 
-      {mode === "flags" && (
+      {mode === "flags" && !top && (
         <Section title="Sort and where to bet">
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Sort">
             {SORTS.map(([label, sort]) => (
@@ -220,12 +229,12 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest }: 
         </Section>
       </UpgradeGate>
 
-      <div className="sticky bottom-0 flex flex-col gap-2 border-t border-border bg-surface p-4">
+      {!top && <div className="sticky bottom-0 flex flex-col gap-2 border-t border-border bg-surface p-4">
         <button type="button" onClick={save} className="min-h-11 rounded-input border border-accent-border bg-accent-bg font-semibold text-accent-soft hover:border-accent">
           Save as preset
         </button>
         <p aria-live="polite" className="text-center text-xs text-muted">{saved === "saved" ? "Saved to your presets." : saved === "error" ? "Couldn't save. Try again." : ""}</p>
-      </div>
+      </div>}
     </div>
   );
 }

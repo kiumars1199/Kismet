@@ -45,7 +45,9 @@ test("home: Kalshi bets first, live Kalshi price and payout to the digit, Bet on
 
   // 1.1-1.5x, NFL: Texans Yes. Kalshi's live ask is 0.8200 (the crawl said 84c): price 82%, payout 1 / (0.82 + 0.07 x 0.82 x 0.18) = 1.20x, after Kalshi's fee
   await page.goto("/?x0=1.1&x1=1.5&s=win_prob.desc&t=sports.nfl&ven=kalshi");
+  await page.getByTestId("filters-button").click();   // Today: the Kalshi / Polymarket switch is inside the one Filters sheet
   await expect(page.getByTestId("venue-switch").getByRole("button", { name: "Kalshi" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
   const texans = page.locator('[data-kalshi][data-market-id="kalshi:KXNFLGAME-26DEC00-X"]');
   await expect(texans).toBeVisible({ timeout: 30_000 });
   await expect(texans.locator('[data-slot="chance-line"]')).toHaveText("82% chance · pays 1.20x");
@@ -69,6 +71,7 @@ test("home: Kalshi bets first, live Kalshi price and payout to the digit, Bet on
   await expect(spx.locator('[data-slot="pays"]')).toHaveText("1.84x");
 
   // the switch: Polymarket is one tap away and puts ven=polymarket in the URL
+  await page.getByTestId("filters-button").click();
   await page.getByTestId("venue-switch").getByRole("button", { name: "Polymarket" }).click();
   await expect(page).toHaveURL(/ven=polymarket/);
   await expect(page.locator("[data-kalshi]")).toHaveCount(0);

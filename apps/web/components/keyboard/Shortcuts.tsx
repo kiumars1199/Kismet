@@ -15,7 +15,7 @@ const HELP: [keys: string[], what: string][] = [
   [["w"], "Save the focused result to My list"],
   [["a"], "Alert me on the focused result"],
   [["f"], "Show or hide filters"],
-  [["g", "f"], "Go to Most likely"],
+  [["g", "f"], "Go to Today"],
   [["g", "w"], "Go to My list"],
   [["?"], "Show these shortcuts"],
 ];
