@@ -175,7 +175,7 @@ test("the desktop nav is the 3 tabs at 1440px; Today is current on /, Parlay on 
   await expect(current).toHaveAttribute("aria-current", "page");
   await expect.poll(() => current.evaluate((a) => getComputedStyle(a).color)).toBe("rgb(140, 203, 255)");   // Ice (after the colour transition)
   await expect(page.getByTestId("parlay-checks").getByRole("link", { name: /Check a bet/ })).toHaveAttribute("href", "/check");
-  await expect(page.getByTestId("parlay-checks").getByRole("link", { name: /Check a parlay/ })).toHaveAttribute("href", "/check/combo");
+  await expect(page.getByTestId("parlay-checks").getByRole("link", { name: /Check a combo/ })).toHaveAttribute("href", "/check/combo");
 });
 
 // Review of #92 (T-89c): the first leg (a ?m= link, or legs kept from this tab) must not move the page: the legs list holds its height
