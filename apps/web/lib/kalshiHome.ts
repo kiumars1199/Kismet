@@ -36,6 +36,16 @@ export function kalshiChancePct(s: Pick<Side, "ask" | "fair">): string {
  *  (ties, totals, and sides whose name is not one of the two written in the question, e.g. a city for a team). */
 export function kalshiTitle(question: string, outcome: string): string {
   const q = question.replace(/\s+/g, " ").trim(), o = outcome.replace(/\s+/g, " ").trim();
+  // A total: "Sacramento at Denver: Total Points" + "Over 225.5 points" -> "Sacramento at Denver: 226 or more points" (the Polymarket card's wording)
+  const t = /^(.+?): ?total ([a-z]+)$/i.exec(q), ou = /^(over|under) (\d+(?:\.\d+)?)(?: ([a-z]+))?$/i.exec(o);
+  if (t && ou) {
+    const x = Number(ou[2]), unit = (ou[3] ?? t[2]!).toLowerCase(), half = !Number.isInteger(x);
+    const n = ou[1]!.toLowerCase() === "over" ? Math.ceil(x) : Math.floor(x);
+    const plain = ou[1]!.toLowerCase() === "over"
+      ? (half ? `${n} or more ${unit}` : `more than ${x} ${unit}`)
+      : (half ? (n === 0 ? `no ${unit}` : `${n} or fewer ${unit}`) : `fewer than ${x} ${unit}`);
+    return `${t[1]}: ${plain}`;
+  }
   const m = /^([^:]+?) (?:vs\.?|at) ([^:]+)$/i.exec(q);
   if (m && o) {
     const [a, b] = [m[1]!, m[2]!];
