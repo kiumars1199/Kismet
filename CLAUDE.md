@@ -47,6 +47,13 @@ docs/          the spec
 9. Keep PRs small: one task per PR, named `T-xx: title`.
 10. Every push to `final` deploys kismetodds.com to production. Push only green work (lint, typecheck, unit, e2e).
 
+## Working with the owner (Marc, Dec 8 2026: "save this forever")
+- Keep working without stopping. Don't stop to wait for an OK on routine steps.
+- When the next step depends on an owner decision: send a push notification right away, and a second one
+  within 30 minutes if there's no answer. If there's still no answer after 30 minutes, do what you think is best,
+  and tell him what you chose and why.
+- The safety rules above (database, secrets, deploys only by green merges to `final`, compliance) still apply.
+
 ## Commands
 ```bash
 # engine (Python 3.12)
