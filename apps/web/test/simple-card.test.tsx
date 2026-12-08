@@ -49,11 +49,11 @@ describe("simple bet card", () => {
     expect(kalshiChancePct({ ask: 0.84, fair: { prob: 0.644, books: 3 } as never })).toBe("64%");
     expect(kalshiChancePct({ ask: 0.525, fair: undefined })).toBe("52.5%");
   });
-  it("title: 'to beat' only when the side is exactly one of the two names, else the old plain title", () => {
+  it("title: 'to beat' when the side is one of the two names, else a plain sentence", () => {
     expect(kalshiTitle("Juventus vs Udinese", "Udinese")).toBe("Udinese to beat Juventus");
     expect(kalshiTitle("Colts at Texans", "Texans")).toBe("Texans to beat Colts");
-    expect(kalshiTitle("Colts at Texans", "Houston")).toBe("Colts at Texans: Houston");
-    expect(kalshiTitle("Den Haag vs Excelsior", "Tie")).toBe("Den Haag vs Excelsior: Tie");
+    expect(kalshiTitle("Colts at Texans", "Houston")).toBe("Colts at Texans: Houston to win");   // Dec 8: a sentence, not "Q: side"
+    expect(kalshiTitle("Den Haag vs Excelsior", "Tie")).toBe("Den Haag vs Excelsior: a draw");
     expect(kalshiTitle("76ers vs. Nets: O/U 220.5", "Over")).toBe("76ers vs. Nets: O/U 220.5: Over");
   });
 });

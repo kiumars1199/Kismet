@@ -17,3 +17,27 @@ describe("kalshiTitle", () => {
     expect(kalshiTitle("Will it rain in NYC?", "Yes")).toBe("Will it rain in NYC?: Yes");
   });
 });
+
+describe("kalshiTitle: every Kalshi side reads as a sentence", () => {
+  it("the No side of a total is the opposite count", () => {
+    expect(kalshiTitle("Sacramento at Denver: Total Points", "Not Over 225.5 points")).toBe("Sacramento at Denver: 225 or fewer points");
+  });
+  it("a player's numbers", () => {
+    expect(kalshiTitle("Nikola Jokic points", "Over 28.5")).toBe("Nikola Jokic: 29 or more points");
+    expect(kalshiTitle("Nikola Jokic points", "Not Over 28.5")).toBe("Nikola Jokic: 28 or fewer points");
+  });
+  it("a spread", () => {
+    expect(kalshiTitle("Packers at Lions spread", "Detroit -3.5")).toBe("Packers at Lions: Detroit to win by 4 or more");
+    expect(kalshiTitle("Packers at Lions spread", "Not Detroit -3.5")).toBe("Packers at Lions: Detroit not to win by 4 or more");
+    expect(kalshiTitle("Packers at Lions spread", "Green Bay +3.5")).toBe("Packers at Lions: Green Bay to win, or lose by 3 or less");
+  });
+  it("a winner named by its city, a draw, and the No side", () => {
+    expect(kalshiTitle("Colts at Texans", "Houston")).toBe("Colts at Texans: Houston to win");
+    expect(kalshiTitle("Colts at Texans", "Not Houston")).toBe("Colts at Texans: Houston not to win");
+    expect(kalshiTitle("Juventus vs Udinese", "Not Juventus")).toBe("Juventus vs Udinese: Juventus not to win");
+    expect(kalshiTitle("Arsenal vs Chelsea", "Tie")).toBe("Arsenal vs Chelsea: a draw");
+  });
+  it("yes/no questions stay as they are", () => {
+    expect(kalshiTitle("Denmark vs. Norway: Both Teams to Score", "Yes")).toBe("Denmark vs. Norway: Both Teams to Score: Yes");
+  });
+});

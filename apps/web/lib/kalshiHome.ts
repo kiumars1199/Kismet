@@ -35,24 +35,43 @@ export function kalshiChancePct(s: Pick<Side, "ask" | "fair">): string {
 /** The plain title: "Juventus to beat Udinese" when the question is "A vs B" / "A at B" and the side is exactly A or B; else "Question: Outcome" as before
  *  (ties, totals, and sides whose name is not one of the two written in the question, e.g. a city for a team). */
 export function kalshiTitle(question: string, outcome: string): string {
-  const q = question.replace(/\s+/g, " ").trim(), o = outcome.replace(/\s+/g, " ").trim();
+  const q = question.replace(/\s+/g, " ").trim(), o0 = outcome.replace(/\s+/g, " ").trim();
+  // The No side of a Kalshi market is "Not <Yes label>" (kalshi-home.ts kalshiSide): read it as the opposite of the Yes label.
+  const neg = /^not /i.test(o0), o = neg ? o0.slice(4) : o0;
+  const ou = /^(over|under) (\d+(?:\.\d+)?)(?: ([a-z]+))?$/i.exec(o);
   // A total: "Sacramento at Denver: Total Points" + "Over 225.5 points" -> "Sacramento at Denver: 226 or more points" (the Polymarket card's wording)
-  const t = /^(.+?): ?total ([a-z]+)$/i.exec(q), ou = /^(over|under) (\d+(?:\.\d+)?)(?: ([a-z]+))?$/i.exec(o);
-  if (t && ou) {
-    const x = Number(ou[2]), unit = (ou[3] ?? t[2]!).toLowerCase(), half = !Number.isInteger(x);
-    const n = ou[1]!.toLowerCase() === "over" ? Math.ceil(x) : Math.floor(x);
-    const plain = ou[1]!.toLowerCase() === "over"
-      ? (half ? `${n} or more ${unit}` : `more than ${x} ${unit}`)
-      : (half ? (n === 0 ? `no ${unit}` : `${n} or fewer ${unit}`) : `fewer than ${x} ${unit}`);
-    return `${t[1]}: ${plain}`;
+  const t = /^(.+?): ?total ([a-z]+)$/i.exec(q);
+  if (t && ou) return `${t[1]}: ${overUnder(ou, (ou[3] ?? t[2]!).toLowerCase(), neg)}`;
+  // A player's numbers: "Nikola Jokic points" + "Over 28.5" -> "Nikola Jokic: 29 or more points"
+  const stat = /^(.+?) (points|rebounds|assists|goals|shots|saves|strikeouts|hits|runs|yards|touchdowns|receptions|aces|games|sets)$/i.exec(q);
+  if (stat && ou) return `${stat[1]}: ${overUnder(ou, (ou[3] ?? stat[2]!).toLowerCase(), neg)}`;
+  // A spread: "Packers at Lions spread" + "Detroit -3.5" -> "Detroit to win by 4 or more"
+  const sp = /^(.+?) spread$/i.exec(q), line = /^(.+?) ([+-])(\d+(?:\.\d+)?)$/.exec(o);
+  if (sp && line) {
+    const team = line[1]!, x = Number(line[3]), give = line[2] === "-";
+    const by = Number.isInteger(x) ? x + 1 : Math.ceil(x), within = Number.isInteger(x) ? x : Math.floor(x);
+    if (give) return neg ? `${sp[1]}: ${team} not to win by ${by} or more` : `${sp[1]}: ${team} to win by ${by} or more`;
+    return neg ? `${sp[1]}: ${team} to lose by ${by} or more` : `${sp[1]}: ${team} to win, or lose by ${within} or less`;
   }
   const m = /^([^:]+?) (?:vs\.?|at) ([^:]+)$/i.exec(q);
-  if (m && o) {
+  if (m && o && !/^(yes|no)$/i.test(o)) {
     const [a, b] = [m[1]!, m[2]!];
-    if (o.toLowerCase() === a.toLowerCase()) return `${a} to beat ${b}`;
-    if (o.toLowerCase() === b.toLowerCase()) return `${b} to beat ${a}`;
+    if (!neg && o.toLowerCase() === a.toLowerCase()) return `${a} to beat ${b}`;
+    if (!neg && o.toLowerCase() === b.toLowerCase()) return `${b} to beat ${a}`;
+    // a side named by its city ("Colts at Texans" + "Houston"), a tie, or the No side: still a plain sentence
+    if (/^(tie|draw)$/i.test(o)) return neg ? `${q}: not a draw` : `${q}: a draw`;
+    return neg ? `${q}: ${o} not to win` : `${q}: ${o} to win`;
   }
-  return `${q}: ${o}`;
+  return `${q}: ${o0}`;
+}
+
+/** "Over 28.5" in whole numbers ("29 or more points"); `neg` reads it as the opposite ("28 or fewer points"). */
+function overUnder(ou: RegExpExecArray, unit: string, neg: boolean): string {
+  const x = Number(ou[2]), half = !Number.isInteger(x);
+  const over = (ou[1]!.toLowerCase() === "over") !== neg;
+  if (over) return half ? `${Math.ceil(x)} or more ${unit}` : (neg ? `${x} or more ${unit}` : `more than ${x} ${unit}`);
+  const n = Math.floor(x);
+  return half ? (n === 0 ? `no ${unit}` : `${n} or fewer ${unit}`) : (neg ? `${x} or fewer ${unit}` : `fewer than ${x} ${unit}`);
 }
 
 /** THE Kalshi fee and payout rule (owner, Dec 6, checked against Kalshi's app): Kalshi shows the payout AFTER its taker fee.
