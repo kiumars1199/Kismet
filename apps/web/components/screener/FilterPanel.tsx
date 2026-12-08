@@ -123,7 +123,8 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, to
 
       {top?.(close)}
 
-      <Section title="View">
+      {/* Today: no "View" (All markets lives in the Menu as "All bets") and no "Save as preset" (the top has "+ Save this view"). */}
+      {!top && <Section title="View">
         <div className="grid grid-cols-2 gap-1 rounded-input bg-input p-1" role="group" aria-label="View">
           {(["markets", "flags"] as const).map((v) => {
             const on = mode === v;
@@ -139,7 +140,7 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, to
         <Check label="Group by event" on={s.group_by_event} onChange={(on) => onChange({ group_by_event: on })} />
         <Select label="Per page" value={String(s.page_size)} onChange={(v) => onChange({ page_size: Number(v) })}
           options={[["25", "25"], ["50", "50"], ...(s.group_by_event ? [] : [["100", "100"], ["200", "200"]] as [string, string][])]} />
-      </Section>
+      </Section>}
 
       {mode === "flags" && !top && (
         <Section title="Sort and where to bet">
@@ -228,12 +229,12 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, to
         </Section>
       </UpgradeGate>
 
-      <div className="sticky bottom-0 flex flex-col gap-2 border-t border-border bg-surface p-4">
+      {!top && <div className="sticky bottom-0 flex flex-col gap-2 border-t border-border bg-surface p-4">
         <button type="button" onClick={save} className="min-h-11 rounded-input border border-accent-border bg-accent-bg font-semibold text-accent-soft hover:border-accent">
           Save as preset
         </button>
         <p aria-live="polite" className="text-center text-xs text-muted">{saved === "saved" ? "Saved to your presets." : saved === "error" ? "Couldn't save. Try again." : ""}</p>
-      </div>
+      </div>}
     </div>
   );
 }

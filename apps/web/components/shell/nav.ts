@@ -6,7 +6,7 @@
 
 export type TabIcon = "star" | "combo" | "check" | "ticket";
 
-/** The 3 tabs. Routes: Today is `/` (the home list, app/signed-in/best by rewrite; today the page labels it "Most likely"),
+/** The 3 tabs. Routes: Today is `/` (the home list, app/signed-in/best by rewrite),
  *  Parlay is /combos and My bets is /bets; an old /bets?<bet params> link redirects to /?<same params> (middleware.ts). */
 export const TABS: readonly { href: string; label: string; icon: TabIcon }[] = [
   { href: "/", label: "Today", icon: "star" },
