@@ -51,6 +51,11 @@ describe("kalshiTitle: every Kalshi side reads as a sentence", () => {
     expect(kalshiTitle("Houston vs Alabama: Team Total", "Houston over 79.5 points")).toBe("Houston vs Alabama: Houston 80 or more points");
     expect(kalshiTitle("Houston vs Alabama: Team Total", "Not Houston over 79.5 points")).toBe("Houston vs Alabama: Houston 79 or fewer points");
   });
+  it("a half's total", () => {
+    expect(kalshiTitle("Houston vs Alabama: 1st Half Total", "Over 79.5 points")).toBe("Houston vs Alabama: 80 or more points in the 1st half");
+    expect(kalshiTitle("Houston vs Alabama: 1st Half Total", "Not Over 79.5 points")).toBe("Houston vs Alabama: 79 or fewer points in the 1st half");
+    expect(kalshiTitle("Arsenal vs Chelsea: 2nd Half Total", "Over 1.5 goals scored")).toBe("Arsenal vs Chelsea: 2 or more goals in the 2nd half");
+  });
   it("yes/no questions stay as they are", () => {
     expect(kalshiTitle("Denmark vs. Norway: Both Teams to Score", "Yes")).toBe("Denmark vs. Norway: Both Teams to Score: Yes");
   });
