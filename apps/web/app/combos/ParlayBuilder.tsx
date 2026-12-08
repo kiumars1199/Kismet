@@ -20,7 +20,7 @@ const legTitle = (l: Pick<Leg, "question" | "outcome" | "event" | "side_index" |
   l.kalshi_ticker ? kalshiTitle(l.question, l.outcome) : plainTitle({ question: l.question, event: l.event, category: "other", niche: "", market_type: "yes/no" } as never, { outcome: l.outcome, side_index: l.side_index });
 const legPays = (l: Pick<Leg, "ask" | "fee">) => parlayX(1 / (l.ask + l.fee));
 
-function YourParlay({ legs, onRemove, onClear }: { legs: Leg[]; onRemove: (id: string) => void; onClear: () => void }) {
+function YourParlay({ legs, onRemove, onClear, titleOf }: { legs: Leg[]; onRemove: (id: string) => void; onClear: () => void; titleOf: (l: Leg) => string }) {
   const t = parlayTotals(legs);
   return (
     <section aria-label="Your parlay" data-testid="parlay-box" className="flex flex-col gap-2 rounded-[18px] border border-accent-border bg-surface px-4 py-3.5">
@@ -33,10 +33,10 @@ function YourParlay({ legs, onRemove, onClear }: { legs: Leg[]; onRemove: (id: s
             {legs.map((l) => (
               <li key={l.market_id} data-testid="parlay-leg" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-border last:border-b-0">
                 <p className="min-w-0 py-2 text-[15px] leading-snug text-text">
-                  <span className="line-clamp-2 break-words font-semibold">{legTitle(l)}</span>
+                  <span className="line-clamp-2 break-words font-semibold">{titleOf(l)}</span>
                   <span className="text-[13px] text-muted">{chancePct(l.q_low)} chance</span>
                 </p>
-                <button type="button" onClick={() => onRemove(l.market_id)} aria-label={`Remove ${legTitle(l)}`}
+                <button type="button" onClick={() => onRemove(l.market_id)} aria-label={`Remove ${titleOf(l)}`}
                   className="flex size-11 items-center justify-center rounded-input text-muted hover:bg-raised hover:text-negative">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                 </button>
@@ -62,8 +62,8 @@ function YourParlay({ legs, onRemove, onClear }: { legs: Leg[]; onRemove: (id: s
               <li>The payout multiplies each bet&apos;s payout after fees: every bet is bought and the winnings roll into the next. Prices are from when you added each bet.</li>
               <li>{noLiveRecord("combos")}</li>
               {legs.map((l) => (
-                <li key={l.market_id}>{legTitle(l)}: pays {legPays(l)} on its own.{" "}
-                  <a href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-accent-hover underline underline-offset-2">Open<span className="sr-only"> {legTitle(l)}</span> on {l.kalshi_ticker ? "Kalshi" : "Polymarket"}</a>
+                <li key={l.market_id}>{titleOf(l)}: pays {legPays(l)} on its own.{" "}
+                  <a href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-accent-hover underline underline-offset-2">Open<span className="sr-only"> {titleOf(l)}</span> on {l.kalshi_ticker ? "Kalshi" : "Polymarket"}</a>
                 </li>
               ))}
             </ul>
@@ -81,7 +81,7 @@ function YourParlay({ legs, onRemove, onClear }: { legs: Leg[]; onRemove: (id: s
 function BetCard({ b, added, onToggle, reason }: { b: ParlayBet; added: boolean; onToggle: () => void; reason: string | null }) {
   const { leg: l } = b;
   const day = useDay(b.closes_at);
-  const title = legTitle(l);
+  const title = b.title;
   return (
     <article data-testid="parlay-bet" data-market-id={l.market_id} className="grid grid-cols-1 gap-1.5 rounded-[18px] border border-border bg-surface px-4 pb-2 pt-3.5">
       <h3 className="line-clamp-2 break-words text-[17px] font-semibold leading-snug text-text">{title}</h3>
@@ -114,6 +114,8 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
   const clear = useCombo((s) => s.clear);
   const [notice, setNotice] = useState<{ id: string; text: string } | null>(null);
   const gameOf = new Map(bets.map((b) => [b.leg.market_id, b.game]));
+  const titles = new Map(bets.map((b) => [b.leg.market_id, b.title]));
+  const titleOf = (l: Leg) => titles.get(l.market_id) ?? legTitle(l);   // a leg no longer listed keeps the question's own wording
   const picked = legs.map((l) => ({ market_id: l.market_id, event_id: l.event_id, game: gameOf.get(l.market_id) }));
 
   const toggle = (b: ParlayBet, added: boolean) => {
@@ -124,7 +126,7 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
 
   return (
     <div className="grid grid-cols-1 gap-4">
-      <YourParlay legs={legs} onRemove={(id) => { setNotice(null); remove(id); }} onClear={() => { setNotice(null); clear(); }} />
+      <YourParlay legs={legs} titleOf={titleOf} onRemove={(id) => { setNotice(null); remove(id); }} onClear={() => { setNotice(null); clear(); }} />
       <section aria-labelledby="parlay-bets-h" className="grid grid-cols-1 gap-3">
         <h2 id="parlay-bets-h" className="text-base font-semibold text-text">Today&apos;s bets</h2>
         {bets.length === 0 ? (
