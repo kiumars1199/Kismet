@@ -36,6 +36,10 @@ describe("kalshiTitle: every Kalshi side reads as a sentence", () => {
     expect(kalshiTitle("Colts at Texans", "Not Houston")).toBe("Colts at Texans: Houston not to win");
     expect(kalshiTitle("Juventus vs Udinese", "Not Juventus")).toBe("Juventus vs Udinese: Juventus not to win");
     expect(kalshiTitle("Arsenal vs Chelsea", "Tie")).toBe("Arsenal vs Chelsea: a draw");
+    expect(kalshiTitle("Arsenal vs Chelsea", "Not Tie")).toBe("Arsenal vs Chelsea: not a draw");
+  });
+  it("the No side of a +spread", () => {
+    expect(kalshiTitle("Packers at Lions spread", "Not Green Bay +3.5")).not.toMatch(/Not Green Bay/);
   });
   it("yes/no questions stay as they are", () => {
     expect(kalshiTitle("Denmark vs. Norway: Both Teams to Score", "Yes")).toBe("Denmark vs. Norway: Both Teams to Score: Yes");
