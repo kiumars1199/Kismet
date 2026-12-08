@@ -1,20 +1,18 @@
 # Shadow ledger: Gate 1 on live data
 
-> **FIXTURE DATA, NOT REAL.** This report was generated from synthetic rows in
-> `engine/tests/fixtures/shadow_ledger_sample.jsonl` to show the layout. None of these numbers describe the
-> model or any market. The production report replaces this file.
-
-Generated 2026-12-04 05:58 UTC. Rows logged 2026-10-26 to 2026-12-06. Internal evidence only: nothing here is shown to users, and nothing here is
+Generated 2026-12-04 07:20 UTC. Rows logged 2026-12-04 to 2026-12-04. Internal evidence only: nothing here is shown to users, and nothing here is
 a claim about future returns.
 
 ## Status
 
-- Key status: not applicable to fixture data.
-- Rows logged: 105 (90 fair-value bets, 15 venue-only).
-- Picks (first crossing of 2 pts per market and side): 90, of which settled 70, open 20.
-- Scored out of sample: 70 (settled picks logged before their market closed).
-- Fair price age at logging: median 0.2 h; 0 settled picks left out for a fair price older than 12 h (or of unknown age).
-- Picks with a book size recorded: 72 of 90 (Kalshi sizes are not available).
+- ODDSPAPI_KEY is set. Fair prices come from de-vigged Pinnacle boards (engine/fair), refreshed within the
+  OddsPapi budget below.
+- OddsPapi requests: 0 today (cap 6 a day), 0 this month (hard stop 230).
+- Rows logged: 500 (0 fair-value bets, 500 venue-only).
+- Picks (first crossing of 2 pts per market and side): 0, of which settled 0, open 0.
+- Scored out of sample: 0 (settled picks logged before their market closed).
+- Fair price age at logging: median n/a; 0 settled picks left out for a fair price older than 12 h (or of unknown age).
+- Picks with a book size recorded: 0 of 0 (Kalshi sizes are not available).
 
 ## Gate 1 numbers
 
@@ -24,14 +22,14 @@ market settled and the fair price has no fitted parameters, so all settled rows 
 
 | Group | Picks | Events | Hit rate | Avg fair | Pts per share | Return per $1 | Clustered t |
 |---|---|---|---|---|---|---|---|
-| All | 70 | 35 | 45.7% | 55.8% | -4.26 | -8.5% | -0.75 |
-| Soccer | 46 | 35 | 47.8% | 56.4% | -2.69 | -4.9% | -0.37 |
-| US sports | 24 | 24 | 41.7% | 54.5% | -7.28 | -15.3% | -0.76 |
+| All | 0 | 0 | n/a | n/a | n/a | n/a | n/a |
+| Soccer | 0 | 0 | n/a | n/a | n/a | n/a | n/a |
+| US sports | 0 | 0 | n/a | n/a | n/a | n/a | n/a |
 
 Pts per share = mean of (win - ask - fee) in points; return per $1 = the same per dollar staked at the ask after fee.
 If the model were right, the hit rate would sit near the average fair chance.
 
-**n = 70 is below Gate 1's 100 picks. Report the numbers; draw no conclusion.**
+**No settled out-of-sample picks yet, so there is nothing to score.**
 
 ## How the ledger works
 
@@ -41,4 +39,3 @@ If the model were right, the hit rate would sit near the average fair chance.
 - One row per market and side per UTC day (first crossing that day); venue-only rows once per market and side.
 - Settled from Gamma when the market resolves. Void or disputed markets stay open.
 - Lives on the engine volume as `data/shadow_ledger.jsonl`; this report is written weekly by the scheduler.
-
