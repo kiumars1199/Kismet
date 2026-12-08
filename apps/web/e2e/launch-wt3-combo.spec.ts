@@ -103,13 +103,14 @@ test("search hits are a dropdown over the page: the legs and the result below do
   await page.goto("/check/combo");
   const legs = page.getByTestId("combo-legs");
   await expect(legs).toBeAttached({ timeout: 20_000 });   // boundingBox() does not wait (null before mount); the empty list is 0px tall, so not "visible"
-  const before = (await legs.boundingBox())!.y;
+  const top = () => legs.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);   // boundingBox() is null for a 0px-tall (empty) list
+  const before = await top();
   await page.getByLabel("Add a bet by link or words").fill("Denmark");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   const hits = page.getByTestId("combo-hits");
   await expect(hits).toBeVisible({ timeout: 20_000 });
   expect(await hits.evaluate((el) => getComputedStyle(el).position)).toBe("absolute");
-  expect((await legs.boundingBox())!.y).toBe(before);
+  expect(await top()).toBe(before);
   await page.keyboard.press("Escape");
   await expect(hits).toHaveCount(0);
 });
