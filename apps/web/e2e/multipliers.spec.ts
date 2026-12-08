@@ -124,6 +124,26 @@ test("parlay page: add two bets, totals match the checker, remove, links at the 
   expect(linkBox!.y).toBeGreaterThan(boxBox!.y);
 });
 
+test("parlay page: sport chips narrow Today's bets to one sport, All sports brings them back", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/combos");
+  const chips = page.getByTestId("parlay-sports");
+  await expect(chips.getByRole("button", { name: "All sports" })).toHaveAttribute("aria-pressed", "true");
+  const all = await page.getByTestId("parlay-bet").count();
+  const first = chips.getByRole("button").nth(1);
+  const sport = (await first.innerText()).trim();
+  await first.click();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  const some = await page.getByTestId("parlay-bet").count();
+  expect(some).toBeGreaterThan(0);
+  expect(some).toBeLessThan(all);
+  for (const card of await page.getByTestId("parlay-bet").all()) await expect(card).toContainText(`${sport} · `);
+  for (const b of await chips.getByRole("button").all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await chips.getByRole("button", { name: "All sports" }).click();
+  await expect(page.getByTestId("parlay-bet")).toHaveCount(all);
+});
+
 test("combo #42: a saved leg that has closed leaves the tray, with a note", async ({ page }) => {
   await atScan(page);
   // seeded before the app loads: written after goto, the tray's own save during hydration could overwrite it

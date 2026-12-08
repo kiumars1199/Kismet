@@ -107,12 +107,24 @@ function BetCard({ b, added, onToggle, reason }: { b: ParlayBet; added: boolean;
   );
 }
 
+const chip = (on: boolean) => `inline-flex min-h-11 flex-none items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold ${on ? "border-accent bg-accent/12 text-accent" : "border-border text-muted hover:text-text"}`;
+
+/** The sports in the list, the biggest first (ties keep list order): the chips over Today's bets. */
+export function sportsOf(bets: Pick<ParlayBet, "sport">[]): { label: string; n: number }[] {
+  const n = new Map<string, number>();
+  for (const b of bets) n.set(b.sport, (n.get(b.sport) ?? 0) + 1);
+  return [...n].map(([label, k]) => ({ label, n: k })).sort((a, b) => b.n - a.n);
+}
+
 export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
   const legs = useCombo((s) => s.legs);
   const add = useCombo((s) => s.add);
   const remove = useCombo((s) => s.remove);
   const clear = useCombo((s) => s.clear);
   const [notice, setNotice] = useState<{ id: string; text: string } | null>(null);
+  const [sport, setSport] = useState<string | null>(null);
+  const sports = sportsOf(bets);
+  const shown = sport && sports.some((x) => x.label === sport) ? bets.filter((b) => b.sport === sport) : bets;
   const gameOf = new Map(bets.map((b) => [b.leg.market_id, b.game]));
   const titles = new Map(bets.map((b) => [b.leg.market_id, b.title]));
   const titleOf = (l: Leg) => titles.get(l.market_id) ?? legTitle(l);   // a leg no longer listed keeps the question's own wording
@@ -129,11 +141,19 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
       <YourParlay legs={legs} titleOf={titleOf} onRemove={(id) => { setNotice(null); remove(id); }} onClear={() => { setNotice(null); clear(); }} />
       <section aria-labelledby="parlay-bets-h" className="grid grid-cols-1 gap-3">
         <h2 id="parlay-bets-h" className="text-base font-semibold text-text">Today&apos;s bets</h2>
+        {sports.length > 1 && (
+          <div role="group" aria-label="Sport" data-testid="parlay-sports" className="flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+            <button type="button" aria-pressed={shown === bets} className={chip(shown === bets)} onClick={() => setSport(null)}>All sports</button>
+            {sports.map((x) => (
+              <button key={x.label} type="button" aria-pressed={sport === x.label} className={chip(sport === x.label)} onClick={() => setSport(x.label)}>{x.label}</button>
+            ))}
+          </div>
+        )}
         {bets.length === 0 ? (
           <p data-testid="parlay-none" className="text-[15px] text-muted">No open bets to pick from right now. Check back soon.</p>
         ) : (
           <ul aria-label="Today's bets" className="grid grid-cols-1 gap-3">
-            {bets.map((b) => {
+            {shown.map((b) => {
               const added = legs.some((l) => l.market_id === b.leg.market_id && l.side_index === b.leg.side_index);
               return (
                 <li key={b.leg.market_id + b.leg.side_index} className="grid grid-cols-1">
