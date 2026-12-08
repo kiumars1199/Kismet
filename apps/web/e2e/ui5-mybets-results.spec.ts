@@ -9,19 +9,42 @@ const row = (id: string, o: Record<string, unknown>) => ({
   closing_price: null, result: null, settled_at: null, pnl_usd: null, tags: [], note: null, ...o,
 });
 
-test("My bets default view: record card and lists; no charts, P&L totals or entry return until Details opens", async ({ page }) => {
+test("My bets default view: open cards, settled summary; no charts or P&L totals until More opens", async ({ page }) => {
   await page.addInitScript((rows) => { if (!localStorage.getItem("me:v1:journal")) localStorage.setItem("me:v1:journal", JSON.stringify(rows)); },
     [row("1", {}), row("2", { result: "won", pnl_usd: 4, settled_at: "2026-11-17T00:00:00.000Z" }), row("3", { result: "lost", pnl_usd: -6, settled_at: "2026-11-17T00:00:00.000Z" })]);
   await page.route("**/api/settle", (r) => r.fulfill({ json: {} }));
   await page.goto("/bets");
-  await expect(page.getByTestId("my-record")).toContainText("1–1");
-  await expect(page.getByRole("tab", { name: "Open 1" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("Estimated return at entry")).toBeHidden();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("My bets");
+  await expect(page.getByText("Bets you logged, and how they did.")).toBeVisible();
+  const open = page.getByTestId("mybets-open").getByTestId("my-bet");
+  await expect(open).toHaveCount(1);
+  await expect(open.getByTestId("bet-status")).toHaveText("Open");
+  await expect(open).toContainText("70% chance · pays 1.67x");
+  await expect(open).toContainText("$6 → $10");
+  await expect(page.getByTestId("settled-summary")).toHaveText("1 won · 1 lost · −$2.00");
+  await expect(page.getByTestId("mybets-settled").getByTestId("my-bet")).toHaveCount(2);
+  await expect(page.locator("table:visible")).toHaveCount(0);
   await expect(page.getByTestId("pnl-sport")).toBeHidden();
   await expect(page.getByText("Profit over time")).toBeHidden();
-  await page.getByText("Details: profit, charts and totals").click();
-  await expect(page.getByText("Estimated return at entry")).toHaveCount(0);
+  await page.getByTestId("mybets-more").getByText("More", { exact: true }).click();
   await expect(page.getByTestId("pnl-sport")).toBeVisible();
+});
+
+test("My bets at 390: empty state, then no horizontal scroll with bets, 44px targets, one header", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/bets");
+  await expect(page.getByText("No bets yet. Tap Log bet on any bet in Today.")).toBeVisible();
+  await page.getByTestId("mybets-to-today").click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.addInitScript((rows) => { if (!localStorage.getItem("me:v1:journal")) localStorage.setItem("me:v1:journal", JSON.stringify(rows)); },
+    [row("1", {}), row("2", { result: "won", pnl_usd: 4, settled_at: "2026-11-17T00:00:00.000Z" })]);
+  await page.route("**/api/settle", (r) => r.fulfill({ json: {} }));
+  await page.goto("/bets");
+  await expect(page.getByTestId("my-bet")).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await expect(page.locator("header")).toHaveCount(1);
+  await expect(page.locator("summary a")).toHaveCount(0);
+  for (const b of await page.getByTestId("my-bet").getByRole("button").all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
 });
 
 test("Results is one screen of the live record; every graded pick is one tap away", async ({ page }) => {
