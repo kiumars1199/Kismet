@@ -50,7 +50,7 @@ for (const width of WIDTHS) {
 
     test("home: each payout range lists bets with one plain chance line, most likely first, and the honest line", async ({ page }) => {
       await clean(page, "/");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Most likely");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today");
       await expect(page.getByText(HONEST_LINE)).toBeVisible();
       let sharp = 0;
       for (const [key, label] of [["safer", "1.1–1.5x"], ["mid", "1.5–3x"], ["big", "3x+"]] as const) {
@@ -64,7 +64,10 @@ for (const width of WIDTHS) {
         const pct: number[] = [];
         for (const l of lines) { expect(l, label).toMatch(ROW_CHANCE); pct.push(Number(l.match(/(\d+)%/)![1])); }
         sharp += await rows.and(page.locator('[data-chance-basis="sharp"]')).count();
-        expect(pct, `${label}: highest chance first`).toEqual([...pct].sort((a, b) => b - a));
+        // Today: the cards sit under sport headings (most bets first); inside a sport, highest chance first (no headings: the whole list)
+        const groups = page.getByTestId("sport-group");
+        const lists = (await groups.count()) ? await groups.evaluateAll((els) => els.map((e) => [...e.querySelectorAll('[data-slot="chance-line"]')].map((n) => Number((n.textContent ?? "").match(/(\d+)%/)![1])))) : [pct];
+        for (const l of lists) expect(l, `${label}: highest chance first`).toEqual([...l].sort((a, b) => b - a));
         await expect(rows.first()).not.toContainText(/TOP PICK/i);
         for (const t of await rows.locator('[data-slot="pays"]').allInnerTexts()) expect(t, label).toMatch(/^\d+(\.\d+)?x$/);   // a multiplier, never cents
         const text = await readable(page);
@@ -76,7 +79,7 @@ for (const width of WIDTHS) {
 
     test("home: the filter sheet says nothing a no-validation day can't stand behind", async ({ page }) => {
       await clean(page, "/");
-      await page.getByRole("button", { name: /^More filters/ }).click();
+      await page.getByTestId("filters-button").click();
       const sheet = page.getByRole("dialog", { name: "Filters" });
       await expect(sheet).toBeVisible();
       const text = await sheet.innerText();

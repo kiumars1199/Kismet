@@ -61,7 +61,7 @@ export async function AuthPage({ mode, searchParams }: {
       ) : (
         <p className="rounded-card border border-border bg-surface p-5 text-sm leading-relaxed text-soft">
           {accountsOffNote()}{" "}
-          <Link href="/" className="text-accent-hover underline-offset-4 hover:underline">Go to Most likely</Link>
+          <Link href="/" className="text-accent-hover underline-offset-4 hover:underline">Go to Today</Link>
         </p>
       )}
     </section>

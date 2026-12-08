@@ -65,7 +65,7 @@ describe("one Best bets count (T-288)", () => {
     expect(s.api.rows.map((r) => r.market.id)).toEqual(s.first.rows.map((r) => r.market.id));   // first paint and /api/flags agree
     const locked = await html(createElement(LockedBets, { total: s.first.total, shown: s.first.rows.length, daily: s.first.free_daily!, desktop: true }));
     expect(locked).toContain(`Unlock ${s.shared - s.first.rows.length} more bets`);   // under 1,000: formatCount is exact
-    expect(locked).toContain(`Free shows the top ${FREE_PER_RANGE} bets in each payout range, with delayed prices.`);
+    expect(locked).toContain("See every bet in each range. Pro, 7 days free.");
   });
 
   it("Pro: the same number on /status, Best bets and /api/flags, with no Free sample marker", async () => {

@@ -29,7 +29,7 @@ test("#9 Free: the filter sheet with the Pro pitch closes with ✕, Escape and a
     const sheet = page.getByRole("dialog", { name: "Filters" });
     const open = async () => {
       await expect(async () => {
-        await page.getByRole("button", { name: /^More filters/ }).first().click();
+        await page.getByRole("button", { name: /^(More filters|Filters)/ }).first().click();
         await expect(sheet).toBeVisible({ timeout: 2_000 });
       }).toPass({ timeout: 60_000 });
       await expect(sheet.getByRole("link", { name: "Upgrade to unlock" })).toBeAttached({ timeout: 30_000 });   // Free: the Pro pitch (it shows once the plan is known)

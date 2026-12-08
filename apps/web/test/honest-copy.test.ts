@@ -114,8 +114,8 @@ describe("rendered components", () => {
       renderToStaticMarkup(createElement(SearchNoBest, { q: "browns" })),
     ].map((h) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "));
     for (const t of out) bad("component", t);
-    expect(out[5]).toContain(LIST_NAME);
-    expect(out[3]).toContain(FREE_BETS_PHRASE);
+    expect(out[5]).toContain("Today");
+    expect(out[3]).toContain("See every bet in each range");
   });
 });
 

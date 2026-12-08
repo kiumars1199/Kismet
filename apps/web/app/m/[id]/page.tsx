@@ -116,7 +116,7 @@ export default async function Page({ params, searchParams }: Props) {
     const sideIndex = side === "0" ? 0 : side === "1" ? 1 : km.best.side_index === 1 ? 1 : 0;
     return (
       <div className="mx-auto w-full max-w-[720px]">
-        <Breadcrumbs className="mb-3" items={[{ label: "Most likely", href: "/" }, { label: km.question }]} />
+        <Breadcrumbs className="mb-3" items={[{ label: "Today", href: "/" }, { label: km.question }]} />
         <KalshiDetail m={km} sideIndex={sideIndex} nowS={Math.floor(Date.now() / 1000)} zone={(await requestZone()) ?? undefined} />
       </div>
     );
@@ -142,7 +142,7 @@ export default async function Page({ params, searchParams }: Props) {
   const m = data.market;
   return (
     <div className="mx-auto w-full max-w-[720px]">
-      <Breadcrumbs className="mb-3" items={[{ label: "Most likely", href: "/" }, topicCrumb(m), ...(m.event && m.event !== m.question ? [{ label: cleanEventLine(m.event), href: `/event/${encodeURIComponent(m.event_id)}` }] : []), { label: m.question }]} />
+      <Breadcrumbs className="mb-3" items={[{ label: "Today", href: "/" }, topicCrumb(m), ...(m.event && m.event !== m.question ? [{ label: cleanEventLine(m.event), href: `/event/${encodeURIComponent(m.event_id)}` }] : []), { label: m.question }]} />
       <Suspense fallback={<MarketSkeleton />}>
         <MarketDetail id={id} side={side === "0" ? 0 : side === "1" ? 1 : undefined} initial={data} reserve={await actionReserve()} />
       </Suspense>
