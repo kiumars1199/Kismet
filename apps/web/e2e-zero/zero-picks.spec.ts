@@ -63,11 +63,11 @@ test("a payout range on home: bets in that range, still no parlays from non-pick
 
 test("combos: built from the honest list, with a chance and a payout, and never called good value", async ({ page }) => {
   const errors = await open(page, "/combos");
-  // M4: real legs, the same bets the home lists; the full three-number and banned-word checks are e2e-zero/honest-combos.spec.ts
-  const cards = page.getByTestId("combo-card");
+  // M4 + Parlay page: real legs, the same bets the home lists; the full totals and banned-word checks are e2e-zero/honest-combos.spec.ts
+  const cards = page.getByTestId("parlay-bet");
   await expect(cards.first()).toBeVisible();
-  await expect(page.getByTestId("combos-empty")).toHaveCount(0);
-  await expect(cards.first().getByTestId("combo-plain")).toContainText(/win about \d+% of the time\. Pays \d+(\.\d)?x\./);
+  await expect(page.getByTestId("parlay-none")).toHaveCount(0);
+  await expect(cards.first()).toContainText(/\d{1,2}% chance · pays \d+\.\d{2}x/);
   await expect(page.locator("main")).not.toContainText(CLAIMS);
   expect(errors).toEqual([]);
 });

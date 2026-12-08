@@ -102,7 +102,8 @@ test("search hits are a dropdown over the page: the legs and the result below do
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/check/combo");
   const legs = page.getByTestId("combo-legs");
-  await expect(legs).toBeAttached({ timeout: 20_000 });   // boundingBox() does not wait (null before mount); the empty list is 0px tall, so not "visible"
+  await expect(legs).toHaveCount(1, { timeout: 20_000 });   // one checker on the page (boundingBox() does not wait; the empty list is 0px tall, so not "visible")
+  await expect(page.locator("[data-combo-pending]")).toHaveCount(0, { timeout: 20_000 });   // this tab's legs are in: the region has its final place
   const top = () => legs.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);   // boundingBox() is null for a 0px-tall (empty) list
   const before = await top();
   await page.getByLabel("Add a bet by link or words").fill("Denmark");
@@ -175,7 +176,7 @@ test("the desktop nav is the 3 tabs at 1440px; Today is current on /, Parlay on 
   await expect(current).toHaveAttribute("aria-current", "page");
   await expect.poll(() => current.evaluate((a) => getComputedStyle(a).color)).toBe("rgb(140, 203, 255)");   // Ice (after the colour transition)
   await expect(page.getByTestId("parlay-checks").getByRole("link", { name: /Check a bet/ })).toHaveAttribute("href", "/check");
-  await expect(page.getByTestId("parlay-checks").getByRole("link", { name: /Check a parlay/ })).toHaveAttribute("href", "/check/combo");
+  await expect(page.getByTestId("parlay-checks").getByRole("link", { name: /Check a combo/ })).toHaveAttribute("href", "/check/combo");
 });
 
 // Review of #92 (T-89c): the first leg (a ?m= link, or legs kept from this tab) must not move the page: the legs list holds its height

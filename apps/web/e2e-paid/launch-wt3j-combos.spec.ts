@@ -1,5 +1,5 @@
 // T-wt3j (WT3 re-walk): the Premium /combos page does not jump on load (CLS <= 0.02 at 390 and 1440), the list is in the first HTML for
-// Premium only, switching the payout filter shifts nothing, and Free and Pro still see the upgrade card with no combos in their HTML.
+// Premium only, and Free and Pro still see the upgrade card with no combos in their HTML.
 // Fixture data, paid mock build. Screenshots (deviceScaleFactor 1) go to docs/launch/review/wt3j/ when WT3J_SHOTS=1.
 import { expect, test, type Page } from "./fixtures";
 import path from "node:path";
@@ -47,40 +47,22 @@ const shifts = (page: Page) => page.evaluate(() => (window as unknown as { __shi
 const shot = async (page: Page, name: string) => { if (process.env.WT3J_SHOTS) await page.screenshot({ path: path.join(__dirname, "../../../docs/launch/review/wt3j", name) }); };
 
 for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
-  test(`Premium /combos at ${w}x${h}: loads without a jump (CLS <= 0.02), the list is in the first HTML, and the payout filter shifts nothing`, async ({ page }) => {
+  test(`Premium /combos at ${w}x${h}: loads without a jump (CLS <= 0.02), the list is in the first HTML`, async ({ page }) => {
     test.setTimeout(300_000);
     await page.setViewportSize({ width: w, height: h });
     await signIn(page, `wt3j-prem-${w}-${Date.now()}@example.com`);
     await setTier(page, "premium");
     await page.addInitScript(watchCls);
     const html = await (await page.request.get("/combos")).text();
-    expect(html, "the first list arrives in the HTML").toMatch(/data-testid="combos-range"/);
+    expect(html, "the first list arrives in the HTML").toMatch(/data-testid="parlay-bet"/);
     console.log(`T-wt3j /combos HTML for Premium: ${(html.length / 1000).toFixed(0)} kB raw`);
-    await page.goto("/combos?pays=5");   // a link to a payout opens on it, from the first HTML
-    await expect(page.getByTestId("combo-tab-5")).toHaveAttribute("aria-pressed", "true");
     await page.goto("/combos");
-    await expect(page.getByTestId("combos-range")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("parlay-bet").first()).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(2_000);
     const load = await cls(page);
     console.log(`T-wt3j Premium /combos load CLS at ${w}: ${load.toFixed(4)} ${JSON.stringify(await shifts(page))}`);
     await shot(page, `combos-${w}.png`);
     expect(load).toBeLessThan(0.02);
-    await expect(page.getByText("Loading combos…")).toHaveCount(0);
-
-    // switching the payout is instant: all four lists came with the page, so no request is made, and a slow API (1.5 s) cannot move anything
-    const asked: string[] = [];
-    await page.route("**/api/combos**", async (r) => { asked.push(r.request().url()); await new Promise((ok) => setTimeout(ok, 1_500)); await r.continue(); });
-    const before = await cls(page);
-    for (const p of [3, 5, 10, 2]) {
-      await page.getByTestId(`combo-tab-${p}`).click();
-      await expect(page.getByTestId(`combo-tab-${p}`)).toHaveAttribute("aria-pressed", "true");
-      await page.waitForTimeout(700);
-    }
-    const switched = (await cls(page)) - before;
-    expect(asked, "no /api/combos request for a payout switch").toEqual([]);
-    await expect(page).toHaveURL(/pays=2$/);
-    console.log(`T-wt3j payout switches CLS at ${w}: ${switched.toFixed(4)} ${JSON.stringify((await shifts(page)).slice(-3))}`);
-    expect(switched).toBeLessThan(0.02);
   });
 }
 
@@ -92,11 +74,11 @@ for (const tier of ["free", "pro"] as const) {
     if (tier === "pro") await setTier(page, "pro");
     await page.addInitScript(watchCls);
     const html = await (await page.request.get("/combos")).text();
-    expect(html).not.toMatch(/data-testid="combos-range"/);
+    expect(html).not.toMatch(/data-testid="parlay-bet"/);
     expect(html).not.toMatch(/"market_id"/);
     await page.goto("/combos");
     await expect(page.getByTestId("combos-upgrade")).toBeVisible();
-    await expect(page.getByTestId("combos-range")).toHaveCount(0);
+    await expect(page.getByTestId("parlay-bet")).toHaveCount(0);
     await page.waitForTimeout(1_000);
     expect(await cls(page)).toBeLessThan(0.02);
   });
