@@ -17,9 +17,9 @@ test("one tap from a Best bets card adds a row to /journal", async ({ page }) =>
 
   await card.getByRole("link", { name: "See My bets" }).click();
   await expect(page).toHaveURL(/\/bets$/);
-  const rows = () => page.getByTestId("bet-table").locator("tbody tr");
+  const rows = () => page.getByTestId("my-bet");
   await expect(rows().first()).toBeVisible();
-  await expect(rows().first()).toContainText("Open");
+  await expect(rows().first().getByTestId("bet-status")).toHaveText("Open");
 
   await page.reload();   // kept after a reload
   await expect(rows().first()).toBeVisible();
@@ -36,7 +36,8 @@ test("settled fixture bets: sport and topic totals equal the profit tile", async
   }, [row("1", {}), row("2", { result: "lost", pnl_usd: -6, niche: "nba", closing_price: 0.55 }), row("3", { category: "politics", niche: null, pnl_usd: 2.5 })]);
   await page.route("**/api/settle", (r) => r.fulfill({ json: {} }));
   await page.goto("/bets");   // My bets
-  await page.getByText("Details: profit, charts and totals").click();   // UI v2: the totals sit in a closed Details
+  await expect(page.getByTestId("settled-summary")).toHaveText("2 won · 1 lost · +$0.50");
+  await page.getByTestId("mybets-more").getByText("More", { exact: true }).click();   // UI v2: the totals sit in the closed More
   await expect(page.getByTestId("pnl-sport-total")).toHaveText("+$0.50");
   await expect(page.getByTestId("pnl-topic-total")).toHaveText("+$0.50");
   await expect(page.getByText("2 of 3 bets")).toBeVisible();   // beat the closing price
@@ -57,7 +58,7 @@ test("one tap on the /check result logs the bet", async ({ page }) => {
   await page.getByTestId("log-bet").click();
   await expect(page.getByTestId("log-bet-done")).toContainText("Logged");
   await page.goto("/bets");   // My bets
-  await expect(page.getByTestId("bet-table").locator("tbody tr").first()).toContainText("Open");
+  await expect(page.getByTestId("my-bet").first().getByTestId("bet-status")).toHaveText("Open");
 });
 
 test("bets list at 390: loading the plan moves nothing (CLS under 0.02)", async ({ browser }) => {

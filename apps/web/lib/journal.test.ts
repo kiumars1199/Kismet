@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { JournalEntry } from "@/lib/repo/types";
-import { clv, cumulative, day, entryReturn, fromCsv, pnl, settlePatch, stake, summarize, toCsv } from "./journal";
+import { betPays, clv, cumulative, day, entryReturn, fromCsv, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv } from "./journal";
 
 const bet = (o: Partial<JournalEntry> = {}): JournalEntry => ({
   id: "j1", market_id: "m1", side_index: 0, outcome: "Yes", question: "Will it, \"really\"?", category: "sports", niche: "nfl",
@@ -73,4 +73,24 @@ it("RT3-04: journal CSV neutralizes formulas and round-trips the text", () => {
   const back = fromCsv(csv).rows[0]!;
   expect(back.question).toBe("=1+1");
   expect(back.note).toBe("@x");
+});
+
+describe("My bets page helpers", () => {
+  it("counts won and lost and nets the dollars", () => {
+    const s = settledLine([bet({ result: "won", pnl_usd: 4 }), bet({ result: "lost", pnl_usd: -6 }), bet({ result: "void", pnl_usd: 0 }), bet()]);
+    expect(s).toEqual({ won: 1, lost: 1, other: 1, net: -2 });
+  });
+  it("falls back to the computed pnl when pnl_usd is missing", () => {
+    expect(settledLine([bet({ result: "lost", price: 0.5, fee: 0, shares: 10 })]).net).toBe(-5);
+  });
+  it("pays 1 / (price + fee)", () => {
+    expect(betPays({ price: 0.5, fee: 0 })).toBe(2);
+    expect(betPays({ price: 0, fee: 0 })).toBeNull();
+  });
+  it("splits open (newest logged first) from settled (newest settled first)", () => {
+    const r = splitBets([bet({ id: "a", placed_at: "2026-11-01T00:00:00Z" }), bet({ id: "b", placed_at: "2026-11-05T00:00:00Z" }),
+      bet({ id: "c", result: "won", settled_at: "2026-11-10T00:00:00Z" }), bet({ id: "d", result: "lost", settled_at: "2026-11-12T00:00:00Z" })]);
+    expect(r.open.map((x) => x.id)).toEqual(["b", "a"]);
+    expect(r.settled.map((x) => x.id)).toEqual(["d", "c"]);
+  });
 });

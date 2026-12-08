@@ -21,6 +21,8 @@ test("3 legs: combined numbers, drop the weakest with one tap, numbers update", 
   await page.goto("/check/combo");
   await expect(page.getByTestId("combo-msg")).toContainText("Add at least two");
   await addByUrl(page, distinct[0]!);
+  // a new ?m= is a new page segment, so the checker can render once more while the old copy goes: wait for the one that is left
+  await expect(page.getByTestId("combo-msg")).toHaveCount(1, { timeout: 20_000 });
   await expect(page.getByTestId("combo-msg")).toContainText("Add at least one more leg");
   await addByUrl(page, distinct[1]!);
   await addByUrl(page, distinct[2]!);
