@@ -56,7 +56,7 @@ export function PolymarketRowView({ r, more = 0, sport, day, pick = false, venue
           className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{title}</a>
       </h3>
       <p data-slot="chance-line" className="text-[15px] text-soft">
-        <span className="font-semibold text-text">{wholePct(chance)} chance</span>
+        <span className="font-semibold text-text"><span data-slot="chance">{wholePct(chance)}</span> chance</span>
         {q.paysText && <> · pays <span data-slot="pays" className="font-bold text-accent">{q.paysText}</span></>}
       </p>
       {venueLine && <p data-slot="venue-line" data-testid="venue-line" className="text-[13px] font-medium text-accent-soft">{venueLine}</p>}   {/* a bet matched on Kalshi: which venue pays more (M3), as on the old row */}

@@ -172,6 +172,9 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   const allEmpty = !!data && data.total === 0 && (honest || pay || counts.every((c) => c === 0));
   const flat = slots;   // one row per game (the best bet in it); the rest sit under "+N more in this game"
   const loadingList = !data || (busy && (emptySample || data.total === 0));
+  // Free's sample: what sits under a short list is in view, and a longer answer would push it off (CLS > 0.1 at 390px). It goes while
+  // the next answer loads (a removal on the tap is not a shift) and comes back under the new list, inside the list's screenful of height.
+  const hideTail = sample && busy;
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-4 md:max-w-[720px]">
@@ -246,7 +249,8 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
         </>
       ) : (
         <>
-        {busy && <p role="status" data-testid="bets-updating" className="sticky top-16 z-20 mx-auto -mb-2 rounded-full border border-border bg-surface px-4 py-1.5 text-sm font-medium text-text shadow">Updating bets…</p>}
+        {/* fixed, out of the flow: in the flow its removal moved the whole list up when the answer landed (CLS) */}
+        {busy && <p role="status" data-testid="bets-updating" className="fixed left-1/2 top-20 z-30 -translate-x-1/2 rounded-full border border-border bg-surface px-4 py-1.5 text-sm font-medium text-text shadow">Updating bets…</p>}
         {/* Free's sample can be short or empty and is replaced by a long one, or the reverse: it keeps a screenful of height, so the filters
             under the list stay below the fold before and after and never jump up into view (CLS) */}
         <div data-testid="bets-list" aria-busy={busy} inert={busy || undefined} className={`flex flex-col gap-2.5 transition-opacity duration-200 ease-out ${busy ? "pointer-events-none opacity-40" : ""} ${sample ? "min-h-[100svh]" : ""}`}>
@@ -260,10 +264,10 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
               ))}
             </ul>
           )}
-          {!honest && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}   {/* built combos that pay the chosen range (owner, Dec 1), after the single bets so the cards never move; they are built from picks, so not while nothing validates */}
+          {!honest && !hideTail && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}   {/* built combos that pay the chosen range (owner, Dec 1), after the single bets so the cards never move; they are built from picks, so not while nothing validates */}
           {q && <OtherMarkets q={q} exclude={new Set(rows.map((r) => r.market.id))} />}
-          {!emptySample && <LogUpsell />}   {/* nothing to log from an empty list; a new element mounting in the first view also counts as a big shift */}
-          {sample && !emptySample && <LockedBets total={data.total} shown={rows.length} daily={daily} topic={topic} />}
+          {!emptySample && !hideTail && <LogUpsell />}   {/* nothing to log from an empty list; a new element mounting in the first view also counts as a big shift */}
+          {sample && !emptySample && !hideTail && <LockedBets total={data.total} shown={rows.length} daily={daily} topic={topic} />}
           {!sample && sc.hasMore && (
             <button type="button" onClick={sc.loadMore} disabled={sc.loadingMore}
               className="mx-auto min-h-11 rounded-xl border border-border bg-surface px-5 text-sm hover:border-accent-border">
