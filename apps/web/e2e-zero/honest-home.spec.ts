@@ -83,13 +83,13 @@ for (const width of WIDTHS) {
       await expect(sheet.getByText("Price check")).toHaveCount(0);
     });
 
-    test("the four tabs, then /pricing and /about", async ({ page }) => {
+    test("the tabs, then /pricing and /about", async ({ page }) => {
       for (const path of [...TABS, "/pricing", "/about"]) await clean(page, path);
     });
 
-    test("the tab bar names the home Most likely", async ({ page }) => {
+    test("the tab bar names the home Today", async ({ page }) => {
       await page.goto("/combos");
-      await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Most likely" }).first()).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Today" }).first()).toBeVisible();
     });
   });
 }
