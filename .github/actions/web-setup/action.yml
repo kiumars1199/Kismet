@@ -45,8 +45,15 @@ runs:
     - if: inputs.browsers == 'true'
       run: |
         # Each try is capped (Dec 8, #248: one try hung 24 min and the job was cancelled): a stalled try is killed and retried.
-        libs="chromium"; cap=6m; if [ "${{ inputs['webkit-deps'] }}" = "true" ]; then libs="chromium webkit"; cap=18m; fi
-        for i in 1 2 3; do timeout "$cap" pnpm exec playwright install-deps $libs && exit 0; echo "install-deps try $i failed or passed $cap"; sudo dpkg --configure -a || true; sleep 10; done
+        # The cap stops pnpm, not the sudo apt-get under it, which kept the dpkg lock so every retry failed at once (#254): stop
+        # what is left of apt and dpkg, then repair, before the next try.
+        libs="chromium"; cap=10m; if [ "${{ inputs['webkit-deps'] }}" = "true" ]; then libs="chromium webkit"; cap=18m; fi
+        for i in 1 2 3; do
+          timeout "$cap" pnpm exec playwright install-deps $libs && exit 0
+          echo "install-deps try $i failed or passed $cap"
+          sudo pkill -9 -x apt-get || true; sudo pkill -9 -x dpkg || true; sleep 3
+          sudo dpkg --configure -a || true; sleep 5
+        done
         exit 1
       shell: bash
       working-directory: apps/web
