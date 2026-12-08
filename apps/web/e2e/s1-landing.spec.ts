@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 test("S1 / is Best bets → All markets rows + freshness pill", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Most likely");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today");
   await expect(page.locator("[data-row]").first()).toBeVisible();
   await page.getByRole("contentinfo").getByRole("navigation", { name: "More" }).getByRole("link", { name: "All bets" }).click();
   await expect(page).toHaveURL(/\/markets$/);

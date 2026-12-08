@@ -13,14 +13,12 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { timeWindow } from "@/lib/search/parse";
-import { FilterBar } from "./FilterBar";
 import type { ApiGroup, ApiRow, MarketsResponse } from "@/lib/api";
-import { formatCount } from "@/lib/format";
+import { formatCount, plural } from "@/lib/format";
 import { savePresetFromState } from "@/lib/presets";
 import { usePublishScan } from "@/lib/scanClock";
 import { TAXONOMY } from "@/lib/taxonomy";
 import { SaveViewDialog } from "@/components/presets/SaveViewDialog";
-import { SavedViews } from "@/components/presets/SavedViews";
 import { suggestViewName } from "@/lib/presets-name";
 import { CardSkeleton } from "@/components/market/bits";
 import { AppliedPills } from "./AppliedPills";
@@ -30,26 +28,20 @@ import { BestBetsHeading } from "./BestBetsHeading";
 import { Closest } from "./Closest";
 import { Parlays } from "./Parlays";
 import { LockedBets } from "./LockedBets";
-import { LogUpsell } from "@/components/journal/LogBetButton";
 import { defaultState } from "@/lib/filters/state";
 import { useProfile } from "@/lib/repo/hooks";
 import { useMeta, useScreener } from "./useScreener";
 import { OtherMarkets, SearchBestCaption, SearchHead, SearchNoBest } from "./IceSearch";
 import { SearchChips } from "@/components/search/SearchChips";
 import { HONEST_LINE, LIST_NAME } from "@/lib/zeroPicks";
-import { IceEmpty, IceRow, PayoutTabs, SportChips, UpdatedLine, VenueSwitch, useRangeCounts } from "./IceHome";
-import { KALSHI_LIST_LINE } from "@/lib/kalshiHome";
+import { IceEmpty, IceRow, PayoutTabs, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
+import { TodayControls, clearPatch, filterCount, groupBySport } from "./TodayFilters";
+import { sportLabel } from "@/lib/ice-home";
 import { ownsHome, RANGES, byPayout, homeDefaults, rangeJumpTarget, rangeOf, rangePatch } from "@/lib/ice-home";
 
 const H = 3_600_000;
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const nf = formatCount;   // docs/18 §4: counts short, rounded down
-
-/** 44px chip (R2: tap targets), the same look as the other pills. */
-const chip = (on: boolean) =>
-  `inline-flex min-h-11 flex-none items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm ${
-    on ? "border-accent-border bg-accent-bg text-accent-soft" : "border-border bg-surface text-soft hover:border-accent-border hover:text-text"
-  }`;
 
 /** One slot per game: the best bet in it plus the others (when grouped), or one slot per bet (flat). */
 type Slot = { rows: ApiRow[]; size: number };
@@ -166,66 +158,66 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   };
 
   const win = useMemo(() => ({ today: windowFor("today", scanned), week: windowFor("week", scanned) }), [scanned]);
+  const fCount = filterCount(state, win, kalshi);
   const explicitRange = sp.has("x0") || sp.has("x1");   // the opening range is not a chosen one: parlays load only for a range the user picked (they land late and would push the list)
   const pay = byPayout(state);
   const isHomeDefault = state.pays_min === homeRange.min && state.pays_max === homeRange.max && state.sort.key === "win_prob" && state.sort.dir === "desc";   // the opening view reads as "nothing on"
   const allEmpty = !!data && data.total === 0 && (honest || pay || counts.every((c) => c === 0));
   const flat = slots;   // one row per game (the best bet in it); the rest sit under "+N more in this game"
+  // Today: with "All sports" the cards sit under small sport headings (only when 2+ sports are in the list and no sport is picked)
+  const noSport = !state.topics?.length && !state.categories?.length && !state.favorites_only;
+  const grouped = noSport && !q && !pay && new Set(flat.map((sl) => sportLabel(sl.rows[0]!.market))).size > 1;
+  // "Show more" pages are grouped on their own and added below: loading more never moves what is already on screen
+  const firstN = data ? slotsOf(data.rows, data.groups).length : 0;
+  const groupChunks = firstN >= flat.length ? [flat] : [flat.slice(0, firstN), flat.slice(firstN)];
+  const card = (sl: Slot, top: boolean) => (
+    <li key={`${sl.rows[0]!.market.id}:${sl.rows[0]!.side.side_index}`} className="flex flex-col gap-1">
+      <IceRow r={sl.rows[0]!} top={top} payoutFirst={pay} more={sl.size - 1} plain={honest} />
+    </li>
+  );
   const loadingList = !data || (busy && (emptySample || data.total === 0));
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-4 md:max-w-[720px]">
-      {!q && <section className="flex flex-col gap-1">
+      {/* On Free with a sport or filter on, the answer can be "none of today's free bets are in this filter" (h1 on two lines, a button, the locked card): that
+          block keeps its height so the controls under it do not jump when that answer lands (CLS). The plain Today view reserves nothing. */}
+      {!q && <section className={`flex flex-col gap-1 ${sample && (!noSport || fCount > 0 || state.venue === "polymarket") ? "min-h-[256px] md:min-h-[170px]" : ""}`}>
         {/* P9: Free sees the day's sample, so the line says "10 of 34 today on Free". The h1 keeps "Best bets" unless the first-screen fallback or an empty topic puts its message there. */}
         <BestBetsHeading total={busy && data?.total === 0 ? undefined : data?.total} shown={rows.length} sample={sample} daily={daily} fallback={data?.free_fallback} topicTotal={data?.free_fallback_topic_total} topic={topic} yours={!!state.favorites_only}
           emptyTitle={zeroNow && namedEmpty ? emptyTitle : undefined} emptyBody={emptyNode}
           belowButton={!error && data && emptySample && !busy ? <LockedBets total={data.total} shown={0} daily={daily ?? 0} topic={topic} /> : undefined}
           onShowAll={() => { set({ topics: undefined, categories: undefined, favorites_only: undefined }); }}>
-          {/* Free reserves the blurb's old height (the locked card or the "Show today's free bets" button fills it when the sample is empty), so a filter change doesn't push the tabs down (CLS) */}
-          <div className={sample ? "min-h-[136px] max-md:min-h-[190px]" : ""}>
-            <p data-testid="bets-subline" className={`text-[15px] text-muted ${sample ? "min-h-[44px]" : ""}`}>
-              {sample && data ? `${rows.length < data.total ? `${rows.length} of ` : ""}${nf(data.total)} today on Free. ` : ""}
-              {kal && !q ? (pay ? "Open Kalshi bets, biggest payouts first." : KALSHI_LIST_LINE) : honest ? HONEST_LINE : q ? "Open bets that match come first, then the other markets." : pay ? "Biggest payouts first." : "Pick a payout range. Highest chance comes first."}
-            </p>
-          </div>
+          {/* Today: one short line. Free: the allowance and the way up; paid: the order. No reserved height (it was the big gap under the title). */}
+          <p data-testid="bets-subline" className="text-[15px] text-muted">
+            {sample ? <>{daily} bets per range on Free, with delayed prices. <Link href="/pricing" className="relative inline-block text-accent-hover underline-offset-4 after:absolute after:-inset-x-1 after:-inset-y-3 after:content-[''] hover:underline">Upgrade to see all.</Link>{honest && <span className="mt-1 block">{HONEST_LINE}</span>}</>
+              : honest ? HONEST_LINE : q ? "Open bets that match come first, then the other markets." : pay ? "Biggest payouts first." : "Most likely to win first."}
+          </p>
         </BestBetsHeading>
       </section>}
 
       {q && <SearchHead q={q} onSearch={(v) => set({ q: v })} />}
       {q && <SearchChips q={state.q} search={data?.search} onChange={set} />}
-      <div className={kalshi && !q ? "flex flex-col gap-4 md:flex-row md:items-stretch" : "contents"}>   {/* K1: the venue switch shares the tabs' row on a wide screen, so the first bet does not move down */}
-      {kalshi && !q && <VenueSwitch state={state} set={set} />}
-      {!pay && !q && <div className={kalshi ? "md:min-w-0 md:flex-1" : "contents"}><PayoutTabs state={state} counts={counts.map((c, i) => (rangeOf(state)?.key === RANGES[i]!.key && data && !busy ? data.total : c))} set={set} /></div>}
-      </div>
+      {!pay && !q && <PayoutTabs state={state} counts={counts.map((c, i) => (rangeOf(state)?.key === RANGES[i]!.key && data && !busy ? data.total : c))} set={set} />}
       {!pay && !q && <SportChips state={state} facets={sc.facets} set={set} saved={savedTopics} />}
       {pay && (
         <div className="flex items-center justify-between gap-3">
           <UpdatedLine scanned={scanned} />
         </div>
       )}
-      {/* Mark's filter bar (Nov 20, Nov 22), back on top and always open (owner, Dec 4): every sport and topic, a payout band (multiplier)
-          and a date or date range, then "More filters" (activity and the rest) on the count line. */}
-      {(() => {
-        const more = (
-          <div role="group" aria-label="More filters" className="flex flex-wrap items-center gap-2">
-            {usOn && !kal && (
-              <button type="button" aria-pressed={state.us} data-testid="us-chip" className={chip(state.us)}
-                title="Only bets you can place on Polymarket US, at its price and fee" onClick={() => set({ us: !state.us })}>
-                On Polymarket US
-              </button>
-            )}
-            <FilterPanel state={state} mode="flags" facets={sc.facets} meta={meta} onChange={set} onReset={reset} honest={honest} />
-            <button type="button" onClick={() => (setSaved(null), setSaving(true))} className="inline-flex min-h-11 flex-none items-center whitespace-nowrap px-2 text-[13px] text-muted hover:text-text">+ Save this view</button>
-            <SavedViews onApply={set} className="inline-flex min-h-11 flex-none items-center whitespace-nowrap px-2 text-[13px] text-muted hover:text-text" />
-            <span role="status" className="text-[13px] text-accent-softer empty:hidden">{saved?.ok ? saved.msg : ""}</span>
-          </div>
-        );
-        return q ? more : (
-          <div data-testid="all-filters">
-            <FilterBar state={state} facets={sc.facets} win={win} total={data?.total} shown={sample ? rows.length : undefined} fallback={!!data?.free_fallback} honest={honest} tools={more} onChange={set} />
-          </div>
-        );
-      })()}
+      {/* Today (owner, Dec 8): one row right above the list: the count, "Clear" when something is on, and the ONE "Filters" button (the sheet holds
+          the venue switch, Multiplier, Date, Sort, saved views and every other filter; each choice applies at once). */}
+      <div data-testid="all-filters" className="flex items-center justify-between gap-3">
+        <p data-testid="bar-count" className="min-w-0 text-sm font-medium text-soft" aria-live="polite">
+          {q || data?.total === undefined ? " " : sample ? `Showing ${nf(rows.length)} of ${plural(data!.total, "bet")}` : plural(data!.total, "bet")}
+        </p>
+        <div className="flex flex-none items-center gap-1">
+          {fCount > 0 && <button type="button" data-testid="filters-clear" onClick={() => set(clearPatch(state, homeRange, kalshi))} className="inline-flex min-h-11 items-center px-2.5 text-[14px] font-semibold text-accent-hover hover:underline">Clear</button>}
+          <FilterPanel state={state} mode="flags" facets={sc.facets} meta={meta} onChange={set} onReset={reset} honest={honest} count={fCount}
+            buttonClass="font-semibold"
+            top={(close) => <TodayControls state={state} win={win} kalshi={kalshi && !q} honest={honest} usOn={usOn} set={set} close={close} onSave={() => (setSaved(null), setSaving(true))} />} />
+        </div>
+      </div>
+      <span role="status" className="text-[13px] text-accent-softer empty:hidden">{saved?.ok ? saved.msg : ""}</span>
       <StaleBanner scannedAt={scanned} compact />
       <AppliedPills state={state} mode="flags" onChange={set} onReset={reset} omit={(k) => (pay && k === "wp") || k === "pays" || k.startsWith("categories:") || k.startsWith("topics:") || k === "cw" || k === "ca" || k === "cf" || k === "ct"} />
 
@@ -251,18 +243,20 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
             under the list stay below the fold before and after and never jump up into view (CLS) */}
         <div data-testid="bets-list" aria-busy={busy} inert={busy || undefined} className={`flex flex-col gap-2.5 transition-opacity duration-200 ease-out ${busy ? "pointer-events-none opacity-40" : ""} ${sample ? "min-h-[100svh]" : ""}`}>
           {error && <ErrorState onRetry={sc.retry} what="bets" error={error} />}
-          {!emptySample && (
-            <ul aria-label={LIST_NAME} className="flex flex-col gap-2.5">
-              {flat.map((sl, i) => (
-                <li key={`${sl.rows[0]!.market.id}:${sl.rows[0]!.side.side_index}`} className="flex flex-col gap-1">
-                  <IceRow r={sl.rows[0]!} top={i === 0 && !pay} payoutFirst={pay} more={sl.size - 1} plain={honest} />
-                </li>
+          {!emptySample && (grouped ? (
+            <div className="flex flex-col gap-2.5">
+              {groupChunks.flatMap((chunk, ci) => groupBySport(chunk).map((g, gi) => ({ ...g, key: `${ci}:${g.sport}`, same: ci > 0 && gi === 0 && groupBySport(groupChunks[ci - 1]!).at(-1)?.sport === g.sport }))).map((g) => (
+                <section key={g.key} aria-label={g.sport} data-testid="sport-group" className="flex flex-col gap-2.5">
+                  {!g.same && <h2 className="px-1 pt-2 text-[13px] font-semibold uppercase tracking-[0.06em] text-faint">{g.sport}</h2>}
+                  <ul aria-label={`${LIST_NAME}: ${g.sport}`} className="flex flex-col gap-2.5">{g.slots.map((sl) => card(sl, false))}</ul>
+                </section>
               ))}
-            </ul>
-          )}
+            </div>
+          ) : (
+            <ul aria-label={LIST_NAME} className="flex flex-col gap-2.5">{flat.map((sl, i) => card(sl, i === 0 && !pay))}</ul>
+          ))}
           {!honest && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}   {/* built combos that pay the chosen range (owner, Dec 1), after the single bets so the cards never move; they are built from picks, so not while nothing validates */}
           {q && <OtherMarkets q={q} exclude={new Set(rows.map((r) => r.market.id))} />}
-          {!emptySample && <LogUpsell />}   {/* nothing to log from an empty list; a new element mounting in the first view also counts as a big shift */}
           {sample && !emptySample && <LockedBets total={data.total} shown={rows.length} daily={daily} topic={topic} />}
           {!sample && sc.hasMore && (
             <button type="button" onClick={sc.loadMore} disabled={sc.loadingMore}
