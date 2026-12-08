@@ -41,7 +41,8 @@ for (const width of [390, 1440]) {
         const pays = (await row.locator("[data-slot=pays]").innerText()).trim();
         expect(pays).toBe(`${polyPays}x`);
         if (m[4]) expect(Number(m[4])).toBeGreaterThanOrEqual(5);
-        expect(await row.innerText()).not.toMatch(/¢|\$/);
+        expect(await row.innerText()).not.toMatch(/¢/);   // step 7: the card has the Kalshi card's "$10 → $Y" stake line, so dollars are allowed; cents never
+        expect(await row.innerText()).toMatch(/\$10 → \$[\d,.]+/);
 
         const href = await row.locator("h3 a").getAttribute("href");
         await page.goto(href ?? `/m/${id}`);
