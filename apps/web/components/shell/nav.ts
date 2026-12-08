@@ -1,31 +1,46 @@
-// Shell navigation, UI v2 (docs/design/ui-v2/README.md § Core rules): 4 tabs, the same on phones (bottom bar) and
-// desktop (top bar). The old 9-item nav and the Kalshi page are gone (/kalshi redirects to /, next.config.ts).
+// Shell navigation (Dec 8 decision, docs/launch/decisions.md): signed in there are exactly 3 tabs, the same on phones (bottom
+// bar) and desktop (top bar): Today, Parlay, My bets. Everything else (Results, Alerts, My list, All bets, Tools, Dashboards,
+// Settings, How it works, Plan, Account, Log out) sits in the one Menu button in the header (MENU_LINKS, components/shell/AccountMenu).
+// Signed out the bar is How it works, Pricing and Sign up. Check a bet (/check) and Check a combo (/check/combo) are no tabs:
+// the Parlay page links to both, and the footer lists them (MORE_LINKS). /kalshi redirects to / (next.config.ts).
 
 export type TabIcon = "star" | "combo" | "check" | "ticket";
 
-/** The 4 tabs. UI v2 routes: the home (LIST_NAME in lib/zeroPicks) is `/` (app/signed-in/best, by rewrite) and My bets is /bets;
- *  an old /bets?<bet params> link redirects to /?<same params> (middleware.ts). */
+/** The 3 tabs. Routes: Today is `/` (the home list, app/signed-in/best by rewrite; today the page labels it "Most likely"),
+ *  Parlay is /combos and My bets is /bets; an old /bets?<bet params> link redirects to /?<same params> (middleware.ts). */
 export const TABS: readonly { href: string; label: string; icon: TabIcon }[] = [
-  { href: "/", label: "Most likely", icon: "star" },   // = LIST_NAME (lib/zeroPicks): no "Best bets" while nothing validates
-  { href: "/combos", label: "Combos", icon: "combo" },
-  { href: "/check", label: "Check", icon: "check" },
+  { href: "/", label: "Today", icon: "star" },
+  { href: "/combos", label: "Parlay", icon: "combo" },
   { href: "/bets", label: "My bets", icon: "ticket" },
 ];
 
-/** Signed out (T-276): the app needs an account, so the tab bar shows the sales pages and sign-up instead. */
+/** Signed out (T-276, Dec 8): the app needs an account, so the bar shows two sales pages; Sign up is the third item (primary). */
 export const SALES_TABS = [
   { href: "/about", label: "How it works" },
-  { href: "/check", label: "Check" },   // public: a signed-out visitor can check a bet or a combo (T-wt3)
-  { href: "/results", label: "Results" },
   { href: "/pricing", label: "Pricing" },
 ] as const;
 
-/** Pages that lost their nav entry in v2 but still exist: the footer lists them, so none is orphaned. */
+/** The one Menu (signed in), most useful first. Plain labels; `hint` is a small second line. */
+export const MENU_LINKS: readonly { href: string; label: string; hint?: string }[] = [
+  { href: "/results", label: "Results", hint: "How bets did" },
+  { href: "/alerts", label: "Alerts" },
+  { href: "/watchlist", label: "My list" },
+  { href: "/markets", label: "All bets" },
+  { href: "/tools", label: "Tools" },
+  { href: "/dashboards", label: "Dashboards" },
+  { href: "/settings", label: "Settings" },
+  { href: "/about", label: "How it works" },
+  { href: "/pricing", label: "Plan and pricing" },
+  { href: "/account", label: "Account" },
+];
+
+/** Pages without a tab: the footer lists them, so none is orphaned (signed out: the public ones only). */
 export const MORE_LINKS = [
   { href: "/results", label: "Results" },
-  { href: "/markets", label: "All markets" },
-  { href: "/watchlist", label: "My list" },
+  { href: "/check", label: "Check a bet" },
   { href: "/check/combo", label: "Check a combo" },
+  { href: "/markets", label: "All bets" },
+  { href: "/watchlist", label: "My list" },
   { href: "/alerts", label: "Alerts" },
   { href: "/tools", label: "Tools" },
   { href: "/dashboards", label: "Dashboards" },
@@ -33,8 +48,7 @@ export const MORE_LINKS = [
   { href: "/status", label: "Status" },
 ] as const;
 
-/** The current page's item: an exact match, or a sub-page of it. /check is exact only (/check/combo is its own page).
- *  The home (/bets) is also current on `/`, which serves the same page signed in. */
+/** The current page's item: an exact match, or a sub-page of it. /check is exact only (/check/combo is its own page). */
 export const isActive = (pathname: string, href: string) => {
   return pathname === href || (href !== "/check" && href !== "/" && pathname.startsWith(href + "/"));
 };

@@ -58,10 +58,8 @@ test("signed out: /check and a bet's page lead to the combo checker at 390 and 1
   await page.context().setExtraHTTPHeaders({ "x-e2e-device": `wt3-${Date.now()}` });
   for (const size of SIZES) {
     await page.setViewportSize(size);
-    if (size.width >= 1024) {   // the desktop nav leads to /check for signed-out visitors too
-      await page.goto("/about");
-      await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Check", exact: true })).toHaveAttribute("href", "/check");
-    }
+    await page.goto("/about");   // Dec 8: no Check tab; a signed-out visitor reaches /check from the footer
+    await expect(page.getByRole("contentinfo").getByRole("link", { name: "Check a bet" })).toHaveAttribute("href", "/check");
     await fromCheck(page);
     await page.goto("/m/6674492");   // the signed-out teaser page
     const link = page.getByRole("link", { name: "Add to combo checker" });
@@ -150,9 +148,9 @@ test("Free: the daily-limit box sits inside the result and moves nothing (CLS < 
   }
 });
 
-// Review of #92, updated for UI v2 (docs/design/ui-v2): Check is one of the tabs. From 1024 px the tabs sit in the top bar (signed out:
-// How it works, Check, Results, Pricing); below that they are in the bottom bar. At 768, 1024, 1100, 1280 and 1440, for signed out, Free,
-// Pro and Premium: Check leads to /check, the top bar stays one 64 px row, no nav item clips, and the search box (signed in, from 768) is
+// Review of #92, updated Dec 8: the tabs are Today, Parlay, My bets. From 1024 px they sit in the top bar (signed out:
+// How it works, Pricing); below that they are in the bottom bar. At 768, 1024, 1100, 1280 and 1440, for signed out, Free,
+// Pro and Premium: the second tab (Parlay, signed out Pricing) leads to its page, the top bar stays one 64 px row, no nav item clips, and the search box (signed in, from 768) is
 // at least 120 px wide.
 const HEADER_SIZES = [768, 1024, 1100, 1280, 1440];
 async function headerAt(page: Page, w: number, path: string, plan: string) {
@@ -160,28 +158,29 @@ async function headerAt(page: Page, w: number, path: string, plan: string) {
   await page.goto(path);
   await expect(page.locator("header")).toBeVisible();
   await page.waitForTimeout(plan === "signed out" ? 400 : 1500);   // the search box and bell load after the first paint
-  const m = await page.evaluate(() => {
+  const want = plan === "signed out" ? "Pricing" : "Parlay";
+  const m = await page.evaluate((want) => {
     const header = document.querySelector("header")!;
     const nav = header.querySelector("nav[aria-label=Main]") as HTMLElement;
-    const link = [...nav.querySelectorAll("a")].find((a) => a.textContent?.trim() === "Check") as HTMLAnchorElement | undefined;
+    const link = [...nav.querySelectorAll("a")].find((a) => a.textContent?.trim() === want) as HTMLAnchorElement | undefined;
     const search = header.querySelector("[role=combobox]")?.closest("div[class*='max-w-']") as HTMLElement | null;
     return {
       h: Math.round(header.getBoundingClientRect().height), clipped: nav.scrollWidth > nav.clientWidth + 1,
       search: search ? Math.round(search.getBoundingClientRect().width) : null,
       href: link?.getAttribute("href") ?? null, shown: !!link && link.getBoundingClientRect().width > 0,
     };
-  });
+  }, want);
   const tag = `${plan} at ${w}px`;
-  console.log(`header ${tag}: Check ${m.shown ? "shown" : "hidden"}, height ${m.h}, search ${m.search}, nav clipped ${m.clipped}`);
-  expect(m.href, tag).toBe("/check");
-  expect(m.shown, `the Check tab is in the top bar from 1024 (${tag})`).toBe(w >= 1024);
+  console.log(`header ${tag}: ${want} ${m.shown ? "shown" : "hidden"}, height ${m.h}, search ${m.search}, nav clipped ${m.clipped}`);
+  expect(m.href, tag).toBe(plan === "signed out" ? "/pricing" : "/combos");
+  expect(m.shown, `the second tab is in the top bar from 1024 (${tag})`).toBe(w >= 1024);
   expect(m.h, `the top bar is one 64 px row (${tag})`).toBeLessThanOrEqual(65);
   expect(m.clipped, `no nav item clips (${tag})`).toBe(false);   // T-wt3c: no plan clips its nav at 768 to 1440
   if (plan !== "signed out") expect(m.search ?? 0, `search at least 120 px (${tag})`).toBeGreaterThanOrEqual(120);
-  if (w < 1024) await expect(page.locator("nav.fixed[aria-label=Main]").getByRole("link", { name: "Check", exact: true })).toHaveAttribute("href", "/check");
+  if (w < 1024) await expect(page.locator("nav.fixed[aria-label=Main]").getByRole("link", { name: want, exact: true })).toHaveAttribute("href", plan === "signed out" ? "/pricing" : "/combos");
 }
 
-test("header: Check is a tab (top bar from 1024, bottom bar below), and the top bar stays one row, unclipped, with room to search (signed out, Free, Pro, Premium)", async ({ page }) => {
+test("header: Parlay is a tab (top bar from 1024, bottom bar below), and the top bar stays one row, unclipped, with room to search (signed out, Free, Pro, Premium)", async ({ page }) => {
   test.setTimeout(540_000);
   await page.context().setExtraHTTPHeaders({ "x-e2e-device": `wt3-hdr-${Date.now()}` });
   for (const w of HEADER_SIZES) await headerAt(page, w, "/about", "signed out");

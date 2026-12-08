@@ -1,10 +1,10 @@
 "use client";
-// Top bar, right end (UI v2): the Account icon when signed in (demo mode counts as signed in), "Log in" + "Sign up"
+// Top bar, right end (UI v2): the Menu button when signed in (AccountMenu: Account, Log out and every page without a tab) (demo mode counts as signed in), "Log in" + "Sign up"
 // when signed out. Admins reach /admin from the Account page (its admin row), not from the bar.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { headerView, useMe, type HeaderHint } from "@/lib/me";
-import { Person } from "@/components/kit/icons";
+import { AccountMenu } from "@/components/shell/AccountMenu";
 
 // signedOutHint (T-295): accounts on and no session cookie, so the buttons render with the page instead of popping in
 // when /api/me answers (that moved the whole page down: CLS on every prerendered page).
@@ -18,13 +18,7 @@ export function AccountLink({ signedOutHint = false, hint = null }: { signedOutH
   const demo = me ? !me.auth : false;
   if (!me && !signedOutHint && !hint) return <span aria-hidden="true" className="size-11 flex-none" />;   // unknown yet: hold the icon's place
   if (view?.signedIn || demo) {
-    const on = path === "/account" || path.startsWith("/account/");
-    return (
-      <Link href="/account" aria-label="Account" aria-current={on ? "page" : undefined}
-        className={`flex size-11 flex-none items-center justify-center rounded-button hover:bg-surface ${on ? "text-accent" : "text-text"}`}>
-        <Person size={22} strokeWidth={1.8} />
-      </Link>
-    );
+    return <AccountMenu signOut={!demo} />;
   }
   return (
     <>

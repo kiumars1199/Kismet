@@ -67,10 +67,10 @@ test("combo #15: a second leg from the same event (by event id) is refused", asy
 test("combos page: payout tabs, each card pays at least the floor, Build this combo opens the tray", async ({ page }) => {
   await page.goto("/combos");
   await page.evaluate(() => localStorage.removeItem("me-combo-v1"));
-  await expect(page.getByRole("heading", { level: 1, name: "Combos" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Parlay" })).toBeVisible();
   // live since Nov 21 (owner decision): no Beta banner on the page, no pill on the nav link
   await expect(page.getByTestId("beta-banner")).toHaveCount(0);
-  const navLink = page.locator("header").getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Combos/ });
+  const navLink = page.locator("header").getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Parlay/ });
   await expect(navLink).toBeVisible({ timeout: 15_000 });
   await expect(navLink.getByText("Beta")).toHaveCount(0);   // neither the pill nor the small-screen dot (qa-c-header)
   for (const p of [2, 3, 5, 10]) {

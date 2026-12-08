@@ -29,7 +29,7 @@ chips/pills 999px. Tap targets ≥44px. Icons: 1.8px stroke, 22px.
   The bet is in the middle, the payout ("1.42x", "payout") on the right. Top pick in a list gets an accent outline and a "TOP PICK" pill.
 - Home is organized by **payout range tabs** (1.1–1.5x · 1.5–3x · 3x+, each with its count), and inside a range
   sorted by **highest chance to win first**. A sort control allows "Highest payout". Sport chips under the tabs.
-- Bottom tabs (4): Best bets, Combos, Check, My bets. Top bar: logo, Search, Alerts, Account. Remove the old 9-item nav
+- Bottom tabs (3, Dec 8): Today, Parlay, My bets. Top bar: logo, Search, Alerts, one Menu button (Results, Alerts, My list, All bets, Tools, Dashboards, Settings, How it works, Plan, Account, Log out). Check a bet / a combo are linked from the Parlay page and the footer. Signed out: How it works, Pricing, Sign up. Remove the old 9-item nav
   and the Kalshi page.
 - Users never see cents. Payouts as multipliers. Chances as %.
 - One sentence explains every number ("The price treats this as a 70% shot. We give it 80%. That gap is your edge.").

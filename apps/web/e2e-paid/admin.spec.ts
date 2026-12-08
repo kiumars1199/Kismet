@@ -38,7 +38,7 @@ async function expectLaunched(page: Page, signedOut = false) {
     }
     for (const p of ["/api/combos?pays=2", "/api/kalshi", "/api/combos/kalshi"]) expect((await page.request.get(p)).status(), p).toBe(401);
     await page.goto("/pricing");
-    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /Combos|Kalshi/ })).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /Parlay|Kalshi/ })).toHaveCount(0);
     expect((await (await page.request.get("/api/me")).json()).beta).toBeFalsy();
     return;
   }
@@ -48,7 +48,7 @@ async function expectLaunched(page: Page, signedOut = false) {
   await expect(page.getByTestId("combos-upgrade")).toBeVisible();
   await expect(page.getByTestId("beta-banner")).toHaveCount(0);
   const nav = page.locator("header").getByRole("navigation", { name: "Main" });
-  await expect(nav.getByRole("link", { name: /^Combos/ })).toBeVisible({ timeout: 15_000 });   // a v2 tab for every plan
+  await expect(nav.getByRole("link", { name: /^Parlay/ })).toBeVisible({ timeout: 15_000 });   // a v2 tab for every plan
   await expect(nav.getByRole("link", { name: /^Kalshi/ })).toHaveCount(0);
   expect((await (await page.request.get("/api/combos?pays=2")).json()).groups).toEqual([]);
   expect((await page.request.get("/api/kalshi")).status()).toBe(200);
@@ -85,7 +85,7 @@ test("admin: sees /admin with a user count, flips the banner and everyone sees i
   expect(await (await page.request.get("/api/me")).json()).toMatchObject({ beta: true, tier: "premium", nav: ["combos", "kalshi"] });
   const nav = page.locator("header").getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("link", { name: /^Kalshi/ })).toHaveCount(0);
-  for (const [label, path] of [["Combos", "/combos"]] as const) {
+  for (const [label, path] of [["Parlay", "/combos"]] as const) {
     const link = nav.getByRole("link", { name: new RegExp(`^${label}`) });
     await expect(link).toBeVisible({ timeout: 15_000 });   // these links appear once /api/me answers after each page load
     await expect(link.getByTestId("beta-badge")).toHaveCount(0);

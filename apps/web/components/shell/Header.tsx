@@ -39,8 +39,8 @@ const tabClass = (active: boolean) =>
     ? "bg-accent-bg text-accent"
     : "text-muted hover:bg-surface hover:text-text"}`;
 
-// UI v2 top bar: logo, Search, Alerts, Account. Below 1024 px the 4 tabs live in the bottom bar (MobileNav); from 1024 px the
-// same 4 tabs sit in this bar, which is sticky from 1024 px (T-wt2l), inside the page's max width.
+// UI v2 top bar: logo, Search, Alerts, Menu. Below 1024 px the 3 tabs live in the bottom bar (MobileNav); from 1024 px the
+// same 3 tabs sit in this bar, which is sticky from 1024 px (T-wt2l), inside the page's max width.
 export function Header({ signedOutHint = false, hint = null }: { signedOutHint?: boolean; hint?: HeaderHint | null }) {
   const pathname = usePathname();
   const me = useMe();

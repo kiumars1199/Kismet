@@ -159,21 +159,21 @@ test("on Premium the tray button says 'Add to combo tray' and the checker link s
   await expect(dialog.getByRole("link", { name: "Add to combo checker" })).toBeVisible();
 });
 
-// UI v2 (docs/design/ui-v2): 4 tabs, Best bets · Combos · Check · My bets, in the top bar from 1024 px; the current one in Ice.
-test("the desktop nav is the 4 v2 tabs at 1440px; Check (to /check) is current on /check", async ({ page }) => {
+// Dec 8: 3 tabs, Today · Parlay · My bets, in the top bar from 1024 px; the current one in Ice. Check a bet is no tab.
+test("the desktop nav is the 3 tabs at 1440px; Today is current on /, Parlay on /combos", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Main" });
-  const link = nav.getByRole("link", { name: "Check" });
-  await expect(link).toHaveAttribute("href", "/check");
   const order = (await nav.getByRole("link").allInnerTexts()).map((t) => t.trim());
-  expect(order).toEqual(["Most likely", "Combos", "Check", "My bets"]);
-  await expect(nav.getByRole("link", { name: "Most likely" })).toHaveAttribute("aria-current", "page");
-  await link.click();
-  await expect(page).toHaveURL(/\/check$/);
-  const current = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Check" });
+  expect(order).toEqual(["Today", "Parlay", "My bets"]);
+  await expect(nav.getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
+  await nav.getByRole("link", { name: "Parlay" }).click();
+  await expect(page).toHaveURL(/\/combos$/);
+  const current = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Parlay" });
   await expect(current).toHaveAttribute("aria-current", "page");
   await expect.poll(() => current.evaluate((a) => getComputedStyle(a).color)).toBe("rgb(140, 203, 255)");   // Ice (after the colour transition)
+  await expect(page.getByTestId("parlay-checks").getByRole("link", { name: /Check a bet/ })).toHaveAttribute("href", "/check");
+  await expect(page.getByTestId("parlay-checks").getByRole("link", { name: /Check a parlay/ })).toHaveAttribute("href", "/check/combo");
 });
 
 // Review of #92 (T-89c): the first leg (a ?m= link, or legs kept from this tab) must not move the page: the legs list holds its height
@@ -226,17 +226,13 @@ test("the legs rule ('2 legs or more') is said once on /check/combo (not in the 
   expect(text).not.toMatch(/2 to 10/);   // the old flat 10-leg cap is gone: legs depend on the plan (Free 3, Pro 4, Premium no limit)
 });
 
-test("the phone tab bar is the 4 v2 tabs; on /check/combo Check is not current (the footer has 'Check a combo')", async ({ page }) => {
+test("the phone tab bar is the 3 tabs; on /check/combo none is current (the footer has 'Check a combo')", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/check/combo");
   const bar = page.getByRole("navigation", { name: "Main" });
-  expect((await bar.getByRole("link").allInnerTexts()).map((t) => t.trim())).toEqual(["Most likely", "Combos", "Check", "My bets"]);
-  await expect(bar.getByRole("link", { name: "Check" })).not.toHaveAttribute("aria-current", "page");
-  const check = await bar.getByRole("link", { name: "Check" }).evaluate((a) => a.scrollWidth <= a.clientWidth);
-  expect(check, "'Check' fits its tab").toBe(true);
+  expect((await bar.getByRole("link").allInnerTexts()).map((t) => t.trim())).toEqual(["Today", "Parlay", "My bets"]);
+  await expect(bar.locator("[aria-current=page]")).toHaveCount(0);
   await expect(page.getByRole("contentinfo").getByRole("link", { name: "Check a combo" })).toHaveAttribute("href", "/check/combo");
-  await page.goto("/check");
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Check" })).toHaveAttribute("aria-current", "page");
 });
 
 // Review of #96: legs live in this tab's sessionStorage. A second tab opened after the first built legs starts clean: no reserved
