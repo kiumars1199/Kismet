@@ -41,6 +41,10 @@ describe("kalshiTitle: every Kalshi side reads as a sentence", () => {
   it("the No side of a +spread", () => {
     expect(kalshiTitle("Packers at Lions spread", "Not Green Bay +3.5")).not.toMatch(/Not Green Bay/);
   });
+  it("Kalshi soccer totals end in \"scored\"", () => {
+    expect(kalshiTitle("Swansea vs Bolton: Total Goals", "Not Over 3.5 goals scored")).toBe("Swansea vs Bolton: 3 or fewer goals");
+    expect(kalshiTitle("Viking vs Feyenoord: Total Goals", "Over 4.5 goals scored")).toBe("Viking vs Feyenoord: 5 or more goals");
+  });
   it("yes/no questions stay as they are", () => {
     expect(kalshiTitle("Denmark vs. Norway: Both Teams to Score", "Yes")).toBe("Denmark vs. Norway: Both Teams to Score: Yes");
   });
