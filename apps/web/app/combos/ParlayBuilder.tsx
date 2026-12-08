@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useDay } from "@/components/screener/KalshiDay";
 import { useCombo } from "@/components/combo/useCombo";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
+import { plainTitle } from "@/lib/card";
 import { chancePct } from "@/lib/chance";
 import { multiplyLine, type Leg } from "@/lib/combos";
 import type { ParlayBet } from "@/lib/data/parlayBets";
@@ -14,7 +15,9 @@ import { noLiveRecord } from "@/lib/proof";
 import { PARLAY_STAKE, parlayTotals, parlayX, sameGameReason } from "@/lib/parlay";
 
 const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
-const legTitle = (l: Pick<Leg, "question" | "outcome">) => kalshiTitle(l.question, l.outcome);
+/** The bet in plain words: the Kalshi card's title for a Kalshi bet, else the same plain title the other lists use (a leg carries no market type, so the question's own rules decide). */
+const legTitle = (l: Pick<Leg, "question" | "outcome" | "event" | "side_index" | "kalshi_ticker">) =>
+  l.kalshi_ticker ? kalshiTitle(l.question, l.outcome) : plainTitle({ question: l.question, event: l.event, category: "other", niche: "", market_type: "yes/no" } as never, { outcome: l.outcome, side_index: l.side_index });
 const legPays = (l: Pick<Leg, "ask" | "fee">) => parlayX(1 / (l.ask + l.fee));
 
 function YourParlay({ legs, onRemove, onClear }: { legs: Leg[]; onRemove: (id: string) => void; onClear: () => void }) {
@@ -42,7 +45,7 @@ function YourParlay({ legs, onRemove, onClear }: { legs: Leg[]; onRemove: (id: s
           </ul>
           {t ? (
             <div className="flex flex-col gap-0.5 pt-1">
-              <p data-testid="parlay-totals" className={`${tight} text-[22px] font-extrabold leading-tight text-text`}>{t.chance} chance all win · pays <span data-testid="parlay-pays" className="text-accent">{t.pays}</span></p>
+              <p data-testid="parlay-totals" className={`${tight} text-[22px] font-extrabold leading-tight text-text`}>{t.chance} chance all win · <span className="whitespace-nowrap">pays <span data-testid="parlay-pays" className="text-accent">{t.pays}</span></span></p>
               <p data-testid="parlay-stake" className="text-[17px] font-semibold tabular-nums text-text">${PARLAY_STAKE} → {t.stake}</p>
               {t.sameEvent.length > 0 && (
                 <p role="alert" data-testid="same-event" className="text-[13px] text-warning">Two bets are from the same game ({t.sameEvent.join(", ")}). Their results move together, so these numbers are off. Remove one.</p>
@@ -95,7 +98,7 @@ function BetCard({ b, added, onToggle, reason }: { b: ParlayBet; added: boolean;
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-medium text-accent [&::-webkit-details-marker]:hidden">Why this bet?</summary>
         <ul className="mb-1 flex flex-col gap-1.5 pb-1">
           <li>Chance: our cautious estimate for this bet, a little under its single-bet card, because small errors multiply in a parlay.</li>
-          <li>Payout: after the fee, {legPays(l)} for this bet on its own ($10 → ${(Math.round(10 / (l.ask + l.fee) * 100) / 100).toFixed(2)}).</li>
+          <li>Payout: after the fee, {legPays(l)} for this bet on its own.</li>
           <li>One bet per game, so the results don&apos;t move together.</li>
         </ul>
       </details>

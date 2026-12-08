@@ -62,46 +62,66 @@ test("combo #15: a second leg from the same event (by event id) is refused", asy
   await expect(page.getByTestId("combo-tray")).toHaveCount(0);
 });
 
-// docs/19 P5: the Combos page browses by payout; every card pays at least the chosen floor.
-// T-302: the Combos row left Best bets (one list for casual bettors); Combos keeps its own page (live, no Beta tag).
-test("combos page: payout tabs, each card pays at least the floor, Build this combo opens the tray", async ({ page }) => {
+// Overhaul step 5: the Parlay page. "Your parlay" box on top (empty = one line), today's bets as simple cards with one + Add / Added ✓ toggle,
+// totals in plain words, and the combo checker's own numbers for the same legs.
+test("parlay page: add two bets, totals match the checker, remove, links at the bottom", async ({ page }) => {
+  await atScan(page);
   await page.goto("/combos");
   await page.evaluate(() => localStorage.removeItem("me-combo-v1"));
+  await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Parlay" })).toBeVisible();
-  // live since Nov 21 (owner decision): no Beta banner on the page, no pill on the nav link
+  await expect(page.getByText("Pick 2 or more bets. They all have to win.")).toBeVisible();
   await expect(page.getByTestId("beta-banner")).toHaveCount(0);
-  const navLink = page.locator("header").getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Parlay/ });
-  await expect(navLink).toBeVisible({ timeout: 15_000 });
-  await expect(navLink.getByText("Beta")).toHaveCount(0);   // neither the pill nor the small-screen dot (qa-c-header)
-  for (const p of [2, 3, 5, 10]) {
-    await page.getByTestId(`combo-tab-${p}`).click();
-    await expect(page).toHaveURL(new RegExp(`pays=${p}$`));
-    await expect(page.getByTestId(`combo-tab-${p}`)).toHaveAttribute("aria-pressed", "true");
-    const cards = page.getByTestId("combo-card");
-    await expect(cards.first().or(page.getByTestId("combos-empty"))).toBeVisible();
-    for (const v of await cards.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-pays"))))) expect(v).toBeGreaterThanOrEqual(p);
-  }
-  await page.getByTestId("combo-tab-2").click();
-  await expect(page.getByTestId("combo-card").first()).toBeVisible();
-  // #65: the intro names the leg counts and payouts of the combos on screen
-  const shown = await page.getByTestId("combo-card").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-pays"))));
-  const x = (p: number) => `${p >= 10 ? Math.round(p) : p.toFixed(1)}x`;
-  await expect(page.getByTestId("combos-range")).toContainText(x(Math.min(...shown)));
-  await expect(page.getByTestId("combos-range")).toContainText(x(Math.max(...shown)));
-  // #74: every number on a leg is labelled. v2 ComboDetail: the legs (chance, title, "pays …x after the fee") are in the combo's detail,
-  // with the multiplication spelled out; no estimated return (review, Dec 2: return claims are banned)
-  const card = page.getByTestId("combo-card").first();
-  await card.getByRole("button", { name: /^Open the \d-leg combo/ }).click();
-  const detail = page.getByTestId("combo-detail");
-  for (const l of await detail.getByTestId("combo-leg").all()) await expect(l).toContainText(/^\d+%.+pays [\d.]+x after the fee$/);
-  await expect(detail.getByTestId("combo-how")).toContainText(/have to win, so the chances multiply: \d+% × \d+%.* ≈ \d+%/);
-  await expect(detail).not.toContainText(/Estimated return/);
-  await detail.getByRole("button", { name: "Build this combo" }).click();
-  const tray = page.getByTestId("combo-tray");
-  await expect(tray).toBeVisible();
-  // the tray's chance is the card's (one chance: the cautious one); M7: no estimated return
-  await expect(tray.getByTestId("combo-chance")).toHaveText(/^\d+%/);
-  await expect(tray).not.toContainText(/Estimated return/);
+  await expect(page.locator("header")).toHaveCount(1);
+  // empty: one line, and no combo tray over the page
+  await expect(page.getByTestId("parlay-empty")).toHaveText("Tap + Add on any bet below.");
+  const adds = page.getByTestId("parlay-add");
+  expect(await adds.count()).toBeGreaterThanOrEqual(2);
+  for (const b of await adds.all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(page.getByText("Bet only what you can afford to lose.").first()).toBeVisible();
+
+  await adds.nth(0).click();
+  await expect(adds.nth(0)).toHaveText("Added ✓");
+  await expect(page.getByTestId("parlay-one-more")).toBeVisible();
+  await adds.nth(1).click();
+  await expect(page.getByTestId("parlay-leg")).toHaveCount(2);
+  await expect(page.getByTestId("combo-tray")).toHaveCount(0);   // the page has its own box
+  const totals = page.getByTestId("parlay-totals");
+  await expect(totals).toHaveText(/^\d+% chance all win · pays \d+\.\d{2}x$/);
+  await expect(page.getByTestId("parlay-stake")).toHaveText(/^\$10 → \$[\d,]+\.\d{2}$/);
+  for (const l of await page.getByTestId("parlay-leg").all()) await expect(l).toContainText(/\d+% chance/);
+  const line = await totals.innerText();
+  const chance = line.match(/^(\d+)%/)![1]!;
+  const pays = Number(line.match(/pays (\d+\.\d{2})x/)![1]);
+
+  // the same legs in the combo checker show the same chance and payout
+  const ids = await page.evaluate(() => (JSON.parse(localStorage.getItem("me-combo-v1")!).state.legs as { market_id: string; side_index: number }[]).map((l) => `${l.market_id}:${l.side_index}`));
+  expect(ids).toHaveLength(2);
+  await page.goto(`/check/combo?legs=${encodeURIComponent(ids.join(","))}`);
+  const check = page.getByTestId("combo-check-btn");
+  await expect(check.or(page.getByTestId("combo-chance"))).toBeVisible({ timeout: 30_000 });
+  if (await check.isVisible()) await check.click();
+  await expect(page.getByTestId("combo-chance")).toHaveText(`${chance}%`, { timeout: 30_000 });
+  expect(Math.abs(Number((await page.getByTestId("combo-mult").innerText()).replace("x", "")) - pays)).toBeLessThan(0.06);
+
+  // back on the page the picks are kept; the basis is one tap away; × takes a bet out
+  await page.goto("/combos");
+  await expect(page.getByTestId("parlay-leg")).toHaveCount(2);
+  const details = page.getByTestId("parlay-details");
+  await expect(details).not.toHaveAttribute("open", "");
+  await details.locator("summary").click();
+  await expect(details).toContainText(/the legs' chances multiply: \d+% × \d+% ≈ \d+%/);
+  await page.getByTestId("parlay-leg").first().getByRole("button", { name: /^Remove / }).click();
+  await expect(page.getByTestId("parlay-leg")).toHaveCount(1);
+  await expect(page.getByTestId("parlay-totals")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  // links to the checkers, small, at the bottom
+  const checks = page.getByTestId("parlay-checks");
+  await expect(checks.getByRole("link", { name: "Check a bet" })).toHaveAttribute("href", "/check");
+  await expect(checks.getByRole("link", { name: "Check a combo" })).toHaveAttribute("href", "/check/combo");
+  const [boxBox, linkBox] = await Promise.all([page.getByTestId("parlay-box").boundingBox(), checks.boundingBox()]);
+  expect(linkBox!.y).toBeGreaterThan(boxBox!.y);
 });
 
 test("combo #42: a saved leg that has closed leaves the tray, with a note", async ({ page }) => {

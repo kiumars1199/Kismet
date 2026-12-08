@@ -52,7 +52,7 @@ export default async function Page() {
         <>
         {none && <p data-testid="combos-honest" className="text-[15px] text-muted">{HONEST_LINE}</p>}
         <div data-testid="combos-upgrade" className="flex flex-col items-start gap-3 rounded-[18px] border border-border bg-surface p-4">
-          <p className="text-sm text-soft">{COMBOS_PAGE_FREE_PRO.have} {COMBOS_PAGE_FREE_PRO.premium}</p>
+          <p className="text-sm text-soft"><Link href="/check/combo" className="text-accent-hover underline underline-offset-4">{COMBOS_PAGE_FREE_PRO.have}</Link> {COMBOS_PAGE_FREE_PRO.premium}</p>
           <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See Premium</Link>
         </div>
         </>
