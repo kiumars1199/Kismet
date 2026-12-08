@@ -7,6 +7,7 @@ import { COMBOS_PAGE_FREE_PRO } from "@/lib/check/copy";
 import { pausedResponse } from "@/lib/account/pause";
 import { parlayBets, type ParlayBet } from "@/lib/data/parlayBets";
 import { getStoreFor } from "@/lib/data/store";
+import { getKalshiHomeStore } from "@/lib/data/kalshi-home";
 import { ParlayBuilder } from "./ParlayBuilder";
 import { HONEST_LINE, noPicks } from "@/lib/zeroPicks";
 
@@ -17,7 +18,9 @@ export const dynamic = "force-dynamic";
 async function firstBets(me: Awaited<ReturnType<typeof getMe>>): Promise<ParlayBet[]> {
   try {
     if (!canBeta(me, "combos") || pausedResponse(me)) return [];
-    return parlayBets(await getStoreFor(me.tier));
+    const store = await getStoreFor(me.tier);
+    const ks = await getKalshiHomeStore(store).catch(() => undefined);   // Kalshi games first (Marc, Dec 8: Kalshi is the main platform)
+    return parlayBets(store, undefined, ks);
   } catch {
     return [];
   }
