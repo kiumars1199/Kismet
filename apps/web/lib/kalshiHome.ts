@@ -38,7 +38,7 @@ export function kalshiTitle(question: string, outcome: string): string {
   const q = question.replace(/\s+/g, " ").trim(), o0 = outcome.replace(/\s+/g, " ").trim();
   // The No side of a Kalshi market is "Not <Yes label>" (kalshi-home.ts kalshiSide): read it as the opposite of the Yes label.
   const neg = /^not /i.test(o0), o = neg ? o0.slice(4) : o0;
-  const ou = /^(over|under) (\d+(?:\.\d+)?)(?: ([a-z]+))?$/i.exec(o);
+  const ou = /^(over|under) (\d+(?:\.\d+)?)(?: ([a-z]+))?(?: scored)?$/i.exec(o);   // Kalshi soccer: "Over 3.5 goals scored"
   // A total: "Sacramento at Denver: Total Points" + "Over 225.5 points" -> "Sacramento at Denver: 226 or more points" (the Polymarket card's wording)
   const t = /^(.+?): ?total ([a-z]+)$/i.exec(q);
   if (t && ou) return `${t[1]}: ${overUnder(ou, (ou[3] ?? t[2]!).toLowerCase(), neg)}`;
