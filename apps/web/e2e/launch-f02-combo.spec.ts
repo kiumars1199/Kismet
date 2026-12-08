@@ -6,10 +6,10 @@ type Row = { market: { id: string; event_id: string }; side: { side_index: numbe
 async function rows(page: Page): Promise<Row[]> {
   return (await (await page.request.get("/api/markets?limit=60&sort=edge")).json()).rows as Row[];
 }
-/** Adds one leg the way a card link would: the page reads ?m= and &side= (pushState keeps the legs already added). */
+/** Adds one leg the way a card link would: a real page load of ?m= and &side= (legs already added live in sessionStorage). */
 async function addByUrl(page: Page, r: Row) {
   const before = await page.getByTestId("combo-leg").count();
-  await page.evaluate(([m, s]) => window.history.pushState(null, "", `/check/combo?m=${m}&side=${s}`), [r.market.id, String(r.side.side_index)]);
+  await page.goto(`/check/combo?m=${encodeURIComponent(r.market.id)}&side=${r.side.side_index}`);
   await expect(page.getByTestId("combo-leg")).toHaveCount(before + 1, { timeout: 20_000 });
 }
 
@@ -21,8 +21,6 @@ test("3 legs: combined numbers, drop the weakest with one tap, numbers update", 
   await page.goto("/check/combo");
   await expect(page.getByTestId("combo-msg")).toContainText("Add at least two");
   await addByUrl(page, distinct[0]!);
-  // a new ?m= is a new page segment, so the checker can render once more while the old copy goes: wait for the one that is left
-  await expect(page.getByTestId("combo-msg")).toHaveCount(1, { timeout: 20_000 });
   await expect(page.getByTestId("combo-msg")).toContainText("Add at least one more leg");
   await addByUrl(page, distinct[1]!);
   await addByUrl(page, distinct[2]!);
@@ -63,10 +61,7 @@ test("a 2nd leg from the same event shows the same-event warning; a duplicate is
   await addByUrl(page, b!);
   await page.getByTestId("combo-check-btn").click();
   await expect(page.getByTestId("combo-same-event")).toContainText("move together");
-  // wait for the score to land first: a URL change while "Scoring your combo…" is in flight re-renders the page with a second checker
-  // still on screen, and the old one's note matched too (Dec 8, #253 CI: two combo-note elements)
-  await expect(page.getByTestId("combo-note")).not.toHaveText(/Scoring your combo|Looking it up/, { timeout: 30_000 });
-  await page.evaluate(([m, s]) => window.history.pushState(null, "", `/check/combo?m=${m}&side=${s}&x=1`), [a!.market.id, String(a!.side.side_index)]);
+  await page.goto(`/check/combo?m=${encodeURIComponent(a!.market.id)}&side=${a!.side.side_index}&x=1`);
   await expect(page.getByTestId("combo-note")).toContainText("already in your combo");
   await expect(page.getByTestId("combo-leg")).toHaveCount(2);
 });

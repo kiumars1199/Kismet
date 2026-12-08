@@ -259,8 +259,9 @@ test("Free: note and limit box say one thing; after the limit the legs keep thei
   await expect(page.getByTestId("combo-free-note")).toHaveText("Free includes 1 check a day (a bet or a combo); this combo counts as one.", { timeout: 30_000 });
   await page.getByTestId("combo-check-btn").click();
   await expect(page.getByTestId("combo-score")).toBeVisible({ timeout: 30_000 });   // the day's check, used
-  // add a third bet in the same page (no reload): a different set, so the limit answers 429
-  await page.evaluate(([m, side]) => window.history.pushState(null, "", `/check/combo?m=${m}&side=${side}`), [c!.market.id, String(c!.side.side_index)]);
+  // add a third bet in the same page (no reload), the way a card's Link does it: a different set, so the limit answers 429
+  const next = `/check/combo?m=${encodeURIComponent(c!.market.id)}&side=${c!.side.side_index}`;
+  await page.evaluate((u) => (window as unknown as { next: { router: { push: (u: string) => void } } }).next.router.push(u), next);
   await expect(page.getByTestId("combo-leg")).toHaveCount(3, { timeout: 30_000 });
   await page.getByTestId("combo-check-btn").click();
   const box = page.getByTestId("check-upgrade");

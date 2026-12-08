@@ -129,7 +129,7 @@ test("Free: scoring a combo uses the day's check; the same set is free; another 
   // the page shows the upgrade card for the second combo
   await page.goto(`/check/combo?m=${ids[0]}&side=0`);
   await expect(page.getByTestId("combo-leg")).toHaveCount(1, { timeout: 30_000 });
-  await page.evaluate(([m]) => window.history.pushState(null, "", `/check/combo?m=${m}&side=0`), [ids[2]!]);
+  await page.goto(`/check/combo?m=${encodeURIComponent(ids[2]!)}&side=0`);
   await expect(page.getByTestId("combo-leg")).toHaveCount(2, { timeout: 30_000 });
   await expect(page.getByTestId("check-upgrade")).toHaveCount(0);   // nothing is scored until the tap
   await page.getByTestId("combo-check-btn").click();
@@ -151,7 +151,7 @@ test("Free: 3 legs, one explicit check, then dropping a leg recomputes without a
   await page.goto(`/check/combo?m=${pick[0]}&side=0`);
   await expect(page.getByTestId("combo-leg")).toHaveCount(1, { timeout: 30_000 });
   for (const [i, m] of pick.slice(1).entries()) {
-    await page.evaluate(([x]) => window.history.pushState(null, "", `/check/combo?m=${x}&side=0`), [m!]);
+    await page.goto(`/check/combo?m=${encodeURIComponent(m!)}&side=0`);
     await expect(page.getByTestId("combo-leg")).toHaveCount(i + 2, { timeout: 30_000 });
   }
   await expect(page.getByTestId("combo-leg")).toHaveCount(3, { timeout: 30_000 });
