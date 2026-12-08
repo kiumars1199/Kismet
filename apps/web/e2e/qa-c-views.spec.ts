@@ -7,6 +7,7 @@ test("#19/#53 saved views: suggested name, then apply, rename and delete from /b
   // nothing on: "My view"
   await page.goto("/");
   await expect(async () => {
+    await page.getByTestId("filters-button").click();   // Today: "+ Save this view" and "Saved views" sit at the top of the one Filters sheet
     await page.getByRole("button", { name: "+ Save this view" }).click();
     await expect(page.getByRole("dialog", { name: "Save this view" })).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
@@ -27,6 +28,7 @@ test("#19/#53 saved views: suggested name, then apply, rename and delete from /b
   await page.goto("/");
   const list = page.getByRole("dialog", { name: "Saved views" });
   await expect(async () => {
+    await page.getByTestId("filters-button").click();
     await page.getByTestId("saved-views").click();
     await expect(list).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
