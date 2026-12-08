@@ -76,7 +76,7 @@ test("signed out: public pages make no API call that gets a 401", async ({ page 
   await page.goto("/pricing");
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("banner").getByRole("link", { name: "Pricing" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Most likely" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Today" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Alerts/ })).toHaveCount(0);
 });
 

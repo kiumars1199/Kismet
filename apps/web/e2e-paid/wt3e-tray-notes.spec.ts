@@ -56,7 +56,7 @@ test("N4: a saved leg that closed leaves the tray with 'One bet left your combo 
   await expect(note).toHaveText("One bet left your combo because it closed.", { timeout: 30_000 });
   await page.waitForTimeout(3_000);   // it does not flash away on a rerender
   await expect(note).toBeVisible();
-  await page.getByRole("link", { name: "All markets" }).first().click();   // a soft navigation keeps the layout, and the note
+  await page.locator("footer").getByRole("link", { name: "All bets" }).first().click();   // a soft navigation keeps the layout, and the note (All bets sits in the footer and the Menu since the 3 tabs)
   await page.waitForURL(/\/markets/);
   await expect(page.getByTestId("combo-dropped")).toHaveText("One bet left your combo because it closed.");
 });

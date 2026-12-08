@@ -46,7 +46,7 @@ test("pause 24 h: pause screen on every app page, 423 on data routes, end time i
   for (const path of ["/", "/bets", "/markets", "/account", "/settings"]) {
     await page.goto(path);
     await expect(page.getByTestId("pause-screen"), path).toBeVisible();
-    await expect(page.getByRole("link", { name: "Most likely" }), `${path}: no app nav`).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Today" }), `${path}: no app nav`).toHaveCount(0);
   }
 
   // end time in the user's zone (Tokyo), not UTC

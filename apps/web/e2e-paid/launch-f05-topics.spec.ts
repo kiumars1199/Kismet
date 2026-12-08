@@ -349,8 +349,8 @@ for (const { w, h } of SIZES) for (const method of ["link", "password"] as const
     const skip = page.getByRole("button", { name: "Skip tour" });
     if (await skip.isVisible()) await skip.click();
     if (method === "link") await page.screenshot({ path: `${WT2E}/${w}-relogin-first-landing.png` });
-    // a tap on Best bets stays filtered too
-    await page.getByRole("link", { name: "Most likely" }).first().click();
+    // a tap on Today stays filtered too
+    await page.getByRole("link", { name: "Today" }).first().click();
     await expect(page).toHaveURL(/fav=1/, { timeout: 60_000 });
     await expect(pill(page)).toBeVisible({ timeout: 30_000 });
   });

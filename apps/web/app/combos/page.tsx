@@ -13,7 +13,7 @@ import { getStoreFor } from "@/lib/data/store";
 import { ComboBrowser } from "./ComboBrowser";
 import { HONEST_LINE, noPicks } from "@/lib/zeroPicks";
 
-export const metadata = { title: "Combos", description: "Two- and three-leg combos on different events, by payout.", alternates: { canonical: "/combos" } };
+export const metadata = { title: "Parlay", description: "Two- and three-leg combos on different events, by payout.", alternates: { canonical: "/combos" } };
 export const dynamic = "force-dynamic";
 
 /** All four payout lists (2x+, 3x+, 5x+, 10x+), built here so they are in the first HTML (T-wt3j): fetched in the browser they arrived after the footer had been painted, and the
@@ -33,6 +33,16 @@ async function firstLists(me: Awaited<ReturnType<typeof getMe>>): Promise<{ list
   }
 }
 
+/** Check a bet or a parlay you found elsewhere: no longer tabs (Dec 8), so the Parlay page offers both. A function component, so a rendered page tree stays plain data for the tests. */
+function CheckLinks() {
+  return (
+    <nav aria-label="Check a bet" data-testid="parlay-checks" className="flex flex-col gap-2 min-[480px]:flex-row">
+      <Link href="/check" className="inline-flex min-h-11 items-center justify-center rounded-input border border-border bg-surface px-4 text-sm font-semibold text-text hover:bg-raised">Check a bet you found on Kalshi</Link>
+      <Link href="/check/combo" className="inline-flex min-h-11 items-center justify-center rounded-input border border-border bg-surface px-4 text-sm font-semibold text-text hover:bg-raised">Check a parlay you built</Link>
+    </nav>
+  );
+}
+
 export default async function Page() {
   const me = await getMe();
   // No <Suspense> around the browser (T-wt3k): React outlines a boundary bigger than ~13 kB into a <template> that streams in after the footer, and the footer jumps when it lands.
@@ -44,9 +54,10 @@ export default async function Page() {
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 md:max-w-[960px]">
       <div>
-        <h1 className="font-[family-name:var(--font-inter-tight),Inter,sans-serif] text-[30px] font-extrabold leading-tight tracking-[-0.02em]">Combos</h1>
+        <h1 className="font-[family-name:var(--font-inter-tight),Inter,sans-serif] text-[30px] font-extrabold leading-tight tracking-[-0.02em]">Parlay</h1>
         <p className="mt-1 text-[15px] text-muted">Pick a payout. Every leg has to win, so the chance is lower.</p>
       </div>
+      <CheckLinks />
       {allowed ? (
         <ComboBrowser lists={first?.lists} counts={first?.counts} />
       ) : (

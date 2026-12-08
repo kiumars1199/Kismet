@@ -51,8 +51,9 @@ describe("copy constants", () => {
       tabs: TABS.map((t) => t.label), sales: SALES_TABS.map((t) => t.label), plans: PLANS, short: SHORT, presets: PRESETS,
     })) for (const t of flat(v)) bad(label, t);
   });
-  it("the home tab is named LIST_NAME, and nothing calls it Best bets", () => {
-    expect(TABS[0]!.label).toBe(LIST_NAME);
+  it("the home tab is Today (its list is named LIST_NAME on the page), and nothing calls it Best bets", () => {
+    expect(TABS[0]!.label).toBe("Today");
+    expect(LIST_NAME).toBe("Most likely");
   });
   it("the digest and the welcome email, with chance lines, say none of it", () => {
     const bet = { id: "1", title: "NBA · Heat vs Celtics", outcome: "Heat", ask: 0.7, fee: 0.01, pays: "1.41x", win_prob: 0.8, side_index: 0 as const, closes_at: 0, chance_line: "Sharp sportsbooks: 72%" };

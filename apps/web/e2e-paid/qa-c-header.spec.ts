@@ -38,17 +38,20 @@ async function headerWithoutMe(page: Page, path: string, want: string[], not: Re
   await page.route("**/api/me", (r) => r.abort());
   await page.goto(path);
   const header = page.locator("header").first();
-  for (const name of want) await expect(header.getByRole("link", { name: new RegExp(`^${name}`) }).first(), `${path} ${name}`).toBeVisible();
+  for (const name of want) {
+    const el = name === "Menu" ? header.getByRole("button", { name }) : header.getByRole("link", { name: new RegExp(`^${name}`) }).first();
+    await expect(el, `${path} ${name}`).toBeVisible();
+  }
   if (not) await expect(header.getByRole("link", { name: not }), path).toHaveCount(0);
   await expect(header.getByRole("link", { name: "Sign in" }), path).toHaveCount(0);
   await page.unroute("**/api/me");
 }
 
-// UI v2 (docs/design/ui-v2): the bar is the same for every signed-in plan: the 4 tabs (Best bets, Combos, Check, My bets),
-// Search, Alerts and Account. No Kalshi page (/kalshi redirects to /) and no Admin link: admins reach it from /account.
-const TAB_HREFS = ["/", "/combos", "/check", "/bets"];   // UI v2 routes: Best bets /, My bets /bets
+// Dec 8: the bar is the same for every signed-in plan: the 3 tabs (Today, Parlay, My bets),
+// Search, Alerts and the Menu (Account and the other pages are in it). No Kalshi page (/kalshi redirects to /) and no Admin link: admins reach it from /account.
+const TAB_HREFS = ["/", "/combos", "/bets"];   // routes: Today /, Parlay /combos, My bets /bets
 
-test("#17/#73 admin, UI v2: the 4 tabs and Account on every page without waiting for /api/me; Admin is on /account", async ({ page }) => {
+test("#17/#73 admin, UI v2: the 3 tabs and the Menu on every page without waiting for /api/me; Admin is on /account", async ({ page }) => {
   test.setTimeout(240_000);
   await signIn(page, ADMIN);
   for (const p of ["/", "/pricing"]) {
@@ -57,13 +60,13 @@ test("#17/#73 admin, UI v2: the 4 tabs and Account on every page without waiting
     for (const href of ["/kalshi", "/admin"]) expect(has(h, href), `${p} ${href}`).toBe(false);
     expect(h, p).not.toMatch(/>Sign in</);
   }
-  await headerWithoutMe(page, "/nope-xyz", ["Most likely", "Combos", "Check", "My bets", "Account"], /^(Admin|Kalshi)/);
+  await headerWithoutMe(page, "/nope-xyz", ["Today", "Parlay", "My bets", "Menu"], /^(Admin|Kalshi)/);
   // after hydration it stays the same (no link removed or added once /api/me answers)
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Main" });
-  await expect(nav.getByRole("link", { name: /Combos/ })).toBeVisible();
+  await expect(nav.getByRole("link", { name: /Parlay/ })).toBeVisible();
   await expect(nav.getByRole("link", { name: /Kalshi/ })).toHaveCount(0);
-  await expect(page.locator("header").getByRole("link", { name: "Account" })).toBeVisible();
+  await expect(page.locator("header").getByRole("button", { name: "Menu" })).toBeVisible();
   await page.goto("/account");
   await expect(page.getByRole("link", { name: "Admin panel" })).toBeVisible();
 });
@@ -76,5 +79,5 @@ test("#17/#73 normal user, UI v2: the same bar, no Admin, no Kalshi", async ({ p
     for (const href of [...TAB_HREFS, "/account"]) expect(has(h, href), `${p} ${href}`).toBe(true);
     for (const href of ["/admin", "/kalshi"]) expect(has(h, href), `${p} ${href}`).toBe(false);
   }
-  await headerWithoutMe(page, "/nope-xyz", ["Account", "Combos"], /^(Admin|Kalshi)/);
+  await headerWithoutMe(page, "/nope-xyz", ["Menu", "Parlay"], /^(Admin|Kalshi)/);
 });
