@@ -85,7 +85,7 @@ test("campaign link: scan → sign up → onboarding → /, counted on /admin/sh
   const phone = await phoneCtx.newPage();
   expect((await phone.goto(invite.url))?.url()).toMatch(/\/signup/);
   const res = await phone.goto(`/j/${slug}`);
-  expect(new URL(res!.url()).pathname).toBe("/about");   // Gate 2: the Welcome screen (Continue with Google or email)
+  expect(new URL(res!.url()).pathname).toBe("/");   // Dec 7: the front page (one button to sign-up); the campaign cookie is set as before
   await phone.reload();   // within 5 minutes: not a second scan
   await phone.goto(`/j/${slug}`);
   const cookies = Object.fromEntries((await phoneCtx.cookies()).map((c) => [c.name, c]));
@@ -93,7 +93,7 @@ test("campaign link: scan → sign up → onboarding → /, counted on /admin/sh
   expect(cookies.me_campaign?.httpOnly).toBe(true);
   expect(cookies.me_invite?.value).toBe(invite.code);
 
-  await phone.getByRole("link", { name: "Continue with email" }).click();   // from the Welcome screen to the sign-up form
+  await phone.getByTestId("landing-cta").click();   // from the front page to the sign-up form
   await expect(phone).toHaveURL(/\/signup/);
   await emailLink(phone, `adm1-new-${Date.now()}@example.com`);
   await expect(phone).toHaveURL(/\/onboarding/, { timeout: 60_000 });   // first sign-in: onboarding, then the bets

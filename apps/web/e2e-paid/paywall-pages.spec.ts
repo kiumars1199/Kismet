@@ -45,19 +45,19 @@ test("signed out: data APIs are 401, app pages redirect with next, public pages 
     for (const k of ["side_index", "win_prob", "\\\"ask\\\"", "\\\"edge\\\"", "Pays "]) expect(html, `${path} carries ${k}`).not.toContain(k);
   }
 
-  // docs/19 P1 + T-301: the landing. Up to 1 + 3 real cards (the Free gate's rows), no blurred placeholders.
+  // docs/19 P1 + T-301, Dec 7: the landing. Up to 3 real cards (the Free gate's rows), no blurred placeholders.
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Which Kalshi bets are most likely to win?");   // K1: the paid run has Kalshi data on
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today's bets most likely to win");
   const cards = page.locator("[data-row]");
-  expect(await cards.count()).toBeLessThanOrEqual(4);
+  expect(await cards.count()).toBeLessThanOrEqual(3);
   // a band, not an exact figure; a Kalshi sample shows Kalshi's own price and 1 / ask payout (the same for every plan, docs/03 Kalshi bets)
   if (await cards.count()) await expect(cards.first()).toContainText(await cards.first().getAttribute("data-kalshi") ? /Bet on Kalshi/ : /–|under|over/);
   await expect(page.getByTestId("placeholder")).toHaveCount(0);
   await expect(page.getByTestId("landing-cta")).toHaveAttribute("href", "/signup");
 
-  await page.goto("/about");
-  const card = page.getByTestId("preview-card").first();
-  if (await card.count()) await expect(card).toContainText(/–|under|over/);
+  await page.goto("/about");   // the explainer: no sample bets (the landing has them), a button to /signup
+  await expect(page.locator("[data-row]")).toHaveCount(0);
+  await expect(page.getByTestId("about-cta")).toHaveAttribute("href", "/signup");
 });
 
 test("signed out: public pages make no API call that gets a 401", async ({ page }) => {

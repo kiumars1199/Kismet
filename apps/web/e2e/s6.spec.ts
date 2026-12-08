@@ -20,34 +20,15 @@ test("S6: old-rule backtest: no tiles, the honest caveat instead", async ({ page
   await expect(page.getByText("Market analytics, not financial advice.")).toBeVisible();
 });
 
-test("landing (/about): headline, counters, preview cards, Open screener", async ({ page }) => {
+test("/about: the plain How it works explainer (Dec 7): no counters, sample bets or plans; sign-up, plans and results linked", async ({ page }) => {
   await page.goto("/about");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("See the most likely winners at every payout.");
-  await expect(page.getByText("live bets settled")).toBeVisible();   // T-hon1: the live record, not the backtest's count
-  // Marc #28 (Nov 20): the top 3 are the real Best bets card, sorted by the return each card shows (a band's low end on
-  // Free), with the same payout line and the same $10 stake inside "Why this bet?"
-  const cards = page.locator("article[data-testid=bet-card]");
-  await expect(cards.first()).toBeVisible();
-  if (await cards.first().getAttribute("data-kalshi")) {
-    // K1: with the Kalshi switch on (these configs) the counters and the cards are Kalshi's: the landing's Free sample, payout 1 / ask, basis one tap away
-    await expect(page.getByText("Kalshi markets checked")).toBeVisible();
-    await expect(page.getByText("open Kalshi bets listed")).toBeVisible();
-    await expect(cards).not.toHaveCount(0);
-    for (const t of await cards.locator("[data-slot=pays]").allTextContents()) expect(t).toMatch(/^[\d.]+x$/);
-    await cards.first().getByText("Why this bet?").click();
-    await expect(cards.first().getByTestId("kalshi-payout-basis")).toBeVisible();
-    await expect(cards.first().getByTestId("venue-button")).toHaveText(/Bet on Kalshi/);
-  } else {
-    const rets = (await cards.getByTestId("card-return").allTextContents()).map((t) => Number(/[+−-]?[\d.]+/.exec(t)![0].replace("−", "-")));
-    expect(rets.length).toBeGreaterThan(0);
-    expect([...rets].sort((x, y) => y - x)).toEqual(rets);
-    for (const t of await cards.getByTestId("card-money").allTextContents()) expect(t).toMatch(/^Pays [\d.]+x/);
-    await cards.first().getByText("Why this bet?").click();
-    await expect(cards.first().getByTestId("why-back").locator("p")).toHaveText(/^If it wins you get \$[\d,.]+ back \(\$10 \+ \$[\d,.]+\)$/);
-  }
-  await expect(page.getByTestId("freshness")).toBeVisible();
-  await page.getByRole("link", { name: "Open screener", exact: true }).click();
-  await expect(page).toHaveURL(/\/markets/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("How it works");
+  await expect(page.getByText("live bets settled")).toHaveCount(0);   // no counters: the live record is on /results
+  await expect(page.locator("article[data-testid=bet-card]")).toHaveCount(0);   // the sample bets are on the front page
+  await expect(page.getByRole("link", { name: "Open screener" })).toHaveCount(0);
+  await expect(page.getByTestId("about-cta")).toHaveAttribute("href", "/signup");
+  await page.getByRole("main").getByRole("link", { name: "See plans" }).click();
+  await expect(page).toHaveURL(/\/pricing/);
 });
 
 test("pricing: yearly toggle shows the yearly price", async ({ page }) => {

@@ -26,14 +26,15 @@ async function signIn(page: Page, email: string) {
 
 test("signed out: the landing names Kalshi", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Which Kalshi bets are most likely to win?");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today's bets most likely to win");
+  await expect(page.getByTestId("landing-hero")).toContainText("Bet on Kalshi in one tap.");
   // the samples, steps and FAQ say Kalshi too: Kalshi price and after-fee payout, "Bet on Kalshi" and the risk line under it
-  const hero = page.getByTestId("landing-hero-bet").getByTestId("bet-card");
+  const hero = page.getByTestId("landing-bets").getByTestId("bet-card").first();
   await expect(hero).toHaveAttribute("data-venue", "kalshi");
   await expect(hero.getByTestId("venue-button")).toHaveText("Bet on Kalshi");
   await expect(hero).toContainText("Bet only what you can afford to lose.");
   await expect(hero.locator('[data-slot="pays"]')).toHaveText(/^\d+\.\d\dx$/);
-  await expect(page.getByTestId("landing-steps")).toContainText("Bet on Kalshi, or don't");
+  await expect(page.getByTestId("landing-steps")).toContainText("Bet on Kalshi. Kismet never places bets for you.");
   await expect(page.getByTestId("landing-faq")).toContainText("Kalshi (or Polymarket)");
   await expect(page.locator("main")).not.toContainText("Bet on Polymarket");
 });

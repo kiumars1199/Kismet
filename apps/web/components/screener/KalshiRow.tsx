@@ -38,12 +38,11 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href }: { r: ApiRo
           </a>
         )}
       </div>
-      {/* One line: sport · day · Kalshi credit, then "Why this bet?". The link stays outside <summary> (no link inside a
-          toggle, axe nested-interactive); opening the details wraps it onto its own full-width line. */}
-      <div data-slot="side" className="relative z-10 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+      {/* One line: "sport · day", Kalshi credit, then "Why this bet?". The link stays outside <summary> (no link inside a
+          toggle, axe nested-interactive); opening the details wraps it onto its own full-width line. No dot between the items: a wrapped line never ends in a dangling one. */}
+      <div data-slot="side" className="relative z-10 flex flex-wrap items-center gap-x-3 text-xs text-muted">
         <span>{sport} · {day}</span>
-        <span data-kalshi-credit>· <a href={KALSHI_CREDIT_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-11 items-center justify-center underline underline-offset-2">Kalshi</a></span>
-        <span aria-hidden>·</span>
+        <span data-kalshi-credit><a href={KALSHI_CREDIT_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-11 items-center justify-center underline underline-offset-2">Kalshi</a></span>
       <details data-testid="kalshi-basis" className="text-[13px] text-muted [&[open]]:basis-full">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-medium text-accent [&::-webkit-details-marker]:hidden">
           Why this bet?

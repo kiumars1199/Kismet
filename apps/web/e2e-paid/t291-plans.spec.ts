@@ -3,7 +3,7 @@
 import { expect, test } from "./fixtures";
 
 test("plan buttons in the server HTML: Start trial / Start free, never a disabled Coming soon", async ({ request, page }) => {
-  for (const path of ["/pricing", "/about", "/"]) {
+  for (const path of ["/pricing"]) {   // Dec 7: the landing and /about no longer carry the plan cards
     const html = await (await request.get(path)).text();
     expect(html, path).not.toMatch(/<button[^>]*disabled[^>]*>Coming soon/);
     // #32: the trial link keeps the plan through sign-up (/signup?next=/pricing?start=<plan>_yearly, URL-encoded)

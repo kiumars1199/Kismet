@@ -1,18 +1,17 @@
-// Landing for signed-out visitors at / (docs/OVERHAUL.md §A, T-301; research docs/research/overhaul.md).
-// Order: hero (headline, one sentence, one "Sign up free" button, one real bet card) → 3 steps → 3 more real bets →
-// plans → 5-question FAQ → one link to /results. No performance numbers, counters, charts or jargon (§A, §E,
-// R1-7, R1-8): lib/banned.ts guards the words, e2e-paid/overhaul-landing.spec.ts the rendered page.
-// Server component that reads no cookies or headers (lane C renders / statically); the only client code is BetCard and
-// the plan cards. Bets come through the Free gate, the same as a Free account's Best bets.
+// Landing for signed-out visitors at / (docs/OVERHAUL.md §A; owner, Dec 7: one short front page, docs/launch/decisions.md).
+// ONE short page, about two phone screens before the footer: headline + one sentence + ONE button ("See today's bets, free" → /signup),
+// 3 real bets (the Free daily sample: one per game, whole games first, never a quarter or half), "How it works" in 3 one-line steps,
+// one price line with a link to /pricing (the plan cards live there), and 3 collapsed questions. No counters, results or return
+// numbers, no long paragraphs: lib/banned.ts guards the words, e2e-paid/overhaul-landing.spec.ts the rendered page. /about is the explainer.
+// Server component that reads no cookies or headers (lane C renders / statically); the only client code is the Polymarket BetCard
+// fallback. Bets come through the Free gate, the same as a Free account's Best bets.
 import Link from "next/link";
 import { BetCard } from "@/components/market/BetCard";
 import { KalshiRowView } from "@/components/screener/KalshiRow";
 import { ClosesLine } from "@/components/clock";
-import { isKalshiGame } from "@/lib/kalshiGame";
+import { isKalshiGame, isPartOfGame, kalshiGameKey, kalshiGameRank } from "@/lib/kalshiGame";
 import { kalshiListBody } from "@/lib/data/respond";
 import { venueCopy } from "@/lib/venueCopy";
-import { Plans } from "@/components/pricing/Plans";
-import { planBodies } from "@/components/pricing/plan-copy";
 import { Faq } from "@/components/pricing/Faq";
 import { freeView, gateMarket } from "@/lib/data/gate";
 import { listBody } from "@/lib/data/respond";
@@ -20,56 +19,65 @@ import { topOrStore } from "@/lib/data/top";
 import { bestBetsQuery } from "@/lib/data/counts";
 import { bannedHits } from "@/lib/banned";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
-import { KALSHI_HEADLINE, KALSHI_SENTENCE, isKalshiBet, kalshiAgeNote } from "@/lib/kalshiHome";
+import { isKalshiBet, kalshiAgeNote } from "@/lib/kalshiHome";
 import { behindWords } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
-import { SITE } from "@/lib/site";
-import { FREE_BEST_BETS_A_DAY, FREE_BETS_LINE, FREE_BETS_PHRASE } from "@/lib/entitlements";
+import { FREE_BEST_BETS_A_DAY, FREE_BETS_PHRASE } from "@/lib/entitlements";
 import { honestList } from "@/lib/data/honest";
 import { BY_CHANCE, sportLabel } from "@/lib/ice-home";
-import { planCtx } from "@/lib/billing/planCtx";
 import type { ApiRow } from "@/lib/api";
 import type { Store } from "@/lib/data/store";
 import s from "./landing.module.css";
 
-/** The chosen value proposition (docs/research/overhaul.md, R1-1, R1-2, R1-3). Alternatives: docs/overhaul-evidence/A/NOTES.md. */
-export const HEADLINE = "Which Polymarket bets are most likely to win?";
-export const SENTENCE = "Placing a bet or two? Kismet lists the open Polymarket bets most likely to win at each payout, says where each chance comes from, and shows what $10 pays.";
-export const NO_RISK = `${FREE_BETS_LINE}, free. No card.`;
-// The landing's title and description are strings in app/page.tsx generateMetadata (lane C owns that file).
+export const HEADLINE = "Today's bets most likely to win";
+export const sentence = (kalshiOn: boolean) => `See the chance, the payout and what $10 pays. Bet on ${kalshiOn ? "Kalshi" : "Polymarket"} in one tap.`;
+export const SENTENCE = sentence(false);
+export const NO_RISK = "Free. No card needed.";
+export const CTA_TEXT = "See today's bets, free";
+// The landing's title and description are strings in app/page.tsx (lane C owns that file).
 
-/** One bet in the hero, three below the steps. */
-export const LANDING_HERO = 1;
-export const LANDING_MORE = 3;
+/** Real bets on the page: three, no more. */
+export const LANDING_BETS = 3;
 export const LANDING_SAMPLE = "landing";   // the Free daily sample key: every visitor sees the same bets for the day
 
 const SIGNUP = "/signup";
-const H2 = "font-heading text-[28px] font-semibold leading-tight tracking-[-0.02em] md:text-[36px]";
-const CTA = "inline-flex min-h-14 items-center justify-center rounded-input bg-accent px-8 text-[17px] font-semibold text-on-accent shadow-[0_8px_24px_-8px_rgba(140,203,255,0.45)] transition-colors hover:bg-accent-hover";
+const H2 = "font-heading text-[22px] font-semibold leading-tight tracking-[-0.01em] md:text-[28px]";
+const CTA = "inline-flex min-h-14 w-full items-center justify-center rounded-input bg-accent px-8 text-[17px] font-semibold text-on-accent shadow-[0_8px_24px_-8px_rgba(140,203,255,0.45)] transition-colors hover:bg-accent-hover sm:w-auto";
 const LINK = "inline-flex min-h-11 items-center font-medium text-accent-hover underline-offset-4 hover:underline";
 
 export { isKalshiGame };
 
-/** Which of the Free sample's rows the landing shows, in order. The sample arrives in Best bets order; bets on
- *  Polymarket US come first (§G2: the site serves the US), one bet per game while there are enough games (then a
- *  second line of a game fills the gap), and never a title that would put a banned word or a big number on the page
- *  (e.g. "Spread: …" lines). */
-export function landingBets(rows: ApiRow[], n = LANDING_HERO + LANDING_MORE): ApiRow[] {
-  const all = rows.filter((r) => bannedHits(r.market.question, { counts: true }).length === 0);
-  // Owner, Dec 6: real games (NBA, NFL, soccer, college...) come before fantasy, esports and other Kalshi bets; order is kept within each group
-  const clean = [...all.filter((r) => isKalshiGame(r.market)), ...all.filter((r) => !isKalshiGame(r.market))];
-  const ordered = [...clean.filter((r) => r.market.us?.url), ...clean.filter((r) => !r.market.us?.url)];
+/** Which of the Free sample's rows the landing shows, in order (owner, Dec 7). The sample arrives in Best bets order. Kept in that order within
+ *  each group:
+ *   1. whole games before partial ones: a quarter, half, period, inning, map or set bet (KXNBA1QTOTAL, "1st Half Total"...) is shown only
+ *      when nothing else is left to fill the page;
+ *   2. Kalshi game winners (series ending GAME), then full-game spreads and totals, then anything else (fantasy, esports, props);
+ *   3. Polymarket US before the rest (§G2: the site serves the US);
+ *   4. one bet per game: a Kalshi game is its ticker tail ("26DEC06SACDEN", shared by the winner, spread, total and quarter events of one
+ *      game, whose event ids all differ); Polymarket's is its event id. A second line of a game only fills a gap when there are not
+ *      enough games; and never a title that would put a banned word or a big number on the page (e.g. "Spread: …" lines). */
+export function landingBets(rows: ApiRow[], n = LANDING_BETS): ApiRow[] {
+  const clean = rows.filter((r) => bannedHits(r.market.question, { counts: true }).length === 0);
+  const rank = (r: ApiRow) => kalshiGameRank(r.market);
+  const whole = [...clean.filter((r) => !isPartOfGame(r.market))];
+  const part = clean.filter((r) => isPartOfGame(r.market));
+  const order = (xs: ApiRow[]) => {
+    const byRank = [0, 1, 2].flatMap((k) => xs.filter((r) => rank(r) === k));
+    return [...byRank.filter((r) => r.market.us?.url), ...byRank.filter((r) => !r.market.us?.url)];
+  };
+  const game = (r: ApiRow) => kalshiGameKey(r.market) ?? r.market.event_id ?? r.market.id;
   const seen = new Set<string>();
-  const first = ordered.filter((r) => {
-    const game = r.market.event_id || r.market.id;
-    return seen.has(game) ? false : (seen.add(game), true);
-  });
-  return [...first, ...ordered.filter((r) => !first.includes(r))].slice(0, n);
+  const firsts = (xs: ApiRow[]) => xs.filter((r) => (seen.has(game(r)) ? false : (seen.add(game(r)), true)));
+  const w = order(whole), p = order(part);
+  const first = [...firsts(w), ...firsts(p)];
+  // enough games: one each; short of games: whole-game second lines come before any partial one
+  const pick = [...first.filter((r) => !isPartOfGame(r.market)), ...w.filter((r) => !first.includes(r)), ...first.filter((r) => isPartOfGame(r.market)), ...p.filter((r) => !first.includes(r))];
+  return pick.slice(0, n);
 }
 
 /** K1: the Free sample as Kalshi rows (the home list's own Kalshi rows, prices and after-fee payouts), `n` of them, through Free's gate. [] when there
- *  is no Kalshi data. `store` is the Free view (freeView). Shared with /about (lib/aboutKalshi.ts), so both pages show the same bets. */
-export async function kalshiSampleRows(store: Store, n = LANDING_HERO + LANDING_MORE): Promise<ApiRow[]> {
+ *  is no Kalshi data. `store` is the Free view (freeView). */
+export async function kalshiSampleRows(store: Store, n = LANDING_BETS): Promise<ApiRow[]> {
   const kb = await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi" }), "free", LANDING_SAMPLE).catch(() => undefined);
   // the public page's payload carries Free's banded sides, like every other Free surface (price and payout come from the ask, which banding leaves alone)
   return kb ? landingBets(kb.rows as ApiRow[], n).map(({ market, side }) => { const m = gateMarket(market, "free"); return { market: m, side: m.sides.find((x) => x.side_index === side.side_index) ?? m.best }; }) : [];
@@ -93,107 +101,76 @@ async function bets(kalshiOn: boolean): Promise<{ rows: ApiRow[]; honest: boolea
 }
 
 export async function Landing() {
-  const kalshiOn = kalshiDataEnabled();   // K1: Kalshi data on (the owner's switch): the hero names Kalshi, not Polymarket
+  const kalshiOn = kalshiDataEnabled();   // K1: Kalshi data on (the owner's switch): the page names Kalshi, not Polymarket
   const [{ rows, honest }, settings] = await Promise.all([bets(kalshiOn), getSettings()]);
-  const hero = rows.slice(0, LANDING_HERO);
-  const more = rows.slice(LANDING_HERO);
   const delay = behindWords(settings.free_delay_min);
   // a Kalshi sample is a Kalshi row (its own "Bet on Kalshi" button, price and payout); Polymarket samples stay BetCards
-  const wrap = kalshiOn ? "flex flex-col" : "flex";   // switch off: the markup is today's, byte for byte
   const card = (r: ApiRow) => (isKalshiBet(r.market) ? <KalshiRowView r={r} sport={sportLabel(r.market)} day={<ClosesLine at={r.market.closes_at} />} old={kalshiAgeNote(r.side, Math.floor(Date.now() / 1000))} /> : <BetCard r={r} nonPick={honest} />);
 
   return (
-    <article className="mx-auto flex w-full max-w-6xl flex-col gap-20 pb-12 md:gap-28">
-      {/* 1. First screen: what it is, who it's for, what to do next, and one real bet (R1-1, R1-3, R1-4) */}
-      <section aria-labelledby="hero-h" data-testid="landing-hero"
-        className={`${s.hero} grid items-center gap-8 pt-4 md:pt-12 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:pt-20`}>
-        <div className="flex max-w-2xl flex-col gap-5 md:gap-6">
-          <h1 id="hero-h" className="font-heading text-[34px] font-bold leading-[1.05] tracking-[-0.03em] text-balance sm:text-[44px] lg:text-[60px]">
-            {kalshiOn ? KALSHI_HEADLINE : HEADLINE}
-          </h1>
-          <p className="max-w-[44ch] text-[17px] leading-snug text-soft md:text-[20px]">{kalshiOn ? KALSHI_SENTENCE : SENTENCE}</p>
-          <div className="flex flex-col items-start gap-2.5">
-            <Link href={SIGNUP} className={CTA} data-testid="landing-cta">Sign up free</Link>
-            <p className="text-[15px] text-muted" data-testid="landing-no-risk">{NO_RISK}</p>
-          </div>
+    <article className="mx-auto flex w-full max-w-3xl flex-col gap-9 pb-10 md:gap-12">
+      {/* 1. What it is and the one thing to do next */}
+      <section aria-labelledby="hero-h" data-testid="landing-hero" className={`${s.hero} flex max-w-2xl flex-col gap-3.5 pt-2 md:pt-10`}>
+        <h1 id="hero-h" className="font-heading text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-balance sm:text-[44px]">{HEADLINE}</h1>
+        <p className="max-w-[44ch] text-[17px] leading-snug text-soft md:text-[20px]">{sentence(kalshiOn)}</p>
+        <div className="flex flex-col items-stretch gap-2 pt-1.5 sm:items-start">
+          <Link href={SIGNUP} className={CTA} data-testid="landing-cta">{CTA_TEXT}</Link>
+          <p className="text-center text-[14px] text-muted sm:text-left" data-testid="landing-no-risk">{NO_RISK}</p>
         </div>
-        {hero.length > 0 && (
-          <div className="flex w-full max-w-md flex-col gap-2.5 lg:justify-self-end" data-testid="landing-hero-bet">
-            <p className="text-[13px] font-medium uppercase tracking-[0.08em] text-muted">One of today&apos;s bets</p>
-            {hero.map((r) => <div key={key(r)} className={wrap}>{card(r)}</div>)}
-          </div>
-        )}
       </section>
 
-      {/* 2. How it works, in everyday words (R1-2) */}
-      <section aria-labelledby="steps-h" data-testid="landing-steps" className="flex flex-col gap-8">
+      {/* 2. Three real bets, readable signed out */}
+      {rows.length > 0 && (
+        <section aria-labelledby="bets-h" data-testid="landing-bets" className="flex flex-col gap-3">
+          <h2 id="bets-h" className={H2}>A few of today&apos;s bets</h2>
+          <ul className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            {rows.map((r) => <li key={key(r)} className="flex min-w-0 flex-col">{card(r)}</li>)}
+          </ul>
+        </section>
+      )}
+
+      {/* 3. How it works: three lines */}
+      <section aria-labelledby="steps-h" data-testid="landing-steps" className="flex flex-col gap-3">
         <h2 id="steps-h" className={H2}>How it works</h2>
-        <ol className="grid gap-4 md:grid-cols-3">
-          {steps(kalshiOn).map(([title, text], i) => (
-            <li key={title} className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5 shadow-sm md:p-6">
-              <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-accent-bg font-heading text-[15px] font-bold text-accent-hover">{i + 1}</span>
-              <h3 className="text-lg font-semibold">{title}</h3>
-              <p className="text-[15px] leading-relaxed text-muted">{text}</p>
+        <ol className="flex flex-col gap-2.5">
+          {steps(kalshiOn).map((text, i) => (
+            <li key={text} className="flex items-start gap-3 text-[16px] leading-snug text-soft">
+              <span aria-hidden="true" className="grid size-7 flex-none place-items-center rounded-full bg-accent-bg font-heading text-[14px] font-bold text-accent-hover">{i + 1}</span>
+              <span className="pt-0.5">{text}</span>
             </li>
           ))}
         </ol>
       </section>
 
-      {/* 3. Three more real bets, readable signed out (R1-4) */}
-      {more.length > 0 && (
-        <section aria-labelledby="bets-h" data-testid="landing-bets" className="flex flex-col gap-8">
-          <div className="flex max-w-2xl flex-col gap-3">
-            <h2 id="bets-h" className={H2}>More of today&apos;s bets</h2>
-            <p className="text-[17px] leading-relaxed text-soft">
-              Free accounts see {FREE_BETS_PHRASE} like these. Any single bet can lose.
-            </p>
-          </div>
-          <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {more.map((r) => <li key={key(r)} className={wrap}>{card(r)}</li>)}
-          </ul>
-        </section>
-      )}
-
-      {/* 4. Plans: the pricing page's own cards and buttons, prices unchanged (R1-6) */}
-      <section id="plans" aria-labelledby="price-h" data-testid="landing-plans" className="flex scroll-mt-24 flex-col gap-8">
-        <div className="flex flex-col gap-3">
-          <h2 id="price-h" className={H2}>Start free. Upgrade if you want more.</h2>
-          <p className="max-w-2xl text-[17px] leading-relaxed text-soft">
-            Free shows {FREE_BETS_PHRASE}, {delay}. Pro and Premium show every bet in each range, live, and start with 7 days free. Cancel any time.
-          </p>
-        </div>
-        <Plans bodies={planBodies(settings.free_delay_min)} ctx={await planCtx({ user: null, tier: "free" })} />  {/* only signed-out visitors get the landing (app/page.tsx) */}
-        <Link href="/pricing#compare-h" className={`${LINK} w-fit`}>Compare every feature</Link>
+      {/* 4. Price: one line and a link; the plan cards are on /pricing */}
+      <section aria-labelledby="price-h" data-testid="landing-price" className="flex flex-col gap-1 rounded-card border border-border bg-surface px-4 py-3.5">
+        <h2 id="price-h" className="sr-only">Price</h2>
+        <p className="text-[16px] leading-snug text-soft"><strong className="font-semibold text-text">Free:</strong> {FREE_BETS_PHRASE}. <strong className="font-semibold text-text">Pro:</strong> every bet, live, 7 days free.</p>
+        <Link href="/pricing" className={`${LINK} w-fit`}>See plans</Link>
       </section>
 
-      {/* 5. FAQ: the five questions a casual bettor asks before signing up (R1-7: no promise of winnings) */}
-      <section aria-labelledby="faq-h" data-testid="landing-faq" className="grid gap-8 lg:grid-cols-[1fr_1.6fr]">
+      {/* 5. Three short questions (no promise of winnings) */}
+      <section aria-labelledby="faq-h" data-testid="landing-faq" className="flex flex-col gap-3">
         <h2 id="faq-h" className={H2}>Questions</h2>
         <Faq items={faq(delay, kalshiOn)} />
       </section>
-
-      {/* 6. Results live on their own page, never here (§E) */}
-      <p data-testid="landing-results" className="border-t border-border pt-10">
-        <Link href="/results" className={`${LINK} text-[17px]`}>See how we track results</Link>
-      </p>
     </article>
   );
 }
 
 const key = (r: ApiRow) => `${r.market.id}:${r.side.side_index}`;
 
-export const steps = (kalshiOn = false): [string, string][] => [
-  ["Sign up free", "Use Google or your email. It takes a minute and needs no card."],
-  ["See today's bets", "Each bet shows its chance to win, where that chance comes from, and what $10 pays if it wins. Tap “Why this bet?” for the details."],
-  venueCopy(kalshiOn).step,
+/** "How it works" in three one-line steps. */
+export const steps = (kalshiOn = false): string[] => [
+  "Pick a bet.",
+  "See the chance and what $10 pays.",
+  `Bet on ${kalshiOn ? "Kalshi" : "Polymarket"}. Kismet never places bets for you.`,
 ];
 export const STEPS = steps();
 
-/** Five questions, plain answers (R1-7). */
+/** Three questions, plain answers (R1-7). */
 export const faq = (delay: string, kalshiOn = false) => [
   { q: "Is it really free?", a: `Yes. A free account shows ${FREE_BETS_PHRASE}, ${delay}, with no card. Pro and Premium show every bet in each range, live, and start with 7 days free. Cancel any time.` },
   { q: "Does Kismet place bets for me?", a: venueCopy(kalshiOn).placeAnswer },
-  { q: "What does “72%” mean?", a: "Out of 100 bets like this one, about 72 should win. It is the sharp sportsbooks' chance when we have it, otherwise the market's own price. It's a guide, not a promise." },
   { q: "Can I lose money?", a: "Yes. Any single bet can lose, including the likely ones, and past results don't promise future ones. Only bet what you can afford to lose." },
-  { q: "Who can use it?", a: venueCopy(kalshiOn).whoAnswer(SITE.minAge, SITE.countries) },
 ];

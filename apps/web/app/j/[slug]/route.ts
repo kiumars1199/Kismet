@@ -1,7 +1,7 @@
 // T-adm1: a campaign link (/admin/share). A live link counts the scan (a refresh or second scan from the same browser
 // within SCAN_DEDUPE_S doesn't), remembers the link for 30 days for the sign-up (first touch: an earlier campaign
-// cookie is kept), then sends the visitor to the Welcome screen (/about: what Kismet is, a real top bet, Continue with Google or
-// email; Gate 2: a bare sign-up form lost TikTok visitors). The cookie carries the slug through whichever sign-up they pick, so
+// cookie is kept), then sends the visitor to the front page (/: one button to sign up, 3 real bets; Dec 7, owner: /about is only the explainer;
+// the button leads to /signup with Google or email; Gate 2: a bare sign-up form lost TikTok visitors). The cookie carries the slug through whichever sign-up they pick, so
 // it still counts for the link; after it, onboarding, then Best bets at /. An archived, unknown or malformed slug, or no campaign tables yet, goes to / without an error.
 // Stores nothing about the visitor (no IP, user agent or URL). Never touches the personal invite cookie (me_invite).
 import { NextResponse } from "next/server";
@@ -39,7 +39,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   }
   if (!live) return go("/");
 
-  const res = go("/about");
+  const res = go("/");
   if (counted) res.cookies.set(SCAN_COOKIE, slug, { ...COOKIE_OPTIONS, maxAge: SCAN_DEDUPE_S });
   if (decision.attribute) res.cookies.set(CAMPAIGN_COOKIE, slug, { ...COOKIE_OPTIONS, maxAge: CAMPAIGN_DAYS * 86_400 });
   return res;
