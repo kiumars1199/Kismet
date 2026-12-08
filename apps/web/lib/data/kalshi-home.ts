@@ -108,12 +108,15 @@ export function kalshiBetMarket(t: Tuple, fairs: Map<string, FairHit[]>, scanned
   const best = sides[1].win_prob > sides[0].win_prob ? sides[1] : sides[0];
   const parts = topic.split(".");
   const category = (CATEGORIES.has(parts[0]!) ? parts[0] : "other") as Market["category"];
-  const hours = (closeEpoch - scanned) / 3600;
+  // A game's market stays open on Kalshi for days after it is played (its close_time is a settlement deadline), so "closes today" and the
+  // day on the card read the game's start when the crawl knows it (Marc, Dec 8: soccer + Today showed nothing on a Champions League night).
+  const when = start !== null && start > scanned && start < closeEpoch ? start : closeEpoch;   // a started game (detail page only) keeps the real close
+  const hours = (when - scanned) / 3600;
   const eventTicker = ticker.includes("-") ? ticker.slice(0, ticker.lastIndexOf("-")) : ticker;
   return {
     id: `${KALSHI_ID_PREFIX}${ticker}`, question: title, event: title, event_id: `${KALSHI_ID_PREFIX}${eventTicker}`, slug: ticker.toLowerCase(), url,
     tokens: ["", ""], category, niche: parts[1] ?? parts[0]!, market_type: "yes/no", tags: [...new Set(parts)],
-    hours_to_close: hours, closes_at: closeEpoch, horizon_h: horizonOf(hours),
+    hours_to_close: hours, closes_at: when, horizon_h: horizonOf(hours),
     volume, liquidity: 0, spread: yesBid !== null && yesAsk !== null ? Math.max(0, (yesAsk - yesBid) / 100) : 0,
     validated: false, backtest: null, sides, best, kalshi_ticker: ticker,
     ...(start !== null ? { starts_at: start } : {}),
@@ -146,9 +149,29 @@ export async function getKalshiHomeStore(store: Store): Promise<Store | undefine
   let per = built.get(ix);
   if (!per) built.set(ix, (per = new WeakMap()));
   let hit = per.get(store);
-  if (!hit || hit.fair !== fair) per.set(store, (hit = { fair, store: buildKalshiHomeStore(ix, store, fair) }));
+  if (!hit || hit.fair !== fair) {
+    // Marc, Dec 8 (a range took 15-20 s): a new scan, crawl or fair file used to rebuild every Kalshi bet on the request that noticed it.
+    // With a build in hand (at most one refresh old), answer with it and build the new one right after this response.
+    if (lastBuilt) {
+      const answer = lastBuilt.store;
+      if (!rebuilding) {
+        rebuilding = true;
+        setTimeout(() => {
+          try { const next = { fair, store: buildKalshiHomeStore(ix, store, fair) }; per!.set(store, next); lastBuilt = next; }
+          finally { rebuilding = false; }
+        }, 0);
+      }
+      return answer.markets.length ? answer : undefined;
+    }
+    per.set(store, (hit = { fair, store: buildKalshiHomeStore(ix, store, fair) }));
+  }
+  lastBuilt = hit;
   return hit.store.markets.length ? hit.store : undefined;
 }
+let lastBuilt: { fair: KalshiFairFile; store: Store } | undefined;
+let rebuilding = false;
+/** Tests: forget the last build. */
+export function _resetKalshiHome() { lastBuilt = undefined; rebuilding = false; }
 
 /** Does the home list Kalshi bets for this visitor: the switch is on for them (canBeta) and a crawl is loaded. The page passes it to
  *  BestBets, so the venue switch and the default only exist when there is something behind them. */
