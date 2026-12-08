@@ -45,6 +45,12 @@ describe("kalshiTitle: every Kalshi side reads as a sentence", () => {
     expect(kalshiTitle("Swansea vs Bolton: Total Goals", "Not Over 3.5 goals scored")).toBe("Swansea vs Bolton: 3 or fewer goals");
     expect(kalshiTitle("Viking vs Feyenoord: Total Goals", "Over 4.5 goals scored")).toBe("Viking vs Feyenoord: 5 or more goals");
   });
+  it("college basketball: \"Point Total\" and one team's total", () => {
+    expect(kalshiTitle("Bucknell vs UMBC: Point Total", "Over 122.5 points")).toBe("Bucknell vs UMBC: 123 or more points");
+    expect(kalshiTitle("Bucknell vs UMBC: Point Total", "Not Over 161.5 points")).toBe("Bucknell vs UMBC: 161 or fewer points");
+    expect(kalshiTitle("Houston vs Alabama: Team Total", "Houston over 79.5 points")).toBe("Houston vs Alabama: Houston 80 or more points");
+    expect(kalshiTitle("Houston vs Alabama: Team Total", "Not Houston over 79.5 points")).toBe("Houston vs Alabama: Houston 79 or fewer points");
+  });
   it("yes/no questions stay as they are", () => {
     expect(kalshiTitle("Denmark vs. Norway: Both Teams to Score", "Yes")).toBe("Denmark vs. Norway: Both Teams to Score: Yes");
   });
