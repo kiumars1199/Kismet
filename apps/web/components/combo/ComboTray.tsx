@@ -6,6 +6,7 @@
 // Polymarket has no combo contract, so each leg opens its own page; Kalshi (behind its data-permission flag) can
 // quote a real combo, and in paper mode that combo can go to the demo order ticket. No "safe" combos, ever.
 import { ExternalLink } from "@/components/kit/icons";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { btn, btnGhost, btnPrimary } from "@/components/kit";
 import { combo, droppedNote, kalshiComboEdge, LEG_V, MIN_LEGS, multiplyLine, requoteLeg, type Leg } from "@/lib/combos";
@@ -54,6 +55,7 @@ export function ComboTray() {
   const { legs, open, remove, clear, setOpen } = useCombo();
   const allowed = useEntitlements().canBeta("combos");   // Premium (lib/beta.ts): a saved combo stays hidden without it
   const [dropped, setDropped] = useState(0);
+  const onParlay = usePathname() === "/combos";   // the Parlay page has its own "Your parlay" box: no second tray over it
   useEffect(() => {
     // A dev build runs this twice (StrictMode): the second prune finds nothing, so only a real count is kept, never reset to 0.
     void Promise.resolve(useCombo.persist.rehydrate()).then(async () => {
@@ -77,6 +79,7 @@ export function ComboTray() {
     ) : null;
   }
 
+  if (onParlay) return null;
   const c = combo(legs);
   const ready = legs.length >= MIN_LEGS;
   return (

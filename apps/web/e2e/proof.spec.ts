@@ -1,7 +1,10 @@
 // T-290 / T-hon1: the proof line is the live record, with its basis on hover. The backtest return is not quoted beside
 // it: it bought at mid prices nobody could get (Results keeps the backtest, under its caveat).
 import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { openMore, openRow } from "./ice";
+
+const SCAN_S: number = JSON.parse(readFileSync("test/fixtures/flags.json", "utf8")).meta.scanned_at;   // the fixtures are one old scan: the legs close against the browser clock
 
 // UI v2: the one-screen /results has no proof line; the full record behind "See every graded pick" carries it
 for (const path of ["/results/all", "/pricing"]) {   // Dec 7: /about is the plain explainer, no proof line
@@ -54,7 +57,13 @@ test("group records with no live counterpart say so: lower-confidence band and c
   await expect(d.getByTestId("why")).toHaveAttribute("open", "");   // v2 A-Detail: Why is open in the detail
   await expect(d.getByTestId("why").getByTestId("band-record")).toHaveCount(0);   // review round 2 (Dec 2): the tested-band line is gone (return claims are banned)
   await expect(d.getByTestId("why").getByTestId("band-live")).toHaveCount(0);   // M2b: a bet that isn't a pick shows its chance line, not our record or estimate
+  // the Parlay page's Details (one tap, once a bet is picked) say there is no live record for combos
+  await page.clock.setFixedTime(SCAN_S * 1000);
   await page.goto("/combos");
+  await page.evaluate(() => localStorage.removeItem("me-combo-v1"));
+  await page.reload();
+  await page.getByTestId("parlay-add").first().click();
+  await page.getByTestId("parlay-details").locator("summary").click();
   await expect(page.getByText("No live record for combos yet: the live record tracks single bets only.").first()).toBeVisible();
 });
 
