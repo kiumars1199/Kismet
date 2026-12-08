@@ -90,7 +90,7 @@ test("/ reads plainly: no banned words; Best bets with the three payout tabs", a
     expect(bannedHits(readableText(html)), path).toEqual([]);
   }
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Most likely");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today");
   await expect(page.getByRole("tab")).toHaveText([/^1\.1–1\.5x/, /^1\.5–3x/, /^3x\+/]);
   await expect(page.getByTestId("big-payouts")).toHaveCount(0);
   await expect(page.getByTestId("more-edge")).toHaveCount(0);
@@ -104,15 +104,13 @@ test("'On Polymarket US' is off by default (owner, Dec 1); turning it on narrows
   const on = await (await request.get(`/api/flags?us=1&${q}`)).json();
   expect(off.total).toBeGreaterThan(on.total);
   await page.goto("/");
-  const chip = page.getByTestId("us-chip");
-  await expect(chip).toHaveText("On Polymarket US");
-  await expect(chip).toHaveAttribute("aria-pressed", "false");
   const tab = page.getByRole("tab", { name: /^1\.1–1\.5x/ });   // v2: the count is on the range tab (was in the h1)
   await expect(tab).toContainText(betsText(off.total));
-  await page.getByRole("button", { name: /^More filters/ }).click();
-  const sheet = page.getByRole("dialog", { name: "Filters" });
-  await expect(sheet.getByRole("checkbox", { name: "On Polymarket US only" })).not.toBeChecked();
-  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("us-chip")).toHaveCount(0);   // Today: it is inside the one Filters sheet
+  const sheet = await openFilters(page);
+  const chip = sheet.getByTestId("us-chip");
+  await expect(chip).toHaveText("On Polymarket US");
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
   await chip.click();
   await expect(page).toHaveURL(/[?&]us=1/);
   await expect(chip).toHaveAttribute("aria-pressed", "true");
@@ -129,29 +127,31 @@ const moreSport = async (page: Page, id: string) => {
   if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
   await page.getByTestId(`more-${id}`).click();
 };
-const openBar = async (page: Page) => page.getByTestId("filter-bar");
+const openFilters = async (page: Page) => { await page.getByTestId("filters-button").click(); const sheet = page.getByRole("dialog", { name: "Filters" }); await expect(sheet).toBeVisible(); return sheet; };
 test("filter bar: sport chip, multiplier and date land in the URL, and stay after a reload", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("networkidle");   // hydrated: the selects' handlers are attached
-  const bar = await openBar(page);
-  await expect(bar).toBeVisible();
-  await expect(bar.getByTestId("bar-sport")).toHaveCount(0);   // one place for the sport: the chips
+  await expect(page.getByTestId("bar-apply")).toHaveCount(0);   // Today: no Apply button, every choice applies at once
+  await expect(page.getByTestId("filters-button")).toHaveText("Filters");   // nothing on: no count
   await moreSport(page, "sports.soccer");
   await expect(page).toHaveURL(/t=sports\.soccer/);
+  const bar = await openFilters(page);
+  await expect(bar.getByTestId("bar-sport")).toHaveCount(0);   // one place for the sport: the chips
   await bar.getByTestId("bar-mult").selectOption("1.5-2");
-  await bar.getByTestId("bar-date").selectOption("week");
-  await expect(page).not.toHaveURL(/cw=/);   // the multiplier and date wait for Apply
-  await bar.getByTestId("bar-apply").click();
-  await expect(page).toHaveURL(/t=sports\.soccer/);   // Apply leaves the chosen sport alone
   await expect(page).toHaveURL(/x0=1\.5/);
   await expect(page).toHaveURL(/x1=2/);
+  await bar.getByTestId("bar-date").selectOption("week");
   await expect(page).toHaveURL(/cw=/);
-  await expect(page.getByTestId("us-chip")).toHaveAttribute("aria-pressed", "false");   // owner, Dec 1: Apply never turns "On Polymarket US" on
+  await expect(page).toHaveURL(/t=sports\.soccer/);   // the sheet leaves the chosen sport alone
+  await expect(bar.getByTestId("us-chip")).toHaveAttribute("aria-pressed", "false");   // owner, Dec 1: it never turns "On Polymarket US" on
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("filters-button")).toHaveText("Filters (2)");
+  await expect(page.getByTestId("filters-clear")).toBeVisible();
   // the bar shows them, so no duplicate pills
   await expect(page.getByLabel("Applied filters").getByRole("link", { name: /Closes|Pays|Soccer/ })).toHaveCount(0);
   await page.reload();
-  const again = await openBar(page);
   await expect(chipRow(page).getByRole("button", { name: "Soccer", pressed: true })).toBeVisible();
+  const again = await openFilters(page);
   await expect(again.getByTestId("bar-mult")).toHaveValue("1.5-2");
   await expect(again.getByTestId("bar-date")).toHaveValue("week");
   await expect(page.getByTestId("bar-count")).toContainText(/\d+ bets?/);
@@ -160,17 +160,16 @@ test("filter bar: sport chip, multiplier and date land in the URL, and stay afte
 test("filter bar: every sport and topic is reachable from the More chip, and dates can be picked as a range (Marc, Nov 22)", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  const bar = await openBar(page);
   await page.getByTestId("chip-more").click();
   for (const v of ["sports.tennis", "sports.cricket", "politics", "finance.stocks", "culture"]) await expect(page.getByTestId(`more-${v}`)).toBeVisible();
+  const bar = await openFilters(page);
   await bar.getByTestId("bar-date").selectOption("custom");
   await bar.getByTestId("bar-from").fill("2026-11-20");
-  await bar.getByTestId("bar-to").fill("2026-11-23");
-  await bar.getByTestId("bar-apply").click();
   await expect(page).toHaveURL(/cf=\d+/);
+  await bar.getByTestId("bar-to").fill("2026-11-23");
   await expect(page).toHaveURL(/ct=\d+/);
   await page.reload();
-  const again = await openBar(page);
+  const again = await openFilters(page);
   await expect(again.getByTestId("bar-date")).toHaveValue("custom");
   await expect(again.getByTestId("bar-from")).toHaveValue("2026-11-20");
   await expect(again.getByTestId("bar-to")).toHaveValue("2026-11-23");
@@ -179,7 +178,7 @@ test("filter bar: every sport and topic is reachable from the More chip, and dat
 test("sort menu changes the order in the URL", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  await openBar(page);
+  await openFilters(page);
   await page.getByTestId("bar-sort").selectOption("pays");
   await expect(page).toHaveURL(/pays/);
   // it is the only sort control (the second one above the list is gone, owner Dec 5)
@@ -200,7 +199,7 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
     await expect(page.locator("article[data-testid=bet-card]").first()).toBeVisible();
     const small = await page.evaluate(() => {
       const sel = [
-        "[data-testid=filter-bar] select", "[data-testid=bar-apply]", "[data-testid=bar-sort]", "[aria-label='More filters'] button", "article[data-testid=bet-card]",   // the row's title link stretches over the whole row (::after), so the row is the target
+        "[data-testid=filters-button]", "[data-testid=filters-clear]", "article[data-testid=bet-card]",   // the row's title link stretches over the whole row (::after), so the row is the target
         "[role=tab]", "[aria-label=Sport] button", "[aria-label='Applied filters'] a",
       ].join(",");
       return [...document.querySelectorAll<HTMLElement>(sel)]
@@ -256,7 +255,7 @@ test("390x844: with one sort and one sport place, the first bet row sits higher 
   const box = (await first.boundingBox())!;
   // guard, not a target: the fixture scan is old, so its stale-price banner is in this number (the row begins near 812 px with it)
   expect(box.y, "the first row begins higher on the first screen").toBeLessThan(830);
-  await expect(page.getByTestId("bar-sort")).toHaveCount(1);
+  await expect(page.getByTestId("bar-sort")).toHaveCount(0);   // Today: the sort is inside the Filters sheet
   await expect(page.getByTestId("ice-sort")).toHaveCount(0);
   await expect(page.getByTestId("bar-sport")).toHaveCount(0);
 });

@@ -1,0 +1,133 @@
+"use client";
+// Today (owner, Dec 8): everything that is not the payout range or the sport sits behind ONE "Filters" button (the sheet in FilterPanel).
+// This is the top of that sheet: where to look (Kalshi / Polymarket), Multiplier, Date, Sort, "On Polymarket US" and saved views. Every
+// choice applies at once (no Apply button). The pure parts (the count on the button, what Clear does, the sport groups) are unit-tested.
+import { useState } from "react";
+import { SavedViews } from "@/components/presets/SavedViews";
+import type { ApiRow } from "@/lib/api";
+import type { FilterState } from "@/lib/filters/state";
+import { BY_CHANCE, rangeOf, sportLabel } from "@/lib/ice-home";
+import { MULTIPLIERS, SORTS, barPatch, barValues, sortPatch } from "./FilterBar";
+import { SortNote } from "./SortNote";
+import { VenueSwitch } from "./IceHome";
+
+type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
+type Win = { closes_after_h: number | undefined; closes_within_h: number };
+export type TodayWin = { today: Win; week: Win };
+
+// What the sport chips, the payout range and the page itself own: not counted as "filters" (the button counts what is inside the sheet).
+const OWN = new Set(["q", "tz", "v", "view", "sort", "page", "page_size", "win_prob_floor_default", "group_by_event", "ladder", "us", "verdicts", "venue",
+  "pays_min", "pays_max", "strict_tier", "topics", "categories", "favorites_only", "closes_within_h", "closes_after_h", "closes_from", "closes_to", "tier"]);
+
+/** The advanced filters that are on (the rest of the sheet: topics tree aside, market type, price, time, activity ...). */
+function advancedOn(s: FilterState): string[] {
+  return Object.entries(s).filter(([k, v]) => !OWN.has(k) && v !== undefined && v !== false && !(k === "win_prob_min" && v === 0 && s.sort.key === "pays") && !(k === "side" && v === "best")).map(([k]) => k);
+}
+
+/** The number on "Filters (2)": venue other than Kalshi, a Multiplier, a Date, a sort other than most-likely-first, Polymarket US, and any advanced filter. */
+export function filterCount(s: FilterState, win: TodayWin, kalshi: boolean): number {
+  const v = barValues(s, win);
+  return (kalshi && s.venue === "polymarket" ? 1 : 0) + (v.mult ? 1 : 0) + (v.date ? 1 : 0) + (s.sort.key === BY_CHANCE.key && s.sort.dir === BY_CHANCE.dir ? 0 : 1) + (s.us ? 1 : 0) + advancedOn(s).length;
+}
+
+/** "Clear": everything in the sheet back to the opening view. The payout range tab and the sport the user picked stay. */
+export function clearPatch(s: FilterState, homeRange: { min: number; max?: number }, kalshi: boolean): Partial<FilterState> {
+  const patch: Record<string, unknown> = {};
+  for (const k of advancedOn(s)) patch[k] = undefined;
+  const on = rangeOf(s);
+  return {
+    ...patch, us: false, side: "best", sort: BY_CHANCE, strict_tier: true,
+    ...(kalshi ? { venue: "kalshi" as const } : {}),
+    pays_min: on ? on.min : homeRange.min, pays_max: on ? on.max : homeRange.max,
+    closes_within_h: undefined, closes_after_h: undefined, closes_from: undefined, closes_to: undefined,
+  } as Partial<FilterState>;
+}
+
+/** The list grouped by sport: sports with the most bets first (ties keep the order they first appear in), and inside a sport the
+ *  incoming order (the chance-first ranking) is untouched. Cards of one game are already one slot, so they stay together. */
+export function groupBySport<T extends { rows: ApiRow[] }>(slots: T[]): { sport: string; slots: T[] }[] {
+  const by = new Map<string, T[]>();
+  for (const sl of slots) {
+    const k = sportLabel(sl.rows[0]!.market);
+    by.set(k, [...(by.get(k) ?? []), sl]);
+  }
+  return [...by.entries()].map(([sport, list]) => ({ sport, slots: list })).sort((a, b) => b.slots.length - a.slots.length);   // stable: ties keep first appearance
+}
+
+const field = "flex flex-col gap-1";
+const selectCls = "min-h-11 w-full rounded-[10px] border border-border bg-input px-2.5 text-base text-text focus:border-accent";
+const link = "inline-flex min-h-11 flex-none items-center whitespace-nowrap rounded-full border border-border px-3.5 text-[14px] font-semibold text-text hover:bg-raised";
+
+export function TodayControls({ state, win, kalshi, honest, usOn, set, onSave, close }: {
+  state: FilterState; win: TodayWin; kalshi: boolean; honest: boolean; usOn: boolean; set: Change; onSave: () => void; close: () => void;
+}) {
+  const v = barValues(state, win);
+  const [custom, setCustom] = useState(false);   // "Pick dates…" chosen, and the two days not both in yet
+  const [days, setDays] = useState({ from: v.from, to: v.to });   // the two days as typed: the second change must not lose the first while the URL catches up
+  const dateValue = custom ? "custom" : v.date;
+  const apply = (next: Partial<typeof v>) => {
+    const { topics: _t, categories: _c, ...rest } = barPatch({ ...v, ...next }, win);
+    // one control changes one thing: the Multiplier leaves the date alone and the Date leaves the payout range alone
+    const dates = ["closes_from", "closes_to", "closes_within_h", "closes_after_h"] as const;
+    const pays = ["pays_min", "pays_max"] as const;
+    const keys = "mult" in next ? pays : dates;
+    set(Object.fromEntries(keys.map((k) => [k, rest[k]])) as Partial<FilterState>);
+  };
+  const sorts = honest ? SORTS.filter((o) => o.key !== "roi") : SORTS;
+  const sortKey = sorts.find((o) => o.sort.key === state.sort.key && o.sort.dir === state.sort.dir)?.key ?? "";
+  return (
+    <div data-testid="today-controls" className="flex flex-col gap-3 border-b border-border px-4 pb-4 pt-2">
+      {kalshi && <div className={field}><span className="text-xs text-muted">Where to bet</span><VenueSwitch state={state} set={set} /></div>}
+      <div className="grid grid-cols-2 gap-2">
+        <label className={field}>
+          <span className="text-xs text-muted">Multiplier</span>
+          <select data-testid="bar-mult" className={selectCls} value={v.mult} onChange={(e) => apply({ mult: e.target.value })}>
+            <option value="">Any</option>
+            {MULTIPLIERS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
+          </select>
+        </label>
+        <label className={field}>
+          <span className="text-xs text-muted">Date</span>
+          <select data-testid="bar-date" className={selectCls} value={dateValue}
+            onChange={(e) => {
+              const date = e.target.value;
+              setCustom(date === "custom");
+              if (date !== "custom") apply({ date, from: "", to: "" });
+            }}>
+            <option value="">Any</option>
+            <option value="today">Closes today</option>
+            <option value="week">Closes this week</option>
+            <option value="custom">Pick dates…</option>
+          </select>
+        </label>
+      </div>
+      {dateValue === "custom" && (
+        <div data-testid="bar-dates" className="grid grid-cols-2 gap-2">
+          {(["from", "to"] as const).map((k) => (
+            <label key={k} className={field}>
+              <span className="text-xs text-muted">{k === "from" ? "Closes from" : "To (optional)"}</span>
+              <input type="date" data-testid={`bar-${k}`} value={days[k]} min={k === "to" ? days.from || undefined : undefined}
+                onChange={(e) => { const next = { ...days, [k]: e.target.value }; setDays(next); apply({ date: "custom", ...next }); }} className={`${selectCls} [color-scheme:dark]`} />
+            </label>
+          ))}
+        </div>
+      )}
+      <label className={field}>
+        <span className="text-xs text-muted">Sort by</span>
+        <select data-testid="bar-sort" className={selectCls} value={sortKey} onChange={(e) => { const o = sorts.find((x) => x.key === e.target.value); if (o) set(sortPatch(o, state)); }}>
+          {!sortKey && <option value="">Custom</option>}
+          {sorts.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+        </select>
+      </label>
+      <SortNote />
+      <div role="group" aria-label="Views" className="flex flex-wrap items-center gap-2">
+        {usOn && !(kalshi && state.venue === "kalshi") && (
+          <button type="button" aria-pressed={state.us} data-testid="us-chip" className={`${link} ${state.us ? "border-accent bg-accent/12 text-accent" : ""}`}
+            title="Only bets you can place on Polymarket US, at its price and fee" onClick={() => set({ us: !state.us })}>On Polymarket US</button>
+        )}
+        <button type="button" className={link} onClick={() => { close(); onSave(); }}>+ Save this view</button>
+        <SavedViews onApply={(p) => { close(); set(p); }} className={link} />
+      </div>
+    </div>
+  );
+}

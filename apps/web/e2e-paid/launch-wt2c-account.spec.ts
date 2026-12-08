@@ -74,7 +74,7 @@ test("Free, signed in by email link: /account names the method, one help line, p
   // the Free upsell link on the Best bets list
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  const up = page.getByTestId("log-bet-upgrade").getByRole("link");
+  const up = page.getByTestId("unlock-all");
   await expect(up).toBeVisible({ timeout: 60_000 });
   const u = (await up.boundingBox())!;
   expect(u.height).toBeGreaterThanOrEqual(44);

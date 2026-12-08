@@ -29,9 +29,9 @@ describe("LockedBets", () => {
     expect(screen.getByRole("link").textContent).toBe("Unlock 1 more bet");
   });
 
-  it("T-288: states the daily allowance, never the number of rows on the page", () => {
+  it("Today: one short line (the allowance is in the page's subline), never the number of rows on the page", () => {
     const { container } = render(<LockedBets total={1070} shown={4} daily={10} desktop />);
-    expect(container.textContent).toContain("Free shows the top 3 bets in each payout range, with delayed prices.");
+    expect(container.textContent).toContain("See every bet in each range. Pro, 7 days free.");
     expect(screen.getByRole("link").textContent).toBe("Unlock 1,066 more bets");
     expect(container.textContent).not.toMatch(/Free shows 4\b/);
   });

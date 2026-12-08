@@ -11,7 +11,7 @@ import { defaultPayoutRange } from "@/lib/payout-pref";
 import { profilePayoutPref } from "@/lib/repo/server";
 import { markFirstBetsVisit, nudgeOnServer } from "@/lib/activation";
 
-export const metadata = { title: { absolute: "Most likely · Kismet" }, description: "The open bets most likely to win at each payout, and where each chance comes from. Any single bet can lose." };
+export const metadata = { title: { absolute: "Today · Kismet" }, description: "The open bets most likely to win at each payout, and where each chance comes from. Any single bet can lose." };
 
 type Search = Record<string, string | string[] | undefined>;
 

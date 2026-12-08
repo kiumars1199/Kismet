@@ -16,3 +16,6 @@ export const HONEST_LINE = `${NO_PICKS_TITLE}. ${NO_PICKS_LINE}`;
 
 /** The name of the home tab, its page title and the bottom-tab label (it was "Best bets"): honest on any day. */
 export const LIST_NAME = "Most likely";
+
+/** The home's h1 and page title since Dec 8 (the tab's own label is LIST_NAME until the three-tab nav lands). */
+export const TODAY_NAME = "Today";

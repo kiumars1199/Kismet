@@ -30,7 +30,7 @@ test("the API agrees: no Best bet, the scan still has markets", async ({ request
 
 test("home: says no bet beats its price, lists the open bets by chance with a plain chance line, no picks or parlays", async ({ page }) => {
   const errors = await open(page, "/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Most likely");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today");
   await expect(page.getByText(`${NO_PICKS}. These are the most likely winners at each payout.`)).toBeVisible();
   const rows = page.getByTestId("bet-card");
   await expect(rows.first()).toBeVisible();

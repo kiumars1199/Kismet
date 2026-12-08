@@ -26,7 +26,7 @@ describe("BestBetsHeading", () => {
     render(<BestBetsHeading total={7} shown={0} sample daily={10} onShowAll={onShow} />);
     fireEvent.click(screen.getByRole("button", { name: "Show today's free bets" }));
     expect(screen.queryByRole("button")).toBeNull();
-    expect(heading()).toBe("Most likely");   // UI v2: the default h1 (the count is in BestBets' subline)
+    expect(heading()).toBe("Today");   // UI v2: the default h1 (the count is in BestBets' subline)
     expect(onShow).toHaveBeenCalledOnce();
   });
   it("the same line for every Free user: it depends only on counts, nothing personal", () => {
@@ -38,16 +38,16 @@ describe("BestBetsHeading", () => {
   // subline BestBets renders as children (e2e: wt2b, free-topics-cls).
   it("unchanged elsewhere: Free with some shown, paid, and no data yet", () => {
     render(<BestBetsHeading total={34} shown={10} sample onShowAll={() => {}} />);
-    expect(heading()).toBe("Most likely");
+    expect(heading()).toBe("Today");
     cleanup();
     render(<BestBetsHeading total={1} shown={1} onShowAll={() => {}} />);
-    expect(heading()).toBe("Most likely");
+    expect(heading()).toBe("Today");
     cleanup();
     render(<BestBetsHeading total={0} shown={0} sample onShowAll={() => {}} />);   // nothing matches at all: the empty state speaks
-    expect(heading()).toBe("Most likely");
+    expect(heading()).toBe("Today");
     cleanup();
     render(<BestBetsHeading shown={0} onShowAll={() => {}} />);
-    expect(heading()).toBe("Most likely");
+    expect(heading()).toBe("Today");
     expect(screen.queryByRole("button")).toBeNull();
   });
 });
@@ -114,6 +114,6 @@ describe("BestBetsHeading empty landing", () => {
     expect(screen.queryByText("blurb")).toBeNull();
     cleanup();
     render(<BestBetsHeading total={0} shown={0} onShowAll={() => {}}><p>blurb</p></BestBetsHeading>);
-    expect(heading()).toBe("Most likely");   // without emptyTitle nothing changes (v2: the default h1)
+    expect(heading()).toBe("Today");   // without emptyTitle nothing changes (v2: the default h1)
   });
 });
