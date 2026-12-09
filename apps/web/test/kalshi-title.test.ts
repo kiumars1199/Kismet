@@ -48,12 +48,13 @@ describe("kalshiTitle: every Kalshi side reads as a sentence", () => {
   it("college basketball: \"Point Total\" and one team's total", () => {
     expect(kalshiTitle("Bucknell vs UMBC: Point Total", "Over 122.5 points")).toBe("Bucknell vs UMBC: 123 or more points");
     expect(kalshiTitle("Bucknell vs UMBC: Point Total", "Not Over 161.5 points")).toBe("Bucknell vs UMBC: 161 or fewer points");
-    expect(kalshiTitle("Houston vs Alabama: Team Total", "Houston over 79.5 points")).toBe("Houston vs Alabama: Houston 80 or more points");
-    expect(kalshiTitle("Houston vs Alabama: Team Total", "Not Houston over 79.5 points")).toBe("Houston vs Alabama: Houston 79 or fewer points");
+    expect(kalshiTitle("Houston vs Alabama: Team Total", "Houston over 79.5 points")).toBe("Houston vs Alabama: Houston to score 80 or more points");
+    expect(kalshiTitle("Houston vs Alabama: Team Total", "Not Houston over 79.5 points")).toBe("Houston vs Alabama: Houston to score 79 or fewer points");
     // a 0.5 line asks whether the team scores at all (live Dec 9: "Slovan Bratislava 1 or more goals")
     expect(kalshiTitle("Slovan Bratislava vs Shakhtar: Team Total", "Slovan Bratislava over 0.5 goals")).toBe("Slovan Bratislava vs Shakhtar: Slovan Bratislava to score");
     expect(kalshiTitle("Slovan Bratislava vs Shakhtar: Team Total", "Not Slovan Bratislava over 0.5 goals")).toBe("Slovan Bratislava vs Shakhtar: Slovan Bratislava not to score");
     expect(kalshiTitle("Slovan Bratislava vs Shakhtar: Team Total", "Shakhtar under 0.5 goals")).toBe("Slovan Bratislava vs Shakhtar: Shakhtar not to score");
+    expect(kalshiTitle("Slovan Bratislava vs Shakhtar: Team Total", "Shakhtar over 2.5 goals")).toBe("Slovan Bratislava vs Shakhtar: Shakhtar to score 3 or more goals");
   });
   it("a half's total", () => {
     expect(kalshiTitle("Houston vs Alabama: 1st Half Total", "Over 79.5 points")).toBe("Houston vs Alabama: 80 or more points in the 1st half");
