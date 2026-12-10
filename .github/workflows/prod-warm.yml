@@ -1,0 +1,31 @@
+# Warm production right after each deploy (Marc, Dec 10: "refreshing kismet takes 15-20 seconds").
+# A deploy starts new server instances. The first request on each one loads the bet data and builds the Kalshi bets:
+# 16 s for the home page right after the Dec 10 deploy, then 0.5 s. This job makes those first requests instead of a visitor.
+# Public pages only, no secrets. Optional repo variable SITE_URL (default https://kismetodds.com).
+name: prod-warm
+
+on:
+  # Vercel reports a finished deploy as a commit status named "Vercel" (it posts no GitHub deployments for this repo;
+  # those all come from Railway). A status event runs this file from the default branch (final).
+  status: {}
+
+permissions: {}
+
+jobs:
+  warm:
+    # A Vercel success on a commit that is on final: the production deploy (a preview's commit is on its own branch)
+    if: github.event.context == 'Vercel' && github.event.state == 'success' && contains(github.event.branches.*.name, 'final')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: ${{ vars.SITE_URL || 'https://kismetodds.com' }}
+    steps:
+      - name: Load the site until it answers fast
+        run: |
+          hit() { curl -s -o /dev/null --max-time 60 -w "%{http_code} %{time_total}s $1\n" "$SITE$1" || echo "failed $1"; }
+          # Several at once: more than one new instance gets its data loaded and its Kalshi bets built.
+          for round in 1 2 3; do
+            echo "round $round"
+            for p in "/" "/" "/" "/api/health" "/combos"; do hit "$p" & done
+            wait
+          done
