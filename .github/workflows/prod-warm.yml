@@ -5,13 +5,16 @@
 name: prod-warm
 
 on:
-  deployment_status: {}
+  # Vercel reports a finished deploy as a commit status named "Vercel" (it posts no GitHub deployments for this repo;
+  # those all come from Railway). A status event runs this file from the default branch (final).
+  status: {}
 
 permissions: {}
 
 jobs:
   warm:
-    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    # A Vercel success on a commit that is on final: the production deploy (a preview's commit is on its own branch)
+    if: github.event.context == 'Vercel' && github.event.state == 'success' && contains(github.event.branches.*.name, 'final')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
