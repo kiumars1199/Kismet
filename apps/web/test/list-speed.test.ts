@@ -99,3 +99,27 @@ describe("the search index is built on the first search", () => {
     expect(marketsPage(ks, home("q=Team%207")).rows.map((r) => r.market.question)).toContain("Team 7 vs Team 8");
   });
 });
+
+// Marc, Dec 10 (a fresh server: "Kalshi build 4.02 s", then a filter tap waited 5.7 s on "limits" behind it)
+describe("the Kalshi build pauses between slices", () => {
+  const ixOf = (rows: Tuple[]) => indexFromFile({ meta: { source: "Kalshi", attribution: "", fetched_at: SCAN, n: rows.length, columns: [] }, rows } as KalshiIndexFile);
+  const rows = Array.from({ length: 9_000 }, (_, i) => row(i % 3_000, 20 + (i % 70), null, i % 2 ? "sports.soccer" : "sports.nba"));
+
+  it("builds the same store as the one-go build", async () => {
+    const { buildKalshiHomeStoreAsync } = await import("@/lib/data/kalshi-home");
+    const one = buildKalshiHomeStore(ixOf(rows), base), sliced = await buildKalshiHomeStoreAsync(ixOf(rows), base);
+    expect(sliced.markets.map((m) => [m.id, m.sides.map((s) => [s.outcome, s.ask, s.win_prob])])).toEqual(one.markets.map((m) => [m.id, m.sides.map((s) => [s.outcome, s.ask, s.win_prob])]));
+    expect([...sharedLadderKeys(sliced.markets)].sort()).toEqual([...sharedLadderKeys(one.markets)].sort());
+    const q = home("t=sports.soccer&x0=1.1&x1=1.5&s=win_prob.desc&bt=1");
+    expect(marketsPage(sliced, q).rows.map((r) => r.market.id)).toEqual(marketsPage(one, q).rows.map((r) => r.market.id));
+  });
+
+  it("other work runs while it builds", async () => {
+    const { buildKalshiHomeStoreAsync } = await import("@/lib/data/kalshi-home");
+    let done = false, ranDuring = 0;
+    const build = buildKalshiHomeStoreAsync(ixOf(rows), base).then(() => { done = true; });
+    const other = async () => { while (!done) { await new Promise<void>((r) => setImmediate(r)); if (!done) ranDuring++; } };
+    await Promise.all([build, other()]);
+    expect(ranDuring).toBeGreaterThan(2);   // a request's await (a rate-limit check) is answered between slices, not after the whole build
+  });
+});

@@ -44,7 +44,19 @@ export function honestSide(m: StoreMarket, range: { min?: number; max?: number }
 // A number that names a period (Set 1, 2nd half, Q1, H2, Map 3) is not a rung: it is a different bet and stays in the key.
 const PERIOD_WORDS = "sets?|games?|maps?|quarters?|halves|half|innings?|periods?|rounds?|legs?|races?|matches|match|frames?";
 const PERIOD_NUM = new RegExp(`\\b((?:${PERIOD_WORDS})\\s+\\d+(?![\\d.]*\\d)|\\d+(?:st|nd|rd|th)\\s+(?:${PERIOD_WORDS})|[qh]\\d)\\b`, "g");
-const stripNumbers = (s: string) => {
+// Marc, Dec 10 (a fresh server took 4 s to build the Kalshi bets): the same question and outcome wordings repeat across tens of
+// thousands of Kalshi markets, so each wording is stripped once. The memo is dropped when it grows past STRIP_MAX.
+const stripMemo = new Map<string, string>();
+const STRIP_MAX = 400_000;
+const stripNumbers = (s: string): string => {
+  let r = stripMemo.get(s);
+  if (r === undefined) {
+    if (stripMemo.size >= STRIP_MAX) stripMemo.clear();
+    stripMemo.set(s, (r = stripNumbersRaw(s)));
+  }
+  return r;
+};
+const stripNumbersRaw = (s: string) => {
   const kept: string[] = [];
   const rest = s.toLowerCase().replace(PERIOD_NUM, (x) => (kept.push(x.replace(/\s+/g, "")), " "));
   return rest.replace(/[-+]?\$?\d[\d,]*(?:\.\d+)?[km%]?/g, "#").replace(/\s+/g, " ").trim() + (kept.length ? `~${kept.join(",")}` : "");

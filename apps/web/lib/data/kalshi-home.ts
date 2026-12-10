@@ -4,12 +4,12 @@
 // topic, Multiplier, Date, highest chance first. Nothing is a second loader: the rows come from getKalshiIndex (the same 120 s cache
 // as /api/markets?venue=kalshi), the fee is lib/kalshiHome.ts kalshiFee, the link is the index's own kalshi.com URL.
 // Behind KALSHI_DATA_PERMISSION=true only (Kalshi's Developer Agreement): with it off nothing here runs and no Kalshi row exists.
-import { sharedLadderKeys } from "./honest";
+import { ladderKeyOf, sharedLadderKeys } from "./honest";
 import { canBeta } from "@/lib/beta";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { KALSHI_ID_PREFIX, kalshiFee, kalshiPays } from "@/lib/kalshiHome";
 import type { KalshiFairFile, Market, Side, SideFair, ScanMeta } from "@/lib/types";
-import { buildStore, getKalshiFair, getKalshiIndex, type Store } from "./store";
+import { buildStore, buildStoreAsync, getKalshiFair, getKalshiIndex, keepAlive, type Store } from "./store";
 import type { KalshiIndex } from "./kalshi-index";
 
 type Tuple = KalshiIndex["rows"][number];
@@ -134,9 +134,42 @@ export function buildKalshiHomeStore(ix: KalshiIndex, base: Pick<Store, "markets
     const m = kalshiBetMarket(t, fairs, scanned, direct);
     if (m) markets.push(m);
   }
-  const meta: ScanMeta = { instance: "kismet", platform: "kalshi", scanned_at: scanned, model_half_life_days: null, markets_scanned: markets.length, flags: 0, tiers: { best: 0, edge: 0 }, rule: base.meta.rule };
-  const store = buildStore({ markets: { meta, markets }, flags: { meta, flags: [] }, model: base.model, backtest: base.backtest });
+  const store = kalshiStoreOf(markets, scanned, base);
   sharedLadderKeys(store.markets);   // the list's ladder bookkeeping, worked out with the build (in the background) rather than on a tap
+  return store;
+}
+
+function kalshiRaw(markets: Market[], scanned: number, base: Pick<Store, "meta" | "model" | "backtest">): Parameters<typeof buildStore>[0] {
+  const meta: ScanMeta = { instance: "kismet", platform: "kalshi", scanned_at: scanned, model_half_life_days: null, markets_scanned: markets.length, flags: 0, tiers: { best: 0, edge: 0 }, rule: base.meta.rule };
+  return { markets: { meta, markets }, flags: { meta, flags: [] }, model: base.model, backtest: base.backtest };
+}
+const kalshiStoreOf = (markets: Market[], scanned: number, base: Pick<Store, "meta" | "model" | "backtest">): Store => buildStore(kalshiRaw(markets, scanned, base));
+
+/** Rows (or ladder keys) worked out between two pauses of the build below. */
+const BUILD_CHUNK = 4000;
+const pause = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+/** The same store as buildKalshiHomeStore, built in slices with a pause between them. Marc, Dec 10: a fresh server spent 4 s building
+ *  the Kalshi bets in one go, and every other request on it (a filter tap's rate-limit check: 5.7 s) waited behind the build. */
+export async function buildKalshiHomeStoreAsync(ix: KalshiIndex, base: Pick<Store, "markets" | "meta" | "model" | "backtest">, direct?: KalshiFairFile): Promise<Store> {
+  const fairs = fairByTicker(base.markets);
+  const scanned = Math.floor(ix.fetchedAt);
+  const markets: Market[] = [];
+  const rows = ix.rows;
+  for (let i = 0; i < rows.length; i++) {
+    const m = kalshiBetMarket(rows[i]!, fairs, scanned, direct);
+    if (m) markets.push(m);
+    if ((i + 1) % BUILD_CHUNK === 0) await pause();
+  }
+  await pause();
+  const store = await buildStoreAsync(kalshiRaw(markets, scanned, base));
+  await pause();
+  let n = 0;
+  for (const m of store.markets) {
+    for (const s of m.sides) ladderKeyOf(m, s);   // memoized per side, so sharedLadderKeys below only counts
+    if (++n % BUILD_CHUNK === 0) await pause();
+  }
+  sharedLadderKeys(store.markets);
   return store;
 }
 
@@ -154,27 +187,34 @@ export async function getKalshiHomeStore(store: Store): Promise<Store | undefine
   let hit = per.get(store);
   if (!hit || hit.fair !== fair) {
     // Marc, Dec 8 (a range took 15-20 s): a new scan, crawl or fair file used to rebuild every Kalshi bet on the request that noticed it.
-    // With a build in hand (at most one refresh old), answer with it and build the new one right after this response.
+    // With a build in hand (at most one refresh old), answer with it and build the new one in the background (in slices: Dec 10).
     if (lastBuilt) {
       const answer = lastBuilt.store;
       if (!rebuilding) {
         rebuilding = true;
-        setTimeout(() => {
-          try { const next = { fair, store: buildKalshiHomeStore(ix, store, fair) }; per!.set(store, next); lastBuilt = next; }
-          finally { rebuilding = false; }
-        }, 0);
+        const p = per;
+        keepAlive(buildKalshiHomeStoreAsync(ix, store, fair)
+          .then((s) => { const next = { fair, store: s }; p.set(store, next); lastBuilt = next; })
+          .catch((e) => console.warn(`[kalshi-home] rebuild failed: ${(e as Error).message}`))
+          .finally(() => { rebuilding = false; }));
       }
       return answer.markets.length ? answer : undefined;
     }
-    per.set(store, (hit = { fair, store: buildKalshiHomeStore(ix, store, fair) }));
+    // A fresh server's first build: the requests that arrive meanwhile wait for the same one instead of each building their own
+    const p = per;
+    firstBuild ??= buildKalshiHomeStoreAsync(ix, store, fair)
+      .then((s) => { const h = { fair, store: s }; p.set(store, h); return h; })
+      .finally(() => { firstBuild = undefined; });
+    hit = await firstBuild;
   }
   lastBuilt = hit;
   return hit.store.markets.length ? hit.store : undefined;
 }
 let lastBuilt: { fair: KalshiFairFile; store: Store } | undefined;
 let rebuilding = false;
+let firstBuild: Promise<{ fair: KalshiFairFile; store: Store }> | undefined;
 /** Tests: forget the last build. */
-export function _resetKalshiHome() { lastBuilt = undefined; rebuilding = false; }
+export function _resetKalshiHome() { lastBuilt = undefined; rebuilding = false; firstBuild = undefined; }
 
 /** Does the home list Kalshi bets for this visitor: the switch is on for them (canBeta) and a crawl is loaded. The page passes it to
  *  BestBets, so the venue switch and the default only exist when there is something behind them. */
