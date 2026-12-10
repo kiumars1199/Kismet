@@ -1,0 +1,101 @@
+// Marc, Dec 10 ("a filter takes 1-2 s, it should be milliseconds; a refresh takes 15-20 s"): the list no longer builds quote text it never
+// shows, keeps the ladder bookkeeping to ladders more than one market can share, keeps each answer 30 s (the same for everyone), and builds
+// a store's search index on the first search instead of with the store.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { betQuote, quotePays } from "@/lib/betFigures";
+import { chanceOf, chanceP } from "@/lib/ice-home";
+import { ladderKey, sharedLadderKeys } from "@/lib/data/honest";
+import { indexFromFile } from "@/lib/data/kalshi-index";
+import { buildKalshiHomeStore } from "@/lib/data/kalshi-home";
+import { marketsPage } from "@/lib/data/respond";
+import { buildStore } from "@/lib/data/store";
+import { parse } from "@/lib/filters/url";
+import type { KalshiIndexFile, Market, Side } from "@/lib/types";
+
+const SCAN = 1_900_000_000;
+type Tuple = KalshiIndexFile["rows"][number];
+const row = (i: number, ask: number, start: number | null = null, topic = "sports.soccer"): Tuple =>
+  [`KXSOC-26DEC${i}-T${i}`, `Team ${i} vs Team ${i + 1}`, `Team ${i}`, topic, "KXSOC", ask - 1, ask, ask, 100, SCAN + 5 * 86_400, start] as Tuple;
+const base = buildStore({
+  markets: { meta: { instance: "kismet", platform: "polymarket", scanned_at: SCAN, model_half_life_days: null, markets_scanned: 0, flags: 0, tiers: { best: 0, edge: 0 }, rule: { min_edge: 0.03 } } as never, markets: [] },
+  flags: { meta: {} as never, flags: [] }, model: {} as never, backtest: {} as never,
+});
+const kalshiStore = (rows: Tuple[]) =>
+  buildKalshiHomeStore(indexFromFile({ meta: { source: "Kalshi", attribution: "", fetched_at: SCAN, n: rows.length, columns: [] }, rows } as KalshiIndexFile), base);
+const home = (q: string) => ({ ...parse(q), view: "flags" as const, strict_tier: true, us: false, venue: "all" as const });
+
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
+
+describe("the list's lean figures are the card's figures", () => {
+  it("quotePays is betQuote's payout and chanceP is chanceOf's chance, US quote or not", () => {
+    const side = (i: 0 | 1, ask: number, fee: number, fair?: number): Side =>
+      ({ side_index: i, outcome: i ? "No" : "Yes", ask, fee, mid: ask, win_prob: 0.5, roi_pct: 3, edge: 0.01, ...(fair ? { fair: { prob: fair } } : {}) }) as unknown as Side;
+    const sides = [side(0, 0.4, 0.01), side(1, 0.58, 0.02, 0.61), side(0, 0.995, 0.01), side(1, 0, 0)];
+    const markets: (Pick<Market, "us" | "best"> | null)[] = [null];
+    for (const best of sides) {
+      markets.push({ best } as Market, { best, us: null } as unknown as Market);
+      markets.push({ best, us: { ask: 0.37, fee: 0.012, url: "https://polymarket.us/x", roi_pct: 5, edge: 0.02 } } as unknown as Market);
+      markets.push({ best, us: { ask: null, fee: null, url: "https://polymarket.us/x", roi_pct: null, edge: null } } as unknown as Market);
+    }
+    for (const m of markets) for (const s of sides) {
+      expect(quotePays(m, s)).toBe(betQuote(m, s).pays);
+      expect(chanceP(m, s)).toBe(chanceOf(m, s).p);
+    }
+    const ks = kalshiStore([row(1, 40), row(2, 70), row(3, 12)]);
+    for (const m of ks.markets) for (const s of m.sides) {
+      expect(quotePays(m, s)).toBe(betQuote(m, s).pays);
+      expect(chanceP(m, s)).toBe(chanceOf(m, s).p);
+    }
+  });
+});
+
+describe("ladder bookkeeping", () => {
+  it("tracks only keys more than one market has", () => {
+    const m = (id: string, q: string) => ({ id, event_id: "e1", market_type: "spreads" as const, question: q, derived: { period: "full" }, sides: [{ outcome: "Heat" }, { outcome: "Not Heat" }] });
+    const a = m("a", "Spread: Heat (-9.5)"), b = m("b", "Spread: Heat (-10.5)"), c = m("c", "Heat to win");
+    const shared = sharedLadderKeys([a, b, c] as never);
+    expect(shared.has(ladderKey(a, a.sides[0]!))).toBe(true);   // two rungs of one ladder
+    expect(shared.has(ladderKey(c, c.sides[0]!))).toBe(false);   // a ladder of one
+  });
+});
+
+describe("list answers are kept 30 s", () => {
+  it("the same filters give the same rows; a caller's changes don't reach the next caller; pages come from one answer", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(SCAN * 1000);
+    const ks = kalshiStore(Array.from({ length: 30 }, (_, i) => row(i, 40 + i)));
+    const a = marketsPage(ks, home("t=sports.soccer&x0=1.5&x1=3"));
+    expect(a.total).toBeGreaterThan(5);
+    a.rows.splice(0);   // a caller filtering its copy
+    const b = marketsPage(ks, home("t=sports.soccer&x0=1.5&x1=3"));
+    expect(b.rows.length).toBe(Math.min(b.total, b.page_size));
+    const one = marketsPage(ks, home("t=sports.soccer&x0=1.5&x1=3&ps=1"));   // a tab count
+    expect(one.total).toBe(b.total);
+    expect(one.rows).toEqual(b.rows.slice(0, 1));
+    expect(one.pages).toBe(b.total);
+    const p2 = marketsPage(ks, home("t=sports.soccer&x0=1.5&x1=3&ps=5&pg=2"));
+    expect(p2.rows.map((r) => r.market.id)).toEqual(marketsPage(ks, home("t=sports.soccer&x0=1.5&x1=3&ps=10")).rows.slice(5, 10).map((r) => r.market.id));
+  });
+
+  it("an answer is worked out again after 30 s, so a game that has started drops out", () => {
+    vi.stubEnv("DATA_CLOCK", "");   // the real clock, as in production (vitest.config pins it to the scan)
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(SCAN * 1000);
+    const ks = kalshiStore([row(1, 60, SCAN + 20), row(2, 61, SCAN + 3600)]);
+    const f = home("t=sports.soccer&x0=1.5&x1=3");
+    expect(marketsPage(ks, f).total).toBe(2);
+    vi.setSystemTime(SCAN * 1000 + 25_000);   // game 1 started 5 s ago: the kept answer still stands
+    expect(marketsPage(ks, f).total).toBe(2);
+    vi.setSystemTime(SCAN * 1000 + 31_000);
+    expect(marketsPage(ks, f).rows.map((r) => r.market.question)).toEqual(["Team 2 vs Team 3"]);
+  });
+});
+
+describe("the search index is built on the first search", () => {
+  it("a store answers searches without building its index up front", () => {
+    const ks = kalshiStore([row(7, 40), row(8, 50)]);
+    expect(Object.getOwnPropertyDescriptor(ks, "search")?.get).toBeTypeOf("function");
+    expect(ks.search).toBe(ks.search);   // built once
+    expect(marketsPage(ks, home("q=Team%207")).rows.map((r) => r.market.question)).toContain("Team 7 vs Team 8");
+  });
+});

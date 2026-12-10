@@ -2,8 +2,8 @@
 // failed closed), the home lists the real open bets in each payout range, most likely winner first, and says so. This
 // file holds the pure parts: the gate, which side of a market is the bet, and the ladder collapse. lib/data/edge.ts stays
 // the only "is this a pick" rule: nothing here ever calls a bet a pick.
-import { betQuote } from "@/lib/betFigures";
-import { chanceOf } from "@/lib/ice-home";
+import { quotePays } from "@/lib/betFigures";
+import { chanceP } from "@/lib/ice-home";
 import { noPicks } from "@/lib/zeroPicks";
 import type { Market, Side, StoreMarket } from "@/lib/types";
 
@@ -28,10 +28,10 @@ export function honestBetOk(m: Pick<StoreMarket, "closes_at" | "hours_to_close" 
 export function honestSide(m: StoreMarket, range: { min?: number; max?: number }, byPayout = false): Side | undefined {
   let best: { s: Side; p: number; inRange: boolean } | undefined;
   for (const s of m.sides) {
-    const pays = betQuote(m, s).pays;
+    const pays = quotePays(m, s);
     if (pays === null) continue;
     const inRange = (range.min === undefined || pays >= range.min) && (range.max === undefined || pays < range.max);
-    const p = byPayout ? pays : chanceOf(m, s).p;
+    const p = byPayout ? pays : chanceP(m, s);
     if (!best || (inRange && !best.inRange) || (inRange === best.inRange && p > best.p)) best = { s, p, inRange };
   }
   return best?.s;
@@ -51,14 +51,42 @@ const stripNumbers = (s: string) => {
 };
 export const ladderKey = (m: Pick<Market, "event_id" | "market_type" | "question"> & { derived?: { period?: string } }, s: Pick<Side, "outcome">): string =>
   [m.event_id, m.market_type, m.derived?.period ?? "", stripNumbers(m.question), stripNumbers(s.outcome)].join("|");
+// Marc, Dec 10 (a filter took 1-2 s): the key runs three regexes, and the list asked for it for every open bet on every request.
+// A store's markets and sides never change once built, so it is kept per side object (a market's sides are its own).
+const ladderMemo = new WeakMap<object, { m: object; k: string }>();
+/** Ladder keys that more than one market of `markets` can have: the only ones the list's per-ladder counting has to track. A key
+ *  no other market shares is a ladder of one, counted once whatever happens. Kept per market list (a store's never changes). */
+const sharedMemo = new WeakMap<readonly object[], Set<string>>();
+export function sharedLadderKeys(markets: readonly (Parameters<typeof ladderKey>[0] & { sides: readonly Pick<Side, "outcome">[] })[]): Set<string> {
+  let shared = sharedMemo.get(markets);
+  if (shared) return shared;
+  const owner = new Map<string, object>();
+  shared = new Set();
+  for (const m of markets) for (const s of m.sides) {
+    const k = ladderKeyOf(m, s);
+    const o = owner.get(k);
+    if (o === undefined) owner.set(k, m);
+    else if (o !== m) shared.add(k);
+  }
+  sharedMemo.set(markets, shared);
+  return shared;
+}
+/** ladderKey(m, s), worked out once per (market, side) pair of objects. */
+export function ladderKeyOf(m: Parameters<typeof ladderKey>[0], s: Pick<Side, "outcome">): string {
+  const hit = ladderMemo.get(s);
+  if (hit && hit.m === m) return hit.k;
+  const k = ladderKey(m, s);
+  ladderMemo.set(s, { m, k });
+  return k;
+}
 
 /** One row per ladder: the rung with the highest chance (the first on a tie), standing where the ladder's first row stood.
  *  `moreInEvent` counts the rungs folded in (the row's "+N more in this game"). */
 export function collapseLadders<R extends { market: StoreMarket; side: Side }>(rows: R[]): (R & { moreInEvent: number })[] {
   const top = new Map<string, { row: R; p: number; n: number }>();
   for (const r of rows) {
-    const k = ladderKey(r.market, r.side);
-    const p = chanceOf(r.market, r.side).p;
+    const k = ladderKeyOf(r.market, r.side);
+    const p = chanceP(r.market, r.side);
     const t = top.get(k);
     if (!t) top.set(k, { row: r, p, n: 1 });
     else {
@@ -69,7 +97,7 @@ export function collapseLadders<R extends { market: StoreMarket; side: Side }>(r
   const out: (R & { moreInEvent: number })[] = [];
   const seen = new Set<string>();
   for (const r of rows) {
-    const k = ladderKey(r.market, r.side);
+    const k = ladderKeyOf(r.market, r.side);
     if (seen.has(k)) continue;
     seen.add(k);
     const t = top.get(k)!;

@@ -10,9 +10,9 @@ import { tierOf, type FilterState, type SortKey } from "./state";
 import { PAYS_BANDS, band, paysBand } from "./bands";
 export { PAYS_BANDS, paysBand };   // T-295: moved to ./bands (light, for the bet cards)
 import { onUs, usActive, usRoi } from "./us";
-import { betQuote } from "@/lib/betFigures";
-import { chanceOf } from "@/lib/ice-home";
-import { collapseLadders, honestBetOk, honestList, honestSide, ladderKey } from "@/lib/data/honest";
+import { quotePays } from "@/lib/betFigures";
+import { chanceP } from "@/lib/ice-home";
+import { collapseLadders, honestBetOk, honestList, honestSide, ladderKeyOf, sharedLadderKeys } from "@/lib/data/honest";
 
 export const GROUP_ROWS = 4;
 export interface UserCtx { watchlist: Set<string>; favoriteTopics: string[] }
@@ -139,7 +139,7 @@ const SORT_VALUE: Record<SortKey, (r: Row) => number | null | undefined> = {
   evidence: (r) => r.side.model_events,
   competitive: (r) => r.market.competitive,
   newest: (r) => r.market.created_at,
-  pays: (r) => betQuote(r.market, r.side).pays,   // QA-A #69: the after-fee payout the card shows (US price on a US card)
+  pays: (r) => quotePays(r.market, r.side),   // QA-A #69: the after-fee payout the card shows (US price on a US card)
 };
 
 /** Missing values last in either direction; ties by closes_at asc, then id. `us`: the "On Polymarket US" filter is on,
@@ -147,7 +147,7 @@ const SORT_VALUE: Record<SortKey, (r: Row) => number | null | undefined> = {
 export function comparator(sort: FilterState["sort"], us = false, honest = false): (a: Row, b: Row) => number {
   // M2b: while nothing validates the chance a row shows is chanceOf (sharp books, else the market's own), so that is what ranks
   const get = us && sort.key === "roi" ? (r: Row) => usRoi(r.market, r.side.roi_pct)
-    : honest && sort.key === "win_prob" ? (r: Row) => chanceOf(r.market, r.side).p : SORT_VALUE[sort.key];
+    : honest && sort.key === "win_prob" ? (r: Row) => chanceP(r.market, r.side) : SORT_VALUE[sort.key];
   const sign = sort.dir === "asc" ? 1 : -1;
   return (a, b) => {
     const x = get(a), y = get(b);
@@ -230,8 +230,11 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
   // Honest list: a strike ladder is one bet in the list (collapseLadders), so a facet bucket counts it once too
   const seenLadder = new Map<string, Set<string>>();
   let ladder1 = "";
+  // a ladder only one market can be in is counted once anyway: skip the bookkeeping for it (Marc, Dec 10: it was most of a 1-2 s list)
+  const shared = honest ? sharedLadderKeys(source) : null;
+  let tracked = false;
   const once = (bucket: string): boolean => {
-    if (!honest) return true;
+    if (!tracked) return true;
     let set = seenLadder.get(bucket);
     if (!set) seenLadder.set(bucket, (set = new Set()));
     if (set.has(ladder1)) return false;
@@ -257,11 +260,10 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
 
     const s = honest && f.side === "best" ? honestSide(m, { min: f.pays_min, max: f.pays_max }, f.sort.key === "pays") : pickSide(m, f.side);
     if (!s) continue;
-    const wp = honest ? chanceOf(m, s).p : s.win_prob;   // the chance the row shows (chance filters and facets read the same number)
+    const wp = honest ? chanceP(m, s) : s.win_prob;   // the chance the row shows (chance filters and facets read the same number)
     // UI v2 home (strict_tier): the row shows the price the user would pay on its venue (the Polymarket US quote on a US card)
-    const shown = f.strict_tier ? betQuote(m, s) : null;
     // UI v2 home (strict_tier): the payout ranges bucket the payout the row shows, so a 1.34x row never sits in the 1.5–3x tab
-    const pays = shown ? shown.pays : paysOf(s);
+    const pays = f.strict_tier ? quotePays(m, s) : paysOf(s);
     if (!gte(pays, f.pays_min) || !below(pays, f.pays_max)) mask |= PAYS;
     if (!gte(wp, floor) || !lte(wp, f.win_prob_max)) mask |= CHANCE;
     if (!gte(s.roi_pct, f.roi_min)) mask |= ROI;
@@ -281,7 +283,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
       (us && !(honest ? m.us?.ask != null : onUs(m, minEdge))) ||   // honest: listed on Polymarket US with a live price (no edge test)
       !executionOk(m.execution, fNoVerdicts);
     if (other) continue;   // fails a non-facet filter: counts nowhere
-    if (honest) ladder1 = ladderKey(m, s);
+    if (honest) { ladder1 = ladderKeyOf(m, s); tracked = shared!.has(ladder1); }
 
     if (!(mask & ~CAT)) bump(facets.categories, m.category, "cat");
     if (!(mask & ~TOPIC)) for (const id of topics) bump(facets.topics, id, "topic");
