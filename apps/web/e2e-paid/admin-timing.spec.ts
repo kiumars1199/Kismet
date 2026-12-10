@@ -32,6 +32,8 @@ test("an admin sees where a filter's time went; a normal user sees nothing", asy
   test.setTimeout(240_000);
   await signIn(page, "timing-admin-e2e@example.com");   // playwright.paid.config.ts ADMIN_EMAILS; not admin-e2e, whose first sign-in admin.spec.ts expects
   await tapRange(page);
+  // the page's own load (a refresh): the browser's first byte and the server's steps
+  await expect(page.getByTestId("admin-page-timing")).toContainText(/^Admin · page load: first byte [\d.]+ s · server [\d.]+ s: sign-in [\d.]+ s/, { timeout: 30_000 });
   await expect(page.getByTestId("admin-timing")).toContainText(/^Admin · last list [\d.]+ s · server [\d.]+ s/, { timeout: 30_000 });
   await expect(page.getByTestId("admin-timing")).toContainText(/(fresh|warm) server \(up \d+ s, request \d+/);
 
@@ -42,5 +44,7 @@ test("an admin sees where a filter's time went; a normal user sees nothing", asy
   await tapRange(user);
   expect((await res).headers()["server-timing"]).toBeUndefined();
   await expect(user.getByTestId("admin-timing")).toHaveCount(0);
+  await expect(user.getByTestId("admin-page-timing")).toHaveCount(0);
+  expect(await user.content()).not.toContain("kalshi-on;dur");   // the page's steps never reach a normal user's HTML
   await ctx.close();
 });
