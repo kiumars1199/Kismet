@@ -36,7 +36,7 @@ import { OtherMarkets, SearchBestCaption, SearchHead, SearchNoBest } from "./Ice
 import { SearchChips } from "@/components/search/SearchChips";
 import { HONEST_LINE, LIST_NAME } from "@/lib/zeroPicks";
 import { IceEmpty, IceRow, PayoutTabs, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
-import { AdminTiming } from "./AdminTiming";
+import { AdminTiming, type PageTiming } from "./AdminTiming";
 import { TodayControls, clearPatch, filterCount, groupBySport } from "./TodayFilters";
 import { sportLabel } from "@/lib/ice-home";
 import { ownsHome, RANGES, byPayout, homeDefaults, rangeJumpTarget, rangeOf, rangePatch } from "@/lib/ice-home";
@@ -72,7 +72,7 @@ const ownsSavedOrHome = (p: URLSearchParams) => ownsHome(p) || p.get("fav") === 
 /** `homeRange`: the range the home opens on (the payout preference), always; every view the user moves to without naming a range gets it.
  *  `bareLanding`: the server left this saved-topics landing without a range (no best bet in the topics in any range today: their own
  *  empty state or Free's whole-sample fallback), so the client shows no range while the URL is still those saved topics. */
-export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, kalshi = false, kalshiDefault = false }: { initial?: { main: MarketsResponse; soon?: MarketsResponse; scanned_at?: number }; homeRange?: { min: number; max?: number }; bareLanding?: boolean; kalshi?: boolean; kalshiDefault?: boolean }) {
+export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, kalshi = false, kalshiDefault = false, pageTiming }: { initial?: { main: MarketsResponse; soon?: MarketsResponse; scanned_at?: number }; homeRange?: { min: number; max?: number }; bareLanding?: boolean; kalshi?: boolean; kalshiDefault?: boolean; pageTiming?: PageTiming }) {
   const noHome = bareLanding;
   // the opening range: the user's payout preference, decided on the server (app/signed-in/best/page.tsx); a stable reference per range
   // K1: `kalshi` = Kalshi data is on and loaded (decided on the server, app/signed-in/best/page.tsx): the home lists Kalshi bets unless the URL says ven=polymarket
@@ -204,7 +204,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
       {q && <SearchChips q={state.q} search={data?.search} onChange={set} />}
       {!pay && !q && <PayoutTabs state={state} counts={counts.map((c, i) => (rangeOf(state)?.key === RANGES[i]!.key && data && !busy ? data.total : c))} set={set} />}
       {!pay && !q && <SportChips state={state} facets={sc.facets} set={set} saved={savedTopics} />}
-      <AdminTiming />
+      <AdminTiming page={pageTiming} />
       {pay && (
         <div className="flex items-center justify-between gap-3">
           <UpdatedLine scanned={scanned} />

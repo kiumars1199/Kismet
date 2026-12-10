@@ -485,7 +485,7 @@ export const listRoute = (req: Request, view?: "flags") =>
  *  with the HTML and no protected fetch (BotID challenge) runs on a plain page load. Best bets also gets its
  *  "Closing soon" strip. undefined (the client fetches as before) for "Mine" filters, which resolve in the browser,
  *  or on any error. Free page loads count every row shown against the row budget, like the API. */
-export async function firstPage(params: URLSearchParams, view: "flags" | "markets"): Promise<{ main: MarketsResponse; soon?: MarketsResponse; scanned_at: number } | undefined> {
+export async function firstPage(params: URLSearchParams, view: "flags" | "markets", t?: StepTimer): Promise<{ main: MarketsResponse; soon?: MarketsResponse; scanned_at: number } | undefined> {
   if (params.has("wl")) return undefined;
   if (wantsSavedTopics(params)) {   // F5: "Your topics" without ids (an old link, onboarding): resolve them here, like a bare /bets
     const uid = (await getMe()).user?.id;   // the profile decides; the cookie is only a hint
@@ -496,6 +496,7 @@ export async function firstPage(params: URLSearchParams, view: "flags" | "market
   }
   try {
     const ctx = await pageStore();
+    t?.mark("data");
     const store = can(ctx.tier, "exact_edge") ? ctx.store : freeView(ctx.store);
     const kalshiOk = view === "markets" && canBeta(ctx.me, "kalshi");
     const f = parse(params);   // fav=1 is only the pill (and the Free first-screen fallback marker); t=<ids> is the filter
@@ -510,10 +511,11 @@ export async function firstPage(params: URLSearchParams, view: "flags" | "market
     const key = sampleKeyOf(ctx.req, ctx.me);
     // K1: with Kalshi on, a bare home (no ven in the URL) and ven=kalshi are Kalshi bets, like the client's default (components/screener/BestBets)
     if (kalshiHome) {
-      const main = await kalshiListBody(store, { ...f, view: "flags", venue: "kalshi", page: 1 }, ctx.tier, key, async () => !(await rateLimit("book", clientKey(ctx.req, ctx.me.user?.id))));
+      const main = await kalshiListBody(store, { ...f, view: "flags", venue: "kalshi", page: 1 }, ctx.tier, key, async () => !(await rateLimit("book", clientKey(ctx.req, ctx.me.user?.id))), t);
       if (main === null) return undefined;
       if (main) {
         await pageBudget(ctx, main.rows.map((r) => r.market.id));
+        t?.mark("budget");
         return { main, scanned_at: main.scanned_at ?? store.meta.scanned_at };
       }
     }
@@ -524,8 +526,10 @@ export async function firstPage(params: URLSearchParams, view: "flags" | "market
       listBody(store, state, ctx.tier, key),
       view === "flags" ? listBody(store, { ...state, ...CLOSING_SOON } as FilterState, ctx.tier, key) : undefined,
     ]);
+    t?.mark("list");
     if (!main) return undefined;
     await pageBudget(ctx, [...main.rows, ...(soon?.rows ?? [])].map((r) => r.market.id));
+    t?.mark("budget");
     // F3: a direct load of /markets?q=word carries the "Also on Kalshi" matches, as /api/markets does
     const kalshi = kalshiOk && f.venue === "all" && f.q?.trim() ? await kalshiPage(f, store) : undefined;
     const unpriced = view === "markets" ? await unpricedPage(f, store) : undefined;
