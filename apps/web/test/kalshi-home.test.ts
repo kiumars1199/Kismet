@@ -252,4 +252,33 @@ describe("the Kalshi bets list", () => {
       expect([0.825, 0.175]).toContain(r.side.ask);
     }
   });
+
+  it("a bet whose live price moves it out of its range is not shown there (Dec 10: a 1.09x bet among bets paying 1.1x and up)", async () => {
+    vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
+    vi.resetModules();
+    vi.stubEnv("DATA_CLOCK", "scan");
+    const live = await import("@/lib/data/kalshi-live");
+    const { kalshiListBody } = await import("@/lib/data/respond");
+    const { getStore } = await import("@/lib/data/store");
+    const state = (await import("@/lib/filters/state")).defaultState();
+    const q = { ...state, view: "flags" as const, strict_tier: true, pays_min: 1.1, pays_max: 1.5, sort: { key: "win_prob" as const, dir: "desc" as const }, venue: "kalshi" as const, page_size: 50 };
+    live._setKalshiFetch(null);
+    const crawled = (await kalshiListBody(await getStore(), q, "premium", "k"))!;
+    expect(crawled.rows.length).toBeGreaterThan(1);
+    const moved = crawled.rows[0]!.market.kalshi_ticker!;
+    // the first bet's price jumps to 95¢ (pays under 1.1x after the fee); every other bet keeps its crawled price
+    live._setKalshiFetch((async (u: string | URL | Request) => {
+      const want = new URL(String(u)).searchParams.get("tickers")!.split(",");
+      return new Response(JSON.stringify({ markets: want.filter((t) => t === moved).map((ticker) => ({ ticker, yes_ask_dollars: "0.9500", no_ask_dollars: "0.9500" })) }), { status: 200 });
+    }) as unknown as typeof fetch);
+    const body = (await kalshiListBody(await getStore(), q, "premium", "k"))!;
+    expect(body.rows.map((r) => r.market.kalshi_ticker)).not.toContain(moved);
+    expect(body.rows.length).toBe(crawled.rows.length - 1);
+    for (const r of body.rows) {
+      const pays = betQuote(r.market, r.side).pays!;
+      expect(pays).toBeGreaterThanOrEqual(1.1);
+      expect(pays).toBeLessThan(1.5);
+    }
+    live._setKalshiFetch(null);
+  });
 });
