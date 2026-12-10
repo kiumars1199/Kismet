@@ -65,6 +65,13 @@ export function kalshiTitle(question: string, outcome: string): string {
     if (Number(tou[3]) === 0.5) return `${tt[1]}: ${tou[1]} ${(tou[2]!.toLowerCase() === "over") !== neg ? "to score" : "not to score"}${inHalf}`;
     return `${tt[1]}: ${tou[1]} to score ${overUnder(r, (tou[4] ?? "points").toLowerCase(), neg)}${inHalf}`;
   }
+  // Both teams to score (live Dec 10: "Bielefeld vs Kaiserslautern: BTTS" + "Both Teams To Score"), the Polymarket card's wording:
+  // "Bielefeld vs Kaiserslautern: both teams to score" / "… at least one team not to score"
+  const btts = /^(.+?): ?(?:btts|both teams to score)$/i.exec(q);
+  if (btts && /^(yes|no|btts|both teams to score)$/i.test(o)) {
+    const yes = (o.toLowerCase() !== "no") !== neg;
+    return `${btts[1]}: ${yes ? "both teams to score" : "at least one team not to score"}`;
+  }
   // A player's numbers: "Nikola Jokic points" + "Over 28.5" -> "Nikola Jokic: 29 or more points"
   const stat = /^(.+?) (points|rebounds|assists|goals|shots|saves|strikeouts|hits|runs|yards|touchdowns|receptions|aces|games|sets)$/i.exec(q);
   if (stat && ou) return `${stat[1]}: ${overUnder(ou, (ou[3] ?? stat[2]!).toLowerCase(), neg)}`;

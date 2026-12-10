@@ -71,6 +71,13 @@ describe("kalshiTitle: every Kalshi side reads as a sentence", () => {
     expect(kalshiTitle("Arsenal vs Chelsea: 2nd Half Total", "Over 1.5 goals scored")).toBe("Arsenal vs Chelsea: 2 or more goals in the 2nd half");
   });
   it("yes/no questions stay as they are", () => {
-    expect(kalshiTitle("Denmark vs. Norway: Both Teams to Score", "Yes")).toBe("Denmark vs. Norway: Both Teams to Score: Yes");
+    expect(kalshiTitle("Denmark vs. Norway: Red Card Shown", "Yes")).toBe("Denmark vs. Norway: Red Card Shown: Yes");
+  });
+  it("both teams to score reads as the Polymarket card does", () => {
+    // live Dec 10: "Bielefeld vs Kaiserslautern: BTTS: Both Teams To Score"
+    expect(kalshiTitle("Bielefeld vs Kaiserslautern: BTTS", "Both Teams To Score")).toBe("Bielefeld vs Kaiserslautern: both teams to score");
+    expect(kalshiTitle("Bielefeld vs Kaiserslautern: BTTS", "Not Both Teams To Score")).toBe("Bielefeld vs Kaiserslautern: at least one team not to score");
+    expect(kalshiTitle("Denmark vs. Norway: Both Teams to Score", "Yes")).toBe("Denmark vs. Norway: both teams to score");
+    expect(kalshiTitle("Denmark vs. Norway: Both Teams to Score", "No")).toBe("Denmark vs. Norway: at least one team not to score");
   });
 });
