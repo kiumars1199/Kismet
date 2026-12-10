@@ -124,6 +124,15 @@ export function quoteStars(q: Pick<BetQuote, "roi" | "banded">, neff: number | n
   return stars({ roi_pct: q.roi, model_neff: neff });
 }
 
+/** betQuote(m, s).pays without building any text (Marc, Dec 10: a filter tap spent ~1 s formatting quotes it never showed). The list
+ *  code filters and sorts every open bet on it on every request; it must stay the same number betQuote gives (test/quote-pays.test.ts). */
+export function quotePays(m: Pick<Market, "us" | "best"> | null | undefined, s: Side): number | null {
+  const us = m?.us && s.side_index === m.best.side_index ? m.us : null;   // cardVenue's rule, without its object
+  const ask = us ? us.ask : s.ask, fee = us ? us.fee : s.fee;
+  const cost = ok(ask) ? ask + (ok(fee) ? fee : 0) : null;
+  return cost !== null && cost > 0 && cost < 1 ? 1 / cost : null;
+}
+
 export function betQuote(m: Pick<Market, "us" | "best"> | null | undefined, s: Side, opts: { ask?: number; fee?: number } = {}): BetQuote {
   const v = m ? cardVenue(m, s) : { kind: "intl" as const, ask: s.ask, fee: s.fee, roi_pct: s.roi_pct };
   const banded = !!s.ranges;

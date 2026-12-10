@@ -4,6 +4,7 @@
 // topic, Multiplier, Date, highest chance first. Nothing is a second loader: the rows come from getKalshiIndex (the same 120 s cache
 // as /api/markets?venue=kalshi), the fee is lib/kalshiHome.ts kalshiFee, the link is the index's own kalshi.com URL.
 // Behind KALSHI_DATA_PERMISSION=true only (Kalshi's Developer Agreement): with it off nothing here runs and no Kalshi row exists.
+import { sharedLadderKeys } from "./honest";
 import { canBeta } from "@/lib/beta";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { KALSHI_ID_PREFIX, kalshiFee, kalshiPays } from "@/lib/kalshiHome";
@@ -134,7 +135,9 @@ export function buildKalshiHomeStore(ix: KalshiIndex, base: Pick<Store, "markets
     if (m) markets.push(m);
   }
   const meta: ScanMeta = { instance: "kismet", platform: "kalshi", scanned_at: scanned, model_half_life_days: null, markets_scanned: markets.length, flags: 0, tiers: { best: 0, edge: 0 }, rule: base.meta.rule };
-  return buildStore({ markets: { meta, markets }, flags: { meta, flags: [] }, model: base.model, backtest: base.backtest });
+  const store = buildStore({ markets: { meta, markets }, flags: { meta, flags: [] }, model: base.model, backtest: base.backtest });
+  sharedLadderKeys(store.markets);   // the list's ladder bookkeeping, worked out with the build (in the background) rather than on a tap
+  return store;
 }
 
 // Built once per (Kalshi index, Polymarket store) pair: the index is cached 120 s and so is each store, so a request rebuilds nothing.

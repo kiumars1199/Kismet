@@ -17,9 +17,9 @@ import { categoryRecord, curve, segmentOf } from "./model";
 import { FREE_PER_RANGE, can, type Tier } from "@/lib/entitlements";
 import { freeUsOn } from "./counts";
 import { honestList } from "./honest";
-import { RANGES, chanceOf } from "@/lib/ice-home";
+import { RANGES, chanceP } from "@/lib/ice-home";
 import { isKalshiGame } from "@/lib/kalshiGame";
-import { betQuote } from "@/lib/betFigures";
+import { quotePays } from "@/lib/betFigures";
 import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
 import { delayMin, rowCap } from "@/lib/settings-core";
@@ -130,7 +130,40 @@ export async function pageBudget({ tier, me, req, bot }: { tier: Tier; me: Me; r
 export const notFound =(what: string, headers?: HeadersInit) => Response.json({ error: `${what} not found` }, { status: 404, headers });
 
 /** One page for the API. When q finds nothing, relax it step by step (docs/13 § honest fallback) and say so. */
+// Marc, Dec 10 ("a filter should take milliseconds"): the same filters on the same data give the same answer to everyone (nothing here is
+// per user), so an answer is kept PAGE_TTL_MS per store. Short, because "now" moves: a game that starts drops out of the list.
+const PAGE_TTL_MS = 30_000;
+const PAGE_MAX = 32;   // whole lists of row references: a few MB at most
+const pageCache = new WeakMap<Store, Map<string, { at: number; page: MarketsResponse }>>();
+/** A copy a caller may filter or sort (the rows themselves are the store's, as always: never changed). */
+const ownCopy = (p: MarketsResponse): MarketsResponse => ({ ...p, rows: p.rows.slice() });
+
 export function marketsPage(store: Store, f: FilterState): MarketsResponse {
+  // An ungrouped list is kept whole and paged here, so the list, its next page and the tab counts (one row each) share one answer.
+  // The honest home list is never grouped (apply ignores group_by_event on it); a search is left to apply as it is.
+  if (!f.q && (!f.group_by_event || (f.view === "flags" && f.strict_tier && honestList(store.meta)))) {
+    const all = cachedPage(store, { ...f, page: 1, page_size: Number.MAX_SAFE_INTEGER });
+    const start = (f.page - 1) * f.page_size;
+    return { ...all, page: f.page, page_size: f.page_size, pages: Math.ceil(all.total / f.page_size), rows: all.rows.slice(start, start + f.page_size) };
+  }
+  return ownCopy(cachedPage(store, f));
+}
+
+function cachedPage(store: Store, f: FilterState): MarketsResponse {
+  const key = JSON.stringify(f);
+  let per = pageCache.get(store);
+  if (!per) pageCache.set(store, (per = new Map()));
+  const now = Date.now();
+  const hit = per.get(key);
+  if (hit && now - hit.at >= 0 && now - hit.at < PAGE_TTL_MS) return hit.page;
+  const page = marketsPageUncached(store, f);
+  per.delete(key);
+  if (per.size >= PAGE_MAX) per.delete(per.keys().next().value!);   // the oldest answer
+  per.set(key, { at: now, page });
+  return page;
+}
+
+function marketsPageUncached(store: Store, f: FilterState): MarketsResponse {
   let page = apply(store, f);
   const orig = page.parsed;
   if (page.total === 0 && orig) {
@@ -230,10 +263,10 @@ const bandedReadsAbove = (r: Row): boolean => {
 };
 
 export function freeTopRows(rows: Row[], honest: boolean, sportsFirst = false): Set<string> {
-  const chance = (r: Row) => (honest ? chanceOf(r.market, r.side).p : r.side.win_prob);
+  const chance = (r: Row) => (honest ? chanceP(r.market, r.side) : r.side.win_prob);
   const buckets: Row[][] = RANGES.map(() => []);
   for (const r of rows) {
-    const pays = betQuote(r.market, r.side).pays;
+    const pays = quotePays(r.market, r.side);
     const i = pays === null ? -1 : RANGES.findIndex((g) => pays >= g.min && (g.max === undefined || pays < g.max));
     // Gate 2 (validated list only): a Free pick never reads "90% / price 90%": a row whose banded chance doesn't read above its shown price stays out
     if (i >= 0 && (honest || bandedReadsAbove(r))) buckets[i]!.push(r);

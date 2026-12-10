@@ -180,6 +180,9 @@ export function buildStore(raw: RawData, loadedAt = Date.now()): Store {
     for (const f of m.derived.frequency) inc(facets.frequency, f);
   }
 
+  // Marc, Dec 10 (a refresh took 15-20 s): the search index was about half of building a store (2 s for the Kalshi bets), and a filter tap
+  // never reads it. It is built on the first search instead.
+  let search: Store["search"] | undefined;
   const store: Store = {
     loadedAt,
     meta: raw.markets.meta,
@@ -190,7 +193,7 @@ export function buildStore(raw: RawData, loadedAt = Date.now()): Store {
     bySlug,
     flagsById,
     facets,
-    search: buildSearch(markets, bySlug),
+    get search() { return (search ??= buildSearch(markets, bySlug)); },
     model: raw.model,
     backtest: headlineBacktest(raw.backtest),   // Nov 21: the even-weeks run when backtest.json has one
     events: raw.events,
