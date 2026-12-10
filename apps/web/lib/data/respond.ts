@@ -395,6 +395,10 @@ export async function kalshiListBody(store: Store, f: FilterState, tier: Tier, s
       const market = withLiveAsks(r.market, lq.yes, lq.no, lq.at);
       return { ...r, market, side: market.sides.find((s) => s.side_index === r.side.side_index) ?? r.side };
     });
+    // The list picked its rows at the crawled price; a live price can move a bet out of the range it was listed in (Dec 10: a 1.09x bet among
+    // "most likely to win", where every bet pays at least 1.1x). A row is shown only where its live payout belongs.
+    const lo = Math.max(RANGES[0].min, q.pays_min ?? 0), hi = q.pays_max;
+    rows = rows.filter((r) => { const p = quotePays(r.market, r.side); return p !== null && p >= lo && (hi === undefined || p < hi); });
     t?.mark("prices");
   }
   return { ...page, rows, scanned_at: ks.meta.scanned_at, honest: true };
