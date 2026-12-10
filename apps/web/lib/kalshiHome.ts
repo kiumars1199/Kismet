@@ -55,12 +55,15 @@ export function kalshiTitle(question: string, outcome: string): string {
     return `${hw[1]}: ${team} ${neg ? "not to win" : "to win"} the ${half} half`;
   }
   // One team's total: "Houston vs Alabama: Team Total" + "Houston over 79.5 points" -> "Houston vs Alabama: Houston to score 80 or more points"
-  const tt = /^(.+?): ?team total$/i.exec(q), tou = /^(.+?) (over|under) (\d+(?:\.\d+)?)(?: ([a-z]+))?(?: scored)?$/i.exec(o);
+  // A half's team total (live Dec 10: "Chicago vs Orlando: 1st Half Team Total" + "Not Chicago over 61.5 points") ->
+  // "Chicago vs Orlando: Chicago to score 61 or fewer points in the 1st half"
+  const tt = /^(.+?): ?(?:(1st|2nd|first|second) half )?team total$/i.exec(q), tou = /^(.+?) (over|under) (\d+(?:\.\d+)?)(?: ([a-z]+))?(?: scored)?$/i.exec(o);
   if (tt && tou) {
+    const inHalf = tt[2] ? ` in the ${/^(1st|first)$/i.test(tt[2]) ? "1st" : "2nd"} half` : "";
     const r = /^(over|under) (\d+(?:\.\d+)?)(?: ([a-z]+))?$/i.exec(`${tou[2]} ${tou[3]}${tou[4] ? ` ${tou[4]}` : ""}`)!;
     // a 0.5 line is "do they score at all": "Slovan Bratislava to score", not "1 or more goals" (or "no goals" for the other side)
-    if (Number(tou[3]) === 0.5) return `${tt[1]}: ${tou[1]} ${(tou[2]!.toLowerCase() === "over") !== neg ? "to score" : "not to score"}`;
-    return `${tt[1]}: ${tou[1]} to score ${overUnder(r, (tou[4] ?? "points").toLowerCase(), neg)}`;
+    if (Number(tou[3]) === 0.5) return `${tt[1]}: ${tou[1]} ${(tou[2]!.toLowerCase() === "over") !== neg ? "to score" : "not to score"}${inHalf}`;
+    return `${tt[1]}: ${tou[1]} to score ${overUnder(r, (tou[4] ?? "points").toLowerCase(), neg)}${inHalf}`;
   }
   // A player's numbers: "Nikola Jokic points" + "Over 28.5" -> "Nikola Jokic: 29 or more points"
   const stat = /^(.+?) (points|rebounds|assists|goals|shots|saves|strikeouts|hits|runs|yards|touchdowns|receptions|aces|games|sets)$/i.exec(q);
