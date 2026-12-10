@@ -14,6 +14,8 @@ describe("banned words (docs/OVERHAUL.md §A)", () => {
     expect(bannedHits("1,117 settled", { counts: true })).toHaveLength(1);
     expect(bannedHits("at 11:53 AM on Nov 21, 2026, 3 steps, 999 bets, Unlock 14 more bets, every 10 minutes", { counts: true })).toHaveLength(0);
     expect(bannedHits("12K bets, 3M users", { counts: true })).toHaveLength(1);
+    expect(bannedHits("3M users", { counts: true })).toHaveLength(1);
+    expect(bannedHits("closes in 38m, 2h 05m", { counts: true })).toHaveLength(0);   // minutes on a card, not millions
   });
   it("reads title, meta description and visible text, not scripts", () => {
     const html = `<title>Kismet</title><meta name="description" content="no edge here"><script>var model=1</script><p>hi</p>`;

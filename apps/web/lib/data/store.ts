@@ -344,6 +344,34 @@ export async function storeUnchanged(s: Store, now = Date.now()): Promise<boolea
 }
 
 /** One file from the first source that has it. */
+/** Like readSource, with the file's hash (the one version.json lists for Supabase files). */
+export async function readSourceHashed(file: string, chain = sourceChain()): Promise<Body | undefined> {
+  let err: unknown;
+  for (const source of chain) {
+    try {
+      const body = await readHashed(source, file);
+      if (body !== undefined) return body;
+    } catch (e) {
+      err = e;
+      console.warn(`[store] ${source} ${file} failed: ${(e as Error).message}`);
+    }
+  }
+  if (err) throw err;
+  return undefined;
+}
+
+/** Marc, Dec 10 (20-30 s a filter): true while version.json still lists the hash of the copy in hand (and it is under TRUST_MS old),
+ *  so a refresh skips the download AND the parse. The big side files (the Kalshi index) are over MEMO_MAX_CHARS, so readSupabase
+ *  downloaded them again every 120 s, and the parse blocked every request on the instance meanwhile. */
+async function heldIsCurrent(file: string, held: { hash: string; at: number } | undefined): Promise<boolean> {
+  if (!held || Date.now() - held.at >= TRUST_MS) return false;
+  try {
+    return (await getVersion())?.files[file] === held.hash;
+  } catch {
+    return false;
+  }
+}
+
 export async function readSource(file: string, chain = sourceChain()): Promise<string | undefined> {
   let err: unknown;
   for (const source of chain) {
@@ -592,12 +620,17 @@ export function getKalshi(): Promise<KalshiFile | undefined> {
 /** F3: every open Kalshi market as a searchable index (lib/data/kalshi-index.ts). Reads output/kalshi_index.json (all
  *  open markets, written by the scan); a scan without it falls back to the top markets in kalshi.json. Own 120 s cache,
  *  concurrent loads de-duplicated, a failed refresh keeps the last good index. Callers check canBeta(me, "kalshi") first. */
-const kalshiIx: { at?: number; data?: KalshiIndex; inflight?: Promise<KalshiIndex | undefined> } = {};
+const kalshiIx: { at?: number; data?: KalshiIndex; inflight?: Promise<KalshiIndex | undefined>; held?: { hash: string; at: number } } = {};
 export function getKalshiIndex(): Promise<KalshiIndex | undefined> {
   if (kalshiIx.at && Date.now() - kalshiIx.at < TTL_MS) return Promise.resolve(kalshiIx.data);
   const load = (kalshiIx.inflight ??= (async () => {
-    const text = await readSource("kalshi_index.json");
-    if (text !== undefined) {
+    if (kalshiIx.data && (await heldIsCurrent("kalshi_index.json", kalshiIx.held))) return kalshiIx.data;   // unchanged: no download, no parse
+    const body = await readSourceHashed("kalshi_index.json");
+    const text = body?.text;
+    if (body && text !== undefined) {
+      const same = kalshiIx.data && kalshiIx.held?.hash === body.hash;
+      kalshiIx.held = { hash: body.hash, at: Date.now() };
+      if (same) return kalshiIx.data;
       const f = JSON.parse(text) as KalshiIndexFile;
       // the same crawl: keep the object in hand, so the Kalshi bets store built from it (lib/data/kalshi-home.ts) is reused, not rebuilt
       return kalshiIx.data && kalshiIx.data.fetchedAt === f.meta.fetched_at ? kalshiIx.data : indexFromFile(f);
@@ -620,12 +653,16 @@ export function getKalshiIndex(): Promise<KalshiIndex | undefined> {
 /** output/kalshi_fair.json: the sharp-sportsbook fair chance of Kalshi markets, by ticker (engine/fair/attach.py write_kalshi). Own 120 s cache,
  *  concurrent loads de-duplicated. A missing, torn or invalid file is an empty map and never throws; a failed refresh keeps the last good one. */
 const EMPTY_KALSHI_FAIR: KalshiFairFile = { generated_at: 0, max_age_s: 0, rows: {} };
-const kalshiFairC: { at?: number; data?: KalshiFairFile; inflight?: Promise<KalshiFairFile> } = {};
+const kalshiFairC: { at?: number; data?: KalshiFairFile; inflight?: Promise<KalshiFairFile>; held?: { hash: string; at: number } } = {};
 export function getKalshiFair(): Promise<KalshiFairFile> {
   if (kalshiFairC.at && Date.now() - kalshiFairC.at < TTL_MS) return Promise.resolve(kalshiFairC.data ?? EMPTY_KALSHI_FAIR);
   const load = (kalshiFairC.inflight ??= (async () => {
-    const text = await readSource("kalshi_fair.json");
-    if (text === undefined) return EMPTY_KALSHI_FAIR;
+    if (kalshiFairC.data && (await heldIsCurrent("kalshi_fair.json", kalshiFairC.held))) return kalshiFairC.data;   // unchanged: no download, no parse
+    const body = await readSourceHashed("kalshi_fair.json");
+    if (body === undefined) return EMPTY_KALSHI_FAIR;
+    if (kalshiFairC.data && kalshiFairC.held?.hash === body.hash) { kalshiFairC.held = { hash: body.hash, at: Date.now() }; return kalshiFairC.data; }
+    kalshiFairC.held = { hash: body.hash, at: Date.now() };
+    const text = body.text;
     const parsed = KalshiFairSchema.safeParse(JSON.parse(text));
     if (!parsed.success) return EMPTY_KALSHI_FAIR;
     const f = parsed.data as KalshiFairFile;

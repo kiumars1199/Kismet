@@ -9,8 +9,24 @@ export const delayedPendingLine = (min: number) => `Free prices run ${behindWord
 /** Error-message prefix the screeners read to show the honest pending state instead of "Couldn't load". */
 export const PENDING_PREFIX = "pending: ";
 
+/** Marc, Dec 10 (20-30 s a filter): the last list request's timing, when the server sent it (admins only: lib/data/timing.ts).
+ *  `ms` is the whole wait in the browser, `server` the Server-Timing steps, `instance` the server's age, count and memory. */
+export interface ListTiming { path: string; ms: number; server: string; instance: string }
+let lastTiming: ListTiming | null = null;
+const timingSubs = new Set<() => void>();
+export const timingStore = {
+  get: (): ListTiming | null => lastTiming,
+  subscribe: (fn: () => void) => { timingSubs.add(fn); return () => { timingSubs.delete(fn); }; },
+};
+
 export async function get<T>(path: string, init?: RequestInit): Promise<T> {
+  const t0 = typeof performance !== "undefined" ? performance.now() : 0;
   const res = await fetch(path, init);
+  const server = res.headers.get("server-timing");
+  if (server && /^\/api\/(flags|markets)\b/.test(path)) {
+    lastTiming = { path, ms: performance.now() - t0, server, instance: res.headers.get("x-kismet-instance") ?? "" };
+    timingSubs.forEach((fn) => fn());
+  }
   if (res.status === 503) {
     const body = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
     if (body?.code === DELAYED_PENDING) throw new Error(PENDING_PREFIX + (body.error ?? ""));
