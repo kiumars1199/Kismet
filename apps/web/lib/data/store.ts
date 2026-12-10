@@ -148,6 +148,23 @@ export function withoutXvenue<T extends Market>(m: T, enabled: boolean): T {
 }
 
 export function buildStore(raw: RawData, loadedAt = Date.now()): Store {
+  const steps = buildSteps(raw, loadedAt);
+  for (;;) { const r = steps.next(); if (r.done) return r.value; }
+}
+
+/** buildStore with a pause (a macrotask) every STORE_SLICE markets, so other requests on the instance run between slices
+ *  (Marc, Dec 10: a fresh server's Kalshi build held every request for seconds). The same store as buildStore. */
+export async function buildStoreAsync(raw: RawData, loadedAt = Date.now()): Promise<Store> {
+  const steps = buildSteps(raw, loadedAt);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+}
+const STORE_SLICE = 4000;
+
+function* buildSteps(raw: RawData, loadedAt: number): Generator<void, Store> {
   validate("markets.json", raw.markets.meta, raw.markets.markets, MarketSchema);
   validate("flags.json", raw.flags.meta, raw.flags.flags, FlagSchema);
   const scannedAt = raw.markets.meta.scanned_at;
@@ -158,12 +175,15 @@ export function buildStore(raw: RawData, loadedAt = Date.now()): Store {
   // markets.json rows carry a price check of their own and must never read as Best bets (lib/data/edge.ts)
   const flags: StoreMarket[] = raw.flags.flags.map((f) => withEdge({ ...withVenues(f), tier: f.tier ?? "best", derived: derive(f) }));
   const flagsById = new Map(flags.map((f) => [f.id, f]));
-  const markets: StoreMarket[] = raw.markets.markets.map((m0) => {
+  const markets: StoreMarket[] = [];
+  for (const m0 of raw.markets.markets) {
     const m = withVenues(m0);
     const flag = flagsById.get(m.id);
     const execution = (m as StoreMarket).execution ?? flag?.execution;
-    return withEdge({ ...m, ...(execution ? { execution } : {}), ...(flag ? { tier: flag.tier ?? "best" } : {}), derived: derive(m) });
-  });
+    markets.push(withEdge({ ...m, ...(execution ? { execution } : {}), ...(flag ? { tier: flag.tier ?? "best" } : {}), derived: derive(m) }));
+    if (markets.length % STORE_SLICE === 0) yield;
+  }
+  yield;
 
   const byId = new Map<string, StoreMarket>();
   const byEvent = new Map<string, StoreMarket[]>();
@@ -178,7 +198,9 @@ export function buildStore(raw: RawData, loadedAt = Date.now()): Store {
     inc(facets.market_types, m.market_type);
     inc(facets.periods, m.derived.period);
     for (const f of m.derived.frequency) inc(facets.frequency, f);
+    if (byId.size % (STORE_SLICE * 4) === 0) yield;
   }
+  yield;
 
   // Marc, Dec 10 (a refresh took 15-20 s): the search index was about half of building a store (2 s for the Kalshi bets), and a filter tap
   // never reads it. It is built on the first search instead.
@@ -470,7 +492,8 @@ export const WAIT_MS = 10_000;
  *  is out, so the ~20 MB download stalled mid-stream and died as "aborted due to timeout" / "terminated" (about half
  *  of all loads in the logs). after() keeps the function running until the refresh settles. Outside a request (tests,
  *  scripts) after() throws; there nothing freezes, so the promise just runs. */
-function keepAlive(p: Promise<unknown>) {
+/** Keep the serverless instance running until `p` settles (Next.js after()); a no-op outside a request. */
+export function keepAlive(p: Promise<unknown>) {
   try { after(() => p.then(() => {}, () => {})); } catch { /* no request scope */ }
 }
 
