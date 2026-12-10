@@ -30,7 +30,7 @@ const tapRange = async (page: Page) => {
 
 test("an admin sees where a filter's time went; a normal user sees nothing", async ({ page, browser }) => {
   test.setTimeout(240_000);
-  await signIn(page, "admin-e2e@example.com");   // playwright.paid.config.ts ADMIN_EMAILS
+  await signIn(page, "timing-admin-e2e@example.com");   // playwright.paid.config.ts ADMIN_EMAILS; not admin-e2e, whose first sign-in admin.spec.ts expects
   await tapRange(page);
   await expect(page.getByTestId("admin-timing")).toContainText(/^Admin · last list [\d.]+ s · server [\d.]+ s/, { timeout: 30_000 });
   await expect(page.getByTestId("admin-timing")).toContainText(/(fresh|warm) server \(up \d+ s, request \d+/);
