@@ -13,7 +13,7 @@ describe("admin timing line (Marc, Dec 10: 20-30 s a filter)", () => {
   it("the page's own line: the browser's first byte, then the server's steps (Marc, Dec 10: a refresh took 15-20 s)", () => {
     const page = { server: "auth;dur=150.0, kalshi-on;dur=9000.0, pref;dur=80.0, data;dur=3000.0, list;dur=300.0, budget;dur=1.0, nudge;dur=60.0", instance: "age=12s; n=1; rss=1100MB; heap=800MB" };
     expect(timingLine({ ms: 15_200, ...page }, "page load")).toBe(
-      "Admin · page load: first byte 15.2 s · server 12.6 s: sign-in 0.15 s, Kalshi check 9.00 s, payout setting 0.08 s, data load 3.00 s, list 0.30 s, onboarding check 0.06 s · fresh server (up 12 s, request 1, 1100 MB)");
+      "Admin · page load: first byte 15.2 s · server 12.6 s: sign-in 0.15 s, Kalshi + settings check 9.00 s, payout setting 0.08 s, data load 3.00 s, list 0.30 s, onboarding check 0.06 s · fresh server (up 12 s, request 1, 1100 MB)");
     expect(timingLine({ ms: null, ...page }, "page load")).toMatch(/^Admin · page load · server 12.6 s: /);
   });
   it("StepTimer adds a repeated step and writes Server-Timing", () => {

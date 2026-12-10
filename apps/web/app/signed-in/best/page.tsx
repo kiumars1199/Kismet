@@ -13,6 +13,7 @@ import { markFirstBetsVisit, nudgeOnServer } from "@/lib/activation";
 import { isAdminEmail } from "@/lib/admin/core";
 import { DEMO_MODE } from "@/lib/config";
 import { StepTimer, instanceLine } from "@/lib/data/timing";
+import { getStore } from "@/lib/data/store";
 
 export const metadata = { title: { absolute: "Today · Kismet" }, description: "The open bets most likely to win at each payout, and where each chance comes from. Any single bet can lose." };
 
@@ -25,13 +26,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   // chance first, tier best. Decided here, so the first HTML is already that tab (no shift); the client applies the same range (BestBets homeRange).
   // Marc, Dec 10 ("refreshing takes 15-20 s"): each step of this page is timed; an admin sees it in the line under the sport chips
   const t = new StepTimer();
-  const user = await getUser();
-  const me = await getMe();
+  // Speed (Dec 10): the bet data starts loading while sign-in is checked (getStore shares one load in flight; a failure shows later, in firstPage),
+  // and the steps that don't need each other run at the same time instead of one after another.
+  void getStore().catch(() => undefined);
+  const [user, me] = await Promise.all([getUser(), getMe()]);
   t.mark("auth");
-  const kalshi = await kalshiHomeOn(me);   // K1: Kalshi data is on and loaded: the Kalshi / Polymarket switch exists
+  const nudgeP = nudgeOnServer(user?.id ?? null, !authEnabled());   // never throws; awaited after the list
+  const [kalshi, pref] = await Promise.all([
+    kalshiHomeOn(me),   // K1: Kalshi data is on and loaded: the Kalshi / Polymarket switch exists
+    user ? profilePayoutPref(user.id) : Promise.resolve(null),
+  ]);
   t.mark("kalshi-on");
-  const range = defaultPayoutRange(user ? await profilePayoutPref(user.id) : null);
-  t.mark("pref");
+  const range = defaultPayoutRange(pref);
   const bare = new URLSearchParams(params);
   bare.set("bt", "1");   // the home always judges Best bets at the price its rows show (search, topics and by-payout too), as the client does
   let home = !ownsHome(params);
@@ -51,7 +57,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
     if (all && (all.main.total === 0 || all.main.free_fallback)) { home = false; bareLanding = true; initial = all; }
   }
   if (user) markFirstBetsVisit(user.id);   // T-276: admin activation count (first visit only)
-  const nudge = await nudgeOnServer(user?.id ?? null, !authEnabled());
+  const nudge = await nudgeP;
   t.mark("nudge");
   const pageTiming = me.user && isAdminEmail(me.user, process.env.ADMIN_EMAILS, DEMO_MODE) ? { server: t.header(), instance: instanceLine() } : undefined;
   return (
