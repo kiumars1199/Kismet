@@ -54,8 +54,15 @@ test("an unchanged Kalshi index is not downloaded again; a new crawl is", async 
   store.forgetVersion();
   vi.setSystemTime(1_800_000_000_000 + 11 * 121_000);
   await store.getKalshiIndex();   // answers with the index in hand and refreshes in the background
-  let next = await store.getKalshiIndex();
-  for (let i = 0; i < 50 && next?.fetchedAt !== 2000; i++) { await new Promise((r) => setTimeout(r, 5)); next = await store.getKalshiIndex(); }
+  // The background refresh unzips and parses 16 MB: seconds on a busy CI runner, so wait for it rather than a fixed few ms.
+  // The clock moves on while waiting, as in production: a refresh still in flight from the last loop step read the old
+  // version.json, so it keeps the old index and stamps it fresh for TTL_MS; only the next refresh sees the new crawl.
+  const next = await vi.waitFor(async () => {
+    vi.setSystemTime(Date.now() + 121_000);
+    const ix = await store.getKalshiIndex();
+    expect(ix?.fetchedAt).toBe(2000);
+    return ix;
+  }, { timeout: 20_000, interval: 20 });
   expect(gets.get("kalshi_index.json")).toBe(2);
   expect(next?.fetchedAt).toBe(2000);
-});
+}, 60_000);
