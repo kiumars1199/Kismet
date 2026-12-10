@@ -45,6 +45,15 @@ export function kalshiTitle(question: string, outcome: string): string {
   // A half's total: "Houston vs Alabama: 1st Half Total" + "Over 79.5 points" -> "Houston vs Alabama: 80 or more points in the 1st half"
   const ht = /^(.+?): ?(1st|2nd|first|second) half total$/i.exec(q);
   if (ht && ou) return `${ht[1]}: ${overUnder(ou, (ou[3] ?? "points").toLowerCase(), neg)} in the ${/^(1st|first)$/i.test(ht[2]!) ? "1st" : "2nd"} half`;
+  // A half's winner (live Dec 10: "Ararat-Armenia vs Nijmegen: First Half Winner" + "Not Ararat-Armenia wins 1st Half") ->
+  // "Ararat-Armenia vs Nijmegen: Ararat-Armenia not to win the 1st half"; a tie / draw -> "a draw in the 1st half"
+  const hw = /^(.+?): ?(1st|2nd|first|second) half winner$/i.exec(q);
+  if (hw && o && !/^(yes|no)$/i.test(o)) {
+    const half = /^(1st|first)$/i.test(hw[2]!) ? "1st" : "2nd";
+    const team = o.replace(/ (?:to )?wins? (?:the )?(?:1st|2nd|first|second) half$/i, "").trim();
+    if (/^(tie|draw|tied)$/i.test(team)) return `${hw[1]}: ${neg ? "not a draw" : "a draw"} in the ${half} half`;
+    return `${hw[1]}: ${team} ${neg ? "not to win" : "to win"} the ${half} half`;
+  }
   // One team's total: "Houston vs Alabama: Team Total" + "Houston over 79.5 points" -> "Houston vs Alabama: Houston to score 80 or more points"
   const tt = /^(.+?): ?team total$/i.exec(q), tou = /^(.+?) (over|under) (\d+(?:\.\d+)?)(?: ([a-z]+))?(?: scored)?$/i.exec(o);
   if (tt && tou) {
