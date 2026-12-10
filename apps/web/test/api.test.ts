@@ -111,7 +111,9 @@ describe("apply() timing", () => {
     // CPU time, not wall clock: apply() is a pure synchronous function, and wall time also counts the moments the
     // process spent waiting for a core while other test files and lanes ran (p95 400-540 ms on a busy 4-core box,
     // ~60 ms idle). The budget is the same 150 ms p95; it now measures our work, not the machine's load.
-    const cpuMs = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
+    // Dec 10: process.cpuUsage() also counts V8's helper threads (parallel GC, compiler), whose load depends on the machine: CI read
+    // p95 169 ms where this box reads 31-46 ms, before and after the change under test. threadCpuUsage is this thread's work only.
+    const cpuMs = () => { const u = process.threadCpuUsage(); return (u.user + u.system) / 1000; };
     const wall: number[] = [], cpu: number[] = [];
     for (let i = 0; i < 30; i++) {
       const c0 = cpuMs(), t0 = performance.now();
