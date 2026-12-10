@@ -6,7 +6,7 @@ import { timingStore } from "@/lib/api-core";
 
 const LABEL: Record<string, string> = {
   auth: "sign-in", guard: "limits", data: "data load", kalshi: "Kalshi build", list: "list", prices: "Kalshi prices", rest: "other",
-  "kalshi-on": "Kalshi check", pref: "payout setting", budget: "row limit", nudge: "onboarding check",
+  "kalshi-on": "Kalshi + settings check", pref: "payout setting", budget: "row limit", nudge: "onboarding check",
 };
 /** The page's own server steps (app/signed-in/best/page.tsx), sent with the HTML for an admin only. */
 export interface PageTiming { server: string; instance: string }
