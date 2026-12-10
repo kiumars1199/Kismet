@@ -29,7 +29,7 @@ export default defineConfig({
     env: {
       DATA_DIR: "test-results/paid-fixtures", HISTORY_LIVE: "off", DATA_SOURCE: "local", DATA_CLOCK: "scan", DEMO_MODE: "false", NEXT_PUBLIC_DEMO_MODE: "false", E2E_MOCK: "1", E2E_PROD_BUILD: "1",
       UNSUBSCRIBE_SECRET: "e2e-only-".padEnd(40, "0"),   // a production build has no dev fallback key: share-link signatures and the lifecycle hook need one (lib/share/sig.ts)
-      NEXT_PUBLIC_SITE_URL: ORIGIN, ADMIN_EMAILS: "admin-e2e@example.com",   // e2e admin (e2e-paid/admin.spec.ts), never the owners
+      NEXT_PUBLIC_SITE_URL: ORIGIN, ADMIN_EMAILS: "admin-e2e@example.com,timing-admin-e2e@example.com",   // e2e admins (admin.spec.ts; admin-timing.spec.ts has its own so admin.spec still sees a first sign-in), never the owners
       NEXT_PUBLIC_GOOGLE_AUTH: "1",   // as production: the Google button (and the 18+ box above it) is on, so every auth e2e sees the taller first view
       KALSHI_API_BASE: `${ORIGIN}/e2e-mock/kalshi`,   // K1: Kalshi's live quotes come from the in-app stand-in (honoured only where e2eMockOn())
       KALSHI_API_KEY_ID: "e2e-key-id", KALSHI_PRIVATE_KEY: generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" }) as string,   // throwaway, made at run time; the stand-in only checks the headers exist

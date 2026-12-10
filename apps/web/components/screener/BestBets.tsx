@@ -36,6 +36,7 @@ import { OtherMarkets, SearchBestCaption, SearchHead, SearchNoBest } from "./Ice
 import { SearchChips } from "@/components/search/SearchChips";
 import { HONEST_LINE, LIST_NAME } from "@/lib/zeroPicks";
 import { IceEmpty, IceRow, PayoutTabs, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
+import { AdminTiming } from "./AdminTiming";
 import { TodayControls, clearPatch, filterCount, groupBySport } from "./TodayFilters";
 import { sportLabel } from "@/lib/ice-home";
 import { ownsHome, RANGES, byPayout, homeDefaults, rangeJumpTarget, rangeOf, rangePatch } from "@/lib/ice-home";
@@ -203,6 +204,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
       {q && <SearchChips q={state.q} search={data?.search} onChange={set} />}
       {!pay && !q && <PayoutTabs state={state} counts={counts.map((c, i) => (rangeOf(state)?.key === RANGES[i]!.key && data && !busy ? data.total : c))} set={set} />}
       {!pay && !q && <SportChips state={state} facets={sc.facets} set={set} saved={savedTopics} />}
+      <AdminTiming />
       {pay && (
         <div className="flex items-center justify-between gap-3">
           <UpdatedLine scanned={scanned} />

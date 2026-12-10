@@ -9,6 +9,9 @@ import { searchUnpriced } from "./polymarket-index";
 import { canBeta } from "@/lib/beta";
 import { botCheck, clientIp, clientKey, noteRows, rateLimit, rowBudget, verifiedBot, type Rule } from "@/lib/abuse";
 import { getMe, type Me } from "@/lib/auth/server";
+import { isAdminEmail } from "@/lib/admin/core";
+import { DEMO_MODE } from "@/lib/config";
+import { StepTimer, instanceLine } from "./timing";
 import { freeView, gateMarket, gateMarkets, readsAbovePrice } from "./gate";
 import { categoryRecord, curve, segmentOf } from "./model";
 import { FREE_PER_RANGE, can, type Tier } from "@/lib/entitlements";
@@ -69,19 +72,30 @@ export async function withStore(fn: (store: Store) => Response | Promise<Respons
  *  delayed scan. `fn` must shape its body with lib/data/gate.ts. `bot: false` = no BotID (extension-facing routes). */
 export async function withTier(
   req: Request, rule: Rule,
-  fn: (store: Store, tier: Tier, me: Me) => Response | Promise<Response>,
+  fn: (store: Store, tier: Tier, me: Me, t: StepTimer) => Response | Promise<Response>,
   { headers, bot = true }: { headers?: HeadersInit; bot?: boolean } = {},
 ): Promise<Response> {
+  const t = new StepTimer();
   const me = await getMe();
+  t.mark("auth");
   const paused = pausedResponse(me);   // F8: a paused account gets no data
   if (paused) return paused;
   // P6: BotID and the rate limit run side by side; the store loads only after both pass (a refused request costs nothing)
   const [botRefused, limited] = await Promise.all([bot ? botCheck() : null, rateLimit(rule, clientKey(req, me.user?.id))]);
+  t.mark("guard");
   const refused = botRefused ?? limited;
   if (refused) return noStore(refused);
   const store = await loadStore(me.tier, headers);
+  t.mark("data");
   if (store instanceof Response) return store;
-  return noStore(await fn(can(me.tier, "exact_edge") ? store : freeView(store), me.tier, me));   // RT-04: Free filters on what it sees
+  const res = noStore(await fn(can(me.tier, "exact_edge") ? store : freeView(store), me.tier, me, t));   // RT-04: Free filters on what it sees
+  t.mark("rest");
+  // Marc, Dec 10 (20-30 s a filter): an admin sees where a list request's time went (lib/data/timing.ts); nobody else gets these headers
+  if (me.user && isAdminEmail(me.user, process.env.ADMIN_EMAILS, DEMO_MODE)) {
+    res.headers.set("Server-Timing", t.header());
+    res.headers.set("X-Kismet-Instance", instanceLine());
+  }
+  return res;
 }
 
 /** Server Components: the honest "first update shortly" line when Free has no delayed scan yet; any other error rethrows. */
@@ -328,13 +342,15 @@ async function listBodyOf(store: Store, f: FilterState, tier: Tier, sampleKey: s
  *  the Kalshi bets store. Prices are Kalshi's own, so no live re-pricing runs (that reads Polymarket's order books). null = a paid page
  *  past the last one; undefined = no Kalshi data (switch off or nothing crawled): the caller serves the Polymarket list. Callers check
  *  canBeta(me, "kalshi") first. */
-export async function kalshiListBody(store: Store, f: FilterState, tier: Tier, sampleKey: string, allow?: () => Promise<boolean>): Promise<MarketsResponse | null | undefined> {
-  const ks = await getKalshiHomeStore(store);   // Kalshi's numbers are the same for every plan: no Free banding, no Free delay (docs/03 Kalshi bets)
+export async function kalshiListBody(store: Store, f: FilterState, tier: Tier, sampleKey: string, allow?: () => Promise<boolean>, t?: StepTimer): Promise<MarketsResponse | null | undefined> {
+  const ks = await getKalshiHomeStore(store);
+  t?.mark("kalshi");   // Kalshi's numbers are the same for every plan: no Free banding, no Free delay (docs/03 Kalshi bets)
   if (!ks) return undefined;
   const fallback = !!f.favorites_only && !!f.topics?.length;
   const q: FilterState = { ...f, view: "flags", strict_tier: true, us: false, venue: "all", favorites_only: undefined };
   const live = can(tier, "live_data");
   const page = live ? marketsPage(ks, q) : freeFlagsPage(ks, q, sampleKey, fallback);
+  t?.mark("list");
   if (live && q.page > Math.max(1, page.pages)) return null;
   // Kalshi's live BUY prices for the rows on this page (one batched call, 10 s cache); a failure keeps the crawled price (xvenue.at says how old)
   let rows = page.rows;
@@ -346,6 +362,7 @@ export async function kalshiListBody(store: Store, f: FilterState, tier: Tier, s
       const market = withLiveAsks(r.market, lq.yes, lq.no, lq.at);
       return { ...r, market, side: market.sides.find((s) => s.side_index === r.side.side_index) ?? r.side };
     });
+    t?.mark("prices");
   }
   return { ...page, rows, scanned_at: ks.meta.scanned_at, honest: true };
 }
@@ -382,7 +399,7 @@ async function unpricedPage(f: FilterState, store: Store): Promise<MarketsRespon
 /** GET /api/markets and /api/flags. Free: first page only (top 10 rows), exact numbers as ranges (docs/08 LIMITS);
  *  Best bets are the day's sample (freeSample). Paid: a page past the last one is refused (docs/15 § pagination cap). */
 export const listRoute = (req: Request, view?: "flags") =>
-  withTier(req, "markets", async (store, tier, me) => {
+  withTier(req, "markets", async (store, tier, me, t) => {
     const f = { ...parse(new URL(req.url).searchParams), ...(view ? { view } : {}) };
     const live = can(tier, "live_data");
     // F3: Kalshi rows (no model chance: never flags) come from their own index, behind the same permission as /api/kalshi.
@@ -398,7 +415,8 @@ export const listRoute = (req: Request, view?: "flags") =>
     if (kalshiHome) {   // K1: the home list as Kalshi bets (switch on only)
       const refused = live && f.page <= 1 ? null : await rateLimit(live ? "pages" : "list_free", clientKey(req, me.user?.id));   // as the Polymarket list below
       if (refused) return refused;
-      const kb = await kalshiListBody(store, f, tier, sampleKeyOf(req, me), async () => !(await rateLimit("book", clientKey(req, me.user?.id))));   // a real Kalshi request counts like /api/combos/kalshi's
+      t.mark("rest");
+      const kb = await kalshiListBody(store, f, tier, sampleKeyOf(req, me), async () => !(await rateLimit("book", clientKey(req, me.user?.id))), t);   // a real Kalshi request counts like /api/combos/kalshi's
       if (kb === null) return Response.json({ error: "page is past the last page" }, { status: 400 });
       if (kb) {
         const over = live ? null : await rowBudget(req, me.user?.id, kb.rows.map((r) => r.market.id));
