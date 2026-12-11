@@ -1,0 +1,37 @@
+// A Kalshi list page shared by every server instance (Vercel's data cache).
+// Marc, Dec 11 ("still slow on refresh, make the first build faster"): a fresh server built all 160k Kalshi bets (2-4 s) and
+// listed them (0.5-1.3 s) before it could answer the first request, and Vercel starts fresh servers often. The list is the same for
+// everyone who asks the same query (no user input reaches it), so one server's answer is kept for SHARED_PAGE_TTL_S and a fresh
+// server answers the common lists (the home, Today, a payout range) from it without building anything. After the TTL the old answer
+// is served while one request builds the new one in the background (the data cache is stale-while-revalidate).
+import { unstable_cache } from "next/cache";
+import { e2eMockOn } from "@/lib/e2e-mock";
+import type { MarketsResponse } from "@/lib/api";
+import type { FilterState } from "@/lib/filters/state";
+
+/** The data is cached 120 s per server already; an answer at most this old is the same as a warm server's. */
+export const SHARED_PAGE_TTL_S = 60;
+/** Bump when the shape of a list page changes, so a deploy never reads a page an older build wrote. */
+const VERSION = "kalshi-list-v1";
+
+/** On Vercel only (the data cache exists there), and never with the e2e mock data. SHARED_PAGE_CACHE=0 turns it off. */
+export function sharedPageOn(): boolean {
+  return !!process.env.VERCEL && process.env.SHARED_PAGE_CACHE !== "0" && !e2eMockOn();
+}
+
+/** The cache key of a list query: the whole filter state, keys in a fixed order. */
+export const sharedPageKey = (q: FilterState): string => JSON.stringify(q, Object.keys(q).sort());
+
+export type SharedPage = { page: MarketsResponse; scanned_at: number };
+
+/** `compute`'s answer for `q`, from the shared cache when another server worked it out in the last SHARED_PAGE_TTL_S.
+ *  null (no Kalshi data) is cached too. Any cache failure computes here instead. */
+export async function sharedKalshiPage(q: FilterState, compute: () => Promise<SharedPage | null>): Promise<SharedPage | null> {
+  if (!sharedPageOn()) return compute();
+  try {
+    return await unstable_cache(compute, [VERSION, sharedPageKey(q)], { revalidate: SHARED_PAGE_TTL_S, tags: [VERSION] })();
+  } catch (e) {
+    console.warn(`[shared-page] cache unavailable: ${(e as Error).message}`);
+    return compute();
+  }
+}

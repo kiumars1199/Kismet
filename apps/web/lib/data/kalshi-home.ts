@@ -86,6 +86,20 @@ export function directFair(file: KalshiFairFile | undefined, ticker: string, now
   return row ? [pick(row.yes), pick(row.no)] : [undefined, undefined];
 }
 
+/** A topic's category, niche and tags, worked out once per topic (a few hundred topics for 160k Kalshi markets). The tags array is shared
+ *  by every market of the topic and never changed. */
+const topicMemo = new Map<string, { category: Market["category"]; niche: string; tags: string[] }>();
+function topicParts(topic: string) {
+  let hit = topicMemo.get(topic);
+  if (!hit) {
+    const parts = topic.split(".");
+    hit = { category: (CATEGORIES.has(parts[0]!) ? parts[0] : "other") as Market["category"], niche: parts[1] ?? parts[0]!, tags: [...new Set(parts)] };
+    if (topicMemo.size > 5000) topicMemo.clear();
+    topicMemo.set(topic, hit);
+  }
+  return hit;
+}
+
 const horizonOf = (h: number): Market["horizon_h"] => (h <= 1 ? 1 : h <= 6 ? 6 : h <= 24 ? 24 : h <= 72 ? 72 : 168);
 
 /** One Kalshi market as a two-sided Market row, or null when neither side has a live ask in 1 to 99 cents that pays at least 1.1x or the
@@ -107,8 +121,7 @@ export function kalshiBetMarket(t: Tuple, fairs: Map<string, FairHit[]>, scanned
     kalshiSide(0, label || "Yes", yes, yesFair, ticker, url, scanned), kalshiSide(1, label ? `Not ${label}` : "No", no, noFair, ticker, url, scanned),
   ];
   const best = sides[1].win_prob > sides[0].win_prob ? sides[1] : sides[0];
-  const parts = topic.split(".");
-  const category = (CATEGORIES.has(parts[0]!) ? parts[0] : "other") as Market["category"];
+  const { category, niche, tags } = topicParts(topic);
   // A game's market stays open on Kalshi for days after it is played (its close_time is a settlement deadline), so "closes today" and the
   // day on the card read the game's start when the crawl knows it (Marc, Dec 8: soccer + Today showed nothing on a Champions League night).
   const when = start !== null && start > scanned && start < closeEpoch ? start : closeEpoch;   // a started game (detail page only) keeps the real close
@@ -116,7 +129,7 @@ export function kalshiBetMarket(t: Tuple, fairs: Map<string, FairHit[]>, scanned
   const eventTicker = ticker.includes("-") ? ticker.slice(0, ticker.lastIndexOf("-")) : ticker;
   return {
     id: `${KALSHI_ID_PREFIX}${ticker}`, question: title, event: title, event_id: `${KALSHI_ID_PREFIX}${eventTicker}`, slug: ticker.toLowerCase(), url,
-    tokens: ["", ""], category, niche: parts[1] ?? parts[0]!, market_type: "yes/no", tags: [...new Set(parts)],
+    tokens: ["", ""], category, niche, market_type: "yes/no", tags,
     hours_to_close: hours, closes_at: when, horizon_h: horizonOf(hours),
     volume, liquidity: 0, spread: yesBid !== null && yesAsk !== null ? Math.max(0, (yesAsk - yesBid) / 100) : 0,
     validated: false, backtest: null, sides, best, kalshi_ticker: ticker,
@@ -141,7 +154,7 @@ export function buildKalshiHomeStore(ix: KalshiIndex, base: Pick<Store, "markets
 
 function kalshiRaw(markets: Market[], scanned: number, base: Pick<Store, "meta" | "model" | "backtest">): Parameters<typeof buildStore>[0] {
   const meta: ScanMeta = { instance: "kismet", platform: "kalshi", scanned_at: scanned, model_half_life_days: null, markets_scanned: markets.length, flags: 0, tiers: { best: 0, edge: 0 }, rule: base.meta.rule };
-  return { markets: { meta, markets }, flags: { meta, flags: [] }, model: base.model, backtest: base.backtest };
+  return { markets: { meta, markets }, flags: { meta, flags: [] }, model: base.model, backtest: base.backtest, owned: true };
 }
 const kalshiStoreOf = (markets: Market[], scanned: number, base: Pick<Store, "meta" | "model" | "backtest">): Store => buildStore(kalshiRaw(markets, scanned, base));
 
