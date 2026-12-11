@@ -3,6 +3,7 @@ import { ctxOf, livePrices, repriceMarkets, repricePage, type QuoteSource } from
 import { DelayedPending, getKalshiIndex, getPolymarketIndex, getStore, getStoreFor, type Store } from "./store";
 import { searchKalshi } from "./kalshi-index";
 import { getKalshiHomeStore, withLiveAsks } from "./kalshi-home";
+import { sharedKalshiPage } from "./shared-page";
 import { liveQuotes, liveQuotesOn } from "./kalshi-live";
 import { kalshiHomeDefault, kalshiTickerOf } from "@/lib/kalshiHome";
 import { searchUnpriced } from "./polymarket-index";
@@ -376,13 +377,22 @@ async function listBodyOf(store: Store, f: FilterState, tier: Tier, sampleKey: s
  *  past the last one; undefined = no Kalshi data (switch off or nothing crawled): the caller serves the Polymarket list. Callers check
  *  canBeta(me, "kalshi") first. */
 export async function kalshiListBody(store: Store, f: FilterState, tier: Tier, sampleKey: string, allow?: () => Promise<boolean>, t?: StepTimer): Promise<MarketsResponse | null | undefined> {
-  const ks = await getKalshiHomeStore(store);
-  t?.mark("kalshi");   // Kalshi's numbers are the same for every plan: no Free banding, no Free delay (docs/03 Kalshi bets)
-  if (!ks) return undefined;
   const fallback = !!f.favorites_only && !!f.topics?.length;
   const q: FilterState = { ...f, view: "flags", strict_tier: true, us: false, venue: "all", favorites_only: undefined };
   const live = can(tier, "live_data");
-  const page = live ? marketsPage(ks, q) : freeFlagsPage(ks, q, sampleKey, fallback);
+  // A paid list is the same for everyone with the same query: a fresh server takes it from the shared cache (lib/data/shared-page.ts)
+  // rather than building every Kalshi bet first. Free lists are a per-visitor sample, worked out here.
+  const shared = live
+    ? await sharedKalshiPage(q, async () => {
+        const ks = await getKalshiHomeStore(store);
+        return ks ? { page: marketsPage(ks, q), scanned_at: ks.meta.scanned_at } : null;
+      })
+    : undefined;
+  const ks = live ? undefined : await getKalshiHomeStore(store);
+  t?.mark("kalshi");   // Kalshi's numbers are the same for every plan: no Free banding, no Free delay (docs/03 Kalshi bets)
+  if (live ? !shared : !ks) return undefined;
+  const page = shared ? shared.page : freeFlagsPage(ks!, q, sampleKey, fallback);
+  const scannedAt = shared ? shared.scanned_at : ks!.meta.scanned_at;
   t?.mark("list");
   if (live && q.page > Math.max(1, page.pages)) return null;
   // Kalshi's live BUY prices for the rows on this page (one batched call, 10 s cache); a failure keeps the crawled price (xvenue.at says how old)
@@ -401,7 +411,7 @@ export async function kalshiListBody(store: Store, f: FilterState, tier: Tier, s
     rows = rows.filter((r) => { const p = quotePays(r.market, r.side); return p !== null && p >= lo && (hi === undefined || p < hi); });
     t?.mark("prices");
   }
-  return { ...page, rows, scanned_at: ks.meta.scanned_at, honest: true };
+  return { ...page, rows, scanned_at: scannedAt, honest: true };
 }
 
 const sampleKeyOf = (req: Request, me: Me) => (me.user?.id ? `u:${me.user.id}` : `ip:${clientIp(req)}`);

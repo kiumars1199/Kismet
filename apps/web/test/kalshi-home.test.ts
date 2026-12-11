@@ -281,4 +281,43 @@ describe("the Kalshi bets list", () => {
     }
     live._setKalshiFetch(null);
   });
+  it("a fresh server answers a paid list from the shared cache without building the Kalshi bets (Marc, Dec 11: slow on refresh)", async () => {
+    vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
+    vi.stubEnv("DATA_CLOCK", "scan");
+    vi.stubEnv("VERCEL", "1");
+    // Vercel's data cache, as one map every "server" shares; it stores JSON, like the real one
+    const shared = new Map<string, string>();
+    vi.doMock("next/cache", () => ({
+      unstable_cache: <T,>(fn: () => Promise<T>, parts: string[]) => async () => {
+        const k = parts.join("|");
+        if (!shared.has(k)) shared.set(k, JSON.stringify(await fn()));
+        return JSON.parse(shared.get(k)!) as T;
+      },
+    }));
+    const state = (await import("@/lib/filters/state")).defaultState();
+    const q = { ...state, view: "flags" as const, strict_tier: true, pays_min: 1.1, pays_max: 1.5, sort: { key: "win_prob" as const, dir: "desc" as const }, venue: "kalshi" as const, page_size: 50 };
+    const builds = vi.fn();
+    vi.doMock("@/lib/data/kalshi-home", async (orig) => {
+      const real = await orig<typeof import("@/lib/data/kalshi-home")>();
+      return { ...real, getKalshiHomeStore: (...a: Parameters<typeof real.getKalshiHomeStore>) => (builds(), real.getKalshiHomeStore(...a)) };
+    });
+    const server = async () => {
+      vi.resetModules();
+      builds.mockClear();
+      (await import("@/lib/data/kalshi-live"))._setKalshiFetch(null);
+      const { kalshiListBody } = await import("@/lib/data/respond");
+      const { getStore } = await import("@/lib/data/store");
+      return { body: (await kalshiListBody(await getStore(), q, "premium", "k"))!, built: builds.mock.calls.length };
+    };
+    const first = await server();
+    expect(first.body.rows.length).toBeGreaterThan(1);
+    expect(first.built).toBe(1);                     // the first server builds the Kalshi bets
+    expect(shared.size).toBe(1);
+    const fresh = await server();
+    expect(fresh.body).toEqual(first.body);          // the same list, scan time and counts ...
+    expect(JSON.parse(JSON.stringify(first.body))).toEqual(first.body);   // (a list page survives the cache's JSON as it is)
+    expect(fresh.built).toBe(0);                     // ... with nothing built on the fresh server
+    vi.doUnmock("next/cache");
+    vi.doUnmock("@/lib/data/kalshi-home");
+  });
 });

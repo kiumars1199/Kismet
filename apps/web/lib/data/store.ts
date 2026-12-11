@@ -1,6 +1,6 @@
 // In-memory data store (docs/02 § Data flow): one parsed copy per server instance, 120 s cache,
 // concurrent loads de-duplicated. Server only — never ship markets.json to the browser.
-import { withEdge } from "./edge";
+import { hasEdge, withEdge } from "./edge";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -41,6 +41,9 @@ export interface RawData {
   source?: DataSource;              // which source served this copy
   venues?: VenuesFile;              // output/venues.json (F4), optional
   hashes?: Record<string, string>;  // hashOf each file read (egress fix): getStore skips a reload while version.json matches
+  /** The market objects are new and belong to this store alone (the Kalshi bets build): their derived fields are filled in place
+   *  instead of each market being copied (Dec 11: the copy was a fifth of a fresh server's Kalshi build). */
+  owned?: boolean;
 }
 
 type Counts = Record<string, number>;
@@ -180,19 +183,28 @@ function* buildSteps(raw: RawData, loadedAt: number): Generator<void, Store> {
     const m = withVenues(m0);
     const flag = flagsById.get(m.id);
     const execution = (m as StoreMarket).execution ?? flag?.execution;
-    markets.push(withEdge({ ...m, ...(execution ? { execution } : {}), ...(flag ? { tier: flag.tier ?? "best" } : {}), derived: derive(m) }));
+    if (raw.owned && m === m0 && !flag && !execution) {
+      const own = m as StoreMarket;
+      own.derived = derive(m);
+      own.has_edge = hasEdge(own);
+      markets.push(own);
+    } else markets.push(withEdge({ ...m, ...(execution ? { execution } : {}), ...(flag ? { tier: flag.tier ?? "best" } : {}), derived: derive(m) }));
     if (markets.length % STORE_SLICE === 0) yield;
   }
   yield;
 
   const byId = new Map<string, StoreMarket>();
   const byEvent = new Map<string, StoreMarket[]>();
-  const bySlug = new Map<string, StoreMarket[]>();
+  // Dec 11: built on first use (an event or link lookup). A Kalshi build made 160k one-market lists for it on every fresh server.
+  let bySlugMap: Map<string, StoreMarket[]> | undefined;
+  const bySlugOf = () => {
+    if (!bySlugMap) { bySlugMap = new Map(); for (const m of markets) push(bySlugMap, m.slug.toLowerCase(), m); }
+    return bySlugMap;
+  };
   const facets: Store["facets"] = { categories: {}, niches: {}, market_types: {}, periods: {}, frequency: {} };
   for (const m of markets) {
     byId.set(m.id, m);
     push(byEvent, m.event_id, m);
-    push(bySlug, m.slug.toLowerCase(), m);
     inc(facets.categories, m.category);
     inc(facets.niches, m.niche);
     inc(facets.market_types, m.market_type);
@@ -212,10 +224,10 @@ function* buildSteps(raw: RawData, loadedAt: number): Generator<void, Store> {
     flags,
     byId,
     byEvent,
-    bySlug,
+    get bySlug() { return bySlugOf(); },
     flagsById,
     facets,
-    get search() { return (search ??= buildSearch(markets, bySlug)); },
+    get search() { return (search ??= buildSearch(markets, bySlugOf())); },
     model: raw.model,
     backtest: headlineBacktest(raw.backtest),   // Nov 21: the even-weeks run when backtest.json has one
     events: raw.events,

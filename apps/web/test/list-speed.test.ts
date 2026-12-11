@@ -123,3 +123,38 @@ describe("the Kalshi build pauses between slices", () => {
     expect(ranDuring).toBeGreaterThan(2);   // a request's await (a rate-limit check) is answered between slices, not after the whole build
   });
 });
+
+// Dec 11 ("still slow on refresh, make the first build faster"): the Kalshi build fills each market in place, keeps no per-side
+// ladder memo, and builds the by-slug lookup on first use. Same store, same keys, same answers.
+describe("the faster Kalshi build gives the same store", () => {
+  const ixOf = (rows: Tuple[]) => indexFromFile({ meta: { source: "Kalshi", attribution: "", fetched_at: SCAN, n: rows.length, columns: [] }, rows } as KalshiIndexFile);
+  const ladder = (ev: number, i: number): Tuple =>
+    [`KXTOT-26DEC${ev}-T${i}`, `Team ${ev} vs Team ${ev + 1}: Total Points`, `Over ${140 + i}.5 points`, "sports.nba", "KXTOT", 30 + i, 32 + i, 32 + i, 100, SCAN + 5 * 86_400, null] as Tuple;
+  const rows = [...Array.from({ length: 30 }, (_, i) => row(i, 20 + i)), ...Array.from({ length: 12 }, (_, i) => ladder(1, i)), ...Array.from({ length: 5 }, (_, i) => ladder(2, i))];
+
+  it("shared ladder keys are ladderKey's keys", () => {
+    const ks = buildKalshiHomeStore(ixOf(rows), base);
+    const all = new Map<string, Set<string>>();
+    for (const m of ks.markets) for (const s of m.sides) { const k = ladderKey(m, s); if (!all.has(k)) all.set(k, new Set()); all.get(k)!.add(m.id); }
+    const expected = [...all].filter(([, ids]) => ids.size > 1).map(([k]) => k).sort();
+    expect([...sharedLadderKeys(ks.markets)].sort()).toEqual(expected);
+    expect(expected.length).toBeGreaterThan(0);
+  });
+
+  it("every market has its derived fields and no edge; by-slug finds each market", () => {
+    const ks = buildKalshiHomeStore(ixOf(rows), base);
+    for (const m of ks.markets) {
+      expect(m.derived?.period).toBeDefined();
+      expect(m.has_edge).toBe(false);
+      expect(ks.bySlug.get(m.slug.toLowerCase())).toContain(m);
+      expect(ks.byId.get(m.id)).toBe(m);
+    }
+  });
+
+  it("a listed row's side carries nothing extra into JSON or a page's props", () => {
+    const ks = buildKalshiHomeStore(ixOf(rows), base);
+    const page = marketsPage(ks, home("x0=1.1&s=win_prob.desc&bt=1"));
+    expect(page.rows.length).toBeGreaterThan(0);
+    for (const r of page.rows) expect(Object.getOwnPropertySymbols(r.side)).toEqual([]);   // React rejects symbol keys in props (dev)
+  });
+});

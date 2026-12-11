@@ -64,7 +64,8 @@ const stripNumbersRaw = (s: string) => {
 export const ladderKey = (m: Pick<Market, "event_id" | "market_type" | "question"> & { derived?: { period?: string } }, s: Pick<Side, "outcome">): string =>
   [m.event_id, m.market_type, m.derived?.period ?? "", stripNumbers(m.question), stripNumbers(s.outcome)].join("|");
 // Marc, Dec 10 (a filter took 1-2 s): the key runs three regexes, and the list asked for it for every open bet on every request.
-// A store's markets and sides never change once built, so it is kept per side object (a market's sides are its own).
+// A store's markets and sides never change once built, so the key is kept per side object (a market's sides are its own). Only the rows a
+// list reads are kept (Dec 11: the build no longer fills it for all 320k Kalshi sides, a third of a fresh server's Kalshi build).
 const ladderMemo = new WeakMap<object, { m: object; k: string }>();
 /** Ladder keys that more than one market of `markets` can have: the only ones the list's per-ladder counting has to track. A key
  *  no other market shares is a ladder of one, counted once whatever happens. Kept per market list (a store's never changes). */
@@ -74,15 +75,23 @@ export function sharedLadderKeys(markets: readonly (Parameters<typeof ladderKey>
   if (shared) return shared;
   const owner = new Map<string, object>();
   shared = new Set();
-  for (const m of markets) for (const s of m.sides) {
-    const k = ladderKeyOf(m, s);
-    const o = owner.get(k);
-    if (o === undefined) owner.set(k, m);
-    else if (o !== m) shared.add(k);
+  for (const m of markets) {
+    let head: string | undefined;   // ladderKey's market part, worked out once for both sides
+    for (const s of m.sides) {
+      // not kept here: the list keeps the keys of the rows it reads (ladderKeyOf), a small part of a store's 320k Kalshi sides
+      const memo = ladderMemo.get(s);
+      const k = memo && memo.m === m ? memo.k : (head ??= ladderHead(m)) + stripNumbers(s.outcome);
+      const o = owner.get(k);
+      if (o === undefined) owner.set(k, m);
+      else if (o !== m) shared.add(k);
+    }
   }
   sharedMemo.set(markets, shared);
   return shared;
 }
+/** ladderKey without the outcome: "event|type|period|question|". */
+const ladderHead = (m: Parameters<typeof ladderKey>[0]): string =>
+  `${m.event_id ?? ""}|${m.market_type ?? ""}|${m.derived?.period ?? ""}|${stripNumbers(m.question)}|`;
 /** ladderKey(m, s), worked out once per (market, side) pair of objects. */
 export function ladderKeyOf(m: Parameters<typeof ladderKey>[0], s: Pick<Side, "outcome">): string {
   const hit = ladderMemo.get(s);
