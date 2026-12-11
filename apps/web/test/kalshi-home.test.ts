@@ -320,4 +320,49 @@ describe("the Kalshi bets list", () => {
     vi.doUnmock("next/cache");
     vi.doUnmock("@/lib/data/kalshi-home");
   });
+  it("a filter tap answered from the shared cache loads no bet data on a fresh server (Marc, Dec 11: 1.9 s data load on a tap)", async () => {
+    vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
+    vi.stubEnv("DATA_CLOCK", "scan");
+    vi.stubEnv("VERCEL", "1");
+    const shared = new Map<string, string>();
+    vi.doMock("next/cache", () => ({
+      unstable_cache: <T,>(fn: () => Promise<T>, parts: string[]) => async () => {
+        const k = parts.join("|");
+        if (!shared.has(k)) shared.set(k, JSON.stringify(await fn()));
+        return JSON.parse(shared.get(k)!) as T;
+      },
+    }));
+    const loads = vi.fn();
+    vi.doMock("@/lib/data/store", async (orig) => {
+      const real = await orig<typeof import("@/lib/data/store")>();
+      return {
+        ...real,
+        getStore: () => (loads("store"), real.getStore()),
+        getStoreFor: (...a: Parameters<typeof real.getStoreFor>) => (loads("store"), real.getStoreFor(...a)),
+        getKalshiIndex: () => (loads("index"), real.getKalshiIndex()),
+      };
+    });
+    const qs = "ven=kalshi&x0=1.1&x1=1.5&s=win_prob.desc&bt=1";
+    const server = async () => {
+      vi.resetModules();
+      loads.mockClear();
+      (await import("@/lib/data/kalshi-live"))._setKalshiFetch(null);
+      const { GET } = await import("@/app/api/flags/route");
+      const { kalshiHomeOn } = await import("@/lib/data/kalshi-home");
+      const { getMe } = await import("@/lib/auth/server");
+      const on = await kalshiHomeOn(await getMe());   // the page's "is Kalshi on" check
+      return { ...(await get(GET, qs)), on, loads: loads.mock.calls.map((c) => c[0] as string) };
+    };
+    const first = await server();
+    expect(first.status).toBe(200);
+    expect(first.body.rows.length).toBeGreaterThan(1);
+    expect(first.loads).toContain("store");          // the first server loads the data and builds the list
+    const fresh = await server();
+    expect(fresh.status).toBe(200);
+    expect(fresh.body).toEqual(first.body);          // the same list ...
+    expect(first.on && fresh.on).toBe(true);         // Kalshi is on for both
+    expect(fresh.loads).toEqual([]);                 // ... with no bet data and no Kalshi index loaded on the fresh server
+    vi.doUnmock("next/cache");
+    vi.doUnmock("@/lib/data/store");
+  });
 });

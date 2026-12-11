@@ -35,3 +35,14 @@ export async function sharedKalshiPage(q: FilterState, compute: () => Promise<Sh
     return compute();
   }
 }
+
+/** A yes/no every server shares for SHARED_PAGE_TTL_S, like the pages above. Off Vercel it is worked out here each time. */
+export async function sharedFlag(name: string, compute: () => Promise<boolean>): Promise<boolean> {
+  if (!sharedPageOn()) return compute();
+  try {
+    return await unstable_cache(compute, [VERSION, `flag:${name}`], { revalidate: SHARED_PAGE_TTL_S, tags: [VERSION] })();
+  } catch (e) {
+    console.warn(`[shared-page] cache unavailable: ${(e as Error).message}`);
+    return compute();
+  }
+}

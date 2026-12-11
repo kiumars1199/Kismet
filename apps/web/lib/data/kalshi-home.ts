@@ -5,6 +5,7 @@
 // as /api/markets?venue=kalshi), the fee is lib/kalshiHome.ts kalshiFee, the link is the index's own kalshi.com URL.
 // Behind KALSHI_DATA_PERMISSION=true only (Kalshi's Developer Agreement): with it off nothing here runs and no Kalshi row exists.
 import { ladderKeyOf, sharedLadderKeys } from "./honest";
+import { sharedFlag } from "./shared-page";
 import { canBeta } from "@/lib/beta";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { KALSHI_ID_PREFIX, kalshiFee, kalshiPays } from "@/lib/kalshiHome";
@@ -233,6 +234,10 @@ export function _resetKalshiHome() { lastBuilt = undefined; rebuilding = false; 
  *  BestBets, so the venue switch and the default only exist when there is something behind them. */
 export async function kalshiHomeOn(me: Parameters<typeof canBeta>[0]): Promise<boolean> {
   if (!canBeta(me, "kalshi")) return false;
-  const ix = await getKalshiIndex();
-  return !!ix && ix.rows.length > 0;
+  // Marc, Dec 11 (a page load spent 2.5 s here): loading the whole Kalshi index on a fresh server only to answer "is there one".
+  // Every server shares the answer (lib/data/shared-page.ts); the server that works it out loads the index, as before.
+  return sharedFlag("kalshi-on", async () => {
+    const ix = await getKalshiIndex();
+    return !!ix && ix.rows.length > 0;
+  });
 }
