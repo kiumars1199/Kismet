@@ -449,8 +449,18 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
     });
     // The list picked its rows at the crawled price; a live price can move a bet out of the range it was listed in (Dec 10: a 1.09x bet among
     // "most likely to win", where every bet pays at least 1.1x). A row is shown only where its live payout belongs.
+    // Audit round 2 (Dec 12): the range test reads the payout the card prints (two decimals), so "pays 1.50x" is never in the 1.1-1.5x
+    // tab; the chance filter is checked again (with no sportsbook chance a bet's chance is its ask, which the live price moved); and the
+    // page is sorted again, so a live price never leaves 52% above 54% under "most likely".
     const lo = Math.max(RANGES[0].min, q.pays_min ?? 0), hi = q.pays_max;
-    rows = rows.filter((r) => { const p = quotePays(r.market, r.side); return p !== null && p >= lo && (hi === undefined || p < hi); });
+    const cLo = q.win_prob_min ?? 0, cHi = q.win_prob_max;
+    rows = rows.filter((r) => {
+      const p0 = quotePays(r.market, r.side);
+      if (p0 === null) return false;
+      const p = Math.round(p0 * 100) / 100, c = chanceP(r.market, r.side);
+      return p >= lo && (hi === undefined || p < hi) && c >= cLo && (cHi === undefined || c <= cHi);
+    });
+    if (live) rows = [...rows].sort(withSportsFirst(comparator(q.sort, false, true), sportsFirstOn(q)));
     t?.mark("prices");
   }
   return { ...page, rows, scanned_at: scannedAt, honest: true };
