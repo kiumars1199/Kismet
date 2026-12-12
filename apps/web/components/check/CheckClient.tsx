@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { compute, ERROR_TEXT } from "@/lib/check/compute";
 import { parseLink } from "@/lib/check/parse-link";
+import { kalshiPct } from "@/lib/kalshiHome";
 import type { CheckResponse } from "@/lib/check/response";
 import { SCORE_FORMULA } from "@/lib/check/score";
 import { payoutMoney } from "@/lib/format";
@@ -232,7 +233,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
 
             {data.kalshi?.prices[side] != null && (
               <p data-testid="check-kalshi" className="text-[13px] text-soft">
-                Kalshi&apos;s own price for {cur.outcome} is {pricePct(data.kalshi.prices[side]!)}.{" "}
+                Kalshi&apos;s own price for {cur.outcome} is {kalshiPct(data.kalshi.prices[side]!)}.{" "}
                 <button type="button" className="min-h-11 text-accent underline" onClick={() => fill(data.kalshi!.prices[side]!)}>Use it</button>
               </p>
             )}

@@ -5,7 +5,9 @@ import type { KalshiIndexFile } from "@/lib/types";
 
 export type KalshiSidePrices = { ticker: string; prices: { 0: number | null; 1: number | null } };
 
-const ok = (cents: number | null | undefined) => (cents != null && cents >= 1 && cents <= 99 ? cents / 100 : null);
+// Kalshi quotes tenths of a cent (4.5c = 0.045): kept to the tenth, the same rounding as the Kalshi card (lib/data/kalshi-home.ts), and a
+// price under 1c or over 99c is still a price (audit, Dec 12: 63.7c read "64%" here while the card said 63.7%).
+const ok = (cents: number | null | undefined) => (cents != null && cents > 0 && cents < 100 ? Math.round(cents * 10) / 1000 : null);
 
 export function kalshiOwnPrices(rows: KalshiIndexFile["rows"], parts: string[], best: { index: 0 | 1; outcome: string }): KalshiSidePrices | null {
   const low = parts.map((p) => p.toLowerCase());
