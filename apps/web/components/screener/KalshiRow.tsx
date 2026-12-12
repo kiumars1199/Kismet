@@ -49,7 +49,7 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href }: { r: ApiRo
           Why this bet?
         </summary>
         <ul className="mb-1 flex flex-col gap-1.5 pb-1">
-          <li>{s.fair ? `Chance: what sharp sportsbooks give the same bet (${s.fair.books} books), after taking out their margin.` : `Chance: Kalshi's own price for this bet (${kalshiPct(s.ask)}). No sportsbook line was matched to it.`}</li>
+          <li>{s.fair ? `Chance: what sharp sportsbooks give the same bet (${s.fair.books} ${s.fair.books === 1 ? "book" : "books"}), after taking out their margin.` : `Chance: Kalshi's own price for this bet (${kalshiPct(s.ask)}). No sportsbook line was matched to it.`}</li>
           <li data-testid="kalshi-payout-basis">Payout: after Kalshi&apos;s fee, the way Kalshi shows it (price {kalshiPct(s.ask)} plus the fee).</li>
           {feeLine && <li data-testid="kalshi-fee-line">{feeLine} Some Kalshi markets charge a different fee.</li>}
           {old && <li data-testid="kalshi-age">{old}</li>}
