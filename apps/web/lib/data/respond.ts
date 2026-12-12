@@ -74,7 +74,11 @@ export async function withStore(fn: (store: Store) => Response | Promise<Respons
 export async function withTier(
   req: Request, rule: Rule,
   fn: (store: Store, tier: Tier, me: Me, t: StepTimer) => Response | Promise<Response>,
-  { headers, bot = true }: { headers?: HeadersInit; bot?: boolean } = {},
+  { headers, bot = true, early }: {
+    headers?: HeadersInit; bot?: boolean;
+    /** Runs before the store loads, with a way to load it: a Response ends the request (no store load unless it asked), undefined goes on to `fn`. */
+    early?: (tier: Tier, me: Me, t: StepTimer, store: () => Promise<Store>) => Promise<Response | undefined>;
+  } = {},
 ): Promise<Response> {
   const t = new StepTimer();
   const me = await getMe();
@@ -86,17 +90,37 @@ export async function withTier(
   t.mark("guard");
   const refused = botRefused ?? limited;
   if (refused) return noStore(refused);
+  const finish = (res: Response): Response => {
+    t.mark("rest");
+    // Marc, Dec 10 (20-30 s a filter): an admin sees where a list request's time went (lib/data/timing.ts); nobody else gets these headers
+    if (me.user && isAdminEmail(me.user, process.env.ADMIN_EMAILS, DEMO_MODE)) {
+      res.headers.set("Server-Timing", t.header());
+      res.headers.set("X-Kismet-Instance", instanceLine());
+    }
+    return res;
+  };
+  if (early) {
+    let p: Promise<Store> | undefined;
+    const lazy = async () => {
+      const s = await (p ??= loadStore(me.tier, headers).then((x) => { if (x instanceof Response) throw new EarlyRefused(x); return x; }));
+      return can(me.tier, "exact_edge") ? s : freeView(s);
+    };
+    try {
+      const res = await early(me.tier, me, t, lazy);
+      if (res) return finish(noStore(res));
+    } catch (e) {
+      if (e instanceof EarlyRefused) return e.res;
+      throw e;
+    }
+  }
   const store = await loadStore(me.tier, headers);
   t.mark("data");
   if (store instanceof Response) return store;
-  const res = noStore(await fn(can(me.tier, "exact_edge") ? store : freeView(store), me.tier, me, t));   // RT-04: Free filters on what it sees
-  t.mark("rest");
-  // Marc, Dec 10 (20-30 s a filter): an admin sees where a list request's time went (lib/data/timing.ts); nobody else gets these headers
-  if (me.user && isAdminEmail(me.user, process.env.ADMIN_EMAILS, DEMO_MODE)) {
-    res.headers.set("Server-Timing", t.header());
-    res.headers.set("X-Kismet-Instance", instanceLine());
-  }
-  return res;
+  return finish(noStore(await fn(can(me.tier, "exact_edge") ? store : freeView(store), me.tier, me, t)));   // RT-04: Free filters on what it sees
+}
+/** withTier's early step needed the store and it could not load (503): that answer is the request's. */
+class EarlyRefused extends Error {
+  constructor(readonly res: Response) { super("store unavailable"); }
 }
 
 /** Server Components: the honest "first update shortly" line when Free has no delayed scan yet; any other error rethrows. */
@@ -114,10 +138,16 @@ export class SlowDown extends Error {
  *  get the same `markets` rate limit (keyed like the API: user id, else platform IP), checked before the store load.
  *  Throws SlowDown when refused. Wrap the page's load() in React cache() so generateMetadata and the page count once. */
 export async function pageStore(): Promise<{ store: Store; tier: Tier; me: Me; req: Request; bot: boolean }> {
+  const ctx = await pageCtx();
+  return { ...ctx, store: await ctx.store() };
+}
+/** pageStore with the store loaded on first ask (once): a page answered from the shared Kalshi page loads no bet data. */
+async function pageCtx(): Promise<{ store: () => Promise<Store>; tier: Tier; me: Me; req: Request; bot: boolean }> {
   const [me, h, bot] = await Promise.all([getMe(), headers(), verifiedBot()]);
   const req = new Request("http://page/", { headers: h });
   if (!bot && (await rateLimit("markets", clientKey(req, me.user?.id)))) throw new SlowDown();
-  return { store: await getStoreFor(me.tier), tier: me.tier, me, req, bot };
+  let p: Promise<Store> | undefined;
+  return { store: () => (p ??= getStoreFor(me.tier)), tier: me.tier, me, req, bot };
 }
 
 /** RT3-02: Free / signed-out page loads count the markets they show against the RT-03 distinct-row budget
@@ -376,19 +406,21 @@ async function listBodyOf(store: Store, f: FilterState, tier: Tier, sampleKey: s
  *  the Kalshi bets store. Prices are Kalshi's own, so no live re-pricing runs (that reads Polymarket's order books). null = a paid page
  *  past the last one; undefined = no Kalshi data (switch off or nothing crawled): the caller serves the Polymarket list. Callers check
  *  canBeta(me, "kalshi") first. */
-export async function kalshiListBody(store: Store, f: FilterState, tier: Tier, sampleKey: string, allow?: () => Promise<boolean>, t?: StepTimer): Promise<MarketsResponse | null | undefined> {
+export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>), f: FilterState, tier: Tier, sampleKey: string, allow?: () => Promise<boolean>, t?: StepTimer): Promise<MarketsResponse | null | undefined> {
   const fallback = !!f.favorites_only && !!f.topics?.length;
   const q: FilterState = { ...f, view: "flags", strict_tier: true, us: false, venue: "all", favorites_only: undefined };
   const live = can(tier, "live_data");
   // A paid list is the same for everyone with the same query: a fresh server takes it from the shared cache (lib/data/shared-page.ts)
   // rather than building every Kalshi bet first. Free lists are a per-visitor sample, worked out here.
+  // The Polymarket store (its fair chances) is loaded only when this server builds the Kalshi bets: a shared page needs nothing loaded
+  const store = () => (typeof storeOrLoad === "function" ? storeOrLoad() : Promise.resolve(storeOrLoad));
   const shared = live
     ? await sharedKalshiPage(q, async () => {
-        const ks = await getKalshiHomeStore(store);
+        const ks = await getKalshiHomeStore(await store());
         return ks ? { page: marketsPage(ks, q), scanned_at: ks.meta.scanned_at } : null;
       })
     : undefined;
-  const ks = live ? undefined : await getKalshiHomeStore(store);
+  const ks = live ? undefined : await getKalshiHomeStore(await store());
   t?.mark("kalshi");   // Kalshi's numbers are the same for every plan: no Free banding, no Free delay (docs/03 Kalshi bets)
   if (live ? !shared : !ks) return undefined;
   const page = shared ? shared.page : freeFlagsPage(ks!, q, sampleKey, fallback);
@@ -446,7 +478,7 @@ async function unpricedPage(f: FilterState, store: Store): Promise<MarketsRespon
 /** GET /api/markets and /api/flags. Free: first page only (top 10 rows), exact numbers as ranges (docs/08 LIMITS);
  *  Best bets are the day's sample (freeSample). Paid: a page past the last one is refused (docs/15 § pagination cap). */
 export const listRoute = (req: Request, view?: "flags") =>
-  withTier(req, "markets", async (store, tier, me, t) => {
+  withTier(req, "markets", async (store, tier, me) => {
     const f = { ...parse(new URL(req.url).searchParams), ...(view ? { view } : {}) };
     const live = can(tier, "live_data");
     // F3: Kalshi rows (no model chance: never flags) come from their own index, behind the same permission as /api/kalshi.
@@ -459,20 +491,7 @@ export const listRoute = (req: Request, view?: "flags") =>
       if (refused) return refused;
       return Response.json({ total: 0, page: 1, page_size: f.page_size, pages: 1, rows: [], facets: emptyFacets(), scanned_at: store.meta.scanned_at, kalshi });
     }
-    if (kalshiHome) {   // K1: the home list as Kalshi bets (switch on only)
-      const refused = live && f.page <= 1 ? null : await rateLimit(live ? "pages" : "list_free", clientKey(req, me.user?.id));   // as the Polymarket list below
-      if (refused) return refused;
-      t.mark("rest");
-      const kb = await kalshiListBody(store, f, tier, sampleKeyOf(req, me), async () => !(await rateLimit("book", clientKey(req, me.user?.id))), t);   // a real Kalshi request counts like /api/combos/kalshi's
-      if (kb === null) return Response.json({ error: "page is past the last page" }, { status: 400 });
-      if (kb) {
-        const over = live ? null : await rowBudget(req, me.user?.id, kb.rows.map((r) => r.market.id));
-        if (over) return over;
-        await noteRows(req, me.user?.id, kb.rows.length);
-        return Response.json(kb);
-      }
-      f.venue = "all";   // no Kalshi data: the Polymarket list
-    }
+    if (kalshiHome) f.venue = "all";   // K1: the Kalshi list answered in kalshiEarly below; here there was no Kalshi data: the Polymarket list
     if (live && f.page > 1) {
       const refused = await rateLimit("pages", clientKey(req, me.user?.id));   // max 50 pages a minute
       if (refused) return refused;
@@ -488,7 +507,26 @@ export const listRoute = (req: Request, view?: "flags") =>
     await noteRows(req, me.user?.id, body.rows.length);
     const unpriced = view ? undefined : await unpricedPage(f, store);
     return Response.json({ ...body, ...(kalshi ? { kalshi } : {}), ...(unpriced ? { unpriced } : {}) });
-  });
+  }, { early: view === "flags" ? (tier, me, t, store) => kalshiEarly(req, tier, me, t, store) : undefined });
+
+/** K1: the home list as Kalshi bets (switch on only), answered before the bet data loads. Marc, Dec 11 (a filter tap: 1.9 s loading
+ *  data the list did not use): a paid list another server already worked out comes from the shared cache with nothing loaded here.
+ *  undefined = not a Kalshi list, or no Kalshi data (the route goes on to the Polymarket list). */
+async function kalshiEarly(req: Request, tier: Tier, me: Me, t: StepTimer, store: () => Promise<Store>): Promise<Response | undefined> {
+  const f: FilterState = { ...parse(new URL(req.url).searchParams), view: "flags" };
+  if (f.venue !== "kalshi" || !canBeta(me, "kalshi")) return undefined;
+  const live = can(tier, "live_data");
+  const refused = live && f.page <= 1 ? null : await rateLimit(live ? "pages" : "list_free", clientKey(req, me.user?.id));   // as the Polymarket list
+  if (refused) return refused;
+  t.mark("rest");
+  const kb = await kalshiListBody(store, f, tier, sampleKeyOf(req, me), async () => !(await rateLimit("book", clientKey(req, me.user?.id))), t);   // a real Kalshi request counts like /api/combos/kalshi's
+  if (kb === null) return Response.json({ error: "page is past the last page" }, { status: 400 });
+  if (!kb) return undefined;
+  const over = live ? null : await rowBudget(req, me.user?.id, kb.rows.map((r) => r.market.id));
+  if (over) return over;
+  await noteRows(req, me.user?.id, kb.rows.length);
+  return Response.json(kb);
+}
 
 /** Best bets page 1 for the first server paint (docs/19 P6): the same body /api/flags returns for this URL (same
  *  store, gate, Free sample and live prices), so the page needs no client fetch and the headline count matches the
@@ -509,29 +547,31 @@ export async function firstPage(params: URLSearchParams, view: "flags" | "market
     params.set("t", favorites.join(","));
   }
   try {
-    const ctx = await pageStore();
-    t?.mark("data");
-    const store = can(ctx.tier, "exact_edge") ? ctx.store : freeView(ctx.store);
+    const ctx = await pageCtx();
+    const tierStore = async () => { const s = await ctx.store(); return can(ctx.tier, "exact_edge") ? s : freeView(s); };
     const kalshiOk = view === "markets" && canBeta(ctx.me, "kalshi");
     const f = parse(params);   // fav=1 is only the pill (and the Free first-screen fallback marker); t=<ids> is the filter
     const kalshiHome = view === "flags" && canBeta(ctx.me, "kalshi") && (f.venue === "kalshi" || (!params.has("ven") && kalshiHomeDefault()));   // K1: read before the next line resets ven=kalshi on the Best bets view
     if (f.venue === "kalshi" && !kalshiOk) f.venue = "all";   // Kalshi off: ignore the param, like /api/markets
+    const key = sampleKeyOf(ctx.req, ctx.me);
+    // K1: with Kalshi on, a bare home (no ven in the URL) and ven=kalshi are Kalshi bets, like the client's default (components/screener/BestBets).
+    // Marc, Dec 11: asked before the bet data loads, so a list another server already worked out needs no data load here at all
+    if (kalshiHome) {
+      const main = await kalshiListBody(tierStore, { ...f, view: "flags", venue: "kalshi", page: 1 }, ctx.tier, key, async () => !(await rateLimit("book", clientKey(ctx.req, ctx.me.user?.id))), t);
+      if (main === null) return undefined;
+      if (main) {
+        await pageBudget(ctx, main.rows.map((r) => r.market.id));
+        t?.mark("budget");
+        return { main, scanned_at: main.scanned_at ?? (await ctx.store()).meta.scanned_at };
+      }
+    }
+    const store = await tierStore();
+    t?.mark("data");
     if (kalshiOk && f.venue === "kalshi") {   // the Kalshi page ships with the HTML too
       const kalshi = await kalshiPage(f, store);
       if (!kalshi) return undefined;
       const main: MarketsResponse = { total: 0, page: 1, page_size: f.page_size, pages: 1, rows: [], facets: emptyFacets(), scanned_at: store.meta.scanned_at, kalshi };
       return { main, scanned_at: store.meta.scanned_at };
-    }
-    const key = sampleKeyOf(ctx.req, ctx.me);
-    // K1: with Kalshi on, a bare home (no ven in the URL) and ven=kalshi are Kalshi bets, like the client's default (components/screener/BestBets)
-    if (kalshiHome) {
-      const main = await kalshiListBody(store, { ...f, view: "flags", venue: "kalshi", page: 1 }, ctx.tier, key, async () => !(await rateLimit("book", clientKey(ctx.req, ctx.me.user?.id))), t);
-      if (main === null) return undefined;
-      if (main) {
-        await pageBudget(ctx, main.rows.map((r) => r.market.id));
-        t?.mark("budget");
-        return { main, scanned_at: main.scanned_at ?? store.meta.scanned_at };
-      }
     }
     const state = view === "flags"
       ? { ...f, view: "flags" as const, verdicts: params.has("vd") ? f.verdicts : BEST_BETS_VERDICTS, page: 1 }

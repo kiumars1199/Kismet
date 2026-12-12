@@ -99,9 +99,13 @@ export function freeView(store: Store): Store {
     freeViews.set(store, (v = {
       ...store, markets: store.markets.map(free), flags: store.flags.map(free), byEvent: lists(store.byEvent), bySlug: lists(store.bySlug),
     }));
+    freeViewSet.add(v);
   }
   return v;
 }
+const freeViewSet = new WeakSet<Store>();
+/** Is `store` a Free view (freeView's answer): what a Free plan sees, never what a paid plan sees. */
+export const isFreeView = (store: Store): boolean => freeViewSet.has(store);
 
 /** `max`: rows to keep; default the tier's rows per request (Free: site setting free_rows, default 10). The Free Best
  *  bets sample passes its own size (FREE_BEST_BETS_A_DAY), so the setting can't cut or widen the daily allowance. */
