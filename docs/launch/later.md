@@ -3,6 +3,7 @@
 Ideas and review nice-to-haves logged instead of built. None blocks launch.
 
 ## From reviews and walk-throughs (Dec 2)
+- Hydration: after #275 about 1 in 40 home loads still throw React #418 at <main>: the page's RSC chunk (a lazy) is still pending when hydration reaches it, so <main> has no client children. React recovers by client-rendering (CLS 0). A <Suspense> around {children} would avoid it but flush header+footer before content on dynamic pages (footer jump); revisit on a Next/React upgrade. Repro: scratchpad hprod5.js-style instrumented chunk (Dec 12).
 - DONE Dec 12: payout.py: makedirs order
 - DONE Dec 12: refresh.yml: turn book_log off in the GitHub refresh (KISMET_BOOK_LOG=off)
 - Coinbase/Kraken/NOAA terms check (hosts refused here)
