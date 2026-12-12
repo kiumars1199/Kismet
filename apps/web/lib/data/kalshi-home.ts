@@ -6,6 +6,7 @@
 // Behind KALSHI_DATA_PERMISSION=true only (Kalshi's Developer Agreement): with it off nothing here runs and no Kalshi row exists.
 import { ladderKeyOf, sharedLadderKeys } from "./honest";
 import { sharedFlag } from "./shared-page";
+import { isFreeView } from "./gate";
 import { canBeta } from "@/lib/beta";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { KALSHI_ID_PREFIX, kalshiFee, kalshiPays } from "@/lib/kalshiHome";
@@ -199,36 +200,39 @@ export async function getKalshiHomeStore(store: Store): Promise<Store | undefine
   let per = built.get(ix);
   if (!per) built.set(ix, (per = new WeakMap()));
   let hit = per.get(store);
+  // The last build is kept per lane: a Free view's build (delayed scan, whole-percent chances) is never served to a paid plan, nor a paid
+  // build to Free (audit, Dec 12: one module-wide "last build" handed either to the other, depending on which request came first)
+  const lane = lanes[isFreeView(store) ? "free" : "live"];
   if (!hit || hit.fair !== fair) {
     // Marc, Dec 8 (a range took 15-20 s): a new scan, crawl or fair file used to rebuild every Kalshi bet on the request that noticed it.
     // With a build in hand (at most one refresh old), answer with it and build the new one in the background (in slices: Dec 10).
-    if (lastBuilt) {
-      const answer = lastBuilt.store;
-      if (!rebuilding) {
-        rebuilding = true;
+    if (lane.lastBuilt) {
+      const answer = lane.lastBuilt.store;
+      if (!lane.rebuilding) {
+        lane.rebuilding = true;
         const p = per;
         keepAlive(buildKalshiHomeStoreAsync(ix, store, fair)
-          .then((s) => { const next = { fair, store: s }; p.set(store, next); lastBuilt = next; })
+          .then((s) => { const next = { fair, store: s }; p.set(store, next); lane.lastBuilt = next; })
           .catch((e) => console.warn(`[kalshi-home] rebuild failed: ${(e as Error).message}`))
-          .finally(() => { rebuilding = false; }));
+          .finally(() => { lane.rebuilding = false; }));
       }
       return answer.markets.length ? answer : undefined;
     }
-    // A fresh server's first build: the requests that arrive meanwhile wait for the same one instead of each building their own
+    // A fresh server's first build: the requests that arrive meanwhile (same lane) wait for the same one instead of each building their own
     const p = per;
-    firstBuild ??= buildKalshiHomeStoreAsync(ix, store, fair)
+    lane.firstBuild ??= buildKalshiHomeStoreAsync(ix, store, fair)
       .then((s) => { const h = { fair, store: s }; p.set(store, h); return h; })
-      .finally(() => { firstBuild = undefined; });
-    hit = await firstBuild;
+      .finally(() => { lane.firstBuild = undefined; });
+    hit = await lane.firstBuild;
   }
-  lastBuilt = hit;
+  lane.lastBuilt = hit;
   return hit.store.markets.length ? hit.store : undefined;
 }
-let lastBuilt: { fair: KalshiFairFile; store: Store } | undefined;
-let rebuilding = false;
-let firstBuild: Promise<{ fair: KalshiFairFile; store: Store }> | undefined;
+type Lane = { lastBuilt?: { fair: KalshiFairFile; store: Store }; rebuilding: boolean; firstBuild?: Promise<{ fair: KalshiFairFile; store: Store }> };
+const newLanes = (): Record<"live" | "free", Lane> => ({ live: { rebuilding: false }, free: { rebuilding: false } });
+let lanes = newLanes();
 /** Tests: forget the last build. */
-export function _resetKalshiHome() { lastBuilt = undefined; rebuilding = false; firstBuild = undefined; }
+export function _resetKalshiHome() { lanes = newLanes(); }
 
 /** Does the home list Kalshi bets for this visitor: the switch is on for them (canBeta) and a crawl is loaded. The page passes it to
  *  BestBets, so the venue switch and the default only exist when there is something behind them. */

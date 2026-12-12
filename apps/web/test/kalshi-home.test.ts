@@ -365,4 +365,29 @@ describe("the Kalshi bets list", () => {
     vi.doUnmock("next/cache");
     vi.doUnmock("@/lib/data/store");
   });
+  it("the shared page key tells sorts apart (audit, Dec 12: every sort shared one cached page)", async () => {
+    const { sharedPageKey } = await import("@/lib/data/shared-page");
+    const state = (await import("@/lib/filters/state")).defaultState();
+    const a = sharedPageKey({ ...state, sort: { key: "win_prob", dir: "desc" } });
+    const b = sharedPageKey({ ...state, sort: { key: "pays", dir: "desc" } });
+    const c = sharedPageKey({ ...state, sort: { key: "win_prob", dir: "asc" } });
+    expect(new Set([a, b, c]).size).toBe(3);
+    expect(sharedPageKey({ ...state, sort: { key: "win_prob", dir: "desc" } })).toBe(a);   // and the same query gives the same key
+  });
+
+  it("a Free view never gets the paid Kalshi build, nor paid the Free one (audit, Dec 12)", async () => {
+    vi.resetModules();
+    vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
+    vi.stubEnv("DATA_CLOCK", "scan");
+    const { getStore } = await import("@/lib/data/store");
+    const { freeView } = await import("@/lib/data/gate");
+    const { getKalshiHomeStore } = await import("@/lib/data/kalshi-home");
+    const live = await getStore();
+    const paid = (await getKalshiHomeStore(live))!;
+    const free = (await getKalshiHomeStore(freeView(live)))!;
+    expect(paid).toBeDefined();
+    expect(free).not.toBe(paid);                      // the Free view's first request builds its own, it is not handed the paid build
+    expect(await getKalshiHomeStore(live)).toBe(paid);
+    expect(await getKalshiHomeStore(freeView(live))).toBe(free);
+  });
 });

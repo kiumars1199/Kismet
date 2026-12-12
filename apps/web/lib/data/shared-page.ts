@@ -12,7 +12,7 @@ import type { FilterState } from "@/lib/filters/state";
 /** The data is cached 120 s per server already; an answer at most this old is the same as a warm server's. */
 export const SHARED_PAGE_TTL_S = 60;
 /** Bump when the shape of a list page changes, so a deploy never reads a page an older build wrote. */
-const VERSION = "kalshi-list-v1";
+const VERSION = "kalshi-list-v2";
 
 /** On Vercel only (the data cache exists there), and never with the e2e mock data. SHARED_PAGE_CACHE=0 turns it off. */
 export function sharedPageOn(): boolean {
@@ -20,7 +20,10 @@ export function sharedPageOn(): boolean {
 }
 
 /** The cache key of a list query: the whole filter state, keys in a fixed order. */
-export const sharedPageKey = (q: FilterState): string => JSON.stringify(q, Object.keys(q).sort());
+// (Audit, Dec 12: JSON.stringify with a key list filters nested objects too, so the old key dropped sort.key / sort.dir and every sort shared one
+// page.) The top-level keys are put in a fixed order; nested values are kept whole.
+export const sharedPageKey = (q: FilterState): string =>
+  JSON.stringify(Object.fromEntries(Object.keys(q).sort().map((k) => [k, (q as Record<string, unknown>)[k]])));
 
 export type SharedPage = { page: MarketsResponse; scanned_at: number };
 
