@@ -49,6 +49,8 @@ docs/          the spec
 
 ## Working with the owner (Marc, Dec 8 2026: "save this forever")
 - Keep working without stopping. Don't stop to wait for an OK on routine steps.
+- Never end a turn idle between check-ins (Marc, Dec 12): when the queue is empty, find more work (audit, test, fix).
+  The only reasons to stop: a really important question he hasn't answered within 30 minutes, or usage at 100%.
 - When the next step depends on an owner decision: send a push notification right away, and a second one
   within 30 minutes if there's no answer. If there's still no answer after 30 minutes, do what you think is best,
   and tell him what you chose and why.
