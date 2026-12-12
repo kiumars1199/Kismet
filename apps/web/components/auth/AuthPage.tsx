@@ -30,6 +30,16 @@ const COPY = {
   },
 } as const;
 
+/** Audit, Dec 12: a sign-up wall names what the visitor tapped, not only the generic pitch. By the page `next` points at. */
+const WALL: [RegExp, string][] = [
+  [/^\/markets(?:[/?#]|$)/, "Sign up free to browse every market."],
+  [/^\/combos(?:[/?#]|$)/, "Sign up free to build combos."],
+  [/^\/(?:watchlist|bets)(?:[/?#]|$)/, "Sign up free to keep My list on every device."],
+  [/^\/alerts(?:[/?#]|$)/, "Sign up free to set alerts."],
+  [/^\/(?:dashboards|settings|account)(?:[/?#]|$)/, "Sign up free to save your settings."],
+];
+export const wallLine = (next: string): string | null => WALL.find(([re]) => re.test(next))?.[1] ?? null;
+
 export async function AuthPage({ mode, searchParams }: {
   mode: keyof typeof COPY;
   searchParams: Promise<Record<string, string | undefined>>;
@@ -39,13 +49,14 @@ export async function AuthPage({ mode, searchParams }: {
   if (await getUser()) redirect(next);
   const c = COPY[mode];
   const betTitle = mode === "signup" ? await signupBetTitle(next) : null;   // from the store by id, never from the URL
+  const wall = mode === "signup" && !betTitle ? wallLine(next) : null;
   const other = next === "/" ? c.other.href : `${c.other.href}?next=${encodeURIComponent(next)}`;
 
   return (
     <section className="mx-auto flex w-full max-w-[420px] flex-col gap-2 py-0.5 md:gap-4 md:py-6">
       <header className="flex flex-col gap-1 md:gap-2.5">
         <h1 className="text-balance text-[24px] [@media(max-height:700px)]:text-[22px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{c.title}</h1>
-        {betTitle ? <BetLine title={betTitle} /> : null}
+        {betTitle ? <BetLine title={betTitle} /> : wall ? <p data-testid="signup-wall" className="text-[15px] font-medium text-soft">{wall}</p> : null}
       </header>
       {/* One element: under the heading on a desktop, last on a phone (above the form it pushed the submit button behind the tab bar).
           Not shown at all on a phone when the page names a bet (that line is the lede). */}
