@@ -32,7 +32,7 @@ test("tap a Kalshi row: the detail shows the live quote exactly, the basis, Bet 
   const d = page.getByTestId("kalshi-detail");
   await expect(d.locator('[data-slot="price"]')).toHaveText("82%");
   await expect(d.locator('[data-slot="pays"]')).toHaveText("1.20x");
-  await expect(d.locator('[data-slot="chance-line"]')).toHaveText("Kalshi price: 82%");
+  await expect(d.locator('[data-slot="chance-line"]')).toHaveCount(0);   // no sportsbook chance: the price above is shown once, not repeated
   await expect(d.getByTestId("kalshi-fee-line")).toContainText(/Kalshi fee: about \d+¢ a contract, already in the payout above\./);
   await expect(d.getByTestId("kalshi-age")).toHaveCount(0);
   await expect(d.getByText("Closes")).toBeVisible();

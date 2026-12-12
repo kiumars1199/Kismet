@@ -49,6 +49,16 @@ describe("games that have started are not bets", () => {
     expect(live).not.toContain("This game has started");
     expect(live).toContain("venue-button");
   });
+
+  it("with no sportsbook chance the page shows the Kalshi price once, not a second 'Kalshi price:' line", () => {
+    const m = kalshiBetMarket(row("KXNFLGAME-26DEC00-X", { 10: SCAN + 600 }), new Map(), SCAN)!;
+    const html = renderToStaticMarkup(createElement(KalshiDetail, { m, sideIndex: 0, nowS: SCAN }));
+    expect(html).toContain("Kalshi price");
+    expect(html).not.toContain("Kalshi price: ");
+    expect(html).not.toContain('data-slot="chance-line"');
+    const fair = { ...m, sides: m.sides.map((x, i) => (i === 0 ? { ...x, fair: { prob: 0.9, books: 2 } } : x)) } as typeof m;
+    expect(renderToStaticMarkup(createElement(KalshiDetail, { m: fair, sideIndex: 0, nowS: SCAN }))).toContain('data-slot="chance-line"');
+  });
 });
 
 describe("the Free sample takes real games first", () => {
