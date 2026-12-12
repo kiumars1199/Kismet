@@ -30,7 +30,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   }
   // No BotID: the Chrome extension calls this from its worker (no BotID script there); rate limit only.
   return withTier(req, "markets", (store, tier) => {
-    const markets = store.bySlug.get(decodeURIComponent(slug).toLowerCase());
+    // Next has decoded the param already; an extra decode threw on a literal "%" (audit, Dec 12: a 500). Kept for links encoded twice.
+    let key = slug;
+    try { key = decodeURIComponent(slug); } catch { /* a literal "%": the slug as it is */ }
+    const markets = store.bySlug.get(key.toLowerCase());
     const body = markets && eventBody(store, markets, tier);
     return body ? Response.json(body, { headers: CORS }) : notFound("Event", CORS);
   }, { headers: CORS, bot: false });

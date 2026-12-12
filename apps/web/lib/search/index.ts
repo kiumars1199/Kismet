@@ -85,7 +85,8 @@ export function buildSearch(markets: StoreMarket[], bySlug: Map<string, StoreMar
       if (!q.trim()) return null;
       const direct = slug(q);
       if (direct) return direct;
-      if (!tokenize(q).length) return null;
+      // text with no letter or digit (an emoji, "%") matches nothing; null would mean "no search" and list every market (audit, Dec 12)
+      if (!tokenize(q).length) return new Map();
       let res = ms.search(q, EXACT);
       if (!res.length) res = ms.search(q, TYPO);
       return new Map(res.map((r) => [String(r.id), r.score]));
