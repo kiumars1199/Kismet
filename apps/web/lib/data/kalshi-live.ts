@@ -6,7 +6,9 @@
 // price shown 15 minutes old would not match kalshi.com. Server only; the browser never calls Kalshi.
 import { e2eMockOn } from "@/lib/e2e-mock";
 
-export interface LiveQuote { yes: number | null; no: number | null; at: number }   // dollars (0-1), exactly as Kalshi sends them; at = unix s
+/** dollars (0-1), exactly as Kalshi sends them; null = Kalshi answered and nobody is selling that side right now; at = unix s.
+ *  A ticker Kalshi did not answer for is absent from liveQuotes' result instead (the caller keeps the crawled price with its age). */
+export interface LiveQuote { yes: number | null; no: number | null; at: number }
 type Fetch = typeof fetch;
 
 export const LIVE_TTL_MS = 10_000;

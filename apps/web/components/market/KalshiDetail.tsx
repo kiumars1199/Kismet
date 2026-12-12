@@ -12,7 +12,7 @@ export function KalshiDetail({ m, sideIndex, nowS, zone }: { m: Market; sideInde
   const s = m.sides[sideIndex]!;
   const f = kalshiDetailFigures(m, s, nowS);
   const started = m.starts_at != null && m.starts_at <= nowS;   // in play: the page says so and has no bet button
-  const url = !started && KALSHI_URL_RE.test(m.url) ? m.url : null;
+  const url = !started && f.priced && KALSHI_URL_RE.test(m.url) ? m.url : null;   // no price on this side: nothing to bet at
   const chip = (i: 0 | 1) => `inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${i === sideIndex ? "border-accent bg-accent text-on-accent" : "border-border text-soft"}`;
   return (
     <article data-testid="kalshi-detail" data-market-id={m.id} data-venue="kalshi" className="flex flex-col gap-4 rounded-[18px] border border-border bg-surface p-5">

@@ -3,6 +3,7 @@
 // looks like, the wording, the chance line. The server builds the rows (lib/data/kalshi-home.ts). With the switch off none of this is
 // used: no Kalshi row exists, no Kalshi word is printed.
 import type { Market, Side } from "@/lib/types";
+import { chancePct } from "@/lib/chance";
 // kalshiChanceLine lives in lib/kalshiChance.ts: this module stays free of the taxonomy code, so the landing's Kalshi row stays light.
 
 /** A Kalshi bet row is a Market with this id prefix ("kalshi:KXNFLGAME-26DEC00-X"); Polymarket ids never carry it. */
@@ -29,7 +30,7 @@ export function kalshiPct(ask: number): string {
 
 /** The chance on the simple card: the sharp-sportsbook chance when the bet is matched to one ("66%"), else Kalshi's own buy price. */
 export function kalshiChancePct(s: Pick<Side, "ask" | "fair">): string {
-  return s.fair && Number.isFinite(s.fair.prob) ? `${Math.round(s.fair.prob * 100)}%` : kalshiPct(s.ask);
+  return s.fair && Number.isFinite(s.fair.prob) ? chancePct(s.fair.prob) : kalshiPct(s.ask);   // never "100%" / "0%" (chancePct: ">99%")
 }
 
 /** The plain title: "Juventus to beat Udinese" when the question is "A vs B" / "A at B" and the side is exactly A or B; else "Question: Outcome" as before
