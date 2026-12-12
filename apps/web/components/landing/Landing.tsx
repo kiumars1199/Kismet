@@ -39,6 +39,9 @@ export const CTA_TEXT = "See today's bets, free";
 /** Real bets on the page: three, no more. */
 export const LANDING_BETS = 3;
 export const LANDING_SAMPLE = "landing";   // the Free daily sample key: every visitor sees the same bets for the day
+/** A sample bet must stay open at least this long (audit, Dec 12): the page is prerendered and can be served for a while after it was
+ *  built, so a bet closing in minutes would show as "Closed" next to a Bet button. 2 h covers the cache plus a visitor reading. */
+export const LANDING_MIN_OPEN_S = 2 * 60 * 60;
 
 const SIGNUP = "/signup";
 const H2 = "font-heading text-[22px] font-semibold leading-tight tracking-[-0.01em] md:text-[28px]";
@@ -55,9 +58,11 @@ export { isKalshiGame };
  *   3. Polymarket US before the rest (§G2: the site serves the US);
  *   4. one bet per game: a Kalshi game is its ticker tail ("26DEC06SACDEN", shared by the winner, spread, total and quarter events of one
  *      game, whose event ids all differ); Polymarket's is its event id. A second line of a game only fills a gap when there are not
- *      enough games; and never a title that would put a banned word or a big number on the page (e.g. "Spread: …" lines). */
-export function landingBets(rows: ApiRow[], n = LANDING_BETS): ApiRow[] {
-  const clean = rows.filter((r) => bannedHits(r.market.question, { counts: true }).length === 0);
+ *      enough games; and never a title that would put a banned word or a big number on the page (e.g. "Spread: …" lines);
+ *   5. never a bet that closes within LANDING_MIN_OPEN_S. */
+export function landingBets(rows: ApiRow[], n = LANDING_BETS, nowS = Math.floor(Date.now() / 1000)): ApiRow[] {
+  const openLong = (r: ApiRow) => { const c = r.market.closes_at; return typeof c !== "number" || !Number.isFinite(c) || c - nowS >= LANDING_MIN_OPEN_S; };
+  const clean = rows.filter((r) => openLong(r) && bannedHits(r.market.question, { counts: true }).length === 0);
   const rank = (r: ApiRow) => kalshiGameRank(r.market);
   const whole = [...clean.filter((r) => !isPartOfGame(r.market))];
   const part = clean.filter((r) => isPartOfGame(r.market));

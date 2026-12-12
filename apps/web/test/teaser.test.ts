@@ -162,6 +162,13 @@ describe("signed-out landing (T-301)", () => {
     expect(out).not.toContain('href="/bets"');   // every CTA leads to sign-up, not to a page that redirects
   });
 
+  it("landingBets: never a bet closing within 2 h (the page is cached; a card would say Closed next to its Bet button)", () => {
+    const now = 1_800_000_000;
+    const row = (id: string, closes_at?: number) => ({ market: { id, event_id: id, question: id, us: null, closes_at }, side: { side_index: 0 } }) as unknown as ApiRow;
+    const rows = [row("closed", now - 60), row("soon", now + 60), row("edge", now + 2 * 3600 - 1), row("ok", now + 2 * 3600), row("later", now + 86400), row("none")];
+    expect(landingBets(rows, 9, now).map((r) => r.market.id)).toEqual(["ok", "later", "none"]);
+  });
+
   it("landingBets: Polymarket US first, then list order; skips banned titles and repeat games", () => {
     const row = (id: string, ev: string, q: string, us = false) =>
       ({ market: { id, event_id: ev, question: q, us: us ? { url: `https://polymarket.us/event/${id}` } : null }, side: { side_index: 0 } }) as unknown as ApiRow;

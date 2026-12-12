@@ -9,6 +9,7 @@ import type { ApiRow } from "@/lib/api";
 import { KALSHI_CREDIT_URL, kalshiChancePct, kalshiFeeLine, kalshiPaysText, kalshiPct, kalshiStakePays, kalshiTitle } from "@/lib/kalshiHome";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
 import { VenueAvailability } from "@/components/venues/VenueAvailability";
+import { WhileOpen } from "@/components/clock";
 
 const KALSHI_URL_RE = /^https:\/\/kalshi\.com\/markets\/[^\s]+$/;   // same as lib/betFigures.ts (kept local: this row is on the landing, which must stay light)
 const STAKE = 10;
@@ -31,12 +32,12 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href }: { r: ApiRo
       </p>
       <div className="relative z-10 mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <span data-slot="stake" className="text-[15px] font-semibold tabular-nums text-text">${STAKE} → {kalshiStakePays(s.ask, STAKE)}</span>
-        {url && (
+        {url && (<WhileOpen at={m.closes_at}>
           <a data-venue="kalshi" data-testid="venue-button" href={url} target="_blank" rel="noopener noreferrer"
             className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-on-accent hover:bg-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
             Bet on Kalshi
           </a>
-        )}
+        </WhileOpen>)}
       </div>
       {/* One line: "sport · day", Kalshi credit, then "Why this bet?". The link stays outside <summary> (no link inside a
           toggle, axe nested-interactive); opening the details wraps it onto its own full-width line. No dot between the items: a wrapped line never ends in a dangling one. */}
