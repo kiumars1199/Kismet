@@ -108,9 +108,28 @@ describe("kalshiBetMarket", () => {
     expect(kalshiChanceLine(live, live.sides[0]!)).toBe("Kalshi price: 52.5%");
     expect(kalshiPaysText(live.sides[0]!.ask)).toBe("1.84x");
     expect(live.sides[0]!.xvenue?.at).toBe(SCAN + 5);
-    expect(live.sides[1]).toBe(m.sides[1]);   // no live No ask: the crawled one stays
+    // Kalshi answered with no No seller: the No side has no price (audit, Dec 12: the crawled price no longer existed on Kalshi)
+    expect(kalshiPays(live.sides[1]!.ask)).toBeNull();
+    expect(live.sides[1]!.xvenue).toBeUndefined();
     expect(kalshiAgeNote(live.sides[0]!, SCAN + 30)).toBeNull();                  // seconds old: no note
     expect(kalshiAgeNote(m.sides[0]!, SCAN + 12 * 60)).toBe("Kalshi price 12 min old");   // the crawled price says how old it is
+  });
+});
+
+describe("audit fixes (Dec 12): a Kalshi card's chance is the number its filters read", () => {
+  it("chance filters, facets and sorts read Kalshi's price alone, as the card prints it (49% is not 50%+)", async () => {
+    const { chanceP } = await import("@/lib/ice-home");
+    const m = kalshiBetMarket(row({ 5: 47, 6: 49 }), new Map(), SCAN)!;
+    expect(kalshiChanceLine(m, m.sides[0]!)).toBe("Kalshi price: 49%");
+    expect(chanceP(m, m.sides[0]!)).toBe(0.49);
+    const priced = withLiveAsks(m, 0.49, null, SCAN + 5);
+    expect(chanceP(priced, priced.sides[1]!)).toBe(0);   // no seller on that side: no chance to filter on
+  });
+  it("a sharp chance prints >99% / <1%, never 100% or 0%", async () => {
+    const { kalshiChancePct } = await import("@/lib/kalshiHome");
+    expect(kalshiChancePct({ ask: 0.97, fair: fair(0.996) })).toBe(">99%");
+    expect(kalshiChancePct({ ask: 0.02, fair: fair(0.004) })).toBe("<1%");
+    expect(kalshiChancePct({ ask: 0.5, fair: fair(0.64) })).toBe("64%");
   });
 });
 
