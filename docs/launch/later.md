@@ -4,7 +4,7 @@ Ideas and review nice-to-haves logged instead of built. None blocks launch.
 
 ## From reviews and walk-throughs (Dec 2)
 - DONE Dec 12: payout.py: makedirs order
-- refresh.yml: turn book_log off in the GitHub refresh
+- DONE Dec 12: refresh.yml: turn book_log off in the GitHub refresh (KISMET_BOOK_LOG=off)
 - Coinbase/Kraken/NOAA terms check (hosts refused here)
 - weather: NBM TXN vs midnight high
 - US chip flash before meta loads

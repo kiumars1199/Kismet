@@ -34,6 +34,8 @@ jobs:
       # Cron runs come from the DEFAULT branch's copy of this file: a fix here reaches the schedule only once it is on main.
       FULL: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode != 'scan') || github.event.schedule == '17 */2 * * *' }}
       BACKFILL: ${{ inputs.mode == 'backfill' }}
+      # The book log is for Railway's persistent disk; this runner's disk is thrown away after each run.
+      KISMET_BOOK_LOG: "off"
     steps:
       - uses: actions/checkout@v4
 

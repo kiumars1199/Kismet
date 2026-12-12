@@ -40,6 +40,8 @@ PINNED_HEAD = 6 * 3600
 
 def opts(cfg):
     """The book_log config merged over DEFAULTS, or None when the log is off."""
+    if os.environ.get("KISMET_BOOK_LOG", "").strip().lower() in ("off", "0", "false"):
+        return None  # the GitHub refresh has no disk that survives the run: logging there is wasted work
     raw = cfg.get("book_log") if hasattr(cfg, "get") else None
     if not raw:
         return None
