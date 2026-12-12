@@ -73,4 +73,13 @@ describe("Kalshi bet detail", () => {
     vi.stubEnv("KALSHI_DATA_PERMISSION", "false");
     expect(await kd.kalshiDetail(store, `kalshi:${TICKER}`)).toBeNull();
   });
+  it("a side nobody is selling shows no price, no payout and no bet button (audit, Dec 12: it showed 0.00x and 100%)", async () => {
+    const { store, kd, live } = await setup();
+    live._setKalshiFetch(quote("0.0300", ""));
+    const m = (await kd.kalshiDetail(store, `kalshi:${TICKER}`))!;
+    const f = kalshiDetailFigures(m, m.sides[1]!, m.sides[0]!.xvenue!.at);
+    expect(f).toMatchObject({ price: "—", pays: "—", priced: false, fee: null });
+    expect(f.chance).toBe("No price on Kalshi for this side right now.");
+    expect(kalshiDetailFigures(m, m.sides[0]!, m.sides[0]!.xvenue!.at).priced).toBe(true);
+  });
 });

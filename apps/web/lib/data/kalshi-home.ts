@@ -36,13 +36,11 @@ export function kalshiSide(i: 0 | 1, outcome: string, ask: number | null, fair: 
   };
 }
 
-/** The same row with Kalshi's live asks (dollars; null keeps the crawled price of that side). `at` = unix s of the live read. */
+/** The same row with Kalshi's live asks (dollars, from a quote Kalshi answered). null = Kalshi has no seller on that side right now: the
+ *  side has no price (never the crawled one, which no longer exists on Kalshi; audit, Dec 12). `at` = unix s of the live read. */
 export function withLiveAsks<T extends Market>(m: T, yes: number | null, no: number | null, at: number): T {
   const ticker = m.kalshi_ticker ?? m.id;
-  const sides = m.sides.map((s, i) => {
-    const live = i === 0 ? yes : no;
-    return live === null ? s : kalshiSide(s.side_index, s.outcome, live, s.fair, ticker, m.url, at);
-  }) as [Side, Side];
+  const sides = m.sides.map((s, i) => kalshiSide(s.side_index, s.outcome, i === 0 ? yes : no, s.fair, ticker, m.url, at)) as [Side, Side];
   const best = sides[1].win_prob > sides[0].win_prob ? sides[1] : sides[0];
   return { ...m, sides, best };
 }

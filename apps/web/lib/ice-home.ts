@@ -66,8 +66,11 @@ export function chanceOf(m: Pick<Market, "us" | "best"> | null | undefined, s: S
   return { p: chanceP(m, s), basis: s.fair && Number.isFinite(s.fair.prob) ? "sharp" : "market" };
 }
 /** chanceOf(m, s).p alone, with no quote text built: the list filters and sorts every open bet on it on every request. */
-export function chanceP(m: Pick<Market, "us" | "best"> | null | undefined, s: Side): number {
+export function chanceP(m: (Pick<Market, "us" | "best"> & { id?: string }) | null | undefined, s: Side): number {
   if (s.fair && Number.isFinite(s.fair.prob)) return s.fair.prob;
+  // A Kalshi bet's card shows Kalshi's own price as the chance ("49%", lib/kalshiHome.ts kalshiChancePct), so its chance filters, facets and
+  // sorts read that same number, not price + fee (audit, Dec 12: "Chance 50%+" listed a card saying 49%). A side with no ask has no chance.
+  if (m?.id?.startsWith("kalshi:")) return s.ask > 0 && s.ask < 1 ? s.ask : 0;
   const us = m?.us && s.side_index === m.best.side_index ? m.us : null;   // betQuote's ask and fee (cardVenue's rule), without its text
   const ask = us ? us.ask : s.ask, fee = us ? us.fee : s.fee;
   return Math.min(0.99, ask != null ? ask + (fee ?? 0) : s.mid);   // price + fee can pass 99%: never print 100%
