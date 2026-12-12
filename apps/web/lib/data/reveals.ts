@@ -17,6 +17,10 @@ export async function reveal(req: Request, tier: Tier, user: SessionUser | null,
     const db = await supabaseServer();
     const { data } = await db.from("drawer_reveals").select("market_id").eq("day", today());
     const ids = (data ?? []).map((r) => r.market_id as string);
+    // The table takes inserts from the signed-in user (RLS), so rows can be written outside Kismet. Kismet itself never writes more than
+    // the day's allowance: more than that today means rows written by hand, and none of them counts (audit, Dec 12: thousands of
+    // hand-written rows unlocked every market's exact numbers).
+    if (ids.length > limit) return { ok: false, left: 0 };
     if (ids.includes(marketId)) return { ok: true, left: limit - ids.length };
     if (ids.length >= limit) return { ok: false, left: 0 };
     const { error } = await db.from("drawer_reveals").insert({ market_id: marketId, day: today() });
