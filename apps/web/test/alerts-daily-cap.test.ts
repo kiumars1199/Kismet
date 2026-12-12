@@ -48,6 +48,17 @@ describe("daily cap", () => {
     await runServerAlerts(d as never, src, MONDAY);
     expect(d.tables.alert_events).toHaveLength(5);   // 3 already + 2 more, then it stops
   });
+  it("a Monday that already used the cap still gets the weekly summary (once)", async () => {
+    const today = MONDAY.toISOString();
+    const full = Array.from({ length: 5 }, (_, i) => ({ id: `e${i}`, user_id: "u1", rule_id: "x", market_id: `z${i}`, dedupe_key: `k${i}`, fired_at: today, sent_channels: [] }));
+    const d = db([rule("a"), rule("w", { kind: "weekly_results", query: {} })], full);
+    await runServerAlerts(d as never, src, MONDAY);
+    const rows = d.tables.alert_events as { rule_id: string }[];
+    expect(rows.filter((r) => r.rule_id === "a")).toHaveLength(0);   // the cap still holds for everything else
+    expect(rows.filter((r) => r.rule_id === "w")).toHaveLength(1);
+    await runServerAlerts(d as never, src, MONDAY);
+    expect((d.tables.alert_events as { rule_id: string }[]).filter((r) => r.rule_id === "w")).toHaveLength(1);
+  });
   it("yesterday's alerts don't count", async () => {
     const old = Array.from({ length: 5 }, (_, i) => ({ id: `e${i}`, user_id: "u1", rule_id: "x", market_id: `z${i}`, dedupe_key: `k${i}`, fired_at: "2026-11-15T12:00:00.000Z", sent_channels: [] }));
     const d = db([rule("a")], old);
