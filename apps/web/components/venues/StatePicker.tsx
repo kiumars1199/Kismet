@@ -20,7 +20,7 @@ export function StatePicker({ next = null, as: Heading = "h2" }: { next?: string
   return (
     <section id="state" aria-labelledby="state-h" data-testid="state-picker" className={`${card} flex flex-col gap-3 p-5 md:p-6`}>
       <Heading id="state-h" className="text-lg font-semibold">Your state</Heading>
-      <p className="text-sm text-soft">Pick the US state you bet from. Each bet shows whether its venue is available there (on Kalshi cards, under "Why this bet?"). Saved in this browser.</p>
+      <p className="text-sm text-soft">Pick the US state you bet from. Each bet shows whether its venue is available there (on Kalshi cards, under &ldquo;Why this bet?&rdquo;). Saved in this browser.</p>
       <label className="flex flex-col gap-1 text-sm">
         <span className="text-muted">State</span>
         <select value={state ?? ""} onChange={(e) => void pick(e.target.value)} data-testid="state-select"
