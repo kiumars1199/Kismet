@@ -16,7 +16,9 @@ const STAKE = 10;
 
 /** `sport` is worked out by the caller (sportLabel), so this module stays out of the screener's taxonomy code.
  *  `href`: the bet's own detail page (/m/kalshi:<ticker>?side=N, K2); the title opens it, the details and button stay on top. The landing passes none. */
-export function KalshiRowView({ r, more = 0, sport, day, old, href }: { r: ApiRow; more?: number; sport: string; day: ReactNode; old: string | null; href?: string }) {
+/** `hideWhenClosed`: the button goes once the card's own clock passes the close (the landing, a cached page that can outlive a bet). Live lists
+ *  leave it off: the server lists only open bets, on the data's own clock. */
+export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClosed = false }: { r: ApiRow; more?: number; sport: string; day: ReactNode; old: string | null; href?: string; hideWhenClosed?: boolean }) {
   const { market: m, side: s } = r;
   const feeLine = kalshiFeeLine(s);
   const url = KALSHI_URL_RE.test(m.url) ? m.url : null;
@@ -32,7 +34,7 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href }: { r: ApiRo
       </p>
       <div className="relative z-10 mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <span data-slot="stake" className="text-[15px] font-semibold tabular-nums text-text">${STAKE} → {kalshiStakePays(s.ask, STAKE)}</span>
-        {url && (<WhileOpen at={m.closes_at}>
+        {url && (<WhileOpen at={hideWhenClosed ? m.closes_at : null}>
           <a data-venue="kalshi" data-testid="venue-button" href={url} target="_blank" rel="noopener noreferrer"
             className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-on-accent hover:bg-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
             Bet on Kalshi
