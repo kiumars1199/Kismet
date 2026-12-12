@@ -56,4 +56,13 @@ describe("TopicsPicker", () => {
     expect((screen.getByRole("button", { name: "NFL" }) as HTMLButtonElement).disabled).toBe(false);
     expect(screen.getByTestId("topics-picker").getAttribute("aria-busy")).toBe("false");
   });
+
+  it("on /settings the empty line doesn't send you to Settings; onboarding still says you can change them there", () => {
+    const shown = () => [...screen.getByTestId("topics-picker").querySelectorAll("p > span:not([aria-hidden])")].map((e) => e.textContent).join("");
+    render(<TopicsPicker inSettings />);
+    expect(shown()).toBe("Choose any you follow.");
+    cleanup();
+    render(<TopicsPicker />);
+    expect(shown()).toBe("Choose any you follow. You can change them later in Settings.");
+  });
 });

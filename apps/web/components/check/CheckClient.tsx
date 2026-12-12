@@ -242,7 +242,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
             {r.error !== "no_model" && (
               <>
                 {!plain && <dl className="grid grid-cols-2 gap-2">
-                  <Stat id="edge" label="Edge (points)" value={!rated || r.gap === null || r.chance === null ? "—" : gapPts({ ask: r.price, win_prob: r.chance, fee: 0, edge: 0 })} />
+                  <Stat id="edge" label="Gap (points)" value={!rated || r.gap === null || r.chance === null ? "—" : gapPts({ ask: r.price, win_prob: r.chance, fee: 0, edge: 0 })} />
                   <Stat id="win-chance" label="Chance to win" value={r.chance === null || r.error || !rated ? "—" : chancePct(r.chance)} />
                 </dl>}
                 <div className="rounded-inner border border-border bg-surface-2 p-4">
@@ -253,7 +253,6 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
                   {rated && r.edge !== null && !r.error && <p data-testid="chk-netedge" className="mt-1 text-[13px] text-soft">After the fee: {pts(r.edge)} of win chance over the price.</p>}
                   {/* T-cov2: the same has-an-edge answer as the bet's card (lib/data/edge.ts), for the side the server checked */}
                   {rated && <p data-testid="chk-pick" className="mt-1 text-[13px] text-soft">Passes our checks at the listed price.</p>}
-                  {!plain && <p data-testid="check-formula" className="mt-2 text-[13px] leading-relaxed text-muted">{SCORE_FORMULA}</p>}
                   {r.payout !== null && !r.error && (
                     <p className="mt-2 text-[13px] text-soft">A {payoutMoney(r.stake)} bet brings back {payoutMoney(r.payout)} if it wins. Any single bet can lose.</p>
                   )}
@@ -264,6 +263,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
             <details className="text-[13px] text-muted">
               <summary className="min-h-11 cursor-pointer py-2">Why this number?</summary>
               <p data-testid="check-basis" className="pb-2">{cur.basis}</p>
+              {/* the score's formula is the basis one tap away (CLAUDE.md rule 3), not part of the plain default view */}
+              {!plain && r.error !== "no_model" && <p data-testid="check-formula" className="pb-2 leading-relaxed">{SCORE_FORMULA}</p>}
             </details>
             {cur.base.venue !== "intl" && (
               <p data-testid="check-venue" className="text-xs text-muted">{cur.base.venue === "us" ? US_SMALL_PRINT : INTL_ONLY}</p>

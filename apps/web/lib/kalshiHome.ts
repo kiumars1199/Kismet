@@ -135,11 +135,16 @@ export function kalshiFeeLine(s: Pick<Side, "ask" | "xvenue">): string | null {
   return `Kalshi fee: ${c < 0.5 ? "under 1" : `about ${Math.round(c)}`}¢ a contract, already in the payout above.`;
 }
 
+/** A quote's age in the words the rest of the app uses ("12 min", "5 h", "23 days": lib/format.ts ago()), never "544 h". */
+export const ageWords = (ageS: number): string => {
+  const min = Math.floor(ageS / 60);
+  return min < 120 ? `${min} min` : min < 48 * 60 ? `${Math.floor(min / 60)} h` : `${Math.floor(min / 1440)} days`;
+};
 /** "Kalshi price 12 min old" when the quote on a row is older than 2 minutes (live quotes are seconds old; a crawled price is not). */
 export const KALSHI_STALE_S = 120;
 export function kalshiAgeNote(s: Pick<Side, "xvenue">, nowS: number): string | null {
   const at = s.xvenue?.at;
   if (at === undefined || nowS - at <= KALSHI_STALE_S) return null;
   const min = Math.floor((nowS - at) / 60);
-  return `Kalshi price ${min >= 120 ? `${Math.floor(min / 60)} h` : `${min} min`} old`;
+  return `Kalshi price ${ageWords(min * 60)} old`;
 }

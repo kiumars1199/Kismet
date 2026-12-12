@@ -94,7 +94,7 @@ export function SettingsForm() {
       </Section>
 
       <Section id="s-topics" title="Topics" sub="Favorite topics pin chips on the screener. Chosen by you, never from your bets.">
-        <div className="pt-0"><TopicsPicker /></div>
+        <div className="pt-0"><TopicsPicker inSettings /></div>
         {profile.favorite_topics.length > 0 && (
           <p className="pt-3 text-sm text-muted">Favorites: {profile.favorite_topics.map((id) => TAXONOMY[id]?.label ?? id).join(", ")}</p>
         )}
