@@ -75,3 +75,15 @@ describe("quote", () => {
     expect(q2.asks.yes).toEqual([[62, 50]]);
   });
 });
+
+describe("daily cap day (audit, Dec 12)", () => {
+  it("is the user's local date, not UTC's", async () => {
+    const { today } = await import("../src/kalshi/trade");
+    const tz = process.env.TZ;
+    process.env.TZ = "America/New_York";
+    try {
+      expect(today(new Date("2026-12-12T03:00:00Z"))).toBe("2026-12-11");   // 10 PM in New York: still Dec 11 there
+      expect(today(new Date("2026-12-12T15:00:00Z"))).toBe("2026-12-12");
+    } finally { process.env.TZ = tz; }
+  });
+});
