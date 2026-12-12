@@ -14,6 +14,7 @@ import { isAdminEmail } from "@/lib/admin/core";
 import { DEMO_MODE } from "@/lib/config";
 import { StepTimer, instanceLine } from "@/lib/data/timing";
 import { getStore } from "@/lib/data/store";
+import { after } from "next/server";
 
 export const metadata = { title: { absolute: "Today · Kismet" }, description: "The open bets most likely to win at each payout, and where each chance comes from. Any single bet can lose." };
 
@@ -26,9 +27,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   // chance first, tier best. Decided here, so the first HTML is already that tab (no shift); the client applies the same range (BestBets homeRange).
   // Marc, Dec 10 ("refreshing takes 15-20 s"): each step of this page is timed; an admin sees it in the line under the sport chips
   const t = new StepTimer();
-  // Speed (Dec 10): the bet data starts loading while sign-in is checked (getStore shares one load in flight; a failure shows later, in firstPage),
-  // and the steps that don't need each other run at the same time instead of one after another.
-  void getStore().catch(() => undefined);
+  // Speed: the steps that don't need each other run at the same time. Dec 11: the bet data is no longer loaded up front (its parse held up
+  // a page the shared Kalshi list answers without it); a fresh server loads it after this page is sent, ready for the next request.
+  after(() => getStore().then(() => undefined, () => undefined));
   const [user, me] = await Promise.all([getUser(), getMe()]);
   t.mark("auth");
   const nudgeP = nudgeOnServer(user?.id ?? null, !authEnabled());   // never throws; awaited after the list
