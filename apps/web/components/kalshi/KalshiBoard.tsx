@@ -1,8 +1,8 @@
 // Kalshi markets and Kalshi Combos (docs/03 § kalshi.json). Server component. Every number is Kalshi's and carries a
 // visible "Kalshi" credit; every link goes to kalshi.com in a new tab.
 import type { ReactNode } from "react";
-import { kalshiFee } from "@/lib/kalshiHome";
-import { DASH, closesIn, formatCount, pays, price } from "@/lib/format";
+import { kalshiPaysText } from "@/lib/kalshiHome";
+import { DASH, closesIn, formatCount, price } from "@/lib/format";
 import type { KalshiCombo, KalshiFile, KalshiMarket } from "@/lib/types";
 import { Ago } from "@/components/clock";   // QA-A #44: the age keeps counting
 
@@ -95,7 +95,7 @@ function ComboRow({ c }: { c: KalshiCombo }) {
           <span className="mt-1 text-xs text-muted">{quote ? "Kalshi's combo ask" : "Legs' Kalshi asks multiplied"}</span>
         </div>
         <span className="text-sm text-soft" title="What $1 returns if every leg wins: $1 ÷ (price + Kalshi's fee), the way Kalshi shows it. Price: Kalshi.">
-          pays {pays(typeof cost === "number" && cost > 0 && cost < 100 ? cost / 100 + kalshiFee(cost / 100) : null)}
+          pays {typeof cost === "number" && cost > 0 && cost < 100 ? kalshiPaysText(cost / 100) : DASH}
         </span>
       </div>
     </li>

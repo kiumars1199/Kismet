@@ -1,6 +1,6 @@
 // K2: "Why this bet?" for a Kalshi bet (the /m/kalshi:<ticker> page). Server component: every number is Kalshi's own quote, read on the server.
 import Link from "next/link";
-import { KALSHI_CREDIT_URL, kalshiPct } from "@/lib/kalshiHome";
+import { KALSHI_CREDIT_URL, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
 import { kalshiDetailFigures } from "@/lib/kalshiChance";
 import { KALSHI_URL_RE } from "@/lib/betFigures";
 import { gameTime } from "@/lib/format";
@@ -17,7 +17,7 @@ export function KalshiDetail({ m, sideIndex, nowS, zone }: { m: Market; sideInde
   return (
     <article data-testid="kalshi-detail" data-market-id={m.id} data-venue="kalshi" className="flex flex-col gap-4 rounded-[18px] border border-border bg-surface p-5">
       <header className="flex flex-col gap-1">
-        <h1 data-slot="title" className="text-xl font-bold leading-tight text-text">{m.question}</h1>
+        <h1 data-slot="title" className="text-xl font-bold leading-tight text-text">{kalshiTitle(m.question, s.outcome)}</h1>
         <p className="text-sm text-muted">{sideLabel(s)} · Closes {gameTime(m.closes_at, nowS * 1000, zone)}</p>
       </header>
       <nav aria-label="Side" className="flex gap-2">

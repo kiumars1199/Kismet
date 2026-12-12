@@ -24,7 +24,10 @@ export const kalshiHomeDefault = (): boolean => process.env.KALSHI_HOME_DEFAULT 
  *  (0.525 -> "52.5%"). It is the ask exactly, never rounded to a neighbour. */
 export function kalshiPct(ask: number): string {
   const cents = Math.round(ask * 10_000) / 100;
-  return Number.isInteger(cents) ? `${cents}%` : `${cents.toFixed(1)}%`;
+  const t = Number.isInteger(cents) ? `${cents}` : cents.toFixed(1);
+  // never "100%" / "0%" for a price strictly between them (audit, Dec 12): a bet is never sure to win or lose
+  if (ask > 0 && ask < 1 && (Number(t) >= 100 || Number(t) <= 0)) return ask >= 0.5 ? ">99.9%" : "<0.1%";
+  return `${t}%`;
 }
 
 
@@ -116,7 +119,11 @@ export function kalshiPays(ask: number | null | undefined): number | null {
   return ask == null || !(ask > 0 && ask < 1) ? null : 1 / (ask + kalshiFee(ask));
 }
 /** The payout Kalshi shows, after the fee, two decimals ("1.48x"). */
-export const kalshiPaysText = (ask: number): string => `${(Math.round((kalshiPays(ask) ?? 0) * 100) / 100).toFixed(2)}x`;
+export const kalshiPaysText = (ask: number): string => {
+  const x = kalshiPays(ask) ?? 0, r = Math.round(x * 100) / 100;
+  // a 99.5c bet pays 1.0047x ($10 -> $10.05): never print "1.00x" for a payout above 1 (audit, Dec 12)
+  return r <= 1 && x > 1 ? `${(Math.floor(x * 1000) / 1000).toFixed(3)}x` : `${r.toFixed(2)}x`;
+};
 /** What `stake` dollars pays if the bet wins, after the fee, as dollars ("$10.92" for $10 at 91c). */
 export function kalshiStakePays(ask: number, stake: number): string {
   return `$${(Math.round(stake * (kalshiPays(ask) ?? 0) * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
