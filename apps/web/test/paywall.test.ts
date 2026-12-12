@@ -204,12 +204,27 @@ describe("RT3-01: curve + mid can't un-band Free", () => {
   const segOf = (m: { niche: string; market_type: string; category: string }, l?: string) =>
     l === "nmt" ? `${m.niche}:${m.market_type}` : l === "niche" ? m.niche : l === "cat" ? `cat:${m.category}` : "all";
 
-  it("market body and page props carry no curve for Free; paid and a counted reveal keep it", async () => {
+  it("market body and page props carry no curve for Free; paid gets the exact curve, a counted reveal only the coarse one", async () => {
     const s = await getStore();
-    const m = s.markets.find((x) => x.best.model_level === "nmt")!;
+    const key = (x: (typeof s.markets)[number]) => `${segOf(x, x.best.model_level)}|${x.horizon_h}`;
+    // an nmt market whose segment and horizon hold other markets (the ones a reveal must not un-band)
+    const m = s.markets.find((x) => x.best.model_level === "nmt" && s.markets.some((y) => y.id !== x.id && key(y) === key(x)))!;
     expect(marketBody(s, m, "free").curve).toBeNull();
-    expect(marketBody(s, m, "free", "pro").curve).not.toBeNull();
     expect(marketBody(s, m, "pro").curve).not.toBeNull();
+    // Paywall audit, Dec 12: a Free reveal is one market's exact numbers. The exact segment curve read at another market's mid gave that
+    // market's exact chance too (the whole segment un-banded by one reveal); the reveal's chart now gets the coarse public curve.
+    const exact = marketBody(s, m, "pro").curve!;
+    const shown = marketBody(s, m, "free", "pro").curve!;
+    expect(shown).not.toBeNull();
+    expect(shown.points.length).toBeLessThanOrEqual(10);
+    for (const p of shown.points) expect(Math.round(p.win_prob * 10) / 10).toBeCloseTo(p.win_prob, 10);
+    const others = s.markets.filter((x) => x.id !== m.id && key(x) === key(m))
+      .map((x) => ({ mid: x.best.mid, exact: x.best.win_prob }));
+    expect(others.length).toBeGreaterThan(0);
+    // the exact curve un-bands them (the attack); the reveal's curve is off by about a point, the public curve's accepted risk (AUDIT.md)
+    const err = (pts: { price: number; win_prob: number }[]) => others.reduce((t, o) => t + Math.abs(interp(pts, o.mid) - o.exact), 0) / others.length;
+    expect(err(exact.points)).toBeLessThan(0.003);
+    expect(err(shown.points)).toBeGreaterThan(0.005);
     const { body } = await json(routes.market(req(`/api/markets/${m.id}`), ctx("id", m.id)));
     expect((body as { curve: unknown }).curve).toBeNull();
   });

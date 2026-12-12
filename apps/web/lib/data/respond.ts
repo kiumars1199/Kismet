@@ -14,7 +14,7 @@ import { isAdminEmail } from "@/lib/admin/core";
 import { DEMO_MODE } from "@/lib/config";
 import { StepTimer, instanceLine } from "./timing";
 import { freeView, gateMarket, gateMarkets, readsAbovePrice } from "./gate";
-import { categoryRecord, curve, segmentOf } from "./model";
+import { categoryRecord, coarseCurve, curve, segmentOf } from "./model";
 import { FREE_PER_RANGE, can, type Tier } from "@/lib/entitlements";
 import { freeUsOn } from "./counts";
 import { honestList } from "./honest";
@@ -276,11 +276,20 @@ export function marketBody(store: Store, m: StoreMarket, tier: Tier, shown: Tier
   return {
     market: plainForFree(gateMarket(at(store.flagsById.get(m.id) ?? m), shown), shown),   // the flag row carries best.realistic_edge
     segment,
-    curve: can(shown, "exact_edge") ? curve(store.model, segment, m.horizon_h) : null,   // RT3-01: curve + mid = exact win chance
+    curve: segmentCurve(store, segment, m.horizon_h, tier, shown),
     backtest: categoryRecord(store.backtest, m.category),
     proof: categoryProof(store, m.category),
     event_markets: siblings(store, m, tier).map((x) => gateMarket(at(x), tier)),
   };
+}
+
+/** RT3-01: a segment's curve read at any market's mid is that market's exact win chance, so the exact curve goes to paid plans only.
+ *  A Free counted reveal (shown = "pro") is exact numbers for ONE market: its chart gets the coarse public curve (10¢ steps, 10 pp,
+ *  as /api/model/curve gives Free), never the exact one, which would un-band every other market in the segment (paywall audit, Dec 12). */
+function segmentCurve(store: Store, segment: string, h: number, tier: Tier, shown: Tier) {
+  if (!can(shown, "exact_edge")) return null;
+  const c = curve(store.model, segment, h);
+  return c && !can(tier, "exact_edge") ? coarseCurve(c) : c;
 }
 
 const siblings = (store: Store, m: StoreMarket, tier: Tier) =>
