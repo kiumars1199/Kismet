@@ -84,6 +84,14 @@ export function money(usd: number | null | undefined, signed = false): string {
   const s = a >= 100 ? Math.round(a).toLocaleString("en-US") : a.toFixed(2).replace(/\.00$/, "");
   return `${signed ? (usd < 0 ? "−" : "+") : usd < 0 ? "−" : ""}$${s}`;
 }
+/** Dollars to the cent, whole dollars without ".00": 144.7429 -> "$144.74", 100 -> "$100", 1234.5 -> "$1,234.50" (CLAUDE.md rule 6).
+ *  For a line next to a to-the-cent figure (My bets: "$100 → $144.74 +$44.74"), where money()'s whole-dollar rounding over $100 would disagree with it. */
+export function cash(usd: number | null | undefined): string {
+  if (!ok(usd)) return DASH;
+  const c = Math.round(Math.abs(usd) * 100) / 100;
+  const s = c.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(c) ? 0 : 2, maximumFractionDigits: 2 });
+  return `${usd < 0 && c > 0 ? "−" : ""}$${s}`;
+}
 /** A plan price as listed (pricing, terms): 12 → "$12", 169.99 → "$169.99". Never rounded, unlike money(). */
 export const usd = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
 /** An ISO timestamp in UTC for the admin pages: "Nov 18, 2026, 3:04 PM UTC". */

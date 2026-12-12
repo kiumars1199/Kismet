@@ -29,7 +29,9 @@ function errorText(names: string[]): string {
 const LONGEST = [...LABELS.values()].sort((a, b) => b.length - a.length);
 const WORST_ERRORS = [errorText(LONGEST.slice(0, 3)), errorText([...LONGEST.slice(0, 2), ...Array(12).fill("x")])];
 
-export function TopicsPicker() {
+/** `inSettings`: on /settings itself the empty line does not say "you can change them later in Settings". */
+export function TopicsPicker({ inSettings = false }: { inSettings?: boolean } = {}) {
+  const empty = inSettings ? "Choose any you follow." : "Choose any you follow. You can change them later in Settings.";
   const { favorite_topics } = useProfile();
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   // A tap on the server HTML (before React has attached) is dropped by the browser. So until hydration the tiles are an honest not-ready
@@ -94,10 +96,10 @@ export function TopicsPicker() {
       {/* One grid cell holds the shown line and invisible copies of the longest others, so the cell is as tall as the tallest and swapping
           lines (they wrap differently on phones) never moves the tiles. */}
       <p className={`grid text-sm ${errorLine ? "text-warning" : "text-muted"}`} aria-live="polite">
-        {[...WORST_ERRORS, "12 chosen. They show first in your quick filters.", "Choose any you follow. You can change them later in Settings."].map((t) => (
+        {[...WORST_ERRORS, "12 chosen. They show first in your quick filters.", empty].map((t) => (
           <span key={t} aria-hidden="true" className="invisible col-start-1 row-start-1">{t}</span>
         ))}
-        <span className="col-start-1 row-start-1">{errorLine ?? (chosen.length ? `${chosen.length} chosen. They show first in your quick filters.` : "Choose any you follow. You can change them later in Settings.")}</span>
+        <span className="col-start-1 row-start-1">{errorLine ?? (chosen.length ? `${chosen.length} chosen. They show first in your quick filters.` : empty)}</span>
       </p>
       {GROUPS.map((g) => {
         // Every group and topic from the static taxonomy is on screen from the first paint, and each tile reserves its count

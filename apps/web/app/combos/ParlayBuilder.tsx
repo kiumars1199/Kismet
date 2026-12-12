@@ -63,7 +63,7 @@ function YourParlay({ legs, onRemove, onClear, titleOf }: { legs: Leg[]; onRemov
               <li>{noLiveRecord("combos")}</li>
               {legs.map((l) => (
                 <li key={l.market_id}>{titleOf(l)}: pays {legPays(l)} on its own.{" "}
-                  <a href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-accent-hover underline underline-offset-2">Open<span className="sr-only"> {titleOf(l)}</span> on {l.kalshi_ticker ? "Kalshi" : "Polymarket"}</a>
+                  <a href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-accent-hover underline underline-offset-2">{/* one text node: a flex link drops the space between separate items ("Openon Polymarket") */}<span>Open<span className="sr-only"> {titleOf(l)}</span> on {l.kalshi_ticker ? "Kalshi" : "Polymarket"}</span></a>
                 </li>
               ))}
             </ul>

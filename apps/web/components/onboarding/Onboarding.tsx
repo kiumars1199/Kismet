@@ -25,7 +25,8 @@ const STEPS = [
 ];
 
 const TOUR = [
-  { title: "Today", body: "Each row is an open bet, most likely winner first. The big number on the left is what it pays: 1.4x turns $100 into $140 if it wins. The line under the bet is its chance and where that comes from: sharp sportsbooks, or the market's own price. Any single bet can lose." },
+  // the card as it is (KalshiRow): title, then "79% chance · pays 1.25x", then "$10 → $12.50"; where the chance comes from is under "Why this bet?"
+  { title: "Today", body: "Each card is an open bet, most likely winner first. Under the bet: its chance to win and what it pays. 1.4x turns $10 into $14 if it wins. “Why this bet?” says where the chance comes from: sharp sportsbooks, or the market's own price. Any single bet can lose." },
   { title: "Tap a bet for details", body: "The details show the chance against the price, where the chance comes from, and how to place it." },
   { title: "Save views and markets", body: "Save a set of filters as a view to reopen it in one tap, and star markets to follow them on My list." },
 ];
@@ -155,7 +156,7 @@ export function Onboarding({ next }: { next?: string }) {
                 Other $
                 <input inputMode="numeric" value={custom} placeholder={STAKES.includes(profile.default_stake_usd) ? "—" : String(profile.default_stake_usd)}
                   onChange={(e) => { const v = e.target.value.replace(/[^\d]/g, "").slice(0, 6); setCustom(v); setStake(Number(v)); }}
-                  aria-label="Other stake in dollars" className="w-20 bg-transparent py-3 text-text tabular-nums placeholder:text-muted focus:outline-none" />
+                  aria-label="Other stake in dollars" className="w-20 bg-transparent py-3 text-base text-text tabular-nums placeholder:text-muted focus:outline-none" />
               </label>
             </div>
             <p className="text-sm text-muted">Used for the “per {money(profile.default_stake_usd)} bet” figures and the fill check.</p>

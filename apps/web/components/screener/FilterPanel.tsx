@@ -333,21 +333,21 @@ function TopicTree({ s, facets, onChange }: { s: FilterState; facets?: Facets; o
         {depth === 0 && isCat(n.id) && (
           <button type="button" aria-pressed={!!s.exclude_categories?.includes(n.id as never)}
             onClick={() => onChange({ exclude_categories: toggle(s.exclude_categories, n.id as never) })}
-            className={`min-h-8 flex-none rounded-full px-2 text-xs ${s.exclude_categories?.includes(n.id as never) ? "bg-muted-bg text-warning" : "text-muted hover:text-text"}`}
+            className={`min-h-11 min-w-11 flex-none rounded-full px-2 text-xs ${s.exclude_categories?.includes(n.id as never) ? "bg-muted-bg text-warning" : "text-muted hover:text-text"}`}
             title={`Hide ${n.label}`}>
             {s.exclude_categories?.includes(n.id as never) ? "Hidden" : "Hide"}
           </button>
         )}
       </div>
     );
-    if (!kids?.length) return <li key={n.id} className={depth === 0 ? "pl-8" : ""}>{row}</li>;
+    if (!kids?.length) return <li key={n.id} className={depth === 0 ? "pl-11" : ""}>{row}</li>;
     const expanded = !!needle || open.has(n.id) || kids.some((k) => on(k.id));
     return (
       <li key={n.id}>
         <div className="flex items-center">
           <button type="button" aria-expanded={expanded} aria-label={`${expanded ? "Collapse" : "Expand"} ${n.label}`}
             onClick={() => setOpen((o) => { const x = new Set(o); if (x.has(n.id)) x.delete(n.id); else x.add(n.id); return x; })}
-            className="flex size-8 flex-none items-center justify-center text-muted hover:text-text">
+            className="flex size-11 flex-none items-center justify-center text-muted hover:text-text">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true" className={expanded ? "rotate-90" : ""}><path d="M9 6l6 6-6 6" /></svg>
           </button>
           <div className="min-w-0 flex-1">{row}</div>

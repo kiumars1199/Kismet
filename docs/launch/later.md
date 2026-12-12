@@ -3,6 +3,9 @@
 Ideas and review nice-to-haves logged instead of built. None blocks launch.
 
 ## From reviews and walk-throughs (Dec 2)
+- iPhone walkthrough (Dec 12), owner calls: My bets Edit asks for "Shares", not dollars; logging defaults to $100 while cards say $10; the Filters sheet is power-user (Kelly, liquidity, 1H/2Q) and its Multiplier ranges differ from the Today tabs; pricing compare table hides Pro/Premium behind a sideways swipe; sticky Get Pro + tab bar take a third of a Mini; Parlay page needs a sticky summary; Kalshi titles like "?: Not Mars" and "90000 to 92000"; Kalshi bet page says the Kalshi price twice; jargon left (Kelly, "edge in points", Validated, fill check, order book, flagged bets); orange warnings on the detail page vs Ice-only; search with no match has no "nothing found" line (the "Celtics" miss did not reproduce: the Kalshi list finds it by Celtics, Lakers or Boston).
+- Owner: the venue table's Kalshi payout uses the $100-order fee (rounded up to the cent, whole-cent price; engine/venues.py), the Kalshi card uses the per-contract fee (Dec 6). Whole cents differ only at 89c (1.11x vs 1.12x); tenth-cent long shots differ more. Pick one rule (Dec 12 audit).
+- Owner: a signed-out /m/kalshi:<ticker> link goes to the login, a Polymarket one shows the teaser. A Kalshi teaser would make shared Kalshi links work (Dec 12).
 - Hydration: after #275 about 1 in 40 home loads still throw React #418 at <main>: the page's RSC chunk (a lazy) is still pending when hydration reaches it, so <main> has no client children. React recovers by client-rendering (CLS 0). A <Suspense> around {children} would avoid it but flush header+footer before content on dynamic pages (footer jump); revisit on a Next/React upgrade. Repro: scratchpad hprod5.js-style instrumented chunk (Dec 12).
 - DONE Dec 12: payout.py: makedirs order
 - DONE Dec 12: refresh.yml: turn book_log off in the GitHub refresh (KISMET_BOOK_LOG=off)

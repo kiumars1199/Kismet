@@ -39,7 +39,7 @@ export function Bell() {
         <div role="dialog" aria-label="Alerts inbox" className="fixed inset-x-3 top-16 z-50 flex max-h-[70dvh] flex-col overflow-hidden rounded-card border border-border bg-surface md:absolute md:inset-x-auto md:right-0 md:top-12 md:w-[400px]">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <span className="font-semibold">Alerts</span>
-            <button type="button" onClick={() => void markAllRead()} disabled={!unread} className="text-sm text-accent-hover hover:underline disabled:text-muted disabled:no-underline">Mark all read</button>
+            <button type="button" onClick={() => void markAllRead()} disabled={!unread} className="-my-3 inline-flex min-h-11 items-center text-sm text-accent-hover hover:underline disabled:text-muted disabled:no-underline">Mark all read</button>
           </div>
           <div className="overflow-y-auto"><InboxList events={events} onOpen={() => setOpen(false)} compact /></div>
           <Link href="/alerts" onClick={() => setOpen(false)} className="border-t border-border px-4 py-3 text-center text-sm text-accent-hover hover:bg-raised">Manage alert rules</Link>

@@ -83,7 +83,7 @@ export function SportChips({ state, facets, set, saved = [] }: { state: FilterSt
   const pick = (id: string) => { set(id.includes(".") ? { topics: [id], categories: undefined, favorites_only: undefined } : { categories: [id as never], topics: undefined, favorites_only: undefined }); setMore(false); };
   return (
     <>
-    <div role="group" aria-label="Sport" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-0.5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
+    <div role="group" aria-label="Sport" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 min-[380px]:-mx-5 min-[380px]:px-5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
       {(many || saved.length > 0) && (
         <button type="button" data-testid="chip-yours" aria-pressed={many} className={chip(many)}
           onClick={() => set(many ? { topics: undefined, categories: undefined, favorites_only: false } : { favorites_only: true, topics: saved, categories: undefined })}>
