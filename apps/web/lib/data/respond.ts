@@ -20,7 +20,7 @@ import { freeUsOn } from "./counts";
 import { honestList } from "./honest";
 import { RANGES, chanceP } from "@/lib/ice-home";
 import { isKalshiGame } from "@/lib/kalshiGame";
-import { quotePays } from "@/lib/betFigures";
+import { rangePays } from "@/lib/betFigures";
 import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
 import { delayMin, rowCap } from "@/lib/settings-core";
@@ -309,7 +309,7 @@ export function freeTopRows(rows: Row[], honest: boolean, sportsFirst = false): 
   const chance = (r: Row) => (honest ? chanceP(r.market, r.side) : r.side.win_prob);
   const buckets: Row[][] = RANGES.map(() => []);
   for (const r of rows) {
-    const pays = quotePays(r.market, r.side);
+    const pays = rangePays(r.market, r.side);
     const i = pays === null ? -1 : RANGES.findIndex((g) => pays >= g.min && (g.max === undefined || pays < g.max));
     // Gate 2 (validated list only): a Free pick never reads "90% / price 90%": a row whose banded chance doesn't read above its shown price stays out
     if (i >= 0 && (honest || bandedReadsAbove(r))) buckets[i]!.push(r);
@@ -457,9 +457,9 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
     const lo = Math.max(RANGES[0].min, q.pays_min ?? 0), hi = q.pays_max;
     const cLo = q.win_prob_min ?? 0, cHi = q.win_prob_max;
     rows = rows.filter((r) => {
-      const p0 = quotePays(r.market, r.side);
-      if (p0 === null) return false;
-      const p = Math.round(p0 * 100) / 100, c = chanceP(r.market, r.side);
+      const p = rangePays(r.market, r.side);
+      if (p === null) return false;
+      const c = chanceP(r.market, r.side);
       return p >= lo && (hi === undefined || p < hi) && c >= cLo && (cHi === undefined || c <= cHi);
     });
     if (live) rows = [...rows].sort(withSportsFirst(comparator(q.sort, false, true), sportsFirstOn(q)));

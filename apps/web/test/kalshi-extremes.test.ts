@@ -16,3 +16,21 @@ describe("Kalshi numbers at the extremes (audit, Dec 12)", () => {
     expect(kalshiPaysText(0.91)).toBe("1.09x");
   });
 });
+
+describe("review, Dec 12", () => {
+  it("a sub-cent ask just under 1.5x sits in the tab its printed payout names", async () => {
+    const { rangePays } = await import("@/lib/betFigures");
+    const { honestSide } = await import("@/lib/data/honest");
+    const { kalshiFee } = await import("@/lib/kalshiHome");
+    const side = (i: number, ask: number) => ({ side_index: i, ask, fee: kalshiFee(ask) }) as never;
+    const m = { us: null, best: { side_index: 0 }, sides: [side(0, 0.651), side(1, 0.36)] } as never;
+    expect(rangePays(m, side(0, 0.651))).toBe(1.5);
+    expect(kalshiPaysText(0.651)).toBe("1.50x");
+    // in the 1.5–3x tab the chooser finds it in range; in the 1.1–1.5x tab it does not
+    const inUpper = honestSide(m, { min: 1.5, max: 3 });
+    expect((inUpper as unknown as { ask: number }).ask).toBe(0.651);
+  });
+  it("0.999 never prints 1.000x", () => {
+    expect(kalshiPaysText(0.999)).toBe("1.0009x");
+  });
+});

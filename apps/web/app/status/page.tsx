@@ -17,6 +17,7 @@ import { delayMin } from "@/lib/settings-core";
 import { SITE } from "@/lib/site";
 import { ScanStamp } from "@/lib/scanClock";
 import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
+import { freeView } from "@/lib/data/gate";
 
 export const metadata = { title: "Status", description: "When Kismet data last refreshed." };
 export const dynamic = "force-dynamic";
@@ -89,7 +90,7 @@ export default async function Page() {
         <h2 id="counts-h" className="text-xl font-semibold">What&apos;s in the data</h2>
         <dl className={`grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border ${kalshi ? "md:grid-cols-5" : "md:grid-cols-4"}`}>
           {/* audit, Dec 12: Kalshi is the main venue, so its bets are counted here too (they read "0 bets" and "Polymarket" before) */}
-          {kalshi && <Suspense fallback={<Stat label="Kalshi bets" value={DASH} testId="status-kalshi" />}><KalshiCount store={s} /></Suspense>}
+          {kalshi && <Suspense fallback={<Stat label="Kalshi bets" value={DASH} testId="status-kalshi" />}><KalshiCount store={can(tier, "exact_edge") ? s : freeView(s)} /></Suspense>}
           <Stat label={kalshi ? "Polymarket markets scanned" : "Markets scanned"} value={n(meta.markets_scanned)} />
           <Stat label={kalshi ? "Polymarket bets passing our checks" : "Bets passing our checks"} value={<Count n={best.total} />} testId="status-best-bets" />
           <Stat label="Events" value={n(s.byEvent.size)} />
@@ -123,7 +124,7 @@ export default async function Page() {
   );
 }
 
-/** The Kalshi bets Kismet lists, and how many carry a sharp-sportsbook chance. Streams in: a fresh server builds the Kalshi bets first. */
+/** The Kalshi bets Kismet lists (a Free visitor passes the Free view, so the build lands in the Free lane: kalshi-home.ts lanes), and how many carry a sharp-sportsbook chance. Streams in: a fresh server builds the Kalshi bets first. */
 async function KalshiCount({ store }: { store: Store }) {
   const ks = await getKalshiHomeStore(store).catch(() => undefined);
   const total = ks?.markets.length ?? 0;

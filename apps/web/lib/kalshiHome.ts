@@ -122,7 +122,10 @@ export function kalshiPays(ask: number | null | undefined): number | null {
 export const kalshiPaysText = (ask: number): string => {
   const x = kalshiPays(ask) ?? 0, r = Math.round(x * 100) / 100;
   // a 99.5c bet pays 1.0047x ($10 -> $10.05): never print "1.00x" for a payout above 1 (audit, Dec 12)
-  return r <= 1 && x > 1 ? `${(Math.floor(x * 1000) / 1000).toFixed(3)}x` : `${r.toFixed(2)}x`;
+  if (!(r <= 1 && x > 1)) return `${r.toFixed(2)}x`;
+  // the fewest decimals (3 or more) that still read above 1: 0.999 pays 1.00093 -> "1.0009x", never "1.000x" (review, Dec 12)
+  for (let d = 3; d < 8; d++) { const t = (Math.floor(x * 10 ** d) / 10 ** d).toFixed(d); if (Number(t) > 1) return `${t}x`; }
+  return ">1x";
 };
 /** What `stake` dollars pays if the bet wins, after the fee, as dollars ("$10.92" for $10 at 91c). */
 export function kalshiStakePays(ask: number, stake: number): string {

@@ -132,6 +132,12 @@ export function quotePays(m: Pick<Market, "us" | "best"> | null | undefined, s: 
   const cost = ok(ask) ? ask + (ok(fee) ? fee : 0) : null;
   return cost !== null && cost > 0 && cost < 1 ? 1 / cost : null;
 }
+/** The payout the payout-range tabs bucket: quotePays to two decimals, as the card prints it (1.4995 reads "1.50x", so it sits in
+ *  the 1.5–3x tab, not 1.1–1.5x). The side chooser, the list filter and the live re-check all use this one number (audit, Dec 12). */
+export function rangePays(m: Pick<Market, "us" | "best"> | null | undefined, s: Side): number | null {
+  const p = quotePays(m, s);
+  return p === null ? null : Math.round(p * 100) / 100;
+}
 
 export function betQuote(m: Pick<Market, "us" | "best"> | null | undefined, s: Side, opts: { ask?: number; fee?: number } = {}): BetQuote {
   const v = m ? cardVenue(m, s) : { kind: "intl" as const, ask: s.ask, fee: s.fee, roi_pct: s.roi_pct };

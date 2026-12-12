@@ -10,7 +10,7 @@ import { tierOf, type FilterState, type SortKey } from "./state";
 import { PAYS_BANDS, band, paysBand } from "./bands";
 export { PAYS_BANDS, paysBand };   // T-295: moved to ./bands (light, for the bet cards)
 import { onUs, usActive, usRoi } from "./us";
-import { quotePays } from "@/lib/betFigures";
+import { quotePays, rangePays } from "@/lib/betFigures";
 import { chanceP } from "@/lib/ice-home";
 import { collapseLadders, honestBetOk, honestList, honestSide, ladderKeyOf, sharedLadderKeys } from "@/lib/data/honest";
 
@@ -263,7 +263,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     const wp = honest ? chanceP(m, s) : s.win_prob;   // the chance the row shows (chance filters and facets read the same number)
     // UI v2 home (strict_tier): the row shows the price the user would pay on its venue (the Polymarket US quote on a US card)
     // UI v2 home (strict_tier): the payout ranges bucket the payout the row shows, so a 1.34x row never sits in the 1.5–3x tab
-    const pays = f.strict_tier ? quotePays(m, s) : paysOf(s);
+    const pays = f.strict_tier ? rangePays(m, s) : paysOf(s);
     if (!gte(pays, f.pays_min) || !below(pays, f.pays_max)) mask |= PAYS;
     if (!gte(wp, floor) || !lte(wp, f.win_prob_max)) mask |= CHANCE;
     if (!gte(s.roi_pct, f.roi_min)) mask |= ROI;
