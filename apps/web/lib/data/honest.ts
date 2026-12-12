@@ -101,7 +101,7 @@ export function ladderKeyOf(m: Parameters<typeof ladderKey>[0], s: Pick<Side, "o
   return k;
 }
 
-/** One row per ladder: the rung with the highest chance (the first on a tie), standing where the ladder's first row stood.
+/** One row per ladder: the rung with the highest chance (the first on a tie), standing where the list's own sort put that rung.
  *  `moreInEvent` counts the rungs folded in (the row's "+N more in this game"). */
 export function collapseLadders<R extends { market: StoreMarket; side: Side }>(rows: R[]): (R & { moreInEvent: number })[] {
   const top = new Map<string, { row: R; p: number; n: number }>();
@@ -115,14 +115,12 @@ export function collapseLadders<R extends { market: StoreMarket; side: Side }>(r
       if (p > t.p) { t.row = r; t.p = p; }
     }
   }
+  // Each kept row stays where the list's own sort put IT (audit, Dec 12): placing it at its ladder's first rung broke a "pays most"
+  // order (the top rung pays most, the kept one is the likeliest and pays less).
   const out: (R & { moreInEvent: number })[] = [];
-  const seen = new Set<string>();
   for (const r of rows) {
-    const k = ladderKeyOf(r.market, r.side);
-    if (seen.has(k)) continue;
-    seen.add(k);
-    const t = top.get(k)!;
-    out.push({ ...t.row, moreInEvent: t.n - 1 });
+    const t = top.get(ladderKeyOf(r.market, r.side))!;
+    if (t.row === r) out.push({ ...r, moreInEvent: t.n - 1 });
   }
   return out;
 }

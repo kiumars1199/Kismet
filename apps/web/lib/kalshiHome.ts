@@ -76,15 +76,17 @@ export function kalshiTitle(question: string, outcome: string): string {
   const stat = /^(.+?) (points|rebounds|assists|goals|shots|saves|strikeouts|hits|runs|yards|touchdowns|receptions|aces|games|sets)$/i.exec(q);
   if (stat && ou) return `${stat[1]}: ${overUnder(ou, (ou[3] ?? stat[2]!).toLowerCase(), neg)}`;
   // A spread: "Packers at Lions spread" + "Detroit -3.5" -> "Detroit to win by 4 or more"
-  const sp = /^(.+?) spread$/i.exec(q), line = /^(.+?) ([+-])(\d+(?:\.\d+)?)$/.exec(o);
+  const sp = /^(.+?):? spread$/i.exec(q), line = /^(.+?) ([+-])(\d+(?:\.\d+)?)$/.exec(o);
   if (sp && line) {
     const team = line[1]!, x = Number(line[3]), give = line[2] === "-";
     const by = Number.isInteger(x) ? x + 1 : Math.ceil(x), within = Number.isInteger(x) ? x : Math.floor(x);
     if (give) return neg ? `${sp[1]}: ${team} not to win by ${by} or more` : `${sp[1]}: ${team} to win by ${by} or more`;
     return neg ? `${sp[1]}: ${team} to lose by ${by} or more` : `${sp[1]}: ${team} to win, or lose by ${within} or less`;
   }
-  const m = /^([^:]+?) (?:vs\.?|at) ([^:]+)$/i.exec(q);
-  if (m && o && !/^(yes|no)$/i.test(o)) {
+  // A game is "A at B" / "A vs B" with a team (or tie) as the outcome. Not a question ("Bitcoin price today at 5pm EST?") and not a
+  // number, price or range outcome ("Above $100,000"): those are no team "to win" anything (audit, Dec 12).
+  const m = /^([^:?]+?) (?:vs\.?|at) ([^:?]+)$/i.exec(q);
+  if (m && o && !/^(yes|no)$/i.test(o) && !/[\d$%]|^(above|below|over|under|between|more|less|at least|at most)\b/i.test(o)) {
     const [a, b] = [m[1]!, m[2]!];
     if (!neg && o.toLowerCase() === a.toLowerCase()) return `${a} to beat ${b}`;
     if (!neg && o.toLowerCase() === b.toLowerCase()) return `${b} to beat ${a}`;

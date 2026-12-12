@@ -54,10 +54,13 @@ export function memoryLimiter(now = () => Date.now()): Limiter {
   const hits = new Map<string, number[]>();
   const rows = new Map<string, number>();
   const sets = new Map<string, { exp: number; ids: Set<string> }>();
+  // Old keys are dropped once a map is big (audit, Dec 12): a long-lived server kept every visitor's key forever.
+  const windowOf = (hk: string) => ms(RULES[hk.slice(0, hk.indexOf(":")) as Rule].window);
   return {
     async limit(rule, key) {
       const { limit, window } = RULES[rule];
       const t = now(), w = ms(window), k = `${rule}:${key}`;
+      if (hits.size > 50_000) for (const [hk, v] of hits) if (!v.length || v[v.length - 1]! <= t - windowOf(hk)) hits.delete(hk);
       const list = (hits.get(k) ?? []).filter((x) => x > t - w);
       const ok = list.length < limit;
       if (ok) list.push(t);
@@ -65,7 +68,8 @@ export function memoryLimiter(now = () => Date.now()): Limiter {
       return { ok, reset: ok ? t : list[0]! + w };
     },
     async rows(key, n) {
-      const k = `${key}:${Math.floor(now() / 3_600_000)}`;
+      const hour = Math.floor(now() / 3_600_000), k = `${key}:${hour}`;
+      if (rows.size > 50_000) for (const rk of rows.keys()) if (Number(rk.slice(rk.lastIndexOf(":") + 1)) < hour) rows.delete(rk);
       const total = (rows.get(k) ?? 0) + n;
       rows.set(k, total);
       return total;
