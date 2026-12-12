@@ -39,3 +39,14 @@ describe("API audit fixes", () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe("an empty list is one page, never zero (audit, Dec 12)", () => {
+  it("apply() on nothing says pages: 1", async () => {
+    const { apply } = await import("@/lib/filters/apply");
+    const { FilterState } = await import("@/lib/filters/state");
+    const store = buildStore(await loadRaw());
+    const r = apply(store, FilterState.parse({ q: "zzqxjv nothing matches this" }));
+    expect(r.total).toBe(0);
+    expect(r.pages).toBe(1);
+  });
+});
