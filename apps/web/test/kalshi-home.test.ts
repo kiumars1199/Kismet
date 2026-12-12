@@ -439,4 +439,28 @@ describe("the Kalshi bets list", () => {
     expect(await getKalshiHomeStore(live)).toBe(paid);
     expect(await getKalshiHomeStore(freeView(live))).toBe(free);
   });
+
+  it("a Free view's Kalshi bets carry kalshi_fair.json's chance as a whole percent, never the exact one or the edge from it (paywall audit, Dec 12)", async () => {
+    vi.resetModules();
+    vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
+    vi.stubEnv("DATA_CLOCK", "scan");
+    const T = "KXNBAGAME-26DEC04-X";   // in the Kalshi fixture: Boston Yes 72c
+    const side = (prob: number) => ({ prob, source: "sharp" as const, books: 3, at: SCAN - 60, start: SCAN + 86_400 });
+    const file = { generated_at: SCAN - 60, max_age_s: 36 * 3600, rows: { [T]: { yes: side(0.7437), no: side(0.2563) } } };
+    vi.doMock("@/lib/data/store", async (orig) => ({ ...(await orig<typeof import("@/lib/data/store")>()), getKalshiFair: async () => file }));
+    const { getStore } = await import("@/lib/data/store");
+    const { freeView } = await import("@/lib/data/gate");
+    const { getKalshiHomeStore } = await import("@/lib/data/kalshi-home");
+    const live = await getStore();
+    const paid = (await getKalshiHomeStore(live))!.byId.get(`kalshi:${T}`)!;
+    expect(paid.sides[0].fair?.prob).toBe(0.7437);   // paid plans keep the file's chance
+    const free = (await getKalshiHomeStore(freeView(live)))!.byId.get(`kalshi:${T}`)!;
+    expect(free.sides.map((s) => s.fair?.prob)).toEqual([0.74, 0.26]);
+    expect(free.sides.map((s) => s.win_prob)).toEqual([0.74, 0.26]);
+    const json = JSON.stringify(free);
+    expect(json).not.toContain("0.7437");
+    expect(json).not.toContain("0.2563");
+    expect(free.sides[0].edge).toBeCloseTo(0.74 - 0.72, 9);   // the gap between the two numbers the card shows, nothing finer
+    vi.doUnmock("@/lib/data/store");
+  });
 });

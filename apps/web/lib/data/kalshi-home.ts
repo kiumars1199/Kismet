@@ -6,7 +6,7 @@
 // Behind KALSHI_DATA_PERMISSION=true only (Kalshi's Developer Agreement): with it off nothing here runs and no Kalshi row exists.
 import { ladderKeyOf, sharedLadderKeys } from "./honest";
 import { sharedFlag } from "./shared-page";
-import { isFreeView } from "./gate";
+import { isFreeView, wholeFairProb } from "./gate";
 import { canBeta } from "@/lib/beta";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { KALSHI_ID_PREFIX, kalshiFee, kalshiPays } from "@/lib/kalshiHome";
@@ -192,6 +192,21 @@ export async function buildKalshiHomeStoreAsync(ix: KalshiIndex, base: Pick<Stor
   return store;
 }
 
+/** kalshi_fair.json as a Free view's Kalshi build reads it: every chance a whole percent, as Free sees a matched Polymarket side's fair
+ *  (lib/data/gate.ts rangeSide). Without it a Free Kalshi row carried the file's exact chance and, from it, the exact edge and return
+ *  (paywall audit, Dec 12). One copy per file object. */
+const freeFairs = new WeakMap<KalshiFairFile, KalshiFairFile>();
+export function freeKalshiFair(file: KalshiFairFile): KalshiFairFile {
+  let f = freeFairs.get(file);
+  if (!f) {
+    const side = <S extends { prob: number }>(x: S | undefined): S | undefined => (x && Number.isFinite(x.prob) ? { ...x, prob: wholeFairProb(x.prob) } : x);
+    const rows: KalshiFairFile["rows"] = {};
+    for (const [t, r] of Object.entries(file.rows)) rows[t] = { ...(r.yes ? { yes: side(r.yes) } : {}), ...(r.no ? { no: side(r.no) } : {}) };
+    freeFairs.set(file, (f = { ...file, rows }));
+  }
+  return f;
+}
+
 // Built once per (Kalshi index, Polymarket store) pair: the index is cached 120 s and so is each store, so a request rebuilds nothing.
 const built = new WeakMap<KalshiIndex, WeakMap<Store, { fair: KalshiFairFile; store: Store }>>();
 
@@ -206,7 +221,9 @@ export async function getKalshiHomeStore(store: Store): Promise<Store | undefine
   let hit = per.get(store);
   // The last build is kept per lane: a Free view's build (delayed scan, whole-percent chances) is never served to a paid plan, nor a paid
   // build to Free (audit, Dec 12: one module-wide "last build" handed either to the other, depending on which request came first)
-  const lane = lanes[isFreeView(store) ? "free" : "live"];
+  const free = isFreeView(store);
+  const lane = lanes[free ? "free" : "live"];
+  const direct = free ? freeKalshiFair(fair) : fair;   // what the build reads; `fair` stays the cache key
   if (!hit || hit.fair !== fair) {
     // Marc, Dec 8 (a range took 15-20 s): a new scan, crawl or fair file used to rebuild every Kalshi bet on the request that noticed it.
     // With a build in hand (at most one refresh old), answer with it and build the new one in the background (in slices: Dec 10).
@@ -215,7 +232,7 @@ export async function getKalshiHomeStore(store: Store): Promise<Store | undefine
       if (!lane.rebuilding) {
         lane.rebuilding = true;
         const p = per;
-        keepAlive(buildKalshiHomeStoreAsync(ix, store, fair)
+        keepAlive(buildKalshiHomeStoreAsync(ix, store, direct)
           .then((s) => { const next = { fair, store: s }; p.set(store, next); lane.lastBuilt = next; })
           .catch((e) => console.warn(`[kalshi-home] rebuild failed: ${(e as Error).message}`))
           .finally(() => { lane.rebuilding = false; }));
@@ -224,7 +241,7 @@ export async function getKalshiHomeStore(store: Store): Promise<Store | undefine
     }
     // A fresh server's first build: the requests that arrive meanwhile (same lane) wait for the same one instead of each building their own
     const p = per;
-    lane.firstBuild ??= buildKalshiHomeStoreAsync(ix, store, fair)
+    lane.firstBuild ??= buildKalshiHomeStoreAsync(ix, store, direct)
       .then((s) => { const h = { fair, store: s }; p.set(store, h); return h; })
       .finally(() => { lane.firstBuild = undefined; });
     hit = await lane.firstBuild;
