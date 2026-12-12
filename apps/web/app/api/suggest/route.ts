@@ -39,7 +39,10 @@ const KEYS = Object.keys(TOPIC_ALIASES);
 export async function GET(req: Request): Promise<Response> {
   const sp = new URL(req.url).searchParams;
   const parsed = Query.safeParse({ q: sp.get("q") ?? "", tz: sp.get("tz") ?? undefined, view: sp.get("view") ?? undefined });
-  if (!parsed.success) return Response.json({ error: "q must be at most 120 characters" }, { status: 400 });
+  if (!parsed.success) {
+    const field = String(parsed.error.issues[0]?.path[0] ?? "q");   // audit, Dec 12: say which parameter was wrong
+    return Response.json({ error: field === "q" ? "q must be at most 120 characters" : `invalid ${field}` }, { status: 400 });
+  }
   const { q, tz, view } = parsed.data;
 
   // Tier-shaped like /api/markets (docs/15): Free gets the delayed scan and returns as bands.

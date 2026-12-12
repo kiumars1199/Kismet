@@ -110,6 +110,12 @@ describe("/api/suggest", async () => {
     expect((await get("barca 3x")).line).toBe("Barcelona · Pays ~3x");
   });
 
+  it("a bad tz says tz, not q (audit, Dec 12)", async () => {
+    const res = await GET(new Request("http://test/api/suggest?q=bar&tz=%3Cscript%3E"));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("invalid tz");
+  });
+
   it("topics by prefix, markets with pays; empty q is empty; q over 120 chars is 400", async () => {
     const w = await get("weat");
     expect(w.topics[0]).toMatchObject({ id: "weather" });
