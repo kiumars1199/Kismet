@@ -227,7 +227,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
       <StaleBanner scannedAt={scanned} compact />
       <AppliedPills state={state} mode="flags" onChange={set} onReset={reset} omit={(k) => (pay && k === "wp") || k === "pays" || k.startsWith("categories:") || k.startsWith("topics:") || k === "cw" || k === "ca" || k === "cf" || k === "ct"} />
 
-      {q && <SearchBestCaption total={busy ? undefined : (data?.total_groups ?? data?.total)} />}   {/* one row per game, so the count is games */}
+      {q && <SearchBestCaption total={busy ? undefined : (data?.total_groups ?? data?.total)} />}{/* one row per game, so the count is games */}
       {error && !data ? (
         <ErrorState onRetry={sc.retry} what="bets" error={error} />
       ) : loadingList ? (
@@ -240,8 +240,8 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
             : !namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />}
           {q && <OtherMarkets q={q} exclude={new Set()} onFirst={setFirstOther} />}
           {!honest && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}
-          {!q && !kal && <div className="min-h-[64px]"><Closest state={state} /></div>}   {/* it lands late: hold the one-line "nothing fits" height so the controls under it stay put (CLS) */}
-          {!q && kal && <KalshiNearest state={state} />}   {/* Kalshi: never a dead end, the closest open bets (Marc, Dec 8) */}
+          {!q && !kal && <div className="min-h-[64px]"><Closest state={state} /></div>}{/* it lands late: hold the one-line "nothing fits" height so the controls under it stay put (CLS) */}
+          {!q && kal && <KalshiNearest state={state} />}{/* Kalshi: never a dead end, the closest open bets (Marc, Dec 8) */}
         </>
       ) : (
         <>
@@ -263,7 +263,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
           ) : (
             <ul aria-label={LIST_NAME} className="flex flex-col gap-2.5">{flat.map((sl, i) => card(sl, i === 0 && !pay))}</ul>
           ))}
-          {!honest && !hideTail && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}   {/* built combos that pay the chosen range (owner, Dec 1), after the single bets so the cards never move; they are built from picks, so not while nothing validates */}
+          {!honest && !hideTail && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}{/* built combos that pay the chosen range (owner, Dec 1), after the single bets so the cards never move; they are built from picks, so not while nothing validates */}
           {q && <OtherMarkets q={q} exclude={new Set(rows.map((r) => r.market.id))} />}
           {sample && !emptySample && !hideTail && <LockedBets total={data.total} shown={rows.length} daily={daily} topic={topic} />}
           {!sample && sc.hasMore && (

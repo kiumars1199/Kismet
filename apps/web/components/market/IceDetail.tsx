@@ -169,7 +169,7 @@ export function HowToPlace({ m, s, nonPick = false }: { m: Market; s: Side; nonP
           </li>
         ))}
       </ol>
-      <HowToBet links={venueLinks(m)} />   {/* the longer guide: pick a venue, its steps and where they come from */}
+      <HowToBet links={venueLinks(m)} />{/* the longer guide: pick a venue, its steps and where they come from */}
     </section>
   );
 }

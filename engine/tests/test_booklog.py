@@ -163,3 +163,10 @@ def test_scan_logs_every_quote_and_its_outputs_are_unchanged(tmp_path, monkeypat
     assert outs[True] == outs[False]
     q = [x for x in rows(dict(data_dir=str(tmp_path / "dTrue"))) if "k" not in x]
     assert sorted((x["i"], x["b"], x["a"]) for x in q) == [("1", 0.4, 0.42), ("2", 0.1, 0.3)]
+
+
+def test_env_switch_turns_it_off(monkeypatch):
+    cfg = {"book_log": {"dir": "books"}}
+    assert booklog.opts(cfg) is not None
+    monkeypatch.setenv("KISMET_BOOK_LOG", "off")
+    assert booklog.opts(cfg) is None

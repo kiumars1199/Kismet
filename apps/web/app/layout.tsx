@@ -79,7 +79,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         ) : (
           <>
             <Header signedOutHint={signedOut} hint={hint} />
-            <main id="main" className="flex-1 px-4 pb-6 pt-4 min-[380px]:px-5 [@media(max-height:700px)]:pt-2 md:px-8 md:pt-6">   {/* a short phone screen (360x640): the first view needs the room */}
+            <main id="main" className="flex-1 px-4 pb-6 pt-4 min-[380px]:px-5 [@media(max-height:700px)]:pt-2 md:px-8 md:pt-6">{/* a short phone screen (360x640): the first view needs the room */}
               {children}
             </main>
             <Footer signedOut={signedOut} />

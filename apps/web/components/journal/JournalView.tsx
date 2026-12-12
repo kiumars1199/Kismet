@@ -225,8 +225,10 @@ const PILL: Record<Result | "open", string> = {
 };
 
 /** One bet, one simple card (same shape as the Today cards): title, chance and payout as logged, stake → payout, a status pill, one action. */
+const rowTitle = (r: JournalEntry) => (r.question ? kalshiTitle(r.question, r.outcome ?? `Side ${r.side_index + 1}`) : r.market_id);
+
 function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdit: (r: JournalEntry) => void }) {
-  const remove = (r: JournalEntry) => { if (confirm(`Remove this bet on “${r.question ?? r.market_id}”?`)) void getRepo().journal.remove(r.id); };
+  const remove = (r: JournalEntry) => { if (confirm(`Remove this bet on “${rowTitle(r)}”?`)) void getRepo().journal.remove(r.id); };
   if (!rows.length) return null;
   return (
     <ul className="grid grid-cols-1 gap-3">
@@ -234,7 +236,7 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
         const state = r.result ?? "open";
         const chance = r.model_win_prob ?? r.price;
         const pays = betPays(r);
-        const title = r.question ? kalshiTitle(r.question, r.outcome ?? `Side ${r.side_index + 1}`) : r.market_id;
+        const title = rowTitle(r);
         return (
           <li key={r.id} data-testid="my-bet" data-state={state} className="relative flex min-w-0 flex-col gap-1.5 rounded-[18px] border border-border bg-surface px-4 pb-1.5 pt-3.5">
             <div className="flex items-start justify-between gap-3">
@@ -253,8 +255,8 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
             <div className="relative z-10 flex items-center justify-between gap-2 text-xs text-muted">
               <span>{r.result === null ? "Logged" : "Settled"} {day(r.result === null ? r.placed_at : r.settled_at ?? r.placed_at, tz)}</span>
               <span className="flex gap-1">
-                <button type="button" className={btnGhost} onClick={() => onEdit(r)} aria-label={`${r.result === null ? "Mark result" : "Edit"}: bet on ${r.question ?? r.market_id}`}>{r.result === null ? "Mark result" : "Edit"}</button>
-                <button type="button" className={btnGhost} onClick={() => remove(r)} aria-label={`Remove bet on ${r.question ?? r.market_id}`}>Remove</button>
+                <button type="button" className={btnGhost} onClick={() => onEdit(r)} aria-label={`${r.result === null ? "Mark result" : "Edit"}: bet on ${title}`}>{r.result === null ? "Mark result" : "Edit"}</button>
+                <button type="button" className={btnGhost} onClick={() => remove(r)} aria-label={`Remove bet on ${title}`}>Remove</button>
               </span>
             </div>
           </li>
@@ -291,7 +293,7 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
     <Dialog open={row !== null} onClose={onClose} title="Edit bet">
       {row && (
         <>
-          <p className="text-sm text-muted">{row.question} · {row.outcome}</p>
+          <p className="text-sm text-muted">{rowTitle(row)}</p>
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Price paid<NumberInput value={cents} onChange={setCents} suffix="%" ariaLabel="Price paid, as a percent" /></label>
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Shares<NumberInput value={shares} onChange={setShares} ariaLabel="Shares" /></label>

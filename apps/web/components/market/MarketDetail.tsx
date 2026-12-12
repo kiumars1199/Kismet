@@ -383,7 +383,7 @@ function Actions({ m, s, reserve }: { m: StoreMarket; s: Side; reserve: ActionRe
           </svg>
           <span role="status" className="sr-only">{copied ? "Link copied" : ""}</span>
         </button>
-        <ShareSheet marketId={m.id} className={icon} />   {/* F13: share image + invite */}
+        <ShareSheet marketId={m.id} className={icon} />{/* F13: share image + invite */}
       </div>
       {/* T-wt3: the combo checker is open to every plan (Free within its daily check); its own row, so the button row above keeps its shape */}
       <div className="flex gap-3">
