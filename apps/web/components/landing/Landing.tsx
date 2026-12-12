@@ -16,6 +16,7 @@ import { Faq } from "@/components/pricing/Faq";
 import { freeView, gateMarket } from "@/lib/data/gate";
 import { listBody } from "@/lib/data/respond";
 import { topOrStore } from "@/lib/data/top";
+import { nowFor } from "@/lib/filters/apply";   // the data's own clock (DATA_CLOCK=scan on fixtures), same as the closed-market filter
 import { bestBetsQuery } from "@/lib/data/counts";
 import { bannedHits } from "@/lib/banned";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
@@ -39,6 +40,9 @@ export const CTA_TEXT = "See today's bets, free";
 /** Real bets on the page: three, no more. */
 export const LANDING_BETS = 3;
 export const LANDING_SAMPLE = "landing";   // the Free daily sample key: every visitor sees the same bets for the day
+/** A sample bet must stay open at least this long (audit, Dec 12): the page is prerendered and can be served for a while after it was
+ *  built, so a bet closing in minutes would show as "Closed" next to a Bet button. 2 h covers the cache plus a visitor reading. */
+export const LANDING_MIN_OPEN_S = 2 * 60 * 60;
 
 const SIGNUP = "/signup";
 const H2 = "font-heading text-[22px] font-semibold leading-tight tracking-[-0.01em] md:text-[28px]";
@@ -55,9 +59,11 @@ export { isKalshiGame };
  *   3. Polymarket US before the rest (§G2: the site serves the US);
  *   4. one bet per game: a Kalshi game is its ticker tail ("26DEC06SACDEN", shared by the winner, spread, total and quarter events of one
  *      game, whose event ids all differ); Polymarket's is its event id. A second line of a game only fills a gap when there are not
- *      enough games; and never a title that would put a banned word or a big number on the page (e.g. "Spread: …" lines). */
-export function landingBets(rows: ApiRow[], n = LANDING_BETS): ApiRow[] {
-  const clean = rows.filter((r) => bannedHits(r.market.question, { counts: true }).length === 0);
+ *      enough games; and never a title that would put a banned word or a big number on the page (e.g. "Spread: …" lines);
+ *   5. never a bet that closes within LANDING_MIN_OPEN_S. */
+export function landingBets(rows: ApiRow[], n = LANDING_BETS, nowS = Math.floor(Date.now() / 1000)): ApiRow[] {
+  const openLong = (r: ApiRow) => { const c = r.market.closes_at; return typeof c !== "number" || !Number.isFinite(c) || c - nowS >= LANDING_MIN_OPEN_S; };
+  const clean = rows.filter((r) => openLong(r) && bannedHits(r.market.question, { counts: true }).length === 0);
   const rank = (r: ApiRow) => kalshiGameRank(r.market);
   const whole = [...clean.filter((r) => !isPartOfGame(r.market))];
   const part = clean.filter((r) => isPartOfGame(r.market));
@@ -80,7 +86,7 @@ export function landingBets(rows: ApiRow[], n = LANDING_BETS): ApiRow[] {
 export async function kalshiSampleRows(store: Store, n = LANDING_BETS): Promise<ApiRow[]> {
   const kb = await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi" }), "free", LANDING_SAMPLE).catch(() => undefined);
   // the public page's payload carries Free's banded sides, like every other Free surface (price and payout come from the ask, which banding leaves alone)
-  return kb ? landingBets(kb.rows as ApiRow[], n).map(({ market, side }) => { const m = gateMarket(market, "free"); return { market: m, side: m.sides.find((x) => x.side_index === side.side_index) ?? m.best }; }) : [];
+  return kb ? landingBets(kb.rows as ApiRow[], n, Math.floor(nowFor(store))).map(({ market, side }) => { const m = gateMarket(market, "free"); return { market: m, side: m.sides.find((x) => x.side_index === side.side_index) ?? m.best }; }) : [];
 }
 
 async function bets(kalshiOn: boolean): Promise<{ rows: ApiRow[]; honest: boolean }> {
@@ -94,7 +100,7 @@ async function bets(kalshiOn: boolean): Promise<{ rows: ApiRow[]; honest: boolea
     // M2b: while nothing validates the Free sample is the top 3 of each payout range (strict_tier: the home's own query), most likely first
     const patch = honestList(store.meta) ? { strict_tier: true, sort: BY_CHANCE } : {};
     const page = await listBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, ...patch }), "free", LANDING_SAMPLE);
-    return { rows: page ? landingBets(page.rows as ApiRow[]) : [], honest: !!page?.honest };
+    return { rows: page ? landingBets(page.rows as ApiRow[], LANDING_BETS, Math.floor(nowFor(store))) : [], honest: !!page?.honest };
   } catch {
     return { rows: [], honest: false };   // engine output not there yet: the page still explains the product, with no bet card
   }
@@ -105,7 +111,7 @@ export async function Landing() {
   const [{ rows, honest }, settings] = await Promise.all([bets(kalshiOn), getSettings()]);
   const delay = behindWords(settings.free_delay_min);
   // a Kalshi sample is a Kalshi row (its own "Bet on Kalshi" button, price and payout); Polymarket samples stay BetCards
-  const card = (r: ApiRow) => (isKalshiBet(r.market) ? <KalshiRowView r={r} sport={sportLabel(r.market)} day={<ClosesLine at={r.market.closes_at} />} old={kalshiAgeNote(r.side, Math.floor(Date.now() / 1000))} /> : <BetCard r={r} nonPick={honest} />);
+  const card = (r: ApiRow) => (isKalshiBet(r.market) ? <KalshiRowView r={r} sport={sportLabel(r.market)} day={<ClosesLine at={r.market.closes_at} />} old={kalshiAgeNote(r.side, Math.floor(Date.now() / 1000))} hideWhenClosed={process.env.DATA_CLOCK !== "scan"} /> : <BetCard r={r} nonPick={honest} />);
 
   return (
     <article className="mx-auto flex w-full max-w-3xl flex-col gap-9 pb-10 md:gap-12">

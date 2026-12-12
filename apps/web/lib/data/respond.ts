@@ -175,7 +175,7 @@ export function marketsPage(store: Store, f: FilterState): MarketsResponse {
   if (!f.q && (!f.group_by_event || (f.view === "flags" && f.strict_tier && honestList(store.meta)))) {
     const all = cachedPage(store, { ...f, page: 1, page_size: Number.MAX_SAFE_INTEGER });
     const start = (f.page - 1) * f.page_size;
-    return { ...all, page: f.page, page_size: f.page_size, pages: Math.ceil(all.total / f.page_size), rows: all.rows.slice(start, start + f.page_size) };
+    return { ...all, page: f.page, page_size: f.page_size, pages: Math.max(1, Math.ceil(all.total / f.page_size)), rows: all.rows.slice(start, start + f.page_size) };
   }
   return ownCopy(cachedPage(store, f));
 }

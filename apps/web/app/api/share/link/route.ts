@@ -3,7 +3,7 @@
 // the public share image shows numbers only for links made here, for flagged bets. Any other bet shares the teaser. The link also carries the sharer's invite code.
 import { adminEnabled, supabaseAdmin } from "@/lib/auth/server";
 import { rateLimit } from "@/lib/abuse";
-import { getStoreFor } from "@/lib/data/store";
+import { DelayedPending, getStoreFor } from "@/lib/data/store";
 import { withUser } from "@/lib/repo/server";
 import { getOrCreateCode } from "@/lib/invites/server";
 import { shareLinkParts } from "@/lib/share/card-data";
@@ -16,7 +16,14 @@ export const GET = (req: Request) =>
     const refused = await rateLimit("markets", `share:${userId}`);
     if (refused) return refused;
     const id = new URL(req.url).searchParams.get("m") ?? "";
-    const store = await getStoreFor("free");
+    let store;
+    try {
+      store = await getStoreFor("free");
+    } catch (e) {
+      // a fresh server with no scan 15 min old yet (or the data down): a clean 503 like the list routes, not a crash (audit, Dec 12)
+      if (!(e instanceof DelayedPending)) console.error("[share/link] store load failed", e);
+      return Response.json({ error: "Data is temporarily unavailable" }, { status: 503, headers: { "Retry-After": "60", "Cache-Control": "private, no-store" } });
+    }
     const parts = shareLinkParts(store, id);   // the Free store, the same one the public image judges on
     if (!parts) return Response.json({ error: "Not found" }, { status: 404 });
     const { side, sig } = parts;   // sig is null unless the market is a flag: everything else shares the teaser

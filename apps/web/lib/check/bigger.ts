@@ -14,7 +14,8 @@ export interface BiggerPayout { id: string; side_index: 0 | 1; question: string;
 /** At least this many times the checked bet's payout; a smaller step isn't a different bet. */
 export const MIN_STEP = 1.25;
 
-export function biggerPayout(store: Store, marketId: string, side: 0 | 1): BiggerPayout | null {
+/** `allowed`: the only market ids the caller's plan may be shown (Free: its sample); undefined = the whole ranked list. */
+export function biggerPayout(store: Store, marketId: string, side: 0 | 1, allowed?: ReadonlySet<string>): BiggerPayout | null {
   const cur = store.byId.get(marketId) ?? store.flagsById.get(marketId);
   const s = cur?.sides.find((x) => x.side_index === side);
   const curPays = s ? paysOf(s) : null;
@@ -24,7 +25,7 @@ export function biggerPayout(store: Store, marketId: string, side: 0 | 1): Bigge
   const paysAt = (r: { market: StoreMarket; side: Side }) => (honest ? betQuote(r.market, r.side).pays : paysOf(r.side));
   const rows = (honest ? allRows(store, { view: "flags", strict_tier: true, pays_min: curPays * MIN_STEP }) : allRows(store, { view: "flags", verdicts: ["worth it"] })).filter((r) => {
     const p = paysAt(r);
-    return r.market.id !== marketId && p !== null && p >= curPays * MIN_STEP && typeof r.side.win_prob === "number" && typeof r.side.ask === "number";
+    return r.market.id !== marketId && (!allowed || allowed.has(r.market.id)) && p !== null && p >= curPays * MIN_STEP && typeof r.side.win_prob === "number" && typeof r.side.ask === "number";
   });
   const rank = (r: (typeof rows)[number]) => (r.market.event_id === cur.event_id ? 2 : r.market.niche === cur.niche ? 1 : 0);
   const chance = (r: (typeof rows)[number]) => (honest ? chanceOf(r.market, r.side).p : (r.side.win_prob as number));

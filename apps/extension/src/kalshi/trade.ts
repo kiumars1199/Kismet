@@ -26,7 +26,7 @@ export function parseIntent(x: unknown): OrderIntent | string {
   if (!o || typeof o !== "object") return "Missing order.";
   if (typeof o.ticker !== "string" || !TICKER.test(o.ticker)) return "Bad market ticker.";
   if (o.side !== "yes" && o.side !== "no") return "Side must be Yes or No.";
-  if (!Number.isInteger(o.price_cents) || o.price_cents! < 1 || o.price_cents! > 99) return "Limit price must be 1¢ to 99¢.";
+  if (!Number.isInteger(o.price_cents) || o.price_cents! < 1 || o.price_cents! > 99) return "Limit price must be 1% to 99%.";
   if (!Number.isInteger(o.count) || o.count! < 1 || o.count! > 100_000) return "Contracts must be a whole number of at least 1.";
   if (typeof o.client_order_id !== "string" || !UUID.test(o.client_order_id)) return "Missing order id.";
   return { ticker: o.ticker, side: o.side, price_cents: o.price_cents!, count: o.count!, client_order_id: o.client_order_id };

@@ -2,6 +2,7 @@
 // service-role client. Same rule logic as the demo tab (lib/alerts.ts runRules); this adds per-user tier,
 // timezone and quiet hours, and delivery. Insert happens before any send and dedupe_key is unique, so a
 // second run in the same cooldown bucket inserts nothing and sends nothing.
+import { isPushEndpoint } from "@/lib/alerts-push-store";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { liveRoi, runRules, type Deps } from "@/lib/alerts";
 import { ALERTS_PER_DAY } from "@/lib/alerts-presets";
@@ -155,7 +156,8 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
     if (wantsPush) {
       const r = await db.from("push_subscriptions").select("id, endpoint, keys").eq("user_id", uid);
       if (r.error) counts.errors++;
-      devices = (r.data ?? []) as (PushSub & { id: string })[];
+      // the table takes rows from the user directly (RLS), so the push-service check runs again here, before anything is sent (audit, Dec 12)
+      devices = ((r.data ?? []) as (PushSub & { id: string })[]).filter((d) => isPushEndpoint(d.endpoint));
     }
     for (const ev of events) {
       const rule = mine.find((r) => r.id === ev.rule_id)!;

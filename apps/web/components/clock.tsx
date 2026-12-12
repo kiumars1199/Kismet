@@ -86,3 +86,10 @@ export function ClosesLine({ at, cap = false }: { at: number | null | undefined;
 export function Ago({ at }: { at: number | null | undefined }) {
   return <span data-ago="">{ago(at, useNow(30_000))}</span>;
 }
+
+/** Shows its children only while `at` (unix seconds) is still ahead (audit, Dec 12): a bet's button disappears the moment its card says
+ *  "Closed", on a page left open or served from cache. No `at`: always shown. */
+export function WhileOpen({ at, children }: { at: number | null | undefined; children: ReactNode }) {
+  const now = useNow(15_000);
+  return typeof at === "number" && Number.isFinite(at) && at * 1000 <= now ? null : <>{children}</>;
+}

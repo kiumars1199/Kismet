@@ -109,13 +109,13 @@ describe("a strike ladder is one bet", () => {
     expect(ladderKey(rung(9, 0.7), rung(9, 0.7).sides[0]!)).not.toBe(ladderKey(rung(9, 0.7), rung(9, 0.7).sides[1]!));
     expect(ladderKey(rung(9, 0.7, { event_id: "other" }), rung(9, 0.7).sides[0]!)).not.toBe(ladderKey(rung(9, 0.7), rung(9, 0.7).sides[0]!));
   });
-  it("keeps the rung with the highest chance, where the ladder first appeared, and counts the rest", () => {
+  it("keeps the rung with the highest chance, where the list's sort put that rung, and counts the rest", () => {
     const rows = [rung(9, 0.7), rung(10, 0.6), rung(11, 0.74)].map((m) => ({ market: m, side: m.sides[0]! }));
     const solo = { market: mk("x", "Will A win?", [side(), side({ side_index: 1 })], { event_id: "evX", market_type: "yes/no" }), side: side() };
     const out = collapseLadders([rows[0]!, solo, rows[1]!, rows[2]!]);
-    expect(out.map((r) => r.market.id)).toEqual(["h11", "x"]);
-    expect(out[0]!.moreInEvent).toBe(2);
-    expect(out[1]!.moreInEvent).toBe(0);
+    expect(out.map((r) => r.market.id)).toEqual(["x", "h11"]);   // h11 was the last row in, so it stays after x (audit, Dec 12)
+    expect(out[1]!.moreInEvent).toBe(2);
+    expect(out[0]!.moreInEvent).toBe(0);
   });
   it("in the list: BTC-style rungs collapse to one row at the best chance", () => {
     const btc = (n: number, ask: number) => mk(`b${n}`, `Bitcoin above $${n},000 on Dec 3?`, [side({ outcome: "Yes", ask }), side({ side_index: 1, outcome: "No", ask: 1 - ask })], { event_id: "btc", market_type: "yes/no", category: "crypto", niche: "bitcoin" });

@@ -59,7 +59,7 @@ export function badgeText(m: Market, heading = false): { text: string; positive:
     return { text: `${name}${b.outcome}: Pays ${pays(b.ask)} · won ${pct(b.win_prob)} before · market says ${pct(b.ask)} · ${ret(b.roi_pct)} estimated`, positive: true };
   const s = m.sides[0];
   const who = s.outcome === "Yes" ? "Market" : `${s.outcome}: market`;
-  return { text: `${name}${who} says ${pct(s.ask)} · no edge`, positive: false };
+  return { text: `${name}${who} says ${pct(s.ask)}`, positive: false };
 }
 
 /** Event slug from a Polymarket path: /event/<slug>[/<market>] or /sports/<league>/<slug>. */

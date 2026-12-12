@@ -69,7 +69,8 @@ function marketView(d: EventResponse, m: Market) {
     <section class="inner small">${priceCheck(x)}</section>
     ${pros(m, x)}
     <a class="btn primary" target="_blank" href="${API}/m/${encodeURIComponent(m.id)}">Open in Kismet</a>
-    <a class="btn" target="_blank" href="${esc(m.url.startsWith("https://polymarket.com/") ? m.url : `https://polymarket.com/event/${d.slug}`)}">Open on Polymarket</a>`;
+    <a class="btn" target="_blank" href="${esc(m.url.startsWith("https://polymarket.com/") ? m.url : `https://polymarket.com/event/${d.slug}`)}">Open on Polymarket</a>
+    <p class="small" style="color:var(--muted)">Bet only what you can afford to lose.</p>`;
   root.querySelector("#back")!.addEventListener("click", (e) => { e.preventDefault(); select(d.slug, null); });
 }
 

@@ -326,7 +326,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
   };
   if (!f.group_by_event || honest) {
     const start = (f.page - 1) * f.page_size;
-    return { ...base, pages: Math.ceil(listed.length / f.page_size), rows: listed.slice(start, start + f.page_size) };
+    return { ...base, pages: Math.max(1, Math.ceil(listed.length / f.page_size)), rows: listed.slice(start, start + f.page_size) };
   }
 
   // Page over event groups. Each group carries its best row plus up to GROUP_ROWS-1 more (size = full count;
@@ -336,5 +336,5 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
   const all = groupByEvent(rows, store.flagsById).map((g) => (reps ? { ...g, best: reps.get(g.event_id)!, rows: [reps.get(g.event_id)!] } : g));
   const per = Math.min(f.page_size, Math.floor(200 / GROUP_ROWS));
   const groups = all.slice((f.page - 1) * per, f.page * per).map((g) => (g.size > GROUP_ROWS ? { ...g, rows: g.rows.slice(0, GROUP_ROWS) } : g));
-  return { ...base, page_size: per, pages: Math.ceil(all.length / per), total_groups: all.length, groups, rows: groups.flatMap((g) => g.rows) };
+  return { ...base, page_size: per, pages: Math.max(1, Math.ceil(all.length / per)), total_groups: all.length, groups, rows: groups.flatMap((g) => g.rows) };
 }

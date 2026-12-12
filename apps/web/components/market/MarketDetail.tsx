@@ -244,7 +244,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
                   {/* docs/17 fix 11: no scary negative return on the other side; just say so */}
                   {x.ranges || (xq.roi ?? 0) >= 0
                     ? <span className={returnTone(xq.roi)}>{xq.retText}</span>
-                    : <span>Not recommended</span>}
+                    : <span>Priced above our chance</span>}
                 </div>
               </button>
             );

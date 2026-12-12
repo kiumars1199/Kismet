@@ -117,9 +117,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     const gp = r.gap === null ? null : Math.round(Math.abs(r.gap) * 100);
     const pl = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
     const gapLine = gp === null ? "" : r.gap! >= 0 ? `Our chance is ${pl(gp)} above the price.` : `Our chance is ${pl(gp)} below the price.`;
-    if (!st) return { label: "OVERPRICED", good: false, line: `Not worth it at this price. ${gapLine}` };
+    if (!st) return { label: "OVERPRICED", good: false, line: `Priced above our chance. ${gapLine}` };
     if (st.n === 1) return { label: "FAIR", good: false, line: `Fair. ${gapLine}` };
-    return { label: "GOOD VALUE", good: true, line: `Worth it. ${gapLine}` };
+    return { label: "PRICED BELOW OUR CHANCE", good: true, line: `Priced below our chance. ${gapLine}` };
   }, [r, cur, buyable, rated, data?.honest]);
   // M2b: a bet that isn't rated shows the one plain chance line (sharp sportsbooks, else the market's own after fees), never our estimate.
   // A typed price moves the market's chance with it (price + fee); sharp sportsbooks' chance doesn't depend on the price.

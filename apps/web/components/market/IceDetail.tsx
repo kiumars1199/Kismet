@@ -156,7 +156,7 @@ export function HowToPlace({ m, s, nonPick = false }: { m: Market; s: Side; nonP
   const steps = [
     v ? `Tap the button below to open it in ${v.name}.` : "This bet isn't on Polymarket US. Use the link under the button to see it on Polymarket.",
     `Choose ${s.outcome}.`,
-    holds ? `Buy while the price is ${wholePct(max)} or lower. Above that, the edge is gone.` : nonPick ? "Check the price on the venue before you buy: it can move." : "At today's price there is no edge, so we don't suggest buying.",
+    holds ? `Our chance stays above the price up to ${wholePct(max)}. Check the price before you place it: it can move.` : nonPick ? "Check the price on the venue before you buy: it can move." : "At today's price our chance is not above the price. Check it on the venue: it can move.",
   ];
   return (
     <section aria-labelledby="how-h" data-testid="how-to-place" className="flex flex-col gap-3">
