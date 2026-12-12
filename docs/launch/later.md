@@ -22,7 +22,7 @@ Ideas and review nice-to-haves logged instead of built. None blocks launch.
 - #194 Combos: subtitle/detail header wording drift from mockup ("2 bets in one…", "Chance both win")
 - #194 Free combo chances rounded to 5% so "How we got" numbers don't multiply out
 - check:js headroom ~0.8 kB on / — budget for any new landing code
-- My bets fill rows show raw market question while detail title shows row label ('X to win'): unify labels
+- DONE Dec 12: My bets rows, edit dialog, Remove confirm and button labels all use the one plain title (rowTitle)
 - DONE in M7: Empty range: an empty payout range moves to the nearest next range that has bets (nearest after it, wrapping, once per range); the empty state's button uses the same rule (lib/ice-home nextRangeWithBets)
 - DONE in M7: stale-price banner and the Updated dot/text (header pill and /status) use the Ice palette (solid ice dot fresh, hollow ice ring after 3 h, grey ring after 6 h). --warning stays for other warnings (payment failed, etc.)
 - DONE in M7: Signed-out /?m=<id> (old /bets?m= links) now redirects to /m/<id> (the teaser with Sign up free and Log in; side and ?ref= kept)
