@@ -32,6 +32,7 @@ import os
 import re
 import time
 from datetime import datetime
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 import requests
 
@@ -154,12 +155,15 @@ class Client:
 
 
 def cents(m, field):
-    """Price in whole cents from `<field>_dollars` (fixed-point string) or legacy integer `<field>`; None when
-    there is no quote (0 or 100)."""
+    """Price in cents from `<field>_dollars` (fixed-point string) or legacy integer `<field>`; None when there is no quote
+    (0 or 100). Kalshi quotes tenths of a cent near the tails: "0.0450" is 4.5, not 4 (audit, Dec 12: round() made a 4.5c
+    longshot read 4c and pay 23.43x instead of Kalshi's 20.83x). Exact decimal arithmetic, so no float noise; whole cents
+    stay integers."""
     try:
-        c = round(float(m.get(f"{field}_dollars")) * 100)
-    except (TypeError, ValueError):
-        c = m.get(field) if isinstance(m.get(field), int) else None
+        d = (Decimal(str(m.get(f"{field}_dollars")).strip()) * 100).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+        c = int(d) if d == d.to_integral_value() else float(d)
+    except (InvalidOperation, TypeError, ValueError):
+        c = m.get(field) if isinstance(m.get(field), int) and not isinstance(m.get(field), bool) else None
     return c if c is not None and 0 < c < 100 else None
 
 
@@ -191,7 +195,8 @@ def leg_ask(m, side):
         return cents(m, "yes_ask")
     ask = cents(m, "no_ask")
     if ask is None and cents(m, "yes_bid") is not None:
-        ask = 100 - cents(m, "yes_bid")
+        ask = round(100 - cents(m, "yes_bid"), 1)   # tenths of a cent, without float noise (100 - 95.3)
+        ask = int(ask) if ask == int(ask) else ask
     return ask
 
 
@@ -203,6 +208,14 @@ def epoch(iso):
         return int(datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp())
     except ValueError:
         return None
+
+
+def game_topic(topic):
+    """Only a game has a kick-off. Audit, Dec 12: a crypto hourly, weather or economics market got a "start" 3 h before it
+    expires, so the list hid it 3 h early and its card showed a close 3 h early. Sports, and "other" (an unrecognised series
+    may be a game; listing it after kick-off would be worse), keep the estimate; every other topic has none."""
+    t = topic or "other"
+    return t == "other" or t == "sports" or t.startswith("sports.")
 
 
 def event_kickoffs(events):
@@ -344,7 +357,7 @@ def crawl(client, deadline=None):
         info["stopped"] = f"page limit {MAX_PAGES}"
     starts = event_kickoffs(events)
     for r, et in zip(markets, owner):
-        r["start_ts"] = starts.get(et)
+        r["start_ts"] = starts.get(et) if game_topic(r.get("topic")) else None
     return markets, by_ticker, info
 
 

@@ -114,8 +114,9 @@ export function kalshiBetMarket(t: Tuple, fairs: Map<string, FairHit[]>, scanned
   const start = t[10] ?? null;   // estimated game start (unix s); old index files have no 11th element
   if (closeEpoch === null || closeEpoch <= scanned || !title.trim()) return null;
   if (!keepStarted && start !== null && start <= scanned) return null;   // Kismet lists bets before the game only: in play is never a bet
-  const yes = yesAsk !== null && yesAsk >= 1 && yesAsk <= 99 ? yesAsk / 100 : null;   // the crawl: whole cents; No ask = 1 - the Yes bid
-  const no = yesBid !== null && 100 - yesBid >= 1 && 100 - yesBid <= 99 ? (100 - yesBid) / 100 : null;
+  // the crawl: cents, tenths where Kalshi quotes sub-cent prices (4.5 = 0.045, Dec 12); No ask = 1 - the Yes bid
+  const yes = yesAsk !== null && yesAsk > 0 && yesAsk < 100 ? Math.round(yesAsk * 10) / 1000 : null;
+  const no = yesBid !== null && yesBid > 0 && yesBid < 100 ? Math.round((100 - yesBid) * 10) / 1000 : null;
   if (!((kalshiPays(yes) ?? 0) >= 1.1 || (kalshiPays(no) ?? 0) >= 1.1)) return null;
   // The ticker's own sharp-book chance first; with none, the matched Polymarket side's (nearest price).
   const d = directFair(direct, ticker, scanned);

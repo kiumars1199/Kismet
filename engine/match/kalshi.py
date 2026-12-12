@@ -55,8 +55,8 @@ def _px(m: dict, name: str):
             v = float(m[key]) / scale
         except (KeyError, TypeError, ValueError):
             continue
-        # a price Kalshi can take is 1 to 99 cents; 0.004 or 0.995 rounds to 0 or 100 cents and is no quote
-        return round(v, 4) if 1 <= round(v * 100) <= 99 else None
+        # Kalshi quotes to a tenth of a cent near the tails (0.5c, 99.5c: the crawl's cents() agrees, Dec 12); 0 or 100 is no quote
+        return round(v, 4) if 0 < round(v * 1000) < 1000 else None
     return None
 
 
