@@ -139,7 +139,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     <div className={`flex flex-col gap-5 [--check-h:1000px] md:[--check-h:700px] [--miss-h:640px] ${deepLink && !(limitedNow && found?.kind === "limit") ? "min-h-[100svh]" : ""}`} data-testid="check-page">
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="check-q">Market link or words</label>
-        <input id="check-q" value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste a Polymarket or Kalshi link, or type a team or topic"
+        <input id="check-q" value={text} onChange={(e) => setText(e.target.value)} placeholder="Kalshi link, team or topic"
           className="min-h-[52px] min-w-0 flex-1 rounded-button border border-border bg-surface px-3.5 text-base text-text placeholder:text-muted" />
         <button type="submit" disabled={busy} className="min-h-[52px] rounded-button bg-accent px-5 text-[15px] font-bold text-on-accent hover:bg-accent-hover disabled:opacity-60">Check</button>
       </form>
