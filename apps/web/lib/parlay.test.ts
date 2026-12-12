@@ -37,3 +37,30 @@ describe("one bet per game", () => {
     expect(sameGameReason({ market_id: "m1", event_id: "e1", game: "g1" }, picked)).toBeNull();
   });
 });
+
+// Audit, Dec 12: the same legs printed "Pays 3.2x" in the tray, "3.21x" on the Parlay page and on /check/combo, and a Polymarket leg
+// "1.4x" in the tray where its card says "1.37x". One total format (parlayX) and each leg in its own card's format.
+describe("one payout format for the same legs", () => {
+  it("a leg reads as its own card", async () => {
+    const { legPaysText } = await import("./parlay");
+    const { multX } = await import("./card");
+    const { kalshiPaysText, kalshiFee } = await import("./kalshiHome");
+    expect(legPaysText({ market_id: "m1", kalshi_ticker: null, ask: 0.72, fee: 0.01 })).toBe(multX(1 / 0.73));   // "1.37x"
+    expect(legPaysText({ market_id: "m1", kalshi_ticker: null, ask: 0.72, fee: 0.01 })).toBe("1.37x");
+    for (const a of [0.045, 0.637, 0.66, 0.915]) {
+      expect(legPaysText({ market_id: "kalshi:KX-1", kalshi_ticker: "KX-1", ask: a, fee: kalshiFee(a) })).toBe(kalshiPaysText(a));
+    }
+    expect(legPaysText({ market_id: "kalshi:KX-1", kalshi_ticker: "KX-1", ask: 0.045, fee: kalshiFee(0.045) })).toBe("20.83x");
+  });
+  it("the tray, the Parlay page and the combo checker print the total with parlayX only", async () => {
+    const { readFileSync } = await import("node:fs");
+    const path = await import("node:path");
+    const root = path.resolve(import.meta.dirname, "..");
+    const tray = readFileSync(path.join(root, "components/combo/ComboTray.tsx"), "utf8");
+    expect(tray).not.toMatch(/paysX|x2\(|\bpays\(l\./);
+    expect(tray).toMatch(/Pays \{parlayX\(c\.pays\)\}/);
+    const check = readFileSync(path.join(root, "components/check/ComboClient.tsx"), "utf8");
+    expect(check).not.toMatch(/multX\(n\.multiplier\)|multX\(c\.drop/);
+    expect(readFileSync(path.join(root, "app/combos/ParlayBuilder.tsx"), "utf8")).toMatch(/legPaysText/);
+  });
+});
