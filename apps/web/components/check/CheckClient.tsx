@@ -26,6 +26,14 @@ import { HowToBet } from "./HowToBet";
 type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit" } | { kind: "missing" } | { kind: "error"; text: string } | null;
 const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
 
+/** Audit, Dec 12: a refused request said "Something went wrong" / "Search is unavailable". Say what to do instead.
+ *  401: the session ended; 403: the bot check or the origin check refused this browser (a reload gets a fresh check). */
+export function refusedText(status: number): string | null {
+  if (status === 401) return "Your sign-in ended. Log in again to check this bet.";
+  if (status === 403) return "Your browser didn't pass our automated-traffic check. Reload the page and try again.";
+  return null;
+}
+
 export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {}) {
   const sp = useSearchParams();
   const router = useRouter();
@@ -50,7 +58,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       const r = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: 100 }) });
       if (r.status === 429) { setLeft(0); return setFound({ kind: "limit" }); }
       if (r.status === 404) return setFound({ kind: "missing" });
-      if (!r.ok) return setFound({ kind: "error", text: "Something went wrong. Try again in a moment." });
+      if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment." });
       const hdr = r.headers.get("x-checks-left");
       setLeft(hdr === null ? null : Number(hdr));
       const data = (await r.json()) as CheckResponse;
@@ -79,7 +87,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     setBusy(true); setFound(null);
     try {
       const r = await fetch(`/api/check/search?${new URLSearchParams({ q })}`);
-      if (!r.ok) throw new Error(String(r.status));
+      if (!r.ok) { const t = refusedText(r.status); if (t) return setFound({ kind: "error", text: t }); throw new Error(String(r.status)); }
       const list = ((await r.json()) as CheckSearchResponse).markets;
       setHits(list);
       if (!list.length) setFound({ kind: "error", text: "No open markets match those words. Try fewer or different words." });
