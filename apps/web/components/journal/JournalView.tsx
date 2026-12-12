@@ -5,7 +5,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Dialog, NumberInput, Segmented, Stat, btn, btnDanger, btnGhost, btnPrimary, card, input } from "@/components/kit";
 import { LogUpsell } from "@/components/journal/LogBetButton";
-import { kalshiTitle } from "@/lib/kalshiHome";
+import { KALSHI_ID_PREFIX, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
+import { chancePct } from "@/lib/chance";
+import { dollars } from "@/lib/card";
 import { DASH, edge, formatCount, money, pct, ret } from "@/lib/format";
 import { beatClose, betPays, breakdown, byTopic, clv, cumulative, day, fromCsv, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { getRepo } from "@/lib/repo";
@@ -234,7 +236,8 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
     <ul className="grid grid-cols-1 gap-3">
       {rows.map((r) => {
         const state = r.result ?? "open";
-        const chance = r.model_win_prob ?? r.price;
+        // the chance as the bet's own card prints it: never "0%" / "100%", and a Kalshi price exactly as Kalshi quotes it (63.7%), audit Dec 12
+        const chance = r.model_win_prob !== null ? chancePct(r.model_win_prob) : r.market_id.startsWith(KALSHI_ID_PREFIX) ? kalshiPct(r.price) : chancePct(r.price);
         const pays = betPays(r);
         const title = rowTitle(r);
         return (
@@ -246,10 +249,10 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
               <span data-testid="bet-status" className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${PILL[state]}`}>{RESULT_TEXT[state]}</span>
             </div>
             <p className="text-[15px] text-soft">
-              <span className="font-semibold text-text">{Math.round(chance * 100)}% chance</span>{pays !== null && <> · pays <span className="font-bold text-accent">{(Math.round(pays * 100) / 100).toFixed(2)}x</span></>}
+              <span className="font-semibold text-text">{chance} chance</span>{pays !== null && <> · pays <span className="font-bold text-accent">{(Math.round(pays * 100) / 100).toFixed(2)}x</span></>}
             </p>
             <p className="text-[15px] font-semibold tabular-nums text-text">
-              {money(stake(r))} → {money(r.shares)}
+              {money(stake(r))} → {dollars(r.shares)}
               {r.pnl_usd !== null && r.result !== null && <span className={`ml-2 font-bold ${r.pnl_usd > 0 ? "text-positive" : r.pnl_usd < 0 ? "text-negative" : "text-muted"}`}>{net(r.pnl_usd)}</span>}
             </p>
             <div className="relative z-10 flex items-center justify-between gap-2 text-xs text-muted">
