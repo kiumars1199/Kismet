@@ -24,7 +24,8 @@ export const metadata = { title: "Pricing", description: "Free, Pro and Premium 
 const up = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 const rows = (delay: number): [string, string, string, string][] => [
   ["Bets in each payout range", FREE_BETS_LINE, "Every bet", "Every bet"],
-  ["Prices", behindWords(delay).replace(/^./, (c) => c.toUpperCase()), "Updated every ~15 min", "Updated every ~15 min"],
+  // audit, Dec 12: Kalshi prices are read live on every plan (lib/data/kalshi-live.ts); the Polymarket scan runs about every 15 minutes
+  ["Prices", `Kalshi live · Polymarket ${behindWords(delay)}`, "Kalshi live · Polymarket every ~15 min", "Kalshi live · Polymarket every ~15 min"],
   ["All open markets", "Top 10 rows", "Unlimited", "Unlimited"],
   ["Bet and combo checker", `${quota("free", "checks_day")} check a day`, "Unlimited", "Unlimited"],
   ["Legs per combo", `Up to ${quota("free", "combo_legs")}`, `Up to ${quota("pro", "combo_legs")}`, "Unlimited"],
