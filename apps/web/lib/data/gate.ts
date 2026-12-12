@@ -96,9 +96,17 @@ export function freeView(store: Store): Store {
   if (!v) {
     const free = (m: StoreMarket) => gateMarket(m, "free");
     const lists = (map: Map<string, StoreMarket[]>) => new Map([...map].map(([k, list]) => [k, list.map(free)]));
-    freeViews.set(store, (v = {
-      ...store, markets: store.markets.map(free), flags: store.flags.map(free), byEvent: lists(store.byEvent), bySlug: lists(store.bySlug),
-    }));
+    // The view inherits from the store instead of copying it (audit round 2, Dec 12): a spread ran the store's lazy getters, so the first
+    // Free tap after each scan built the whole search index and slug map (about half a store build). Inherited, `search` stays lazy and
+    // shared, and later changes to the store (meta) show through. The Free slug lists are built on first use, like the store's own.
+    let slugs: Map<string, StoreMarket[]> | undefined;
+    v = Object.create(store, {
+      markets: { value: store.markets.map(free), enumerable: true },
+      flags: { value: store.flags.map(free), enumerable: true },
+      byEvent: { value: lists(store.byEvent), enumerable: true },
+      bySlug: { get: () => (slugs ??= lists(store.bySlug)), enumerable: true },
+    }) as Store;
+    freeViews.set(store, v);
     freeViewSet.add(v);
   }
   return v;
