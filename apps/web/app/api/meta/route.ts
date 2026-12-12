@@ -1,0 +1,50 @@
+import type { MetaResponse } from "@/lib/api";
+import { getMe } from "@/lib/auth/server";
+import { canBeta } from "@/lib/beta";
+import { getKalshiIndex, getPolymarketIndex } from "@/lib/data/store";
+import { countUnpriced } from "@/lib/data/polymarket-index";
+import { withStore } from "@/lib/data/respond";
+import { settledCount } from "@/lib/data/counts";
+import { delayMin } from "@/lib/settings-core";
+import { liveBase } from "@/lib/proof";
+import { topicsOf } from "@/lib/taxonomy";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+// Tier-aware (AUDIT run 3 fail 1): Free and anon get the delayed scan's meta, matching the rows they are served.
+// withStore marks the body private, no-store, Vary: Cookie, so no shared cache mixes tiers.
+export async function GET() {
+  const me = await getMe();
+  const { tier } = me;
+  const kalshi = canBeta(me, "kalshi") ? ((await getKalshiIndex())?.rows.length ?? 0) : 0;   // F3: open Kalshi markets
+  const pmIx = await getPolymarketIndex();   // F3 fix: every open Polymarket market, priced or not
+  return withStore((store) => {
+    const topics: Record<string, number> = {};
+    for (const m of store.markets) for (const id of topicsOf(m)) topics[id] = (topics[id] ?? 0) + 1;
+    const body: MetaResponse = {
+      meta: publicMeta(store.meta),
+      loaded_at: store.loadedAt,
+      counts: { markets: store.markets.length, flags: store.flags.length, events: store.byEvent.size, polymarket: store.markets.length + (pmIx ? countUnpriced(pmIx, store.byId) : 0), polymarket_priced: store.markets.length, kalshi },
+      facets: { ...store.facets, topics },
+      delay_min: delayMin(tier),
+      // QA-A #49/#63: each bet once (lib/data/counts.ts settledCount), the same base as /status and /results
+      results: resultsOf(store.ledgerSummary),
+    };
+    return Response.json(body);
+  }, undefined, tier);
+}
+
+function resultsOf(l: Parameters<typeof settledCount>[0]): MetaResponse["results"] {
+  const c = settledCount(l);
+  const b = liveBase(l);
+  return c && b ? { graded: c.settled, wins: c.won, losses: c.lost, avg_pnl: b.avg_pnl } : null;
+}
+
+/** Audit, Dec 12: /api/meta is public. ops/monitor.py needs the OddsPapi count (month, used, limit, key); the engine's
+ *  error strings and the fair-odds run details stay on the admin page, which reads the store on the server. */
+function publicMeta(meta: MetaResponse["meta"]): MetaResponse["meta"] {
+  const b = meta.odds_budget;
+  if (!b) return meta;
+  return { ...meta, odds_budget: { month: b.month, used: b.used, limit: b.limit, key: b.key } };
+}

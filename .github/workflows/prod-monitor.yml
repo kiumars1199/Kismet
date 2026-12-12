@@ -1,0 +1,99 @@
+# Prod monitor (PLAN-dec3 M6). Hourly: /api/health, scan age (fail over 2 h), the home page with its lists and
+# disclaimer, and the OddsPapi monthly count (ops/monitor.py, stdlib only, public endpoints, no secrets).
+# On a failure it opens ONE issue labeled `prod-alert` (GitHub emails the repo owners) or comments on the open one;
+# when the checks pass again it comments "checks passing again" and closes it. The decision is ops/monitor.py
+# --issue-action (unit-tested); this file only carries it out with the run's GITHUB_TOKEN.
+#
+# Test the alert path before merge: push a branch named monitor-test/<anything>. A push forces a failure, so the issue
+# opens. A later push to that branch whose commit message contains [monitor-pass] runs the real checks, so the passing
+# run closes the issue. After merge, "Run workflow" (workflow_dispatch, force_fail on or off) does the same.
+# Scheduled runs use the DEFAULT branch's copy of this file, and GitHub pauses scheduled workflows after 60 days
+# without commits to the repo (re-enable in the Actions tab; any commit resets it).
+# Optional repo variable: SITE_URL (default https://kismetodds.com).
+name: prod-monitor
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # hourly, off the top of the hour (GitHub delays :00 runs the most)
+  workflow_dispatch:
+    inputs:
+      force_fail:
+        description: "Add a failing check (tests the alert path)"
+        type: boolean
+        default: false
+  push:
+    branches: ["monitor-test/**"]
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  group: prod-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10   # worst case: 3 hung fetches x 43 s, a 60 s wait, the re-run, then the issue step
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://kismetodds.com' }}
+      # a push to monitor-test/** forces the failure unless its commit message has [monitor-pass]; a manual run only when asked
+      FORCE_FAIL: ${{ ((github.event_name == 'push' && !contains(github.event.head_commit.message, '[monitor-pass]')) || inputs.force_fail) && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ops
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run checks
+        id: checks
+        run: |
+          set +e
+          if [ -n "$FORCE_FAIL" ]; then python ops/monitor.py "$SITE_URL" --force-fail > report.txt 2>&1; else python ops/monitor.py "$SITE_URL" > report.txt 2>&1; fi
+          code=$?
+          if [ ! -s report.txt ]; then echo "monitor crashed" > report.txt; fi
+          cat report.txt
+          { echo '```'; cat report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" -eq 0 ]; then echo "result=pass" >> "$GITHUB_OUTPUT"; else echo "result=fail" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Open, update or close the alert issue
+        env:
+          RESULT: ${{ steps.checks.outputs.result }}
+        run: |
+          set -euo pipefail
+          LABEL=prod-alert
+          TITLE="Prod alert: kismetodds.com checks failing"
+          RUN_URL="$GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID"
+          if ! gh api "repos/$REPO/labels/$LABEL" >/dev/null 2>&1; then
+            gh api "repos/$REPO/labels" -f name="$LABEL" -f color=B60205 -f description="Production monitor failure" >/dev/null
+          fi
+          OPEN=$(gh api "repos/$REPO/issues?labels=$LABEL&state=open&per_page=100" --jq "[.[]|select(.pull_request|not)|select(.title==\"$TITLE\")]|.[0].number // empty")
+          ACTION=$(python ops/monitor.py --issue-action "${RESULT:-fail}" ${OPEN:+--open "$OPEN"})
+          echo "issue action: $ACTION"
+          report=$(cat report.txt)
+          case "$ACTION" in
+            create)
+              jq -n --arg t "$TITLE" --arg b "$(printf 'Checks failed at %s.\n\n```\n%s\n```\n\nRun: %s\n\nThis issue updates while the checks keep failing and closes itself when they pass.' "$(date -u +%FT%TZ)" "$report" "$RUN_URL")" --arg l "$LABEL" \
+                '{title:$t, body:$b, labels:[$l]}' | gh api "repos/$REPO/issues" --input - --jq '"opened #" + (.number|tostring)'
+              ;;
+            comment*)
+              jq -n --arg b "$(printf 'Still failing at %s.\n\n```\n%s\n```\n\nRun: %s' "$(date -u +%FT%TZ)" "$report" "$RUN_URL")" '{body:$b}' \
+                | gh api "repos/$REPO/issues/$OPEN/comments" --input - --jq '"commented on #'"$OPEN"'"'
+              ;;
+            close*)
+              jq -n --arg b "$(printf 'Checks passing again at %s.\n\n```\n%s\n```\n\nRun: %s' "$(date -u +%FT%TZ)" "$report" "$RUN_URL")" '{body:$b}' \
+                | gh api "repos/$REPO/issues/$OPEN/comments" --input - >/dev/null
+              gh api -X PATCH "repos/$REPO/issues/$OPEN" -f state=closed -f state_reason=completed --jq '"closed #" + (.number|tostring)'
+              ;;
+            none) echo "checks passing, no open alert" ;;
+          esac
+
+      - name: Fail the run when a check failed
+        if: steps.checks.outputs.result == 'fail'
+        run: exit 1
