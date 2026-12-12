@@ -63,8 +63,8 @@ describe("badgeText", () => {
     expect(badgeText(nfl[0], true).text).toBe("Texans: Pays 1.2x · won 98% before · market says 85% · +15% estimated");
     expect(badgeText(nfl[2], true).text).toBe("Spread: Colts (-2.5) · Colts: Pays 5.0x · won 20% before · market says 20% · +0.3% estimated");
   });
-  it("no edge is muted and uses the first side", () => {
-    expect(badgeText(weather[2])).toEqual({ text: "Market says 0% · no edge", positive: false });
+  it("not rated is muted and uses the first side", () => {
+    expect(badgeText(weather[2])).toEqual({ text: "Market says 0%", positive: false });
   });
   it("never uses banned words or cents", () => {
     for (const m of [...weather, ...nfl, ...politics]) {
