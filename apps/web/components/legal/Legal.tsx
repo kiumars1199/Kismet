@@ -28,10 +28,10 @@ export function LegalPage({ title, intro, sections }: { title: string; intro: Re
       {sections.length > 3 && (
         <nav aria-label="On this page" className="rounded-xl border border-border bg-surface px-5 py-4">
           <p className="text-xs font-medium uppercase tracking-wider text-muted">On this page</p>
-          <ol className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
+          <ol className="mt-1 grid text-sm sm:grid-cols-2">{/* 44px tap rows (audit, Dec 12: 17px) */}
             {sections.map((s, i) => (
               <li key={s.id}>
-                <a href={`#${s.id}`} className="text-muted hover:text-text"><span className="tabular-nums">{i + 1}.</span> {s.title}</a>
+                <a href={`#${s.id}`} className="inline-block py-3 text-muted hover:text-text"><span className="tabular-nums">{i + 1}.</span> {s.title}</a>
               </li>
             ))}
           </ol>

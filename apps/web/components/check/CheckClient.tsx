@@ -137,7 +137,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       </form>
 
       <p data-testid="check-free-line" className="-mt-1 min-h-5 text-[13px] text-faint">{/* the row is always there, so the plan arriving moves nothing */}
-        {freeKnown && <>Free plan: {left === null ? "1 check a day" : left === 1 ? "1 check left today" : `${left} checks left today`} · <Link href="/pricing" className="font-semibold text-text">Unlimited with Pro</Link></>}
+        {freeKnown && <>Free plan: {left === null ? "1 check a day" : left === 1 ? "1 check left today" : `${left} checks left today`} · <Link href="/pricing" className="-my-3 inline-block py-3 font-semibold text-text">Unlimited with Pro</Link></>}
       </p>
 
       {/* one fixed-height status row so loading never shifts the page */}
