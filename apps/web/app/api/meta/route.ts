@@ -23,7 +23,7 @@ export async function GET() {
     const topics: Record<string, number> = {};
     for (const m of store.markets) for (const id of topicsOf(m)) topics[id] = (topics[id] ?? 0) + 1;
     const body: MetaResponse = {
-      meta: store.meta,
+      meta: publicMeta(store.meta),
       loaded_at: store.loadedAt,
       counts: { markets: store.markets.length, flags: store.flags.length, events: store.byEvent.size, polymarket: store.markets.length + (pmIx ? countUnpriced(pmIx, store.byId) : 0), polymarket_priced: store.markets.length, kalshi },
       facets: { ...store.facets, topics },
@@ -39,4 +39,12 @@ function resultsOf(l: Parameters<typeof settledCount>[0]): MetaResponse["results
   const c = settledCount(l);
   const b = liveBase(l);
   return c && b ? { graded: c.settled, wins: c.won, losses: c.lost, avg_pnl: b.avg_pnl } : null;
+}
+
+/** Audit, Dec 12: /api/meta is public. ops/monitor.py needs the OddsPapi count (month, used, limit, key); the engine's
+ *  error strings and the fair-odds run details stay on the admin page, which reads the store on the server. */
+function publicMeta(meta: MetaResponse["meta"]): MetaResponse["meta"] {
+  const b = meta.odds_budget;
+  if (!b) return meta;
+  return { ...meta, odds_budget: { month: b.month, used: b.used, limit: b.limit, key: b.key } };
 }
