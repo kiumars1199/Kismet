@@ -11,6 +11,7 @@ import { TAXONOMY, TAXONOMY_TREE } from "@/lib/taxonomy";
 import { BY_PAYOUT, RANGES, rangePatch } from "@/lib/ice-home";
 import { formatCount, plural } from "@/lib/format";
 import { useProfile } from "@/lib/repo/hooks";
+import { useZone } from "@/components/clock";
 
 type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
 type Win = { closes_after_h: number | undefined; closes_within_h: number };
@@ -25,7 +26,13 @@ export const GROUPS = TAXONOMY_TREE.filter((n) => n.id !== "other").map((n) => (
 /** Local calendar day "YYYY-MM-DD" <-> unix s at its start / end, in the visitor's own time zone. */
 export const dayStart = (d: string) => { const [y, m, dd] = d.split("-").map(Number); return new Date(y!, m! - 1, dd!).getTime() / 1000; };
 export const dayEnd = (d: string) => dayStart(d) + 86400 - 1;
-export const dayOf = (unix: number) => { const t = new Date(unix * 1000); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
+/** YYYY-MM-DD of a unix time in `timeZone` (the clock's zone: the request's on the server and while hydrating, the
+ *  browser's after, which is also the zone dayStart/dayEnd read the inputs in). No zone = this runtime's local day. */
+export const dayOf = (unix: number, timeZone?: string) => {
+  const t = new Date(unix * 1000);
+  if (timeZone) { try { return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(t); } catch { /* local */ } }
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+};
 
 export const MULTIPLIERS: { key: string; label: string; min?: number; max?: number }[] = [
   { key: "lt1.5", label: "Under 1.5x", max: 1.5 },
@@ -56,14 +63,14 @@ export const multiLabel = (s: Pick<FilterState, "topics" | "favorites_only">) =>
 type Bar = { sport: string; mult: string; date: string; from: string; to: string };
 
 /** The bar's values read from a FilterState ("" = any). date "custom" = the From/To days below. */
-export function barValues(s: FilterState, win: { today: Win; week: Win }): Bar {
+export function barValues(s: FilterState, win: { today: Win; week: Win }, timeZone?: string): Bar {
   const sport = s.topics?.length === 1 ? `t:${s.topics[0]}` : (s.topics?.length ?? 0) > 1 ? MULTI : s.categories?.length === 1 && !s.topics?.length ? `c:${s.categories[0]}` : "";
   const mult = MULTIPLIERS.find((m) => m.min === s.pays_min && m.max === s.pays_max)?.key ?? "";
   const near = (w: Win) => s.closes_within_h !== undefined && Math.abs(s.closes_within_h - w.closes_within_h) <= 0.25;
   const custom = s.closes_from !== undefined || s.closes_to !== undefined;
   const date = custom ? "custom" : near(win.today) ? "today" : near(win.week) ? "week" : "";
-  const from = s.closes_from !== undefined ? dayOf(s.closes_from) : "";
-  const to = s.closes_to !== undefined ? dayOf(s.closes_to) : "";
+  const from = s.closes_from !== undefined ? dayOf(s.closes_from, timeZone) : "";
+  const to = s.closes_to !== undefined ? dayOf(s.closes_to, timeZone) : "";
   return { sport, mult, date, from, to };
 }
 
@@ -116,7 +123,8 @@ export function FilterBar({ state, win, total, shown, fallback = false, honest =
   // "Your topics" (fav=1) with no t=: the server resolved the saved topics but the URL doesn't carry them, so the bar reads them from the profile (as for /bets?fav=1&t=…)
   const saved = useProfile().favorite_topics.filter((id) => TAXONOMY[id]);
   const shownState = state.favorites_only && !state.topics?.length && saved.length ? { ...state, topics: saved } : state;
-  const applied = fallback ? { ...barValues(shownState, win), sport: "" } : barValues(shownState, win);
+  const tz = useZone().zone;
+  const applied = fallback ? { ...barValues(shownState, win, tz), sport: "" } : barValues(shownState, win, tz);
   const [draft, setDraft] = useState(applied);
   const key = `${applied.sport}|${applied.mult}|${applied.date}`;
   useEffect(() => setDraft(applied), [key]);   // eslint-disable-line react-hooks/exhaustive-deps -- follow the URL (back, pills, reset)

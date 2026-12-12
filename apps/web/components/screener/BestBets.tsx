@@ -12,6 +12,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNow, useZone } from "@/components/clock";
 import { timeWindow } from "@/lib/search/parse";
 import type { ApiGroup, ApiRow, MarketsResponse } from "@/lib/api";
 import { formatCount, plural } from "@/lib/format";
@@ -55,10 +56,10 @@ function slotsOf(rows: ApiRow[], groups: ApiGroup[] | undefined): Slot[] {
 
 /** Closing windows in the viewer's timezone, stored as hours from the scan (what the data measures from); the same
  *  arithmetic as the Closes pill on All markets (components/search/FilterPills.tsx). */
-function windowFor(kind: "today" | "week", scannedAt: number | undefined) {
+function windowFor(kind: "today" | "week", scannedAt: number | undefined, now: number, timeZone: string) {
   if (!scannedAt) return { closes_after_h: undefined, closes_within_h: kind === "today" ? 24 : 168 };
   const scan = scannedAt * 1000;
-  const w = timeWindow(kind, Math.max(scan, Date.now()), Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const w = timeWindow(kind, Math.max(scan, now), timeZone);
   const after = (w.from - scan) / H;
   return { closes_after_h: after > 0.05 ? r2(after) : undefined, closes_within_h: r2((w.to - scan) / H) };
 }
@@ -159,7 +160,12 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
     }
   };
 
-  const win = useMemo(() => ({ today: windowFor("today", scanned), week: windowFor("week", scanned) }), [scanned]);
+  // the one clock (components/clock.tsx): the request's time and zone while hydrating, so the server render and the
+  // hydration agree (the filter count is text); the browser's after. Recomputed once a minute at most.
+  const minute = Math.floor(useNow() / 60_000) * 60_000;
+  const { zone } = useZone();
+  const tz = zone ?? "UTC";
+  const win = useMemo(() => ({ today: windowFor("today", scanned, minute, tz), week: windowFor("week", scanned, minute, tz) }), [scanned, minute, tz]);
   const fCount = filterCount(state, win, kalshi);
   const explicitRange = sp.has("x0") || sp.has("x1");   // the opening range is not a chosen one: parlays load only for a range the user picked (they land late and would push the list)
   const pay = byPayout(state);

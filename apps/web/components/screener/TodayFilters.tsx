@@ -9,6 +9,7 @@ import type { FilterState } from "@/lib/filters/state";
 import { BY_CHANCE, rangeOf, sportLabel } from "@/lib/ice-home";
 import { MULTIPLIERS, SORTS, barPatch, barValues, sortPatch } from "./FilterBar";
 import { SortNote } from "./SortNote";
+import { useZone } from "@/components/clock";
 import { VenueSwitch } from "./IceHome";
 
 type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
@@ -61,7 +62,7 @@ const link = "inline-flex min-h-11 flex-none items-center whitespace-nowrap roun
 export function TodayControls({ state, win, kalshi, honest, usOn, set, onSave, close }: {
   state: FilterState; win: TodayWin; kalshi: boolean; honest: boolean; usOn: boolean; set: Change; onSave: () => void; close: () => void;
 }) {
-  const v = barValues(state, win);
+  const v = barValues(state, win, useZone().zone);
   const [custom, setCustom] = useState(false);   // "Pick dates…" chosen, and the two days not both in yet
   const [days, setDays] = useState({ from: v.from, to: v.to });   // the two days as typed: the second change must not lose the first while the URL catches up
   const dateValue = custom ? "custom" : v.date;
