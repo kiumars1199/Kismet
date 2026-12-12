@@ -22,14 +22,18 @@ export function price(p: number | null | undefined): string {
   const c = p * 100;
   return `${Math.abs(c - Math.round(c)) < 0.05 ? Math.round(c) : c.toFixed(1)}%`;
 }
-/** Gross payout per $1 at this price (docs/13): 0.61 → "1.6x", 0.08 → "12x". */
-export function pays(ask: number | null | undefined): string {
-  if (!ok(ask) || ask <= 0) return DASH;
-  const x = 1 / ask;
-  return `${x >= 10 ? Math.round(x) : x.toFixed(1)}x`;
+/** What $1 brings back if it wins, AFTER the fee: 1 / (price + fee), printed as the web card prints it (apps/web lib/card.ts multX,
+ *  lib/betFigures.ts betQuote): 0.61 + 0.012 → "1.61x", 0.08 + 0.003 → "12.0x" → "12x", 0.009 → "111x". Audit, Dec 12: the panel said
+ *  "1.6x" (1 / price, one decimal) for a bet whose Kismet card says 1.61x. */
+export function pays(ask: number | null | undefined, fee?: number | null): string {
+  const cost = ok(ask) ? ask + (ok(fee) ? fee : 0) : NaN;
+  if (!(cost > 0) || cost >= 1) return DASH;
+  const x = 1 / cost;
+  return `${x >= 100 ? Math.round(x) : x >= 10 ? x.toFixed(1).replace(/\.0$/, "") : x.toFixed(2)}x`;
 }
-/** 0.79 → "79%" */
-export const pct = (p: number | null | undefined) => (ok(p) ? `${Math.round(p * 100)}%` : DASH);
+/** 0.79 → "79%"; never "0%" / "100%" for a price strictly between (apps/web lib/chance.ts chancePct: "<1%", ">99%") */
+export const pct = (p: number | null | undefined) =>
+  !ok(p) ? DASH : p > 0 && p < 0.005 ? "<1%" : p < 1 && p >= 0.995 ? ">99%" : `${Math.round(p * 100)}%`;
 /** roi_pct 33.2 → "+33%", 4.6 → "+4.6%", -2 → "−2%" */
 export function ret(roiPct: number | null | undefined): string {
   if (!ok(roiPct)) return DASH;

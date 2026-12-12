@@ -19,7 +19,7 @@ function sideCard(s: Side, isBest: boolean) {
   const pos = s.roi_pct > 0;
   const profit = (s.roi_pct / 100) * 100;
   return `<section class="inner stack ${isBest && pos ? "accent" : ""}">
-    <div class="row"><strong>Bet ${esc(s.outcome)} · pays ${pays(s.ask)}</strong><span class="small" style="color:var(--accent-softer)">${chance(s.win_prob)}</span></div>
+    <div class="row"><strong>Bet ${esc(s.outcome)} · pays ${pays(s.ask, s.fee)}</strong><span class="small" style="color:var(--accent-softer)">${chance(s.win_prob)}</span></div>
     ${pos
       ? `<div><div class="num" style="font-size:42px;font-weight:700;color:var(--accent)" title="${esc(RETURN_HELP)}">${ret(s.roi_pct)}</div>
          <div class="small muted" title="${esc(RETURN_HELP)}">estimated return · past results: ${money(profit, true)} per $100 bet</div></div>`

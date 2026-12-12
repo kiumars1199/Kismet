@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { formatCount } from "../src/format";
+import { formatCount, pays, pct } from "../src/format";
 
 describe("formatCount (kept in sync with apps/web/lib/format.ts)", () => {
   it("is exact under 1,000 and rounds down above", () => {
@@ -20,5 +20,25 @@ describe("formatCount (kept in sync with apps/web/lib/format.ts)", () => {
     const src = readFileSync(path.resolve(import.meta.dirname, "../src/sidepanel.ts"), "utf8");
     expect(src).not.toMatch(/model_(neff|events)\)?\.toLocaleString|Math\.round\(b\.model_neff\)/);
     expect(src).toMatch(/formatCount\(b\.model_events\)/);
+  });
+});
+
+// Audit, Dec 12: the side panel's payout and percent read like the web card (apps/web lib/card.ts multX after the fee, lib/chance.ts chancePct)
+describe("pays and pct (kept in sync with apps/web lib/card.ts multX and lib/chance.ts chancePct)", () => {
+  it("pays is 1 / (price + fee) with the card's decimals", () => {
+    expect(pays(0.61, 0.012)).toBe("1.61x");
+    expect(pays(0.72, 0.01)).toBe("1.37x");
+    expect(pays(0.2)).toBe("5.00x");
+    expect(pays(0.08, 0.003)).toBe("12x");
+    expect(pays(0.045, 0.003)).toBe("20.8x");
+    expect(pays(0.009)).toBe("111x");
+    expect(pays(null)).toBe("—");
+    expect(pays(1)).toBe("—");
+  });
+  it("pct never reads 0% or 100% for a price strictly between", () => {
+    expect(pct(0.79)).toBe("79%");
+    expect(pct(0.001)).toBe("<1%");
+    expect(pct(0.997)).toBe(">99%");
+    expect(pct(0)).toBe("0%");
   });
 });
