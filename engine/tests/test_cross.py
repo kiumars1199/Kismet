@@ -185,7 +185,10 @@ def test_sub_cent_and_100_cent_asks_are_no_quote_and_never_crash(ask):
     m = {"ticker": "T", "yes_sub_title": "Indiana", "yes_ask_dollars": f"{ask:.4f}", "no_ask_dollars": f"{ask:.4f}", "occurrence_datetime": "2026-12-02T03:00:00Z"}
     ev = {"event_ticker": "KXNBAGAME-26DEC01INDCLE", "series_ticker": "KXNBAGAME", "title": "Indiana vs Cleveland", "markets": [m]}
     km = kalshi.parse_event(ev, "moneyline", "nba", "nba").markets[0]
-    assert km.yes_ask is None and km.no_ask is None
+    # Dec 12: Kalshi quotes tenths of a cent near the tails, so the parser keeps 0.4c and 99.5c (the matcher above still
+    # refuses them); 0 and 100 are no quote
+    want = ask if 0 < ask < 1 else None
+    assert km.yes_ask == want and km.no_ask == want
 
 
 def test_one_cent_and_99_cent_asks_are_priced():

@@ -307,7 +307,7 @@ interface Version {
 
 ### `kalshi.json` (optional; only when `KALSHI_DATA_PERMISSION=true`, docs/16 §2, docs/18 §5)
 Written by the scan step (`pipeline/fetch_kalshi.py`) from Kalshi's public market-data API. Missing file = feature off.
-Every row is Kalshi's data and is shown with a "Kalshi" credit and a link to kalshi.com. Prices are whole cents
+Every row is Kalshi's data and is shown with a "Kalshi" credit and a link to kalshi.com. Prices are cents: whole cents, or tenths of a cent where Kalshi quotes sub-cent prices (4.5 = 0.045 dollars; Dec 12)
 (`null` = no quote on that side); `legs_product_cents` may carry two decimals.
 Kalshi lists its Combos (multivariate markets) publicly (`GET /markets?mve_filter=only`, legs in `mve_selected_legs`),
 but in our sample none carried a resting ask (Kalshi's RFQ endpoints need a member key), so `price_basis` says which number a combo has: Kalshi's own quote

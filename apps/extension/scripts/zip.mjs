@@ -5,7 +5,11 @@ import { readFileSync, rmSync } from "node:fs";
 
 const env = { ...process.env, STORE: "1", OUT_DIR: "dist-store" };
 const origin = env.KISMET_ORIGIN || "http://localhost:3000";
-if (origin.includes("localhost")) console.warn(`[ext:zip] KISMET_ORIGIN is ${origin}: fine for loading unpacked, not for the store.`);
+// audit, Dec 12: a store zip pointed at localhost would let whatever runs on that port message the extension (and send orders)
+if (!/^https:\/\/[^/]+$/.test(origin) || /localhost|127\.0\.0\.1/.test(origin)) {
+  console.error(`[ext:zip] KISMET_ORIGIN is ${origin}: a store build needs the https production origin. Load dist/ unpacked for local testing.`);
+  process.exit(1);
+}
 const run = (args) => execFileSync("pnpm", args, { stdio: "inherit", env });
 run(["exec", "vite", "build"]);
 run(["exec", "vite", "build", "-c", "vite.content.config.ts"]);

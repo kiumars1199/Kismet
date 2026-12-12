@@ -94,3 +94,12 @@ describe("matched side's chance goes to the side the engine names (audit round 2
     expect(kalshiBetMarket(near(), fairByTicker(pm), NOW)!.sides[0].fair?.prob).toBe(0.6);
   });
 });
+
+describe("sub-cent Kalshi prices (audit, Dec 12)", () => {
+  it("4.5 cents in the index is a 0.045 ask (Kalshi's 20.83x), and 95.3 bid is a 4.7 cent No ask", () => {
+    const t = [TICKER, "Colts at Texans", "Houston", "sports.nfl", "KXNFLGAME", 95.3, 4.5, 4.5, 1000, NOW + 86_400] as Tuple;
+    const m = kalshiBetMarket(t, new Map(), NOW)!;
+    expect(m.sides[0]!.ask).toBe(0.045);
+    expect(m.sides[1]!.ask).toBe(0.047);
+  });
+});

@@ -226,6 +226,6 @@ async function storeShots(p: Page) {
   };
   await copy("ticket", "1-paper-ticket.png");
   await copy("journal", "2-my-bets.png");
-  await frame("3-key-vault.png", "Your Kalshi key stays in your browser", "Connect a trade-only demo key. It stays inside the extension, can't be exported, and signs only the orders you confirm.", ["panel"]);
+  await frame("3-key-vault.png", "Your Kalshi key stays in your browser", "Connect a trade-only demo key. It stays inside the extension, can't be read back out by websites, and signs only the orders you confirm.", ["panel"]);
   await frame("4-popup.png", "Sign-in, plan and status at a glance", "Open Kismet or the side panel from any tab.", ["popup"]);
 }

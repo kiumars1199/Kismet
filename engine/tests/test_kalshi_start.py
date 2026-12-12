@@ -48,3 +48,17 @@ def test_crawl_rows_and_index_carry_start_ts():
     assert markets[0]["start_ts"] == want
     idx = k.index_of(markets, 1)
     assert k.INDEX_COLUMNS[-1] == "start_ts" and idx["rows"][0][-1] == want and len(idx["rows"][0]) == len(k.INDEX_COLUMNS)
+
+
+def test_only_games_get_a_start():
+    """Audit, Dec 12: a crypto or weather market has no kick-off; its start stays null, so it lists until it closes."""
+    assert k.game_topic("sports.nfl") and k.game_topic("sports") and k.game_topic("other") and k.game_topic(None)
+    assert not k.game_topic("crypto") and not k.game_topic("weather") and not k.game_topic("economics.fed")
+
+
+def test_sub_cent_prices_keep_their_tenths():
+    """Audit, Dec 12: "0.0450" is 4.5 cents (Kalshi pays 20.83x after the fee), not 4 (23.43x)."""
+    c = lambda v: k.cents({"yes_ask_dollars": v}, "yes_ask")  # noqa: E731
+    assert (c("0.0450"), c("0.0250"), c("0.0150"), c("0.5200"), c("0.0050"), c("0.9950")) == (4.5, 2.5, 1.5, 52, 0.5, 99.5)
+    assert c("0.0004") is None and c("1.0000") is None and c(None) is None and c("nan") is None
+    assert k.leg_ask({"yes_bid_dollars": "0.9530"}, "no") == 4.7

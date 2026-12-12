@@ -178,6 +178,8 @@ def parse_fixtures(fixtures: list[dict], cat: dict[str, dict], names: dict, spor
             continue
         books = fx.get("bookmakerOdds") or {}
         real_book = book if book in books else next(iter(books), book)     # label the book the prices came from
+        if real_book not in SHARPS:   # audit, Dec 12: another book's prices would still be labelled "sharp" downstream
+            continue
         bo = books.get(real_book)
         if not bo or bo.get("suspended"):
             continue
