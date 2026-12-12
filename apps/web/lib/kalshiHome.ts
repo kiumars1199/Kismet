@@ -119,8 +119,10 @@ export function kalshiPays(ask: number | null | undefined): number | null {
   return ask == null || !(ask > 0 && ask < 1) ? null : 1 / (ask + kalshiFee(ask));
 }
 /** The payout Kalshi shows, after the fee, two decimals ("1.48x"). */
-export const kalshiPaysText = (ask: number): string => {
-  const x = kalshiPays(ask) ?? 0, r = Math.round(x * 100) / 100;
+export const kalshiPaysText = (ask: number): string => kalshiMultText(kalshiPays(ask) ?? 0);
+/** A Kalshi payout multiplier as Kalshi's card prints it: two decimals at any size ("20.83x"), never "1.00x" above 1. */
+export const kalshiMultText = (x: number): string => {
+  const r = Math.round(x * 100) / 100;
   // a 99.5c bet pays 1.0047x ($10 -> $10.05): never print "1.00x" for a payout above 1 (audit, Dec 12)
   if (!(r <= 1 && x > 1)) return `${r.toFixed(2)}x`;
   // the fewest decimals (3 or more) that still read above 1: 0.999 pays 1.00093 -> "1.0009x", never "1.000x" (review, Dec 12)
