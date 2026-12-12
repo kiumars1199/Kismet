@@ -48,30 +48,35 @@ export function withLiveAsks<T extends Market>(m: T, yes: number | null, no: num
 }
 
 /** Sharp-sportsbook fair chances of Polymarket sides that are matched to a Kalshi market (side.xvenue + side.fair), by Kalshi ticker. */
-type FairHit = { ask: number; fair: SideFair };
+type FairHit = { ask: number; fair: SideFair; side?: "yes" | "no" };
 export function fairByTicker(markets: readonly Pick<Market, "sides">[]): Map<string, FairHit[]> {
   const out = new Map<string, FairHit[]>();
   for (const m of markets) {
     for (const s of m.sides) {
       if (!s.xvenue || !s.fair || !Number.isFinite(s.fair.prob)) continue;
       const list = out.get(s.xvenue.ticker);
-      if (list) list.push({ ask: s.xvenue.ask, fair: s.fair });
-      else out.set(s.xvenue.ticker, [{ ask: s.xvenue.ask, fair: s.fair }]);
+      const hit: FairHit = { ask: s.xvenue.ask, fair: s.fair, ...(s.xvenue.side ? { side: s.xvenue.side } : {}) };
+      if (list) list.push(hit);
+      else out.set(s.xvenue.ticker, [hit]);
     }
   }
   return out;
 }
 
-/** The matched side's fair chance for each of a Kalshi market's two sides. A matched Polymarket side names the Kalshi market, not whether
- *  it is Kalshi's Yes or No, so a quote goes to the side whose price is nearer its own Kalshi ask (within 10 points: a quote can have moved). */
+/** The matched side's fair chance for each of a Kalshi market's two sides. The engine says which side a match is (xvenue.side, audit round 2:
+ *  guessing swapped the two on a near 50/50 market after a 1-cent move). Older output without it: the side whose price is nearer the
+ *  match's Kalshi ask (within 10 points: a quote can have moved). */
 function fairFor(hits: FairHit[] | undefined, yesAsk: number | null, noAsk: number | null): [SideFair | undefined, SideFair | undefined] {
   const out: [SideFair | undefined, SideFair | undefined] = [undefined, undefined];
   if (!hits) return out;
   const best: [number, number] = [0.1 + 1e-9, 0.1 + 1e-9];
+  const known = hits.filter((h) => h.side);
+  for (const h of known) { const i = h.side === "yes" ? 0 : 1; if (!out[i]) out[i] = h.fair; }
   for (const h of hits) {
+    if (h.side) continue;
     const d: [number, number] = [yesAsk === null ? Infinity : Math.abs(h.ask - yesAsk), noAsk === null ? Infinity : Math.abs(h.ask - noAsk)];
     const i = d[0] <= d[1] ? 0 : 1;
-    if (d[i]! < best[i]!) { best[i] = d[i]!; out[i] = h.fair; }
+    if (!known.some((k) => (k.side === "yes" ? 0 : 1) === i) && d[i]! < best[i]!) { best[i] = d[i]!; out[i] = h.fair; }
   }
   return out;
 }

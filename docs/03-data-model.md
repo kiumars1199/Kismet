@@ -49,7 +49,7 @@ export interface Side {
   model_events: number;     // distinct past events behind the estimate
   realistic_edge?: number | null;   // flags only: what similar predicted edges actually earned
   fair?: { prob: number; source: "sharp"; books: number; at: number }  // matched sports sides only: sharp-sportsbook fair chance (0-1, vig removed), books priced, snapshot unix s; engine/fair/attach.py
-  xvenue?: { venue: "kalshi"; ticker: string; ask: number; fee: number; mult: number; url: string; at: number }  // matched sports sides only: the same bet on Kalshi (same game within 15 min, market type and line; engine/match/cross.py): Kalshi's ask (0-1), its standard taker fee per share, mult = 1/(ask+fee) the payout per $1 after the fee, quote unix s; read from output/xvenue.json by engine/match/xattach.py, only while under 15 min old
+  xvenue?: { venue: "kalshi"; ticker: string; ask: number; fee: number; mult: number; url: string; at: number; side?: "yes" | "no" }  // side: which side of the Kalshi market this is (missing in output written before Dec 12). Matched sports sides only: the same bet on Kalshi (same game within 15 min, market type and line; engine/match/cross.py): Kalshi's ask (0-1), its standard taker fee per share, mult = 1/(ask+fee) the payout per $1 after the fee, quote unix s; read from output/xvenue.json by engine/match/xattach.py, only while under 15 min old
   ranges?: { roi_pct: [lo|null, hi|null]; edge: [lo|null, hi|null] }  // API only, Free tier: return/edge as bands
                                     // ("+5–10%", "2–5¢"); numeric fields then hold the band's low end, win_prob floored to 5%
 }
@@ -435,7 +435,7 @@ pagination and Free sample apply. Switch off: no Kalshi row, no Kalshi wording, 
   combo leg and parlay (product of after-fee leg payouts) reads the after-fee payout; `side.edge` stays the chance gap against the ask
   alone. The fee and after-fee multiplier also ride in `side.xvenue`. Some Kalshi series charge a different fee.
 - **Chance**: "Sharp sportsbooks: N%" when the bet is matched to a Polymarket side with a sharp-sportsbook `fair` (`side.xvenue.ticker` +
-  `side.fair`; Yes or No decided by the nearer ask), else "Kalshi price: N%", the ask exactly (whole percent when the ask is whole cents,
+  `side.fair`; Yes or No from `side.xvenue.side`, or by the nearer ask in older output without it), else "Kalshi price: N%", the ask exactly (whole percent when the ask is whole cents,
   one decimal for a sub-cent ask, 52.5%).
 - **Not delayed for Free.** The 15-minute Free delay and the Free bands apply to Kismet's own numbers. A Kalshi price shown 15 minutes
   old would not match kalshi.com, so Kalshi quotes are live and exact for every plan. Free keeps its allowance (the top 3 bets of each

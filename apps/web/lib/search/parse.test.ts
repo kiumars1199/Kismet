@@ -180,3 +180,18 @@ describe("grammar details", () => {
     expect(relaxedNote(p, r2)).toBe("No bets match all of Barcelona · Pays ~3x · Return 10%+ · Closes tomorrow right now. Showing Barcelona · Pays 1.83–4.49x · Closes tomorrow instead, best first.");
   });
 });
+
+describe("audit, Dec 12", () => {
+  it('"-000" is not odds: no Infinity payout', () => {
+    const { p, f } = run("lakers -000");
+    expect(p.pays).toBeUndefined();
+    expect(Number.isFinite(f.pays_max ?? 0)).toBe(true);
+  });
+  it('"tonight" typed at 1 AM is the night under way (closes before 4 AM today), not tomorrow night', () => {
+    const oneAm = Date.UTC(2026, 10, 17, 6, 0);   // 1 AM in New York
+    const w = timeWindow("tonight", oneAm, "America/New_York");
+    expect(w.to - oneAm).toBe(3 * 3_600_000);
+    const sixPm = timeWindow("tonight", NOW, "America/New_York");
+    expect(sixPm.to - NOW).toBe(10 * 3_600_000);   // 6 PM → 4 AM
+  });
+});

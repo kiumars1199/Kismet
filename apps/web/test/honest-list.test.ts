@@ -20,7 +20,7 @@ const store = closed(base);
 const home = (r: (typeof RANGES)[number], patch: Partial<FilterState> = {}) =>
   FilterState.parse({ view: "flags", ...rangePatch(r), group_by_event: false, page_size: 200, ...patch });
 const list = (r: (typeof RANGES)[number], s: Store = store, patch: Partial<FilterState> = {}): Row[] => apply(s, home(r, patch)).rows;
-const pays = (row: Row) => betQuote(row.market, row.side).pays!;
+const pays = (row: Row) => Math.round(betQuote(row.market, row.side).pays! * 100) / 100;   // the printed payout the tabs bucket (rangePays)
 
 const side = (o: Partial<Side> = {}): Side => ({ side_index: 0, outcome: "Heat", ask: 0.7, mid: 0.7, fee: 0.01, win_prob: 0.8, win_prob_low: 0.7, edge: 0.09, edge_low: 0.05, roi_pct: 12, model_level: "niche", model_neff: 120, model_events: 40, ...o });
 const mk = (id: string, question: string, sides: Side[], over: Partial<StoreMarket> = {}): StoreMarket => ({

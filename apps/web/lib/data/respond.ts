@@ -20,7 +20,7 @@ import { freeUsOn } from "./counts";
 import { honestList } from "./honest";
 import { RANGES, chanceP } from "@/lib/ice-home";
 import { isKalshiGame } from "@/lib/kalshiGame";
-import { quotePays } from "@/lib/betFigures";
+import { rangePays } from "@/lib/betFigures";
 import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
 import { delayMin, rowCap } from "@/lib/settings-core";
@@ -74,14 +74,16 @@ export async function withStore(fn: (store: Store) => Response | Promise<Respons
 export async function withTier(
   req: Request, rule: Rule,
   fn: (store: Store, tier: Tier, me: Me, t: StepTimer) => Response | Promise<Response>,
-  { headers, bot = true, early }: {
+  { headers, bot = true, early, me: given }: {
     headers?: HeadersInit; bot?: boolean;
+    /** The caller, when the route verified it another way than the cookie (the extension's bearer token: audit, Dec 12). */
+    me?: Me;
     /** Runs before the store loads, with a way to load it: a Response ends the request (no store load unless it asked), undefined goes on to `fn`. */
     early?: (tier: Tier, me: Me, t: StepTimer, store: () => Promise<Store>) => Promise<Response | undefined>;
   } = {},
 ): Promise<Response> {
   const t = new StepTimer();
-  const me = await getMe();
+  const me = given ?? await getMe();
   t.mark("auth");
   const paused = pausedResponse(me);   // F8: a paused account gets no data
   if (paused) return paused;
@@ -156,6 +158,16 @@ export async function pageBudget({ tier, me, req, bot }: { tier: Tier; me: Me; r
   if (can(tier, "live_data") || bot) return;   // verified search bots: owner decision, see verifiedBot()
   if (await rowBudget(req, me.user?.id, ids)) throw new SlowDown();
   await noteRows(req, me.user?.id, ids.length);
+}
+
+/** The API side of pageBudget (audit round 2, Dec 12): Free and signed-out callers of the event and market routes count against the same
+ *  FREE_ROWS_PER_HOUR budget as the lists and /m, /event pages; before, they were held only by the per-minute rate limit. A Response = refused. */
+export async function apiRowBudget(req: Request, tier: Tier, me: Me, ids: string[]): Promise<Response | null> {
+  if (can(tier, "live_data")) return null;
+  const over = await rowBudget(req, me.user?.id, ids);
+  if (over) return over;
+  await noteRows(req, me.user?.id, ids.length);
+  return null;
 }
 
 export const notFound =(what: string, headers?: HeadersInit) => Response.json({ error: `${what} not found` }, { status: 404, headers });
@@ -297,7 +309,7 @@ export function freeTopRows(rows: Row[], honest: boolean, sportsFirst = false): 
   const chance = (r: Row) => (honest ? chanceP(r.market, r.side) : r.side.win_prob);
   const buckets: Row[][] = RANGES.map(() => []);
   for (const r of rows) {
-    const pays = quotePays(r.market, r.side);
+    const pays = rangePays(r.market, r.side);
     const i = pays === null ? -1 : RANGES.findIndex((g) => pays >= g.min && (g.max === undefined || pays < g.max));
     // Gate 2 (validated list only): a Free pick never reads "90% / price 90%": a row whose banded chance doesn't read above its shown price stays out
     if (i >= 0 && (honest || bandedReadsAbove(r))) buckets[i]!.push(r);
@@ -439,8 +451,18 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
     });
     // The list picked its rows at the crawled price; a live price can move a bet out of the range it was listed in (Dec 10: a 1.09x bet among
     // "most likely to win", where every bet pays at least 1.1x). A row is shown only where its live payout belongs.
+    // Audit round 2 (Dec 12): the range test reads the payout the card prints (two decimals), so "pays 1.50x" is never in the 1.1-1.5x
+    // tab; the chance filter is checked again (with no sportsbook chance a bet's chance is its ask, which the live price moved); and the
+    // page is sorted again, so a live price never leaves 52% above 54% under "most likely".
     const lo = Math.max(RANGES[0].min, q.pays_min ?? 0), hi = q.pays_max;
-    rows = rows.filter((r) => { const p = quotePays(r.market, r.side); return p !== null && p >= lo && (hi === undefined || p < hi); });
+    const cLo = q.win_prob_min ?? 0, cHi = q.win_prob_max;
+    rows = rows.filter((r) => {
+      const p = rangePays(r.market, r.side);
+      if (p === null) return false;
+      const c = chanceP(r.market, r.side);
+      return p >= lo && (hi === undefined || p < hi) && c >= cLo && (cHi === undefined || c <= cHi);
+    });
+    if (live) rows = [...rows].sort(withSportsFirst(comparator(q.sort, false, true), sportsFirstOn(q)));
     t?.mark("prices");
   }
   return { ...page, rows, scanned_at: scannedAt, honest: true };

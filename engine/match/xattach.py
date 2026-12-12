@@ -38,8 +38,13 @@ def load(path, now: float | None = None) -> dict[str, dict]:
                 ask, fee, at = float(r["ask"]), float(r["fee"]), float(r["at"])
                 if not (0 < ask < 1) or fee < 0 or now - at > max_age or not r.get("token"):
                     continue
-                out[str(r["token"])] = dict(venue="kalshi", ticker=str(r["ticker"]), ask=round(ask, 4), fee=round(fee, 4),
-                                            mult=round(1 / (ask + fee), 4), url=str(r.get("url") or ""), at=int(at))
+                q = dict(venue="kalshi", ticker=str(r["ticker"]), ask=round(ask, 4), fee=round(fee, 4),
+                         mult=round(1 / (ask + fee), 4), url=str(r.get("url") or ""), at=int(at))
+                # which side of the Kalshi market this is (audit round 2, Dec 12): the web used to guess it from the nearer ask,
+                # and a 1-cent move on a near 50/50 market swapped the two sides' sportsbook chances
+                if r.get("side") in ("yes", "no"):
+                    q["side"] = r["side"]
+                out[str(r["token"])] = q
             except (TypeError, ValueError, KeyError):
                 continue
         return out

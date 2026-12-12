@@ -173,7 +173,7 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
             <span className="flex size-6 flex-none items-center justify-center rounded-full bg-muted-bg text-xs tabular-nums text-muted">{i + 1}</span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{l.question}</p>
-              <p className="text-xs text-muted">Bet {l.outcome} · Pays {pays(l.ask + l.fee)} after fee · {chancePct(l.q_low)} chance to win (cautious)</p>
+              <p className="text-xs text-muted">Bet {l.outcome} · Pays {l.kalshi_ticker && l.ask + l.fee > 0 ? x2(1 / (l.ask + l.fee)) : pays(l.ask + l.fee)} after fee · {chancePct(l.q_low)} chance to win (cautious)</p>
             </div>
             <a href={l.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 flex-none items-center px-2 text-[13px] text-accent-hover hover:text-accent-soft">
               Open<span className="sr-only"> {l.question} on Polymarket</span> <ExternalLink size={13} className="inline-block align-[-2px]" />
@@ -189,7 +189,7 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
         <>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
             <div><dt className="text-xs text-muted">Chance to win</dt><dd data-testid="combo-chance" className="font-semibold">{chancePct(c.q_low)} <span className="font-normal text-muted">(about {winsAbout(c.q_low)})</span></dd></div>
-            <div><dt className="text-xs text-muted">{k && quote?.ok ? "Kalshi pays" : "Pays"}</dt><dd data-testid="combo-pays" className="font-semibold">{k && quote?.ok ? kalshiPaysText(quote.ask) : paysX(c.pays)}</dd></div>
+            <div><dt className="text-xs text-muted">{k && quote?.ok ? "Kalshi pays" : "Pays"}</dt><dd data-testid="combo-pays" className="font-semibold">{k && quote?.ok ? kalshiPaysText(quote.ask) : allKalshi ? x2(c.pays) : paysX(c.pays)}</dd></div>
             <div title="The chance to win, against the combo's price after fees. The combo only counts as a better price than usual if the chance still beats the price.">
               <dt className="text-xs text-muted">Against the price</dt>
               <dd className={`font-semibold ${c.has_edge ? "text-accent-softer" : "text-warning"}`}>{c.has_edge ? "Beats it" : "Doesn't beat it"}</dd>

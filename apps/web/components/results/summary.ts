@@ -15,12 +15,15 @@ const tone = (x: number | null | undefined): Headline["tone"] => (!ok(x) || x ==
 const bets = (n: number) => `${exactCount(n)} settled bet${n === 1 ? "" : "s"}`;
 const evs = (n: number) => `${exactCount(n)} event${n === 1 ? "" : "s"}`;
 
+/** The headline when there is nothing to judge yet (audit, Dec 12: a bare "—" read as broken on a phone). */
+export const NOT_YET = "Not yet";
+
 /** Polymarket US record (the only venue US users can trade): settled US-listed bets at the US price and fee. */
 export function usHeadline(l: LedgerSummary | null | undefined): Headline {
   const u = l?.us;
   if (!u?.graded) {
     return {
-      value: "—", tone: "flat",
+      value: NOT_YET, tone: "flat",
       sentence: u?.entries
         ? `${exactCount(u.entries)} bet${u.entries === 1 ? "" : "s"} on Polymarket US logged at the US price, none settled yet.`
         : "No bets on Polymarket US logged yet. Every bet listed there is logged at its US price and fee.",
@@ -36,9 +39,9 @@ export function usHeadline(l: LedgerSummary | null | undefined): Headline {
 /** The whole live record (international prices), each bet counted once. */
 export function liveHeadline(l: LedgerSummary | null | undefined, since: string | null): Headline {
   const s = liveBase(l);
-  if (!s) return { value: "—", tone: "flat", sentence: "No live record on this data yet. It starts with the first logged bet." };
+  if (!s) return { value: NOT_YET, tone: "flat", sentence: "No live record on this data yet. It starts with the first logged bet." };
   if (!s.graded) {
-    return { value: "—", tone: "flat", sentence: `${formatCount(s.entries)} bets logged${since ? ` since ${since}` : ""}, none settled yet.` };
+    return { value: NOT_YET, tone: "flat", sentence: `${formatCount(s.entries)} bets logged${since ? ` since ${since}` : ""}, none settled yet.` };
   }
   const r = liveReturn(s);
   return {
@@ -62,8 +65,8 @@ export const OLD_RULE_SENTENCE =
 
 /** The testing card: the chosen walk-forward taker record. `old` (lib/proof oldRule): no return as the headline. */
 export function testHeadline(r: BacktestRecord | null | undefined, span: string | null, old = false): Headline {
-  if (!r?.flags) return { value: "—", tone: "flat", sentence: "No test has run on this data yet." };
-  if (old) return { value: "—", tone: "flat", sentence: OLD_RULE_SENTENCE };
+  if (!r?.flags) return { value: NOT_YET, tone: "flat", sentence: "No test has run on this data yet." };
+  if (old) return { value: "Retesting", tone: "flat", sentence: OLD_RULE_SENTENCE };
   return {
     value: ret(r.roi_pct), tone: tone(r.roi_pct),
     sentence: `Return on ${formatCount(r.flags)} bets on ${span ?? "past markets"}, each picked by a model that only knew earlier weeks.`,
@@ -143,7 +146,7 @@ export function samePayoutHeadline(l: LedgerSummary | null | undefined, needs: n
   if (!all) return null;
   const p = all.picks, o = all.others;
   if (!o.graded || !p.graded) {
-    return { value: "—", tone: "flat", sentence: o.entries
+    return { value: NOT_YET, tone: "flat", sentence: o.entries
       ? `${exactCount(o.entries)} same-payout bet${o.entries === 1 ? "" : "s"} logged beside our picks, none settled yet.`
       : "Same-payout bets are logged beside each new pick; none yet." };
   }
@@ -151,7 +154,7 @@ export function samePayoutHeadline(l: LedgerSummary | null | undefined, needs: n
   const d = ok(p.roi_pct) && ok(o.roi_pct) ? p.roi_pct - o.roi_pct : null;
   if (d === null || needs === null || o.events < needs) {
     const why = needs === null ? "" : ` Too few to judge yet (needs ~${formatCount(needs)} events).`;
-    return { value: "—", tone: "flat", sentence: `${both}${why}` };
+    return { value: "Too early", tone: "flat", sentence: `${both}${why}` };
   }
   const a = Math.abs(d);
   const pts = `${d >= 0 ? "+" : "−"}${a >= 10 ? Math.round(a) : a.toFixed(1).replace(/\.0$/, "")} pts`;

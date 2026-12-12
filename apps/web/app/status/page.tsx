@@ -2,7 +2,8 @@
 import { DATA_SOURCE } from "@/lib/config";
 import { zonedTime } from "@/lib/zone";
 import { requestZone } from "@/lib/zone-server";
-import { getTier } from "@/lib/auth/server";
+import { Suspense } from "react";
+import { getMe } from "@/lib/auth/server";
 import { can } from "@/lib/entitlements";
 import { pendingLine } from "@/lib/data/respond";
 import { getStoreFor, type Store } from "@/lib/data/store";
@@ -15,6 +16,8 @@ import { Ago } from "@/components/clock";
 import { delayMin } from "@/lib/settings-core";
 import { SITE } from "@/lib/site";
 import { ScanStamp } from "@/lib/scanClock";
+import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
+import { freeView } from "@/lib/data/gate";
 
 export const metadata = { title: "Status", description: "When Kismet data last refreshed." };
 export const dynamic = "force-dynamic";
@@ -23,11 +26,13 @@ const n = (x: number | null | undefined) => formatCount(x);   // docs/18 §4
 /** In the visitor's zone (T-288), else UTC; always named. */
 const when = (unix: unknown, zone: string | null) =>
   typeof unix === "number" ? zonedTime(unix, zone, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }, "UTC") : DASH;
-const VERDICT_LABEL: Record<string, string> = { "worth it": "Fair price", thin: "Spread eats most of it" };
+const VERDICT_LABEL: Record<string, string> = { "worth it": "Fair price", thin: "Small gap after the buy price" };
 
 export default async function Page() {
   // RT3-07: the scan this tier is served (Free / signed-out: the delayed copy), like /api/meta: its time and counts.
-  const [tier, zone] = await Promise.all([getTier(), requestZone()]);
+  const [me, zone] = await Promise.all([getMe(), requestZone()]);
+  const { tier } = me;
+  const kalshi = await kalshiHomeOn(me);   // shared flag: cheap; the count itself streams in (KalshiCount)
   let s: Store;
   try {
     s = await getStoreFor(tier);
@@ -83,9 +88,11 @@ export default async function Page() {
 
       <section aria-labelledby="counts-h" className="flex flex-col gap-3">
         <h2 id="counts-h" className="text-xl font-semibold">What&apos;s in the data</h2>
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border md:grid-cols-4">
-          <Stat label="Markets scanned" value={n(meta.markets_scanned)} />
-          <Stat label="Bets passing our checks" value={<Count n={best.total} />} testId="status-best-bets" />
+        <dl className={`grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border ${kalshi ? "md:grid-cols-5" : "md:grid-cols-4"}`}>
+          {/* audit, Dec 12: Kalshi is the main venue, so its bets are counted here too (they read "0 bets" and "Polymarket" before) */}
+          {kalshi && <Suspense fallback={<Stat label="Kalshi bets" value={DASH} testId="status-kalshi" />}><KalshiCount store={can(tier, "exact_edge") ? s : freeView(s)} /></Suspense>}
+          <Stat label={kalshi ? "Polymarket markets scanned" : "Markets scanned"} value={n(meta.markets_scanned)} />
+          <Stat label={kalshi ? "Polymarket bets passing our checks" : "Bets passing our checks"} value={<Count n={best.total} />} testId="status-best-bets" />
           <Stat label="Events" value={n(s.byEvent.size)} />
           <Stat label="Live record" value={rec ? `${n(rec.logged)} logged` : DASH} testId="status-record"
             sub={rec ? `${n(rec.settled)} settled · ${n(rec.won)} won · ${n(rec.lost)} lost${rec.void ? ` · ${n(rec.void)} void` : ""}` : "No live record yet"} />
@@ -93,7 +100,7 @@ export default async function Page() {
       </section>
 
       <section aria-labelledby="checks-h" className="flex flex-col gap-3">
-        <h2 id="checks-h" className="text-xl font-semibold">Price checks</h2>
+        <h2 id="checks-h" className="text-xl font-semibold">{kalshi ? "Polymarket price checks" : "Price checks"}</h2>
         <ul className="overflow-hidden rounded-card border border-border bg-surface" data-testid="status-sections">
           {Object.entries(best.sections).map(([v, c]) => (
             <li key={v} className="flex justify-between border-t border-border px-4 py-3 first:border-t-0 md:px-5">
@@ -109,12 +116,21 @@ export default async function Page() {
       <section aria-labelledby="source-h" className="flex flex-col gap-2 text-sm text-soft">
         <h2 id="source-h" className="text-xl font-semibold text-text">Data source</h2>
         <p>
-          Venue: {meta.platform === "polymarket" ? "Polymarket" : "Kalshi"} public market data · {SITE.name} engine ·
+          Venue: {kalshi ? "Kalshi and Polymarket" : meta.platform === "polymarket" ? "Polymarket" : "Kalshi"} public market data · {SITE.name} engine ·
           read from {DATA_SOURCE === "local" ? "local files" : "the published scan data"}.
         </p>
       </section>
     </article>
   );
+}
+
+/** The Kalshi bets Kismet lists (a Free visitor passes the Free view, so the build lands in the Free lane: kalshi-home.ts lanes), and how many carry a sharp-sportsbook chance. Streams in: a fresh server builds the Kalshi bets first. */
+async function KalshiCount({ store }: { store: Store }) {
+  const ks = await getKalshiHomeStore(store).catch(() => undefined);
+  const total = ks?.markets.length ?? 0;
+  const matched = ks ? ks.markets.filter((m) => m.sides.some((x) => x.fair)).length : 0;
+  return <Stat label="Kalshi bets" value={ks ? n(total) : DASH} testId="status-kalshi"
+    sub={ks ? `${n(matched)} with a sportsbook chance` : "Kalshi data loading"} />;
 }
 
 function Stat({ label, value, sub, testId }: { label: string; value: React.ReactNode; sub?: string; testId?: string }) {

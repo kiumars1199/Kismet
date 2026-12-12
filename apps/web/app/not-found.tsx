@@ -12,7 +12,7 @@ export default function NotFound() {
       <p className="text-[15px] leading-relaxed text-muted">The link may be old, or the market may have closed and dropped out of the scan.</p>
       <div className="mt-2 flex flex-wrap gap-2">
         <Link href="/" className={btnPrimary}>Go to Today</Link>
-        <Link href="/markets" className={btnGhost}>Browse all markets</Link>
+        <Link href="/check" className={btnGhost}>Check a bet</Link>{/* audit, Dec 12: /markets asked a signed-out visitor to sign up */}
       </div>
     </section>
   );

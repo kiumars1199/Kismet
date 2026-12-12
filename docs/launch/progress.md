@@ -32,6 +32,9 @@ One dated line per step: what changed, PR, tests, production check. Newest last.
 - 2026-12-06 #229 merged: output/kalshi_fair.json gives Kalshi bets their own sharp-sportsbook chance (1 of 4 front-page Kalshi cards at 07:00 UTC).
 - 2026-12-06 Marc compared on Kalshi's app: Juventus 66% shows 1.48x, regain No ~91¢ pays $10.92 on $10. Kalshi's payout is after its fee (1 / (ask + 0.07·P·(1−P))); Kismet's headline was 1/ask. #230: every Kalshi payout (cards, detail, sort, ranges, combo legs) is after fee. Exact Kalshi parlay prices wait on Kalshi API key (Marc created it, Ed25519; Q to add KALSHI_API_KEY_ID and KALSHI_PRIVATE_KEY in Vercel).
 
+- 2026-12-12 Audit round 1 merged (#270–#272): lazy Kalshi loads, numbers fixes, security (reveals, sign-in link CSRF, terms time), compliance wording, landing hides bets closing within 2 h.
+- 2026-12-12 Audit round 2 (#273): Kalshi sportsbook chance goes to the side the engine names (xvenue.side); live prices re-filter and re-sort the list; two-decimal combo payouts, no 1.00x / 0% / 100%; extension token gets its real plan; /api/meta no engine error strings; /status counts Kalshi; search "-000" and late-night "tonight"; filter numbers floored.
+
 ## Summary (Dec 4)
 1. M1–M7 merged with green CI and checked on kismetodds.com; plus the urgent filter-bar hotfix (#216).
 2. The site is honest while nothing validates: the most likely bets per payout, each with its chance source; zero picks.

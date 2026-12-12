@@ -12,6 +12,7 @@ const st = (patch: FilterInput = {}) => FilterState.parse(patch);
 describe("url round-trip", () => {
   const finite = fc.double({ noNaN: true, noDefaultInfinity: true, min: -1e6, max: 1e6 }).filter((x) => !Object.is(x, -0));
   const unit = fc.double({ noNaN: true, min: 0, max: 1 }).filter((x) => !Object.is(x, -0));
+  const pos = fc.double({ noNaN: true, noDefaultInfinity: true, min: 0, max: 1e6 }).filter((x) => !Object.is(x, -0));   // audit, Dec 12: these have a floor of 0
   const list = <T,>(xs: readonly T[]) => fc.option(fc.uniqueArray(fc.constantFrom(...xs), { minLength: 1 }), { nil: undefined });
   const o = <T,>(a: fc.Arbitrary<T>) => fc.option(a, { nil: undefined });
   const state = fc.record({
@@ -25,14 +26,14 @@ describe("url round-trip", () => {
     periods: list(["full", "1H", "4Q"] as const),
     side: fc.constantFrom("best", "yes", "no", "favorite", "underdog"),
     venue: fc.constantFrom("all", "polymarket", "kalshi"),
-    price_min: o(unit), price_max: o(unit), pays_min: o(finite), pays_max: o(finite),
-    win_prob_min: o(finite), win_prob_max: o(finite), tz: o(fc.constantFrom("UTC", "America/New_York", "Etc/GMT+5")), edge_min: o(finite),
+    price_min: o(unit), price_max: o(unit), pays_min: o(pos), pays_max: o(pos),
+    win_prob_min: o(unit), win_prob_max: o(unit), tz: o(fc.constantFrom("UTC", "America/New_York", "Etc/GMT+5")), edge_min: o(finite),
     edge_low_positive: o(fc.boolean()), roi_min: o(finite), validated_only: o(fc.boolean()),
     verdicts: list(["worth it", "thin", "no book"] as const),
-    retention_min: o(finite), capacity_min_usd: o(finite), min_events: o(fc.integer({ min: -5, max: 5000 })),
-    closes_within_h: o(finite), closes_after_h: o(finite), live_only: o(fc.boolean()),
+    retention_min: o(pos), capacity_min_usd: o(pos), min_events: o(fc.integer({ min: 0, max: 5000 })),
+    closes_within_h: o(pos), closes_after_h: o(pos), live_only: o(fc.boolean()),
     frequency: list(["recurring", "15M", "weekly"] as const),
-    volume_min: o(finite), volume_24h_min: o(finite), liquidity_min: o(finite), spread_max: o(finite),
+    volume_min: o(pos), volume_24h_min: o(pos), liquidity_min: o(pos), spread_max: o(pos),
     watchlisted_only: o(fc.boolean()), favorites_only: o(fc.boolean()), group_by_event: fc.boolean(),
     sort: fc.record({ key: fc.constantFrom("edge", "roi", "newest", "competitive", "pays"), dir: fc.constantFrom("asc", "desc") }),
     page: fc.integer({ min: 1, max: 99 }), page_size: fc.integer({ min: 1, max: 200 }),

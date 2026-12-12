@@ -38,7 +38,7 @@ export interface KalshiFairFile { generated_at: number; max_age_s: number; rows:
 
 /** The same bet on Kalshi (engine/match/cross.py, attached by engine/match/xattach.py): Kalshi's price for this side, its standard taker
  *  fee per share at that price, and mult = 1 / (ask + fee), the payout per $1 after the fee. at = quote time, unix seconds. */
-export interface SideXvenue { venue: "kalshi"; ticker: string; ask: number; fee: number; mult: number; url: string; at: number }
+export interface SideXvenue { venue: "kalshi"; ticker: string; ask: number; fee: number; mult: number; url: string; at: number; side?: "yes" | "no" }
 
 export interface Side {
   side_index: 0 | 1;

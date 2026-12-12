@@ -165,6 +165,7 @@ describe("/api/events/by-slug: open CORS for the extension, but needs a session 
       pausedUntilForUser: async () => null,
       getUser: async () => (user ? { ...user, verified: true } : null),
       getMe: async () => ({ user, tier: "free", status: null, current_period_end: null, cancel_at_period_end: false, beta: false }),
+      getMeForUser: async (u: { id: string; email: string }) => ({ user: { ...u, verified: true }, tier: "premium", status: "active", current_period_end: null, cancel_at_period_end: false, beta: false, paused_until: null }),
     }));
     const { GET } = await import("@/app/api/events/by-slug/[slug]/route");
     const { issueExtToken } = await import("@/lib/trade/server");
@@ -188,5 +189,17 @@ describe("/api/events/by-slug: open CORS for the extension, but needs a session 
     vi.resetModules();
     const signedIn = await route({ id: "u1", email: "u@x.test" });
     expect((await call(signedIn.GET)).status).toBe(404);
+  });
+
+  it("a paid user's extension token gets their plan's numbers, not Free's bands (audit, Dec 12)", async () => {
+    const { GET, issueExtToken } = await route(null);
+    const { getStore } = await import("@/lib/data/store");
+    const slug = [...(await getStore()).bySlug.keys()][0]!;
+    const t = issueExtToken({ id: "u1", email: "u@x.test" }, "premium")!;
+    const res = await GET(new Request(`https://kismet.test/api/events/by-slug/${slug}`, { headers: { authorization: `Bearer ${t.token}` } }), { params: Promise.resolve({ slug }) });
+    expect(res.status).toBe(200);
+    const body = await res.json() as { markets: { sides: { ranges?: unknown }[] }[] };
+    expect(body.markets.length).toBeGreaterThan(0);
+    expect(body.markets.every((m) => m.sides.every((x) => x.ranges === undefined))).toBe(true);
   });
 });

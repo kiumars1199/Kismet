@@ -300,6 +300,36 @@ describe("the Kalshi bets list", () => {
     }
     live._setKalshiFetch(null);
   });
+  it("live prices re-sort the page and re-check the chance filter (audit, Dec 12)", async () => {
+    vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
+    vi.resetModules();
+    vi.stubEnv("DATA_CLOCK", "scan");
+    const live = await import("@/lib/data/kalshi-live");
+    const { kalshiListBody } = await import("@/lib/data/respond");
+    const { getStore } = await import("@/lib/data/store");
+    const state = (await import("@/lib/filters/state")).defaultState();
+    const q = { ...state, view: "flags" as const, strict_tier: true, pays_min: 1.1, sort: { key: "win_prob" as const, dir: "desc" as const }, venue: "kalshi" as const, page_size: 50, win_prob_max: 0.85 };
+    live._setKalshiFetch(null);
+    const crawled = (await kalshiListBody(await getStore(), q, "premium", "k"))!;
+    expect(crawled.rows.length).toBeGreaterThan(2);
+    const last = crawled.rows[crawled.rows.length - 1]!.market.kalshi_ticker!;
+    const first = crawled.rows[0]!.market.kalshi_ticker!;
+    // the last bet gets cheaper (its shown chance drops); the first jumps above the 85% cap
+    live._setKalshiFetch((async (u: string | URL | Request) => {
+      const want = new URL(String(u)).searchParams.get("tickers")!.split(",");
+      const ms = want.flatMap((ticker) => ticker === first ? [{ ticker, yes_ask_dollars: "0.9000", no_ask_dollars: "0.9000" }] : ticker === last ? [{ ticker, yes_ask_dollars: "0.0300", no_ask_dollars: "0.0300" }] : []);
+      return new Response(JSON.stringify({ markets: ms }), { status: 200 });
+    }) as unknown as typeof fetch);
+    const body = (await kalshiListBody(await getStore(), q, "premium", "k"))!;
+    const tickers = body.rows.map((r) => r.market.kalshi_ticker);
+    expect(tickers).not.toContain(first);
+    const sports = body.rows.filter((r) => r.market.category === "sports");
+    for (const block of [sports, body.rows.slice(sports.length)]) {
+      const chances = block.map((r) => r.side.fair?.prob ?? r.side.ask);
+      expect(chances).toEqual([...chances].sort((a, b) => b - a));
+    }
+    live._setKalshiFetch(null);
+  });
   it("a fresh server answers a paid list from the shared cache without building the Kalshi bets (Marc, Dec 11: slow on refresh)", async () => {
     vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
     vi.stubEnv("DATA_CLOCK", "scan");

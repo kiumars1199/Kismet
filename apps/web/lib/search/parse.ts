@@ -52,7 +52,8 @@ export function timeWindow(kind: string, now: number, tz = "UTC", hours = 0): { 
   const dow = new Date(now + off).getUTCDay();                    // 0 = Sunday
   switch (kind) {
     case "today": return { from: now, to: sod + D };
-    case "tonight": return { from: now, to: sod + D + 4 * H };     // closes before 4 AM
+    // closes before 4 AM; typed after midnight ("tonight" at 1 AM), it is the night already under way, not the next one
+    case "tonight": return { from: now, to: now - sod < 4 * H ? sod + 4 * H : sod + D + 4 * H };
     case "tomorrow": return { from: sod + D, to: sod + 2 * D };
     case "weekend": {
       if (dow === 6) return { from: now, to: sod + 2 * D };
@@ -146,7 +147,7 @@ const RULES: Rule[] = [
   [re(String.raw`${NUM}\s?x(?:\s*\+|\s+or more|\s+and up|\s+plus)`), (m, p) => pays(p, [+m[1], Infinity], `Pays ${xs(+m[1])}+`)],
   [re(String.raw`${NUM}\s?x|x${NUM}`), (m, p) => approxPays(p, +(m[1] ?? m[2]))],
   // American odds (+200 / −150), decimal odds (@2.5, 2.5 odds)
-  [re(String.raw`([+\-−])(\d{3,5})`), (m, p) => approxPays(p, american(m[1] === "+" ? "+" : "-", +m[2]))],
+  [re(String.raw`([+\-−])(\d{3,5})`), (m, p) => (+m[2] < 100 ? null : approxPays(p, american(m[1] === "+" ? "+" : "-", +m[2])))],   // "-000" is no odds (would pay Infinity)
   [re(String.raw`@\s?${NUM}|${NUM}\s+(?:decimal\s+)?odds`), (m, p) => approxPays(p, +(m[1] ?? m[2]))],
   // time: "in 6 hours", "next 6h"
   [re(String.raw`(?:in|next|within)\s+${NUM}\s*(?:h|hr|hrs|hours?)`), (m, p, c) => ((p.closes = timeWindow("hours", c.now, c.tz, +m[1])), { kind: "time", label: `Closes in ${+m[1]}h` })],
