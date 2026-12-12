@@ -36,6 +36,7 @@ One dated line per step: what changed, PR, tests, production check. Newest last.
 - 2026-12-12 Audit round 2 (#273): Kalshi sportsbook chance goes to the side the engine names (xvenue.side); live prices re-filter and re-sort the list; two-decimal combo payouts, no 1.00x / 0% / 100%; extension token gets its real plan; /api/meta no engine error strings; /status counts Kalshi; search "-000" and late-night "tonight"; filter numbers floored.
 - 2026-12-12 Audit round 3 (#274): Kalshi prices keep tenths of a cent (4.5¢ is not 4¢); only games get a kick-off time; odds from a non-sharp book are skipped; extension wording, local-date daily cap, pruned event cache.
 - 2026-12-12 Audit round 4 (#275): about 1 in 5 page loads threw React #418 and re-rendered the whole page (stray spaces before a JSX comment inside <main>; found with an instrumented React chunk on prod); refused checks say what to do; focus ring on Ice buttons; My bets titles; GitHub refresh skips the book log. Next PR: the Monday summary is no longer crowded out by the daily alert cap.
+- 2026-12-12 Audit round 5 (#276): two Free paywall leaks closed (exact Kalshi sportsbook chance in Free rows; exact model curve on a Free reveal); six number fixes so a bet reads the same on card, combo tray, check, alerts, My bets and the extension; dates on one clock; home JS back under 150 kB. API fuzz (65 routes, ~23k requests): nothing found.
 
 ## Summary (Dec 4)
 1. M1–M7 merged with green CI and checked on kismetodds.com; plus the urgent filter-bar hotfix (#216).
