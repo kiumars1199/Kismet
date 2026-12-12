@@ -3,7 +3,7 @@
 // chance and payout on /check/combo (lib/check/combo.ts uses the same price rule and the same cautious chance).
 import { chancePct } from "@/lib/chance";
 import { combo, MIN_LEGS, type Leg } from "@/lib/combos";
-import { multX } from "@/lib/card";
+import { multX } from "@/lib/mult";
 
 export const PARLAY_STAKE = 10;
 /** A multiplier, two decimals, never cents: 4.12x. */

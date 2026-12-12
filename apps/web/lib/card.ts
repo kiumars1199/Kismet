@@ -2,6 +2,7 @@
 // Pure functions, unit-tested in test/card.test.ts: the card component only lays these out.
 import { STRONG_RECORD_NEFF, money, odds } from "@/lib/format";
 import type { Market, Side } from "@/lib/types";
+import { multX } from "@/lib/mult";
 
 const ok = (x: number | null | undefined): x is number => typeof x === "number" && Number.isFinite(x);
 
@@ -285,7 +286,7 @@ export function paysLine(q: { ask: number | null; fee: number | null }): string 
   return r ? `Pays ${multX(r.back / STAKE)}` : null;
 }
 /** A payout multiplier as every surface prints it: 1.391 → "1.39x", 12.34 → "12.3x", 150 → "150x". */
-export const multX = (x: number) => `${x >= 100 ? Math.round(x) : x >= 10 ? x.toFixed(1).replace(/\.0$/, "") : x.toFixed(2)}x`;
+export { multX };
 /** Win chance as a plain percentage: 0.876 → "88% chance to win". */
 export function chanceLine(p: number | null | undefined): string {
   if (!ok(p) || p <= 0) return "—";

@@ -6,7 +6,7 @@
 import { cardVenue, dollars, multX, STAKE, stars, type CardVenue, type Stars } from "@/lib/card";
 import { chance, costPct, money, pct, recordLabel, ret, sideRet, winsAbout, type Chance, type RecordLabel } from "@/lib/format";
 import { sideHasEdge } from "@/lib/data/edge";
-import { kalshiMultText } from "@/lib/kalshiHome";
+import { kalshiMultText } from "@/lib/mult";
 import type { Market, Side, StoreMarket } from "@/lib/types";
 
 const ok = (x: number | null | undefined): x is number => typeof x === "number" && Number.isFinite(x);
