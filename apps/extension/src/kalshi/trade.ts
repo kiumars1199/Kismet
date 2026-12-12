@@ -45,7 +45,8 @@ export function feeCents(count: number, priceCents: number): number {
 /** Most this order can cost: the limit price bounds every fill, plus the fee estimate. */
 export const maxCostCents = (o: Pick<OrderIntent, "count" | "price_cents">) => o.count * o.price_cents + feeCents(o.count, o.price_cents);
 
-export const today = (now = new Date()) => now.toISOString().slice(0, 10);
+/** The user's local date (YYYY-MM-DD): "Max per day" resets at their midnight, not UTC's (audit, Dec 12). */
+export const today = (now = new Date()) => now.toLocaleDateString("en-CA");
 
 /** Error string when the order breaks a cap, else null. Day spend counts every order placed today (cancelled ones too). */
 export function capError(o: OrderIntent, caps: Caps, spend: Spend | undefined, now = new Date()): string | null {

@@ -1,5 +1,5 @@
 // Side panel: one market (drawer content) or the page's list. Data comes from the background cache.
-import { chance, edge, formatCount, money, odds, pct, price, ret, RETURN_HELP } from "./format";
+import { chance, edge, formatCount, money, pays, pct, price, ret, RETURN_HELP } from "./format";
 import { renderTrade } from "./vault-ui";
 import { API, type EventResponse, type Execution, type Market, type Msg, type Selection, type Side } from "./types";
 
@@ -19,11 +19,11 @@ function sideCard(s: Side, isBest: boolean) {
   const pos = s.roi_pct > 0;
   const profit = (s.roi_pct / 100) * 100;
   return `<section class="inner stack ${isBest && pos ? "accent" : ""}">
-    <div class="row"><strong>Bet ${esc(s.outcome)} · pays ${odds(s.ask)}</strong><span class="small" style="color:var(--accent-softer)">${chance(s.win_prob)}</span></div>
+    <div class="row"><strong>Bet ${esc(s.outcome)} · pays ${pays(s.ask)}</strong><span class="small" style="color:var(--accent-softer)">${chance(s.win_prob)}</span></div>
     ${pos
       ? `<div><div class="num" style="font-size:42px;font-weight:700;color:var(--accent)" title="${esc(RETURN_HELP)}">${ret(s.roi_pct)}</div>
          <div class="small muted" title="${esc(RETURN_HELP)}">estimated return · past results: ${money(profit, true)} per $100 bet</div></div>`
-      : `<div class="muted">No edge at this price</div>`}
+      : `<div class="muted">Not priced below our chance at this price</div>`}
     ${bars(s)}
   </section>`;
 }
@@ -33,7 +33,7 @@ function priceCheck(x?: Execution): string {
   const warn = (t: string) => `<span style="color:var(--warning)">● ${t}</span>`;
   const lines = [
     x.verdict === "worth it" ? `<span style="color:var(--accent-softer)">Price check ✓ fair fill</span>`
-    : x.verdict === "thin" ? warn(`Spread eats most of this: after crossing it you keep ${Math.round(x.retention * 100)}% of the edge.`)
+    : x.verdict === "thin" ? warn(`Little left after the buy price: you keep ${Math.round(x.retention * 100)}% of the gap to our chance.`)
     : x.verdict === "not worth it" ? warn("Price too high right now")
     : warn("No sellers at this price right now"),
   ];
@@ -82,7 +82,8 @@ function listView(d: EventResponse) {
       <a href="#" data-id="${esc(m.id)}" class="inner" style="display:block;color:var(--text)">
         <div class="row"><span>${esc(m.question)}</span><span class="num" style="color:var(--accent);font-size:18px;font-weight:700">${ret(m.best.roi_pct)}</span></div>
         <div class="small muted">${esc(m.best.outcome)} · won ${pct(m.best.win_prob)} before · market says ${pct(m.best.ask)} · ${chance(m.best.win_prob)}</div>
-      </a>`).join("") : `<p class="muted">No market on this page has an edge right now.</p>`}`;
+      </a>`).join("") : `<p class="muted">No market on this page is priced below our chance right now.</p>`}
+    <p class="small" style="color:var(--muted)">Bet only what you can afford to lose.</p>`;
   root.querySelectorAll<HTMLElement>("[data-id]").forEach((a) =>
     a.addEventListener("click", (e) => { e.preventDefault(); select(d.slug, a.dataset.id!); }));
 }

@@ -1,5 +1,5 @@
 // Key vault: one Kalshi key in IndexedDB as a NON-extractable CryptoKey (docs/16 §3, docs/15 § Trading keys).
-// The private key bytes can't be read back out, by us or by anyone who gets this extension's storage.
+// The private key bytes can't be read back out by code (a non-extractable key). They still sit in this browser profile's files, so a stolen profile or disk can expose them (audit, Dec 12).
 import type { KeyType } from "./sign";
 
 export interface StoredKey { keyId: string; key: CryptoKey; type: KeyType; scopes: string[]; verifiedAt: number }

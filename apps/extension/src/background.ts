@@ -84,7 +84,16 @@ async function eventBySlug(slug: string): Promise<EventResponse | null> {
     console.warn("[Kismet] API unreachable", slug, String(e));
     return null; // not cached: retry on next navigation
   }
-  await chrome.storage.session.set({ [key]: { at: Date.now(), data } });
+  // audit, Dec 12: each slug was kept forever (the TTL only checked on read), so a long session could fill the 10 MB
+  // session quota and break sign-in too. Drop expired entries before writing; a failed write only loses the cache.
+  try {
+    const all = await chrome.storage.session.get(null);
+    const old = Object.keys(all).filter((k) => k.startsWith("ev:") && !(Date.now() - ((all[k] as { at?: number })?.at ?? 0) < TTL));
+    if (old.length) await chrome.storage.session.remove(old);
+    await chrome.storage.session.set({ [key]: { at: Date.now(), data } });
+  } catch (e) {
+    console.warn("[Kismet] event cache not written", String(e));
+  }
   return data;
 }
 
@@ -208,7 +217,7 @@ const external: Record<string, Handler> = {
       balanceCents: bal.balance,
       resting: (resting.orders ?? []).map(orderView),
       positions: (pos.market_positions ?? [])
-        .map((p) => ({ ticker: String(p.ticker), position: Number(p.position_fp ?? p.position ?? 0), pnl_cents: Math.round(Number(p.realized_pnl_dollars ?? 0) * 100) || Number(p.realized_pnl ?? 0) }))
+        .map((p) => ({ ticker: String(p.ticker), position: Number(p.position_fp ?? p.position ?? 0), pnl_cents: p.realized_pnl_dollars != null ? Math.round(Number(p.realized_pnl_dollars) * 100) : Number(p.realized_pnl ?? 0) }))   // 0 is a real P&L (audit, Dec 12)
         .filter((p) => p.position !== 0),
     };
   },
