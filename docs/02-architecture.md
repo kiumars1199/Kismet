@@ -61,7 +61,7 @@ T-276: signed out, every route below answers 401 JSON except the public list in 
 |---|---|---|---|
 | `/api/meta` | GET | public | scan time, counts, facets (categories, niches, types with counts) |
 | `/api/markets` | GET | public (free tier trimmed) | filtered, sorted, paginated markets (`04-filters.md` params) |
-| `/api/markets/[id]` | GET | public (trimmed) | one market + backtest record for its segment; its model curve only for Pro+ or a counted reveal (`curve: null` for Free / signed-out, RT3-01) |
+| `/api/markets/[id]` | GET | public (trimmed) | one market + backtest record for its segment; its exact model curve only for Pro+; a Free counted reveal gets the coarse public curve (10¢ steps, 10 pp: the exact one read at another market's mid un-bands it); `curve: null` for Free / signed-out otherwise (RT3-01) |
 | `/api/flags` | GET | public (trimmed) | flags with the same filter params |
 | `/api/events/[id]` | GET | public | all markets in one event |
 | `/api/events/by-slug/[slug]` | GET | Premium (extension) | event markets + flags by Polymarket slug |

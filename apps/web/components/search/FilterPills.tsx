@@ -11,6 +11,7 @@ import { CHANCE_BANDS, PAYS_BANDS, liftsFloor } from "@/lib/filters/apply";
 import type { FilterState } from "@/lib/filters/state";
 import { useProfile } from "@/lib/repo/hooks";
 import { timeWindow } from "@/lib/search/parse";
+import { useNow, useZone } from "@/components/clock";
 import { TAXONOMY, TAXONOMY_TREE } from "@/lib/taxonomy";
 import { FilterPanel } from "@/components/screener/FilterPanel";
 import type { Mode } from "@/components/screener/useScreener";
@@ -177,6 +178,10 @@ export function FilterPills({ state: s, mode, facets, meta, onChange, onReset, c
   kalshiView?: boolean;
   children?: ReactNode; state: FilterState; mode: Mode; facets?: Facets; meta?: MetaResponse | null; onChange: Change; onReset: () => void;
 }) {
+  // the one clock (components/clock.tsx): the request's time and zone while hydrating, the browser's after, so the
+  // Closes counts render the same on the server and in the hydration
+  const now = useNow();
+  const tz = useZone().zone ?? "UTC";
   // Pays (docs/18 §3)
   const paysOn = (lo: number, hi: number) => s.pays_min === lo && (s.pays_max ?? Infinity) === hi;
   const pays: Opt[] = [
@@ -210,7 +215,7 @@ export function FilterPills({ state: s, mode, facets, meta, onChange, onReset, c
   const scan = meta?.meta.scanned_at ? meta.meta.scanned_at * 1000 : null;
   const win = (kind: string, hours = 0) => {
     if (!scan) return { after: undefined, within: kind === "hours" ? hours : 168 };
-    const w = timeWindow(kind, Math.max(scan, Date.now()), Intl.DateTimeFormat().resolvedOptions().timeZone, hours);
+    const w = timeWindow(kind, Math.max(scan, now), tz, hours);
     const after = (w.from - scan) / H;
     return { after: after > 0.05 ? r2(after) : undefined, within: r2((w.to - scan) / H) };
   };

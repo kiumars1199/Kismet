@@ -7,6 +7,7 @@ import { formatOdds } from "@/lib/odds";
 import { FilterState } from "@/lib/filters/state";
 import { hasEdge } from "@/lib/data/edge";
 import { chanceLine } from "@/lib/ice-home";
+import { betQuote } from "@/lib/betFigures";
 import type { AlertEvent, AlertKind, AlertRule, OddsFormat, Repo } from "@/lib/repo/types";
 import { UniqueViolation } from "@/lib/repo/types";
 import type { BigTrade } from "@/lib/bigtrade";
@@ -47,7 +48,9 @@ function closesAt(unixSec: number, timeZone: string): string {
 export function message(m: Market, s: Side, timeZone: string, live?: { ask: number; roi: number } | null, odds: OddsFormat = "percent"): string {
   const ask = live?.ask ?? s.ask;
   const parts = hasEdge(m) ? [`${pct(s.win_prob)} chance to win`] : [chanceLine(m, s)];
-  return [`${s.outcome} · pays ${odds === "american" ? formatOdds(ask, odds) : formatOdds(ask, "decimal")}`, ...parts,
+  // the card's payout, after the fee (betQuote: 1 / (price + fee)), never 1 / price (audit, Dec 12: the alert said 1.39x, the card 1.37x)
+  const paid = odds === "american" ? formatOdds(ask, odds) : betQuote(m, s, live ? { ask: live.ask } : {}).paysText ?? "—";
+  return [`${s.outcome} · pays ${paid}`, ...parts,
     m.closes_at ? `closes ${closesAt(m.closes_at, timeZone)} (${closesIn(m.closes_at)})` : null].filter(Boolean).join(" · ");
 }
 export const title = (m: Market) => `${m.niche.toUpperCase()} · ${m.question}`;
@@ -207,7 +210,9 @@ export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[
   const room = () => !d.dailyCap || d.dailyCap.used + out.length < d.dailyCap.max;   // the daily cap, hard
   const tradesSent = new Set<string>();   // F16: one alert per trade per user, even when two of their rules match it
   for (const rule of rules) {
-    if (!room()) break;
+    // the weekly summary is one message a week (Monday only) about the user's own record: a busy Monday that used the
+    // daily cap must not skip the week. Every other kind stops at the cap.
+    if (!room() && rule.kind !== "weekly_results") continue;
     if (!rule.enabled || (d.kinds && !d.kinds.includes(rule.kind)) || inQuietHours(rule, now, d.timeZone)) continue;
     let fired = false;
     if (rule.kind === "weekly_results") {

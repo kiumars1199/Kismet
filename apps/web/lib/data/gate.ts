@@ -21,6 +21,8 @@ export function band(x: number, cuts: number[]): [number | null, number | null] 
 /** Number to send in place of the exact value: the band's low end (just under 0 for the negative band). */
 const low = ([lo, hi]: [number | null, number | null], neg: number) => lo ?? (hi as number) + neg;
 const floor5 = (p: number) => Math.floor(p * 20) / 20;
+/** A sharp-sportsbook fair chance as Free gets it: a whole percent, 1%..99% (the card prints no more than that). */
+export const wholeFairProb = (p: number) => Math.min(0.99, Math.max(0.01, Math.round(p * 100) / 100));
 
 export function rangeSide(s: Side): Side {
   const r: SideRanges = { roi_pct: band(s.roi_pct, ROI), edge: band(s.edge, EDGE) };
@@ -32,7 +34,7 @@ export function rangeSide(s: Side): Side {
     win_prob: floor5(s.win_prob),
     win_prob_low: floor5(s.win_prob_low),
     // public sportsbook info, not our edge: Free sees it, as a whole percent
-    ...(s.fair ? { fair: { ...s.fair, prob: Math.min(0.99, Math.max(0.01, Math.round(s.fair.prob * 100) / 100)) } } : {}),
+    ...(s.fair ? { fair: { ...s.fair, prob: wholeFairProb(s.fair.prob) } } : {}),
     ...(s.realistic_edge != null ? { realistic_edge: low(band(s.realistic_edge, EDGE), -0.01) } : {}),
     ranges: r,
   };

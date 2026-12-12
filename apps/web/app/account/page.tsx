@@ -15,6 +15,7 @@ import { isAdminEmail } from "@/lib/admin/core";
 import { accountsOffNote, authEnabled, getMe } from "@/lib/auth/server";
 import { DEMO_MODE } from "@/lib/config";
 import { billingMode } from "@/lib/billing/stripe";
+import { requestZone } from "@/lib/zone-server";
 
 export const metadata = { title: "Account", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -24,7 +25,12 @@ const STATUS: Record<string, string> = {
   trialing: "Free trial", active: "Active", past_due: "Payment failed: update your card", canceled: "Canceled",
   unpaid: "Unpaid", incomplete: "Waiting for payment",
 };
-const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : null);
+// in the viewer's zone (tz cookie / Vercel header), not the server's UTC: a renewal at 02:00 UTC is the evening before in the US
+const date = (iso: string | null, timeZone?: string) => {
+  if (!iso) return null;
+  const opts = { month: "long", day: "numeric", year: "numeric" } as const;
+  try { return new Date(iso).toLocaleDateString("en-US", { ...opts, timeZone }); } catch { return new Date(iso).toLocaleDateString("en-US", opts); }
+};
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ checkout?: string }> }) {
   const { checkout } = await searchParams;
@@ -38,7 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   }
   const me = await getMe();
   if (!me.user) redirect("/signup?next=/account");
-  const renew = date(me.current_period_end);
+  const renew = date(me.current_period_end, (await requestZone()) ?? undefined);
   const billing = billingMode() !== null;
   const admin = isAdminEmail(me.user, process.env.ADMIN_EMAILS, DEMO_MODE);
 

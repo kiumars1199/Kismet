@@ -4,6 +4,7 @@
 // used: no Kalshi row exists, no Kalshi word is printed.
 import type { Market, Side } from "@/lib/types";
 import { chancePct } from "@/lib/chance";
+import { kalshiMultText } from "@/lib/mult";
 // kalshiChanceLine lives in lib/kalshiChance.ts: this module stays free of the taxonomy code, so the landing's Kalshi row stays light.
 
 /** A Kalshi bet row is a Market with this id prefix ("kalshi:KXNFLGAME-26DEC00-X"); Polymarket ids never carry it. */
@@ -119,14 +120,8 @@ export function kalshiPays(ask: number | null | undefined): number | null {
   return ask == null || !(ask > 0 && ask < 1) ? null : 1 / (ask + kalshiFee(ask));
 }
 /** The payout Kalshi shows, after the fee, two decimals ("1.48x"). */
-export const kalshiPaysText = (ask: number): string => {
-  const x = kalshiPays(ask) ?? 0, r = Math.round(x * 100) / 100;
-  // a 99.5c bet pays 1.0047x ($10 -> $10.05): never print "1.00x" for a payout above 1 (audit, Dec 12)
-  if (!(r <= 1 && x > 1)) return `${r.toFixed(2)}x`;
-  // the fewest decimals (3 or more) that still read above 1: 0.999 pays 1.00093 -> "1.0009x", never "1.000x" (review, Dec 12)
-  for (let d = 3; d < 8; d++) { const t = (Math.floor(x * 10 ** d) / 10 ** d).toFixed(d); if (Number(t) > 1) return `${t}x`; }
-  return ">1x";
-};
+export const kalshiPaysText = (ask: number): string => kalshiMultText(kalshiPays(ask) ?? 0);
+export { kalshiMultText };
 /** What `stake` dollars pays if the bet wins, after the fee, as dollars ("$10.92" for $10 at 91c). */
 export function kalshiStakePays(ask: number, stake: number): string {
   return `$${(Math.round(stake * (kalshiPays(ask) ?? 0) * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

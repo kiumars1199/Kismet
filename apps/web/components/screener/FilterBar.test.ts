@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MULTI, barPatch, barValues, multiLabel } from "./FilterBar";
+import { MULTI, barPatch, barValues, dayOf, multiLabel } from "./FilterBar";
 import { todayHeading } from "@/lib/format";
 import type { FilterState } from "@/lib/filters/state";
 
@@ -29,4 +29,14 @@ describe("todayHeading", () => {
     expect(todayHeading(1)).toBe("Today's top bet");
     expect(todayHeading(5)).toBe("Today's top 5");
   });
+});
+
+describe("dayOf in the clock's zone", () => {
+  const t = Date.parse("2026-12-12T03:00:00Z") / 1000;   // 10 pm the evening before in New York
+  it("names the viewer's day, not the server's", () => {
+    expect(dayOf(t, "America/New_York")).toBe("2026-12-11");
+    expect(dayOf(t, "UTC")).toBe("2026-12-12");
+    expect(dayOf(t, "Asia/Tokyo")).toBe("2026-12-12");
+  });
+  it("an unknown zone falls back to this runtime's day", () => expect(dayOf(t, "Not/AZone")).toMatch(/^\d{4}-\d{2}-\d{2}$/));
 });

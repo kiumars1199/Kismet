@@ -20,7 +20,7 @@ test("My bets default view: open cards, settled summary; no charts or P&L totals
   await expect(open).toHaveCount(1);
   await expect(open.getByTestId("bet-status")).toHaveText("Open");
   await expect(open).toContainText("70% chance · pays 1.67x");
-  await expect(open).toContainText("$6 → $10");
+  await expect(open).toContainText("$6 → $10.00");   // what it brings back in dollars and cents, as on the card
   await expect(page.getByTestId("settled-summary")).toHaveText("1 won · 1 lost · −$2.00");
   await expect(page.getByTestId("mybets-settled").getByTestId("my-bet")).toHaveCount(2);
   await expect(page.locator("table:visible")).toHaveCount(0);

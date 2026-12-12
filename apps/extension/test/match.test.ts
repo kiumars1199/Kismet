@@ -59,12 +59,16 @@ describe("match", () => {
 
 describe("badgeText", () => {
   it("positive estimated return", () => {
-    expect(badgeText(weather[0])).toEqual({ text: "Yes: Pays 1.6x · won 70% before · market says 61% · +14% estimated", positive: true });
-    expect(badgeText(nfl[0], true).text).toBe("Texans: Pays 1.2x · won 98% before · market says 85% · +15% estimated");
-    expect(badgeText(nfl[2], true).text).toBe("Spread: Colts (-2.5) · Colts: Pays 5.0x · won 20% before · market says 20% · +0.3% estimated");
+    expect(badgeText(weather[0])).toEqual({ text: "Yes: Pays 1.64x · won 70% before · market says 61% · +14% estimated", positive: true });
+    expect(badgeText(nfl[0], true).text).toBe("Texans: Pays 1.18x · won 98% before · market says 85% · +15% estimated");
+    expect(badgeText(nfl[2], true).text).toBe("Spread: Colts (-2.5) · Colts: Pays 5.00x · won 20% before · market says 20% · +0.3% estimated");
+  });
+  it("the payout is after the fee, as the Kismet card prints it (audit, Dec 12)", () => {
+    const m = mk("Q", "moneyline", [{ ...side("Yes", 0.61, 0.7, 13.7), fee: 0.012 }, side("No", 0.42, 0.3, -30, 1)]);
+    expect(badgeText(m).text).toBe("Yes: Pays 1.61x · won 70% before · market says 61% · +14% estimated");   // 1 / (0.61 + 0.012)
   });
   it("not rated is muted and uses the first side", () => {
-    expect(badgeText(weather[2])).toEqual({ text: "Market says 0%", positive: false });
+    expect(badgeText(weather[2])).toEqual({ text: "Market says <1%", positive: false });   // a 0.1% price is not "0%" (web chancePct)
   });
   it("never uses banned words or cents", () => {
     for (const m of [...weather, ...nfl, ...politics]) {

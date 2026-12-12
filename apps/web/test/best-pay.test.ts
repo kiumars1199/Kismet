@@ -106,4 +106,11 @@ describe("M3 review round 2: what may be shown", () => {
     expect(xvenueShowable(kalshi(0.5, 0.01, { url: "https://kalshi.com.evil.io/markets/kxnba" }))).toBe(false);
     expect(xvenueShowable(kalshi(0.5, 0.01))).toBe(true);
   });
+  // Audit, Dec 12: the Kalshi payout in the comparison is printed as the Kalshi card for that ticker prints it (two decimals at 10x+)
+  it("Kalshi's payout reads like its Kalshi card", async () => {
+    const { kalshiFee, kalshiPaysText } = await import("@/lib/kalshiHome");
+    const b = bestPay(m, side({ ask: 0.06, fee: 0.003, xvenue: kalshi(0.045, kalshiFee(0.045)) }));
+    expect(b.venues.find((v) => v.venue === "kalshi")?.paysText).toBe(kalshiPaysText(0.045));   // "20.83x"
+    expect(b.line).toBe("Pays more on Kalshi: 20.83x vs 15.9x");
+  });
 });

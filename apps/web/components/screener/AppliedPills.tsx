@@ -10,6 +10,7 @@ import { TAXONOMY } from "@/lib/taxonomy";
 import { money } from "@/lib/format";
 import { getRepo } from "@/lib/repo";
 import { VERDICT_LABEL } from "@/components/market/labels";
+import { useZone } from "@/components/clock";
 import { BEST_BETS_VERDICTS, queryFor, type Mode } from "./useScreener";
 
 type Pill = { key: string; label: string; patch: Partial<FilterState>; onRemove?: () => Promise<unknown> };
@@ -25,7 +26,7 @@ function each<T extends string>(key: keyof FilterState, list: T[] | undefined, l
   });
 }
 
-function pillsFor(s: FilterState, mode: Mode): Pill[] {
+function pillsFor(s: FilterState, mode: Mode, timeZone?: string): Pill[] {
   const out: Pill[] = [];
   const one = (key: string, on: unknown, label: string, patch: Partial<FilterState>) => on !== undefined && on !== false && out.push({ key, label, patch });
   // the search itself shows as parsed chips (components/search/SearchChips.tsx)
@@ -53,7 +54,7 @@ function pillsFor(s: FilterState, mode: Mode): Pill[] {
   if (s.closes_within_h !== undefined) one("cw", true, `Closes within ${hours(s.closes_within_h)}`, { closes_within_h: undefined });
   if (s.closes_after_h !== undefined) one("ca", true, `Closes after ${hours(s.closes_after_h)}`, { closes_after_h: undefined });
   if (s.closes_from !== undefined || s.closes_to !== undefined) {
-    const d = (u: number) => new Date(u * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const d = (u: number) => new Date(u * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone });   // the one clock zone: server and hydration agree
     const [f, t] = [s.closes_from, s.closes_to];
     const label = f !== undefined && t !== undefined ? (d(f) === d(t) ? `Closes ${d(f)}` : `Closes ${d(f)} – ${d(t)}`) : f !== undefined ? `Closes from ${d(f)}` : `Closes by ${d(t!)}`;
     one("cf", true, label, { closes_from: undefined, closes_to: undefined });
@@ -74,7 +75,8 @@ export function AppliedPills({ state, mode, onChange, onReset, omit }: {
   state: FilterState; mode: Mode; onChange: (p: Partial<FilterState>) => void; onReset: () => void; omit?: (key: string) => boolean;
 }) {
   const pathname = usePathname();
-  const pills = pillsFor(state, mode).filter((pl) => !omit?.(pl.key));
+  const { zone } = useZone();
+  const pills = pillsFor(state, mode, zone ?? "UTC").filter((pl) => !omit?.(pl.key));
   if (!pills.length) return null;
   // Each pill is a real link to the same view without that filter: a tap before hydration (a slow phone) still works.
   // Once hydrated the click is handled here instead (soft navigation, and the topics save first). Removing "Your topics"

@@ -3,6 +3,7 @@
 Ideas and review nice-to-haves logged instead of built. None blocks launch.
 
 ## From reviews and walk-throughs (Dec 2)
+- Hydration: after #275 about 1 in 40 home loads still throw React #418 at <main>: the page's RSC chunk (a lazy) is still pending when hydration reaches it, so <main> has no client children. React recovers by client-rendering (CLS 0). A <Suspense> around {children} would avoid it but flush header+footer before content on dynamic pages (footer jump); revisit on a Next/React upgrade. Repro: scratchpad hprod5.js-style instrumented chunk (Dec 12).
 - DONE Dec 12: payout.py: makedirs order
 - DONE Dec 12: refresh.yml: turn book_log off in the GitHub refresh (KISMET_BOOK_LOG=off)
 - Coinbase/Kraken/NOAA terms check (hosts refused here)
@@ -16,7 +17,7 @@ Ideas and review nice-to-haves logged instead of built. None blocks launch.
 - #180 bet bar "Pays 1.16x on…" line repeats hero; clipped at 820/1440
 - #180 save/alert/share in action row, not top bar (mockup has top bar)
 - DONE in M7: #186 Account: the Plan card is merged into the identity row (plan, status, renewal) with "Manage billing or cancel" for paid plans; Sign-in is one plain sign-out group (method line, Sign out, Sign out everywhere); the MCP setup is one closed "Use Kismet in Claude" row
-- #190 weekly alert can be crowded out Monday when cap used; Price-moves change inside 60-min cooldown dropped
+- DONE Dec 12 (weekly part): #190 weekly alert can be crowded out Monday when cap used (weekly_results is exempt from the daily cap now); Price-moves change inside 60-min cooldown dropped
 - DONE in M7 (copy): "estimated return" reworded to chance/payout language on /about, /markets, /disclaimer, /tools, the extension connect page, settings, the /m/<id> share description, My list, combo rows and tray, trade ticket, Check, alert messages, the fill line.
 - LEFT (needs a coordinated rewrite of test/one-return, s3/s6/overhaul-cards/launch-f01 specs): the per-bet "est. return" figure on a validated pick's BetCard, Why this bet?, compact MarketCard and drawer headline, the All markets "Estimated return" column and its filter/sort, the "Estimated return crosses a level" alert rule (its threshold is a return %), CSV export, dashboards panel, My bets/Results return rows, the extension side panel. None shows while nothing validates (zero-picks e2e).
 - #194 Combos: subtitle/detail header wording drift from mockup ("2 bets in one…", "Chance both win")

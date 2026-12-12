@@ -6,6 +6,7 @@
 import { cardVenue, dollars, multX, STAKE, stars, type CardVenue, type Stars } from "@/lib/card";
 import { chance, costPct, money, pct, recordLabel, ret, sideRet, winsAbout, type Chance, type RecordLabel } from "@/lib/format";
 import { sideHasEdge } from "@/lib/data/edge";
+import { kalshiMultText } from "@/lib/mult";
 import type { Market, Side, StoreMarket } from "@/lib/types";
 
 const ok = (x: number | null | undefined): x is number => typeof x === "number" && Number.isFinite(x);
@@ -198,7 +199,7 @@ export function bestPay(m: Pick<Market, "us" | "best"> | null | undefined, s: Si
   const here: VenuePay | null = q.pays !== null && q.paysText ? { venue: q.venue === "us" ? "us" : "polymarket", label: q.venue === "us" ? "Polymarket US" : "Polymarket", pays: q.pays, paysText: q.paysText } : null;
   const x = xvenueShowable(s.xvenue, nowS) ? s.xvenue : undefined;
   const cost = x && ok(x.ask) && ok(x.fee) ? x.ask + x.fee : null;
-  const kalshi: VenuePay | null = x && cost !== null && cost > 0 && cost < 1 ? { venue: "kalshi", label: "Kalshi", pays: 1 / cost, paysText: multX(1 / cost) } : null;
+  const kalshi: VenuePay | null = x && cost !== null && cost > 0 && cost < 1 ? { venue: "kalshi", label: "Kalshi", pays: 1 / cost, paysText: kalshiMultText(1 / cost) } : null;   // as the Kalshi card prints it ("20.83x", not "20.8x")
   const venues = [here, kalshi].filter((v): v is VenuePay => v !== null);
   const kInfo = kalshi && x ? { ask: x.ask, fee: x.fee, ticker: x.ticker, url: x.url, at: x.at } : null;
   if (!here || !kalshi) {

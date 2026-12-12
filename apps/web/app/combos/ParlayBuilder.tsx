@@ -12,13 +12,13 @@ import { multiplyLine, type Leg } from "@/lib/combos";
 import type { ParlayBet } from "@/lib/data/parlayBets";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import { noLiveRecord } from "@/lib/proof";
-import { PARLAY_STAKE, parlayTotals, parlayX, sameGameReason } from "@/lib/parlay";
+import { legPaysText, PARLAY_STAKE, parlayTotals, sameGameReason } from "@/lib/parlay";
 
 const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
 /** The bet in plain words: the Kalshi card's title for a Kalshi bet, else the same plain title the other lists use (a leg carries no market type, so the question's own rules decide). */
 const legTitle = (l: Pick<Leg, "question" | "outcome" | "event" | "side_index" | "kalshi_ticker">) =>
   l.kalshi_ticker ? kalshiTitle(l.question, l.outcome) : plainTitle({ question: l.question, event: l.event, category: "other", niche: "", market_type: "yes/no" } as never, { outcome: l.outcome, side_index: l.side_index });
-const legPays = (l: Pick<Leg, "ask" | "fee">) => parlayX(1 / (l.ask + l.fee));
+const legPays = legPaysText;
 
 function YourParlay({ legs, onRemove, onClear, titleOf }: { legs: Leg[]; onRemove: (id: string) => void; onClear: () => void; titleOf: (l: Leg) => string }) {
   const t = parlayTotals(legs);

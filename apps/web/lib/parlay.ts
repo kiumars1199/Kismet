@@ -3,10 +3,19 @@
 // chance and payout on /check/combo (lib/check/combo.ts uses the same price rule and the same cautious chance).
 import { chancePct } from "@/lib/chance";
 import { combo, MIN_LEGS, type Leg } from "@/lib/combos";
+import { multX } from "@/lib/mult";
 
 export const PARLAY_STAKE = 10;
 /** A multiplier, two decimals, never cents: 4.12x. */
 export const parlayX = (x: number): string => `${(Math.round(x * 100) / 100).toFixed(2)}x`;
+/** One leg's own payout after its fee, as that bet's own card prints it: a Kalshi bet two decimals (its card, lib/kalshiHome.ts
+ *  kalshiPaysText), any other bet the card's multX ("12.3x"). The tray, the Parlay page and its details all use this (audit, Dec 12:
+ *  the tray printed "1.4x" for a leg whose card and Parlay page said "1.37x"). */
+export const legPaysText = (l: Pick<Leg, "ask" | "fee" | "kalshi_ticker" | "market_id">): string => {
+  const cost = l.ask + l.fee;
+  if (!(cost > 0)) return "—";
+  return l.kalshi_ticker || l.market_id.startsWith("kalshi:") ? parlayX(1 / cost) : multX(1 / cost);
+};
 /** What `stake` dollars pays if every leg wins: "$41.20". */
 export const parlayStakePays = (pays: number, stake = PARLAY_STAKE): string =>
   `$${(Math.round(stake * pays * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
