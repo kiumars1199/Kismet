@@ -3,9 +3,9 @@
 // record (weeks, categories, payouts, calibration, limits) is one tap away at /results/all.
 import Link from "next/link";
 import { getResults } from "@/lib/data/top";
-import { liveBase } from "@/lib/proof";
+import { liveBase, liveReturn } from "@/lib/proof";
 import { loadLiveBands } from "@/lib/liveBands";
-import { formatCount, pct } from "@/lib/format";
+import { formatCount, pct, ret } from "@/lib/format";
 
 export const metadata = { title: "Results", description: "Do Kismet's picks win? Every pick we showed, graded when it closed, against the chance we said. Nothing removed.", alternates: { canonical: "/results" } };
 export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
@@ -21,6 +21,8 @@ export default async function Page() {
   const hero = all && all.bets > 0
     ? { won: all.won, said: all.predicted, n: all.bets }
     : first && first.graded > 0 && typeof first.avg_win_prob === "number" ? { won: first.wins / first.graded, said: first.avg_win_prob, n: first.graded } : null;
+  // Audit, Dec 12: a win rate on short prices says nothing about money. The return on the same live record sits right under it, loss or not.
+  const back = first && first.graded > 0 ? liveReturn(first) : null;
   const pickBands = (bands?.bands ?? []).map((b) => ({ name: b.key, n: b.bets, won: b.won, said: b.bets ? b.predicted : null }));
   return (
     <article data-testid="picks-vs-predicted" aria-labelledby="pvp-h" className="mx-auto flex w-full max-w-[640px] flex-col gap-[18px] pb-8">
@@ -42,6 +44,12 @@ export default async function Page() {
               <dd className="text-[13px] text-muted">close = honest model</dd>
             </div>
           </dl>
+          {back !== null && (
+            <p data-testid="picks-return" className="mt-3 border-t border-border pt-3 text-[14px] leading-snug text-muted">
+              Money: <strong className={back < 0 ? "text-negative" : "text-text"}>{ret(back)}</strong> return on {formatCount(first!.graded)} settled picks,
+              $1 a bet at the real price plus the fee. A likely bet pays little, so a high win rate can still lose money.
+            </p>
+          )}
         </div>
       ) : (
         <p data-testid="picks-caveat" className="rounded-card border border-border bg-surface p-4 text-[15px] leading-normal text-muted">
