@@ -3,7 +3,7 @@
 Ideas and review nice-to-haves logged instead of built. None blocks launch.
 
 ## From reviews and walk-throughs (Dec 2)
-- payout.py: makedirs order
+- DONE Dec 12: payout.py: makedirs order
 - refresh.yml: turn book_log off in the GitHub refresh
 - Coinbase/Kraken/NOAA terms check (hosts refused here)
 - weather: NBM TXN vs midnight high

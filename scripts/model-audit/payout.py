@@ -83,6 +83,7 @@ def seen():
             if len(evs) < 100:
                 break
     # the raw rows, so later splits don't need another pull
+    os.makedirs(os.path.join(W, 'raw'), exist_ok=True)   # before the first write here (later.md: makedirs order)
     keep = ('id', 'outcomes', 'bestBid', 'bestAsk', 'endDate', 'gameStartTime', 'sportsMarketType', 'negRisk',
             'feeSchedule', 'feesEnabled', 'question')
     json.dump(dict(pulled_at=int(now), rows=[dict(event_id=e.get('id'), cat=cat, niche=niche,
