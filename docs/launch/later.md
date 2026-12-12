@@ -3,6 +3,8 @@
 Ideas and review nice-to-haves logged instead of built. None blocks launch.
 
 ## From reviews and walk-throughs (Dec 2)
+- Owner: the venue table's Kalshi payout uses the $100-order fee (rounded up to the cent, whole-cent price; engine/venues.py), the Kalshi card uses the per-contract fee (Dec 6). Whole cents differ only at 89c (1.11x vs 1.12x); tenth-cent long shots differ more. Pick one rule (Dec 12 audit).
+- Owner: a signed-out /m/kalshi:<ticker> link goes to the login, a Polymarket one shows the teaser. A Kalshi teaser would make shared Kalshi links work (Dec 12).
 - Hydration: after #275 about 1 in 40 home loads still throw React #418 at <main>: the page's RSC chunk (a lazy) is still pending when hydration reaches it, so <main> has no client children. React recovers by client-rendering (CLS 0). A <Suspense> around {children} would avoid it but flush header+footer before content on dynamic pages (footer jump); revisit on a Next/React upgrade. Repro: scratchpad hprod5.js-style instrumented chunk (Dec 12).
 - DONE Dec 12: payout.py: makedirs order
 - DONE Dec 12: refresh.yml: turn book_log off in the GitHub refresh (KISMET_BOOK_LOG=off)
