@@ -37,7 +37,7 @@ describe("old-rule headlines", () => {
 
   it("the test card shows no return for an old-rule run, and the return for a marked one", () => {
     const old = testHeadline(r, null, true);
-    expect(old).toEqual({ value: "—", tone: "flat", sentence: OLD_RULE_SENTENCE });
+    expect(old).toEqual({ value: "Retesting", tone: "flat", sentence: OLD_RULE_SENTENCE });
     expect(JSON.stringify(old)).not.toMatch(/\+5|5\.0|2\.61|[+−-]\d/);
     expect(testHeadline(r, null, false).value).toMatch(/^\+5/);
   });

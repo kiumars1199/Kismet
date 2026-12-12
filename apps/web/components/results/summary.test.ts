@@ -22,19 +22,19 @@ const base: LedgerSummary = { ...raw, by_category: { weather: S(547, 430, -0.002
 
 describe("live record: four states", () => {
   it("no ledger: says the record has not started", () => {
-    expect(usHeadline(undefined).value).toBe("—");
+    expect(usHeadline(undefined).value).toBe("Not yet");
     expect(liveHeadline(undefined, null).sentence).toMatch(/No live record/);
     expect(intlOnlyNote(undefined)).toBeNull();
   });
   it("ledger written before the US venue (no `us`, no `first`): falls back to the raw rows", () => {
-    expect(usHeadline(base)).toMatchObject({ value: "—" });
+    expect(usHeadline(base)).toMatchObject({ value: "Not yet" });
     expect(usHeadline(base).sentence).toMatch(/No bets on Polymarket US logged yet/);
     expect(liveBase(base)).toBe(base);
     expect(liveHeadline(base, "Nov 17").sentence).toMatch(/^Return on 862 settled bets logged since Nov 17/);
   });
   it("US bets logged but none settled", () => {
     const l = { ...base, first, us: { ...S(0, 0, 0, 0, 12), avg_pnl: null, by_category: {} } };
-    expect(usHeadline(l)).toEqual({ value: "—", tone: "flat", sentence: "12 bets on Polymarket US logged at the US price, none settled yet." });
+    expect(usHeadline(l)).toEqual({ value: "Not yet", tone: "flat", sentence: "12 bets on Polymarket US logged at the US price, none settled yet." });
   });
   it("US record settled: leads with its return, events counted", () => {
     const u = S(40, 36, 0.05, 9);
@@ -153,14 +153,14 @@ describe("Kismet's picks vs other bets at the same payout", () => {
   });
   it("under the events bar: both returns, no difference claimed; the picks' (inflated) event count never shown", () => {
     const h = samePayoutHeadline(bands({ picks: P(24, 4.2, 23), others: P(24, -1.3, 10) }), 17)!;
-    expect(h).toMatchObject({ value: "—", tone: "flat" });
+    expect(h).toMatchObject({ value: "Too early", tone: "flat" });
     expect(h.sentence).toBe(`Our picks returned ${ret(4.2)}; random bets at the same payouts returned ${ret(-1.3)} over 10 events. Too few to judge yet (needs ~17 events).`);
     expect(h.sentence).not.toMatch(/23/);
   });
   it("over the bar: the difference in points; bands in payout order", () => {
     const l = bands({ picks: P(60, 4.2, 40), others: P(60, -1.3, 20) });
     expect(samePayoutHeadline(l, 17)).toMatchObject({ value: "+5.5 pts", tone: "pos" });
-    expect(samePayoutHeadline(l, null)!.value).toBe("—");   // no positive test result: no bar, no claim
+    expect(samePayoutHeadline(l, null)!.value).toBe("Too early");   // no positive test result: no bar, no claim
     expect(samePayoutRows(l).map((x) => x.band)).toEqual(["<1.5x", "2-3x"]);
   });
 });

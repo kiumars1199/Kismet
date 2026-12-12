@@ -37,7 +37,7 @@ export function FoldCharts({ rows }: { rows: ReturnType<typeof foldRows> }) {
       </ResponsiveContainer>
       <p className="mt-2 text-xs text-muted">Bets tested that week</p>
       <ResponsiveContainer width="100%" height={130}>
-        <BarChart data={rows} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+        <BarChart data={rows} margin={{ top: 4, right: 20, left: 0, bottom: 0 }}>{/* room for the last date label (audit, Dec 12: clipped) */}
           {GRID}
           <XAxis dataKey="week" {...AXIS} interval="preserveStartEnd" minTickGap={8} />
           <YAxis {...AXIS} width={48} tickFormatter={(v: number) => formatCount(v)} />
