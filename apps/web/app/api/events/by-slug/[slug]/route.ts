@@ -3,7 +3,7 @@
 // this route checks: a site session, or the extension's signed bearer token (lib/trade/server.ts). Else 401.
 import { pausedResponse } from "@/lib/account/pause";
 import { authEnabled, getUser, pausedUntilForUser } from "@/lib/auth/server";
-import { eventBody, notFound, withTier } from "@/lib/data/respond";
+import { apiRowBudget, eventBody, notFound, withTier } from "@/lib/data/respond";
 import { DEMO_MODE } from "@/lib/config";
 import { verifyExtToken } from "@/lib/trade/server";
 
@@ -29,12 +29,15 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     return Response.json({ error: "Sign in to use this." }, { status: 401, headers: { ...CORS, "Cache-Control": "private, no-store" } });
   }
   // No BotID: the Chrome extension calls this from its worker (no BotID script there); rate limit only.
-  return withTier(req, "markets", (store, tier) => {
+  return withTier(req, "markets", async (store, tier, me) => {
     // Next has decoded the param already; an extra decode threw on a literal "%" (audit, Dec 12: a 500). Kept for links encoded twice.
     let key = slug;
     try { key = decodeURIComponent(slug); } catch { /* a literal "%": the slug as it is */ }
     const markets = store.bySlug.get(key.toLowerCase());
     const body = markets && eventBody(store, markets, tier);
-    return body ? Response.json(body, { headers: CORS }) : notFound("Event", CORS);
+    if (!body) return notFound("Event", CORS);
+    const over = await apiRowBudget(req, tier, me, body.markets.map((m) => m.id));
+    if (over) { for (const [k, v] of Object.entries(CORS)) over.headers.set(k, v); return over; }
+    return Response.json(body, { headers: CORS });
   }, { headers: CORS, bot: false });
 }

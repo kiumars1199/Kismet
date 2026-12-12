@@ -158,6 +158,16 @@ export async function pageBudget({ tier, me, req, bot }: { tier: Tier; me: Me; r
   await noteRows(req, me.user?.id, ids.length);
 }
 
+/** The API side of pageBudget (audit round 2, Dec 12): Free and signed-out callers of the event and market routes count against the same
+ *  FREE_ROWS_PER_HOUR budget as the lists and /m, /event pages; before, they were held only by the per-minute rate limit. A Response = refused. */
+export async function apiRowBudget(req: Request, tier: Tier, me: Me, ids: string[]): Promise<Response | null> {
+  if (can(tier, "live_data")) return null;
+  const over = await rowBudget(req, me.user?.id, ids);
+  if (over) return over;
+  await noteRows(req, me.user?.id, ids.length);
+  return null;
+}
+
 export const notFound =(what: string, headers?: HeadersInit) => Response.json({ error: `${what} not found` }, { status: 404, headers });
 
 /** One page for the API. When q finds nothing, relax it step by step (docs/13 § honest fallback) and say so. */

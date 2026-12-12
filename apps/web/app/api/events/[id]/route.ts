@@ -1,5 +1,4 @@
-import { noteRows } from "@/lib/abuse";
-import { eventBody, notFound, withTier } from "@/lib/data/respond";
+import { apiRowBudget, eventBody, notFound, withTier } from "@/lib/data/respond";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,7 +9,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const markets = store.byEvent.get(id);
     const body = markets && eventBody(store, markets, tier);
     if (!body) return notFound("Event");
-    await noteRows(req, me.user?.id, body.markets.length);
-    return Response.json(body);
+    return (await apiRowBudget(req, tier, me, body.markets.map((m) => m.id))) ?? Response.json(body);
   });
 }
