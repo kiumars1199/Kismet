@@ -78,3 +78,19 @@ describe("kalshi_fair.json loading", () => {
     expect(f.rows).toEqual({});
   });
 });
+
+describe("matched side's chance goes to the side the engine names (audit round 2, Dec 12)", () => {
+  const near = (): Tuple => [TICKER, "A at B: Total Points", "Over 225.5 points", "sports.nba", "KXNBATOTAL", 49, 50, 50, 1000, NOW + 86_400] as Tuple;
+  const hit = (ask: number, prob: number, side?: "yes" | "no") => ({ side_index: 0, xvenue: { venue: "kalshi", ticker: TICKER, ask, fee: 0.0175, mult: 1.9, url: "https://kalshi.com/markets/kxnbatotal", at: NOW, ...(side ? { side } : {}) }, fair: { prob, source: "sharp", books: 4, at: NOW } });
+  it("a near 50/50 market after a 1-cent move keeps Yes and No straight", () => {
+    // Kalshi now: Yes 50c, No 51c. The Over (Kalshi Yes) was matched at 51c, the Under (Kalshi No) at 50c: by price they look swapped.
+    const pm = [{ sides: [hit(0.51, 0.53, "yes")] }, { sides: [hit(0.5, 0.47, "no")] }] as unknown as Pick<Market, "sides">[];
+    const m = kalshiBetMarket(near(), fairByTicker(pm), NOW)!;
+    expect(m.sides[0].fair?.prob).toBe(0.53);
+    expect(m.sides[1].fair?.prob).toBe(0.47);
+  });
+  it("older output without the side still uses the nearer price", () => {
+    const pm = [{ sides: [hit(0.5, 0.6)] }] as unknown as Pick<Market, "sides">[];
+    expect(kalshiBetMarket(near(), fairByTicker(pm), NOW)!.sides[0].fair?.prob).toBe(0.6);
+  });
+});

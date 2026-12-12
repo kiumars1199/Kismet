@@ -20,7 +20,7 @@ def test_write_then_attach_only_the_paired_side(tmp_path):
     r = rows()
     assert xattach.attach(r, p, NOW + 60, log=lambda *_: None) == 1
     s0, s1 = r[0]["sides"]
-    assert s0["xvenue"] == dict(venue="kalshi", ticker="KX-A", ask=0.5, fee=0.0175, mult=1.9324, url="https://kalshi.com/markets/kxnbagame", at=NOW)
+    assert s0["xvenue"] == dict(venue="kalshi", ticker="KX-A", ask=0.5, fee=0.0175, mult=1.9324, url="https://kalshi.com/markets/kxnbagame", at=NOW, side="yes")
     assert "xvenue" not in s1
 
 
