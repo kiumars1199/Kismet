@@ -74,14 +74,16 @@ export async function withStore(fn: (store: Store) => Response | Promise<Respons
 export async function withTier(
   req: Request, rule: Rule,
   fn: (store: Store, tier: Tier, me: Me, t: StepTimer) => Response | Promise<Response>,
-  { headers, bot = true, early }: {
+  { headers, bot = true, early, me: given }: {
     headers?: HeadersInit; bot?: boolean;
+    /** The caller, when the route verified it another way than the cookie (the extension's bearer token: audit, Dec 12). */
+    me?: Me;
     /** Runs before the store loads, with a way to load it: a Response ends the request (no store load unless it asked), undefined goes on to `fn`. */
     early?: (tier: Tier, me: Me, t: StepTimer, store: () => Promise<Store>) => Promise<Response | undefined>;
   } = {},
 ): Promise<Response> {
   const t = new StepTimer();
-  const me = await getMe();
+  const me = given ?? await getMe();
   t.mark("auth");
   const paused = pausedResponse(me);   // F8: a paused account gets no data
   if (paused) return paused;
