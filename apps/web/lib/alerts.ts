@@ -7,6 +7,7 @@ import { formatOdds } from "@/lib/odds";
 import { FilterState } from "@/lib/filters/state";
 import { hasEdge } from "@/lib/data/edge";
 import { chanceLine } from "@/lib/ice-home";
+import { betQuote } from "@/lib/betFigures";
 import type { AlertEvent, AlertKind, AlertRule, OddsFormat, Repo } from "@/lib/repo/types";
 import { UniqueViolation } from "@/lib/repo/types";
 import type { BigTrade } from "@/lib/bigtrade";
@@ -47,7 +48,9 @@ function closesAt(unixSec: number, timeZone: string): string {
 export function message(m: Market, s: Side, timeZone: string, live?: { ask: number; roi: number } | null, odds: OddsFormat = "percent"): string {
   const ask = live?.ask ?? s.ask;
   const parts = hasEdge(m) ? [`${pct(s.win_prob)} chance to win`] : [chanceLine(m, s)];
-  return [`${s.outcome} · pays ${odds === "american" ? formatOdds(ask, odds) : formatOdds(ask, "decimal")}`, ...parts,
+  // the card's payout, after the fee (betQuote: 1 / (price + fee)), never 1 / price (audit, Dec 12: the alert said 1.39x, the card 1.37x)
+  const paid = odds === "american" ? formatOdds(ask, odds) : betQuote(m, s, live ? { ask: live.ask } : {}).paysText ?? "—";
+  return [`${s.outcome} · pays ${paid}`, ...parts,
     m.closes_at ? `closes ${closesAt(m.closes_at, timeZone)} (${closesIn(m.closes_at)})` : null].filter(Boolean).join(" · ");
 }
 export const title = (m: Market) => `${m.niche.toUpperCase()} · ${m.question}`;

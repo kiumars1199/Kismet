@@ -58,7 +58,7 @@ describe("Pro email alerts through Resend (#23/#64)", () => {
     expect(body.headers["List-Unsubscribe"]).toMatch(/^<https?:\/\/.+\/api\/unsubscribe\?t=.+>$/);
     expect(body.headers["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
     expect(body.text).toContain("Market analytics, not financial advice. Based on past results. 18+.");
-    expect(body.text).toContain("pays 1.39x");
+    expect(body.text).toContain("pays 1.37x");   // the card's payout after the fee: 1 / (0.72 + 0.01)
     expect(body.text).not.toMatch(/\d¢|cents/);   // rule 6
     expect(d.tables.alert_events![0]!.sent_channels).toEqual(["in_app", "email"]);
   });
