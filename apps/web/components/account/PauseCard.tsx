@@ -35,7 +35,7 @@ export function PauseCard() {
         ))}
       </div>
       {pick && (
-        <div className="flex flex-wrap items-center gap-3">   {/* 12 px apart: a missed tap on Cancel must not start a pause that can't be ended early */}
+        <div className="flex flex-wrap items-center gap-3">{/* 12 px apart: a missed tap on Cancel must not start a pause that can't be ended early */}
           <button type="button" className={btn} disabled={busy} data-testid="pause-confirm" onClick={confirm}>{busy ? "Pausing…" : `Pause for ${label}`}</button>
           <button type="button" data-testid="pause-cancel" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-input px-3 text-sm text-muted hover:text-text" onClick={() => setPick(null)}>Cancel</button>
         </div>

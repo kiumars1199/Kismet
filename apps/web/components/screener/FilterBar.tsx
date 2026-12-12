@@ -169,7 +169,7 @@ export function FilterBar({ state, win, total, shown, fallback = false, honest =
         <p data-testid="bar-count" className="text-sm font-medium text-soft" aria-live="polite">
           {total === undefined ? " " : shown !== undefined ? `Showing ${formatCount(shown)} of ${plural(total, "bet")}` : plural(total, "bet")}
         </p>
-        <div className="order-last w-full md:order-none md:w-auto">{tools}</div>   {/* the "More filters" row (activity and the rest): under the count and the one Sort on a phone, so the sort shares the count line and the first card sits higher (owner, Dec 5) */}
+        <div className="order-last w-full md:order-none md:w-auto">{tools}</div>{/* the "More filters" row (activity and the rest): under the count and the one Sort on a phone, so the sort shares the count line and the first card sits higher (owner, Dec 5) */}
         <label className="ml-auto flex items-center gap-2 text-sm text-muted">
           Sort by
           <span className="relative">
