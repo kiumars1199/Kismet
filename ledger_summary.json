@@ -1,0 +1,102 @@
+{
+ "entries": 10972,
+ "graded": 10868,
+ "wins": 7923,
+ "losses": 2945,
+ "avg_pnl": -0.035,
+ "avg_clv": -0.0282,
+ "roi_pct": -4.58,
+ "events": 4645,
+ "avg_pnl_by_event": -0.0238,
+ "avg_win_prob": 0.846,
+ "by_category": {
+  "politics": {
+   "entries": 66,
+   "graded": 55,
+   "wins": 47,
+   "losses": 8,
+   "avg_pnl": 0.0542,
+   "avg_clv": 0.034,
+   "roi_pct": 6.78,
+   "events": 28,
+   "avg_pnl_by_event": 0.0119,
+   "avg_win_prob": 0.8475
+  },
+  "sports": {
+   "entries": 6083,
+   "graded": 5992,
+   "wins": 4461,
+   "losses": 1531,
+   "avg_pnl": -0.0329,
+   "avg_clv": -0.0252,
+   "roi_pct": -4.23,
+   "events": 3067,
+   "avg_pnl_by_event": -0.0246,
+   "avg_win_prob": 0.8615
+  },
+  "weather": {
+   "entries": 4823,
+   "graded": 4821,
+   "wins": 3415,
+   "losses": 1406,
+   "avg_pnl": -0.0386,
+   "avg_clv": -0.0327,
+   "roi_pct": -5.17,
+   "events": 1550,
+   "avg_pnl_by_event": -0.0229,
+   "avg_win_prob": 0.8268
+  }
+ },
+ "first": {
+  "entries": 6163,
+  "graded": 6096,
+  "wins": 4536,
+  "losses": 1560,
+  "avg_pnl": -0.0322,
+  "avg_clv": -0.0338,
+  "roi_pct": -4.14,
+  "events": 4444,
+  "avg_pnl_by_event": -0.0283,
+  "avg_win_prob": 0.854
+ },
+ "us": {
+  "entries": 668,
+  "graded": 668,
+  "wins": 462,
+  "losses": 206,
+  "avg_pnl": -0.0483,
+  "avg_clv": -0.0229,
+  "roi_pct": -6.53,
+  "events": 456,
+  "avg_pnl_by_event": -0.0634,
+  "avg_win_prob": 0.8093,
+  "by_category": {
+   "sports": {
+    "entries": 668,
+    "graded": 668,
+    "wins": 462,
+    "losses": 206,
+    "avg_pnl": -0.0483,
+    "avg_clv": -0.0229,
+    "roi_pct": -6.53,
+    "events": 456,
+    "avg_pnl_by_event": -0.0634,
+    "avg_win_prob": 0.8093
+   }
+  }
+ },
+ "intl_only": {
+  "entries": 5495,
+  "graded": 5428,
+  "wins": 4074,
+  "losses": 1354,
+  "avg_pnl": -0.0313,
+  "avg_clv": -0.0352,
+  "roi_pct": -4.01,
+  "events": 4120,
+  "avg_pnl_by_event": -0.0264,
+  "avg_win_prob": 0.8595
+ },
+ "updated_at": 1797047788,
+ "vs_same_payout": {}
+}

@@ -1,0 +1,60 @@
+{
+ "all": {
+  "entries": 46,
+  "graded": 41,
+  "wins": 26,
+  "avg_win_prob": 0.7939,
+  "avg_ask": 0.7397,
+  "avg_pnl": -0.1147,
+  "events": 7,
+  "t": -1.29
+ },
+ "by_reason": {
+  "in_progress": {
+   "entries": 46,
+   "graded": 41,
+   "wins": 26,
+   "avg_win_prob": 0.7939,
+   "avg_ask": 0.7397,
+   "avg_pnl": -0.1147,
+   "events": 7,
+   "t": -1.29,
+   "by_tier": {
+    "edge": 46
+   },
+   "gate_open": {
+    "entries": 0,
+    "graded": 0,
+    "wins": 0,
+    "avg_win_prob": null,
+    "avg_ask": null,
+    "avg_pnl": null,
+    "events": 0,
+    "t": null
+   },
+   "gate_closed": {
+    "entries": 46,
+    "graded": 41,
+    "wins": 26,
+    "avg_win_prob": 0.7939,
+    "avg_ask": 0.7397,
+    "avg_pnl": -0.1147,
+    "events": 7,
+    "t": -1.29
+   },
+   "by_source": {
+    "scan": {
+     "entries": 46,
+     "graded": 41,
+     "wins": 26,
+     "avg_win_prob": 0.7939,
+     "avg_ask": 0.7397,
+     "avg_pnl": -0.1147,
+     "events": 7,
+     "t": -1.29
+    }
+   }
+  }
+ },
+ "updated_at": 1797047788
+}

@@ -1,0 +1,48 @@
+{
+ "meta": {
+  "instance": "kismet",
+  "platform": "polymarket",
+  "scanned_at": 1796986686,
+  "model_half_life_days": null,
+  "markets_scanned": 13058,
+  "flags": 0,
+  "tiers": {
+   "best": 0,
+   "edge": 0
+  },
+  "capped": 0,
+  "odds_budget": {
+   "month": "2026-12",
+   "used": 0,
+   "limit": 230,
+   "key": false,
+   "last_error": null,
+   "fair": null
+  },
+  "verdicts": {
+   "worth it": 0,
+   "thin": 0,
+   "not worth it": 0,
+   "no sellers": 0,
+   "no book": 0
+  },
+  "rule": {
+   "min_edge": 0.02,
+   "confidence_z": 1.28,
+   "price_range": [
+    0.05,
+    0.95
+   ],
+   "max_lift": 0.35
+  },
+  "us": {
+   "ok": true,
+   "markets": 56927,
+   "matched": 2534,
+   "native": 0,
+   "best_on_us": 0,
+   "best_us_edge": 0
+  }
+ },
+ "flags": []
+}
