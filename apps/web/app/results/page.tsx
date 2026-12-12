@@ -59,12 +59,14 @@ export default async function Page() {
       )}
       <section aria-labelledby="bands-h" data-testid="bands" className="flex flex-col gap-3">
         <h2 id="bands-h" className="font-heading text-lg font-bold">Predicted vs actually won</h2>
+        {/* audit, Dec 12: "pts" with no explanation */}
+        <p className="-mt-1 text-[13px] text-muted">Gap: how many points our chance was above the price when the pick was listed. Close bars mean our chances held up.</p>
         {pickBands.length ? (
           <>
             {pickBands.map((b) => (
               <div key={b.name} data-testid={`band-${b.name}`} className="flex flex-col gap-1.5">
                 <div className="flex justify-between gap-3 text-sm">
-                  <span>{b.name === "2-5" ? "Rated 2–5 pts" : b.name === "15+" ? "Over 15 pts" : b.name === "other" ? "Other ratings" : `${b.name.replace("-", "–")} pts`}</span>
+                  <span>{b.name === "2-5" ? "Gap 2–5 points" : b.name === "15+" ? "Gap over 15 points" : b.name === "other" ? "Other gaps" : `Gap ${b.name.replace("-", "–")} points`}</span>
                   <span className="text-muted">{b.said === null ? "no picks settled yet" : <>said {pct(b.said)} · won <strong className="text-text">{pct(b.won)}</strong> of {formatCount(b.n)}</>}</span>
                 </div>
                 {b.said !== null && (
