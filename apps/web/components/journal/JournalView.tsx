@@ -291,7 +291,7 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
     <Dialog open={row !== null} onClose={onClose} title="Edit bet">
       {row && (
         <>
-          <p className="text-sm text-muted">{row.question} · {row.outcome}</p>
+          <p className="text-sm text-muted">{row.question ? kalshiTitle(row.question, row.outcome ?? `Side ${row.side_index + 1}`) : row.market_id}</p>
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Price paid<NumberInput value={cents} onChange={setCents} suffix="%" ariaLabel="Price paid, as a percent" /></label>
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Shares<NumberInput value={shares} onChange={setShares} ariaLabel="Shares" /></label>
