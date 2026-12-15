@@ -3,12 +3,21 @@ import gzip
 import json
 import os
 
+import pytest
+
 from engine import booklog, scan
 from engine.booklog import BookLog, depth, read, rotate
 from engine.config import Config
 
 NOW = 1796000000  # 2026-11-30 UTC
 DAY = booklog.day_of(NOW)
+
+
+@pytest.fixture(autouse=True)
+def _book_log_env(monkeypatch):
+    # The refresh workflow sets KISMET_BOOK_LOG=off for the whole job (its disk is thrown away); these tests
+    # are about the log itself, so they start from no switch at all (Dec 15: 6 failures stopped every refresh).
+    monkeypatch.delenv("KISMET_BOOK_LOG", raising=False)
 
 
 def cfg(tmp_path, **o):
