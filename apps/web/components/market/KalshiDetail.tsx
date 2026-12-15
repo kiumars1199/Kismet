@@ -31,7 +31,8 @@ export function KalshiDetail({ m, sideIndex, nowS, zone }: { m: Market; sideInde
         <div className="flex flex-col"><span data-slot="price" className="text-[34px] font-extrabold leading-none text-text">{f.price}</span><span className="mt-1 text-xs text-faint">Kalshi price</span></div>
       </div>
       {started && <p data-testid="kalshi-started" className="rounded-xl border border-border px-3 py-2 text-sm text-text">This game has started. Kismet lists bets before the game only.</p>}
-      <p data-slot="chance-line" className="text-[15px] font-semibold text-text">{f.chance}</p>
+      {/* with no sportsbook chance the line would only repeat the "Kalshi price" figure above it (iPhone walkthrough, Dec 12) */}
+      {s.fair && <p data-slot="chance-line" className="text-[15px] font-semibold text-text">{f.chance}</p>}
       {f.fee && <p data-testid="kalshi-fee-line" className="text-sm text-muted">{f.fee}</p>}
       {!started && f.age && <p data-testid="kalshi-age" className="text-sm text-muted">{f.age}</p>}
       <details data-testid="kalshi-basis" className="text-[13px] text-muted">

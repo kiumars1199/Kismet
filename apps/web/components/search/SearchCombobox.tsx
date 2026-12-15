@@ -146,6 +146,10 @@ function Combobox() {
     ].slice(-10);
   }, [typed, res, recent, presets]);
 
+  // the suggestions came back empty for what's typed: say so above the "search for it" row, so it isn't a silent list
+  const cur = typed && res?.q === typed.slice(0, MAX_Q) ? res : null;
+  const noMatch = !!cur && !cur.entities?.length && !cur.topics?.length && !cur.markets?.length;
+
   useEffect(() => setActive(-1), [typed]);
 
   const remember = (q: string) => {
@@ -309,6 +313,7 @@ function Combobox() {
 
       {open && items.length > 0 && (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:absolute md:right-0 md:top-[calc(100%+6px)] md:w-[min(520px,calc(100vw-2rem))] md:rounded-card md:border md:border-border md:bg-surface">
+          {noMatch && <p role="status" data-testid="search-no-match" className="border-b border-border px-4 py-2.5 text-[13px] text-muted">No team, topic or bet matches that yet. Try a team name or a sport.</p>}
           {line && (
             <p className="border-b border-border px-4 py-2.5 text-[13px] text-muted" data-testid="search-line">
               Searching <span className="text-accent-softer">{line}</span>
