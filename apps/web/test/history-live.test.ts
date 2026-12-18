@@ -27,7 +27,10 @@ describe("downsample (twin of engine/history.py)", () => {
   });
 });
 
-const clobBody = (n = 700) => ({ history: raw(n, 3600, Math.floor(Date.now() / 1000) - n * 3600 + 3600) });
+// Anchored to the fixture scan, not today (Dec 18): a series ending "now" lies wholly after the scan once today is more than
+// n hours past it, so the tier cut left nothing (the same date bomb as the 14-day test below, Nov 29). Runs 100 h past the scan.
+const SCAN = 1794873437;
+const clobBody = (n = 700) => ({ history: raw(n, 3600, SCAN - (n - 100) * 3600) });
 
 describe("/api/markets/[id]/history with a live fallback", () => {
   const calls: string[] = [];
