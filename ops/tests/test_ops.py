@@ -612,3 +612,28 @@ def test_a_failing_scan_step_still_runs_the_fair_job(monkeypatch):
     scheduler.tick(last, save=lambda _l: None)
     assert ("-m", "engine", "pmindex") in calls
     assert calls[-3:] == [("-m", "engine", "xvenue"), ("-m", "engine", "fair"), ("ops/upload.py", "--only", "output/kalshi_fair.json")]
+
+
+def test_upload_superseded_by_a_newer_published_scan_is_a_clean_skip(tmp_path, monkeypatch):
+    """Dec 18: Railway published scan N+1 while a GitHub run was finishing scan N. Nothing is uploaded (as before),
+    but the outcome is "superseded", not a failure: main() exits 3 so refresh.yml skips its side files and opens no issue."""
+    out = write(tmp_path, *good(scanned_at=100))
+    http = FakeHttp(prev={"meta": {"scanned_at": 101}})
+    got = upload.publish(out, upload.Storage("https://x.supabase.co", "svc", http), log=lambda *_: None)
+    assert got is upload.SUPERSEDED and not got
+    assert not [c for c in http.calls if c[0] == "POST"]
+    monkeypatch.setenv("SUPABASE_URL", "https://x.supabase.co")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "svc")
+    monkeypatch.setattr(upload, "Storage", lambda url, key: None)
+    monkeypatch.setattr(upload, "publish", lambda *a, **k: upload.SUPERSEDED)
+    assert upload.main([out]) == upload.SUPERSEDED_EXIT == 3
+
+
+def test_upload_with_another_failed_check_is_still_a_failure(tmp_path):
+    """A broken scan that is also not newer stays a real failure (exit 1, issue opened)."""
+    m, f = good(scanned_at=100)
+    f["meta"]["scanned_at"] = 99   # markets and flags from different scans
+    out = write(tmp_path, m, f)
+    http = FakeHttp(prev={"meta": {"scanned_at": 101}})
+    got = upload.publish(out, upload.Storage("https://x.supabase.co", "svc", http), log=lambda *_: None)
+    assert got is False
