@@ -140,10 +140,25 @@ def _put_manifest(storage, manifest, log):
     log(f"uploaded {VERSION}")
 
 
+class _Superseded:
+    """publish()'s answer when the only failed check is "not newer than the published scan": another publisher
+    (Railway, or a GitHub run that started later) got there first. Nothing is wrong and nothing is uploaded; falsy,
+    like any skip, so callers that only ask "did it upload?" are unchanged."""
+    def __bool__(self):
+        return False
+
+
+SUPERSEDED = _Superseded()
+SUPERSEDED_EXIT = 3   # refresh.yml: a clean skip (no failure issue), and the side files after it are skipped too
+
+
 def publish(out_dir, storage, log=print, rotate_min_sec=None):
     prev = storage.get_json("flags.json")
     prev_at = (prev or {}).get("meta", {}).get("scanned_at")
     errs = check_dir(out_dir, prev_at)
+    if errs and all("is not newer than the published" in e for e in errs):
+        log(f"skipped: the bucket already holds scan {prev_at}, as new as this one or newer; nothing to upload")
+        return SUPERSEDED
     if errs:
         for e in errs:
             log(f"data check failed: {e}")
@@ -276,6 +291,8 @@ def main(argv=None):
     except (requests.RequestException, OSError, json.JSONDecodeError) as e:
         print(f"upload failed: {type(e).__name__}: {e}", file=sys.stderr)
         return 1
+    if ok is SUPERSEDED:
+        return SUPERSEDED_EXIT
     if ok:
         revalidate()
     return 0 if ok else 1
