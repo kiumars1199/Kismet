@@ -1,0 +1,37 @@
+// @vitest-environment jsdom
+// Audit, Dec 12: a My bets row prints the chance and payout the way the bet's own card does: a Kalshi price exactly as Kalshi quotes
+// it (63.7%, not 64%), never "100%" / "0%" for a price strictly between, and what it brings back in dollars and cents ($208.30, not $208).
+import { render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { JournalEntry } from "@/lib/repo/types";
+import { kalshiFee } from "@/lib/kalshiHome";
+
+const row = (id: string, o: Partial<JournalEntry>): JournalEntry => ({
+  id, market_id: `kalshi:KX-${id}`, side_index: 0, outcome: "Yes", question: "Q?", category: "sports", niche: "nba",
+  price: 0.5, shares: 10, fee: 0, placed_at: "2026-11-16T03:30:00.000Z",
+  model_win_prob: null, model_edge: null, closing_price: null, result: null, settled_at: null,
+  pnl_usd: null, tags: [], note: null, ...o,
+});
+const rows = [
+  row("a", { question: "Rockets at Jazz", outcome: "Houston", price: 0.637, fee: kalshiFee(0.637), shares: 15.31 }),
+  row("b", { question: "Bitcoin above 120k", outcome: "Above 120000", price: 0.045, fee: kalshiFee(0.045), shares: 208.3 }),
+  row("c", { market_id: "m9", question: "Will it rain?", outcome: "Yes", price: 0.6, fee: 0.01, shares: 10, model_win_prob: 0.997 }),
+];
+vi.mock("@/lib/repo/hooks", () => ({ useCollection: () => rows, useProfile: () => ({ numbers_mode: "simple", odds_format: "percent" }) }));
+vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+
+const { JournalView } = await import("./JournalView");
+
+describe("My bets rows: the card's numbers", () => {
+  it("Kalshi tenths, never 100%, payout in cents", () => {
+    render(<JournalView />);
+    const text = [...document.querySelectorAll("[data-testid=my-bet]")].map((li) => li.textContent ?? "");
+    const a = text.find((t) => t.includes("Houston"))!, b = text.find((t) => t.includes("120000"))!, c = text.find((t) => t.includes("rain"))!;
+    expect(a).toContain("63.7% chance · pays 1.53x");
+    expect(b).toContain("4.5% chance · pays 20.83x");
+    expect(b).toContain("→ $208.30");
+    expect(c).toContain(">99% chance");
+    expect(text.join(" ")).not.toMatch(/(^|[^\d.])(100|64|5)% chance/);
+  }, 30_000);
+});

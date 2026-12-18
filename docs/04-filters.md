@@ -1,10 +1,10 @@
 # 04 · Filters, search, sort, grouping
 
-Goal: everything a trader can filter on Kalshi or Polymarket, plus the filters only MarketEdge
+Goal: everything a trader can filter on Kalshi or Polymarket, plus the filters only Kismet
 can offer (edge, win chance, confidence, execution). Sources in `11-research.md`.
 
 ## Parity checklist
-| Filter / sort | Kalshi | Polymarket | Others | MarketEdge field / status |
+| Filter / sort | Kalshi | Polymarket | Others | Kismet field / status |
 |---|---|---|---|---|
 | Category chips, multi-select | ✓ | ✓ | ✓ | `category` + taxonomy tree (§ Topic) |
 | Sub-category / league / topic | ✓ (tags per category) | ✓ (sub-pages) | ✓ | `niche`, `tags`, derived (`03` §2) |
@@ -65,6 +65,10 @@ export const FilterState = z.object({
   liquidity_min: z.number().optional(), spread_max: z.number().optional(),
   watchlisted_only: z.boolean().optional(), favorites_only: z.boolean().optional(),
   group_by_event: z.boolean().default(true),
+  ladder: z.boolean().default(false),   // URL `ld=1` (T-cov3). Best bets only: one bet per event (top by return, then close, then id),
+                                        // row.moreInEvent = the event's other bets; /api/events/[id] lists them all. Off until the
+                                        // engine's counts.json/top.json mirror it and the cards show "+N more in this event". `ld=1` only asks: it takes
+                                        // effect only while the server env KISMET_LADDER=1 (default off), so no URL turns it on.
   sort: z.object({ key: SortKey, dir: z.enum(["asc","desc"]) })
         .default({ key: "roi", dir: "desc" }),       // shown as "Best expected return"
   win_prob_floor_default: z.number().default(0.4),     // default view hides < 40% chance (long shots)

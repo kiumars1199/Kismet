@@ -1,0 +1,298 @@
+"use client";
+// /check (SPEC F1): paste a link or search by words, pick a side, edit price and stake; every number updates as you type.
+// Only the first lookup calls /api/check (it counts toward Free's daily check); edits recompute here with the same
+// pure function the server used (lib/check/compute.ts), so nothing waits on the network.
+import { cleanEventLine } from "@/lib/format";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { CheckSearchResponse } from "@/app/api/check/search/route";
+import { compute, ERROR_TEXT } from "@/lib/check/compute";
+import { parseLink } from "@/lib/check/parse-link";
+import { kalshiPct } from "@/lib/kalshiHome";
+import type { CheckResponse } from "@/lib/check/response";
+import { SCORE_FORMULA } from "@/lib/check/score";
+import { payoutMoney } from "@/lib/format";
+import { chancePct, pricePct } from "@/lib/chance";
+import { effectivePrice, fillText } from "@/lib/check/price";
+import { INTL_ONLY, US_SMALL_PRINT, stars } from "@/lib/card";
+import { paysAfterFee } from "@/lib/check/pays";
+import { gapPts, NOT_A_PICK } from "@/lib/betFigures";
+import { chanceLineText } from "@/lib/ice-home";
+import { LogBetButton } from "@/components/journal/LogBetButton";
+import type { BiggerResponse } from "@/app/api/check/bigger/route";
+import { useMe } from "@/lib/me";
+import { HowToBet } from "./HowToBet";
+
+type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit" } | { kind: "missing" } | { kind: "error"; text: string } | null;
+const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
+
+/** Audit, Dec 12: a refused request said "Something went wrong" / "Search is unavailable". Say what to do instead.
+ *  401: the session ended; 403: the bot check or the origin check refused this browser (a reload gets a fresh check). */
+export function refusedText(status: number): string | null {
+  if (status === 401) return "Your sign-in ended. Log in again to check this bet.";
+  if (status === 403) return "Your browser didn't pass our automated-traffic check. Reload the page and try again.";
+  return null;
+}
+
+export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {}) {
+  const sp = useSearchParams();
+  const router = useRouter();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState<Found>(limitedNow ? { kind: "limit" } : null);   // T-wt2i: the server page read the day's limit state (no check consumed); /api/check still answers and replaces this if it disagrees
+  const [hits, setHits] = useState<CheckSearchResponse["markets"]>([]);
+  const [side, setSide] = useState<0 | 1>(0);
+  const [priceText, setPriceText] = useState("");
+  const [filled, setFilled] = useState<number | null>(null);   // the exact market price the field was filled with (T-wt3i): the numbers use it while the text is unchanged
+  const fill = (ask: number) => { setFilled(ask); setPriceText(fillText(ask)); };
+  const [stakeText, setStakeText] = useState("100");
+  const started = useRef("");
+  const me = useMe();
+  const [left, setLeft] = useState<number | null>(null);   // Free checks left today, from the last answer (X-Checks-Left)
+  const [bigger, setBigger] = useState<BiggerResponse["bigger"]>(null);
+  const freeKnown = !!me && me.tier === "free";
+
+  async function run(body: { m?: string; link?: string; side?: 0 | 1 }) {
+    setBusy(true); setHits([]);
+    try {
+      const r = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: 100 }) });
+      if (r.status === 429) { setLeft(0); return setFound({ kind: "limit" }); }
+      if (r.status === 404) return setFound({ kind: "missing" });
+      if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment." });
+      const hdr = r.headers.get("x-checks-left");
+      setLeft(hdr === null ? null : Number(hdr));
+      const data = (await r.json()) as CheckResponse;
+      setFound({ kind: "ok", data });
+      setSide(data.side);
+      setFilled(data.result.price); setPriceText(fillText(data.result.price));
+    } catch {
+      setFound({ kind: "error", text: "Couldn't reach Kismet. Check your connection and try again." });
+    } finally { setBusy(false); }
+  }
+
+  // /check?m=<id>&side=<0|1> (the "Check" link on a bet card)
+  useEffect(() => {
+    const m = sp.get("m");
+    const key = `${m}|${sp.get("side")}`;
+    if (!m || started.current === key) return;
+    started.current = key;
+    void run({ m, side: sp.get("side") === "1" ? 1 : 0 });
+  }, [sp]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const q = text.trim();
+    if (!q) return;
+    if (parseLink(q)) return void run({ link: q });
+    setBusy(true); setFound(null);
+    try {
+      const r = await fetch(`/api/check/search?${new URLSearchParams({ q })}`);
+      if (!r.ok) { const t = refusedText(r.status); if (t) return setFound({ kind: "error", text: t }); throw new Error(String(r.status)); }
+      const list = ((await r.json()) as CheckSearchResponse).markets;
+      setHits(list);
+      if (!list.length) setFound({ kind: "error", text: "No open markets match those words. Try fewer or different words." });
+    } catch { setFound({ kind: "error", text: "Search is unavailable right now." }); }
+    finally { setBusy(false); }
+  }
+
+  const data = found?.kind === "ok" ? found.data : null;
+  const biggerFor = data ? `${data.market.id}:${side}` : null;
+  useEffect(() => {
+    setBigger(null);
+    if (!biggerFor) return;
+    const [m, sd] = biggerFor.split(":");
+    let live = true;
+    fetch(`/api/check/bigger?${new URLSearchParams({ m: m!, side: sd! })}`).then((r) => (r.ok ? (r.json() as Promise<BiggerResponse>) : null)).then((j) => { if (live && j) setBigger(j.bigger); }).catch(() => {});
+    return () => { live = false; };
+  }, [biggerFor]);
+  const deepLink = !!sp.get("m");
+  const loading = busy || (deepLink && found === null);
+  const cur = data?.sides.find((s) => s.index === side) ?? null;
+  const { price, fromMarket } = effectivePrice(priceText, filled);
+  const stake = stakeText.trim() === "" ? NaN : Number(stakeText);
+  const r = useMemo(() => (cur ? compute(cur.base, Number.isNaN(price) ? 0 : price, Number.isNaN(stake) ? 0 : stake, fromMarket) : null), [cur, price, stake, fromMarket]);
+
+  // Verdict from the same value rating the cards use (lib/card.ts stars): no value after fees = Overpriced.
+  // Gate 2: rated only at the price the card shows (the US quote on a US card) and only for a bet on today's Best bets there.
+  // Anything else gets our chance and the price, no edge, score or return: the same answer the bet's card gives.
+  const buyable = cur?.base.buyable !== false;
+  const rated = !!cur && buyable && side === data?.side && !!data?.has_edge;
+  const verdict = useMemo(() => {
+    if (!r || !cur || r.error || r.chance === null || r.multiplier === null) return null;
+    if (!buyable) return { label: "NOT RATED", good: false, line: "No Polymarket US price right now, so there is nothing to buy at the listed price. We don't rate it." };
+    if (!rated) return { label: "NOT RATED", good: false, line: `${NOT_A_PICK}.${data?.honest ? ` The chance below is what ${cur.base.shown?.basis === "sharp" ? "sharp sportsbooks say" : "the market's price says"}, not a promise.` : ""}` };
+    const st = stars({ roi_pct: (r.chance * r.multiplier - 1) * 100, model_neff: cur.base.n });
+    const gp = r.gap === null ? null : Math.round(Math.abs(r.gap) * 100);
+    const pl = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
+    const gapLine = gp === null ? "" : r.gap! >= 0 ? `Our chance is ${pl(gp)} above the price.` : `Our chance is ${pl(gp)} below the price.`;
+    if (!st) return { label: "OVERPRICED", good: false, line: `Priced above our chance. ${gapLine}` };
+    if (st.n === 1) return { label: "FAIR", good: false, line: `Fair. ${gapLine}` };
+    return { label: "PRICED BELOW OUR CHANCE", good: true, line: `Priced below our chance. ${gapLine}` };
+  }, [r, cur, buyable, rated, data?.honest]);
+  // M2b: a bet that isn't rated shows the one plain chance line (sharp sportsbooks, else the market's own after fees), never our estimate.
+  // A typed price moves the market's chance with it (price + fee); sharp sportsbooks' chance doesn't depend on the price.
+  const shown = !rated && data?.honest ? cur?.base.shown : undefined;
+  const plain = shown && r ? { basis: shown.basis, p: shown.basis === "sharp" || r.error ? shown.p : Math.min(0.99, r.price + cur!.base.feeRate * r.price * (1 - r.price)) } : null;
+
+  // A deep link keeps one screen of height (so the footer stays below the fold whether the answer is the tall result, the missing note or the short limit card, and nothing moves when it arrives); the limit card itself is only as tall as its text (T-wt2g), and once it shows the screenful is released (T-wt2i: it left ~550 px of empty space under a 158 px card; the footer rises into view, which the reviewer's 0.02 budget has to absorb, see launch-wt2i).
+  return (
+    <div className={`flex flex-col gap-5 [--check-h:1000px] md:[--check-h:700px] [--miss-h:640px] ${deepLink && !(limitedNow && found?.kind === "limit") ? "min-h-[100svh]" : ""}`} data-testid="check-page">
+      <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
+        <label className="sr-only" htmlFor="check-q">Market link or words</label>
+        <input id="check-q" value={text} onChange={(e) => setText(e.target.value)} placeholder="Kalshi link, team or topic"
+          className="min-h-[52px] min-w-0 flex-1 rounded-button border border-border bg-surface px-3.5 text-base text-text placeholder:text-muted" />
+        <button type="submit" disabled={busy} className="min-h-[52px] rounded-button bg-accent px-5 text-[15px] font-bold text-on-accent hover:bg-accent-hover disabled:opacity-60">Check</button>
+      </form>
+
+      <p data-testid="check-free-line" className="-mt-1 min-h-5 text-[13px] text-faint">{/* the row is always there, so the plan arriving moves nothing */}
+        {freeKnown && <>Free plan: {left === null ? "1 check a day" : left === 1 ? "1 check left today" : `${left} checks left today`} · <Link href="/pricing" className="-my-3 inline-block py-3 font-semibold text-text">Unlimited with Pro</Link></>}
+      </p>
+
+      {/* one fixed-height status row so loading never shifts the page */}
+      <div className="min-h-6 text-[13px] text-muted" role="status" aria-live="polite">{busy ? "Looking it up…" : ""}</div>
+
+      {hits.length > 0 && (
+        <ul data-testid="check-hits" className="flex flex-col gap-2">
+          {hits.map((h) => (
+            <li key={`${h.id}-${h.side_index}`}>
+              <button type="button" onClick={() => { router.replace(`/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`); }}
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border">
+                <span className="min-w-0 truncate">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!busy && hits.length === 0 && text && found === null && null}
+
+      {found?.kind === "missing" && (
+        <p data-testid="check-missing" style={deepLink ? { minHeight: "var(--miss-h)" } : undefined} className="rounded-card border border-border bg-surface p-4 text-sm text-soft">We couldn&apos;t find an open market at that link. Try searching by words above.</p>
+      )}
+      {found?.kind === "error" && <p className="rounded-card border border-border bg-surface p-4 text-sm text-soft">{found.text}</p>}
+      {found?.kind === "limit" && (
+        <div data-testid="check-upgrade" className="flex flex-col items-start gap-3 rounded-card border border-accent-border bg-surface p-5">
+          <p className="text-sm text-soft">Free includes 1 bet check a day, and you&apos;ve used it. Pro and Premium check as many bets as you like.</p>
+          <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See plans</Link>
+        </div>
+      )}
+
+      {!data && deepLink && loading && found?.kind !== "limit" && <div data-testid="check-skeleton" aria-hidden="true" className="min-h-[var(--check-h)] animate-pulse rounded-card border border-border bg-surface" />}
+
+      {data && cur && r && (
+        <div aria-label="Check result" role="region" style={{ minHeight: "var(--check-h)" }} className="flex flex-col gap-3">
+          <section data-testid="check-verdict-card" className={`flex flex-col gap-3.5 rounded-hero border bg-surface p-[18px] ${verdict?.good ? "border-accent" : "border-border"}`}>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[13px] text-faint">{cleanEventLine(data.market.event)}</span>
+              {verdict && <span data-testid="check-verdict" className={`rounded-full px-2.5 py-1 text-xs font-extrabold tracking-[0.06em] ${verdict.good ? "bg-accent text-on-accent" : "bg-surface-2 text-text"}`}>{verdict.label}</span>}
+            </div>
+            <div>
+              <h2 className="font-heading text-[20px] font-bold leading-tight">{data.market.question}</h2>
+              <p className="text-[15px] text-muted">Your bet: {cur.outcome}</p>
+            </div>
+
+            <div role="group" aria-label="Side" className="flex flex-wrap gap-2">
+              {data.sides.map((s) => (
+                <button key={s.index} type="button" aria-pressed={s.index === side}
+                  onClick={() => { setSide(s.index); fill(s.base.ask); }}
+                  className={`min-h-11 rounded-input border px-4 text-sm font-semibold ${s.index === side ? "border-accent bg-accent-bg text-accent" : "border-border text-soft"}`}>
+                  {s.outcome}
+                </button>
+              ))}
+            </div>
+
+            {r.error === "no_model" ? (
+              <p data-testid="check-nomodel" className="text-sm text-soft">{ERROR_TEXT.no_model}</p>
+            ) : (
+              <>
+                <dl className="grid grid-cols-3 gap-2">
+                  {plain
+                    ? <Stat id="chance" label="Chance" value={chancePct(plain.p)} accent />
+                    : <Stat id="chance" label="We say" value={chancePct(r.chance)} accent />}
+                  <Stat id="market" label="Price" value={r.error || (!buyable && fromMarket) ? "—" : pricePct(r.marketPct)} />
+                  <Stat id="mult" label="Pays" value={r.multiplier === null ? "—" : paysAfterFee(r.multiplier)} />
+                </dl>
+                {plain && <p data-testid="check-chance-line" className="text-[15px] font-semibold text-text">{chanceLineText(plain)}</p>}
+                {verdict && <p data-testid="check-verdict-line" className="text-[15px] leading-normal text-muted">{verdict.line}</p>}
+              </>
+            )}
+          </section>
+
+          <section aria-label="Change the numbers" className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
+            <h3 className="text-[15px] font-bold">Try a different price or stake</h3>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1 text-[13px] text-muted">Price (%)
+                <input data-testid="check-price" inputMode="decimal" value={priceText} onChange={(e) => setPriceText(e.target.value.replace(/[^\d.]/g, ""))}
+                  className="min-h-11 rounded-input border border-border bg-input px-3 text-base text-text" />
+              </label>
+              <label className="flex flex-col gap-1 text-[13px] text-muted">Stake ($)
+                <input data-testid="check-stake" inputMode="numeric" value={stakeText} onChange={(e) => setStakeText(e.target.value.replace(/[^\d.]/g, ""))}
+                  className="min-h-11 rounded-input border border-border bg-input px-3 text-base text-text" />
+              </label>
+            </div>
+
+            {data.kalshi?.prices[side] != null && (
+              <p data-testid="check-kalshi" className="text-[13px] text-soft">
+                Kalshi&apos;s own price for {cur.outcome} is {kalshiPct(data.kalshi.prices[side]!)}.{" "}
+                <button type="button" className="min-h-11 text-accent underline" onClick={() => fill(data.kalshi!.prices[side]!)}>Use it</button>
+              </p>
+            )}
+            <div data-testid="check-error" className="min-h-[1.5rem] text-[13px] text-negative" role="alert">{r.error && r.error !== "no_model" ? ERROR_TEXT[r.error] : ""}</div>
+
+            {r.error !== "no_model" && (
+              <>
+                {!plain && <dl className="grid grid-cols-2 gap-2">
+                  <Stat id="edge" label="Gap (points)" value={!rated || r.gap === null || r.chance === null ? "—" : gapPts({ ask: r.price, win_prob: r.chance, fee: 0, edge: 0 })} />
+                  <Stat id="win-chance" label="Chance to win" value={r.chance === null || r.error || !rated ? "—" : chancePct(r.chance)} />
+                </dl>}
+                <div className="rounded-inner border border-border bg-surface-2 p-4">
+                  {!plain && <div className="flex items-baseline gap-3">
+                    <span data-testid="chk-score" className="font-heading text-[40px] font-bold leading-none text-accent">{r.score === null || !rated ? "—" : r.score}</span>
+                    <span className="text-sm text-muted">out of 100</span>
+                  </div>}
+                  {rated && r.edge !== null && !r.error && <p data-testid="chk-netedge" className="mt-1 text-[13px] text-soft">After the fee: {pts(r.edge)} of win chance over the price.</p>}
+                  {/* T-cov2: the same has-an-edge answer as the bet's card (lib/data/edge.ts), for the side the server checked */}
+                  {rated && <p data-testid="chk-pick" className="mt-1 text-[13px] text-soft">Passes our checks at the listed price.</p>}
+                  {r.payout !== null && !r.error && (
+                    <p className="mt-2 text-[13px] text-soft">A {payoutMoney(r.stake)} bet brings back {payoutMoney(r.payout)} if it wins. Any single bet can lose.</p>
+                  )}
+                </div>
+              </>
+            )}
+
+            <details className="text-[13px] text-muted">
+              <summary className="min-h-11 cursor-pointer py-2">Why this number?</summary>
+              <p data-testid="check-basis" className="pb-2">{cur.basis}</p>
+              {/* the score's formula is the basis one tap away (CLAUDE.md rule 3), not part of the plain default view */}
+              {!plain && r.error !== "no_model" && <p data-testid="check-formula" className="pb-2 leading-relaxed">{SCORE_FORMULA}</p>}
+            </details>
+            {cur.base.venue !== "intl" && (
+              <p data-testid="check-venue" className="text-xs text-muted">{cur.base.venue === "us" ? US_SMALL_PRINT : INTL_ONLY}</p>
+            )}
+            {cur.base.venue !== "intl-only" && (
+              <LogBetButton key={`${data.market.id}:${side}`} className="w-full sm:w-auto" price={Number.isNaN(price) ? undefined : price} stakeUsd={Number.isNaN(stake) ? undefined : stake}
+                target={{ id: data.market.id, question: data.market.question, category: data.market.category, niche: data.market.niche, side_index: side, outcome: cur.outcome, win_prob: cur.base.winProb }} />
+            )}
+          </section>
+          {bigger && (
+            <section data-testid="check-bigger" className="flex flex-col gap-2 rounded-card border border-border bg-surface p-4">
+              <h3 className="text-[15px] font-bold">Want a bigger payout?</h3>
+              <p className="text-sm leading-normal text-muted">{bigger.question}: {bigger.outcome} pays {paysAfterFee(bigger.pays)}. {bigger.basis ? `${chanceLineText({ p: bigger.chance, basis: bigger.basis })}.` : `We give it ${chancePct(bigger.chance)}, the price says ${pricePct(bigger.price)}.`}</p>
+              <Link href={`/check?m=${encodeURIComponent(bigger.id)}&side=${bigger.side_index}`} className="flex min-h-11 items-center text-[15px] font-semibold text-accent">Check this instead</Link>
+            </section>
+          )}
+          <HowToBet links={data.market.links} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Stat({ id, label, value, accent = false }: { id: string; label: string; value: string; accent?: boolean }) {
+  return (
+    <div className="rounded-[12px] bg-surface-2 p-2.5">
+      <dt className="text-xs font-bold uppercase tracking-[0.08em] text-faint">{label}</dt>
+      <dd data-testid={`chk-${id}`} className={`font-heading text-2xl font-extrabold leading-tight ${accent ? "text-accent" : ""}`}>{value}</dd>
+    </div>
+  );
+}

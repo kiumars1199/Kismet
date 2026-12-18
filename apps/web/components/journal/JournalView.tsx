@@ -1,0 +1,321 @@
+"use client";
+// /bets "My bets" (T-37, docs/05 F-12; UI v2 step 6): open bets, then settled bets, as simple cards; settlement on load. Totals, charts, CSV, saved bets: under "More".
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Dialog, NumberInput, Segmented, Stat, btn, btnDanger, btnGhost, btnPrimary, card, input } from "@/components/kit";
+import { LogUpsell } from "@/components/journal/LogBetButton";
+import { KALSHI_ID_PREFIX, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
+import { chancePct } from "@/lib/chance";
+import { dollars } from "@/lib/card";
+import { DASH, edge, formatCount, money, pct, ret } from "@/lib/format";
+import { beatClose, betPays, breakdown, byTopic, clv, cumulative, day, fromCsv, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
+import { getRepo } from "@/lib/repo";
+import { useCollection, useProfile } from "@/lib/repo/hooks";
+import type { JournalEntry } from "@/lib/repo/types";
+
+
+/** POST /api/settle for open rows (and rows missing a closing price), then patch them in the repo. */
+function useSettlement(rows: JournalEntry[]) {
+  const [state, setState] = useState<"idle" | "checking" | "done" | "error">("idle");
+  const ran = useRef(false);
+  useEffect(() => {
+    if (ran.current || !rows.length) return;
+    const ids = [...new Set(rows.filter((r) => r.result === null || r.closing_price === null).map((r) => r.market_id))];
+    ran.current = true;
+    if (!ids.length) return;
+    setState("checking");
+    fetch("/api/settle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids }) })
+      .then((r) => (r.ok ? (r.json() as Promise<Record<string, Settlement>>) : Promise.reject()))
+      .then(async (res) => {
+        for (const row of rows) {
+          const p = settlePatch(row, res[row.market_id]);
+          if (p) await getRepo().journal.update(row.id, p);
+        }
+        setState("done");
+      })
+      .catch(() => setState("error"));
+  }, [rows]);
+  return state;
+}
+
+/** "+$12.40" / "−$5.00" / "$0.00": the user's own net, in plain dollars. */
+const net = (n: number) => `${n < 0 ? "−" : n > 0 ? "+" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const SHOWN = 20;   // cards shown per list before "Show all"
+
+export function JournalView({ more }: { more?: ReactNode }) {
+  const rows = useCollection("journal");
+  const saved = useCollection("watchlist");   // bets saved with the star live on My list; the link is under More
+  const profile = useProfile();
+  const pro = profile.numbers_mode === "pro";
+  const settle = useSettlement(rows);
+  const s = useMemo(() => summarize(rows), [rows]);
+  const { open, settled } = useMemo(() => splitBets(rows), [rows]);
+  const line = useMemo(() => settledLine(rows), [rows]);
+  const [all, setAll] = useState({ open: false, settled: false });
+  const [editing, setEditing] = useState<JournalEntry | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const beat = useMemo(() => {
+    const known = rows.map(beatClose).filter((x): x is boolean => x !== null);
+    return { n: known.filter(Boolean).length, of: known.length };
+  }, [rows]);
+  const clvRel = useMemo(() => {
+    const xs = rows.filter((r) => r.closing_price !== null && r.price > 0).map((r) => (clv(r)! / r.price) * 100);
+    return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+  }, [rows]);
+
+  const exportCsv = () => {
+    const url = URL.createObjectURL(new Blob([toCsv(rows)], { type: "text/csv" }));
+    Object.assign(document.createElement("a"), { href: url, download: `my-bets-${new Date().toISOString().slice(0, 10)}.csv` }).click();
+    URL.revokeObjectURL(url);
+  };
+  const importCsv = async (file: File) => {
+    const { rows: add, skipped } = fromCsv(await file.text());
+    for (const r of add) await getRepo().journal.insert(r);
+    setMsg(`Imported ${formatCount(add.length)} bet${add.length === 1 ? "" : "s"}${skipped ? `, skipped ${formatCount(skipped)} row${skipped === 1 ? "" : "s"} missing market, side, price or shares` : ""}.`);
+  };
+  const status = msg ?? (settle === "checking" ? "Checking your results…" : settle === "error" ? "Couldn't check results just now. They'll update next visit." : "");
+
+  return (
+    <div className="grid grid-cols-1 gap-5">
+      <p className="min-h-5 text-sm text-muted empty:hidden" role="status" aria-live="polite">{status}</p>
+
+      {!rows.length ? (
+        <section data-testid="mybets-empty" className="flex flex-col items-start gap-3">
+          <p className="text-[15px] text-soft">No bets yet. Placed a bet? Tap “I placed this” under it in Today.</p>
+          <Link href="/" data-testid="mybets-to-today" className={btnPrimary}>Go to Today</Link>
+        </section>
+      ) : (
+        <>
+          <section aria-labelledby="mybets-open-h" data-testid="mybets-open" className="grid grid-cols-1 gap-3">
+            <h2 id="mybets-open-h" className="text-lg font-semibold">Open bets{open.length ? ` · ${formatCount(open.length)}` : ""}</h2>
+            {open.length === 0 && <p className="text-sm text-muted">No open bets. Bets you log stay here until they settle.</p>}
+            <BetList rows={all.open ? open : open.slice(0, SHOWN)} tz={profile.timezone} onEdit={setEditing} />
+            {open.length > SHOWN && !all.open && <button type="button" className={`${btn} min-h-11`} onClick={() => setAll((a) => ({ ...a, open: true }))}>Show all {formatCount(open.length)}</button>}
+          </section>
+
+          {settled.length > 0 && (
+            <section aria-labelledby="mybets-settled-h" data-testid="mybets-settled" className="grid grid-cols-1 gap-3">
+              <h2 id="mybets-settled-h" className="text-lg font-semibold">Settled bets</h2>
+              <p data-testid="settled-summary" className="text-[15px] text-soft">
+                <span className="font-semibold text-text">{formatCount(line.won)} won · {formatCount(line.lost)} lost{line.other ? ` · ${formatCount(line.other)} void` : ""}</span>
+                {" · "}<span data-testid="settled-net" className={`font-bold tabular-nums ${line.net > 0 ? "text-positive" : line.net < 0 ? "text-negative" : "text-text"}`}>{net(line.net)}</span>
+              </p>
+              <BetList rows={all.settled ? settled : settled.slice(0, SHOWN)} tz={profile.timezone} onEdit={setEditing} />
+              {settled.length > SHOWN && !all.settled && <button type="button" className={`${btn} min-h-11`} onClick={() => setAll((a) => ({ ...a, settled: true }))}>Show all {formatCount(settled.length)}</button>}
+            </section>
+          )}
+        </>
+      )}
+
+      <LogUpsell />
+
+      {/* Everything advanced sits behind this one tap: saved bets, CSV, profit totals and charts, the paper account. */}
+      <details data-testid="mybets-more" className="group">
+        <summary className="inline-flex min-h-11 min-w-11 cursor-pointer items-center text-[15px] font-semibold text-accent [&::-webkit-details-marker]:hidden">More</summary>
+        <div className="mt-3 grid grid-cols-1 gap-6">
+          <Link href="/watchlist" data-testid="mybets-saved" className={`${card} flex min-h-14 items-center justify-between gap-3 px-4 py-3 hover:border-accent-border`}>
+            <span className="flex flex-col">
+              <span className="font-semibold">Saved bets{saved.length ? ` · ${formatCount(saved.length)}` : ""}</span>
+              <span className="text-[13px] text-faint">{saved.length ? "Bets you starred, to watch before you place them" : "Star a bet to save it here for later"}</span>
+            </span>
+            <span aria-hidden="true" className="text-xl text-faint">›</span>
+          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className={btn} onClick={exportCsv} disabled={!rows.length}>Export CSV</button>
+            <label className={`${btn} cursor-pointer`}>
+              Import CSV
+              <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importCsv(f); e.target.value = ""; }} />
+            </label>
+          </div>
+          {rows.length > 0 && (
+            <>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+                <Stat label="Bets" value={s.open ? `${formatCount(s.bets)} · ${formatCount(s.open)} open` : formatCount(s.bets)} />
+                <Stat label="Staked" value={money(s.staked)} />
+                <Stat label="Profit / loss" value={s.settled ? money(s.pnl, true) : DASH} title="Settled bets only" />
+                <Stat label="Return (ROI)" value={ret(s.roi)} title="Profit ÷ money staked on settled bets" />
+                <Stat label="Win rate" value={pct(s.win_rate)} title="Won ÷ (won + lost); voids excluded" />
+                <Stat label="Beat the closing price" value={beat.of ? `${formatCount(beat.n)} of ${formatCount(beat.of)} bets` : DASH}
+                  title={`You beat the closing price when you paid less than the price just before the market closed. On average: ${pro ? edge(s.avg_clv) : ret(clvRel)}.`} />
+              </div>
+              <Charts rows={rows} />
+              <PnlSplit rows={rows} total={s.pnl} />
+            </>
+          )}
+          {more}
+        </div>
+      </details>
+      <EditDialog row={editing} onClose={() => setEditing(null)} />
+    </div>
+  );
+}
+
+const axis = { stroke: "var(--muted)", fontSize: 12, tickLine: false, axisLine: false } as const;
+const tip = { contentStyle: { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 12, color: "var(--text)" }, labelStyle: { color: "var(--muted)" } };
+
+function Charts({ rows }: { rows: JournalEntry[] }) {
+  const series = useMemo(() => cumulative(rows), [rows]);
+  const topics = useMemo(() => byTopic(rows), [rows]);
+  if (!series.length) {
+    return <p className={`${card} p-5 text-sm text-muted`}>Charts appear once a bet settles. Open bets settle when Polymarket resolves the market.</p>;
+  }
+  return (
+    <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+      <figure className={`${card} p-5`}>
+        <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="font-semibold">Profit over time</span>
+        </figcaption>
+        <div className="mt-3 h-56">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={series} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              <CartesianGrid stroke="var(--border)" vertical={false} />
+              <XAxis dataKey="n" {...axis} tickFormatter={(n) => `#${n}`} />
+              <YAxis {...axis} width={56} tickFormatter={(v: number) => money(v)} />
+              <Tooltip {...tip} labelFormatter={(n) => `After bet #${n}`} formatter={(v) => [money(Number(v), true), "Profit"]} />
+              <Line type="linear" dataKey="pnl" stroke="var(--accent)" strokeWidth={2.5} dot={series.length < 30} isAnimationActive={false} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </figure>
+      <figure className={`${card} p-5`}>
+        <figcaption className="font-semibold">Profit by topic</figcaption>
+        <div className="mt-3" style={{ height: Math.max(120, topics.length * 34 + 24) }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={topics} layout="vertical" margin={{ top: 0, right: 8, bottom: 0, left: 0 }}>
+              <XAxis type="number" {...axis} tickFormatter={(v: number) => money(v)} />
+              <YAxis type="category" dataKey="label" {...axis} width={110} />
+              <Tooltip {...tip} cursor={{ fill: "var(--muted-bg)" }} formatter={(v) => [money(Number(v), true), "Profit"]} />
+              <Bar dataKey="pnl" radius={4} isAnimationActive={false}>
+                {topics.map((t) => <Cell key={t.topic} fill="var(--accent)" />)}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </figure>
+    </div>
+  );
+}
+
+/** Profit by sport and by topic as plain tables; each ends with a Total row equal to the Profit / loss tile. */
+function PnlSplit({ rows, total }: { rows: JournalEntry[]; total: number }) {
+  const sports = useMemo(() => breakdown(rows, "sport"), [rows]);
+  const topics = useMemo(() => breakdown(rows, "topic"), [rows]);
+  if (!sports.length) return null;
+  const table = (title: string, id: string, g: typeof sports) => (
+    <section data-testid={id} className={`${card} p-5`} aria-labelledby={`${id}-h`}>
+      <h2 id={`${id}-h`} className="font-semibold">{title}</h2>
+      <table className="mt-3 w-full text-sm">
+        <thead className="text-left text-xs text-muted"><tr><th className="py-1 font-medium">Name</th><th className="py-1 text-right font-medium">Settled bets</th><th className="py-1 text-right font-medium">Profit / loss</th></tr></thead>
+        <tbody className="divide-y divide-border">
+          {g.map((x) => (
+            <tr key={x.key}><td className="py-2">{x.label}</td><td className="py-2 text-right text-muted">{formatCount(x.bets)}</td>
+              <td className="py-2 text-right font-medium">{money(x.pnl, true)}</td></tr>
+          ))}
+        </tbody>
+        <tfoot><tr className="border-t border-border font-semibold"><td className="py-2">Total</td><td className="py-2 text-right text-muted">{formatCount(g.reduce((a, x) => a + x.bets, 0))}</td><td className="py-2 text-right" data-testid={`${id}-total`}>{money(total, true)}</td></tr></tfoot>
+      </table>
+    </section>
+  );
+  return <div className="grid gap-4 md:grid-cols-2">{table("Profit by sport", "pnl-sport", sports)}{table("Topic totals", "pnl-topic", topics)}</div>;
+}
+
+const RESULT_TEXT: Record<Result | "open", string> = { won: "Won", lost: "Lost", void: "Void", split: "Split", open: "Open" };
+const PILL: Record<Result | "open", string> = {
+  open: "border-accent-border text-accent", won: "border-positive/40 text-positive", lost: "border-negative/40 text-negative",
+  void: "border-border text-muted", split: "border-border text-muted",
+};
+
+/** One bet, one simple card (same shape as the Today cards): title, chance and payout as logged, stake → payout, a status pill, one action. */
+const rowTitle = (r: JournalEntry) => (r.question ? kalshiTitle(r.question, r.outcome ?? `Side ${r.side_index + 1}`) : r.market_id);
+
+function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdit: (r: JournalEntry) => void }) {
+  const remove = (r: JournalEntry) => { if (confirm(`Remove this bet on “${rowTitle(r)}”?`)) void getRepo().journal.remove(r.id); };
+  if (!rows.length) return null;
+  return (
+    <ul className="grid grid-cols-1 gap-3">
+      {rows.map((r) => {
+        const state = r.result ?? "open";
+        // the chance as the bet's own card prints it: never "0%" / "100%", and a Kalshi price exactly as Kalshi quotes it (63.7%), audit Dec 12
+        const chance = r.model_win_prob !== null ? chancePct(r.model_win_prob) : r.market_id.startsWith(KALSHI_ID_PREFIX) ? kalshiPct(r.price) : chancePct(r.price);
+        const pays = betPays(r);
+        const title = rowTitle(r);
+        return (
+          <li key={r.id} data-testid="my-bet" data-state={state} className="relative flex min-w-0 flex-col gap-1.5 rounded-[18px] border border-border bg-surface px-4 pb-1.5 pt-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="line-clamp-2 min-w-0 break-words text-[17px] font-semibold leading-snug text-text">
+                <Link href={`/m/${encodeURIComponent(r.market_id)}`} className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{title}</Link>
+              </h3>
+              <span data-testid="bet-status" className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${PILL[state]}`}>{RESULT_TEXT[state]}</span>
+            </div>
+            <p className="text-[15px] text-soft">
+              <span className="font-semibold text-text">{chance} chance</span>{pays !== null && <> · pays <span className="font-bold text-accent">{(Math.round(pays * 100) / 100).toFixed(2)}x</span></>}
+            </p>
+            <p className="text-[15px] font-semibold tabular-nums text-text">
+              {money(stake(r))} → {dollars(r.shares)}
+              {r.pnl_usd !== null && r.result !== null && <span className={`ml-2 font-bold ${r.pnl_usd > 0 ? "text-positive" : r.pnl_usd < 0 ? "text-negative" : "text-muted"}`}>{net(r.pnl_usd)}</span>}
+            </p>
+            <div className="relative z-10 flex items-center justify-between gap-2 text-xs text-muted">
+              <span>{r.result === null ? "Logged" : "Settled"} {day(r.result === null ? r.placed_at : r.settled_at ?? r.placed_at, tz)}</span>
+              <span className="flex gap-1">
+                <button type="button" className={btnGhost} onClick={() => onEdit(r)} aria-label={`${r.result === null ? "Mark result" : "Edit"}: bet on ${title}`}>{r.result === null ? "Mark result" : "Edit"}</button>
+                <button type="button" className={btnGhost} onClick={() => remove(r)} aria-label={`Remove bet on ${title}`}>Remove</button>
+              </span>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () => void }) {
+  const [cents, setCents] = useState<number | null>(null);
+  const [shares, setShares] = useState<number | null>(null);
+  const [result, setResult] = useState<Result | "open">("open");
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    if (!row) return;
+    setCents(+(row.price * 100).toFixed(2)); setShares(+row.shares.toFixed(4)); setResult(row.result ?? "open"); setNote(row.note ?? "");
+  }, [row]);
+  const p = cents === null ? NaN : cents / 100;
+  const valid = p > 0 && p < 1 && shares !== null && shares > 0;
+  const save = async () => {
+    if (!row || !valid) return;
+    const fee = row.price > 0 && row.price < 1 ? (row.fee / (row.price * (1 - row.price))) * p * (1 - p) : row.fee; // same fee rate, new price
+    const base = { price: p, shares, fee };
+    const r = result === "open" ? null : result;
+    await getRepo().journal.update(row.id, {
+      ...base, note: note.trim() || null, result: r, pnl_usd: r ? pnl(base, r) : null,
+      settled_at: r ? (row.settled_at ?? new Date().toISOString()) : null,
+      model_edge: row.model_win_prob === null ? row.model_edge : row.model_win_prob - p - fee,
+    });
+    onClose();
+  };
+  return (
+    <Dialog open={row !== null} onClose={onClose} title="Edit bet">
+      {row && (
+        <>
+          <p className="text-sm text-muted">{rowTitle(row)}</p>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Price paid<NumberInput value={cents} onChange={setCents} suffix="%" ariaLabel="Price paid, as a percent" /></label>
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Shares<NumberInput value={shares} onChange={setShares} ariaLabel="Shares" /></label>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-muted">Result</span>
+            <Segmented label="Result" value={result} onChange={setResult}
+              options={[{ value: "open", label: "Open" }, { value: "won", label: "Won" }, { value: "lost", label: "Lost" }, { value: "void", label: "Void" }, { value: "split", label: "Split 50/50" }]} />
+          </div>
+          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Note<textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={input} /></label>
+          <div className="flex justify-between gap-2">
+            <button type="button" className={btnDanger} onClick={() => { void getRepo().journal.remove(row.id); onClose(); }}>Delete</button>
+            <div className="flex gap-2">
+              <button type="button" className={btn} onClick={onClose}>Cancel</button>
+              <button type="button" className={btnPrimary} onClick={save} disabled={!valid}>Save</button>
+            </div>
+          </div>
+        </>
+      )}
+    </Dialog>
+  );
+}

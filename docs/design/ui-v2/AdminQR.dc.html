@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kismet admin: full-screen QR</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F2F6FA;text-decoration:none}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; overflow: hidden; position: relative; box-sizing: border-box; background: radial-gradient(110% 40% at 50% -5%, rgba(140,203,255,0.16), rgba(140,203,255,0) 70%), #0A0D12; color: #F2F6FA; font-family: Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums">
+<div style="position: absolute; inset: 0; background: #FFFFFF; color: #0A0D12; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 32px; box-sizing: border-box">
+<span style="font-family: 'Inter Tight', Inter, sans-serif; font-size: 26px; font-weight: 800; display: inline-flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 34px; height: 34px; border-radius: 10px; background: #8CCBFF; display: inline-flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="#06121D" stroke="none" aria-hidden="true"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg></span>Kismet</span>
+<div role="img" aria-label="QR code to join Kismet" style="width: 300px; height: 300px; border-radius: 24px; border: 2px solid #E3E8EE; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600">[QR code]</div>
+<span style="font-family: 'Inter Tight', Inter, sans-serif; font-size: 24px; font-weight: 800; text-align: center; line-height: 1.2">Scan to see today's best bets</span><span style="font-size: 15px; color: #4A5563">Free to join · 30 seconds</span>
+<a href="AdminShare.dc.html" style="position: absolute; top: 18px; right: 14px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #0A0D12" aria-label="Close"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0A0D12" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

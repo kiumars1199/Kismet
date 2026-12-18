@@ -1,0 +1,205 @@
+@import "tailwindcss";
+
+/* Design tokens: docs/design/ui-v2/README.md § Tokens ("Ice", approved Dec 1 2026). Dark first; light mirrors with a
+   darker blue (the Ice accent fails contrast on white). The older names (surface, raised, input…) keep working: every
+   page that is not redesigned yet picks up the new values. */
+:root {
+  --background: #0A0D12;          /* bg */
+  --surface: #121821;             /* surface-1: cards, rows, inputs */
+  --surface-2: #18202B;           /* stat boxes inside cards */
+  --raised: #18202B;
+  --input: #121821;
+  --muted-bg: #18202B;
+  --border: #212A36;
+  --text: #F2F6FA;
+  --muted: #A0AAB8;               /* secondary text, 4.5:1 on bg and surface-1 */
+  --faint: #8A95A5;               /* labels, captions, 4.5:1 */
+  --soft: #C9D2DD;
+  --track: #25303D;               /* empty part of bars and switches */
+  --accent: #8CCBFF;              /* Ice: our win %, active tab, primary buttons, top-pick outline. Only accent colour. */
+  --accent-hover: #B3DDFF;
+  --on-accent: #06121D;
+  --accent-bg: #1A242E;           /* accent at 12% on bg */
+  --accent-border: #384F65;
+  --accent-soft: #D6EDFF;
+  --accent-softer: #B3DDFF;
+  --nav-active: #18202B;
+  --market-bar: #5A6676;
+  --won: #8BE0B0;                 /* settled results only, always with the word "Won" */
+  --lost: #FF9C9C;                /* settled results only, always with the word "Lost" */
+  --positive: #8BE0B0;
+  --negative: #FF9C9C;
+  --warning: #f59e0b;
+  --glow: rgba(140, 203, 255, 0.16);
+  color-scheme: dark;
+}
+
+/* Lane D (display settings) toggles this attribute on <html>. */
+[data-theme="light"] {
+  --background: #F5F8FB;
+  --surface: #FFFFFF;
+  --surface-2: #EEF3F8;
+  --raised: #EEF3F8;
+  --input: #FFFFFF;
+  --muted-bg: #E4EAF1;
+  --border: #D6DEE8;
+  --text: #0A0D12;
+  --muted: #4A5563;
+  --faint: #5B6677;
+  --soft: #2F3946;
+  --track: #D6DEE8;
+  --accent: #145EA8;
+  --accent-hover: #0F4C8A;
+  --on-accent: #FFFFFF;
+  --accent-bg: #E3EFFA;
+  --accent-border: #A9C9E8;
+  --accent-soft: #0F3F70;
+  --accent-softer: #145EA8;
+  --nav-active: #E3EFFA;
+  --market-bar: #9AA6B4;
+  --won: #17804A;
+  --lost: #B42318;
+  --positive: #17804A;
+  --negative: #B42318;
+  --glow: rgba(20, 94, 168, 0.08);
+  color-scheme: light;
+}
+
+@theme inline {
+  /* docs/17: motion 150–200 ms ease-out for every transition-* utility */
+  --default-transition-duration: 180ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-raised: var(--raised);
+  --color-input: var(--input);
+  --color-muted-bg: var(--muted-bg);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-soft: var(--soft);
+  --color-track: var(--track);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-accent-bg: var(--accent-bg);
+  --color-accent-border: var(--accent-border);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-softer: var(--accent-softer);
+  --color-nav-active: var(--nav-active);
+  --color-market-bar: var(--market-bar);
+  --color-won: var(--won);
+  --color-lost: var(--lost);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-warning: var(--warning);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-inter-tight), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 18px;
+  --radius-hero: 22px;
+  --radius-inner: 16px;
+  --radius-button: 14px;
+  --radius-input: 12px;
+  --shadow-card: none;
+}
+
+@layer base {
+  html {
+    background: var(--background);
+    color: var(--text);
+  }
+  /* the faint Ice glow at the top of every page (mockup: 110% x 40% of a 390x844 screen) */
+  body {
+    @apply font-sans antialiased;
+    background: radial-gradient(110% 340px at 50% -40px, var(--glow), transparent 70%) no-repeat, var(--background);
+  }
+  /* the header is sticky from lg up: anchors, j/k and the tour scroll clear it */
+  @media (min-width: 64rem) {
+    html { scroll-padding-top: 5rem; }
+  }
+  h1, h2, h3 {
+    @apply font-heading;
+  }
+  /* P7: tabular figures where numbers update or line up (tables, data-num, price/return spans use tabular-nums);
+     prose and headlines keep proportional figures, which read better ("1K bets" doesn't gap after the 1) */
+  table, [data-num], dd, kbd {
+    font-variant-numeric: tabular-nums;
+  }
+  /* headings and big numbers: Inter Tight (docs/design/ui-v2 § Type) */
+  h1 { letter-spacing: -0.02em; }
+  /* Lane D2 display setting "Compact": everything sized in rem shrinks ~6%. */
+  html[data-density="compact"] {
+    font-size: 15px;
+  }
+  /* links inside running text are underlined, not told apart by color alone (WCAG 1.4.1) */
+  :where(p) a:not([role="button"]) {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+  /* one style for keyboard focus: 2px ring, offset 2px; never on mouse click */
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  /* an Ice-filled control: an Ice ring would blend into its own fill (a11y audit, Dec 12); the text color stands out on both */
+  .bg-accent:focus-visible {
+    outline-color: var(--text);
+  }
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+  ::selection {
+    background: var(--accent-border);
+    color: var(--text);
+  }
+  html {
+    scrollbar-color: var(--muted-bg) transparent;
+    accent-color: var(--accent);
+    caret-color: var(--accent);
+  }
+}
+
+/* Live price pulse (docs/17): the number briefly highlights when a live refresh changes it. */
+@keyframes price-pulse {
+  from { background-color: color-mix(in srgb, var(--accent) 28%, transparent); }
+  to { background-color: transparent; }
+}
+.price-pulse {
+  animation: price-pulse 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* P7: one entrance for content that arrives after a fetch (drawer body, loaded cards): 160 ms fade + 4 px rise.
+   Turned off with everything else under prefers-reduced-motion. */
+@keyframes enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.enter {
+  animation: enter 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* /check/combo: until the tab's own legs are in (ComboClient sets data-combo-pending on its region), the footer is hidden, not moved, so
+   restoring legs that make the page taller shifts nothing visible. Without JS it comes back after 1.5 s. */
+body:has([data-combo-pending]) footer { visibility: hidden; animation: combo-footer 0s 1.5s forwards; }
+@keyframes combo-footer { to { visibility: visible; } }
+
+/* /account shows the help line in its pause card, so the footer copy hides there (one per page; the footer disclaimer stays). */
+body:has([data-account-page]) footer [data-testid="helpline"] { display: none; }
+
+/* iPhone zooms the page into any text field under 16px and leaves it zoomed (audit, Dec 12: the combo box was 14px). On touch
+   screens every field is at least 16px. Unlayered, so it wins over a field's text-sm utility. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: max(16px, 1em); }
+}
