@@ -23,6 +23,7 @@ import { DELAYED_PENDING } from "@/lib/api";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { KALSHI_URL_RE } from "@/lib/betFigures";
 import { bestBetsRows } from "./counts";
+import { sharedFlag } from "./shared-page";
 
 /** Free can't be served yet: no older scan to show inside the delay window (docs/15). Pages render an honest
  *  "first update shortly" state and the API answers 503; Free never falls through to the live scan. */
@@ -433,25 +434,34 @@ async function loadFrom(source: DataSource): Promise<RawData> {
     hashes[file] = body.hash;
     return JSON.parse(body.text) as T;
   };
-  const [markets, flags, model, backtest, events, ledgerSummary] = await Promise.all([
+  // Every file at once: a fresh server's first visitor waits for the slowest, not for one after the other
+  const [markets, flags, model, backtest, events, ledgerSummary, since, venues] = await Promise.all([
     read<MarketsFile>("markets.json", true),
     read<FlagsFile>("flags.json", true),
     read<ModelFile>("model.json", true),
     read<BacktestFile>("backtest.json", true),
     read<EventsFile>("events.json", false),
     read<LedgerSummary>("ledger_summary.json", false),
+    ledgerStart(source),
+    read<VenuesFile>("venues.json", false).catch(() => undefined),   // F4: a missing or broken file = no venues
   ]);
   // QA-A #46: the publisher uploads markets.json and flags.json about a second apart, so a load that lands between
   // them would pair one scan's markets with the other scan's flags. Refuse it; the caller keeps its copy and retries.
   if (markets!.meta.scanned_at !== flags!.meta.scanned_at) {
     throw new Error(`torn load: markets.json scan ${markets!.meta.scanned_at} vs flags.json scan ${flags!.meta.scanned_at}`);
   }
-  const ledgerSince = ledgerSummary ? await firstFlaggedAt(source).catch(() => null) : null;
-  const venues = await read<VenuesFile>("venues.json", false).catch(() => undefined);   // F4: a missing or broken file = no venues
+  const ledgerSince = ledgerSummary ? since : null;
   return { markets: markets!, flags: flags!, model: model!, backtest: backtest!, events, ledgerSummary, ledgerSince, source, venues, hashes };
 }
 
 const sinceMemo = new Map<DataSource, number>();
+/** firstFlaggedAt, shared by every server for a day: the start never changes, and a fresh server downloaded the whole ledger for it. */
+const ledgerStart = (source: DataSource): Promise<number | null> =>
+  sharedFlag(`ledger-since:${source}`, async () => {
+    const at = await firstFlaggedAt(source);
+    if (at === null) throw new Error("no ledger entry yet");   // never kept
+    return at;
+  }, 86_400).catch(() => null);
 /** T-290: when the live record started: the first flagged_at in ledger.jsonl (append-only, oldest first, but scan
  *  it all in case). The start never changes, so it is read once per source per instance; until a ledger has a first
  *  entry it is re-read with each store load. */

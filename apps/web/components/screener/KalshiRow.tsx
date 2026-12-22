@@ -18,9 +18,10 @@ const STAKE = 10;
  *  `href`: the bet's own detail page (/m/kalshi:<ticker>?side=N, K2); the title opens it, the details and button stay on top. The landing passes none. */
 /** `action` and `star`: what the signed-in list adds under the card ("I placed this") and beside the title (save to My list); the landing passes
  *  neither, so their code stays off that page. */
+/** `pending`: shown inside the title link while the bet page loads (LinkPending; the landing passes none). */
 /** `hideWhenClosed`: the button goes once the card's own clock passes the close (the landing, a cached page that can outlive a bet). Live lists
  *  leave it off: the server lists only open bets, on the data's own clock. */
-export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClosed = false, action, star }: { r: ApiRow; more?: number; sport: string; day: ReactNode; old: string | null; href?: string; hideWhenClosed?: boolean; action?: ReactNode; star?: ReactNode }) {
+export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClosed = false, action, star, pending }: { r: ApiRow; more?: number; sport: string; day: ReactNode; old: string | null; href?: string; hideWhenClosed?: boolean; pending?: ReactNode; action?: ReactNode; star?: ReactNode }) {
   const { market: m, side: s } = r;
   const feeLine = kalshiFeeLine(s);
   const url = KALSHI_URL_RE.test(m.url) ? m.url : null;
@@ -30,7 +31,7 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClos
       className="relative flex w-full min-w-0 flex-col gap-1.5 rounded-[18px] border border-border bg-surface px-4 pb-2 pt-3.5">
       <div className="flex items-start justify-between gap-2">
       <h3 data-slot="title" className="line-clamp-2 min-w-0 break-words text-[17px] font-semibold leading-snug text-text">
-        {href ? <Link data-testid="kalshi-open" href={href} title={`${m.question}: ${s.outcome}`} className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{title}</Link> : title}
+        {href ? <Link data-testid="kalshi-open" href={href} title={`${m.question}: ${s.outcome}`} className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{title}{pending}</Link> : title}
       </h3>
       {star && <span className="relative z-10 -mr-3 -mt-2.5 flex-none">{star}</span>}
       </div>

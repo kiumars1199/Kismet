@@ -55,7 +55,7 @@ export function Header({ signedOutHint = false, hint = null }: { signedOutHint?:
           {(signedOut ? SALES_TABS.map((t) => ({ ...t, icon: null })) : TABS).map((t) => {
             const active = signedOut ? pathname === t.href : isActive(pathname, t.href);
             return (
-              <Link key={t.href} href={t.href} aria-current={active ? "page" : undefined} className={tabClass(active)}>
+              <Link key={t.href} href={t.href} prefetch={signedOut || pathname === "/onboarding" ? undefined : true} aria-current={active ? "page" : undefined} className={tabClass(active)}>
                 {t.icon && <TabGlyph icon={t.icon} size={20} />}
                 {t.label}
               </Link>

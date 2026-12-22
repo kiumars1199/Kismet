@@ -6,7 +6,9 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { useMe } from "@/lib/me";
 
-const Host = dynamic(() => import("./DrawerHost").then((m) => m.DrawerHost), { ssr: false });
+const load = () => import("./DrawerHost").then((m) => m.DrawerHost);
+const Host = dynamic(load, { ssr: false });
+const PRELOAD_MS = 1_500;
 
 export function DrawerHost() {
   // /check?m=<id>&side=<0|1> (F1) uses the same ?m= but is its own page: no drawer, no sign-up redirect there
@@ -19,5 +21,12 @@ export function DrawerHost() {
   useEffect(() => {
     if (id && signedOut && !onCheck) window.location.assign(`/signup?next=${encodeURIComponent(`/m/${id}`)}`);
   }, [id, signedOut, onCheck]);
+  // Signed in, a tap on a bet waited for this code first (0.4 s on a phone): fetch it once the page has settled
+  const signedIn = !!me && !signedOut;
+  useEffect(() => {
+    if (!signedIn) return;
+    const t = setTimeout(() => void load().catch(() => {}), PRELOAD_MS);
+    return () => clearTimeout(t);
+  }, [signedIn]);
   return id && !signedOut && !onCheck ? <Host /> : null;
 }

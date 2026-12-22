@@ -63,8 +63,9 @@ export function supabaseAdmin(): SupabaseClient {
 
 export interface SessionUser { id: string; email: string; verified: boolean; method?: SignInMethod | null }
 
-/** The verified user (getUser() checks the JWT with Supabase), or null. `verified` = email confirmed. */
-export async function getUser(): Promise<SessionUser | null> {
+/** The verified user (getUser() checks the JWT with Supabase), or null. `verified` = email confirmed.
+ *  React cache(): the layout and the page of one render share one check (each is a network call). Route handlers: read fresh each call. */
+export const getUser = cache(async function getUser(): Promise<SessionUser | null> {
   if (!authEnabled()) return null;
   try {
     const sb = await supabaseServer();
@@ -75,7 +76,7 @@ export async function getUser(): Promise<SessionUser | null> {
   } catch {
     return null;
   }
-}
+});
 
 export interface Me {
   user: SessionUser | null;
