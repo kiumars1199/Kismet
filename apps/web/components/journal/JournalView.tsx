@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Dialog, NumberInput, Segmented, Stat, btn, btnDanger, btnGhost, btnPrimary, card, input } from "@/components/kit";
 import { LogUpsell } from "@/components/journal/LogBetButton";
+import { loggedTitle } from "@/lib/card";
 import { KALSHI_ID_PREFIX, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
 import { chancePct } from "@/lib/chance";
 import { useEntitlements } from "@/lib/entitlements";
@@ -230,7 +231,9 @@ const PILL: Record<Result | "open", string> = {
 };
 
 /** One bet, one simple card (same shape as the Today cards): title, chance and payout as logged, stake → payout, a status pill, one action. */
-const rowTitle = (r: JournalEntry) => (r.question ? kalshiTitle(r.question, r.outcome ?? `Side ${r.side_index + 1}`) : r.market_id);
+const rowTitle = (r: JournalEntry) => (!r.question ? r.market_id
+  : r.outcome && !r.market_id.startsWith(KALSHI_ID_PREFIX) && !/^combo\b/i.test(r.question) ? loggedTitle(r.question, r.outcome, r.side_index, r.niche)
+    : kalshiTitle(r.question, r.outcome ?? `Side ${r.side_index + 1}`));
 
 function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdit: (r: JournalEntry) => void }) {
   const remove = (r: JournalEntry) => { if (confirm(`Remove this bet on “${rowTitle(r)}”?`)) void getRepo().journal.remove(r.id); };

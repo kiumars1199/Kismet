@@ -5,6 +5,7 @@ import type { MarketsResponse } from "@/lib/api";
 import { closesIn, pct, timeIsStart } from "@/lib/format";
 import { formatOdds } from "@/lib/odds";
 import { FilterState } from "@/lib/filters/state";
+import { fullTitle } from "@/lib/card";
 import { hasEdge } from "@/lib/data/edge";
 import { chanceLine } from "@/lib/ice-home";
 import { betQuote } from "@/lib/betFigures";
@@ -45,7 +46,7 @@ function closesAt(unixSec: number, timeZone: string): string {
   catch { return d.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }); }
 }
 
-/** "Jaguars · pays 1.39x · Sharp sportsbooks: 79% · closes Sun 1:00 PM". A bet that passes the one pick rule (lib/data/edge.ts) keeps
+/** "Pays 1.39x · Sharp sportsbooks: 79% · closes Sun 1:00 PM". A bet that passes the one pick rule (lib/data/edge.ts) keeps
  *  "79% chance to win"; every other bet, which is every bet while nothing validates, gets the plain chance line (M2b). */
 export function message(m: Market, s: Side, timeZone: string, live?: { ask: number; roi: number } | null, odds: OddsFormat = "percent", from?: number): string {
   const ask = live?.ask ?? s.ask;
@@ -54,12 +55,12 @@ export function message(m: Market, s: Side, timeZone: string, live?: { ask: numb
   if (from !== undefined) parts.unshift(`price ${kalshiPct(from).replace("%", "")}→${kalshiPct(ask)}`);
   // the card's payout, after the fee (betQuote: 1 / (price + fee)), never 1 / price (audit, Dec 12: the alert said 1.39x, the card 1.37x)
   const paid = odds === "american" ? formatOdds(ask, odds) : betQuote(m, s, live ? { ask: live.ask } : {}).paysText ?? "—";
-  return [kalshi ? `Pays ${paid}` : `${s.outcome} · pays ${paid}`, ...parts,   // a Kalshi title already names the side
+  return [`Pays ${paid}`, ...parts,   // the title already names the side
    
     m.closes_at ? `${timeIsStart(m) ? "starts" : "closes"} ${closesAt(m.closes_at, timeZone)} (${closesIn(m.closes_at)})` : null].filter(Boolean).join(" · ");
 }
 const isKalshi = (m: Pick<Market, "id">) => m.id.startsWith(KALSHI_ID_PREFIX);
-export const title = (m: Market, s?: Side) => `${m.niche.toUpperCase()} · ${s && isKalshi(m) ? kalshiTitle(m.question, s.outcome) : m.question}`;
+export const title = (m: Market, s?: Side) => `${m.niche.toUpperCase()} · ${!s ? m.question : isKalshi(m) ? kalshiTitle(m.question, s.outcome) : fullTitle(m, s)}`;
 
 type Live = (Execution & { book_ok: true }) | null;
 export interface Deps {
