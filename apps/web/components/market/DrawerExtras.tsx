@@ -24,7 +24,8 @@ async function fetchBook(token: string, q: number, cat: string, stake?: number):
   if (stake && stake > 0) p.set("stake", String(Math.round(stake * 100) / 100));
   try {
     const res = await fetch(`/api/book?${p}`);
-    return res.ok ? ((await res.json()) as Book) : null;
+    const body = (await res.json()) as Book;   // read an error too: an unread body keeps the request open (lib/api-core.ts)
+    return res.ok ? body : null;
   } catch { return null; }
 }
 
