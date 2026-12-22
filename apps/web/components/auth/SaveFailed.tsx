@@ -3,14 +3,14 @@
 // closed as if it had worked). A save no button reports itself ends here: one short line, the same everywhere.
 import { useEffect, useRef, useState } from "react";
 import { SaveError } from "@/lib/repo";
-import { QuotaExceeded } from "@/lib/repo/supabase";
+import { QuotaExceeded, unsaved } from "@/lib/repo/supabase";
 
 export function SaveFailed() {
   const [msg, setMsg] = useState<{ text: string; n: number } | null>(null);
   const n = useRef(0);
   useEffect(() => {
     const on = (e: PromiseRejectionEvent) => {
-      if (!(e.reason instanceof SaveError)) return;
+      if (!(e.reason instanceof SaveError || unsaved.has(e.reason))) return;
       e.preventDefault();   // said here: not an app crash
       setMsg({ n: ++n.current, text: e.reason instanceof QuotaExceeded ? e.reason.message : "Couldn't save that. Check your connection and try again." });
     };

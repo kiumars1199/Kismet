@@ -12,6 +12,7 @@ it("a save nobody reported: one line, gone after 6 s; other errors stay quiet", 
   const offline = await failure(async () => { throw new TypeError("Failed to fetch"); });
   const down = await failure(async () => new Response("{}", { status: 503 }));
   const full = await failure(async () => new Response(JSON.stringify({ upgrade: true, error: "My list is full on your plan." }), { status: 403 }));
+  expect(offline).toBeInstanceOf(TypeError);   // unchanged: the topic saver tells a dropped connection by it and saves again
   vi.useFakeTimers();
   render(<SaveFailed />);
   reject(new Error("something else"));

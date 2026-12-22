@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { MAX_HITS, kalshiWordHits, type CheckHit } from "@/lib/check/kalshi-find";
 import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
+import { authEnabled } from "@/lib/auth/server";
 import { withTier } from "@/lib/data/respond";
 import { apply, paysOf } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
@@ -13,18 +14,21 @@ export const dynamic = "force-dynamic";
 
 export interface CheckSearchResponse { markets: CheckHit[] }
 
-const Query = z.object({ q: z.string().trim().min(2).max(120) }).strict();
+/** kalshi=1: the caller can open a Kalshi bet's own page. Without it (the combo checker, whose legs are Polymarket's) only bets it can use. */
+const Query = z.object({ q: z.string().trim().min(2).max(120), kalshi: z.literal("1").nullable() }).strict();
 
 export async function GET(req: Request): Promise<Response> {
-  const parsed = Query.safeParse({ q: new URL(req.url).searchParams.get("q") ?? "" });
+  const parsed = Query.safeParse({ q: new URL(req.url).searchParams.get("q") ?? "", kalshi: new URL(req.url).searchParams.get("kalshi") });
   if (!parsed.success) return Response.json({ error: "Type at least 2 characters (at most 120)" }, { status: 400 });
   return withTier(req, "suggest", async (store, _tier, me) => {
-    const ks = (await kalshiHomeOn(me)) ? await getKalshiHomeStore(store).catch(() => undefined) : undefined;
+    const ks = parsed.data.kalshi && (await kalshiHomeOn(me)) ? await getKalshiHomeStore(store).catch(() => undefined) : undefined;
     const kalshi = ks ? kalshiWordHits(ks, parsed.data.q) : [];
     const page = apply(store, FilterState.parse({ q: parsed.data.q, view: "markets", group_by_event: false, page_size: 4 }));
-    const markets = [...kalshi, ...page.rows.map((r) => ({
+    const poly = page.rows.map((r) => ({
       id: r.market.id, question: r.market.question, side_index: r.side.side_index, outcome: ks ? `${r.side.outcome} · Polymarket` : r.side.outcome, pays: paysOf(r.side),
-    }))].slice(0, MAX_HITS);
+    }));
+    // a Kalshi bet's page needs an account: signed out, the bets that can be checked right here come first
+    const markets = (me.user || !authEnabled() ? [...kalshi, ...poly] : [...poly, ...kalshi]).slice(0, MAX_HITS);
     return Response.json({ markets } satisfies CheckSearchResponse, { headers: { "Cache-Control": "private, max-age=30" } });
   });
 }
