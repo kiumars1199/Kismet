@@ -24,6 +24,12 @@ export function kalshiLinkHits(ks: Store, parts: string[]): CheckHit[] {
   return unique(of.map((m) => hit(m, m.sides[0]!)).sort((a, b) => (a.pays ?? Infinity) - (b.pays ?? Infinity)));
 }
 
+/** The Kalshi list for a lookup that must answer fast: a fresh server is still building it (seconds), so after `ms` go on without it. */
+export const kalshiSoon = async (load: Promise<Store | undefined>, ms = 600): Promise<Store | undefined> => {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([load.catch(() => undefined), new Promise<undefined>((r) => { t = setTimeout(() => r(undefined), ms); })]).finally(() => clearTimeout(t));
+};
+
 /** The Kalshi bets these words find, the likelier side of each. */
 export function kalshiWordHits(ks: Store, q: string): CheckHit[] {
   const page = apply(ks, FilterState.parse({ q, view: "markets", group_by_event: false, page_size: 12 }));

@@ -2,9 +2,10 @@
 // market. Kalshi bets first, Polymarket fills the rest. Returns at most 4 rows of id, title, side and payout multiplier, nothing else (no edge, return, chance or bands).
 // Rate-limited like /api/suggest (the "suggest" rule, per IP signed out / per user) and BotID-checked via withTier.
 import { z } from "zod";
-import { MAX_HITS, kalshiWordHits, type CheckHit } from "@/lib/check/kalshi-find";
+import { MAX_HITS, kalshiLinkHits, kalshiWordHits, type CheckHit } from "@/lib/check/kalshi-find";
 import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
 import { authEnabled } from "@/lib/auth/server";
+import { parseLink } from "@/lib/check/parse-link";
 import { withTier } from "@/lib/data/respond";
 import { apply, paysOf } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
@@ -15,13 +16,16 @@ export const dynamic = "force-dynamic";
 export interface CheckSearchResponse { markets: CheckHit[] }
 
 /** kalshi=1: the caller can open a Kalshi bet's own page. Without it (the combo checker, whose legs are Polymarket's) only bets it can use. */
-const Query = z.object({ q: z.string().trim().min(2).max(120), kalshi: z.literal("1").nullable() }).strict();
+const Query = z.object({ q: z.string().trim().min(2).max(400), kalshi: z.literal("1").nullable() }).strict();
 
 export async function GET(req: Request): Promise<Response> {
   const parsed = Query.safeParse({ q: new URL(req.url).searchParams.get("q") ?? "", kalshi: new URL(req.url).searchParams.get("kalshi") });
-  if (!parsed.success) return Response.json({ error: "Type at least 2 characters (at most 120)" }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: "Type at least 2 characters (at most 400)" }, { status: 400 });
   return withTier(req, "suggest", async (store, _tier, me) => {
     const ks = parsed.data.kalshi && (await kalshiHomeOn(me)) ? await getKalshiHomeStore(store).catch(() => undefined) : undefined;
+    const link = parseLink(parsed.data.q);   // a pasted Kalshi link (the header's search box): the bet it names, nothing else
+    if (link) return Response.json({ markets: ks && link.venue === "kalshi" ? kalshiLinkHits(ks, link.parts) : [] } satisfies CheckSearchResponse);
+    if (parsed.data.q.length > 120) return Response.json({ error: "Type at most 120 characters" }, { status: 400 });
     const kalshi = ks ? kalshiWordHits(ks, parsed.data.q) : [];
     const page = apply(store, FilterState.parse({ q: parsed.data.q, view: "markets", group_by_event: false, page_size: 4 }));
     const poly = page.rows.map((r) => ({

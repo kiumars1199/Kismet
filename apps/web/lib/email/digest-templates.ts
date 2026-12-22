@@ -9,7 +9,7 @@ export const MAX_DIGEST_BETS = 5;
 
 /** `pays` is the site's own payout text (lib/betFigures betQuote().paysText: after the fee, at the price the card shows). Without it
  *  the multiplier is worked out here from ask + fee, also after the fee: never the bare price. */
-export interface DigestBet { id: string; title: string; outcome: string; ask: number; fee: number | null; pays?: string | null; win_prob: number; side_index: 0 | 1; closes_at: number; chance_line?: string }
+export interface DigestBet { id: string; title: string; outcome: string; ask: number; fee: number | null; pays?: string | null; win_prob: number; side_index: 0 | 1; closes_at: number; chance_line?: string; starts?: boolean }
 
 export function paysOf(b: Pick<DigestBet, "ask" | "fee" | "pays">): string | null {
   if (b.pays) return b.pays;
@@ -18,7 +18,7 @@ export function paysOf(b: Pick<DigestBet, "ask" | "fee" | "pays">): string | nul
 }
 
 const line = (b: DigestBet, now: number) =>
-  `${b.title}${b.outcome ? `: ${b.outcome}` : ""}${paysOf(b) ? ` · pays ${paysOf(b)}` : ""} · ${b.chance_line ?? `won ${pct(b.win_prob)} before`}${b.closes_at ? ` · closes ${closesIn(b.closes_at, now)}` : ""}`;
+  `${b.title}${b.outcome ? `: ${b.outcome}` : ""}${paysOf(b) ? ` · pays ${paysOf(b)}` : ""} · ${b.chance_line ?? `won ${pct(b.win_prob)} before`}${b.closes_at ? ` · ${b.starts ? "starts" : "closes"} ${closesIn(b.closes_at, now)}` : ""}`;
 
 export function digestEmail(i: { to: string; bets: DigestBet[]; unsubscribeUrl: string; now: number; timeZone?: string }): Email {
   const bets = i.bets.slice(0, MAX_DIGEST_BETS);

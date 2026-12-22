@@ -149,10 +149,15 @@ export function closesIn(closesAt: number | null | undefined, now = Date.now()):
   if (h < 48) return `${h}h`;
   return `${Math.floor(h / 24)} days`;
 }
-/** "closes in 45m" for an open market, "Closed" once closes_at has passed: never "closes in closed". */
-export function closesLine(closesAt: number | null | undefined, now = Date.now(), cap = false): string {
-  if (ok(closesAt) && closesAt * 1000 <= now) return "Closed";
-  return `${cap ? "Closes" : "closes"} in ${closesIn(closesAt, now)}`;
+/** Is this bet's time the game's start? Kalshi keeps a game's bets open while it is played, so "closes" there disagreed with Kalshi (Dec 22). Sports only: an
+ *  unrecognised series ("other") carries a guessed start that may be no game at all. */
+export const timeIsStart = (m: { closes_at?: number | null; starts_at?: number | null; category?: string }): boolean =>
+  m.category === "sports" && m.starts_at != null && m.starts_at === m.closes_at;
+/** "closes in 45m" for an open market ("starts in 45m" when the time is the game's start), "Closed" / "Started" once it has passed. */
+export function closesLine(closesAt: number | null | undefined, now = Date.now(), cap = false, start = false): string {
+  if (ok(closesAt) && closesAt * 1000 <= now) return start ? "Started" : "Closed";
+  const word = start ? "starts" : "closes";
+  return `${cap ? word[0]!.toUpperCase() + word.slice(1) : word} in ${closesIn(closesAt, now)}`;
 }
 /** "12 min ago" from unix seconds */
 export function ago(unixSec: number | null | undefined, now = Date.now()): string {
