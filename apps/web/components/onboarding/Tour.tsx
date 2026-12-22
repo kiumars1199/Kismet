@@ -1,6 +1,6 @@
 "use client";
 // First-run spotlight tour (docs/19 P2c): 5 short steps over the real Best bets page, Skip on every step.
-// Starts once after onboarding (Onboarding.finish sets TOUR_KEY) or from "Replay the tour" on /account (/?tour=1).
+// Starts once after a skipped setup (Onboarding.finish sets TOUR_KEY) or from "Replay the tour" on /account (/?tour=1).
 // Each step points at the first visible element its selectors match; when a section isn't on screen (another
 // layout, nothing loaded yet) the step still shows, centered, without a spotlight. Escape skips.
 // The bet drawer is modal too (it makes the page behind it inert), so while it is open the tour waits: exactly one
