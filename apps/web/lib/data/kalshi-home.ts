@@ -9,8 +9,8 @@ import { sharedFlag } from "./shared-page";
 import { isFreeView, wholeFairProb } from "./gate";
 import { canBeta } from "@/lib/beta";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
-import { KALSHI_ID_PREFIX, kalshiFee, kalshiPays } from "@/lib/kalshiHome";
-import type { KalshiFairFile, Market, Side, SideFair, ScanMeta } from "@/lib/types";
+import { KALSHI_ID_PREFIX, kalshiFee, kalshiPays, kalshiTickerOf } from "@/lib/kalshiHome";
+import type { KalshiFairFile, Market, Side, SideFair, ScanMeta, StoreMarket } from "@/lib/types";
 import { kalshiPageUrl } from "@/lib/trade/urls";
 import { buildStore, buildStoreAsync, getKalshiFair, getKalshiIndex, keepAlive, type Store } from "./store";
 import type { KalshiIndex } from "./kalshi-index";
@@ -271,6 +271,26 @@ export async function getKalshiHomeStore(store: Store): Promise<Store | undefine
   lane.lastBuilt = hit;
   return hit.store.markets.length ? hit.store : undefined;
 }
+/** One Kalshi bet as the full build has it (same chance, same fields), and the crawl's time. A server that has not built the list yet builds this
+ *  bet's own event only: opening one bet from a link or a card used to wait for all ~160k (2-4 s, Dec 23). undefined: switch off or no data. */
+export async function getKalshiBet(store: Store, id: string): Promise<{ market: StoreMarket | undefined; scanned: number } | undefined> {
+  if (!kalshiDataEnabled()) return undefined;
+  const ix = await getKalshiIndex();
+  if (!ix || !ix.rows.length) return undefined;
+  if (lanes[isFreeView(store) ? "free" : "live"].lastBuilt) {
+    const ks = await getKalshiHomeStore(store);
+    return ks && { market: ks.byId.get(id), scanned: ks.meta.scanned_at };
+  }
+  const scanned = Math.floor(ix.fetchedAt);
+  const ticker = kalshiTickerOf({ id });
+  const event = ticker.includes("-") ? `${ticker.slice(0, ticker.lastIndexOf("-"))}-` : ticker;
+  const rows = ix.rows.filter((r) => r[0].startsWith(event));   // its event: the two sides of a game mark each other (markTwins)
+  if (!rows.some((r) => r[0] === ticker)) return { market: undefined, scanned };
+  const fair = await getKalshiFair();
+  const one = buildKalshiHomeStore({ ...ix, rows }, store, isFreeView(store) ? freeKalshiFair(fair) : fair);
+  return { market: one.byId.get(id), scanned };
+}
+
 type Lane = { lastBuilt?: { fair: KalshiFairFile; store: Store }; rebuilding: boolean; firstBuild?: Promise<{ fair: KalshiFairFile; store: Store }> };
 const newLanes = (): Record<"live" | "free", Lane> => ({ live: { rebuilding: false }, free: { rebuilding: false } });
 let lanes = newLanes();

@@ -82,4 +82,22 @@ describe("Kalshi bet detail", () => {
     expect(f.chance).toBe("No price on Kalshi for this side right now.");
     expect(kalshiDetailFigures(m, m.sides[0]!, m.sides[0]!.xvenue!.at).priced).toBe(true);
   });
+
+  it("a server that has not built the list answers from the bet's own event, exactly as the full build would, and builds nothing else", async () => {
+    const { store } = await setup();
+    const kh = await import("@/lib/data/kalshi-home");
+    const { getKalshiIndex } = await import("@/lib/data/store");
+    const { freeView } = await import("@/lib/data/gate");
+    const ids = (await getKalshiIndex())!.rows.map((r) => `kalshi:${r[0]}`);
+    expect(ids.length).toBeGreaterThan(3);
+    for (const st of [store, freeView(store)]) {
+      kh._resetKalshiHome();
+      const alone = [];
+      for (const id of ids) alone.push((await kh.getKalshiBet(st, id))!.market);
+      const full = (await kh.getKalshiHomeStore(st));
+      expect(alone).toEqual(ids.map((id) => full?.byId.get(id)));
+      expect(alone.some(Boolean)).toBe(true);
+      expect((await kh.getKalshiBet(st, ids[0]!))!.market).toBe(full?.byId.get(ids[0]!));   // built: the list's own row
+    }
+  });
 });

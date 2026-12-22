@@ -1,6 +1,7 @@
 // Shareable market page (T-25): the drawer's content as a page, server-rendered from the store.
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
 import { Suspense, cache } from "react";
 import type { MarketResponse } from "@/lib/api";
 import { SlowDown, liveMarketBody, pageBudget, pageStore, pendingLine } from "@/lib/data/respond";
@@ -23,7 +24,9 @@ import { TEASER_DESCRIPTION, marketTeaser } from "@/lib/teaser";
 import { shareableFacts } from "@/lib/share/card-data";
 import { canBeta } from "@/lib/beta";
 import { kalshiDetail, isKalshiId } from "@/lib/data/kalshi-detail";
-import { preloadKalshi } from "@/lib/data/kalshi-home";
+import { getKalshiHomeStore, preloadKalshi } from "@/lib/data/kalshi-home";
+import { freeView } from "@/lib/data/gate";
+import { can } from "@/lib/entitlements";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import { KalshiDetail } from "@/components/market/KalshiDetail";
 import { clientKey, rateLimit } from "@/lib/abuse";
@@ -74,7 +77,11 @@ const loadKalshi = cache(async (id: string) => {
   preloadKalshi();
   const ctx = await pageStore();
   if (!canBeta(ctx.me, "kalshi")) return null;
-  const m = await kalshiDetail(ctx.store, id, async () => !(await rateLimit("book", clientKey(ctx.req, ctx.me.user?.id))));
+  // Free reads the Free build, like the list it came from (whole-percent chances; the paid build's exact ones stay out of the page's data)
+  const store = can(ctx.tier, "exact_edge") ? ctx.store : freeView(ctx.store);
+  // the full list is built after this page is sent, so the next page on this server has it
+  after(async () => { await getKalshiHomeStore(store).catch(() => undefined); });
+  const m = await kalshiDetail(store, id, async () => !(await rateLimit("book", clientKey(ctx.req, ctx.me.user?.id))));
   if (!m) return null;
   await pageBudget(ctx, [m.id]);   // Free: the same distinct-row budget as the Polymarket page
   return m;
