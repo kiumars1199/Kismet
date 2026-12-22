@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Dialog, btn, btnPrimary } from "@/components/kit";
 import { loadMe, useMe } from "@/lib/me";
 import { DEMO_MODE, getLocalRepo, setRepo, type CollectionName, type Repo } from "@/lib/repo";
+import { loadAccount } from "@/lib/repo/boot";
 import { SupabaseRepo } from "@/lib/repo/supabase";
 
 const NAMES: CollectionName[] = ["presets", "dashboards", "watchlist", "alert_rules", "alert_events", "journal"];
@@ -43,14 +44,12 @@ export function AuthBoot() {
     if (DEMO_MODE) { void loadMe(); return; }   // #17/#73: demo has no layout hint; the header's Combos/Kalshi links come from /api/me
     let live = true;
     (async () => {
-      const m = await loadMe();
-      if (!live || !m?.auth) return;
-      if (!m.user) { setRepo(guestRepo(getLocalRepo())); return; }
-      try {
-        setRepo(await new SupabaseRepo().load());
-      } catch {
-        return;   // keep local data; next load retries
-      }
+      const got = await loadAccount(() => live);
+      if (!got) return;
+      if (!got.me.auth) { setRepo(getLocalRepo()); return; }   // no accounts in this build: this browser is the store
+      if (!got.repo || !got.me.user) { setRepo(guestRepo(getLocalRepo())); return; }
+      setRepo(got.repo);
+      const m = { user: got.me.user };
       const local = getLocalRepo();
       const counts = Object.fromEntries(NAMES.filter((n) => n !== "alert_events").map((n) => [n, local.snapshot(n).length]).filter(([, c]) => c));
       let asked = true;
