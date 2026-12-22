@@ -7,7 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { betHref } from "@/components/market/drawer";
 import { fetchMarket, type StoreMarket } from "@/lib/api";
-import { DASH, betLine, formatCount, pct, price, ret } from "@/lib/format";
+import { DASH, betLine, formatCount, pct, price, ret, timeIsStart } from "@/lib/format";
 import { getRepo, type WatchlistItem } from "@/lib/repo";
 import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
 import { useCollection } from "@/lib/repo/hooks";
@@ -92,7 +92,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
               <p className="mt-1 text-sm text-muted">
                 {kalshi ? (outcome ?? DASH) : s ? betLine(s) : snap?.outcome ? `Saved: ${snap.outcome}` : DASH}
                 {label && <> · {label}</>}
-                {m && <> · <ClosesLine at={m.closes_at} /></>}
+                {m && <> · <ClosesLine at={m.closes_at} start={timeIsStart(m)} /></>}
               </p>
             </div>
             <div className="flex items-center gap-3">

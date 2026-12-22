@@ -77,8 +77,8 @@ export function ClosesIn({ at }: { at: number | null | undefined }) {
   return <>{closesIn(at, useNow())}</>;
 }
 /** "closes in 3h" / "Closed" from the shared clock. */
-export function ClosesLine({ at, cap = false }: { at: number | null | undefined; cap?: boolean }) {
-  return <>{closesLine(at, useNow(), cap)}</>;
+export function ClosesLine({ at, cap = false, start = false }: { at: number | null | undefined; cap?: boolean; start?: boolean }) {
+  return <>{closesLine(at, useNow(), cap, start)}</>;
 }
 
 /** QA-A #34/#44/#67: "12 min ago" that keeps counting while the page stays open (a server-rendered age froze at the

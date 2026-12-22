@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, basis, chance, closesIn, countdown, edge, exactCount, expectedProfit, formatCount, money, pays, payoutIfWins, payoutMoney, pct, price, realisticReturn, recordLabel, ret, testedLine, usd, utcWhen, winsAbout } from "./format";
+import { ago, basis, chance, closesIn, countdown, edge, exactCount, expectedProfit, formatCount, money, pays, payoutIfWins, payoutMoney, pct, price, realisticReturn, recordLabel, ret, testedLine, usd, utcWhen, winsAbout, timeIsStart, closesLine } from "./format";
 import { chancePct, pricePct } from "./chance";
 
 describe("docs/18 numbers", () => {
@@ -118,5 +118,19 @@ describe("T-wt3h: extremes read right", () => {
   it("pricePct: a price that would round to 100 or 0 but is not is '>99%' or '<1%'", () => {
     expect([0.999, 0.996, 0.001, 0.004].map(pricePct)).toEqual([">99%", ">99%", "<1%", "<1%"]);
     expect([0.5, 0.68, 0.994, 0.005, 1, 0].map(pricePct)).toEqual(["50%", "68%", "99%", "1%", "100%", "0%"]);
+  });
+});
+
+describe("a game's time is its start, not its close (Dec 22: Kalshi keeps the bet open during the game)", () => {
+  const at = 1_800_000_000, now = (at - 158 * 60) * 1000;
+  it("says starts for a game, closes for anything else", () => {
+    expect(timeIsStart({ closes_at: at, starts_at: at, category: "sports" })).toBe(true);
+    expect(timeIsStart({ closes_at: at, starts_at: at, category: "other" })).toBe(false);
+    expect(timeIsStart({ closes_at: at + 9, starts_at: at, category: "sports" })).toBe(false);   // under way: the real close
+    expect(timeIsStart({ closes_at: at, category: "sports" })).toBe(false);
+    expect(closesLine(at, now, false, true)).toBe("starts in 2h 38m");
+    expect(closesLine(at, now, true, true)).toBe("Starts in 2h 38m");
+    expect(closesLine(at, now)).toBe("closes in 2h 38m");
+    expect(closesLine(at, (at + 1) * 1000, false, true)).toBe("Started");
   });
 });

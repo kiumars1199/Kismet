@@ -21,7 +21,7 @@ import { chosenResult } from "@/lib/data/model";
 import { nowFor } from "@/lib/filters/apply";
 import { BEST_BETS_VERDICTS, FilterState } from "@/lib/filters/state";
 import { Category } from "@/lib/schemas";
-import { basis, betLine, closesIn, closesLine, edge, formatCount, money, pct, price, ret, testedLine } from "@/lib/format";
+import { basis, betLine, closesLine, timeIsStart, edge, formatCount, money, pct, price, ret, testedLine } from "@/lib/format";
 import { betFigures, RETURN_LABEL_LONG, sideRecord } from "@/lib/betFigures";
 import { BACKTEST_CAVEAT, HIT_RATE_VS_PROFIT, evenNote, liveBase, oldRule, siteProof } from "@/lib/proof";
 import { loadLiveBands } from "@/lib/liveBands";
@@ -269,7 +269,7 @@ export async function myList(args: z.infer<typeof ListInput>, me: Me, store: Sto
       const k = ks?.byId.get(w.market_id);
       if (k) {   // a saved Kalshi bet: Kalshi's own price and payout, no model claim
         const ksd = k.sides[w.side_index === 1 ? 1 : w.side_index === 0 ? 0 : k.best.side_index]!;
-        return [`${n}. ${kalshiTitle(k.question, ksd.outcome)}`, `   ${kalshiChanceLine(k, ksd)} · pays ${kalshiPaysText(ksd.ask)} · closes ${closesIn(k.closes_at, t * 1000)}`, `   ${siteUrl()}/m/${encodeURIComponent(k.id)}?side=${ksd.side_index}`, ""];
+        return [`${n}. ${kalshiTitle(k.question, ksd.outcome)}`, `   ${kalshiChanceLine(k, ksd)} · pays ${kalshiPaysText(ksd.ask)} · ${closesLine(k.closes_at, t * 1000, false, timeIsStart(k))}`, `   ${siteUrl()}/m/${encodeURIComponent(k.id)}?side=${ksd.side_index}`, ""];
       }
       if (!m) return [`${n}. Market ${w.market_id}: no longer in the scan (closed or removed).`, ""];
       const s = m.sides.find((x) => x.side_index === w.side_index) ?? m.best;

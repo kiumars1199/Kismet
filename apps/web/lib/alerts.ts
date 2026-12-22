@@ -2,7 +2,7 @@
 // on the server for signed-in users (lib/alerts-server.ts, /api/alerts/run).
 // Pure over injected fetchers so it is unit-testable. Messages never say "bet this".
 import type { MarketsResponse } from "@/lib/api";
-import { closesIn, pct } from "@/lib/format";
+import { closesIn, pct, timeIsStart } from "@/lib/format";
 import { formatOdds } from "@/lib/odds";
 import { FilterState } from "@/lib/filters/state";
 import { hasEdge } from "@/lib/data/edge";
@@ -56,7 +56,7 @@ export function message(m: Market, s: Side, timeZone: string, live?: { ask: numb
   const paid = odds === "american" ? formatOdds(ask, odds) : betQuote(m, s, live ? { ask: live.ask } : {}).paysText ?? "—";
   return [kalshi ? `Pays ${paid}` : `${s.outcome} · pays ${paid}`, ...parts,   // a Kalshi title already names the side
    
-    m.closes_at ? `closes ${closesAt(m.closes_at, timeZone)} (${closesIn(m.closes_at)})` : null].filter(Boolean).join(" · ");
+    m.closes_at ? `${timeIsStart(m) ? "starts" : "closes"} ${closesAt(m.closes_at, timeZone)} (${closesIn(m.closes_at)})` : null].filter(Boolean).join(" · ");
 }
 const isKalshi = (m: Pick<Market, "id">) => m.id.startsWith(KALSHI_ID_PREFIX);
 export const title = (m: Market, s?: Side) => `${m.niche.toUpperCase()} · ${s && isKalshi(m) ? kalshiTitle(m.question, s.outcome) : m.question}`;

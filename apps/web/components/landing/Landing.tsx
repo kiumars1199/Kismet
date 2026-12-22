@@ -21,7 +21,7 @@ import { bestBetsQuery } from "@/lib/data/counts";
 import { bannedHits } from "@/lib/banned";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { isKalshiBet, kalshiAgeNote } from "@/lib/kalshiHome";
-import { behindWords } from "@/lib/format";
+import { behindWords, timeIsStart } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
 import { FREE_BEST_BETS_A_DAY, FREE_BETS_PHRASE } from "@/lib/entitlements";
 import { honestList } from "@/lib/data/honest";
@@ -145,7 +145,7 @@ export async function Landing() {
   const [{ rows, honest }, settings] = await Promise.all([bets(kalshiOn), getSettings()]);
   const delay = behindWords(settings.free_delay_min);
   // a Kalshi sample is a Kalshi row (its own "Bet on Kalshi" button, price and payout); Polymarket samples stay BetCards
-  const card = (r: ApiRow) => (isKalshiBet(r.market) ? <KalshiRowView r={r} sport={sportLabel(r.market)} day={<ClosesLine at={r.market.closes_at} />} old={kalshiAgeNote(r.side, Math.floor(Date.now() / 1000))} hideWhenClosed={process.env.DATA_CLOCK !== "scan"} /> : <PolyCard r={r} nonPick={honest} />);
+  const card = (r: ApiRow) => (isKalshiBet(r.market) ? <KalshiRowView r={r} sport={sportLabel(r.market)} day={<ClosesLine at={r.market.closes_at} start={timeIsStart(r.market)} />} old={kalshiAgeNote(r.side, Math.floor(Date.now() / 1000))} hideWhenClosed={process.env.DATA_CLOCK !== "scan"} /> : <PolyCard r={r} nonPick={honest} />);
 
   return (
     <article className="mx-auto flex w-full max-w-3xl flex-col gap-9 pb-10 md:gap-12">

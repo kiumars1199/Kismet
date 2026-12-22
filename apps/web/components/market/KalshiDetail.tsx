@@ -3,7 +3,7 @@ import Link from "next/link";
 import { KALSHI_CREDIT_URL, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
 import { kalshiDetailFigures } from "@/lib/kalshiChance";
 import { KALSHI_URL_RE } from "@/lib/betFigures";
-import { gameTime } from "@/lib/format";
+import { gameTime, timeIsStart } from "@/lib/format";
 import { sideLabel } from "@/lib/card";
 import { LogBetButton } from "@/components/journal/LogBetButton";
 import { WatchStar } from "@/components/watch/WatchStar";
@@ -21,7 +21,7 @@ export function KalshiDetail({ m, sideIndex, nowS, zone }: { m: Market; sideInde
       <header className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
         <h1 data-slot="title" className="text-xl font-bold leading-tight text-text">{kalshiTitle(m.question, s.outcome)}</h1>
-        <p className="text-sm text-muted">{sideLabel(s)} · Closes {gameTime(m.closes_at, nowS * 1000, zone, true)}</p>
+        <p className="text-sm text-muted">{sideLabel(s)} · {timeIsStart(m) ? "Starts" : "Closes"} {gameTime(m.closes_at, nowS * 1000, zone, true)}</p>
         </div>
         {!started && <span className="-mr-3 -mt-2 flex-none"><WatchStar key={s.side_index} marketId={m.id} side={s.side_index} market={m} /></span>}
       </header>
