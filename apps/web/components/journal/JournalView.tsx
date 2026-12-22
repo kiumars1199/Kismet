@@ -84,8 +84,8 @@ export function JournalView({ more }: { more?: ReactNode }) {
 
       {!rows.length ? (
         <section data-testid="mybets-empty" className="flex flex-col items-start gap-3">
-          {/* Free has no "I placed this" button: don't send them looking for it */}
-          <p className="text-[15px] text-soft">{known && !can("journal") ? "No bets yet. Tracking the bets you place comes with Pro." : "No bets yet. Placed a bet? Tap “I placed this” on it in Today."}</p>
+          {/* Free has no "I placed this" button: don't send them looking for it. What tracking needs is said once, by <LogUpsell> below */}
+          <p className="text-[15px] text-soft">{known && !can("journal") ? "No bets yet." : "No bets yet. Placed a bet? Tap “I placed this” on it in Today."}</p>
           <Link href="/" data-testid="mybets-to-today" className={btnPrimary}>Go to Today</Link>
         </section>
       ) : (
