@@ -27,6 +27,7 @@ import { FREE_BEST_BETS_A_DAY, FREE_BETS_PHRASE } from "@/lib/entitlements";
 import { honestList } from "@/lib/data/honest";
 import { BY_CHANCE, sportLabel } from "@/lib/ice-home";
 import type { ApiRow } from "@/lib/api";
+import type { FilterState } from "@/lib/filters/state";
 import type { Store } from "@/lib/data/store";
 import s from "./landing.module.css";
 
@@ -51,6 +52,8 @@ const LINK = "inline-flex min-h-11 items-center font-medium text-accent-hover un
 
 export { isKalshiGame };
 
+const gameOf = (r: ApiRow) => kalshiGameKey(r.market) ?? r.market.event_id ?? r.market.id;
+
 /** Which of the Free sample's rows the landing shows, in order (owner, Dec 7). The sample arrives in Best bets order. Kept in that order within
  *  each group:
  *   1. whole games before partial ones: a quarter, half, period, inning, map or set bet (KXNBA1QTOTAL, "1st Half Total"...) is shown only
@@ -71,9 +74,8 @@ export function landingBets(rows: ApiRow[], n = LANDING_BETS, nowS = Math.floor(
     const byRank = [0, 1, 2].flatMap((k) => xs.filter((r) => rank(r) === k));
     return [...byRank.filter((r) => r.market.us?.url), ...byRank.filter((r) => !r.market.us?.url)];
   };
-  const game = (r: ApiRow) => kalshiGameKey(r.market) ?? r.market.event_id ?? r.market.id;
   const seen = new Set<string>();
-  const firsts = (xs: ApiRow[]) => xs.filter((r) => (seen.has(game(r)) ? false : (seen.add(game(r)), true)));
+  const firsts = (xs: ApiRow[]) => xs.filter((r) => (seen.has(gameOf(r)) ? false : (seen.add(gameOf(r)), true)));
   const w = order(whole), p = order(part);
   const first = [...firsts(w), ...firsts(p)];
   // enough games: one each; short of games: whole-game second lines come before any partial one
@@ -84,9 +86,33 @@ export function landingBets(rows: ApiRow[], n = LANDING_BETS, nowS = Math.floor(
 /** K1: the Free sample as Kalshi rows (the home list's own Kalshi rows, prices and after-fee payouts), `n` of them, through Free's gate. [] when there
  *  is no Kalshi data. `store` is the Free view (freeView). */
 export async function kalshiSampleRows(store: Store, n = LANDING_BETS): Promise<ApiRow[]> {
-  const kb = await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi" }), "free", LANDING_SAMPLE).catch(() => undefined);
+  const nowS = Math.floor(nowFor(store));
+  let found: ApiRow[] = [];
+  for (const step of SAMPLE_STEPS) {
+    const kb = await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi", ...step }), "free", LANDING_SAMPLE).catch(() => undefined);
+    if (!kb) return found;
+    found = fillSample(found, landingBets(kb.rows as ApiRow[], kb.rows.length, nowS), n);
+    if (found.length >= n) break;
+  }
   // the public page's payload carries Free's banded sides, like every other Free surface (price and payout come from the ask, which banding leaves alone)
-  return kb ? landingBets(kb.rows as ApiRow[], n, Math.floor(nowFor(store))).map(({ market, side }) => { const m = gateMarket(market, "free"); return { market: m, side: m.sides.find((x) => x.side_index === side.side_index) ?? m.best }; }) : [];
+  return found.map(({ market, side }) => { const m = gateMarket(market, "free"); return { market: m, side: m.sides.find((x) => x.side_index === side.side_index) ?? m.best }; });
+}
+
+/** The samples to ask for, in order, until the page has its bets (audit, Dec 22: the page said "Today's bets most likely to win" over one 32%
+ *  bet closing in 3 days). The likeliest bets are often games about to end, so bets closing soon are left out BEFORE Free's top 3 of each range
+ *  are taken, not after. First: closes within a day and more likely than not to win; then any day; then whatever is open.
+ *  3 h, not LANDING_MIN_OPEN_S's 2: hours_to_close is as old as the scan. */
+export const SAMPLE_STEPS: Partial<FilterState>[] = [
+  { closes_after_h: 3, closes_within_h: 24, win_prob_min: 0.5 },
+  { closes_after_h: 3, win_prob_min: 0.5 },
+  { closes_after_h: 3 },
+];
+
+/** `have`, then rows of `more` until there are `n`: another game first, a second line of a game already shown only when games run out. */
+export function fillSample(have: ApiRow[], more: ApiRow[], n: number): ApiRow[] {
+  const ids = new Set(have.map((r) => r.market.id)), games = new Set(have.map(gameOf));
+  const fresh = more.filter((r) => !ids.has(r.market.id));
+  return [...have, ...fresh.filter((r) => !games.has(gameOf(r))), ...fresh.filter((r) => games.has(gameOf(r)))].slice(0, n);
 }
 
 async function bets(kalshiOn: boolean): Promise<{ rows: ApiRow[]; honest: boolean }> {

@@ -1,0 +1,52 @@
+// The landing's sample bets (Kalshi). Dec 22: the live page said "Today's bets most likely to win" over ONE bet: 32% to win, closing in 3 days.
+// Free's top 3 of each range were mostly games about to end; the 2 h rule then threw them out and only a long shot was left.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ApiRow } from "@/lib/api";
+import { indexFromKalshi } from "@/lib/data/kalshi-index";
+
+const SCAN = 1795111601;   // the fixtures' scan: "now" under DATA_CLOCK=scan
+type Tuple = ReturnType<typeof indexFromKalshi>["rows"][number];
+const state = vi.hoisted(() => ({ rows: [] as unknown[] }));
+vi.mock("@/lib/kalshiCombo", async (orig) => ({ ...(await orig<typeof import("@/lib/kalshiCombo")>()), kalshiDataEnabled: () => true }));
+vi.mock("@/lib/data/store", async (orig) => ({ ...(await orig<typeof import("@/lib/data/store")>()), getKalshiIndex: async () => ({ rows: state.rows, fetchedAt: SCAN }) }));
+
+const { kalshiSampleRows, fillSample } = await import("@/components/landing/Landing");
+const { _resetKalshiHome } = await import("@/lib/data/kalshi-home");
+const { getStore } = await import("@/lib/data/store");
+const { freeView } = await import("@/lib/data/gate");
+
+/** One NBA game winner: Yes bought at `ask` percent, starting `hours` after the scan. No's price pays under 1.1x or is the long shot. */
+const game = (id: string, ask: number, hours: number): Tuple =>
+  [`KXNBAGAME-26DEC22${id}-A`, `${id} to win`, id, "sports.nba", "KXNBAGAME", ask - 1, ask, ask, 1000, SCAN + hours * 3600] as unknown as Tuple;
+const sample = async (rows: Tuple[]) => {
+  state.rows = rows;
+  _resetKalshiHome();
+  const out = await kalshiSampleRows(freeView(await getStore()));
+  return out.map((r) => ({ q: r.market.question, chance: r.side.ask, h: (r.market.closes_at - SCAN) / 3600 }));
+};
+afterEach(() => { state.rows = []; });
+
+describe("kalshiSampleRows", () => {
+  it("the likeliest bets all close within 2 h: the page still gets 3 likely bets of today, never the long shot", async () => {
+    const soon = ["AAA", "BBB", "CCC"].flatMap((x, i) => [game(`${x}HI`, 88 - i, 1), game(`${x}MID`, 60 - i, 1), game(`${x}LO`, 32 - i, 1)]);
+    const out = await sample([...soon, game("LONGSHOT", 31, 72), game("DDD", 80, 8), game("EEE", 74, 9), game("FFF", 58, 20)]);
+    expect(out).toHaveLength(3);
+    for (const b of out) { expect(b.chance).toBeGreaterThanOrEqual(0.5); expect(b.h).toBeGreaterThanOrEqual(3); expect(b.h).toBeLessThanOrEqual(24); }
+  });
+  it("too few today: later days fill the page, today's first", async () => {
+    const out = await sample([game("LATER", 85, 60), game("LATEST", 82, 70), game("TODAY", 70, 10)]);
+    expect(out.map((b) => b.h)).toEqual([10, 60, 70]);
+  });
+  it("no Kalshi rows: no sample (the page falls back to Polymarket)", async () => {
+    expect(await sample([])).toEqual([]);
+  });
+});
+
+describe("fillSample", () => {
+  const r = (id: string, g: string) => ({ market: { id, event_id: g }, side: { side_index: 0 } }) as unknown as ApiRow;
+  const ids = (rows: ApiRow[]) => rows.map((x) => x.market.id);
+  it("keeps what it has, adds other games first, repeats no market", () => {
+    expect(ids(fillSample([r("a", "g1")], [r("a", "g1"), r("a2", "g1"), r("b", "g2")], 3))).toEqual(["a", "b", "a2"]);
+    expect(ids(fillSample([r("a", "g1")], [r("a2", "g1"), r("b", "g2"), r("c", "g3")], 3))).toEqual(["a", "b", "c"]);
+  });
+});
