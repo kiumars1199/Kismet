@@ -23,25 +23,25 @@ export interface DigestStores { live: Store; free: Store }
 export async function digestBets(stores: DigestStores, tier: Tier, userId: string, topics: string[]): Promise<DigestBet[]> {
   const paid = tier !== "free";
   const store = paid ? stores.live : freeView(stores.free);
-  // Today lists Kalshi's bets (Dec 22: the email still listed Polymarket's); without Kalshi data, or with that default off, Polymarket's
-  const list = async (f: FilterState) =>
-    (kalshiHomeDefault() ? await kalshiListBody(store, { ...f, venue: "kalshi" }, tier, `u:${userId}`).catch(() => undefined) : undefined) ?? listBody(store, f, tier, `u:${userId}`);
   const honest = honestList(store.meta);
   const rows: ApiRow[] = [];
-  if (honest) {
-    // M2b: nothing validates: the top of each payout range of the home's own list (2 + 2 + 1), most likely first, the same for everyone with these topics
-    for (const [i, r] of RANGES.entries()) {
-      const f = FilterState.parse({ view: "flags", strict_tier: true, pays_min: r.min, pays_max: r.max, sort: BY_CHANCE, group_by_event: false, page_size: i === 2 ? 1 : 2, ...(topics.length ? { topics } : {}) });
-      rows.push(...((await list(f))?.rows ?? []).slice(0, f.page_size));
-    }
+  // M2b: the top of each payout range of the home's own list (2 + 2 + 1), most likely first, the same for everyone with these topics
+  const ranged = RANGES.map((r, i) => FilterState.parse({ view: "flags", strict_tier: true, pays_min: r.min, pays_max: r.max, sort: BY_CHANCE, group_by_event: false, page_size: i === 2 ? 1 : 2, ...(topics.length ? { topics } : {}) }));
+  const key = `u:${userId}`;
+  // Today lists Kalshi's bets, whatever Polymarket has (Dec 22: this email still listed Polymarket's). undefined: no Kalshi data, or that default is off
+  const kalshi = kalshiHomeDefault() ? await Promise.all(ranged.map((f) => kalshiListBody(store, { ...f, venue: "kalshi" }, tier, key).catch(() => undefined))) : [];
+  if (kalshi.some(Boolean)) {
+    kalshi.forEach((page, i) => rows.push(...(page?.rows ?? []).slice(0, ranged[i]!.page_size)));
+  } else if (honest) {   // nothing on Polymarket validates
+    for (const f of ranged) rows.push(...((await listBody(store, f, tier, key))?.rows ?? []).slice(0, f.page_size));
   } else {
     const f = FilterState.parse({ view: "flags", tier: "best", page_size: MAX_DIGEST_BETS, ...(topics.length ? { topics } : {}) });
-    rows.push(...((await listBody(store, f, tier, `u:${userId}`))?.rows ?? []));
+    rows.push(...((await listBody(store, f, tier, key))?.rows ?? []));
   }
   return rows.slice(0, MAX_DIGEST_BETS).map(({ market: m, side }) => ({
     id: m.id, ...(isKalshiBet(m) ? { title: `${m.niche.toUpperCase()} · ${kalshiTitle(m.question, side.outcome)}`, outcome: "" }   // the title names the side
       : { title: `${m.niche.toUpperCase()} · ${m.question}`, outcome: side.outcome }), ask: side.ask, fee: side.fee ?? null,
     pays: isKalshiBet(m) ? kalshiPaysText(side.ask) : betQuote(m, side).paysText, win_prob: side.win_prob, side_index: side.side_index, closes_at: m.closes_at,
-    ...(honest ? { chance_line: isKalshiBet(m) ? kalshiChanceLine(m, side) : chanceLine(m, side) } : {}),
+    ...(isKalshiBet(m) ? { chance_line: kalshiChanceLine(m, side) } : honest ? { chance_line: chanceLine(m, side) } : {}),
   }));
 }
