@@ -58,7 +58,7 @@ const MAX_PAGES = 5;   // per chunk of 20 events; 1000 rows a page (the document
  *  still miss the newest ones; the per-run log line (count + newest timestamp) shows which way the live feed runs.
  *  US-venue events ("us:<id>", lib/types.ts) are not Polymarket ids, so they are never sent. */
 export async function fetchBigTrades(eventIds: string[], sinceSec: number, stats?: TradeStats): Promise<BigTrade[]> {
-  const ids = [...new Set(eventIds)].filter((id) => id && !id.startsWith("us:"));
+  const ids = [...new Set(eventIds)].filter((id) => id && !id.startsWith("us:") && !id.startsWith("kalshi:"));
   const out: BigTrade[] = [];
   for (let i = 0; i < ids.length; i += CHUNK) {
     const filters = {

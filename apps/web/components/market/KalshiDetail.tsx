@@ -5,6 +5,8 @@ import { kalshiDetailFigures } from "@/lib/kalshiChance";
 import { KALSHI_URL_RE } from "@/lib/betFigures";
 import { gameTime } from "@/lib/format";
 import { sideLabel } from "@/lib/card";
+import { LogBetButton } from "@/components/journal/LogBetButton";
+import { WatchStar } from "@/components/watch/WatchStar";
 import { RiskNote } from "@/components/trade/RiskNote";
 import type { Market } from "@/lib/types";
 
@@ -16,9 +18,12 @@ export function KalshiDetail({ m, sideIndex, nowS, zone }: { m: Market; sideInde
   const chip = (i: 0 | 1) => `inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${i === sideIndex ? "border-accent bg-accent text-on-accent" : "border-border text-soft"}`;
   return (
     <article data-testid="kalshi-detail" data-market-id={m.id} data-venue="kalshi" className="flex flex-col gap-4 rounded-[18px] border border-border bg-surface p-5">
-      <header className="flex flex-col gap-1">
+      <header className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-col gap-1">
         <h1 data-slot="title" className="text-xl font-bold leading-tight text-text">{kalshiTitle(m.question, s.outcome)}</h1>
         <p className="text-sm text-muted">{sideLabel(s)} · Closes {gameTime(m.closes_at, nowS * 1000, zone)}</p>
+        </div>
+        {!started && <span className="-mr-3 -mt-2 flex-none"><WatchStar key={s.side_index} marketId={m.id} side={s.side_index} market={m} /></span>}
       </header>
       <nav aria-label="Side" className="flex gap-2">
         {m.sides.map((x) => (
@@ -51,6 +56,7 @@ export function KalshiDetail({ m, sideIndex, nowS, zone }: { m: Market; sideInde
           </a>
         )}
         <RiskNote />
+        {url && <LogBetButton key={s.side_index} target={{ id: m.id, question: m.question, category: m.category, niche: m.niche, side_index: s.side_index, outcome: s.outcome, win_prob: s.fair?.prob ?? null }} price={s.ask} className="w-full" />}
         <span data-kalshi-credit className="text-center text-xs text-faint">Prices from <a href={KALSHI_CREDIT_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Kalshi</a></span>
       </div>
     </article>

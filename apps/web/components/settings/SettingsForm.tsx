@@ -56,7 +56,7 @@ export function SettingsForm() {
         </Row>
         <Row title="Show numbers as" sub="Simple shows chance to win and payout. Pro adds the gap in percentage points.">
           <Segmented label="Show numbers as" value={profile.numbers_mode} onChange={(v) => patch({ numbers_mode: v })}
-            options={[{ value: "simple", label: "Simple" }, { value: "pro", label: "Pro (edge in points)" }]} />
+            options={[{ value: "simple", label: "Simple" }, { value: "pro", label: "Pro (gap in points)" }]} />
         </Row>
         <Row title="Theme">
           <Segmented label="Theme" value={profile.theme} onChange={(v) => patch({ theme: v })}

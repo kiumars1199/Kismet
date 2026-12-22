@@ -7,7 +7,10 @@ afterEach(cleanup);
 let ent = { known: true, can: (_: string) => false };
 vi.mock("@/lib/entitlements", () => ({ useEntitlements: () => ent }));
 vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => ({ default_stake_usd: 100 }) }));
-vi.mock("@/lib/repo", () => ({ getRepo: () => ({ journal: { insert: vi.fn(), remove: vi.fn() } }) }));
+// Dec 22: tapped before the account loaded, the button shows the $100 default; what is logged must be the account's own stake
+let loaded = () => {};
+const insert = vi.fn(async (r: object) => ({ id: "j1", ...r }));
+vi.mock("@/lib/repo", () => ({ storeReady: () => new Promise<void>((r) => { loaded = r; }), getRepo: () => ({ profileSnapshot: () => ({ default_stake_usd: 25 }), journal: { insert, remove: vi.fn() } }) }));
 const { LogBetButton, LogUpsell } = await import("./LogBetButton");
 const target = { id: "m1", question: "Q?", category: "sports", niche: "nfl", side_index: 0 as const, outcome: "Yes", win_prob: 0.7 };
 
@@ -34,5 +37,15 @@ describe("LogBetButton", () => {
     render(<><LogBetButton target={target} price={0.6} stakeUsd={50} /><LogUpsell /></>);
     expect(screen.getByTestId("log-bet").getAttribute("aria-label")).toContain("$50");
     expect(screen.queryByTestId("log-bet-upgrade")).toBeNull();
+  });
+  it("tapped before the account loads: logs the user's own stake once it has", async () => {
+    ent = { known: true, can: () => true };
+    render(<LogBetButton target={target} price={0.6} />);
+    screen.getByTestId("log-bet").click();
+    expect(insert).not.toHaveBeenCalled();
+    loaded();
+    expect((await screen.findByTestId("log-bet-done")).textContent).toContain("Logged $25");
+    const { price, shares, fee } = insert.mock.calls[0]![0] as { price: number; shares: number; fee: number };
+    expect(shares * (price + fee)).toBeCloseTo(25, 6);
   });
 });

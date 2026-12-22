@@ -11,6 +11,7 @@ import { DEMO_MODE } from "@/lib/config";
 import { cronAuthorized, unauthorized } from "@/lib/cron";
 import { marketsPage } from "@/lib/data/respond";
 import { getStore } from "@/lib/data/store";
+import { isKalshiId, kalshiDetail } from "@/lib/data/kalshi-detail";
 import { settleOne } from "@/lib/settle";
 import { getSettings } from "@/lib/settings";
 
@@ -43,7 +44,7 @@ async function run(req: Request): Promise<Response> {
     const trades = tradeStats();
     const counts = await runServerAlerts(supabaseAdmin(), {
       fetchMarkets: async (q) => marketsPage(store, q),
-      fetchMarket: async (id) => store.flagsById.get(id) ?? store.byId.get(id) ?? null,
+      fetchMarket: async (id) => isKalshiId(id) ? kalshiDetail(store, id).catch(() => null) : store.flagsById.get(id) ?? store.byId.get(id) ?? null,
       fetchBook: liveExecution,
       fetchBigTrades: (ids, since) => fetchBigTrades(ids, since, trades),   // F16 (Premium only: the evaluator withholds it from Free and Pro)
       fetchSettlement: settleOne,   // F10 "settled" rules: Polymarket's market status (cached 10 min, resolved forever)

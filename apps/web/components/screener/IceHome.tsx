@@ -14,6 +14,8 @@ import { GROUPS, multiLabel } from "./FilterBar";
 import { hasEdge } from "@/lib/data/edge";
 import { isKalshiBet, kalshiAgeNote } from "@/lib/kalshiHome";
 import { KalshiRowView } from "./KalshiRow";
+import { WatchStar } from "@/components/watch/WatchStar";
+import { LogBetButton, kalshiLogTarget } from "@/components/journal/LogBetButton";
 import { PolymarketRowView } from "./PolymarketRow";
 import { useDay } from "./KalshiDay";
 import { BY_CHANCE, RANGES, betsText, nextRangeWithBets, rangeOf, rangePatch, rowFigures, sportChips, sportLabel } from "@/lib/ice-home";
@@ -134,7 +136,9 @@ function KalshiRow({ r, more = 0 }: { r: ApiRow; more?: number }) {
   const day = useDay(r.market.closes_at);
   const nowS = Math.floor(useNow(60_000) / 1000);
   return <KalshiRowView r={r} more={more} sport={sportLabel(r.market)} day={day} old={kalshiAgeNote(r.side, nowS)}
-    href={`/m/${encodeURIComponent(r.market.id)}?side=${r.side.side_index}`} />;
+    href={`/m/${encodeURIComponent(r.market.id)}?side=${r.side.side_index}`}
+    star={<WatchStar marketId={r.market.id} side={r.side.side_index} market={r.market} />}
+    action={<LogBetButton target={kalshiLogTarget(r.market, r.side)} price={r.side.ask} className="mb-2 w-full" />} />;
 }
 
 /** Step 7: one Polymarket bet in the screener: the same simple card as Kalshi's (PolymarketRow.tsx), with the live day label and the title opening the detail. */

@@ -1,0 +1,22 @@
+import { ME_RETRY_MS, loadMe, type MeResponse } from "@/lib/me";
+import { SupabaseRepo } from "./supabase";
+
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Who this is and, when signed in, their saved rows. A failed request is asked again after ME_RETRY_MS (Dec 22: one hiccup left My list and My bets
+ *  empty for the whole visit, and a star tapped then was kept in the browser, not the account). repo null: signed out, or accounts are off (me.auth). null: `live` says stop, or every try failed. */
+export async function loadAccount(live: () => boolean, open: () => Promise<SupabaseRepo> = () => new SupabaseRepo().load()): Promise<{ me: MeResponse; repo: SupabaseRepo | null } | null> {
+  for (let attempt = 0; ; attempt++) {
+    const me = await loadMe();
+    if (!live()) return null;
+    if (me && (!me.auth || !me.user)) return { me, repo: null };
+    if (me) {
+      const repo = await open().catch(() => null);
+      if (!live()) return null;
+      if (repo) return { me, repo };
+    }
+    if (attempt >= ME_RETRY_MS.length) return null;
+    await wait(ME_RETRY_MS[attempt]!);
+    if (!live()) return null;
+  }
+}

@@ -5,10 +5,11 @@ import { ClosesLine } from "@/components/clock";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { drawerHref } from "@/components/market/drawer";
+import { betHref } from "@/components/market/drawer";
 import { fetchMarket, type StoreMarket } from "@/lib/api";
 import { DASH, betLine, formatCount, pct, price, ret } from "@/lib/format";
 import { getRepo, type WatchlistItem } from "@/lib/repo";
+import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
 import { useCollection } from "@/lib/repo/hooks";
 import { WatchStar, type WatchSnapshot } from "./WatchStar";
 import { sideChance } from "@/lib/betFigures";
@@ -28,7 +29,11 @@ export function status(m: Live, snap: WatchSnapshot | null): { label: string; to
 }
 
 /** "price 68→71%" */
-function since(snap: WatchSnapshot, ask: number, roi: number): string {
+function since(snap: WatchSnapshot, ask: number, roi: number, kalshi: boolean): string {
+  if (kalshi) {   // Kalshi's own price, to the digit it shows; the return is our model's, which has no say here
+    const a = kalshiPct(snap.ask), b = kalshiPct(ask);
+    return a === b ? "No change since saved" : `Since saved: price ${a.replace("%", "")}→${b}`;
+  }
   const p0 = price(snap.ask), p1 = price(ask), r0 = ret(snap.roi_pct), r1 = ret(roi);
   if (p0 === p1 && r0 === r1) return "No change since saved";
   return `Since saved: price ${p0.replace("%", "")}→${p1}`;
@@ -55,9 +60,13 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
   const m = live && live !== "gone" && live !== "error" ? live : null;
   const sideIndex = (item.side_index ?? snap?.saved_side ?? m?.best.side_index ?? 0) as 0 | 1;
   const s = m ? m.sides[sideIndex] ?? m.best : null;
-  const question = m?.question ?? snap?.question ?? "Market no longer listed";
+  const kalshi = item.market_id.startsWith(KALSHI_ID_PREFIX);
+  const quoted = !!s && (!kalshi || !!s.xvenue);   // Kalshi has no seller on this side right now: no price to show
+  const plain = m?.question ?? snap?.question;
+  const outcome = s?.outcome ?? snap?.outcome;
+  const question = !plain ? "Market no longer listed" : kalshi && outcome ? kalshiTitle(plain, outcome) : plain;
   const st = status(live, snap);
-  const label = s ? sideChance(s) : null;
+  const label = s && !kalshi ? sideChance(s) : null;
   const [note, setNote] = useState(item.note ?? "");
   const [target, setTargetText] = useState(item.target_price === null ? "" : String(Math.round(item.target_price * 100)));
 
@@ -77,11 +86,11 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
             <div className="min-w-0 flex-1">
-              <Link href={drawerHref(item.market_id, item.side_index ?? undefined, params)} scroll={false} className="font-semibold leading-snug hover:text-accent-hover">
+              <Link href={betHref(item.market_id, item.side_index ?? undefined, "", params)} scroll={false} className="font-semibold leading-snug hover:text-accent-hover">
                 {question}
               </Link>
               <p className="mt-1 text-sm text-muted">
-                {s ? betLine(s) : snap?.outcome ? `Saved: ${snap.outcome}` : DASH}
+                {kalshi ? (outcome ?? DASH) : s ? betLine(s) : snap?.outcome ? `Saved: ${snap.outcome}` : DASH}
                 {label && <> · {label}</>}
                 {m && <> · <ClosesLine at={m.closes_at} /></>}
               </p>
@@ -100,13 +109,18 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
           <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
             <div>
               <div className="text-xs text-muted">Chance to win</div>
-              <div className="font-heading text-2xl font-bold tabular-nums text-accent">{live === undefined ? "…" : pct(s?.win_prob)}</div>
+              <div className="font-heading text-2xl font-bold tabular-nums text-accent">{live === undefined ? "…" : !quoted ? DASH : kalshi ? kalshiChancePct(s!) : pct(s?.win_prob)}</div>
             </div>
             <dl className="flex gap-6 text-sm tabular-nums">
-              <div><dt className="text-xs text-muted">We say</dt><dd className="text-accent">{pct(s?.win_prob)}</dd></div>
-              <div><dt className="text-xs text-muted">Price</dt><dd>{pct(s?.ask)}</dd></div>
+              {kalshi ? <>
+                <div><dt className="text-xs text-muted">Kalshi price</dt><dd>{quoted ? kalshiPct(s!.ask) : DASH}</dd></div>
+                <div><dt className="text-xs text-muted">Pays</dt><dd className="text-accent">{quoted ? kalshiPaysText(s!.ask) : DASH}</dd></div>
+              </> : <>
+                <div><dt className="text-xs text-muted">We say</dt><dd className="text-accent">{pct(s?.win_prob)}</dd></div>
+                <div><dt className="text-xs text-muted">Price</dt><dd>{pct(s?.ask)}</dd></div>
+              </>}
             </dl>
-            {snap && s && <p className="text-sm text-soft">{since(snap, s.ask, s.roi_pct)}</p>}
+            {snap && s && quoted && <p className="text-sm text-soft">{since(snap, s.ask, s.roi_pct, kalshi)}</p>}
           </div>
 
           <div className="flex flex-wrap gap-3 border-t border-border pt-3">

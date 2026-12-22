@@ -2,13 +2,14 @@
 // bets and each one sends the person to Kalshi. The pure, client-safe parts live here (no server code, no zod): what a Kalshi bet's id
 // looks like, the wording, the chance line. The server builds the rows (lib/data/kalshi-home.ts). With the switch off none of this is
 // used: no Kalshi row exists, no Kalshi word is printed.
+import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiId";
 import type { Market, Side } from "@/lib/types";
 import { chancePct } from "@/lib/chance";
 import { kalshiMultText } from "@/lib/mult";
 // kalshiChanceLine lives in lib/kalshiChance.ts: this module stays free of the taxonomy code, so the landing's Kalshi row stays light.
 
 /** A Kalshi bet row is a Market with this id prefix ("kalshi:KXNFLGAME-26DEC00-X"); Polymarket ids never carry it. */
-export const KALSHI_ID_PREFIX = "kalshi:";
+export { KALSHI_ID_PREFIX };
 export const isKalshiBet = (m: Pick<Market, "id">): boolean => m.id.startsWith(KALSHI_ID_PREFIX);
 /** The Kalshi ticker behind a Kalshi bet row. */
 export const kalshiTickerOf = (m: Pick<Market, "id">): string => m.id.slice(KALSHI_ID_PREFIX.length);
@@ -114,7 +115,7 @@ function overUnder(ou: RegExpExecArray, unit: string, neg: boolean): string {
 /** THE Kalshi fee and payout rule (owner, Dec 6, checked against Kalshi's app): Kalshi shows the payout AFTER its taker fee.
  *  Fee per contract = 0.07 x P x (1 - P), unrounded (the general schedule; some series differ). Payout = 1 / (ask + fee):
  *  66c -> 1.48x, 91c -> $10 pays $10.92. Every Kalshi payout Kismet shows (card, detail, sort, ranges, combo legs) comes from here. */
-export const kalshiFee = (ask: number): number => 0.07 * ask * (1 - ask);
+export { kalshiFee };
 /** Payout multiplier after the fee, 1 / (ask + fee). null without a usable price (ask in dollars, 0-1 exclusive). */
 export function kalshiPays(ask: number | null | undefined): number | null {
   return ask == null || !(ask > 0 && ask < 1) ? null : 1 / (ask + kalshiFee(ask));

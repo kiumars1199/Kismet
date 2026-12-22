@@ -1,6 +1,6 @@
 import { demoFlag } from "@/lib/config";
 import { LocalRepo } from "./local";
-import type { Repo } from "./types";
+import type { CollectionName, Repo } from "./types";
 
 export * from "./types";
 
@@ -21,6 +21,26 @@ function current(): Repo {
   return r;
 }
 
+/** A tap made before AuthBoot has picked the store (the page is there, the account not yet) waits for it; at most this long, then it fails and the
+ *  button says so. Dec 22: such a star or "I placed this" went to the browser's own store, looked saved, and was gone from the account's list. */
+export const STORE_WAIT_MS = 15_000;
+/** Resolves once the account's (or guest's) store is picked, so a profile field read after it is the real one; fails after STORE_WAIT_MS. */
+export async function storeReady(): Promise<void> {
+  if (isRepoReady()) return;
+  let t: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([repoReady, new Promise((_, no) => { t = setTimeout(() => no(new Error("Your account hasn't loaded yet")), STORE_WAIT_MS); })]).finally(() => clearTimeout(t));
+}
+const TABLES = new Set<PropertyKey>(["presets", "dashboards", "watchlist", "alert_rules", "alert_events", "journal"] satisfies CollectionName[]);
+const WRITES = ["insert", "update", "remove"] as const;
+type Write = (...a: unknown[]) => Promise<unknown>;
+const waiting = (key: PropertyKey, table: object) => ({
+  ...table,
+  ...Object.fromEntries(WRITES.map((w) => [w, async (...a: unknown[]) => {
+    await storeReady();
+    return (current() as unknown as Record<PropertyKey, Record<string, Write>>)[key]![w]!(...a);
+  }])),
+});
+
 const proxy = new Proxy({} as Repo, {
   get(_, key) {
     if (key === "subscribe") {
@@ -28,6 +48,7 @@ const proxy = new Proxy({} as Repo, {
     }
     const r = current();
     const v = (r as unknown as Record<PropertyKey, unknown>)[key];
+    if (typeof window !== "undefined" && !isRepoReady() && TABLES.has(key)) return waiting(key, v as object);
     return typeof v === "function" ? v.bind(r) : v;
   },
 });

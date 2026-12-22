@@ -6,6 +6,7 @@
 //   CLV = closing_price − price
 import type { JournalEntry, Patch } from "@/lib/repo/types";
 import { cell } from "@/lib/csv";
+import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { TAXONOMY } from "@/lib/taxonomy";
 
 export type Result = NonNullable<JournalEntry["result"]>;
@@ -28,6 +29,10 @@ export const entryReturn = (b: Pick<JournalEntry, "price" | "fee" | "model_edge"
   b.model_edge == null || b.price + b.fee <= 0 ? null : (b.model_edge / (b.price + b.fee)) * 100;
 
 export interface Settlement { resolved: boolean; winner_side_index: 0 | 1 | null; closing_prices: [number | null, number | null] }
+
+/** Rows that still need a look: no result yet, or no closing price. Kalshi bets never get a closing price, so a graded one is done. */
+export const needsSettling = (r: Pick<JournalEntry, "market_id" | "result" | "closing_price">): boolean =>
+  r.result === null || (r.closing_price === null && !r.market_id.startsWith(KALSHI_ID_PREFIX));
 
 /** Patch for a journal row from /api/settle, or null when nothing changes. */
 export function settlePatch(e: JournalEntry, s: Settlement | undefined, now = new Date()): Patch<JournalEntry> | null {
