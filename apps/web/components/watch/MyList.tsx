@@ -9,7 +9,7 @@ import { betHref } from "@/components/market/drawer";
 import { fetchMarket, type StoreMarket } from "@/lib/api";
 import { DASH, betLine, formatCount, pct, price, ret, timeIsStart } from "@/lib/format";
 import { getRepo, type WatchlistItem } from "@/lib/repo";
-import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
+import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiSideText, kalshiTitle } from "@/lib/kalshiHome";
 import { useCollection } from "@/lib/repo/hooks";
 import { WatchStar, type WatchSnapshot } from "./WatchStar";
 import { sideChance } from "@/lib/betFigures";
@@ -90,7 +90,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
                 {question}
               </Link>
               <p className="mt-1 text-sm text-muted">
-                {kalshi ? (outcome ?? DASH) : s ? betLine(s) : snap?.outcome ? `Saved: ${snap.outcome}` : DASH}
+                {kalshi ? (plain && outcome ? kalshiSideText(plain, outcome) : outcome ?? DASH) : s ? betLine(s) : snap?.outcome ? `Saved: ${snap.outcome}` : DASH}
                 {label && <> · {label}</>}
                 {m && <> · <ClosesLine at={m.closes_at} start={timeIsStart(m)} /></>}
               </p>

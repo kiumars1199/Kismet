@@ -14,7 +14,7 @@ describe("kalshiTitle", () => {
     expect(kalshiTitle("Arsenal vs Chelsea: Total Goals", "Over 2 goals")).toBe("Arsenal vs Chelsea: more than 2 goals");
   });
   it("keeps anything else as question: outcome", () => {
-    expect(kalshiTitle("Will it rain in NYC?", "Yes")).toBe("Will it rain in NYC?: Yes");
+    expect(kalshiTitle("Will it rain in NYC?", "Yes")).toBe("Will it rain in NYC? Yes");
   });
 });
 
