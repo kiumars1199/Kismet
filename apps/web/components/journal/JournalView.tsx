@@ -9,7 +9,7 @@ import { KALSHI_ID_PREFIX, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
 import { chancePct } from "@/lib/chance";
 import { dollars } from "@/lib/card";
 import { DASH, edge, formatCount, money, pct, ret } from "@/lib/format";
-import { beatClose, betPays, breakdown, byTopic, clv, cumulative, day, fromCsv, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
+import { beatClose, betPays, breakdown, byTopic, clv, cumulative, day, fromCsv, needsSettling, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { getRepo } from "@/lib/repo";
 import { useCollection, useProfile } from "@/lib/repo/hooks";
 import type { JournalEntry } from "@/lib/repo/types";
@@ -21,7 +21,7 @@ function useSettlement(rows: JournalEntry[]) {
   const ran = useRef(false);
   useEffect(() => {
     if (ran.current || !rows.length) return;
-    const ids = [...new Set(rows.filter((r) => r.result === null || r.closing_price === null).map((r) => r.market_id))];
+    const ids = [...new Set(rows.filter(needsSettling).map((r) => r.market_id))];
     ran.current = true;
     if (!ids.length) return;
     setState("checking");
@@ -82,7 +82,7 @@ export function JournalView({ more }: { more?: ReactNode }) {
 
       {!rows.length ? (
         <section data-testid="mybets-empty" className="flex flex-col items-start gap-3">
-          <p className="text-[15px] text-soft">No bets yet. Placed a bet? Tap “I placed this” under it in Today.</p>
+          <p className="text-[15px] text-soft">No bets yet. Placed a bet? Tap “I placed this” on it in Today.</p>
           <Link href="/" data-testid="mybets-to-today" className={btnPrimary}>Go to Today</Link>
         </section>
       ) : (

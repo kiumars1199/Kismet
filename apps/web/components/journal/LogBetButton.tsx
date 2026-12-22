@@ -11,6 +11,7 @@ import { cardVenue } from "@/lib/card";
 import { useEntitlements } from "@/lib/entitlements";
 import { feeRate } from "@/lib/execution";
 import { money, price as fmtPrice } from "@/lib/format";
+import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiHome";
 import { getRepo } from "@/lib/repo";
 import { useProfile } from "@/lib/repo/hooks";
 import type { Market, Side } from "@/lib/types";
@@ -28,6 +29,10 @@ export function LogUpsell() {
   if (can("journal")) return null;
   return <p data-testid="log-bet-upgrade" className="text-center text-sm text-muted">Want to track the bets you place? <Link href="/pricing" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover hover:underline">Track your bets with Pro</Link></p>;
 }
+
+/** What My bets keeps of a Kalshi bet: the chance only when a sportsbook gave one (Kalshi's own price is not a prediction). */
+export const kalshiLogTarget = (m: Market, s: Side): LogTarget =>
+  ({ id: m.id, question: m.question, category: m.category, niche: m.niche, side_index: s.side_index, outcome: s.outcome, win_prob: s.fair?.prob ?? null });
 
 export function LogBetButton({ market, side = 0, target, price, stakeUsd, className = "" }: Props) {
   const { can, known } = useEntitlements();
@@ -61,7 +66,7 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
     e.stopPropagation();
     if (!valid || busy) return;
     setBusy(true); setErr(false);
-    const fee = feePerShare(p, feeRate(t.category));
+    const fee = t.id.startsWith(KALSHI_ID_PREFIX) ? kalshiFee(p) : feePerShare(p, feeRate(t.category));   // each venue charges its own fee
     const shares = stake / (p + fee);
     try {
       const row = await getRepo().journal.insert({

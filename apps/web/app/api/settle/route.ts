@@ -1,4 +1,4 @@
-// POST /api/settle  body { ids: string[] } (Polymarket market ids from the local My bets journal)
+// POST /api/settle  body { ids: string[] } (market ids from the local My bets journal; Kalshi ones are "kalshi:<ticker>")
 // → { [id]: { resolved, winner_side_index: 0|1|null, closing_prices: [p0|null, p1|null] } }
 // Demo-mode settlement (docs/05 F-12, docs/10 demo deltas). winner null + resolved = void (50/50).
 // closing price = each side's last trade price before the market's end (CLOB prices-history), for CLV.
@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 const MAX_IDS = 200;
 
 // docs/15: unknown keys rejected; ids are path-safe before they reach the Gamma URL.
-const Body = z.object({ ids: z.array(z.string().regex(/^[\w-]{1,80}$/)).max(1_000) }).strict();
+const Body = z.object({ ids: z.array(z.string().regex(/^(?:kalshi:\w[\w.-]{0,79}|[\w-]{1,80})$/)).max(1_000) }).strict();
 
 export async function POST(req: Request): Promise<Response> {
   if (!sameOrigin(req)) return Response.json({ error: "Bad origin" }, { status: 403 });

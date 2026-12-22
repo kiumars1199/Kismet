@@ -1,12 +1,14 @@
-// Market settlement from Polymarket (Gamma + CLOB prices-history), server only.
+// Market settlement from Polymarket (Gamma + CLOB prices-history) and Kalshi (its public market result), server only.
 // Shared by POST /api/settle (demo journal in the browser) and the /api/settle/run cron (Supabase journal).
 // winner null + resolved = void (50/50). closing price = each side's last trade before the market's end, for CLV.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { settlePatch, type Settlement } from "@/lib/journal";
 import type { JournalEntry } from "@/lib/repo/types";
+import { KALSHI_ID_PREFIX } from "@/lib/kalshiHome";
 
 const GAMMA = "https://gamma-api.polymarket.com";
 const CLOB = "https://clob.polymarket.com";
+const KALSHI = "https://api.elections.kalshi.com/trade-api/v2";
 const TTL_MS = 10 * 60_000;
 
 
@@ -37,10 +39,25 @@ async function closingPrice(token: string | undefined, endSec: number): Promise<
   }
 }
 
+/** A Kalshi bet ("kalshi:<ticker>"; side 0 = Yes, 1 = No), graded by Kalshi's own published result. Only once it is final: "determined" can
+ *  still be amended or disputed. A market settled at a fair price (called-off game) has no Yes/No result and stays open for the user to edit. No
+ *  closing price: Kalshi's last trade can be from mid-game, which is not the price before the start that CLV compares with. */
+async function settleKalshi(id: string): Promise<Settlement> {
+  const { market } = await json<{ market?: { status?: string; result?: string } }>(`${KALSHI}/markets/${encodeURIComponent(id.slice(KALSHI_ID_PREFIX.length))}`);
+  const final = market?.status === "finalized" || market?.status === "settled";
+  const win = market?.result === "yes" ? 0 : market?.result === "no" ? 1 : null;
+  return final && win !== null ? { resolved: true, winner_side_index: win, closing_prices: [null, null] } : OPEN;
+}
+
 export async function settleOne(id: string): Promise<Settlement> {
   const hit = cache.get(id);
   if (hit && (hit.v.resolved || Date.now() - hit.at < TTL_MS)) return hit.v;
   try {
+    if (id.startsWith(KALSHI_ID_PREFIX)) {
+      const v = await settleKalshi(id);
+      cache.set(id, { at: Date.now(), v });
+      return v;
+    }
     const m = await json<Record<string, unknown>>(`${GAMMA}/markets/${encodeURIComponent(id)}`);
     const prices = arr(m.outcomePrices).map(Number);
     const closed = m.closed === true;
@@ -73,7 +90,8 @@ type Row = JournalEntry & { user_id: string };
 export async function settleJournal(db: SupabaseClient, now = new Date(), settle = settleOne):
   Promise<{ rows: number; markets: number; updated: number; failed: number }> {
   const { data, error } = await db.from("journal").select("*")
-    .or("result.is.null,closing_price.is.null").order("placed_at", { ascending: true }).limit(1000);
+    .or("result.is.null,closing_price.is.null")
+    .or("result.is.null,market_id.not.like.kalshi*")   // both must hold: a graded Kalshi bet never gets a closing price (needsSettling), so it isn't read again.order("placed_at", { ascending: true }).limit(1000);
   if (error) throw new Error(`journal read failed: ${error.message}`);
   const rows = (data ?? []) as Row[];
   const ids = [...new Set(rows.map((r) => r.market_id))];

@@ -15,8 +15,10 @@ const TABS = [
   { value: "fee", label: "Fee" }, { value: "kelly", label: "Kelly sizing" }, { value: "multi", label: "Multi-bet" },
 ] as const;
 
-const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
-const FEE_OPTIONS = Object.entries(FEE_RATE).map(([k, r]) => ({ value: String(r) + ":" + k, label: `${cap(k)} · ${+(r * 100).toFixed(1)}%`, rate: r }));
+/** Kalshi first (the main venue): 7% x price x (1 - price) on nearly every market, whatever the topic (lib/kalshiHome.ts kalshiFee). Then Polymarket's rate by topic. */
+const KALSHI_FEE = "0.07:kalshi";
+const FEE_OPTIONS = [{ value: KALSHI_FEE, label: "Kalshi · 7%", rate: 0.07 },
+  ...Object.entries(FEE_RATE).map(([k, r]) => ({ value: String(r) + ":" + k, label: `Polymarket ${k} · ${+(r * 100).toFixed(1)}%`, rate: r }))];
 const c2p = (c: number | null) => (c === null ? NaN : c / 100);
 
 function FeeSelect({ id, value, onChange, allowNone }: { id: string; value: string; onChange: (v: string) => void; allowNone?: boolean }) {
@@ -64,14 +66,14 @@ function ReturnTab() {
   const pro = useProfile().numbers_mode === "pro";
   const [p, setP] = useState<number | null>(68);
   const [q, setQ] = useState<number | null>(75);
-  const [fee, setFee] = useState(FEE_OPTIONS.find((o) => o.value.endsWith(":sports"))!.value);
+  const [fee, setFee] = useState(KALSHI_FEE);
   const r = expectedReturn(c2p(p), c2p(q), rateOf(fee));
   return (
     <Layout
       inputs={<>
         <Field label="Price (% per share, pays $1 if it hits)">{(id) => <NumberInput id={id} value={p} onChange={setP} min={1} max={99} suffix="%" />}</Field>
         <Field label="Win chance (%)" hint="Your estimate, or Kismet's “Won before”.">{(id) => <NumberInput id={id} value={q} onChange={setQ} min={0} max={100} suffix="%" />}</Field>
-        <Field label="Fee (by topic)">{(id) => <FeeSelect id={id} value={fee} onChange={setFee} allowNone />}</Field>
+        <Field label="Fee">{(id) => <FeeSelect id={id} value={fee} onChange={setFee} allowNone />}</Field>
       </>}
       result={<>
         <Headline label="Return at this win chance (calculation)" value={r ? ret(r.roi_pct) : DASH} sub={r ? <>By this math, $100 bets average {money(r.profit_100, true)} each. Any single bet can lose.</> : "Enter a price between 1% and 99%."} />
@@ -79,7 +81,7 @@ function ReturnTab() {
           ["Break-even win chance", r ? `${(r.break_even * 100).toFixed(1)}%` : DASH],
           ["Fee per share", r ? price(r.fee) : DASH],
           ["You pay per share", r ? price(r.cost) : DASH],
-          ...(pro ? [["Edge per share", r ? edge(r.edge) : DASH] as [string, ReactNode]] : []),
+          ...(pro ? [["Gap per share", r ? edge(r.edge) : DASH] as [string, ReactNode]] : []),
         ]} />
         <p className="text-xs text-muted">{RETURN_HELP}</p>
       </>}
@@ -118,7 +120,7 @@ function PayoutTab() {
 function FeeTab() {
   const [p, setP] = useState<number | null>(50);
   const [shares, setShares] = useState<number | null>(100);
-  const [fee, setFee] = useState(FEE_OPTIONS.find((o) => o.value.endsWith(":sports"))!.value);
+  const [fee, setFee] = useState(KALSHI_FEE);
   const rate = rateOf(fee);
   const pp = c2p(p);
   const valid = pp > 0 && pp < 1;
@@ -128,7 +130,7 @@ function FeeTab() {
       inputs={<>
         <Field label="Price (%)">{(id) => <NumberInput id={id} value={p} onChange={setP} min={1} max={99} suffix="%" />}</Field>
         <Field label="Shares">{(id) => <NumberInput id={id} value={shares} onChange={setShares} min={0} step="1" />}</Field>
-        <Field label="Topic" hint="Polymarket's taker fee rate depends on the topic. Limit orders that rest on the book pay no fee.">{(id) => <FeeSelect id={id} value={fee} onChange={setFee} />}</Field>
+        <Field label="Topic" hint="Kalshi charges the same rate on nearly every market. Polymarket's depends on the topic.">{(id) => <FeeSelect id={id} value={fee} onChange={setFee} />}</Field>
       </>}
       result={<>
         <Headline label="Total fee" value={per !== null && shares !== null ? money(per * shares) : DASH} sub={per !== null ? <>{price(per)} per share · rate × price × (1 − price)</> : "Enter a price between 1% and 99%."} />
@@ -169,7 +171,7 @@ function KellyTab() {
       </>}
       result={<>
         <Headline label="Full Kelly (share of bankroll)" testId="full-kelly" value={k ? pct(Math.max(0, k.f_star)) : DASH}
-          sub={k ? (k.f_star > 0 ? <>{name} stakes {money(k.stake)} ({k.shares.toFixed(1)} shares)</> : "No edge at this price, so Kelly stakes nothing.") : "Enter a win chance, a price between 1% and 99% and a bankroll."} />
+          sub={k ? (k.f_star > 0 ? <>{name} stakes {money(k.stake)} ({k.shares.toFixed(1)} shares)</> : "The price is not below your win chance, so Kelly stakes nothing.") : "Enter a win chance, a price between 1% and 99% and a bankroll."} />
         <Lines rows={[
           ["Formula", "(win chance − price) ÷ (1 − price)"],
           ["Price incl. fee", Number.isFinite(cost) && pp > 0 && pp < 1 ? price(cost) : DASH],

@@ -5,6 +5,7 @@ import { kalshiDetailFigures } from "@/lib/kalshiChance";
 import { KALSHI_URL_RE } from "@/lib/betFigures";
 import { gameTime } from "@/lib/format";
 import { sideLabel } from "@/lib/card";
+import { LogBetButton } from "@/components/journal/LogBetButton";
 import { RiskNote } from "@/components/trade/RiskNote";
 import type { Market } from "@/lib/types";
 
@@ -51,6 +52,7 @@ export function KalshiDetail({ m, sideIndex, nowS, zone }: { m: Market; sideInde
           </a>
         )}
         <RiskNote />
+        {url && <LogBetButton key={s.side_index} target={{ id: m.id, question: m.question, category: m.category, niche: m.niche, side_index: s.side_index, outcome: s.outcome, win_prob: s.fair?.prob ?? null }} price={s.ask} className="w-full" />}
         <span data-kalshi-credit className="text-center text-xs text-faint">Prices from <a href={KALSHI_CREDIT_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Kalshi</a></span>
       </div>
     </article>

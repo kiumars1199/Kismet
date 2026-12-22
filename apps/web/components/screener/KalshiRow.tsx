@@ -16,9 +16,10 @@ const STAKE = 10;
 
 /** `sport` is worked out by the caller (sportLabel), so this module stays out of the screener's taxonomy code.
  *  `href`: the bet's own detail page (/m/kalshi:<ticker>?side=N, K2); the title opens it, the details and button stay on top. The landing passes none. */
+/** `action`: what the signed-in list adds under the card ("I placed this"); the landing passes none, so its code stays off that page. */
 /** `hideWhenClosed`: the button goes once the card's own clock passes the close (the landing, a cached page that can outlive a bet). Live lists
  *  leave it off: the server lists only open bets, on the data's own clock. */
-export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClosed = false }: { r: ApiRow; more?: number; sport: string; day: ReactNode; old: string | null; href?: string; hideWhenClosed?: boolean }) {
+export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClosed = false, action }: { r: ApiRow; more?: number; sport: string; day: ReactNode; old: string | null; href?: string; hideWhenClosed?: boolean; action?: ReactNode }) {
   const { market: m, side: s } = r;
   const feeLine = kalshiFeeLine(s);
   const url = KALSHI_URL_RE.test(m.url) ? m.url : null;
@@ -62,6 +63,7 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClos
       </details>
       </div>
       <p data-testid="risk-note" className="-mt-1 pb-1 text-xs text-muted">{RISK_NOTE}</p>
+      {action}
     </article>
   );
 }
