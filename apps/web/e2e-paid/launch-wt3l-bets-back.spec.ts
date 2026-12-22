@@ -244,25 +244,27 @@ test("after a tall page, a short /bets list has no blank space below it", async 
 });
 
 // Tapping the Best bets tab from a short page whose footer is on screen, with /bets taking longer than Chrome's 500 ms input window: nothing may
-// move once the window is over (CLS counts then). final's loading skeleton (app/bets/loading.tsx) shows on the tap; a 1 s hold on /bets stands
+// move once the window is over (CLS counts then). final's loading skeleton (app/bets/loading.tsx) shows on the tap; a hold on /bets stands
 // in for slow 4G or a busy server.
+// Dec 23: signed in, the tabs are fetched as soon as they are on screen, so the hold starts before the page opens: the tap lands while that fetch
+// is still on its way (held after it, the list is simply there, with nothing to wait for).
 const holdBets = (page: Page, ms: number) => page.route(BEST_BETS_URL, async (route) => { await new Promise((r) => setTimeout(r, ms)); await route.continue(); });
 const bestBetsTab = (page: Page, w: number) => (w < 768 ? page.locator('nav[aria-label="Main"] a[href="/"]').last() : page.locator('nav[aria-label="Main"] a[href="/"]').first());
 
 for (const { w, h } of SIZES) {
   for (const from of ["/check", "/watchlist"] as const) {
-    test(`tap Best bets from ${from} at ${w}px with /bets held 1 s: counted CLS <= 0.02, the tap shows feedback at once`, async ({ page }) => {
+    test(`tap Best bets from ${from} at ${w}px with /bets held: counted CLS <= 0.02, the tap shows feedback at once`, async ({ page }) => {
       test.setTimeout(240_000);
       await page.setViewportSize({ width: w, height: h });
       await signUp(page, `wt3l-nav-${w}-${from.slice(1)}-${Date.now()}@example.com`);
       await comp(page, "premium");
       await installCls(page);
+      await holdBets(page, 6_000);
       await page.goto(from, { waitUntil: "load" });
       await skipTour(page);
       await page.waitForTimeout(1_500);
       const footerTop = await page.evaluate(() => document.querySelector("footer")!.getBoundingClientRect().top);
       expect(footerTop, "the footer is on screen before the tap (a short page)").toBeLessThan(h);
-      await holdBets(page, 1_000);
       await page.evaluate(() => { (window as unknown as { __cls: number; __src: string[] }).__cls = 0; (window as unknown as { __src: string[] }).__src = []; });
       await page.waitForTimeout(700);   // out of any input window from earlier clicks
       await bestBetsTab(page, w).click();
@@ -271,7 +273,7 @@ for (const { w, h } of SIZES) {
       await firstCard(page);
       await page.waitForTimeout(2_000);
       const v = await cls(page);
-      console.log(`tap Best bets from ${from} at ${w}px (held 1 s): counted CLS ${v.toFixed(4)}`);
+      console.log(`tap Best bets from ${from} at ${w}px (held): counted CLS ${v.toFixed(4)}`);
       if (v > 0.02) console.log(await why(page));
       expect(v).toBeLessThanOrEqual(0.02);
       await expect(page.locator("[data-skeleton]"), "the skeleton is gone once the list is in").toHaveCount(0);
@@ -283,9 +285,9 @@ for (const { w, h } of SIZES) {
     await page.setViewportSize({ width: w, height: h });
     await signUp(page, `wt3l-nav2-${w}-${Date.now()}@example.com`);
     await comp(page, "premium");
+    await holdBets(page, 6_000);
     await page.goto("/watchlist", { waitUntil: "load" });
     await skipTour(page);
-    await holdBets(page, 4_000);
     await bestBetsTab(page, w).click();
     await expect(page.locator("[data-skeleton]").first()).toBeVisible({ timeout: 1_000 });
     // UI v2: All markets left the tab bar (it is in the footer), so the other tab is Parlay
@@ -293,7 +295,7 @@ for (const { w, h } of SIZES) {
     await combos.click();
     await expect(page).toHaveURL(/\/combos/, { timeout: 30_000 });
     await expect(page.getByRole("heading", { level: 1, name: "Parlay" })).toBeVisible({ timeout: 30_000 });
-    await page.waitForTimeout(4_500);   // past the held /bets response: it must not take over
+    await page.waitForTimeout(6_500);   // past the held /bets response: it must not take over
     await expect(page).toHaveURL(/\/combos/);
     await expect(page.getByRole("heading", { level: 1, name: "Parlay" })).toBeVisible();
   });

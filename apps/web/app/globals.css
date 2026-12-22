@@ -203,3 +203,6 @@ body:has([data-account-page]) footer [data-testid="helpline"] { display: none; }
 @media (pointer: coarse) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: max(16px, 1em); }
 }
+
+/* LinkPending covers the page: the old footer, out of sight under it, must not count as jumping when the new page takes its place (CLS) */
+body:has(> [data-testid="opening"]) footer { display: none; }

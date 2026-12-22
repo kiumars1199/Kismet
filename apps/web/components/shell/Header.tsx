@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SALES_TABS, TABS, isActive } from "./nav";
+import { LinkPending } from "./LinkPending";
 import { TabGlyph } from "./TabGlyph";
 import { useMe, type HeaderHint } from "@/lib/me";
 import dynamic from "next/dynamic";
@@ -58,6 +59,7 @@ export function Header({ signedOutHint = false, hint = null }: { signedOutHint?:
               <Link key={t.href} href={t.href} prefetch={signedOut || pathname === "/onboarding" ? undefined : true} aria-current={active ? "page" : undefined} className={tabClass(active)}>
                 {t.icon && <TabGlyph icon={t.icon} size={20} />}
                 {t.label}
+                {!signedOut && <LinkPending late />}
               </Link>
             );
           })}
