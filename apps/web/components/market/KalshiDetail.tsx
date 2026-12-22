@@ -21,7 +21,7 @@ export function KalshiDetail({ m, sideIndex, nowS, zone }: { m: Market; sideInde
       <header className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
         <h1 data-slot="title" className="text-xl font-bold leading-tight text-text">{kalshiTitle(m.question, s.outcome)}</h1>
-        <p className="text-sm text-muted">{sideLabel(s)} · Closes {gameTime(m.closes_at, nowS * 1000, zone)}</p>
+        <p className="text-sm text-muted">{sideLabel(s)} · Closes {gameTime(m.closes_at, nowS * 1000, zone, true)}</p>
         </div>
         {!started && <span className="-mr-3 -mt-2 flex-none"><WatchStar key={s.side_index} marketId={m.id} side={s.side_index} market={m} /></span>}
       </header>
@@ -43,7 +43,7 @@ export function KalshiDetail({ m, sideIndex, nowS, zone }: { m: Market; sideInde
       <details data-testid="kalshi-basis" className="text-[13px] text-muted">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-soft">Why this bet?</summary>
         <ul className="mt-1 flex flex-col gap-1">
-          <li data-testid="kalshi-payout-basis">Price: Kalshi&apos;s own buy price for this side, read from Kalshi{s.xvenue?.at ? ` at ${gameTime(s.xvenue.at, nowS * 1000, zone)}` : ""}. Payout: after Kalshi&apos;s fee, the way Kalshi shows it (price {kalshiPct(s.ask)} plus the fee).</li>
+          <li data-testid="kalshi-payout-basis">Price: Kalshi&apos;s own buy price for this side, read from Kalshi{s.xvenue?.at ? ` at ${gameTime(s.xvenue.at, nowS * 1000, zone, true)}` : ""}. Payout: after Kalshi&apos;s fee, the way Kalshi shows it (price {kalshiPct(s.ask)} plus the fee).</li>
           <li>{s.fair ? `Chance: what sharp sportsbooks give the same bet (${s.fair.books} ${s.fair.books === 1 ? "book" : "books"}), after taking out their margin.` : "Chance: Kalshi's own price for this bet. No sportsbook line was matched to it."}</li>
           <li>Based on past results. A price can move before you place the bet; Kalshi shows the final one.</li>
         </ul>

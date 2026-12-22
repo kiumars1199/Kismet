@@ -136,13 +136,16 @@ export function realisticReturn(s: Pick<Side, "realistic_edge" | "ask" | "fee">)
 }
 /** closes in: unix seconds → "45m", "19h", "3 days"; past → "closed". T-288: one rounding rule everywhere times
  *  appear (cards, drawer, market page, tables, CSV, alerts, MCP), and it is DOWN, like the closing strip's countdown:
- *  2h 40m left reads "2h", never "3h", so the time left is never overstated. Under a minute reads "1m". */
+ *  2h 40m 50s left reads "2h 40m", so the time left is never overstated. Under a minute reads "1m". Minutes show under 10 hours: a bare
+ *  "2h" for 2h 55m read almost an hour off from Kalshi's start time (Muse, Dec 22). */
 export function closesIn(closesAt: number | null | undefined, now = Date.now()): string {
   if (!ok(closesAt)) return DASH;
   const m = (closesAt * 1000 - now) / 60000;
   if (m <= 0) return "closed";
   if (m < 60) return `${Math.max(1, Math.floor(m))}m`;
   const h = Math.floor(m / 60);
+  const min = Math.floor(m % 60);
+  if (h < 10 && min) return `${h}h ${String(min).padStart(2, "0")}m`;   // written like countdown() below
   if (h < 48) return `${h}h`;
   return `${Math.floor(h / 24)} days`;
 }
@@ -236,11 +239,11 @@ export const PAST_RETURN_HELP =
 /** Game or close time, docs/17 fix 14: "Tue 2:45 PM" within the next 6 days, else "Nov 28". In `timeZone` (the
  *  user's, components/clock.tsx), local when undefined. A narrow no-break space before AM/PM (newer ICU, Node or
  *  browser) becomes a plain space, so the server and the browser print the same bytes. */
-export function gameTime(closesAt: number | null | undefined, now = Date.now(), timeZone?: string): string {
+export function gameTime(closesAt: number | null | undefined, now = Date.now(), timeZone?: string, named = false): string {
   if (!ok(closesAt)) return DASH;
   const d = new Date(closesAt * 1000);
   return (closesAt * 1000 - now < 6 * 86400_000
-    ? d.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone }).replace(",", "")
+    ? d.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone, ...(named ? { timeZoneName: "short" as const } : {}) }).replace(",", "")
     : d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone })).replace(/[\u202f\u00a0]/g, " ");
 }
 
