@@ -32,7 +32,7 @@ import type { Store } from "@/lib/data/store";
 import s from "./landing.module.css";
 
 export const HEADLINE = "Today's bets most likely to win";
-export const sentence = (kalshiOn: boolean) => `See the chance, the payout and what $10 pays. Bet on ${kalshiOn ? "Kalshi" : "Polymarket"} in one tap.`;
+export const sentence = (kalshiOn: boolean) => `Kismet checks today's ${kalshiOn ? "Kalshi" : "Polymarket"} bets and shows how likely each one is to win and what $10 pays. Bet on ${kalshiOn ? "Kalshi" : "Polymarket"} in one tap.`;
 export const SENTENCE = sentence(false);
 export const NO_RISK = "Free. No card needed.";
 export const CTA_TEXT = "See today's bets, free";
@@ -102,10 +102,12 @@ export async function kalshiSampleRows(store: Store, n = LANDING_BETS): Promise<
 
 /** The samples to ask for, in order, until the page has its bets (audit, Dec 22: the page said "Today's bets most likely to win" over one 32%
  *  bet closing in 3 days). The likeliest bets are often games about to end, so bets closing soon are left out BEFORE Free's top 3 of each range
- *  are taken, not after. First: closes within a day and more likely than not to win; then any day; then whatever is open.
+ *  are taken, not after. First: whole games that close within a day and are more likely than not to win; then any day; then parts of a game (Dec 23: the
+ *  likeliest quarters and halves took every place, so two of the three bets were one game's); then whatever is open.
  *  3 h, not LANDING_MIN_OPEN_S's 2: hours_to_close is as old as the scan. */
 export const SAMPLE_STEPS: Partial<FilterState>[] = [
-  { closes_after_h: 3, closes_within_h: 24, win_prob_min: 0.5 },
+  { closes_after_h: 3, closes_within_h: 24, win_prob_min: 0.5, periods: ["full"] },
+  { closes_after_h: 3, win_prob_min: 0.5, periods: ["full"] },
   { closes_after_h: 3, win_prob_min: 0.5 },
   { closes_after_h: 3 },
 ];
@@ -200,11 +202,12 @@ export async function Landing() {
 
 const key = (r: ApiRow) => `${r.market.id}:${r.side.side_index}`;
 
-/** "How it works" in three one-line steps. */
+/** "How it works" in three short steps: what the site is, where the chance comes from, who places the bet (Marc, Dec 23: "they need to
+ *  understand what we do"). */
 export const steps = (kalshiOn = false): string[] => [
-  "Pick a bet.",
-  "See the chance and what $10 pays.",
-  `Bet on ${kalshiOn ? "Kalshi" : "Polymarket"}. Kismet never places bets for you.`,
+  kalshiOn ? "Kalshi is a US site where you bet on sports and events. We check its bets for you." : "Polymarket is a site where you bet on sports and events. We check its bets for you.",
+  `You see each bet's chance to win and what $10 pays. The chance comes from the sportsbooks pros watch, or ${kalshiOn ? "Kalshi" : "Polymarket"}'s own price.`,
+  `Like one? Bet on ${kalshiOn ? "Kalshi" : "Polymarket"}. Kismet never places bets for you.`,
 ];
 export const STEPS = steps();
 

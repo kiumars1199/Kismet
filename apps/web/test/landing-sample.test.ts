@@ -55,3 +55,17 @@ describe("fillSample", () => {
     expect(ids(fillSample([r("a", "g1")], [r("a2", "g1"), r("b", "g2"), r("c", "g3")], 3))).toEqual(["a", "b", "c"]);
   });
 });
+
+describe("parts of a game", () => {
+  const part = (series: string, tail: string, ask: number) => [`${series}-26DEC22${tail}-X`, `${tail}: Total Points`, "Over 20.5 points", "sports.nba", series, ask - 1, ask, ask, 1000, SCAN + 8 * 3600] as unknown as Tuple;
+  it("likelier quarters and halves never push whole games off the page", async () => {
+    const parts = ["AABB", "CCDD", "EEFF"].flatMap((g, i) => [part("KXNBA1QTOTAL", g, 89 - i), part("KXNBA1HTOTAL", g, 64 - i)]);
+    const out = await sample([...parts, game("GGG", 80, 8), game("HHH", 74, 9), game("III", 58, 20)]);
+    expect(out.map((b) => b.q)).toEqual(["GGG to win", "HHH to win", "III to win"]);
+  });
+  it("a Kalshi quarter or half is not a full-game bet in the filters", async () => {
+    const { derive } = await import("@/lib/data/derive");
+    const p = (t: string) => derive({ question: "A at B", tags: [], category: "sports", hours_to_close: 5, kalshi_ticker: t } as never).period;
+    expect([p("KXNCAAF1QTOTAL-26DEC22X-1"), p("KXNBA2HSPREAD-26DEC22X-1"), p("KXNBAGAME-26DEC22X-1"), p("KXNBATOTAL-26DEC22X-1")]).toEqual(["1Q", "2H", "full", "full"]);
+  });
+});
