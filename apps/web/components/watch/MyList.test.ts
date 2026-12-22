@@ -19,3 +19,10 @@ describe("My list status on fetch errors", () => {
     expect(status("error", past).label).toBe("Closed");
   });
 });
+
+it("a game's time is its start: it says Starting soon, any other bet Closing soon", () => {
+  const at = Math.floor(Date.now() / 1000) + 3600;
+  const bet = (x: object) => status({ closes_at: at, ...x } as never, null).label;
+  expect(bet({ starts_at: at, category: "sports" })).toBe("Starting soon");
+  expect(bet({ category: "politics" })).toBe("Closing soon");
+});
