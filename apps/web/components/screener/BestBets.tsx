@@ -73,6 +73,11 @@ const ownsSavedOrHome = (p: URLSearchParams) => ownsHome(p) || p.get("fav") === 
 
 /** Cards on a phone's first screen, with room to spare. */
 const FIRST_CARDS = 6;
+/** The first `n` cards in the order the page shows them (sport by sport), so drawing the rest later adds below and moves nothing. */
+export function firstCards<S, G extends { slots: S[] }>(groups: G[], n: number): G[] {
+  let left = n;
+  return groups.flatMap((g) => { if (left <= 0) return []; const slots = g.slots.slice(0, left); left -= slots.length; return [{ ...g, slots }]; });
+}
 
 /** `homeRange`: the range the home opens on (the payout preference), always; every view the user moves to without naming a range gets it.
  *  `bareLanding`: the server left this saved-topics landing without a range (no best bet in the topics in any range today: their own
@@ -184,8 +189,8 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   // Marc, Dec 23 ("disgustingly quick"): after a tab tap the first screen of cards is drawn at once, the rest right after it
   const [whole, setWhole] = useState(() => !cameFromTab());
   useEffect(() => { tabTapDone(); const t = setTimeout(() => setWhole(true), 60); return () => clearTimeout(t); }, []);
-  const drawn = whole ? flat : flat.slice(0, FIRST_CARDS);
-  const groupChunks = firstN >= drawn.length ? [drawn] : [drawn.slice(0, firstN), drawn.slice(firstN)];
+  const groupChunks = firstN >= flat.length ? [flat] : [flat.slice(0, firstN), flat.slice(firstN)];
+  const groups = groupChunks.flatMap((chunk, ci) => groupBySport(chunk).map((g, gi) => ({ ...g, key: `${ci}:${g.sport}`, same: ci > 0 && gi === 0 && groupBySport(groupChunks[ci - 1]!).at(-1)?.sport === g.sport })));
   const card = (sl: Slot, top: boolean) => (
     <li key={`${sl.rows[0]!.market.id}:${sl.rows[0]!.side.side_index}`} className="flex flex-col gap-1">
       <IceRow r={sl.rows[0]!} top={top} payoutFirst={pay} more={sl.size - 1} plain={honest} />
@@ -267,7 +272,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
           {error && <ErrorState onRetry={sc.retry} what="bets" error={error} />}
           {!emptySample && (grouped ? (
             <div className="flex flex-col gap-2.5">
-              {groupChunks.flatMap((chunk, ci) => groupBySport(chunk).map((g, gi) => ({ ...g, key: `${ci}:${g.sport}`, same: ci > 0 && gi === 0 && groupBySport(groupChunks[ci - 1]!).at(-1)?.sport === g.sport }))).map((g) => (
+              {(whole ? groups : firstCards(groups, FIRST_CARDS)).map((g) => (
                 <section key={g.key} aria-label={g.sport} data-testid="sport-group" className="flex flex-col gap-2.5">
                   {!g.same && <h2 className="px-1 pt-2 text-[13px] font-semibold uppercase tracking-[0.06em] text-faint">{g.sport}</h2>}
                   <ul aria-label={`${LIST_NAME}: ${g.sport}`} className="flex flex-col gap-2.5">{g.slots.map((sl) => card(sl, false))}</ul>
@@ -275,7 +280,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
               ))}
             </div>
           ) : (
-            <ul aria-label={LIST_NAME} className="flex flex-col gap-2.5">{drawn.map((sl, i) => card(sl, i === 0 && !pay))}</ul>
+            <ul aria-label={LIST_NAME} className="flex flex-col gap-2.5">{(whole ? flat : flat.slice(0, FIRST_CARDS)).map((sl, i) => card(sl, i === 0 && !pay))}</ul>
           ))}
           {!honest && !hideTail && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}{/* built combos that pay the chosen range (owner, Dec 1), after the single bets so the cards never move; they are built from picks, so not while nothing validates */}
           {q && <OtherMarkets q={q} exclude={new Set(rows.map((r) => r.market.id))} />}
