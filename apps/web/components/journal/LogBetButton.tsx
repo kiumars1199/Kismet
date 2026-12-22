@@ -12,7 +12,7 @@ import { useEntitlements } from "@/lib/entitlements";
 import { feeRate } from "@/lib/execution";
 import { money, price as fmtPrice } from "@/lib/format";
 import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiId";
-import { getRepo } from "@/lib/repo";
+import { getRepo, storeReady } from "@/lib/repo";
 import { useProfile } from "@/lib/repo/hooks";
 import type { Market, Side } from "@/lib/types";
 
@@ -67,8 +67,10 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
     if (!valid || busy) return;
     setBusy(true); setErr(false);
     const fee = t.id.startsWith(KALSHI_ID_PREFIX) ? kalshiFee(p) : feePerShare(p, feeRate(t.category));   // each venue charges its own fee
-    const shares = stake / (p + fee);
     try {
+      await storeReady();   // tapped before the account loaded: the stake is then the user's own, not the $100 default
+      const stake = stakeUsd ?? getRepo().profileSnapshot().default_stake_usd;
+      const shares = stake / (p + fee);
       const row = await getRepo().journal.insert({
         market_id: t.id, side_index: t.side_index, outcome: t.outcome, question: t.question,
         category: t.category, niche: t.niche, price: p, shares, fee, placed_at: new Date().toISOString(),
