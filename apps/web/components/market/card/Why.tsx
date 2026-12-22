@@ -52,6 +52,8 @@ export function liveSoFar(p: Proof | undefined): { text: string; note: string } 
     note: `All payouts together; not split by payout yet. ${calibrationNote(p.live)}`.trim(),
   };
 }
+/** The usual note, only to hold its place while it loads (never visible). */
+const HOLD_NOTE = "All payouts together; not split by payout yet.";
 /** lib/proof calibration()'s sentence, when the proof line carries one. */
 function calibrationNote(live: string): string {
   const why = /Why live trails testing: (.*)$/.exec(live)?.[1];
@@ -147,7 +149,9 @@ export function Why({ r, livePrice, nonPick, open: startOpen = false }: { r: Api
               ? <span data-testid="band-live" className="cursor-help underline decoration-dotted underline-offset-4" title={noLiveRecord("lower-confidence bets")}>No live record for lower-confidence bets yet</span>
               : live
                 ? <span data-testid="live-record">{live.text}<span className="block text-xs text-muted">{live.note}</span></span>
-                : <span className="text-muted">Loading…</span>}
+                // the size of the answer from the first paint, or the page below jumps 55 px when it arrives late (Dec 22)
+                : <span className="relative block text-muted"><span className="absolute left-0 top-0">Loading…</span>
+                    <span aria-hidden="true" data-testid="live-hold" className="invisible">Result over all the settled bets we showed<span className="block text-xs">{HOLD_NOTE}</span></span></span>}
           </Line>}
           {!nonPick && <Line label="How sure we are" testid="why-basis">
             {s.model_neff >= 100 ? "Plenty of history" : "Little history"}: based on {pastBets(s.model_neff)} in {basisWords(m, s)}
