@@ -11,7 +11,7 @@ import { cardVenue } from "@/lib/card";
 import { useEntitlements } from "@/lib/entitlements";
 import { feeRate } from "@/lib/execution";
 import { money, price as fmtPrice } from "@/lib/format";
-import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiHome";
+import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiId";
 import { getRepo } from "@/lib/repo";
 import { useProfile } from "@/lib/repo/hooks";
 import type { Market, Side } from "@/lib/types";
