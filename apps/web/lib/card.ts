@@ -109,7 +109,8 @@ const RULES: Rule[] = [
     const teams = teamsOf(head) ?? teamsOf(m.event);
     const perText = per ? ` in ${per}` : "";
     // player prop: "Jalen Green: Assists O/U 1.5"
-    if (yesNo(s) && head && !teamsOf(head) && midNoPer) {
+    // (Over/Under sides too: "C.J. Stroud: Passing Yards O/U 199.5" read "Passing Yards to score 200 or more points", no player, Dec 22)
+    if (head && !teamsOf(head) && midNoPer && !/^(?:total|match|game)\b|team total/i.test(midNoPer)) {
       const stat = midNoPer.toLowerCase();
       return `${head.trim()}: ${overUnder(over, line, stat)}${perText}`;
     }
@@ -202,10 +203,10 @@ const RULES: Rule[] = [
   },
   // "Will it rain in Phoenix, AZ on November 17?"
   (_m, s, q) => {
-    const r = /^Will it (rain|snow) in (.+?) on (.+?)\?*$/i.exec(q);
+    const r = /^Will it (rain|snow) in (.+?) (on|by) (.+?)\?*$/i.exec(q);
     if (!r || !yesNo(s)) return null;
     const w = r[1]!.toLowerCase();
-    return `${isYes(s) ? w[0]!.toUpperCase() + w.slice(1) : `No ${w}`} in ${r[2]} on ${dates(r[3]!)}`;
+    return `${isYes(s) ? w[0]!.toUpperCase() + w.slice(1) : `No ${w}`} in ${r[2]} ${r[3]!.toLowerCase()} ${dates(r[4]!)}`;
   },
   // Crypto: "Will the price of Bitcoin be above $64,000 on November 21?", "... be between $62,000 and $64,000 on ..."
   (_m, s, q) => {
@@ -222,9 +223,32 @@ const RULES: Rule[] = [
   },
   // "Gold Up or Down - November 17, 10:15AM-10:30AM ET"
   (_m, s, q) => {
-    const r = /^(.+?) Up or Down\s*-\s*(.+)$/i.exec(q);
+    const r = /^(.+?) Up or Down(?:\s*-\s*| on )(.+?)\?*$/i.exec(q);
     if (!r || !/^(up|down)$/i.test(s.outcome)) return null;
-    return `${r[1]} to go ${s.outcome.toLowerCase()} (${dates(r[2]!)})`;
+    const opens = / opens$/i.test(r[1]!);   // "SPY Opens Up or Down on November 17?"
+    return `${r[1]!.replace(/ opens$/i, "")} to ${opens ? "open" : "go"} ${s.outcome.toLowerCase()} (${dates(r[2]!)})`;
+  },
+  // Statements with a Yes and a No (Dec 22): the No side read "No S&P 500 (SPY) closes above $775", "No Anthony Gould: Anytime Touchdown"
+  (_m, s, q) => {
+    if (!yesNo(s) || /^Will /i.test(q)) return null;
+    const yes = isYes(s), to = yes ? "to" : "not to", t = tidy(q);
+    const td = /^(.+?): (?:(Anytime Touchdown)|Team First TD \((.+)\))$/i.exec(t);
+    if (td) return `${td[1]} ${to} score ${td[2] ? "a touchdown" : `the ${td[3]}' first touchdown`}`;
+    const tds = /^(.+?): (\d+)\+ Touchdowns$/i.exec(t);
+    if (tds) return `${tds[1]}: ${overUnder(yes, Number(tds[2]) - 0.5, "touchdowns")}`;
+    const draw = /^(.+?): Draw at halftime$/i.exec(t), dt = draw && teamsOf(draw[1]!);
+    if (draw) return `${dt ? `${dt[0]} vs ${dt[1]}` : draw[1]}: ${yes ? "a draw" : "not a draw"} at halftime`;
+    const figure = /^(.+?) ([<>]?\$?\d[\d.,]*%\+?(?: to \d[\d.,]*%)?)$/.exec(t);   // "Walmart (WMT) Q3 US comp sales growth 1% to 2.5%"
+    if (figure && !yes) return `${figure[1]} not ${figure[2]}`;
+    const half = /^(.+?) leading at halftime$/i.exec(t);
+    if (half) return `${team(half[1]!)} ${to} lead at halftime`;
+    const dist = /^(.+?) to Go the Distance$/i.exec(t);
+    if (dist) return `${dist[1]} ${to} go the distance`;
+    const verb = /^(.+?) (closes|beats|continues) (.+)$/.exec(t);
+    if (verb) return `${verb[1]} ${to} ${verb[2]!.replace(/s$/, "")} ${verb[3]}`;
+    const price = /^(\S.*?) (above|below) (\$?[\d.,]+) on (.+)$/i.exec(t);
+    if (price) return `${price[1]} ${yes ? price[2]!.toLowerCase() : `at or ${price[2]!.toLowerCase() === "above" ? "below" : "above"}`} ${price[3]} on ${price[4]}`;
+    return null;
   },
 ];
 
@@ -232,13 +256,13 @@ const RULES: Rule[] = [
 const VERBS = new Set(("be win lose say post reach dip hit sell score have get make end transit finish close open rise fall " +
   "release announce launch take target top beat pass sign leave join become remain stay go happen visit meet resign drop " +
   "raise cut hold increase decrease approve ban return appear run lead qualify advance play record break land strike " +
-  "invade attack agree file buy acquire merge default trade mention tweet").split(" "));
+  "achieve publish process hike publicly ipo form invade attack agree file buy acquire merge default trade mention tweet").split(" "));
 
 /** Generic "Will X do Y?" → "X to do Y" / "X not to do Y"; anything else → the question as a statement. */
 function generic(m: M, s: S, q: string): string {
   const t = tidy(q);
   const there = /^Will there be\s+(.+)$/i.exec(t);
-  if (there && yesNo(s)) return isYes(s) ? `${there[1]![0]!.toUpperCase()}${there[1]!.slice(1)}` : `Not ${there[1]}`;
+  if (there && yesNo(s)) return isYes(s) ? `${there[1]![0]!.toUpperCase()}${there[1]!.slice(1)}` : /^(?:a|an) /i.test(there[1]!) ? there[1]!.replace(/^an? /i, "No ") : /^no /i.test(there[1]!) ? there[1]!.replace(/^no /i, "At least one ") : `Not ${there[1]}`;
   const will = /^Will\s+(.+)$/i.exec(t);
   if (will && yesNo(s)) {
     const words = will[1]!.split(" ");
@@ -273,6 +297,19 @@ export function plainTitle(m: M, s: S): string {
     if (t) return t.replace(/\s+/g, " ").trim();
   }
   return generic(m, s, q).replace(/\s+/g, " ").trim();
+}
+
+/** The same bet where no card shows the game beside it (an email, an alert, My bets): "Lakers to beat Hornets", "Lakers to win map 1 (vs Hornets)". */
+export function fullTitle(m: M, s: S): string {
+  const t = plainTitle(m, s), g = teamsOf(m.event ?? "");
+  if (!g || g.every((x) => t.includes(x))) return t;
+  const mine = g.findIndex((x) => t.startsWith(`${x} `)), other = g[mine === 0 ? 1 : 0];
+  return mine < 0 ? `${t} (${g[0]} vs ${g[1]})` : t === `${g[mine]} to win` ? `${g[mine]} to beat ${other}` : `${t} (vs ${other})`;
+}
+/** fullTitle from only the question and the side's name, all a logged bet keeps: the game is read from the question itself. */
+export function loggedTitle(question: string, outcome: string, side: 0 | 1, niche: string | null): string {
+  const game = question.split(/:\s+/).find((x) => /\svs\.?\s/.test(x) && !/\([+-]?\d/.test(x)) ?? "";
+  return fullTitle({ question, event: game, category: "", niche: niche ?? "", market_type: "" } as unknown as M, { outcome, side_index: side });
 }
 
 /** "Bet Under", "Bet Crystal Palace", "Bet No": the button the bettor taps on the venue. */

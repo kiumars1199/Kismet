@@ -106,7 +106,7 @@ export function PriceToday({ m, s, nonPick = false }: { m: Market; s: Side; nonP
   const x = (t: number) => (t1 === t0 ? 0 : ((t - t0) / (t1 - t0)) * (W - 6));
   const d = has ? line.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.p).toFixed(1)}`).join(" ") : "";
   return (
-    <section aria-labelledby="today-h" data-testid="price-today" className="flex min-h-[132px] flex-col gap-2">
+    <section aria-labelledby="today-h" data-testid="price-today" className="flex min-h-[140px] flex-col gap-2">
       <div className="flex items-baseline justify-between">
         <h3 id="today-h" className={`${tight} text-lg font-bold`}>Price today</h3>
         {has && <span data-testid="price-today-move" className="text-[13px] text-muted">{wholePct(a)} → {wholePct(b)}</span>}
@@ -127,6 +127,7 @@ export function PriceToday({ m, s, nonPick = false }: { m: Market; s: Side; nonP
   );
 }
 
+const TOO_FEW = "Too few settled picks yet to say how often they win";
 /** "Picks rated like this won N of 100": from the live ledger only (every settled best bet), once there are enough settled bets to
  *  say; otherwise it says there aren't yet. Never a backtest figure, never a return. */
 export function RatedCard() {
@@ -138,8 +139,10 @@ export function RatedCard() {
     <Link href="/results" data-testid="rated-card" className="flex min-h-[64px] items-center gap-3 rounded-[18px] border border-border bg-surface p-4 hover:bg-raised">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none text-accent"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /></svg>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span data-testid="rated-line" className="text-[15px] font-semibold text-text">
-          {meta === null ? " " : n !== null ? `Picks rated like this won ${n} of 100` : "Too few settled picks yet to say how often they win"}
+        {/* the longest line holds the card's height from the first paint, or everything below jumps when the record arrives (Dec 22) */}
+        <span data-testid="rated-line" className="grid text-[15px] font-semibold text-text [&>*]:col-start-1 [&>*]:row-start-1 [&>*]:self-center">
+          <span aria-hidden="true" className="invisible">{TOO_FEW}</span>
+          {meta !== null && <span>{n !== null ? `Picks rated like this won ${n} of 100` : TOO_FEW}</span>}
         </span>
         <span className="text-[13px] text-muted">See our full track record</span>
       </span>

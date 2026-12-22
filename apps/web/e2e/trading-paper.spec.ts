@@ -132,8 +132,8 @@ test("trading-paper: connect key, resting order, cancel, marketable order, fill 
   await page.goto("/");
   await page.locator("[data-row] h3 a").first().click();
   const drawer = page.getByRole("dialog", { name: "Market details" });
-  // v2: the detail is titled like its row ("<side> to win"); My bets lists the market's own question, which the title carries in data-question
-  const question = (await drawer.getByRole("heading").first().getAttribute("data-question"))!.trim();
+  // v2: the detail is titled like its row ("<side> to win"); My bets names the bet the same way
+  const question = (await drawer.getByRole("heading").first().innerText()).trim();
   const ticket = page.getByRole("dialog", { name: "Trade on Kalshi" });
 
   const open = async () => {
