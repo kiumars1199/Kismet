@@ -8,7 +8,8 @@ import { FilterState } from "@/lib/filters/state";
 import { hasEdge } from "@/lib/data/edge";
 import { chanceLine } from "@/lib/ice-home";
 import { betQuote } from "@/lib/betFigures";
-import { KALSHI_ID_PREFIX, KALSHI_STALE_S } from "@/lib/kalshiHome";
+import { KALSHI_ID_PREFIX, KALSHI_STALE_S, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
+import { kalshiChanceLine } from "@/lib/kalshiChance";
 import type { AlertEvent, AlertKind, AlertRule, OddsFormat, Repo } from "@/lib/repo/types";
 import { UniqueViolation } from "@/lib/repo/types";
 import type { BigTrade } from "@/lib/bigtrade";
@@ -46,15 +47,19 @@ function closesAt(unixSec: number, timeZone: string): string {
 
 /** "Jaguars · pays 1.39x · Sharp sportsbooks: 79% · closes Sun 1:00 PM". A bet that passes the one pick rule (lib/data/edge.ts) keeps
  *  "79% chance to win"; every other bet, which is every bet while nothing validates, gets the plain chance line (M2b). */
-export function message(m: Market, s: Side, timeZone: string, live?: { ask: number; roi: number } | null, odds: OddsFormat = "percent"): string {
+export function message(m: Market, s: Side, timeZone: string, live?: { ask: number; roi: number } | null, odds: OddsFormat = "percent", from?: number): string {
   const ask = live?.ask ?? s.ask;
-  const parts = hasEdge(m) ? [`${pct(s.win_prob)} chance to win`] : [chanceLine(m, s)];
+  const kalshi = isKalshi(m);
+  const parts = hasEdge(m) ? [`${pct(s.win_prob)} chance to win`] : [kalshi ? kalshiChanceLine(m, s) : chanceLine(m, s)];
+  if (from !== undefined) parts.unshift(`price ${kalshiPct(from).replace("%", "")}→${kalshiPct(ask)}`);
   // the card's payout, after the fee (betQuote: 1 / (price + fee)), never 1 / price (audit, Dec 12: the alert said 1.39x, the card 1.37x)
   const paid = odds === "american" ? formatOdds(ask, odds) : betQuote(m, s, live ? { ask: live.ask } : {}).paysText ?? "—";
-  return [`${s.outcome} · pays ${paid}`, ...parts,
+  return [kalshi ? `Pays ${paid}` : `${s.outcome} · pays ${paid}`, ...parts,   // a Kalshi title already names the side
+   
     m.closes_at ? `closes ${closesAt(m.closes_at, timeZone)} (${closesIn(m.closes_at)})` : null].filter(Boolean).join(" · ");
 }
-export const title = (m: Market) => `${m.niche.toUpperCase()} · ${m.question}`;
+const isKalshi = (m: Pick<Market, "id">) => m.id.startsWith(KALSHI_ID_PREFIX);
+export const title = (m: Market, s?: Side) => `${m.niche.toUpperCase()} · ${s && isKalshi(m) ? kalshiTitle(m.question, s.outcome) : m.question}`;
 
 type Live = (Execution & { book_ok: true }) | null;
 export interface Deps {
@@ -77,19 +82,30 @@ export interface Deps {
    *  however many rules fire: the server counts today's alert_events per user; the browser runner counts its local ones. */
   dailyCap?: { max: number; used: number };
   timeZone: string;
+  /** The user's chosen topics (profile.favorite_topics): what "in my sports" filters by. None chosen: every sport, like Today. */
+  favoriteTopics?: string[];
   odds?: OddsFormat;
   /** per-rule memory between runs in this tab: matched market keys (preset_match), last above/below (edge_change) */
   memory: Map<string, Set<string> | boolean>;
 }
 
-interface Hit { market: Market; side: Side; live?: { ask: number; roi: number } | null; above?: boolean }
+interface Hit { market: Market; side: Side; live?: { ask: number; roi: number } | null; above?: boolean; from?: number }
 export const liveRoi = (x: Execution) => (x.net_edge / (x.best_ask + x.fee_at_ask)) * 100;
+
+/** A saved Kalshi bet's price "moved" once it is this far from where the last alert (or the first look) left it. */
+export const KALSHI_MOVE = 0.05;
+/** Kalshi's own price for this side, read just now; null when nobody sells it or only the crawled price is known. */
+const kalshiLiveAsk = (s: Side, now: Date): number | null => (s.xvenue?.at && now.getTime() / 1000 - s.xvenue.at <= KALSHI_STALE_S ? s.ask : null);
 
 async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
   if (rule.kind === "preset_match") {
     const q = FilterState.safeParse(rule.query ?? {});
     if (!q.success) return [];
-    const res = await d.fetchMarkets({ ...q.data, group_by_event: false, page: 1, page_size: 50 });
+    const f = q.data;
+    // "In my sports": the user's topics, put in here (Dec 22: neither the daily job nor the open tab did, so this alert matched nothing, ever)
+    if (f.favorites_only) { f.favorites_only = undefined; if (d.favoriteTopics?.length) f.topics = d.favoriteTopics; }
+    if (f.view === "flags" && f.strict_tier && f.venue === "all") f.venue = "kalshi";   // Today's own list (its default venue); the source falls back to Polymarket without Kalshi data
+    const res = await d.fetchMarkets({ ...f, group_by_event: false, page: 1, page_size: 50 });
     const keys = res.rows.map((r) => `${r.market.id}|${r.side.side_index}`);
     const prev = d.memory.get(rule.id);
     d.memory.set(rule.id, new Set(keys));
@@ -112,11 +128,21 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
   // edge_change on My list (no market named): each saved market's live return against the level; fires when it crosses it
   if (rule.kind === "edge_change" && !rule.market_id && rule.threshold != null) {
     const ids = [...new Set((await d.repo.watchlist.list()).map((w) => w.market_id))].slice(0, 10);
+    const sideOf = new Map((await d.repo.watchlist.list()).map((w) => [w.market_id, w.side_index]));
     const hits: Hit[] = [];
     const state: Record<string, boolean> = {};
+    const was = (rule.query as { _prices?: Record<string, number> } | null)?._prices ?? {}, prices: Record<string, number> = {};
     for (const id of ids) {
       const m = await d.fetchMarket(id);
       if (!m || m.closes_at * 1000 <= (d.now ?? new Date()).getTime()) continue;
+      if (isKalshi(m)) {
+        const s = m.sides[sideOf.get(id) ?? m.best.side_index] ?? m.best, ask = kalshiLiveAsk(s, d.now ?? new Date()), from = was[id];
+        if (ask === null) { if (from !== undefined) prices[id] = from; continue; }
+        const moved = from !== undefined && Math.abs(ask - from) >= KALSHI_MOVE - 1e-9;
+        prices[id] = from === undefined || moved ? ask : from;   // a slow drift adds up from the last alert, not from the last look
+        if (moved) hits.push({ market: m, side: s, from });
+        continue;
+      }
       const s = m.best;
       const token = m.tokens[s.side_index];
       const x = token ? await d.fetchBook(token, s.win_prob, m.category) : null;
@@ -133,7 +159,8 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
     }
     // keep each market's last state on the rule, so the next run (a new serverless call, a new tab) starts warm
     const q = (rule.query ?? {}) as Record<string, unknown>;
-    if (JSON.stringify(q._state ?? {}) !== JSON.stringify(state)) await d.repo.alert_rules.update(rule.id, { query: { ...q, _state: state } as AlertRule["query"] });
+    const next = { ...q, _state: state, ...(Object.keys(prices).length || q._prices ? { _prices: prices } : {}) };
+    if (JSON.stringify([q._state ?? {}, q._prices ?? {}]) !== JSON.stringify([state, prices])) await d.repo.alert_rules.update(rule.id, { query: next as AlertRule["query"] });
     return hits;
   }
   // market_price / edge_change: live book for the one token
@@ -141,11 +168,10 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
   const m = await d.fetchMarket(rule.market_id);
   if (!m || m.closes_at * 1000 <= (d.now ?? new Date()).getTime()) return [];   // closed: no bet left to alert on
   const s = m.sides[rule.side_index ?? m.best.side_index] ?? m.best;
-  if (m.id.startsWith(KALSHI_ID_PREFIX)) {
+  if (isKalshi(m)) {
     // fetchMarket reads Kalshi's live quote; a side with no seller, or only the crawled price (Kalshi didn't answer), is no price to alert on
-    const nowS = (d.now ?? new Date()).getTime() / 1000;
-    const fresh = !!s.xvenue?.at && nowS - s.xvenue.at <= KALSHI_STALE_S;
-    return rule.kind === "market_price" && fresh && s.ask <= rule.threshold ? [{ market: m, side: s }] : [];
+    const ask = kalshiLiveAsk(s, d.now ?? new Date());
+    return rule.kind === "market_price" && ask !== null && ask <= rule.threshold ? [{ market: m, side: s }] : [];
   }
   const token = m.tokens[s.side_index];
   const x = token ? await d.fetchBook(token, s.win_prob, m.category) : null;
@@ -303,7 +329,7 @@ export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[
       try {
         out.push(await d.repo.alert_events.insert({
           rule_id: rule.id, market_id: h.market.id, side_index: h.side.side_index,
-          payload: { title: title(h.market), message: message(h.market, h.side, d.timeZone, h.live, d.odds), rule_name: rule.name, kind: rule.kind, ...(h.above === undefined ? {} : { above: h.above }) },
+          payload: { title: title(h.market, h.side), message: message(h.market, h.side, d.timeZone, h.live, d.odds, h.from), rule_name: rule.name, kind: rule.kind, ...(h.above === undefined ? {} : { above: h.above }) },
           sent_channels: ["in_app", ...(rule.channels.includes("push") ? ["push"] : [])],
           read_at: null, dedupe_key: dedupeKey(rule, h.market.id, h.side.side_index, now),
         }));

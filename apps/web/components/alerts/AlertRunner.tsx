@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { betHref } from "@/components/market/drawer";
 import { runRules } from "@/lib/alerts";
 import { ALERTS_PER_DAY } from "@/lib/alerts-presets";
-import { fetchMarket, fetchMarkets } from "@/lib/api";
+import { fetchFlags, fetchMarket, fetchMarkets } from "@/lib/api";
 import type { Settlement } from "@/lib/journal";
 import { showNotification } from "@/lib/notify";
 import { getRepo } from "@/lib/repo";
@@ -22,12 +22,12 @@ export function runAlertsNow(): Promise<number> {
       const repo = getRepo();
       const rules = (await repo.alert_rules.list()).filter((r) => r.enabled);
       if (!rules.length) return 0;
-      const { timezone, odds_format } = await repo.profile.get();
+      const { timezone, odds_format, favorite_topics } = await repo.profile.get();
       const dayStart = new Date(new Date().toISOString().slice(0, 10)).getTime();
       const used = (await repo.alert_events.list()).filter((e) => Date.parse(e.fired_at) >= dayStart).length;
       const events = await runRules(rules, {
-        repo, dailyCap: { max: ALERTS_PER_DAY, used }, timeZone: timezone, odds: odds_format, memory,
-        fetchMarkets: (q) => fetchMarkets(q),
+        repo, dailyCap: { max: ALERTS_PER_DAY, used }, timeZone: timezone, favoriteTopics: favorite_topics, odds: odds_format, memory,
+        fetchMarkets: (q) => (q.view === "flags" ? fetchFlags(q) : fetchMarkets(q))   /* flags: Today's list, Kalshi included */,
         fetchMarket: (id) => fetchMarket(id).then((r) => r.market, () => null),
         fetchSettlement: async (id) => {   // only called by "settled" rules
           const res = await fetch("/api/settle", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [id] }) });
