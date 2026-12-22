@@ -24,7 +24,7 @@ export function status(m: Live, snap: WatchSnapshot | null): { label: string; to
   const closesAt = m && m !== "gone" && m !== "error" ? m.closes_at : snap?.closes_at;
   if (m === "error" && !(closesAt !== undefined && closesAt * 1000 <= Date.now())) return { label: "Couldn't load", tone: "text-warning bg-muted-bg" };
   if (m === "gone" || (closesAt !== undefined && closesAt * 1000 <= Date.now())) return { label: "Closed", tone: "text-muted bg-muted-bg" };
-  if (closesAt !== undefined && closesAt * 1000 - Date.now() < SOON_H * 3600e3) return { label: "Closing soon", tone: "text-warning bg-muted-bg" };
+  if (closesAt !== undefined && closesAt * 1000 - Date.now() < SOON_H * 3600e3) return { label: m && typeof m === "object" && timeIsStart(m) ? "Starting soon" : "Closing soon", tone: "text-warning bg-muted-bg" };
   return { label: "Open", tone: "text-accent-soft bg-accent-bg" };
 }
 
