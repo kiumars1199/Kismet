@@ -18,9 +18,9 @@ vi.mock("next/headers", () => ({
   headers: async () => (reads.n++, new Headers()),
   cookies: async () => (reads.n++, { get: () => undefined, getAll: () => [] }),
 }));
-// Client components: the landing test only needs which rows reach them.
-vi.mock("@/components/market/BetCard", () => ({
-  BetCard: ({ r }: { r: ApiRow }) => createElement("article", { "data-row": "", "data-market-id": r.market.id }, r.market.question),
+// Client components: the landing test only needs which rows reach them. PolyCard is the BetCard in its own chunk (next/dynamic: nothing in a sync render).
+vi.mock("@/components/landing/PolyCard", () => ({
+  PolyCard: ({ r }: { r: ApiRow }) => createElement("article", { "data-row": "", "data-market-id": r.market.id }, r.market.question),
 }));
 vi.mock("@/components/pricing/Plans", async (orig) => ({
   ...(await orig<typeof import("@/components/pricing/Plans")>()),

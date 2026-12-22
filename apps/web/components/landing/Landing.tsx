@@ -3,10 +3,10 @@
 // 3 real bets (the Free daily sample: one per game, whole games first, never a quarter or half), "How it works" in 3 one-line steps,
 // one price line with a link to /pricing (the plan cards live there), and 3 collapsed questions. No counters, results or return
 // numbers, no long paragraphs: lib/banned.ts guards the words, e2e-paid/overhaul-landing.spec.ts the rendered page. /about is the explainer.
-// Server component that reads no cookies or headers (lane C renders / statically); the only client code is the Polymarket BetCard
+// Server component that reads no cookies or headers (lane C renders / statically); the only client code is the Polymarket BetCard (PolyCard, its own chunk)
 // fallback. Bets come through the Free gate, the same as a Free account's Best bets.
 import Link from "next/link";
-import { BetCard } from "@/components/market/BetCard";
+import { PolyCard } from "@/components/landing/PolyCard";
 import { KalshiRowView } from "@/components/screener/KalshiRow";
 import { ClosesLine } from "@/components/clock";
 import { isKalshiGame, isPartOfGame, kalshiGameKey, kalshiGameRank } from "@/lib/kalshiGame";
@@ -145,7 +145,7 @@ export async function Landing() {
   const [{ rows, honest }, settings] = await Promise.all([bets(kalshiOn), getSettings()]);
   const delay = behindWords(settings.free_delay_min);
   // a Kalshi sample is a Kalshi row (its own "Bet on Kalshi" button, price and payout); Polymarket samples stay BetCards
-  const card = (r: ApiRow) => (isKalshiBet(r.market) ? <KalshiRowView r={r} sport={sportLabel(r.market)} day={<ClosesLine at={r.market.closes_at} />} old={kalshiAgeNote(r.side, Math.floor(Date.now() / 1000))} hideWhenClosed={process.env.DATA_CLOCK !== "scan"} /> : <BetCard r={r} nonPick={honest} />);
+  const card = (r: ApiRow) => (isKalshiBet(r.market) ? <KalshiRowView r={r} sport={sportLabel(r.market)} day={<ClosesLine at={r.market.closes_at} />} old={kalshiAgeNote(r.side, Math.floor(Date.now() / 1000))} hideWhenClosed={process.env.DATA_CLOCK !== "scan"} /> : <PolyCard r={r} nonPick={honest} />);
 
   return (
     <article className="mx-auto flex w-full max-w-3xl flex-col gap-9 pb-10 md:gap-12">

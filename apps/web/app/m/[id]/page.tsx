@@ -9,7 +9,7 @@ import { SlowDownState } from "@/components/screener/SlowDownState";
 import { cleanEventLine } from "@/lib/format";
 import { betQuote } from "@/lib/betFigures";
 import { chanceOf, wholePct } from "@/lib/ice-home";
-import type { StoreMarket } from "@/lib/types";
+import type { Market, StoreMarket } from "@/lib/types";
 import { MarketDetail } from "@/components/market/MarketDetail";
 import { actionReserve } from "@/lib/trade/reserve";
 import { InviteRef } from "@/components/share/InviteRef";
@@ -23,6 +23,7 @@ import { TEASER_DESCRIPTION, marketTeaser } from "@/lib/teaser";
 import { shareableFacts } from "@/lib/share/card-data";
 import { canBeta } from "@/lib/beta";
 import { kalshiDetail, isKalshiId } from "@/lib/data/kalshi-detail";
+import { kalshiTitle } from "@/lib/kalshiHome";
 import { KalshiDetail } from "@/components/market/KalshiDetail";
 import { clientKey, rateLimit } from "@/lib/abuse";
 
@@ -77,12 +78,15 @@ const loadKalshi = cache(async (id: string) => {
   return m;
 });
 
+const kalshiSide = (m: Market, side?: string): 0 | 1 => (side === "0" ? 0 : side === "1" ? 1 : m.best.side_index === 1 ? 1 : 0);
+
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const sp = await searchParams;
   const kid = pid((await params).id);
   if (isKalshiId(kid)) {
     if (!canBeta(await getMe(), "kalshi")) return { title: "Market" };
-    return { title: "Kalshi bet", robots: { index: false } };
+    const m = await loadKalshi(kid).catch(() => null);   // cached: the page below reads the same one
+    return { title: m ? kalshiTitle(m.question, m.sides[kalshiSide(m, sp.side)]!.outcome) : "Kalshi bet", robots: { index: false } };
   }
   if (await teaser()) {
     const id = (await params).id;
@@ -104,7 +108,7 @@ export default async function Page({ params, searchParams }: Props) {
   const [{ id: rawId }, { side }] = await Promise.all([params, searchParams]);
   const id = pid(rawId);
   if (isKalshiId(id)) {
-    if (authEnabled() && !(await getUser())) redirect(`/login?next=${encodeURIComponent(`/m/${encodeURIComponent(id)}`)}`);
+    if (authEnabled() && !(await getUser())) redirect(`/login?next=${encodeURIComponent(`/m/${encodeURIComponent(id)}${side === "0" || side === "1" ? `?side=${side}` : ""}`)}`);   // the side that was shared
     let km: Awaited<ReturnType<typeof loadKalshi>>;
     try {
       km = await loadKalshi(id);
@@ -113,7 +117,7 @@ export default async function Page({ params, searchParams }: Props) {
       return <div className="mx-auto w-full max-w-[720px]"><PendingState line={pendingLine(e)} /></div>;
     }
     if (!km) notFound();
-    const sideIndex = side === "0" ? 0 : side === "1" ? 1 : km.best.side_index === 1 ? 1 : 0;
+    const sideIndex = kalshiSide(km, side);
     return (
       <div className="mx-auto w-full max-w-[720px]">
         <Breadcrumbs className="mb-3" items={[{ label: "Today", href: "/" }, { label: km.question }]} />
