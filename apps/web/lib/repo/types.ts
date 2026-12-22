@@ -94,6 +94,9 @@ export class UniqueViolation extends Error {
   constructor(collection: string) { super(`${collection}: unique constraint violated`); }
 }
 
+/** A write that didn't reach the store. A button that reports its own failure catches it; any other lands in components/auth/SaveFailed.tsx. */
+export class SaveError extends Error {}
+
 export interface Table<T extends { id: string }> {
   list(): Promise<T[]>;
   get(id: string): Promise<T | null>;

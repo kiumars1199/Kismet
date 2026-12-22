@@ -1,6 +1,6 @@
 import { demoFlag } from "@/lib/config";
 import { LocalRepo } from "./local";
-import type { CollectionName, Repo } from "./types";
+import { SaveError, type CollectionName, type Repo } from "./types";
 
 export * from "./types";
 
@@ -28,7 +28,7 @@ export const STORE_WAIT_MS = 15_000;
 export async function storeReady(): Promise<void> {
   if (isRepoReady()) return;
   let t: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([repoReady, new Promise((_, no) => { t = setTimeout(() => no(new Error("Your account hasn't loaded yet")), STORE_WAIT_MS); })]).finally(() => clearTimeout(t));
+  await Promise.race([repoReady, new Promise((_, no) => { t = setTimeout(() => no(new SaveError("Your account hasn't loaded yet")), STORE_WAIT_MS); })]).finally(() => clearTimeout(t));
 }
 const TABLES = new Set<PropertyKey>(["presets", "dashboards", "watchlist", "alert_rules", "alert_events", "journal"] satisfies CollectionName[]);
 const WRITES = ["insert", "update", "remove"] as const;

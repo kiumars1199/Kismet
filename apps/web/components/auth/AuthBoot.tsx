@@ -2,6 +2,7 @@
 // After load (paid mode only): ask /api/me who this is, switch My data to the account (SupabaseRepo),
 // offer the one-time import of this browser's data (docs/08), and show the dev-only billing banner.
 import { useEffect, useState } from "react";
+import { SaveFailed } from "@/components/auth/SaveFailed";
 import { Dialog, btn, btnPrimary } from "@/components/kit";
 import { loadMe, useMe } from "@/lib/me";
 import { DEMO_MODE, getLocalRepo, setRepo, type CollectionName, type Repo } from "@/lib/repo";
@@ -81,6 +82,7 @@ export function AuthBoot() {
 
   return (
     <>
+      <SaveFailed />
       {me && !me.demo && !me.billing && process.env.NODE_ENV !== "production" && (
         <p role="status" className="fixed bottom-20 left-4 z-40 rounded-input border border-border bg-raised px-3 py-1.5 text-xs text-muted shadow md:bottom-4">
           Dev: Stripe not configured
