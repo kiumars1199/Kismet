@@ -50,6 +50,7 @@ export interface Side {
   realistic_edge?: number | null;   // flags only: what similar predicted edges actually earned
   fair?: { prob: number; source: "sharp"; books: number; at: number }  // matched sports sides only: sharp-sportsbook fair chance (0-1, vig removed), books priced, snapshot unix s; engine/fair/attach.py
   xvenue?: { venue: "kalshi"; ticker: string; ask: number; fee: number; mult: number; url: string; at: number; side?: "yes" | "no" }  // side: which side of the Kalshi market this is (missing in output written before Dec 12). Matched sports sides only: the same bet on Kalshi (same game within 15 min, market type and line; engine/match/cross.py): Kalshi's ask (0-1), its standard taker fee per share, mult = 1/(ask+fee) the payout per $1 after the fee, quote unix s; read from output/xvenue.json by engine/match/xattach.py, only while under 15 min old
+  twin?: string;            // Kalshi winner bets, set by the web app (lib/data/kalshi-home.ts markTwins): the other team's name when this No side is the same bet as that team's Yes; lists show one
   ranges?: { roi_pct: [lo|null, hi|null]; edge: [lo|null, hi|null] }  // API only, Free tier: return/edge as bands
                                     // ("+5–10%", "2–5¢"); numeric fields then hold the band's low end, win_prob floored to 5%
 }
