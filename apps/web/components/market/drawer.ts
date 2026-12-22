@@ -3,6 +3,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { softNav } from "@/lib/softNav";
 import { useCallback } from "react";
+import { KALSHI_ID_PREFIX } from "@/lib/kalshiHome";
 
 /** Query string that opens the drawer, keeping the other params of `current` (e.g. the screener filters). */
 export function drawerHref(marketId: string, side?: 0 | 1, current?: string | URLSearchParams): string {
@@ -12,6 +13,10 @@ export function drawerHref(marketId: string, side?: 0 | 1, current?: string | UR
   else p.set("side", String(side));
   return `?${p}`;
 }
+
+/** Where a saved bet or an alert opens: a Kalshi bet has its own page (no drawer); any other opens the drawer over `pathname`. */
+export const betHref = (marketId: string, side: 0 | 1 | undefined, pathname: string, current?: string | URLSearchParams): string =>
+  marketId.startsWith(KALSHI_ID_PREFIX) ? `/m/${encodeURIComponent(marketId)}${side === undefined ? "" : `?side=${side}`}` : pathname + drawerHref(marketId, side, current);
 
 /** Open / close the drawer from any page: `const { open, close } = useOpenDrawer()`. */
 export function useOpenDrawer() {

@@ -16,10 +16,11 @@ const STAKE = 10;
 
 /** `sport` is worked out by the caller (sportLabel), so this module stays out of the screener's taxonomy code.
  *  `href`: the bet's own detail page (/m/kalshi:<ticker>?side=N, K2); the title opens it, the details and button stay on top. The landing passes none. */
-/** `action`: what the signed-in list adds under the card ("I placed this"); the landing passes none, so its code stays off that page. */
+/** `action` and `star`: what the signed-in list adds under the card ("I placed this") and beside the title (save to My list); the landing passes
+ *  neither, so their code stays off that page. */
 /** `hideWhenClosed`: the button goes once the card's own clock passes the close (the landing, a cached page that can outlive a bet). Live lists
  *  leave it off: the server lists only open bets, on the data's own clock. */
-export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClosed = false, action }: { r: ApiRow; more?: number; sport: string; day: ReactNode; old: string | null; href?: string; hideWhenClosed?: boolean; action?: ReactNode }) {
+export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClosed = false, action, star }: { r: ApiRow; more?: number; sport: string; day: ReactNode; old: string | null; href?: string; hideWhenClosed?: boolean; action?: ReactNode; star?: ReactNode }) {
   const { market: m, side: s } = r;
   const feeLine = kalshiFeeLine(s);
   const url = KALSHI_URL_RE.test(m.url) ? m.url : null;
@@ -27,9 +28,12 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClos
   return (
     <article data-testid="bet-card" data-row data-honest="1" data-kalshi="1" data-market-id={m.id} data-venue="kalshi"
       className="relative flex w-full min-w-0 flex-col gap-1.5 rounded-[18px] border border-border bg-surface px-4 pb-2 pt-3.5">
-      <h3 data-slot="title" className="line-clamp-2 break-words text-[17px] font-semibold leading-snug text-text">
+      <div className="flex items-start justify-between gap-2">
+      <h3 data-slot="title" className="line-clamp-2 min-w-0 break-words text-[17px] font-semibold leading-snug text-text">
         {href ? <Link data-testid="kalshi-open" href={href} title={`${m.question}: ${s.outcome}`} className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{title}</Link> : title}
       </h3>
+      {star && <span className="relative z-10 -mr-3 -mt-2.5 flex-none">{star}</span>}
+      </div>
       <p data-slot="chance-line" className="text-[15px] text-soft">
         <span className="font-semibold text-text"><span data-slot="chance">{kalshiChancePct(s)}</span> chance</span> · pays <span data-slot="pays" className="font-bold text-accent">{kalshiPaysText(s.ask)}</span>
       </p>

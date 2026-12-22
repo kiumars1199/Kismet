@@ -2,7 +2,7 @@
 // Demo alert evaluator (docs/10 demo deltas): runs enabled rules in the open tab once on load and every
 // 2 minutes, writes alert_events (inbox) and shows a browser notification when allowed. Mounted in app/layout.tsx.
 import { useEffect } from "react";
-import { drawerHref } from "@/components/market/drawer";
+import { betHref } from "@/components/market/drawer";
 import { runRules } from "@/lib/alerts";
 import { ALERTS_PER_DAY } from "@/lib/alerts-presets";
 import { fetchMarket, fetchMarkets } from "@/lib/api";
@@ -44,7 +44,7 @@ export function runAlertsNow(): Promise<number> {
         if (!e.sent_channels.includes("push")) continue;
         const p = e.payload as { title: string; message: string };
         showNotification(p.title, p.message, () => {
-          location.assign(location.pathname + drawerHref(e.market_id, e.side_index ?? undefined, location.search));
+          location.assign(betHref(e.market_id, e.side_index ?? undefined, location.pathname, location.search));
         });
       }
       return events.length;

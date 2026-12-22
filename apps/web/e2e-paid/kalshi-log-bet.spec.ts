@@ -34,6 +34,20 @@ test("Kalshi card and detail: Pro logs the bet in one tap at Kalshi's price and 
   await expect(page.getByTestId("bets-subline")).toContainText("bets per range on Free.");   // Kalshi prices are live on every plan
   await expect(page.getByTestId("bets-subline")).not.toContainText("delayed");
 
+  // the star: Free can save a Kalshi bet, see its live price in My list, and open its page from there
+  await page.locator(CARD).locator("[data-watch]").click();
+  await expect(page.locator(CARD).locator("[data-watch]")).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/watchlist");
+  const row = page.locator('[data-row][data-market-id="kalshi:KXNFLGAME-26DEC00-X"]');
+  await expect(row).toContainText("Houston");
+  await expect(row).toContainText("82%");
+  await expect(row).toContainText("Kalshi price");
+  await expect(row).toContainText("No change since saved");
+  await expect(row).not.toContainText("We say");
+  await row.getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/m\/kalshi/);
+  await expect(page.getByTestId("kalshi-detail").locator("[data-watch]")).toHaveAttribute("aria-pressed", "true");
+
   await page.goto("/pricing");
   await page.getByTestId("checkout-pro").click();
   await expect(page).toHaveURL(/\/account\?checkout=success/, { timeout: 45_000 });

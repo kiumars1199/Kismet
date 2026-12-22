@@ -8,6 +8,7 @@ import { FilterState } from "@/lib/filters/state";
 import { hasEdge } from "@/lib/data/edge";
 import { chanceLine } from "@/lib/ice-home";
 import { betQuote } from "@/lib/betFigures";
+import { KALSHI_ID_PREFIX, KALSHI_STALE_S } from "@/lib/kalshiHome";
 import type { AlertEvent, AlertKind, AlertRule, OddsFormat, Repo } from "@/lib/repo/types";
 import { UniqueViolation } from "@/lib/repo/types";
 import type { BigTrade } from "@/lib/bigtrade";
@@ -140,6 +141,12 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
   const m = await d.fetchMarket(rule.market_id);
   if (!m || m.closes_at * 1000 <= (d.now ?? new Date()).getTime()) return [];   // closed: no bet left to alert on
   const s = m.sides[rule.side_index ?? m.best.side_index] ?? m.best;
+  if (m.id.startsWith(KALSHI_ID_PREFIX)) {
+    // fetchMarket reads Kalshi's live quote; a side with no seller, or only the crawled price (Kalshi didn't answer), is no price to alert on
+    const nowS = (d.now ?? new Date()).getTime() / 1000;
+    const fresh = !!s.xvenue?.at && nowS - s.xvenue.at <= KALSHI_STALE_S;
+    return rule.kind === "market_price" && fresh && s.ask <= rule.threshold ? [{ market: m, side: s }] : [];
+  }
   const token = m.tokens[s.side_index];
   const x = token ? await d.fetchBook(token, s.win_prob, m.category) : null;
   if (!x) return [];
