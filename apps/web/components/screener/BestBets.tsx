@@ -11,6 +11,7 @@
 // bets come in through a payout filter (tierOf), Combos has its own page, results are one link away.
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { cameFromTab, tabTapDone } from "@/lib/tabTap";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNow, useZone } from "@/components/clock";
 import { timeWindow } from "@/lib/search/parse";
@@ -69,6 +70,9 @@ function windowFor(kind: "today" | "week", scannedAt: number | undefined, now: n
 /** On a saved-topics landing the server left without a range: no range while the URL is still the saved topics; leave them
  *  (fav=0, All sports) and the home's range applies, as a reload of that URL would. */
 const ownsSavedOrHome = (p: URLSearchParams) => ownsHome(p) || p.get("fav") === "1" || p.get("fav") === "true";
+
+/** Cards on a phone's first screen, with room to spare. */
+const FIRST_CARDS = 6;
 
 /** `homeRange`: the range the home opens on (the payout preference), always; every view the user moves to without naming a range gets it.
  *  `bareLanding`: the server left this saved-topics landing without a range (no best bet in the topics in any range today: their own
@@ -177,7 +181,11 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   const grouped = noSport && !q && !pay && new Set(flat.map((sl) => sportLabel(sl.rows[0]!.market))).size > 1;
   // "Show more" pages are grouped on their own and added below: loading more never moves what is already on screen
   const firstN = data ? slotsOf(data.rows, data.groups).length : 0;
-  const groupChunks = firstN >= flat.length ? [flat] : [flat.slice(0, firstN), flat.slice(firstN)];
+  // Marc, Dec 23 ("disgustingly quick"): after a tab tap the first screen of cards is drawn at once, the rest right after it
+  const [whole, setWhole] = useState(() => !cameFromTab());
+  useEffect(() => { tabTapDone(); const t = setTimeout(() => setWhole(true), 60); return () => clearTimeout(t); }, []);
+  const drawn = whole ? flat : flat.slice(0, FIRST_CARDS);
+  const groupChunks = firstN >= drawn.length ? [drawn] : [drawn.slice(0, firstN), drawn.slice(firstN)];
   const card = (sl: Slot, top: boolean) => (
     <li key={`${sl.rows[0]!.market.id}:${sl.rows[0]!.side.side_index}`} className="flex flex-col gap-1">
       <IceRow r={sl.rows[0]!} top={top} payoutFirst={pay} more={sl.size - 1} plain={honest} />
@@ -267,7 +275,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
               ))}
             </div>
           ) : (
-            <ul aria-label={LIST_NAME} className="flex flex-col gap-2.5">{flat.map((sl, i) => card(sl, i === 0 && !pay))}</ul>
+            <ul aria-label={LIST_NAME} className="flex flex-col gap-2.5">{drawn.map((sl, i) => card(sl, i === 0 && !pay))}</ul>
           ))}
           {!honest && !hideTail && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}{/* built combos that pay the chosen range (owner, Dec 1), after the single bets so the cards never move; they are built from picks, so not while nothing validates */}
           {q && <OtherMarkets q={q} exclude={new Set(rows.map((r) => r.market.id))} />}

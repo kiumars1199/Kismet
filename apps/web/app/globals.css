@@ -203,3 +203,7 @@ body:has([data-account-page]) footer [data-testid="helpline"] { display: none; }
 @media (pointer: coarse) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: max(16px, 1em); }
 }
+
+/* LinkPending `late`: hidden for the first 0.15 s, then there (no fade) */
+@keyframes late-in { from { visibility: hidden; } to { visibility: visible; } }
+.late-in { animation: late-in 0s 150ms both; }
