@@ -8,6 +8,9 @@ import {
 type Fetch = typeof fetch;
 const NAMES: CollectionName[] = ["presets", "dashboards", "watchlist", "alert_rules", "alert_events", "journal"];
 
+/** Network errors of writes, for components/auth/SaveFailed.tsx. */
+export const unsaved = new WeakSet<object>();
+
 /** 403 with { upgrade: true }: the plan's quota is used up (server-enforced). */
 export class QuotaExceeded extends SaveError {
   readonly code = "quota_exceeded";
@@ -36,7 +39,7 @@ export class SupabaseRepo implements Repo {
       method, credentials: "same-origin",
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
-    }).catch((e: unknown) => { throw method === "GET" ? e : new SaveError("offline"); });
+    }).catch((e: unknown) => { if (method !== "GET") unsaved.add(e as object); throw e; });   // the same error: the topic saver retries a TypeError
     if (res.status === 204) return null;
     const json = await res.json().catch(() => null);
     if (res.status === 409) throw new UniqueViolation(path.split("/")[1] ?? "row");

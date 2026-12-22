@@ -99,7 +99,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     }
     setBusy(true); setFound(null);
     try {
-      const r = await fetch(`/api/check/search?${new URLSearchParams({ q })}`);
+      const r = await fetch(`/api/check/search?${new URLSearchParams({ q, kalshi: "1" })}`);
       if (!r.ok) { const t = refusedText(r.status); if (t) return setFound({ kind: "error", text: t }); throw new Error(String(r.status)); }
       const list = ((await r.json()) as CheckSearchResponse).markets;
       setHits(list);

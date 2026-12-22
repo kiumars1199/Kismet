@@ -182,7 +182,7 @@ function Combobox() {
   const jump = async (raw: string) => {
     if (KALSHI_URL.test(raw)) {
       setNote("Finding that bet…");
-      const hits = await fetch(`/api/check/search?${new URLSearchParams({ q: raw.trim() })}`).then((r) => (r.ok ? (r.json() as Promise<CheckSearchResponse>) : null)).then((j) => j?.markets ?? [], () => []);
+      const hits = await fetch(`/api/check/search?${new URLSearchParams({ q: raw.trim(), kalshi: "1" })}`).then((r) => (r.ok ? (r.json() as Promise<CheckSearchResponse>) : null)).then((j) => j?.markets ?? [], () => []);
       if (!hits[0]) return setNote("That bet isn't open on Kalshi right now."), true;
       setNote(""); setOpen(false);
       router.push(`/m/${encodeURIComponent(hits[0].id)}?side=${hits[0].side_index}`);

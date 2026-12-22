@@ -35,7 +35,7 @@ describe("a Kalshi link", () => {
 });
 
 it("words: Kalshi's bet first, once per game, Polymarket named as such", async () => {
-  const { markets } = await (await GET(new Request("http://localhost/api/check/search?q=Denver"))).json();
+  const { markets } = await (await GET(new Request("http://localhost/api/check/search?q=Denver&kalshi=1"))).json();
   expect(markets[0]).toMatchObject({ id: `kalshi:${EVENT}-DEN`, question: "Denver to beat Utah", outcome: "Kalshi" });
   expect(markets.filter((m: { question: string }) => m.question === "Denver to beat Utah")).toHaveLength(1);
   expect(markets.length).toBeLessThanOrEqual(4);
@@ -51,8 +51,13 @@ describe("the header's search box", () => {
     expect(markets.length).toBeLessThanOrEqual(4);
   });
   it("a pasted Kalshi link finds that bet; one that isn't open finds nothing", async () => {
-    const find = async (q: string) => (await (await GET(new Request(`http://localhost/api/check/search?${new URLSearchParams({ q })}`))).json()).markets;
+    const find = async (q: string) => (await (await GET(new Request(`http://localhost/api/check/search?${new URLSearchParams({ q, kalshi: "1" })}`))).json()).markets;
     expect(await find(`https://kalshi.com/markets/kxnbagame/professional-basketball-game/${EVENT.toLowerCase()}`)).toHaveLength(2);
     expect(await find("https://kalshi.com/markets/kxnope/x/kxnope-1")).toEqual([]);
   });
+});
+
+it("a caller that can't open Kalshi bets (the combo checker) gets none", async () => {
+  const { markets } = await (await GET(new Request("http://localhost/api/check/search?q=Denver"))).json();
+  expect(markets.some((m: { id: string }) => m.id.startsWith("kalshi:"))).toBe(false);
 });
