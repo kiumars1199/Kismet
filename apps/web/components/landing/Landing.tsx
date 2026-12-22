@@ -156,7 +156,7 @@ export async function Landing() {
         <h1 id="hero-h" className="font-heading text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-balance sm:text-[44px]">{HEADLINE}</h1>
         <p className="max-w-[44ch] text-[17px] leading-snug text-soft md:text-[20px]">{sentence(kalshiOn)}</p>
         <div className="flex flex-col items-stretch gap-2 pt-1.5 sm:items-start">
-          <Link href={SIGNUP} className={CTA} data-testid="landing-cta">{CTA_TEXT}</Link>
+          <Link href={SIGNUP} prefetch={true} className={CTA} data-testid="landing-cta">{CTA_TEXT}</Link>
           <p className="text-center text-[14px] text-muted sm:text-left" data-testid="landing-no-risk">{NO_RISK}</p>
         </div>
       </section>
