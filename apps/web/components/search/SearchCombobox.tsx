@@ -11,7 +11,9 @@ import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } fr
 import { fetchEventBySlug, fetchSuggest, type SuggestResponse } from "@/lib/api";
 import { formatCount, pays, sideRet } from "@/lib/format";
 import { useCollection } from "@/lib/repo/hooks";
+import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { SLUG_URL } from "@/lib/search/parse";
+import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { viewById, viewHref } from "@/lib/views";
 
 const RECENT_KEY = "me:recent-searches";
@@ -20,6 +22,8 @@ const POPULAR = [
   { id: "weather", label: "Weather" }, { id: "crypto.bitcoin", label: "Bitcoin" },
 ];
 const MAX_Q = 120;
+const KALSHI_URL = /(?:^|\/\/|\.)kalshi\.com\/markets\/\S/i;
+const isLink = (x: string) => SLUG_URL.test(x) || KALSHI_URL.test(x);
 
 function readRecent(): string[] {
   try {
@@ -110,7 +114,7 @@ function Combobox() {
   // suggestions: 80 ms debounce, abort the previous request
   const typed = text.trim();
   useEffect(() => {
-    if (!open || !typed || SLUG_URL.test(typed)) return setRes(null);
+    if (!open || !typed || isLink(typed)) return setRes(null);
     const ac = new AbortController();
     const t = setTimeout(() => fetchSuggest(typed.slice(0, MAX_Q), view, { signal: ac.signal }).then(setRes, () => {}), 80);
     return () => (clearTimeout(t), ac.abort());
@@ -139,7 +143,7 @@ function Combobox() {
       ...(r?.topics ?? []).map((t) => ({ kind: "topic" as const, label: t.label, id: t.id, meta: `${formatCount(t.count)} open` })),
       ...(r?.markets ?? []).map((m) => ({
         kind: "market" as const, label: m.question, id: m.id, side: m.side_index,
-        meta: `${m.outcome} · Pays ${pays(m.pays ? 1 / m.pays : null)} · ${sideRet(m)}`,
+        meta: `${m.outcome} · Pays ${pays(m.pays ? 1 / m.pays : null)}${m.roi_pct === null ? "" : ` · ${sideRet({ ...m, roi_pct: m.roi_pct })}`}`,
       })),
       ...views,
       { kind: "all" as const, label: typed },
@@ -176,6 +180,14 @@ function Combobox() {
   }, [here, params, pathname, router, recent]);
 
   const jump = async (raw: string) => {
+    if (KALSHI_URL.test(raw)) {
+      setNote("Finding that bet…");
+      const hits = await fetch(`/api/check/search?${new URLSearchParams({ q: raw.trim() })}`).then((r) => (r.ok ? (r.json() as Promise<CheckSearchResponse>) : null)).then((j) => j?.markets ?? [], () => []);
+      if (!hits[0]) return setNote("That bet isn't open on Kalshi right now."), true;
+      setNote(""); setOpen(false);
+      router.push(`/m/${encodeURIComponent(hits[0].id)}?side=${hits[0].side_index}`);
+      return true;
+    }
     const slug = SLUG_URL.exec(raw)?.[1];
     if (!slug) return false;
     setNote("Finding that market…");
@@ -202,7 +214,7 @@ function Combobox() {
   const pick = (it: Item) => {
     switch (it.kind) {
       case "recent": return (setText(it.label), commit(it.label));
-      case "all": return SLUG_URL.test(it.label) ? void jump(it.label) : commit(it.label);
+      case "all": return isLink(it.label) ? void jump(it.label) : commit(it.label);
       case "entity": { const q = withEntity(it.label); setText(q); return commit(q); }
       case "topic": {
         const q = [...text.trim().split(/\s+/).slice(0, -1), it.label.toLowerCase().replace(/ & /g, " and ")].join(" ").trim();
@@ -212,6 +224,7 @@ function Combobox() {
       case "view": setOpen(false); return router.push(it.href);
       case "market": {
         setOpen(false);
+        if (it.id.startsWith(KALSHI_ID_PREFIX)) return router.push(`/m/${encodeURIComponent(it.id)}?side=${it.side}`);
         const p = new URLSearchParams(here ? params : undefined);
         p.set("m", it.id);
         p.set("side", String(it.side));
@@ -230,7 +243,7 @@ function Combobox() {
       e.preventDefault();
       const it = items[active];
       if (open && it) pick(it);
-      else if (SLUG_URL.test(typed)) void jump(typed);
+      else if (isLink(typed)) void jump(typed);
       else commit(text);
     } else if (e.key === "Escape") {
       if (open) {
@@ -288,7 +301,7 @@ function Combobox() {
             onKeyDown={onKey}
             onPaste={(e) => {
               const pasted = e.clipboardData.getData("text");
-              if (SLUG_URL.test(pasted)) {
+              if (isLink(pasted)) {
                 e.preventDefault();
                 setText(pasted);
                 void jump(pasted);

@@ -39,8 +39,8 @@ export async function sharedKalshiPage(q: FilterState, compute: () => Promise<Sh
   }
 }
 
-/** A yes/no every server shares for SHARED_PAGE_TTL_S, like the pages above. Off Vercel it is worked out here each time. */
-export async function sharedFlag(name: string, compute: () => Promise<boolean>): Promise<boolean> {
+/** Something small and plain every server shares for SHARED_PAGE_TTL_S, like the pages above. Off Vercel it is worked out here each time. */
+export async function sharedFlag<T = boolean>(name: string, compute: () => Promise<T>): Promise<T> {
   if (!sharedPageOn()) return compute();
   try {
     return await unstable_cache(compute, [VERSION, `flag:${name}`], { revalidate: SHARED_PAGE_TTL_S, tags: [VERSION] })();

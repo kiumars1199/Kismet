@@ -97,7 +97,7 @@ export interface SuggestResponse {
   // Free tier: roi numbers hold the band's low end and `ranges` the band (lib/data/gate.ts), as on /api/markets.
   entities: { name: string; count: number; best_roi: number | null; ranges?: SideRanges }[];   // best_roi: its Best bets only (null: none)   // teams, players, cities (≤ 3)
   topics: { id: string; label: string; count: number }[];          // ≤ 2
-  markets: { id: string; question: string; side_index: 0 | 1; outcome: string; pays: number | null; roi_pct: number; ranges?: SideRanges }[];   // ≤ 4
+  markets: { id: string; question: string; side_index: 0 | 1; outcome: string; pays: number | null; roi_pct: number | null; ranges?: SideRanges }[];   // ≤ 4; roi_pct null: a Kalshi bet (no model return)
 }
 /** /api/suggest?q=&tz=&view= — suggestions as you type (docs/13). */
 export const fetchSuggest = (q: string, view: "markets" | "flags", init?: RequestInit) =>

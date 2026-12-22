@@ -1,6 +1,9 @@
 // GET /api/suggest?q=<typed text>&tz=<IANA zone>&view=flags  (docs/13 § Suggestions as you type)
 // At most 9 rows: teams/players/cities (3), topics (2), markets (4); the browser adds saved views and the
 // "Search all" row. Plus `line`, how the query is understood ("Barcelona · Pays ~3x"). Target < 50 ms.
+import { canBeta } from "@/lib/beta";
+import { kalshiSoon, kalshiWordHits } from "@/lib/check/kalshi-find";
+import { getKalshiHomeStore } from "@/lib/data/kalshi-home";
 import { z } from "zod";
 import type { SuggestResponse } from "@/lib/api";
 import type { Store } from "@/lib/data/store";
@@ -46,10 +49,12 @@ export async function GET(req: Request): Promise<Response> {
   const { q, tz, view } = parsed.data;
 
   // Tier-shaped like /api/markets (docs/15): Free gets the delayed scan and returns as bands.
-  return withTier(req, "suggest", (store, tier) => {
+  return withTier(req, "suggest", async (store, tier, me) => {
     const exact = can(tier, "exact_edge");
     const empty: SuggestResponse = { q, line: "", entities: [], topics: [], markets: [] };
     if (!q) return Response.json(empty);
+    // Dec 22: only Polymarket was suggested, while Today lists Kalshi
+    const ks = canBeta(me, "kalshi") ? await kalshiSoon(getKalshiHomeStore(store)) : undefined;
     const p = parse(q, { cities: store.search.cities, tz, now: Date.now() });
     const text = p.text.join(" ");
 
@@ -70,13 +75,14 @@ export async function GET(req: Request): Promise<Response> {
       .slice(0, 2);
 
     const page = apply(store, FilterState.parse({ q, tz, view, group_by_event: false, page_size: 4, ...(view === "flags" ? { verdicts: ["worth it", "thin"] } : {}) }));
-    const markets = page.rows.map((r) => {
+    const kalshi = ks ? kalshiWordHits(ks, q).slice(0, 3).map(({ id, question, side_index, outcome, pays }) => ({ id, question, side_index, outcome, pays, roi_pct: null })) : [];
+    const markets: SuggestResponse["markets"] = [...kalshi, ...page.rows.map((r) => {
       const s = exact ? r.side : rangeSide(r.side);
       return {
         id: r.market.id, question: r.market.question, side_index: r.side.side_index,
         outcome: r.side.outcome, pays: paysOf(r.side), roi_pct: s.roi_pct, ...(s.ranges ? { ranges: s.ranges } : {}),
       };
-    });
+    })].slice(0, 4);
 
     const body: SuggestResponse = { q, line: describe(p), entities, topics, markets };
     return Response.json(body, { headers: { "Cache-Control": "private, max-age=30" } });
