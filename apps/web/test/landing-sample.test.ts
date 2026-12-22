@@ -37,6 +37,11 @@ describe("kalshiSampleRows", () => {
     const out = await sample([game("LATER", 85, 60), game("LATEST", 82, 70), game("TODAY", 70, 10)]);
     expect(out.map((b) => b.h)).toEqual([10, 60, 70]);
   });
+  it("short of games today: another game from a later day comes before a second line of today's game", async () => {
+    const line = (series: string, ask: number) => [`${series}-26DEC22AABB-X`, "Aa at Bb: Total Points", "Over 140.5 points", "sports.nba", series, ask - 1, ask, ask, 1000, SCAN + 10 * 3600] as unknown as Tuple;
+    const out = await sample([line("KXNBATOTAL", 65), line("KXNBASPREAD", 62), game("LATER", 80, 60), game("LATEST", 75, 70)]);
+    expect(out.map((b) => b.h)).toEqual([10, 60, 70]);
+  });
   it("no Kalshi rows: no sample (the page falls back to Polymarket)", async () => {
     expect(await sample([])).toEqual([]);
   });

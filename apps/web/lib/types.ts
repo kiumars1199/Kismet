@@ -57,6 +57,7 @@ export interface Side {
   realistic_edge?: number | null;   // flags only: what similar predicted edges actually earned
   xvenue?: SideXvenue;      // matched sports sides only: the same bet on Kalshi, after its fee (engine/match/xattach.py)
   fair?: SideFair;          // matched sports sides only: sharp-sportsbook fair chance (engine/fair/attach.py)
+  twin?: string;            // Kalshi winner bets, set by the web app: the other team's name when this No side is the same bet as that team's Yes (lib/data/kalshi-home.ts)
   ranges?: SideRanges;      // API only, Free tier: exact numbers replaced by bands (lib/data/gate.ts)
 }
 /** Free tier bands [low, high]; null = open end. The numeric fields then hold the band's low end. */

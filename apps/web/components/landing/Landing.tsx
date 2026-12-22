@@ -88,11 +88,13 @@ export function landingBets(rows: ApiRow[], n = LANDING_BETS, nowS = Math.floor(
 export async function kalshiSampleRows(store: Store, n = LANDING_BETS): Promise<ApiRow[]> {
   const nowS = Math.floor(nowFor(store));
   let found: ApiRow[] = [];
+  const all: ApiRow[] = [];   // a second line of a game waits until every step has been asked for another game
   for (const step of SAMPLE_STEPS) {
     const kb = await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi", ...step }), "free", LANDING_SAMPLE).catch(() => undefined);
-    if (!kb) return found;
-    found = fillSample(found, landingBets(kb.rows as ApiRow[], kb.rows.length, nowS), n);
-    if (found.length >= n) break;
+    if (!kb) break;
+    all.push(...landingBets(kb.rows as ApiRow[], kb.rows.length, nowS));
+    found = fillSample([], all, n);
+    if (new Set(found.map(gameOf)).size >= n) break;
   }
   // the public page's payload carries Free's banded sides, like every other Free surface (price and payout come from the ask, which banding leaves alone)
   return found.map(({ market, side }) => { const m = gateMarket(market, "free"); return { market: m, side: m.sides.find((x) => x.side_index === side.side_index) ?? m.best }; });
@@ -110,9 +112,15 @@ export const SAMPLE_STEPS: Partial<FilterState>[] = [
 
 /** `have`, then rows of `more` until there are `n`: another game first, a second line of a game already shown only when games run out. */
 export function fillSample(have: ApiRow[], more: ApiRow[], n: number): ApiRow[] {
-  const ids = new Set(have.map((r) => r.market.id)), games = new Set(have.map(gameOf));
-  const fresh = more.filter((r) => !ids.has(r.market.id));
-  return [...have, ...fresh.filter((r) => !games.has(gameOf(r))), ...fresh.filter((r) => games.has(gameOf(r)))].slice(0, n);
+  const ids = new Set<string>(), games = new Set<string>();
+  const first: ApiRow[] = [], second: ApiRow[] = [];
+  for (const r of [...have, ...more]) {
+    if (ids.has(r.market.id)) continue;
+    ids.add(r.market.id);
+    (games.has(gameOf(r)) ? second : first).push(r);
+    games.add(gameOf(r));
+  }
+  return [...first, ...second].slice(0, n);
 }
 
 async function bets(kalshiOn: boolean): Promise<{ rows: ApiRow[]; honest: boolean }> {

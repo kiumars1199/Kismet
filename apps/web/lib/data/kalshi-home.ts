@@ -144,6 +144,25 @@ export function kalshiBetMarket(t: Tuple, fairs: Map<string, FairHit[]>, scanned
   };
 }
 
+const WINNER_SERIES = /^KX[A-Z0-9]+(GAME|MATCH|FIGHT)-/;
+/** The most the two asks of one bet may differ. A third result (a draw) is worth more than this in any game where it can really happen. */
+const TWIN_GAP = 0.05;
+/** A two-team game is two Kalshi markets, "A" and "B", so every bet on it is listed twice: "B not to win" is "A to win" (Dec 22: all 157 open
+ *  NCAA, NFL and NBA games; the landing showed both as two of its three bets). Marks each No side with the team whose Yes it equals, and the
+ *  list keeps one (lib/data/honest.ts). Never soccer, where a draw is a third result, and never prices that disagree. */
+export function markTwins(markets: Market[]): void {
+  const events = new Map<string, Market[]>();
+  for (const m of markets) {
+    if (!WINNER_SERIES.test(m.kalshi_ticker ?? "") || m.niche === "soccer") continue;
+    const e = events.get(m.event_id);
+    if (e) e.push(m); else events.set(m.event_id, [m]);
+  }
+  for (const [a, b] of [...events.values()].filter((e) => e.length === 2).flatMap(([x, y]) => [[x!, y!], [y!, x!]] as const)) {
+    const no = a.sides[1], yes = b.sides[0];
+    if (a.question === b.question && no.xvenue && yes.xvenue && a.sides[0].outcome !== yes.outcome && Math.abs(no.ask - yes.ask) <= TWIN_GAP) no.twin = yes.outcome;
+  }
+}
+
 /** Every Kalshi bet as the store the list code reads. meta.tiers.best = 0 puts the list on the honest path (ranked by the chance shown,
  *  nothing called a pick); the scan time is the Kalshi crawl's, so "Updated N min ago" is Kalshi's own age. */
 export function buildKalshiHomeStore(ix: KalshiIndex, base: Pick<Store, "markets" | "meta" | "model" | "backtest">, direct?: KalshiFairFile): Store {
@@ -154,6 +173,7 @@ export function buildKalshiHomeStore(ix: KalshiIndex, base: Pick<Store, "markets
     const m = kalshiBetMarket(t, fairs, scanned, direct);
     if (m) markets.push(m);
   }
+  markTwins(markets);
   const store = kalshiStoreOf(markets, scanned, base);
   sharedLadderKeys(store.markets);   // the list's ladder bookkeeping, worked out with the build (in the background) rather than on a tap
   return store;
@@ -181,6 +201,7 @@ export async function buildKalshiHomeStoreAsync(ix: KalshiIndex, base: Pick<Stor
     if (m) markets.push(m);
     if ((i + 1) % BUILD_CHUNK === 0) await pause();
   }
+  markTwins(markets);
   await pause();
   const store = await buildStoreAsync(kalshiRaw(markets, scanned, base));
   await pause();
