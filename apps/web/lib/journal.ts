@@ -6,7 +6,7 @@
 //   CLV = closing_price − price
 import type { JournalEntry, Patch } from "@/lib/repo/types";
 import { cell } from "@/lib/csv";
-import { KALSHI_ID_PREFIX } from "@/lib/kalshiHome";
+import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { TAXONOMY } from "@/lib/taxonomy";
 
 export type Result = NonNullable<JournalEntry["result"]>;

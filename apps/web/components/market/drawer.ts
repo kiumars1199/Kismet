@@ -3,7 +3,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { softNav } from "@/lib/softNav";
 import { useCallback } from "react";
-import { KALSHI_ID_PREFIX } from "@/lib/kalshiHome";
+import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 
 /** Query string that opens the drawer, keeping the other params of `current` (e.g. the screener filters). */
 export function drawerHref(marketId: string, side?: 0 | 1, current?: string | URLSearchParams): string {
