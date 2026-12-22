@@ -66,7 +66,8 @@ function overUnder(over: boolean, line: number, unit: string): string {
 /** A handicap in plain words: -3.5 → "win by 4 or more points", +3.5 → "win, or lose by 3 or less". */
 function margin(line: number, unit: string): string {
   const a = Math.abs(line);
-  if (line < 0) return halfLine(a) ? `win by ${Math.ceil(a)} or more ${one(Math.ceil(a), unit)}` : `win by more than ${a} ${one(a, unit)}`;
+  if (line < 0) return halfLine(a) ? `win by ${Math.ceil(a)} or more ${unit}` : `win by more than ${a} ${one(a, unit)}`;
+  if (line === 0.5) return unit === "goals" ? "win or draw" : "win or tie";   // never "lose by 0 or less"
   if (line > 0) return halfLine(a) ? `win, or lose by ${Math.floor(a)} or less` : `win, or lose by less than ${a} ${one(a, unit)}`;
   return "win";
 }
@@ -121,6 +122,20 @@ const RULES: Rule[] = [
     const game = game0 ?? (m.event && m.event !== q ? tidy(m.event) : null);
     const ou = overUnder(over, line, unit);
     return game ? `${game}: ${ou}${perText}` : `${ou[0]!.toUpperCase()}${ou.slice(1)}${perText}`;
+  },
+  // Esports: "Map 1 Total Rounds: Over/Under 21.5"
+  (m, s, q) => {
+    const r = /^(Map|Game|Set) (\d+) Total (\w+): Over\/Under (\d+(?:\.\d+)?)$/i.exec(q), over = /^over\b/i.test(s.outcome);
+    if (!r || (!over && !/^under\b/i.test(s.outcome))) return null;
+    const ts = teamsOf(m.event), n = Number(r[4]), what = r[3]!.toLowerCase();   // whole rounds on a map, unlike a fight's half rounds
+    const ou = halfLine(n) ? (over ? `${Math.ceil(n)} or more ${what}` : `${Math.floor(n)} or fewer ${what}`) : overUnder(over, n, what);
+    return `${ts ? `${ts[0]} vs ${ts[1]}: ` : ""}${ou} on ${r[1]!.toLowerCase()} ${r[2]}`;
+  },
+  // Stocks: "Will Tesla, Inc. (TSLA) hit (LOW) $375 Week of November 16 2026?"
+  (_m, s, q) => {
+    const r = /^Will (.+?) hit \((HIGH|LOW)\) (\S+) (Week of )?(.+?)\?*$/i.exec(q);
+    if (!r || !yesNo(s)) return null;
+    return `${r[1]} ${isYes(s) ? "to" : "not to"} ${r[2]!.toUpperCase() === "HIGH" ? "reach" : "fall to"} ${r[3]} ${r[4] ? "the week of " : ""}${tidy(r[5]!)}`;
   },
   // "Will Crystal Palace FC win on 2026-11-21?"
   (m, s, q) => {
@@ -227,9 +242,16 @@ function generic(m: M, s: S, q: string): string {
   const will = /^Will\s+(.+)$/i.exec(t);
   if (will && yesNo(s)) {
     const words = will[1]!.split(" ");
-    const i = words.findIndex((w, k) => k > 0 && VERBS.has(w.toLowerCase()));
+    // Words inside a quoted title are not the verb: “If I Don't Leave I'm Gonna Stay” … win
+    let quoted = false;
+    const i = words.findIndex((w, k) => {
+      if (/^[“"]/.test(w)) quoted = true;
+      const hit = !quoted && k > 0 && VERBS.has(w.toLowerCase());
+      if (/[”"][,.]?$/.test(w)) quoted = false;
+      return hit;
+    });
     if (i > 0) {
-      const subj = words.slice(0, i).join(" "), pred = words.slice(i).join(" ");
+      const subj = words.slice(0, i).join(" ").replace(/^(the|a|an) /, (x) => x[0]!.toUpperCase() + x.slice(1)), pred = words.slice(i).join(" ");
       return isYes(s) ? `${subj} to ${pred}` : `${subj} not to ${pred}`;
     }
     return isYes(s) ? will[1]! : `Not: ${will[1]}`;
