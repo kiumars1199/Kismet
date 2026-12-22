@@ -125,7 +125,7 @@ for (const { w, h } of [{ w: 1440, h: 900 }, { w: 390, h: 844 }]) {
     if (process.env.WT2G_SHOTS) await page.screenshot({ path: `${process.env.WT2G_SHOTS}/${w}-markets-columns.png` });   // evidence only
     const rows = panel.locator("label:has(input[type=checkbox])");
     const n = await rows.count();
-    expect(n).toBeGreaterThan(8);   // incl. Market type, Retention, Capacity, Price check, Realistic edge
+    expect(n).toBeGreaterThan(8);   // incl. Market type, Retention, Capacity, Price check, Realistic gap
     for (let i = 0; i < n; i++) {
       const row = rows.nth(i);
       expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);

@@ -45,10 +45,11 @@ describe("format", () => {
     // T-288: one rounding rule, down (was Math.round: 2h 40m read "3h" on cards and "2h 40m" in the closing strip)
     const at = (min: number) => closesIn(now / 1000 + min * 60, now);
     expect([at(0.2), at(1.9), at(59.9), at(60), at(160), at(119.99), at(47 * 60 + 59), at(48 * 60), at(71 * 60 + 59), at(72 * 60)])
-      .toEqual(["1m", "1m", "59m", "1h", "2h", "1h", "47h", "2 days", "2 days", "3 days"]);
+      .toEqual(["1m", "1m", "59m", "1h", "2h 40m", "1h 59m", "47h", "2 days", "2 days", "3 days"]);
     for (let min = 1; min < 48 * 60; min += 7) {
       const c = countdown(now / 1000 + min * 60, now), x = at(min);
-      expect(x, `${min} min`).toBe(min < 60 ? c : `${c.split("h")[0]}h`);   // "2h 05m" in the strip ⇔ "2h" on a card
+      // under 10 h a card says what the strip says ("2h 05m"; a whole hour drops the 00m), above that whole hours
+      expect(x, `${min} min`).toBe(min < 60 ? c : min >= 600 || min % 60 === 0 ? `${c.split("h")[0]}h` : c);
     }
     expect(ago(now / 1000 - 12 * 60, now)).toBe("12 min ago");
     expect(realisticReturn({ realistic_edge: 0.1078, ask: 0.85, fee: 0.0064 })).toBeCloseTo(12.59, 1);

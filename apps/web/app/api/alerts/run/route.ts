@@ -9,7 +9,8 @@ import { adminEnabled, supabaseAdmin } from "@/lib/auth/server";
 import { liveExecution } from "@/lib/book";
 import { DEMO_MODE } from "@/lib/config";
 import { cronAuthorized, unauthorized } from "@/lib/cron";
-import { marketsPage } from "@/lib/data/respond";
+import { kalshiListBody, marketsPage } from "@/lib/data/respond";
+import { kalshiHomeDefault } from "@/lib/kalshiHome";
 import { getStore } from "@/lib/data/store";
 import { isKalshiId, kalshiDetail } from "@/lib/data/kalshi-detail";
 import { settleOne } from "@/lib/settle";
@@ -43,7 +44,9 @@ async function run(req: Request): Promise<Response> {
     const store = await getStore();   // live data: only Pro and Premium rules fire
     const trades = tradeStats();
     const counts = await runServerAlerts(supabaseAdmin(), {
-      fetchMarkets: async (q) => marketsPage(store, q),
+      // Today's list is Kalshi's (its default venue); without Kalshi data, or with that default switched off, the Polymarket one
+      fetchMarkets: async (q) => (q.venue === "kalshi" && kalshiHomeDefault() ? await kalshiListBody(store, q, "pro", "alerts").catch(() => undefined) : undefined)
+        ?? marketsPage(store, { ...q, venue: "all" }),
       fetchMarket: async (id) => isKalshiId(id) ? kalshiDetail(store, id).catch(() => null) : store.flagsById.get(id) ?? store.byId.get(id) ?? null,
       fetchBook: liveExecution,
       fetchBigTrades: (ids, since) => fetchBigTrades(ids, since, trades),   // F16 (Premium only: the evaluator withholds it from Free and Pro)

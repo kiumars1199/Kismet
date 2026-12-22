@@ -104,8 +104,8 @@ export default async function Page() {
               <tr className="text-left text-xs text-muted">
                 <th scope="col" className="sticky left-0 bg-surface px-4 py-3 font-medium max-sm:w-32 max-sm:px-3 max-sm:shadow-[1px_0_0_var(--border)]">Feature</th>
                 <th scope="col" className="px-4 py-3 font-medium">Free</th>
-                <th scope="col" className="px-4 py-3 font-medium text-accent-softer">Pro · {usd(SITE.prices.pro_monthly)}</th>
-                <th scope="col" className="px-4 py-3 font-medium">Premium · {usd(SITE.prices.premium_monthly)}</th>
+                <th scope="col" className="px-4 py-3 font-medium text-accent-softer">Pro · {usd(SITE.prices.pro_monthly)}/mo</th>
+                <th scope="col" className="px-4 py-3 font-medium">Premium · {usd(SITE.prices.premium_monthly)}/mo</th>
               </tr>
             </thead>
             <tbody>

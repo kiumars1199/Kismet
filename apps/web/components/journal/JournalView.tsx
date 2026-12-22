@@ -7,6 +7,7 @@ import { Dialog, NumberInput, Segmented, Stat, btn, btnDanger, btnGhost, btnPrim
 import { LogUpsell } from "@/components/journal/LogBetButton";
 import { KALSHI_ID_PREFIX, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
 import { chancePct } from "@/lib/chance";
+import { useEntitlements } from "@/lib/entitlements";
 import { dollars } from "@/lib/card";
 import { DASH, edge, formatCount, money, pct, ret } from "@/lib/format";
 import { beatClose, betPays, breakdown, byTopic, clv, cumulative, day, fromCsv, needsSettling, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
@@ -47,6 +48,7 @@ export function JournalView({ more }: { more?: ReactNode }) {
   const rows = useCollection("journal");
   const saved = useCollection("watchlist");   // bets saved with the star live on My list; the link is under More
   const profile = useProfile();
+  const { can, known } = useEntitlements();
   const pro = profile.numbers_mode === "pro";
   const settle = useSettlement(rows);
   const s = useMemo(() => summarize(rows), [rows]);
@@ -82,7 +84,8 @@ export function JournalView({ more }: { more?: ReactNode }) {
 
       {!rows.length ? (
         <section data-testid="mybets-empty" className="flex flex-col items-start gap-3">
-          <p className="text-[15px] text-soft">No bets yet. Placed a bet? Tap “I placed this” on it in Today.</p>
+          {/* Free has no "I placed this" button: don't send them looking for it */}
+          <p className="text-[15px] text-soft">{known && !can("journal") ? "No bets yet. Tracking the bets you place comes with Pro." : "No bets yet. Placed a bet? Tap “I placed this” on it in Today."}</p>
           <Link href="/" data-testid="mybets-to-today" className={btnPrimary}>Go to Today</Link>
         </section>
       ) : (

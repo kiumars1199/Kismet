@@ -6,6 +6,8 @@ import { kalshiPaysText } from "@/lib/kalshiHome";
 import { LocalRepo } from "@/lib/repo/local";
 import type { AlertRule } from "@/lib/repo/types";
 import type { Market } from "@/lib/types";
+import type { FilterState } from "@/lib/filters/state";
+import { PRESETS } from "./alerts-presets";
 import { runRules, type Deps } from "./alerts";
 
 const NOW = new Date("2026-12-22T17:00:00Z"), nowS = NOW.getTime() / 1000;
@@ -23,13 +25,45 @@ const run = (m: Market, r = rule()) => runRules([r], { repo: new LocalRepo(), ti
 describe("price alert on a Kalshi bet", () => {
   it("fires at or under the target, with the payout the card shows", async () => {
     const [ev] = await run(bet(0.58));
-    expect((ev!.payload as { message: string }).message).toContain(`Houston · pays ${kalshiPaysText(0.58)}`);
+    const p = ev!.payload as { title: string; message: string };
+    expect(p.title).toContain("Houston");
+    expect(p.message).toMatch(new RegExp(`^Pays ${kalshiPaysText(0.58)} · Kalshi price: 58%`));
     expect(await run(bet(0.6))).toHaveLength(1);
   });
   it("stays quiet above the target, with no seller, and on a price that isn't live", async () => {
     expect(await run(bet(0.61))).toHaveLength(0);
     expect(await run(bet(null), rule({ threshold: 0.99 }))).toHaveLength(0);
     expect(await run(bet(0.5, nowS - 900))).toHaveLength(0);
+  });
+});
+
+describe("price moves on a saved Kalshi bet", () => {
+  it("looks once, then alerts after 5 points from there, a slow drift included", async () => {
+    const repo = new LocalRepo();
+    await repo.watchlist.insert({ market_id: "kalshi:KXNFLGAME-X", side_index: 0, note: null, target_price: null, snapshot: null });
+    const { id: _i, created_at: _c, ...row } = rule({ kind: "edge_change", market_id: null, side_index: null, threshold: 0, cooldown_minutes: 1, query: { _preset: "price_moves" } as never });
+    await repo.alert_rules.insert(row);
+    let t = NOW.getTime();
+    const look = async (ask: number) => { t += 120_000; const now = new Date(t);
+      return runRules(await repo.alert_rules.list(), { repo, timeZone: "America/New_York", memory: new Map(), now, fetchMarkets: async () => { throw new Error("unused"); },
+        fetchMarket: async () => bet(ask, t / 1000 - 5), fetchBook: async () => null }); };
+    expect(await look(0.7)).toHaveLength(0);
+    expect(await look(0.73)).toHaveLength(0);
+    const [ev] = await look(0.75);
+    expect((ev!.payload as { message: string }).message).toContain("price 70→75%");
+    expect(await look(0.73)).toHaveLength(0);
+    expect(await look(0.7)).toHaveLength(1);
+  });
+});
+
+describe("New likely bet in my sports", () => {
+  it("asks Today's own list (Kalshi) for the user's sports; none chosen: every sport", async () => {
+    const top = PRESETS.find((p) => p.id === "top_pick")!, asked: FilterState[] = [];
+    const go = (favoriteTopics?: string[]) => runRules([rule({ ...top.rule, market_id: null, side_index: null, query: top.rule.query as never })], { repo: new LocalRepo(), timeZone: "America/New_York", memory: new Map(), now: NOW, favoriteTopics,
+      fetchMarkets: async (q) => { asked.push(q); return { total: 1, page: 1, page_size: 50, pages: 1, facets: {} as never, rows: [{ market: bet(0.7) as never, side: bet(0.7).sides[0] }] }; }, fetchMarket: async () => null, fetchBook: async () => null });
+    expect(await go(["sports.nfl"])).toHaveLength(1);
+    await go([]);
+    expect(asked.map((q) => [q.venue, q.topics, q.favorites_only])).toEqual([["kalshi", ["sports.nfl"], undefined], ["kalshi", undefined, undefined]]);
   });
 });
 

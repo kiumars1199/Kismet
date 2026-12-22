@@ -207,7 +207,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
               {f.ret.text}
             </div>
             <div className="flex items-center gap-1 text-[13px] text-accent-soft">
-              {RETURN_LABEL_LONG}{pro && <span className="text-accent-softer">· edge {sideEdge(s)} per share</span>}<InfoTip text={RETURN_HELP_ONE} className="text-accent-softer" />
+              {RETURN_LABEL_LONG}{pro && <span className="text-accent-softer">· gap {sideEdge(s)} per share</span>}<InfoTip text={RETURN_HELP_ONE} className="text-accent-softer" />
             </div>
           </div>
           <p className={`mt-1.5 text-[13px] ${chanceTone(c)}`}>{c ?? ""}{c && " · "}<span data-testid="payout" className="text-accent-soft" title={f.feeHelp}>Bet {f.stakeText} → get {f.payoutText} back if it wins</span></p>
@@ -273,15 +273,15 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
           {([
             ["Ask", price(x?.best_ask ?? s.ask)], ["Mid", price(x?.book_mid ?? s.mid)],
             ["Spread", price(x?.spread ?? m.spread)], ["Fee", price(x?.fee_at_ask ?? s.fee)],
-            ["Edge", edge(x?.net_edge ?? s.edge)], ["Cautious edge", edge(s.edge_low)],
-            ["Edge kept after spread", pct(x?.retention)], ["Win chance range", `${pct(s.win_prob_low)}–${pct(s.win_prob)}`],
+            ["Gap after fee", edge(x?.net_edge ?? s.edge)], ["Cautious gap", edge(s.edge_low)],
+            ["Gap kept after spread", pct(x?.retention)], ["Win chance range", `${pct(s.win_prob_low)}–${pct(s.win_prob)}`],
             ["Model level", LEVEL[s.model_level] ?? s.model_level], ["Samples", `${formatCount(s.model_neff)} eff. · ${formatCount(s.model_events)} events`],
           ] as const).map(([k, v]) => (
             <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="m-0 text-right"><Val v={v} /></dd></div>
           ))}
         </dl>
         {x && x.limit_price != null && x.limit_edge != null && x.limit_price > 0 && (
-          <p className="mt-3 leading-relaxed">Prefer a limit order? At {price(x.limit_price)} your edge would be {edge(x.limit_edge)} per share, but it may not fill.</p>
+          <p className="mt-3 leading-relaxed">Prefer a limit order? At {price(x.limit_price)} the gap would be {edge(x.limit_edge)} per share, but it may not fill.</p>
         )}
         <p className="mt-2 text-xs text-muted">{basis(m, s)}</p>
       </details>

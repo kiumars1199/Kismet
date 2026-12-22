@@ -61,7 +61,7 @@ for (const [label, cols, w] of [["all 21 columns", PRO, 1280], ["all 21 columns"
   test(`/markets with ${label} at ${w}px: the page does not scroll sideways, the box does, and the fade is on and stays on`, async ({ page }) => {
     await withColumns(page, [...cols]);
     await open(page, w);
-    await expect(page.locator("table thead th", { hasText: (cols as readonly string[]).includes("realistic") ? "Realistic edge" : "Liquidity" }).first()).toBeAttached();   // the saved columns are applied after hydration
+    await expect(page.locator("table thead th", { hasText: (cols as readonly string[]).includes("realistic") ? "Realistic gap" : "Liquidity" }).first()).toBeAttached();   // the saved columns are applied after hydration
     await page.waitForTimeout(500);
     const m = await page.evaluate(() => { const b = document.querySelector("table")!.parentElement!; return { sw: document.documentElement.scrollWidth, iw: window.innerWidth, over: b.scrollWidth - b.clientWidth, ox: getComputedStyle(b).overflowX }; });
     console.log(`/markets ${label} ${w}px: scrollWidth ${m.sw}, innerWidth ${m.iw}, box overflow ${m.over}, overflow-x ${m.ox}`);
@@ -217,7 +217,7 @@ for (const w of [1280, 1366, 1440, 1920]) {
   test(`/markets with all columns at ${w}px: Market is at least 140 px, titles visible, no column overlaps`, async ({ page }) => {
     await withColumns(page, PRO);
     await open(page, w);
-    await expect(page.locator("table thead th", { hasText: "Realistic edge" }).first()).toBeAttached();
+    await expect(page.locator("table thead th", { hasText: "Realistic gap" }).first()).toBeAttached();
     await page.waitForTimeout(600);
     const m = await page.evaluate(() => {
       const th = [...document.querySelectorAll("table thead th")].map((h) => h.getBoundingClientRect());
@@ -245,7 +245,7 @@ for (const [label, cols, w] of [["all columns", PRO, 1440], ["default columns", 
   test(`/markets ${label} at ${w}px: only whole lines of a title show (22 px line height)`, async ({ page }) => {
     if (cols.length) await withColumns(page, [...cols]);
     await open(page, w);
-    if (cols.length) await expect(page.locator("table thead th", { hasText: "Realistic edge" }).first()).toBeAttached();
+    if (cols.length) await expect(page.locator("table thead th", { hasText: "Realistic gap" }).first()).toBeAttached();
     await page.waitForTimeout(500);
     const r = await page.evaluate(() => [...document.querySelectorAll("table tbody tr[data-row] td:nth-child(2) a")].map((a) => {
       const lh = parseFloat(getComputedStyle(a).lineHeight);
@@ -260,7 +260,7 @@ for (const [label, cols, w, scrolls] of [["all columns", PRO, 1440, true], ["def
   test(`/markets ${label} at ${w}px: the header ${scrolls ? "sits at the top of the scrolling box (no blank band over the first row)" : "sticks at 64 under the top bar"}`, async ({ page }) => {
     if (cols.length) await withColumns(page, [...cols]);
     await open(page, w);
-    if (cols.length) await expect(page.locator("table thead th", { hasText: "Realistic edge" }).first()).toBeAttached();
+    if (cols.length) await expect(page.locator("table thead th", { hasText: "Realistic gap" }).first()).toBeAttached();
     await page.waitForTimeout(600);
     expect(await page.evaluate(() => getComputedStyle(document.querySelector("table")!.parentElement!).overflowX)).toBe(scrolls ? "auto" : "visible");
     const g = await page.evaluate(() => {

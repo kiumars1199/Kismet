@@ -1,6 +1,8 @@
 // POST /api/check { m | link, side?, price?, stake? } (SPEC F1). One check = one call; editing price or stake on the page
 // recomputes in the browser (lib/check/compute.ts) and does not come back here. Free: 1 check a day (lib/check/limit.ts),
 // the second answers 429 { code: "check_limit" } and computes nothing. The body depends only on market/side/price/stake.
+import { kalshiLinkHits } from "@/lib/check/kalshi-find";
+import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
 import { honestList } from "@/lib/data/honest";
 import { z } from "zod";
 import { sameOrigin } from "@/lib/auth/server";
@@ -43,6 +45,12 @@ export async function POST(req: Request) {
       const p = parseLink(link);
       market = p ? (resolveLink(p, store) ?? undefined) : undefined;
       if (p?.venue === "kalshi") kalshiParts = p.parts.map((x) => x.toLowerCase());
+    }
+    if (kalshiParts && (!market || !isOpenIn(market, store)) && await kalshiHomeOn(me)) {
+      // only on Kalshi (most of its bets): its own page has the price, the payout and the basis. Not a check, so it costs none
+      const ks = await getKalshiHomeStore(store).catch(() => undefined);
+      const hits = ks ? kalshiLinkHits(ks, kalshiParts) : [];
+      if (hits.length) return Response.json({ hits });
     }
     if (!market || !isOpenIn(market, store)) return Response.json({ error: NOT_OPEN, code: "not_found" }, { status: 404 });
     if (!market.sides.some((s) => s.side_index === side)) return notFound("Side");

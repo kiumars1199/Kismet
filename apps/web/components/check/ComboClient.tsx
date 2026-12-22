@@ -288,7 +288,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
             <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Stat id="chance" label="Combined chance (cautious)" value={chancePct(n.chance)} />
               <Stat id="mult" label="Pays" value={parlayX(n.multiplier)} />
-              <Stat id="edge" label="Edge after fee" value={pts(n.edge)} />
+              <Stat id="edge" label="Gap after fee" value={pts(n.edge)} />
               <Stat id="score" label="Score (of 100)" value={n.score === null ? "—" : String(n.score)} />
             </dl>
         )}

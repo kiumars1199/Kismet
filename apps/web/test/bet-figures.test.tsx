@@ -151,7 +151,7 @@ describe("card, compact card, drawer and MCP print the same figures", async () =
           expect(t, "drawer not a pick").toMatch(/Sharp sportsbooks: \d+%|Market price: \d+%/);
           expect(t, "drawer says it doesn't rate it").toContain("we don't rate bets");
           expect(t, "drawer payout").toContain(f.pays);
-          expect(t, "drawer no edge sentence").not.toContain("That gap is your edge");
+          expect(t, "drawer no edge sentence").not.toContain("That is the gap");
           expect(t, "drawer no value").not.toMatch(/Great value|Good value|better price than usual/i);
           continue;
         }

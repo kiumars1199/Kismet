@@ -3,10 +3,10 @@
 // 3 real bets (the Free daily sample: one per game, whole games first, never a quarter or half), "How it works" in 3 one-line steps,
 // one price line with a link to /pricing (the plan cards live there), and 3 collapsed questions. No counters, results or return
 // numbers, no long paragraphs: lib/banned.ts guards the words, e2e-paid/overhaul-landing.spec.ts the rendered page. /about is the explainer.
-// Server component that reads no cookies or headers (lane C renders / statically); the only client code is the Polymarket BetCard
+// Server component that reads no cookies or headers (lane C renders / statically); the only client code is the Polymarket BetCard (PolyCard, its own chunk)
 // fallback. Bets come through the Free gate, the same as a Free account's Best bets.
 import Link from "next/link";
-import { BetCard } from "@/components/market/BetCard";
+import { PolyCard } from "@/components/landing/PolyCard";
 import { KalshiRowView } from "@/components/screener/KalshiRow";
 import { ClosesLine } from "@/components/clock";
 import { isKalshiGame, isPartOfGame, kalshiGameKey, kalshiGameRank } from "@/lib/kalshiGame";
@@ -88,11 +88,13 @@ export function landingBets(rows: ApiRow[], n = LANDING_BETS, nowS = Math.floor(
 export async function kalshiSampleRows(store: Store, n = LANDING_BETS): Promise<ApiRow[]> {
   const nowS = Math.floor(nowFor(store));
   let found: ApiRow[] = [];
+  const all: ApiRow[] = [];   // a second line of a game waits until every step has been asked for another game
   for (const step of SAMPLE_STEPS) {
     const kb = await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi", ...step }), "free", LANDING_SAMPLE).catch(() => undefined);
-    if (!kb) return found;
-    found = fillSample(found, landingBets(kb.rows as ApiRow[], kb.rows.length, nowS), n);
-    if (found.length >= n) break;
+    if (!kb) break;
+    all.push(...landingBets(kb.rows as ApiRow[], kb.rows.length, nowS));
+    found = fillSample([], all, n);
+    if (new Set(found.map(gameOf)).size >= n) break;
   }
   // the public page's payload carries Free's banded sides, like every other Free surface (price and payout come from the ask, which banding leaves alone)
   return found.map(({ market, side }) => { const m = gateMarket(market, "free"); return { market: m, side: m.sides.find((x) => x.side_index === side.side_index) ?? m.best }; });
@@ -110,9 +112,15 @@ export const SAMPLE_STEPS: Partial<FilterState>[] = [
 
 /** `have`, then rows of `more` until there are `n`: another game first, a second line of a game already shown only when games run out. */
 export function fillSample(have: ApiRow[], more: ApiRow[], n: number): ApiRow[] {
-  const ids = new Set(have.map((r) => r.market.id)), games = new Set(have.map(gameOf));
-  const fresh = more.filter((r) => !ids.has(r.market.id));
-  return [...have, ...fresh.filter((r) => !games.has(gameOf(r))), ...fresh.filter((r) => games.has(gameOf(r)))].slice(0, n);
+  const ids = new Set<string>(), games = new Set<string>();
+  const first: ApiRow[] = [], second: ApiRow[] = [];
+  for (const r of [...have, ...more]) {
+    if (ids.has(r.market.id)) continue;
+    ids.add(r.market.id);
+    (games.has(gameOf(r)) ? second : first).push(r);
+    games.add(gameOf(r));
+  }
+  return [...first, ...second].slice(0, n);
 }
 
 async function bets(kalshiOn: boolean): Promise<{ rows: ApiRow[]; honest: boolean }> {
@@ -137,7 +145,7 @@ export async function Landing() {
   const [{ rows, honest }, settings] = await Promise.all([bets(kalshiOn), getSettings()]);
   const delay = behindWords(settings.free_delay_min);
   // a Kalshi sample is a Kalshi row (its own "Bet on Kalshi" button, price and payout); Polymarket samples stay BetCards
-  const card = (r: ApiRow) => (isKalshiBet(r.market) ? <KalshiRowView r={r} sport={sportLabel(r.market)} day={<ClosesLine at={r.market.closes_at} />} old={kalshiAgeNote(r.side, Math.floor(Date.now() / 1000))} hideWhenClosed={process.env.DATA_CLOCK !== "scan"} /> : <BetCard r={r} nonPick={honest} />);
+  const card = (r: ApiRow) => (isKalshiBet(r.market) ? <KalshiRowView r={r} sport={sportLabel(r.market)} day={<ClosesLine at={r.market.closes_at} />} old={kalshiAgeNote(r.side, Math.floor(Date.now() / 1000))} hideWhenClosed={process.env.DATA_CLOCK !== "scan"} /> : <PolyCard r={r} nonPick={honest} />);
 
   return (
     <article className="mx-auto flex w-full max-w-3xl flex-col gap-9 pb-10 md:gap-12">

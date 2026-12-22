@@ -33,13 +33,15 @@ export interface AlertEmailInput {
   timeZone: string;
   live?: { ask: number; roi: number } | null;
   unsubscribeUrl: string;
+  /** The alert's own words as saved for the bell (a moved price says from what), else worked out here. */
+  text?: string;
 }
 
 export function alertEmail(i: AlertEmailInput): Email {
-  const heading = title(i.market);
+  const heading = title(i.market, i.side);
   const { html, text } = layout(
     heading,
-    [message(i.market, i.side, i.timeZone, i.live)],
+    [i.text ?? message(i.market, i.side, i.timeZone, i.live)],
     { href: `${siteUrl()}/m/${encodeURIComponent(i.market.id)}?side=${i.side.side_index}`, label: "Open in Kismet" },
     i.unsubscribeUrl,
     `You get this because you set the alert "${i.ruleName}".`,

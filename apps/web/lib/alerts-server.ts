@@ -70,8 +70,8 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
   if (!rules.length) return counts;
   const bigTrades = src.fetchBigTrades ? memoTrades(src.fetchBigTrades) : undefined;
   const users = [...new Set(rules.map((r) => r.user_id))];
-  const profiles = must<{ user_id: string; timezone: string | null; odds_format: OddsFormat | null }[]>(
-    await db.from("profiles").select("user_id, timezone, odds_format").in("user_id", users), "profiles read") ?? [];
+  const profiles = must<{ user_id: string; timezone: string | null; odds_format: OddsFormat | null; favorite_topics?: string[] | null }[]>(
+    await db.from("profiles").select("user_id, timezone, odds_format, favorite_topics").in("user_id", users), "profiles read") ?? [];
   // "*": tier plus the admin comp columns (T-140) when the migration has run
   const subs = must<{ user_id: string; tier: string; comp_tier?: string | null; comp_expires_at?: string | null }[]>(
     await db.from("subscriptions").select("*").in("user_id", users), "subscriptions read") ?? [];
@@ -120,8 +120,8 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
           await db.from("journal").select("result, settled_at").eq("user_id", uid), "journal read") ?? [],
       },
       watchlist: {
-        list: async () => must<{ market_id: string }[]>(
-          await db.from("watchlist").select("market_id").eq("user_id", uid), "watchlist read") ?? [],
+        list: async () => must<{ market_id: string; side_index: 0 | 1 | null }[]>(
+          await db.from("watchlist").select("market_id, side_index").eq("user_id", uid), "watchlist read") ?? [],
       },
     } as unknown as Repo;
     // the hard daily cap: alerts already sent to this user since UTC midnight (the table's own rows), so a rule can't push past it
@@ -129,7 +129,7 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
     const todays = await db.from("alert_events").select("id", { count: "exact", head: true }).eq("user_id", uid).gte("fired_at", dayStart);
     const deps: Deps = {
       // the count couldn't be read: treat the day as full (fail closed), so an outage never lifts the cap
-      ...src, repo, now, dailyCap: { max: ALERTS_PER_DAY, used: todays.error || typeof todays.count !== "number" ? ALERTS_PER_DAY : todays.count }, timeZone, odds: prof?.odds_format ?? "percent", memory, kinds: opts.kinds, owner: uid,
+      ...src, repo, now, dailyCap: { max: ALERTS_PER_DAY, used: todays.error || typeof todays.count !== "number" ? ALERTS_PER_DAY : todays.count }, timeZone, favoriteTopics: prof?.favorite_topics ?? undefined, odds: prof?.odds_format ?? "percent", memory, kinds: opts.kinds, owner: uid,
       // F16: Premium only. Free and Pro get no feed, so a big_trade rule on those plans can never fire.
       fetchBigTrades: tier === "premium" ? bigTrades : undefined,
       fetchBook: async (token, q, cat) => {
@@ -177,7 +177,8 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
           if (email) {
             const unsub = unsubscribeUrl(uid, rule.id);
             const r = await sendEmail(alertEmail({ to: email, ruleName: rule.name, market: m, side: s, timeZone,
-              live: live.get(m.tokens[s.side_index] ?? ""), unsubscribeUrl: unsub }));
+              live: live.get(m.tokens[s.side_index] ?? ""), unsubscribeUrl: unsub,
+              text: (ev.payload as { message?: string } | null)?.message }));
             if (r.sent) { sent.push("email"); counts.emails++; }
           }
         }

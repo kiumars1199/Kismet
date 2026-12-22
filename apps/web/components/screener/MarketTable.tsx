@@ -53,8 +53,8 @@ function columns(pro: boolean): Col[] {
       );
     } }),
     h.display({
-      id: "return", meta: { label: pro ? "Edge" : "Estimated return", sort: pro ? "edge" : "roi", right: true, help: RETURN_HELP },
-      header: pro ? "Edge" : "Estimated return",
+      id: "return", meta: { label: pro ? "Gap after fee" : "Estimated return", sort: pro ? "edge" : "roi", right: true, help: RETURN_HELP },
+      header: pro ? "Gap after fee" : "Estimated return",
       cell: ({ row: { original: r } }) => pro
         ? <Val v={sideEdge(r.side)} className={`font-heading text-base ${returnTone(r.side.roi_pct)}`} title={basis(r.market, r.side)} />
         : (() => {
@@ -84,7 +84,7 @@ function columns(pro: boolean): Col[] {
     h.display({ id: "retention", header: "Retention", meta: { label: "Retention", pro: true, sort: "retention", right: true }, cell: ({ row: { original: r } }) => <Val v={pct(r.market.execution?.retention)} /> }),
     h.display({ id: "capacity", header: "Capacity", meta: { label: "Capacity", pro: true, sort: "capacity", right: true }, cell: ({ row: { original: r } }) => <Val v={usd(r.market.execution?.capacity_usd)} /> }),
     h.display({ id: "verdict", header: "Price check", meta: { label: "Price check", pro: true }, cell: ({ row: { original: r } }) => { const v = r.market.execution?.verdict; return <Val v={v ? VERDICT_LABEL[v] : DASH} className="whitespace-nowrap" />; } }),
-    h.display({ id: "realistic", header: "Realistic edge", meta: { label: "Realistic edge", pro: true, sort: "realistic_edge", right: true }, cell: ({ row: { original: r } }) => <Val v={edge(r.side.realistic_edge)} /> }),
+    h.display({ id: "realistic", header: "Realistic gap", meta: { label: "Realistic gap", pro: true, sort: "realistic_edge", right: true }, cell: ({ row: { original: r } }) => <Val v={edge(r.side.realistic_edge)} /> }),
     h.display({ id: "alert", header: () => <span className="sr-only">Alert me</span>, meta: { label: "Alert me" }, cell: ({ row: { original: r } }) => <span className="flex flex-col items-end"><span className="flex"><Link href={checkHref(r.market.id, r.side.side_index)} data-testid="check-link" aria-label={`Check this bet: ${r.market.question}`} className="flex min-h-11 items-center px-2 text-xs font-semibold text-accent-hover hover:text-accent-soft">Check</Link><VenueIconLink m={r.market} /><AlertLink marketId={r.market.id} side={r.side.side_index} /></span><span data-testid="row-risk-note" className="pointer-events-none -mt-3 whitespace-nowrap px-2 text-[11px] leading-3 text-faint">{RISK_NOTE}</span></span> }),
   ] as Col[];
 }

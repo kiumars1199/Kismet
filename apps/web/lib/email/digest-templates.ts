@@ -18,7 +18,7 @@ export function paysOf(b: Pick<DigestBet, "ask" | "fee" | "pays">): string | nul
 }
 
 const line = (b: DigestBet, now: number) =>
-  `${b.title}: ${b.outcome}${paysOf(b) ? ` · pays ${paysOf(b)}` : ""} · ${b.chance_line ?? `won ${pct(b.win_prob)} before`}${b.closes_at ? ` · closes ${closesIn(b.closes_at, now)}` : ""}`;
+  `${b.title}${b.outcome ? `: ${b.outcome}` : ""}${paysOf(b) ? ` · pays ${paysOf(b)}` : ""} · ${b.chance_line ?? `won ${pct(b.win_prob)} before`}${b.closes_at ? ` · closes ${closesIn(b.closes_at, now)}` : ""}`;
 
 export function digestEmail(i: { to: string; bets: DigestBet[]; unsubscribeUrl: string; now: number; timeZone?: string }): Email {
   const bets = i.bets.slice(0, MAX_DIGEST_BETS);

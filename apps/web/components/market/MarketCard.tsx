@@ -51,7 +51,7 @@ export function MarketCard({ r, pro = false, notes = true }: { r: ApiRow; pro?: 
         <div className="mt-0.5 text-xs text-muted">
           Bet {s.outcome} at {pct(f.ask)}
           <span data-testid="verdict" className={`block ${VERDICT_TONE[f.verdict.tone]}`}>{f.verdict.text.toLowerCase()} <span className="whitespace-nowrap" title={PTS_HELP}>({f.pts})</span></span>
-          {r.price_at && <span data-testid="price-as-of" className="block" title="Live Polymarket price read when this page loaded; edge, Pays and payout use it.">{priceAsOf(r.price_at)}</span>}
+          {r.price_at && <span data-testid="price-as-of" className="block" title="Live Polymarket price read when this page loaded; the gap, Pays and payout use it.">{priceAsOf(r.price_at)}</span>}
           {f.payout !== null && (
             <span data-testid="payout" className="block" title={f.feeHelp}>
               <span className="whitespace-nowrap">Bet <span className="tabular-nums text-soft">{f.stakeText}</span> →</span>{" "}
@@ -68,7 +68,7 @@ export function MarketCard({ r, pro = false, notes = true }: { r: ApiRow; pro?: 
         {backed ? (
           <div className="text-right">
             <div data-testid="bet-return" className={`font-heading text-lg leading-tight ${returnTone(ret.roi)}`} title={f.quote.math ?? RETURN_HELP_ONE}>{ret.text}</div>
-            <div className="text-[11px] text-muted">estimated{pro && <> · edge {sideEdge(s)}</>}</div>
+            <div className="text-[11px] text-muted">estimated{pro && <> · gap {sideEdge(s)}</>}</div>
           </div>
         ) : <span />}
         <div className="relative z-10 -mb-2 -mr-2 flex">

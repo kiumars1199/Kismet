@@ -2,6 +2,9 @@
 // Plans (docs/01 § Tiers, lib/connector-plan.ts): Premium no daily cap (60 calls a minute), Pro 3 calls a day, Free none. Gating runs per
 // tools/call, not per HTTP request: initialize and tools/list are separate requests and stay open to any valid token.
 // No personalized picks (CLAUDE.md rule 4): every verdict is the public one; my_list is the user's own saved order.
+import { getKalshiHomeStore } from "@/lib/data/kalshi-home";
+import { kalshiChanceLine } from "@/lib/kalshiChance";
+import { kalshiPaysText, kalshiTitle } from "@/lib/kalshiHome";
 import { isPaused } from "@/lib/account/pause";
 import "server-only";
 import "@/lib/zod-jitless";
@@ -18,7 +21,7 @@ import { chosenResult } from "@/lib/data/model";
 import { nowFor } from "@/lib/filters/apply";
 import { BEST_BETS_VERDICTS, FilterState } from "@/lib/filters/state";
 import { Category } from "@/lib/schemas";
-import { basis, betLine, closesLine, edge, formatCount, money, pct, price, ret, testedLine } from "@/lib/format";
+import { basis, betLine, closesIn, closesLine, edge, formatCount, money, pct, price, ret, testedLine } from "@/lib/format";
 import { betFigures, RETURN_LABEL_LONG, sideRecord } from "@/lib/betFigures";
 import { BACKTEST_CAVEAT, HIT_RATE_VS_PROFIT, evenNote, liveBase, oldRule, siteProof } from "@/lib/proof";
 import { loadLiveBands } from "@/lib/liveBands";
@@ -256,12 +259,18 @@ export async function myList(args: z.infer<typeof ListInput>, me: Me, store: Sto
   const rows = (data ?? []) as { market_id: string; side_index: number | null }[];
   if (!rows.length) return done([page > 1 ? "No more saved markets." : `Your list is empty. Save markets on ${siteUrl()} to see them here.`]);
   const t = nowFor(store);
+  const ks = rows.some((w) => w.market_id.startsWith("kalshi:")) && canBeta(me, "kalshi") ? await getKalshiHomeStore(store).catch(() => undefined) : undefined;
   return done([
     `Your saved markets, in the order you saved them (page ${page}). Verdicts are Kismet's public ones, the same for everyone:`,
     "",
     ...rows.flatMap((w, i) => {
       const m = store.flagsById.get(w.market_id) ?? store.byId.get(w.market_id);
       const n = (page - 1) * size + i + 1;
+      const k = ks?.byId.get(w.market_id);
+      if (k) {   // a saved Kalshi bet: Kalshi's own price and payout, no model claim
+        const ksd = k.sides[w.side_index === 1 ? 1 : w.side_index === 0 ? 0 : k.best.side_index]!;
+        return [`${n}. ${kalshiTitle(k.question, ksd.outcome)}`, `   ${kalshiChanceLine(k, ksd)} · pays ${kalshiPaysText(ksd.ask)} · closes ${closesIn(k.closes_at, t * 1000)}`, `   ${siteUrl()}/m/${encodeURIComponent(k.id)}?side=${ksd.side_index}`, ""];
+      }
       if (!m) return [`${n}. Market ${w.market_id}: no longer in the scan (closed or removed).`, ""];
       const s = m.sides.find((x) => x.side_index === w.side_index) ?? m.best;
       return [...sideLines(m, s, t * 1000, n), ""];

@@ -35,6 +35,7 @@ test("tap a Kalshi row: the detail shows the live quote exactly, the basis, Bet 
   await expect(d.locator('[data-slot="chance-line"]')).toHaveCount(0);   // no sportsbook chance: the price above is shown once, not repeated
   await expect(d.getByTestId("kalshi-fee-line")).toContainText(/Kalshi fee: about \d+¢ a contract, already in the payout above\./);
   await expect(d.getByTestId("kalshi-age")).toHaveCount(0);
+  await expect(page).toHaveTitle("Colts at Texans: Houston to win · Kismet");   // the tab names the bet
   await expect(d.getByText("Closes")).toBeVisible();
   await expect(d.getByTestId("venue-button")).toHaveText("Bet on Kalshi");
   await expect(d.getByTestId("risk-note")).toHaveText("Bet only what you can afford to lose.");
@@ -63,4 +64,31 @@ test("detail: a bet the quote service does not answer keeps the crawled price an
   await expect(page.getByTestId("kalshi-age")).toContainText(/^Kalshi price .* old$/);
   const res = await page.goto("/m/kalshi%3ANOPE-1");
   expect(res?.status()).toBe(404);
+});
+
+test("a shared Kalshi link: signing in comes back to the side that was shared", async ({ page }) => {
+  await page.goto(`/m/${encodeURIComponent("kalshi:KXNFLGAME-26DEC00-X")}?side=1`);
+  await expect(page).toHaveURL(/\/login\?next=/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/m/kalshi%3AKXNFLGAME-26DEC00-X?side=1");
+});
+
+test("Check a bet: a pasted Kalshi link opens that bet; a team's name finds it on Kalshi", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, `k2-check-${Date.now()}@example.com`);
+  await page.goto("/check");
+  await page.getByLabel("Market link or words").fill("https://kalshi.com/markets/kxnflgame/professional-football-game/kxnflgame-26dec00-x");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page).toHaveURL(/\/m\/kalshi(%3A|:)KXNFLGAME-26DEC00-X\?side=0/, { timeout: 20_000 });
+  await expect(page.getByTestId("kalshi-detail").locator('[data-slot="price"]')).toHaveText("82%");
+
+  await page.goto("/check");
+  await page.getByLabel("Market link or words").fill("Texans");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  const hit = page.getByTestId("check-hits").getByRole("button").first();
+  await expect(hit).toContainText("Houston to win");
+  await expect(hit).toContainText("Kalshi");
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await hit.click();
+  await expect(page).toHaveURL(/\/m\/kalshi(%3A|:)KXNFLGAME-26DEC00-X/);
 });

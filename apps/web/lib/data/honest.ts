@@ -61,8 +61,8 @@ const stripNumbersRaw = (s: string) => {
   const rest = s.toLowerCase().replace(PERIOD_NUM, (x) => (kept.push(x.replace(/\s+/g, "")), " "));
   return rest.replace(/[-+]?\$?\d[\d,]*(?:\.\d+)?[km%]?/g, "#").replace(/\s+/g, " ").trim() + (kept.length ? `~${kept.join(",")}` : "");
 };
-export const ladderKey = (m: Pick<Market, "event_id" | "market_type" | "question"> & { derived?: { period?: string } }, s: Pick<Side, "outcome">): string =>
-  [m.event_id, m.market_type, m.derived?.period ?? "", stripNumbers(m.question), stripNumbers(s.outcome)].join("|");
+export const ladderKey = (m: Pick<Market, "event_id" | "market_type" | "question"> & { derived?: { period?: string } }, s: Pick<Side, "outcome" | "twin">): string =>
+  [m.event_id, m.market_type, m.derived?.period ?? "", stripNumbers(m.question), stripNumbers(s.twin ?? s.outcome)].join("|");
 // Marc, Dec 10 (a filter took 1-2 s): the key runs three regexes, and the list asked for it for every open bet on every request.
 // A store's markets and sides never change once built, so the key is kept per side object (a market's sides are its own). Only the rows a
 // list reads are kept (Dec 11: the build no longer fills it for all 320k Kalshi sides, a third of a fresh server's Kalshi build).
@@ -70,7 +70,7 @@ const ladderMemo = new WeakMap<object, { m: object; k: string }>();
 /** Ladder keys that more than one market of `markets` can have: the only ones the list's per-ladder counting has to track. A key
  *  no other market shares is a ladder of one, counted once whatever happens. Kept per market list (a store's never changes). */
 const sharedMemo = new WeakMap<readonly object[], Set<string>>();
-export function sharedLadderKeys(markets: readonly (Parameters<typeof ladderKey>[0] & { sides: readonly Pick<Side, "outcome">[] })[]): Set<string> {
+export function sharedLadderKeys(markets: readonly (Parameters<typeof ladderKey>[0] & { sides: readonly Pick<Side, "outcome" | "twin">[] })[]): Set<string> {
   let shared = sharedMemo.get(markets);
   if (shared) return shared;
   const owner = new Map<string, object>();
@@ -80,7 +80,7 @@ export function sharedLadderKeys(markets: readonly (Parameters<typeof ladderKey>
     for (const s of m.sides) {
       // not kept here: the list keeps the keys of the rows it reads (ladderKeyOf), a small part of a store's 320k Kalshi sides
       const memo = ladderMemo.get(s);
-      const k = memo && memo.m === m ? memo.k : (head ??= ladderHead(m)) + stripNumbers(s.outcome);
+      const k = memo && memo.m === m ? memo.k : (head ??= ladderHead(m)) + stripNumbers(s.twin ?? s.outcome);
       const o = owner.get(k);
       if (o === undefined) owner.set(k, m);
       else if (o !== m) shared.add(k);
@@ -93,7 +93,7 @@ export function sharedLadderKeys(markets: readonly (Parameters<typeof ladderKey>
 const ladderHead = (m: Parameters<typeof ladderKey>[0]): string =>
   `${m.event_id ?? ""}|${m.market_type ?? ""}|${m.derived?.period ?? ""}|${stripNumbers(m.question)}|`;
 /** ladderKey(m, s), worked out once per (market, side) pair of objects. */
-export function ladderKeyOf(m: Parameters<typeof ladderKey>[0], s: Pick<Side, "outcome">): string {
+export function ladderKeyOf(m: Parameters<typeof ladderKey>[0], s: Pick<Side, "outcome" | "twin">): string {
   const hit = ladderMemo.get(s);
   if (hit && hit.m === m) return hit.k;
   const k = ladderKey(m, s);
@@ -102,7 +102,9 @@ export function ladderKeyOf(m: Parameters<typeof ladderKey>[0], s: Pick<Side, "o
 }
 
 /** One row per ladder: the rung with the highest chance (the first on a tie), standing where the list's own sort put that rung.
- *  `moreInEvent` counts the rungs folded in (the row's "+N more in this game"). */
+ *  `moreInEvent` counts the rungs folded in (the row's "+N more in this game").
+ *  A twin (side.twin: "B not to win" beside "A to win") is the same bet, not another rung: the cheaper of the two stays, the plain "A to win"
+ *  on a tie, and it isn't counted as "more". */
 export function collapseLadders<R extends { market: StoreMarket; side: Side }>(rows: R[]): (R & { moreInEvent: number })[] {
   const top = new Map<string, { row: R; p: number; n: number }>();
   for (const r of rows) {
@@ -111,8 +113,9 @@ export function collapseLadders<R extends { market: StoreMarket; side: Side }>(r
     const t = top.get(k);
     if (!t) top.set(k, { row: r, p, n: 1 });
     else {
-      t.n++;
-      if (p > t.p) { t.row = r; t.p = p; }
+      const twins = !!r.side.twin !== !!t.row.side.twin;
+      if (!twins) t.n++;
+      if (twins ? r.side.ask < t.row.side.ask || (r.side.ask === t.row.side.ask && !r.side.twin) : p > t.p) { t.row = r; t.p = p; }
     }
   }
   // Each kept row stays where the list's own sort put IT (audit, Dec 12): placing it at its ladder's first rung broke a "pays most"
