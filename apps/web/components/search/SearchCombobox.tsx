@@ -9,7 +9,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { softNav } from "@/lib/softNav";
 import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { fetchEventBySlug, fetchSuggest, type SuggestResponse } from "@/lib/api";
-import { formatCount, pays, sideRet } from "@/lib/format";
+import { formatCount, pays } from "@/lib/format";
 import { useCollection } from "@/lib/repo/hooks";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { SLUG_URL } from "@/lib/search/parse";
@@ -139,11 +139,11 @@ function Combobox() {
       return v ? [{ kind: "view" as const, label: v.name, href: viewHref(v.state) }] : [];
     });
     return [
-      ...(r?.entities ?? []).map((e) => ({ kind: "entity" as const, label: e.name, meta: `${formatCount(e.count)} open${e.best_roi === null ? "" : ` · best ${sideRet({ roi_pct: e.best_roi, ranges: e.ranges })}`}` })),
+      ...(r?.entities ?? []).map((e) => ({ kind: "entity" as const, label: e.name, meta: `${formatCount(e.count)} open` })),   // no return here: "+15%" beside a name said nothing (Dec 22), and Today shows none
       ...(r?.topics ?? []).map((t) => ({ kind: "topic" as const, label: t.label, id: t.id, meta: `${formatCount(t.count)} open` })),
       ...(r?.markets ?? []).map((m) => ({
         kind: "market" as const, label: m.question, id: m.id, side: m.side_index,
-        meta: `${m.outcome} · Pays ${pays(m.pays ? 1 / m.pays : null)}${m.roi_pct === null ? "" : ` · ${sideRet({ ...m, roi_pct: m.roi_pct })}`}`,
+        meta: `${m.outcome} · Pays ${pays(m.pays ? 1 / m.pays : null)}`,
       })),
       ...views,
       { kind: "all" as const, label: typed },

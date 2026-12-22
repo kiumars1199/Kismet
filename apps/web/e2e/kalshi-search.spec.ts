@@ -11,6 +11,7 @@ test("header search at 390: a team suggests its Kalshi bet first; a pasted Kalsh
   const first = page.getByRole("option").filter({ hasText: "Kalshi" }).first();
   await expect(first).toContainText("Houston to win");
   await expect(first).toContainText("Pays");
+  await expect(page.getByRole("listbox")).not.toContainText(/[+−]\d+%/);   // no unlabelled return beside a name
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await first.click();
   await expect(page).toHaveURL(/\/m\/kalshi(%3A|:)KXNFLGAME-26DEC00-X\?side=/);
