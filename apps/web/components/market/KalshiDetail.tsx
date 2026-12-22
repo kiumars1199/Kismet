@@ -8,7 +8,19 @@ import { sideLabel } from "@/lib/card";
 import { LogBetButton } from "@/components/journal/LogBetButton";
 import { WatchStar } from "@/components/watch/WatchStar";
 import { RiskNote } from "@/components/trade/RiskNote";
+import { Breadcrumbs } from "@/components/shell/Breadcrumbs";
 import type { Market } from "@/lib/types";
+
+/** The whole bet page: the breadcrumb and the bet. The list draws the same thing from its own row the moment a bet is tapped (IceHome, LinkPending),
+ *  so nothing moves when the page itself arrives with Kalshi's live price. */
+export function KalshiBetView({ m, sideIndex, nowS, zone }: { m: Market; sideIndex: 0 | 1; nowS: number; zone?: string }) {
+  return (
+    <div className="mx-auto w-full max-w-[720px]">
+      <Breadcrumbs className="mb-3" items={[{ label: "Today", href: "/" }, { label: m.question }]} />
+      <KalshiDetail m={m} sideIndex={sideIndex} nowS={nowS} zone={zone} />
+    </div>
+  );
+}
 
 export function KalshiDetail({ m, sideIndex, nowS, zone }: { m: Market; sideIndex: 0 | 1; nowS: number; zone?: string }) {
   const s = m.sides[sideIndex]!;
