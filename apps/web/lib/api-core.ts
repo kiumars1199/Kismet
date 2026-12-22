@@ -31,7 +31,10 @@ export async function get<T>(path: string, init?: RequestInit): Promise<T> {
     const body = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
     if (body?.code === DELAYED_PENDING) throw new Error(PENDING_PREFIX + (body.error ?? ""));
   }
-  if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
+  if (!res.ok) {
+    void res.body?.cancel().catch(() => {});   // an unread error body keeps the request open (the 5 s price check stacked up while Polymarket was down)
+    throw new Error(`${path}: HTTP ${res.status}`);
+  }
   return res.json() as Promise<T>;
 }
 
