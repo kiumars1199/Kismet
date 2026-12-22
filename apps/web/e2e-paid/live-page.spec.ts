@@ -57,7 +57,7 @@ test("Pro: the label, two live games (newest start first), Kalshi price and payo
   await expect(lines.nth(2).locator('[data-slot="price"]')).toHaveText("Kalshi price 52.5%");
   await expect(lines.nth(2).locator('[data-slot="pays"]')).toHaveText("pays 1.84x");
   await expect(lines.nth(0).getByTestId("venue-button")).toHaveText("Bet on Kalshi");
-  await expect(lines.nth(0).getByTestId("venue-button")).toHaveAttribute("href", "https://kalshi.com/markets/kxnbagame");
+  await expect(lines.nth(0).getByTestId("venue-button")).toHaveAttribute("href", "https://kalshi.com/markets/kxnbagame/x/kxnbagame-26dec08sacden");
   await expect(games.nth(0).getByTestId("risk-note")).toHaveText("Bet only what you can afford to lose.");
   // no model / sportsbook numbers, no ranking words, no cents sign
   const text = await page.locator("main").innerText();

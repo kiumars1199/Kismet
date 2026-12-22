@@ -54,7 +54,7 @@ test("home: Kalshi bets first, live Kalshi price and payout to the digit, Bet on
   await expect(texans.locator('[data-slot="pays"]')).toHaveText("1.20x");
   const bet = texans.getByTestId("venue-button");
   await expect(bet).toHaveText("Bet on Kalshi");
-  await expect(bet).toHaveAttribute("href", "https://kalshi.com/markets/kxnflgame");
+  await expect(bet).toHaveAttribute("href", "https://kalshi.com/markets/kxnflgame/x/kxnflgame-26dec00");
   await expect(texans.getByTestId("risk-note")).toHaveText("Bet only what you can afford to lose.");
   await expect(texans.locator("[data-kalshi-credit] a")).toHaveAttribute("href", "https://kalshi.com");
   await texans.getByText("Why this bet?").click();

@@ -446,7 +446,7 @@ pagination and Free sample apply. Switch off: no Kalshi row, no Kalshi wording, 
   chosen side (`?side=0|1`, default the likelier one) the price (the ask exactly), payout 1 / ask, the chance line, fee and after-fee payout, closing
   time, "Bet on Kalshi" with the risk note, and "Why this bet?" (where the number comes from, quote time). Same Free treatment as the list: live and
   exact, plus the Free distinct-row budget; signed out goes to login. Switch off, unknown or closed bet: 404.
-- Every Kalshi row has "Bet on Kalshi" (the index's own `kalshi.com/markets/<series>` link), "Bet only what you can afford to lose.",
+- Every Kalshi row has "Bet on Kalshi" (`kalshiPageUrl`, lib/trade/urls.ts: the game's own Kalshi page for a dated ticker, else `kalshi.com/markets/<series>`), "Bet only what you can afford to lose.",
   and a "Kalshi" credit with a link.
 
 ## 2. Topic taxonomy (filters, favorite topics, presets)
