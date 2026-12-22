@@ -9,6 +9,9 @@ const onVercel = !!process.env.VERCEL;
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // Marc, Dec 22 ("disgustingly quick"): the browser keeps a page it just showed (60 s) or fetched ahead (the tabs, 3 min), so going
+  // back to it is instant. Live prices still refresh on the cards, and a saved setting drops the kept pages (lib/pageCache.ts).
+  experimental: { staleTimes: { dynamic: 60, static: 180 } },
   // T-70: Best bets moved from /flags to /. Old links, saved views and shares keep working (query is kept).
   // UI v2 (docs/design/ui-v2): the Kalshi page is gone; old links land on Best bets. Redirects run before middleware,
   // so a signed-out visitor gets the 308 too, not the account wall.

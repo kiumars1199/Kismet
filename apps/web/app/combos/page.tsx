@@ -7,7 +7,8 @@ import { COMBOS_PAGE_FREE_PRO } from "@/lib/check/copy";
 import { pausedResponse } from "@/lib/account/pause";
 import { parlayBets, type ParlayBet } from "@/lib/data/parlayBets";
 import { getStoreFor } from "@/lib/data/store";
-import { getKalshiHomeStore } from "@/lib/data/kalshi-home";
+import { getKalshiHomeStore, preloadKalshi } from "@/lib/data/kalshi-home";
+import { sharedFlag } from "@/lib/data/shared-page";
 import { ParlayBuilder } from "./ParlayBuilder";
 import { HONEST_LINE, noPicks } from "@/lib/zeroPicks";
 
@@ -18,9 +19,13 @@ export const dynamic = "force-dynamic";
 async function firstBets(me: Awaited<ReturnType<typeof getMe>>): Promise<ParlayBet[]> {
   try {
     if (!canBeta(me, "combos") || pausedResponse(me)) return [];
-    const store = await getStoreFor(me.tier);
-    const ks = await getKalshiHomeStore(store).catch(() => undefined);   // Kalshi games first (Marc, Dec 8: Kalshi is the main platform)
-    return parlayBets(store, undefined, ks);
+    // The same list for everyone on the plan, so every server shares it: a fresh one answers without loading the bet data
+    return await sharedFlag(`parlay-bets:${me.tier}`, async () => {
+      preloadKalshi();
+      const store = await getStoreFor(me.tier);
+      const ks = await getKalshiHomeStore(store).catch(() => undefined);   // Kalshi games first (Marc, Dec 8: Kalshi is the main platform)
+      return parlayBets(store, undefined, ks);
+    });
   } catch {
     return [];
   }

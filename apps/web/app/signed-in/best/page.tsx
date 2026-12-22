@@ -2,7 +2,7 @@ import { OnboardingNudge } from "@/components/onboarding/OnboardingNudge";
 import { BestBets } from "@/components/screener/BestBets";
 import { BetsScrollRestore } from "@/components/screener/BetsScrollRestore";
 import { firstPage } from "@/lib/data/respond";
-import { kalshiHomeOn } from "@/lib/data/kalshi-home";
+import { getKalshiHomeStore, kalshiHomeOn, preloadKalshi } from "@/lib/data/kalshi-home";
 import { getMe } from "@/lib/auth/server";
 import { kalshiHomeDefault } from "@/lib/kalshiHome";
 import { authEnabled, getUser } from "@/lib/auth/server";
@@ -13,7 +13,10 @@ import { markFirstBetsVisit, nudgeOnServer } from "@/lib/activation";
 import { isAdminEmail } from "@/lib/admin/core";
 import { DEMO_MODE } from "@/lib/config";
 import { StepTimer, instanceLine } from "@/lib/data/timing";
-import { getStore } from "@/lib/data/store";
+import { getStoreFor } from "@/lib/data/store";
+import { freeView } from "@/lib/data/gate";
+import { canBeta } from "@/lib/beta";
+import { can } from "@/lib/entitlements";
 import { after } from "next/server";
 
 export const metadata = { title: { absolute: "Today · Kismet" }, description: "The open bets most likely to win at each payout, and where each chance comes from. Any single bet can lose." };
@@ -29,8 +32,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const t = new StepTimer();
   // Speed: the steps that don't need each other run at the same time. Dec 11: the bet data is no longer loaded up front (its parse held up
   // a page the shared Kalshi list answers without it); a fresh server loads it after this page is sent, ready for the next request.
-  after(() => getStore().then(() => undefined, () => undefined));
+  // Dec 23: and the Kalshi bets, for this plan, so opening one of the cards doesn't wait for them.
   const [user, me] = await Promise.all([getUser(), getMe()]);
+  after(async () => {
+    try {
+      preloadKalshi();
+      const s = await getStoreFor(me.tier);
+      if (canBeta(me, "kalshi")) await getKalshiHomeStore(can(me.tier, "exact_edge") ? s : freeView(s));
+    } catch { /* the next request loads it */ }
+  });
   t.mark("auth");
   const nudgeP = nudgeOnServer(user?.id ?? null, !authEnabled());   // never throws; awaited after the list
   const [kalshi, pref] = await Promise.all([

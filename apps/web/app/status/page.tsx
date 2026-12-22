@@ -4,9 +4,9 @@ import { zonedTime } from "@/lib/zone";
 import { requestZone } from "@/lib/zone-server";
 import { Suspense } from "react";
 import { getMe } from "@/lib/auth/server";
-import { can } from "@/lib/entitlements";
+import { can, type Tier } from "@/lib/entitlements";
 import { pendingLine } from "@/lib/data/respond";
-import { getStoreFor, type Store } from "@/lib/data/store";
+import { getStoreFor } from "@/lib/data/store";
 import { bestBetsCount, settledCount } from "@/lib/data/counts";
 import { Count } from "@/components/kit";
 import { PendingState } from "@/components/screener/States";
@@ -29,47 +29,66 @@ const when = (unix: unknown, zone: string | null) =>
   typeof unix === "number" ? zonedTime(unix, zone, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }, "UTC") : DASH;
 const VERDICT_LABEL: Record<string, string> = { "worth it": "Fair price", thin: "Small gap after the buy price" };
 
+/** What this page prints from the bet data, small and the same for everyone on the plan. */
+async function summaryOf(tier: Tier) {
+  const s = await getStoreFor(tier);
+  const { meta, model, backtest, ledgerSummary: l } = s;
+  return {
+    scanned_at: meta.scanned_at, markets_scanned: meta.markets_scanned, platform: meta.platform,
+    fitted_at: model.fitted_at ?? null, ran_at: backtest.ran_at ?? null, live_at: l?.updated_at ?? null, events: s.byEvent.size,
+    // T-288: the same count as Best bets and the landing (lib/data/counts.ts): open best-tier bets that pass the price
+    // check, at the default chance floor. Its price-check sections below add up to it. (meta.flags counted both tiers.)
+    // QA-A #26/#57: counted the way this tier's Best bets list counts (Free widens past US when it holds under 10).
+    best: bestBetsCount(s, { free: !can(tier, "live_data") }),
+    // QA-A #49/#63: each bet once, the same base as /results (was every logged row: "1.9K settled" vs "1,155")
+    rec: settledCount(l),
+  };
+}
+type Summary = Awaited<ReturnType<typeof summaryOf>>;
+/** Dec 23: a fresh server loaded all the bet data (4-8 s) before this page could show a word; every server shares the summary instead. A shared
+ *  one left from a quiet spell can be old (it is refreshed after it is served), and this is the page about how fresh the data is: past
+ *  SUMMARY_MAX_S since it was worked out, work it out again. */
+const SUMMARY_MAX_S = 180;
+async function summaryFor(tier: Tier): Promise<Summary> {
+  const hit = await sharedFlag(`status:${tier}`, async () => ({ at: Date.now(), d: await summaryOf(tier) }));
+  return Date.now() - hit.at <= SUMMARY_MAX_S * 1000 ? hit.d : summaryOf(tier);
+}
+
 export default async function Page() {
   // RT3-07: the scan this tier is served (Free / signed-out: the delayed copy), like /api/meta: its time and counts.
   const [me, zone] = await Promise.all([getMe(), requestZone()]);
   const { tier } = me;
   const kalshi = await kalshiHomeOn(me);   // shared flag: cheap; the count itself streams in (KalshiCount)
-  let s: Store;
+  let d: Summary;
   try {
-    s = await getStoreFor(tier);
+    d = await summaryFor(tier);
   } catch (e) {
     return <div className="mx-auto w-full max-w-[720px] pt-4 md:pt-10"><PendingState line={pendingLine(e)} /></div>;
   }
   const delay = delayMin(tier);
-  const { meta, model, backtest, ledgerSummary: l } = s;
-  const level = freshness(meta.scanned_at);
-  const late = scanLate(meta.scanned_at, delay);   // QA-A #2: "current" only while the scan is as new as the cadence allows
-  // T-288: the same count as Best bets and the landing (lib/data/counts.ts): open best-tier bets that pass the price
-  // check, at the default chance floor. Its price-check sections below add up to it. (meta.flags counted both tiers.)
-  // QA-A #26/#57: counted the way this tier's Best bets list counts (Free widens past US when it holds under 10).
-  const best = bestBetsCount(s, { free: !can(tier, "live_data") });
-  // QA-A #49/#63: each bet once, the same base as /results (was every logged row: "1.9K settled" vs "1,155")
-  const rec = settledCount(l);
+  const { best, rec } = d;
+  const level = freshness(d.scanned_at);
+  const late = scanLate(d.scanned_at, delay);   // QA-A #2: "current" only while the scan is as new as the cadence allows
   const times: [string, unknown, string][] = [
-    ["Last market scan", meta.scanned_at, "Prices, win chances and bets"],
-    ["Last model fit", model.fitted_at, "Win-chance curves from settled markets"],
-    ["Last backtest", backtest.ran_at, "The test behind Results"],
-    ["Live record updated", l?.updated_at, "Bets graded after they settle"],
+    ["Last market scan", d.scanned_at, "Prices, win chances and bets"],
+    ["Last model fit", d.fitted_at, "Win-chance curves from settled markets"],
+    ["Last backtest", d.ran_at, "The test behind Results"],
+    ["Live record updated", d.live_at, "Bets graded after they settle"],
   ];
 
   return (
     <article className="mx-auto flex max-w-4xl flex-col gap-10 pb-8">
-      <ScanStamp at={meta.scanned_at} />
+      <ScanStamp at={d.scanned_at} />
       <header className="flex flex-col gap-3">
         <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">Status</h1>
         <p className={`flex items-baseline gap-2 text-[15px] ${level === "fresh" ? "text-soft" : level === "amber" ? "text-accent-soft" : "text-text"}`}>
           <span className={`size-2 flex-none rounded-full ${level === "fresh" ? "bg-accent" : level === "amber" ? "border border-accent bg-transparent" : "border border-faint bg-transparent"}`} aria-hidden="true" />
           <span>{/* one flex item: loose text around <Ago> became three side-by-side columns on a phone */}
             {level !== "fresh"
-            ? <>Data may be stale. Last scan <Ago at={meta.scanned_at} />; prices normally refresh {REFRESH_WORDS}.</>
+            ? <>Data may be stale. Last scan <Ago at={d.scanned_at} />; prices normally refresh {REFRESH_WORDS}.</>
             : late
-              ? <>Last scan <Ago at={meta.scanned_at} />. Scans normally run {REFRESH_WORDS}, so the next one is late.</>
-              : <>Data is current. Last scan <Ago at={meta.scanned_at} />. Scans run {REFRESH_WORDS}.</>}
+              ? <>Last scan <Ago at={d.scanned_at} />. Scans normally run {REFRESH_WORDS}, so the next one is late.</>
+              : <>Data is current. Last scan <Ago at={d.scanned_at} />. Scans run {REFRESH_WORDS}.</>}
           </span>
         </p>
         {delay > 0 && <p className="text-sm text-muted">On the Free plan and when signed out, you see each scan {delayWords(delay)} after it runs: the scan above is the one you see. Paid plans see the newest scan.</p>}
@@ -93,10 +112,10 @@ export default async function Page() {
         <h2 id="counts-h" className="text-xl font-semibold">What&apos;s in the data</h2>
         <dl className={`grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border ${kalshi ? "md:grid-cols-5" : "md:grid-cols-4"}`}>
           {/* audit, Dec 12: Kalshi is the main venue, so its bets are counted here too (they read "0 bets" and "Polymarket" before) */}
-          {kalshi && <Suspense fallback={<Stat label="Kalshi bets" value={DASH} testId="status-kalshi" />}><KalshiCount exact={can(tier, "exact_edge")} store={can(tier, "exact_edge") ? s : freeView(s)} /></Suspense>}
-          <Stat label={kalshi ? "Polymarket markets scanned" : "Markets scanned"} value={n(meta.markets_scanned)} />
+          {kalshi && <Suspense fallback={<Stat label="Kalshi bets" value={DASH} testId="status-kalshi" />}><KalshiCount tier={tier} /></Suspense>}
+          <Stat label={kalshi ? "Polymarket markets scanned" : "Markets scanned"} value={n(d.markets_scanned)} />
           <Stat label={kalshi ? "Polymarket bets passing our checks" : "Bets passing our checks"} value={<Count n={best.total} />} testId="status-best-bets" />
-          <Stat label="Events" value={n(s.byEvent.size)} />
+          <Stat label="Events" value={n(d.events)} />
           <Stat label="Live record" value={rec ? `${n(rec.logged)} logged` : DASH} testId="status-record"
             sub={rec ? `${n(rec.settled)} settled · ${n(rec.won)} won · ${n(rec.lost)} lost${rec.void ? ` · ${n(rec.void)} void` : ""}` : "No live record yet"} />
         </dl>
@@ -119,7 +138,7 @@ export default async function Page() {
       <section aria-labelledby="source-h" className="flex flex-col gap-2 text-sm text-soft">
         <h2 id="source-h" className="text-xl font-semibold text-text">Data source</h2>
         <p>
-          Venue: {kalshi ? "Kalshi and Polymarket" : meta.platform === "polymarket" ? "Polymarket" : "Kalshi"} public market data · {SITE.name} engine ·
+          Venue: {kalshi ? "Kalshi and Polymarket" : d.platform === "polymarket" ? "Polymarket" : "Kalshi"} public market data · {SITE.name} engine ·
           read from {DATA_SOURCE === "local" ? "local files" : "the published scan data"}.
         </p>
       </section>
@@ -128,10 +147,12 @@ export default async function Page() {
 }
 
 /** The Kalshi bets Kismet lists (a Free visitor passes the Free view, so the build lands in the Free lane: kalshi-home.ts lanes), and how many carry a sharp-sportsbook chance. Streams in: a fresh server builds the Kalshi bets first. */
-async function KalshiCount({ store, exact }: { store: Store; exact: boolean }) {
+async function KalshiCount({ tier }: { tier: Tier }) {
+  const exact = can(tier, "exact_edge");
   // Dec 22: a fresh server built the whole Kalshi list (8-10 s) for these two numbers: every server shares them
   const ks = await sharedFlag(`kalshi-count:${exact}`, async () => {
-    const k = await getKalshiHomeStore(store);
+    const s = await getStoreFor(tier);
+    const k = await getKalshiHomeStore(exact ? s : freeView(s));
     if (!k) throw new Error("no Kalshi data");   // never kept
     return { total: k.markets.length, matched: k.markets.filter((m) => m.sides.some((x) => x.fair)).length };
   }).catch(() => null);

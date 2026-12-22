@@ -11,6 +11,7 @@ const ComboTray = dynamic(() => import("@/components/combo/ComboTray").then((m) 
 const AlertRunner = dynamic(() => import("@/components/alerts/AlertRunner").then((m) => m.AlertRunner), { ssr: false });
 const AuthBoot = dynamic(() => import("@/components/auth/AuthBoot").then((m) => m.AuthBoot), { ssr: false });
 const DisplayEffects = dynamic(() => import("@/components/settings/DisplayEffects").then((m) => m.DisplayEffects), { ssr: false });
+const KeptPages = dynamic(() => import("@/components/shell/KeptPages").then((m) => m.KeptPages), { ssr: false });
 
 export function LazyHosts() {
   return (
@@ -22,6 +23,7 @@ export function LazyHosts() {
       <AlertRunner />
       <AuthBoot />
       <DisplayEffects />
+      <KeptPages />
     </>
   );
 }

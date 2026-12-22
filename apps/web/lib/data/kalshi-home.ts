@@ -277,6 +277,14 @@ let lanes = newLanes();
 /** Tests: forget the last build. */
 export function _resetKalshiHome() { lanes = newLanes(); }
 
+/** Start loading what a Kalshi bet needs (index and fair chances) without waiting: called before the store loads, so a fresh server reads
+ *  them side by side instead of one after the other. Both share their in-flight load and never throw. */
+export function preloadKalshi(): void {
+  if (!kalshiDataEnabled()) return;
+  void getKalshiIndex();
+  void getKalshiFair();
+}
+
 /** Does the home list Kalshi bets for this visitor: the switch is on for them (canBeta) and a crawl is loaded. The page passes it to
  *  BestBets, so the venue switch and the default only exist when there is something behind them. */
 export async function kalshiHomeOn(me: Parameters<typeof canBeta>[0]): Promise<boolean> {

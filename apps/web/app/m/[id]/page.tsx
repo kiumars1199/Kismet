@@ -23,6 +23,7 @@ import { TEASER_DESCRIPTION, marketTeaser } from "@/lib/teaser";
 import { shareableFacts } from "@/lib/share/card-data";
 import { canBeta } from "@/lib/beta";
 import { kalshiDetail, isKalshiId } from "@/lib/data/kalshi-detail";
+import { preloadKalshi } from "@/lib/data/kalshi-home";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import { KalshiDetail } from "@/components/market/KalshiDetail";
 import { clientKey, rateLimit } from "@/lib/abuse";
@@ -70,6 +71,7 @@ const pid = (raw: string): string => { try { return decodeURIComponent(raw); } c
 
 // K2: a Kalshi bet ("kalshi:<ticker>"): server-side lookup + Kalshi's live quote. Switch off, unknown bet or signed out: no page (a 404 / the login).
 const loadKalshi = cache(async (id: string) => {
+  preloadKalshi();
   const ctx = await pageStore();
   if (!canBeta(ctx.me, "kalshi")) return null;
   const m = await kalshiDetail(ctx.store, id, async () => !(await rateLimit("book", clientKey(ctx.req, ctx.me.user?.id))));

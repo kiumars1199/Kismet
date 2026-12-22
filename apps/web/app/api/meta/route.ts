@@ -1,7 +1,7 @@
 import type { MetaResponse } from "@/lib/api";
 import { getMe } from "@/lib/auth/server";
 import { canBeta } from "@/lib/beta";
-import { getKalshiIndex, getPolymarketIndex } from "@/lib/data/store";
+import { getKalshiIndex, getPolymarketIndex, getStoreFor } from "@/lib/data/store";
 import { countUnpriced } from "@/lib/data/polymarket-index";
 import { withStore } from "@/lib/data/respond";
 import { settledCount } from "@/lib/data/counts";
@@ -17,8 +17,12 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const me = await getMe();
   const { tier } = me;
-  const kalshi = canBeta(me, "kalshi") ? ((await getKalshiIndex())?.rows.length ?? 0) : 0;   // F3: open Kalshi markets
-  const pmIx = await getPolymarketIndex();   // F3 fix: every open Polymarket market, priced or not
+  const [kIx, pmIx] = await Promise.all([
+    canBeta(me, "kalshi") ? getKalshiIndex() : undefined,   // F3: open Kalshi markets
+    getPolymarketIndex(),   // F3 fix: every open Polymarket market, priced or not
+    getStoreFor(tier).catch(() => undefined),   // started here so a fresh server loads all three at once; withStore below reads (and reports) it
+  ]);
+  const kalshi = kIx?.rows.length ?? 0;
   return withStore((store) => {
     const topics: Record<string, number> = {};
     for (const m of store.markets) for (const id of topicsOf(m)) topics[id] = (topics[id] ?? 0) + 1;

@@ -1,5 +1,6 @@
 // Signed-in user data (docs/03 §3) behind the same Repo interface as LocalRepo. Talks to /api/data,
 // which reads and writes Supabase as the user (RLS) with HttpOnly session cookies; no Supabase client here.
+import { profileSaved } from "@/lib/pageCache";
 import {
   DEFAULT_PROFILE, SaveError, UniqueViolation,
   type CollectionName, type Collections, type Insert, type Patch, type Profile, type Repo, type Table,
@@ -119,6 +120,7 @@ export class SupabaseRepo implements Repo {
       const run = async (): Promise<Profile> => {
         try {
           this.confirmed = (await this.call("PATCH", "/profile", p)) as Profile;
+          profileSaved();
           return this.confirmed;
         } finally {
           this.pending = this.pending.filter((x) => x !== p);   // answered, either way
