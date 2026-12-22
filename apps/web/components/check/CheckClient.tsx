@@ -9,7 +9,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { compute, ERROR_TEXT } from "@/lib/check/compute";
 import { parseLink } from "@/lib/check/parse-link";
-import { kalshiPct } from "@/lib/kalshiHome";
+import type { CheckHit } from "@/lib/check/kalshi-find";
+import { KALSHI_ID_PREFIX, kalshiPct } from "@/lib/kalshiHome";
 import type { CheckResponse } from "@/lib/check/response";
 import { SCORE_FORMULA } from "@/lib/check/score";
 import { payoutMoney } from "@/lib/format";
@@ -24,6 +25,7 @@ import type { BiggerResponse } from "@/app/api/check/bigger/route";
 import { useMe } from "@/lib/me";
 import { HowToBet } from "./HowToBet";
 
+const openHref = (h: CheckHit) => `/m/${encodeURIComponent(h.id)}?side=${h.side_index}`;
 type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit" } | { kind: "missing" } | { kind: "error"; text: string } | null;
 const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
 
@@ -53,16 +55,22 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const [bigger, setBigger] = useState<BiggerResponse["bigger"]>(null);
   const freeKnown = !!me && me.tier === "free";
 
-  async function run(body: { m?: string; link?: string; side?: 0 | 1 }) {
+  /** Fills the result; gives back the one bet a Kalshi link names, to open. */
+  async function run(body: { m?: string; link?: string; side?: 0 | 1 }): Promise<CheckHit | void> {
     setBusy(true); setHits([]);
     try {
       const r = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: 100 }) });
       if (r.status === 429) { setLeft(0); return setFound({ kind: "limit" }); }
       if (r.status === 404) return setFound({ kind: "missing" });
       if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment." });
+      const data = (await r.json()) as CheckResponse | { hits: CheckHit[] };
+      if ("hits" in data) {   // a Kalshi link: its bet's own page, or the event's bets to pick from
+        setFound(null);
+        if (data.hits.length === 1) return data.hits[0];
+        return setHits(data.hits);
+      }
       const hdr = r.headers.get("x-checks-left");
       setLeft(hdr === null ? null : Number(hdr));
-      const data = (await r.json()) as CheckResponse;
       setFound({ kind: "ok", data });
       setSide(data.side);
       setFilled(data.result.price); setPriceText(fillText(data.result.price));
@@ -84,7 +92,11 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     e.preventDefault();
     const q = text.trim();
     if (!q) return;
-    if (parseLink(q)) return void run({ link: q });
+    if (parseLink(q)) {
+      const one = await run({ link: q });
+      if (one) router.push(openHref(one));
+      return;
+    }
     setBusy(true); setFound(null);
     try {
       const r = await fetch(`/api/check/search?${new URLSearchParams({ q })}`);
@@ -156,7 +168,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         <ul data-testid="check-hits" className="flex flex-col gap-2">
           {hits.map((h) => (
             <li key={`${h.id}-${h.side_index}`}>
-              <button type="button" onClick={() => { router.replace(`/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`); }}
+              <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) router.push(openHref(h)); else router.replace(`/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`); }}
                 className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border">
                 <span className="min-w-0 truncate">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
               </button>
