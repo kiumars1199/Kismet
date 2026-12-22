@@ -11,6 +11,7 @@ import { canBeta } from "@/lib/beta";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { KALSHI_ID_PREFIX, kalshiFee, kalshiPays } from "@/lib/kalshiHome";
 import type { KalshiFairFile, Market, Side, SideFair, ScanMeta } from "@/lib/types";
+import { kalshiPageUrl } from "@/lib/trade/urls";
 import { buildStore, buildStoreAsync, getKalshiFair, getKalshiIndex, keepAlive, type Store } from "./store";
 import type { KalshiIndex } from "./kalshi-index";
 
@@ -122,7 +123,7 @@ export function kalshiBetMarket(t: Tuple, fairs: Map<string, FairHit[]>, scanned
   const d = directFair(direct, ticker, scanned);
   const [yesFair, noFair] = d[0] || d[1] ? d : fairFor(fairs.get(ticker), yes, no);
   const label = subtitle.trim();
-  const url = `https://kalshi.com/markets/${series.toLowerCase()}`;   // the index's own link, never a guess from the ticker
+  const url = kalshiPageUrl(series, ticker);   // the game's own page when the ticker names one, else the series page
   const sides: [Side, Side] = [
     kalshiSide(0, label || "Yes", yes, yesFair, ticker, url, scanned), kalshiSide(1, label ? `Not ${label}` : "No", no, noFair, ticker, url, scanned),
   ];

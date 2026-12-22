@@ -2,6 +2,7 @@
 // "live", how they group, how they order, and the figures on a line. The server side (quotes, cache) is lib/data/live.ts.
 // Rules: Pro and Premium only; Kalshi's own price only (no sportsbook chance, no model number, no in-game odds feed); grouped by game,
 // the game that started last first; inside a game a NEUTRAL order (the game winner first, then by ticker): nothing is ranked or recommended.
+import { kalshiPageUrl } from "@/lib/trade/urls";
 import type { KalshiIndexFile } from "@/lib/types";
 import { isKalshiGame, isPartOfGame, kalshiGameKey, kalshiGameRank } from "@/lib/kalshiGame";
 import { kalshiPaysText, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
@@ -40,7 +41,7 @@ export function liveCandidates(rows: readonly Tuple[], nowS: number): LiveCandid
     if (!isKalshiGame(m) || isPartOfGame({ ...m, question: title })) continue;
     const key = kalshiGameKey(m);
     if (!key) continue;
-    out.push({ ticker, question: title, label: subtitle, url: `https://kalshi.com/markets/${series.toLowerCase()}`, key, startedAt: start });
+    out.push({ ticker, question: title, label: subtitle, url: kalshiPageUrl(series, ticker), key, startedAt: start });
   }
   return out;
 }

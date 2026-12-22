@@ -69,7 +69,7 @@ describe("kalshiBetMarket", () => {
     expect(isKalshiBet(m)).toBe(true);
     expect(m.id).toBe("kalshi:KXNFLGAME-26DEC00-X");
     expect(m.kalshi_ticker).toBe("KXNFLGAME-26DEC00-X");
-    expect(m.url).toBe("https://kalshi.com/markets/kxnflgame");
+    expect(m.url).toBe("https://kalshi.com/markets/kxnflgame/x/kxnflgame-26dec00");
     const [yes, no] = m.sides;
     expect(yes!.ask).toBe(0.84);
     expect(yes!.outcome).toBe("Houston");

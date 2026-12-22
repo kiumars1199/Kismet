@@ -1,5 +1,6 @@
 // F3: every open Kalshi market, searchable by words and topic. Pure functions (no I/O): store.ts loads the file and
 // caches the built index for 120 s. Kalshi rows have no model chance, so they never become flags or Best bets.
+import { kalshiPageUrl } from "@/lib/trade/urls";
 import type { KalshiFile, KalshiIndexFile } from "@/lib/types";
 
 export const KALSHI_PAGE_MAX = 50;
@@ -35,10 +36,9 @@ export function indexFromKalshi(f: KalshiFile): KalshiIndex {
   return { fetchedAt: f.meta.fetched_at, rows, hay: rows.map(hayOf) };
 }
 
-const url = (series: string) => `https://kalshi.com/markets/${series.toLowerCase()}`;
 const rowOf = (t: Tuple): KalshiRow => ({
   ticker: t[0], title: t[1], subtitle: t[2], topic: t[3],
-  price_cents: t[6] ?? t[7] ?? null, yes_bid_cents: t[5], volume: t[8], closes_at: t[9], url: url(t[4]), venue: "kalshi",
+  price_cents: t[6] ?? t[7] ?? null, yes_bid_cents: t[5], volume: t[8], closes_at: t[9], url: kalshiPageUrl(t[4], t[0]), venue: "kalshi",
 });
 
 /** A row is in topic `id` when its topic is `id` or a child of it ("sports.nfl" is in "sports" and in "sports.nfl"). */
