@@ -61,13 +61,15 @@ export default async function Page() {
       <ScanStamp at={meta.scanned_at} />
       <header className="flex flex-col gap-3">
         <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">Status</h1>
-        <p className={`flex items-center gap-2 text-[15px] ${level === "fresh" ? "text-soft" : level === "amber" ? "text-accent-soft" : "text-text"}`}>
-          <span className={`size-2 rounded-full ${level === "fresh" ? "bg-accent" : level === "amber" ? "border border-accent bg-transparent" : "border border-faint bg-transparent"}`} aria-hidden="true" />
-          {level !== "fresh"
+        <p className={`flex items-baseline gap-2 text-[15px] ${level === "fresh" ? "text-soft" : level === "amber" ? "text-accent-soft" : "text-text"}`}>
+          <span className={`size-2 flex-none rounded-full ${level === "fresh" ? "bg-accent" : level === "amber" ? "border border-accent bg-transparent" : "border border-faint bg-transparent"}`} aria-hidden="true" />
+          <span>{/* one flex item: loose text around <Ago> became three side-by-side columns on a phone */}
+            {level !== "fresh"
             ? <>Data may be stale. Last scan <Ago at={meta.scanned_at} />; prices normally refresh {REFRESH_WORDS}.</>
             : late
               ? <>Last scan <Ago at={meta.scanned_at} />. Scans normally run {REFRESH_WORDS}, so the next one is late.</>
               : <>Data is current. Last scan <Ago at={meta.scanned_at} />. Scans run {REFRESH_WORDS}.</>}
+          </span>
         </p>
         {delay > 0 && <p className="text-sm text-muted">On the Free plan and when signed out, you see each scan {delayWords(delay)} after it runs: the scan above is the one you see. Paid plans see the newest scan.</p>}
       </header>
