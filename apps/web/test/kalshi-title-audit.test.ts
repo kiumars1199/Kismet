@@ -3,7 +3,7 @@ import { kalshiTitle } from "@/lib/kalshiHome";
 
 describe("kalshiTitle: audit, Dec 12", () => {
   it("a price question with ' at ' is not a game", () => {
-    expect(kalshiTitle("Bitcoin price today at 5pm EST?", "Above $100,000")).toBe("Bitcoin price today at 5pm EST?: Above $100,000");
+    expect(kalshiTitle("Bitcoin price today at 5pm EST?", "Above $100,000")).toBe("Bitcoin price today at 5pm EST? Above $100,000");
     expect(kalshiTitle("Highest temperature in NYC at noon", "75° or above")).toBe("Highest temperature in NYC at noon: 75° or above");
   });
   it("a spread question with a colon gets one colon", () => {

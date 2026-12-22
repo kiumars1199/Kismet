@@ -44,22 +44,26 @@ export function kalshiTitle(question: string, outcome: string): string {
   const q = question.replace(/\s+/g, " ").trim(), o0 = outcome.replace(/\s+/g, " ").trim();
   // The No side of a Kalshi market is "Not <Yes label>" (kalshi-home.ts kalshiSide): read it as the opposite of the Yes label.
   const neg = /^not /i.test(o0), o = neg ? o0.slice(4) : o0;
+  const again = (q2: string, o2: string) => kalshiTitle(q2, neg ? `Not ${o2}` : o2);
+  // Cup games (Dec 22): "Inter vs Lazio: Regulation Time Spread" + "Reg Time: Lazio wins by more than 2.5 goals"
+  const rt = /^(.+?): ?regulation time (.+)$/i.exec(q);
+  if (rt) return `${again(/^(moneyline|winner)$/i.test(rt[2]!) ? rt[1]! : `${rt[1]}: ${rt[2]}`, o.replace(/^reg(?:ulation)? time: ?/i, ""))} in regulation time`;
+  // A half or quarter of any bet below: "...: 4th Quarter Spread", "...: First Half BTTS" + "1st Half: Both Teams To Score", "Over 3.5 1H goals scored"
+  const per = /^(.+?): ?(1st|2nd|3rd|4th|first|second|third|fourth) (half|quarter) (total|spread|btts|both teams to score|team total|winner|touchdowns)$/i.exec(q);
+  if (per) {
+    const nth = ({ first: "1st", second: "2nd", third: "3rd", fourth: "4th" } as Record<string, string>)[per[2]!.toLowerCase()] ?? per[2]!.toLowerCase();
+    const part = `${nth} ${per[3]!.toLowerCase()}`, kind = per[4]!.toLowerCase();
+    const o2 = o.replace(/^(?:1st|2nd|3rd|4th) (?:half|quarter): ?/i, "").replace(/ (?:the )?[1-4][HQ]\b/gi, "").trim();
+    if (kind === "winner") {
+      const team = o2.replace(/ (?:(?:to )?wins? )?(?:the )?(?:1st|2nd|3rd|4th|first|second|third|fourth) (?:half|quarter)$/i, "").trim();
+      if (/^(tie|draw|tied)$/i.test(team)) return `${per[1]}: ${neg ? "not a draw" : "a draw"} in the ${part}`;
+      if (team && !/^(yes|no)$/i.test(team)) return `${per[1]}: ${team} ${neg ? "not to win" : "to win"} the ${part}`;
+    } else return `${again(`${per[1]}: ${kind === "total" ? "Total Points" : kind}`, o2)} in the ${part}`;
+  }
   const ou = /^(over|under) (\d+(?:\.\d+)?)(?: ([a-z]+))?(?: scored)?$/i.exec(o);   // Kalshi soccer: "Over 3.5 goals scored"
   // A total: "Sacramento at Denver: Total Points" + "Over 225.5 points" -> "Sacramento at Denver: 226 or more points" (the Polymarket card's wording)
   const t = /^(.+?): ?total ([a-z]+)$/i.exec(q) ?? /^(.+?): ?([a-z]+?)s? total$/i.exec(q);   // "Total Points" or "Point Total" (college basketball)
   if (t && ou && !/^team$/i.test(t[2]!)) return `${t[1]}: ${overUnder(ou, (ou[3] ?? `${t[2]!}s`.replace(/ss$/, "s")).toLowerCase(), neg)}`;
-  // A half's total: "Houston vs Alabama: 1st Half Total" + "Over 79.5 points" -> "Houston vs Alabama: 80 or more points in the 1st half"
-  const ht = /^(.+?): ?(1st|2nd|first|second) half total$/i.exec(q);
-  if (ht && ou) return `${ht[1]}: ${overUnder(ou, (ou[3] ?? "points").toLowerCase(), neg)} in the ${/^(1st|first)$/i.test(ht[2]!) ? "1st" : "2nd"} half`;
-  // A half's winner (live Dec 10: "Ararat-Armenia vs Nijmegen: First Half Winner" + "Not Ararat-Armenia wins 1st Half") ->
-  // "Ararat-Armenia vs Nijmegen: Ararat-Armenia not to win the 1st half"; a tie / draw -> "a draw in the 1st half"
-  const hw = /^(.+?): ?(1st|2nd|first|second) half winner$/i.exec(q);
-  if (hw && o && !/^(yes|no)$/i.test(o)) {
-    const half = /^(1st|first)$/i.test(hw[2]!) ? "1st" : "2nd";
-    const team = o.replace(/ (?:to )?wins? (?:the )?(?:1st|2nd|first|second) half$/i, "").trim();
-    if (/^(tie|draw|tied)$/i.test(team)) return `${hw[1]}: ${neg ? "not a draw" : "a draw"} in the ${half} half`;
-    return `${hw[1]}: ${team} ${neg ? "not to win" : "to win"} the ${half} half`;
-  }
   // One team's total: "Houston vs Alabama: Team Total" + "Houston over 79.5 points" -> "Houston vs Alabama: Houston to score 80 or more points"
   // A half's team total (live Dec 10: "Chicago vs Orlando: 1st Half Team Total" + "Not Chicago over 61.5 points") ->
   // "Chicago vs Orlando: Chicago to score 61 or fewer points in the 1st half"
@@ -73,10 +77,10 @@ export function kalshiTitle(question: string, outcome: string): string {
   }
   // Both teams to score (live Dec 10: "Bielefeld vs Kaiserslautern: BTTS" + "Both Teams To Score"), the Polymarket card's wording:
   // "Bielefeld vs Kaiserslautern: both teams to score" / "… at least one team not to score"
-  const btts = /^(.+?): ?(?:btts|both teams to score)$/i.exec(q);
-  if (btts && /^(yes|no|btts|both teams to score)$/i.test(o)) {
+  const btts = /^(.+?): ?(?:btts|both teams to score( in every quarter)?)$/i.exec(q);
+  if (btts && /^(yes|no|btts|both teams (?:to )?score(?: in every quarter)?)$/i.test(o)) {
     const yes = (o.toLowerCase() !== "no") !== neg;
-    return `${btts[1]}: ${yes ? "both teams to score" : "at least one team not to score"}`;
+    return `${btts[1]}: ${yes ? "both teams to score" : "at least one team not to score"}${(btts[2] ?? "").toLowerCase()}`;
   }
   // A player's numbers: "Nikola Jokic points" + "Over 28.5" -> "Nikola Jokic: 29 or more points"
   const stat = /^(.+?) (points|rebounds|assists|goals|shots|saves|strikeouts|hits|runs|yards|touchdowns|receptions|aces|games|sets)$/i.exec(q);
@@ -89,10 +93,44 @@ export function kalshiTitle(question: string, outcome: string): string {
     if (give) return neg ? `${sp[1]}: ${team} not to win by ${by} or more` : `${sp[1]}: ${team} to win by ${by} or more`;
     return neg ? `${sp[1]}: ${team} to lose by ${by} or more` : `${sp[1]}: ${team} to win, or lose by ${within} or less`;
   }
+  // Kalshi's own spread wording (Dec 22): "Wyoming wins by over 7.5 points" -> "Wyoming to win by 8 or more points"; a margin: "wins by 7-14 points"
+  const by = /^(.+?) wins? by (?:(?:over|more than) (\d+(?:\.\d+)?)|(\d+)-(\d+)|(\d+)\+)(?: ([a-z]+))?$/i.exec(o), bq = /^(.+?):? (?:spread|winning margin)$/i.exec(q);
+  if (by && bq) return `${bq[1]}: ${by[1]} ${neg ? "not to win" : "to win"} by ${by[3] ? `${by[3]} to ${by[4]}` : `${by[2] ? Math.floor(Number(by[2])) + 1 : by[5]} or more`}${by[6] ? ` ${by[6].toLowerCase()}` : ""}`;
+  // Player and team numbers (Dec 22): "Green Bay vs Chicago: Passing Yards" + "Jordan Love: 375+" -> "Green Bay vs Chicago: Jordan Love, 375 or more passing yards"
+  const g = /^(.+? (?:vs\.?|at) .+?): ?(.+)$/i.exec(q), num = /^(.+?): (?:(\d+)\+|(over|under) (\d+(?:\.\d+)?))(?: [a-z]+)?$/i.exec(o), count = /^(\d+)\+ ([a-z]+)$/i.exec(o);
+  if (g && num) {
+    const what = g[2]!.replace(/^(?:team|player) /i, "").toLowerCase(), x = num[2] ? `Over ${Number(num[2]) - 0.5}` : `${num[3]} ${num[4]}`;
+    // Fantasy points come in decimals: "over 7.2" is 7.3 and up, not "8 or more"
+    if (what === "fantasy points") return `${g[1]}: ${num[1]}, ${num[2] ? (neg ? `fewer than ${num[2]}` : `${num[2]} or more`) : (num[3]!.toLowerCase() === "over") !== neg ? (neg ? `${num[4]} or more` : `over ${num[4]}`) : neg ? `${num[4]} or fewer` : `under ${num[4]}`} fantasy points`;
+    const long = what.startsWith("longest "), n = overUnder(/^(over|under) (\d+(?:\.\d+)?)$/i.exec(x)!, long ? "yards" : what, neg);
+    return `${g[1]}: ${num[1]}, ${long ? `${what} of ` : ""}${n}`;
+  }
+  if (g && count) {
+    const n = overUnder(/^(over) (\S+)$/i.exec(`Over ${Number(count[1]) - 0.5}`)!, count[2]!.toLowerCase(), neg);
+    if (/^both teams to score$/i.test(g[2]!)) return `${g[1]}: ${neg ? "not both teams" : "both teams"} to score ${count[1]} or more ${count[2]!.toLowerCase()}`;
+    if (/^total /i.test(g[2]!)) return `${g[1]}: ${n}`;
+  }
+  const first = g && /^(?:1st|first) (?:(.+) )?touchdown$/i.exec(g[2]!);
+  if (first && !/^(yes|no|none|neither)\b/i.test(o)) return `${g[1]}: ${o} ${neg ? "not to score" : "to score"} ${first[1] ? `${first[1]}'s` : "the"} first touchdown`;
+  if (g && /^go the distance$/i.test(g[2]!)) return `${g[1]}: ${neg ? "not to go the distance" : "goes the distance"}`;
+  if (g && /^game to end in a tie$|^tie$/i.test(o)) return `${g[1]}: ${neg ? "not a tie" : "a tie"}`;
+  if (g && g[2]!.toLowerCase() === o.toLowerCase()) return `${g[1]}: ${neg ? "no " : ""}${o}`;
+  const wm = /^(.+?) by (\d+) to (\d+)$/i.exec(o), wq = /^(.+?): ?winning margin$/i.exec(q);
+  if (wm && wq) return `${wq[1]}: ${wm[1]} ${neg ? "not to win" : "to win"} by ${wm[2]} to ${wm[3]}`;
+  const adv = /^(.+?) advances$/i.exec(o);
+  if (adv) return `${q}: ${adv[1]} ${neg ? "not to advance" : "to advance"}`;
+  const ot = /^(.+?): ?overtime$/i.exec(q);
+  if (ot && /overtime/i.test(o)) return `${ot[1]}: ${neg ? "no overtime" : "goes to overtime"}`;
+  const td = /^(.+?): ?first team to score a (?:td|touchdown)$/i.exec(q);
+  if (td && !/^(yes|no|none|neither)\b/i.test(o)) return `${td[1]}: ${o} ${neg ? "not to score" : "to score"} the first touchdown`;
+  if (td && /^(no|neither) team$/i.test(o)) return `${td[1]}: ${neg ? "at least one team" : "no team"} to score a touchdown`;
+  const map = /^(.+?): ?(map|game|set) (\d+) winner$/i.exec(q);
+  if (map && !/^(yes|no|tie|draw)$/i.test(o)) return `${map[1]}: ${o} ${neg ? "not to win" : "to win"} ${map[2]!.toLowerCase()} ${map[3]}`;
   // A game is "A at B" / "A vs B" with a team (or tie) as the outcome. Not a question ("Bitcoin price today at 5pm EST?") and not a
   // number, price or range outcome ("Above $100,000"): those are no team "to win" anything (audit, Dec 12).
   const m = /^([^:?]+?) (?:vs\.?|at) ([^:?]+)$/i.exec(q);
-  if (m && o && !/^(yes|no)$/i.test(o) && !/[\d$%]|^(above|below|over|under|between|more|less|at least|at most)\b/i.test(o)) {
+  const named = !!m && [m[1], m[2]].some((x) => x!.toLowerCase() === o.toLowerCase());   // a club may have a number in its name ("Vigevano 1955")
+  if (m && o && !/^(yes|no)$/i.test(o) && (named || !/[\d$%]|^(above|below|over|under|between|more|less|at least|at most)\b/i.test(o))) {
     const [a, b] = [m[1]!, m[2]!];
     if (!neg && o.toLowerCase() === a.toLowerCase()) return `${a} to beat ${b}`;
     if (!neg && o.toLowerCase() === b.toLowerCase()) return `${b} to beat ${a}`;
@@ -100,7 +138,30 @@ export function kalshiTitle(question: string, outcome: string): string {
     if (/^(tie|draw)$/i.test(o)) return neg ? `${q}: not a draw` : `${q}: a draw`;
     return neg ? `${q}: ${o} not to win` : `${q}: ${o} to win`;
   }
-  return `${q}: ${o0}`;
+  const end = neg ? opposite(o) : o0;
+  return q.endsWith("?") ? `${q} ${end.charAt(0).toUpperCase()}${end.slice(1)}` : `${q}: ${end}`;
+}
+
+/** One side's own words, for a button beside the title: a team stays as Kalshi names it ("Houston" / "Not Houston"); anything else is the title without
+ *  the game ("Wyoming not to win by 8 or more points", never "Not Wyoming wins by over 7.5 points"). */
+export function kalshiSideText(question: string, outcome: string): string {
+  const q = question.replace(/\s+/g, " ").trim(), t = kalshiTitle(question, outcome);
+  if (/^(yes|no)$/i.test(outcome.trim())) return outcome;
+  const rest = q.endsWith("?") ? t.slice(q.length + 1) : / advances$|^(?:not )?(?:above|below) \S| or (?:above|below)$/i.test(outcome) || q.includes(": ") ? t.replace(/^[^:]*: /, "") : outcome;
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
+/** The No side of a number or a date, said plainly: "Above $93.99" -> "$93.99 or below", "Before Jan 1" -> "not before Jan 1". */
+function opposite(o: string): string {
+  const x = /^(above|below) (\S+(?: (?:thousand|million|billion|trillion))?)$/i.exec(o), y = /^(\S+) or (above|below)$/i.exec(o);
+  if (x) return `${x[2]} or ${x[1]!.toLowerCase() === "above" ? "below" : "above"}`;
+  if (y) return `${y[2]!.toLowerCase() === "above" ? "below" : "above"} ${y[1]}`;
+  const ends = /^(fight|game|match) ends (.+)$/i.exec(o);
+  if (ends) return `${ends[1]!.toLowerCase()} doesn't end ${ends[2]}`;
+  const none = /^(?:no|neither) (.+)$/i.exec(o), to = /^(.+?) to ((?:win|be|end|score|finish|play|fight|make|reach|lose) .+)$/.exec(o);
+  if (none) return `at least one ${none[1]!.toLowerCase()}`;
+  if (to) return `${to[1]} not to ${to[2]}`;
+  return `not ${/^(game|fight|small|large|both|agreement|before|after|by|out|above|below|over|under|more|less|between|at)\b/i.test(o) ? o[0]!.toLowerCase() + o.slice(1) : o}`;
 }
 
 /** "Over 28.5" in whole numbers ("29 or more points"); `neg` reads it as the opposite ("28 or fewer points"). */
