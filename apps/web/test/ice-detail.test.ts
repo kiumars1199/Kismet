@@ -9,7 +9,7 @@ describe("A-Detail words and numbers", () => {
     for (const p of ["1%", "9%", "81%".replace("81", "90"), "100%"]) expect(aPct(p).startsWith("a ")).toBe(true);
   });
   it("the sentence uses it", () => {
-    expect(gapSentence({ win_prob: 0.9, edge: 0.03, ranges: undefined }, 0.85)).toBe("The price treats this as an 85% shot. We give it 90%. That gap is your edge.");
+    expect(gapSentence({ win_prob: 0.9, edge: 0.03, ranges: undefined }, 0.85)).toBe("The price treats this as an 85% shot. We give it 90%. That is the gap.");
   });
   it("max price = our chance minus the venue's own fee, rounded down", () => {
     expect(maxPrice({ win_prob: 0.8 }, 0.012)).toBe(0.78);   // 0.788 → 78%

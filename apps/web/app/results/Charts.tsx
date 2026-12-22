@@ -60,7 +60,7 @@ export function EdgeChart({ rows }: { rows: ReturnType<typeof bucketRows> }) {
           <XAxis dataKey="bucket" {...AXIS} />
           <YAxis {...AXIS} width={40} tickFormatter={(v: number) => `${v} pts`} />
           <Tooltip {...TIP} formatter={(v, n) => [cents(v), n === "predicted" ? "Predicted" : "Actually earned"]}
-            labelFormatter={(l) => `Predicted edge ${l} per $1 share`} />
+            labelFormatter={(l) => `Predicted gap ${l} per $1 share`} />
           <Bar dataKey="predicted" fill="var(--market-bar)" radius={[4, 4, 0, 0]} maxBarSize={36}>
             <LabelList dataKey="predicted" position="top" fill="var(--muted)" fontSize={11} formatter={cents} />
           </Bar>

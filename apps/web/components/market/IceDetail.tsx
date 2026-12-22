@@ -34,7 +34,7 @@ export function gapSentence(s: Pick<Side, "win_prob" | "edge" | "ranges">, price
   if (price === null) return "We can't price this bet right now.";
   const p = wholePct(price), w = wholePct(shownChance(s));
   return edgeAbove0(s)
-    ? `The price treats this as ${aPct(p)} shot. We give it ${w}. That gap is your edge.`
+    ? `The price treats this as ${aPct(p)} shot. We give it ${w}. That is the gap.`
     : `The price treats this as ${aPct(p)} shot. We give it ${w}. That is not enough to cover the fee, so we don't call it a bet.`;
 }
 
