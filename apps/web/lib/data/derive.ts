@@ -9,10 +9,14 @@ const WINDOW_TAGS: Record<string, NonNullable<Derived["crypto_window"]>> = {
   "15M": "15M", hourly: "hourly", "1H": "hourly", daily: "daily", weekly: "weekly",
 };
 
+/** Kalshi names the part of the game in the series code (KXNCAAF1QTOTAL, KXNBA1HSPREAD), not in the title. */
+const kalshiPeriod = (m: Market): Period | undefined =>
+  /[A-Z]([1-4]Q|[12]H)(?=[A-Z])/.exec((m.kalshi_ticker ?? "").split("-")[0]!.toUpperCase())?.[1] as Period | undefined;
+
 export function derive(m: Market): Derived {
   const tags = new Set(m.tags);
   const p = PERIOD_RE.exec(m.question)?.[1];
-  const period: Period = p === "1st Half" ? "1H" : p === "2nd Half" ? "2H" : ((p as Period | undefined) ?? "full");
+  const period: Period = kalshiPeriod(m) ?? (p === "1st Half" ? "1H" : p === "2nd Half" ? "2H" : ((p as Period | undefined) ?? "full"));
 
   const weather = m.category === "weather";
   const city = weather ? (CITY_RE.exec(m.question)?.[1].trim() ?? null) : null;
