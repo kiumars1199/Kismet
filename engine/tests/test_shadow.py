@@ -300,3 +300,43 @@ def test_the_key_never_reaches_logs_ledger_or_report(tmp_path, monkeypatch, caps
         if p.is_file():
             blob += p.read_text()
     assert KEY not in blob and "apiKey=" not in blob.replace("apiKey=***", "")
+
+
+def _boards(tmp_path, monkeypatch, built, **fetched):
+    """output/fair.json stamped `built` and one OddsPapi board per sport stamped with its fetch time."""
+    monkeypatch.setenv("KISMET_ODDS_DIR", str(tmp_path / "odds"))
+    d = tmp_path / "odds" / "oddspapi"
+    d.mkdir(parents=True)
+    for sport, at in fetched.items():
+        (d / f"snapshots_{sport}.json").write_text(json.dumps({"fetched_at": at, "snapshots": []}))
+    (tmp_path / "output").mkdir(exist_ok=True)
+    (tmp_path / "output" / "fair.json").write_text(json.dumps({"generated_at": built, "rows": []}))
+
+
+def test_a_fair_row_records_when_its_board_was_last_checked(tmp_path, monkeypatch):
+    # soccer: fetched by the step that built fair.json. nba: a board newer than fair.json (the step was cut off), so unknown.
+    _boards(tmp_path, monkeypatch, NOW - 600, soccer=NOW - 590, nba=NOW - 10)
+    cfg = cfg_for(tmp_path)
+    log(cfg, [market("m1", [side(0, 0.40, 0.50)]), market("m2", [side(0, 0.40, 0.50)], niche="nba", event_id="e2")])
+    got = {e["id"]: e["fair_checked_at"] for e in shadow.jl_read(shadow.ledger_path(cfg))}
+    assert got == {"m1": NOW - 590, "m2": None}
+
+
+def test_a_row_is_logged_without_the_check_time_when_the_files_are_missing(tmp_path, monkeypatch):
+    monkeypatch.setenv("KISMET_ODDS_DIR", str(tmp_path / "none"))
+    cfg = cfg_for(tmp_path)
+    log(cfg, [market("m1", [side(0, 0.40, 0.50)])])
+    assert [e["fair_checked_at"] for e in shadow.jl_read(shadow.ledger_path(cfg))] == [None]
+
+
+def test_the_check_time_reading_never_changes_gate_1():
+    old_price = 20 * 3600                                           # the bookmaker last moved the price 20 h before the pick
+    rows = [settled(1, True), settled(2, False),
+            {**settled(3, True, fair_age=old_price), "fair_checked_at": NOW - 300},      # confirmed 5 minutes before
+            {**settled(4, True, fair_age=old_price), "fair_checked_at": NOW - 13 * 3600},   # not confirmed for 13 h
+            settled(5, True, fair_age=old_price)]                                        # logged before this was recorded
+    c = shadow.compute(rows, NOW + DAY, env={})
+    assert (c["all"]["n"], c["excluded_stale"]) == (2, 3)           # as before
+    assert (c["checked"]["n"], c["checked_known"]) == (1, 2)
+    md = shadow.render(c)
+    assert "| All | 2 |" in md and "| Checked within 12 h | 1 |" in md and "Not Gate 1" in md
