@@ -12,7 +12,7 @@ import { chancePct } from "@/lib/chance";
 import { useEntitlements } from "@/lib/entitlements";
 import { dollars } from "@/lib/card";
 import { DASH, edge, formatCount, money, pct, ret } from "@/lib/format";
-import { beatClose, betPays, breakdown, clv, day, fromCsv, needsSettling, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
+import { beatClose, betPays, breakdown, clv, day, fromCsv, idsToSettle, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { getRepo, storeReady } from "@/lib/repo";
 import { useOnce } from "@/lib/useOnce";
 import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
@@ -29,7 +29,7 @@ function useSettlement(rows: JournalEntry[]) {
   const ran = useRef(false);
   useEffect(() => {
     if (ran.current || !rows.length) return;
-    const ids = [...new Set(rows.filter(needsSettling).map((r) => r.market_id))];
+    const ids = idsToSettle(rows);
     ran.current = true;
     if (!ids.length) return;
     setState("checking");

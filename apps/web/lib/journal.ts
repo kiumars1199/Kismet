@@ -35,6 +35,12 @@ export interface Settlement { resolved: boolean; winner_side_index: 0 | 1 | null
 export const needsSettling = (r: Pick<JournalEntry, "market_id" | "result" | "closing_price">): boolean =>
   r.result === null || (r.closing_price === null && !r.market_id.startsWith(KALSHI_ID_PREFIX));
 
+/** The market ids My bets asks /api/settle about: bets with no result first, then newest first (the daily job works from the oldest). At most 200, which is
+ *  all it answers for; it refuses a list over 1,000, so a long history never got a result there (Dec 23). */
+export const idsToSettle = (rows: JournalEntry[]): string[] =>
+  [...new Set(rows.filter((r) => needsSettling(r) && r.market_id.length <= 100)
+    .sort((a, b) => Number(a.result !== null) - Number(b.result !== null) || Date.parse(b.placed_at) - Date.parse(a.placed_at)).map((r) => r.market_id))].slice(0, 200);
+
 /** Patch for a journal row from /api/settle, or null when nothing changes. */
 export function settlePatch(e: JournalEntry, s: Settlement | undefined, now = new Date()): Patch<JournalEntry> | null {
   if (!s) return null;
