@@ -63,7 +63,7 @@ export function MarketCard({ r, pro = false, notes = true }: { r: ApiRow; pro?: 
         {notes && <Notes notes={rowNotes(m.execution)} className="mt-1" />}
         {edgeTier && <TierNote s={s} className="mt-1" />}
       </div>
-      <div className="flex flex-none flex-col items-end justify-between gap-1">
+      <div className="flex-none">
         {/* Gate 2: no estimated return on a bet our checks don't back (the verdict says "not a best bet") */}
         {backed ? (
           <div className="text-right">
@@ -71,7 +71,11 @@ export function MarketCard({ r, pro = false, notes = true }: { r: ApiRow; pro?: 
             <div className="text-[11px] text-muted">estimated{pro && <> · gap {sideEdge(s)}</>}</div>
           </div>
         ) : <span />}
-        <div className="relative z-10 -mb-2 -mr-2 flex">
+      </div>
+      {/* the buttons share the last row with the risk note: beside the text they squeezed it into half the card on a phone (Dec 23) */}
+      <div className="-mb-2 flex w-full items-center gap-2">
+        <p data-testid="card-risk-note" className="min-w-0 text-[11px] leading-snug text-faint">{RISK_NOTE}</p>
+        <div className="relative z-10 -mr-2 ml-auto flex flex-none">
           <Link href={checkHref(m.id, s.side_index)} data-testid="check-link" aria-label={`Check this bet: ${m.question}`}
             className="flex min-h-11 items-center px-2 text-xs font-semibold text-accent-hover hover:text-accent-soft">Check</Link>
           <WatchStar marketId={m.id} side={s.side_index} market={m} />
@@ -79,8 +83,6 @@ export function MarketCard({ r, pro = false, notes = true }: { r: ApiRow; pro?: 
           <AlertLink marketId={m.id} side={s.side_index} />
         </div>
       </div>
-      {/* the bet button is an icon: the risk note is visible text under the buttons, on its own line so the bet text keeps its width */}
-      <p data-testid="card-risk-note" className="w-full text-right text-[11px] leading-snug text-faint">{RISK_NOTE}</p>
     </div>
   );
 }
