@@ -5,6 +5,7 @@
 // the button). The panel is absolutely positioned, so opening it moves nothing.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { pagePath } from "@/lib/pagePath";
 import { useEffect, useId, useRef, useState } from "react";
 import { LinkPending } from "./LinkPending";
 import { MENU_LINKS } from "./nav";
@@ -18,7 +19,7 @@ export function AccountMenu({ signOut = true }: { signOut?: boolean }) {
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
-  const path = usePathname() ?? "";
+  const path = pagePath(usePathname());   // not the raw value: the ready-made /signup reads "/signed-out/signup" on the server (lib/pagePath.ts)
 
   useEffect(() => { setOpen(false); }, [path]);
 
