@@ -37,9 +37,9 @@ const DEMO = DEMO_MODE;   // demo runs alerts in the tab; "Run now" is a local t
 export const TAB_TEXT = "Get told when something happens with your bets. While Kismet is open, we check every 2 minutes and tell you in the bell.";
 export const EMAIL_TEXT = "With email on, we also check once a day while Kismet is closed and email you what's new.";
 
-/** Which channels a rule uses, in words: "inbox", "inbox + browser + email". */
+/** Which channels a rule uses, in words: "inbox", "inbox + notification + email" (the editor's own word for browser and phone). */
 export function channelWords(channels: readonly AlertChannel[]): string {
-  return ["inbox", ...(channels.includes("push") ? ["browser"] : []), ...(channels.includes("email") ? ["email"] : [])].join(" + ");
+  return ["inbox", ...(channels.includes("push") ? ["notification"] : []), ...(channels.includes("email") ? ["email"] : [])].join(" + ");
 }
 
 /** Turns one channel on or off and leaves the others as they are. */

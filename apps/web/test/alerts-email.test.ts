@@ -113,7 +113,7 @@ describe("alert editor channels (#23/#64)", () => {
   });
   it("the rule line says where alerts go", () => {
     expect(channelWords([])).toBe("inbox");
-    expect(channelWords(["push"])).toBe("inbox + browser");
-    expect(channelWords(["email", "push"])).toBe("inbox + browser + email");
+    expect(channelWords(["push"])).toBe("inbox + notification");
+    expect(channelWords(["email", "push"])).toBe("inbox + notification + email");
   });
 });

@@ -59,10 +59,23 @@ test("#23/#64 Pro: /alerts renders before its scripts load, says where alerts go
   await expect(dialog.getByText("Checked once a day, even when Kismet is closed")).toBeVisible();
   await dialog.getByRole("button", { name: "Create alert" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText(/inbox \+ email/)).toBeVisible();
+  await expect(page.getByText(/inbox \+ notification \+ email/)).toBeVisible();
   const { alert_rules } = await (await page.request.get("/api/data")).json();
   expect(alert_rules).toHaveLength(1);
-  expect(alert_rules[0].channels).toEqual(["email"]);
+  expect(alert_rules[0].channels).toEqual(["email", "push"]);
+
+  // Dec 23: a switch only ever emailed, and a price set in My list only reached the bell
+  await page.getByRole("switch", { name: "Closing soon" }).click();
+  const channelsOf = async (kind: string) => ((await (await page.request.get("/api/data")).json()).alert_rules as { kind: string; channels: string[] }[]).filter((r) => r.kind === kind).map((r) => r.channels);
+  await expect.poll(() => channelsOf("closing_soon")).toEqual([["email", "push"]]);
+  const saved = await page.request.post("/api/data/watchlist", { data: { market_id: "kalshi:KXNFLGAME-26DEC00-X", side_index: 0, note: null, target_price: null, snapshot: null }, headers: { origin: new URL(page.url()).origin } });
+  expect(saved.ok()).toBe(true);
+  await page.goto("/watchlist");
+  const target = page.getByLabel(/Alert me at/);
+  await target.fill("40", { timeout: 30_000 });
+  await target.blur();
+  await expect(page.getByText("Alert on", { exact: true })).toBeVisible();
+  await expect.poll(() => channelsOf("market_price")).toEqual([["email", "push"]]);
 });
 
 // Dec 23: Free's limit is 0 alerts, but the page said "alerts reach you only while Kismet is open" and let people fill in the whole form.
