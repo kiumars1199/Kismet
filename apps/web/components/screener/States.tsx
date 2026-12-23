@@ -4,6 +4,7 @@ import { Ago } from "@/components/clock";
 import Link from "next/link";
 import { PENDING_PREFIX } from "@/lib/api";
 import { freshness } from "@/lib/freshness";
+import { isOffline, useBackOnline } from "@/lib/online";
 import { Inbox } from "@/components/kit/icons";
 
 /** Ice banner once the scan is past the "fresh" window (lib/freshness: 3 h, the same line the header pill changes at). Scans run
@@ -37,18 +38,21 @@ export function PendingState({ line }: { line: string }) {
 }
 
 export function ErrorState({ onRetry, what = "markets", error }: { onRetry: () => void; what?: string; error?: string }) {
-  if (error?.startsWith(PENDING_PREFIX)) return <PendingState line={error.slice(PENDING_PREFIX.length)} />;
+  const pending = !!error?.startsWith(PENDING_PREFIX);
+  useBackOnline(!pending, onRetry);
+  if (pending) return <PendingState line={error!.slice(PENDING_PREFIX.length)} />;
+  const offline = isOffline();
   return (
     <div role="alert" className="flex flex-col items-start gap-3 rounded-card border border-border bg-surface p-6">
-      <p className="font-semibold">Couldn&apos;t load {what}.</p>
-      <p className="text-sm text-muted">The data server didn&apos;t answer. Try again, or check whether a scan is running.</p>
+      <p className="font-semibold">{offline ? "You're offline." : <>Couldn&apos;t load {what}.</>}</p>
+      <p className="text-sm text-muted">{offline ? `Your ${what} will load as soon as you're connected again.` : "Check your connection and try again."}</p>
       <div className="flex gap-2">
         <button type="button" onClick={onRetry} className="min-h-11 rounded-input bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover">
           Try again
         </button>
-        <Link href="/status" className="flex min-h-11 items-center rounded-input border border-border px-4 hover:border-accent-border">
+        {!offline && <Link href="/status" className="flex min-h-11 items-center rounded-input border border-border px-4 hover:border-accent-border">
           Data status
-        </Link>
+        </Link>}
       </div>
     </div>
   );

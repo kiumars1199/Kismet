@@ -2,6 +2,7 @@
 
 // Market detail (F-04): drawer body and the shareable /m/[id] page. Live price check from /api/book every 5 s.
 import { checkHref } from "@/lib/check/href";
+import { isOffline, useBackOnline } from "@/lib/online";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -56,12 +57,14 @@ export function MarketDetail({ id, side, initial, onClose, reserve = NO_RESERVE 
   }, [id, initial, retry]);
 
   const data = res.id === id ? res.data : undefined;
-  if (res.id === id && res.error)
+  const failed = res.id === id && !!res.error;
+  useBackOnline(failed, () => setRetry((n) => n + 1));
+  if (failed)
     return (
       <Frame onClose={onClose}>
         <div role="alert" className="flex flex-col items-start gap-3">
-          <p className="font-semibold">Couldn&apos;t load this market.</p>
-          <p className="text-sm text-muted">It may have closed since the last scan, or the data server didn&apos;t answer.</p>
+          <p className="font-semibold">{isOffline() ? "You're offline." : <>Couldn&apos;t load this bet.</>}</p>
+          <p className="text-sm text-muted">{isOffline() ? "It will load as soon as you're connected again." : "It may have closed. Check your connection and try again."}</p>
           <div className="flex gap-2">
             <button type="button" onClick={() => setRetry((n) => n + 1)} className="min-h-11 rounded-input bg-accent px-4 font-semibold text-on-accent">Try again</button>
             <Link href="/status" className="flex min-h-11 items-center rounded-input border border-border px-4">Data status</Link>
