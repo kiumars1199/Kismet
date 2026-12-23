@@ -47,6 +47,21 @@ describe("Plans first paint", () => {
     expect(html({ ...ctx, signedIn: true })).toContain("trial-note-pro");   // signed in on Free: the button is still Start trial
   });
 
+  it("an account that already had its trial: the buttons name the plan, and nothing offers a trial (Dec 23)", () => {
+    const h = html({ ...ctx, signedIn: true, trialed: true });
+    expect(h).toMatch(/data-testid="checkout-pro"[^>]*>(?:<!--[^>]*-->)*Get Pro</);
+    expect(h).toMatch(/data-testid="checkout-premium"[^>]*>(?:<!--[^>]*-->)*Get Premium</);
+    expect(h).not.toContain("Start trial");
+    expect(h).not.toContain("trial-note-");
+    expect(h).not.toMatch(/7 days/);
+  });
+
+  it("a Free account that never had a trial, and a signed-out visitor, still see Start trial", () => {
+    expect(html({ ...ctx, signedIn: true, trialed: false })).toMatch(/data-testid="checkout-pro"[^>]*>(?:<!--[^>]*-->)*Start trial</);
+    expect(html({ ...ctx, signedIn: false, trialed: true })).toContain("trial-note-pro");   // signed out: nobody's trial is known
+    expect(html()).toMatch(/data-testid="start-trial-pro"[^>]*>Start trial</);
+  });
+
   it("billing not configured: Coming soon is the real state", () => {
     expect(html({ ...ctx, billing: false })).toContain("Coming soon");
   });
