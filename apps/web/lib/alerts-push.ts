@@ -34,6 +34,8 @@ export async function sendPush(sub: PushSub, payload: PushPayload): Promise<Push
     return "sent";
   } catch (e) {
     const code = (e as { statusCode?: number }).statusCode;
-    return code === 404 || code === 410 ? "gone" : "failed";
+    if (code === 404 || code === 410) return "gone";
+    console.error("[alerts/push] send failed:", code ?? (e as Error).name);   // never the endpoint or the keys: they address the phone
+    return "failed";
   }
 }

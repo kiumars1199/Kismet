@@ -43,6 +43,8 @@ describe("sendPush with the real web-push package", () => {
     expect(await sendPush(sub, payload)).toBe("gone");
     vi.restoreAllMocks();
     answer(500);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await sendPush(sub, payload)).toBe("failed");
+    expect(log.mock.calls.flat().join(" ")).toBe("[alerts/push] send failed: 500");   // says why, never the phone's address
   });
 });
