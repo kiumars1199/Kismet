@@ -172,7 +172,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         <ul data-testid="check-hits" className="flex flex-col gap-2">
           {hits.map((h) => (
             <li key={`${h.id}-${h.side_index}`}>
-              <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) router.push(openHref(h)); else router.replace(`/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`); }}
+              <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) router.push(openHref(h)); else window.history.replaceState(null, "", `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`); /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page) */ }}
                 className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border">
                 <span className="min-w-0 truncate">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
               </button>
