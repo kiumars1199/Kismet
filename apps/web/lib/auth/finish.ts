@@ -1,6 +1,6 @@
 // What every sign-in does once Supabase has a session (magic link / Google callback, password sign-in): closed
 // sign-ups drop a brand-new account, the 18+/Terms acceptance is stored on first sign-in, then onboarding for
-// new users or the `next` page. Returns the path to go to (an /login?error=… path on refusal, signed out).
+// new users (not on the way to a trial's checkout: ./after-signin.ts) or the `next` page. Returns the path to go to (an /login?error=… path on refusal, signed out).
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { isAdminEmail } from "@/lib/admin/core";
 import { adminEnabled, supabaseAdmin } from "@/lib/auth/server";
@@ -10,6 +10,7 @@ import { onFirstSignIn } from "@/lib/email/lifecycle";
 import { DEMO_MODE } from "@/lib/config";
 import { syncTopicsCookie } from "@/lib/repo/server";
 import { getSettings } from "@/lib/settings";
+import { afterSignIn } from "./after-signin";
 
 export async function finishSignIn(supabase: SupabaseClient, user: User, next: string, termsAt: () => Promise<string | null>): Promise<string> {
   const back = (error: string) => `/login?error=${error}&next=${encodeURIComponent(next)}`;
@@ -47,5 +48,5 @@ export async function finishSignIn(supabase: SupabaseClient, user: User, next: s
       await syncTopicsCookie(user.id, row);
     } catch { /* best effort: /api/me writes it later */ }
   }
-  return profile?.onboarded_at ? next : `/onboarding?next=${encodeURIComponent(next)}`;
+  return afterSignIn(next, !!profile?.onboarded_at);
 }

@@ -23,14 +23,13 @@ test("#32 → #18: Start trial (Premium, yearly) signed out → sign-up → chec
   await page.getByRole("button", { name: /Email me a sign-in link|Email me a sign-up link/ }).click();
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible({ timeout: 30_000 });
   const { url } = await (await page.request.get(`/e2e-mock/supabase/_inbox?email=${encodeURIComponent(email)}`)).json();
+  // first sign-in with a trial chosen: no setup steps in between (lib/auth/after-signin.ts). /pricing?start=premium_yearly opens Premium
+  // yearly checkout by itself → mock Stripe → /account
+  const seen: string[] = [];
+  page.on("framenavigated", (f) => { if (f === page.mainFrame()) seen.push(new URL(f.url()).pathname); });
   await page.goto(url);
-  // first sign-in: onboarding, still carrying the plan and period
-  await expect(page).toHaveURL(/\/onboarding\?next=%2Fpricing%3Fstart%3Dpremium_yearly/);
-  // Skip setup → /pricing?start=premium_yearly opens Premium yearly checkout by itself → mock Stripe → /account
-  await expect(async () => {
-    if (new URL(page.url()).pathname === "/onboarding") await page.getByRole("button", { name: "Skip setup" }).click({ timeout: 10_000 });
-    await expect(page).toHaveURL(/\/account\?checkout=success/, { timeout: 20_000 });
-  }).toPass({ timeout: 120_000 });
+  await expect(page).toHaveURL(/\/account\?checkout=success/, { timeout: 120_000 });
+  expect(seen).not.toContain("/onboarding");
   await expectPlanActive(page);   // confirmed text, or the poll already reloaded /account
 
   await page.goto("/account");
