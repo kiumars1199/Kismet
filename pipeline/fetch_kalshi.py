@@ -244,14 +244,14 @@ def filled(rows):
     return {f: round(sum(r.get(f) is not None for r in rows) / n, 2) if n else None for f in FILLED_FIELDS}
 
 
-def market_row(m, title, series, category=None, tag=None):
+def market_row(m, title, series):
     return {
         "ticker": m["ticker"],
         "event_ticker": m.get("event_ticker", ""),
         "series_ticker": series,
         "title": title or m.get("title") or m["ticker"],
         "subtitle": m.get("yes_sub_title") or "",
-        "topic": topic_of(series, title or m.get("title") or "", category, tag),   # F3: a taxonomy id (lib/taxonomy.ts)
+        "topic": "other",   # crawl() fills it: F3, a taxonomy id (lib/taxonomy.ts)
         "yes_bid_cents": cents(m, "yes_bid"),
         "yes_ask_cents": cents(m, "yes_ask"),
         "no_bid_cents": cents(m, "no_bid"),
@@ -334,7 +334,6 @@ def crawl(client, deadline=None):
     markets, by_ticker, events, owner = [], {}, [], []
     info = {"pages": 0, "events": 0, "complete": False, "stopped": None}
     cursor, seen = None, set()
-    tags = None
     while info["pages"] < MAX_PAGES:
         params = {"status": "open", "with_nested_markets": "true", "limit": PAGE}
         if cursor:
@@ -347,9 +346,6 @@ def crawl(client, deadline=None):
             info["stopped"] = f"{type(e).__name__}: {e}"
             break
         info["pages"] += 1
-        if tags is None:   # after the first page, so a dead API still fails on the crawl itself
-            tags = sport_tags(client)
-            info["sport_tags"] = len(tags)
         for ev in page.get("events") or []:
             info["events"] += 1
             events.append({"event_ticker": ev.get("event_ticker", ""), "markets": [
@@ -357,8 +353,8 @@ def crawl(client, deadline=None):
             series = ev.get("series_ticker") or series_of(ev.get("event_ticker", ""))
             for m in ev.get("markets") or []:
                 by_ticker[m["ticker"]] = slim(m, ev.get("title"))
-                markets.append(market_row(m, ev.get("title"), series, ev.get("category"), tags.get(series)))
-                owner.append(ev.get("event_ticker", ""))
+                markets.append(market_row(m, ev.get("title"), series))
+                owner.append((ev.get("event_ticker", ""), ev.get("title") or m.get("title") or "", ev.get("category")))
         cursor = page.get("cursor")
         if not cursor:
             info["complete"] = True
@@ -370,7 +366,10 @@ def crawl(client, deadline=None):
     else:
         info["stopped"] = f"page limit {MAX_PAGES}"
     starts = event_kickoffs(events)
-    for r, et in zip(markets, owner):
+    tags = sport_tags(client)   # after the pages: a label must never cost the crawl a price
+    info["sport_tags"] = len(tags)
+    for r, (et, title, category) in zip(markets, owner):
+        r["topic"] = topic_of(r["series_ticker"], title, category, tags.get(r["series_ticker"]))
         r["start_ts"] = starts.get(et) if game_topic(r.get("topic")) else None
     return markets, by_ticker, info
 
