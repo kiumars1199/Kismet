@@ -48,7 +48,7 @@ test("#23/#64 Pro: /alerts renders before its scripts load, says where alerts go
 
   await page.goto("/alerts");
   await expect(page.getByText(/While Kismet is open, we check every 2 minutes/)).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText(/we also check once a day while Kismet is closed/)).toBeVisible();
+  await expect(page.getByText(/While it's closed, we check your saved bets about every 10 minutes and new bets once a day/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "No alerts of your own yet" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("alerts-free-note")).toHaveCount(0);   // Nov 21: the upgrade note is Free only
 
@@ -56,7 +56,7 @@ test("#23/#64 Pro: /alerts renders before its scripts load, says where alerts go
   const dialog = page.getByRole("dialog");
   const emailSwitch = dialog.getByRole("switch", { name: "Email" });
   await expect(emailSwitch).toBeChecked();   // Pro: a new rule starts with email on
-  await expect(dialog.getByText("Checked once a day, even when Kismet is closed")).toBeVisible();
+  await expect(dialog.getByText("Even when Kismet is closed", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Create alert" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText(/inbox \+ email/)).toBeVisible();
@@ -95,11 +95,11 @@ test("Free: /alerts says alerts come with Pro and offers none the server would r
   await expect(page.getByLabel(/Alert me at/)).toHaveCount(0);
 });
 
-test("#64 /pricing sells no Telegram or Discord alerts and says email is checked once a day", async ({ request }) => {
+test("#64 /pricing sells no Telegram or Discord alerts and says how alerts arrive", async ({ request }) => {
   const html = await (await request.get("/pricing")).text();
   expect(html).not.toMatch(/Telegram|Discord/);
-  expect(html).toContain("Email (checked once a day) + browser while Kismet is open, 20 rules");
-  expect(html).toContain("Alerts by email (checked once a day) and in the browser while Kismet is open, 20 rules");
+  expect(html).toContain("Email + browser while Kismet is open, 20 rules");
+  expect(html).toContain("Alerts by email, and in the browser while Kismet is open, 20 rules");
 });
 
 test("#38/#58/#72 /pricing states the AI connector allowance the same way on the table and the cards", async ({ request }) => {

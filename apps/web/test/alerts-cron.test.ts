@@ -13,7 +13,7 @@ const sendPush = vi.fn(async (_s: Sub, _p: { title: string; body: string; url: s
 let pushOn = true;
 vi.mock("@/lib/alerts-push", () => ({ pushConfigured: () => pushOn, sendPush: (s: Sub, p: never) => sendPush(s, p) }));
 
-const { runServerAlerts, webhookUrl } = await import("@/lib/alerts-server");
+const { runServerAlerts, SOON_KINDS, webhookUrl } = await import("@/lib/alerts-server");
 
 const side = (i: 0 | 1): Side => ({
   side_index: i, outcome: i ? "No" : "Jaguars", ask: 0.72, mid: 0.715, fee: 0.01, win_prob: 0.79, win_prob_low: 0.76,
@@ -231,5 +231,39 @@ describe("alerts cron (T-45)", () => {
       const d = withSubs([priced, settledRule()], "free");
       expect((await runServerAlerts(d as never, { ...src(), fetchSettlement: settle(true) }, NOON)).events).toBe(0);
     });
+  });
+});
+
+// Dec 23: "1 hour before a saved bet closes" could only fire for bets closing in the hour after the one daily run.
+describe("the 10-minute run", () => {
+  const soon = (d: ReturnType<typeof db>, at: Date, s: Parameters<typeof runServerAlerts>[1] = src()) => runServerAlerts(d as never, s, at, { kinds: SOON_KINDS });
+  const later = (min: number) => new Date(NOON.getTime() + min * 60_000);
+  const closingAt = (at: Date) => ({ ...src(), fetchMarket: async (id: string) => ({ ...market(id), closes_at: at.getTime() / 1000 }) });
+
+  it("says a saved bet is closing once, inside its last hour, whatever the cooldown", async () => {
+    const d = db([rule({ kind: "closing_soon", threshold: 1, query: { _preset: "closing_soon" }, cooldown_minutes: 5 })]);
+    d.tables.watchlist = [{ user_id: "u1", market_id: "a", side_index: 0 }];
+    const s = closingAt(later(120));
+    const fired: number[] = [];
+    for (let min = 0; min <= 130; min += 10) if ((await soon(d, later(min), s)).events) fired.push(min);
+    expect(fired).toEqual([60]);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves new bets and the weekly summary to the daily run, and asks for no data when nobody has a time-sensitive alert", async () => {
+    const d = db([rule(), rule({ id: "w", kind: "weekly_results", query: { _preset: "weekly" } })]);   // NOON is a Monday
+    const fetchMarkets = vi.fn(src().fetchMarkets), fetchMarket = vi.fn(src().fetchMarket);
+    expect((await soon(d, NOON, { ...src(), fetchMarkets, fetchMarket })).events).toBe(0);
+    expect(fetchMarkets).not.toHaveBeenCalled();
+    expect(fetchMarket).not.toHaveBeenCalled();
+  });
+
+  it("a price that stays under the target is said once a day, not every cooldown", async () => {
+    const d = db([rule({ kind: "market_price", market_id: "a", side_index: 0, threshold: 0.8 })]);
+    const live = { ...src(), fetchMarket: async (id: string) => ({ ...market(id), closes_at: later(10_000).getTime() / 1000 }), fetchBook: async () => ({ book_ok: true, best_ask: 0.7, net_edge: 0.05, fee_at_ask: 0.01 }) as never };
+    let n = 0;
+    for (let min = 0; min < 24 * 60; min += 30) n += (await soon(d, later(min), live)).events;
+    expect(n).toBe(1);
+    expect((await soon(d, later(24 * 60), live)).events).toBe(1);
   });
 });

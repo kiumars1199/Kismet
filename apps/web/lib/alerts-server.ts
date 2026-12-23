@@ -53,6 +53,14 @@ const memoTrades = (f: NonNullable<Source["fetchBigTrades"]>): NonNullable<Sourc
   };
 };
 
+/** Alerts that are useless a day late. /api/alerts/run/soon checks only these, every 10 minutes (vercel.json); new bets and the weekly summary
+ *  stay with the daily run, so they can't use up the day's alerts. */
+export const SOON_KINDS: AlertKind[] = ["closing_soon", "market_price", "edge_change", "settled"];
+/** A price or return alert on one bet stays true for as long as the price does, so the server says it once a day at most. */
+const RESTS_MS = 24 * 3_600_000;
+const restsADay = (r: AlertRule, now: Date) =>
+  (r.kind === "market_price" || (r.kind === "edge_change" && !!r.market_id)) && !!r.last_fired_at && now.getTime() - Date.parse(r.last_fired_at) < RESTS_MS;
+
 /** ?kind= on /api/alerts/run. None: every kind (the daily cron). "bigtrade": only big-trade rules (refresh.yml, after
  *  every scan, so a big trade is alerted within one scan). Anything else: null, and the route answers 400. */
 export function kindsFromQuery(url: string): AlertKind[] | undefined | null {
@@ -130,6 +138,7 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
     const deps: Deps = {
       // the count couldn't be read: treat the day as full (fail closed), so an outage never lifts the cap
       ...src, repo, now, dailyCap: { max: ALERTS_PER_DAY, used: todays.error || typeof todays.count !== "number" ? ALERTS_PER_DAY : todays.count }, timeZone, favoriteTopics: prof?.favorite_topics ?? undefined, odds: prof?.odds_format ?? "percent", memory, kinds: opts.kinds, owner: uid,
+      resting: (r) => restsADay(r, now),
       // F16: Premium only. Free and Pro get no feed, so a big_trade rule on those plans can never fire.
       fetchBigTrades: tier === "premium" ? bigTrades : undefined,
       fetchBook: async (token, q, cat) => {

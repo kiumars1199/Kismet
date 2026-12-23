@@ -69,7 +69,8 @@ T-276: signed out, every route below answers 401 JSON except the public list in 
 | `/api/model/curve` | GET `?segment=&h=` | public (trimmed), rate-limited | win-prob curve points for charts. Pro+: any segment, exact. Free / signed-out: only `all` and `cat:<category>` (what `/track-record` charts), win chance rounded to 5 pp (the width of Free's band), other segments 403. Exact curve + the public mid = exact win chance (RT3-01) |
 | `/api/backtest` | GET | public | `backtest.json` summary |
 | `/api/presets` etc. | CRUD | user | see `05-features.md` |
-| `/api/alerts/run` | POST | cron secret | evaluates alert rules (Vercel Cron, every 5 min) |
+| `/api/alerts/run` | POST | cron secret | evaluates every alert rule (Vercel Cron, daily 13:00 UTC); `?kind=bigtrade` after a scan |
+| `/api/alerts/run/soon` | GET | cron secret | only the time-sensitive rules: closing soon, price, return, settled (Vercel Cron, every 10 min) |
 | `/api/stripe/webhook` | POST | Stripe sig | subscription sync |
 
 ## Environment variables
@@ -98,7 +99,7 @@ CRON_SECRET=
 | Walk-forward backtest | daily 06:xx UTC | Action `backtest` |
 | Open-market scan + flags + book check | 2 h | Action `scan` |
 | Live order book in drawer | on open, refresh every 5 s while open | `/api/book` |
-| Alerts | 5 min (against latest scan + live book for matched rules) | Vercel Cron |
+| Alerts | 10 min for time-sensitive rules, daily for the rest (against latest scan + live book for matched rules) | Vercel Cron |
 
 Upgrade path when paid users arrive: run `scan` every 15 min on a small VM (Railway/Fly) instead of
 Actions, keep `update/fit` hourly. Nothing in the web app changes.

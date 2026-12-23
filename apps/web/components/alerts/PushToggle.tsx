@@ -27,7 +27,7 @@ async function serverKey(): Promise<string | null> {
   return ((await k.json()) as { publicKey: string | null }).publicKey;
 }
 
-const DEFAULT_COPY = "Get your alerts on this device even when Kismet is closed. Our servers check once a day.";
+const DEFAULT_COPY = "Get your alerts on this device even when Kismet is closed. We check your saved bets about every 10 minutes.";
 const TURN_ON = "Turn on phone alerts";
 
 /** `onTurnedOn`: this device was just added. */
