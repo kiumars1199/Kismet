@@ -2,7 +2,7 @@
 // service-role client. Same rule logic as the demo tab (lib/alerts.ts runRules); this adds per-user tier,
 // timezone and quiet hours, and delivery. Insert happens before any send and dedupe_key is unique, so a
 // second run in the same cooldown bucket inserts nothing and sends nothing.
-import { readPages } from "@/lib/pages";
+import { readByIds, readPages } from "@/lib/pages";
 import { isPushEndpoint } from "@/lib/alerts-push-store";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { liveRoi, runRules, type Deps } from "@/lib/alerts";
@@ -174,21 +174,21 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
   if (!rules.length) return counts;
   const bigTrades = src.fetchBigTrades ? memoTrades(src.fetchBigTrades) : undefined;
   const users = [...new Set(rules.map((r) => r.user_id))];
-  const profiles = must<{ user_id: string; timezone: string | null; odds_format: OddsFormat | null; favorite_topics?: string[] | null }[]>(
-    await db.from("profiles").select("user_id, timezone, odds_format, favorite_topics").in("user_id", users), "profiles read") ?? [];
+  const profiles = await readByIds(users, async (some) => must<{ user_id: string; timezone: string | null; odds_format: OddsFormat | null; favorite_topics?: string[] | null }[]>(
+    await db.from("profiles").select("user_id, timezone, odds_format, favorite_topics").in("user_id", some), "profiles read") ?? []);
   // "*": tier plus the admin comp columns (T-140) when the migration has run
-  const subs = must<{ user_id: string; tier: string; comp_tier?: string | null; comp_expires_at?: string | null }[]>(
-    await db.from("subscriptions").select("*").in("user_id", users), "subscriptions read") ?? [];
+  const subs = await readByIds(users, async (some) => must<{ user_id: string; tier: string; comp_tier?: string | null; comp_expires_at?: string | null }[]>(
+    await db.from("subscriptions").select("*").in("user_id", some), "subscriptions read") ?? []);
   // preset_match "new market" memory survives serverless runs as the rule's past events.
-  // ponytail: last 5000 events across preset rules; a seen-keys column if rules match more than that.
+  // ponytail: last 5000 events per 100 preset rules; a seen-keys column if rules match more than that.
   const presetIds = rules.filter((r) => r.kind === "preset_match").map((r) => r.id);
   const moveIds = rules.filter((r) => r.kind === "edge_change" && !r.market_id).map((r) => r.id);
-  const moves = moveIds.length ? await readPages<{ rule_id: string; market_id: string; payload: { above?: boolean } | null }>((a, b) =>
-    db.from("alert_events").select("rule_id, market_id, payload, fired_at").in("rule_id", moveIds)
-      .order("fired_at", { ascending: false }).order("id", { ascending: false }).range(a, b), "alert_events", 2) : [];
-  const seen = presetIds.length ? await readPages<{ rule_id: string; market_id: string; side_index: number | null }>((a, b) =>
-    db.from("alert_events").select("rule_id, market_id, side_index").in("rule_id", presetIds)
-      .order("fired_at", { ascending: false }).order("id", { ascending: false }).range(a, b), "alert_events", 5) : [];
+  const moves = await readByIds(moveIds, (some) => readPages<{ rule_id: string; market_id: string; payload: { above?: boolean } | null }>((a, b) =>
+    db.from("alert_events").select("rule_id, market_id, payload, fired_at").in("rule_id", some)
+      .order("fired_at", { ascending: false }).order("id", { ascending: false }).range(a, b), "alert_events", 2));
+  const seen = await readByIds(presetIds, (some) => readPages<{ rule_id: string; market_id: string; side_index: number | null }>((a, b) =>
+    db.from("alert_events").select("rule_id, market_id, side_index").in("rule_id", some)
+      .order("fired_at", { ascending: false }).order("id", { ascending: false }).range(a, b), "alert_events", 5));
 
   for (const uid of users) {
     let tier: Tier = effectiveTier(subs.find((s) => s.user_id === uid), now.getTime());

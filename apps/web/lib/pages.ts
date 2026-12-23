@@ -13,3 +13,10 @@ export async function readPages<T>(page: (from: number, to: number) => Read<T>, 
   }
   return all;
 }
+
+/** A read by a list of ids, 100 at a time: the ids go in the web address, and one with several hundred is refused. */
+export async function readByIds<T>(ids: string[], read: (some: string[]) => Promise<T[]>): Promise<T[]> {
+  const parts: string[][] = [];
+  for (let i = 0; i < ids.length; i += 100) parts.push(ids.slice(i, i + 100));
+  return (await Promise.all(parts.map(read))).flat();
+}
