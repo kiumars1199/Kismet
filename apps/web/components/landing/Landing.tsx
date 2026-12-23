@@ -32,7 +32,9 @@ import type { Store } from "@/lib/data/store";
 import s from "./landing.module.css";
 
 export const HEADLINE = "Today's bets most likely to win";
-export const sentence = (kalshiOn: boolean) => `Kismet checks today's ${kalshiOn ? "Kalshi" : "Polymarket"} bets and shows how likely each one is to win and what $10 pays. Bet on ${kalshiOn ? "Kalshi" : "Polymarket"} in one tap.`;
+/** What Kismet does, for someone who has never heard of the venue (owner, Dec 23: "so a baby knows what we do"). The venue is said first, in
+ *  plain words: the sentence used to open with "Kalshi bets" and only explain Kalshi two sections down, in "How it works". */
+export const sentence = (kalshiOn: boolean) => `${kalshiOn ? "Kalshi is a US site" : "Polymarket is a site"} where you bet on sports and events. Kismet shows which of its bets are most likely to win, and what $10 pays.`;
 export const SENTENCE = sentence(false);
 export const NO_RISK = "Free. No card needed.";
 export const CTA_TEXT = "See today's bets, free";
@@ -202,10 +204,10 @@ export async function Landing() {
 
 const key = (r: ApiRow) => `${r.market.id}:${r.side.side_index}`;
 
-/** "How it works" in three short steps: what the site is, where the chance comes from, who places the bet (Marc, Dec 23: "they need to
+/** "How it works" in three short steps: what we do, where the chance comes from, who places the bet (Marc, Dec 23: "they need to
  *  understand what we do"). */
 export const steps = (kalshiOn = false): string[] => [
-  kalshiOn ? "Kalshi is a US site where you bet on sports and events. We check its bets for you." : "Polymarket is a site where you bet on sports and events. We check its bets for you.",
+  `We check every open bet on ${kalshiOn ? "Kalshi" : "Polymarket"}, so you don't have to.`,   // what the venue is: the sentence under the headline
   `You see each bet's chance to win and what $10 pays. The chance comes from the sportsbooks pros watch, or ${kalshiOn ? "Kalshi" : "Polymarket"}'s own price.`,
   `Like one? Bet on ${kalshiOn ? "Kalshi" : "Polymarket"}. Kismet never places bets for you.`,
 ];
