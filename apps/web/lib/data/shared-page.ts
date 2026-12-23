@@ -11,8 +11,11 @@ import type { FilterState } from "@/lib/filters/state";
 
 /** The data is cached 120 s per server already; an answer at most this old is the same as a warm server's. */
 export const SHARED_PAGE_TTL_S = 60;
+/** The data cache hands out its old answer while it makes the new one, however old it is: after a quiet night the first visitor got last evening's
+ *  list (Dec 23). An answer made longer ago than this (two scans) is worked out again before it is shown. */
+export const SHARED_PAGE_MAX_AGE_S = 30 * 60;
 /** Bump when the shape of a list page changes, so a deploy never reads a page an older build wrote. */
-const VERSION = "kalshi-list-v2";
+const VERSION = "kalshi-list-v3";
 
 /** On Vercel only (the data cache exists there), and never with the e2e mock data. SHARED_PAGE_CACHE=0 turns it off. */
 export function sharedPageOn(): boolean {
@@ -27,16 +30,19 @@ export const sharedPageKey = (q: FilterState): string =>
 
 export type SharedPage = { page: MarketsResponse; scanned_at: number };
 
-/** `compute`'s answer for `q`, from the shared cache when another server worked it out in the last SHARED_PAGE_TTL_S.
+/** `lane`: whose list this is ("" = paid, "free", ...). It is part of the key, so a Free page and a paid page never answer for each other.
+ *  `compute`'s answer for `q`, from the shared cache when another server worked it out in the last SHARED_PAGE_TTL_S.
  *  null (no Kalshi data) is cached too. Any cache failure computes here instead. */
-export async function sharedKalshiPage(q: FilterState, compute: () => Promise<SharedPage | null>): Promise<SharedPage | null> {
+export async function sharedKalshiPage(q: FilterState, compute: () => Promise<SharedPage | null>, lane = ""): Promise<SharedPage | null> {
   if (!sharedPageOn()) return compute();
+  let hit: { made: number; value: SharedPage | null };
   try {
-    return await unstable_cache(compute, [VERSION, sharedPageKey(q)], { revalidate: SHARED_PAGE_TTL_S, tags: [VERSION] })();
+    hit = await unstable_cache(async () => ({ made: Date.now(), value: await compute() }), [VERSION, sharedPageKey(q), ...(lane ? [`lane:${lane}`] : [])], { revalidate: SHARED_PAGE_TTL_S, tags: [VERSION] })();
   } catch (e) {
     console.warn(`[shared-page] cache unavailable: ${(e as Error).message}`);
     return compute();
   }
+  return Date.now() - hit.made > SHARED_PAGE_MAX_AGE_S * 1000 ? compute() : hit.value;
 }
 
 /** Something small and plain every server shares for SHARED_PAGE_TTL_S, like the pages above. Off Vercel it is worked out here each time. */

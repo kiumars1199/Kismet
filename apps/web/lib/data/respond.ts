@@ -13,7 +13,7 @@ import { getMe, type Me } from "@/lib/auth/server";
 import { isAdminEmail } from "@/lib/admin/core";
 import { DEMO_MODE } from "@/lib/config";
 import { StepTimer, instanceLine } from "./timing";
-import { freeView, gateMarket, gateMarkets, readsAbovePrice } from "./gate";
+import { freeView, gateMarket, gateMarkets, isFreeView, readsAbovePrice } from "./gate";
 import { categoryRecord, coarseCurve, curve, segmentOf } from "./model";
 import { FREE_PER_RANGE, can, type Tier } from "@/lib/entitlements";
 import { freeUsOn } from "./counts";
@@ -426,26 +426,25 @@ async function listBodyOf(store: Store, f: FilterState, tier: Tier, sampleKey: s
 /** K1: the home list as Kalshi bets (lib/data/kalshi-home.ts), same filters, sort, pagination and Free sample as the Polymarket list, over
  *  the Kalshi bets store. Prices are Kalshi's own, so no live re-pricing runs (that reads Polymarket's order books). null = a paid page
  *  past the last one; undefined = no Kalshi data (switch off or nothing crawled): the caller serves the Polymarket list. Callers check
- *  canBeta(me, "kalshi") first. */
-export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>), f: FilterState, tier: Tier, sampleKey: string, allow?: () => Promise<boolean>, t?: StepTimer): Promise<MarketsResponse | null | undefined> {
+ *  canBeta(me, "kalshi") first. `share: false`: always from this server's own bets (the prerendered front page, rebuilt behind the visitor). */
+export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>), f: FilterState, tier: Tier, sampleKey: string, allow?: () => Promise<boolean>, t?: StepTimer, share = true): Promise<MarketsResponse | null | undefined> {
   const fallback = !!f.favorites_only && !!f.topics?.length;
   const q: FilterState = { ...f, view: "flags", strict_tier: true, us: false, venue: "all", favorites_only: undefined };
   const live = can(tier, "live_data");
-  // A paid list is the same for everyone with the same query: a fresh server takes it from the shared cache (lib/data/shared-page.ts)
-  // rather than building every Kalshi bet first. Free lists are a per-visitor sample, worked out here.
+  // A list is the same for everyone on the plan with the same query (Free: the top 3 of each range, nothing per visitor), so a fresh server takes
+  // it from the shared cache (lib/data/shared-page.ts) rather than building every Kalshi bet first. Free is kept under its own key, made only from
+  // the Free view: neither plan can ever read the other's page. Dec 23: only paid lists were shared, so a Free page on a fresh server waited for the build.
   // The Polymarket store (its fair chances) is loaded only when this server builds the Kalshi bets: a shared page needs nothing loaded
   const store = () => (typeof storeOrLoad === "function" ? storeOrLoad() : Promise.resolve(storeOrLoad));
-  const shared = live
-    ? await sharedKalshiPage(q, async () => {
-        const ks = await getKalshiHomeStore(await store());
-        return ks ? { page: marketsPage(ks, q), scanned_at: ks.meta.scanned_at } : null;
-      })
-    : undefined;
-  const ks = live ? undefined : await getKalshiHomeStore(await store());
+  const work = async () => {
+    const s = await store();
+    const ks = await getKalshiHomeStore(live || isFreeView(s) ? s : freeView(s));
+    return ks ? { page: live ? marketsPage(ks, q) : freeFlagsPage(ks, q, sampleKey, fallback), scanned_at: ks.meta.scanned_at } : null;
+  };
+  const shared = share ? await sharedKalshiPage(q, work, live ? "" : fallback ? "free-topics" : "free") : await work();
   t?.mark("kalshi");   // Kalshi's numbers are the same for every plan: no Free banding, no Free delay (docs/03 Kalshi bets)
-  if (live ? !shared : !ks) return undefined;
-  const page = shared ? shared.page : freeFlagsPage(ks!, q, sampleKey, fallback);
-  const scannedAt = shared ? shared.scanned_at : ks!.meta.scanned_at;
+  if (!shared) return undefined;
+  const { page, scanned_at: scannedAt } = shared;
   t?.mark("list");
   if (live && q.page > Math.max(1, page.pages)) return null;
   // Kalshi's live BUY prices for the rows on this page (one batched call, 10 s cache); a failure keeps the crawled price (xvenue.at says how old)

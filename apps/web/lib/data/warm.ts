@@ -17,7 +17,7 @@ export async function warmLanding(maxMs = WARM_MAX_MS): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const load = (async () => {
     const store = freeView(await topOrStore("free"));
-    if (kalshiDataEnabled()) await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi" }), "free", "landing");
+    if (kalshiDataEnabled()) await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi" }), "free", "landing", undefined, undefined, false);
     return true;
   })().catch((e) => { console.warn(`[revalidate] warm failed: ${(e as Error).message}`); return false; });
   const late = new Promise<false>((r) => { timer = setTimeout(() => r(false), maxMs); });
