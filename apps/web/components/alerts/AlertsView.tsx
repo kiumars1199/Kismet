@@ -63,8 +63,12 @@ function useRepoLoaded(): boolean {
 }
 type Draft = Omit<AlertRule, "id" | "created_at" | "last_fired_at"> & { id?: string; view_id: string };
 
-/** Read at call time (the drawer's "Alert me" pre-fill runs before the plan may be known on first render). */
-const emailNow = () => !DEMO && tierCan(currentMe()?.tier ?? "free", "alerts");
+/** Does the plan get email and phone alerts? Read when an alert is made, not when the page was drawn. Until /api/me answers it is the plan the server put
+ *  on the page (<body data-tier>): reading "not known yet" as Free saved a fast tap's alert with both off, for good (Dec 23). */
+export const emailNow = (): boolean => {
+  const tier = currentMe()?.tier ?? document.body.dataset.tier;
+  return !DEMO && (tier === "pro" || tier === "premium") && tierCan(tier, "alerts");
+};
 /** `email`: the plan gets email and phone alerts, so a new rule starts with both on (one tap turns either off). */
 const blank = (email = false): Draft => ({
   name: "", enabled: true, kind: "preset_match", query: null, market_id: null, side_index: null, threshold: 1,
@@ -87,13 +91,13 @@ export function describe(r: AlertRule): string {
 
 /** One alert type's switch. The first time it is turned on its alert is made: it shows on at once, and a second tap before the save is
  *  answered doesn't make another. */
-function PresetSwitch({ p, rule, email }: { p: Preset; rule: AlertRule | undefined; email: boolean }) {
+function PresetSwitch({ p, rule }: { p: Preset; rule: AlertRule | undefined }) {
   const [making, setMaking] = useState(false);
   const make = useOnce(async () => {
     setMaking(true);
-    try { await getRepo().alert_rules.insert(presetRow(p, email)); } finally { setMaking(false); }
+    try { await getRepo().alert_rules.insert(presetRow(p, emailNow())); } finally { setMaking(false); }
   });
-  return <Switch label={p.title} checked={making || !!rule?.enabled} onChange={(on) => { if (rule) void getRepo().alert_rules.update(rule.id, { enabled: on, ...(on && email ? addPhone(rule) : null) }); else void make(); }} />;
+  return <Switch label={p.title} checked={making || !!rule?.enabled} onChange={(on) => { if (rule) void getRepo().alert_rules.update(rule.id, { enabled: on, ...(on && emailNow() ? addPhone(rule) : null) }); else void make(); }} />;
 }
 
 export function AlertsView() {
@@ -149,7 +153,7 @@ export function AlertsView() {
     <div className="mx-auto flex min-h-[100svh] max-w-5xl flex-col gap-6">
       <PageTitle title="Alerts" sub={<>{TAB_TEXT}{email ? ` ${EMAIL_TEXT}` : !DEMO && !known ? <span className={paidHint}>{` ${EMAIL_TEXT}`}</span> : null}</>}>
         {(DEV || DEMO) && <button type="button" className={btn} onClick={runNow} title="Demo and development only">Run now</button>}
-        {!locked && <button type="button" className={`${btnPrimary} ${freeHide}`} onClick={() => setDraft({ ...blank(email), view_id: filters ? "current" : "builtin:best" })}>New alert</button>}
+        {!locked && <button type="button" className={`${btnPrimary} ${freeHide}`} onClick={() => setDraft({ ...blank(emailNow()), view_id: filters ? "current" : "builtin:best" })}>New alert</button>}
       </PageTitle>
       {runMsg && <p role="status" className="-mt-3 text-sm text-muted">{runMsg}</p>}
       {freeNote && (
@@ -167,7 +171,7 @@ export function AlertsView() {
           return (
             <div key={p.id} className="flex min-h-16 items-center gap-3 px-4 py-2">
               <span className="flex min-w-0 flex-1 flex-col"><span className="font-semibold">{p.title}</span><span className="text-[13px] text-faint">{p.sub}</span></span>
-              {!locked && <span className={freeHide}><PresetSwitch p={p} rule={rule} email={email} /></span>}
+              {!locked && <span className={freeHide}><PresetSwitch p={p} rule={rule} /></span>}
             </div>
           );
         })}
@@ -182,7 +186,7 @@ export function AlertsView() {
           <div className={`${card} flex flex-col items-start gap-3 p-6`}>
             <h2 className="text-lg font-semibold">No alerts of your own yet</h2>
             <p className="max-w-xl text-sm text-muted">{locked ? "With Pro you can also make your own" : "Flip a switch above, or make your own"}: when a new bet matches one of your saved views, a price hits your target, or a saved bet is about to close.</p>
-            {!locked && <button type="button" className={`${btnPrimary} ${freeHide}`} onClick={() => setDraft(blank(email))}>Create an alert</button>}
+            {!locked && <button type="button" className={`${btnPrimary} ${freeHide}`} onClick={() => setDraft(blank(emailNow()))}>Create an alert</button>}
           </div>
         ) : (
           <ul className={`${card} divide-y divide-border`}>
