@@ -25,6 +25,9 @@ const post = (url: string, body: unknown) =>
 const errorOf = async (res: Response | null, fallback: string) =>
   ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? fallback;
 
+/** Under "Check your email": what to do when it doesn't show up. */
+export const EMAIL_HINT = "Not there after a minute? Look in your spam folder, and check the address above for a typo.";
+
 export function LoginForm({ next, error: initialError, mode = "login" }: { next: string; error?: string; mode?: Mode }) {
   const [tab, setTab] = useState<Tab>("password");
   const [accept, setAccept] = useState(false);
@@ -113,6 +116,8 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
               this browser and you&apos;re signed in.</>
           )}
         </p>
+        {/* the email is the one step we can't see: most "it never came" is the spam folder, or a typo in the address shown above */}
+        <p data-testid="email-hint" className="text-sm leading-relaxed text-accent-softer">{EMAIL_HINT}</p>
         <button type="button" className="inline-flex min-h-11 w-fit items-center text-sm text-accent-hover underline-offset-4 hover:underline" onClick={() => setState("idle")}>
           Use a different email
         </button>
