@@ -5,6 +5,9 @@ topic_of(series, title) returns the most specific id it can:
   1. longest series-prefix match in SERIES (Kalshi tickers are "KX<NAME>[-<suffix>]", the name is stable per product);
   2. else a keyword in the title (KEYWORDS, first hit wins);
   3. else "<category>.other" when a category keyword hits, else "other" (the taxonomy's own catch-all category).
+With Kalshi's own `category` (on every event) and `tag` (the sport, from GET /series) those two decide first, and the rules above
+only pick the league inside them. Dec 23 2026: "Valmiera Glass Via vs Manchester Basketball" (FIBA Europe Cup) was labelled NBA,
+Netflix revenue (KXNFLX...) was under NFL, and most soccer, ITF tennis and T20 cricket was under no sport at all.
 """
 import re
 
@@ -14,7 +17,7 @@ SERIES = [
     ("NFL", "sports.nfl"), ("NCAAF", "sports.cfb"), ("CFB", "sports.cfb"), ("NBA", "sports.nba"), ("WNBA", "sports.other"),
     ("NCAAMB", "sports.ncaab"), ("NCAAB", "sports.ncaab"), ("MARMAD", "sports.ncaab"), ("NHL", "sports.nhl"), ("MLB", "sports.mlb"),
     ("EPL", "sports.soccer.premier-league"), ("PREMIERLEAGUE", "sports.soccer.premier-league"),
-    ("LALIGA2", "sports.soccer.la-liga-2"), ("LALIGA", "sports.soccer.la-liga"), ("BUNDESLIGA2", "sports.soccer.bundesliga-2"),
+    ("LALIGA2", "sports.soccer.la-liga-2"), ("LALIGA2H", "sports.soccer.la-liga"), ("LALIGA", "sports.soccer.la-liga"), ("BUNDESLIGA2", "sports.soccer.bundesliga-2"), ("BUNDESLIGA2H", "sports.soccer.bundesliga"),
     ("BUNDESLIGA", "sports.soccer.bundesliga"), ("LIGUE1", "sports.soccer.ligue-1"), ("UCL", "sports.soccer.ucl"),
     ("UEL", "sports.soccer"), ("SERIEA", "sports.soccer"), ("MLS", "sports.soccer"), ("EREDIVISIE", "sports.soccer.ere"),
     ("EFLCHAMP", "sports.soccer.efl-championship"), ("UEFANL", "sports.soccer.uefa-nations-league"),
@@ -102,15 +105,57 @@ KEYWORDS = [
 _BY_LEN = sorted(SERIES, key=lambda x: -len(x[0]))
 
 
-def topic_of(series, title=""):
+# Kalshi's sport tag -> our topic when that topic covers the whole sport ("sports.nhl" is shown as "Hockey", "sports.mlb" as
+# "Baseball"). Any other sport is a single league or missing in our list, so only a known league gets a name (see _sport).
+SPORT = {"Soccer": "sports.soccer", "Tennis": "sports.tennis", "Esports": "sports.esports", "Cricket": "sports.cricket",
+         "Golf": "sports.golf", "Boxing": "sports.boxing", "Hockey": "sports.nhl", "Baseball": "sports.mlb"}
+LEAGUES = {"Football": ("sports.nfl", "sports.cfb"), "Basketball": ("sports.nba", "sports.ncaab"), "MMA": ("sports.ufc",),
+           "UFC": ("sports.ufc",), "Motorsport": ("sports.f1",)}
+TAGS = set(SPORT) | set(LEAGUES) | {"Table Tennis", "Chess", "Darts", "Rugby", "Lacrosse", "Volleyball", "Wrestling", "Cycling", "Squash", "Padel", "Rowing"}
+
+
+def _prefix(s, ok=lambda tid: True):
+    return next((tid for prefix, tid in _BY_LEN if s.startswith(prefix) and ok(tid)), None)
+
+
+def _keyword(title, ok=lambda tid: True):
+    t = (title or "").lower()
+    return next((tid for pat, tid in KEYWORDS if pat.search(t) and ok(tid)), None)
+
+
+def _is_sport(tid):
+    return tid.startswith("sports.")
+
+
+def _sport(s, title, tag):
+    if tag in SPORT:
+        root = SPORT[tag]
+        inside = lambda tid: tid == root or tid.startswith(root + ".")  # noqa: E731
+        return _prefix(s, inside) or _keyword(title, inside) or root
+    if tag in LEAGUES:   # by ticker only: a title says "Basketball" for every league
+        if s.startswith("NCAAWB"):
+            return "sports.ncaab"
+        league = _prefix(s, lambda tid: tid in LEAGUES[tag])   # first: "NCAAFCONFLEAVE" has the letters NFL in it
+        if league:
+            return league
+        if tag == "Football" and ("NFL" in s or s.startswith("SB")):     # KXNEXTTEAMNFL, KXSB (the Super Bowl winner)
+            return "sports.nfl"
+        if tag == "Basketball" and "NBA" in s and "WNBA" not in s:       # KXCOACHOUTNBADATE
+            return "sports.nba"
+        return "sports.other"
+    if tag in TAGS:
+        return "sports.other"
+    # Olympics, no tag, a tag we don't know: a league only by ticker ("Olympics Basketball" is not the NBA)
+    return _prefix(s, _is_sport) or _keyword(title, lambda tid: tid in SPORT.values()) or "sports.other"
+
+
+def topic_of(series, title="", category=None, tag=None):
     s = (series or "").upper()
     s = s[2:] if s.startswith("KX") else s
+    if category == "Sports":
+        return _sport(s, title, tag)
+    if category:   # Kalshi says it isn't sports
+        ok = lambda tid: not _is_sport(tid)  # noqa: E731
+        return _prefix(s, ok) or _keyword(title, ok) or "other"
     # "MVE" combo series carry no topic of their own.
-    for prefix, tid in _BY_LEN:
-        if s.startswith(prefix):
-            return tid
-    t = (title or "").lower()
-    for pat, tid in KEYWORDS:
-        if pat.search(t):
-            return tid
-    return "other"
+    return _prefix(s) or _keyword(title) or "other"

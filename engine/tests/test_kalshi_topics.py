@@ -73,3 +73,36 @@ def test_fixture_has_series_that_only_the_keyword_fallback_can_place():
     assert len(missed) >= 10
     assert all(topic_of(x["series"], x["title"]) in IDS for x in missed)
     assert sum(topic_of(x["series"], x["title"]) != "other" for x in missed) >= 0.9 * len(missed)
+
+
+def test_kalshi_category_and_sport_decide_first():
+    # Dec 23 2026, real open events
+    S = "Sports"
+    assert topic_of("KXFIBAECUPTOTAL", "Valmiera Glass Via vs Manchester Basketball: Total Points", S, "Basketball") == "sports.other"
+    assert topic_of("KXNBAGAME", "Lakers vs Celtics", S, "Basketball") == "sports.nba"
+    assert topic_of("KXWNBAMVP", "Women's Pro Basketball MVP Winner", S, "Basketball") == "sports.other"
+    assert topic_of("KXNCAAWBWINS", "UConn Basketball wins", S, "Basketball") == "sports.ncaab"
+    assert topic_of("KXCBA", "China CBA Champion", S, "Basketball") == "sports.other"
+    assert topic_of("KXNCAABB", "College Baseball World Series Champion", S, "Baseball") == "sports.mlb"
+    assert topic_of("KXJLEAGUEGAME", "Kobe vs Urawa", S, "Soccer") == "sports.soccer"
+    assert topic_of("KXEPLGAME", "Arsenal vs Everton", S, "Soccer") == "sports.soccer.premier-league"
+    assert topic_of("KXUSOPENCUPGAME", "Miami vs Orlando", S, "Soccer") == "sports.soccer"
+    assert topic_of("KXLALIGA2HTOTAL", "Getafe vs Betis: 2nd Half", S, "Soccer") == "sports.soccer.la-liga"
+    assert topic_of("KXITFMATCH", "Di Vita vs Miletich", S, "Tennis") == "sports.tennis"
+    assert topic_of("KXWTTMATCH", "Sun vs Wang: Table Tennis", S, "Table Tennis") == "sports.other"
+    assert topic_of("KXT20MATCH", "Melbourne Renegades vs Hobart Hurricanes", S, "Cricket") == "sports.cricket"
+    assert topic_of("KXMLBBGAME", "Onic vs RRQ", S, "Esports") == "sports.esports"
+    assert topic_of("KXUCLACOACH", "UCLA Next Coach", S, "Football") == "sports.other"
+    assert topic_of("KXSB", "Pro Football Champion", S, "Football") == "sports.nfl"
+    assert topic_of("KXNCAAFCONFLEAVE", "LSU to leave the SEC before 2027?", S, "Football") == "sports.cfb"
+    assert topic_of("KXCOACHOUTNBADATE", "Mike Brown: Out by Date", S, "Basketball") == "sports.nba"
+    assert topic_of("KXBBALLTEAMUSA", "2028 Team USA Men's Basketball Roster", S, "2028 Olympics") == "sports.other"
+    assert topic_of("KXSOMETHINGNEW", "A vs B", S) == "sports.other"
+    assert topic_of("KXNFLXREV", "Netflix revenue in Q4 2026", "Financials") == "culture.top-netflix"
+    assert topic_of("KXUCLARATE", "UCLA Admissions Rate in Fall 2027", "Entertainment") == "other"
+
+
+def test_every_topic_it_can_return_exists():
+    from engine.kalshi_topics import KEYWORDS, LEAGUES, SERIES as RULES, SPORT
+    ids = {t for _, t in RULES} | {t for _, t in KEYWORDS} | set(SPORT.values()) | {t for v in LEAGUES.values() for t in v}
+    assert ids | {"sports.other", "other"} <= IDS, ids - IDS

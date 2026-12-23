@@ -5,6 +5,7 @@ written permission (docs/16 §2). Flag off = no network call at all.
 
 Public endpoints, no key (https://docs.kalshi.com/api-reference/market/get-markets):
   GET /events?status=open&with_nested_markets=true   every open market, page by page (cursor), with its series ticker
+  GET /series?category=Sports                        each sports series' sport ("Basketball"), for the topic label
   GET /markets?status=open&mve_filter=only           Kalshi Combos (multivariate markets) and their legs
   GET /markets?tickers=a,b,...                       leg quotes we don't have yet, and settlement results
 
@@ -250,7 +251,7 @@ def market_row(m, title, series):
         "series_ticker": series,
         "title": title or m.get("title") or m["ticker"],
         "subtitle": m.get("yes_sub_title") or "",
-        "topic": topic_of(series, title or m.get("title") or ""),   # F3: a taxonomy id (lib/taxonomy.ts)
+        "topic": "other",   # crawl() fills it: F3, a taxonomy id (lib/taxonomy.ts)
         "yes_bid_cents": cents(m, "yes_bid"),
         "yes_ask_cents": cents(m, "yes_ask"),
         "no_bid_cents": cents(m, "no_bid"),
@@ -317,6 +318,15 @@ def combo_row(m, by_ticker):
     }
 
 
+def sport_tags(client):
+    """{series ticker: Kalshi's sport tag}, one call. Labels only: any failure gives {} and topics fall back to the ticker and title."""
+    try:
+        rows = client.get("/series", category="Sports").get("series") or []
+        return {r["ticker"]: r["tags"][0] for r in rows if r.get("ticker") and r.get("tags")}
+    except Exception:  # noqa: BLE001 - never lose a crawl over a label
+        return {}
+
+
 def crawl(client, deadline=None):
     """Every open event, page by page. Returns (markets, by_ticker, info). Stops cleanly at the deadline, at
     MAX_PAGES or on a repeated cursor (`complete` False); raises only if not even the first page came back."""
@@ -344,7 +354,7 @@ def crawl(client, deadline=None):
             for m in ev.get("markets") or []:
                 by_ticker[m["ticker"]] = slim(m, ev.get("title"))
                 markets.append(market_row(m, ev.get("title"), series))
-                owner.append(ev.get("event_ticker", ""))
+                owner.append((ev.get("event_ticker", ""), ev.get("title") or m.get("title") or "", ev.get("category")))
         cursor = page.get("cursor")
         if not cursor:
             info["complete"] = True
@@ -356,7 +366,10 @@ def crawl(client, deadline=None):
     else:
         info["stopped"] = f"page limit {MAX_PAGES}"
     starts = event_kickoffs(events)
-    for r, et in zip(markets, owner):
+    tags = sport_tags(client)   # after the pages: a label must never cost the crawl a price
+    info["sport_tags"] = len(tags)
+    for r, (et, title, category) in zip(markets, owner):
+        r["topic"] = topic_of(r["series_ticker"], title, category, tags.get(r["series_ticker"]))
         r["start_ts"] = starts.get(et) if game_topic(r.get("topic")) else None
     return markets, by_ticker, info
 
@@ -451,6 +464,8 @@ def build(client, state=None, prev=None, now=None, budget=BUDGET_S, all_out=None
     deadline = t0 + budget
     notes = []
     markets, by_ticker, info = crawl(client, t0 + budget * CRAWL_SHARE)
+    if not info.get("sport_tags"):
+        notes.append("no sport tags from Kalshi: topics from the ticker and title only")
     if info["stopped"]:
         notes.append(f"crawl stopped: {info['stopped']}")
 
