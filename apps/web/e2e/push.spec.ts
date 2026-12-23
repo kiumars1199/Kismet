@@ -1,4 +1,4 @@
-// F10: install files are served, the "Turn on phone alerts" button subscribes this device (browser push stubbed: no real
+// F10: install files are served, the "Turn on alerts here" button subscribes this device (browser push stubbed: no real
 // push service, no real notification), and iPhone Safari outside the Home Screen is told to install first.
 import { expect, test } from "@playwright/test";
 
@@ -41,20 +41,20 @@ test("turn on phone alerts: asks permission, subscribes, saves once; turn off re
 
   await page.goto("/alerts");
   const card = page.getByTestId("push-toggle");
-  await expect(card.getByRole("button", { name: "Turn on phone alerts" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Turn on alerts here" })).toBeVisible();
   expect(keyAsked).toBe(1);   // loaded with the card, before the tap
   // a switch that is already on starts sending to the phone too (Dec 23: the switches only ever emailed)
   const channels = () => page.evaluate(() => Object.values(localStorage).flatMap((v) => { try { const x = JSON.parse(v) as unknown; return Array.isArray(x) ? x as { kind?: string; channels?: string[] }[] : []; } catch { return []; } })
     .filter((r) => r?.kind === "closing_soon").map((r) => r.channels));
   await page.getByRole("switch", { name: "Closing soon" }).click();
   await expect.poll(channels).toEqual([[]]);
-  await card.getByRole("button", { name: "Turn on phone alerts" }).click();
+  await card.getByRole("button", { name: "Turn on alerts here" }).click();
   await expect(card.getByRole("button", { name: "Turn off" })).toBeVisible();
-  await expect(card).toContainText("We just sent a first alert, so you can see it works.");
+  await expect(card).toContainText("We just sent a first alert.");
   await expect.poll(channels).toEqual([["push"]]);
   expect(calls).toEqual([{ method: "POST", body: { endpoint: ENDPOINT, expirationTime: null, keys: { p256dh: "p256dh-test", auth: "auth-test" } } }]);
   await card.getByRole("button", { name: "Turn off" }).click();
-  await expect(card.getByRole("button", { name: "Turn on phone alerts" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Turn on alerts here" })).toBeVisible();
   expect(calls[1]).toEqual({ method: "DELETE", body: { endpoint: ENDPOINT } });
   expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls)).toBeLessThan(0.1);
   await expect(page.getByText("Market analytics, not financial advice. Based on past results. 18+.").first()).toBeVisible();
@@ -66,8 +66,8 @@ test("a site with no phone-alert keys says so before anyone taps", async ({ page
   await page.route("**/api/push/subscribe", (route) => route.fulfill({ json: { publicKey: null } }));
   await page.goto("/alerts");
   const card = page.getByTestId("push-toggle");
-  await expect(card).toContainText("Phone alerts aren't switched on yet.");
-  await expect(card.getByRole("button", { name: "Turn on phone alerts" })).toBeDisabled();
+  await expect(card).toContainText("Alerts on this device aren't switched on yet.");
+  await expect(card.getByRole("button", { name: "Turn on alerts here" })).toBeDisabled();
 });
 
 test.describe("iPhone Safari, not installed", () => {
@@ -84,6 +84,6 @@ test.describe("iPhone Safari, not installed", () => {
     // no empty gap under the last step (Marc's screenshot, Dec 23): only the card's own padding
     const gap = await card.evaluate((el) => el.getBoundingClientRect().bottom - el.querySelector("li:last-child")!.getBoundingClientRect().bottom);
     expect(gap).toBeLessThanOrEqual(24);
-    await expect(page.getByRole("button", { name: "Turn on phone alerts" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Turn on alerts here" })).toHaveCount(0);
   });
 });

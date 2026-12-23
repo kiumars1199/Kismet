@@ -195,7 +195,7 @@ export function MyList() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight md:text-4xl">My list</h1>
-          <p className="mt-2 text-muted">{items.length ? `${formatCount(items.length)} saved. Numbers update with every scan.` : "Markets you saved, and how they moved since."}</p>
+          <p className="mt-2 text-muted">{items.length ? `${formatCount(items.length)} saved. Numbers update with every scan.` : "Bets you saved, and how they moved since."}</p>
         </div>
         {items.length > 0 && (
           <div className="flex items-center gap-3 text-sm">
@@ -218,7 +218,7 @@ export function MyList() {
           <p className="max-w-prose text-muted">
             Tap the star on any bet to save it here. We keep the price from the moment you saved it, so you can see how it moved, and you can set a price to be alerted at.
           </p>
-          <Link href="/" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover">See the list</Link>
+          <Link href="/" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover">Go to Today</Link>
         </div>
       ) : (
         <ul className="flex flex-col gap-3">

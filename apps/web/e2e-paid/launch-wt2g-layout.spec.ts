@@ -77,7 +77,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
         await expect(page.getByRole("heading", { level: 1, name: "Alerts" })).toBeVisible({ timeout: 30_000 });
         await skipTour(page);
         await expect(page.getByTestId("push-toggle")).toBeVisible();
-        await expect(page.getByText("we check your saved bets about every 10 minutes and new")).toBeVisible();
+        await expect(page.getByText("In the bell here, by email or on your phone.")).toBeVisible();
         const v = await cls(page);
         console.log(`CLS /alerts as ${tier} at ${w}px: ${v.toFixed(4)}`);
         if (v > 0.02) console.log(await why(page));
@@ -99,7 +99,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
       await page.goto("/alerts");
       await skipTour(page);
       const card = page.getByTestId("push-toggle");
-      await expect(card.getByRole("button", { name: "Turn on phone alerts" })).toBeVisible({ timeout: 30_000 });
+      await expect(card.getByRole("button", { name: "Turn on alerts here" })).toBeVisible({ timeout: 30_000 });
       const after = (await card.boundingBox())!.height;
       // The same page while the device check is still running: the service-worker lookup never answers.
       const ctx = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: w, height: h } });

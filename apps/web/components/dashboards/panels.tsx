@@ -127,7 +127,7 @@ function Kpi({ state }: { state: FilterState }) {
 function Watchlist() {
   const items = useCollection("watchlist");
   const pathname = usePathname();
-  if (!items.length) return <Muted>Nothing saved yet. Save any market to see it here.</Muted>;
+  if (!items.length) return <Muted>Nothing saved yet. Save any bet to see it here.</Muted>;
   return (
     <ul className="divide-y divide-border">
       {items.slice(0, 8).map((w) => {
