@@ -18,8 +18,10 @@ test("manifest, icons and the service worker are served", async ({ request }) =>
 
 test("turn on phone alerts: asks permission, subscribes, saves once; turn off removes it", async ({ page }) => {
   const calls: { method: string; body: unknown }[] = [];
+  let keyAsked = 0;
   await page.route("**/api/push/subscribe", async (route) => {
     const req = route.request();
+    if (req.method() === "GET" && keyAsked++ > 0) return route.abort();   // only the card's own load may ask: iPhones drop the permission question if the tap waits for the network
     if (req.method() === "GET") return route.fulfill({ json: { publicKey: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U" } });
     calls.push({ method: req.method(), body: req.postDataJSON() });
     return route.fulfill({ json: { ok: true } });
@@ -40,6 +42,7 @@ test("turn on phone alerts: asks permission, subscribes, saves once; turn off re
   await page.goto("/alerts");
   const card = page.getByTestId("push-toggle");
   await expect(card.getByRole("button", { name: "Turn on phone alerts" })).toBeVisible();
+  expect(keyAsked).toBe(1);   // loaded with the card, before the tap
   await card.getByRole("button", { name: "Turn on phone alerts" }).click();
   await expect(card.getByRole("button", { name: "Turn off" })).toBeVisible();
   expect(calls).toEqual([{ method: "POST", body: { endpoint: ENDPOINT, keys: { p256dh: "p256dh-test", auth: "auth-test" } } }]);
@@ -48,6 +51,14 @@ test("turn on phone alerts: asks permission, subscribes, saves once; turn off re
   expect(calls[1]).toEqual({ method: "DELETE", body: { endpoint: ENDPOINT } });
   expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls)).toBeLessThan(0.1);
   await expect(page.getByText("Market analytics, not financial advice. Based on past results. 18+.").first()).toBeVisible();
+});
+
+test("a site with no phone-alert keys says so before anyone taps", async ({ page }) => {
+  await page.route("**/api/push/subscribe", (route) => route.fulfill({ json: { publicKey: null } }));
+  await page.goto("/alerts");
+  const card = page.getByTestId("push-toggle");
+  await expect(card).toContainText("Phone alerts aren't switched on yet.");
+  await expect(card.getByRole("button", { name: "Turn on phone alerts" })).toBeDisabled();
 });
 
 test.describe("iPhone Safari, not installed", () => {

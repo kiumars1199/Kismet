@@ -2,7 +2,7 @@
 // F10: "Phone alerts" card on /alerts. One tap: ask the browser for permission, register /sw.js, subscribe to web push
 // and save the subscription (POST /api/push/subscribe). The server key comes from GET /api/push/subscribe, so Q only
 // sets VAPID_* on the server. iOS only allows web push for a site added to the Home Screen (iOS 16.4+): say so.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { btn, btnPrimary, card } from "@/components/kit";
 
 type State = "checking" | "unsupported" | "ios-install" | "off-server" | "blocked" | "off" | "on" | "busy" | "error";
@@ -20,11 +20,21 @@ function keyBytes(b64: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
+/** The server's public key; null = the site has none set. Throws when the request fails. */
+async function serverKey(): Promise<string | null> {
+  const k = await fetch("/api/push/subscribe", { cache: "no-store" });
+  if (!k.ok) throw new Error("key");
+  return ((await k.json()) as { publicKey: string | null }).publicKey;
+}
+
 const DEFAULT_COPY = "Get your alerts on this device even when Kismet is closed. Our servers check once a day.";
 const TURN_ON = "Turn on phone alerts";
 
 export function PushToggle() {
   const [state, setState] = useState<State>("checking");
+  // Loaded with the card, not on the tap: iPhones only show the permission question right after a tap, so waiting for
+  // the network first could lose it. It also says "not switched on yet" before anyone taps a button that can't work.
+  const key = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
     if (!canPush()) return setState(isIos() && !isStandalone() ? "ios-install" : "unsupported");
@@ -32,9 +42,13 @@ export function PushToggle() {
     try {
       const reg = await navigator.serviceWorker.getRegistration("/sw.js");
       const sub = await reg?.pushManager.getSubscription();
-      setState(sub && Notification.permission === "granted" ? "on" : "off");
+      if (sub && Notification.permission === "granted") return setState("on");
+    } catch { /* no worker yet: off */ }
+    try {
+      key.current = await serverKey();
+      setState(key.current ? "off" : "off-server");
     } catch {
-      setState("off");
+      setState("off");   // couldn't ask: the tap asks again
     }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
@@ -42,8 +56,7 @@ export function PushToggle() {
   const turnOn = async () => {
     setState("busy");
     try {
-      const k = await fetch("/api/push/subscribe", { cache: "no-store" });
-      const publicKey = k.ok ? ((await k.json()) as { publicKey: string | null }).publicKey : null;
+      const publicKey = key.current ?? await serverKey();
       if (!publicKey) return setState("off-server");
       if ((await Notification.requestPermission()) !== "granted") return setState(Notification.permission === "denied" ? "blocked" : "off");
       const reg = await navigator.serviceWorker.register("/sw.js");
@@ -91,10 +104,10 @@ export function PushToggle() {
         <p className="grid text-sm text-muted" aria-live="polite">
           <span className="[grid-area:1/1]">
             {state === "checking" ? "Checking this device…"
-              : state === "on" ? "On for this device. You'll get an alert here when a rule that uses browser notifications fires, even when Kismet is closed."
+              : state === "on" ? "On for this device. Alerts with Notification turned on reach you here, even when Kismet is closed."
               : note[state] ?? DEFAULT_COPY}
           </span>
-          {state === "checking" && <span aria-hidden="true" className="invisible [grid-area:1/1]">{DEFAULT_COPY}</span>}
+          {(state === "checking" || state === "off-server") && <span aria-hidden="true" className="invisible [grid-area:1/1]">{DEFAULT_COPY}</span>}
         </p>
       </div>
       {/* Checking, and the states with nothing to press (blocked, unsupported, iOS install hint): the button's space stays reserved
