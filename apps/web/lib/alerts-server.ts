@@ -8,6 +8,8 @@ import { liveRoi, runRules, type Deps } from "@/lib/alerts";
 import { ALERTS_PER_DAY } from "@/lib/alerts-presets";
 import { pushConfigured, sendPush, type PushSub } from "@/lib/alerts-push";
 import { sendEmail, siteUrl, unsubscribeUrl } from "@/lib/email";
+import { isAdminEmail } from "@/lib/admin/core";
+import { DEMO_MODE } from "@/lib/config";
 import { alertEmail, DISCLAIMER, weeklyResultsEmail } from "@/lib/email/templates";
 import { can, effectiveTier, type Tier } from "@/lib/entitlements";
 import { UniqueViolation, type AlertEvent, type AlertKind, type AlertRule, type OddsFormat, type Repo } from "@/lib/repo/types";
@@ -69,8 +71,23 @@ export function kindsFromQuery(url: string): AlertKind[] | undefined | null {
   return k === "bigtrade" ? ["big_trade"] : null;
 }
 
+const PAGE = 1000;
+/** Admins have Premium with no subscriptions row saying so. A failed lookup reads as not an admin. */
+async function isAdmin(db: SupabaseClient, uid: string): Promise<boolean> {
+  if (!process.env.ADMIN_EMAILS) return false;
+  try {
+    const { user } = (await db.auth.admin.getUserById(uid)).data;
+    return isAdminEmail(user && { email: user.email, verified: !!user.email_confirmed_at }, process.env.ADMIN_EMAILS, DEMO_MODE);
+  } catch { return false; }
+}
+
 export async function runServerAlerts(db: SupabaseClient, src: Source, now = new Date(), opts: { kinds?: AlertKind[] } = {}): Promise<RunCounts> {
-  const all = must<Row[]>(await db.from("alert_rules").select("*").eq("enabled", true), "alert_rules read") ?? [];
+  // page by page: the database returns at most 1,000 rows a read, and paid plans have no alert limit, so one person's rules could push out everyone else's
+  const all: Row[] = [];
+  for (let page: Row[] = [], at = 0; at === 0 || page.length === PAGE; at += PAGE) {
+    page = must<Row[]>(await db.from("alert_rules").select("*").eq("enabled", true).order("id").range(at, at + PAGE - 1), "alert_rules read") ?? [];
+    all.push(...page);
+  }
   const counts: RunCounts = { users: 0, rules: 0, events: 0, emails: 0, webhooks: 0, pushes: 0, errors: 0 };
   const runs = (r: Row) => !opts.kinds || opts.kinds.includes(r.kind);
   // users with nothing to evaluate in this run are skipped; their other rules stay in as context
@@ -95,7 +112,8 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
       .order("fired_at", { ascending: false }).limit(5000), "alert_events read") ?? [] : [];
 
   for (const uid of users) {
-    const tier: Tier = effectiveTier(subs.find((s) => s.user_id === uid), now.getTime());
+    let tier: Tier = effectiveTier(subs.find((s) => s.user_id === uid), now.getTime());
+    if (tier === "free" && await isAdmin(db, uid)) tier = "premium";   // as on the site (lib/auth/server.ts meOf): Marc's alerts were skipped as a lapsed plan (Dec 23)
     if (!can(tier, "alerts")) continue;   // lapsed plan: rules stay stored but never fire
     const mine = rules.filter((r) => r.user_id === uid);
     const prof = profiles.find((p) => p.user_id === uid);

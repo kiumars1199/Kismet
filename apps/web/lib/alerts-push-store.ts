@@ -20,7 +20,9 @@ export function isPushEndpoint(raw: string): boolean {
 }
 
 const endpoint = z.string().max(1000).refine(isPushEndpoint);
-const Save = z.object({ endpoint, keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }).strict() }).strict();
+// expirationTime: every real browser's subscription.toJSON() has it (null in Chrome and Safari). Refusing it as an extra field failed
+// everyone's "Turn on phone alerts" (Marc's Mac, Dec 23); it isn't stored.
+const Save = z.object({ endpoint, expirationTime: z.number().nullable().optional(), keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }).strict() }).strict();
 const Remove = z.object({ endpoint }).strict();
 
 const err = (status: number, error: string) => Response.json({ error }, { status });

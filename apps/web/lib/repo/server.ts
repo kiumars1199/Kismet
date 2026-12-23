@@ -2,11 +2,11 @@
 // Quotas per tier are enforced here, not only in the UI (docs/08 LIMITS).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
-import { COOKIE_OPTIONS, authEnabled, getTier, sameOrigin, supabaseAdmin, supabaseServer } from "@/lib/auth/server";
+import { COOKIE_OPTIONS, adminEnabled, authEnabled, getTier, sameOrigin, supabaseAdmin, supabaseServer } from "@/lib/auth/server";
 import { TOPICS_COOKIE, TOPICS_COOKIE_MAX_AGE, topicsCookieValue } from "@/lib/filters/default-topics";
 import { readJson } from "@/lib/body";
 import { isAppToken } from "@/lib/auth/app-token";
-import { can, quota, type QuotaKey } from "@/lib/entitlements";
+import { can, quota, type QuotaKey, type Tier } from "@/lib/entitlements";
 import { PROFILE_PATCH, ROW, isCollection } from "./schemas";
 import { DEFAULT_PROFILE, type CollectionName, type Profile } from "./types";
 
@@ -63,6 +63,15 @@ export const limitText = (name: string, limit: number): string => {
   return limit === 0 ? `${many[0]!.toUpperCase()}${many.slice(1)} come with Pro.` : `Your plan includes ${limit} ${limit === 1 ? one : many}.`;
 };
 
+/** The database's own plan check can be stricter than the plan: it doesn't know admins have Premium (ADMIN_EMAILS), so it counted
+ *  Marc's account as Free and refused every alert, and it still holds the old 20 / 100 alert limits (Dec 23). Paid plans only, and only when
+ *  the plan checked above really allows more than the database's number: a race at the plan's own limit is still refused. */
+function staleDbPlan(tier: Tier, name: string, key: QuotaKey | undefined, error: { code?: string; message?: string; hint?: string | null }): boolean {
+  if (tier === "free") return false;
+  if (error.message?.startsWith("plan_quota")) return !!key && !!error.hint && quota(tier, key) > Number(error.hint);
+  return name === "journal" && error.code === "42501";   // its insert policy asks the database for the plan; can(tier, "journal") passed above
+}
+
 /** Insert one row after validation and the tier's quota. 409 on unique violation (LocalRepo's UniqueViolation). */
 export async function insertRow(ctx: Ctx, name: string, body: unknown): Promise<Response> {
   if (!isCollection(name)) return err(404, "Unknown collection");
@@ -82,7 +91,10 @@ export async function insertRow(ctx: Ctx, name: string, body: unknown): Promise<
     }
   }
   // The count above is the fast path; the database trigger (plan_quota, RT-08) is the exact one under races.
-  const { data, error } = await ctx.db.from(name).insert(row).select("*").single();
+  let { data, error } = await ctx.db.from(name).insert(row).select("*").single();
+  if (error && adminEnabled() && staleDbPlan(tier, name, key, error)) {
+    ({ data, error } = await supabaseAdmin().from(name).insert({ ...row, user_id: ctx.userId }).select("*").single());
+  }
   if (error?.message?.startsWith("plan_quota")) {
     const limit = Number(error.hint) || (key ? quota(tier, key) : 0);
     return err(403, limitText(name, limit), { upgrade: true, limit });

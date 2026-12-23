@@ -16,6 +16,12 @@ describe("push subscribe (F10)", () => {
     expect(d.tables.push_subscriptions).toEqual([expect.objectContaining({ user_id: "u1", endpoint: sub().endpoint, keys: sub().keys })]);
   });
 
+  it("takes exactly what a browser sends: subscription.toJSON() carries expirationTime", async () => {
+    const d = fresh();
+    for (const expirationTime of [null, 1_800_000_000_000]) expect((await saveSubscription(d as never, "u1", "premium", sub({ expirationTime }))).status).toBe(200);
+    expect(d.tables.push_subscriptions).toEqual([expect.not.objectContaining({ expirationTime: expect.anything() })]);
+  });
+
   it("is idempotent: the same endpoint twice is one row", async () => {
     const d = fresh();
     await saveSubscription(d as never, "u1", "premium", sub());

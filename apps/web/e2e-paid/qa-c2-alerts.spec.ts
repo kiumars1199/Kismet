@@ -114,8 +114,8 @@ test("Free: /alerts says alerts come with Pro and offers none the server would r
 test("#64 /pricing sells no Telegram or Discord alerts and says how alerts arrive", async ({ request }) => {
   const html = await (await request.get("/pricing")).text();
   expect(html).not.toMatch(/Telegram|Discord/);
-  expect(html).toContain("Email + browser while Kismet is open, 20 rules");
-  expect(html).toContain("Alerts by email, and in the browser while Kismet is open, 20 rules");
+  expect(html).toContain("Email + browser while Kismet is open, no limit");
+  expect(html).toContain("Alerts by email, and in the browser while Kismet is open, no limit");
 });
 
 test("#38/#58/#72 /pricing states the AI connector allowance the same way on the table and the cards", async ({ request }) => {

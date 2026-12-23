@@ -9,7 +9,7 @@ describe("entitlements", () => {
     expect([quota("free", "presets"), quota("pro", "presets"), quota("premium", "presets")]).toEqual([1, 25, Infinity]);
     expect([quota("free", "dashboards"), quota("pro", "dashboards"), quota("premium", "dashboards")]).toEqual([0, 3, Infinity]);
     expect([quota("free", "watchlist"), quota("pro", "watchlist")]).toEqual([10, Infinity]);
-    expect([quota("free", "alert_rules"), quota("pro", "alert_rules"), quota("premium", "alert_rules")]).toEqual([0, 20, 100]);
+    expect([quota("free", "alert_rules"), quota("pro", "alert_rules"), quota("premium", "alert_rules")]).toEqual([0, Infinity, Infinity]);
     expect([quota("free", "flags_revealed"), quota("pro", "flags_revealed")]).toEqual([3, Infinity]);
   });
 
