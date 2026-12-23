@@ -21,3 +21,11 @@ it("fills in only bets still open: a marked result stays, a deleted bet is left 
   await act(async () => { render(<JournalView />); await new Promise((r) => setTimeout(r, 20)); });
   expect(update.mock.calls.map(([id, p]) => [id, p.result])).toEqual([["open", "lost"]]);
 });
+
+it("many results are saved together, not each waiting for the last", async () => {
+  update.mockClear();
+  update.mockImplementation(() => new Promise(() => {}));   // the server hasn't answered any yet
+  now.deleted = rows[2]!; now.marked = rows[1]!;
+  await act(async () => { render(<JournalView />); await new Promise((r) => setTimeout(r, 20)); });
+  expect(update).toHaveBeenCalledTimes(3);
+});
