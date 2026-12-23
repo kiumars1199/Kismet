@@ -59,3 +59,22 @@ test("a note that can't be saved says so, on top of an open window, then goes aw
   await theme.click();
   await expect(msg).toHaveText("Couldn't save that. Check your connection and try again.");
 });
+
+test("signed out while the page was open: a save says so and Log in comes back here (it said to check the connection)", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 440, height: 956 });
+  await signIn(page, `signed-out-save-${Date.now()}@example.com`);
+  await page.goto(HOME);
+  const star = page.locator(CARD).locator("[data-watch]");
+  await star.click();
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+  await page.context().clearCookies();
+  await star.click();
+  const msg = page.getByTestId("save-failed");
+  await expect(msg).toContainText("You're signed out, so that wasn't saved.");
+  await expect(star).toHaveAttribute("aria-pressed", "true");   // still saved
+  await expect(page.getByText("Couldn't remove. Try again.")).toHaveCount(0);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await msg.getByRole("link", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/login\?next=%2F%3F/);
+});

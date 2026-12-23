@@ -6,7 +6,7 @@ import { useEffect, useId, useState } from "react";
 import { fetchMarket } from "@/lib/api";
 import { useEntitlements } from "@/lib/entitlements";
 import { UniqueViolation, getRepo } from "@/lib/repo";
-import { QuotaExceeded } from "@/lib/repo/supabase";
+import { QuotaExceeded, SignedOut } from "@/lib/repo/supabase";
 import { useCollection } from "@/lib/repo/hooks";
 import type { Market } from "@/lib/types";
 
@@ -65,7 +65,7 @@ export function WatchStar({ marketId, side, market, tipAlign = "right" }: { mark
         if (m) await repo.watchlist.update(row.id, { snapshot: snapshotOf(m, side) }).catch(() => null);   // the row is saved either way
       }
     } catch (err) {
-      if (err instanceof UniqueViolation) return;   // already saved in another tab
+      if (err instanceof UniqueViolation || err instanceof SignedOut) return;   // already saved in another tab; SaveFailed offers Log in
       setError(err instanceof QuotaExceeded ? "My list is full on your plan." : item ? "Couldn't remove. Try again." : "Couldn't save. Try again.");
     } finally {
       setBusy(false); setAdding(false);
