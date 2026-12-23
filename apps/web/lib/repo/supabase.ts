@@ -12,6 +12,10 @@ const NAMES: CollectionName[] = ["presets", "dashboards", "watchlist", "alert_ru
 /** Network errors of writes, for components/auth/SaveFailed.tsx. */
 export const unsaved = new WeakSet<object>();
 
+/** 401 on a write: the sign-in ended while the page was open. No retry can work, so SaveFailed offers Log in, whichever button it was. */
+export class SignedOut extends SaveError {}
+export const SIGNED_OUT_EVENT = "kismet:signed-out";
+
 /** 403 with { upgrade: true }: the plan's quota is used up (server-enforced). */
 export class QuotaExceeded extends SaveError {
   readonly code = "quota_exceeded";
@@ -55,6 +59,10 @@ export class SupabaseRepo implements Repo {
     const json = await res.json().catch(() => null);
     if (res.status === 409) throw new UniqueViolation(path.split("/")[1] ?? "row");
     if (res.status === 403 && json?.upgrade) throw new QuotaExceeded(json.error ?? "Plan limit reached");
+    if (res.status === 401 && method !== "GET") {
+      if (typeof window !== "undefined") window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+      throw new SignedOut(json?.error ?? "Sign in first");
+    }
     if (!res.ok) throw new (method === "GET" ? Error : SaveError)(json?.error ?? `HTTP ${res.status}`);
     return json;
   }

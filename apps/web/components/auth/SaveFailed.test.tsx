@@ -23,3 +23,14 @@ it("a save nobody reported: one line, gone after 6 s; other errors stay quiet", 
   act(() => { vi.advanceTimersByTime(6_100); });
   expect(screen.queryByTestId("save-failed")).toBeNull();
 });
+
+it("the sign-in ended (401): says so with a Log in link back to this page, once, even when the button swallows the error", async () => {
+  window.history.replaceState(null, "", "/watchlist?s=1");
+  render(<SaveFailed />);
+  let e: unknown;
+  await act(async () => { e = await failure(async () => new Response('{"error":"Sign in first"}', { status: 401 })); });   // caught: no unhandledrejection
+  expect(screen.getByTestId("save-failed").textContent).toBe("You're signed out, so that wasn't saved.Log in");
+  expect(screen.getByRole("link", { name: "Log in", hidden: true }).getAttribute("href")).toBe("/login?next=%2Fwatchlist%3Fs%3D1");
+  reject(e);
+  expect(screen.getByTestId("save-failed").textContent).toContain("You're signed out");
+});
