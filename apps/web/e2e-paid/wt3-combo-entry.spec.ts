@@ -89,9 +89,9 @@ test("Free, then Pro: both reach the combo checker from /check and the drawer; /
       // /combos: the checker is theirs, suggested combos and the tray are Premium's
       await page.goto("/combos");
       const box = page.getByTestId("combos-upgrade");
-      await expect(box).toContainText("Check any combo you build in the combo checker.");
-      await expect(box).toContainText("Premium adds suggested combos and the combo tray.");
-      await expect(box.getByRole("link", { name: "Check any combo you build in the combo checker." })).toHaveAttribute("href", "/check/combo");
+      await expect(box).toContainText("Have a parlay in mind? Check it here first.");
+      await expect(box).toContainText("With Premium you pick the bets on this page and see what they pay together, and the chance that all of them win.");
+      await expect(box.getByRole("link", { name: "Have a parlay in mind? Check it here first." })).toHaveAttribute("href", "/check/combo");
     }
     // the check note: two legs make "Check this combo" appear
     for (const [i, r] of ids.slice(0, 2).entries()) {   // a full load each: the first leg is kept in sessionStorage for the second

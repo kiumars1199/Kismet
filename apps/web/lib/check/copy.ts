@@ -3,8 +3,8 @@ import { quota } from "@/lib/entitlements";
 
 /** /combos for Free and Pro: the combo checker is theirs, the suggested combos and the tray are Premium's. */
 export const COMBOS_PAGE_FREE_PRO = {
-  have: "Check any combo you build in the combo checker.",
-  premium: "Premium adds suggested combos and the combo tray.",
+  have: "Have a parlay in mind? Check it here first.",
+  premium: "With Premium you pick the bets on this page and see what they pay together, and the chance that all of them win.",
 } as const;
 
 /** The combo checker's note under "Check this combo": Free only (Pro and Premium have no limit). */
