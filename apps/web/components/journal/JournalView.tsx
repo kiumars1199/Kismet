@@ -257,8 +257,12 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
   const [note, setNote] = useState("");
   // filled in the same render the dialog opens: from an effect it opened empty for a moment, and the price landed in what was being typed (Dec 23)
   const [filled, setFilled] = useState<JournalEntry | null>(null);
+  const [saving, setSaving] = useState(false);   // the box closes on the tap; a failed save brings it back with everything typed still in it
+  const shown = useRef(row);
+  useEffect(() => { shown.current = row; }, [row]);
   if (row !== filled) {
     setFilled(row);
+    setSaving(false);
     if (row) { setCents(+(row.price * 100).toFixed(2)); setAmount(+stake(row).toFixed(2)); setResult(row.result ?? "open"); setNote(row.note ?? ""); }
   }
   const p = cents === null ? NaN : cents / 100;
@@ -269,15 +273,21 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
     const same = cents === +(row.price * 100).toFixed(2) && amount === +stake(row).toFixed(2);   // only the result or the note changed: the bet stays as it was
     const base = same ? { price: row.price, shares: row.shares, fee: row.fee } : { price: p, shares: amount / (p + fee), fee };
     const r = result === "open" ? null : result;
-    await getRepo().journal.update(row.id, {
-      ...base, note: note.trim() || null, result: r, pnl_usd: r ? pnl(base, r) : null,
-      settled_at: r ? (row.settled_at ?? new Date().toISOString()) : null,
-      model_edge: row.model_win_prob === null ? row.model_edge : row.model_win_prob - base.price - base.fee,
-    });
-    onClose();
+    setSaving(true);
+    try {
+      await getRepo().journal.update(row.id, {
+        ...base, note: note.trim() || null, result: r, pnl_usd: r ? pnl(base, r) : null,
+        settled_at: r ? (row.settled_at ?? new Date().toISOString()) : null,
+        model_edge: row.model_win_prob === null ? row.model_edge : row.model_win_prob - base.price - base.fee,
+      });
+      if (shown.current === row) onClose();   // not a bet opened meanwhile
+    } catch (e) {
+      if (shown.current === row) setSaving(false);
+      throw e;   // SaveFailed says why
+    }
   };
   return (
-    <Dialog open={row !== null} onClose={onClose} title="Edit bet">
+    <Dialog open={row !== null && !saving} onClose={() => { if (!saving) onClose(); }} title="Edit bet">{/* hidden while saving also says "closed" */}
       {row && (
         <>
           <p className="text-sm text-muted">{rowTitle(row)}</p>

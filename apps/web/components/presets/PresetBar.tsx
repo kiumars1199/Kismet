@@ -109,9 +109,11 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
 
   async function setDefault(p: Preset) {
     const repo = getRepo();
-    for (const o of user) if (o.is_default && o.id !== p.id) await repo.presets.update(o.id, { is_default: false });
-    await repo.presets.update(p.id, { is_default: !p.is_default });
     setMenu(false);
+    await Promise.all([
+      ...user.filter((o) => o.is_default && o.id !== p.id).map((o) => repo.presets.update(o.id, { is_default: false })),
+      repo.presets.update(p.id, { is_default: !p.is_default }),
+    ]);
   }
 
   async function share(i: Item) {
@@ -122,8 +124,9 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
 
   async function remove(p: Preset) {
     if (!confirmDelete) return setConfirmDelete(true);
+    setMenu(false); setConfirmDelete(false);
     await getRepo().presets.remove(p.id);
-    setMenu(false); setConfirmDelete(false); flash(`Deleted “${p.name}”`);
+    flash(`Deleted “${p.name}”`);
   }
 
   async function drop(targetId: string) {
@@ -131,8 +134,8 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
     const ids = user.map((p) => p.id).filter((id) => id !== drag);
     ids.splice(ids.indexOf(targetId), 0, drag);
     const repo = getRepo();
-    await Promise.all(ids.map((id, position) => repo.presets.update(id, { position })));
     setDrag(null);
+    await Promise.all(ids.map((id, position) => repo.presets.update(id, { position })));
   }
 
   const menuItem = "block w-full rounded-input px-3 py-2 text-left text-sm text-soft hover:bg-raised hover:text-text";
