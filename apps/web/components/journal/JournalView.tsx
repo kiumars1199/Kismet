@@ -254,10 +254,12 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
   const [amount, setAmount] = useState<number | null>(null);   // dollars, what the bettor paid: nobody types shares
   const [result, setResult] = useState<Result | "open">("open");
   const [note, setNote] = useState("");
-  useEffect(() => {
-    if (!row) return;
-    setCents(+(row.price * 100).toFixed(2)); setAmount(+stake(row).toFixed(2)); setResult(row.result ?? "open"); setNote(row.note ?? "");
-  }, [row]);
+  // filled in the same render the dialog opens: from an effect it opened empty for a moment, and the price landed in what was being typed (Dec 23)
+  const [filled, setFilled] = useState<JournalEntry | null>(null);
+  if (row !== filled) {
+    setFilled(row);
+    if (row) { setCents(+(row.price * 100).toFixed(2)); setAmount(+stake(row).toFixed(2)); setResult(row.result ?? "open"); setNote(row.note ?? ""); }
+  }
   const p = cents === null ? NaN : cents / 100;
   const valid = p > 0 && p < 1 && amount !== null && amount > 0;
   const save = async () => {
