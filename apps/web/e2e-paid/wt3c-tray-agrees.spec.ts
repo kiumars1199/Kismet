@@ -64,7 +64,7 @@ test("Premium, 3 legs: the tray and /check/combo show the same chance and payout
   await page.goto("/");
   const tray = page.getByTestId("combo-tray");
   await expect(tray).toBeVisible({ timeout: 30_000 });
-  await tray.getByRole("button", { name: "Expand combo" }).click();
+  await tray.getByRole("button", { name: "Expand parlay" }).click();
   const trayChance = (await tray.getByTestId("combo-chance").innerText()).match(/^(\d+%)/)![1]!;
   const trayPays = parseFloat((await tray.getByTestId("combo-pays").innerText()).replace("x", ""));
   await page.addInitScript(watchCls);

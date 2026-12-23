@@ -51,13 +51,13 @@ test("combo #15: a second leg from the same event (by event id) is refused", asy
   const tray = page.getByTestId("combo-tray");
   await expect(tray).toBeVisible();
   await expect(tray.getByTestId("beta-badge")).toHaveCount(0);
-  await expect(tray.getByText("Your combo · 1 leg")).toBeVisible();
+  await expect(tray.getByText("Your parlay · 1 bet")).toBeVisible();
   await expect(tray.getByTestId("same-event")).toHaveCount(0);
 
   // Persisted locally: survives a reload; Clear empties it.
   await page.goto("/");
   await expect(page.getByTestId("combo-tray")).toBeVisible();
-  await page.getByRole("button", { name: "Expand combo" }).click();
+  await page.getByRole("button", { name: "Expand parlay" }).click();
   await page.getByRole("button", { name: "Clear combo" }).click();
   await expect(page.getByTestId("combo-tray")).toHaveCount(0);
 });
@@ -152,6 +152,6 @@ test("combo #42: a saved leg that has closed leaves the tray, with a note", asyn
     url: "https://polymarket.com/event/x", ask: 0.5, fee: 0.01, q: 0.6, q_low: 0.55, closes_at: closed,
   }] }, version: 0 })), SCAN_S - 3600);
   await page.goto("/");
-  await expect(page.getByTestId("combo-dropped")).toContainText("One bet left your combo because it closed.");   // T-wt3e: the note says how many and why; the tray is empty
+  await expect(page.getByTestId("combo-dropped")).toContainText("One bet left your parlay because it closed.");   // T-wt3e: the note says how many and why; the tray is empty
   await expect(page.getByTestId("combo-tray")).toHaveCount(0);
 });

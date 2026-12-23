@@ -53,8 +53,8 @@ describe("N2: tray legs saved before the deploy are re-quoted through betQuote",
 
 describe("N4: the pruned-leg note", () => {
   it("says it plainly, singular and plural", () => {
-    expect(droppedNote(1)).toBe("One bet left your combo because it closed.");
-    expect(droppedNote(3)).toBe("3 bets left your combo because they closed.");
+    expect(droppedNote(1)).toBe("One bet left your parlay because it closed.");
+    expect(droppedNote(3)).toBe("3 bets left your parlay because they closed.");
     expect(droppedNote(0)).toBe("");
   });
 });

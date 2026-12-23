@@ -42,7 +42,7 @@ async function scanClock(page: Page) {
 }
 const seed = (page: Page, legs: unknown[]) => page.addInitScript((l) => localStorage.setItem("me-combo-v1", JSON.stringify({ state: { legs: l }, version: 0 })), legs);
 
-test("N4: a saved leg that closed leaves the tray with 'One bet left your combo because it closed.', and the note stays", async ({ page }) => {
+test("N4: a saved leg that closed leaves the tray with 'One bet left your parlay because it closed.', and the note stays", async ({ page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page, `wt3e-n4-${Date.now()}@example.com`);
@@ -53,12 +53,12 @@ test("N4: a saved leg that closed leaves the tray with 'One bet left your combo 
   await seed(page, [savedLeg(a!, 0.5, 0.01, at + 86_400), savedLeg(b!, 0.5, 0.01, at + 86_400), savedLeg(c!, 0.5, 0.01, at - 3_600)]);   // the third closed an hour ago
   await page.goto("/");
   const note = page.getByTestId("combo-dropped");
-  await expect(note).toHaveText("One bet left your combo because it closed.", { timeout: 30_000 });
+  await expect(note).toHaveText("One bet left your parlay because it closed.", { timeout: 30_000 });
   await page.waitForTimeout(3_000);   // it does not flash away on a rerender
   await expect(note).toBeVisible();
   await page.locator("footer").getByRole("link", { name: "All bets" }).first().click();   // a soft navigation keeps the layout, and the note (All bets sits in the footer and the Menu since the 3 tabs)
   await page.waitForURL(/\/markets/);
-  await expect(page.getByTestId("combo-dropped")).toHaveText("One bet left your combo because it closed.");
+  await expect(page.getByTestId("combo-dropped")).toHaveText("One bet left your parlay because it closed.");
 });
 
 test("N2: legs saved before the deploy are re-quoted: the tray and the checker agree for the same legs", async ({ page }) => {
@@ -78,7 +78,7 @@ test("N2: legs saved before the deploy are re-quoted: the tray and the checker a
   await page.goto("/");
   const tray2 = page.getByTestId("combo-tray");
   await expect(tray2).toBeVisible({ timeout: 30_000 });
-  await tray2.getByRole("button", { name: "Expand combo" }).click();
+  await tray2.getByRole("button", { name: "Expand parlay" }).click();
   await expect.poll(async () => parseFloat((await tray2.getByTestId("combo-pays").innerText()).replace("x", "")), { timeout: 30_000 }).toBeGreaterThan(1.8);
   const finalPays = parseFloat((await tray2.getByTestId("combo-pays").innerText()).replace("x", ""));
   console.log(`tray ${finalPays}x, checker ${checkerPays}x`);
