@@ -2,6 +2,7 @@
 // The answer depends only on market, side, price and stake, never on who is asking.
 import Link from "next/link";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { Suspense } from "react";
 import { CheckClient } from "@/components/check/CheckClient";
 import { getMe } from "@/lib/auth/server";
@@ -16,10 +17,15 @@ type Search = Record<string, string | string[] | undefined>;
 async function limitedNow(m: string, side: 0 | 1): Promise<boolean> {
   try {
     const me = await getMe();
+    // The counter first: it is one small read, and for nearly everyone it says "not used". Only a used-up check needs the store (a fresh server
+    // takes seconds to load it: this page took 3.4 s, Dec 23); otherwise the store loads behind the page, for the /api/check call that follows.
+    if ((await checkWouldLimit(new Request("http://page.local/check", { headers: await headers() }), me.tier, me.user?.id, m, side)) !== true) {
+      after(async () => { await getStoreFor(me.tier).catch(() => undefined); });
+      return false;
+    }
     const store = await getStoreFor(me.tier);
     const market = store.byId.get(m) ?? store.flagsById.get(m);
-    if (!market || !isOpenIn(market, store) || !market.sides.some((x) => x.side_index === side)) return false;   // the API answers those with a note, not the limit
-    return (await checkWouldLimit(new Request("http://page.local/check", { headers: await headers() }), me.tier, me.user?.id, market.id, side)) === true;
+    return !!market && isOpenIn(market, store) && market.sides.some((x) => x.side_index === side);   // otherwise the API answers with a note, not the limit
   } catch {
     return false;
   }
