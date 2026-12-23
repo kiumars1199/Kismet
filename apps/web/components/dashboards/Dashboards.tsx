@@ -94,8 +94,9 @@ export function DashboardView({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
-  if (!mounted) return null;
+  if (!mounted || (deleting && !d)) return null;   // deleted here: on the way to the list, not "Dashboard not found"
   if (!d && store !== "ready") return <StoreNotice what="your dashboard" />;
   if (!d) {
     return (
@@ -118,8 +119,9 @@ export function DashboardView({ id }: { id: string }) {
     save(d.layout.map((p, j) => (j === i ? { ...p, w: Math.min(12, Math.max(3, p.w + dw)), h: Math.min(10, Math.max(2, p.h + dh)) } : p)));
   const remove = async () => {
     if (!confirm(`Delete the dashboard “${d.name}”? Its panels go too.`)) return;
+    setDeleting(true);
+    router.push("/dashboards");   // at once: a failed delete puts it back in that list, and SaveFailed says why
     await getRepo().dashboards.remove(d.id);
-    router.push("/dashboards");
   };
 
   return (
