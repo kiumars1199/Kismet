@@ -68,8 +68,12 @@ test("detail: a bet the quote service does not answer keeps the crawled price an
 
 test("a shared Kalshi link: signing in comes back to the side that was shared", async ({ page }) => {
   await page.goto(`/m/${encodeURIComponent("kalshi:KXNFLGAME-26DEC00-X")}?side=1`);
-  await expect(page).toHaveURL(/\/login\?next=/);
-  expect(new URL(page.url()).searchParams.get("next")).toBe("/m/kalshi%3AKXNFLGAME-26DEC00-X?side=1");
+  // Dec 23: a visitor lands on Sign up, which says why; its "Log in" link keeps the bet and the side too
+  await expect(page).toHaveURL(/\/signup\?next=/);
+  const bet = "/m/kalshi%3AKXNFLGAME-26DEC00-X?side=1";
+  expect(new URL(page.url()).searchParams.get("next")).toBe(bet);
+  await expect(page.getByTestId("signup-wall")).toHaveText(/^Sign up free to see this bet/);
+  await expect(page.locator("main").getByRole("link", { name: "Log in" })).toHaveAttribute("href", `/login?next=${encodeURIComponent(bet)}`);
 });
 
 test("Check a bet: a pasted Kalshi link opens that bet; a team's name finds it on Kalshi", async ({ page }) => {
