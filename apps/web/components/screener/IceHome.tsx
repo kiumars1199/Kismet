@@ -3,6 +3,7 @@
 // UI v2 home (docs/design/ui-v2 Main, A-HomeByPayout, Empty): the payout-range tabs, sport chips, sort control and the
 // ranked rows. A presentational layer over useScreener's answer: every number on a row comes from the data contract
 // (lib/ice-home.ts rowFigures), and the list is whatever the server returned for the URL's filters.
+import { KalshiBetView } from "@/components/market/KalshiDetail";
 import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -138,7 +139,7 @@ function KalshiRow({ r, more = 0 }: { r: ApiRow; more?: number }) {
   const nowS = Math.floor(useNow(60_000) / 1000);
   return <KalshiRowView r={r} more={more} sport={sportLabel(r.market)} day={day} old={kalshiAgeNote(r.side, nowS)}
     href={`/m/${encodeURIComponent(r.market.id)}?side=${r.side.side_index}`}
-    pending={<LinkPending />}
+    pending={<LinkPending preview={() => <KalshiBetView m={r.market} sideIndex={r.side.side_index === 1 ? 1 : 0} nowS={nowS} />} />}
     star={<WatchStar marketId={r.market.id} side={r.side.side_index} market={r.market} />}
     action={<LogBetButton target={kalshiLogTarget(r.market, r.side)} price={r.side.ask} className="mb-2 w-full" />} />;
 }
