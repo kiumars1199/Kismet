@@ -63,7 +63,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
         expect(v, `${path} at ${w}`).toBeLessThanOrEqual(0.02);
         if (process.env.WT2G_SHOTS) await page.screenshot({ path: `${process.env.WT2G_SHOTS}/${w}-${path.slice(1)}.png` });   // evidence only
         // the empty state really arrived (not a stuck skeleton)
-        await expect(page.getByRole("heading", { name: path === "/alerts" ? "No alert rules yet" : "No dashboards yet" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: path === "/alerts" ? "No alerts of your own yet" : "No dashboards yet" })).toBeVisible();
       }
     });
 
@@ -77,7 +77,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
         await expect(page.getByRole("heading", { level: 1, name: "Alerts" })).toBeVisible({ timeout: 30_000 });
         await skipTour(page);
         await expect(page.getByTestId("push-toggle")).toBeVisible();
-        await expect(page.getByText("our servers also check once a day")).toBeVisible();
+        await expect(page.getByText("we also check once a day")).toBeVisible();
         const v = await cls(page);
         console.log(`CLS /alerts as ${tier} at ${w}px: ${v.toFixed(4)}`);
         if (v > 0.02) console.log(await why(page));

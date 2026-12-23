@@ -163,7 +163,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
     try {
       await savePresetFromState(state, name, emoji);
       setSaving(false);
-      setSaved({ ok: true, msg: `Saved “${name}”` });
+      setSaved({ ok: true, msg: `Saved “${name}”. Open it any time: Filters, then Saved views.` });
     } catch (e) {
       setSaved({ ok: false, msg: e instanceof Error ? e.message : "Couldn't save this view." });
     }
