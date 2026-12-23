@@ -15,9 +15,11 @@ const label = (c: string) => TAXONOMY[c]?.label ?? (c ? c[0]!.toUpperCase() + c.
 export { cleanEventLine } from "@/lib/format";   // client-safe home: lib/format.ts
 
 /** Only these keys ever leave this module. The compact teasers.json (lib/data/teasers.ts) answers first: a cold instance then
- *  reads a few hundred KB instead of parsing the whole store. Anything it can't answer falls through to the store. */
+ *  reads a few hundred KB instead of parsing the whole store. null = its scan has no such market (a finished bet).
+ *  Anything it can't answer falls through to the store. */
 export async function marketTeaser(id: string): Promise<Teaser | null> {
   const t = await indexedMarketTeaser(id).catch(() => undefined);
+  if (t === null) return null;
   if (t) return teaserOf(t.id, t.question, t.event, t.category, t.closes_at, t.price, t.price_outcome);
   const store = await getStoreFor("free");
   const m = store.flagsById.get(id) ?? store.byId.get(id);

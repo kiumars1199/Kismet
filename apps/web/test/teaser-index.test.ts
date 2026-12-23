@@ -72,20 +72,26 @@ describe("marketTeaser reads teasers.json first", () => {
     expect(await indexedMarketTeaser(a.id, NOW * 1000)).toBeUndefined();   // nothing old enough: the caller falls back
   });
 
-  it("falls back (undefined) for a missing file, a malformed one, an id the scan does not have, and a file a publisher stopped writing", async () => {
+  it("falls back (undefined) for a missing file, a malformed one and a file a publisher stopped writing", async () => {
     const store = await getStoreFor("free");
     const m = store.markets[0]!;
     expect(await indexedMarketTeaser(m.id, NOW * 1000)).toBeUndefined();   // no file
     h.files.set("teasers.json", "{broken"); _resetTeaserIndex();
     expect(await indexedMarketTeaser(m.id, NOW * 1000)).toBeUndefined();
-    h.files.set("teasers.json", file(NOW - 1800, [store.markets[1]!])); _resetTeaserIndex();
-    expect(await indexedMarketTeaser(m.id, NOW * 1000)).toBeUndefined();   // id not in this scan
     h.files.set("teasers.json", file(NOW - 1800, [m])); _resetTeaserIndex();
     expect(await indexedMarketTeaser(m.id, (NOW + 4 * 3600) * 1000, true)).toBeUndefined();   // 4 h old with the clock live: stale
   });
 
-  it("an unknown id still reaches the store (so a real 404 is decided there)", async () => {
-    h.files.set("teasers.json", file(Date.now() / 1000 - 3600, []));
+  it("a finished or made-up bet is answered from the index: no such market, and the 35 MB store is never loaded", async () => {
+    const store = await getStoreFor("free");
+    h.storeCalls = 0;
+    h.files.set("teasers.json", file(Date.now() / 1000 - 1800, [store.markets[1]!]));
+    for (const id of [store.markets[0]!.id, "no-such-market", "constructor"]) expect(await marketTeaser(id), id).toBeNull();
+    expect(h.storeCalls).toBe(0);
+  });
+
+  it("an empty index is a broken one: the store decides", async () => {
+    h.files.set("teasers.json", file(Date.now() / 1000 - 1800, []));
     expect(await marketTeaser("no-such-market")).toBeNull();
     expect(h.storeCalls).toBeGreaterThan(0);
   });
