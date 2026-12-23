@@ -82,6 +82,11 @@ test("Free: /alerts says alerts come with Pro and offers none the server would r
   await expect(note).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
+  // Dashboards: the same, "Create my first dashboard" was offered and then refused
+  await page.goto("/dashboards");
+  await expect(page.getByRole("link", { name: /^Dashboards come with Pro/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: /New dashboard|Create my first/ })).toHaveCount(0);
+
   // My list: the "Alert me at" box said "Alert on" for an alert the server had refused
   const saved = await page.request.post("/api/data/watchlist", { data: { market_id: "kalshi:KXNFLGAME-26DEC00-X", side_index: 0, note: null, target_price: null, snapshot: null }, headers: { origin: new URL(page.url()).origin } });
   expect(saved.ok()).toBe(true);

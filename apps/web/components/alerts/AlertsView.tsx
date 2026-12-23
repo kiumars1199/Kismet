@@ -286,7 +286,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
       if (d.id) await getRepo().alert_rules.update(d.id, row);
       else await getRepo().alert_rules.insert({ ...row, last_fired_at: null });
     } catch (e) {
-      return setFailed(e instanceof QuotaExceeded ? `${e.message} alerts. Delete one first.` : "Couldn't save that. Check your connection and try again.");
+      return setFailed(e instanceof QuotaExceeded ? `${e.message} Delete one first.` : "Couldn't save that. Check your connection and try again.");
     }
     onClose();
   };

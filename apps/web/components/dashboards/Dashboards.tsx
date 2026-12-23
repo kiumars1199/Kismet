@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { Dialog, PageTitle, btn, btnDanger, btnGhost, btnPrimary, card, input } from "@/components/kit";
 import { PANEL_KINDS, PanelBody, fullViewHref, needsView, panelTitle, segName, type PanelKind } from "@/components/dashboards/panels";
+import { useEntitlements } from "@/lib/entitlements";
 import { FEE_RATE } from "@/lib/execution";
 import { getRepo } from "@/lib/repo";
 import { useCollection } from "@/lib/repo/hooks";
@@ -40,19 +41,29 @@ export function DashboardList() {
   const [busy, setBusy] = useState(false);
   const create = async () => {
     setBusy(true);
-    const d = await createDashboard(boards.length ? `Dashboard ${boards.length + 1}` : "My dashboard");
-    router.push(`/dashboards/${d.id}`);
+    try {
+      const d = await createDashboard(boards.length ? `Dashboard ${boards.length + 1}` : "My dashboard");
+      router.push(`/dashboards/${d.id}`);
+    } catch (e) {
+      setBusy(false);   // the button works again
+      throw e;   // SaveFailed says why
+    }
   };
+  // Free has no dashboards (its limit is 0; Pricing says so too): say it here, never offer one the server refuses.
+  // Before the plan is known, the server's own <body data-tier> decides, so nothing swaps in when /api/me answers.
+  const { can, known } = useEntitlements();
+  const free = known && !can("dashboards"), paidOnly = known ? "" : "[[data-tier=free]_&]:hidden", freeOnly = known ? "" : "hidden [[data-tier=free]_&]:inline-flex";
   return (
     <div className="mx-auto flex min-h-[100svh] max-w-6xl md:min-h-0 flex-col gap-6">{/* the footer stays below the first screen while the list appears on a phone, where it shifted (T-wt2g) */}
       <PageTitle title="Dashboards" sub="Your views side by side. Each panel refreshes on its own and opens its full view.">
-        <button type="button" className={btnPrimary} onClick={create} disabled={busy}>New dashboard</button>
+        {!free && <button type="button" className={`${btnPrimary} ${paidOnly}`} onClick={create} disabled={busy}>New dashboard</button>}
       </PageTitle>
       {!mounted ? null : !boards.length ? (
         <div className={`${card} flex flex-col items-start gap-3 p-6`}>
           <h2 className="text-lg font-semibold">No dashboards yet</h2>
           <p className="max-w-xl text-sm text-muted">A new dashboard starts with three panels: key numbers for Best bets, the top Best bets, and how often bets won at each price. Add, move and resize panels after.</p>
-          <button type="button" className={btnPrimary} onClick={create} disabled={busy}>Create my first dashboard</button>
+          {!free && <button type="button" className={`${btnPrimary} ${paidOnly}`} onClick={create} disabled={busy}>Create my first dashboard</button>}
+          {(free || !known) && <Link href="/pricing" className={`${btnPrimary} ${freeOnly}`}>Dashboards come with Pro: see plans</Link>}
         </div>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
