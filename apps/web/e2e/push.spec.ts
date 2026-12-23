@@ -54,6 +54,8 @@ test("turn on phone alerts: asks permission, subscribes, saves once; turn off re
 });
 
 test("a site with no phone-alert keys says so before anyone taps", async ({ page }) => {
+  // GitHub's browser starts with notifications blocked, which the card says first: here nobody has been asked yet
+  await page.addInitScript(() => Object.defineProperty(Notification, "permission", { get: () => "default" }));
   await page.route("**/api/push/subscribe", (route) => route.fulfill({ json: { publicKey: null } }));
   await page.goto("/alerts");
   const card = page.getByTestId("push-toggle");
