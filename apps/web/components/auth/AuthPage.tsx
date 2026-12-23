@@ -35,6 +35,7 @@ const WALL: [RegExp, string][] = [
   [/^\/markets(?:[/?#]|$)/, "Sign up free to browse every market."],
   [/^\/combos(?:[/?#]|$)/, "Sign up free to build a parlay."],
   [/^\/(?:watchlist|bets)(?:[/?#]|$)/, "Sign up free to keep My list on every device."],
+  [/^\/m\//, "Sign up free to see this bet: its chance, its price and what it pays."],
   [/^\/alerts(?:[/?#]|$)/, "Sign up free to set alerts."],
   [/^\/(?:dashboards|settings|account)(?:[/?#]|$)/, "Sign up free to save your settings."],
 ];

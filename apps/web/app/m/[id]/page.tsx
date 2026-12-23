@@ -117,7 +117,7 @@ export default async function Page({ params, searchParams }: Props) {
   const [{ id: rawId }, { side }] = await Promise.all([params, searchParams]);
   const id = pid(rawId);
   if (isKalshiId(id)) {
-    if (authEnabled() && !(await getUser())) redirect(`/login?next=${encodeURIComponent(`/m/${encodeURIComponent(id)}${side === "0" || side === "1" ? `?side=${side}` : ""}`)}`);   // the side that was shared
+    if (authEnabled() && !(await getUser())) redirect(`/signup?next=${encodeURIComponent(`/m/${encodeURIComponent(id)}${side === "0" || side === "1" ? `?side=${side}` : ""}`)}`);   // the side that was shared
     let km: Awaited<ReturnType<typeof loadKalshi>>;
     try {
       km = await loadKalshi(id);
