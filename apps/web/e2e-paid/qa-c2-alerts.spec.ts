@@ -42,14 +42,14 @@ test("#23/#64 Pro: /alerts renders before its scripts load, says where alerts go
   // that card shows "Checking this device…" with no button until scripts run: no control that does nothing
   await expect(main.getByTestId("push-toggle")).toContainText("Checking this device");
   await expect(main.getByTestId("push-toggle").getByRole("button")).toHaveCount(0);
-  await expect(main.getByText(/While Kismet is open in a tab, rules check every 2 minutes/)).toBeVisible();
-  await expect(main.getByText("Loading your alerts…")).toBeVisible();   // not "No alert rules yet" before data loads
+  await expect(main.getByText(/While Kismet is open, we check every 2 minutes/)).toBeVisible();
+  await expect(main.getByText("Loading your alerts…")).toBeVisible();   // not "No alerts of your own yet" before data loads
   await page.unroute("**/_next/static/chunks/**");
 
   await page.goto("/alerts");
-  await expect(page.getByText(/While Kismet is open in a tab, rules check every 2 minutes/)).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText(/our servers also check once a day, even when Kismet is closed/)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "No alert rules yet" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/While Kismet is open, we check every 2 minutes/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/we also check once a day while Kismet is closed/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No alerts of your own yet" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("alerts-free-note")).toHaveCount(0);   // Nov 21: the upgrade note is Free only
 
   await page.getByRole("button", { name: "New alert" }).click();

@@ -42,7 +42,7 @@ export function Bell() {
             <button type="button" onClick={() => void markAllRead()} disabled={!unread} className="-my-3 inline-flex min-h-11 items-center text-sm text-accent-hover hover:underline disabled:text-muted disabled:no-underline">Mark all read</button>
           </div>
           <div className="overflow-y-auto"><InboxList events={events} onOpen={() => setOpen(false)} compact /></div>
-          <Link href="/alerts" onClick={() => setOpen(false)} className="border-t border-border px-4 py-3 text-center text-sm text-accent-hover hover:bg-raised">Manage alert rules</Link>
+          <Link href="/alerts" onClick={() => setOpen(false)} className="border-t border-border px-4 py-3 text-center text-sm text-accent-hover hover:bg-raised">Manage alerts</Link>
         </div>
       )}
     </div>

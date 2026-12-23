@@ -29,8 +29,8 @@ import { allViews, viewById } from "@/lib/views";
 const DEV = process.env.NODE_ENV !== "production";
 const DEMO = DEMO_MODE;   // demo runs alerts in the tab; "Run now" is a local test aid
 /** How alerts are delivered, said once (#23/#64). Email: the server check, once a day (vercel.json cron). */
-export const TAB_TEXT = "While Kismet is open in a tab, rules check every 2 minutes and alerts land in the bell (and as browser notifications if you allow them).";
-export const EMAIL_TEXT = "With email on, our servers also check once a day, even when Kismet is closed, and email you what's new. Anything already in your bell isn't emailed again.";
+export const TAB_TEXT = "Get told when something happens with your bets. While Kismet is open, we check every 2 minutes and tell you in the bell.";
+export const EMAIL_TEXT = "With email on, we also check once a day while Kismet is closed and email you what's new.";
 
 /** Which channels a rule uses, in words: "inbox", "inbox + browser + email". */
 export function channelWords(channels: readonly AlertChannel[]): string {
@@ -157,15 +157,15 @@ export function AlertsView() {
         })}
         <p data-testid="alerts-cap" className="px-4 py-3 text-[13px] text-faint">Max {ALERTS_PER_DAY} alerts a day, so we never spam you.</p>
       </section>
-      <Tabs label="Alerts" value={tab} onChange={setTab} tabs={[{ value: "rules", label: `Rules (${rules.length})` }, { value: "inbox", label: unread ? `Inbox (${formatCount(unread)} new)` : "Inbox" }]} />
+      <Tabs label="Alerts" value={tab} onChange={setTab} tabs={[{ value: "rules", label: `Your alerts (${rules.length})` }, { value: "inbox", label: unread ? `Inbox (${formatCount(unread)} new)` : "Inbox" }]} />
 
       {tab === "rules" ? (
         !rules.length && !loaded ? (
           <div className={`${card} p-6 text-sm text-muted`} role="status" aria-busy="true">Loading your alerts…</div>
         ) : !rules.length ? (
           <div className={`${card} flex flex-col items-start gap-3 p-6`}>
-            <h2 className="text-lg font-semibold">No alert rules yet</h2>
-            <p className="max-w-xl text-sm text-muted">Get told when a market enters one of your views, when a price drops to your target, when estimated return moves past a level, or when a saved market is about to close.</p>
+            <h2 className="text-lg font-semibold">No alerts of your own yet</h2>
+            <p className="max-w-xl text-sm text-muted">Flip a switch above, or make your own: when a new bet matches one of your saved views, a price hits your target, or a saved bet is about to close.</p>
             <button type="button" className={btnPrimary} onClick={() => setDraft(blank(email))}>Create an alert</button>
           </div>
         ) : (

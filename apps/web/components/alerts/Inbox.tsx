@@ -28,7 +28,7 @@ export function InboxList({ events, onOpen, compact }: { events: AlertEvent[]; o
     softNav(betHref(e.market_id, e.side_index ?? undefined, pathname, window.location.search));
   };
   if (!events.length) {
-    return <p className="px-4 py-8 text-center text-sm text-muted">No alerts yet. When a rule matches, it shows up here.</p>;
+    return <p className="px-4 py-8 text-center text-sm text-muted">No alerts yet. New ones show up here.</p>;
   }
   return (
     <ul className="divide-y divide-border" data-testid="inbox">
