@@ -46,6 +46,7 @@ export const PUBLIC_API: readonly string[] = [
   "/api/state",               // F9: same-origin POST of the visitor's US state, sets one cookie
   "/api/tz",                  // T-288: same-origin POST of the browser's time zone, sets one cookie, returns nothing
   "/api/check",               // F1: the route counts the daily check per account or per hashed IP itself
+  "/api/push/subscribe",      // F10: GET is the public push key, the same for everyone; POST and DELETE need a session (the route checks)
   "/api/funnel",              // T-299: same-origin POST of a funnel step; signed-out steps count too
 ];
 
