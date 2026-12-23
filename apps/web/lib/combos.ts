@@ -48,7 +48,7 @@ export const requoteLeg = (old: Leg, m: Parameters<typeof legOf>[0], s: Side): L
 };
 
 /** The note after saved legs that closed (or whose date passed) left the tray. */
-export const droppedNote = (n: number): string => (n <= 0 ? "" : n === 1 ? "One bet left your combo because it closed." : `${n} bets left your combo because they closed.`);
+export const droppedNote = (n: number): string => (n <= 0 ? "" : n === 1 ? "One bet left your parlay because it closed." : `${n} bets left your parlay because they closed.`);
 
 export interface Combo {
   legs: number;
@@ -127,10 +127,10 @@ export const pastDated = (title: string, now: number, closesAt?: number): boolea
 
 /** Why a leg can't join these legs (null = it can). Same market again is a side switch, not a problem. */
 export function legProblem(leg: Pick<Leg, "market_id" | "event_id" | "event" | "question" | "closes_at">, legs: Pick<Leg, "market_id" | "event_id">[], now: number): string | null {
-  if (leg.closes_at !== undefined && leg.closes_at <= now) return "This market has closed, so it can't go in a combo.";
-  if (pastDated(`${leg.question} ${leg.event}`, now, leg.closes_at)) return "This market's date has passed, so it can't go in a combo.";
+  if (leg.closes_at !== undefined && leg.closes_at <= now) return "This market has closed, so it can't go in a parlay.";
+  if (pastDated(`${leg.question} ${leg.event}`, now, leg.closes_at)) return "This market's date has passed, so it can't go in a parlay.";
   if (legs.some((l) => l.market_id !== leg.market_id && l.event_id === leg.event_id))
-    return "Your combo already has a bet from this event. Results in one event move together, so pick a different event. You can still check them together in the combo checker.";
+    return "Your parlay already has a bet from this event. Results in one event move together, so pick a different event. You can still check them together in the combo checker.";
   return null;
 }
 /** A saved leg that can no longer be bet: closed, or its date has passed. */

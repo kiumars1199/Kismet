@@ -300,13 +300,14 @@ test("a shared link scores nothing for a signed-out or Free visitor until they t
   posts.length = 0;
   await signIn(page, `wt3d-${Date.now()}@example.com`);
   watch(page);
-  const used = await page.request.post("/api/check", { data: { m: third, side: 0 }, headers: { Origin: new URL(page.url()).origin } });
-  expect(used.status()).toBe(200);
+  const useCheck = async () => expect((await page.request.post("/api/check", { data: { m: third, side: 0 }, headers: { Origin: new URL(page.url()).origin } })).status()).toBe(200);
+  await useCheck();
   await page.goto(shared(two));
   await expect(page.getByTestId("combo-leg")).toHaveCount(2, { timeout: 30_000 });
   await page.waitForTimeout(4_000);
   expect(posts, "Free: no check before the tap").toHaveLength(0);
   await expect(page.getByTestId("check-upgrade")).toHaveCount(0);
+  await useCheck();   // the limit is per UTC day: a run that crossed midnight since the first one had a fresh check (Dec 23); the same bet again the same day is free
   await page.getByTestId("combo-check-btn").click();
   await expect(page.getByTestId("check-upgrade")).toBeVisible({ timeout: 30_000 });   // the tap is theirs to spend: now the limit answers
   expect(posts).toHaveLength(1);

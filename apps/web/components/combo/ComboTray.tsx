@@ -73,7 +73,7 @@ export function ComboTray() {
   if (!legs.length) {
     return dropped ? (
       <p role="status" data-testid="combo-dropped" className="fixed inset-x-3 bottom-[calc(68px+env(safe-area-inset-bottom))] z-30 mx-auto max-w-[760px] rounded-card border border-border bg-surface px-4 py-3 text-[13px] text-soft md:bottom-4">
-        {droppedNote(dropped)} Your saved combo is empty. <button type="button" onClick={() => setDropped(0)} className="ml-1 text-accent hover:underline">OK</button>
+        {droppedNote(dropped)} Your saved parlay is empty. <button type="button" onClick={() => setDropped(0)} className="ml-1 text-accent hover:underline">OK</button>
       </p>
     ) : null;
   }
@@ -85,15 +85,15 @@ export function ComboTray() {
     <>
       <div aria-hidden="true" className="h-24 md:h-20" />
       <section
-        aria-label="Your combo"
+        aria-label="Your parlay"
         data-testid="combo-tray"
         className="fixed inset-x-3 bottom-[calc(68px+env(safe-area-inset-bottom))] z-30 mx-auto flex max-h-[72dvh] max-w-[760px] flex-col rounded-card border border-accent-border bg-surface md:bottom-4 md:inset-x-8"
       >
         <div className="flex items-center gap-3 px-4 py-3">
           <button type="button" aria-expanded={open} aria-controls="combo-body" onClick={() => setOpen(!open)} className="flex min-h-11 min-w-0 flex-1 flex-col items-start text-left">
-            <span className="flex items-center gap-2"><span className="text-xs text-muted">Your combo · {legs.length} {legs.length === 1 ? "leg" : "legs"}</span><BetaBadge /></span>
+            <span className="flex items-center gap-2"><span className="text-xs text-muted">Your parlay · {legs.length} {legs.length === 1 ? "bet" : "bets"}</span><BetaBadge /></span>
             <span data-testid="combo-summary" className="truncate font-heading text-[17px] font-bold">
-              {ready ? <>Pays {parlayX(c.pays)} <span className="font-sans text-sm font-medium text-soft">· wins about {winsAbout(c.q_low)}</span></> : <span className="font-sans text-sm font-medium text-soft">Add one more bet to see the combo</span>}
+              {ready ? <>Pays {parlayX(c.pays)} <span className="font-sans text-sm font-medium text-soft">· wins about {winsAbout(c.q_low)}</span></> : <span className="font-sans text-sm font-medium text-soft">Add one more bet to see the parlay</span>}
             </span>
           </button>
           {ready && (
@@ -102,7 +102,7 @@ export function ComboTray() {
               <span className="font-heading text-[17px] font-bold text-accent">{chancePct(c.q_low)}</span>
             </span>
           )}
-          <button type="button" onClick={() => setOpen(!open)} aria-label={open ? "Collapse combo" : "Expand combo"} className="flex size-11 flex-none items-center justify-center rounded-input text-muted hover:bg-raised hover:text-text">
+          <button type="button" onClick={() => setOpen(!open)} aria-label={open ? "Collapse parlay" : "Expand parlay"} className="flex size-11 flex-none items-center justify-center rounded-input text-muted hover:bg-raised hover:text-text">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={open ? "" : "rotate-180"}>
               <path d="M6 9l6 6 6-6" />
             </svg>
@@ -197,7 +197,7 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
           <p className="text-xs leading-relaxed text-muted">
             {multiplyLine(legs)} Chances are our cautious ones (our central estimate is {chancePct(c.q)}). Payouts include each
             leg&apos;s fee: every leg bought and the winnings rolled into the next. Prices are from when you added each leg.
-            {c.q_low < 0.25 && <> {LONG_SHOT_LINE}</>} Small errors in each leg multiply in a combo.
+            {c.q_low < 0.25 && <> {LONG_SHOT_LINE}</>} Small errors in each leg multiply in a parlay.
             {/* no backtest figure or return in the tray (Gate 2): only that there is no live record yet */}
             {" "}{noLiveRecord("combos")}
           </p>

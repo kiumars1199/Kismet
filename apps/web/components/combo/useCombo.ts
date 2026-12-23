@@ -29,7 +29,7 @@ export const useCombo = create<ComboStore>()(
         const problem = legProblem(leg, get().legs, now);
         if (problem) return problem;
         const legs = get().legs.filter((l) => l.market_id !== leg.market_id);
-        if (legs.length >= MAX_LEGS) return `A combo can have up to ${MAX_LEGS} legs.`;
+        if (legs.length >= MAX_LEGS) return `A parlay can have up to ${MAX_LEGS} bets.`;
         set({ legs: [...legs, leg] });
         return null;
       },

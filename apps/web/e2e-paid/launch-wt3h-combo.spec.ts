@@ -57,7 +57,7 @@ for (const { w, h } of [{ w: 375, h: 667 }, { w: 390, h: 844 }]) {
     await page.addInitScript((l) => localStorage.setItem("me-combo-v1", JSON.stringify({ state: { legs: l }, version: 0 })), legs);
     await page.goto("/");
     const tray = page.getByTestId("combo-tray");
-    await expect(tray).toContainText("5 legs", { timeout: 30_000 });
+    await expect(tray).toContainText("5 bets", { timeout: 30_000 });
     await tray.getByRole("button", { expanded: false }).first().click();
     const line = tray.getByText(/chances multiply/);
     await expect(line).toBeVisible();
