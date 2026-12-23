@@ -90,7 +90,7 @@ test("Kalshi card and detail: Pro logs the bet in one tap at Kalshi's price and 
   await form.getByLabel("Amount in dollars").fill("25");
   await page.route("**/api/data/journal*", (r) => r.abort());
   await form.getByRole("button", { name: "Log this bet" }).click();
-  await expect(form.getByRole("alert")).toHaveText("Couldn't save. Try again.");
+  await expect(page.getByTestId("save-failed")).toHaveText("Couldn't save that. Check your connection and try again.");
   await page.unroute("**/api/data/journal*");
   await form.getByRole("button", { name: "Log this bet" }).click();
   await expect(form.getByRole("status")).toContainText("Logged $25 on");

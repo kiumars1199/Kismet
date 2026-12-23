@@ -121,7 +121,6 @@ function LogBet({ market, side }: { market: Market; side: 0 | 1 }) {
   const [cents, setCents] = useState<number | null>(+(s.ask * 100).toFixed(1));
   const [saved, setSaved] = useState(false);
   const busy = useRef(false);   // a ref, so a second tap in the same instant is already refused
-  const [err, setErr] = useState(false);
   const p = cents === null ? NaN : cents / 100;
   const valid = p > 0 && p < 1 && amount !== null && amount > 0;
   const fee = valid ? feePerShare(p, rate) : 0;
@@ -130,15 +129,18 @@ function LogBet({ market, side }: { market: Market; side: 0 | 1 }) {
 
   const save = async () => {
     if (!valid || busy.current) return;
-    busy.current = true; setErr(false);
-    try { await getRepo().journal.insert({
-      market_id: market.id, side_index: side, outcome: s.outcome, question: market.question,
-      category: market.category, niche: market.niche, price: p, shares, fee, placed_at: new Date().toISOString(),
-      model_win_prob: s.win_prob, model_edge: s.win_prob - p - fee, closing_price: null,
-      result: null, settled_at: null, pnl_usd: null, tags: [], note: null,
+    busy.current = true;
+    try {
+      await getRepo().journal.insert({
+        market_id: market.id, side_index: side, outcome: s.outcome, question: market.question,
+        category: market.category, niche: market.niche, price: p, shares, fee, placed_at: new Date().toISOString(),
+        model_win_prob: s.win_prob, model_edge: s.win_prob - p - fee, closing_price: null,
+        result: null, settled_at: null, pnl_usd: null, tags: [], note: null,
       });
       setSaved(true);
-    } catch { setErr(true); } finally { busy.current = false; }
+    } finally {   // a failed save is said by SaveFailed, site-wide
+      busy.current = false;
+    }
   };
 
   return (
@@ -169,7 +171,6 @@ function LogBet({ market, side }: { market: Market; side: 0 | 1 }) {
             {valid ? <>{money(stake)} with the fee included. Pays {money(shares)} if it wins.</> : "Enter a price between 0.1% and 99.9% and an amount."}
           </p>
           <button type="button" className={btnPrimary} onClick={save} disabled={!valid}>Log this bet</button>
-          {err && <p role="alert" className="text-sm text-negative">Couldn&apos;t save. Try again.</p>}
         </>
       )}
     </section>
