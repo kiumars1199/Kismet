@@ -13,7 +13,8 @@ import { useEntitlements } from "@/lib/entitlements";
 import { dollars } from "@/lib/card";
 import { DASH, edge, formatCount, money, pct, ret } from "@/lib/format";
 import { beatClose, betPays, breakdown, clv, day, fromCsv, needsSettling, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
-import { getRepo } from "@/lib/repo";
+import { getRepo, storeReady } from "@/lib/repo";
+import { useOnce } from "@/lib/useOnce";
 import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { JournalEntry } from "@/lib/repo/types";
@@ -80,10 +81,19 @@ export function JournalView({ more }: { more?: ReactNode }) {
     URL.revokeObjectURL(url);
   };
   const importCsv = async (file: File) => {
-    const { rows: add, skipped } = fromCsv(await file.text());
-    for (const r of add) await getRepo().journal.insert(r);
-    setMsg(`Imported ${formatCount(add.length)} bet${add.length === 1 ? "" : "s"}${skipped ? `, skipped ${formatCount(skipped)} row${skipped === 1 ? "" : "s"} missing market, side, price or shares` : ""}.`);
+    const text = await file.text();
+    await storeReady();   // the bets already here are known only once the account has loaded
+    const { rows: add, skipped, already } = fromCsv(text, await getRepo().journal.list());
+    let done = 0;
+    try {
+      for (const r of add) { await getRepo().journal.insert(r); done++; }
+    } catch (e) {
+      setMsg(`Saved ${formatCount(done)} of ${formatCount(add.length)} bets, then it stopped. Import the same file again to add the rest: bets already here are left alone.`);
+      throw e;   // SaveFailed says why
+    }
+    setMsg(`Imported ${formatCount(add.length)} bet${add.length === 1 ? "" : "s"}${already ? `, ${formatCount(already)} already here` : ""}${skipped ? `, skipped ${formatCount(skipped)} row${skipped === 1 ? "" : "s"} missing market, side, price or shares` : ""}.`);
   };
+  const runImport = useOnce(importCsv);
   const status = msg ?? (settle === "checking" ? "Checking your results…" : settle === "error" ? "Couldn't check results just now. They'll update next visit." : "");
 
   return (
@@ -136,7 +146,7 @@ export function JournalView({ more }: { more?: ReactNode }) {
             <button type="button" className={btn} onClick={exportCsv} disabled={!rows.length}>Export CSV</button>
             <label className={`${btn} cursor-pointer`}>
               Import CSV
-              <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importCsv(f); e.target.value = ""; }} />
+              <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void runImport(f); e.target.value = ""; }} />
             </label>
           </div>
           {rows.length > 0 && (

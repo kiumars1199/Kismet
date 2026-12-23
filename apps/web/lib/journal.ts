@@ -159,10 +159,22 @@ function parseCsvRows(text: string): string[][] {
 
 export type JournalImport = Omit<JournalEntry, "id">;
 
-/** Parse a CSV in the export format. Rows without market_id, side, price or shares are skipped. */
-export function fromCsv(text: string): { rows: JournalImport[]; skipped: number } {
+type HeldBet = Pick<JournalEntry, "market_id" | "side_index" | "price" | "shares" | "placed_at">;
+/** The same bet, also after the database rounded its numbers. With no date in the file, the date can't tell two apart. */
+const betKey = (b: HeldBet, dated: boolean) => [b.market_id, b.side_index, b.price.toFixed(3), b.shares.toFixed(2), dated ? Math.floor(Date.parse(b.placed_at) / 1000) : ""].join("|");
+
+/** Parse a CSV in the export format. Rows without market_id, side, price or shares are skipped.
+ *  `have`: the bets already in My bets. Each one takes out one matching row of the file (`already`), so an import that stopped halfway can be run
+ *  again, and a file imported twice adds nothing (Dec 23: both logged the same bets a second time). */
+export function fromCsv(text: string, have: readonly HeldBet[] = []): { rows: JournalImport[]; skipped: number; already: number } {
   const [head, ...body] = parseCsvRows(text);
-  if (!head) return { rows: [], skipped: 0 };
+  if (!head) return { rows: [], skipped: 0, already: 0 };
+  const left = [...have];
+  const known = (b: HeldBet, dated: boolean) => {
+    const i = left.findIndex((h) => h.market_id === b.market_id && betKey(h, dated) === betKey(b, dated));
+    if (i >= 0) left.splice(i, 1);
+    return i >= 0;
+  };
   const idx = Object.fromEntries(head.map((h, i) => [h.trim(), i]));
   const get = (r: string[], k: string) => {
     const v = r[idx[k] ?? -1]?.trim().replace(/^'(?=[=+\-@])/, "");   // undo the export's formula guard (lib/csv cell)
@@ -170,22 +182,24 @@ export function fromCsv(text: string): { rows: JournalImport[]; skipped: number 
   };
   const num = (r: string[], k: string) => { const v = get(r, k); const n = v === null ? NaN : Number(v); return Number.isFinite(n) ? n : null; };
   const rows: JournalImport[] = [];
-  let skipped = 0;
+  let skipped = 0, already = 0;
   for (const r of body) {
     const market_id = get(r, "market_id"), side = num(r, "side_index"), price = num(r, "price"), shares = num(r, "shares");
     const result = get(r, "result");
     if (!market_id || (side !== 0 && side !== 1) || price === null || !(price > 0 && price < 1) || shares === null || shares <= 0) { skipped++; continue; }
     const placed = get(r, "placed_at");
-    rows.push({
+    const dated = !!placed && !Number.isNaN(Date.parse(placed));
+    const row: JournalImport = {
       market_id, side_index: side, outcome: get(r, "outcome"), question: get(r, "question"),
       category: get(r, "category"), niche: get(r, "niche"), price, shares, fee: num(r, "fee") ?? 0,
-      placed_at: placed && !Number.isNaN(Date.parse(placed)) ? new Date(placed).toISOString() : new Date().toISOString(),
+      placed_at: dated ? new Date(placed).toISOString() : new Date().toISOString(),
       model_win_prob: num(r, "model_win_prob"), model_edge: num(r, "model_edge"), closing_price: num(r, "closing_price"),
       result: result === "won" || result === "lost" || result === "void" || result === "split" ? result : null,
       settled_at: get(r, "settled_at"), pnl_usd: num(r, "pnl_usd"), tags: [], note: get(r, "note"),
-    });
+    };
+    if (known(row, dated)) already++; else rows.push(row);
   }
-  return { rows, skipped };
+  return { rows, skipped, already };
 }
 
 // My bets page (UI v2): the user's own record in plain words. Never a model claim.
