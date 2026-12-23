@@ -160,6 +160,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="check-q">Market link or words</label>
         <input id="check-q" value={text} onChange={(e) => { setText(e.target.value); setFound((f) => (f?.kind === "error" || f?.kind === "missing" ? null : f)); /* the note was about the old words */ }} placeholder="Kalshi link, team or topic"
+          /* a phone's keyboard: the big key says Search (as in the header search), and it leaves a team name, a ticker or a pasted link as typed */
+          enterKeyHint="search" autoCapitalize="none" autoCorrect="off" spellCheck={false}
           className="min-h-[52px] min-w-0 flex-1 rounded-button border border-border bg-surface px-3.5 text-base text-text placeholder:text-muted" />
         <button type="submit" disabled={busy} className="min-h-[52px] rounded-button bg-accent px-5 text-[15px] font-bold text-on-accent hover:bg-accent-hover disabled:opacity-60">Check</button>
       </form>
