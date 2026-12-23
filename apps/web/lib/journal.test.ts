@@ -75,6 +75,26 @@ it("RT3-04: journal CSV neutralizes formulas and round-trips the text", () => {
   expect(back.note).toBe("@x");
 });
 
+describe("importing a file again (Dec 23: an import that stopped halfway, run again, logged the first bets twice)", () => {
+  const a = bet({ market_id: "a" }), b = bet({ market_id: "b", price: 0.333333, shares: 12.3456 });
+  it("leaves the bets already here alone, also as the database writes them back", () => {
+    const saved = { ...b, id: "db", price: 0.3333, placed_at: "2026-11-16T03:30:00+00:00" };
+    const again = fromCsv(toCsv([a, b]), [saved]);
+    expect(again.rows.map((r) => r.market_id)).toEqual(["a"]);
+    expect(again.already).toBe(1);
+    expect(fromCsv(toCsv([a, b]), [a, b])).toMatchObject({ rows: [], already: 2, skipped: 0 });
+  });
+  it("two equal bets in the file are two bets: one here takes out one", () => {
+    expect(fromCsv(toCsv([a, a]))).toMatchObject({ already: 0 });
+    const r = fromCsv(toCsv([a, a]), [a]);
+    expect([r.rows.length, r.already]).toEqual([1, 1]);
+  });
+  it("a bet on another day, side, price or size is a new one; a file without dates matches on the rest", () => {
+    for (const other of [{ placed_at: "2026-11-17T03:30:00.000Z" }, { side_index: 1 as const }, { price: 0.61 }, { shares: 50 }]) expect(fromCsv(toCsv([bet({ market_id: "a", ...other })]), [a]).rows).toHaveLength(1);
+    expect(fromCsv("market_id,side_index,price,shares\na,0,0.6,100", [a])).toMatchObject({ rows: [], already: 1 });
+  });
+});
+
 describe("My bets page helpers", () => {
   it("counts won and lost and nets the dollars", () => {
     const s = settledLine([bet({ result: "won", pnl_usd: 4 }), bet({ result: "lost", pnl_usd: -6 }), bet({ result: "void", pnl_usd: 0 }), bet()]);
