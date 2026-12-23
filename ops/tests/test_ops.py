@@ -607,7 +607,7 @@ def test_a_failing_scan_step_still_runs_the_fair_job(monkeypatch):
 
     monkeypatch.setattr(scheduler.subprocess, "run", fake_run)
     t = 1_000_000 * 3600 + 7 * 3600
-    last = {"backtest": t, "fit": t, "shadow_report": t, "shadow_grade": t}
+    last = {"backtest": t, "backtest_even": t, "fit": t, "shadow_report": t, "shadow_grade": t}   # Dec 23: the weekly even-weeks job runs in a thread, whose calls landed among these at random
     monkeypatch.setattr(scheduler.time, "time", lambda: t)
     scheduler.tick(last, save=lambda _l: None)
     assert ("-m", "engine", "pmindex") in calls

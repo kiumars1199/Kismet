@@ -2,7 +2,7 @@
 import { DATA_SOURCE } from "@/lib/config";
 import { zonedTime } from "@/lib/zone";
 import { requestZone } from "@/lib/zone-server";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import { getMe } from "@/lib/auth/server";
 import { can, type Tier } from "@/lib/entitlements";
 import { pendingLine } from "@/lib/data/respond";
@@ -47,11 +47,12 @@ async function summaryOf(tier: Tier) {
 type Summary = Awaited<ReturnType<typeof summaryOf>>;
 /** Dec 23: a fresh server loaded all the bet data (4-8 s) before this page could show a word; every server shares the summary instead. A shared
  *  one left from a quiet spell can be old (it is refreshed after it is served), and this is the page about how fresh the data is: past
- *  SUMMARY_MAX_S since it was worked out, work it out again. */
+ *  SUMMARY_MAX_S since it was worked out, work it out again. Meanwhile (about 4 s on a fresh server) the page shows the last known counts,
+ *  and says it is checking the last scan instead of giving an old time. */
 const SUMMARY_MAX_S = 180;
-async function summaryFor(tier: Tier): Promise<Summary> {
+async function summaryFor(tier: Tier): Promise<{ d: Summary; old: boolean }> {
   const hit = await sharedFlag(`status:${tier}`, async () => ({ at: Date.now(), d: await summaryOf(tier) }));
-  return Date.now() - hit.at <= SUMMARY_MAX_S * 1000 ? hit.d : summaryOf(tier);
+  return { d: hit.d, old: Date.now() - hit.at > SUMMARY_MAX_S * 1000 };
 }
 
 export default async function Page() {
@@ -59,18 +60,35 @@ export default async function Page() {
   const [me, zone] = await Promise.all([getMe(), requestZone()]);
   const { tier } = me;
   const kalshi = await kalshiHomeOn(me);   // shared flag: cheap; the count itself streams in (KalshiCount)
-  let d: Summary;
+  const pending = (e: unknown) => <div className="mx-auto w-full max-w-[720px] pt-4 md:pt-10"><PendingState line={pendingLine(e)} /></div>;
+  let known: { d: Summary; old: boolean };
   try {
-    d = await summaryFor(tier);
+    known = await summaryFor(tier);
   } catch (e) {
-    return <div className="mx-auto w-full max-w-[720px] pt-4 md:pt-10"><PendingState line={pendingLine(e)} /></div>;
+    return pending(e);
   }
+  const view = { tier, zone, kalshi };
+  if (!known.old) return <StatusView d={known.d} {...view} />;
+  const Fresh = async () => {
+    let d: Summary;
+    try {
+      d = await summaryOf(tier);
+    } catch (e) {
+      return pending(e);
+    }
+    return <StatusView d={d} {...view} />;
+  };
+  return <Suspense fallback={<StatusView d={known.d} {...view} checking />}><Fresh /></Suspense>;
+}
+
+/** The page itself. `checking`: `d` is the last known summary and the new one is on its way: no freshness claim and no scan time until it lands. */
+function StatusView({ d, tier, zone, kalshi, checking = false }: { d: Summary; tier: Tier; zone: string | null; kalshi: boolean; checking?: boolean }) {
   const delay = delayMin(tier);
   const { best, rec } = d;
   const level = freshness(d.scanned_at);
   const late = scanLate(d.scanned_at, delay);   // QA-A #2: "current" only while the scan is as new as the cadence allows
   const times: [string, unknown, string][] = [
-    ["Last market scan", d.scanned_at, "Prices, win chances and bets"],
+    ["Last market scan", checking ? "checking" : d.scanned_at, "Prices, win chances and bets"],
     ["Last model fit", d.fitted_at, "Win-chance curves from settled markets"],
     ["Last backtest", d.ran_at, "The test behind Results"],
     ["Live record updated", d.live_at, "Bets graded after they settle"],
@@ -78,13 +96,13 @@ export default async function Page() {
 
   return (
     <article className="mx-auto flex max-w-4xl flex-col gap-10 pb-8">
-      <ScanStamp at={d.scanned_at} />
+      {!checking && <ScanStamp at={d.scanned_at} />}
       <header className="flex flex-col gap-3">
         <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">Status</h1>
-        <p className={`flex items-baseline gap-2 text-[15px] ${level === "fresh" ? "text-soft" : level === "amber" ? "text-accent-soft" : "text-text"}`}>
-          <span className={`size-2 flex-none rounded-full ${level === "fresh" ? "bg-accent" : level === "amber" ? "border border-accent bg-transparent" : "border border-faint bg-transparent"}`} aria-hidden="true" />
+        <p className={`flex items-baseline gap-2 text-[15px] ${checking || level === "fresh" ? "text-soft" : level === "amber" ? "text-accent-soft" : "text-text"}`}>
+          <span className={`size-2 flex-none rounded-full ${checking ? "border border-faint bg-transparent" : level === "fresh" ? "bg-accent" : level === "amber" ? "border border-accent bg-transparent" : "border border-faint bg-transparent"}`} aria-hidden="true" />
           <span>{/* one flex item: loose text around <Ago> became three side-by-side columns on a phone */}
-            {level !== "fresh"
+            {checking ? "Checking the last scan…" : level !== "fresh"
             ? <>Data may be stale. Last scan <Ago at={d.scanned_at} />; prices normally refresh {REFRESH_WORDS}.</>
             : late
               ? <>Last scan <Ago at={d.scanned_at} />. Scans normally run {REFRESH_WORDS}, so the next one is late.</>
@@ -100,8 +118,8 @@ export default async function Page() {
           {times.map(([label, t, what]) => (
             <li key={label} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-border px-4 py-3 first:border-t-0 md:px-5">
               <span><span className="font-medium">{label}</span><span className="block text-xs text-muted">{what}</span></span>
-              <span className="tabular-nums text-soft" title={typeof t === "number" ? undefined : "not available"}>
-                {when(t, zone)}{typeof t === "number" && <span className="text-muted"> · <Ago at={t} /></span>}
+              <span className="tabular-nums text-soft" title={typeof t === "number" || t === "checking" ? undefined : "not available"}>
+                {t === "checking" ? "Checking…" : when(t, zone)}{typeof t === "number" && <span className="text-muted"> · <Ago at={t} /></span>}
               </span>
             </li>
           ))}
@@ -147,15 +165,18 @@ export default async function Page() {
 }
 
 /** The Kalshi bets Kismet lists (a Free visitor passes the Free view, so the build lands in the Free lane: kalshi-home.ts lanes), and how many carry a sharp-sportsbook chance. Streams in: a fresh server builds the Kalshi bets first. */
-async function KalshiCount({ tier }: { tier: Tier }) {
+const kalshiCount = cache(async (tier: Tier) => {   // once per request: the page can draw it twice (checking, then fresh)
   const exact = can(tier, "exact_edge");
   // Dec 22: a fresh server built the whole Kalshi list (8-10 s) for these two numbers: every server shares them
-  const ks = await sharedFlag(`kalshi-count:${exact}`, async () => {
+  return sharedFlag(`kalshi-count:${exact}`, async () => {
     const s = await getStoreFor(tier);
     const k = await getKalshiHomeStore(exact ? s : freeView(s));
     if (!k) throw new Error("no Kalshi data");   // never kept
     return { total: k.markets.length, matched: k.markets.filter((m) => m.sides.some((x) => x.fair)).length };
   }).catch(() => null);
+});
+async function KalshiCount({ tier }: { tier: Tier }) {
+  const ks = await kalshiCount(tier);
   const { total, matched } = ks ?? { total: 0, matched: 0 };
   return <Stat label="Kalshi bets" value={ks ? n(total) : DASH} testId="status-kalshi"
     sub={ks ? `${n(matched)} with a sportsbook chance` : "Kalshi data loading"} />;
