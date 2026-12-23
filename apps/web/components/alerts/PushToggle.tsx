@@ -30,7 +30,8 @@ async function serverKey(): Promise<string | null> {
 const DEFAULT_COPY = "Get your alerts on this device even when Kismet is closed. Our servers check once a day.";
 const TURN_ON = "Turn on phone alerts";
 
-export function PushToggle() {
+/** `onTurnedOn`: this device was just added. */
+export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
   const [state, setState] = useState<State>("checking");
   // Loaded with the card, not on the tap: iPhones only show the permission question right after a tap, so waiting for
   // the network first could lose it. It also says "not switched on yet" before anyone taps a button that can't work.
@@ -67,6 +68,7 @@ export function PushToggle() {
       });
       if (!res.ok) { await sub.unsubscribe().catch(() => false); return setState("error"); }
       setState("on");
+      onTurnedOn?.();
     } catch {
       setState("error");
     }

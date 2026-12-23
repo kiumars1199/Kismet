@@ -13,7 +13,7 @@ import { InboxList, markAllRead, useInbox } from "@/components/alerts/Inbox";
 import { PushToggle } from "@/components/alerts/PushToggle";
 import { Dialog, NumberInput, PageTitle, Segmented, Switch, Tabs, btn, btnGhost, btnPrimary, card, input } from "@/components/kit";
 import { KIND_LABEL } from "@/lib/alerts";
-import { ALERTS_PER_DAY, PRESETS, presetOf, presetRow, type Preset } from "@/lib/alerts-presets";
+import { addPhone, ALERTS_PER_DAY, PRESETS, presetOf, presetRow, startChannels, type Preset } from "@/lib/alerts-presets";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { fetchMarket } from "@/lib/api";
 import type { CheckHit } from "@/lib/check/kalshi-find";
@@ -65,10 +65,10 @@ type Draft = Omit<AlertRule, "id" | "created_at" | "last_fired_at"> & { id?: str
 
 /** Read at call time (the drawer's "Alert me" pre-fill runs before the plan may be known on first render). */
 const emailNow = () => !DEMO && tierCan(currentMe()?.tier ?? "free", "alerts");
-/** `email`: the plan gets email alerts, so a new rule starts with email on (one tap turns it off). */
+/** `email`: the plan gets email and phone alerts, so a new rule starts with both on (one tap turns either off). */
 const blank = (email = false): Draft => ({
   name: "", enabled: true, kind: "preset_match", query: null, market_id: null, side_index: null, threshold: 1,
-  channels: email ? ["email"] : [], webhook_url: null, cooldown_minutes: 60, quiet_hours: null, view_id: "builtin:best",
+  channels: startChannels(email), webhook_url: null, cooldown_minutes: 60, quiet_hours: null, view_id: "builtin:best",
 });
 
 /** The plain-language line under each rule (exported for tests). */
@@ -93,7 +93,7 @@ function PresetSwitch({ p, rule, email }: { p: Preset; rule: AlertRule | undefin
     setMaking(true);
     try { await getRepo().alert_rules.insert(presetRow(p, email)); } finally { setMaking(false); }
   });
-  return <Switch label={p.title} checked={making || !!rule?.enabled} onChange={(on) => { if (rule) void getRepo().alert_rules.update(rule.id, { enabled: on }); else void make(); }} />;
+  return <Switch label={p.title} checked={making || !!rule?.enabled} onChange={(on) => { if (rule) void getRepo().alert_rules.update(rule.id, { enabled: on, ...(on && email ? addPhone(rule) : null) }); else void make(); }} />;
 }
 
 export function AlertsView() {
@@ -114,6 +114,8 @@ export function AlertsView() {
   // Until /api/me answers, what only paid plans see is already in the page and shown by CSS when the server says the plan is Pro or Premium
   // (<body data-tier>), so neither the email sentence nor the Phone alerts card pushes the page down when the plan arrives (T-wt2g).
   const paidHint = "hidden [[data-tier=pro]_&]:inline [[data-tier=premium]_&]:inline";
+  /** Phone alerts were just turned on: the switches already on send there too. */
+  const phoneOn = () => { for (const r of allRules) { const patch = addPhone(r); if (patch) void getRepo().alert_rules.update(r.id, patch); } };
   const { events, unread } = useInbox();
   const [tab, setTab] = useState<"rules" | "inbox">(params.get("tab") === "inbox" ? "inbox" : "rules");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -157,7 +159,7 @@ export function AlertsView() {
         </p>
       )}
       {(DEMO || can("push") || !known) && (
-        <div className={known ? "contents" : "hidden [[data-tier=pro]_&]:contents [[data-tier=premium]_&]:contents"}><PushToggle /></div>
+        <div className={known ? "contents" : "hidden [[data-tier=pro]_&]:contents [[data-tier=premium]_&]:contents"}><PushToggle onTurnedOn={phoneOn} /></div>
       )}
       <section aria-label="Alert types" data-testid="alert-presets" className={`${card} divide-y divide-border`}>
         {PRESETS.map((p) => {

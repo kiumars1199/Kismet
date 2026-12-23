@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MarketsResponse } from "@/lib/api";
 import type { Market, Side } from "@/lib/types";
 import { fakeSupabase } from "./fakeSupabase";
-import { ALERTS_PER_DAY, PRESETS, presetOf, presetRow } from "@/lib/alerts-presets";
+import { ALERTS_PER_DAY, PRESETS, addPhone, presetOf, presetRow } from "@/lib/alerts-presets";
 import { isoWeek } from "@/lib/alerts";
 
 const sendEmail = vi.fn(async (_e: { subject: string; text: string }) => ({ sent: true }));
@@ -155,5 +155,19 @@ describe("the five toggles", () => {
       expect(row.market_id).toBeNull();
     }
     expect(new Set(PRESETS.map((p) => p.id)).size).toBe(5);
+  });
+
+  it("on a paid plan they go to email and the phone; without one, only the bell", () => {
+    for (const p of PRESETS) {
+      expect(presetRow(p, true).channels).toEqual(["email", "push"]);
+      expect(presetRow(p, false).channels).toEqual([]);
+    }
+  });
+  it("addPhone: a switch from before gets the phone too, an unsubscribed email stays off, and a user's own rule is left alone", () => {
+    const query = presetRow(PRESETS[0]!, true).query;
+    expect(addPhone({ query, channels: ["email"] })).toEqual({ channels: ["email", "push"] });
+    expect(addPhone({ query, channels: [] })).toEqual({ channels: ["push"] });
+    expect(addPhone({ query, channels: ["push"] })).toBeNull();
+    expect(addPhone({ query: null, channels: ["email"] })).toBeNull();
   });
 });
