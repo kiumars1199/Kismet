@@ -34,6 +34,7 @@ export const PUBLIC_API: readonly string[] = [
   "/api/og/bet",              // F13 share image: Free-banded numbers, the same for everyone; link-preview crawlers are signed out
   "/api/unsubscribe",         // signed token from the email
   "/api/alerts/run",          // CRON_SECRET
+  "/api/warm",                // CRON_SECRET
   "/api/settle/run",          // CRON_SECRET
   "/api/lifecycle/run",       // CRON_SECRET
   "/api/digest/run",          // CRON_SECRET (F12 morning digest)

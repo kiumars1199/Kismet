@@ -71,6 +71,7 @@ T-276: signed out, every route below answers 401 JSON except the public list in 
 | `/api/presets` etc. | CRUD | user | see `05-features.md` |
 | `/api/alerts/run` | POST | cron secret | evaluates every alert rule (Vercel Cron, daily 13:00 UTC); `?kind=bigtrade` after a scan |
 | `/api/alerts/run/soon` | GET | cron secret | only the time-sensitive rules: closing soon, price, return, settled (Vercel Cron, every 10 min) |
+| `/api/warm` | GET | cron secret | opens the front page and one shared link, so the stored front page is rebuilt with live Kalshi prices at least every 2 min (Vercel Cron) |
 | `/api/stripe/webhook` | POST | Stripe sig | subscription sync |
 
 ## Environment variables

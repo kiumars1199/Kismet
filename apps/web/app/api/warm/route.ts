@@ -1,0 +1,27 @@
+// GET /api/warm: every 2 minutes (apps/web/vercel.json). Needs the cron secret.
+// The front page is stored ready-made and rebuilt behind whoever opens it, so after a quiet spell the next visitor saw prices from the last
+// visit: 7 minutes old and a point off Kalshi on Dec 23. This opens it instead, so it is never more than about 2 minutes old.
+// The made-up event link has a server read the small file behind shared links (lib/data/teasers.ts), which a visitor waited 1-2 s for.
+import { cronAuthorized, unauthorized } from "@/lib/cron";
+import { siteUrl } from "@/lib/email";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+export const WARM_PATHS = ["/", "/event/0"] as const;
+
+const open = async (path: string) => {
+  const t = Date.now();
+  try {
+    const r = await fetch(siteUrl() + path, { cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(30_000), headers: { "User-Agent": "kismet-warm" } });
+    await r.arrayBuffer();
+    return { path, status: r.status, cache: r.headers.get("x-vercel-cache"), ms: Date.now() - t };
+  } catch (e) {
+    console.warn(`[warm] ${path}: ${(e as Error).name}`);   // the next run tries again
+    return { path, status: null, cache: null, ms: Date.now() - t };
+  }
+};
+
+export const GET = async (req: Request): Promise<Response> =>
+  cronAuthorized(req) ? Response.json({ opened: await Promise.all(WARM_PATHS.map(open)) }, { headers: { "Cache-Control": "private, no-store" } }) : unauthorized();
