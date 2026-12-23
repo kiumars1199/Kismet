@@ -7,7 +7,7 @@ import { FREE_BETS_LINE } from "@/lib/entitlements";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 
 export const dynamic = "force-static";
-export const revalidate = 300;   // STATIC_REVALIDATE_S; ops/upload.py also revalidates after each scan
+export const revalidate = 60;   // LANDING_REVALIDATE_S: the page there is, at once, while the next one is made (never dropped: NEVER_DROPPED)
 
 const venue = kalshiDataEnabled() ? "Kalshi" : "Polymarket";   // K1: Kalshi data on (the owner's switch): the page names Kalshi
 

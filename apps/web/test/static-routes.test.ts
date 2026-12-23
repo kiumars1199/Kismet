@@ -50,7 +50,7 @@ describe("page files", () => {
   it("every STATIC_PAGES page is force-static with a 300 s revalidate; every twin is force-dynamic", () => {
     for (const p of STATIC_PAGES) {
       expect(src(p), p).toMatch(/export const dynamic = "force-static"/);
-      expect(src(p), p).toMatch(/export const revalidate = 300;/);
+      expect(src(p), p).toMatch(p === "/" ? /export const revalidate = 60;/ : /export const revalidate = 300;/);
     }
     for (const p of TWINNED) {
       const twin = src(SIGNED_IN_PREFIX + p);
@@ -128,7 +128,7 @@ describe("POST /api/revalidate", () => {
   // Dec 23: the pages were dropped first and rebuilt while a visitor waited (10.7 s)
   it("gets the new scan ready before it drops the pages, and still drops them when that fails", async () => {
     const order: string[] = [];
-    vi.doMock("next/cache", () => ({ revalidatePath: (p: string) => { if (p === "/") order.push("drop /"); } }));
+    vi.doMock("next/cache", () => ({ revalidatePath: (p: string) => { if (p === "/results") order.push("drop"); } }));
     let fail = false;
     vi.doMock("@/lib/data/warm", () => ({ warmLanding: async () => { await new Promise((r) => setTimeout(r, 20)); order.push("warm"); return !fail; }, warmLists: async () => { order.push("lists"); return 6; } }));
     vi.stubEnv("REVALIDATE_SECRET", "r3v");
@@ -136,7 +136,7 @@ describe("POST /api/revalidate", () => {
     expect((await (await POST(post("Bearer r3v"))).json()).warmed).toBe(true);
     fail = true;
     expect((await (await POST(post("Bearer r3v"))).json()).warmed).toBe(false);
-    expect(order).toEqual(["warm", "drop /", "warm", "drop /"]);
+    expect(order).toEqual(["warm", "drop", "warm", "drop"]);
     await later[0]!();
     expect(order.at(-1)).toBe("lists");   // the lists people open on, after the uploader has its answer
     vi.doUnmock("@/lib/data/warm");
@@ -158,7 +158,7 @@ describe("POST /api/revalidate", () => {
 
   const post = (auth?: string) => new Request("http://t/api/revalidate", { method: "POST", headers: { "user-agent": "python-requests/2.32", ...(auth ? { authorization: auth } : {}) } });
 
-  it("401 without the secret (and when none is configured); 200 revalidates every static page", async () => {
+  it("401 without the secret (and when none is configured); 200 drops every static page but the landing, so no visitor waits for its rebuild (16.6 s, Dec 23)", async () => {
     const revalidatePath = vi.fn();
     vi.doMock("next/cache", () => ({ revalidatePath }));
     vi.stubEnv("CRON_SECRET", "");
@@ -174,7 +174,7 @@ describe("POST /api/revalidate", () => {
     const ok = await POST(post("Bearer r3v"));
     expect(ok.status).toBe(200);
     expect(ok.headers.get("cache-control")).toContain("no-store");
-    expect(revalidatePath.mock.calls.map((c) => c[0])).toEqual([...STATIC_PAGES]);
+    expect(revalidatePath.mock.calls.map((c) => c[0])).toEqual(STATIC_PAGES.filter((p) => p !== "/"));
   });
 
   it("falls back to CRON_SECRET", async () => {
