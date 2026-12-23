@@ -21,6 +21,13 @@ export const BEST_BETS_PATH = `${SIGNED_IN_PREFIX}/best`;
 /** Seconds a static page may be served before a background regeneration; ops/upload.py also revalidates on each scan. */
 export const STATIC_REVALIDATE_S = 300;
 
+/** The landing's own, shorter window. It is never dropped on a scan (NEVER_DROPPED), only replaced, so this is how soon a visit starts the next one. */
+export const LANDING_REVALIDATE_S = 60;
+/** Pages a new scan does not drop. Dropping makes the next visitor wait for the rebuild, and the landing's needs every Kalshi bet: 16.6 s and 14.9 s
+ *  on Dec 23, when a scan met a deploy and the servers had nothing loaded. Left alone, a visitor gets the page there is and the new one is made
+ *  behind it; ops/upload.py's own visit after each scan starts that. */
+export const NEVER_DROPPED: readonly string[] = ["/"];
+
 /** Campaign tags: a bare `/` plus these is still the landing (also lib/auth/public-paths.ts TRACKING). */
 const TRACKING = /^(utm_.*|fbclid|gclid|ref|deleted)$/;
 /** A query with a product key (anything but campaign tags): a Best bets link. Used for `/` and for old /bets?… links. */
