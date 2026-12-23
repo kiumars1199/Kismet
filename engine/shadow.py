@@ -51,6 +51,7 @@ GRADE_TIMEOUT_S = 10
 RETRY_UNRESOLVED_S = 86400                                             # a void / 50-50 market is not asked about for 24 h
 VENUE_ONLY_KEEP_S = 30 * 86400                                         # venue-only rows older than this are pruned on grade
 MAX_FAIR_AGE_S = 12 * 3600                                             # the report scores only fair prices this fresh
+FAIR_STEP_MAX_S = 300                                                  # ops/scheduler.py kills `engine fair` after this
 GIVE_UP_S = 30 * 86400                                                 # an unsettled row this long past its close is left alone
 GATE_MIN_PICKS, GATE_MIN_T = 100, 2.0                                  # Gate 1 (model-audit.md section 11)
 
@@ -121,10 +122,11 @@ def _best_venue(s):
     return min(opts, key=lambda o: o[1] + o[2]) if opts else None
 
 
-def candidates(rows, now, ok_key, fair_seen, venue_seen, starts=None):
+def candidates(rows, now, ok_key, fair_seen, venue_seen, starts=None, checked=None):
     """Rows to log from this scan's markets. -> (new rows, new fair keys, new venue-only keys)."""
     out, kf, kv = [], set(), {}
     starts = starts or {}
+    checked = checked or {}
     day = _day(now)
     for r in rows:
         if r.get("venue") == "us" or r.get("niche") not in SPORTS or not r.get("closes_at") or r["closes_at"] <= now:
@@ -150,6 +152,7 @@ def candidates(rows, now, ok_key, fair_seen, venue_seen, starts=None):
                 kf.add(k)
                 out.append(dict(base, mode="fair", fair=round(f["prob"], 4), fair_source=f.get("source"),
                                 fair_status="ok", fair_books=f.get("books"), fair_at=f.get("at"),
+                                fair_checked_at=checked.get(r.get("niche")),
                                 start_ts=starts.get(str(base["token"])),
                                 gap_pts=round(gap * 100, 2)))
             elif k not in venue_seen and 0.02 < ask < 0.98 and len(kv) < VENUE_ONLY_PER_SCAN:
@@ -240,6 +243,25 @@ def _fair_starts(cfg, now):
     return {t: r["_start"] for t, r in fair_attach.load(cfg.path("output", "fair.json"), now).items() if "_start" in r}
 
 
+def _checked_at(cfg) -> dict:
+    """{sport: when its OddsPapi board was last fetched}. `fair_at` is when the bookmaker last CHANGED the price, so a price that
+    simply didn't move looks old however recently it was confirmed; this is the other clock. A sport is left out when its board is
+    newer than output/fair.json (the fair step was cut off in between), because the prices on hand are not from that board."""
+    from pipeline.odds import oddspapi
+    with open(cfg.path("output", "fair.json")) as f:
+        built = json.load(f)["generated_at"]
+    out = {}
+    for sport in oddspapi.LEAGUES:
+        try:
+            at = json.loads(oddspapi._snap_path(sport).read_text())["fetched_at"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        # the fair step stamps `generated_at` before it fetches, so a board from the same run can be a few minutes newer
+        if isinstance(at, (int, float)) and at <= built + FAIR_STEP_MAX_S:
+            out[sport] = int(at)
+    return out
+
+
 def log_scan(cfg, rows, now, log=print, books_fn=None, env=None, free_fn=_free_share) -> int:
     """Append this scan's shadow rows. Raises on nothing it can recover from; the caller still wraps it."""
     day = _day(now)
@@ -251,7 +273,11 @@ def log_scan(cfg, rows, now, log=print, books_fn=None, env=None, free_fn=_free_s
         starts = _fair_starts(cfg, now)
     except Exception:  # noqa: BLE001  start is extra; rows then fall back to closes_at
         starts = {}
-    new, kf, kv = candidates(rows, now, ok_key, fair_seen, venue_seen, starts)
+    try:
+        checked = _checked_at(cfg)
+    except Exception:  # noqa: BLE001  extra evidence; the row is logged without it
+        checked = {}
+    new, kf, kv = candidates(rows, now, ok_key, fair_seen, venue_seen, starts, checked)
     if not new:
         return 0
     try:
@@ -384,7 +410,10 @@ def compute(entries, now, env=None, budget=None) -> dict:
               and e["ts"] <= e.get("graded_at", e["ts"])]
     ages = [e["ts"] - e["fair_at"] for e in timely if e.get("fair_at") is not None]
     oos = [e for e in timely if e.get("fair_at") is not None and 0 <= e["ts"] - e["fair_at"] <= MAX_FAIR_AGE_S]
+    # The same age limit on the other clock (when we last fetched the board). Reported beside Gate 1, never instead of it.
+    confirmed = [e for e in timely if e.get("fair_checked_at") is not None and 0 <= e["ts"] - e["fair_checked_at"] <= MAX_FAIR_AGE_S]
     out = dict(
+        checked_known=sum(e.get("fair_checked_at") is not None for e in timely), checked=_stats(confirmed),
         rows=len(entries), fair_rows=len(fair), venue_only_rows=len(venue), picks=len(first), settled=len(settled),
         open=len(first) - len(settled), excluded_not_oos=len(settled) - len(timely), excluded_stale=len(timely) - len(oos),
         median_fair_age_s=(float(np.median(ages)) if ages else None),
@@ -455,6 +484,13 @@ def render(c: dict, fixture: bool = False) -> str:
           _row("All", c["all"]), _row("Soccer", c["soccer"]), _row("US sports", c["us"]), "",
           "Pts per share = mean of (win - ask - fee) in points; return per $1 = the same per dollar staked at the ask after fee.",
           "If the model were right, the hit rate would sit near the average fair chance.", ""]
+    L += ["## Same limit, counted from when we last checked the price", "",
+          "Not Gate 1, and never a pass: a second reading, decided after the first results were seen. Gate 1 above counts a price's age",
+          "from when the bookmaker last changed it, so a price that didn't move is left out even if it was confirmed minutes earlier.",
+          f"Known for {c['checked_known']} settled picks (logged since Dec 23, 2026).", "",
+          "| Group | Picks | Events | Hit rate | Avg fair | Pts per share | Return per $1 | Clustered t |",
+          "|---|---|---|---|---|---|---|---|",
+          _row(f"Checked within {MAX_FAIR_AGE_S // 3600} h", c["checked"]), "", "## Reading Gate 1", ""]
     if n == 0:
         L += ["**No settled out-of-sample picks yet, so there is nothing to score.**"]
     elif n < 30:
