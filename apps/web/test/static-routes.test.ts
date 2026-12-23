@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { routeFor, SIGNED_IN_PREFIX, STATIC_PAGES, TWINNED } from "@/lib/static-routes";
+import { routeFor, SIGNED_IN_PREFIX, SIGNED_OUT_TWINS, STATIC_PAGES, TWINNED } from "@/lib/static-routes";
 
 const q = (s = "") => new URLSearchParams(s);
 const ctx = (p: string, o: Partial<Parameters<typeof routeFor>[0]> = {}) =>
@@ -40,6 +40,19 @@ describe("routeFor", () => {
     expect(ctx("/", { auth: false, search: q("utm_source=x") })).toEqual({ rewrite: null, prerendered: true });
   });
 
+  it("the plain /signup and /login are ready-made for a signed-out visitor; ?next=, an error, a session or no accounts: per request", () => {
+    for (const p of SIGNED_OUT_TWINS) {
+      const live = { rewrite: null, prerendered: false };
+      expect(ctx(p)).toEqual({ rewrite: `/signed-out${p}`, prerendered: true });
+      expect(ctx(p, { search: q("utm_source=x") }).prerendered).toBe(true);
+      expect(ctx(p, { search: q("next=/markets") })).toEqual(live);
+      expect(ctx(p, { search: q("error=link") })).toEqual(live);
+      expect(ctx(p, { signedIn: true })).toEqual(live);
+      expect(ctx(p, { demo: true })).toEqual(live);
+      expect(ctx(p, { auth: false })).toEqual(live);
+    }
+  });
+
   it("other pages pass through", () => {
     for (const p of ["/bets", "/m/1", "/pricing/x", "/account"]) expect(ctx(p, { signedIn: true })).toEqual({ rewrite: null, prerendered: false });
   });
@@ -56,6 +69,17 @@ describe("page files", () => {
       const twin = src(SIGNED_IN_PREFIX + p);
       expect(twin).toMatch(/export const dynamic = "force-dynamic"/);
       expect(twin).toContain(`from "../..${p}/page"`);
+    }
+  });
+});
+
+describe("ready-made /signup and /login", () => {
+  it("are force-static twins that never read the address", () => {
+    for (const p of SIGNED_OUT_TWINS) {
+      const s = readFileSync(path.resolve(import.meta.dirname, "../app/signed-out", `.${p}`, "page.tsx"), "utf8");
+      expect(s).toMatch(/export const dynamic = "force-static"/);
+      expect(s).toMatch(/export const revalidate = 300;/);
+      expect(s).toContain("searchParams={Promise.resolve({})}");
     }
   });
 });
@@ -85,6 +109,18 @@ describe("middleware.ts", () => {
     expect(scriptSrc(r)).not.toMatch(/nonce-|strict-dynamic/);
     expect(scriptSrc(r)).toContain("'unsafe-inline'");
     expect(r.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+  });
+
+  it("signed out, plain /signup: its ready-made twin; with ?next= the live page keeps its nonce; the twin itself is a 404", async () => {
+    const r = await mw("http://t/signup");
+    expect(rewrite(r)).toBe("/signed-out/signup");
+    expect(scriptSrc(r)).not.toMatch(/nonce-/);
+    vi.resetModules();
+    const n = await mw("http://t/signup?next=%2Fmarkets");
+    expect(rewrite(n)).toBeFalsy();
+    expect(scriptSrc(n)).toMatch(/nonce-/);
+    vi.resetModules();
+    expect((await mw("http://t/signed-out/signup")).status).toBe(404);
   });
 
   it("signed in: / → Best bets (/signed-in/best) and /pricing → its twin, both with a nonce", async () => {
