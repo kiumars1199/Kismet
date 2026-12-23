@@ -53,6 +53,11 @@ describe("closed markets (request-time filter)", () => {
     expect(page.rows.every((r) => r.market.closes_at > now)).toBe(true);
   });
 
+  it("a market body says how long is left by the server's clock, 0 or less once its time has passed", () => {
+    for (const m of [store.flags.find((f) => f.closes_at <= now)!, store.flags.find((f) => f.closes_at > now)!])
+      expect(marketBody(store, m, "premium").open_s).toBe(m.closes_at - now);
+  });
+
   it("event and market bodies list open markets only; a fully closed event is gone", async () => {
     const m = store.markets.find((x) => (store.byEvent.get(x.event_id) ?? []).some((y) => y.closes_at <= now) && x.closes_at > now)
       ?? store.markets.find((x) => x.closes_at > now)!;

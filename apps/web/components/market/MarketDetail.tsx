@@ -123,8 +123,34 @@ function useLiveBook(m: StoreMarket, s: Side, stake?: number): Live {
   return live;
 }
 
+/** Has the bet's time passed? By the server's clock when the answer came, then counted down here, so a page left open changes at kick-off too. */
+export function useOver(data: Pick<MarketResponse, "open_s">): boolean {
+  const left = data.open_s;
+  const [passed, setPassed] = useState<unknown>(null);
+  useEffect(() => {
+    if (left === undefined || left <= 0 || left > 86_400) return;   // setTimeout can't hold a month; a day is longer than any page stays open
+    const t = setTimeout(() => setPassed(data), left * 1000);
+    return () => clearTimeout(t);
+  }, [data, left]);
+  return passed === data || (left !== undefined && left <= 0);
+}
+
+/** Dec 23: between a game's start and the next scan its page kept the pre-game chance as a "gap" on the price, and the Bet button. */
+function OverDetail({ m, s, title, onClose }: { m: StoreMarket; s: Side; title: React.ReactNode; onClose?: () => void }) {
+  return (
+    <Frame onClose={onClose} title={title}>
+      <p data-testid="bet-over" className="rounded-xl border border-border px-3 py-2.5 text-[15px] text-text">
+        {m.category === "sports" ? "This game has started. Kismet lists bets before the game only." : "This bet has closed."}
+      </p>
+      <PriceToday m={m} s={s} nonPick />
+      <Link href="/" className="inline-flex min-h-11 items-center justify-center rounded-input border border-border px-4 text-[15px] font-semibold text-text hover:bg-raised">See today&apos;s bets</Link>
+    </Frame>
+  );
+}
+
 function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketResponse; side?: 0 | 1; onClose?: () => void; reserve: ActionReserve }) {
   const m = data.market;
+  const over = useOver(data);
   const when = useWhen(m.closes_at);
   const s = m.sides.find((x) => x.side_index === sideParam) ?? m.best;
   const other = m.sides.find((x) => x !== s);
@@ -156,20 +182,20 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
   const pickSide = (i: 0 | 1) => (onClose ? softNav(pathname + drawerHref(m.id, i, params), { replace: true }) : router.replace(`${pathname}?side=${i}`, { scroll: false }));
   const H = onClose ? "h2" : "h1";
 
-  return (
-    <Frame
-      onClose={onClose}
-      title={
+  const title = (
         <div>
           {/* page mode (no onClose): the breadcrumbs above already name the topic and the game */}
-          <div className="text-xs text-muted">{onClose && <>{topicLabel(m)} · </>}<span title={when.full} suppressHydrationWarning>{when.game}</span> · <span suppressHydrationWarning>{when.closes}</span></div>
+          <div className="text-xs text-muted">{onClose && <>{topicLabel(m)} · </>}<span title={when.full} suppressHydrationWarning>{when.game}</span> · <span suppressHydrationWarning>{over && m.category === "sports" ? "Started" : when.closes}</span></div>
           <H className="mt-1.5 font-[family-name:var(--font-inter-tight),Inter,sans-serif] text-[26px] font-extrabold leading-tight tracking-[-0.01em]" title={m.question} data-question={m.question}>{plainTitle(m, s)}</H>
           <p data-testid="detail-side" className="mt-0.5 text-[15px] text-muted">{sideLabel(s)}</p>
           {/* a 44 px target (Gate 2): 13 px of padding above and below, cancelled by the same negative margins (mt-1 kept), so the line sits where it did */}
           {onClose && m.event !== m.question && <Link href={`/event/${m.event_id}`} data-testid="detail-event" className="-mb-[13px] -mt-[9px] inline-block py-[13px] text-[13px] text-accent-hover hover:text-accent-soft">{cleanEventLine(m.event)}</Link>}
         </div>
-      }
-    >
+  );
+  if (over) return <OverDetail m={m} s={s} title={title} onClose={onClose} />;
+
+  return (
+    <Frame onClose={onClose} title={title}>
       <IceHero m={m} s={s} nonPick={!pick} />
       <BestPriceBlock m={m} s={s} />
       <PriceToday m={m} s={s} nonPick={!pick} />
