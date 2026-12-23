@@ -18,12 +18,12 @@ import type { Settlement } from "@/lib/journal";
 import type { Execution, Market, Side } from "@/lib/types";
 
 export const KIND_LABEL: Record<AlertRule["kind"], string> = {
-  preset_match: "New market in a view",
-  market_price: "Price drops to a target",
-  edge_change: "Estimated return crosses a level",
-  closing_soon: "Market closing soon",
-  settled: "Market settled",
-  big_trade: "Big trade ($10,000+)",
+  preset_match: "A new bet fits my filters",
+  market_price: "A bet gets cheaper",
+  edge_change: "The estimated return changes",
+  closing_soon: "A bet closes soon",
+  settled: "A bet is decided",
+  big_trade: "Someone bets $10,000 or more",
   weekly_results: "Weekly results",
 };
 

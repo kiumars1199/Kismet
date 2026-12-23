@@ -70,13 +70,13 @@ const blank = (email = false): Draft => ({
 export function describe(r: AlertRule): string {
   const q = r.query as { _view_name?: string } | null;
   switch (r.kind) {
-    case "preset_match": return `When a market newly matches “${q?._view_name ?? "a view"}”${(r.threshold ?? 1) > 1 ? ` · up to ${r.threshold} per check` : ""}`;
+    case "preset_match": return `When a new bet fits “${q?._view_name ?? "a view"}”${(r.threshold ?? 1) > 1 ? ` · up to ${r.threshold} at once` : ""}`;
     case "market_price": return `When the price is ${price(r.threshold)} or lower`;
-    case "edge_change": return `When estimated return crosses ${ret(r.threshold)}`;
-    case "closing_soon": return `When ${r.market_id ? "this market" : "anything in My list"} closes within ${r.threshold ?? 6} h`;
-    case "big_trade": return `When one trade of $10,000 or more hits ${r.market_id ? "this market" : "a market you have an alert on or saved"} · checked about every 30 minutes`;
+    case "edge_change": return `When the estimated return goes above or below ${ret(r.threshold)}`;
+    case "closing_soon": return `When ${r.market_id ? "this bet" : "any bet in My list"} closes in ${r.threshold ?? 6} hours or less`;
+    case "big_trade": return `When someone bets $10,000 or more on ${r.market_id ? "this bet" : "a bet you saved or have an alert on"} · checked about every 30 minutes`;
     case "weekly_results": return "Your record from the bets you logged, every Monday";
-    case "settled": return r.market_id ? "When this market settles" : "When a market you have an alert on, or saved, settles";
+    case "settled": return r.market_id ? "When this bet is decided" : "When a bet you saved or have an alert on is decided";
   }
 }
 
@@ -176,7 +176,7 @@ export function AlertsView() {
                 <div className="min-w-0 flex-1 basis-60">
                   <div className={`truncate font-medium ${r.enabled ? "" : "text-muted"}`}>{r.name}</div>
                   <div className="text-sm text-muted">{describe(r)}</div>
-                  <div className="text-xs text-muted">{KIND_LABEL[r.kind]} · cooldown {r.cooldown_minutes} min · {channelWords(r.channels)}{r.last_fired_at ? ` · last alert ${ago(Date.parse(r.last_fired_at) / 1000)}` : ""}</div>
+                  <div className="text-xs text-muted">{KIND_LABEL[r.kind]} · at most every {r.cooldown_minutes} min · {channelWords(r.channels)}{r.last_fired_at ? ` · last alert ${ago(Date.parse(r.last_fired_at) / 1000)}` : ""}</div>
                 </div>
                 <div className="ml-auto flex gap-1">
                   <button type="button" className={btnGhost} onClick={() => edit(r)}>Edit</button>
@@ -288,13 +288,13 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
         {d.kind === "preset_match" && (
           <div className="grid grid-cols-[1fr_auto] gap-3">
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
-              View
+              Which bets (a saved view)
               <select className={input} value={d.view_id} onChange={(e) => set({ view_id: e.target.value })}>
                 {views.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
             </label>
             <label className="flex w-24 flex-col gap-1.5 text-xs font-medium text-muted sm:w-32">
-              Max per check
+              At most, at once
               <NumberInput ariaLabel="Max alerts per check" value={d.threshold} onChange={(v) => set({ threshold: v === null ? null : Math.min(10, Math.max(1, Math.round(v))) })} min={1} max={10} step="1" />
             </label>
           </div>
@@ -302,7 +302,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
 
         {d.kind !== "preset_match" && (
           <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted">{d.kind === "closing_soon" || d.kind === "settled" || d.kind === "big_trade" ? "Market (leave empty for everything you have alerts on or saved)" : "Market"}</span>
+            <span className="text-xs font-medium text-muted">{d.kind === "closing_soon" || d.kind === "settled" || d.kind === "big_trade" ? "Which bet (leave empty for every bet you saved or have alerts on)" : "Which bet"}</span>
             <MarketPicker marketId={d.market_id} onPick={(m) => set({ market_id: m.id, side_index: m.best.side_index, name: d.name || m.question.slice(0, 80) })} />
             {d.market_id && (
               <Segmented label="Side" value={String(d.side_index ?? 0)} onChange={(v) => set({ side_index: v === "1" ? 1 : 0 })}
@@ -313,39 +313,39 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
 
         {d.kind === "market_price" && (
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
-            Price at or below
+            Tell me when the price is this or lower
             <NumberInput ariaLabel="Target price, as a percent" value={d.threshold === null ? null : +(d.threshold * 100).toFixed(1)} onChange={(v) => set({ threshold: v === null ? null : Math.min(0.99, Math.max(0.01, v / 100)) })} suffix="%" min={1} max={99} />
           </label>
         )}
         {d.kind === "edge_change" && (
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
-            Estimated return crosses (up or down)
+            Tell me when it goes above or below
             <NumberInput ariaLabel="Estimated return level in percent" value={d.threshold} onChange={(v) => set({ threshold: v })} suffix="%" />
           </label>
         )}
         {d.kind === "closing_soon" && (
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
-            Within (hours)
+            How many hours before
             <NumberInput ariaLabel="Hours before close" value={d.threshold} onChange={(v) => set({ threshold: v === null ? null : Math.max(1, v) })} min={1} step="1" />
           </label>
         )}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
-            Name
-            <input className={input} value={d.name} onChange={(e) => set({ name: e.target.value })} maxLength={80} placeholder="Named after the view or market" />
+            Name (optional)
+            <input className={input} value={d.name} onChange={(e) => set({ name: e.target.value })} maxLength={80} placeholder="We name it for you" />
           </label>
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
-            Quiet for (minutes after an alert)
+            Then wait this many minutes before the next one
             <NumberInput ariaLabel="Cooldown in minutes" value={d.cooldown_minutes} onChange={(v) => set({ cooldown_minutes: Math.max(1, Math.round(v ?? 60)) })} min={1} step="1" />
           </label>
         </div>
 
         <div className="flex flex-col gap-3 rounded-inner border border-border p-3">
-          <div className="flex items-center justify-between gap-3 text-sm"><span>In-app inbox (bell)</span><span className="text-muted">Always on</span></div>
-          <div className="flex items-center justify-between gap-3 text-sm"><span>Browser notification<span className="block text-xs text-muted">In a tab, and on devices where you turned on phone alerts</span></span><Switch label="Browser notification" checked={d.channels.includes("push")} onChange={toggleBrowser} /></div>
+          <div className="flex items-center justify-between gap-3 text-sm"><span>In the bell on Kismet</span><span className="text-muted">Always on</span></div>
+          <div className="flex items-center justify-between gap-3 text-sm"><span>Notification<span className="block text-xs text-muted">While Kismet is open, and on phones with phone alerts on</span></span><Switch label="Notification" checked={d.channels.includes("push")} onChange={toggleBrowser} /></div>
           {email && <div className="flex items-center justify-between gap-3 text-sm"><span>Email<span className="block text-xs text-muted">Checked once a day, even when Kismet is closed</span></span><Switch label="Email" checked={d.channels.includes("email")} onChange={(v) => setD((x) => ({ ...x, channels: toggleChannel(x.channels, "email", v) }))} /></div>}
-          <div className="flex items-center justify-between gap-3 text-sm"><span>Rule on</span><Switch label="Rule on" checked={d.enabled} onChange={(v) => set({ enabled: v })} /></div>
+          <div className="flex items-center justify-between gap-3 text-sm"><span>Alert is on</span><Switch label="Alert is on" checked={d.enabled} onChange={(v) => set({ enabled: v })} /></div>
         </div>
 
         <div className="flex justify-end gap-2">
