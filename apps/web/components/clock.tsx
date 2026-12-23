@@ -7,15 +7,24 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ago, closesIn, closesLine, gameTime } from "@/lib/format";
 import { validZone } from "@/lib/zone";
+import { dateText } from "@/lib/intl";
 
 interface Clock { zone: string | null; now: number | null }
 const Ctx = createContext<Clock>({ zone: null, now: null });
 
 const noop = () => () => {};
 export const useHydrated = () => useSyncExternalStore(noop, () => true, () => false);
+let zoneAt = -Infinity, zoneNow: string | undefined;
+/** The phone's zone, looked up at most once a minute: every time on the page asks for it, and the look-up is slow. */
 const browserZone = () => {
-  try { return validZone(Intl.DateTimeFormat().resolvedOptions().timeZone) ?? undefined; } catch { return undefined; }
+  const t = performance.now();
+  if (t - zoneAt < 60_000) return zoneNow;
+  zoneAt = t;
+  try { zoneNow = validZone(Intl.DateTimeFormat().resolvedOptions().timeZone) ?? undefined; } catch { zoneNow = undefined; }
+  return zoneNow;
 };
+/** Tests: each case is a new page load. */
+export const forgetBrowserZone = () => { zoneAt = -Infinity; };
 /** Root layout: `zone` from the tz cookie or the Vercel header (null if neither), `saved` = the cookie's zone (null
  *  if none), `now` = the request time (ms). */
 export function ClockProvider({ zone, saved, now, children }: { zone: string | null; saved: string | null; now: number; children: ReactNode }) {
@@ -70,7 +79,7 @@ export function useWhen(closesAt: number | null | undefined) {
 
 /** "Nov 20, 2026, 3:04 PM EST" in `zone` (local when undefined). */
 export const fullTime = (unix: number, zone: string | undefined) =>
-  new Date(unix * 1000).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: zone }).replace(/ /g, " ");
+  dateText(new Date(unix * 1000), { dateStyle: "medium", timeStyle: "short", timeZone: zone }).replace(/ /g, " ");
 
 /** "3h" from the shared clock (lib/format closesIn: one rounding rule, down). */
 export function ClosesIn({ at }: { at: number | null | undefined }) {

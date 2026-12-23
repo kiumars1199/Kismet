@@ -6,6 +6,7 @@ import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiId";
 import type { Market, Side } from "@/lib/types";
 import { chancePct } from "@/lib/chance";
 import { kalshiMultText } from "@/lib/mult";
+import { numberText } from "@/lib/intl";
 // kalshiChanceLine lives in lib/kalshiChance.ts: this module stays free of the taxonomy code, so the landing's Kalshi row stays light.
 
 /** A Kalshi bet row is a Market with this id prefix ("kalshi:KXNFLGAME-26DEC00-X"); Polymarket ids never carry it. */
@@ -186,7 +187,7 @@ export const kalshiPaysText = (ask: number): string => kalshiMultText(kalshiPays
 export { kalshiMultText };
 /** What `stake` dollars pays if the bet wins, after the fee, as dollars ("$10.92" for $10 at 91c). */
 export function kalshiStakePays(ask: number, stake: number): string {
-  return `$${(Math.round(stake * (kalshiPays(ask) ?? 0) * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `$${numberText(Math.round(stake * (kalshiPays(ask) ?? 0) * 100) / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /** Details line: Kalshi's fee per contract (the payout shown already includes it). Cents are the owner's wording for this one line. */

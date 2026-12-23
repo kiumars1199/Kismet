@@ -8,6 +8,7 @@
 import { exactCount, pct, ret } from "@/lib/format";
 import { chosenResult } from "@/lib/data/model";
 import type { BacktestFile, BacktestRecord, LedgerStats, LedgerSummary } from "@/lib/types";
+import { dateText } from "@/lib/intl";
 
 const ok = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 
@@ -68,7 +69,7 @@ export function usEvents(l: LedgerSummary | null | undefined): number | null {
 
 const DAY = { month: "short", day: "numeric", timeZone: "UTC" } as const;
 /** "Nov 17" (UTC, so server and browser agree). */
-export const sinceDay = (unix: number) => new Date(unix * 1000).toLocaleDateString("en-US", DAY);
+export const sinceDay = (unix: number) => dateText(new Date(unix * 1000), DAY);
 
 /** Where the test's bets really fall: the first and last week that had any, and the share in the last two weeks. */
 export interface TestWeeks { first: number | null; last: number | null; weeks: number; withBets: number; total: number; lastTwoShare: number | null }
