@@ -207,7 +207,7 @@ const key = (r: ApiRow) => `${r.market.id}:${r.side.side_index}`;
 /** "How it works" in three short steps: what we do, where the chance comes from, who places the bet (Marc, Dec 23: "they need to
  *  understand what we do"). */
 export const steps = (kalshiOn = false): string[] => [
-  `We check every open bet on ${kalshiOn ? "Kalshi" : "Polymarket"}, so you don't have to.`,   // what the venue is: the sentence under the headline
+  `We check the open bets on ${kalshiOn ? "Kalshi" : "Polymarket"}, so you don't have to.`,   // what the venue is: the sentence under the headline
   `You see each bet's chance to win and what $10 pays. The chance comes from the sportsbooks pros watch, or ${kalshiOn ? "Kalshi" : "Polymarket"}'s own price.`,
   `Like one? Bet on ${kalshiOn ? "Kalshi" : "Polymarket"}. Kismet never places bets for you.`,
 ];
