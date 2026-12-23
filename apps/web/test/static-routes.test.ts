@@ -40,7 +40,7 @@ describe("routeFor", () => {
     expect(ctx("/", { auth: false, search: q("utm_source=x") })).toEqual({ rewrite: null, prerendered: true });
   });
 
-  it("the plain /signup and /login are ready-made for a signed-out visitor; ?next=, an error, a session or no accounts: per request", () => {
+  it("the plain /signup, /login and /check are ready-made for a signed-out visitor; ?next=, an error, a session or no accounts: per request", () => {
     for (const p of SIGNED_OUT_TWINS) {
       const live = { rewrite: null, prerendered: false };
       expect(ctx(p)).toEqual({ rewrite: `/signed-out${p}`, prerendered: true });
@@ -73,7 +73,7 @@ describe("page files", () => {
   });
 });
 
-describe("ready-made /signup and /login", () => {
+describe("ready-made /signup, /login and /check", () => {
   it("are force-static twins that never read the address", () => {
     for (const p of SIGNED_OUT_TWINS) {
       const s = readFileSync(path.resolve(import.meta.dirname, "../app/signed-out", `.${p}`, "page.tsx"), "utf8");
