@@ -12,6 +12,7 @@ import { newTarget, startChannels } from "@/lib/alerts-presets";
 import { fullTitle, loggedTitle, sideLabel } from "@/lib/card";
 import { DEMO_MODE } from "@/lib/config";
 import { getRepo, type WatchlistItem } from "@/lib/repo";
+import { together } from "@/lib/together";
 import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiSideText, kalshiTitle } from "@/lib/kalshiHome";
 import { useCollection, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
@@ -207,7 +208,7 @@ export function MyList() {
   const chosen = sorted.filter((i) => selected.has(i.id));
   const removeSelected = async () => {
     const repo = getRepo();
-    for (const i of chosen) await repo.watchlist.remove(i.id);
+    await together(chosen, 100, (i) => repo.watchlist.remove(i.id));
     setSelected(new Set());
   };
 
