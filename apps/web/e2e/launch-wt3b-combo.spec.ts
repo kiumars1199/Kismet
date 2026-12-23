@@ -111,7 +111,7 @@ test("?m= is dropped from the URL after the add; reload keeps the legs; a remove
   expect(new URL(page.url()).searchParams.get("legs")).toBe(`${a!.market.id}:${a!.side.side_index}`);
   await page.reload();
   await expect(page.getByTestId("combo-leg")).toHaveCount(1, { timeout: 30_000 });
-  await expect(page.getByTestId("combo-note")).not.toContainText("already in your combo");
+  await expect(page.getByTestId("combo-note")).not.toContainText("already in your parlay");
   await page.goto(`/check/combo?m=${b!.market.id}&side=${b!.side.side_index}`);
   await expect(page.getByTestId("combo-leg")).toHaveCount(2, { timeout: 30_000 });
   await page.getByRole("button", { name: /^Remove / }).first().click();
@@ -162,7 +162,7 @@ test("the empty page: footer inside the first view at 1440, close below the card
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/check/combo");
   await expect(page.getByTestId("combo-msg")).toBeVisible();
-  const m = await page.evaluate(() => ({ card: document.querySelector("section[aria-label='Combo result']")!.getBoundingClientRect().bottom, footer: document.querySelector("footer")!.getBoundingClientRect().top }));
+  const m = await page.evaluate(() => ({ card: document.querySelector("section[aria-label='Parlay result']")!.getBoundingClientRect().bottom, footer: document.querySelector("footer")!.getBoundingClientRect().top }));
   console.log(`empty page at 390px: card bottom ${Math.round(m.card)}, footer top ${Math.round(m.footer)}`);
   expect(m.footer - m.card, "footer close below the card").toBeLessThan(200);
 });
@@ -353,7 +353,7 @@ for (const [name, size] of SIZES) {
       await p.waitForTimeout(700);
       let lookups = 0;
       p.on("request", (r) => { if (r.method() === "POST" && new URL(r.url()).pathname === "/api/check/leg") lookups++; });
-      await step("duplicate", async () => { await hit.click(); }, /already in your combo/);
+      await step("duplicate", async () => { await hit.click(); }, /already in your parlay/);
       expect(lookups, "a bet that is already a leg is refused without a lookup").toBe(0);
       console.log(`T-wt3e refused adds CLS, ${n} legs at ${name}px: ${out.join(", ")}`);
       await ctx.close();
@@ -406,7 +406,7 @@ test("the Why details explain '(cautious)' once, in plain words", async ({ page 
   await expect(page.getByTestId("combo-score")).toBeVisible({ timeout: 30_000 });
   await page.getByTestId("combo-why").locator("summary").click();
   const why = page.getByTestId("combo-why-cautious");
-  await expect(why).toHaveText("Combos use each bet's cautious chance, a little below its card, because small errors multiply.");
+  await expect(why).toHaveText("Parlays use each bet's cautious chance, a little below its card, because small errors multiply.");
   await expect(page.getByText("cautious chance, a little below")).toHaveCount(1);
 });
 
@@ -426,7 +426,7 @@ test("an event link whose event already has a leg is refused as a duplicate (whi
     await expect(page.getByTestId("combo-leg")).toHaveCount(1, { timeout: 30_000 });
     await page.getByLabel("Add a bet by link or words").fill(`https://polymarket.com/event/${leg.market.slug}`);
     await page.getByRole("button", { name: "Add", exact: true }).click();
-    await expect(page.getByTestId("combo-note")).toHaveText("That bet is already in your combo.", { timeout: 20_000 });
+    await expect(page.getByTestId("combo-note")).toHaveText("That bet is already in your parlay.", { timeout: 20_000 });
     await expect(page.getByTestId("combo-leg")).toHaveCount(1);
   }
 });
@@ -444,7 +444,7 @@ for (const [name, size] of SIZES) {
       await p.getByLabel("Add a bet by link or words").fill(`https://polymarket.us/${kind}/aec-cfb-${want}`);
       await p.getByRole("button", { name: "Add", exact: true }).click();
       await expect(p.getByTestId("combo-leg"), `${kind} link ${want} after ${have}`).toHaveCount(2, { timeout: 20_000 });
-      await expect(p.getByTestId("combo-note")).not.toContainText("already in your combo");
+      await expect(p.getByTestId("combo-note")).not.toContainText("already in your parlay");
       await ctx.close();
     }
   });

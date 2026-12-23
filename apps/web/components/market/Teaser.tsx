@@ -64,11 +64,11 @@ export function TeaserView({ t, path, zone = null }: { t: Teaser; path: string; 
             Log in
           </Link>
         </div>
-        {/* T-wt2d: "Check this bet" beside "Add to combo checker", one row of two 44 px links under Sign up free (quiet: the sign-up is the main action) */}
+        {/* T-wt2d: "Check this bet" beside "Add to parlay checker", one row of two 44 px links under Sign up free (quiet: the sign-up is the main action) */}
         {t.kind === "market" ? (
           <div data-testid="teaser-checks" className="flex flex-wrap items-center gap-x-5">
             <Link href={`/check?m=${encodeURIComponent(t.id)}&side=0`} className="inline-flex min-h-11 items-center text-sm font-medium text-muted underline underline-offset-4 hover:text-text">Check this bet</Link>
-            <Link href={`/check/combo?m=${encodeURIComponent(t.id)}`} className="inline-flex min-h-11 items-center text-sm text-muted underline underline-offset-4 hover:text-text">Add to combo checker</Link>
+            <Link href={`/check/combo?m=${encodeURIComponent(t.id)}`} className="inline-flex min-h-11 items-center text-sm text-muted underline underline-offset-4 hover:text-text">Add to parlay checker</Link>
           </div>
         ) : null}
         <p className="text-sm leading-relaxed text-accent-softer">

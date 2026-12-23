@@ -7,14 +7,14 @@ const t = { kind: "market" as const, id: "6674492", title: "Denmark vs. Norway: 
 
 describe("TeaserView", () => {
   const html = renderToStaticMarkup(<TeaserView t={t} path="/m/6674492" />);
-  it("links Check this bet to /check?m=<id>&side=0 and keeps Add to combo checker", () => {
+  it("links Check this bet to /check?m=<id>&side=0 and keeps Add to parlay checker", () => {
     expect(html).toMatch(/<a[^>]*href="\/check\?m=6674492&amp;side=0"[^>]*>Check this bet<\/a>/);
-    expect(html).toMatch(/<a[^>]*href="\/check\/combo\?m=6674492"[^>]*>Add to combo checker<\/a>/);
+    expect(html).toMatch(/<a[^>]*href="\/check\/combo\?m=6674492"[^>]*>Add to parlay checker<\/a>/);
   });
   it("puts both in one row (one wrapper), so no extra line is added to the card", () => {
     const row = html.match(/<div[^>]*data-testid="teaser-checks"[^>]*>(.*?)<\/div>/s)![1]!;
     expect(row).toContain("Check this bet");
-    expect(row).toContain("Add to combo checker");
+    expect(row).toContain("Add to parlay checker");
   });
   it("an event teaser has neither", () => {
     const e = renderToStaticMarkup(<TeaserView t={{ ...t, kind: "event" }} path="/event/1" />);

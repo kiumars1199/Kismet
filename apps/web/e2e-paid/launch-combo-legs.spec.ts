@@ -45,11 +45,11 @@ test("Free: 4 legs is refused without spending the day's check, 3 legs scores; P
   // a 4-leg link on Free: the legs show, the page says why and offers plans, there is no "Check this combo" button
   await page.goto(`/check/combo?legs=${ids.slice(0, 4).map((m) => `${m}:0`).join(",")}`);
   await expect(page.getByTestId("combo-leg")).toHaveCount(4, { timeout: 30_000 });
-  await expect(page.getByTestId("combo-leg-limit")).toContainText("This combo has 4 legs. Free checks combos of up to 3 legs.");
+  await expect(page.getByTestId("combo-leg-limit")).toContainText("This parlay has 4 bets. Free checks parlays of up to 3 bets.");
   await expect(page.getByTestId("combo-check-btn")).toHaveCount(0);
 
   await page.goto("/pricing");
-  await expect(page.getByRole("row", { name: /Legs per combo/ })).toContainText("Up to 3");
+  await expect(page.getByRole("row", { name: /Bets per parlay/ })).toContainText("Up to 3");
   await page.getByTestId("checkout-pro").click();
   await expect(page).toHaveURL(/\/account\?checkout=success/, { timeout: 45_000 });
   await expectPlanActive(page);

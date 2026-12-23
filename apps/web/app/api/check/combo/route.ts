@@ -25,9 +25,9 @@ export async function POST(req: Request) {
   const raw = await readJson(req, 16 * 1024);   // up to MAX_COMBO_LEGS legs of 120-character ids
   if (raw === TOO_LARGE) return tooLarge();
   const parsed = Body.safeParse(raw);
-  if (!parsed.success) return Response.json({ error: `A combo has ${MIN_COMBO_LEGS} to ${MAX_COMBO_LEGS} legs`, code: "bad_request" }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: `A parlay has ${MIN_COMBO_LEGS} to ${MAX_COMBO_LEGS} bets`, code: "bad_request" }, { status: 400 });
   const { legs } = parsed.data;
-  if (new Set(legs.map((l) => l.m)).size !== legs.length) return Response.json({ error: "A bet can be in a combo once", code: "duplicate" }, { status: 400 });
+  if (new Set(legs.map((l) => l.m)).size !== legs.length) return Response.json({ error: "A bet can be in a parlay once", code: "duplicate" }, { status: 400 });
 
   return withTier(req, "markets", async (store, tier, me) => {
     const markets = legs.map((l) => store.byId.get(l.m) ?? store.flagsById.get(l.m));

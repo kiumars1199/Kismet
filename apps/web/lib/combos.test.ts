@@ -19,7 +19,7 @@ describe("combo math", () => {
     expect(c.has_edge).toBe(true);              // 0.351 > 0.3111
     expect(c.same_event).toEqual([]);
     // T-289: 40.6% read "1 in 2" (50%); winsAbout now says "4 in 10"
-    expect(comboLabel(c, winsAbout(c.q))).toBe("Combo · 2 legs · pays 3.2x · wins about 4 in 10");
+    expect(comboLabel(c, winsAbout(c.q))).toBe("Parlay · 2 bets · pays 3.2x · wins about 4 in 10");
   });
   it("three legs: bigger return, lower chance", () => {
     const c = combo([A, B, C]);
@@ -137,14 +137,14 @@ describe("intro line from the combos shown (#65)", () => {
 describe("multiplyLine (Nov 21, Q on #8)", () => {
   it("shows the legs' cautious chances multiplying to the combo's", () => {
     const legs = [{ q_low: 0.8 }, { q_low: 0.7 }];
-    expect(multiplyLine(legs)).toBe("The combo wins only if every leg wins, so the legs' chances multiply: 80% × 70% ≈ 56%.");
+    expect(multiplyLine(legs)).toBe("The parlay wins only if every bet wins, so the bets' chances multiply: 80% × 70% ≈ 56%.");
     expect(multiplyLine([{ q_low: 0.8 }])).toBeNull();
   });
 });
 
 describe("multiplyLine at the extremes (T-wt3h)", () => {
   it("never says 0% for a product above 0: <1% in the legs and in the total", () => {
-    expect(multiplyLine([{ q_low: 0.05 }, { q_low: 0.06 }, { q_low: 0.03 }, { q_low: 0.03 }, { q_low: 0.04 }])).toBe("The combo wins only if every leg wins, so the legs' chances multiply: 5% × 6% × 3% × 3% × 4% ≈ <1%.");
-    expect(multiplyLine([{ q_low: 0.003 }, { q_low: 0.9996 }])).toBe("The combo wins only if every leg wins, so the legs' chances multiply: <1% × >99% ≈ <1%.");
+    expect(multiplyLine([{ q_low: 0.05 }, { q_low: 0.06 }, { q_low: 0.03 }, { q_low: 0.03 }, { q_low: 0.04 }])).toBe("The parlay wins only if every bet wins, so the bets' chances multiply: 5% × 6% × 3% × 3% × 4% ≈ <1%.");
+    expect(multiplyLine([{ q_low: 0.003 }, { q_low: 0.9996 }])).toBe("The parlay wins only if every bet wins, so the bets' chances multiply: <1% × >99% ≈ <1%.");
   });
 });

@@ -21,7 +21,7 @@ test("3 legs: combined numbers, drop the weakest with one tap, numbers update", 
   await page.goto("/check/combo");
   await expect(page.getByTestId("combo-msg")).toContainText("Add at least two");
   await addByUrl(page, distinct[0]!);
-  await expect(page.getByTestId("combo-msg")).toContainText("Add at least one more leg");
+  await expect(page.getByTestId("combo-msg")).toContainText("Add at least one more bet");
   await addByUrl(page, distinct[1]!);
   await addByUrl(page, distinct[2]!);
   await expect(page.getByTestId("combo-mult")).toHaveCount(0);   // nothing is scored until the tap
@@ -38,7 +38,7 @@ test("3 legs: combined numbers, drop the weakest with one tap, numbers update", 
   await expect(page.getByTestId("combo-why-leg").first()).toContainText(/similar past bets in/);
   const drop = page.getByTestId("combo-drop");
   if (await drop.count()) {
-    await drop.getByRole("button", { name: "Drop that leg" }).click();
+    await drop.getByRole("button", { name: "Drop that bet" }).click();
     await expect(page.getByTestId("combo-leg")).toHaveCount(2);
     await expect(page.getByTestId("combo-mult")).not.toHaveText(before.mult);
   } else {
@@ -62,14 +62,14 @@ test("a 2nd leg from the same event shows the same-event warning; a duplicate is
   await page.getByTestId("combo-check-btn").click();
   await expect(page.getByTestId("combo-same-event")).toContainText("move together");
   await page.goto(`/check/combo?m=${encodeURIComponent(a!.market.id)}&side=${a!.side.side_index}&x=1`);
-  await expect(page.getByTestId("combo-note")).toContainText("already in your combo");
+  await expect(page.getByTestId("combo-note")).toContainText("already in your parlay");
   await expect(page.getByTestId("combo-leg")).toHaveCount(2);
 });
 
 test("/check/combo at 390px: no horizontal scroll", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/check/combo");
-  await expect(page.getByRole("heading", { name: "Combo checker" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Parlay checker" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
@@ -88,7 +88,7 @@ test("legs arriving after a slow lookup keep CLS < 0.1 at 390 and 1440", async (
       }).observe({ type: "layout-shift", buffered: true });
     });
     await page.goto("/check/combo");
-    await expect(page.getByRole("heading", { name: "Combo checker" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Parlay checker" })).toBeVisible();
     for (const r of distinct) await addByUrl(page, r);
     await page.waitForTimeout(1500);
     expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls), `CLS at ${w}`).toBeLessThan(0.1);

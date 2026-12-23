@@ -26,13 +26,13 @@ const SIZES = [{ width: 390, height: 844 }, { width: 1440, height: 900 }];
 
 async function fromCheck(page: Page) {
   await page.goto("/check");
-  const link = page.locator("main").getByRole("link", { name: "Check a combo" });
+  const link = page.locator("main").getByRole("link", { name: "Check a parlay" });
   await expect(link).toBeVisible();
   await expect(async () => {   // next dev can still be hydrating when the first tap lands: tap again until the page has moved
     if (!/\/check\/combo/.test(page.url())) await link.click({ timeout: 3_000 });
     await expect(page).toHaveURL(/\/check\/combo$/, { timeout: 8_000 });
   }).toPass({ timeout: 60_000 });
-  await expect(page.getByRole("heading", { name: "Combo checker" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Parlay checker" })).toBeVisible();
 }
 /** Signed in: a card's drawer on /bets. */
 async function fromDrawer(page: Page) {
@@ -42,9 +42,9 @@ async function fromDrawer(page: Page) {
     if (!(await dialog.isVisible())) await page.locator("[data-row] h3 a").first().click({ timeout: 3_000 });
     await expect(dialog).toBeVisible({ timeout: 6_000 });
   }).toPass({ timeout: 60_000 });
-  const link = dialog.getByRole("link", { name: "Add to combo checker" });
+  const link = dialog.getByRole("link", { name: "Add to parlay checker" });
   await expect(link).toBeVisible({ timeout: 30_000 });
-  await expect(dialog.getByRole("button", { name: /^Add to combo tray/ })).toHaveCount(0);   // the Premium tray is not shown to Free or Pro
+  await expect(dialog.getByRole("button", { name: /^Add to parlay/ })).toHaveCount(0);   // the Premium tray is not shown to Free or Pro
   // next dev can still be hydrating when the first tap lands: tap again until the page has moved
   await expect(async () => {
     if (!/\/check\/combo/.test(page.url())) await link.click({ timeout: 3_000 });
@@ -53,7 +53,7 @@ async function fromDrawer(page: Page) {
   await expect(page.getByTestId("combo-leg"), `note: ${await page.getByTestId("combo-note").innerText().catch(() => "?")}`).toHaveCount(1, { timeout: 30_000 });
 }
 
-test("signed out: /check and a bet's page lead to the combo checker at 390 and 1440", async ({ page }) => {
+test("signed out: /check and a bet's page lead to the parlay checker at 390 and 1440", async ({ page }) => {
   test.setTimeout(180_000);
   await page.context().setExtraHTTPHeaders({ "x-e2e-device": `wt3-${Date.now()}` });
   for (const size of SIZES) {
@@ -62,7 +62,7 @@ test("signed out: /check and a bet's page lead to the combo checker at 390 and 1
     await expect(page.getByRole("contentinfo").getByRole("link", { name: "Check a bet" })).toHaveAttribute("href", "/check");
     await fromCheck(page);
     await page.goto("/m/6674492");   // the signed-out teaser page
-    const link = page.getByRole("link", { name: "Add to combo checker" });
+    const link = page.getByRole("link", { name: "Add to parlay checker" });
     await expect(link).toBeVisible();
     await expect(async () => {
       if (!/\/check\/combo/.test(page.url())) await link.click({ timeout: 3_000 });
@@ -73,7 +73,7 @@ test("signed out: /check and a bet's page lead to the combo checker at 390 and 1
   }
 });
 
-test("Free, then Pro: both reach the combo checker from /check and the drawer; /combos says what they have; only Free sees the check note", async ({ page }) => {
+test("Free, then Pro: both reach the parlay checker from /check and the drawer; /combos says what they have; only Free sees the check note", async ({ page }) => {
   test.setTimeout(600_000);
   await signIn(page, `wt3-${Date.now()}@example.com`);
   const ids = ((await (await page.request.get("/api/markets?limit=20")).json()).rows as { market: { id: string }; side: { side_index: number } }[]);
@@ -99,7 +99,7 @@ test("Free, then Pro: both reach the combo checker from /check and the drawer; /
       await expect(page.getByTestId("combo-leg")).toHaveCount(i + 1, { timeout: 30_000 });
     }
     await expect(page.getByTestId("combo-check-btn")).toBeVisible();
-    if (plan === "free") await expect(page.getByTestId("combo-free-note")).toHaveText("Free includes 1 check a day (a bet or a combo); this combo counts as one.");
+    if (plan === "free") await expect(page.getByTestId("combo-free-note")).toHaveText("Free includes 1 check a day (a bet or a parlay); this parlay counts as one.");
     else await expect(page.getByTestId("combo-free-note")).toHaveText("");
     await page.evaluate(() => sessionStorage.clear());
     if (plan === "free") {
@@ -140,7 +140,7 @@ test("Free: the daily-limit box sits inside the result and moves nothing (CLS < 
     const box = page.getByTestId("check-upgrade");
     await expect(box).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(800);
-    expect(await page.getByRole("region", { name: "Combo result" }).getByTestId("check-upgrade").count(), "inside the result").toBe(1);
+    expect(await page.getByRole("region", { name: "Parlay result" }).getByTestId("check-upgrade").count(), "inside the result").toBe(1);
     expect((await page.getByTestId("combo-legs").boundingBox())!.y).toBe(legsTop);
     const delta = (await page.evaluate(() => (window as unknown as { __cls: number }).__cls)) - before;
     console.log(`limit box CLS at ${size.width}px: ${delta.toFixed(4)}`);
@@ -256,7 +256,7 @@ test("Free: note and limit box say one thing; after the limit the legs keep thei
   const q = (rs: typeof all) => rs.map((r) => `${r.market.id}:${r.side.side_index}`).join(",");
   await page.goto(`/check/combo?legs=${q([a!, b!])}`);
   await expect(page.getByTestId("combo-leg")).toHaveCount(2, { timeout: 30_000 });
-  await expect(page.getByTestId("combo-free-note")).toHaveText("Free includes 1 check a day (a bet or a combo); this combo counts as one.", { timeout: 30_000 });
+  await expect(page.getByTestId("combo-free-note")).toHaveText("Free includes 1 check a day (a bet or a parlay); this parlay counts as one.", { timeout: 30_000 });
   await page.getByTestId("combo-check-btn").click();
   await expect(page.getByTestId("combo-score")).toBeVisible({ timeout: 30_000 });   // the day's check, used
   // add a third bet in the same page (no reload), the way a card's Link does it: a different set, so the limit answers 429
@@ -266,8 +266,8 @@ test("Free: note and limit box say one thing; after the limit the legs keep thei
   await page.getByTestId("combo-check-btn").click();
   const box = page.getByTestId("check-upgrade");
   await expect(box).toBeVisible({ timeout: 30_000 });
-  await expect(box).toContainText("Free includes 1 check a day (a bet or a combo), and you've used it.");
-  expect(await box.innerText()).toContain("Pro and Premium check as many bets and combos as you like.");
+  await expect(box).toContainText("Free includes 1 check a day (a bet or a parlay), and you've used it.");
+  expect(await box.innerText()).toContain("Pro and Premium check as many bets and parlays as you like.");
   const subs = await page.getByTestId("combo-leg").locator("p").filter({ hasText: /^Bet / }).allInnerTexts();
   expect(subs.slice(0, 2).every((t) => /% chance/.test(t) && /pays /.test(t)), `the first two legs keep their numbers: ${subs.join(" | ")}`).toBe(true);
 });

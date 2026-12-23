@@ -43,11 +43,11 @@ const watchCls = () => {
 type Row = { market: { id: string; event_id: string; us?: unknown }; side: { side_index: number } };
 const addToTray = async (page: Page, id: string) => {
   await page.goto(`/m/${id}`);
-  const btn = page.getByRole("button", { name: /^Add to combo tray/ });
+  const btn = page.getByRole("button", { name: /^Add to parlay/ });
   await expect(btn).toBeVisible({ timeout: 30_000 });
   await expect(async () => {   // a tap before the page has hydrated does nothing: tap again until the leg is in the tray
     if (await btn.isVisible()) await btn.click({ timeout: 3_000 });
-    await expect(page.getByRole("button", { name: /^In combo/ })).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByRole("button", { name: /^In parlay/ })).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 60_000 });
 };
 
@@ -83,7 +83,7 @@ test("Premium, 3 legs: the tray and /check/combo show the same chance and payout
   expect(Math.abs(checkerPays - trayPays), "payouts agree to the tray's one decimal").toBeLessThan(0.051);
 });
 
-test("the tray refuses a second bet from the same event and names the combo checker (a link with both bets)", async ({ page }) => {
+test("the tray refuses a second bet from the same event and names the parlay checker (a link with both bets)", async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page, `wt3c-ev-${Date.now()}@example.com`);
@@ -97,17 +97,17 @@ test("the tray refuses a second bet from the same event and names the combo chec
   const [a, b] = [...new Map(pair!.map((r) => [r.market.id, r])).values()];
   await addToTray(page, a!.market.id);
   await page.goto(`/m/${b!.market.id}`);
-  const second = page.getByRole("button", { name: /^Add to combo tray/ });
+  const second = page.getByRole("button", { name: /^Add to parlay/ });
   const alert = page.getByRole("alert").filter({ hasText: "Results in one event move together" });
   await expect(async () => { if (!(await alert.isVisible())) await second.click({ timeout: 3_000 }); await expect(alert).toBeVisible({ timeout: 5_000 }); }).toPass({ timeout: 60_000 });
-  await expect(alert).toContainText("You can still check them together in the combo checker.");
-  const link = alert.getByRole("link", { name: "combo checker" });
+  await expect(alert).toContainText("You can still check them together in the parlay checker.");
+  const link = alert.getByRole("link", { name: "parlay checker" });
   expect((await link.boundingBox())!.height, "T-wt3e: the link is a 44 px tap target").toBeGreaterThanOrEqual(44);
   const href = (await link.getAttribute("href"))!;
   expect(new URL(href, "http://x").searchParams.get("legs")).toBe(`${a!.market.id}:${a!.side.side_index},${b!.market.id}:${b!.side.side_index}`);
 });
 
-test("at 390 with the tray shown, 'Check this combo' can be scrolled above the tray and the tab bar", async ({ page }) => {
+test("at 390 with the tray shown, 'Check this parlay' can be scrolled above the tray and the tab bar", async ({ page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, `wt3c-pad-${Date.now()}@example.com`);

@@ -34,7 +34,7 @@ async function makePremium(page: Page) {
 const shot = async (page: Page, name: string) => { if (process.env.WT3G_SHOTS) await page.screenshot({ path: path.join(__dirname, "../../../docs/launch/review/wt3g", name) }); };
 
 for (const { w, h } of [{ w: 375, h: 667 }, { w: 390, h: 844 }]) {
-  test(`the 'combo checker' link in the same-event alert is on screen and not covered by the tray, without scrolling, at ${w}x${h}`, async ({ page }) => {
+  test(`the 'parlay checker' link in the same-event alert is on screen and not covered by the tray, without scrolling, at ${w}x${h}`, async ({ page }) => {
     test.setTimeout(300_000);
     await page.setViewportSize({ width: w, height: h });
     await page.context().setExtraHTTPHeaders({ "x-e2e-device": `wt3g-${Date.now()}-${Math.random().toString(36).slice(2)}` });
@@ -44,12 +44,12 @@ for (const { w, h } of [{ w: 375, h: 667 }, { w: 390, h: 844 }]) {
     await page.clock.setFixedTime(new Date((meta.meta.scanned_at + 60) * 1000));   // the tray judges "closed" by the browser clock; the fixture scan is days old
     await page.goto("/m/6674485");
     await expect(async () => {   // the first tap can land before the page is hydrated
-      if (!(await page.getByRole("button", { name: /In combo/ }).first().isVisible())) await page.getByRole("button", { name: /Add to combo tray/ }).first().click({ timeout: 3_000 });
-      await expect(page.getByRole("button", { name: /In combo/ }).first()).toBeVisible({ timeout: 2_000 });
+      if (!(await page.getByRole("button", { name: /In parlay/ }).first().isVisible())) await page.getByRole("button", { name: /Add to parlay/ }).first().click({ timeout: 3_000 });
+      await expect(page.getByRole("button", { name: /In parlay/ }).first()).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
     await page.goto("/m/6674492");
-    await page.getByRole("button", { name: /Add to combo tray/ }).first().click();
-    const link = page.getByRole("alert").filter({ hasText: "already has a bet from this event" }).getByRole("link", { name: "combo checker" });
+    await page.getByRole("button", { name: /Add to parlay/ }).first().click();
+    const link = page.getByRole("alert").filter({ hasText: "already has a bet from this event" }).getByRole("link", { name: "parlay checker" });
     await expect(link).toBeVisible();
     await page.waitForTimeout(800);   // whatever the page does to show it has done it; the test itself never scrolls
     await shot(page, `alert-link-${w}.png`);
@@ -62,7 +62,7 @@ for (const { w, h } of [{ w: 375, h: 667 }, { w: 390, h: 844 }]) {
         const py = y + dy;
         if (py < 0 || py >= vh) { out.push(`offscreen y${Math.round(py)}`); continue; }
         const e = document.elementFromPoint(x, py);
-        out.push(e?.closest("a")?.textContent === "combo checker" ? "link" : `${e?.tagName}${e?.closest("[data-testid]") ? ":" + e.closest("[data-testid]")!.getAttribute("data-testid") : ""}`);
+        out.push(e?.closest("a")?.textContent === "parlay checker" ? "link" : `${e?.tagName}${e?.closest("[data-testid]") ? ":" + e.closest("[data-testid]")!.getAttribute("data-testid") : ""}`);
       }
       return out;
     }, { x: box.x + 8, y: box.y, h: box.height, vh: h });

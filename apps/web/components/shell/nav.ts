@@ -39,7 +39,7 @@ export const MENU_LINKS: readonly { href: string; label: string; hint?: string }
 export const MORE_LINKS = [
   { href: "/results", label: "Results" },
   { href: "/check", label: "Check a bet" },
-  { href: "/check/combo", label: "Check a combo" },
+  { href: "/check/combo", label: "Check a parlay" },
   { href: "/markets", label: "All bets" },
   { href: "/watchlist", label: "My list" },
   { href: "/alerts", label: "Alerts" },

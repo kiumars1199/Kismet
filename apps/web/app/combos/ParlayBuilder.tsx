@@ -63,7 +63,7 @@ function YourParlay({ legs, onRemove, onClear, titleOf }: { legs: Leg[]; onRemov
               {t && <li>{multiplyLine(legs)}</li>}
               <li>Chances are our cautious ones, a little under what a single bet shows, because small errors multiply across bets.</li>
               <li>The payout multiplies each bet&apos;s payout after fees: every bet is bought and the winnings roll into the next. Prices are from when you added each bet.</li>
-              <li>{noLiveRecord("combos")}</li>
+              <li>{noLiveRecord("parlays")}</li>
               {legs.map((l) => (
                 <li key={l.market_id}>{titleOf(l)}: pays {legPays(l)} on its own.</li>
               ))}

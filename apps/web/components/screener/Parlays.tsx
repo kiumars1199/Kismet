@@ -33,7 +33,7 @@ function ParlayCard({ p, i }: { p: Parlay; i: number }) {
         <span className="text-lg font-semibold text-accent">{x(p.pays)}</span>
       </div>
       <p className="text-sm text-muted">
-        Wins about {chancePct(p.q_low)} of the time · {value === p.legs ? "every leg is a best bet" : value ? `${value} of ${p.legs} legs are best bets` : "fair-priced games"}
+        Wins about {chancePct(p.q_low)} of the time · {value === p.legs ? "every bet is a best bet" : value ? `${value} of ${p.legs} bets are best bets` : "fair-priced games"}
       </p>
       <ol className="flex flex-col divide-y divide-border text-sm">
         {p.items.map((l) => (

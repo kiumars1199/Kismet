@@ -38,15 +38,15 @@ test("combo #15: a second leg from the same event (by event id) is refused", asy
   // two markets of event 1313371 ("Denmark vs. Norway - More Markets"), different questions
   await page.goto("/?m=6674492");
   let drawer = page.getByRole("dialog", { name: "Market details" });
-  const add = drawer.getByRole("button", { name: "Add to combo" });
+  const add = drawer.getByRole("button", { name: "Add to parlay" });
   await expect(add.getByTestId("beta-badge")).toHaveCount(0);   // live since Nov 21: no Beta tag
   await add.click();
-  await expect(drawer.getByRole("button", { name: "In combo ✓" })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "In parlay ✓" })).toBeVisible();
   await page.goto("/?m=6674493");
   drawer = page.getByRole("dialog", { name: "Market details" });
-  await drawer.getByRole("button", { name: "Add to combo" }).click();
+  await drawer.getByRole("button", { name: "Add to parlay" }).click();
   await expect(drawer.getByRole("alert")).toContainText("already has a bet from this event");
-  await expect(drawer.getByRole("button", { name: "Add to combo" })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Add to parlay" })).toBeVisible();
 
   const tray = page.getByTestId("combo-tray");
   await expect(tray).toBeVisible();
@@ -58,7 +58,7 @@ test("combo #15: a second leg from the same event (by event id) is refused", asy
   await page.goto("/");
   await expect(page.getByTestId("combo-tray")).toBeVisible();
   await page.getByRole("button", { name: "Expand parlay" }).click();
-  await page.getByRole("button", { name: "Clear combo" }).click();
+  await page.getByRole("button", { name: "Clear parlay" }).click();
   await expect(page.getByTestId("combo-tray")).toHaveCount(0);
 });
 
@@ -117,7 +117,7 @@ test("parlay page: add two bets, totals match the checker, remove, links at the 
   const details = page.getByTestId("parlay-details");
   await expect(details).not.toHaveAttribute("open", "");
   await details.locator("summary").click();
-  await expect(details).toContainText(/the legs' chances multiply: \d+% × \d+% ≈ \d+%/);
+  await expect(details).toContainText(/the bets' chances multiply: \d+% × \d+% ≈ \d+%/);
   await page.getByTestId("parlay-leg").first().getByRole("button", { name: /^Remove / }).click();
   await expect(page.getByTestId("parlay-leg")).toHaveCount(1);
   await expect(page.getByTestId("parlay-totals")).toHaveCount(0);
@@ -126,7 +126,7 @@ test("parlay page: add two bets, totals match the checker, remove, links at the 
   // links to the checkers, small, at the bottom
   const checks = page.getByTestId("parlay-checks");
   await expect(checks.getByRole("link", { name: "Check a bet" })).toHaveAttribute("href", "/check");
-  await expect(checks.getByRole("link", { name: "Check a combo" })).toHaveAttribute("href", "/check/combo");
+  await expect(checks.getByRole("link", { name: "Check a parlay" })).toHaveAttribute("href", "/check/combo");
   const [boxBox, linkBox] = await Promise.all([page.getByTestId("parlay-box").boundingBox(), checks.boundingBox()]);
   expect(linkBox!.y).toBeGreaterThan(boxBox!.y);
 });

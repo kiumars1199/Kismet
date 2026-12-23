@@ -26,7 +26,7 @@ for (const size of SIZES) for (const c of CASES) {
     await expect(page.getByTestId("teaser")).toBeVisible({ timeout: 60_000 });
     const verdict = await box(page.getByTestId("teaser-verdict"));
     const signup = await box(page.getByRole("link", { name: "Sign up free" }));
-    const combo = await box(page.getByRole("link", { name: "Add to combo checker" }));
+    const combo = await box(page.getByRole("link", { name: "Add to parlay checker" }));
     expect(signup.y, "Sign up free follows the verdict row").toBeGreaterThanOrEqual(verdict.y + verdict.height);
     expect(signup.y - (verdict.y + verdict.height), "directly after (no other block between)").toBeLessThan(40);
     expect(combo.y, "the combo link is below Sign up free").toBeGreaterThanOrEqual(signup.y + signup.height);

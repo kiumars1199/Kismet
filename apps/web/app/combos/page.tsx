@@ -34,9 +34,9 @@ async function firstBets(me: Awaited<ReturnType<typeof getMe>>): Promise<ParlayB
 /** Check a bet or a combo you found elsewhere: small text links at the bottom (they were tabs until Dec 8). */
 function CheckLinks() {
   return (
-    <nav aria-label="Check a bet or combo" data-testid="parlay-checks" className="flex flex-wrap gap-x-5 text-sm">
+    <nav aria-label="Check a bet or parlay" data-testid="parlay-checks" className="flex flex-wrap gap-x-5 text-sm">
       <Link href="/check" className="inline-flex min-h-11 items-center text-accent-hover underline underline-offset-4">Check a bet</Link>
-      <Link href="/check/combo" className="inline-flex min-h-11 items-center text-accent-hover underline underline-offset-4">Check a combo</Link>
+      <Link href="/check/combo" className="inline-flex min-h-11 items-center text-accent-hover underline underline-offset-4">Check a parlay</Link>
     </nav>
   );
 }

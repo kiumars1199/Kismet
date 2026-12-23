@@ -223,7 +223,7 @@ describe("every surface prints the same live line, never the test return (T-hon1
 describe("group records with no live counterpart", () => {
   it("say so in one shared wording instead of borrowing the live-record line", async () => {
     const { noLiveRecord, LIVE_NOT_BY_BAND } = await import("@/lib/proof");
-    expect(noLiveRecord("combos")).toBe("No live record for combos yet: the live record tracks single bets only.");
+    expect(noLiveRecord("parlays")).toBe("No live record for parlays yet: the live record tracks single bets only.");
     expect(LIVE_NOT_BY_BAND).toMatch(/^No live record by payout band yet/);
   });
 });

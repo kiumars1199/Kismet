@@ -71,7 +71,7 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
     await ctx.close();
   });
 
-  test(`signed out /m/<id> at ${w}: "Check this bet" beside "Add to combo checker", one row, CLS < 0.1`, async ({ page }) => {
+  test(`signed out /m/<id> at ${w}: "Check this bet" beside "Add to parlay checker", one row, CLS < 0.1`, async ({ page }) => {
     await page.context().setExtraHTTPHeaders({ "x-e2e-device": `wt2d-t-${w}-${Date.now()}` });
     await cls(page);
     await page.setViewportSize({ width: w, height: h });
@@ -80,7 +80,7 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
     const row = page.getByTestId("teaser-checks");
     await expect(row).toBeVisible({ timeout: 60_000 });
     await expect(row.getByRole("link", { name: "Check this bet" })).toHaveAttribute("href", new RegExp(`^/check\\?m=${id}&side=0$`));
-    const [a, b] = [(await row.getByRole("link", { name: "Check this bet" }).boundingBox())!, (await row.getByRole("link", { name: "Add to combo checker" }).boundingBox())!];
+    const [a, b] = [(await row.getByRole("link", { name: "Check this bet" }).boundingBox())!, (await row.getByRole("link", { name: "Add to parlay checker" }).boundingBox())!];
     console.log(`teaser at ${w}: links ${Math.round(a.width)}x${Math.round(a.height)} and ${Math.round(b.width)}x${Math.round(b.height)}, row height ${Math.round((await row.boundingBox())!.height)}`);
     expect(a.height).toBeGreaterThanOrEqual(44);
     expect(a.width).toBeGreaterThanOrEqual(44);

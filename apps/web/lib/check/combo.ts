@@ -19,12 +19,12 @@ export const comboLegsFor = (tier: Tier): number => Math.min(quota(tier, "combo_
 
 /** One line on what the plan allows, for the page and the server's refusal. */
 export function legLimitText(tier: Tier): string {
-  if (tier === "premium") return "Premium has no leg limit.";
-  return `${tier === "pro" ? "Pro" : "Free"} checks combos of up to ${comboLegsFor(tier)} legs. ${tier === "free" ? `Pro: up to ${comboLegsFor("pro")}. ` : ""}Premium: no limit.`;
+  if (tier === "premium") return "Premium has no limit.";
+  return `${tier === "pro" ? "Pro" : "Free"} checks parlays of up to ${comboLegsFor(tier)} bets. ${tier === "free" ? `Pro: up to ${comboLegsFor("pro")}. ` : ""}Premium: no limit.`;
 }
 
 /** Legs from one event move together, so the combined chance (a product) is likely off and a score on it would mislead: no score. */
-export const NOT_SCORED_SAME_EVENT = "Not scored: legs from the same event";
+export const NOT_SCORED_SAME_EVENT = "Not scored: bets from the same event";
 
 export interface ComboLeg {
   key: string;            // market id + side, for duplicates

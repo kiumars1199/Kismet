@@ -57,7 +57,7 @@ describe("the header's search box", () => {
   });
 });
 
-it("a caller that can't open Kalshi bets (the combo checker) gets none", async () => {
+it("a caller that can't open Kalshi bets (the parlay checker) gets none", async () => {
   const { markets } = await (await GET(new Request("http://localhost/api/check/search?q=Denver"))).json();
   expect(markets.some((m: { id: string }) => m.id.startsWith("kalshi:"))).toBe(false);
 });

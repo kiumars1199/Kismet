@@ -56,7 +56,7 @@ export function parlayBets(store: Store, max = PARLAY_LIST_MAX, ks?: Store): Par
   if (k.length >= MIN_LEGS) return k.sort((a, b) => b.leg.q_low - a.leg.q_low).slice(0, max);
   const best = new Map<string, ParlayBet>();
   for (const l of honestLegs(store.markets, nowFor(store))) {
-    if (!Number.isFinite(l.q_low) || !Number.isFinite(l.q) || !(l.closes_at && l.closes_at > 0)) continue;   // the combo checker needs the cautious chance too
+    if (!Number.isFinite(l.q_low) || !Number.isFinite(l.q) || !(l.closes_at && l.closes_at > 0)) continue;   // the parlay checker needs the cautious chance too
     const m = store.byId.get(l.market_id);
     const { p: _p, basis: _b, game, gid: _g, ...leg } = l;
     const cur = best.get(game);
