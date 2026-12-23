@@ -82,7 +82,7 @@ export function WatchStar({ marketId, side, market, tipAlign = "right" }: { mark
         aria-label={item ? "Saved" : "Save"}
         aria-busy={busy || undefined}
         aria-describedby={error ? errId : undefined}
-        title={full ? "My list is full on your plan" : item ? "Saved to My list. Click to remove." : "Save to My list"}
+        title={full ? "My list is full on your plan" : item ? "Saved to My list. Tap to remove." : "Save to My list"}
         disabled={full}
         className={`flex size-11 flex-none items-center justify-center rounded-input hover:bg-raised disabled:opacity-40 ${item || adding ? "text-accent" : "text-muted hover:text-text"}`}
       >
