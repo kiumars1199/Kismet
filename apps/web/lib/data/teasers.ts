@@ -2,8 +2,9 @@
 // nothing else, but the full store is ~35 MB parsed and indexed (and, for Free, again for the delay's *-prev copies). The
 // engine writes teasers.json after each scan (engine/precompute.py teasers_file; ops/upload.py rotates it to -prev / -prev2
 // with the scan, like top.json): {"meta": {"scanned_at"}, "rows": {id: [question, event, category, closes_at, price,
-// price_outcome]}}, a few hundred KB gzipped. Missing, malformed or stale, or no row for the id = undefined, and the caller
-// falls back to the store. Same Free delay rule as getStoreFor: the newest copy at least the delay old. Server only.
+// price_outcome]}}, a few hundred KB gzipped. Missing, malformed, stale or empty = undefined, and the caller
+// falls back to the store. A good file without the id = null: the file has every market of the scan, so the store doesn't have it either
+// (a link to a finished bet took 10.9 s to say so on a cold instance, Dec 23). Same Free delay rule as getStoreFor: the newest copy at least the delay old. Server only.
 import "server-only";
 import { DATA_SOURCE } from "@/lib/config";
 import { getSettings } from "@/lib/settings";
@@ -43,9 +44,9 @@ function load(name: string, fresh = false, forScan?: number): Promise<TeaserFile
   return inflight;
 }
 
-/** The compact row for market `id` from the newest copy Free may see, or undefined (the caller uses the store).
+/** The compact row for market `id` from the newest copy Free may see; null = that scan has no such market; undefined = can't tell (the caller uses the store).
  *  `nowMs`/`liveClock` are for tests: with DATA_CLOCK=scan (fixtures) a file is never "stale". */
-export async function indexedMarketTeaser(id: string, nowMs = Date.now(), liveClock = process.env.DATA_CLOCK !== "scan"): Promise<IndexedTeaser | undefined> {
+export async function indexedMarketTeaser(id: string, nowMs = Date.now(), liveClock = process.env.DATA_CLOCK !== "scan"): Promise<IndexedTeaser | null | undefined> {
   const [first, counts] = await Promise.all([load("teasers.json"), getCounts(), getSettings()]);   // getSettings: the Free delay
   let newest = first;
   if (!newest) return undefined;
@@ -67,7 +68,9 @@ export async function indexedMarketTeaser(id: string, nowMs = Date.now(), liveCl
     const [prev, prev2] = await Promise.all([load("teasers-prev.json"), load("teasers-prev2.json")]);
     file = [prev, prev2].filter((c): c is TeaserFile => !!c && c.meta.scanned_at <= cutoff).sort((a, b) => b.meta.scanned_at - a.meta.scanned_at)[0];
   }
-  const row = file?.rows[id];
+  if (!file) return undefined;
+  if (!Object.hasOwn(file.rows, id)) return Object.keys(file.rows).length ? null : undefined;   // an empty file is a broken one
+  const row = file.rows[id];
   if (!Array.isArray(row) || typeof row[0] !== "string") return undefined;
   return { id, question: row[0], event: typeof row[1] === "string" ? row[1] : "", category: typeof row[2] === "string" ? row[2] : "", closes_at: typeof row[3] === "number" ? row[3] : null,
     price: typeof row[4] === "number" ? row[4] : null, price_outcome: typeof row[5] === "string" ? row[5] : undefined };
