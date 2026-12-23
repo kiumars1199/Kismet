@@ -16,11 +16,10 @@ import { TOUR_KEY } from "./Tour";
 import { NUDGE_KEY } from "./OnboardingNudge";
 
 const STAKES = [10, 25, 50, 100, 250];
-const ORDER_STYLE_KEY = "me:v1:order_style"; // "market" | "limit"; read by the drawer to lead with the limit price
 
 const STEPS = [
-  { title: "What do you bet on?", line: "Your topics show first in quick filters and on the home list." },
-  { title: "How do you bet?", line: "So the numbers match how you actually place bets." },
+  { title: "What do you bet on?", line: "Your list opens on these." },
+  { title: "How do you bet?", line: "Two quick answers. You can change both anytime in Settings." },
   { title: "How Kismet works", line: "Three things, then your bets." },
 ];
 
@@ -39,14 +38,12 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   const router = useRouter();
   const profile = useProfile();
   const [step, setStep] = useState(0);
-  const [style, setStyle] = useState<"market" | "limit">("market");
   // Skip is disabled until hydrated (a click on the server HTML did nothing) and while finishing (one save, one navigation).
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
   useEffect(() => {
     setReady(true);
-    try { if (localStorage.getItem(ORDER_STYLE_KEY) === "limit") setStyle("limit"); } catch { /* storage off */ }
   }, []);
   const [digest, setDigest] = useState(false);   // F12: morning email, explicit opt-in, off unless ticked
   const [custom, setCustom] = useState("");
@@ -59,7 +56,6 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
     // TOUR_KEY: the spotlight tour starts when setup was skipped and lands on Best bets. Finished setup, the last step just said the same things:
     // five more pop-ups stood between a new user and the first bet (Dec 23). Everyone can replay it from Account.
     try {
-      localStorage.setItem(ORDER_STYLE_KEY, style);
       if (skipped && (!next || next === "/")) localStorage.setItem(TOUR_KEY, "1");
       localStorage.setItem(NUDGE_KEY, "1");   // P9: setup done in this browser, so no "Choose your topics" banner after it
     } catch { /* storage off */ }
@@ -125,29 +121,18 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
 
       {step === 1 && (
         <div className="flex flex-col gap-8">
-          <fieldset className="flex flex-col gap-2.5">
-            <legend className="mb-2.5 font-heading text-sm font-semibold text-soft">When you place a bet, you usually…</legend>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <button type="button" aria-pressed={style === "market"} onClick={() => setStyle("market")} className={choice(style === "market")}>
-                <span><span className="block font-medium">Take the price shown</span><span className="text-muted">Fills right away at the current price</span></span>
-              </button>
-              <button type="button" aria-pressed={style === "limit"} onClick={() => setStyle("limit")} className={choice(style === "limit")}>
-                <span><span className="block font-medium">Set my own price</span><span className="text-muted">Waits until someone sells at your price</span></span>
-              </button>
-            </div>
-          </fieldset>
           <fieldset className="flex flex-col gap-2.5" data-testid="payout-pref">
-            <legend className="mb-2.5 font-heading text-sm font-semibold text-soft">What payouts do you like?</legend>
+            <legend className="mb-2.5 font-heading text-sm font-semibold text-soft">What kind of bets do you like?</legend>
             <div className="flex flex-wrap gap-2">
               {PAYOUT_PREFS.map((o) => (
                 <button key={o.id} type="button" aria-pressed={profile.payout_pref === o.id} onClick={() => void getRepo().profile.patch({ payout_pref: profile.payout_pref === o.id ? null : o.id })}
                   className={`${choice(profile.payout_pref === o.id)} min-w-24 justify-center font-semibold`}>{o.label}</button>
               ))}
             </div>
-            <p className="text-sm text-muted">Your list opens on this range. You can change it anytime.</p>
+            <p className="text-sm text-muted">Safer bets win more often and pay less. Your list opens on the one you pick.</p>
           </fieldset>
           <fieldset className="flex flex-col gap-2.5">
-            <legend className="mb-2.5 font-heading text-sm font-semibold text-soft">Typical stake</legend>
+            <legend className="mb-2.5 font-heading text-sm font-semibold text-soft">How much do you usually bet?</legend>
             <div className="flex flex-wrap gap-2">
               {STAKES.map((usd) => {
                 const on = profile.default_stake_usd === usd;
@@ -160,7 +145,7 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
                   aria-label="Other stake in dollars" className="w-20 bg-transparent py-3 text-base text-text tabular-nums placeholder:text-muted focus:outline-none" />
               </label>
             </div>
-            <p className="text-sm text-muted">Used in a bet&apos;s details and when you log a bet. You can change it anytime.</p>
+            <p className="text-sm text-muted">Filled in for you when you save a bet you placed.</p>
           </fieldset>
         </div>
       )}

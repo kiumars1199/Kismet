@@ -25,3 +25,12 @@ describe("Onboarding Skip setup", () => {
     expect(skip.disabled).toBe(true);
   });
 });
+
+// Dec 23: step 2 opened with "Take the price shown / Set my own price", whose answer nothing on the site read
+describe("Onboarding step 2", () => {
+  it("asks only what the site uses: the payout and the usual amount", () => {
+    render(<Onboarding />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Next" }).at(-1)!);
+    expect(screen.getAllByRole("group").map((g) => g.querySelector("legend")!.textContent)).toEqual(["What kind of bets do you like?", "How much do you usually bet?"]);
+  });
+});
