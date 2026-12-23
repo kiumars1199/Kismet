@@ -37,9 +37,10 @@ const QUOTAS: Record<Tier, Record<QuotaKey, number>> = {
   // rows: default rows per list request (site setting free_rows can change it); best_bets_day: Free Best bets a day
   // (docs/19 P3), fixed, so every page that states it and the server sample that enforces it say the same number;
   // combo_legs: legs per combo in the combo checker (owner, Dec 1: Free 3, Pro 4, Premium no limit)
+  // alert_rules: no limit on Pro or Premium (owner, Dec 23)
   free: { presets: 1, dashboards: 0, watchlist: 10, alert_rules: 0, flags_revealed: 3, rows: 10, best_bets_day: FREE_BEST_BETS_A_DAY, checks_day: 1, combo_legs: 3 },
-  pro: { presets: 25, dashboards: 3, watchlist: Infinity, alert_rules: 20, flags_revealed: Infinity, rows: Infinity, best_bets_day: Infinity, checks_day: Infinity, combo_legs: 4 },
-  premium: { presets: Infinity, dashboards: Infinity, watchlist: Infinity, alert_rules: 100, flags_revealed: Infinity, rows: Infinity, best_bets_day: Infinity, checks_day: Infinity, combo_legs: Infinity },
+  pro: { presets: 25, dashboards: 3, watchlist: Infinity, alert_rules: Infinity, flags_revealed: Infinity, rows: Infinity, best_bets_day: Infinity, checks_day: Infinity, combo_legs: 4 },
+  premium: { presets: Infinity, dashboards: Infinity, watchlist: Infinity, alert_rules: Infinity, flags_revealed: Infinity, rows: Infinity, best_bets_day: Infinity, checks_day: Infinity, combo_legs: Infinity },
 };
 
 /** Default Free delay (docs/01). The live value is site setting free_delay_min: read it with delayMin() (lib/settings-core). */

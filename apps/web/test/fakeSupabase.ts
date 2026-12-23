@@ -10,6 +10,7 @@ export function fakeSupabase(tables: Record<string, R[]>, emails: Record<string,
     let conflict = "";
     let body: R = {};
     let single = false;
+    let slice: [number, number] = [0, 1000];   // like PostgREST: at most 1,000 rows a read
     const run = () => {
       const hit = rows.filter((r) => where.every((f) => f(r)));
       if (op === "insert") {
@@ -26,10 +27,11 @@ export function fakeSupabase(tables: Record<string, R[]>, emails: Record<string,
       }
       if (op === "delete") { for (const r of hit) rows.splice(rows.indexOf(r), 1); return { data: null, error: null }; }
       if (op === "update") { hit.forEach((r) => Object.assign(r, body)); return { data: null, error: null }; }
-      return { data: hit.map((r) => ({ ...r })), error: null, count: hit.length };
+      return { data: hit.slice(...slice).map((r) => ({ ...r })), error: null, count: hit.length };
     };
     const b = {
       select: () => b, order: () => b, limit: () => b,
+      range: (a: number, z: number) => { slice = [a, z + 1]; return b; },
       gte: (k: string, v: string) => { where.push((r) => String(r[k] ?? "") >= v); return b; },
       single: () => { single = true; return b; },
       eq: (k: string, v: unknown) => { where.push((r) => r[k] === v); return b; },

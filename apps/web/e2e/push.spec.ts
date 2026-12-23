@@ -28,7 +28,7 @@ test("turn on phone alerts: asks permission, subscribes, saves once; turn off re
   });
   await page.addInitScript((endpoint) => {
     let current: unknown = null;
-    const sub = { endpoint, toJSON: () => ({ endpoint, keys: { p256dh: "p256dh-test", auth: "auth-test" } }), unsubscribe: async () => { current = null; return true; } };
+    const sub = { endpoint, toJSON: () => ({ endpoint, expirationTime: null, keys: { p256dh: "p256dh-test", auth: "auth-test" } }), unsubscribe: async () => { current = null; return true; } };
     const reg = { pushManager: { getSubscription: async () => current, subscribe: async () => (current = sub) } };
     Object.defineProperty(navigator, "serviceWorker", { value: { register: async () => reg, ready: Promise.resolve(reg), getRegistration: async () => reg }, configurable: true });
     let perm: NotificationPermission = "default";
@@ -52,7 +52,7 @@ test("turn on phone alerts: asks permission, subscribes, saves once; turn off re
   await expect(card.getByRole("button", { name: "Turn off" })).toBeVisible();
   await expect(card).toContainText("We just sent a first alert, so you can see it works.");
   await expect.poll(channels).toEqual([["push"]]);
-  expect(calls).toEqual([{ method: "POST", body: { endpoint: ENDPOINT, keys: { p256dh: "p256dh-test", auth: "auth-test" } } }]);
+  expect(calls).toEqual([{ method: "POST", body: { endpoint: ENDPOINT, expirationTime: null, keys: { p256dh: "p256dh-test", auth: "auth-test" } } }]);
   await card.getByRole("button", { name: "Turn off" }).click();
   await expect(card.getByRole("button", { name: "Turn on phone alerts" })).toBeVisible();
   expect(calls[1]).toEqual({ method: "DELETE", body: { endpoint: ENDPOINT } });
