@@ -11,7 +11,7 @@ import { addStored, comboUrl, parseLegsParam, readStored, writeStored } from "@/
 import { COMBO_CHECK_FREE_NOTE, COMBO_LIMIT_USED, SHORT_WORDS } from "@/lib/check/copy";
 import { useMe } from "@/lib/me";
 import { useCombo } from "@/components/combo/useCombo";
-import { parseLink } from "@/lib/check/parse-link";
+import { parseLink, unreadLinkText } from "@/lib/check/parse-link";
 import type { ComboLegsResponse, LegLookup } from "@/lib/check/response";
 import { SCORE_FORMULA } from "@/lib/check/score";
 import { multX } from "@/lib/card";
@@ -174,6 +174,8 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
     if (!q) return;
     setEngaged(true);
     if (parseLink(q)) return void add({ link: q });
+    const unread = unreadLinkText(q);
+    if (unread) { setHits([]); return setNote(unread); }
     setBusy(true); setNote("");
     try {
       const r = await fetch(`/api/check/search?${new URLSearchParams({ q })}`);

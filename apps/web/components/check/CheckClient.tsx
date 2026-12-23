@@ -9,7 +9,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { compute, ERROR_TEXT } from "@/lib/check/compute";
-import { parseLink } from "@/lib/check/parse-link";
+import { parseLink, unreadLinkText } from "@/lib/check/parse-link";
 import type { CheckHit } from "@/lib/check/kalshi-find";
 import { KALSHI_ID_PREFIX, kalshiPct } from "@/lib/kalshiHome";
 import type { CheckResponse } from "@/lib/check/response";
@@ -98,6 +98,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       if (one) router.push(openHref(one));
       return;
     }
+    const unread = unreadLinkText(q);
+    if (unread) { setHits([]); return setFound({ kind: "error", text: unread }); }
     setBusy(true); setFound(null);
     try {
       const r = await fetch(`/api/check/search?${new URLSearchParams({ q, kalshi: "1" })}`);

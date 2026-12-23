@@ -21,6 +21,18 @@ export function parseLink(input: string): ParsedLink | null {
   return null;
 }
 
+/** What to say about a pasted link that names no bet we can look up (another site, or a Kalshi/Polymarket page that isn't a bet),
+ *  or null for words and for links parseLink reads. Without it such a link was searched as words. */
+export function unreadLinkText(input: string): string | null {
+  const raw = input.trim();
+  if (!/^(https?:\/\/|www\.)\S+$/i.test(raw) && !/^[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|us|net|org|co|app|io)\/\S+$/i.test(raw)) return null;
+  if (parseLink(raw)) return null;
+  let host = "";
+  try { host = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.toLowerCase(); } catch { /* not a real address: the general line */ }
+  const site = /(^|\.)kalshi\.com$/.test(host) ? "Kalshi" : /(^|\.)polymarket\.(com|us)$/.test(host) ? "Polymarket" : null;
+  return site ? `That ${site} link doesn't go to a bet. Open the bet on ${site} and copy its link.` : "We can only read Kalshi and Polymarket links. Try the team or topic instead.";
+}
+
 type Idx = { markets: StoreMarket[]; bySlug: Map<string, StoreMarket[]> };
 
 /** The market the cards use for this link, or null. Prefers the most specific segment (market slug / ticker). */
