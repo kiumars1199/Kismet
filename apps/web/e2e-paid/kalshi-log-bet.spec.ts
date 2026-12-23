@@ -56,13 +56,28 @@ test("Kalshi card and detail: Pro logs the bet in one tap at Kalshi's price and 
   await page.goto(HOME);
   await page.locator(CARD).getByTestId("log-bet").click();
   await expect(page.locator(CARD).getByTestId("log-bet-done")).toContainText("at 82%");   // Kalshi's live ask
-  const saved = (await (await page.request.get("/api/data")).json()).journal as { market_id: string; side_index: number; price: number; fee: number }[];
+  // the amount is the user's default: a different bet is fixed right there, and again in My bets, in dollars (Dec 23)
+  type Row = { market_id: string; side_index: number; price: number; fee: number; shares: number };
+  const journal = async () => (await (await page.request.get("/api/data")).json()).journal as Row[];
+  const paid = async () => { const r = (await journal())[0]; return r ? Math.round(r.shares * (r.price + r.fee) * 100) / 100 : 0; };
+  await page.locator(CARD).getByTestId("log-bet-change").click();
+  await page.locator(CARD).getByLabel("Amount you bet, in dollars").fill("12.5");
+  await page.locator(CARD).getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(CARD).getByTestId("log-bet-done")).toContainText("Logged $12.50 at 82%");
+  await expect.poll(paid).toBe(12.5);
+  const saved = await journal();
   expect(saved).toHaveLength(1);
   expect(saved[0]).toMatchObject({ market_id: "kalshi:KXNFLGAME-26DEC00-X", side_index: 0, price: 0.82 });
   expect(saved[0]!.fee).toBeCloseTo(0.07 * 0.82 * 0.18, 6);   // Kalshi's fee, not Polymarket's sports rate
 
   await page.goto("/bets");
   await expect(page.getByTestId("mybets-open")).toContainText("Houston");
+  await expect(page.getByTestId("mybets-open")).toContainText("$12.50");
+  await page.getByTestId("mybets-open").getByRole("button", { name: /^Mark result/ }).click();
+  await expect(page.getByRole("dialog").getByLabel("Amount you bet, in dollars")).toHaveValue("12.5");
+  await page.getByRole("dialog").getByLabel("Amount you bet, in dollars").fill("20");
+  await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(paid).toBe(20);
   await page.goto("/m/kalshi:KXNFLGAME-26DEC00-X");
   await expect(page.getByTestId("kalshi-detail").getByTestId("log-bet")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

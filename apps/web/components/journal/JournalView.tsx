@@ -238,24 +238,25 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
 
 function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () => void }) {
   const [cents, setCents] = useState<number | null>(null);
-  const [shares, setShares] = useState<number | null>(null);
+  const [amount, setAmount] = useState<number | null>(null);   // dollars, what the bettor paid: nobody types shares
   const [result, setResult] = useState<Result | "open">("open");
   const [note, setNote] = useState("");
   useEffect(() => {
     if (!row) return;
-    setCents(+(row.price * 100).toFixed(2)); setShares(+row.shares.toFixed(4)); setResult(row.result ?? "open"); setNote(row.note ?? "");
+    setCents(+(row.price * 100).toFixed(2)); setAmount(+stake(row).toFixed(2)); setResult(row.result ?? "open"); setNote(row.note ?? "");
   }, [row]);
   const p = cents === null ? NaN : cents / 100;
-  const valid = p > 0 && p < 1 && shares !== null && shares > 0;
+  const valid = p > 0 && p < 1 && amount !== null && amount > 0;
   const save = async () => {
     if (!row || !valid) return;
     const fee = row.price > 0 && row.price < 1 ? (row.fee / (row.price * (1 - row.price))) * p * (1 - p) : row.fee; // same fee rate, new price
-    const base = { price: p, shares, fee };
+    const same = cents === +(row.price * 100).toFixed(2) && amount === +stake(row).toFixed(2);   // only the result or the note changed: the bet stays as it was
+    const base = same ? { price: row.price, shares: row.shares, fee: row.fee } : { price: p, shares: amount / (p + fee), fee };
     const r = result === "open" ? null : result;
     await getRepo().journal.update(row.id, {
       ...base, note: note.trim() || null, result: r, pnl_usd: r ? pnl(base, r) : null,
       settled_at: r ? (row.settled_at ?? new Date().toISOString()) : null,
-      model_edge: row.model_win_prob === null ? row.model_edge : row.model_win_prob - p - fee,
+      model_edge: row.model_win_prob === null ? row.model_edge : row.model_win_prob - base.price - base.fee,
     });
     onClose();
   };
@@ -266,7 +267,7 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
           <p className="text-sm text-muted">{rowTitle(row)}</p>
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Price paid<NumberInput value={cents} onChange={setCents} suffix="%" ariaLabel="Price paid, as a percent" /></label>
-            <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Shares<NumberInput value={shares} onChange={setShares} ariaLabel="Shares" /></label>
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Amount you bet<NumberInput value={amount} onChange={setAmount} prefix="$" ariaLabel="Amount you bet, in dollars" /></label>
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-muted">Result</span>
