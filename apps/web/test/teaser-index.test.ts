@@ -21,13 +21,13 @@ vi.mock("@/lib/data/store", async (orig) => {
 });
 
 const { getStoreFor } = await import("@/lib/data/store");
-const { marketTeaser } = await import("@/lib/teaser");
+const { eventTeaser, marketTeaser } = await import("@/lib/teaser");
 const { indexedMarketTeaser, _resetTeaserIndex } = await import("@/lib/data/teasers");
 const { resetTop, getTopStore, getCounts } = await import("@/lib/data/top");
 import { readFileSync } from "node:fs";
 
-/** The documented row shape (engine/precompute.py teasers_file): [question, event, category, closes_at, price, price_outcome]. */
-const compact = (m: Market) => [m.question, m.event, m.category, m.closes_at ?? null, typeof m.sides?.[0]?.mid === "number" ? m.sides[0].mid : null, m.sides?.[0]?.outcome ?? null];
+/** The documented row shape (engine/precompute.py teasers_file): [question, event, category, closes_at, price, price_outcome, event_id]. */
+const compact = (m: Market) => [m.question, m.event, m.category, m.closes_at ?? null, typeof m.sides?.[0]?.mid === "number" ? m.sides[0].mid : null, m.sides?.[0]?.outcome ?? null, m.event_id];
 const file = (at: number, ms: Market[]) => JSON.stringify({ meta: { scanned_at: at }, rows: Object.fromEntries(ms.map((m) => [m.id, compact(m)])) });
 const NOW = 1_800_000_000;   // seconds; Free is 15 min behind: a copy at or before NOW - 900 is eligible
 
@@ -127,6 +127,32 @@ describe("marketTeaser reads teasers.json first", () => {
 // own clocks (counts 30 s, teasers 60 s): for up to a minute counts is new while the cached teasers (or top) is old. That is not a leftover:
 // the stale-guard must re-read the older file once, bypassing the cache, before it gives the page to the 35 MB store.
 const countsFile = (at: number) => JSON.stringify({ scanned_at: at, meta: { scanned_at: at }, best_bets: { total: 0, sections: {}, by_category: {} } });
+
+// Dec 23: a signed-out /event/<id> took 2.4 to 3.1 s on a cold instance, all of it loading the store.
+describe("eventTeaser reads teasers.json first", () => {
+  it("gives the same Teaser as the full store for every fixture event, without touching the store", async () => {
+    const store = await getStoreFor("free");
+    const ids = [...store.byEvent.keys()];
+    const viaStore = await Promise.all(ids.map((id) => eventTeaser(id)));   // no file: the store answers
+    h.files.set("teasers.json", file(Date.now() / 1000 - 1800, store.markets)); _resetTeaserIndex();
+    h.storeCalls = 0;
+    for (const [i, id] of ids.entries()) expect(await eventTeaser(id), id).toEqual(viaStore[i]);
+    for (const id of ["no-such-event", "constructor"]) expect(await eventTeaser(id), id).toBeNull();
+    expect(h.storeCalls).toBe(0);
+  });
+
+  it("a file written before event ids, or an empty one, leaves it to the store", async () => {
+    const store = await getStoreFor("free");
+    const m = store.markets[0]!;
+    const old = JSON.stringify({ meta: { scanned_at: Date.now() / 1000 - 1800 }, rows: { [m.id]: compact(m).slice(0, 6) } });
+    for (const f of [old, file(Date.now() / 1000 - 1800, [])]) {
+      h.files.set("teasers.json", f); _resetTeaserIndex();
+      h.storeCalls = 0;
+      expect((await eventTeaser(m.event_id))?.markets).toBe(store.byEvent.get(m.event_id)!.length);
+      expect(h.storeCalls).toBe(1);
+    }
+  });
+});
 
 describe("the stale-guard with caches out of step (a normal scan)", () => {
   it("counts new, teasers cached old: the teasers file is re-read once and the teaser path is kept (the store is never loaded)", async () => {
