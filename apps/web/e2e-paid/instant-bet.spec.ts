@@ -48,3 +48,19 @@ for (const w of [440, 1440]) {
     }
   });
 }
+
+test("a payout tab shows its bets with no request: they came with the tab's count", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 956 });
+  await signIn(page, `instant-tabs-${Date.now()}@example.com`);
+  const lists: string[] = [];
+  page.on("response", (r) => { if (new URL(r.url()).pathname === "/api/flags") lists.push(r.url()); });
+  await page.goto("/?ven=kalshi&view=flags");
+  await expect.poll(() => lists.length, { timeout: 30_000 }).toBeGreaterThanOrEqual(3);
+  await page.getByRole("button", { name: "Skip tour" }).click({ timeout: 4_000 }).catch(() => {});
+  await expect(page.getByTestId("range-mid")).toContainText(/\d+ bets?/);
+  const before = lists.length;
+  await page.getByTestId("range-mid").click();
+  const pays = page.locator("[data-row] [data-slot=pays]");
+  await expect.poll(async () => { const x = (await pays.allInnerTexts()).map(parseFloat); return x.length > 0 && x.every((v) => v >= 1.5 && v < 3); }, { timeout: 5_000 }).toBe(true);
+  expect(lists.slice(before).filter((u) => /x0=1\.5/.test(u)), "the tab's list was already here").toEqual([]);
+});

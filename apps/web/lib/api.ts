@@ -127,7 +127,31 @@ const qs = async (state: FilterInput) => {
 };
 
 export const fetchMarkets = async (state: FilterInput = {}, init?: RequestInit) => get<MarketsResponse>(`/api/markets${await qs(state)}`, init);
-export const fetchFlags = async (state: FilterInput = {}, init?: RequestInit) => get<MarketsResponse>(`/api/flags${await qs(state)}`, init);
+export const fetchFlags = async (state: FilterInput = {}, init?: RequestInit) => {
+  const url = `/api/flags${await qs(state)}`;
+  const hit = init?.cache === "no-store" ? undefined : ahead.get(url);
+  return hit && Date.now() - hit.at < AHEAD_MS ? hit.answer : get<MarketsResponse>(url, init);
+};
+
+/** Lists fetched before they are asked for (Marc, Dec 23, "disgustingly quick"): the payout tabs' counts come from the ranges' own first pages, so
+ *  tapping a tab has its bets already. Kept for AHEAD_MS, half of what the server keeps its data; a failure is never kept. */
+const AHEAD_MS = 60_000;
+const ahead = new Map<string, { at: number; answer: Promise<MarketsResponse>; data?: MarketsResponse }>();
+/** The kept list for `query` (its query string, "?…" or ""), if it has arrived and is still good: drawn in the same frame as the tap. */
+export const flagsInHand = (query: string): MarketsResponse | undefined => {
+  const hit = ahead.get(`/api/flags${query}`);
+  return hit && Date.now() - hit.at < AHEAD_MS ? hit.data : undefined;
+};
+export async function fetchFlagsAhead(state: FilterInput = {}): Promise<MarketsResponse> {
+  const url = `/api/flags${await qs(state)}`;
+  const hit = ahead.get(url);
+  if (hit && Date.now() - hit.at < AHEAD_MS) return hit.answer;
+  const entry: { at: number; answer: Promise<MarketsResponse>; data?: MarketsResponse } = { at: Date.now(), answer: get<MarketsResponse>(url) };
+  if (ahead.size >= 24) ahead.clear();
+  ahead.set(url, entry);
+  entry.answer.then((d) => { entry.data = d; }, () => { if (ahead.get(url) === entry) ahead.delete(url); });
+  return entry.answer;
+}
 /** `detail` = the details panel is opening (counts toward the Free tier's 3 exact reveals a day). */
 export const fetchMarket = (id: string, init?: RequestInit, detail = false) =>
   get<MarketResponse>(`/api/markets/${encodeURIComponent(id)}${detail ? "?detail=1" : ""}`, init);

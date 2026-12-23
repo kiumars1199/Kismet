@@ -10,14 +10,16 @@ vi.mock("next/navigation", () => ({ useSearchParams: () => search, usePathname: 
 vi.mock("@/lib/softNav", () => ({ softNav: vi.fn() }));
 vi.mock("@/lib/repo/hooks", () => ({ useCollection: () => [], useProfile: () => ({ favorite_topics: [] }) }));
 const pending: { resolve: (d: MarketsResponse) => void; reject: (e: Error) => void }[] = [];
+const inHand = new Map<string, MarketsResponse>();
 vi.mock("@/lib/api", () => ({
+  flagsInHand: (q: string) => inHand.get(q),
   fetchFlags: () => new Promise((resolve, reject) => pending.push({ resolve, reject })),
   fetchMarkets: vi.fn(), fetchMeta: vi.fn(),
 }));
 const { useScreener } = await import("./useScreener");
 
 const page = (id: string) => ({ rows: [{ market: { id }, side: { side_index: 0 } }], total: 1, page: 1, page_size: 50, pages: 1, facets: { tag: id } }) as unknown as MarketsResponse;
-afterEach(() => { cleanup(); pending.length = 0; search = new URLSearchParams(""); });
+afterEach(() => { cleanup(); inHand.clear(); pending.length = 0; search = new URLSearchParams(""); });
 
 describe("useScreener while a filter loads", () => {
   it("returns no rows (loading) until the new answer, then the new rows", async () => {
@@ -41,6 +43,28 @@ describe("useScreener while a filter loads", () => {
     await act(async () => pending[0]!.reject(new Error("boom")));
     expect(result.current.error).toBe("boom");
     expect(result.current.data).toBeUndefined();
+  });
+});
+
+describe("useScreener with the list already here (Dec 23)", () => {
+  it("shows it in the same render, never a loading step; a list that isn't here still loads", async () => {
+    const seen: boolean[] = [];
+    const { result, rerender } = renderHook(() => { const s = useScreener("flags", page("old")); seen.push(s.loading); return s; });
+    search = new URLSearchParams("x0=1.5&x1=3");
+    const { serialize, parse } = await import("@/lib/filters/url");
+    const { BEST_BETS_VERDICTS } = await import("./useScreener");
+    inHand.set(`?${serialize({ ...parse(search), view: "flags", verdicts: BEST_BETS_VERDICTS })}`, page("mid"));
+    seen.length = 0;
+    rerender();
+    expect(result.current.data?.rows[0]!.market.id).toBe("mid");
+    expect(seen).not.toContain(true);
+    await waitFor(() => expect(pending).toHaveLength(1));
+    await act(async () => pending[0]!.resolve(page("mid")));
+    expect(seen).not.toContain(true);
+    expect(result.current.hasMore).toBe(false);
+    search = new URLSearchParams("x0=3");
+    rerender();
+    expect(result.current.loading).toBe(true);
   });
 });
 
