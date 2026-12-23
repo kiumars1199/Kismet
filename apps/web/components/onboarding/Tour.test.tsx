@@ -49,6 +49,21 @@ describe("first-run tour", () => {
     expect(body).not.toContain("$10");
   });
 
+  it("every step is in a new bettor's words: no \"market\", \"ticker\" or \"flagged\" (Dec 23)", async () => {
+    addCard();
+    localStorage.setItem(TOUR_KEY, "1");
+    render(<Tour />);
+    const seen: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      seen.push((await screen.findByRole("dialog")).textContent ?? "");
+      if (i < 4) fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    }
+    expect(seen[2]).toContain("Search any bet");
+    expect(seen[2]).toContain("Type a team or a topic");
+    expect(seen[4]).toContain("how our past picks did");
+    for (const t of [seen[0], seen[1], seen[2], seen[4]]) expect(t).not.toMatch(/ticker|flagged|market/i);   // step 4 (saving and alerts) is not this change's
+  });
+
   it("replays from /?tour=1 and drops the param from the URL; Escape skips", async () => {
     addCard();
     history.replaceState(null, "", "/?tour=1&view=flags");
