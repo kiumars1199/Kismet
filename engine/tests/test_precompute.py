@@ -118,15 +118,15 @@ def test_counts_are_every_venue_by_default_and_the_us_set_only_when_us_is_on(mon
 
 
 def market(i, *, q="Will it rain?", ev="Weather · Mon", cat="weather", closes=2000, mid=0.4, outcome="Yes"):
-    return {"id": str(i), "question": q, "event": ev, "category": cat, "closes_at": closes, "sides": [{"mid": mid, "outcome": outcome}, {"mid": None if mid is None else 1 - mid, "outcome": "No"}]}
+    return {"id": str(i), "event_id": "e1", "question": q, "event": ev, "category": cat, "closes_at": closes, "sides": [{"mid": mid, "outcome": outcome}, {"mid": None if mid is None else 1 - mid, "outcome": "No"}]}
 
 
 def test_teasers_file_is_one_compact_row_per_market():
     mf = {"meta": {"scanned_at": 1000}, "markets": [market(1), market(2, mid=None, outcome=None, closes=None)]}
     t = precompute.teasers_file(mf)
     assert t["meta"] == {"scanned_at": 1000}
-    assert t["rows"]["1"] == ["Will it rain?", "Weather · Mon", "weather", 2000, 0.4, "Yes"]
-    assert t["rows"]["2"] == ["Will it rain?", "Weather · Mon", "weather", None, None, None]
+    assert t["rows"]["1"] == ["Will it rain?", "Weather · Mon", "weather", 2000, 0.4, "Yes", "e1"]
+    assert t["rows"]["2"] == ["Will it rain?", "Weather · Mon", "weather", None, None, None, "e1"]
     assert "teasers.json" in precompute.FILES   # rotated to *-prev / *-prev2 with the scan (Free delay)
 
 

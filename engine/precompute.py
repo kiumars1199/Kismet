@@ -10,7 +10,7 @@
   top-<category>.json  the same rows, one file per category (sports, crypto, ...), only categories with rows.
   teasers.json         one compact row per market (title, event, category, close, price, side name) for what a signed-out
                        visitor may see of a market (apps/web lib/teaser.ts): {"meta": {"scanned_at"}, "rows": {id: [question,
-                       event, category, closes_at, price, price_outcome]}}. A few hundred KB gzipped, so /m/<id> on a cold
+                       event, category, closes_at, price, price_outcome, event_id]}}. A few hundred KB gzipped, so /m/<id> and /event/<id> on a cold
                        instance reads this instead of parsing ~35 MB of markets + flags (apps/web lib/data/teasers.ts).
   counts.json          the scan's meta (flags.json meta: rule, instance, ...) and every count the site shows, at scan
                        time: markets scanned, flags by tier and price check, Best
@@ -129,14 +129,14 @@ def counts(flags_file, rows, markets_meta=None):
 
 def teasers_file(markets_file):
     """The compact per-market rows behind /m/<id> for a signed-out visitor: question, event line, category, close time,
-    side-0 price and its side name. Nothing from the model (apps/web lib/teaser.ts marketTeaser reads the same fields)."""
+    side-0 price, its side name and the event id (which rows make up /event/<id>). Nothing from the model (apps/web lib/teaser.ts marketTeaser reads the same fields)."""
     meta = markets_file.get("meta") or {}
     rows = {}
     for m in markets_file.get("markets") or []:
         side = (m.get("sides") or [{}])[0] or {}
         mid = side.get("mid")
         rows[str(m.get("id"))] = [m.get("question"), m.get("event"), m.get("category"), m.get("closes_at"),
-                                  mid if _num(mid) else None, side.get("outcome")]
+                                  mid if _num(mid) else None, side.get("outcome"), m.get("event_id")]
     return {"meta": {"scanned_at": meta.get("scanned_at")}, "rows": rows}
 
 

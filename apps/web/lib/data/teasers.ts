@@ -2,7 +2,7 @@
 // nothing else, but the full store is ~35 MB parsed and indexed (and, for Free, again for the delay's *-prev copies). The
 // engine writes teasers.json after each scan (engine/precompute.py teasers_file; ops/upload.py rotates it to -prev / -prev2
 // with the scan, like top.json): {"meta": {"scanned_at"}, "rows": {id: [question, event, category, closes_at, price,
-// price_outcome]}}, a few hundred KB gzipped. Missing, malformed, stale or empty = undefined, and the caller
+// price_outcome, event_id]}}, a few hundred KB gzipped. Missing, malformed, stale or empty = undefined, and the caller
 // falls back to the store. A good file without the id = null: the file has every market of the scan, so the store doesn't have it either
 // (a link to a finished bet took 10.9 s to say so on a cold instance, Dec 23). Same Free delay rule as getStoreFor: the newest copy at least the delay old. Server only.
 import "server-only";
@@ -17,7 +17,7 @@ const TTL_MS = 60_000;
 /** A teasers.json this much older than now is from a publisher that stopped writing it (DATA_CLOCK=scan: never). */
 const MAX_AGE_S = 3600;
 
-export type TeaserRow = [question: string | null, event: string | null, category: string | null, closes_at: number | null, price: number | null, outcome: string | null];
+export type TeaserRow = [question: string | null, event: string | null, category: string | null, closes_at: number | null, price: number | null, outcome: string | null, event_id?: string | null];
 export interface TeaserFile { meta: { scanned_at: number }; rows: Record<string, TeaserRow> }
 /** The parts of a Teaser this file can fill (lib/teaser.ts adds the label and event cleanup, shared with the store path). */
 export interface IndexedTeaser { id: string; question: string; event: string; category: string; closes_at: number | null; price: number | null; price_outcome: string | undefined }
@@ -44,9 +44,9 @@ function load(name: string, fresh = false, forScan?: number): Promise<TeaserFile
   return inflight;
 }
 
-/** The compact row for market `id` from the newest copy Free may see; null = that scan has no such market; undefined = can't tell (the caller uses the store).
+/** The newest copy Free may see; undefined = none usable (the caller uses the store).
  *  `nowMs`/`liveClock` are for tests: with DATA_CLOCK=scan (fixtures) a file is never "stale". */
-export async function indexedMarketTeaser(id: string, nowMs = Date.now(), liveClock = process.env.DATA_CLOCK !== "scan"): Promise<IndexedTeaser | null | undefined> {
+async function freeFile(nowMs: number, liveClock: boolean): Promise<TeaserFile | undefined> {
   const [first, counts] = await Promise.all([load("teasers.json"), getCounts(), getSettings()]);   // getSettings: the Free delay
   let newest = first;
   if (!newest) return undefined;
@@ -68,10 +68,48 @@ export async function indexedMarketTeaser(id: string, nowMs = Date.now(), liveCl
     const [prev, prev2] = await Promise.all([load("teasers-prev.json"), load("teasers-prev2.json")]);
     file = [prev, prev2].filter((c): c is TeaserFile => !!c && c.meta.scanned_at <= cutoff).sort((a, b) => b.meta.scanned_at - a.meta.scanned_at)[0];
   }
+  return file;
+}
+
+/** The compact row for market `id`; null = that scan has no such market; undefined = can't tell (the caller uses the store). */
+export async function indexedMarketTeaser(id: string, nowMs = Date.now(), liveClock = process.env.DATA_CLOCK !== "scan"): Promise<IndexedTeaser | null | undefined> {
+  const file = await freeFile(nowMs, liveClock);
   if (!file) return undefined;
   if (!Object.hasOwn(file.rows, id)) return Object.keys(file.rows).length ? null : undefined;   // an empty file is a broken one
   const row = file.rows[id];
   if (!Array.isArray(row) || typeof row[0] !== "string") return undefined;
   return { id, question: row[0], event: typeof row[1] === "string" ? row[1] : "", category: typeof row[2] === "string" ? row[2] : "", closes_at: typeof row[3] === "number" ? row[3] : null,
     price: typeof row[4] === "number" ? row[4] : null, price_outcome: typeof row[5] === "string" ? row[5] : undefined };
+}
+
+/** The parts of an event's Teaser this file can fill. */
+export interface IndexedEvent { event: string; category: string; closes_at: number | null; markets: number }
+
+/** Event id -> its rows, built once per file. undefined = a row names no event (a publisher from before event ids), so nothing can be said. */
+const byEvent = new WeakMap<TeaserFile, Map<string, TeaserRow[]> | undefined>();
+function eventsOf(file: TeaserFile): Map<string, TeaserRow[]> | undefined {
+  if (byEvent.has(file)) return byEvent.get(file);
+  let map: Map<string, TeaserRow[]> | undefined = new Map();
+  for (const row of Object.values(file.rows)) {
+    const id = Array.isArray(row) ? row[6] : undefined;
+    if (typeof id !== "string") { map = undefined; break; }
+    const rows = map.get(id);
+    if (rows) rows.push(row); else map.set(id, [row]);
+  }
+  if (!map?.size) map = undefined;   // an empty file is a broken one
+  byEvent.set(file, map);
+  return map;
+}
+
+/** Event `id` from the same file, with the same answers: null = that scan has no such event; undefined = can't tell. */
+export async function indexedEventTeaser(id: string, nowMs = Date.now(), liveClock = process.env.DATA_CLOCK !== "scan"): Promise<IndexedEvent | null | undefined> {
+  const file = await freeFile(nowMs, liveClock);
+  const events = file && eventsOf(file);
+  if (!events) return undefined;
+  const rows = events.get(id);
+  if (!rows) return null;
+  const [, event, category] = rows[0]!;
+  if (typeof event !== "string") return undefined;
+  const closes = rows.map((r) => r[3]).filter((t): t is number => typeof t === "number");
+  return { event, category: typeof category === "string" ? category : "", closes_at: closes.length ? Math.min(...closes) : null, markets: rows.length };
 }

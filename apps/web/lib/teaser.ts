@@ -3,7 +3,7 @@
 import "server-only";
 import { cleanEventLine } from "@/lib/format";
 import { getStoreFor } from "@/lib/data/store";
-import { indexedMarketTeaser } from "@/lib/data/teasers";
+import { indexedEventTeaser, indexedMarketTeaser } from "@/lib/data/teasers";
 import { TAXONOMY } from "@/lib/taxonomy";
 
 export interface Teaser { kind: "market" | "event"; id: string; title: string; event?: string; category: string; closes_at: number | null; markets?: number;
@@ -41,6 +41,9 @@ export async function signupBetTitle(next: string): Promise<string | null> {
 }
 
 export async function eventTeaser(id: string): Promise<Teaser | null> {
+  const t = await indexedEventTeaser(id).catch(() => undefined);
+  if (t === null) return null;
+  if (t) return { kind: "event", id, title: cleanEventLine(t.event), category: label(t.category), closes_at: t.closes_at, markets: t.markets };
   const store = await getStoreFor("free");
   const ms = store.byEvent.get(id);
   if (!ms?.length) return null;
