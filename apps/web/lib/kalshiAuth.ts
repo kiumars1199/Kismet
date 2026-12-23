@@ -4,6 +4,15 @@
 import "server-only";
 import { constants, createPrivateKey, sign, type KeyObject } from "node:crypto";
 
+/** The key as pasted. A phone or a one-line settings box often turns the PEM's line breaks into spaces (or drops the BEGIN/END lines),
+ *  and node's reader refuses that: so the base64 is taken out and read on its own when the text doesn't read as it stands. */
+function readKey(raw: string): KeyObject {
+  const text = raw.trim().replace(/^["']|["']$/g, "").replace(/\\r/g, "").replace(/\\n/g, "\n");
+  try { return createPrivateKey(text); } catch { /* try the base64 inside */ }
+  const der = Buffer.from(text.replace(/-+\s*(BEGIN|END)[A-Z\s]*-+/g, "").replace(/\s+/g, ""), "base64");
+  try { return createPrivateKey({ key: der, format: "der", type: "pkcs8" }); } catch { return createPrivateKey({ key: der, format: "der", type: "pkcs1" }); }
+}
+
 let cached: { pem: string; key: KeyObject | null } | null = null;
 const loadKey = (): KeyObject | null => {
   const raw = process.env.KALSHI_PRIVATE_KEY;
@@ -11,7 +20,7 @@ const loadKey = (): KeyObject | null => {
   if (cached?.pem === raw) return cached.key;
   let key: KeyObject | null = null;
   try {
-    key = createPrivateKey(raw.trim().replace(/^["']|["']$/g, "").replace(/\\n/g, "\n"));
+    key = readKey(raw);
   } catch {
     console.warn("[kalshi auth] KALSHI_PRIVATE_KEY could not be read as a PEM private key");
   }
@@ -19,7 +28,10 @@ const loadKey = (): KeyObject | null => {
   return key;
 };
 
-export const kalshiAuthConfigured = (): boolean => !!process.env.KALSHI_API_KEY_ID?.trim() && loadKey() !== null;
+/** What is wrong with the two settings, or null when both can be used. Says which one, never what is in it. */
+export const kalshiKeyProblem = (): "no key ID set" | "no private key set" | "private key can't be read" | null =>
+  !process.env.KALSHI_API_KEY_ID?.trim() ? "no key ID set" : !process.env.KALSHI_PRIVATE_KEY?.trim() ? "no private key set" : loadKey() === null ? "private key can't be read" : null;
+export const kalshiAuthConfigured = (): boolean => kalshiKeyProblem() === null;
 
 /** The three Kalshi auth headers for a request, or null when no usable key is set. Never throws. */
 export function kalshiAuthHeaders(method: string, url: string, now: number = Date.now()): Record<string, string> | null {
