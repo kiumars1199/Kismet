@@ -17,5 +17,5 @@ it("Free is not sent to a button it does not have; Pro is told which one to tap"
   cleanup();
   ent = { known: true, can: () => true };
   render(<JournalView />);
-  expect(screen.getByTestId("mybets-empty").textContent).toContain("Tap “I placed this”");
+  expect(screen.getByTestId("mybets-empty").textContent).toContain("tap “I placed this”");
 });
