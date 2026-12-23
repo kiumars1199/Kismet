@@ -2,7 +2,7 @@
 // T-291 #12, #14, #15: plan buttons are right in the server HTML (no "Coming soon" flash), "Start free" signs up,
 // and the yearly "save N%" labels follow the prices in config/site.json.
 import { readFileSync } from "node:fs";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { yearlySavingPct, yearlySavings } from "@/lib/billing/plans";
@@ -12,7 +12,7 @@ import type { PlanCtx } from "./Plans";
 
 vi.mock("@/lib/telemetry", () => ({ track: vi.fn() }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...p }: { href: string; children: React.ReactNode }) => <a href={href} {...p}>{children}</a> }));
-const { Plans, MONTHS_FREE } = await import("./Plans");
+const { Plans, MONTHS_FREE, TRIAL_NOTE } = await import("./Plans");
 const { planBodies } = await import("./plan-copy");
 
 const ctx: PlanCtx = { demo: false, auth: true, billing: true, signedIn: false, tier: "free" };
@@ -26,6 +26,25 @@ describe("Plans first paint", () => {
     // #32: the chosen plan and period ride through sign-up and back to that plan's checkout
     expect(h).toContain(`href="/signup?next=${encodeURIComponent("/pricing?start=pro_yearly")}"`);
     expect(h).toContain(`href="/signup?next=${encodeURIComponent("/pricing?start=premium_yearly")}"`);
+  });
+
+  it("Start trial says how long the trial is, on the Yearly view the page opens on and on Monthly (Dec 23)", () => {
+    render(<Plans bodies={planBodies(15)} ctx={ctx} />);
+    for (const period of ["Yearly", "Monthly"]) {
+      fireEvent.click(screen.getByRole("radio", { name: new RegExp(`^${period}`) }));
+      for (const id of ["pro", "premium"]) expect(screen.getByTestId(`trial-note-${id}`).textContent).toBe(TRIAL_NOTE);
+      expect(document.body.textContent!.match(/7.day/g)).toHaveLength(2);   // once per paid card, not twice on Monthly
+    }
+    expect(TRIAL_NOTE).toContain("7 days");
+    expect(screen.queryByTestId("trial-note-free")).toBeNull();
+    cleanup();
+  });
+
+  it("no trial line where the button doesn't start one: demo, Coming soon, a paying user", () => {
+    for (const c of [{ ...ctx, demo: true }, { ...ctx, billing: false }, { ...ctx, signedIn: true, tier: "pro" as const }]) {
+      expect(html(c)).not.toContain("trial-note-");
+    }
+    expect(html({ ...ctx, signedIn: true })).toContain("trial-note-pro");   // signed in on Free: the button is still Start trial
   });
 
   it("billing not configured: Coming soon is the real state", () => {
