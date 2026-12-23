@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { checkCombo, comboLegsFor, legLimitText, legLine, MAX_COMBO_LEGS, MIN_COMBO_LEGS, sameEvents, sameEventAdvice, type ComboLeg } from "@/lib/check/combo";
 import { addStored, comboUrl, parseLegsParam, readStored, writeStored } from "@/lib/check/comboLegs";
-import { COMBO_CHECK_FREE_NOTE, COMBO_LIMIT_USED } from "@/lib/check/copy";
+import { COMBO_CHECK_FREE_NOTE, COMBO_LIMIT_USED, SHORT_WORDS } from "@/lib/check/copy";
 import { useMe } from "@/lib/me";
 import { useCombo } from "@/components/combo/useCombo";
 import { parseLink } from "@/lib/check/parse-link";
@@ -177,6 +177,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
     setBusy(true); setNote("");
     try {
       const r = await fetch(`/api/check/search?${new URLSearchParams({ q })}`);
+      if (r.status === 400) return setNote(SHORT_WORDS);
       if (!r.ok) throw new Error(String(r.status));
       const list = ((await r.json()) as CheckSearchResponse).markets;
       setHits(list);

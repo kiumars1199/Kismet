@@ -16,3 +16,6 @@ export const COMBO_LIMIT_USED = `Free includes ${quota("free", "checks_day")} ch
 /** Free's plan card line (the real limit: lib/entitlements checks_day), and Pro's. */
 export const FREE_CHECK_LIMIT_LINE = `${quota("free", "checks_day")} bet or combo check a day`;
 export const PRO_CHECKER_POINT = "Bet and combo checker, unlimited";
+
+/** One letter, an emoji or only signs in a word search: nothing is broken, there is just nothing to look for. */
+export const SHORT_WORDS = "Type a team or a topic, at least 2 letters.";
