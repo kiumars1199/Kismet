@@ -14,13 +14,13 @@ const STEPS = [
     body: "Each row shows what the bet pays (like \"1.45x\"), its chance and where that chance comes from, and when it closes. Tap it for details. Any bet can lose." },
   { sel: ['[role="tablist"][aria-label="Payout range"]', '[data-testid="filter-bar"]', '[role="group"][aria-label="Quick filters"]'], title: "Narrow the list",
     body: "Pick a payout range, then a sport. Bigger payouts pay more and win less often." },
-  { sel: ['header [role="combobox"]', '[role="combobox"]'], title: "Search any market",
-    body: "Find a team, an election or a ticker and see its chance and what it pays today." },
+  { sel: ['header [role="combobox"]', '[role="combobox"]'], title: "Search any bet",
+    body: "Type a team or a topic and see its chance and what it pays today." },
   // UI v2: My list left the tab bar (it is in the footer), so with no card to save the step points at the Alerts bell in the top bar
   { sel: ['article[data-row] button[aria-label="Save"]', 'header button[aria-label^="Alerts"]', 'a[href="/watchlist"]'], title: "Save and get alerts",
     body: "Star a market to follow it on My list. Alerts tell you when a saved market's price moves." },
   { sel: ['header nav a[href="/results"]', 'a[href="/results"]'], title: "Check the results",
-    body: "Results shows how past flagged bets actually did, wins and losses, so you can judge the numbers yourself." },
+    body: "Results shows how our past picks did, wins and losses, so you can judge the numbers yourself." },
 ] as const;
 
 /** Step 1 over a Best bets list that came back empty (a topic with no bets today): the tour points at that empty state, in its own words. */
