@@ -2,13 +2,14 @@
 // Quotas per tier are enforced here, not only in the UI (docs/08 LIMITS).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { COOKIE_OPTIONS, adminEnabled, authEnabled, getTier, sameOrigin, supabaseAdmin, supabaseServer } from "@/lib/auth/server";
 import { TOPICS_COOKIE, TOPICS_COOKIE_MAX_AGE, topicsCookieValue } from "@/lib/filters/default-topics";
 import { readJson } from "@/lib/body";
 import { isAppToken } from "@/lib/auth/app-token";
 import { can, quota, type QuotaKey, type Tier } from "@/lib/entitlements";
 import { PROFILE_PATCH, ROW, isCollection } from "./schemas";
-import { DEFAULT_PROFILE, type CollectionName, type Profile } from "./types";
+import { DEFAULT_PROFILE, type AlertEvent, type CollectionName, type Profile } from "./types";
 
 const MAX_BODY = 256 * 1024;
 const err = (status: number, error: string, extra: object = {}) => Response.json({ error, ...extra }, { status });
@@ -100,7 +101,11 @@ export async function insertRow(ctx: Ctx, name: string, body: unknown): Promise<
     return err(403, limitText(name, limit), { upgrade: true, limit });
   }
   if (error) return error.code === "23505" ? err(409, "unique_violation") : err(400, "Couldn't save");
-  return Response.json(out(data));
+  const saved = out(data);
+  // sent after the answer, and loaded only then: saving a bet never waits for the alert code
+  if (name === "alert_events" && can(tier, "alerts") && adminEnabled())
+    after(async () => (await import("@/lib/alerts-run")).sendSavedAlert(ctx.userId, tier, saved as unknown as AlertEvent));
+  return Response.json(saved);
 }
 
 export async function updateRow({ db }: Ctx, name: string, id: string, body: unknown): Promise<Response> {

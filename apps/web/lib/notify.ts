@@ -29,3 +29,11 @@ export function showNotification(title: string, body: string, onClick?: () => vo
     if (onClick) n.onclick = () => { window.focus(); onClick(); n.close(); };
   } catch { /* some browsers only allow notifications from a service worker */ }
 }
+
+/** This browser has phone alerts on, so the server's own alert shows here and a second one from the open tab would be a double. */
+export async function hasPhoneAlerts(): Promise<boolean> {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration("/sw.js");
+    return notifyState() === "granted" && !!(await reg?.pushManager.getSubscription());
+  } catch { return false; }
+}
