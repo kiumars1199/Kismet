@@ -7,7 +7,13 @@ import { btn, btnPrimary, card } from "@/components/kit";
 
 type State = "checking" | "unsupported" | "ios-install" | "off-server" | "blocked" | "off" | "on" | "busy" | "error";
 
-export const IOS_HINT = "On iPhone, first add Kismet to your Home Screen: tap Share, then Add to Home Screen, then open Kismet from there. Needs iOS 16.4 or later.";
+// Dec 23 (Marc's iPhone): newer Safari has no Share button on screen; it sits behind the menu button beside the address (≡ or •••).
+const IOS_INTRO = "On iPhone, alerts only work from the Home Screen icon (iOS 16.4 or later):";
+const IOS_STEPS = [
+  "Tap Share. Don't see it? Tap ≡ or ••• next to the address first.",
+  "Tap Add to Home Screen, then Add.",
+  "Open Kismet from the new icon, log in and come back to Alerts.",
+];
 
 const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const isStandalone = () =>
@@ -89,7 +95,7 @@ export function PushToggle() {
 
   const note: Partial<Record<State, string>> = {
     unsupported: "This browser can't show alerts when Kismet is closed. Alerts still land in the bell here.",
-    "ios-install": IOS_HINT,
+    "ios-install": IOS_INTRO,
     "off-server": "Phone alerts aren't switched on yet. Alerts still land in the bell.",
     blocked: "Notifications are blocked for Kismet. Allow them in your browser or phone settings, then come back.",
     error: "Couldn't turn alerts on for this device. Try again in a moment.",
@@ -109,10 +115,16 @@ export function PushToggle() {
           </span>
           {(state === "checking" || state === "off-server") && <span aria-hidden="true" className="invisible [grid-area:1/1]">{DEFAULT_COPY}</span>}
         </p>
+        {state === "ios-install" && (
+          <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm text-muted">
+            {IOS_STEPS.map((s) => <li key={s}>{s}</li>)}
+          </ol>
+        )}
       </div>
-      {/* Checking, and the states with nothing to press (blocked, unsupported, iOS install hint): the button's space stays reserved
-          (invisible), so the card keeps the height it painted with and the presets below don't jump up (Gate 2: CLS 0.022 at 390). */}
-      {(state === "checking" || state === "blocked" || state === "unsupported" || state === "ios-install") && <span aria-hidden="true" className={`${btnPrimary} invisible`}>{TURN_ON}</span>}
+      {/* Checking, and the states with nothing to press (blocked, unsupported): the button's space stays reserved
+          (invisible), so the card keeps the height it painted with and the presets below don't jump up (Gate 2: CLS 0.022 at 390).
+          The iPhone steps fill that space themselves. */}
+      {(state === "checking" || state === "blocked" || state === "unsupported") && <span aria-hidden="true" className={`${btnPrimary} invisible`}>{TURN_ON}</span>}
       {(state === "off" || state === "error" || state === "busy" || state === "off-server") && (
         <button type="button" className={btnPrimary} disabled={state === "busy" || state === "off-server"} onClick={turnOn}>
           {state === "busy" ? "Working…" : TURN_ON}

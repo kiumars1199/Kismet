@@ -68,8 +68,15 @@ test.describe("iPhone Safari, not installed", () => {
   test("is told to add Kismet to the Home Screen", async ({ page }) => {
     await page.addInitScript(() => { delete (window as unknown as { PushManager?: unknown }).PushManager; });
     await page.goto("/alerts");
-    await expect(page.getByTestId("push-toggle")).toContainText("Add to Home Screen");
-    await expect(page.getByTestId("push-toggle")).toContainText("iOS 16.4");
+    const card = page.getByTestId("push-toggle");
+    await expect(card).toContainText("iOS 16.4");
+    const steps = card.getByRole("listitem");
+    await expect(steps).toHaveCount(3);
+    await expect(steps.nth(0)).toContainText("next to the address");   // newer Safari hides Share behind the menu button
+    await expect(steps.nth(1)).toContainText("Add to Home Screen");
+    // no empty gap under the last step (Marc's screenshot, Dec 23): only the card's own padding
+    const gap = await card.evaluate((el) => el.getBoundingClientRect().bottom - el.querySelector("li:last-child")!.getBoundingClientRect().bottom);
+    expect(gap).toBeLessThanOrEqual(24);
     await expect(page.getByRole("button", { name: "Turn on phone alerts" })).toHaveCount(0);
   });
 });
