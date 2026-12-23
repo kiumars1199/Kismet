@@ -98,6 +98,12 @@ PRECOMPUTED = ("top.json", "counts.json", "teasers.json")
 # scan only becomes *-prev.json once it is that much newer than the current *-prev.json, which keeps *-prev2.json at
 # least 15 min old. 0 (the default) rotates on every upload, as before.
 ROTATE_MIN_SEC = int(os.environ.get("ROTATE_MIN_SEC") or 0)
+# Dec 23: the track record only grows. Railway and refresh.yml's runner each keep a ledger of their own, and the runner's is
+# shorter: every time it published, Results fell from 7,797 settled picks to 6,108 until Railway's next scan, under the
+# words "Nothing removed". A publisher whose record has fewer settled picks leaves the bucket's record files alone.
+# To replace the record on purpose (a correction that drops rows), delete ledger_summary.json from the bucket first.
+RECORD_SUMMARY = "ledger_summary.json"
+RECORD_FILES = ("ledger.jsonl", RECORD_SUMMARY, "control.jsonl", "guardrail_log.jsonl", "guardrail_summary.json")
 prev_name = lambda name: name.replace(".json", "-prev.json")  # noqa: E731
 prev2_name = lambda name: name.replace(".json", "-prev2.json")  # noqa: E731
 
@@ -152,6 +158,26 @@ SUPERSEDED = _Superseded()
 SUPERSEDED_EXIT = 3   # refresh.yml: a clean skip (no failure issue), and the side files after it are skipped too
 
 
+def _settled(summary):
+    """Settled picks in a ledger_summary.json, each counted once when the summary has that count (what Results shows)."""
+    summary = summary if isinstance(summary, dict) else {}
+    return (summary.get("first") or summary).get("graded") or 0
+
+
+def shorter_record(out_dir, storage):
+    """(ours, published) settled picks when this run's record is shorter than the bucket's, else None."""
+    try:
+        published = _settled(storage.get_json(RECORD_SUMMARY))
+    except ValueError:  # an unreadable copy is nothing to protect
+        return None
+    try:
+        with open(os.path.join(out_dir, RECORD_SUMMARY), encoding="utf-8") as f:
+            ours = _settled(json.load(f))
+    except (OSError, ValueError):
+        ours = 0
+    return (ours, published) if ours < published else None
+
+
 def publish(out_dir, storage, log=print, rotate_min_sec=None):
     prev = storage.get_json("flags.json")
     prev_at = (prev or {}).get("meta", {}).get("scanned_at")
@@ -188,6 +214,10 @@ def publish(out_dir, storage, log=print, rotate_min_sec=None):
     # Nov 21: kalshi.json goes up only through --only, after the Kalshi crawl. Taken here, it was the PREVIOUS
     # crawl's copy (the crawl runs after this upload), uploaded again over the fresh one's slot.
     files = [p for p in files if os.path.basename(p) not in SIDE_FILES]
+    short = shorter_record(out_dir, storage)
+    if short:
+        files = [p for p in files if os.path.basename(p) not in RECORD_FILES]
+        log(f"kept the published track record: it has {short[1]} settled picks, this run's has {short[0]}")
     # flags.json last: it carries the scanned_at that the next run compares against. counts.json just before it: the web compares
     # counts.json with teasers.json and top.json (an older copy is a leftover from a failed precompute), so those must be up
     # before it; in name order counts.json went up before markets.json (26 MB) and the others, ahead of them for the whole upload.

@@ -637,3 +637,54 @@ def test_upload_with_another_failed_check_is_still_a_failure(tmp_path):
     http = FakeHttp(prev={"meta": {"scanned_at": 101}})
     got = upload.publish(out, upload.Storage("https://x.supabase.co", "svc", http), log=lambda *_: None)
     assert got is False
+
+
+def _record(tmp_path, graded, first=None):
+    """This run's track record: ledger.jsonl and its summary."""
+    s = {"graded": graded, **({"first": {"graded": first}} if first is not None else {})}
+    (tmp_path / "ledger_summary.json").write_text(json.dumps(s))
+    (tmp_path / "ledger.jsonl").write_text(json.dumps({"n": graded}) + "\n")
+
+
+def test_upload_never_replaces_the_track_record_with_a_shorter_one(tmp_path):
+    """Dec 23: refresh.yml's runner keeps a shorter ledger than Railway. Its upload took Results from 7,797 picks to 6,108."""
+    b, logs = Bucket(), []
+    st = upload.Storage("https://x.supabase.co", "svc", b)
+    held = lambda name: gzip.decompress(b.objects[name])  # noqa: E731
+    out = write(tmp_path, *good(scanned_at=100))
+    _record(tmp_path, 9000, first=7797)
+    assert upload.publish(out, st, log=logs.append)
+    assert not [x for x in logs if "track record" in x]
+    before, files = {n: held(n) for n in ("ledger.jsonl", "ledger_summary.json")}, b.manifest()["files"]
+
+    write(tmp_path, *good(scanned_at=200))
+    _record(tmp_path, 9500, first=6108)   # more raw rows, fewer picks: the count Results shows decides
+    (tmp_path / "guardrail_log.jsonl").write_text("{}\n")
+    assert upload.publish(out, st, log=logs.append)
+    assert b.manifest()["scanned_at"] == 200 and json.loads(held("flags.json"))["meta"]["scanned_at"] == 200   # the scan itself is new
+    assert {n: held(n) for n in before} == before and "guardrail_log.jsonl" not in b.objects
+    assert all(b.manifest()["files"][n] == files[n] for n in before)   # the manifest still describes what is there
+    assert any("7797" in x and "6108" in x for x in logs)
+
+    write(tmp_path, *good(scanned_at=300))
+    _record(tmp_path, 9001, first=7798)   # the longer record goes on growing
+    assert upload.publish(out, st, log=logs.append)
+    assert json.loads(held("ledger_summary.json"))["first"]["graded"] == 7798
+
+
+def test_upload_keeps_the_record_when_this_run_has_none_and_replaces_an_unreadable_one(tmp_path):
+    b = Bucket()
+    st = upload.Storage("https://x.supabase.co", "svc", b)
+    out = write(tmp_path, *good(scanned_at=100))
+    _record(tmp_path, 50)   # a summary from before `first` existed
+    assert upload.publish(out, st, log=lambda *_: None)
+    kept = b.objects["ledger.jsonl"]
+    write(tmp_path, *good(scanned_at=200))
+    os.remove(tmp_path / "ledger_summary.json")
+    assert upload.publish(out, st, log=lambda *_: None)
+    assert b.objects["ledger.jsonl"] == kept
+    b.objects["ledger_summary.json"] = gzip.compress(b"{torn")
+    write(tmp_path, *good(scanned_at=300))
+    _record(tmp_path, 3)
+    assert upload.publish(out, st, log=lambda *_: None)
+    assert json.loads(gzip.decompress(b.objects["ledger_summary.json"]))["graded"] == 3
