@@ -47,7 +47,9 @@ runs:
         # Each try is capped (Dec 8, #248: one try hung 24 min and the job was cancelled): a stalled try is killed and retried.
         # The cap stops pnpm, not the sudo apt-get under it, which kept the dpkg lock so every retry failed at once (#254): stop
         # what is left of apt and dpkg, then repair, before the next try.
-        libs="chromium"; cap=10m; if [ "${{ inputs['webkit-deps'] }}" = "true" ]; then libs="chromium webkit"; cap=18m; fi
+        # 1-3 min is normal. Dec 23: one try crawled for over 18 min and the 25 min job ran out mid-tests. apt keeps what it has
+        # downloaded, so a new try goes on from there, usually on a faster connection.
+        libs="chromium"; cap=4m; if [ "${{ inputs['webkit-deps'] }}" = "true" ]; then libs="chromium webkit"; cap=6m; fi
         for i in 1 2 3; do
           timeout "$cap" pnpm exec playwright install-deps $libs && exit 0
           echo "install-deps try $i failed or passed $cap"
