@@ -14,6 +14,7 @@ import { dollars } from "@/lib/card";
 import { DASH, edge, formatCount, money, pct, ret } from "@/lib/format";
 import { beatClose, betPays, breakdown, clv, day, fromCsv, idsToSettle, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { getRepo, storeReady } from "@/lib/repo";
+import { together } from "@/lib/together";
 import { useOnce } from "@/lib/useOnce";
 import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
@@ -87,7 +88,7 @@ export function JournalView({ more }: { more?: ReactNode }) {
     const { rows: add, skipped, already } = fromCsv(text, await getRepo().journal.list());
     let done = 0;
     try {
-      for (const r of add) { await getRepo().journal.insert(r); done++; }
+      await together(add, 10, async (r) => { await getRepo().journal.insert(r); done++; });
     } catch (e) {
       setMsg(`Saved ${formatCount(done)} of ${formatCount(add.length)} bets, then it stopped. Import the same file again to add the rest: bets already here are left alone.`);
       throw e;   // SaveFailed says why

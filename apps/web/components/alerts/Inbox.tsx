@@ -5,6 +5,7 @@ import { softNav } from "@/lib/softNav";
 import { betHref } from "@/components/market/drawer";
 import { ago } from "@/lib/format";
 import { getRepo } from "@/lib/repo";
+import { together } from "@/lib/together";
 import { useCollection, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { AlertEvent } from "@/lib/repo/types";
@@ -18,7 +19,7 @@ export function useInbox() {
 export async function markAllRead() {
   const repo = getRepo();
   const now = new Date().toISOString();
-  for (const e of await repo.alert_events.list()) if (!e.read_at) await repo.alert_events.update(e.id, { read_at: now });
+  await together((await repo.alert_events.list()).filter((e) => !e.read_at), 100, (e) => repo.alert_events.update(e.id, { read_at: now }));
 }
 
 export function InboxList({ events, onOpen, compact }: { events: AlertEvent[]; onOpen?: () => void; compact?: boolean }) {
