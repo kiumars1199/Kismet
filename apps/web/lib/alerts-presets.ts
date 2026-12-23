@@ -29,8 +29,17 @@ export const presetOf = (r: Pick<AlertRule, "query">): PresetId | null => {
   return PRESETS.some((p) => p.id === id) ? (id as PresetId) : null;
 };
 
+/** Channels a new alert starts with. Dec 23: "push" was missing, so the switches only ever emailed, even with phone alerts on. It reaches
+ *  only a phone or browser the user turned on themselves, so without one it sends nothing. `paid`: the plan gets email and phone alerts. */
+export const startChannels = (paid: boolean): AlertRule["channels"] => (paid ? ["email", "push"] : []);
+
 /** The row to insert when a toggle is turned on for the first time. */
-export const presetRow = (p: Preset, email: boolean): Omit<AlertRule, "id" | "created_at"> => ({
-  ...p.rule, enabled: true, market_id: null, side_index: null, channels: email ? ["email"] : [], webhook_url: null, quiet_hours: null, last_fired_at: null,
+export const presetRow = (p: Preset, paid: boolean): Omit<AlertRule, "id" | "created_at"> => ({
+  ...p.rule, enabled: true, market_id: null, side_index: null, channels: startChannels(paid), webhook_url: null, quiet_hours: null, last_fired_at: null,
   query: p.rule.query as AlertRule["query"],
 });
+
+/** The patch that puts phone alerts on a switch's rule that hasn't got them (made before Dec 23), or null. Other channels stay as they are:
+ *  an email unsubscribe is never undone. */
+export const addPhone = (r: Pick<AlertRule, "query" | "channels">): Pick<AlertRule, "channels"> | null =>
+  presetOf(r) && !r.channels.includes("push") ? { channels: [...r.channels, "push"] } : null;

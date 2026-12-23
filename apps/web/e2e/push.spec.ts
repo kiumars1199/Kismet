@@ -43,8 +43,14 @@ test("turn on phone alerts: asks permission, subscribes, saves once; turn off re
   const card = page.getByTestId("push-toggle");
   await expect(card.getByRole("button", { name: "Turn on phone alerts" })).toBeVisible();
   expect(keyAsked).toBe(1);   // loaded with the card, before the tap
+  // a switch that is already on starts sending to the phone too (Dec 23: the switches only ever emailed)
+  const channels = () => page.evaluate(() => Object.values(localStorage).flatMap((v) => { try { const x = JSON.parse(v) as unknown; return Array.isArray(x) ? x as { kind?: string; channels?: string[] }[] : []; } catch { return []; } })
+    .filter((r) => r?.kind === "closing_soon").map((r) => r.channels));
+  await page.getByRole("switch", { name: "Closing soon" }).click();
+  await expect.poll(channels).toEqual([[]]);
   await card.getByRole("button", { name: "Turn on phone alerts" }).click();
   await expect(card.getByRole("button", { name: "Turn off" })).toBeVisible();
+  await expect.poll(channels).toEqual([["push"]]);
   expect(calls).toEqual([{ method: "POST", body: { endpoint: ENDPOINT, keys: { p256dh: "p256dh-test", auth: "auth-test" } } }]);
   await card.getByRole("button", { name: "Turn off" }).click();
   await expect(card.getByRole("button", { name: "Turn on phone alerts" })).toBeVisible();
