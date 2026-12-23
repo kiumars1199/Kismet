@@ -36,9 +36,10 @@ function useSettlement(rows: JournalEntry[]) {
     fetch("/api/settle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids }) })
       .then((r) => (r.ok ? (r.json() as Promise<Record<string, Settlement>>) : Promise.reject()))
       .then(async (res) => {
-        for (const row of rows) {
-          const p = settlePatch(row, res[row.market_id]);
-          if (p) await getRepo().journal.update(row.id, p);
+        for (const { id } of rows) {
+          const row = await getRepo().journal.get(id);   // as it is now: a result marked, or a bet deleted, during the check stays that way (Dec 23)
+          const p = row && settlePatch(row, res[row.market_id]);
+          if (p) await getRepo().journal.update(id, p);
         }
         setState("done");
       })

@@ -35,9 +35,11 @@ describe("POST /api/settle", () => {
     const res = await post(["kalshi:KXBTCD-26DEC2217-T95000.99"]);
     expect(res.status).toBe(200);
     expect((await res.json())["kalshi:KXBTCD-26DEC2217-T95000.99"]).toMatchObject({ resolved: true, winner_side_index: 0 });
-    expect((await post(["kalshi:../x"])).status).toBe(400);
-    expect((await post(["kalshi:.."])).status).toBe(400);
-    expect((await post(["a:b"])).status).toBe(400);
+    const upstream = vi.fn(async () => Response.json({}));
+    vi.stubGlobal("fetch", upstream);
+    const odd = await post(["kalshi:../x", "kalshi:..", "a:b"]);   // left out, never asked about (Dec 23: they refused the whole request)
+    expect(await odd.json()).toEqual({});
+    expect(upstream).not.toHaveBeenCalled();
   });
 });
 

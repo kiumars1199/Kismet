@@ -15,7 +15,8 @@ export const dynamic = "force-dynamic";
 const MAX_IDS = 200;
 
 // docs/15: unknown keys rejected; ids are path-safe before they reach the Gamma URL.
-const Body = z.object({ ids: z.array(z.string().regex(/^(?:kalshi:\w[\w.-]{0,79}|[\w-]{1,80})$/)).max(1_000) }).strict();
+const ID = /^(?:kalshi:\w[\w.-]{0,79}|[\w-]{1,80})$/;
+const Body = z.object({ ids: z.array(z.string().max(200)).max(1_000) }).strict();
 
 export async function POST(req: Request): Promise<Response> {
   if (!sameOrigin(req)) return Response.json({ error: "Bad origin" }, { status: 403 });
@@ -25,7 +26,8 @@ export async function POST(req: Request): Promise<Response> {
   if (raw === TOO_LARGE) return tooLarge();
   const body = Body.safeParse(raw);
   if (!body.success) return Response.json({ error: "body must be { ids: string[] }" }, { status: 400 });
-  const unique = [...new Set(body.data.ids)].slice(0, MAX_IDS);
+  // an id no market can have (an imported file's typo) is left out: refusing the request left every other bet without its result (Dec 23)
+  const unique = [...new Set(body.data.ids)].filter((id) => ID.test(id)).slice(0, MAX_IDS);
   const out: Record<string, Settlement> = {};
   // ponytail: 8 concurrent Gamma calls; fine for a personal journal
   for (let i = 0; i < unique.length; i += 8) {
