@@ -1,6 +1,7 @@
 // Shared number formatting and plain-language labels (docs/06 § Display language). Every lane uses these;
 // never format a user-facing number another way. Missing values render "—".
 import type { Side } from "@/lib/types";
+import { dateText, numberText } from "@/lib/intl";
 
 const ok = (x: number | null | undefined): x is number => typeof x === "number" && Number.isFinite(x);
 export const DASH = "—";
@@ -81,7 +82,7 @@ export function sideProfit(s: Pick<Side, "roi_pct" | "ranges">): string {
 export function money(usd: number | null | undefined, signed = false): string {
   if (!ok(usd)) return DASH;
   const a = Math.abs(usd);
-  const s = a >= 100 ? Math.round(a).toLocaleString("en-US") : a.toFixed(2).replace(/\.00$/, "");
+  const s = a >= 100 ? numberText(Math.round(a)) : a.toFixed(2).replace(/\.00$/, "");
   return `${signed ? (usd < 0 ? "−" : "+") : usd < 0 ? "−" : ""}$${s}`;
 }
 /** Dollars to the cent, whole dollars without ".00": 144.7429 -> "$144.74", 100 -> "$100", 1234.5 -> "$1,234.50" (CLAUDE.md rule 6).
@@ -89,13 +90,13 @@ export function money(usd: number | null | undefined, signed = false): string {
 export function cash(usd: number | null | undefined): string {
   if (!ok(usd)) return DASH;
   const c = Math.round(Math.abs(usd) * 100) / 100;
-  const s = c.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(c) ? 0 : 2, maximumFractionDigits: 2 });
+  const s = numberText(c, { minimumFractionDigits: Number.isInteger(c) ? 0 : 2, maximumFractionDigits: 2 });
   return `${usd < 0 && c > 0 ? "−" : ""}$${s}`;
 }
 /** A plan price as listed (pricing, terms): 12 → "$12", 169.99 → "$169.99". Never rounded, unlike money(). */
 export const usd = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
 /** An ISO timestamp in UTC for the admin pages: "Nov 18, 2026, 3:04 PM UTC". */
-export const utcWhen = (iso: string) => new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }) + " UTC";
+export const utcWhen = (iso: string) => dateText(new Date(iso), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }) + " UTC";
 /** average profit on a stake from roi_pct (past results, not a promise) */
 export function expectedProfit(roiPct: number | null | undefined, stake = 100): number | null {
   return ok(roiPct) ? (roiPct / 100) * stake : null;
@@ -191,7 +192,7 @@ export function formatCount(n: number | null | undefined): string {
   if (!ok(n)) return DASH;
   const a = Math.floor(Math.abs(n));
   const sign = n < 0 ? "−" : "";
-  if (a < 10_000) return `${sign}${a.toLocaleString("en-US")}`;
+  if (a < 10_000) return `${sign}${numberText(a)}`;
   const [d, u] = a >= 1e9 ? [1e9, "B"] : a >= 1e6 ? [1e6, "M"] : [1e3, "K"];
   const tenths = Math.floor(a / (d / 10));   // integer math: no 2.3 * 10 = 22.999… surprises
   return `${sign}${Math.floor(tenths / 10)}${tenths % 10 ? `.${tenths % 10}` : ""}${u}`;
@@ -199,7 +200,7 @@ export function formatCount(n: number | null | undefined): string {
 /** "1 bet", "2 bets", "12.3K bets": a count with its noun in the right number (QA-A, Marc #6). `many` defaults to one + "s". */
 export const plural = (n: number, one: string, many = `${one}s`) => `${formatCount(n)} ${Math.abs(n) === 1 ? one : many}`;
 /** exact count for the hover: 9666 → "9,666" */
-export const exactCount = (n: number | null | undefined) => (ok(n) ? Math.round(n).toLocaleString("en-US") : DASH);
+export const exactCount = (n: number | null | undefined) => (ok(n) ? numberText(Math.round(n)) : DASH);
 
 /** docs/18 §6 / docs/19 P4 "wins about 1 in 7", "wins about 8–9 in 10". Under 35% as 1 in N (N = 1 ÷ p, rounded);
  *  from 35% in tenths: within a quarter of a whole tenth it's that tenth, else the two tenths around it (85% →
@@ -248,8 +249,8 @@ export function gameTime(closesAt: number | null | undefined, now = Date.now(), 
   if (!ok(closesAt)) return DASH;
   const d = new Date(closesAt * 1000);
   return (closesAt * 1000 - now < 6 * 86400_000
-    ? d.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone, ...(named ? { timeZoneName: "short" as const } : {}) }).replace(",", "")
-    : d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone })).replace(/[\u202f\u00a0]/g, " ");
+    ? dateText(d, { weekday: "short", hour: "numeric", minute: "2-digit", timeZone, ...(named ? { timeZoneName: "short" as const } : {}) }).replace(",", "")
+    : dateText(d, { month: "short", day: "numeric", timeZone })).replace(/[\u202f\u00a0]/g, " ");
 }
 
 /** Live countdown for the closing-soon strip: "2h 05m", "14m", "closing". */

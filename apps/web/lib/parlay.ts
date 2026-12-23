@@ -4,6 +4,7 @@
 import { chancePct } from "@/lib/chance";
 import { combo, MIN_LEGS, type Leg } from "@/lib/combos";
 import { multX } from "@/lib/mult";
+import { numberText } from "@/lib/intl";
 
 export const PARLAY_STAKE = 10;
 /** A multiplier, two decimals, never cents: 4.12x. */
@@ -18,7 +19,7 @@ export const legPaysText = (l: Pick<Leg, "ask" | "fee" | "kalshi_ticker" | "mark
 };
 /** What `stake` dollars pays if every leg wins: "$41.20". */
 export const parlayStakePays = (pays: number, stake = PARLAY_STAKE): string =>
-  `$${(Math.round(stake * pays * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  `$${numberText(Math.round(stake * pays * 100) / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export interface ParlayTotals { chance: string; pays: string; stake: string; sameEvent: string[] }
 /** null with fewer than 2 legs: there is no parlay yet. */

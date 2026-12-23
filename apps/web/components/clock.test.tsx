@@ -6,7 +6,7 @@ import { act } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ClockProvider, ClosesIn, ClosesLine, useWhen } from "./clock";
+import { ClockProvider, ClosesIn, ClosesLine, forgetBrowserZone, useWhen } from "./clock";
 
 function Card({ at }: { at: number }) {
   const w = useWhen(at);
@@ -18,7 +18,7 @@ const tree = (zone: string | null, saved: string | null = zone) => (
   <ClockProvider zone={zone} saved={saved} now={T}>{CLOSES.map((c) => <Card key={c} at={c} />)}</ClockProvider>
 );
 
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+afterEach(() => { forgetBrowserZone(); vi.useRealTimers(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
 async function hydrate(zone: string | null, browserZone: string, laterMs: number) {
   const html = renderToString(tree(zone));
