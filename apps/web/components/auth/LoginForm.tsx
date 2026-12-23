@@ -16,6 +16,8 @@ const TABS: readonly { value: Tab; label: string }[] = [
   { value: "password", label: "Password" },
   { value: "link", label: "Email link" },
 ];
+/** /signup with no answer from the server (offline, a dropped request): it said "Couldn't sign you in" to someone creating an account. */
+export const SIGNUP_FAILED = "Couldn't create your account. Check your connection and try again.";
 export const RESET_SENT = "If that email has an account, we sent a reset link. Open it in this browser within 15 minutes.";
 
 const post = (url: string, body: unknown) =>
@@ -68,7 +70,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
     const body = res?.ok ? ((await res.json().catch(() => null)) as { to?: string } | null) : null;
     if (body?.to) return window.location.assign(body.to);   // full load: the server renders with the new session
     setState("idle");
-    setError(await errorOf(res, "Couldn't sign you in. Check your connection and try again."));
+    setError(await errorOf(res, mode === "signup" ? SIGNUP_FAILED : "Couldn't sign you in. Check your connection and try again."));
   }
 
   async function forgot() {
@@ -212,9 +214,10 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
               <button type="submit" className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
                 {busy ? "One moment…" : mode === "signup" ? "Create account" : "Log in"}
               </button>
-              <button type="button" onClick={forgot} disabled={busy} className="min-h-11 w-fit text-sm text-accent-hover underline-offset-4 hover:underline">
+              {/* only where there is a password to forget: on /signup it sat under "Create account" (Dec 23) */}
+              {mode === "login" && <button type="button" onClick={forgot} disabled={busy} className="min-h-11 w-fit text-sm text-accent-hover underline-offset-4 hover:underline">
                 Forgot password?
-              </button>
+              </button>}
               {note && <p role="status" className="text-sm leading-relaxed text-soft">{note}</p>}
             </form>
           ) : (
