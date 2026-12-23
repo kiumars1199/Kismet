@@ -122,6 +122,35 @@ describe("middleware.ts", () => {
 });
 
 describe("POST /api/revalidate", () => {
+  // Dec 23: the pages were dropped first and rebuilt while a visitor waited (10.7 s)
+  it("gets the new scan ready before it drops the pages, and still drops them when that fails", async () => {
+    const order: string[] = [];
+    vi.doMock("next/cache", () => ({ revalidatePath: (p: string) => { if (p === "/") order.push("drop /"); } }));
+    let fail = false;
+    vi.doMock("@/lib/data/warm", () => ({ warmLanding: async () => { await new Promise((r) => setTimeout(r, 20)); order.push("warm"); return !fail; } }));
+    vi.stubEnv("REVALIDATE_SECRET", "r3v");
+    const { POST } = await import("@/app/api/revalidate/route");
+    expect((await (await POST(post("Bearer r3v"))).json()).warmed).toBe(true);
+    fail = true;
+    expect((await (await POST(post("Bearer r3v"))).json()).warmed).toBe(false);
+    expect(order).toEqual(["warm", "drop /", "warm", "drop /"]);
+    vi.doUnmock("@/lib/data/warm");
+  });
+
+  it("warmLanding loads the landing's data, gives up at its limit, and never throws", async () => {
+    vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
+    vi.stubEnv("DATA_CLOCK", "scan");
+    const { warmLanding } = await import("@/lib/data/warm");
+    expect(await warmLanding()).toBe(true);
+    vi.resetModules();
+    vi.doMock("@/lib/data/top", () => ({ topOrStore: () => new Promise(() => {}) }));
+    expect(await (await import("@/lib/data/warm")).warmLanding(30)).toBe(false);
+    vi.resetModules();
+    vi.doMock("@/lib/data/top", () => ({ topOrStore: async () => { throw new Error("down"); } }));
+    expect(await (await import("@/lib/data/warm")).warmLanding()).toBe(false);
+    vi.doUnmock("@/lib/data/top");
+  });
+
   const post = (auth?: string) => new Request("http://t/api/revalidate", { method: "POST", headers: { "user-agent": "python-requests/2.32", ...(auth ? { authorization: auth } : {}) } });
 
   it("401 without the secret (and when none is configured); 200 revalidates every static page", async () => {
