@@ -38,7 +38,7 @@ for (const size of SIZES) {
     await page.goto("/");
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today's bets most likely to win");
-    await expect(page.getByTestId("landing-hero")).toContainText("Kismet checks today's Kalshi bets and shows how likely each one is to win and what $10 pays. Bet on Kalshi in one tap.");   // the paid run has Kalshi data on
+    await expect(page.getByTestId("landing-hero")).toContainText("Kalshi is a US site where you bet on sports and events. Kismet shows which of its bets are most likely to win, and what $10 pays.");   // the paid run has Kalshi data on
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), "no sideways scroll").toBeLessThanOrEqual(0);
     // §A: no stats table and no chart anywhere on the landing
     await expect(page.locator("main").locator("table, [role=table], [role=grid], .recharts-wrapper, canvas, svg[aria-label*=chart i]")).toHaveCount(0);

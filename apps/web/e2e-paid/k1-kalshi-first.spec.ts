@@ -27,7 +27,7 @@ async function signIn(page: Page, email: string) {
 test("signed out: the landing names Kalshi", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Today's bets most likely to win");
-  await expect(page.getByTestId("landing-hero")).toContainText("Bet on Kalshi in one tap.");
+  await expect(page.getByTestId("landing-hero")).toContainText("Kalshi is a US site where you bet on sports and events.");
   // the samples, steps and FAQ say Kalshi too: Kalshi price and after-fee payout, "Bet on Kalshi" and the risk line under it
   const hero = page.getByTestId("landing-bets").getByTestId("bet-card").first();
   await expect(hero).toHaveAttribute("data-venue", "kalshi");
