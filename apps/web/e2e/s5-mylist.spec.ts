@@ -33,7 +33,7 @@ test("S5 My list shows saved markets with since-saved and unstars", async ({ pag
   await expect(page.getByRole("heading", { name: "My list" })).toBeVisible();
   await expect(page.locator("[data-row]")).toHaveCount(2);
   await expect(page.getByText(/^Since saved: price 50→/)).toHaveCount(2);
-  await expect(page.getByText("Colts vs. Texans")).toBeVisible();
+  await expect(page.getByRole("link", { name: /^(Colts|Texans) to beat (Colts|Texans)$/ })).toBeVisible();   // the card's words, not "Colts vs. Texans"
 
   await page.getByRole("button", { name: "Saved", exact: true }).first().click();
   await expect(page.locator("[data-row]")).toHaveCount(1);

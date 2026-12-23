@@ -9,6 +9,7 @@ import { betHref } from "@/components/market/drawer";
 import { fetchMarket, type StoreMarket } from "@/lib/api";
 import { DASH, betLine, formatCount, pct, price, ret, timeIsStart } from "@/lib/format";
 import { newTarget, startChannels } from "@/lib/alerts-presets";
+import { fullTitle, loggedTitle } from "@/lib/card";
 import { DEMO_MODE } from "@/lib/config";
 import { getRepo, type WatchlistItem } from "@/lib/repo";
 import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiSideText, kalshiTitle } from "@/lib/kalshiHome";
@@ -29,6 +30,14 @@ export function status(m: Live, snap: WatchSnapshot | null): { label: string; to
   if (m === "gone" || (closesAt !== undefined && closesAt * 1000 <= Date.now())) return { label: "Closed", tone: "text-muted bg-muted-bg" };
   if (closesAt !== undefined && closesAt * 1000 - Date.now() < SOON_H * 3600e3) return { label: m && typeof m === "object" && timeIsStart(m) ? "Starting soon" : "Closing soon", tone: "text-warning bg-muted-bg" };
   return { label: "Open", tone: "text-accent-soft bg-accent-bg" };
+}
+
+/** The saved bet in the words its card and My bets use, not the venue's raw question (Dec 23). A bet that is gone is named from what was saved. */
+export function savedTitle(kalshi: boolean, m: StoreMarket | null, s: StoreMarket["best"] | null, snap: Pick<WatchSnapshot, "question" | "outcome"> | null, side: 0 | 1): string {
+  const question = m?.question ?? snap?.question, outcome = s?.outcome ?? snap?.outcome;
+  if (!question) return "Market no longer listed";
+  if (!outcome) return question;
+  return kalshi ? kalshiTitle(question, outcome) : m && s ? fullTitle(m, s) : loggedTitle(question, outcome, side, null);
 }
 
 /** "price 68→71%" */
@@ -72,7 +81,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
   const quoted = !!s && (!kalshi || !!s.xvenue);   // Kalshi has no seller on this side right now: no price to show
   const plain = m?.question ?? snap?.question;
   const outcome = s?.outcome ?? snap?.outcome;
-  const question = !plain ? "Market no longer listed" : kalshi && outcome ? kalshiTitle(plain, outcome) : plain;
+  const question = savedTitle(kalshi, m, s, snap, sideIndex);
   const st = status(live, snap);
   const label = s && !kalshi ? sideChance(s) : null;
   const [note, setNote] = useState(item.note ?? "");
