@@ -2,6 +2,7 @@
 // service-role client. Same rule logic as the demo tab (lib/alerts.ts runRules); this adds per-user tier,
 // timezone and quiet hours, and delivery. Insert happens before any send and dedupe_key is unique, so a
 // second run in the same cooldown bucket inserts nothing and sends nothing.
+import { readPages } from "@/lib/pages";
 import { isPushEndpoint } from "@/lib/alerts-push-store";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { liveRoi, runRules, type Deps } from "@/lib/alerts";
@@ -71,7 +72,6 @@ export function kindsFromQuery(url: string): AlertKind[] | undefined | null {
   return k === "bigtrade" ? ["big_trade"] : null;
 }
 
-const PAGE = 1000;
 /** Admins have Premium with no subscriptions row saying so. A failed lookup reads as not an admin. */
 async function isAdmin(db: SupabaseClient, uid: string): Promise<boolean> {
   if (!process.env.ADMIN_EMAILS) return false;
@@ -166,11 +166,7 @@ export async function deliverSaved(db: SupabaseClient, src: Pick<Source, "fetchM
 
 export async function runServerAlerts(db: SupabaseClient, src: Source, now = new Date(), opts: { kinds?: AlertKind[] } = {}): Promise<RunCounts> {
   // page by page: the database returns at most 1,000 rows a read, and paid plans have no alert limit, so one person's rules could push out everyone else's
-  const all: Row[] = [];
-  for (let page: Row[] = [], at = 0; at === 0 || page.length === PAGE; at += PAGE) {
-    page = must<Row[]>(await db.from("alert_rules").select("*").eq("enabled", true).order("id").range(at, at + PAGE - 1), "alert_rules read") ?? [];
-    all.push(...page);
-  }
+  const all = await readPages<Row>((a, b) => db.from("alert_rules").select("*").eq("enabled", true).order("id").range(a, b), "alert_rules", Infinity);
   const counts: RunCounts = { users: 0, rules: 0, events: 0, emails: 0, webhooks: 0, pushes: 0, errors: 0 };
   const runs = (r: Row) => !opts.kinds || opts.kinds.includes(r.kind);
   // users with nothing to evaluate in this run are skipped; their other rules stay in as context
@@ -187,12 +183,12 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
   // ponytail: last 5000 events across preset rules; a seen-keys column if rules match more than that.
   const presetIds = rules.filter((r) => r.kind === "preset_match").map((r) => r.id);
   const moveIds = rules.filter((r) => r.kind === "edge_change" && !r.market_id).map((r) => r.id);
-  const moves = moveIds.length ? must<{ rule_id: string; market_id: string; payload: { above?: boolean } | null }[]>(
-    await db.from("alert_events").select("rule_id, market_id, payload, fired_at").in("rule_id", moveIds)
-      .order("fired_at", { ascending: false }).limit(2000), "alert_events read") ?? [] : [];
-  const seen = presetIds.length ? must<{ rule_id: string; market_id: string; side_index: number | null }[]>(
-    await db.from("alert_events").select("rule_id, market_id, side_index").in("rule_id", presetIds)
-      .order("fired_at", { ascending: false }).limit(5000), "alert_events read") ?? [] : [];
+  const moves = moveIds.length ? await readPages<{ rule_id: string; market_id: string; payload: { above?: boolean } | null }>((a, b) =>
+    db.from("alert_events").select("rule_id, market_id, payload, fired_at").in("rule_id", moveIds)
+      .order("fired_at", { ascending: false }).order("id", { ascending: false }).range(a, b), "alert_events", 2) : [];
+  const seen = presetIds.length ? await readPages<{ rule_id: string; market_id: string; side_index: number | null }>((a, b) =>
+    db.from("alert_events").select("rule_id, market_id, side_index").in("rule_id", presetIds)
+      .order("fired_at", { ascending: false }).order("id", { ascending: false }).range(a, b), "alert_events", 5) : [];
 
   for (const uid of users) {
     let tier: Tier = effectiveTier(subs.find((s) => s.user_id === uid), now.getTime());
@@ -225,8 +221,8 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
         },
       },
       journal: {
-        list: async () => must<{ result: string | null; settled_at: string | null }[]>(
-          await db.from("journal").select("result, settled_at").eq("user_id", uid), "journal read") ?? [],
+        list: async () => readPages<{ result: string | null; settled_at: string | null }>((a, b) =>
+          db.from("journal").select("result, settled_at").eq("user_id", uid).order("id").range(a, b), "journal"),
       },
       watchlist: {
         list: async () => must<{ market_id: string; side_index: 0 | 1 | null }[]>(

@@ -7,6 +7,7 @@ import { COOKIE_OPTIONS, adminEnabled, authEnabled, getTier, sameOrigin, supabas
 import { TOPICS_COOKIE, TOPICS_COOKIE_MAX_AGE, topicsCookieValue } from "@/lib/filters/default-topics";
 import { readJson } from "@/lib/body";
 import { isAppToken } from "@/lib/auth/app-token";
+import { readPages } from "@/lib/pages";
 import { can, quota, type QuotaKey, type Tier } from "@/lib/entitlements";
 import { PROFILE_PATCH, ROW, isCollection } from "./schemas";
 import { DEFAULT_PROFILE, type AlertEvent, type CollectionName, type Profile } from "./types";
@@ -26,8 +27,13 @@ export async function withUser(req: Request, fn: (ctx: Ctx) => Promise<Response>
   const db = await supabaseServer();
   const { data } = await db.auth.getUser();
   if (!data.user || isAppToken((await db.auth.getSession()).data.session?.access_token)) return err(401, "Sign in first");   // T-280
-  return fn({ db, userId: data.user.id });
+  try { return await fn({ db, userId: data.user.id }); } catch (e) {
+    if (!(e instanceof ReadFailed)) throw e;
+    console.error("[api/data]", e.message);
+    return err(503, "Couldn't load your account. Try again.");
+  }
 }
+class ReadFailed extends Error {}
 
 /** JSON body, read in chunks up to MAX_BODY (RT-12): undefined when malformed, TOO_LARGE past the cap. */
 export const readBody = (req: Request): Promise<unknown> => readJson(req, MAX_BODY);
@@ -42,16 +48,19 @@ const PROFILE_KEYS = Object.keys(DEFAULT_PROFILE) as (keyof Profile)[];
 export const profileOut = (r: Record<string, unknown> | null): Profile =>
   ({ ...DEFAULT_PROFILE, ...Object.fromEntries(PROFILE_KEYS.filter((k) => r?.[k] != null).map((k) => [k, r![k]])) }) as Profile;
 
+/** Everything of the user's, oldest first. Read newest first and in pages: one read stops at 1,000 rows, so the newest bets and alerts were the ones
+ *  left out. A read that failed is an error, never an empty list: "no bets yet" was said to someone who had bets (Dec 23). */
 export async function readAll({ db }: Ctx) {
-  const [profile, ...lists] = await Promise.all([
-    db.from("profiles").select("*").maybeSingle(),
-    ...(["presets", "dashboards", "watchlist", "alert_rules", "alert_events", "journal"] as const).map((t) =>
-      db.from(t).select("*").order(t === "alert_events" ? "fired_at" : t === "journal" ? "placed_at" : "created_at")),
-  ]);
   const names = ["presets", "dashboards", "watchlist", "alert_rules", "alert_events", "journal"] as const;
+  const failed = (e: Error): never => { throw new ReadFailed(e.message); };
+  const [profile, ...lists] = await Promise.all([
+    db.from("profiles").select("*").maybeSingle().then((r) => (r.error ? failed(new Error(`profiles read: ${r.error.message}`)) : r.data)),
+    ...names.map((t) => readPages<Record<string, unknown>>((from, to) => db.from(t).select("*")
+      .order(t === "alert_events" ? "fired_at" : t === "journal" ? "placed_at" : "created_at", { ascending: false }).order("id", { ascending: false }).range(from, to), t).catch(failed)),
+  ]);
   return {
-    profile: profileOut(profile.data),
-    ...Object.fromEntries(names.map((n, i) => [n, (lists[i].data ?? []).map(out)])),
+    profile: profileOut(profile),
+    ...Object.fromEntries(names.map((n, i) => [n, lists[i]!.reverse().map(out)])),
   };
 }
 
