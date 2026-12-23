@@ -80,7 +80,9 @@ export async function middleware(req: NextRequest) {
       const fixed = csp(null);
       const headers = new Headers(req.headers);
       headers.set("content-security-policy", fixed);
-      const r = NextResponse.next({ request: { headers } });
+      const to = req.nextUrl.clone();
+      if (d.rewrite) to.pathname = d.rewrite;   // the plain /signup and /login: their ready-made twin
+      const r = d.rewrite ? NextResponse.rewrite(to, { request: { headers } }) : NextResponse.next({ request: { headers } });
       r.headers.set("content-security-policy", fixed);
       for (const c of res.cookies.getAll()) r.cookies.set(c);
       return r;

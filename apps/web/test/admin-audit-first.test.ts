@@ -68,10 +68,10 @@ describe("admin: audit first", () => {
   });
 
   it("settings: the prerendered pages are regenerated at once, so the banner and maintenance mode show on / without waiting for the 5-minute window", async () => {
-    const { STATIC_PAGES } = await import("@/lib/static-routes");
+    const { SIGNED_OUT_PREFIX, SIGNED_OUT_TWINS, STATIC_PAGES } = await import("@/lib/static-routes");
     const { db } = fakeDb({ settings: [{ key: "banner_on", value: false }] });
     expect((await post(db, { action: "settings", patch: { banner_on: true } })).status).toBe(200);
-    expect(revalidated.sort()).toEqual([...STATIC_PAGES].sort());
+    expect(revalidated.sort()).toEqual([...STATIC_PAGES, ...SIGNED_OUT_TWINS.map((t) => SIGNED_OUT_PREFIX + t)].sort());
   });
 
   it("settings: the pages are regenerated after the .done audit row, not before", async () => {

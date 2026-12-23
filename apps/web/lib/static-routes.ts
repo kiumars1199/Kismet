@@ -15,6 +15,11 @@ export const STATIC_PAGES: readonly string[] = [
 /** Static pages with per-user content: signed-in requests go to `${SIGNED_IN_PREFIX}${path}` (app/signed-in/*). */
 export const TWINNED: readonly string[] = ["/pricing", "/about", "/results"];
 export const SIGNED_IN_PREFIX = "/signed-in";
+/** Pages that are the same for every signed-out visitor who opens them plain: those get `${SIGNED_OUT_PREFIX}${path}` (app/signed-out/*), ready-made.
+ *  Sign up took 1.7 s when no server was awake (Dec 23). With ?next= or an error the page names what was tapped, and signed in it redirects,
+ *  so those still render per request. */
+export const SIGNED_OUT_TWINS: readonly string[] = ["/signup", "/login"];
+export const SIGNED_OUT_PREFIX = "/signed-out";
 /** UI v2 routes (docs/design/ui-v2/README.md): Best bets is `/` (this internal page, served by the rewrite below); /bets is My bets. */
 export const BEST_BETS_PATH = `${SIGNED_IN_PREFIX}/best`;
 
@@ -56,10 +61,11 @@ export function routeFor({ path, search, demo, auth, signedIn }: RouteCtx): Rout
     if (demo || signedIn || (!auth && product)) return { rewrite: BEST_BETS_PATH, prerendered: false };
     return { rewrite: null, prerendered: true };
   }
+  if (auth && !demo && !signedIn && SIGNED_OUT_TWINS.includes(path) && !hasProductQuery(search)) return { rewrite: SIGNED_OUT_PREFIX + path, prerendered: true };
   if (!STATIC_PAGES.includes(path)) return { rewrite: null, prerendered: false };
   if (signedIn && !demo && TWINNED.includes(path)) return { rewrite: SIGNED_IN_PREFIX + path, prerendered: false };
   return { rewrite: null, prerendered: true };
 }
 
 /** The twins are reached only through routeFor's rewrite; a direct request is a 404 (no second copy of the page). */
-export const isTwinPath = (path: string) => path === SIGNED_IN_PREFIX || path.startsWith(SIGNED_IN_PREFIX + "/");
+export const isTwinPath = (path: string) => [SIGNED_IN_PREFIX, SIGNED_OUT_PREFIX].some((p) => path === p || path.startsWith(p + "/"));

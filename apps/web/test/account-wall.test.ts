@@ -34,7 +34,7 @@ describe("signedOutAccess (lib/auth/public-paths.ts)", () => {
     const routes = readdirSync(app, { withFileTypes: true })
       .filter((d) => d.isDirectory() && !/^[_([.]/.test(d.name) && d.name !== "api")
       .map((d) => `/${d.name}`);
-    const known = [...PUBLIC_PAGES, ...PUBLIC_FILES, ...APP_PAGES, ...LOGIN_FIRST, ...SELF_GUARDED, "/signed-in"];   // twins: 404 in middleware
+    const known = [...PUBLIC_PAGES, ...PUBLIC_FILES, ...APP_PAGES, ...LOGIN_FIRST, ...SELF_GUARDED, "/signed-in", "/signed-out"];   // twins: 404 in middleware
     const missing = routes.filter((r) => !known.some((k) => r === k || r.startsWith(`${k}/`)));
     expect(missing, "add each to APP_PAGES (needs an account) or PUBLIC_PAGES in lib/auth/public-paths.ts").toEqual([]);
     for (const r of APP_PAGES) expect(signedOutAccess(r), r).toBe("signup");
