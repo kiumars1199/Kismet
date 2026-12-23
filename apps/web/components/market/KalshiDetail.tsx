@@ -1,10 +1,10 @@
 // K2: "Why this bet?" for a Kalshi bet (the /m/kalshi:<ticker> page). Server component: every number is Kalshi's own quote, read on the server.
 import Link from "next/link";
-import { KALSHI_CREDIT_URL, kalshiPct, kalshiSideText, kalshiTitle } from "@/lib/kalshiHome";
+import { KALSHI_CREDIT_URL, kalshiPct, kalshiSideText, kalshiStakePays, kalshiTitle } from "@/lib/kalshiHome";
 import { kalshiDetailFigures } from "@/lib/kalshiChance";
 import { KALSHI_URL_RE } from "@/lib/betFigures";
 import { gameTime, timeIsStart } from "@/lib/format";
-import { sideLabel } from "@/lib/card";
+import { sideLabel, STAKE } from "@/lib/card";
 import { LogBetButton } from "@/components/journal/LogBetButton";
 import { WatchStar } from "@/components/watch/WatchStar";
 import { RiskNote } from "@/components/trade/RiskNote";
@@ -45,8 +45,10 @@ export function KalshiDetail({ m, sideIndex, nowS, zone }: { m: Market; sideInde
       </nav>
       <div className="flex items-end gap-6">
         <div className="flex flex-col"><span data-slot="pays" className="text-[34px] font-extrabold leading-none text-accent">{f.pays}</span><span className="mt-1 text-xs text-faint">payout</span></div>
-        <div className="flex flex-col"><span data-slot="price" className="text-[34px] font-extrabold leading-none text-text">{f.price}</span><span className="mt-1 text-xs text-faint">Kalshi price</span></div>
+        <div className="flex flex-col"><span data-slot="price" className="text-[34px] font-extrabold leading-none text-text">{f.price}</span><span data-slot="price-label" className="mt-1 text-xs text-faint">{f.priced && !f.sharp ? "chance (Kalshi price)" : "Kalshi price"}</span></div>
       </div>
+      {/* the card that opened this page says "82% chance" and "$10 → $12.04": the same words and line here (Dec 23) */}
+      {f.priced && !started && <p data-slot="stake" className="text-[15px] font-semibold tabular-nums text-text">${STAKE} → {kalshiStakePays(s.ask, STAKE)}</p>}
       {started && <p data-testid="kalshi-started" className="rounded-xl border border-border px-3 py-2 text-sm text-text">This game has started. Kismet lists bets before the game only.</p>}
       {/* with no sportsbook chance the line would only repeat the "Kalshi price" figure above it (iPhone walkthrough, Dec 12) */}
       {s.fair && <p data-slot="chance-line" className="text-[15px] font-semibold text-text">{f.chance}</p>}
