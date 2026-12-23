@@ -175,3 +175,18 @@ describe("the five toggles", () => {
     expect(addPhone({ query: null, channels: ["email"] })).toBeNull();
   });
 });
+
+it("250 people with alerts: looked up 100 at a time (one long address is refused, and then nobody gets an alert), and all are served", async () => {
+  const uids = Array.from({ length: 250 }, (_, i) => `u${i}`);
+  const d = fakeSupabase({ alert_rules: uids.map((u) => rule(`r-${u}`, { user_id: u, threshold: 1 })), profiles: uids.map((u) => ({ user_id: u, timezone: "UTC" })),
+    subscriptions: uids.map((u) => ({ user_id: u, tier: "pro" })), alert_events: [], watchlist: [], journal: [] });
+  const sizes: number[] = [];
+  const from = (t: string) => {
+    const q = d.from(t), real = q.in;
+    q.in = (k: string, vs: unknown[]) => { sizes.push(vs.length); return real(k, vs); };
+    return q;
+  };
+  const counts = await runServerAlerts({ ...d, from } as never, src, MONDAY);
+  expect(Math.max(...sizes)).toBe(100);
+  expect(counts).toMatchObject({ users: 250, events: 250, errors: 0 });
+});
