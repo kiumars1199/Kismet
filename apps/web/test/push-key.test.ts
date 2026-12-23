@@ -1,4 +1,4 @@
-// GET /api/push/subscribe answers signed-out callers with the public key only, and null when any server key is missing.
+// GET /api/push/subscribe answers signed-out callers with the public key only, and null when the server has no key pair.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const auth = vi.hoisted(() => ({ on: true }));
@@ -26,8 +26,16 @@ describe("GET /api/push/subscribe", () => {
     expect(signedOutAccess("/api/push")).toBe("api401");
     expect(signedOutAccess("/api/push/other")).toBe("api401");
   });
-  it("is null when a server key is missing", async () => {
+  it("with half a pair set it uses its own, from UNSUBSCRIBE_SECRET, and never gives the secret or the private key", async () => {
     keys("");
+    vi.stubEnv("UNSUBSCRIBE_SECRET", "s".repeat(64));
+    const { publicKey, ...rest } = await GET().json() as { publicKey: string };
+    expect(rest).toEqual({});
+    expect(Buffer.from(publicKey, "base64url")).toHaveLength(65);   // an uncompressed P-256 point
+  });
+  it("is null with no pair and no secret", async () => {
+    keys("");
+    vi.stubEnv("UNSUBSCRIBE_SECRET", "");
     expect(await GET().json()).toEqual({ publicKey: null });
   });
   it("is 404 with accounts off", () => {
