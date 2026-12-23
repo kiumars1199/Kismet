@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseLink, resolveLink } from "./parse-link";
+import { parseLink, resolveLink, unreadLinkText } from "./parse-link";
 import type { StoreMarket } from "@/lib/types";
 
 const mk = (o: Partial<StoreMarket> & { id: string; slug: string }) => ({ venue: undefined, ...o }) as unknown as StoreMarket;
@@ -56,5 +56,21 @@ describe("resolveLink: the market id the card uses", () => {
     expect(id("https://polymarket.com/event/nope")).toBeNull();
     expect(id("https://kalshi.com/markets/zzz")).toBeNull();
     expect(id("https://polymarket.us/event/nope")).toBeNull();
+  });
+});
+
+describe("a pasted link we can't read gets a straight answer, not a word search", () => {
+  it("another site: names the two we read", () => {
+    for (const l of ["https://www.fanduel.com/x", "www.draftkings.com/bet/1", "sportsbook.fanduel.com/nba", "https://notkalshi.com/markets/kxnbagame/x"])
+      expect(unreadLinkText(l), l).toBe("We can only read Kalshi and Polymarket links. Try the team or topic instead.");
+  });
+  it("Kalshi or Polymarket, but not a bet: says where to copy the link", () => {
+    for (const l of ["https://kalshi.com/", "https://kalshi.com/portfolio", "kalshi.com/sports", "https://kalshi.com/markets"])
+      expect(unreadLinkText(l), l).toBe("That Kalshi link doesn't go to a bet. Open the bet on Kalshi and copy its link.");
+    expect(unreadLinkText("https://polymarket.com/sports")).toMatch(/^That Polymarket link/);
+  });
+  it("links we read, and words, are left alone", () => {
+    for (const q of ["https://kalshi.com/markets/kxnbagame/x/KXNBAGAME-1", "polymarket.com/event/fed-decision", "Lakers", "utah jazz", "49ers", "St. Louis", "crypto.com", "Crypto.com Arena", "BTC/USD", "U.S. election", ""])
+      expect(unreadLinkText(q), q).toBeNull();
   });
 });
