@@ -9,7 +9,7 @@ import { betHref } from "@/components/market/drawer";
 import { fetchMarket, type StoreMarket } from "@/lib/api";
 import { DASH, betLine, formatCount, pct, price, ret, timeIsStart } from "@/lib/format";
 import { newTarget, startChannels } from "@/lib/alerts-presets";
-import { fullTitle, loggedTitle } from "@/lib/card";
+import { fullTitle, loggedTitle, sideLabel } from "@/lib/card";
 import { DEMO_MODE } from "@/lib/config";
 import { getRepo, type WatchlistItem } from "@/lib/repo";
 import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiSideText, kalshiTitle } from "@/lib/kalshiHome";
@@ -30,6 +30,12 @@ export function status(m: Live, snap: WatchSnapshot | null): { label: string; to
   if (m === "gone" || (closesAt !== undefined && closesAt * 1000 <= Date.now())) return { label: "Closed", tone: "text-muted bg-muted-bg" };
   if (closesAt !== undefined && closesAt * 1000 - Date.now() < SOON_H * 3600e3) return { label: m && typeof m === "object" && timeIsStart(m) ? "Starting soon" : "Closing soon", tone: "text-warning bg-muted-bg" };
   return { label: "Open", tone: "text-accent-soft bg-accent-bg" };
+}
+
+/** Its closing time, live or as saved, is known and past. Without one ("no longer listed") the row keeps its alert box, so a target can still be cleared. */
+export function isClosed(m: Live, snap: Pick<WatchSnapshot, "closes_at"> | null, now = Date.now()): boolean {
+  const at = m && m !== "gone" && m !== "error" ? m.closes_at : snap?.closes_at;
+  return at !== undefined && at * 1000 <= now;
 }
 
 /** The saved bet in the words its card and My bets use, not the venue's raw question (Dec 23). A bet that is gone is named from what was saved. */
@@ -83,6 +89,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
   const outcome = s?.outcome ?? snap?.outcome;
   const question = savedTitle(kalshi, m, s, snap, sideIndex);
   const st = status(live, snap);
+  const closed = isClosed(live, snap);   // over: no live numbers, and no alert that could never go off (Dec 23)
   const label = s && !kalshi ? sideChance(s) : null;
   const [note, setNote] = useState(item.note ?? "");
   const [target, setTargetText] = useState(item.target_price === null ? "" : String(Math.round(item.target_price * 100)));
@@ -109,9 +116,9 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
                 {question}
               </Link>
               <p className="mt-1 text-sm text-muted">
-                {kalshi ? (plain && outcome ? kalshiSideText(plain, outcome) : outcome ?? DASH) : s ? betLine(s) : snap?.outcome ? `Saved: ${snap.outcome}` : DASH}
-                {label && <> · {label}</>}
-                {m && <> · <ClosesLine at={m.closes_at} start={timeIsStart(m)} /></>}
+                {kalshi ? (plain && outcome ? kalshiSideText(plain, outcome) : outcome ?? DASH) : closed ? sideLabel(s ?? { outcome: outcome ?? DASH }) : s ? betLine(s) : snap?.outcome ? `Saved: ${snap.outcome}` : DASH}
+                {label && !closed && <> · {label}</>}
+                {m && !closed && <> · <ClosesLine at={m.closes_at} start={timeIsStart(m)} /></>}
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -125,6 +132,9 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
             </div>
           </div>
 
+          {closed ? (
+            <p data-testid="closed-row" className="text-sm text-soft">Betting has closed.{snap && <> The price was {kalshi ? kalshiPct(snap.ask) : price(snap.ask)} when you saved it.</>}</p>
+          ) : (
           <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
             <div>
               <div className="text-xs text-muted">Chance to win</div>
@@ -135,12 +145,12 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
                 <div><dt className="text-xs text-muted">Kalshi price</dt><dd>{quoted ? kalshiPct(s!.ask) : DASH}</dd></div>
                 <div><dt className="text-xs text-muted">Pays</dt><dd className="text-accent">{quoted ? kalshiPaysText(s!.ask) : DASH}</dd></div>
               </> : <>
-                <div><dt className="text-xs text-muted">We say</dt><dd className="text-accent">{pct(s?.win_prob)}</dd></div>
                 <div><dt className="text-xs text-muted">Price</dt><dd>{pct(s?.ask)}</dd></div>
               </>}
             </dl>
             {snap && s && quoted && <p className="text-sm text-soft">{since(snap, s.ask, s.roi_pct, kalshi)}</p>}
           </div>
+          )}
 
           <div className="flex flex-wrap gap-3 border-t border-border pt-3">
             <label className="flex min-w-0 flex-1 basis-56 items-center gap-2 text-sm text-muted">
@@ -149,7 +159,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
                 onBlur={() => (note.trim() || null) !== item.note && getRepo().watchlist.update(item.id, { note: note.trim() || null })}
                 className="min-h-11 min-w-0 flex-1 rounded-input border border-border bg-input px-3 py-2 text-text placeholder:text-muted focus:border-accent focus:outline-none" />
             </label>
-            {locked ? <Link href="/pricing" className="flex min-h-11 items-center text-sm text-accent hover:underline">Price alerts come with Pro</Link> : <label className="flex items-center gap-2 text-sm text-muted">
+            {closed ? null : locked ? <Link href="/pricing" className="flex min-h-11 items-center text-sm text-accent hover:underline">Price alerts come with Pro</Link> : <label className="flex items-center gap-2 text-sm text-muted">
               Alert me at
               <span className="flex min-h-11 items-center rounded-input border border-border bg-input pr-3 focus-within:border-accent">
                 <input inputMode="numeric" value={target} onChange={(e) => setTargetText(e.target.value.replace(/[^\d]/g, "").slice(0, 2))}
