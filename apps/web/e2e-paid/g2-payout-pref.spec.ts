@@ -53,6 +53,15 @@ test("payout preference ~2x: Best bets opens on 1.5–3x, in the first HTML", as
   await all.click();
   await expect(page).not.toHaveURL(/[?&]t=/, { timeout: 30_000 });
   await expect(page.getByTestId("range-mid")).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
+  // Dec 23: setup says "You can change it anytime": Settings changes it, and a tap on Today (fetched ahead before the change) opens the new range
+  await page.goto("/settings");
+  await page.waitForLoadState("networkidle");
+  const opens = page.getByRole("radiogroup", { name: "Today opens on" }).or(page.getByRole("group", { name: "Today opens on" }));
+  await opens.getByText("3x+", { exact: true }).click();
+  await expect.poll(async () => (await (await page.request.get("/api/data")).json()).profile?.payout_pref, { timeout: 30_000 }).toBe("big");
+  await page.waitForTimeout(500);
+  await page.locator('nav[aria-label="Main"] a[href="/"]:visible').click();
+  await expect(page.getByTestId("range-big")).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
 });
 
 // Gate 2 re-run: onboarding with a sport picked AND "~2x" lands on /?view=flags&fav=1&t=… (the saved topics only). Those params are not the

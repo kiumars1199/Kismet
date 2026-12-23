@@ -7,6 +7,7 @@ import { TAXONOMY } from "@/lib/taxonomy";
 import { money } from "@/lib/format";
 import { timeZoneOptions } from "@/lib/timezones";
 import { askPermission, browserAlertsOn, notifyState, setBrowserAlerts, type NotifyState } from "@/lib/notify";
+import { PAYOUT_PREFS, type PayoutPref } from "@/lib/payout-pref";
 import { ODDS_CHOICES, ODDS_LABEL, formatOdds } from "@/lib/odds";
 import Link from "next/link";
 import { getRepo } from "@/lib/repo";
@@ -16,6 +17,8 @@ import type { CollectionName, Profile } from "@/lib/repo/types";
 
 const patch = (p: Partial<Profile>) => void getRepo().profile.patch(p);
 const COLLECTIONS: CollectionName[] = ["presets", "dashboards", "watchlist", "alert_rules", "alert_events", "journal"];
+/** The same words as the tabs on Today. */
+const OPENS_ON: Record<PayoutPref, string> = { safer: "1.1–1.5x", mid: "1.5–3x", big: "3x+" };
 const KELLY = [0.1, 0.25, 0.5, 1] as const;
 const kellyName = (f: number) => (f === 1 ? "Full" : f === 0.5 ? "Half" : f === 0.25 ? "Quarter" : `${Math.round(f * 100)}%`);
 
@@ -48,6 +51,11 @@ export function SettingsForm() {
   return (
     <div className="flex flex-col gap-5">
       <Section id="s-display" title="Display">
+        {/* Dec 23: setup asks for this and says "You can change it anytime", and nowhere could */}
+        <Row title="Today opens on" sub="The payouts you see first. Bigger payouts win less often.">
+          <Segmented label="Today opens on" value={profile.payout_pref ?? "safer"} onChange={(v) => patch({ payout_pref: v })}
+            options={PAYOUT_PREFS.map((o) => ({ value: o.id, label: OPENS_ON[o.id] }))} />
+        </Row>
         <Row title="Odds format" sub={`How prices show where pages support it. Example: ${formatOdds(0.68, profile.odds_format)}`}>
           <Segmented
             label="Odds format" value={profile.odds_format === "cents" ? "percent" : profile.odds_format} onChange={(v) => patch({ odds_format: v })}
