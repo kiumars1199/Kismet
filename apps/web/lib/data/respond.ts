@@ -280,6 +280,7 @@ export function marketBody(store: Store, m: StoreMarket, tier: Tier, shown: Tier
     backtest: categoryRecord(store.backtest, m.category),
     proof: categoryProof(store, m.category),
     event_markets: siblings(store, m, tier).map((x) => gateMarket(at(x), tier)),
+    open_s: m.closes_at - nowFor(store),
   };
 }
 

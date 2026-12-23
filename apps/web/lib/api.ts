@@ -77,6 +77,7 @@ export interface MarketResponse {
   proof?: Proof;                           // T-290: that record beside the category's live record (lib/proof.ts)
   event_markets: StoreMarket[];            // other markets in the same event
   reveals_left?: number;                   // Free tier with ?detail=1: exact-number reveals left today (3/day)
+  open_s?: number;                         // seconds left, by the server's clock, until its time (a game's start, else the close); 0 or less = over
   price_at?: number;                       // live tiers: when the CLOB price was read (lib/reprice.ts); absent = scan price
 }
 
