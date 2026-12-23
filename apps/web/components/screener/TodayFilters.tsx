@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { SavedViews } from "@/components/presets/SavedViews";
 import type { ApiRow } from "@/lib/api";
-import type { FilterState } from "@/lib/filters/state";
+import { defaultState, type FilterState } from "@/lib/filters/state";
 import { BY_CHANCE, rangeOf, sportLabel } from "@/lib/ice-home";
 import { MULTIPLIERS, SORTS, barPatch, barValues, sortPatch } from "./FilterBar";
 import { SortNote } from "./SortNote";
@@ -25,10 +25,13 @@ function advancedOn(s: FilterState): string[] {
   return Object.entries(s).filter(([k, v]) => !OWN.has(k) && v !== undefined && v !== false && !(k === "win_prob_min" && v === 0 && s.sort.key === "pays") && !(k === "side" && v === "best")).map(([k]) => k);
 }
 
+/** The order nobody chose: most likely first on Today, and in a search also the search's own order (best match first; Dec 23: every search read "Filters (1)"). */
+const usual = (s: FilterState) => [BY_CHANCE, ...(s.q?.trim() ? [defaultState().sort] : [])].some((o) => s.sort.key === o.key && s.sort.dir === o.dir);
+
 /** The number on "Filters (2)": venue other than Kalshi, a Multiplier, a Date, a sort other than most-likely-first, Polymarket US, and any advanced filter. */
 export function filterCount(s: FilterState, win: TodayWin, kalshi: boolean): number {
   const v = barValues(s, win);
-  return (kalshi && s.venue === "polymarket" ? 1 : 0) + (v.mult ? 1 : 0) + (v.date ? 1 : 0) + (s.sort.key === BY_CHANCE.key && s.sort.dir === BY_CHANCE.dir ? 0 : 1) + (s.us ? 1 : 0) + advancedOn(s).length;
+  return (kalshi && s.venue === "polymarket" ? 1 : 0) + (v.mult ? 1 : 0) + (v.date ? 1 : 0) + (usual(s) ? 0 : 1) + (s.us ? 1 : 0) + advancedOn(s).length;
 }
 
 /** "Clear": everything in the sheet back to the opening view. The payout range tab and the sport the user picked stay. */
@@ -36,10 +39,11 @@ export function clearPatch(s: FilterState, homeRange: { min: number; max?: numbe
   const patch: Record<string, unknown> = {};
   for (const k of advancedOn(s)) patch[k] = undefined;
   const on = rangeOf(s);
+  const search = !!s.q?.trim();   // a search has no payout tabs: Clear never puts a range on it (it hid most of the results)
   return {
-    ...patch, us: false, side: "best", sort: BY_CHANCE, strict_tier: true,
+    ...patch, us: false, side: "best", sort: search ? defaultState().sort : BY_CHANCE, strict_tier: true,
     ...(kalshi ? { venue: "kalshi" as const } : {}),
-    pays_min: on ? on.min : homeRange.min, pays_max: on ? on.max : homeRange.max,
+    pays_min: search ? undefined : on ? on.min : homeRange.min, pays_max: search ? undefined : on ? on.max : homeRange.max,
     closes_within_h: undefined, closes_after_h: undefined, closes_from: undefined, closes_to: undefined,
   } as Partial<FilterState>;
 }

@@ -44,6 +44,21 @@ describe("clearPatch", () => {
   });
 });
 
+describe("a search (Dec 23: it said Filters (1) with nothing chosen, and Clear hid most of the results behind a payout range)", () => {
+  const search = (o: Partial<FilterState> = {}): FilterState => ({ ...defaultState(), view: "flags", venue: "kalshi", q: "nfl", strict_tier: true, ...o });
+  it("counts nothing until something is chosen", () => {
+    expect(filterCount(search(), win, true)).toBe(0);
+    expect(filterCount(search({ q: "  " }), win, true)).toBe(1);   // no words: not a search
+    expect(filterCount(search({ closes_within_h: 168 }), win, true)).toBe(1);
+  });
+  it("Clear takes the choices off and leaves every result", () => {
+    const s = search({ venue: "polymarket", pays_min: 1.5, pays_max: 2, sort: { key: "closes", dir: "asc" }, volume_min: 5 });
+    const next = { ...s, ...clearPatch(s, { min: 1.1, max: 1.5 }, true) };
+    expect(next).toMatchObject({ q: "nfl", venue: "kalshi", sort: defaultState().sort });
+    expect([next.pays_min, next.pays_max, filterCount(next, win, true)]).toEqual([undefined, undefined, 0]);
+  });
+});
+
 describe("groupBySport", () => {
   it("sports with the most bets first, ties in first-seen order, and the ranking inside a sport untouched", () => {
     const slots = [row("sports", ["sports.nba"]), row("sports", ["sports.soccer"]), row("sports", ["sports.nfl"]), row("sports", ["sports.soccer"]), row("sports", ["sports.nba"]), row("sports", ["sports.soccer"]), row("crypto")]
