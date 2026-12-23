@@ -5,6 +5,7 @@ import { GET as alertsGet, POST as alertsPost } from "@/app/api/alerts/run/route
 import { GET as soonGet } from "@/app/api/alerts/run/soon/route";
 import { GET as settleGet } from "@/app/api/settle/run/route";
 import { GET as lifecycleGet } from "@/app/api/lifecycle/run/route";
+import { GET as warmGet } from "@/app/api/warm/route";
 
 const req = (auth?: string) => new Request("http://test/api/alerts/run", { headers: auth ? { authorization: auth } : {} });
 
@@ -34,9 +35,30 @@ describe("cron auth", () => {
 
   it("vercel.json schedules every cron route", () => {
     const v = JSON.parse(readFileSync("vercel.json", "utf8"));
-    expect(v.crons.map((c: { path: string }) => c.path).sort()).toEqual(["/api/alerts/run", "/api/alerts/run/soon", "/api/digest/run", "/api/lifecycle/run", "/api/settle/run"]);
+    expect(v.crons.map((c: { path: string }) => c.path).sort()).toEqual(["/api/alerts/run", "/api/alerts/run/soon", "/api/digest/run", "/api/lifecycle/run", "/api/settle/run", "/api/warm"]);
     expect(v.crons.find((c: { path: string }) => c.path === "/api/alerts/run").schedule).toBe("0 13 * * *");
     expect(v.crons.find((c: { path: string }) => c.path === "/api/alerts/run/soon").schedule).toBe("*/10 * * * *");   // the Alerts page says "about every 10 minutes"
+  });
+});
+
+describe("/api/warm keeps the front page's prices fresh", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("opens the front page and a shared link; without the secret it opens nothing; one failing doesn't stop the other", async () => {
+    vi.stubEnv("CRON_SECRET", "s3cret");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://kismet.test");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const get = vi.fn(async (u: string) => { if (u.endsWith("/event/0")) throw new TypeError("down"); return new Response("ok", { headers: { "x-vercel-cache": "STALE" } }); });
+    vi.stubGlobal("fetch", get);
+    expect((await warmGet(req())).status).toBe(401);
+    expect(get).not.toHaveBeenCalled();
+    const { opened } = await (await warmGet(req("Bearer s3cret"))).json();
+    expect(get.mock.calls.map((c) => c[0])).toEqual(["https://kismet.test/", "https://kismet.test/event/0"]);
+    expect(opened).toMatchObject([{ path: "/", status: 200, cache: "STALE" }, { path: "/event/0", status: null }]);
+    vi.restoreAllMocks();
+  });
+  it("runs every 2 minutes", () => {
+    const v = JSON.parse(readFileSync("vercel.json", "utf8"));
+    expect(v.crons.find((c: { path: string }) => c.path === "/api/warm").schedule).toBe("*/2 * * * *");
   });
 });
 
