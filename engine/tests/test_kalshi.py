@@ -17,6 +17,8 @@ class FakeClient:
         self.calls.append((path, params))
         if path == "/events":
             return FIX["events"]
+        if path == "/series":
+            return {"series": []}
         if params.get("mve_filter") == "only":
             return FIX["combos"]
         return {"markets": [m for m in FIX["legs"]["markets"] if m["ticker"] in params["tickers"].split(",")]}
@@ -133,6 +135,7 @@ class PagedClient:
     def __init__(self, pages, combos=None, tickers=None, fail=None):
         self.pages, self.combos, self.tickers, self.fail = pages, combos, tickers or {}, fail or {}
         self.calls = []
+        self.series = [{"ticker": "KXE", "tags": ["Soccer"]}]
 
     def get(self, path, **params):
         self.calls.append((path, params))
@@ -141,6 +144,10 @@ class PagedClient:
             if cur in self.fail:
                 raise self.fail[cur]
             return self.pages[cur]
+        if path == "/series":
+            if isinstance(self.series, Exception):
+                raise self.series
+            return {"series": self.series}
         if params.get("mve_filter") == "only":
             if isinstance(self.combos, Exception):
                 raise self.combos
@@ -160,6 +167,18 @@ def test_crawl_follows_the_cursor_to_the_end_with_the_proven_query():
     assert [m["ticker"] for m in data["markets"][:2]] == ["KXE-3-2", "KXE-3-1"]   # by volume
     first = [p for path, p in c.calls if path == "/events"][0]
     assert first == {"status": "open", "with_nested_markets": "true", "limit": 100}   # unchanged query
+
+
+def test_topics_use_kalshis_own_sport_and_survive_without_it():
+    game = {**ev(1), "category": "Sports", "series_ticker": "KXFIBAECUPGAME", "title": "Valmiera Glass Via vs Manchester Basketball"}
+    c = PagedClient({"": {"cursor": "c1", "events": [game]}, "c1": {"cursor": "", "events": [{**ev(2), "category": "Sports"}]}})
+    c.series = [{"ticker": "KXFIBAECUPGAME", "tags": ["Basketball"]}, {"ticker": "KXE", "tags": ["Soccer"]}, {"ticker": "KXNOTAG", "tags": None}]
+    data = k.build(c)
+    assert {m["event_ticker"]: m["topic"] for m in data["markets"]} == {"KXE-1": "sports.other", "KXE-2": "sports.soccer"}
+    assert sum(path == "/series" for path, _ in c.calls) == 1 and data["meta"]["notes"] == []
+    c.series = RuntimeError("down")
+    data = k.build(c)
+    assert data["meta"]["complete"] and len(data["markets"]) == 2 and "no sport tags" in data["meta"]["notes"][0]
 
 
 def test_crawl_stops_on_a_repeated_cursor_and_keeps_what_it_has():

@@ -320,6 +320,9 @@ within a time budget (`KALSHI_BUDGET_SEC`, default 45 s; 70% for the crawl, the 
 stage on its own so one failing never loses the others. The budget is checked before each request and caps each request's
 timeout (a per-read timeout, so a very slow trickling response can still overrun a little). A crawl cut short within 30 min
 of the last complete one keeps that crawl's other (still open) markets, with a note, and `fetched_at` becomes the older time.
+Each market's `topic` follows Kalshi's own event `category` and the series' sport tag (`GET /series?category=Sports`, once per
+crawl); the ticker only picks the league inside that sport, and a sport with no topic of its own is `sports.other`. If that call
+fails, the ticker and title decide.
 Settlement lookups go least recently asked first, so unresolved tickers never block newer ones. `fetched_at` is the time of the oldest response used (a cache hit
 counts at its cache time). Settlements: every market seen open is remembered (`data/kalshi_known.json`); once it is no
 longer open and its close time has passed, the fetch asks for it by ticker (100 per run, oldest first) and a `result` of
