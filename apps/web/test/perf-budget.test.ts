@@ -42,6 +42,14 @@ describe("first-load JS budget", () => {
     expect(gate).toMatch(/useSearchParams\(\)\.(has|get)\("m"\)/);   // T-276: get, to send a signed-out ?m to sign-up
   });
 
+  // Dec 23: My bets and event pages carried the chart library (365 kB of script) for charts most visits never show, and Today fetches My bets ahead.
+  it("My bets and event pages load the chart library only when a chart shows", () => {
+    for (const f of ["components/journal/JournalView.tsx", "components/screener/EventView.tsx"]) {
+      expect(src(f), f).not.toMatch(/from "recharts"/);
+      expect(src(f), f).not.toMatch(/^import [^;]*(JournalCharts|\.\/BucketChart)"/m);
+    }
+  });
+
   it("Sentry and PostHog start when the page is idle, not at load", () => {
     const boot = src("instrumentation-client.ts");
     expect(boot).not.toMatch(/^import .*@sentry\/nextjs/m);

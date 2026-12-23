@@ -8,11 +8,11 @@ import { ExternalLink } from "@/components/kit/icons";
 import { Breadcrumbs } from "@/components/shell/Breadcrumbs";
 import { topicCrumb } from "@/components/market/labels";
 import { useState } from "react";
-import { Bar, CartesianGrid, ComposedChart, Line, Tooltip, XAxis, YAxis } from "recharts";
+import dynamic from "next/dynamic";
 import type { EventResponse } from "@/lib/api";
 import { comparator } from "@/lib/filters/apply";
 import type { FilterState } from "@/lib/filters/state";
-import { cleanEventLine, formatCount, pct } from "@/lib/format";
+import { cleanEventLine, formatCount } from "@/lib/format";
 import { useProfile } from "@/lib/repo/hooks";
 import { MarketCard } from "@/components/market/MarketCard";
 import { MarketTable } from "./MarketTable";
@@ -20,38 +20,15 @@ import { useDesktop } from "./useDesktop";
 
 // "… be 28°C on …", "… 70–71°F …", "… 18°C or higher …": the bucket is the temperature text in the question.
 const BUCKET = /(-?\d+(?:[–-]\d+)?°[CF](?: or (?:higher|below|lower))?)/;
+/** The chart library loads only for an event that has the chart (three or more temperature ranges). */
+const BucketChart = dynamic(() => import("./BucketChart").then((m) => m.BucketChart), { ssr: false, loading: () => <div aria-hidden="true" className="h-[290px] animate-pulse rounded-card bg-muted-bg" /> });
 
-function BucketChart({ ev }: { ev: EventResponse }) {
-  const data = ev.markets.flatMap((m) => {
+function bucketsOf(ev: EventResponse) {
+  return ev.markets.flatMap((m) => {
     const b = m.question.match(BUCKET)?.[1];
     const yes = m.sides[0];
     return b && yes ? [{ b, says: yes.ask, won: yes.win_prob }] : [];
   }).sort((x, y) => parseFloat(x.b) - parseFloat(y.b) || (/below|lower/.test(x.b) ? -1 : /higher/.test(x.b) ? 1 : 0));
-  if (data.length < 3) return null;
-  return (
-    <figure className="m-0 rounded-card border border-border bg-surface p-4">
-      <figcaption className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <span className="font-sans text-sm font-semibold">Each temperature range: market&apos;s odds vs how often it won before</span>
-        <span className="flex gap-4 text-xs text-muted">
-          <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm bg-market-bar" />Market says</span>
-          <span className="flex items-center gap-1.5"><span aria-hidden="true" className="h-0.5 w-4 bg-accent" />Won before</span>
-        </span>
-      </figcaption>
-      <div className="h-[220px] w-full" role="img" aria-label={`Chart of ${data.length} temperature ranges: market price vs how often similar ranges won.`}>
-        <ComposedChart responsive style={{ width: "100%", height: "100%" }} data={data} margin={{ top: 4, right: 8, bottom: 0, left: -18 }}>
-          <CartesianGrid stroke="var(--border)" vertical={false} />
-          <XAxis dataKey="b" stroke="var(--muted)" tick={{ fontSize: 11 }} tickLine={false} interval="preserveStartEnd" />
-          <YAxis domain={[0, 1]} ticks={[0, 0.5, 1]} tickFormatter={(v: number) => pct(v)} stroke="var(--muted)" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-          <Tooltip
-            contentStyle={{ background: "var(--raised)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 12 }}
-            formatter={(v, name) => [pct(Number(v)), name === "won" ? "Won before" : "Market says"]}
-          />
-          <Bar dataKey="says" fill="var(--market-bar)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-          <Line dataKey="won" stroke="var(--accent)" strokeWidth={2} dot={{ r: 3, fill: "var(--accent)" }} isAnimationActive={false} />
-        </ComposedChart>
-      </div>
-    </figure>
-  );
 }
 
 export function EventView({ ev }: { ev: EventResponse }) {
@@ -61,6 +38,7 @@ export function EventView({ ev }: { ev: EventResponse }) {
   const flagged = new Set(ev.flags.filter((f) => f.execution?.verdict !== "not worth it").map((f) => f.id));
   const rows = ev.markets.map((m) => ({ market: ev.flags.find((f) => f.id === m.id) ?? m, side: m.best })).sort(comparator(sort));
   const first = ev.markets[0];
+  const buckets = first?.category === "weather" ? bucketsOf(ev) : [];
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
@@ -77,7 +55,7 @@ export function EventView({ ev }: { ev: EventResponse }) {
           )}
         </p>
       </header>
-      {first?.category === "weather" && <BucketChart ev={ev} />}
+      {buckets.length >= 3 && <BucketChart data={buckets} />}
       {desktop !== false && (
         <div className={desktop ? undefined : "hidden md:block"}>
           <MarketTable items={rows.map((r) => ({ kind: "row" as const, r }))} sort={sort} onSort={setSort} pro={pro} />

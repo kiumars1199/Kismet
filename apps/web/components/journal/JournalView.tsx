@@ -3,7 +3,7 @@
 import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import dynamic from "next/dynamic";
 import { Dialog, NumberInput, Segmented, Stat, btn, btnDanger, btnGhost, btnPrimary, card, input } from "@/components/kit";
 import { LogUpsell } from "@/components/journal/LogBetButton";
 import { loggedTitle } from "@/lib/card";
@@ -12,10 +12,12 @@ import { chancePct } from "@/lib/chance";
 import { useEntitlements } from "@/lib/entitlements";
 import { dollars } from "@/lib/card";
 import { DASH, edge, formatCount, money, pct, ret } from "@/lib/format";
-import { beatClose, betPays, breakdown, byTopic, clv, cumulative, day, fromCsv, needsSettling, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
+import { beatClose, betPays, breakdown, clv, day, fromCsv, needsSettling, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { getRepo } from "@/lib/repo";
 import { useCollection, useProfile } from "@/lib/repo/hooks";
 import type { JournalEntry } from "@/lib/repo/types";
+
+const JournalCharts = dynamic(() => import("./JournalCharts").then((m) => m.JournalCharts), { ssr: false, loading: () => <div aria-hidden="true" className="h-[312px] animate-pulse rounded-card bg-muted-bg" /> });
 
 
 /** POST /api/settle for open rows (and rows missing a closing price), then patch them in the repo. */
@@ -48,6 +50,7 @@ const SHOWN = 20;   // cards shown per list before "Show all"
 
 export function JournalView({ more }: { more?: ReactNode }) {
   const rows = useCollection("journal");
+  const [moreOpen, setMoreOpen] = useState(false);   // the charts load once More has been opened
   const saved = useCollection("watchlist");   // bets saved with the star live on My list; the link is under More
   const profile = useProfile();
   const { can, known } = useEntitlements();
@@ -116,7 +119,7 @@ export function JournalView({ more }: { more?: ReactNode }) {
       <LogUpsell />
 
       {/* Everything advanced sits behind this one tap: saved bets, CSV, profit totals and charts, the paper account. */}
-      <details data-testid="mybets-more" className="group">
+      <details data-testid="mybets-more" className="group" onToggle={(e) => { if (e.currentTarget.open) setMoreOpen(true); }}>
         <summary className="inline-flex min-h-11 min-w-11 cursor-pointer items-center text-[15px] font-semibold text-accent [&::-webkit-details-marker]:hidden">More</summary>
         <div className="mt-3 grid grid-cols-1 gap-6">
           <Link href="/watchlist" data-testid="mybets-saved" className={`${card} flex min-h-14 items-center justify-between gap-3 px-4 py-3 hover:border-accent-border`}>
@@ -144,7 +147,9 @@ export function JournalView({ more }: { more?: ReactNode }) {
                 <Stat label="Beat the closing price" value={beat.of ? `${formatCount(beat.n)} of ${formatCount(beat.of)} bets` : DASH}
                   title={`You beat the closing price when you paid less than the price just before the market closed. On average: ${pro ? edge(s.avg_clv) : ret(clvRel)}.`} />
               </div>
-              <Charts rows={rows} />
+              {!rows.some((r) => r.result !== null)
+                ? <p className={`${card} p-5 text-sm text-muted`}>Charts appear once a bet settles.</p>
+                : moreOpen && <JournalCharts rows={rows} />}
               <PnlSplit rows={rows} total={s.pnl} />
             </>
           )}
@@ -152,52 +157,6 @@ export function JournalView({ more }: { more?: ReactNode }) {
         </div>
       </details>
       <EditDialog row={editing} onClose={() => setEditing(null)} />
-    </div>
-  );
-}
-
-const axis = { stroke: "var(--muted)", fontSize: 12, tickLine: false, axisLine: false } as const;
-const tip = { contentStyle: { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 12, color: "var(--text)" }, labelStyle: { color: "var(--muted)" } };
-
-function Charts({ rows }: { rows: JournalEntry[] }) {
-  const series = useMemo(() => cumulative(rows), [rows]);
-  const topics = useMemo(() => byTopic(rows), [rows]);
-  if (!series.length) {
-    return <p className={`${card} p-5 text-sm text-muted`}>Charts appear once a bet settles. Open bets settle when Polymarket resolves the market.</p>;
-  }
-  return (
-    <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
-      <figure className={`${card} p-5`}>
-        <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="font-semibold">Profit over time</span>
-        </figcaption>
-        <div className="mt-3 h-56">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={series} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-              <CartesianGrid stroke="var(--border)" vertical={false} />
-              <XAxis dataKey="n" {...axis} tickFormatter={(n) => `#${n}`} />
-              <YAxis {...axis} width={56} tickFormatter={(v: number) => money(v)} />
-              <Tooltip {...tip} labelFormatter={(n) => `After bet #${n}`} formatter={(v) => [money(Number(v), true), "Profit"]} />
-              <Line type="linear" dataKey="pnl" stroke="var(--accent)" strokeWidth={2.5} dot={series.length < 30} isAnimationActive={false} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </figure>
-      <figure className={`${card} p-5`}>
-        <figcaption className="font-semibold">Profit by topic</figcaption>
-        <div className="mt-3" style={{ height: Math.max(120, topics.length * 34 + 24) }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={topics} layout="vertical" margin={{ top: 0, right: 8, bottom: 0, left: 0 }}>
-              <XAxis type="number" {...axis} tickFormatter={(v: number) => money(v)} />
-              <YAxis type="category" dataKey="label" {...axis} width={110} />
-              <Tooltip {...tip} cursor={{ fill: "var(--muted-bg)" }} formatter={(v) => [money(Number(v), true), "Profit"]} />
-              <Bar dataKey="pnl" radius={4} isAnimationActive={false}>
-                {topics.map((t) => <Cell key={t.topic} fill="var(--accent)" />)}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </figure>
     </div>
   );
 }
