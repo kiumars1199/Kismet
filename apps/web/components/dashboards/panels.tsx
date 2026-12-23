@@ -175,7 +175,9 @@ function Calibration({ segment, h }: { segment: string; h: number }) {
 
 function JournalSummary() {
   const rows = useCollection("journal");
+  const store = useStoreState();
   const pro = useProfile().numbers_mode === "pro";
+  if (!rows.length && store !== "ready") return <StoreNotice what="your bets" />;
   if (!rows.length) return <Muted>No bets logged yet. Use “Log this bet” in any market.</Muted>;
   const s = summarize(rows);
   const tone = (x: number | null) => (x === null || x === 0 ? "" : x > 0 ? "text-positive" : "text-negative");

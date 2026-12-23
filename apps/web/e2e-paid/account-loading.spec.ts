@@ -21,7 +21,7 @@ async function signUp(page: Page, email: string) {
 }
 
 test("saved lists say loading, never empty, until the account has loaded; a failed load says so", async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(210_000);
   await page.setViewportSize({ width: 440, height: 956 });
   await signUp(page, `account-loading-${Date.now()}@example.com`);
   let go = () => {};
@@ -36,6 +36,9 @@ test("saved lists say loading, never empty, until the account has loaded; a fail
 
   await page.unroute(/\/api\/data$/);
   await page.route(/\/api\/data$/, (r) => r.fulfill({ status: 500, json: { error: "down" } }));
+  await page.goto("/account");
+  await expect(page.getByTestId("row-alerts")).toContainText("Loading…");
+  await expect(page.getByTestId("row-alerts")).toContainText("Turn alerts on or off", { timeout: 60_000 });   // not "None on yet": we could not ask
   await page.goto("/watchlist");
   await expect(page.getByText("Loading your list…")).toBeVisible();
   await expect(page.getByTestId("store-failed")).toContainText("We couldn't load your list.", { timeout: 60_000 });   // after every retry (lib/me.ts ME_RETRY_MS, 30 s)
