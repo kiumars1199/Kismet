@@ -173,7 +173,7 @@ export function AlertsView() {
         })}
         <p data-testid="alerts-cap" className="px-4 py-3 text-[13px] text-faint">Max {ALERTS_PER_DAY} alerts a day, so we never spam you. While Kismet is open, we check every 2 minutes. While it&apos;s closed, saved bets about every 10 minutes and new bets once a day.</p>
       </section>
-      <Tabs label="Alerts" value={tab} onChange={setTab} tabs={[{ value: "rules", label: `Your alerts (${rules.length})` }, { value: "inbox", label: unread ? `Inbox (${formatCount(unread)} new)` : "Inbox" }]} />
+      <Tabs label="Alerts" value={tab} onChange={setTab} tabs={[{ value: "rules", label: rules.length ? `Alerts you made (${rules.length})` : "Alerts you made" }, { value: "inbox", label: unread ? `Inbox (${formatCount(unread)} new)` : "Inbox" }]} />
 
       {tab === "rules" ? (
         !rules.length && !loaded ? (

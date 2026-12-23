@@ -81,6 +81,89 @@ async function isAdmin(db: SupabaseClient, uid: string): Promise<boolean> {
   } catch { return false; }
 }
 
+/** One person's way out: their address, read the first time an email needs it, and their phones and browsers. */
+interface To { uid: string; tier: Tier; timeZone: string; email?: string | null; devices: (PushSub & { id: string })[] }
+
+async function devicesOf(db: SupabaseClient, uid: string, counts: RunCounts): Promise<To["devices"]> {
+  const r = await db.from("push_subscriptions").select("id, endpoint, keys").eq("user_id", uid);
+  if (r.error) counts.errors++;
+  // the table takes rows from the user directly (RLS), so the push-service check runs again here, before anything is sent (audit, Dec 12)
+  return ((r.data ?? []) as To["devices"]).filter((d) => isPushEndpoint(d.endpoint));
+}
+
+/** Send one saved alert to every place its rule names, then record what really went out. */
+async function deliver(db: SupabaseClient, src: Pick<Source, "fetchMarket">, to: To, rule: AlertRule, ev: AlertEvent, live: Map<string, { ask: number; roi: number }>, counts: RunCounts): Promise<void> {
+  const { uid, tier, timeZone } = to;
+  const m = await src.fetchMarket(ev.market_id);
+  const s = m && (m.sides[ev.side_index ?? m.best.side_index] ?? m.best);
+  const sent = ["in_app"];
+  try {
+    if (rule.kind === "weekly_results" && rule.channels.includes("email")) {
+      if (to.email === undefined) to.email = (await db.auth.admin.getUserById(uid)).data.user?.email ?? null;
+      if (to.email) {
+        const p = ev.payload as { message?: string } | null;
+        const r = await sendEmail(weeklyResultsEmail({ to: to.email, message: p?.message ?? "", unsubscribeUrl: unsubscribeUrl(uid, rule.id) }));
+        if (r.sent) { sent.push("email"); counts.emails++; }
+      }
+    } else if (m && s && rule.channels.includes("email")) {
+      if (to.email === undefined) to.email = (await db.auth.admin.getUserById(uid)).data.user?.email ?? null;
+      if (to.email) {
+        const unsub = unsubscribeUrl(uid, rule.id);
+        const r = await sendEmail(alertEmail({ to: to.email, ruleName: rule.name, market: m, side: s, timeZone,
+          live: live.get(m.tokens[s.side_index] ?? ""), unsubscribeUrl: unsub,
+          text: (ev.payload as { message?: string } | null)?.message }));
+        if (r.sent) { sent.push("email"); counts.emails++; }
+      }
+    }
+    if (m && can(tier, "webhooks")) {
+      const p = ev.payload as { title?: string; message?: string } | null;
+      const text = [p?.title, p?.message, `${siteUrl()}/m/${encodeURIComponent(m.id)}`, DISCLAIMER].filter(Boolean).join("\n");
+      for (const ch of ["discord", "telegram"] as const) {
+        const url = rule.channels.includes(ch) ? webhookUrl(ch, rule.webhook_url) : null;
+        if (url && (await postHook(ch, url, text))) { sent.push(ch); counts.webhooks++; }
+      }
+    }
+    if (to.devices.length && rule.channels.includes("push")) {
+      const p = ev.payload as { title?: string; message?: string } | null;
+      const body = { title: p?.title ?? rule.name, body: p?.message ?? "", url: rule.kind === "weekly_results" ? "/bets" : `/m/${encodeURIComponent(ev.market_id)}` };
+      let ok = false;
+      for (const dev of [...to.devices]) {
+        const res = await sendPush({ endpoint: dev.endpoint, keys: dev.keys }, body);
+        if (res === "sent") ok = true;
+        else if (res === "gone") {   // the push service forgot this device: drop it
+          await db.from("push_subscriptions").delete().eq("id", dev.id).eq("user_id", uid);
+          to.devices = to.devices.filter((x) => x.id !== dev.id);
+        } else counts.errors++;
+      }
+      if (ok) { sent.push("push"); counts.pushes++; }
+    }
+  } catch (e) {
+    console.error("[alerts/run] delivery failed:", (e as Error).message);   // event stays; never re-sent
+    counts.errors++;
+  }
+  // record what actually went out: "push" only when a push service accepted it
+  const u = await db.from("alert_events").update({ sent_channels: sent }).eq("id", ev.id);
+  if (u.error) counts.errors++;
+}
+
+/** An open Kismet tab checks every 2 minutes, so it often saves an alert before the server's own run, which then skips it as already said:
+ *  the phone, the email and the webhooks got nothing (Dec 23). So the server sends those when the tab saves the alert. The rule, its
+ *  channels and the day's cap are read here, never taken from the browser. */
+export async function deliverSaved(db: SupabaseClient, src: Pick<Source, "fetchMarket">, uid: string, tier: Tier, ev: AlertEvent, now = new Date()): Promise<RunCounts> {
+  const counts: RunCounts = { users: 1, rules: 1, events: 1, emails: 0, webhooks: 0, pushes: 0, errors: 0 };
+  if (!can(tier, "alerts") || !ev.rule_id) return counts;
+  const rule = (must<Row[]>(await db.from("alert_rules").select("*").eq("id", ev.rule_id).eq("user_id", uid), "alert_rules read") ?? [])[0];
+  if (!rule?.enabled || !rule.channels.length) return counts;
+  const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
+  const today = await db.from("alert_events").select("id", { count: "exact", head: true }).eq("user_id", uid).gte("fired_at", dayStart);
+  // this alert is already one of them; the weekly summary may be one past the cap (lib/alerts.ts)
+  if (today.error || typeof today.count !== "number" || today.count > ALERTS_PER_DAY + (rule.kind === "weekly_results" ? 1 : 0)) return counts;
+  const prof = (must<{ timezone: string | null }[]>(await db.from("profiles").select("timezone").eq("user_id", uid), "profiles read") ?? [])[0];
+  const devices = pushConfigured() && can(tier, "push") && rule.channels.includes("push") ? await devicesOf(db, uid, counts) : [];
+  await deliver(db, src, { uid, tier, timeZone: prof?.timezone || "America/New_York", devices }, rule, ev, new Map(), counts);
+  return counts;
+}
+
 export async function runServerAlerts(db: SupabaseClient, src: Source, now = new Date(), opts: { kinds?: AlertKind[] } = {}): Promise<RunCounts> {
   // page by page: the database returns at most 1,000 rows a read, and paid plans have no alert limit, so one person's rules could push out everyone else's
   const all: Row[] = [];
@@ -175,70 +258,11 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
       continue;
     }
     counts.events += events.length;
-    let email: string | null | undefined;
     // F10: this user's devices, read once and only when a fired rule asks for push on a plan that has it.
     // Only events inserted this run get here (dedupe_key is unique), so each event is pushed at most once.
-    let devices: (PushSub & { id: string })[] = [];
     const wantsPush = pushConfigured() && can(tier, "push") && events.some((e) => mine.find((r) => r.id === e.rule_id)?.channels.includes("push"));
-    if (wantsPush) {
-      const r = await db.from("push_subscriptions").select("id, endpoint, keys").eq("user_id", uid);
-      if (r.error) counts.errors++;
-      // the table takes rows from the user directly (RLS), so the push-service check runs again here, before anything is sent (audit, Dec 12)
-      devices = ((r.data ?? []) as (PushSub & { id: string })[]).filter((d) => isPushEndpoint(d.endpoint));
-    }
-    for (const ev of events) {
-      const rule = mine.find((r) => r.id === ev.rule_id)!;
-      const m = await src.fetchMarket(ev.market_id);
-      const s = m && (m.sides[ev.side_index ?? m.best.side_index] ?? m.best);
-      const sent = ["in_app"];
-      try {
-        if (rule.kind === "weekly_results" && rule.channels.includes("email")) {
-          if (email === undefined) email = (await db.auth.admin.getUserById(uid)).data.user?.email ?? null;
-          if (email) {
-            const p = ev.payload as { message?: string } | null;
-            const r = await sendEmail(weeklyResultsEmail({ to: email, message: p?.message ?? "", unsubscribeUrl: unsubscribeUrl(uid, rule.id) }));
-            if (r.sent) { sent.push("email"); counts.emails++; }
-          }
-        } else if (m && s && rule.channels.includes("email")) {
-          if (email === undefined) email = (await db.auth.admin.getUserById(uid)).data.user?.email ?? null;
-          if (email) {
-            const unsub = unsubscribeUrl(uid, rule.id);
-            const r = await sendEmail(alertEmail({ to: email, ruleName: rule.name, market: m, side: s, timeZone,
-              live: live.get(m.tokens[s.side_index] ?? ""), unsubscribeUrl: unsub,
-              text: (ev.payload as { message?: string } | null)?.message }));
-            if (r.sent) { sent.push("email"); counts.emails++; }
-          }
-        }
-        if (m && can(tier, "webhooks")) {
-          const p = ev.payload as { title?: string; message?: string } | null;
-          const text = [p?.title, p?.message, `${siteUrl()}/m/${encodeURIComponent(m.id)}`, DISCLAIMER].filter(Boolean).join("\n");
-          for (const ch of ["discord", "telegram"] as const) {
-            const url = rule.channels.includes(ch) ? webhookUrl(ch, rule.webhook_url) : null;
-            if (url && (await postHook(ch, url, text))) { sent.push(ch); counts.webhooks++; }
-          }
-        }
-        if (devices.length && rule.channels.includes("push")) {
-          const p = ev.payload as { title?: string; message?: string } | null;
-          const body = { title: p?.title ?? rule.name, body: p?.message ?? "", url: rule.kind === "weekly_results" ? "/bets" : `/m/${encodeURIComponent(ev.market_id)}` };
-          let ok = false;
-          for (const dev of [...devices]) {
-            const res = await sendPush({ endpoint: dev.endpoint, keys: dev.keys }, body);
-            if (res === "sent") ok = true;
-            else if (res === "gone") {   // the push service forgot this device: drop it
-              await db.from("push_subscriptions").delete().eq("id", dev.id).eq("user_id", uid);
-              devices = devices.filter((x) => x.id !== dev.id);
-            } else counts.errors++;
-          }
-          if (ok) { sent.push("push"); counts.pushes++; }
-        }
-      } catch (e) {
-        console.error("[alerts/run] delivery failed:", (e as Error).message);   // event stays; never re-sent
-        counts.errors++;
-      }
-      // record what actually went out: "push" only when a push service accepted it
-      const u = await db.from("alert_events").update({ sent_channels: sent }).eq("id", ev.id);
-      if (u.error) counts.errors++;
-    }
+    const to: To = { uid, tier, timeZone, devices: wantsPush ? await devicesOf(db, uid, counts) : [] };
+    for (const ev of events) await deliver(db, src, to, mine.find((r) => r.id === ev.rule_id)!, ev, live, counts);
   }
   return counts;
 }
