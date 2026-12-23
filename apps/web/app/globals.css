@@ -57,10 +57,11 @@
   --accent-softer: #145EA8;
   --nav-active: #E3EFFA;
   --market-bar: #9AA6B4;
-  --won: #17804A;
+  --won: #167A46;
   --lost: #B42318;
-  --positive: #17804A;
+  --positive: #167A46;
   --negative: #B42318;
+  --warning: #8A4B08;   /* the dark theme's amber was 2.1:1 on white (Dec 23) */
   --glow: rgba(20, 94, 168, 0.08);
   color-scheme: light;
 }
