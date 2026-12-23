@@ -37,6 +37,8 @@ test("Kalshi card and detail: Pro logs the bet in one tap at Kalshi's price and 
   // the star: Free can save a Kalshi bet, see its live price in My list, and open its page from there
   await page.locator(CARD).locator("[data-watch]").click();
   await expect(page.locator(CARD).locator("[data-watch]")).toHaveAttribute("aria-pressed", "true");
+  const { meta } = await (await page.request.get("/api/meta")).json();
+  await page.clock.setFixedTime(new Date((meta.scanned_at + 60) * 1000));   // the test data's own day: by today's clock its game has started, and My list then shows no live price
   await page.goto("/watchlist");
   const row = page.locator('[data-row][data-market-id="kalshi:KXNFLGAME-26DEC00-X"]');
   await expect(row).toContainText("Houston");
@@ -48,6 +50,7 @@ test("Kalshi card and detail: Pro logs the bet in one tap at Kalshi's price and 
   await expect(page).toHaveURL(/\/m\/kalshi/);
   await expect(page.getByTestId("kalshi-detail").locator("[data-watch]")).toHaveAttribute("aria-pressed", "true");
 
+  await page.clock.setFixedTime(new Date());
   await page.goto("/pricing");
   await page.getByTestId("checkout-pro").click();
   await expect(page).toHaveURL(/\/account\?checkout=success/, { timeout: 45_000 });

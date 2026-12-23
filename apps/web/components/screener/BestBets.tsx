@@ -10,6 +10,7 @@
 // strip and results ticker are gone: "Bigger payouts" is a chip (best bets that win less often), lower-confidence
 // bets come in through a payout filter (tierOf), Combos has its own page, results are one link away.
 import Link from "next/link";
+import { choiceHasBets, reserveHeading } from "./headingReserve";
 import { useSearchParams } from "next/navigation";
 import { cameFromTab, tabTapDone } from "@/lib/tabTap";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -196,6 +197,13 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
       <IceRow r={sl.rows[0]!} top={top} payoutFirst={pay} more={sl.size - 1} plain={honest} />
     </li>
   );
+  // ./headingReserve.ts: with nothing else on, a sport the chip row counts open bets for ends on the short heading for sure (honest list:
+  // Free sees the first bets of whatever is open, so open bets means bets shown)
+  const reserveNeeded = sample && (!noSport || fCount > 0 || state.venue === "polymarket");
+  const shortForSure = honest && fCount === 0 && state.venue !== "polymarket" && choiceHasBets(state, sc.facets, savedTopics);
+  const heldHeight = useRef(false);
+  if (!reserveNeeded) heldHeight.current = false; else if (!shortForSure) heldHeight.current = true;
+  const reserve = reserveHeading({ needed: reserveNeeded, sure: shortForSure, held: heldHeight.current });
   const loadingList = !data || (busy && (emptySample || data.total === 0));
   // Free's sample: what sits under a short list is in view, and a longer answer would push it off (CLS > 0.1 at 390px). It goes while
   // the next answer loads (a removal on the tap is not a shift) and comes back under the new list, inside the list's screenful of height.
@@ -204,8 +212,9 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-4 md:max-w-[720px]">
       {/* On Free with a sport or filter on, the answer can be "none of today's free bets are in this filter" (h1 on two lines, a button, the locked card): that
-          block keeps its height so the controls under it do not jump when that answer lands (CLS). The plain Today view reserves nothing. */}
-      {!q && <section className={`flex flex-col gap-1 ${sample && (!noSport || fCount > 0 || state.venue === "polymarket") ? "min-h-[256px] md:min-h-[170px]" : ""}`}>
+          block keeps its height so the controls under it do not jump when that answer lands (CLS). The plain Today view reserves nothing, and
+          neither does a sport that has open bets (its answer is the short one): ./headingReserve.ts. */}
+      {!q && <section className={`flex flex-col gap-1 ${reserve ? "min-h-[256px] md:min-h-[170px]" : ""}`}>
         {/* P9: Free sees the day's sample, so the line says "10 of 34 today on Free". The h1 keeps "Best bets" unless the first-screen fallback or an empty topic puts its message there. */}
         <BestBetsHeading total={busy && data?.total === 0 ? undefined : data?.total} shown={rows.length} sample={sample} daily={daily} fallback={data?.free_fallback} topicTotal={data?.free_fallback_topic_total} topic={topic} yours={!!state.favorites_only}
           emptyTitle={zeroNow && namedEmpty ? emptyTitle : undefined} emptyBody={emptyNode}

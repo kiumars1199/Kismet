@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 
 // Needs C1's /markets rows with a <WatchStar> each (accessible name "Save" / "Saved").
 test("S5 star two markets from the screener", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-16T23:58:00Z"));   // the fixture scan's own day: a closed bet shows no "since saved"
   await page.goto("/markets");
   await page.locator("[data-row]").first().waitFor();
   const save = page.getByRole("button", { name: "Save", exact: true });
@@ -29,14 +30,28 @@ test("S5 My list shows saved markets with since-saved and unstars", async ({ pag
     { id: "w1", market_id: "6417673", side_index: null, note: null, target_price: null, snapshot: snap(0.5, 40), created_at: "2026-11-16T10:00:00.000Z" },
     { id: "w2", market_id: "6841043", side_index: null, note: null, target_price: null, snapshot: snap(0.5, 40), created_at: "2026-11-16T11:00:00.000Z" },
   ]);
+  await page.clock.setFixedTime(new Date("2026-11-16T23:58:00Z"));   // the fixture scan's own day, while both bets are open
   await page.goto("/watchlist");
   await expect(page.getByRole("heading", { name: "My list" })).toBeVisible();
   await expect(page.locator("[data-row]")).toHaveCount(2);
   await expect(page.getByText(/^Since saved: price 50→/)).toHaveCount(2);
-  await expect(page.getByText("Colts vs. Texans")).toBeVisible();
+  await expect(page.getByRole("link", { name: /^(Colts|Texans) to beat (Colts|Texans)$/ })).toBeVisible();   // the card's words, not "Colts vs. Texans"
 
   await page.getByRole("button", { name: "Saved", exact: true }).first().click();
   await expect(page.locator("[data-row]")).toHaveCount(1);
   await page.reload();
   await expect(page.locator("[data-row]")).toHaveCount(1);
+});
+
+test("S5 a saved bet that has closed shows no live numbers and no price alert", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("me:v1:watchlist", JSON.stringify([
+    { id: "w1", market_id: "6841043", side_index: null, note: null, target_price: null, created_at: "2026-11-16T10:00:00.000Z",
+      snapshot: { ask: 0.5, win_prob: 0.9, edge: 0.05, roi_pct: 40, question: "q", outcome: null, closes_at: 1795137300, saved_side: 0 } },
+  ])));
+  await page.clock.setFixedTime(new Date("2027-06-01T12:00:00Z"));
+  await page.goto("/watchlist");
+  const row = page.locator("[data-row]");
+  await expect(row.getByTestId("closed-row")).toHaveText("The game has started, or the bet has closed. The price was 50% when you saved it.");
+  await expect(row).not.toContainText("Chance to win");
+  await expect(row).not.toContainText("Alert me at");
 });

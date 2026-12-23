@@ -72,8 +72,8 @@ export function ComboTray() {
   if (!allowed) return null;
   if (!legs.length) {
     return dropped ? (
-      <p role="status" data-testid="combo-dropped" className="fixed inset-x-3 bottom-[calc(68px+env(safe-area-inset-bottom))] z-30 mx-auto max-w-[760px] rounded-card border border-border bg-surface px-4 py-3 text-[13px] text-soft md:bottom-4">
-        {droppedNote(dropped)} Your saved parlay is empty. <button type="button" onClick={() => setDropped(0)} className="ml-1 text-accent hover:underline">OK</button>
+      <p role="status" data-testid="combo-dropped" className="fixed inset-x-3 top-[calc(72px+env(safe-area-inset-top))] z-30 mx-auto max-w-[760px] rounded-card border border-border bg-surface px-4 py-3 text-[13px] text-soft">{/* under the header: at the bottom it covered a bet page's Bet button (Dec 23) */}
+        {droppedNote(dropped)} Your saved parlay is empty. <button type="button" onClick={() => setDropped(0)} className="-my-3 ml-1 inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-accent hover:underline">OK</button>
       </p>
     ) : null;
   }
@@ -87,7 +87,7 @@ export function ComboTray() {
       <section
         aria-label="Your parlay"
         data-testid="combo-tray"
-        className="fixed inset-x-3 bottom-[calc(68px+env(safe-area-inset-bottom))] z-30 mx-auto flex max-h-[72dvh] max-w-[760px] flex-col rounded-card border border-accent-border bg-surface md:bottom-4 md:inset-x-8"
+        className="fixed inset-x-3 bottom-[calc(68px+env(safe-area-inset-bottom))] z-30 mx-auto flex max-h-[72dvh] max-w-[760px] flex-col rounded-card border border-accent-border bg-surface lg:bottom-4 md:inset-x-8"
       >
         <div className="flex items-center gap-3 px-4 py-3">
           <button type="button" aria-expanded={open} aria-controls="combo-body" onClick={() => setOpen(!open)} className="flex min-h-11 min-w-0 flex-1 flex-col items-start text-left">

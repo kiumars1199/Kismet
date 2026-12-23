@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { pagePath } from "@/lib/pagePath";
 import { SALES_TABS, TABS, isActive } from "./nav";
 import { LinkPending } from "./LinkPending";
 import { TabGlyph } from "./TabGlyph";
@@ -43,7 +44,7 @@ const tabClass = (active: boolean) =>
 // UI v2 top bar: logo, Search, Alerts, Menu. Below 1024 px the 3 tabs live in the bottom bar (MobileNav); from 1024 px the
 // same 3 tabs sit in this bar, which is sticky from 1024 px (T-wt2l), inside the page's max width.
 export function Header({ signedOutHint = false, hint = null }: { signedOutHint?: boolean; hint?: HeaderHint | null }) {
-  const pathname = usePathname();
+  const pathname = pagePath(usePathname());
   const me = useMe();
   // T-276: signed out, the app tabs, search and alerts all lead to the sign-up wall, so show the sales pages.
   // Until /api/me answers, the layout's hints (accounts on, no session cookie: T-295) decide.

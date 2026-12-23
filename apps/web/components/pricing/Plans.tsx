@@ -46,6 +46,12 @@ function startParam(): { id: string; annual: boolean } | null {
   return m ? { id: m[1]!, annual: m[2] === "yearly" } : null;
 }
 
+/** Under a paid card's "Start trial": the length, and that leaving is free. "New here?": the trial is once per account (checkout gives
+ *  none to an account that had one), so the line promises it to nobody who already used theirs. */
+export const TRIAL_NOTE = "New here? Your first 7 days are free. Cancel anytime.";
+/** The paid buttons read "Start trial": billing is on, and the visitor is signed out or on Free. */
+export const trialOffered = (ctx: PlanCtx) => !ctx.demo && ctx.billing && (!ctx.signedIn || ctx.tier === "free");
+
 /** Cards in the mockup's order: Pro first (highlighted), then Premium, then Free. */
 const ORDER = ["pro", "premium", "free"] as const;
 /** "2 months free": whole months the yearly price saves against 12 monthly payments, from config/site.json (Pro, the plan we lead with). */
@@ -96,12 +102,15 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
               <p className="-mt-2 text-[13px] text-muted">
                 {!paid ? <>Free forever · <span data-testid="price-free">{usd(0)}</span> a month</>
                   : annual ? <>{usd(p.yearly)} billed yearly · that&apos;s <span data-testid={`price-${p.id}`}>{money2(perMonth)}</span>/mo{savePct(p.id) > 0 && <span data-testid={`save-${p.id}`}> · save {savePct(p.id)}%</span>}</>
-                  : <><span data-testid={`price-${p.id}`}>{money2(perMonth)}</span> a month · 7-day free trial</>}
+                  : <><span data-testid={`price-${p.id}`}>{money2(perMonth)}</span> a month</>}
               </p>
               {bodies[p.id]}
               <div data-plan-button={p.id} onClick={(e) => e.stopPropagation()}>
                 <PlanButton resume={resume === p.id} id={p.id} annual={annual} ctx={ctx} featured={featured} />
               </div>
+              {/* Yearly is the view the page opens on, and it never said how long the trial is: "Start trial" with no length (Dec 23).
+                  Under the button on both periods, only where the button starts a trial (not demo, Coming soon, or a paying user's Switch). */}
+              {paid && trialOffered(ctx) && <p data-testid={`trial-note-${p.id}`} className="-mt-1 text-center text-xs leading-normal text-faint">{TRIAL_NOTE}</p>}
             </section>
           );
         })}
