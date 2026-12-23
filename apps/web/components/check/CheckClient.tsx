@@ -2,6 +2,7 @@
 // /check (SPEC F1): paste a link or search by words, pick a side, edit price and stake; every number updates as you type.
 // Only the first lookup calls /api/check (it counts toward Free's daily check); edits recompute here with the same
 // pure function the server used (lib/check/compute.ts), so nothing waits on the network.
+import { SHORT_WORDS } from "@/lib/check/copy";
 import { cleanEventLine } from "@/lib/format";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -100,6 +101,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     setBusy(true); setFound(null);
     try {
       const r = await fetch(`/api/check/search?${new URLSearchParams({ q, kalshi: "1" })}`);
+      if (r.status === 400) return setFound({ kind: "error", text: SHORT_WORDS });
       if (!r.ok) { const t = refusedText(r.status); if (t) return setFound({ kind: "error", text: t }); throw new Error(String(r.status)); }
       const list = ((await r.json()) as CheckSearchResponse).markets;
       setHits(list);

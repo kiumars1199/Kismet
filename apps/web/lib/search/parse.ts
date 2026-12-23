@@ -70,7 +70,9 @@ export function timeWindow(kind: string, now: number, tz = "UTC", hours = 0): { 
 type Rule = [RegExp, (m: RegExpExecArray, p: ParsedQuery, ctx: Required<ParseCtx>) => Omit<Chip, "raw"> | null];
 
 const STOP = new Set(["bet", "bets", "betting", "market", "markets", "the", "a", "an", "on", "for", "show", "me", "find",
-  "any", "all", "games", "game", "match", "matches", "with", "and", "to", "of", "at", "vs", "vs.", "v", "odds", "pays", "pay", "paying", "payout", "around", "about", "~"]);
+  "any", "all", "games", "game", "match", "matches", "with", "and", "to", "of", "at", "vs", "vs.", "v", "odds", "pays", "pay", "paying", "payout", "around", "about", "~",
+  // how people ask (Dec 23: "will texans win", "texans to win!!" and "who wins colts texans" found nothing)
+  "will", "win", "wins", "winning", "beat", "beats", "who", "is", "are", "does", "do", "can", "should", "i", "my", "in", "tonights", "tonight's", "please"]);
 
 const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   "coin flip": (p) => ((p.chance = [0.4, 0.55]), { kind: "chance", label: "Coin flip (40–55%)" }),
@@ -129,6 +131,8 @@ const pays = (p: ParsedQuery, r: [number, number], label: string) => ((p.pays = 
 const approxPays = (p: ParsedQuery, n: number) => pays(p, around(n), `Pays ~${xs(n)}`);
 
 const RULES: Rule[] = [
+  // "$5 on texans": the stake is not a word to look for ("bitcoin above $100,000" is: no "on" after it)
+  [re(String.raw`\$[\d,.]+\s+on`), () => null],
   // return before chance: "+15%", "15% return"
   [re(String.raw`\+?${NUM}%\s*(?:return|roi|expected(?: return)?|profit)`), (m, p) => ((p.roiMin = +m[1]), { kind: "return", label: `Return ${+m[1]}%+` })],
   [re(String.raw`\+${NUM}%`), (m, p) => ((p.roiMin = +m[1]), { kind: "return", label: `Return ${+m[1]}%+` })],
@@ -225,7 +229,7 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
     const word = /^\S+/.exec(rest)![0];
     rest = rest.slice(word.length).trimStart();
     const clean = word.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
-    if (!clean || STOP.has(word.toLowerCase())) continue;
+    if (!clean || STOP.has(word.toLowerCase()) || STOP.has(clean)) continue;
     pushText(clean, word);
   }
 
