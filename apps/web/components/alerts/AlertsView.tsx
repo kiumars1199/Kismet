@@ -3,7 +3,7 @@
 // /alerts?market=<id>&side=<i> opens the editor pre-filled for that market (the drawer's "Alert me").
 // /alerts?filters=<screener query> offers "Current filters" as a view. /alerts?tab=inbox opens the inbox.
 // #23/#64 (Marc, Nov 20): delivery is said plainly. The open tab checks every 2 minutes (bell + browser notification);
-// email is the server cron (/api/alerts/run, daily on the current Vercel plan), paid plans only, never in demo.
+// email is the server cron (/api/alerts/run daily, /api/alerts/run/soon every 10 minutes), paid plans only, never in demo.
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -13,7 +13,7 @@ import { InboxList, markAllRead, useInbox } from "@/components/alerts/Inbox";
 import { PushToggle } from "@/components/alerts/PushToggle";
 import { Dialog, NumberInput, PageTitle, Segmented, Switch, Tabs, btn, btnGhost, btnPrimary, card, input } from "@/components/kit";
 import { KIND_LABEL } from "@/lib/alerts";
-import { addPhone, ALERTS_PER_DAY, PRESETS, presetOf, presetRow, startChannels, type Preset } from "@/lib/alerts-presets";
+import { addPhone, ALERTS_PER_DAY, newTarget, PRESETS, presetOf, presetRow, startChannels, type Preset } from "@/lib/alerts-presets";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { fetchMarket } from "@/lib/api";
 import type { CheckHit } from "@/lib/check/kalshi-find";
@@ -33,9 +33,9 @@ import { allViews, viewById } from "@/lib/views";
 
 const DEV = process.env.NODE_ENV !== "production";
 const DEMO = DEMO_MODE;   // demo runs alerts in the tab; "Run now" is a local test aid
-/** How alerts are delivered, said once (#23/#64). Email: the server check, once a day (vercel.json cron). */
+/** How alerts are delivered, said once (#23/#64). While it is closed: the server checks (vercel.json crons). */
 export const TAB_TEXT = "Get told when something happens with your bets. While Kismet is open, we check every 2 minutes and tell you in the bell.";
-export const EMAIL_TEXT = "With email on, we also check once a day while Kismet is closed and email you what's new.";
+export const EMAIL_TEXT = "While it's closed, we check your saved bets about every 10 minutes and new bets once a day, and send what's new by email or to your phone.";
 
 /** Which channels a rule uses, in words: "inbox", "inbox + notification + email" (the editor's own word for browser and phone). */
 export function channelWords(channels: readonly AlertChannel[]): string {
@@ -292,7 +292,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
     };
     setFailed(null);
     try {
-      if (d.id) await getRepo().alert_rules.update(d.id, row);
+      if (d.id) await getRepo().alert_rules.update(d.id, { ...row, ...(draft ? newTarget(draft, d.threshold) : null) });
       else await getRepo().alert_rules.insert({ ...row, last_fired_at: null });
     } catch (e) {
       return setFailed(e instanceof QuotaExceeded ? `${e.message} Delete one first.` : "Couldn't save that. Check your connection and try again.");
@@ -377,7 +377,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
         <div className="flex flex-col gap-3 rounded-inner border border-border p-3">
           <div className="flex items-center justify-between gap-3 text-sm"><span>In the bell on Kismet</span><span className="text-muted">Always on</span></div>
           <div className="flex items-center justify-between gap-3 text-sm"><span>Notification<span className="block text-xs text-muted">While Kismet is open, and on phones with phone alerts on</span></span><Switch label="Notification" checked={d.channels.includes("push")} onChange={toggleBrowser} /></div>
-          {email && <div className="flex items-center justify-between gap-3 text-sm"><span>Email<span className="block text-xs text-muted">Checked once a day, even when Kismet is closed</span></span><Switch label="Email" checked={d.channels.includes("email")} onChange={(v) => setD((x) => ({ ...x, channels: toggleChannel(x.channels, "email", v) }))} /></div>}
+          {email && <div className="flex items-center justify-between gap-3 text-sm"><span>Email<span className="block text-xs text-muted">Even when Kismet is closed</span></span><Switch label="Email" checked={d.channels.includes("email")} onChange={(v) => setD((x) => ({ ...x, channels: toggleChannel(x.channels, "email", v) }))} /></div>}
           <div className="flex items-center justify-between gap-3 text-sm"><span>Alert is on</span><Switch label="Alert is on" checked={d.enabled} onChange={(v) => set({ enabled: v })} /></div>
         </div>
 

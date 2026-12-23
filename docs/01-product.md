@@ -29,7 +29,7 @@ price says, after fees, and whether you can actually get that price right now."
 | Saved presets | 1 | 25 | Unlimited |
 | Dashboards (multi-panel) | — | 3 | Unlimited |
 | Watchlist / saved bets | 10 | Unlimited | Unlimited |
-| Alerts | — | Email (server check once a day) + browser while the tab is open, 20 rules | Same as Pro, 100 rules. Telegram/Discord not sold: the editor can't store a webhook (#64, Nov 20) |
+| Alerts | — | Email and phone (server checks: saved bets every 10 min, new bets once a day) + browser while the tab is open, 20 rules | Same as Pro, 100 rules. Telegram/Discord not sold: the editor can't store a webhook (#64, Nov 20) |
 | Bet and combo checker | 1 check a day, combos up to 3 legs | Unlimited, combos up to 4 legs | Unlimited, no leg limit (owner, Dec 1) |
 | Execution check (order book, stake table, capacity) | First-share verdict only | Full | Full |
 | Bet journal + CLV + P&L | — | Yes | Yes |

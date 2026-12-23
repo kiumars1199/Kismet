@@ -30,6 +30,8 @@ export const KIND_LABEL: Record<AlertRule["kind"], string> = {
 const bucket = (now: Date, cooldownMin: number) => Math.floor(now.getTime() / (Math.max(1, cooldownMin) * 60_000));
 export const dedupeKey = (r: Pick<AlertRule, "id" | "cooldown_minutes">, marketId: string, side: 0 | 1 | null, now: Date) =>
   `${r.id}|${marketId}|${side ?? ""}|${bucket(now, r.cooldown_minutes)}`;
+/** "Closing soon" is said once per bet, not once per cooldown: the day it closes is the key, so a bet moved to another day is said again. */
+const closingKey = (r: Pick<AlertRule, "id">, m: Pick<Market, "id" | "closes_at">) => `${r.id}|${m.id}|closing|${Math.floor(m.closes_at / 86_400)}`;
 
 export function inQuietHours(r: Pick<AlertRule, "quiet_hours">, now: Date, timeZone: string): boolean {
   if (!r.quiet_hours) return false;
@@ -68,6 +70,8 @@ export interface Deps {
   /** Evaluate only these kinds (the post-scan big-trade run). The other rules still count as context, e.g. for the
    *  markets a general big_trade rule follows. Omitted: every kind. */
   kinds?: AlertKind[];
+  /** Rules resting in this run. Like `kinds`, they still count as context. */
+  resting?: (r: AlertRule) => boolean;
   /** Whose rules these are (the server passes the user id). F16 dedupes a trade per user with it, so two of their
    *  rules never send the same trade, whichever runs first. Omitted (the in-browser demo): per rule. */
   owner?: string;
@@ -204,7 +208,7 @@ function settledPayload(rule: AlertRule, m: Market | null, winner: 0 | 1 | null)
 /** F16 threshold: one trade worth this much or more (source and detail: lib/bigtrade.ts). Here, not there, so the browser
  *  bundle that imports this file never pulls in lib/bigtrade.ts's zod. */
 export const BIG_TRADE_USD = 10_000;
-/** The cron runs once a day; look back a little more than that. Dedupe (rule + transaction) makes the overlap harmless. */
+/** The daily run covers these too; look back a little more than that. Dedupe (rule + transaction) makes the overlap harmless. */
 export const BIG_TRADE_LOOKBACK_H = 25;
 const usd0 = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 
@@ -247,7 +251,7 @@ export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[
     // the weekly summary is one message a week (Monday only) about the user's own record: a busy Monday that used the
     // daily cap must not skip the week. Every other kind stops at the cap.
     if (!room() && rule.kind !== "weekly_results") continue;
-    if (!rule.enabled || (d.kinds && !d.kinds.includes(rule.kind)) || inQuietHours(rule, now, d.timeZone)) continue;
+    if (!rule.enabled || (d.kinds && !d.kinds.includes(rule.kind)) || d.resting?.(rule) || inQuietHours(rule, now, d.timeZone)) continue;
     let fired = false;
     if (rule.kind === "weekly_results") {
       // once a week, on Monday (the user's day): their own record from the bets they logged. Not a pick, not a recommendation.
@@ -332,7 +336,7 @@ export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[
           rule_id: rule.id, market_id: h.market.id, side_index: h.side.side_index,
           payload: { title: title(h.market, h.side), message: message(h.market, h.side, d.timeZone, h.live, d.odds, h.from), rule_name: rule.name, kind: rule.kind, ...(h.above === undefined ? {} : { above: h.above }) },
           sent_channels: ["in_app", ...(rule.channels.includes("push") ? ["push"] : [])],
-          read_at: null, dedupe_key: dedupeKey(rule, h.market.id, h.side.side_index, now),
+          read_at: null, dedupe_key: rule.kind === "closing_soon" ? closingKey(rule, h.market) : dedupeKey(rule, h.market.id, h.side.side_index, now),
         }));
         fired = true;
       } catch (e) {

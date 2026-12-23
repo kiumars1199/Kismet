@@ -96,9 +96,9 @@ expire after 7 days unused.
 1. vercel.com → Add New → Project → import the repo.
 2. **Root Directory: `apps/web`**. Framework: Next.js (also set in `apps/web/vercel.json`). Node 22.
    `vercel.json` sets `pnpm install --frozen-lockfile`, region `iad1`, and the two crons.
-3. **Plan:** Hobby is non-commercial and only allows **daily** crons; a deploy with the 5-minute alerts
+3. **Plan:** Hobby is non-commercial and only allows **daily** crons; a deploy with the 10-minute alerts
    cron is rejected there. Use **Pro** when charging customers (docs/14 §4). To test on Hobby first,
-   change `/api/alerts/run` to `"0 8 * * *"` in `apps/web/vercel.json` on a branch.
+   remove `/api/alerts/run/soon` from `apps/web/vercel.json` on a branch.
 4. Environment variables (Production; Preview gets the same except where noted):
 
    | Var | Value |

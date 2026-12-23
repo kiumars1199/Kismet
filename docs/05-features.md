@@ -114,7 +114,8 @@ Rule kinds:
 | `closing_soon` | a watched market closes within N hours | hours |
 Channels: email, web push [P]; Telegram/Discord webhook [PR]. Cooldown per rule (default 60 min),
 quiet hours, daily digest option.
-Evaluator (`/api/alerts/run`, Vercel Cron every 5 min, also triggered after each scan):
+Evaluator (`/api/alerts/run`, Vercel Cron daily, big trades after each scan; `/api/alerts/run/soon` every 10 min for closing_soon, market_price,
+edge_change and settled). `closing_soon` is said once per bet; the server repeats a price or return alert on one bet at most once a day:
 ```ts
 for rule of activeRules():
   candidates = match(rule)                         // preset_match: apply(store, rule.query)

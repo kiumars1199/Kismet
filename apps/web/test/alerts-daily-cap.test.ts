@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MarketsResponse } from "@/lib/api";
 import type { Market, Side } from "@/lib/types";
 import { fakeSupabase } from "./fakeSupabase";
-import { ALERTS_PER_DAY, PRESETS, addPhone, presetOf, presetRow } from "@/lib/alerts-presets";
+import { ALERTS_PER_DAY, PRESETS, addPhone, newTarget, presetOf, presetRow } from "@/lib/alerts-presets";
 import { isoWeek } from "@/lib/alerts";
 
 const sendEmail = vi.fn(async (_e: { subject: string; text: string }) => ({ sent: true }));
@@ -162,6 +162,10 @@ describe("the five toggles", () => {
       expect(presetRow(p, true).channels).toEqual(["email", "push"]);
       expect(presetRow(p, false).channels).toEqual([]);
     }
+  });
+  it("newTarget: a changed price starts over, the same price keeps resting", () => {
+    expect(newTarget({ threshold: 0.4 }, 0.35)).toEqual({ last_fired_at: null });
+    expect(newTarget({ threshold: 0.4 }, 0.4)).toBeNull();
   });
   it("addPhone: a switch from before gets the phone too, an unsubscribed email stays off, and a user's own rule is left alone", () => {
     const query = presetRow(PRESETS[0]!, true).query;
