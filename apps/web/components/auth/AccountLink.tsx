@@ -3,6 +3,7 @@
 // when signed out. Admins reach /admin from the Account page (its admin row), not from the bar.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { pagePath } from "@/lib/pagePath";
 import { headerView, useMe, type HeaderHint } from "@/lib/me";
 import { AccountMenu } from "@/components/shell/AccountMenu";
 
@@ -13,7 +14,7 @@ import { AccountMenu } from "@/components/shell/AccountMenu";
 export function AccountLink({ signedOutHint = false, hint = null }: { signedOutHint?: boolean; hint?: HeaderHint | null }) {
   const me = useMe();
   const view = headerView(me, hint);
-  const path = usePathname() ?? "";
+  const path = pagePath(usePathname());   // not the raw value: the ready-made /signup reads "/signed-out/signup" on the server (lib/pagePath.ts)
   const onLogin = /^\/login(\/|$)/.test(path), onSignup = /^\/signup(\/|$)/.test(path);   // an auth page shows only the other page's link
   const demo = me ? !me.auth : false;
   if (!me && !signedOutHint && !hint) return <span aria-hidden="true" className="size-11 flex-none" />;   // unknown yet: hold the icon's place

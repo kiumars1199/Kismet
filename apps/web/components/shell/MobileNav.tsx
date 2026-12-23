@@ -2,6 +2,7 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
+import { pagePath } from "@/lib/pagePath";
 import { SALES_TABS, TABS, isActive } from "./nav";
 import { LinkPending } from "./LinkPending";
 import { TabGlyph } from "./TabGlyph";
@@ -23,7 +24,7 @@ function TabFace({ t }: { t: (typeof TABS)[number] }) {
 // Phones and tablets (<1024 px): the UI v2 bottom tab bar (docs/design/ui-v2 Main): Today · Parlay · My bets, icon over
 // label, current tab in Ice. Everything else is in the header's Menu (AccountMenu) and the footer (nav.ts MORE_LINKS). Signed out: How it works · Pricing · Sign up.
 export function MobileNav({ signedOutHint = false, hint = null }: { signedOutHint?: boolean; hint?: HeaderHint | null }) {
-  const pathname = usePathname();
+  const pathname = pagePath(usePathname());
   const me = useMe();
   const bar = "fixed inset-x-0 bottom-0 z-40 grid border-t border-border bg-background px-3 pt-2 pb-[max(env(safe-area-inset-bottom),14px)] lg:hidden";
   const tab = "flex min-h-11 flex-col items-center justify-center gap-1 text-center text-[12px] leading-tight";
