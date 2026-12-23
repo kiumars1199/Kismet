@@ -2,6 +2,7 @@
 // The Parlay page (T-parlay, overhaul step 5): "Your parlay" box on top, today's bets below as simple cards with one + Add / Added ✓ button.
 // The picks are the combo store (me-combo-v1) the tray and the combo checker already use; the numbers are lib/combos.ts combo() on them, so
 // the same legs show the same chance and payout on /check/combo. Every figure has its basis one tap away (Details, Why this bet?).
+import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useDay } from "@/components/screener/KalshiDay";
@@ -141,6 +142,14 @@ function ParlayBar({ legs, end }: { legs: Leg[]; end: RefObject<HTMLDivElement |
 
 const chip = (on: boolean) => `inline-flex min-h-11 flex-none items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold ${on ? "border-accent bg-accent/12 text-accent" : "border-border text-muted hover:text-text"}`;
 
+/** The list narrowed to what was typed: every word has to be in the bet's title or its sport, in any order and any case ("celtics nba").
+ *  Nothing typed: the whole list. */
+export function matchBets<T extends Pick<ParlayBet, "title" | "sport">>(bets: T[], q: string): T[] {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return bets;
+  return bets.filter((b) => { const hay = `${b.title} ${b.sport}`.toLowerCase(); return words.every((w) => hay.includes(w)); });
+}
+
 /** The sports in the list, the biggest first (ties keep list order): the chips over Today's bets. */
 export function sportsOf(bets: Pick<ParlayBet, "sport">[]): { label: string; n: number }[] {
   const n = new Map<string, number>();
@@ -156,7 +165,9 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
   const [notice, setNotice] = useState<{ id: string; text: string } | null>(null);
   const [sport, setSport] = useState<string | null>(null);
   const sports = sportsOf(bets);
-  const shown = sport && sports.some((x) => x.label === sport) ? bets.filter((b) => b.sport === sport) : bets;
+  const [q, setQ] = useState("");   // owner, Dec 23: "I can't search, I can just add from the given ones"
+  const inSport = sport && sports.some((x) => x.label === sport) ? bets.filter((b) => b.sport === sport) : bets;
+  const shown = matchBets(inSport, q);
   const gameOf = new Map(bets.map((b) => [b.leg.market_id, b.game]));
   const titles = new Map(bets.map((b) => [b.leg.market_id, b.title]));
   const titleOf = (l: Leg) => titles.get(l.market_id) ?? legTitle(l);   // a leg no longer listed keeps the question's own wording
@@ -185,9 +196,22 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
       <ParlayBar legs={legs} end={end} />
       <section aria-labelledby="parlay-bets-h" className="grid grid-cols-1 gap-3">
         <h2 id="parlay-bets-h" className="text-base font-semibold text-text">Today&apos;s bets</h2>
+        {bets.length > 0 && (
+          <div className="relative">
+            <label htmlFor="parlay-q" className="sr-only">Search today&apos;s bets</label>
+            {/* 16 px text: an iPhone zooms the page on a smaller input */}
+            <input id="parlay-q" data-testid="parlay-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a team or sport"
+              enterKeyHint="search" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+              className="min-h-12 w-full rounded-button border border-border bg-surface px-3.5 text-base text-text placeholder:text-muted [&::-webkit-search-cancel-button]:hidden" />
+            {q && (
+              <button type="button" data-testid="parlay-search-clear" aria-label="Clear search" onClick={() => setQ("")}
+                className="absolute right-0.5 top-0.5 flex size-11 items-center justify-center rounded-input text-lg text-muted hover:text-text">×</button>
+            )}
+          </div>
+        )}
         {sports.length > 1 && (
           <div role="group" aria-label="Sport" data-testid="parlay-sports" className="flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none]">
-            <button type="button" aria-pressed={shown === bets} className={chip(shown === bets)} onClick={() => setSport(null)}>All sports</button>
+            <button type="button" aria-pressed={inSport === bets} className={chip(inSport === bets)} onClick={() => setSport(null)}>All sports</button>
             {sports.map((x) => (
               <button key={x.label} type="button" aria-pressed={sport === x.label} className={chip(sport === x.label)} onClick={() => setSport(x.label)}>{x.label}</button>
             ))}
@@ -195,6 +219,12 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
         )}
         {bets.length === 0 ? (
           <p data-testid="parlay-none" className="text-[15px] text-muted">No open bets to pick from right now. Check back soon.</p>
+        ) : shown.length === 0 ? (
+          <div data-testid="parlay-no-match" className="flex flex-col items-start gap-1 rounded-[18px] border border-border bg-surface p-4">
+            <p role="status" className="text-[15px] text-soft">No bet in today&apos;s list matches “{q.trim()}”{inSport !== bets ? ` in ${sport}` : ""}.</p>
+            <p className="text-sm text-muted">This list is today&apos;s games, one bet a game. A parlay with other bets? <Link href="/check/combo" className="text-accent-hover underline underline-offset-4">Check it here</Link>.</p>
+            <button type="button" onClick={() => { setQ(""); setSport(null); }} className="mt-1 inline-flex min-h-11 items-center rounded-input border border-border bg-muted-bg px-4 text-sm font-semibold hover:border-accent-border">Show all bets</button>
+          </div>
         ) : (
           <ul aria-label="Today's bets" className="grid grid-cols-1 gap-3">
             {shown.map((b) => {

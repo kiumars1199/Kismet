@@ -123,12 +123,13 @@ test("parlay page: add two bets, totals match the checker, remove, links at the 
   await expect(page.getByTestId("parlay-totals")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  // links to the checkers, small, at the bottom
+  // the checkers: two buttons right under the title, above the box (owner, Dec 23: they were small links under the whole list)
   const checks = page.getByTestId("parlay-checks");
   await expect(checks.getByRole("link", { name: "Check a bet" })).toHaveAttribute("href", "/check");
   await expect(checks.getByRole("link", { name: "Check a parlay" })).toHaveAttribute("href", "/check/combo");
   const [boxBox, linkBox] = await Promise.all([page.getByTestId("parlay-box").boundingBox(), checks.boundingBox()]);
-  expect(linkBox!.y).toBeGreaterThan(boxBox!.y);
+  expect(linkBox!.y).toBeLessThan(boxBox!.y);
+  expect(linkBox!.height).toBeGreaterThanOrEqual(48);
 });
 
 test("parlay page: sport chips narrow Today's bets to one sport, All sports brings them back", async ({ page }) => {
