@@ -17,6 +17,7 @@ import { delayMin } from "@/lib/settings-core";
 import { SITE } from "@/lib/site";
 import { ScanStamp } from "@/lib/scanClock";
 import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
+import { CHECK_TTL_S, parlayPrices } from "@/lib/kalshiParlayCheck";
 import { freeView } from "@/lib/data/gate";
 import { sharedFlag } from "@/lib/data/shared-page";
 
@@ -159,6 +160,7 @@ function StatusView({ d, tier, zone, kalshi, checking = false }: { d: Summary; t
           Venue: {kalshi ? "Kalshi and Polymarket" : d.platform === "polymarket" ? "Polymarket" : "Kalshi"} public market data · {SITE.name} engine ·
           read from {DATA_SOURCE === "local" ? "local files" : "the published scan data"}.
         </p>
+        {kalshi && <Suspense fallback={null}><ParlayPricesLine tier={tier} /></Suspense>}
       </section>
     </article>
   );
@@ -175,6 +177,15 @@ const kalshiCount = cache(async (tier: Tier) => {   // once per request: the pag
     return { total: k.markets.length, matched: k.markets.filter((m) => m.sides.some((x) => x.fair)).length };
   }).catch(() => null);
 });
+const parlayCheck = cache((tier: Tier) => sharedFlag("parlay-prices", () => parlayPrices(async () => {
+  const s = await getStoreFor(tier);
+  return (await getKalshiHomeStore(can(tier, "exact_edge") ? s : freeView(s)))?.markets ?? [];
+}), CHECK_TTL_S).catch(() => null));
+const PARLAY_LINE = { on: "Kalshi's own price for the whole parlay.", estimate: "estimated from each bet's Kalshi price.", unknown: "couldn't be checked just now." };
+async function ParlayPricesLine({ tier }: { tier: Tier }) {
+  const p = await parlayCheck(tier);
+  return p && <p data-testid="status-parlay" data-why={p.why}>Parlay prices: {PARLAY_LINE[p.state]}</p>;
+}
 async function KalshiCount({ tier }: { tier: Tier }) {
   const ks = await kalshiCount(tier);
   const { total, matched } = ks ?? { total: 0, matched: 0 };
