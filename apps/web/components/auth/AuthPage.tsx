@@ -41,6 +41,16 @@ const WALL: [RegExp, string][] = [
 ];
 export const wallLine = (next: string): string | null => WALL.find(([re]) => re.test(next))?.[1] ?? null;
 
+/** "Start trial" on a plan sends a signed-out visitor here first (Plans.tsx: ?next=/pricing?start=pro_yearly). The page then said
+ *  "free, no card" and nothing about the plan they had just picked, one screen before a checkout that asks for a card (Dec 23).
+ *  The plan's name, or null when `next` is not a trial start. Same shape as Plans.tsx START. */
+export const trialPlan = (next: string): "Pro" | "Premium" | null => {
+  const m = /^\/pricing\?start=(pro|premium)_(?:monthly|yearly)$/.exec(next);
+  return m ? (m[1] === "pro" ? "Pro" : "Premium") : null;
+};
+export const trialWall = (plan: string) => `Create your account, then start your ${plan} trial.`;
+export const trialLede = (plan: string) => `Your account is free. Checkout for your ${plan} trial opens next: the first 7 days are free, and you can cancel anytime.`;
+
 export async function AuthPage({ mode, searchParams }: {
   mode: keyof typeof COPY;
   searchParams: Promise<Record<string, string | undefined>>;
@@ -50,7 +60,8 @@ export async function AuthPage({ mode, searchParams }: {
   if (await getUser()) redirect(next);
   const c = COPY[mode];
   const betTitle = mode === "signup" ? await signupBetTitle(next) : null;   // from the store by id, never from the URL
-  const wall = mode === "signup" && !betTitle ? wallLine(next) : null;
+  const plan = mode === "signup" ? trialPlan(next) : null;
+  const wall = mode === "signup" && !betTitle ? (plan ? trialWall(plan) : wallLine(next)) : null;
   const other = next === "/" ? c.other.href : `${c.other.href}?next=${encodeURIComponent(next)}`;
 
   return (
@@ -61,7 +72,7 @@ export async function AuthPage({ mode, searchParams }: {
       </header>
       {/* One element: under the heading on a desktop, last on a phone (above the form it pushed the submit button behind the tab bar).
           Not shown at all on a phone when the page names a bet (that line is the lede). */}
-      <p className={`order-last text-[15px] leading-relaxed text-muted md:order-none md:-mt-2 ${betTitle ? "hidden md:block" : ""}`}>{c.lede}</p>
+      <p className={`order-last text-[15px] leading-relaxed text-muted md:order-none md:-mt-2 ${betTitle ? "hidden md:block" : ""}`}>{plan ? trialLede(plan) : c.lede}</p>
       {authEnabled() ? (
         <>
           <LoginForm mode={mode} next={next} error={sp.error ? ERRORS[sp.error] ?? ERRORS.unavailable : undefined} />
