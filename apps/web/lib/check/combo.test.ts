@@ -70,7 +70,7 @@ describe("checkCombo", () => {
     expect(same.numbers!.chance).toBeCloseTo(0.3, 12);
     expect(same.numbers!.multiplier).toBeCloseTo(5, 9);
     expect(same.scoreNote).toBe(NOT_SCORED_SAME_EVENT);
-    expect(NOT_SCORED_SAME_EVENT).toBe("Not scored: legs from the same event");
+    expect(NOT_SCORED_SAME_EVENT).toBe("Not scored: bets from the same event");
     const other = checkCombo([leg("1", 0.5, 0, 0.6), leg("2", 0.4, 0, 0.5)]);
     expect(other.numbers!.score).not.toBeNull();
     expect(other.scoreNote).toBeNull();
@@ -122,9 +122,9 @@ describe("legs per plan (owner, Dec 1)", () => {
     expect(MAX_COMBO_LEGS).toBeGreaterThanOrEqual(20);
   });
   it("says what the plan allows", () => {
-    expect(legLimitText("free")).toBe("Free checks combos of up to 3 legs. Pro: up to 4. Premium: no limit.");
-    expect(legLimitText("pro")).toBe("Pro checks combos of up to 4 legs. Premium: no limit.");
-    expect(legLimitText("premium")).toBe("Premium has no leg limit.");
+    expect(legLimitText("free")).toBe("Free checks parlays of up to 3 bets. Pro: up to 4. Premium: no limit.");
+    expect(legLimitText("pro")).toBe("Pro checks parlays of up to 4 bets. Premium: no limit.");
+    expect(legLimitText("premium")).toBe("Premium has no limit.");
   });
 });
 

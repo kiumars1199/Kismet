@@ -27,9 +27,9 @@ const rows = (delay: number): [string, string, string, string][] => [
   // audit, Dec 12: Kalshi prices are read live on every plan (lib/data/kalshi-live.ts); the Polymarket scan runs about every 15 minutes
   ["Prices", `Kalshi live · Polymarket ${behindWords(delay)}`, "Kalshi live · Polymarket every ~15 min", "Kalshi live · Polymarket every ~15 min"],
   ["All open markets", "Top 10 rows", "Unlimited", "Unlimited"],
-  ["Bet and combo checker", `${quota("free", "checks_day")} check a day`, "Unlimited", "Unlimited"],
-  ["Legs per combo", `Up to ${quota("free", "combo_legs")}`, `Up to ${quota("pro", "combo_legs")}`, "Unlimited"],
-  ["Combo tray", "—", "—", "Yes"],
+  ["Bet and parlay checker", `${quota("free", "checks_day")} check a day`, "Unlimited", "Unlimited"],
+  ["Bets per parlay", `Up to ${quota("free", "combo_legs")}`, `Up to ${quota("pro", "combo_legs")}`, "Unlimited"],
+  ["Parlay builder", "—", "—", "Yes"],
   ["Kalshi markets in search and All markets, and Kalshi links in the bet checker", "Yes", "Yes", "Yes"],
   ["Filters", "Topic, sport, price", "All", "All"],
   ["Saved views", "1", "25", "Unlimited"],
@@ -78,7 +78,7 @@ export default async function Page() {
         {/* M2b: while nothing validates, say so and sell only what exists: the ranked bets, the checker, alerts and Results */}
         {none && (
           <p data-testid="no-picks" className="rounded-card border border-border bg-surface p-4 text-[15px] leading-relaxed text-soft">
-            <strong className="text-text">{HONEST_LINE}</strong> Every plan lists the same bets; paid plans show more of them in each range, plus unlimited bet checks, combos and alerts.
+            <strong className="text-text">{HONEST_LINE}</strong> Every plan lists the same bets; paid plans show more of them in each range, plus unlimited bet checks, parlays and alerts.
           </p>
         )}
         {/* T-hon1: the live record only (the backtest priced at mids nobody could buy) */}

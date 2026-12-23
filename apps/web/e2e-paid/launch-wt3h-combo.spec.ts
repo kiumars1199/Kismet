@@ -69,18 +69,18 @@ for (const { w, h } of [{ w: 375, h: 667 }, { w: 390, h: 844 }]) {
     expect(text.match(/(?:about )?[−-]100%/g) ?? [], "a return that is not exactly −100% says 'about'").not.toContain("−100%");
   });
 
-  test(`the '.' after the 'combo checker' link stays on the link's line at ${w}x${h}`, async ({ page }) => {
+  test(`the '.' after the 'parlay checker' link stays on the link's line at ${w}x${h}`, async ({ page }) => {
     test.setTimeout(300_000);
     await setup(page, w, h, "dot");
     await page.goto("/m/6674485");
     await expect(async () => {
-      if (!(await page.getByRole("button", { name: /In combo/ }).first().isVisible())) await page.getByRole("button", { name: /Add to combo tray/ }).first().click({ timeout: 3_000 });
-      await expect(page.getByRole("button", { name: /In combo/ }).first()).toBeVisible({ timeout: 2_000 });
+      if (!(await page.getByRole("button", { name: /In parlay/ }).first().isVisible())) await page.getByRole("button", { name: /Add to parlay/ }).first().click({ timeout: 3_000 });
+      await expect(page.getByRole("button", { name: /In parlay/ }).first()).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
     await page.goto("/m/6674492");
-    await page.getByRole("button", { name: /Add to combo tray/ }).first().click();
+    await page.getByRole("button", { name: /Add to parlay/ }).first().click();
     const alert = page.getByRole("alert").filter({ hasText: "already has a bet from this event" });
-    const link = alert.getByRole("link", { name: "combo checker" });
+    const link = alert.getByRole("link", { name: "parlay checker" });
     await expect(link).toBeVisible();
     await page.waitForTimeout(800);
     await shot(page, `alert-dot-${w}.png`);

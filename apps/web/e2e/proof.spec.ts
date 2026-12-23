@@ -64,7 +64,7 @@ test("group records with no live counterpart say so: lower-confidence band and c
   await page.reload();
   await page.getByTestId("parlay-add").first().click();
   await page.getByTestId("parlay-details").locator("summary").click();
-  await expect(page.getByText("No live record for combos yet: the live record tracks single bets only.").first()).toBeVisible();
+  await expect(page.getByText("No live record for parlays yet: the live record tracks single bets only.").first()).toBeVisible();
 });
 
 // T-95e review: Escape on the proof help closes the help, not the drawer behind it.

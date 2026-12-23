@@ -46,10 +46,10 @@ describe("tray and checker agree for the same legs", () => {
 });
 
 describe("the tray still refuses same-event legs, and says where to check them", () => {
-  it("names the combo checker", () => {
+  it("names the parlay checker", () => {
     const leg = { market_id: "2", event_id: "e1", event: "Game", question: "Q", closes_at: undefined };
     const msg = legProblem(leg, [{ market_id: "1", event_id: "e1" }], 1);
     expect(msg).toContain("Results in one event move together, so pick a different event.");
-    expect(msg).toContain("You can still check them together in the combo checker.");
+    expect(msg).toContain("You can still check them together in the parlay checker.");
   });
 });

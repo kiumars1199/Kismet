@@ -14,7 +14,7 @@ test("/markets at 390: the row title links are at least 44 px tall", async ({ pa
   for (const x of s) { expect(x.h, `${x.t} height`).toBeGreaterThanOrEqual(44); expect(x.w, `${x.t} width`).toBeGreaterThanOrEqual(44); }
 });
 
-test("the drawer at 390: 'Why two numbers?' and 'Settings' are 44 px targets; 'Check this bet' sits beside 'Add to combo checker'", async ({ page }) => {
+test("the drawer at 390: 'Why two numbers?' and 'Settings' are 44 px targets; 'Check this bet' sits beside 'Add to parlay checker'", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/markets?m=6674492&side=0");
   const dlg = page.getByRole("dialog", { name: "Market details" });

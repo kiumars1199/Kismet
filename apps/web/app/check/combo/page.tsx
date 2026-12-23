@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ComboClient } from "@/components/check/ComboClient";
 import { reservedLegs } from "@/lib/check/comboLegs";
 
-export const metadata = { title: "Combo checker", description: "Add 2 or more bets and see the combined chance, payout and score.", alternates: { canonical: "/check/combo" } };
+export const metadata = { title: "Parlay checker", description: "Add 2 or more bets and see the combined chance, payout and score.", alternates: { canonical: "/check/combo" } };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ m?: string | string[]; legs?: string | string[] }> }) {
   // T-89c: the server knows a leg is coming when the URL carries one (?m=), so the legs list holds its height from the first paint
@@ -15,8 +15,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   return (
     <div className="mx-auto flex w-full max-w-[760px] flex-col gap-5">
       <div>
-        <h1 className="font-heading text-[28px] font-bold leading-tight">Combo checker</h1>
-        <p className="mt-1 text-[13px] leading-relaxed text-muted">Every leg has to win, so the payout is bigger and the chance is lower.</p>
+        <h1 className="font-heading text-[28px] font-bold leading-tight">Parlay checker</h1>
+        <p className="mt-1 text-[13px] leading-relaxed text-muted">Every bet has to win, so the payout is bigger and the chance is lower.</p>
       </div>
       <Suspense fallback={<div className="h-11" aria-hidden="true" />}>
         <ComboClient reserve={reserve} />

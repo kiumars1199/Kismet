@@ -140,7 +140,7 @@ for (const id of ["6674492", "7078474"]) {
     await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("button", { name: /^Trade/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Add to combo/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Add to parlay/ })).toBeVisible();
     await page.waitForTimeout(1200);
     const cls = await page.evaluate(OWN_CLS_READ);
     console.log(`own CLS /m/${id} 390px, trading + combos on, late answers: ${cls.toFixed(4)}`);

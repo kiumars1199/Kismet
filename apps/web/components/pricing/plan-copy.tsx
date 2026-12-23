@@ -12,14 +12,14 @@ export const PLANS = [
   { id: "pro", name: "Pro", monthly: SITE.prices.pro_monthly, yearly: SITE.prices.pro_yearly, line: "For people who bet every week.",
     points: ["Every bet in each payout range, no row limit", "Every filter", "Full price check: order book, stake table, how much you can bet", PRO_CHECKER_POINT, "Alerts by email (checked once a day) and in the browser while Kismet is open, 20 rules", `${CONNECTOR_NAME}: ${connectorAllowance("pro")}`, "My bets with profit and closing-price tracking", "25 saved views · 3 dashboards · CSV export", "Kalshi markets in search and All markets"] },
   { id: "premium", name: "Premium", monthly: SITE.prices.premium_monthly, yearly: SITE.prices.premium_yearly, line: "Everything in Pro, plus new features first.",
-    points: ["Everything in Pro", `${CONNECTOR_NAME}: ${connectorAllowance("premium")}`, "Combos: the combo tray, with no limit on legs", "100 alert rules", "Unlimited saved views and dashboards"] },
+    points: ["Everything in Pro", `${CONNECTOR_NAME}: ${connectorAllowance("premium")}`, "Parlays: build your own, with as many bets as you like", "100 alert rules", "Unlimited saved views and dashboards"] },
 ] as const;
 
 const KALSHI_POINT = "Kalshi markets in search and All markets";
 /** UI v2 (docs/design/ui-v2/Plans): the short list each card shows; the full list is the Compare plans table below the cards. */
 export const SHORT: Record<string, readonly string[]> = {
   pro: ["Every bet in each payout range", PRO_CHECKER_POINT, "Alerts by email and in the browser", KALSHI_POINT],
-  premium: ["Everything in Pro", "Combos: the combo tray, with no limit on legs", "New features first"],
+  premium: ["Everything in Pro", "Parlays: build your own, with as many bets as you like", "New features first"],
   free: [FREE_BETS_LINE, FREE_CHECK_LIMIT_LINE, "Results and win-chance charts", KALSHI_POINT],
 };
 

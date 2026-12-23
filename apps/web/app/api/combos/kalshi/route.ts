@@ -25,6 +25,6 @@ export async function POST(req: Request): Promise<Response> {
   const raw = await readJson(req, 16_384);   // RT-12: bounded
   if (raw === TOO_LARGE) return tooLarge();
   const body = ComboCheckBody.safeParse(raw);
-  if (!body.success) return Response.json({ error: "Send 2 to 6 Kalshi legs" }, { status: 400 });
+  if (!body.success) return Response.json({ error: "Send 2 to 6 Kalshi bets" }, { status: 400 });
   return Response.json(await lookupCombo(body.data), { headers: { "cache-control": "no-store" } });
 }

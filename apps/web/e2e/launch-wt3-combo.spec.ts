@@ -12,24 +12,24 @@ const addByUrl = async (page: Page, r: Row) => {
 const SIZES = [["390", { width: 390, height: 844 }], ["1440", { width: 1440, height: 900 }]] as const;
 
 for (const [name, size] of SIZES) {
-  test(`/check has a "Check a combo" link to /check/combo at ${name}px`, async ({ page }) => {
+  test(`/check has a "Check a parlay" link to /check/combo at ${name}px`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.goto("/check");
-    const link = page.locator("main").getByRole("link", { name: "Check a combo" });
+    const link = page.locator("main").getByRole("link", { name: "Check a parlay" });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute("href", "/check/combo");
     expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await link.click();
     await expect(page).toHaveURL(/\/check\/combo$/);
-    await expect(page.getByRole("heading", { name: "Combo checker" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Parlay checker" })).toBeVisible();
   });
 
-  test(`the drawer and /m have "Add to combo checker" (opens /check/combo with the leg) at ${name}px`, async ({ page }) => {
+  test(`the drawer and /m have "Add to parlay checker" (opens /check/combo with the leg) at ${name}px`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.goto("/");
     await page.locator("[data-row] h3 a").first().click();
     const dialog = page.getByRole("dialog", { name: "Market details" });
-    const link = dialog.getByRole("link", { name: "Add to combo checker" });
+    const link = dialog.getByRole("link", { name: "Add to parlay checker" });
     await expect(link).toBeVisible();
     const href = (await link.getAttribute("href"))!;
     expect(href).toMatch(/^\/check\/combo\?m=[^&]+&side=[01]$/);
@@ -38,7 +38,7 @@ for (const [name, size] of SIZES) {
     await expect(page).toHaveURL(/\/check\/combo\?(m|legs)=/);
     await expect(page.getByTestId("combo-leg")).toHaveCount(1, { timeout: 20_000 });
     await page.goto(`/m/${id}`);
-    await expect(page.getByRole("link", { name: "Add to combo checker" })).toHaveAttribute("href", href);
+    await expect(page.getByRole("link", { name: "Add to parlay checker" })).toHaveAttribute("href", href);
   });
 }
 
@@ -47,7 +47,7 @@ test("legs already chosen are kept when another bet is added from its drawer or 
   await page.goto(`/check/combo?m=${a!.market.id}&side=${a!.side.side_index}`);
   await expect(page.getByTestId("combo-leg")).toHaveCount(1, { timeout: 20_000 });
   await page.goto(`/m/${b!.market.id}`);
-  await page.getByRole("link", { name: "Add to combo checker" }).click();
+  await page.getByRole("link", { name: "Add to parlay checker" }).click();
   await expect(page.getByTestId("combo-leg")).toHaveCount(2, { timeout: 20_000 });
   await page.reload();
   await expect(page.getByTestId("combo-leg")).toHaveCount(2, { timeout: 20_000 });   // survives a reload in the same tab
@@ -66,7 +66,7 @@ test("same-event legs: no score ('—'), the formula line says why, chance and p
   await page.getByTestId("combo-check-btn").click();
   await expect(page.getByTestId("combo-same-event")).toContainText("move together");
   await expect(page.getByTestId("combo-score")).toHaveText("—");
-  await expect(page.getByTestId("combo-formula")).toContainText("Not scored: legs from the same event");
+  await expect(page.getByTestId("combo-formula")).toContainText("Not scored: bets from the same event");
   await expect(page.getByTestId("combo-chance")).not.toHaveText("—");
   await expect(page.getByTestId("combo-mult")).not.toHaveText("—");
   // the event name in the warning is the clean one
@@ -119,7 +119,7 @@ test("search hits are a dropdown over the page: the legs and the result below do
 // Review of #89: the empty state is compact (no big empty box for 0 or 1 legs), the tall result slot is held from the 1st leg on
 // by the region around legs and result (so the page below never moves), and adding the 2nd leg and scoring each shift under 0.02.
 for (const [name, size] of SIZES) {
-  test(`the empty combo checker is compact, and the 2nd leg and the scoring each shift the page < 0.02 at ${name}px`, async ({ page }) => {
+  test(`the empty parlay checker is compact, and the 2nd leg and the scoring each shift the page < 0.02 at ${name}px`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.addInitScript(() => {
       const w = window as unknown as { __cls: number };
@@ -132,7 +132,7 @@ for (const [name, size] of SIZES) {
     await page.evaluate(() => sessionStorage.clear());
     await page.goto("/check/combo");
     await expect(page.getByTestId("combo-msg")).toBeVisible();
-    const empty = await page.evaluate(() => ({ result: document.querySelector("section[aria-label='Combo result']")!.getBoundingClientRect().height, legs: document.querySelector("[data-testid=combo-legs]")!.getBoundingClientRect().height }));
+    const empty = await page.evaluate(() => ({ result: document.querySelector("section[aria-label='Parlay result']")!.getBoundingClientRect().height, legs: document.querySelector("[data-testid=combo-legs]")!.getBoundingClientRect().height }));
     console.log(`empty state at ${name}px: result ${empty.result}px, legs list ${empty.legs}px`);
     expect(empty.result).toBeLessThan(200);
     expect(empty.legs).toBeLessThan(20);
@@ -152,14 +152,14 @@ for (const [name, size] of SIZES) {
   });
 }
 
-test("on Premium the tray button says 'Add to combo tray' and the checker link stays beside it", async ({ page }) => {
+test("on Premium the tray button says 'Add to parlay' and the checker link stays beside it", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await page.locator("[data-row] h3 a").first().click();
   const dialog = page.getByRole("dialog", { name: "Market details" });
-  await expect(dialog.getByRole("button", { name: /^Add to combo tray/ })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: /^Add to combo(?! tray)/ })).toHaveCount(0);
-  await expect(dialog.getByRole("link", { name: "Add to combo checker" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /^Add to parlay/ })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /combo/i })).toHaveCount(0);
+  await expect(dialog.getByRole("link", { name: "Add to parlay checker" })).toBeVisible();
 });
 
 // Dec 8: 3 tabs, Today · Parlay · My bets, in the top bar from 1024 px; the current one in Ice. Check a bet is no tab.
@@ -176,7 +176,7 @@ test("the desktop nav is the 3 tabs at 1440px; Today is current on /, Parlay on 
   await expect(current).toHaveAttribute("aria-current", "page");
   await expect.poll(() => current.evaluate((a) => getComputedStyle(a).color)).toBe("rgb(140, 203, 255)");   // Ice (after the colour transition)
   await expect(page.getByTestId("parlay-checks").getByRole("link", { name: /Check a bet/ })).toHaveAttribute("href", "/check");
-  await expect(page.getByTestId("parlay-checks").getByRole("link", { name: /Check a combo/ })).toHaveAttribute("href", "/check/combo");
+  await expect(page.getByTestId("parlay-checks").getByRole("link", { name: /Check a parlay/ })).toHaveAttribute("href", "/check/combo");
 });
 
 // Review of #92 (T-89c): the first leg (a ?m= link, or legs kept from this tab) must not move the page: the legs list holds its height
@@ -221,21 +221,21 @@ for (const [name, size] of SIZES) {
   });
 }
 
-test("the legs rule ('2 legs or more') is said once on /check/combo (not in the subtitle or the empty card as well)", async ({ page }) => {
+test("the bets rule ('2 bets or more') is said once on /check/combo (not in the subtitle or the empty card as well)", async ({ page }) => {
   await page.goto("/check/combo");
   await expect(page.getByTestId("combo-msg")).toBeVisible();
   const text = await page.locator("main").innerText();
-  expect(text.match(/2 legs or more/g) ?? []).toHaveLength(1);
+  expect(text.match(/2 bets or more/g) ?? []).toHaveLength(1);
   expect(text).not.toMatch(/2 to 10/);   // the old flat 10-leg cap is gone: legs depend on the plan (Free 3, Pro 4, Premium no limit)
 });
 
-test("the phone tab bar is the 3 tabs; on /check/combo none is current (the footer has 'Check a combo')", async ({ page }) => {
+test("the phone tab bar is the 3 tabs; on /check/combo none is current (the footer has 'Check a parlay')", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/check/combo");
   const bar = page.getByRole("navigation", { name: "Main" });
   expect((await bar.getByRole("link").allInnerTexts()).map((t) => t.trim())).toEqual(["Today", "Parlay", "My bets"]);
   await expect(bar.locator("[aria-current=page]")).toHaveCount(0);
-  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Check a combo" })).toHaveAttribute("href", "/check/combo");
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Check a parlay" })).toHaveAttribute("href", "/check/combo");
 });
 
 // Review of #96: legs live in this tab's sessionStorage. A second tab opened after the first built legs starts clean: no reserved
@@ -252,7 +252,7 @@ for (const [name, size] of SIZES) {
     await second.setViewportSize(size);
     await second.goto("/check/combo");
     await expect(second.getByTestId("combo-msg")).toBeVisible();
-    const m = await second.evaluate(() => ({ legs: document.querySelector("[data-testid=combo-legs]")!.getBoundingClientRect().height, result: document.querySelector("section[aria-label='Combo result']")!.getBoundingClientRect().height }));
+    const m = await second.evaluate(() => ({ legs: document.querySelector("[data-testid=combo-legs]")!.getBoundingClientRect().height, result: document.querySelector("section[aria-label='Parlay result']")!.getBoundingClientRect().height }));
     console.log(`new tab at ${name}px: legs list ${m.legs}px, result ${m.result}px`);
     expect(m.legs).toBeLessThan(20);
     expect(m.result).toBeLessThan(200);

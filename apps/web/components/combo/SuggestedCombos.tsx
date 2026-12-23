@@ -33,12 +33,12 @@ export function SuggestedCombos() {
     <section aria-labelledby="combos-h" data-testid="suggested-combos" className="flex flex-col gap-3">
       <div>
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="combos-h" className="flex items-center gap-2 text-xl font-semibold">Combos <BetaBadge /></h2>
-          <Link href="/combos" className="text-sm font-medium text-accent hover:underline">See all combos</Link>
+          <h2 id="combos-h" className="flex items-center gap-2 text-xl font-semibold">Parlays <BetaBadge /></h2>
+          <Link href="/combos" className="text-sm font-medium text-accent hover:underline">See all parlays</Link>
         </div>
         <p className="mt-1 max-w-[760px] text-[13px] leading-relaxed text-muted">
           <span data-testid="combos-range">{rangeLine(combos)}</span>, from bets on different events that close within a
-          day. Bigger payout, lower chance: every leg has to win. {[...groups.map((g) => (g.record ? testedLine(g.record, `${g.size}-leg combos`) : "")), noLiveRecord("combos")].filter(Boolean).join(". ")}
+          day. Bigger payout, lower chance: every bet has to win. {[...groups.map((g) => (g.record ? testedLine(g.record, `${g.size}-bet parlays`) : "")), noLiveRecord("parlays")].filter(Boolean).join(". ")}
         </p>
       </div>
       <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
@@ -52,9 +52,9 @@ export function ComboCard({ c, wide = false }: { c: SuggestedCombo; wide?: boole
   const load = () => useCombo.setState({ legs: c.items, open: true });
   return (
     <li data-testid="combo-card" data-pays={c.pays.toFixed(3)} className={`flex flex-col gap-3 rounded-card border border-border bg-surface p-4 ${wide ? "" : "w-[300px] flex-none snap-start"}`}>
-      <p className="text-xs text-muted">Combo · {c.legs} legs</p>
+      <p className="text-xs text-muted">Parlay · {c.legs} bets</p>
       <p className="-mt-2 font-heading text-[22px] font-bold leading-tight">
-        <span title={`Price of the combo: ${price(c.price)} (each leg's price plus fee, multiplied). Wins if every leg wins: cautious chance ${chancePct(c.q_low)} (our central estimate ${chancePct(c.q)}).`}>Pays</span> {c.pays >= 10 ? Math.round(c.pays) : c.pays.toFixed(1)}x <span className="font-sans text-sm font-medium text-soft">· wins about {winsAbout(c.q_low)}</span>
+        <span title={`Price of the parlay: ${price(c.price)} (each bet's price plus fee, multiplied). Wins if every bet wins: cautious chance ${chancePct(c.q_low)} (our central estimate ${chancePct(c.q)}).`}>Pays</span> {c.pays >= 10 ? Math.round(c.pays) : c.pays.toFixed(1)}x <span className="font-sans text-sm font-medium text-soft">· wins about {winsAbout(c.q_low)}</span>
       </p>
       <ol className="flex flex-col gap-1.5 text-[13px]">
         {c.items.map((l) => (
@@ -70,7 +70,7 @@ export function ComboCard({ c, wide = false }: { c: SuggestedCombo; wide?: boole
         Pays <span className="font-semibold text-accent">{pays(1 / c.pays)}</span> at a {chancePct(c.q_low)} chance to win
         <span className="block text-xs">Chances are our cautious ones; payouts include fees. {multiplyLine(c.items)}</span>
       </p>
-      <button type="button" onClick={load} aria-label={`Build this combo: ${comboLabel(c, winsAbout(c.q_low))}`}
+      <button type="button" onClick={load} aria-label={`Build this parlay: ${comboLabel(c, winsAbout(c.q_low))}`}
         className="min-h-11 rounded-input border border-border bg-muted-bg px-3 text-sm font-medium hover:border-accent-border">
         Build this combo
       </button>

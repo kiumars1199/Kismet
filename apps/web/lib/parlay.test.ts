@@ -52,7 +52,7 @@ describe("one payout format for the same legs", () => {
     }
     expect(legPaysText({ market_id: "kalshi:KX-1", kalshi_ticker: "KX-1", ask: 0.045, fee: kalshiFee(0.045) })).toBe("20.83x");
   });
-  it("the tray, the Parlay page and the combo checker print the total with parlayX only", async () => {
+  it("the tray, the Parlay page and the parlay checker print the total with parlayX only", async () => {
     const { readFileSync } = await import("node:fs");
     const path = await import("node:path");
     const root = path.resolve(import.meta.dirname, "..");

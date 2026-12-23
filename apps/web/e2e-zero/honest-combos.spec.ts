@@ -65,7 +65,7 @@ for (const width of [390, 1440]) {
       const details = page.getByTestId("parlay-details");
       await expect(details).not.toHaveAttribute("open", "");
       await details.locator("summary").click();
-      await expect(details).toContainText(/the legs' chances multiply: \d+% × \d+% ≈ \d+%/);
+      await expect(details).toContainText(/the bets' chances multiply: \d+% × \d+% ≈ \d+%/);
       await expect(details).toContainText("multiplies each bet's payout after fees");
       // a card's own basis
       const card = page.getByTestId("parlay-bet").first();

@@ -115,7 +115,7 @@ export function ComboTray() {
         )}
         {c.same_event.length > 0 && (
           <p role="alert" data-testid="same-event" className="mx-4 mb-3 rounded-input border border-warning/30 bg-warning/5 px-3 py-2 text-[13px] text-warning">
-            Two legs come from the same event ({c.same_event.join(", ")}). Their results move together, so these numbers are off. Use legs from different events.
+            Two bets come from the same event ({c.same_event.join(", ")}). Their results move together, so these numbers are off. Use bets from different events.
           </p>
         )}
         {open && <Body id="combo-body" legs={legs} onRemove={remove} onClear={clear} />}
@@ -150,16 +150,16 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
   const k = quote?.ok ? kalshiComboEdge(c.q_low, quote.ask * 100) : null;
   const paper = () =>
     openTicket({
-      title: `Combo: ${legs.map((l) => `${l.outcome} (${l.question})`).join(" + ")}`,
+      title: `Parlay: ${legs.map((l) => `${l.outcome} (${l.question})`).join(" + ")}`,
       ticker: quote?.ok ? quote.ticker : null,
       side: 0,
       sides: [
-        { label: "Yes, every leg wins", winProb: c.q_low, ask: quote?.ok ? quote.ask : null },
+        { label: "Yes, every bet wins", winProb: c.q_low, ask: quote?.ok ? quote.ask : null },
         { label: "No", winProb: 1 - c.q_low, ask: null },
       ],
       journal: {
         market_id: quote?.ok ? `kalshi-${quote.ticker.replace(/[^\w-]/g, "_")}` : `combo-${legs.map((l) => l.market_id).join("-")}`.slice(0, 120),
-        question: `Combo · ${legs.length} legs: ${legs.map((l) => l.question).join(" + ")}`.slice(0, 300),
+        question: `Parlay · ${legs.length} bets: ${legs.map((l) => l.question).join(" + ")}`.slice(0, 300),
         category: null, niche: null,
       },
     });
@@ -189,17 +189,17 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
             <div><dt className="text-xs text-muted">Chance to win</dt><dd data-testid="combo-chance" className="font-semibold">{chancePct(c.q_low)} <span className="font-normal text-muted">(about {winsAbout(c.q_low)})</span></dd></div>
             <div><dt className="text-xs text-muted">{k && quote?.ok ? "Kalshi pays" : "Pays"}</dt><dd data-testid="combo-pays" className="font-semibold">{k && quote?.ok ? kalshiPaysText(quote.ask) : parlayX(c.pays)}</dd></div>
-            <div title="The chance to win, against the combo's price after fees. The combo only counts as a better price than usual if the chance still beats the price.">
+            <div title="The chance to win, against the parlay's price after fees. The parlay only counts as a better price than usual if the chance still beats the price.">
               <dt className="text-xs text-muted">Against the price</dt>
               <dd className={`font-semibold ${c.has_edge ? "text-accent-softer" : "text-warning"}`}>{c.has_edge ? "Beats it" : "Doesn't beat it"}</dd>
             </div>
           </dl>
           <p className="text-xs leading-relaxed text-muted">
             {multiplyLine(legs)} Chances are our cautious ones (our central estimate is {chancePct(c.q)}). Payouts include each
-            leg&apos;s fee: every leg bought and the winnings rolled into the next. Prices are from when you added each leg.
-            {c.q_low < 0.25 && <> {LONG_SHOT_LINE}</>} Small errors in each leg multiply in a parlay.
+            bet&apos;s fee: every bet bought and the winnings rolled into the next. Prices are from when you added each bet.
+            {c.q_low < 0.25 && <> {LONG_SHOT_LINE}</>} Small errors in each bet multiply in a parlay.
             {/* no backtest figure or return in the tray (Gate 2): only that there is no live record yet */}
-            {" "}{noLiveRecord("combos")}
+            {" "}{noLiveRecord("parlays")}
           </p>
           {k && quote?.ok && (
             <div data-testid="kalshi-quote" className="flex flex-col gap-1 rounded-input border border-border bg-raised px-3 py-2 text-[13px] text-soft">
@@ -218,10 +218,10 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
 
       <div className="flex flex-wrap gap-2">
         {ready && kalshiOn && allKalshi && (
-          <button type="button" onClick={check} disabled={checking} className={btn}>{checking ? "Checking Kalshi…" : "Check Kalshi combo price"}</button>
+          <button type="button" onClick={check} disabled={checking} className={btn}>{checking ? "Checking Kalshi…" : "Check Kalshi parlay price"}</button>
         )}
-        {ready && trade && <button type="button" onClick={paper} className={btnPrimary}>Trade combo <span className="rounded-full bg-on-accent/15 px-1.5 text-[11px] font-medium">paper</span></button>}
-        <button type="button" onClick={onClear} className={`${btnGhost} ml-auto`}>Clear combo</button>
+        {ready && trade && <button type="button" onClick={paper} className={btnPrimary}>Trade parlay <span className="rounded-full bg-on-accent/15 px-1.5 text-[11px] font-medium">paper</span></button>}
+        <button type="button" onClick={onClear} className={`${btnGhost} ml-auto`}>Clear parlay</button>
       </div>
       {ready && <p className="text-xs text-muted">Bet only what you can afford to lose.</p>}
     </div>

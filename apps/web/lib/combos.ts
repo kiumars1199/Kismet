@@ -83,7 +83,7 @@ export function combo(legs: Pick<Leg, "ask" | "fee" | "q" | "q_low" | "event_id"
 export function multiplyLine(legs: Pick<Leg, "q_low">[]): string | null {
   if (legs.length < MIN_LEGS) return null;
   const total = prod(legs.map((l) => l.q_low));
-  return `The combo wins only if every leg wins, so the legs' chances multiply: ${legs.map((l) => chancePct(l.q_low)).join(" × ")} ≈ ${chancePct(total)}.`;
+  return `The parlay wins only if every bet wins, so the bets' chances multiply: ${legs.map((l) => chancePct(l.q_low)).join(" × ")} ≈ ${chancePct(total)}.`;
 }
 
 /** Kalshi combo (one contract that pays $1 if every leg wins): edge = Q − ask − fee(ask), fee per contract. */
@@ -130,7 +130,7 @@ export function legProblem(leg: Pick<Leg, "market_id" | "event_id" | "event" | "
   if (leg.closes_at !== undefined && leg.closes_at <= now) return "This market has closed, so it can't go in a parlay.";
   if (pastDated(`${leg.question} ${leg.event}`, now, leg.closes_at)) return "This market's date has passed, so it can't go in a parlay.";
   if (legs.some((l) => l.market_id !== leg.market_id && l.event_id === leg.event_id))
-    return "Your parlay already has a bet from this event. Results in one event move together, so pick a different event. You can still check them together in the combo checker.";
+    return "Your parlay already has a bet from this event. Results in one event move together, so pick a different event. You can still check them together in the parlay checker.";
   return null;
 }
 /** A saved leg that can no longer be bet: closed, or its date has passed. */
@@ -155,4 +155,4 @@ export function rangeLine(combos: Pick<Combo, "legs" | "pays">[]): string | null
 
 /** "Combo · 3 legs · pays 4.1x · wins about 1 in 3" */
 export const comboLabel = (c: Pick<Combo, "legs" | "pays">, wins: string) =>
-  `Combo · ${c.legs} legs · pays ${c.pays >= 10 ? Math.round(c.pays) : c.pays.toFixed(1)}x · wins about ${wins}`;
+  `Parlay · ${c.legs} bets · pays ${c.pays >= 10 ? Math.round(c.pays) : c.pays.toFixed(1)}x · wins about ${wins}`;

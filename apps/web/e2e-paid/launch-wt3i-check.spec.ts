@@ -68,7 +68,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
 }
 
 for (const { w, h } of [{ w: 375, h: 667 }, { w: 360, h: 800 }]) {
-  test(`the 'combo checker' line has an even gap above it and keeps a 44 px target at ${w}x${h}`, async ({ page }) => {
+  test(`the 'parlay checker' line has an even gap above it and keeps a 44 px target at ${w}x${h}`, async ({ page }) => {
     test.setTimeout(300_000);
     await page.setViewportSize({ width: w, height: h });
     await page.context().setExtraHTTPHeaders({ "x-e2e-device": `wt3i-${Date.now()}-${Math.random().toString(36).slice(2)}` });
@@ -78,13 +78,13 @@ for (const { w, h } of [{ w: 375, h: 667 }, { w: 360, h: 800 }]) {
     await page.clock.setFixedTime(new Date((meta.meta.scanned_at + 60) * 1000));   // the tray judges "closed" by the browser clock; the fixture scan is days old
     await page.goto("/m/6674485");
     await expect(async () => {
-      if (!(await page.getByRole("button", { name: /In combo/ }).first().isVisible())) await page.getByRole("button", { name: /Add to combo tray/ }).first().click({ timeout: 3_000 });
-      await expect(page.getByRole("button", { name: /In combo/ }).first()).toBeVisible({ timeout: 2_000 });
+      if (!(await page.getByRole("button", { name: /In parlay/ }).first().isVisible())) await page.getByRole("button", { name: /Add to parlay/ }).first().click({ timeout: 3_000 });
+      await expect(page.getByRole("button", { name: /In parlay/ }).first()).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
     await page.goto("/m/6674492");
-    await page.getByRole("button", { name: /Add to combo tray/ }).first().click();
+    await page.getByRole("button", { name: /Add to parlay/ }).first().click();
     const alert = page.getByRole("alert").filter({ hasText: "already has a bet from this event" });
-    const link = alert.getByRole("link", { name: "combo checker" });
+    const link = alert.getByRole("link", { name: "parlay checker" });
     await expect(link).toBeVisible();
     await page.waitForTimeout(800);
     await shot(page, `alert-gap-${w}.png`);

@@ -106,7 +106,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
 
   async function add(body: { m?: string; link?: string; side?: 0 | 1 }) {
     // a bet that is already a leg is refused on the page: no lookup, no room held for a leg that is not coming
-    if (body.m && legsRef.current.some((x) => x.marketId === body.m)) { setHits([]); setNote("That bet is already in your combo."); return; }
+    if (body.m && legsRef.current.some((x) => x.marketId === body.m)) { setHits([]); setNote("That bet is already in your parlay."); return; }
     setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setHits([]);
     try {
       const r = await fetch("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -119,11 +119,11 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
       // Polymarket US is different: /event/<slug> and /market/<slug> both name ONE market (its aec-... twin), so only the same market
       // id is a duplicate (addStored below).
       const asked = body.link ? parseLink(body.link) : null;
-      if (asked && asked.parts.length === 1 && asked.venue === "polymarket" && cur.some((x) => x.eventId === l.eventId)) return setNote("That bet is already in your combo.");
+      if (asked && asked.parts.length === 1 && asked.venue === "polymarket" && cur.some((x) => x.eventId === l.eventId)) return setNote("That bet is already in your parlay.");
       const plan = planRef.current;
       const r2 = addStored(cur, l, plan.maxLegs);
-      if (r2.refused === "duplicate") return setNote("That bet is already in your combo.");
-      if (r2.refused === "full") return setNote(plan.tier && plan.tier !== "premium" ? legLimitText(plan.tier) : `A combo holds at most ${MAX_COMBO_LEGS} legs.`);
+      if (r2.refused === "duplicate") return setNote("That bet is already in your parlay.");
+      if (r2.refused === "full") return setNote(plan.tier && plan.tier !== "premium" ? legLimitText(plan.tier) : `A parlay holds at most ${MAX_COMBO_LEGS} bets.`);
       legsRef.current = r2.legs; setLegs(r2.legs); setText(""); setIncoming(false);
     } catch { setNote("Couldn't reach Kismet. Check your connection and try again."); }
     finally { setBusy(false); }   // a refusal (404, network, duplicate, full) keeps the room it held: giving it back would move the page
@@ -149,8 +149,8 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
       const r = await fetch("/api/check/combo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ legs: list.map((l) => ({ m: l.marketId, side: l.side })) }) });
       if (mine !== seq.current) return;
       if (r.status === 429) { setLimit(true); setScored(null); return; }   // the legs keep the numbers they already have (known)
-      if (r.status === 403) { const e = (await r.json().catch(() => null)) as { error?: string } | null; setNote(e?.error ?? "Your plan can't check this many legs."); return; }
-      if (!r.ok) { setNote("Couldn't score this combo. Try again in a moment."); return; }
+      if (r.status === 403) { const e = (await r.json().catch(() => null)) as { error?: string } | null; setNote(e?.error ?? "Your plan can't check this many bets."); return; }
+      if (!r.ok) { setNote("Couldn't score this parlay. Try again in a moment."); return; }
       const out = ((await r.json()) as ComboLegsResponse).legs;
       const map = new Map<string, { base: ComboLeg["base"]; basis: string }>();
       for (const d of out) map.set(`${d.m}:${d.side}`, { base: d.base, basis: d.basis });
@@ -201,7 +201,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
     const url = `${window.location.origin}${comboUrl(legs.map((l) => ({ m: l.marketId, side: l.side })), true)}`;
     try {
       if (touch && typeof navigator.share === "function") {
-        await navigator.share({ title: "A combo on Kismet", url });
+        await navigator.share({ title: "A parlay on Kismet", url });
         setCopied("Shared");
       } else {
         await navigator.clipboard.writeText(url);
@@ -239,7 +239,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
         </ul>
       )}
       </div>
-      <div className="min-h-10 text-[13px] text-muted sm:min-h-6" role="status" aria-live="polite" data-testid="combo-note">{busy ? "Looking it up…" : scoring ? "Scoring your combo…" : note}</div>
+      <div className="min-h-10 text-[13px] text-muted sm:min-h-6" role="status" aria-live="polite" data-testid="combo-note">{busy ? "Looking it up…" : scoring ? "Scoring your parlay…" : note}</div>
 
 
       {/* Once there is a leg, a link with legs, or the person has started adding, this region holds the height of the legs and a scored result (the sub-line wraps to 36 px once scored, the result
@@ -262,9 +262,9 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
         })}
       </ul>
 
-      <section aria-label="Combo result" className={`flex flex-col gap-3 rounded-card border border-border bg-surface p-4 md:p-5 ${Math.max(legs.length, reserve) >= MIN_COMBO_LEGS ? "min-h-[690px] md:min-h-[486px]" : ""}`}>
-        {legs.length < MIN_COMBO_LEGS && <p data-testid="combo-msg" className="text-sm text-soft">{legs.length === 0 ? "Add at least two bets to check a combo." : "Add at least one more leg."}</p>}
-        {legs.length < MIN_COMBO_LEGS && <p data-testid="combo-how" className="text-[13px] leading-relaxed text-muted">How it works: every leg has to win, so the chances multiply and so do the payouts.</p>}
+      <section aria-label="Parlay result" className={`flex flex-col gap-3 rounded-card border border-border bg-surface p-4 md:p-5 ${Math.max(legs.length, reserve) >= MIN_COMBO_LEGS ? "min-h-[690px] md:min-h-[486px]" : ""}`}>
+        {legs.length < MIN_COMBO_LEGS && <p data-testid="combo-msg" className="text-sm text-soft">{legs.length === 0 ? "Add at least two bets to check a parlay." : "Add at least one more bet."}</p>}
+        {legs.length < MIN_COMBO_LEGS && <p data-testid="combo-how" className="text-[13px] leading-relaxed text-muted">How it works: every bet has to win, so the chances multiply and so do the payouts.</p>}
         {/* one height for the button block, the numbers that replace it and the "daily check used" box that takes its place on a 429 (181 px on a phone, 100 from 768): with a same-event note below, it cannot move (T-wt3e) */}
         <div data-testid="combo-slot" className={`flex flex-col gap-3 ${sameNow.length > 0 ? "min-h-[182px] md:min-h-[100px]" : ""}`}>
         {limit && (
@@ -275,18 +275,18 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
         )}
         {over && !limit && (
           <div data-testid="combo-leg-limit" className="flex flex-col items-start gap-3 rounded-input border border-accent-border bg-bg p-4 md:flex-row md:items-center md:justify-between">
-            <p className="text-sm text-soft">This combo has {legs.length} legs. {legLimitText(tier!)} Remove {legs.length - maxLegs} {legs.length - maxLegs === 1 ? "leg" : "legs"} to check it.</p>
+            <p className="text-sm text-soft">This parlay has {legs.length} bets. {legLimitText(tier!)} Remove {legs.length - maxLegs} {legs.length - maxLegs === 1 ? "bet" : "bets"} to check it.</p>
             <Link href="/pricing" className="inline-flex min-h-11 flex-none items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See plans</Link>
           </div>
         )}
         {legs.length >= MIN_COMBO_LEGS && !ready && !limit && !over && (
           <div className="flex flex-col items-start gap-2">
-            <p data-testid="combo-msg" className="text-sm text-soft">{scoring ? "Scoring your combo…" : "Ready when you are."}</p>
+            <p data-testid="combo-msg" className="text-sm text-soft">{scoring ? "Scoring your parlay…" : "Ready when you are."}</p>
             <p data-testid="combo-free-note" className="min-h-10 text-[13px] text-muted sm:min-h-5">{me?.tier === "free" && !scoring ? COMBO_CHECK_FREE_NOTE : ""}</p>
-            <button type="button" data-testid="combo-check-btn" disabled={scoring} onClick={() => void checkNow()} className="min-h-11 rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">Check this combo</button>
+            <button type="button" data-testid="combo-check-btn" disabled={scoring} onClick={() => void checkNow()} className="min-h-11 rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">Check this parlay</button>
           </div>
         )}
-        {ready && c.error === "no_model" && <p data-testid="combo-msg" className="text-sm text-soft">No model chance for &ldquo;{c.noModel}&rdquo;, so this combo can&apos;t be scored. Remove that leg.</p>}
+        {ready && c.error === "no_model" && <p data-testid="combo-msg" className="text-sm text-soft">No model chance for &ldquo;{c.noModel}&rdquo;, so this parlay can&apos;t be scored. Remove that bet.</p>}
         {n && (
             <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Stat id="chance" label="Combined chance (cautious)" value={chancePct(n.chance)} />
@@ -296,29 +296,29 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
             </dl>
         )}
         </div>
-        {/* known from the event ids alone, so it shows as soon as two legs share an event: no check is spent for it. Once scored it also names the weaker of the pair. It follows the "Check this combo" / numbers slot below, which holds one height
+        {/* known from the event ids alone, so it shows as soon as two legs share an event: no check is spent for it. Once scored it also names the weaker of the pair. It follows the "Check this parlay" / numbers slot below, which holds one height
             (T-wt3e), so the note stays put when the result lands */}
         {sameNow.length > 0 && (
           <p data-testid="combo-same-event" className="rounded-input border border-border bg-bg p-3 text-[13px] text-soft">
-            Same event ({sameNow.map(cleanEventLine).join(", ")}): these legs move together, the combined chance is likely off. {sameEventAdvice(ready ? combos : legs).join(" ")}
+            Same event ({sameNow.map(cleanEventLine).join(", ")}): these bets move together, the combined chance is likely off. {sameEventAdvice(ready ? combos : legs).join(" ")}
           </p>
         )}
         {n && (
           <>
-            <p data-testid="combo-formula" className="text-[13px] leading-relaxed text-muted">{c.scoreNote ? `${c.scoreNote}. ` : ""}{SCORE_FORMULA} For a combo, the chance is each leg&apos;s chance multiplied together and the sample is the smallest leg&apos;s. That assumes the legs are independent; legs from the same event aren&apos;t.</p>
+            <p data-testid="combo-formula" className="text-[13px] leading-relaxed text-muted">{c.scoreNote ? `${c.scoreNote}. ` : ""}{SCORE_FORMULA} For a parlay, the chance is each bet&apos;s chance multiplied together and the sample is that of the bet with the fewest similar past bets. That assumes the bets are independent; bets on the same event aren&apos;t.</p>
             {c.drop && dropLeg && c.drop.numbers.score !== null && n.score !== null && c.drop.numbers.score > n.score && (
               <div data-testid="combo-drop" className="flex flex-col gap-2 rounded-input border border-accent-border bg-bg p-3">
-                <p className="text-[13px] text-soft">Weakest leg: &ldquo;{dropLeg.question}&rdquo;. Without it: {chancePct(c.drop.numbers.chance)} chance, pays {parlayX(c.drop.numbers.multiplier)}, score {c.drop.numbers.score}.</p>
-                <button type="button" onClick={() => setLegs(legs.filter((_, j) => j !== c.drop!.index))} className="min-h-11 self-start rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Drop that leg</button>
+                <p className="text-[13px] text-soft">Weakest bet: &ldquo;{dropLeg.question}&rdquo;. Without it: {chancePct(c.drop.numbers.chance)} chance, pays {parlayX(c.drop.numbers.multiplier)}, score {c.drop.numbers.score}.</p>
+                <button type="button" onClick={() => setLegs(legs.filter((_, j) => j !== c.drop!.index))} className="min-h-11 self-start rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Drop that bet</button>
               </div>
             )}
             <details data-testid="combo-why" className="text-[13px] text-muted">
               <summary className="min-h-11 cursor-pointer py-2">Why these numbers?</summary>
               <div className="flex flex-col gap-2 pb-2">
-                <p data-testid="combo-why-pays">Pays {combos.map((l) => multX(1 / (l.base.ask + l.base.fee))).join(" × ")} = {parlayX(n.multiplier)}: each leg&apos;s payout after its fee, multiplied.</p>
+                <p data-testid="combo-why-pays">Pays {combos.map((l) => multX(1 / (l.base.ask + l.base.fee))).join(" × ")} = {parlayX(n.multiplier)}: each bet&apos;s payout after its fee, multiplied.</p>
                 <p data-testid="combo-why-chance">Combined chance {combos.map((l) => chancePct(l.base.winProb)).join(" × ")} = {chancePct(n.chance)}.</p>
-                <p data-testid="combo-why-cautious">Combos use each bet&apos;s cautious chance, a little below its card, because small errors multiply.</p>
-                <p data-testid="combo-why-sample">Score sample: the smallest leg, about {smallest === null ? "—" : Math.round(smallest).toLocaleString("en-US")} similar past bets.</p>
+                <p data-testid="combo-why-cautious">Parlays use each bet&apos;s cautious chance, a little below its card, because small errors multiply.</p>
+                <p data-testid="combo-why-sample">Score sample: the bet with the fewest, about {smallest === null ? "—" : Math.round(smallest).toLocaleString("en-US")} similar past bets.</p>
                 <ul className="flex flex-col gap-1">
                   {legs.map((l) => <li key={l.key} data-testid="combo-why-leg"><span className="text-soft">{l.question} ({l.outcome}):</span> {scored!.legs.get(l.key)?.basis}</li>)}
                 </ul>
@@ -336,7 +336,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
           )}
           {/* the same words for every plan and before the account is known: plan-specific text here changed length when /api/me
               landed and wrapped at 390, which moved the page. The plan's limit shows when it is reached (note, limit box) and on /pricing. */}
-          <p className="text-[12px] text-muted">{MIN_COMBO_LEGS} legs or more. Bet only what you can afford to lose.</p>
+          <p className="text-[12px] text-muted">{MIN_COMBO_LEGS} bets or more. Bet only what you can afford to lose.</p>
         </div>
       </section>
       </div>
