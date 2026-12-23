@@ -70,6 +70,8 @@ test("#23/#64 Pro: /alerts renders before its scripts load, says where alerts go
   await expect.poll(() => channelsOf("closing_soon")).toEqual([["email", "push"]]);
   const saved = await page.request.post("/api/data/watchlist", { data: { market_id: "kalshi:KXNFLGAME-26DEC00-X", side_index: 0, note: null, target_price: null, snapshot: null }, headers: { origin: new URL(page.url()).origin } });
   expect(saved.ok()).toBe(true);
+  const { meta } = await (await page.request.get("/api/meta")).json();
+  await page.clock.setFixedTime(new Date((meta.scanned_at + 60) * 1000));   // the test data's own day: by today's clock its game has started, and My list then offers no alert
   await page.goto("/watchlist");
   const target = page.getByLabel(/Alert me at/);
   await target.fill("40", { timeout: 30_000 });
@@ -106,6 +108,8 @@ test("Free: /alerts says alerts come with Pro and offers none the server would r
   // My list: the "Alert me at" box said "Alert on" for an alert the server had refused
   const saved = await page.request.post("/api/data/watchlist", { data: { market_id: "kalshi:KXNFLGAME-26DEC00-X", side_index: 0, note: null, target_price: null, snapshot: null }, headers: { origin: new URL(page.url()).origin } });
   expect(saved.ok()).toBe(true);
+  const { meta } = await (await page.request.get("/api/meta")).json();
+  await page.clock.setFixedTime(new Date((meta.scanned_at + 60) * 1000));   // the test data's own day: by today's clock its game has started, and My list then offers no alert
   await page.goto("/watchlist");
   await expect(page.getByRole("link", { name: "Price alerts come with Pro" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByLabel(/Alert me at/)).toHaveCount(0);
