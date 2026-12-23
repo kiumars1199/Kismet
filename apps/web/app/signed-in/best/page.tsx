@@ -6,7 +6,7 @@ import { getKalshiHomeStore, kalshiHomeOn, preloadKalshi } from "@/lib/data/kals
 import { getMe } from "@/lib/auth/server";
 import { kalshiHomeDefault } from "@/lib/kalshiHome";
 import { authEnabled, getUser } from "@/lib/auth/server";
-import { HOME_DEFAULTS, ownsHome } from "@/lib/ice-home";
+import { homeParams, ownsHome } from "@/lib/ice-home";
 import { defaultPayoutRange } from "@/lib/payout-pref";
 import { profilePayoutPref } from "@/lib/repo/server";
 import { markFirstBetsVisit, nudgeOnServer } from "@/lib/activation";
@@ -53,11 +53,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   bare.set("bt", "1");   // the home always judges Best bets at the price its rows show (search, topics and by-payout too), as the client does
   let home = !ownsHome(params);
   let bareLanding = false;   // a saved-topics landing the server left without a range (see below)
-  if (home) {
-    params.set("x0", String(range.min));
-    if (range.max !== undefined) params.set("x1", String(range.max));
-    params.set("s", `${HOME_DEFAULTS.sort!.key}.${HOME_DEFAULTS.sort!.dir}`);
-  }
+  if (home) homeParams(range, params);
   params.set("bt", "1");
   let initial = await firstPage(params, "flags", t);   // P6: page 1 ships with the HTML
   // The saved topics (onboarding's fav=1&t=…) open inside the payout-preference range too (Gate 2). When the topics have no best bet in

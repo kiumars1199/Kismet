@@ -46,6 +46,15 @@ export const byPayout = (s: Pick<FilterState, "sort">) => s.sort.key === "pays";
 /** The home with nothing chosen in the URL opens on the first range, highest chance first. A URL that names a range or
  *  a sort is the user's own and is left alone (so "Highest payout" can clear the range). */
 export const HOME_DEFAULTS: Partial<FilterState> = { pays_min: RANGES[0].min, pays_max: RANGES[0].max, sort: BY_CHANCE, strict_tier: true };
+/** `params` as Today asks for its list when it opens on `range`: the page's first request, and the lists a new scan gets ready (lib/data/warm.ts),
+ *  so both are the same query and share one cached page. Changes and returns `params`. */
+export function homeParams(range: { min: number; max?: number }, params = new URLSearchParams()): URLSearchParams {
+  params.set("x0", String(range.min));
+  if (range.max !== undefined) params.set("x1", String(range.max));
+  params.set("s", `${HOME_DEFAULTS.sort!.key}.${HOME_DEFAULTS.sort!.dir}`);
+  params.set("bt", "1");   // the home always judges Best bets at the price its rows show
+  return params;
+}
 /** The home's defaults for the range the user's payout preference opens on (lib/payout-pref defaultPayoutRange). */
 export const homeDefaults = (r: { min: number; max?: number }): Partial<FilterState> => ({ ...HOME_DEFAULTS, pays_min: r.min, pays_max: r.max });
 export const HOME_DEFAULT_KEYS = ["x0", "x1", "s", "c", "q"] as const;   // a URL that names a range, a sort, a category or a search is the user's own (a search spans every range)

@@ -2,7 +2,7 @@
 // (lib/static-routes.ts), picks the CSP each kind of response can carry, and /api/revalidate refreshes them.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { routeFor, SIGNED_IN_PREFIX, STATIC_PAGES, TWINNED } from "@/lib/static-routes";
 
 const q = (s = "") => new URLSearchParams(s);
@@ -122,18 +122,23 @@ describe("middleware.ts", () => {
 });
 
 describe("POST /api/revalidate", () => {
+  const later: (() => unknown)[] = [];   // after(): run once the answer is out
+  beforeEach(() => { later.length = 0; vi.doMock("next/server", async (orig) => ({ ...(await orig<object>()), after: (f: () => unknown) => void later.push(f) })); });
+  afterEach(() => { vi.doUnmock("next/server"); });
   // Dec 23: the pages were dropped first and rebuilt while a visitor waited (10.7 s)
   it("gets the new scan ready before it drops the pages, and still drops them when that fails", async () => {
     const order: string[] = [];
     vi.doMock("next/cache", () => ({ revalidatePath: (p: string) => { if (p === "/") order.push("drop /"); } }));
     let fail = false;
-    vi.doMock("@/lib/data/warm", () => ({ warmLanding: async () => { await new Promise((r) => setTimeout(r, 20)); order.push("warm"); return !fail; } }));
+    vi.doMock("@/lib/data/warm", () => ({ warmLanding: async () => { await new Promise((r) => setTimeout(r, 20)); order.push("warm"); return !fail; }, warmLists: async () => { order.push("lists"); return 6; } }));
     vi.stubEnv("REVALIDATE_SECRET", "r3v");
     const { POST } = await import("@/app/api/revalidate/route");
     expect((await (await POST(post("Bearer r3v"))).json()).warmed).toBe(true);
     fail = true;
     expect((await (await POST(post("Bearer r3v"))).json()).warmed).toBe(false);
     expect(order).toEqual(["warm", "drop /", "warm", "drop /"]);
+    await later[0]!();
+    expect(order.at(-1)).toBe("lists");   // the lists people open on, after the uploader has its answer
     vi.doUnmock("@/lib/data/warm");
   });
 
