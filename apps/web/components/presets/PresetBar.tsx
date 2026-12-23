@@ -41,7 +41,8 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
   const defaultTried = useRef(false);
 
   // exact match wins; otherwise the last applied preset shows as modified
-  const exact = items.find((i) => sameView(i.state, state));
+  const same = items.filter((i) => sameView(i.state, state));
+  const exact = same.find((i) => i.id === activeId) ?? same[0];   // a duplicate has the same filters: the one tapped, not always the first (Dec 24)
   const active = exact ?? items.find((i) => i.id === activeId);
   const dirty = !exact && !!active;
 
@@ -195,7 +196,7 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
           <button role="menuitem" className={menuItem} onClick={() => share(active)}>Copy share link</button>
           {active.user && (
             <button role="menuitem" className={`${menuItem} ${confirmDelete ? "bg-raised text-negative hover:text-negative" : ""}`} onClick={() => remove(active.user!)}>
-              {confirmDelete ? "Click again to delete" : "Delete"}
+              {confirmDelete ? "Tap again to delete" : "Delete"}
             </button>
           )}
         </div>
