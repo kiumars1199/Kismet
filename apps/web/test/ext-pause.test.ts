@@ -14,7 +14,7 @@ vi.mock("@/lib/auth/server", async (orig) => ({
   pausedUntilForUser: async () => h.paused_until,
   pausedUntilOf: async () => h.paused_until,
   supabaseAdmin: () => ({
-    auth: { admin: { getUserById: async () => ({ data: { user: { id: "u1", email: "u@x.test" } }, error: null }) } },
+    auth: { admin: { getUserById: async () => ({ data: { user: { id: "u1", email: "u@x.test", email_confirmed_at: "2026-11-01" } }, error: null }) } },
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { tier: "pro", status: "active", paused_until: h.paused_until }, error: null }) }) }) }),
   }),
 }));
@@ -57,6 +57,16 @@ describe("extension routes while paused", () => {
     expect((await POST(post("/api/ext/token/refresh", { authorization: `Bearer ${t}` }))).status).toBe(200);
     pause();
     await expect423(await POST(post("/api/ext/token/refresh", { authorization: `Bearer ${t}` })));
+  });
+
+  // Dec 23: the refresh read the plan from the database alone, so an admin (Premium by ADMIN_EMAILS) dropped to that plan an hour in
+  it("POST /api/ext/token/refresh keeps an admin on Premium, everyone else on their own plan", async () => {
+    const { verifyExtToken } = await import("@/lib/trade/server");
+    const { POST } = await import("@/app/api/ext/token/refresh/route");
+    const tier = async () => verifyExtToken((await (await POST(post("/api/ext/token/refresh", { authorization: `Bearer ${await token()}` }))).json()).token)?.tier;
+    expect(await tier()).toBe("pro");
+    vi.stubEnv("ADMIN_EMAILS", "u@x.test");
+    expect(await tier()).toBe("premium");
   });
 
   it("GET /api/events/by-slug with a bearer token and no cookie: 423 paused, with CORS so the worker can read it", async () => {
