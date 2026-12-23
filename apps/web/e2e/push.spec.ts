@@ -24,7 +24,7 @@ test("turn on phone alerts: asks permission, subscribes, saves once; turn off re
     if (req.method() === "GET" && keyAsked++ > 0) return route.abort();   // only the card's own load may ask: iPhones drop the permission question if the tap waits for the network
     if (req.method() === "GET") return route.fulfill({ json: { publicKey: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U" } });
     calls.push({ method: req.method(), body: req.postDataJSON() });
-    return route.fulfill({ json: { ok: true } });
+    return route.fulfill({ json: { ok: true, hello: true } });
   });
   await page.addInitScript((endpoint) => {
     let current: unknown = null;
@@ -50,6 +50,7 @@ test("turn on phone alerts: asks permission, subscribes, saves once; turn off re
   await expect.poll(channels).toEqual([[]]);
   await card.getByRole("button", { name: "Turn on phone alerts" }).click();
   await expect(card.getByRole("button", { name: "Turn off" })).toBeVisible();
+  await expect(card).toContainText("We just sent a first alert, so you can see it works.");
   await expect.poll(channels).toEqual([["push"]]);
   expect(calls).toEqual([{ method: "POST", body: { endpoint: ENDPOINT, keys: { p256dh: "p256dh-test", auth: "auth-test" } } }]);
   await card.getByRole("button", { name: "Turn off" }).click();
