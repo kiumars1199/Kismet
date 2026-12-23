@@ -17,7 +17,7 @@ const rows = [
   row("b", { question: "Bitcoin above 120k", outcome: "Above 120000", price: 0.045, fee: kalshiFee(0.045), shares: 208.3 }),
   row("c", { market_id: "m9", question: "Will it rain?", outcome: "Yes", price: 0.6, fee: 0.01, shares: 10, model_win_prob: 0.997 }),
 ];
-vi.mock("@/lib/repo/hooks", () => ({ useCollection: () => rows, useProfile: () => ({ numbers_mode: "simple", odds_format: "percent" }) }));
+vi.mock("@/lib/repo/hooks", () => ({ useStoreState: () => "ready", useCollection: () => rows, useProfile: () => ({ numbers_mode: "simple", odds_format: "percent" }) }));
 vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
 vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 

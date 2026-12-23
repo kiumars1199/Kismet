@@ -12,7 +12,8 @@ import { newTarget, startChannels } from "@/lib/alerts-presets";
 import { DEMO_MODE } from "@/lib/config";
 import { getRepo, type WatchlistItem } from "@/lib/repo";
 import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiSideText, kalshiTitle } from "@/lib/kalshiHome";
-import { useCollection } from "@/lib/repo/hooks";
+import { useCollection, useStoreState } from "@/lib/repo/hooks";
+import { StoreNotice } from "@/components/auth/StoreNotice";
 import { useEntitlements } from "@/lib/entitlements";
 import { WatchStar, type WatchSnapshot } from "./WatchStar";
 import { sideChance } from "@/lib/betFigures";
@@ -161,6 +162,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
 
 export function MyList() {
   const items = useCollection("watchlist");
+  const store = useStoreState();
   const sorted = useMemo(() => [...items].sort((a, b) => b.created_at.localeCompare(a.created_at)), [items]);
   const [live, setLive] = useState<Record<string, Live>>({});
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -212,7 +214,7 @@ export function MyList() {
         )}
       </header>
 
-      {items.length === 0 ? (
+      {items.length === 0 && store !== "ready" ? <StoreNotice what="your list" /> : items.length === 0 ? (
         <div className="flex flex-col items-start gap-4 rounded-card border border-dashed border-border p-8">
           <h2 className="text-xl font-semibold">Nothing saved yet</h2>
           <p className="max-w-prose text-muted">

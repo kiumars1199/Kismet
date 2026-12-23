@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { SaveFailed } from "@/components/auth/SaveFailed";
 import { Dialog, btn, btnPrimary } from "@/components/kit";
 import { loadMe, useMe } from "@/lib/me";
-import { DEMO_MODE, getLocalRepo, setRepo, type CollectionName, type Repo } from "@/lib/repo";
+import { DEMO_MODE, getLocalRepo, setRepo, storeFailed, type CollectionName, type Repo } from "@/lib/repo";
 import { loadAccount } from "@/lib/repo/boot";
 import { SupabaseRepo } from "@/lib/repo/supabase";
 
@@ -46,7 +46,7 @@ export function AuthBoot() {
     let live = true;
     (async () => {
       const got = await loadAccount(() => live);
-      if (!got) return;
+      if (!got) { if (live) storeFailed(); return; }
       if (!got.me.auth) { setRepo(getLocalRepo()); return; }   // no accounts in this build: this browser is the store
       if (!got.repo || !got.me.user) { setRepo(guestRepo(getLocalRepo())); return; }
       setRepo(got.repo);

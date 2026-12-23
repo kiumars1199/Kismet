@@ -1,6 +1,6 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import { getRepo, isRepoReady } from "./index";
+import { DEMO_MODE, getRepo, isRepoReady, storeState } from "./index";
 import { DEFAULT_PROFILE, type CollectionName, type Collections, type Profile } from "./types";
 
 const EMPTY: never[] = [];
@@ -9,6 +9,11 @@ const subscribe = (cb: () => void) => getRepo().subscribe(cb); // stable ref: no
 /** #22: true once the store is picked (account or guest), so a profile field read now is the real one. Server: false. */
 export function useRepoReady(): boolean {
   return useSyncExternalStore(subscribe, isRepoReady, () => false);
+}
+
+/** "loading" | "ready" | "failed": say "none yet" only when ready (components/auth/StoreNotice.tsx says the other two). */
+export function useStoreState() {
+  return useSyncExternalStore(subscribe, storeState, () => (DEMO_MODE ? "ready" as const : "loading" as const));
 }
 
 /** Live rows of a user collection. Server render sees []; the client hydrates from storage. */

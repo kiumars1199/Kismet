@@ -11,7 +11,8 @@ import { DASH, edge, money, pct, price, ret, sideEdge, formatCount } from "@/lib
 import { betQuote } from "@/lib/betFigures";
 import type { FilterState } from "@/lib/filters/state";
 import { summarize } from "@/lib/journal";
-import { useCollection, useProfile } from "@/lib/repo/hooks";
+import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
+import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { DashboardPanel } from "@/lib/repo/types";
 import { viewById, viewHref } from "@/lib/views";
 import { Count } from "@/components/kit";
@@ -125,8 +126,10 @@ function Kpi({ state }: { state: FilterState }) {
 }
 
 function Watchlist() {
+  const store = useStoreState();
   const items = useCollection("watchlist");
   const pathname = usePathname();
+  if (!items.length && store !== "ready") return <StoreNotice what="your list" />;
   if (!items.length) return <Muted>Nothing saved yet. Save any bet to see it here.</Muted>;
   return (
     <ul className="divide-y divide-border">
@@ -190,9 +193,11 @@ function JournalSummary() {
 }
 
 function AlertsInbox() {
+  const store = useStoreState();
   const events = useCollection("alert_events");
   const pathname = usePathname();
   const last = [...events].sort((a, b) => b.fired_at.localeCompare(a.fired_at)).slice(0, 6);
+  if (!last.length && store !== "ready") return <StoreNotice what="your alerts" />;
   if (!last.length) return <Muted>No alerts yet. Set one up under Alerts.</Muted>;
   return (
     <ul className="divide-y divide-border">
