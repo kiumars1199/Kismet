@@ -76,6 +76,9 @@ test("#23/#64 Pro: /alerts renders before its scripts load, says where alerts go
   await target.blur();
   await expect(page.getByText("Alert on", { exact: true })).toBeVisible();
   await expect.poll(() => channelsOf("market_price")).toEqual([["email", "push"]]);
+  await target.fill("35");   // a new price is saved on the same alert
+  await target.blur();
+  await expect.poll(async () => ((await (await page.request.get("/api/data")).json()).alert_rules as { kind: string; threshold: number }[]).filter((r) => r.kind === "market_price").map((r) => r.threshold)).toEqual([0.35]);
 });
 
 // Dec 23: Free's limit is 0 alerts, but the page said "alerts reach you only while Kismet is open" and let people fill in the whole form.

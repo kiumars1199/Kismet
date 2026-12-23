@@ -13,7 +13,7 @@ import { InboxList, markAllRead, useInbox } from "@/components/alerts/Inbox";
 import { PushToggle } from "@/components/alerts/PushToggle";
 import { Dialog, NumberInput, PageTitle, Segmented, Switch, Tabs, btn, btnGhost, btnPrimary, card, input } from "@/components/kit";
 import { KIND_LABEL } from "@/lib/alerts";
-import { addPhone, ALERTS_PER_DAY, PRESETS, presetOf, presetRow, startChannels, type Preset } from "@/lib/alerts-presets";
+import { addPhone, ALERTS_PER_DAY, newTarget, PRESETS, presetOf, presetRow, startChannels, type Preset } from "@/lib/alerts-presets";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { fetchMarket } from "@/lib/api";
 import type { CheckHit } from "@/lib/check/kalshi-find";
@@ -292,7 +292,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
     };
     setFailed(null);
     try {
-      if (d.id) await getRepo().alert_rules.update(d.id, row);
+      if (d.id) await getRepo().alert_rules.update(d.id, { ...row, ...(draft ? newTarget(draft, d.threshold) : null) });
       else await getRepo().alert_rules.insert({ ...row, last_fired_at: null });
     } catch (e) {
       return setFailed(e instanceof QuotaExceeded ? `${e.message} Delete one first.` : "Couldn't save that. Check your connection and try again.");

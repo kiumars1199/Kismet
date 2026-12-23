@@ -43,3 +43,7 @@ export const presetRow = (p: Preset, paid: boolean): Omit<AlertRule, "id" | "cre
  *  an email unsubscribe is never undone. */
 export const addPhone = (r: Pick<AlertRule, "query" | "channels">): Pick<AlertRule, "channels"> | null =>
   presetOf(r) && !r.channels.includes("push") ? { channels: [...r.channels, "push"] } : null;
+
+/** A changed price or level is a new question: the server's once-a-day rest (lib/alerts-server.ts) starts over. */
+export const newTarget = (r: Pick<AlertRule, "threshold">, threshold: number | null): { last_fired_at: null } | null =>
+  r.threshold === threshold ? null : { last_fired_at: null };

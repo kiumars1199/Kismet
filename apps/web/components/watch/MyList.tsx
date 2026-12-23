@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { betHref } from "@/components/market/drawer";
 import { fetchMarket, type StoreMarket } from "@/lib/api";
 import { DASH, betLine, formatCount, pct, price, ret, timeIsStart } from "@/lib/format";
-import { startChannels } from "@/lib/alerts-presets";
+import { newTarget, startChannels } from "@/lib/alerts-presets";
 import { DEMO_MODE } from "@/lib/config";
 import { getRepo, type WatchlistItem } from "@/lib/repo";
 import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiSideText, kalshiTitle } from "@/lib/kalshiHome";
@@ -52,7 +52,7 @@ async function setTarget(item: WatchlistItem, percent: number | null, question: 
   // the alert first: a refused one (the plan's limit) must not leave this row saying "Alert on"
   // Dec 23: these only reached the bell inside Kismet. A rule from before that (["inapp"], which nobody can pick) gets the usual channels too.
   const channels = startChannels(!DEMO_MODE);
-  if (rule) await repo.alert_rules.update(rule.id, { threshold, name, enabled: true, ...(rule.channels.join() === "inapp" ? { channels } : {}) });
+  if (rule) await repo.alert_rules.update(rule.id, { threshold, name, enabled: true, ...newTarget(rule, threshold), ...(rule.channels.join() === "inapp" ? { channels } : {}) });
   else await repo.alert_rules.insert({
     kind: "market_price", market_id: item.market_id, side_index: sideIndex, threshold, enabled: true, name,
     channels, query: null, webhook_url: null, cooldown_minutes: 60, quiet_hours: null, last_fired_at: null,
