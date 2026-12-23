@@ -89,7 +89,14 @@ test("parlay page: add two bets, totals match the checker, remove, links at the 
   const totals = page.getByTestId("parlay-totals");
   await expect(totals).toHaveText(/^\d+% chance all win · pays \d+\.\d{2}x$/);
   await expect(page.getByTestId("parlay-stake")).toHaveText(/^\$10 → \$[\d,]+\.\d{2}$/);
-  for (const l of await page.getByTestId("parlay-leg").all()) await expect(l).toContainText(/\d+% chance/);
+  for (const l of await page.getByTestId("parlay-leg").all()) {
+    await expect(l).toContainText(/\d+% chance/);
+    // Dec 23: how to place it was hidden inside Details; each bet now opens where it is sold
+    const open = l.getByTestId("parlay-open");
+    await expect(open).toHaveText(/^Open .+ on (Kalshi|Polymarket)$/);
+    await expect(open).toHaveAttribute("href", /^https:\/\/([a-z]+\.)?(kalshi|polymarket)\.com\//);
+    expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
   const line = await totals.innerText();
   const chance = line.match(/^(\d+)%/)![1]!;
   const pays = Number(line.match(/pays (\d+\.\d{2})x/)![1]);

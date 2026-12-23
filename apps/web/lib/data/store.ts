@@ -274,15 +274,47 @@ async function decodeHashed(bytes: Uint8Array): Promise<Body> {
 /** #46 (Nov 20): one slow Storage response used to hold a load for 30 s and then hand the instance to the stale
  *  fallback. Two tries with shorter timeouts: a stuck connection is dropped and retried on a fresh one. */
 const TRIES_MS = [15_000, 20_000];
+/** Dec 23: a stuck connection still cost its whole first try (the home page took 16.6 s right after a deploy; normally 0.1 to 1.8 s). A try with nothing
+ *  to show after this long is asked again alongside, and the first to answer wins. Normal reads finish well before it, so they stay one download. */
+export const HEDGE_MS = 2_000;
 
-async function fetchText(url: string, headers: Record<string, string>, missing: number[]): Promise<Body | undefined> {
+/** One try, at most `ms`. `big` (the ~20 MB scan pair): answered = the response has started, since the download itself takes seconds, and the other
+ *  request is dropped there so the file is never downloaded twice. Small files: answered = read whole. */
+async function hedged(url: string, headers: Record<string, string>, missing: number[], ms: number, big: boolean): Promise<Body | undefined> {
+  const asks: AbortController[] = [];
+  const dropOthers = (mine: AbortController) => asks.forEach((a) => { if (a !== mine) a.abort(); });
+  let started = false, timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = AbortSignal.timeout(ms);
+  const ask = async () => {
+    const mine = new AbortController();
+    asks.push(mine);
+    const res = await fetch(url, { headers, cache: "no-store", signal: AbortSignal.any([limit, mine.signal]) });
+    if (!missing.includes(res.status) && !res.ok) throw new Error(`HTTP ${res.status}`);
+    if (big) { started = true; dropOthers(mine); }
+    const body = missing.includes(res.status) ? undefined : await decodeHashed(new Uint8Array(await res.arrayBuffer()));
+    started = true;
+    dropOthers(mine);
+    return body;
+  };
+  const first = ask();
+  const second = new Promise<Body | undefined>((resolve, reject) => {
+    timer = setTimeout(() => { if (!started) ask().then(resolve, reject); }, HEDGE_MS);
+    first.catch((e) => { if (asks.length === 1) reject(e as Error); });   // failed before the second was asked: the caller retries at once
+  });
+  try {
+    return await Promise.any([first, second]);
+  } catch (e) {
+    throw (e as AggregateError).errors?.[0] ?? e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchText(url: string, headers: Record<string, string>, missing: number[], big = false): Promise<Body | undefined> {
   let err: unknown;
   for (const ms of TRIES_MS) {
     try {
-      const res = await fetch(url, { headers, cache: "no-store", signal: AbortSignal.timeout(ms) });
-      if (missing.includes(res.status)) return undefined;
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return await decodeHashed(new Uint8Array(await res.arrayBuffer()));
+      return await hedged(url, headers, missing, ms, big);
     } catch (e) {
       err = e;
       if (/^HTTP 4\d\d/.test((e as Error).message)) break;   // a 4xx won't change on retry
@@ -336,7 +368,7 @@ async function fetchSupabase(file: string): Promise<Body | undefined> {
   const { url, key, bucket } = supabaseStorage();
   if (!url || !key) throw new Error("NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set");
   // Storage answers 400 (not 404) for a missing object.
-  return fetchText(`${url}/storage/v1/object/authenticated/${bucket}/${file}`, { Authorization: `Bearer ${key}`, apikey: key }, [400, 404]);
+  return fetchText(`${url}/storage/v1/object/authenticated/${bucket}/${file}`, { Authorization: `Bearer ${key}`, apikey: key }, [400, 404], noMemo(file));
 }
 
 /** A Supabase file, from memory when version.json lists the hash this instance already holds. */

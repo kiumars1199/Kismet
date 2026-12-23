@@ -54,6 +54,15 @@ export async function readAll({ db }: Ctx) {
   };
 }
 
+/** The plan's limit in words: "Your plan allows 0" said neither what nor what to do (Dec 23). */
+const THINGS: Partial<Record<string, [one: string, many: string]>> = {
+  presets: ["saved view", "saved views"], dashboards: ["dashboard", "dashboards"], watchlist: ["bet in My list", "bets in My list"], alert_rules: ["alert", "alerts"],
+};
+export const limitText = (name: string, limit: number): string => {
+  const [one, many] = THINGS[name] ?? ["of these", "of these"];
+  return limit === 0 ? `${many[0]!.toUpperCase()}${many.slice(1)} come with Pro.` : `Your plan includes ${limit} ${limit === 1 ? one : many}.`;
+};
+
 /** Insert one row after validation and the tier's quota. 409 on unique violation (LocalRepo's UniqueViolation). */
 export async function insertRow(ctx: Ctx, name: string, body: unknown): Promise<Response> {
   if (!isCollection(name)) return err(404, "Unknown collection");
@@ -69,14 +78,14 @@ export async function insertRow(ctx: Ctx, name: string, body: unknown): Promise<
     const limit = quota(tier, key);
     if (limit !== Infinity) {
       const { count } = await ctx.db.from(name).select("id", { count: "exact", head: true });
-      if ((count ?? 0) >= limit) return err(403, `Your plan allows ${limit}`, { upgrade: true, limit });
+      if ((count ?? 0) >= limit) return err(403, limitText(name, limit), { upgrade: true, limit });
     }
   }
   // The count above is the fast path; the database trigger (plan_quota, RT-08) is the exact one under races.
   const { data, error } = await ctx.db.from(name).insert(row).select("*").single();
   if (error?.message?.startsWith("plan_quota")) {
     const limit = Number(error.hint) || (key ? quota(tier, key) : 0);
-    return err(403, `Your plan allows ${limit}`, { upgrade: true, limit });
+    return err(403, limitText(name, limit), { upgrade: true, limit });
   }
   if (error) return error.code === "23505" ? err(409, "unique_violation") : err(400, "Couldn't save");
   return Response.json(out(data));

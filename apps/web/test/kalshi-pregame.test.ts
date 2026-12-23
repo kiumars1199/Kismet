@@ -53,11 +53,14 @@ describe("games that have started are not bets", () => {
   it("with no sportsbook chance the page shows the Kalshi price once, not a second 'Kalshi price:' line", () => {
     const m = kalshiBetMarket(row("KXNFLGAME-26DEC00-X", { 10: SCAN + 600 }), new Map(), SCAN)!;
     const html = renderToStaticMarkup(createElement(KalshiDetail, { m, sideIndex: 0, nowS: SCAN }));
-    expect(html).toContain("Kalshi price");
+    expect(html).toContain("chance (Kalshi price)");   // the card says "82% chance": the page calls the same number the same thing
+    expect(html).toMatch(/data-slot="stake"[^>]*>\$(<!-- -->)?10(<!-- -->)? → (<!-- -->)?\$1\d\.\d\d</);
     expect(html).not.toContain("Kalshi price: ");
     expect(html).not.toContain('data-slot="chance-line"');
     const fair = { ...m, sides: m.sides.map((x, i) => (i === 0 ? { ...x, fair: { prob: 0.9, books: 2 } } : x)) } as typeof m;
-    expect(renderToStaticMarkup(createElement(KalshiDetail, { m: fair, sideIndex: 0, nowS: SCAN }))).toContain('data-slot="chance-line"');
+    const sharp = renderToStaticMarkup(createElement(KalshiDetail, { m: fair, sideIndex: 0, nowS: SCAN }));
+    expect(sharp).toContain('data-slot="chance-line"');
+    expect(sharp).not.toContain("chance (Kalshi price)");   // the chance is the sportsbooks' then, on its own line
   });
 });
 

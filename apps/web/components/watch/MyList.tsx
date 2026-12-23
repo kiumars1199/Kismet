@@ -11,6 +11,7 @@ import { DASH, betLine, formatCount, pct, price, ret, timeIsStart } from "@/lib/
 import { getRepo, type WatchlistItem } from "@/lib/repo";
 import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiSideText, kalshiTitle } from "@/lib/kalshiHome";
 import { useCollection } from "@/lib/repo/hooks";
+import { useEntitlements } from "@/lib/entitlements";
 import { WatchStar, type WatchSnapshot } from "./WatchStar";
 import { sideChance } from "@/lib/betFigures";
 
@@ -42,20 +43,24 @@ function since(snap: WatchSnapshot, ask: number, roi: number, kalshi: boolean): 
 async function setTarget(item: WatchlistItem, percent: number | null, question: string, sideIndex: 0 | 1) {
   const repo = getRepo();
   const threshold = percent === null ? null : percent / 100;
-  await repo.watchlist.update(item.id, { target_price: threshold });
+  const save = () => repo.watchlist.update(item.id, { target_price: threshold });
   const rule = (await repo.alert_rules.list()).find((r) => r.kind === "market_price" && r.market_id === item.market_id && r.side_index === sideIndex);
-  if (threshold === null) return rule && repo.alert_rules.remove(rule.id);
+  if (threshold === null) { if (rule) await repo.alert_rules.remove(rule.id); return save(); }
   const name = `${question}: price at ${price(threshold)} or lower`;
-  if (rule) return repo.alert_rules.update(rule.id, { threshold, name, enabled: true });
-  await repo.alert_rules.insert({
+  // the alert first: a refused one (the plan's limit) must not leave this row saying "Alert on"
+  if (rule) await repo.alert_rules.update(rule.id, { threshold, name, enabled: true });
+  else await repo.alert_rules.insert({
     kind: "market_price", market_id: item.market_id, side_index: sideIndex, threshold, enabled: true, name,
     // in-app inbox channel; AlertChannel lists only external channels so far
     channels: ["inapp"], query: null, webhook_url: null, cooldown_minutes: 60, quiet_hours: null, last_fired_at: null,
   });
+  return save();
 }
 
 function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem; live: Live; selected: boolean; onSelect: (on: boolean) => void; onRetry: () => void }) {
   const params = useSearchParams();
+  const { can, known } = useEntitlements();
+  const locked = known && !can("alerts");   // Free has no alerts: the box used to say "Alert on" for one the server had refused (Dec 23)
   const snap = item.snapshot as WatchSnapshot | null;
   const m = live && live !== "gone" && live !== "error" ? live : null;
   const sideIndex = (item.side_index ?? snap?.saved_side ?? m?.best.side_index ?? 0) as 0 | 1;
@@ -72,8 +77,10 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
 
   const saveTarget = () => {
     const n = target.trim() === "" ? null : Number(target);
-    if (n !== null && !(n >= 1 && n <= 99)) return setTargetText(item.target_price === null ? "" : String(Math.round(item.target_price * 100)));
-    if ((n === null ? null : n / 100) !== item.target_price) setTarget(item, n === null ? null : Math.round(n), question, sideIndex);
+    const back = () => setTargetText(item.target_price === null ? "" : String(Math.round(item.target_price * 100)));
+    if (n !== null && !(n >= 1 && n <= 99)) return back();
+    if ((n === null ? null : n / 100) !== item.target_price)
+      setTarget(item, n === null ? null : Math.round(n), question, sideIndex).catch((e: unknown) => { back(); throw e; });   // SaveFailed says why
   };
 
   return (
@@ -130,7 +137,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
                 onBlur={() => (note.trim() || null) !== item.note && getRepo().watchlist.update(item.id, { note: note.trim() || null })}
                 className="min-h-11 min-w-0 flex-1 rounded-input border border-border bg-input px-3 py-2 text-text placeholder:text-muted focus:border-accent focus:outline-none" />
             </label>
-            <label className="flex items-center gap-2 text-sm text-muted">
+            {locked ? <Link href="/pricing" className="flex min-h-11 items-center text-sm text-accent hover:underline">Price alerts come with Pro</Link> : <label className="flex items-center gap-2 text-sm text-muted">
               Alert me at
               <span className="flex min-h-11 items-center rounded-input border border-border bg-input pr-3 focus-within:border-accent">
                 <input inputMode="numeric" value={target} onChange={(e) => setTargetText(e.target.value.replace(/[^\d]/g, "").slice(0, 2))}
@@ -141,7 +148,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
               </span>
               <span id={`t-${item.id}`} className="sr-only">Target price as a percent, 1% to 99%. We alert you when the price drops to it.</span>
               {item.target_price !== null && <span className="text-xs text-accent-softer" aria-live="polite">Alert on</span>}
-            </label>
+            </label>}
           </div>
         </div>
       </div>

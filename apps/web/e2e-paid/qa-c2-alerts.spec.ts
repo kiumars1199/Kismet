@@ -65,15 +65,34 @@ test("#23/#64 Pro: /alerts renders before its scripts load, says where alerts go
   expect(alert_rules[0].channels).toEqual(["email"]);
 });
 
-test("Nov 21: Free sees a short upgrade note on /alerts, and no email switch", async ({ page }) => {
+// Dec 23: Free's limit is 0 alerts, but the page said "alerts reach you only while Kismet is open" and let people fill in the whole form.
+test("Free: /alerts says alerts come with Pro and offers none the server would refuse", async ({ page }) => {
   await signUp(page, `nov21-free-alerts-${Date.now()}@example.com`);
   await page.goto("/alerts");
   const note = page.getByTestId("alerts-free-note");
   await expect(note).toBeVisible({ timeout: 30_000 });
-  await expect(note).toContainText("Pro adds email");
+  await expect(note).toContainText("Alerts come with Pro.");
   await expect(note.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/pricing");
-  await page.getByRole("button", { name: "New alert" }).click();
-  await expect(page.getByRole("dialog").getByRole("switch", { name: "Email" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "No alerts of your own yet" })).toBeVisible();
+  await expect(page.getByRole("switch")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /New alert|Create an alert/ })).toHaveCount(0);
+  const bet = page.waitForResponse(/KXNFLGAME-26DEC00-X/);
+  await page.goto("/alerts?market=kalshi:KXNFLGAME-26DEC00-X&side=0");   // "Alert me" on a bet
+  await (await bet).finished();   // the form opened right after this answer
+  await expect(note).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Dashboards: the same, "Create my first dashboard" was offered and then refused
+  await page.goto("/dashboards");
+  await expect(page.getByRole("link", { name: /^Dashboards come with Pro/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: /New dashboard|Create my first/ })).toHaveCount(0);
+
+  // My list: the "Alert me at" box said "Alert on" for an alert the server had refused
+  const saved = await page.request.post("/api/data/watchlist", { data: { market_id: "kalshi:KXNFLGAME-26DEC00-X", side_index: 0, note: null, target_price: null, snapshot: null }, headers: { origin: new URL(page.url()).origin } });
+  expect(saved.ok()).toBe(true);
+  await page.goto("/watchlist");
+  await expect(page.getByRole("link", { name: "Price alerts come with Pro" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByLabel(/Alert me at/)).toHaveCount(0);
 });
 
 test("#64 /pricing sells no Telegram or Discord alerts and says email is checked once a day", async ({ request }) => {
@@ -90,4 +109,29 @@ test("#38/#58/#72 /pricing states the AI connector allowance the same way on the
   expect(html).toContain(">3 calls a day<");
   expect(html).toContain(">No daily cap (up to 60 calls a minute)<");
   expect(html).not.toContain("read-only connector)");
+});
+
+// Dec 23: the bet search inside New alert read Polymarket only, so nobody could make a price alert on a Kalshi bet there.
+test("New alert finds Kalshi bets for a price alert, and never for the two alerts that can't watch one", async ({ page }) => {
+  await signUpPro(page, `alert-kalshi-${Date.now()}@example.com`);
+  await page.goto("/alerts");
+  await page.getByRole("button", { name: "New alert" }).click();
+  const dialog = page.getByRole("dialog"), hit = dialog.getByRole("button", { name: /Colts at Texans: Houston to win.*Kalshi/ });
+  await dialog.getByText("A bet gets cheaper").click();
+  await dialog.getByLabel("Search bets").fill("texans");
+  await hit.click({ timeout: 30_000 });
+  await expect(dialog.getByText("Colts at Texans: Houston to win")).toBeVisible();   // the picked bet, named the way its own page names it
+  await dialog.getByLabel("Target price, as a percent").fill("70");
+  await dialog.getByRole("button", { name: "Create alert" }).click();
+  await expect(dialog).toBeHidden();
+  const { alert_rules } = await (await page.request.get("/api/data")).json();
+  expect(alert_rules).toHaveLength(1);
+  expect(alert_rules[0]).toMatchObject({ kind: "market_price", market_id: "kalshi:KXNFLGAME-26DEC00-X", side_index: 0, name: "Colts at Texans: Houston to win", threshold: 0.7 });
+
+  await page.getByRole("button", { name: "Edit" }).click();
+  await dialog.getByText("The estimated return changes").click();
+  await expect(dialog.getByText("Colts at Texans: Houston to win")).toHaveCount(0);   // a Kalshi bet has no estimated return to watch
+  await dialog.getByLabel("Search bets").fill("texans");
+  await expect(dialog.locator("li button").first()).toBeVisible({ timeout: 30_000 });
+  await expect(hit).toHaveCount(0);
 });

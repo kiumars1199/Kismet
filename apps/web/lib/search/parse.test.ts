@@ -195,3 +195,13 @@ describe("audit, Dec 12", () => {
     expect(sixPm.to - NOW).toBe(10 * 3_600_000);   // 6 PM → 4 AM
   });
 });
+
+describe("how people type a bet (Dec 23: these found nothing)", () => {
+  it.each(["will texans win", "texans to win!!", "Texans win?", "$5 on texans", "bet $20 on the texans", "who wins texans", "can the texans beat"])("%s → texans", (q) => {
+    expect(run(q).p.text).toEqual(["texans"]);
+  });
+  it("two teams stay two teams, and a number that is the bet stays", () => {
+    expect(run("will texans beat colts").p.text).toEqual(["texans", "colts"]);
+    expect(run("bitcoin above $100,000").p.text.join(" ")).toContain("100,000");
+  });
+});

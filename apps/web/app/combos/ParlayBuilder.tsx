@@ -32,9 +32,12 @@ function YourParlay({ legs, onRemove, onClear, titleOf }: { legs: Leg[]; onRemov
           <ul className="grid grid-cols-1">
             {legs.map((l) => (
               <li key={l.market_id} data-testid="parlay-leg" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-border last:border-b-0">
-                <p className="min-w-0 py-2 text-[15px] leading-snug text-text">
+                <p className="min-w-0 pt-2 text-[15px] leading-snug text-text">
                   <span className="line-clamp-2 break-words font-semibold">{titleOf(l)}</span>
-                  <span className="text-[13px] text-muted">{chancePct(l.q_low)} chance</span>
+                  <span className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted">
+                    <span>{chancePct(l.q_low)} chance</span>
+                    <a href={l.url} target="_blank" rel="noopener noreferrer" data-testid="parlay-open" className="inline-flex min-h-11 items-center text-[13px] font-medium text-accent-hover underline underline-offset-2">{/* one text node: a flex link drops the space between separate items ("Openon Polymarket") */}<span>Open<span className="sr-only"> {titleOf(l)}</span> on {l.kalshi_ticker ? "Kalshi" : "Polymarket"}</span></a>
+                  </span>
                 </p>
                 <button type="button" onClick={() => onRemove(l.market_id)} aria-label={`Remove ${titleOf(l)}`}
                   className="flex size-11 items-center justify-center rounded-input text-muted hover:bg-raised hover:text-negative">
@@ -62,9 +65,7 @@ function YourParlay({ legs, onRemove, onClear, titleOf }: { legs: Leg[]; onRemov
               <li>The payout multiplies each bet&apos;s payout after fees: every bet is bought and the winnings roll into the next. Prices are from when you added each bet.</li>
               <li>{noLiveRecord("combos")}</li>
               {legs.map((l) => (
-                <li key={l.market_id}>{titleOf(l)}: pays {legPays(l)} on its own.{" "}
-                  <a href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-accent-hover underline underline-offset-2">{/* one text node: a flex link drops the space between separate items ("Openon Polymarket") */}<span>Open<span className="sr-only"> {titleOf(l)}</span> on {l.kalshi_ticker ? "Kalshi" : "Polymarket"}</span></a>
-                </li>
+                <li key={l.market_id}>{titleOf(l)}: pays {legPays(l)} on its own.</li>
               ))}
             </ul>
           </details>

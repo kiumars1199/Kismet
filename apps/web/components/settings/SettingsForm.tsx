@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { NumberInput, Segmented, Switch, btn, btnDanger, card, input } from "@/components/kit";
 import { TopicsPicker } from "@/components/settings/TopicsPicker";
 import { TAXONOMY } from "@/lib/taxonomy";
-import { money } from "@/lib/format";
 import { timeZoneOptions } from "@/lib/timezones";
 import { askPermission, browserAlertsOn, notifyState, setBrowserAlerts, type NotifyState } from "@/lib/notify";
 import { PAYOUT_PREFS, type PayoutPref } from "@/lib/payout-pref";
@@ -56,13 +55,19 @@ export function SettingsForm() {
           <Segmented label="Today opens on" value={profile.payout_pref ?? "safer"} onChange={(v) => patch({ payout_pref: v })}
             options={PAYOUT_PREFS.map((o) => ({ value: o.id, label: OPENS_ON[o.id] }))} />
         </Row>
-        <Row title="Odds format" sub={`How prices show where pages support it. Example: ${formatOdds(0.68, profile.odds_format)}`}>
+        <Row title="How much you usually bet" sub="Filled in for you when you save a bet you placed.">
+          <div className="md:w-48">
+            <NumberInput ariaLabel="How much you usually bet, in dollars" prefix="$" min={1} step="1" value={profile.default_stake_usd}
+              onChange={(v) => v !== null && v > 0 && patch({ default_stake_usd: v })} />
+          </div>
+        </Row>
+        <Row title="Odds format" sub={`How a price is written. Now: ${formatOdds(0.68, profile.odds_format)}`}>
           <Segmented
             label="Odds format" value={profile.odds_format === "cents" ? "percent" : profile.odds_format} onChange={(v) => patch({ odds_format: v })}
             options={ODDS_CHOICES.map((v) => ({ value: v, label: ODDS_LABEL[v] }))}
           />
         </Row>
-        <Row title="Show numbers as" sub="Simple shows chance to win and payout. Pro adds the gap in percentage points.">
+        <Row title="Show numbers as" sub="Simple shows the chance to win and the payout. Pro also shows the gap between the chance and the price.">
           <Segmented label="Show numbers as" value={profile.numbers_mode} onChange={(v) => patch({ numbers_mode: v })}
             options={[{ value: "simple", label: "Simple" }, { value: "pro", label: "Pro (gap in points)" }]} />
         </Row>
@@ -70,8 +75,8 @@ export function SettingsForm() {
           <Segmented label="Theme" value={profile.theme} onChange={(v) => patch({ theme: v })}
             options={[{ value: "dark", label: "Dark" }, { value: "light", label: "Light" }]} />
         </Row>
-        <Row title="Density" sub="Compact fits more rows on screen.">
-          <Segmented label="Density" value={profile.density} onChange={(v) => patch({ density: v })}
+        <Row title="Spacing" sub="Compact fits more bets on the screen.">
+          <Segmented label="Spacing" value={profile.density} onChange={(v) => patch({ density: v })}
             options={[{ value: "comfortable", label: "Comfortable" }, { value: "compact", label: "Compact" }]} />
         </Row>
         <Row title="Time zone" sub="Used for closing times and the dates in My bets.">
@@ -81,27 +86,21 @@ export function SettingsForm() {
         </Row>
       </Section>
 
-      <Section id="s-sizing" title="Sizing" sub="Used by the sizing card in the market drawer. This is math on your own numbers, not advice.">
-        <Row title="Bankroll" sub={savedWhere().bankroll}>
+      <Section id="s-sizing" title="Bet size calculator" sub="Optional. Used under Sizing in a bet's full details. It is math on your own numbers, not advice.">
+        <Row title="Betting money (bankroll)" sub={savedWhere().bankroll}>
           <div className="md:w-48">
             <NumberInput ariaLabel="Bankroll in dollars" prefix="$" min={0} step="1" value={profile.bankroll_usd}
               onChange={(v) => patch({ bankroll_usd: v !== null && v >= 0 ? v : null })} placeholder="e.g. 1000" />
           </div>
         </Row>
-        <Row title="Kelly fraction" sub="Share of the full Kelly stake to use. Quarter is a common, cautious choice.">
+        <Row title="Kelly fraction" sub="The Kelly formula turns a chance and a price into a bet size. This is how much of that size to use: smaller is more careful.">
           <Segmented label="Kelly fraction" value={String(profile.kelly_fraction)}
             onChange={(v) => patch({ kelly_fraction: Number(v) })}
             options={KELLY.map((f) => ({ value: String(f), label: kellyName(f) }))} />
         </Row>
-        <Row title="Default stake" sub={`Pre-filled when you log a bet. Now ${money(profile.default_stake_usd)}.`}>
-          <div className="md:w-48">
-            <NumberInput ariaLabel="Default stake in dollars" prefix="$" min={1} step="1" value={profile.default_stake_usd}
-              onChange={(v) => v !== null && v > 0 && patch({ default_stake_usd: v })} />
-          </div>
-        </Row>
       </Section>
 
-      <Section id="s-topics" title="Topics" sub="Favorite topics pin chips on the screener. Chosen by you, never from your bets.">
+      <Section id="s-topics" title="Topics" sub="Today opens on these. Chosen by you, never from your bets.">
         <div className="pt-0"><TopicsPicker inSettings /></div>
         {profile.favorite_topics.length > 0 && (
           <p className="pt-3 text-sm text-muted">Favorites: {profile.favorite_topics.map((id) => TAXONOMY[id]?.label ?? id).join(", ")}</p>
@@ -131,7 +130,7 @@ function Notifications() {
     if (v) setState(await askPermission());
   };
   return (
-    <Section id="s-notify" title="Notifications" sub="Alerts always land in the bell inbox. Browser notifications show while Kismet is open in a tab.">
+    <Section id="s-notify" title="Notifications" sub="Alerts always show under the bell. Browser notifications show while Kismet is open in a tab.">
       <Row title="Browser notifications" sub={STATE_TEXT[state]}>
         <Switch label="Browser notifications" checked={on && state === "granted"} onChange={toggle} />
       </Row>
@@ -160,7 +159,7 @@ function DataSection() {
   };
   return (
     <Section id="s-data" title="Your data" sub={savedWhere().data}>
-      <Row title="Export" sub="Download all your settings, saves, bets and alerts as one JSON file.">
+      <Row title="Export" sub="Download all your settings, saves, bets and alerts as one file.">
         <button type="button" className={btn} onClick={exportAll}>Export my data</button>
       </Row>
       {/* #22: signed in, the data is in the account; clearing this browser would delete nothing, so point to /account */}
