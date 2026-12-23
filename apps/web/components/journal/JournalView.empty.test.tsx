@@ -7,7 +7,7 @@ afterEach(cleanup);
 let ent = { known: true, can: (_: string) => false };
 vi.mock("@/lib/entitlements", () => ({ useEntitlements: () => ent }));
 const none: never[] = [];
-vi.mock("@/lib/repo/hooks", () => ({ useCollection: () => none, useProfile: () => ({ numbers_mode: "simple", odds_format: "percent" }) }));
+vi.mock("@/lib/repo/hooks", () => ({ useStoreState: () => "ready", useCollection: () => none, useProfile: () => ({ numbers_mode: "simple", odds_format: "percent" }) }));
 const { JournalView } = await import("./JournalView");
 
 it("Free is not sent to a button it does not have; Pro is told which one to tap", () => {

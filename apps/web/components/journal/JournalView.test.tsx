@@ -12,7 +12,7 @@ const bet = (i: number, o: Partial<JournalEntry> = {}): JournalEntry => ({
 });
 const rows = [...Array.from({ length: 200 }, (_, i) => bet(i)), ...Array.from({ length: 1000 }, (_, i) => bet(5000 + i, { result: null, settled_at: null, pnl_usd: null }))];
 
-vi.mock("@/lib/repo/hooks", () => ({ useCollection: () => rows, useProfile: () => ({ numbers_mode: "simple", odds_format: "cents" }) }));
+vi.mock("@/lib/repo/hooks", () => ({ useStoreState: () => "ready", useCollection: () => rows, useProfile: () => ({ numbers_mode: "simple", odds_format: "cents" }) }));
 vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));   // settlement check never answers
 vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 

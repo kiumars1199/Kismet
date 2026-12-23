@@ -64,6 +64,11 @@ let markReady = () => {};
 let ready = false;
 /** #22: has AuthBoot picked the store yet (so the profile is the account's, not the default)? Demo mode: always. */
 export const isRepoReady = () => DEMO_MODE || ready;
+let failed = false;
+/** Where the account's rows are: an empty list means "none yet" only when "ready" (Dec 23: My bets said "No bets yet" while loading, and for good after a failed load). */
+export const storeState = (): "loading" | "ready" | "failed" => (isRepoReady() ? "ready" : failed ? "failed" : "loading");
+/** AuthBoot: every try to load the account failed. */
+export function storeFailed() { failed = true; emit(); }
 /** Resolves once AuthBoot has picked the store (account or guest). Never resolves in demo mode: race it with a timeout. */
 export const repoReady = new Promise<void>((r) => { markReady = r; });
 

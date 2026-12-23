@@ -24,8 +24,9 @@ import { askPermission } from "@/lib/notify";
 import { can as tierCan, useEntitlements } from "@/lib/entitlements";
 import { currentMe } from "@/lib/me";
 import { track } from "@/lib/telemetry";
-import { DEMO_MODE, getRepo, repoReady } from "@/lib/repo";
-import { useCollection } from "@/lib/repo/hooks";
+import { DEMO_MODE, getRepo } from "@/lib/repo";
+import { useCollection, useStoreState } from "@/lib/repo/hooks";
+import { StoreNotice } from "@/components/auth/StoreNotice";
 import { QuotaExceeded } from "@/lib/repo/supabase";
 import type { AlertChannel, AlertRule } from "@/lib/repo/types";
 import type { Market } from "@/lib/types";
@@ -48,19 +49,6 @@ export function toggleChannel(channels: readonly AlertChannel[], ch: AlertChanne
   return on ? [...rest, ch] : rest;
 }
 
-/** True once the account's data has loaded (paid mode), so an empty list isn't shown before the rules arrive. */
-function useRepoLoaded(): boolean {
-  const [ready, setReady] = useState(DEMO);
-  useEffect(() => {
-    if (DEMO) return;
-    let on = true;
-    const done = () => { if (on) setReady(true); };
-    void repoReady.then(done);
-    const t = setTimeout(done, 8_000);   // a failed load: show what the browser has
-    return () => { on = false; clearTimeout(t); };
-  }, []);
-  return ready;
-}
 type Draft = Omit<AlertRule, "id" | "created_at" | "last_fired_at"> & { id?: string; view_id: string };
 
 /** Does the plan get email and phone alerts? Read when an alert is made, not when the page was drawn. Until /api/me answers it is the plan the server put
@@ -106,7 +94,7 @@ export function AlertsView() {
   const pathname = usePathname();
   const allRules = useCollection("alert_rules");
   const rules = allRules.filter((r) => !presetOf(r));   // your own rules; the five toggles above manage the preset ones
-  const loaded = useRepoLoaded();
+  const store = useStoreState();
   const { can, known } = useEntitlements();
   // Nov 21 (Q): Free sees a short upgrade note, never a blank page. Before the plan is known the note is in the page but shown only when the
   // server says Free (<body data-tier=free>), so the page does not grow by ~100 px when /api/me answers (T-wt2g, CLS 0.12 at 390).
@@ -180,8 +168,8 @@ export function AlertsView() {
       <Tabs label="Alerts" value={tab} onChange={setTab} tabs={[{ value: "rules", label: rules.length ? `Alerts you made (${rules.length})` : "Alerts you made" }, { value: "inbox", label: unread ? `Inbox (${formatCount(unread)} new)` : "Inbox" }]} />
 
       {tab === "rules" ? (
-        !rules.length && !loaded ? (
-          <div className={`${card} p-6 text-sm text-muted`} role="status" aria-busy="true">Loading your alerts…</div>
+        !rules.length && store !== "ready" ? (
+          <div className={`${card} px-6 py-3`}><StoreNotice what="your alerts" /></div>
         ) : !rules.length ? (
           <div className={`${card} flex flex-col items-start gap-3 p-6`}>
             <h2 className="text-lg font-semibold">No alerts of your own yet</h2>

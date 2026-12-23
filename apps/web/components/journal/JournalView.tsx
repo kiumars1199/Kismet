@@ -14,7 +14,8 @@ import { dollars } from "@/lib/card";
 import { DASH, edge, formatCount, money, pct, ret } from "@/lib/format";
 import { beatClose, betPays, breakdown, clv, day, fromCsv, needsSettling, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { getRepo } from "@/lib/repo";
-import { useCollection, useProfile } from "@/lib/repo/hooks";
+import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
+import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { JournalEntry } from "@/lib/repo/types";
 import { numberText } from "@/lib/intl";
 
@@ -51,6 +52,7 @@ const SHOWN = 20;   // cards shown per list before "Show all"
 
 export function JournalView({ more }: { more?: ReactNode }) {
   const rows = useCollection("journal");
+  const store = useStoreState();
   const [moreOpen, setMoreOpen] = useState(false);   // the charts load once More has been opened
   const saved = useCollection("watchlist");   // bets saved with the star live on My list; the link is under More
   const profile = useProfile();
@@ -88,7 +90,7 @@ export function JournalView({ more }: { more?: ReactNode }) {
     <div className="grid grid-cols-1 gap-5">
       <p className="min-h-5 text-sm text-muted empty:hidden" role="status" aria-live="polite">{status}</p>
 
-      {!rows.length ? (
+      {!rows.length && store !== "ready" ? <StoreNotice what="your bets" /> : !rows.length ? (
         <section data-testid="mybets-empty" className="flex flex-col items-start gap-3">
           {/* Free has no "I placed this" button: don't send them looking for it. What tracking needs is said once, by <LogUpsell> below */}
           <p className="text-[15px] text-soft">{known && !can("journal") ? "No bets yet." : "No bets yet. Placed a bet? Tap “I placed this” on it in Today."}</p>

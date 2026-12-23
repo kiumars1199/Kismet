@@ -2,7 +2,7 @@
 // UI v2 Account (docs/design/ui-v2/Account): the settings rows. Subtitles read the user's own data (their topics, their alerts), so
 // this is a client component over the same repo the rest of the app uses; until it loads, each row shows its plain description.
 import Link from "next/link";
-import { useCollection, useProfile } from "@/lib/repo/hooks";
+import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
 import { TAXONOMY } from "@/lib/taxonomy";
 
 const Chevron = () => (
@@ -26,6 +26,7 @@ function Row({ href, title, sub, testId }: { href: string; title: string; sub: s
 export function AccountRows({ admin, supportEmail }: { admin: boolean; supportEmail: string }) {
   const profile = useProfile();
   const rules = useCollection("alert_rules");
+  const store = useStoreState();   // "None on yet" only once the account's alerts are really there
   const topics = profile.favorite_topics.map((t) => TAXONOMY[t]?.label ?? t);
   const on = rules.filter((r) => r.enabled).length;
   return (
@@ -33,7 +34,7 @@ export function AccountRows({ admin, supportEmail }: { admin: boolean; supportEm
       <ul className="flex flex-col">
         <Row href="/settings#topics" testId="row-sports" title="My sports and payouts"
           sub={topics.length ? topics.slice(0, 3).join(", ") + (topics.length > 3 ? ` +${topics.length - 3}` : "") : "Choose the sports you bet on"} />
-        <Row href="/alerts" testId="row-alerts" title="Alerts" sub={on ? `${on} on` : "None on yet"} />
+        <Row href="/alerts" testId="row-alerts" title="Alerts" sub={on ? `${on} on` : store === "ready" ? "None on yet" : store === "loading" ? "Loading…" : "Turn alerts on or off"} />
         <Row href="/results" testId="row-results" title="Track record" sub="How our picks have done" />
         <Row href="#limits" testId="row-limits" title="Limits and breaks" sub="Take a break from Kismet for a day or more" />
         <Row href="/contact" testId="row-help" title="Help and contact" sub={supportEmail} />

@@ -9,7 +9,8 @@ import { PANEL_KINDS, PanelBody, fullViewHref, needsView, panelTitle, segName, t
 import { useEntitlements } from "@/lib/entitlements";
 import { FEE_RATE } from "@/lib/execution";
 import { getRepo } from "@/lib/repo";
-import { useCollection } from "@/lib/repo/hooks";
+import { useCollection, useStoreState } from "@/lib/repo/hooks";
+import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { Dashboard, DashboardPanel } from "@/lib/repo/types";
 import { allViews } from "@/lib/views";
 
@@ -37,6 +38,7 @@ export function DashboardList() {
   const router = useRouter();
   const mounted = useMounted();
   const boards = useCollection("dashboards");
+  const store = useStoreState();
   const presets = useCollection("presets");
   const [busy, setBusy] = useState(false);
   const create = async () => {
@@ -58,7 +60,7 @@ export function DashboardList() {
       <PageTitle title="Dashboards" sub="Your views side by side. Each panel refreshes on its own and opens its full view.">
         {!free && <button type="button" className={`${btnPrimary} ${paidOnly}`} onClick={create} disabled={busy}>New dashboard</button>}
       </PageTitle>
-      {!mounted ? null : !boards.length ? (
+      {!mounted ? null : !boards.length && store !== "ready" ? <StoreNotice what="your dashboards" /> : !boards.length ? (
         <div className={`${card} flex flex-col items-start gap-3 p-6`}>
           <h2 className="text-lg font-semibold">No dashboards yet</h2>
           <p className="max-w-xl text-sm text-muted">A new dashboard starts with three panels: key numbers for Best bets, the top Best bets, and how often bets won at each price. Add, move and resize panels after.</p>
@@ -86,6 +88,7 @@ export function DashboardView({ id }: { id: string }) {
   const mounted = useMounted();
   const router = useRouter();
   const boards = useCollection("dashboards");
+  const store = useStoreState();
   const presets = useCollection("presets");
   const d = boards.find((b) => b.id === id);
   const [editing, setEditing] = useState(false);
@@ -93,6 +96,7 @@ export function DashboardView({ id }: { id: string }) {
   const [renaming, setRenaming] = useState(false);
 
   if (!mounted) return null;
+  if (!d && store !== "ready") return <StoreNotice what="your dashboard" />;
   if (!d) {
     return (
       <div className="mx-auto max-w-3xl py-10">

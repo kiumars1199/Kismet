@@ -5,7 +5,8 @@ import { softNav } from "@/lib/softNav";
 import { betHref } from "@/components/market/drawer";
 import { ago } from "@/lib/format";
 import { getRepo } from "@/lib/repo";
-import { useCollection } from "@/lib/repo/hooks";
+import { useCollection, useStoreState } from "@/lib/repo/hooks";
+import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { AlertEvent } from "@/lib/repo/types";
 
 export function useInbox() {
@@ -27,6 +28,8 @@ export function InboxList({ events, onOpen, compact }: { events: AlertEvent[]; o
     onOpen?.();
     softNav(betHref(e.market_id, e.side_index ?? undefined, pathname, window.location.search));
   };
+  const store = useStoreState();
+  if (!events.length && store !== "ready") return <StoreNotice what="your alerts" className="px-4" />;
   if (!events.length) {
     return <p className="px-4 py-8 text-center text-sm text-muted">No alerts yet. New ones show up here.</p>;
   }
