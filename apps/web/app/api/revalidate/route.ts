@@ -5,14 +5,17 @@
 import { revalidatePath } from "next/cache";
 import { cronAuthorized, unauthorized } from "@/lib/cron";
 import { resetTop } from "@/lib/data/top";
+import { warmLanding } from "@/lib/data/warm";
 import { STATIC_PAGES } from "@/lib/static-routes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function POST(req: Request): Promise<Response> {
   if (!cronAuthorized(req, process.env.REVALIDATE_SECRET || process.env.CRON_SECRET)) return unauthorized();
   resetTop();   // this instance re-reads top.json, counts.json and backtest.json when it regenerates
+  const warmed = await warmLanding();   // the new scan is ready before the old pages go
   for (const p of STATIC_PAGES) revalidatePath(p);
-  return Response.json({ revalidated: STATIC_PAGES, at: Math.floor(Date.now() / 1000) }, { headers: { "Cache-Control": "private, no-store" } });
+  return Response.json({ revalidated: STATIC_PAGES, warmed, at: Math.floor(Date.now() / 1000) }, { headers: { "Cache-Control": "private, no-store" } });
 }
