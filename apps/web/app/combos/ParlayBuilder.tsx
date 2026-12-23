@@ -2,7 +2,8 @@
 // The Parlay page (T-parlay, overhaul step 5): "Your parlay" box on top, today's bets below as simple cards with one + Add / Added ✓ button.
 // The picks are the combo store (me-combo-v1) the tray and the combo checker already use; the numbers are lib/combos.ts combo() on them, so
 // the same legs show the same chance and payout on /check/combo. Every figure has its basis one tap away (Details, Why this bet?).
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { useDay } from "@/components/screener/KalshiDay";
 import { useCombo } from "@/components/combo/useCombo";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
@@ -79,7 +80,7 @@ function YourParlay({ legs, onRemove, onClear, titleOf }: { legs: Leg[]; onRemov
   );
 }
 
-function BetCard({ b, added, onToggle, reason }: { b: ParlayBet; added: boolean; onToggle: () => void; reason: string | null }) {
+function BetCard({ b, added, onToggle, reason }: { b: ParlayBet; added: boolean; onToggle: (card: Element | null) => void; reason: string | null }) {
   const { leg: l } = b;
   const day = useDay(b.closes_at);
   const title = b.title;
@@ -89,7 +90,7 @@ function BetCard({ b, added, onToggle, reason }: { b: ParlayBet; added: boolean;
       <p className="text-[15px] text-soft"><span className="font-semibold text-text">{chancePct(l.q_low)} chance</span> · pays <span className="font-bold text-accent">{legPays(l)}</span></p>
       <div className="flex items-center justify-between gap-3">
         <span className="min-w-0 truncate text-xs text-muted">{b.sport} · {day}</span>
-        <button type="button" data-testid="parlay-add" aria-pressed={added} aria-label={`${added ? "Added" : "Add"}: ${title}`} onClick={onToggle}
+        <button type="button" data-testid="parlay-add" aria-pressed={added} aria-label={`${added ? "Added" : "Add"}: ${title}`} onClick={(e) => onToggle(e.currentTarget.closest("article"))}
           className={`inline-flex min-h-11 min-w-[104px] items-center justify-center rounded-xl px-5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${added ? "border border-accent bg-accent/12 text-accent" : "bg-accent text-on-accent hover:bg-accent-hover"}`}>
           {added ? "Added ✓" : "+ Add"}
         </button>
@@ -105,6 +106,36 @@ function BetCard({ b, added, onToggle, reason }: { b: ParlayBet; added: boolean;
       </details>
       <p className="-mt-1 pb-1 text-xs text-muted">{RISK_NOTE}</p>
     </article>
+  );
+}
+
+/** Dec 23: with the list scrolled, "Your parlay" is far above, so a tap on + Add changed a chance and payout nobody could see. Its last line, kept
+ *  over the phone's tabs while the box's own is off the top of the screen; a tap goes back up to it. */
+function ParlayBar({ legs, end }: { legs: Leg[]; end: RefObject<HTMLDivElement | null> }) {
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    if (!end.current) return;
+    const io = new IntersectionObserver(([e]) => setAway(!!e && !e.isIntersecting && e.boundingClientRect.top < 0));
+    io.observe(end.current);
+    return () => io.disconnect();
+  }, [end]);
+  if (!away || legs.length === 0) return null;
+  const t = parlayTotals(legs);
+  return (
+    <>
+      {/* room after the footer, so its last lines (the disclaimer) can scroll clear of the bar */}
+      {createPortal(<div aria-hidden="true" className="h-16 flex-none" />, document.body)}
+    <button type="button" data-testid="parlay-bar" onClick={() => window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
+      className="fixed inset-x-3 bottom-[calc(68px+env(safe-area-inset-bottom))] z-30 mx-auto flex min-h-14 max-w-[720px] items-center justify-between gap-3 rounded-[18px] border border-accent-border bg-surface px-4 py-2 text-left lg:bottom-4">
+      <span className="min-w-0">
+        <span className="block text-xs text-muted">Your parlay · {legs.length} {legs.length === 1 ? "bet" : "bets"}</span>
+        <span className="block text-[15px] font-semibold text-text">
+          {t ? <>{t.chance} chance all win · <span className="whitespace-nowrap">pays <span className="text-accent">{t.pays}</span></span></> : "Add one more bet to see what it pays"}
+        </span>
+      </span>
+      <span className="flex-none text-[13px] font-medium text-accent">See it</span>
+    </button>
+    </>
   );
 }
 
@@ -131,7 +162,17 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
   const titleOf = (l: Leg) => titles.get(l.market_id) ?? legTitle(l);   // a leg no longer listed keeps the question's own wording
   const picked = legs.map((l) => ({ market_id: l.market_id, event_id: l.event_id, game: gameOf.get(l.market_id) }));
 
-  const toggle = (b: ParlayBet, added: boolean) => {
+  // The box above grows and shrinks with each bet. Browsers with scroll anchoring keep the list still; iPhone Safari has none, so the list jumped
+  // under the finger. There, the tapped card is put back where it was.
+  const end = useRef<HTMLDivElement>(null);
+  const held = useRef<{ el: Element; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const h = held.current;
+    held.current = null;
+    if (h?.el.isConnected) window.scrollBy({ top: h.el.getBoundingClientRect().top - h.top, behavior: "instant" });
+  }, [legs]);
+  const toggle = (b: ParlayBet, added: boolean, card: Element | null) => {
+    held.current = card && !CSS.supports("overflow-anchor", "auto") && (end.current?.getBoundingClientRect().top ?? 0) < 0 ? { el: card, top: card.getBoundingClientRect().top } : null;
     if (added) { setNotice(null); return remove(b.leg.market_id); }
     const reason = sameGameReason({ market_id: b.leg.market_id, event_id: b.leg.event_id, game: b.game }, picked) ?? add(b.leg);
     setNotice(reason ? { id: b.leg.market_id, text: reason } : null);
@@ -140,6 +181,8 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
   return (
     <div className="grid grid-cols-1 gap-4">
       <YourParlay legs={legs} titleOf={titleOf} onRemove={(id) => { setNotice(null); remove(id); }} onClear={() => { setNotice(null); clear(); }} />
+      <div ref={end} aria-hidden="true" className="-mt-4 h-px" />
+      <ParlayBar legs={legs} end={end} />
       <section aria-labelledby="parlay-bets-h" className="grid grid-cols-1 gap-3">
         <h2 id="parlay-bets-h" className="text-base font-semibold text-text">Today&apos;s bets</h2>
         {sports.length > 1 && (
@@ -158,7 +201,7 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
               const added = legs.some((l) => l.market_id === b.leg.market_id && l.side_index === b.leg.side_index);
               return (
                 <li key={b.leg.market_id + b.leg.side_index} className="grid grid-cols-1">
-                  <BetCard b={b} added={added} onToggle={() => toggle(b, added)} reason={notice?.id === b.leg.market_id ? notice.text : null} />
+                  <BetCard b={b} added={added} onToggle={(card) => toggle(b, added, card)} reason={notice?.id === b.leg.market_id ? notice.text : null} />
                 </li>
               );
             })}

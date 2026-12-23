@@ -48,7 +48,7 @@ test("#23/#64 Pro: /alerts renders before its scripts load, says where alerts go
 
   await page.goto("/alerts");
   await expect(page.getByText(/While Kismet is open, we check every 2 minutes/)).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText(/While it's closed, we check your saved bets about every 10 minutes and new bets once a day/)).toBeVisible();
+  await expect(page.getByText("In the bell here, by email or on your phone.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "No alerts of your own yet" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("alerts-free-note")).toHaveCount(0);   // Nov 21: the upgrade note is Free only
 

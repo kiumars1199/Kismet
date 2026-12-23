@@ -1,5 +1,5 @@
 "use client";
-// F10: "Phone alerts" card on /alerts. One tap: ask the browser for permission, register /sw.js, subscribe to web push
+// F10: "Alerts on this device" card (it was "Phone alerts", on a Mac too: Dec 23) on /alerts. One tap: ask the browser for permission, register /sw.js, subscribe to web push
 // and save the subscription (POST /api/push/subscribe). The server key comes from GET /api/push/subscribe, so Q only
 // sets VAPID_* on the server. iOS only allows web push for a site added to the Home Screen (iOS 16.4+): say so.
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -33,8 +33,8 @@ async function serverKey(): Promise<string | null> {
   return ((await k.json()) as { publicKey: string | null }).publicKey;
 }
 
-const DEFAULT_COPY = "Get your alerts on this device even when Kismet is closed. We check your saved bets about every 10 minutes.";
-const TURN_ON = "Turn on phone alerts";
+const DEFAULT_COPY = "Get your alerts here even when Kismet is closed.";
+const TURN_ON = "Turn on alerts here";
 
 /** `onTurnedOn`: this device was just added. */
 export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
@@ -100,7 +100,7 @@ export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
   const note: Partial<Record<State, string>> = {
     unsupported: "This browser can't show alerts when Kismet is closed. Alerts still land in the bell here.",
     "ios-install": IOS_INTRO,
-    "off-server": "Phone alerts aren't switched on yet. Alerts still land in the bell.",
+    "off-server": "Alerts on this device aren't switched on yet. Alerts still land in the bell.",
     blocked: "Notifications are blocked for Kismet. Allow them in your browser or phone settings, then come back.",
     error: "Couldn't turn alerts on for this device. Try again in a moment.",
   };
@@ -108,13 +108,13 @@ export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
   return (
     <section data-testid="push-toggle" aria-labelledby="push-title" className={`${card} flex min-h-[5.5rem] flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between`}>
       <div className="max-w-xl">
-        <h2 id="push-title" className="text-sm font-semibold">Phone alerts</h2>
+        <h2 id="push-title" className="text-sm font-semibold">Alerts on this device</h2>
         {/* While checking, the "off" text and button (the usual result) hold their space invisibly, so the card is already
             its final height and nothing below it moves (T-wt2g note: 88 -> 146 px at 390). No button until scripts run. */}
         <p className="grid text-sm text-muted" aria-live="polite">
           <span className="[grid-area:1/1]">
             {state === "checking" ? "Checking this device…"
-              : state === "on" ? (hello === true ? "On for this device. We just sent a first alert, so you can see it works."
+              : state === "on" ? (hello === true ? "On for this device. We just sent a first alert. Didn't see it? Allow notifications for this browser in your phone or computer settings."
                 : hello === false ? "On for this device, but the first alert didn't go through. Turn it off, then on again."
                 : "On for this device. Alerts with Notification turned on reach you here, even when Kismet is closed.")
               : note[state] ?? DEFAULT_COPY}

@@ -7,7 +7,7 @@ import { runRules } from "@/lib/alerts";
 import { ALERTS_PER_DAY } from "@/lib/alerts-presets";
 import { fetchFlags, fetchMarket, fetchMarkets } from "@/lib/api";
 import type { Settlement } from "@/lib/journal";
-import { showNotification } from "@/lib/notify";
+import { hasPhoneAlerts, showNotification } from "@/lib/notify";
 import { getRepo } from "@/lib/repo";
 import type { Execution } from "@/lib/types";
 
@@ -40,8 +40,9 @@ export function runAlertsNow(): Promise<number> {
           return x?.book_ok ? (x as Execution & { book_ok: true }) : null;
         },
       });
+      const sentByServer = events.length > 0 && await hasPhoneAlerts();
       for (const e of events) {
-        if (!e.sent_channels.includes("push")) continue;
+        if (sentByServer || !e.sent_channels.includes("push")) continue;
         const p = e.payload as { title: string; message: string };
         showNotification(p.title, p.message, () => {
           location.assign(betHref(e.market_id, e.side_index ?? undefined, location.pathname, location.search));
