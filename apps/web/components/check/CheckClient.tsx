@@ -38,6 +38,9 @@ export function refusedText(status: number): string | null {
   return null;
 }
 
+/** Check tapped with an empty box. */
+export const EMPTY_TEXT = "Type a team or topic, or paste a Kalshi or Polymarket link.";
+
 export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {}) {
   const sp = useSearchParams();
   const router = useRouter();
@@ -92,7 +95,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const q = text.trim();
-    if (!q) return;
+    if (!q) { setHits([]); return setFound({ kind: "error", text: EMPTY_TEXT }); }   // a tap on Check with nothing typed did nothing at all
     if (parseLink(q)) {
       const one = await run({ link: q });
       if (one) router.push(openHref(one));
@@ -156,7 +159,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     <div className={`flex flex-col gap-5 [--check-h:1000px] md:[--check-h:700px] [--miss-h:640px] ${deepLink && !(limitedNow && found?.kind === "limit") ? "min-h-[100svh]" : ""}`} data-testid="check-page">
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="check-q">Market link or words</label>
-        <input id="check-q" value={text} onChange={(e) => setText(e.target.value)} placeholder="Kalshi link, team or topic"
+        <input id="check-q" value={text} onChange={(e) => { setText(e.target.value); setFound((f) => (f?.kind === "error" || f?.kind === "missing" ? null : f)); /* the note was about the old words */ }} placeholder="Kalshi link, team or topic"
           className="min-h-[52px] min-w-0 flex-1 rounded-button border border-border bg-surface px-3.5 text-base text-text placeholder:text-muted" />
         <button type="submit" disabled={busy} className="min-h-[52px] rounded-button bg-accent px-5 text-[15px] font-bold text-on-accent hover:bg-accent-hover disabled:opacity-60">Check</button>
       </form>
