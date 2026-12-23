@@ -74,7 +74,7 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
             <button type="button" data-testid="log-bet-change" className={act} onClick={() => { setErr(false); setAmount(String(saved.stake)); }}>Change amount</button>
             <Link href="/bets" className="inline-flex min-h-11 items-center text-accent-hover hover:underline">See My bets</Link>
             <button type="button" className={act}
-              onClick={() => { saved.row.then((r) => getRepo().journal.remove(r.id)).catch(() => {}); setSaved(null); }}>Undo</button>
+              onClick={() => { void saved.row.then((r) => getRepo().journal.remove(r.id), () => {}); setSaved(null); }}>Undo</button>
           </>
         ) : (
           <form onSubmit={change} className="flex w-full items-center gap-2 py-1">
