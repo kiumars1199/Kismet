@@ -288,7 +288,7 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
           </div>
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Note<textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={input} /></label>
           <div className="flex justify-between gap-2">
-            <button type="button" className={btnDanger} onClick={() => { void getRepo().journal.remove(row.id); onClose(); }}>Delete</button>
+            <button type="button" className={btnDanger} onClick={() => { if (!confirm(`Delete this bet on “${rowTitle(row)}”? It can't be undone.`)) return; void getRepo().journal.remove(row.id); onClose(); }}>Delete</button>
             <div className="flex gap-2">
               <button type="button" className={btn} onClick={onClose}>Cancel</button>
               <button type="button" className={btnPrimary} onClick={save} disabled={!valid}>Save</button>
