@@ -22,6 +22,11 @@ const config: NextConfig = {
     { source: "/journal", destination: "/bets", permanent: true },
     { source: "/track-record", destination: "/results", permanent: true },
     { source: "/track-record/:path*", destination: "/results/:path*", permanent: true },   // the full record (/track-record/all, PR 185)
+    // what people type: the menu's own names, and the usual guesses (Dec 24: "This page doesn't exist"). Not permanent, so each can become a page.
+    ...Object.entries({
+      "/": ["today", "home"], "/combos": ["parlay", "parlays", "combo"], "/bets": ["my-bets"], "/watchlist": ["my-list"], "/markets": ["all-bets"],
+      "/about": ["how-it-works", "help", "faq", "learn"], "/contact": ["support"], "/account": ["billing"], "/login": ["sign-in", "signin"], "/signup": ["sign-up", "register"],
+    }).flatMap(([destination, names]) => names.map((n) => ({ source: `/${n}`, destination, permanent: false }))),
   ],
   poweredByHeader: false,
   // Metadata blocks the first flush for every user agent. Next streams it for browsers by default: <title>/<meta> arrive
