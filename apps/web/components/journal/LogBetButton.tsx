@@ -10,7 +10,7 @@ import { feePerShare } from "@/lib/calc";
 import { cardVenue } from "@/lib/card";
 import { useEntitlements } from "@/lib/entitlements";
 import { feeRate } from "@/lib/execution";
-import { money, price as fmtPrice } from "@/lib/format";
+import { cash, price as fmtPrice } from "@/lib/format";
 import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiId";
 import { getRepo, storeReady } from "@/lib/repo";
 import { useProfile } from "@/lib/repo/hooks";
@@ -37,7 +37,9 @@ export const kalshiLogTarget = (m: Market, s: Side): LogTarget =>
 export function LogBetButton({ market, side = 0, target, price, stakeUsd, className = "" }: Props) {
   const { can, known } = useEntitlements();
   const profile = useProfile();
-  const [saved, setSaved] = useState<{ id: string; stake: number; p: number } | null>(null);
+  // "Logged" shows on the tap; `row` is the save itself, which "Change amount" and "Undo" wait for
+  const [saved, setSaved] = useState<{ row: Promise<{ id: string }>; stake: number; p: number; cost: number } | null>(null);
+  const [amount, setAmount] = useState<string | null>(null);   // the "Change amount" box: null = closed
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
   const s = market ? (typeof side === "number" ? market.sides[side] ?? market.best : side) : null;
@@ -52,13 +54,41 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
   if (!known) return <div aria-hidden="true" data-testid="log-bet-slot" className={`min-h-11 [[data-tier=free]_&]:hidden ${className}`} />;
   if (!can("journal") || !t) return null;
   if (saved) {
+    const act = "inline-flex min-h-11 min-w-11 items-center justify-center underline underline-offset-2 hover:text-text";
+    const next = Number(amount);
+    const okAmount = !!amount?.trim() && next > 0 && next <= 1e6;
+    // My bets keeps shares: the same price and fee, a new amount
+    const change = (e: React.FormEvent) => {
+      e.preventDefault(); e.stopPropagation();
+      if (!okAmount) return;
+      const was = saved.stake;
+      setErr(false); setAmount(null); setSaved({ ...saved, stake: next });
+      saved.row.then((r) => getRepo().journal.update(r.id, { shares: next / saved.cost }))
+        .catch(() => { setErr(true); setSaved((s) => (s?.row === saved.row ? { ...s, stake: was } : s)); });
+    };
     return (
-      <p data-testid="log-bet-done" role="status" className="relative z-10 flex min-h-11 items-center text-xs text-muted">
-        Logged {money(saved.stake)} at {fmtPrice(saved.p)}.&nbsp;
-        <Link href="/bets" onClick={(e) => e.stopPropagation()} className="inline-flex min-h-11 items-center text-accent-hover hover:underline">See My bets</Link>&nbsp;
-        <button type="button" className="inline-flex min-h-11 min-w-11 items-center justify-center underline underline-offset-2 hover:text-text"
-          onClick={(e) => { e.stopPropagation(); void getRepo().journal.remove(saved.id); setSaved(null); }}>Undo</button>
-      </p>
+      <div data-testid="log-bet-done" onClick={(e) => e.stopPropagation()} className="relative z-10 flex min-h-11 flex-wrap items-center gap-x-2 text-xs text-muted">
+        <span role="status">Logged {cash(saved.stake)} at {fmtPrice(saved.p)}.</span>
+        {amount === null ? (
+          <>
+            <button type="button" data-testid="log-bet-change" className={act} onClick={() => { setErr(false); setAmount(String(saved.stake)); }}>Change amount</button>
+            <Link href="/bets" className="inline-flex min-h-11 items-center text-accent-hover hover:underline">See My bets</Link>
+            <button type="button" className={act}
+              onClick={() => { saved.row.then((r) => getRepo().journal.remove(r.id)).catch(() => {}); setSaved(null); }}>Undo</button>
+          </>
+        ) : (
+          <form onSubmit={change} className="flex w-full items-center gap-2 py-1">
+            <span className="relative flex flex-1 items-center">
+              <span aria-hidden="true" className="pointer-events-none absolute left-3 text-base text-muted">$</span>
+              <input autoFocus type="number" inputMode="decimal" step="any" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} onFocus={(e) => e.target.select()} aria-label="Amount you bet, in dollars"
+                className="min-h-11 w-full min-w-0 rounded-xl border border-border bg-bg pl-7 pr-3 text-base tabular-nums text-text focus-visible:border-accent focus-visible:outline-none" />
+            </span>
+            <button type="submit" disabled={!okAmount} className="min-h-11 rounded-xl bg-accent px-4 text-sm font-bold text-on-accent disabled:opacity-50">Save</button>
+            <button type="button" className={act} onClick={() => setAmount(null)}>Cancel</button>
+          </form>
+        )}
+        {err && <span role="alert" className="text-negative">Couldn&apos;t save. Try again.</span>}
+      </div>
     );
   }
   const valid = p > 0 && p < 1 && stake > 0;
@@ -71,19 +101,20 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
       await storeReady();   // tapped before the account loaded: the stake is then the user's own, not the $100 default
       const stake = stakeUsd ?? getRepo().profileSnapshot().default_stake_usd;
       const shares = stake / (p + fee);
-      const row = await getRepo().journal.insert({
+      const row = getRepo().journal.insert({
         market_id: t.id, side_index: t.side_index, outcome: t.outcome, question: t.question,
         category: t.category, niche: t.niche, price: p, shares, fee, placed_at: new Date().toISOString(),
         model_win_prob: t.win_prob, model_edge: t.win_prob == null ? null : t.win_prob - p - fee, closing_price: null,
         result: null, settled_at: null, pnl_usd: null, tags: [], note: null,
       });
-      setSaved({ id: row.id, stake, p });
+      setSaved({ row, stake, p, cost: p + fee });
+      row.catch(() => { setErr(true); setSaved((s) => (s?.row === row ? null : s)); setAmount(null); });
     } catch { setErr(true); } finally { setBusy(false); }
   };
   return (
     <>
       <button type="button" data-testid="log-bet" disabled={!valid || busy} onClick={log} className={base}
-        aria-label={`I placed this: log ${money(stake)} on ${t.outcome ?? "this side"} at ${fmtPrice(p)} in My bets`}>
+        aria-label={`I placed this: log ${cash(stake)} on ${t.outcome ?? "this side"} at ${fmtPrice(p)} in My bets`}>
         I placed this
       </button>
       {err && <span role="alert" className="text-xs text-negative">Couldn&apos;t save. Try again.</span>}
