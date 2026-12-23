@@ -91,3 +91,28 @@ test("#38/#58/#72 /pricing states the AI connector allowance the same way on the
   expect(html).toContain(">No daily cap (up to 60 calls a minute)<");
   expect(html).not.toContain("read-only connector)");
 });
+
+// Dec 23: the bet search inside New alert read Polymarket only, so nobody could make a price alert on a Kalshi bet there.
+test("New alert finds Kalshi bets for a price alert, and never for the two alerts that can't watch one", async ({ page }) => {
+  await signUpPro(page, `alert-kalshi-${Date.now()}@example.com`);
+  await page.goto("/alerts");
+  await page.getByRole("button", { name: "New alert" }).click();
+  const dialog = page.getByRole("dialog"), hit = dialog.getByRole("button", { name: /Colts at Texans: Houston to win.*Kalshi/ });
+  await dialog.getByText("A bet gets cheaper").click();
+  await dialog.getByLabel("Search bets").fill("texans");
+  await hit.click({ timeout: 30_000 });
+  await expect(dialog.getByText("Colts at Texans: Houston to win")).toBeVisible();   // the picked bet, named the way its own page names it
+  await dialog.getByLabel("Target price, as a percent").fill("70");
+  await dialog.getByRole("button", { name: "Create alert" }).click();
+  await expect(dialog).toBeHidden();
+  const { alert_rules } = await (await page.request.get("/api/data")).json();
+  expect(alert_rules).toHaveLength(1);
+  expect(alert_rules[0]).toMatchObject({ kind: "market_price", market_id: "kalshi:KXNFLGAME-26DEC00-X", side_index: 0, name: "Colts at Texans: Houston to win", threshold: 0.7 });
+
+  await page.getByRole("button", { name: "Edit" }).click();
+  await dialog.getByText("The estimated return changes").click();
+  await expect(dialog.getByText("Colts at Texans: Houston to win")).toHaveCount(0);   // a Kalshi bet has no estimated return to watch
+  await dialog.getByLabel("Search bets").fill("texans");
+  await expect(dialog.locator("li button").first()).toBeVisible({ timeout: 30_000 });
+  await expect(hit).toHaveCount(0);
+});
