@@ -6,6 +6,7 @@
 // falls back to the store. A good file without the id = null: the file has every market of the scan, so the store doesn't have it either
 // (a link to a finished bet took 10.9 s to say so on a cold instance, Dec 23). Same Free delay rule as getStoreFor: the newest copy at least the delay old. Server only.
 import "server-only";
+import { after } from "next/server";
 import { DATA_SOURCE } from "@/lib/config";
 import { getSettings } from "@/lib/settings";
 import { delayMin } from "@/lib/settings-core";
@@ -24,7 +25,7 @@ export interface IndexedTeaser { id: string; question: string; event: string; ca
 
 /** `rechecked`: the counts.json scanned_at this file was already re-read against (the stale-guard's one re-read per scan; kept across TTL refreshes). */
 type Entry = { at: number; value: TeaserFile | undefined; inflight?: Promise<TeaserFile | undefined>; freshInflight?: Promise<TeaserFile | undefined>; rechecked?: number };
-const g = globalThis as unknown as { __meTeasers?: Map<string, Entry> };
+const g = globalThis as unknown as { __meTeasers?: Map<string, Entry>; __meTeaserAnswer?: { at: number; file: TeaserFile } };
 const cache = (g.__meTeasers ??= new Map());
 export const _resetTeaserIndex = () => cache.clear();
 
@@ -46,7 +47,7 @@ function load(name: string, fresh = false, forScan?: number): Promise<TeaserFile
 
 /** The newest copy Free may see; undefined = none usable (the caller uses the store).
  *  `nowMs`/`liveClock` are for tests: with DATA_CLOCK=scan (fixtures) a file is never "stale". */
-async function freeFile(nowMs: number, liveClock: boolean): Promise<TeaserFile | undefined> {
+async function readFreeFile(nowMs: number, liveClock: boolean): Promise<TeaserFile | undefined> {
   const [first, counts] = await Promise.all([load("teasers.json"), getCounts(), getSettings()]);   // getSettings: the Free delay
   let newest = first;
   if (!newest) return undefined;
@@ -68,13 +69,39 @@ async function freeFile(nowMs: number, liveClock: boolean): Promise<TeaserFile |
     const [prev, prev2] = await Promise.all([load("teasers-prev.json"), load("teasers-prev2.json")]);
     file = [prev, prev2].filter((c): c is TeaserFile => !!c && c.meta.scanned_at <= cutoff).sort((a, b) => b.meta.scanned_at - a.meta.scanned_at)[0];
   }
+  g.__meTeaserAnswer = file && { at: nowMs, file };
   return file;
 }
 
+/** How long the last answer may still be given while the next is read after the response. */
+const REUSE_MS = 5 * 60_000;
+
+/** The copy readFreeFile picked last, without waiting for the bucket (Dec 23: the first event link after a quiet minute took 0.7-0.8 s, the next 0.14-0.3).
+ *  Free is at least 15 minutes behind anyway. It re-reads after the response, so it needs a request (elsewhere: undefined, the caller waits),
+ *  and it is dropped by the revalidate route's reset, past the age limit, and when the Free delay was raised. */
+function heldFile(nowMs: number, liveClock: boolean): TeaserFile | undefined {
+  const held = g.__meTeaserAnswer;
+  if (!held || !cache.has("teasers.json") || nowMs - held.at >= REUSE_MS) return undefined;
+  const age = nowMs / 1000 - held.file.meta.scanned_at;
+  if ((liveClock && age > MAX_AGE_S) || age < delayMin("free") * 60) return undefined;
+  try { after(() => readFreeFile(Date.now(), liveClock).then(() => undefined, () => undefined)); } catch { return undefined; }
+  return held.file;
+}
+
+/** `lookup` in the held copy; a miss there (undefined or null: perhaps a newer scan has it) asks the bucket. */
+async function answer<T>(nowMs: number, liveClock: boolean, lookup: (f: TeaserFile) => T | null | undefined): Promise<T | null | undefined> {
+  const held = heldFile(nowMs, liveClock);
+  const quick = held && lookup(held);
+  if (quick) return quick;
+  const file = await readFreeFile(nowMs, liveClock);
+  return file && lookup(file);
+}
+
 /** The compact row for market `id`; null = that scan has no such market; undefined = can't tell (the caller uses the store). */
-export async function indexedMarketTeaser(id: string, nowMs = Date.now(), liveClock = process.env.DATA_CLOCK !== "scan"): Promise<IndexedTeaser | null | undefined> {
-  const file = await freeFile(nowMs, liveClock);
-  if (!file) return undefined;
+export const indexedMarketTeaser = (id: string, nowMs = Date.now(), liveClock = process.env.DATA_CLOCK !== "scan"): Promise<IndexedTeaser | null | undefined> =>
+  answer(nowMs, liveClock, (file) => marketIn(file, id));
+
+function marketIn(file: TeaserFile, id: string): IndexedTeaser | null | undefined {
   if (!Object.hasOwn(file.rows, id)) return Object.keys(file.rows).length ? null : undefined;   // an empty file is a broken one
   const row = file.rows[id];
   if (!Array.isArray(row) || typeof row[0] !== "string") return undefined;
@@ -102,9 +129,11 @@ function eventsOf(file: TeaserFile): Map<string, TeaserRow[]> | undefined {
 }
 
 /** Event `id` from the same file, with the same answers: null = that scan has no such event; undefined = can't tell. */
-export async function indexedEventTeaser(id: string, nowMs = Date.now(), liveClock = process.env.DATA_CLOCK !== "scan"): Promise<IndexedEvent | null | undefined> {
-  const file = await freeFile(nowMs, liveClock);
-  const events = file && eventsOf(file);
+export const indexedEventTeaser = (id: string, nowMs = Date.now(), liveClock = process.env.DATA_CLOCK !== "scan"): Promise<IndexedEvent | null | undefined> =>
+  answer(nowMs, liveClock, (file) => eventIn(file, id));
+
+function eventIn(file: TeaserFile, id: string): IndexedEvent | null | undefined {
+  const events = eventsOf(file);
   if (!events) return undefined;
   const rows = events.get(id);
   if (!rows) return null;

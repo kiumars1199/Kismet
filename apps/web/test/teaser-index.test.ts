@@ -5,7 +5,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Market } from "@/lib/types";
 
-const h = vi.hoisted(() => ({ files: new Map<string, string>(), reads: [] as string[], storeCalls: 0, log: [] as string[], delayMs: 0 }));
+const h = vi.hoisted(() => ({ files: new Map<string, string>(), reads: [] as string[], storeCalls: 0, log: [] as string[], delayMs: 0, after: undefined as (() => Promise<unknown>)[] | undefined }));
+// outside a request the real after() throws, and so does this one until a test opens a "request"
+vi.mock("next/server", async (orig) => ({ ...await orig<typeof import("next/server")>(), after: (f: () => Promise<unknown>) => { if (!h.after) throw new Error("outside a request"); h.after.push(f); } }));
 vi.mock("@/lib/data/store", async (orig) => {
   const real = await orig<typeof import("@/lib/data/store")>();
   return {
@@ -22,7 +24,7 @@ vi.mock("@/lib/data/store", async (orig) => {
 
 const { getStoreFor } = await import("@/lib/data/store");
 const { eventTeaser, marketTeaser } = await import("@/lib/teaser");
-const { indexedMarketTeaser, _resetTeaserIndex } = await import("@/lib/data/teasers");
+const { indexedEventTeaser, indexedMarketTeaser, _resetTeaserIndex } = await import("@/lib/data/teasers");
 const { resetTop, getTopStore, getCounts } = await import("@/lib/data/top");
 import { readFileSync } from "node:fs";
 
@@ -31,7 +33,7 @@ const compact = (m: Market) => [m.question, m.event, m.category, m.closes_at ?? 
 const file = (at: number, ms: Market[]) => JSON.stringify({ meta: { scanned_at: at }, rows: Object.fromEntries(ms.map((m) => [m.id, compact(m)])) });
 const NOW = 1_800_000_000;   // seconds; Free is 15 min behind: a copy at or before NOW - 900 is eligible
 
-beforeEach(() => { h.files.clear(); h.reads.length = 0; h.log.length = 0; h.delayMs = 0; h.storeCalls = 0; vi.useRealTimers(); _resetTeaserIndex(); resetTop(); });
+beforeEach(() => { h.files.clear(); h.reads.length = 0; h.log.length = 0; h.delayMs = 0; h.storeCalls = 0; h.after = undefined; vi.useRealTimers(); _resetTeaserIndex(); resetTop(); });
 
 describe("marketTeaser reads teasers.json first", () => {
   it("gives the same Teaser as the full store for every fixture market, without touching the store", async () => {
@@ -278,5 +280,56 @@ describe("a real leftover costs one re-read, not one per request", () => {
     h.reads.length = 0;
     for (let i = 0; i < 20; i++) expect(await getTopStore("pro")).toBeUndefined();
     expect(readsOf("top.json"), "one read per window").toBe(1);
+  });
+});
+
+describe("the copy in hand answers at once, the re-read comes after the response", () => {
+  const T0 = NOW * 1000;
+  const start = async () => {
+    const [a, b] = (await getStoreFor("free")).markets as unknown as [Market, Market];
+    vi.useFakeTimers({ now: T0 });
+    h.files.set("teasers.json", file(NOW - 1000, [a]));
+    h.after = [];
+    expect((await indexedMarketTeaser(a.id))?.id).toBe(a.id);   // the first one has to read
+    h.reads.length = 0;
+    return { a, b };
+  };
+
+  it("after a quiet minute: no read before the answer, one after it, and the next visitor gets the new scan", async () => {
+    const { a, b } = await start();
+    h.files.set("teasers.json", file(NOW - 900, [a, b]));
+    vi.setSystemTime(T0 + 120_000);
+    expect((await indexedMarketTeaser(a.id))?.id).toBe(a.id);
+    expect((await indexedEventTeaser(a.event_id!))?.markets).toBe(1);
+    expect(h.reads).toEqual([]);
+    for (const f of h.after!) await f();
+    expect(h.reads.filter((f) => f === "teasers.json")).toHaveLength(1);
+    h.reads.length = 0;
+    expect((await indexedMarketTeaser(b.id))?.id).toBe(b.id);
+    expect(h.reads).toEqual([]);
+  });
+
+  it("a bet the copy in hand doesn't have is looked up in the newest one, not called missing", async () => {
+    const { a, b } = await start();
+    h.files.set("teasers.json", file(NOW - 900, [a, b]));
+    vi.setSystemTime(T0 + 120_000);
+    expect((await indexedMarketTeaser(b.id))?.id).toBe(b.id);
+    expect(h.reads).toContain("teasers.json");
+  });
+
+  it("waits for the bucket once the copy is 5 minutes in hand, after a reset, and past the age limit", async () => {
+    const { a } = await start();
+    vi.setSystemTime(T0 + 5 * 60_000);
+    await indexedMarketTeaser(a.id);
+    expect(h.reads).toContain("teasers.json");
+    h.reads.length = 0;
+    resetTop();   // the revalidate route, after an upload
+    await indexedMarketTeaser(a.id);
+    expect(h.reads).toContain("teasers.json");
+    _resetTeaserIndex();
+    h.files.set("teasers.json", file(NOW + 300 - 3590, [a]));
+    expect((await indexedMarketTeaser(a.id, Date.now(), true))?.id).toBe(a.id);
+    vi.setSystemTime(T0 + 5 * 60_000 + 61_000);
+    expect(await indexedMarketTeaser(a.id, Date.now(), true)).toBeUndefined();   // over an hour old now: the store decides
   });
 });
