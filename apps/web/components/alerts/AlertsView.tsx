@@ -13,7 +13,10 @@ import { PushToggle } from "@/components/alerts/PushToggle";
 import { Dialog, NumberInput, PageTitle, Segmented, Switch, Tabs, btn, btnGhost, btnPrimary, card, input } from "@/components/kit";
 import { KIND_LABEL } from "@/lib/alerts";
 import { ALERTS_PER_DAY, PRESETS, presetOf, presetRow, type Preset } from "@/lib/alerts-presets";
-import { fetchMarket, fetchMarkets } from "@/lib/api";
+import type { CheckSearchResponse } from "@/app/api/check/search/route";
+import { fetchMarket } from "@/lib/api";
+import type { CheckHit } from "@/lib/check/kalshi-find";
+import { KALSHI_ID_PREFIX, kalshiTitle } from "@/lib/kalshiHome";
 import { ago, formatCount, price, ret } from "@/lib/format";
 import { parse } from "@/lib/filters/url";
 import { askPermission } from "@/lib/notify";
@@ -200,9 +203,13 @@ export function AlertsView() {
   );
 }
 
-function MarketPicker({ marketId, onPick }: { marketId: string | null; onPick: (m: Market) => void }) {
+/** Kalshi bets have no estimated return and no big-bet feed, so those two alerts would never fire for one (lib/alerts.ts). */
+const takesKalshi = (k: AlertRule["kind"]) => k !== "edge_change" && k !== "big_trade";
+const isKalshi = (id: string | null) => !!id?.startsWith(KALSHI_ID_PREFIX);
+
+function MarketPicker({ marketId, side, kalshi, onPick }: { marketId: string | null; side: 0 | 1 | null; kalshi: boolean; onPick: (h: CheckHit) => void }) {
   const [q, setQ] = useState("");
-  const [found, setFound] = useState<Market[]>([]);
+  const [found, setFound] = useState<CheckHit[] | "failed" | null>(null);   // null: nothing searched yet
   const [current, setCurrent] = useState<Market | null>(null);
   useEffect(() => {
     if (!marketId) { setCurrent(null); return; }
@@ -210,19 +217,25 @@ function MarketPicker({ marketId, onPick }: { marketId: string | null; onPick: (
     fetchMarket(marketId).then((r) => setCurrent(r.market), () => setCurrent(null));
   }, [marketId, current?.id]);
   useEffect(() => {
-    if (q.trim().length < 2) { setFound([]); return; }
-    const t = setTimeout(() => fetchMarkets({ q: q.trim(), group_by_event: false, page_size: 6, win_prob_floor_default: 0 }).then((r) => setFound(r.rows.map((x) => x.market)), () => setFound([])), 250);
-    return () => clearTimeout(t);
-  }, [q]);
+    if (q.trim().length < 2) { setFound(null); return; }
+    let live = true;   // a slow answer to older words never replaces a newer one
+    const t = setTimeout(() => fetch(`/api/check/search?${new URLSearchParams({ q: q.trim(), ...(kalshi ? { kalshi: "1" } : {}) })}`)
+      .then(async (r) => (r.ok ? ((await r.json()) as CheckSearchResponse).markets : "failed" as const)).catch(() => "failed" as const)
+      .then((hits) => { if (live) setFound(hits); }), 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [q, kalshi]);
   return (
     <div className="flex flex-col gap-2">
-      {current && <p className="rounded-input border border-accent-border bg-accent-bg px-3 py-2 text-sm text-accent-soft">{current.question}</p>}
-      <input className={input} placeholder={current ? "Search to change market" : "Search a team, city or topic"} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search markets" />
-      {found.length > 0 && (
+      {current && <p className="rounded-input border border-accent-border bg-accent-bg px-3 py-2 text-sm text-accent-soft">{isKalshi(current.id) ? kalshiTitle(current.question, (current.sides[side ?? current.best.side_index] ?? current.best).outcome) : current.question}</p>}
+      <input className={input} placeholder={current ? "Search to change the bet" : "Search a team, city or topic"} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search bets" />
+      {(found === "failed" || found?.length === 0) && <p className="text-sm text-muted">{found === "failed" ? "Search is unavailable right now. Try again in a moment." : "No open bets match those words. Try fewer or different words."}</p>}
+      {found !== "failed" && !!found?.length && (
         <ul className="max-h-48 overflow-y-auto rounded-input border border-border">
-          {found.map((m) => (
-            <li key={m.id}>
-              <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-raised" onClick={() => { onPick(m); setCurrent(m); setQ(""); setFound([]); }}>{m.question}</button>
+          {found.map((h) => (
+            <li key={`${h.id}|${h.side_index}`}>
+              <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-raised" onClick={() => { onPick(h); setQ(""); setFound(null); }}>
+                <span>{h.question}</span><span className="shrink-0 text-xs text-muted">{h.outcome}</span>
+              </button>
             </li>
           ))}
         </ul>
@@ -237,7 +250,8 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
   const bigTradeOk = !DEMO && tier === "premium";   // F16: Premium only; the server withholds the feed from other plans too
   const [d, setD] = useState<Draft>(blank());
   const [sides, setSides] = useState<string[]>(["Yes", "No"]);
-  useEffect(() => { if (draft) setD(draft); }, [draft]);
+  const [auto, setAuto] = useState("");   // the name we filled in from the bet: it follows the bet until the user types their own
+  useEffect(() => { if (draft) { setD(draft); setAuto(""); } }, [draft]);
   useEffect(() => {
     if (d.market_id) fetchMarket(d.market_id).then((r) => setSides(r.market.sides.map((s) => s.outcome)), () => {});
   }, [d.market_id]);
@@ -281,7 +295,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
       <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <div className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-muted">Alert me when</span>
-          <Segmented label="Alert kind" value={d.kind} onChange={(k) => set({ kind: k, ...kindDefaults[k] })}
+          <Segmented label="Alert kind" value={d.kind} onChange={(k) => set({ kind: k, ...kindDefaults[k], ...(isKalshi(d.market_id) && !takesKalshi(k) ? { market_id: null, side_index: null, name: d.name === auto ? "" : d.name } : {}) })}
             options={(Object.keys(KIND_LABEL) as AlertRule["kind"][]).filter((k) => k !== "weekly_results" && (k !== "big_trade" || bigTradeOk || d.kind === "big_trade")).map((k) => ({ value: k, label: KIND_LABEL[k] }))} />
         </div>
 
@@ -303,7 +317,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
         {d.kind !== "preset_match" && (
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-muted">{d.kind === "closing_soon" || d.kind === "settled" || d.kind === "big_trade" ? "Which bet (leave empty for every bet you saved or have alerts on)" : "Which bet"}</span>
-            <MarketPicker marketId={d.market_id} onPick={(m) => set({ market_id: m.id, side_index: m.best.side_index, name: d.name || m.question.slice(0, 80) })} />
+            <MarketPicker marketId={d.market_id} side={d.side_index} kalshi={takesKalshi(d.kind)} onPick={(h) => { const n = h.question.slice(0, 80); set({ market_id: h.id, side_index: h.side_index, name: d.name && d.name !== auto ? d.name : n }); setAuto(n); }} />
             {d.market_id && (
               <Segmented label="Side" value={String(d.side_index ?? 0)} onChange={(v) => set({ side_index: v === "1" ? 1 : 0 })}
                 options={sides.map((s, i) => ({ value: String(i), label: s }))} />
