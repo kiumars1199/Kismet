@@ -9,7 +9,7 @@ export function VenuesBlock({ market }: { market: Pick<Market, "venues" | "best"
   const rows = venueRows(market.venues, market.kalshi_unavailable);
   return (
     <section aria-labelledby="venues-h" className="rounded-card border border-border bg-surface p-4" data-testid="venues-block">
-      <h3 id="venues-h" className="font-heading text-sm font-semibold">{market.best.outcome}: same outcome, every venue</h3>
+      <h3 id="venues-h" className="font-heading text-sm font-semibold">{market.best.outcome}: the same bet on each site</h3>
       <ul className="mt-2 flex flex-col">
         {rows.map((r) => (
           <li key={r.venue} data-venue={r.venue} className="flex items-center justify-between gap-3 border-t border-border py-2 first:border-t-0">

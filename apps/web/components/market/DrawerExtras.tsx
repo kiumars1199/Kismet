@@ -1,7 +1,7 @@
 "use client";
 // Owner: Lane D2 (T-37 "Log this bet", T-38 Kelly sizing). The drawer renders <DrawerExtras market side />.
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NumberInput, Segmented, btnPrimary, inner } from "@/components/kit";
 import { feePerShare } from "@/lib/calc";
 import { feeRate } from "@/lib/execution";
@@ -116,25 +116,29 @@ function LogBet({ market, side }: { market: Market; side: 0 | 1 }) {
   const profile = useProfile();
   const s = market.sides[side] ?? market.best;
   const rate = feeRate(market.category);
-  const [mode, setMode] = useState<"usd" | "shares">("usd");
-  const [amount, setAmount] = useState<number | null>(profile.default_stake_usd);
+  const [typed, setAmount] = useState<number | null>();   // undefined until typed: the bettor's own usual amount, also when the account loads late
+  const amount = typed === undefined ? profile.default_stake_usd : typed;
   const [cents, setCents] = useState<number | null>(+(s.ask * 100).toFixed(1));
   const [saved, setSaved] = useState(false);
+  const busy = useRef(false);   // a ref, so a second tap in the same instant is already refused
+  const [err, setErr] = useState(false);
   const p = cents === null ? NaN : cents / 100;
   const valid = p > 0 && p < 1 && amount !== null && amount > 0;
   const fee = valid ? feePerShare(p, rate) : 0;
-  const shares = !valid ? 0 : mode === "shares" ? amount : amount / (p + fee);
-  const stake = shares * (p + fee);
+  const stake = valid ? amount : 0;   // dollars, fee included; My bets keeps shares
+  const shares = stake / (p + fee);
 
   const save = async () => {
-    if (!valid) return;
-    await getRepo().journal.insert({
+    if (!valid || busy.current) return;
+    busy.current = true; setErr(false);
+    try { await getRepo().journal.insert({
       market_id: market.id, side_index: side, outcome: s.outcome, question: market.question,
       category: market.category, niche: market.niche, price: p, shares, fee, placed_at: new Date().toISOString(),
       model_win_prob: s.win_prob, model_edge: s.win_prob - p - fee, closing_price: null,
       result: null, settled_at: null, pnl_usd: null, tags: [], note: null,
-    });
-    setSaved(true);
+      });
+      setSaved(true);
+    } catch { setErr(true); } finally { busy.current = false; }
   };
 
   return (
@@ -157,19 +161,15 @@ function LogBet({ market, side }: { market: Market; side: 0 | 1 }) {
               <NumberInput ariaLabel="Price you paid, as a percent" value={cents} onChange={setCents} suffix="%" min={0.1} max={99.9} />
             </label>
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
-              <span className="flex items-center justify-between">
-                Amount
-                <select aria-label="Amount in" value={mode} onChange={(e) => setMode(e.target.value as "usd" | "shares")} className="min-h-11 rounded-md bg-transparent text-base text-accent-hover md:text-xs">
-                  <option value="usd">in $</option><option value="shares">in shares</option>
-                </select>
-              </span>
-              <NumberInput ariaLabel={mode === "usd" ? "Amount in dollars" : "Number of shares"} value={amount} onChange={setAmount} prefix={mode === "usd" ? "$" : undefined} min={0} />
+              Amount you bet
+              <NumberInput ariaLabel="Amount in dollars" value={amount} onChange={setAmount} prefix="$" min={0} />
             </label>
           </div>
           <p className="text-sm text-soft tabular-nums">
-            {valid ? <>{shares.toFixed(1)} shares · {money(stake)} incl. {price(fee)} fee per share · pays {money(shares)} if it hits</> : "Enter a price between 0.1% and 99.9% and an amount."}
+            {valid ? <>{money(stake)} with the fee included. Pays {money(shares)} if it wins.</> : "Enter a price between 0.1% and 99.9% and an amount."}
           </p>
           <button type="button" className={btnPrimary} onClick={save} disabled={!valid}>Log this bet</button>
+          {err && <p role="alert" className="text-sm text-negative">Couldn&apos;t save. Try again.</p>}
         </>
       )}
     </section>

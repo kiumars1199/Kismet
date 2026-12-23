@@ -159,7 +159,7 @@ export function HowToPlace({ m, s, nonPick = false }: { m: Market; s: Side; nonP
   const steps = [
     v ? `Tap the button below to open it in ${v.name}.` : "This bet isn't on Polymarket US. Use the link under the button to see it on Polymarket.",
     `Choose ${s.outcome}.`,
-    holds ? `Our chance stays above the price up to ${wholePct(max)}. Check the price before you place it: it can move.` : nonPick ? "Check the price on the venue before you buy: it can move." : "At today's price our chance is not above the price. Check it on the venue: it can move.",
+    holds ? `Our chance stays above the price up to ${wholePct(max)}. Check the price before you place it: it can move.` : nonPick ? "Check the price on the site before you buy: it can move." : "At today's price our chance is not above the price. Check it on the site: it can move.",
   ];
   return (
     <section aria-labelledby="how-h" data-testid="how-to-place" className="flex flex-col gap-3">
@@ -187,7 +187,7 @@ export function BestPriceBlock({ m, s }: { m: Market; s: Side }) {
   const kalshiPaysMore = bp.best?.venue === "kalshi" && !!bp.kalshi.url;
   return (
     <section aria-labelledby="bestprice-h" data-testid="best-price" className="flex flex-col gap-2 rounded-[18px] border border-border bg-surface p-4">
-      <h3 id="bestprice-h" className={`${tight} text-lg font-bold`}>Payout on each venue</h3>
+      <h3 id="bestprice-h" className={`${tight} text-lg font-bold`}>Payout on each site</h3>
       {bp.line && <p data-testid="best-price-line" className="text-[15px] font-semibold text-accent-soft">{bp.line}</p>}
       <ul className="flex flex-col">
         {bp.venues.map((v) => (
