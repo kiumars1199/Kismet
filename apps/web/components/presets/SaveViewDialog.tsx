@@ -1,6 +1,7 @@
 "use client";
 // Name + emoji dialog shared by PresetBar (save, save as new, rename) and QuickChips ("+ Save this view").
 import { useEffect, useId, useRef, useState } from "react";
+import { useOnce } from "@/lib/useOnce";
 
 export const chipClass = (active: boolean) =>
   `inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-2 text-[13px] leading-none ${
@@ -9,9 +10,10 @@ export const chipClass = (active: boolean) =>
 
 export function SaveViewDialog({ open, title, submitLabel = "Save", name = "", emoji = "", error, onSubmit, onClose }: {
   open: boolean; title: string; submitLabel?: string; name?: string; emoji?: string | null; error?: string | null;
-  onSubmit: (name: string, emoji: string | null) => void; onClose: () => void;
+  onSubmit: (name: string, emoji: string | null) => Promise<void>; onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const submit = useOnce(onSubmit);
   const id = useId();
   const [n, setN] = useState(name);
   const [e, setE] = useState(emoji ?? "");
@@ -32,7 +34,7 @@ export function SaveViewDialog({ open, title, submitLabel = "Save", name = "", e
       <form
         method="dialog"
         className="flex flex-col gap-4 p-6"
-        onSubmit={(ev) => { ev.preventDefault(); if (n.trim()) onSubmit(n.trim(), e.trim() || null); }}
+        onSubmit={(ev) => { ev.preventDefault(); if (n.trim()) void submit(n.trim(), e.trim() || null); }}
       >
         <h2 id={`${id}-t`} className="text-lg font-semibold">{title}</h2>
         <div className="flex gap-3">
