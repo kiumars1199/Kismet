@@ -17,6 +17,7 @@ import { delayMin } from "@/lib/settings-core";
 import { SITE } from "@/lib/site";
 import { ScanStamp } from "@/lib/scanClock";
 import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
+import { kalshiKeyProblem } from "@/lib/kalshiAuth";
 import { CHECK_TTL_S, parlayPrices } from "@/lib/kalshiParlayCheck";
 import { freeView } from "@/lib/data/gate";
 import { sharedFlag } from "@/lib/data/shared-page";
@@ -177,7 +178,8 @@ const kalshiCount = cache(async (tier: Tier) => {   // once per request: the pag
     return { total: k.markets.length, matched: k.markets.filter((m) => m.sides.some((x) => x.fair)).length };
   }).catch(() => null);
 });
-const parlayCheck = cache((tier: Tier) => sharedFlag("parlay-prices", () => parlayPrices(async () => {
+// the key's state is in the name, so a fixed key is checked at once, not when the old answer runs out
+const parlayCheck = cache((tier: Tier) => sharedFlag(`parlay-prices:${kalshiKeyProblem() ?? "key"}`, () => parlayPrices(async () => {
   const s = await getStoreFor(tier);
   return (await getKalshiHomeStore(can(tier, "exact_edge") ? s : freeView(s)))?.markets ?? [];
 }), CHECK_TTL_S).catch(() => null));

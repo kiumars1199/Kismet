@@ -2,7 +2,7 @@
 // the Parlay page makes (lib/kalshiCombo.ts), shared by every server for CHECK_TTL_S, so visitors to /status never cause more than that. Server only.
 import "server-only";
 import type { StoreMarket } from "@/lib/types";
-import { kalshiAuthConfigured } from "@/lib/kalshiAuth";
+import { kalshiKeyProblem } from "@/lib/kalshiAuth";
 import { lookupCombo, type ComboCheckBody } from "@/lib/kalshiCombo";
 import { isKalshiGame } from "@/lib/kalshiGame";
 
@@ -21,7 +21,8 @@ export function checkPairs(markets: Pick<StoreMarket, "id" | "event_id" | "kalsh
 }
 
 export async function parlayPrices(markets: () => Promise<Parameters<typeof checkPairs>[0]>, look: typeof lookupCombo = lookupCombo): Promise<ParlayPrices> {
-  if (!kalshiAuthConfigured()) return { state: "estimate", why: "no usable key" };
+  const problem = kalshiKeyProblem();
+  if (problem) return { state: "estimate", why: problem };
   let why = "no games to try";
   for (const legs of checkPairs(await markets())) {
     const q = await look({ legs });
