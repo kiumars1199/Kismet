@@ -47,7 +47,9 @@ export class SupabaseRepo implements Repo {
       method, credentials: "same-origin",
       headers: text === undefined ? undefined : { "Content-Type": "application/json" },
       body: text,
-      ...(method !== "GET" && (text?.length ?? 0) < 10_000 ? { keepalive: true } : {}),   // it already shows as saved: leaving the page must not cancel it (browsers cap these at 64 KB)
+      // A row's change already shows as saved: leaving the page must not cancel it (browsers cap these at 64 KB). Never the profile: a topic save
+      // that outlived the page landed after flushProfile's final list and undid it.
+      ...(method !== "GET" && path !== "/profile" && (text?.length ?? 0) < 10_000 ? { keepalive: true } : {}),
     }).catch((e: unknown) => { if (method !== "GET") unsaved.add(e as object); throw e; });   // the same error: the topic saver retries a TypeError
     if (res.status === 204) return null;
     const json = await res.json().catch(() => null);

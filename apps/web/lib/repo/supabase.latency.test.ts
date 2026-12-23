@@ -55,6 +55,13 @@ describe("SupabaseRepo profile.patch under latency", () => {
     expect(repo.profileSnapshot().favorite_topics).toEqual(["a", "b"]);
   });
 
+  it("only flushProfile outlives the page: a queued topic save landing after it would undo the final list", async () => {
+    const api = slowProfile([]);
+    const repo = await make(api);
+    await repo.profile.patch({ favorite_topics: ["a"] });
+    expect(api.fetcher.mock.calls.at(-1)![1]!.keepalive).toBeUndefined();
+  });
+
   it("flushProfile sends the given change once with keepalive", async () => {
     const api = slowProfile([]);
     const repo = await make(api);
