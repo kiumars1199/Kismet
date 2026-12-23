@@ -411,6 +411,33 @@ describe("the Kalshi bets list", () => {
     expect(loads).toHaveBeenCalled();
     vi.doUnmock("next/cache");
   });
+  it("a new scan gets Today's lists ready: each range, Free and paid, opens on a fresh server with nothing loaded (Dec 23)", async () => {
+    vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
+    vi.stubEnv("DATA_CLOCK", "scan");
+    vi.stubEnv("VERCEL", "1");
+    const shared = new Map<string, string>();
+    vi.doMock("next/cache", () => ({
+      unstable_cache: <T,>(fn: () => Promise<T>, parts: string[]) => async () => {
+        const k = parts.join("|");
+        if (!shared.has(k)) shared.set(k, JSON.stringify(await fn()));
+        return JSON.parse(shared.get(k)!) as T;
+      },
+    }));
+    vi.resetModules();
+    expect(await (await import("@/lib/data/warm")).warmLists()).toBe(6);
+    expect(shared.size).toBe(6);
+    vi.resetModules();
+    const { kalshiListBody } = await import("@/lib/data/respond");
+    const { homeParams, RANGES } = await import("@/lib/ice-home");
+    const { parse } = await import("@/lib/filters/url");
+    const loads = vi.fn(async () => { throw new Error("nothing should load"); });
+    for (const tier of ["free", "pro", "premium"] as const) for (const r of RANGES) {
+      const f = parse(homeParams(r));   // what app/signed-in/best/page.tsx asks for
+      expect((await kalshiListBody(loads, { ...f, view: "flags", venue: "kalshi", page: 1 }, tier, "u:someone"))!.rows).toBeDefined();
+    }
+    expect(loads).not.toHaveBeenCalled();
+    vi.doUnmock("next/cache");
+  });
   it("a filter tap answered from the shared cache loads no bet data on a fresh server (Marc, Dec 11: 1.9 s data load on a tap)", async () => {
     vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
     vi.stubEnv("DATA_CLOCK", "scan");
