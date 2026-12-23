@@ -1,5 +1,5 @@
 // T-wt2d (walk-through 2): the signed-out teaser's "Check this bet" doesn't move its first view; a new Pro user who picks only a topic with
-// nothing open lands on a clear empty state with the tour running over it; a topic tile keeps its name when "none open" arrives, and
+// nothing open lands on a clear empty state with nothing on top of it; a topic tile keeps its name when "none open" arrives, and
 // before hydration the tiles look and behave as not ready (a real tap on them is dropped, so they must not look tappable). Supabase and
 // Stripe: the in-app mocks.
 import { expect, test, type Page } from "./fixtures";
@@ -92,7 +92,7 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
   });
 }
 
-test("a new Pro user who picks only a topic with nothing open lands on a clear empty state, with the tour over it", async ({ page }) => {
+test("a new Pro user who picks only a topic with nothing open lands on a clear empty state, with no tour over it", async ({ page }) => {
   test.setTimeout(420_000);
   await page.context().setExtraHTTPHeaders({ "x-e2e-device": `wt2d-pro-${Date.now()}` });
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -137,12 +137,10 @@ test("a new Pro user who picks only a topic with nothing open lands on a clear e
   await expect(empty).toContainText("Widen your topics, or see every sport");
   await expect(empty.getByRole("button", { name: "See every sport" })).toBeVisible();
   await expect(empty.getByRole("link", { name: "Choose more topics" })).toBeVisible();
-  const tour = page.getByTestId("tour");
-  await expect(tour).toBeVisible({ timeout: 30_000 });   // not after a ten-second wait
-  await expect(tour).toContainText("No open bets in your topics");
-  await tour.getByRole("button", { name: "Next" }).click();
-  await expect(tour).toContainText("2 of 5");
-  await tour.getByRole("button", { name: "Skip tour" }).click();
+  // Dec 23: setup finished, its last step has said it all: no tour on top (skipping setup still starts it: launch-wt2f-tour.spec.ts, and
+  // components/onboarding/Tour.test.tsx has step 1 over this empty state)
+  await page.waitForTimeout(1_500);
+  await expect(page.getByTestId("tour")).toHaveCount(0);
   await empty.getByRole("button", { name: "See every sport" }).click();
   await expect(page.locator("article[data-row]").first()).toBeVisible({ timeout: 60_000 });
 });

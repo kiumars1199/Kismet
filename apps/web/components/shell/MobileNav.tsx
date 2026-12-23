@@ -39,7 +39,7 @@ export function MobileNav({ signedOutHint = false, hint = null }: { signedOutHin
             </Link>
           );
         })}
-        <Link href="/signup" aria-current={pathname === "/signup" ? "page" : undefined} className={`${tab} font-bold text-accent`}>Sign up</Link>
+        <Link href="/signup" prefetch={true} aria-current={pathname === "/signup" ? "page" : undefined} className={`${tab} font-bold text-accent`}>Sign up</Link>
       </nav>
     );
   }

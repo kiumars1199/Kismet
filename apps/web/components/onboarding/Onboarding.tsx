@@ -21,21 +21,21 @@ const ORDER_STYLE_KEY = "me:v1:order_style"; // "market" | "limit"; read by the 
 const STEPS = [
   { title: "What do you bet on?", line: "Your topics show first in quick filters and on the home list." },
   { title: "How do you bet?", line: "So the numbers match how you actually place bets." },
-  { title: "Thirty seconds on the screen", line: "Three things worth knowing before you start." },
+  { title: "How Kismet works", line: "Three things, then your bets." },
 ];
 
-const TOUR = [
-  // the card as it is (KalshiRow): title, then "79% chance · pays 1.25x", then "$10 → $12.50"; where the chance comes from is under "Why this bet?"
-  { title: "Today", body: "Each card is an open bet, most likely winner first. Under the bet: its chance to win and what it pays. 1.4x turns $10 into $14 if it wins. “Why this bet?” says where the chance comes from: sharp sportsbooks, or the market's own price. Any single bet can lose." },
-  { title: "Tap a bet for details", body: "The details show the chance against the price, where the chance comes from, and how to place it." },
-  { title: "Save views and markets", body: "Save a set of filters as a view to reopen it in one tap, and star markets to follow them on My list." },
+/** Marc, Dec 23: "they need to understand what we do". What Kismet is, how to read a card, that bets lose; nothing about features. */
+const explain = (venue: string) => [
+  { title: "We check the bets, you place them", body: `${venue} is ${venue === "Kalshi" ? "a US site" : "a site"} where you bet on sports and events. Kismet checks its open bets and lists the most likely winners first. Like one? You place it yourself on ${venue}.` },
+  { title: "How to read a bet", body: "“80% chance” is how likely the bet is to win. “Pays 1.20x” means $10 comes back as $12 if it wins. Likelier bets pay less." },
+  { title: "Any bet can lose", body: "Even an 80% bet loses about 1 time in 5. Tap “Why this bet?” to see where the chance comes from." },
 ];
 
 const within = <T,>(p: Promise<T>, ms: number) =>
   Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timed out")), ms))]);
 
 /** `next`: a same-origin path already checked by the page (safeNext); "/" counts as none. */
-export function Onboarding({ next }: { next?: string }) {
+export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: "Kalshi" | "Polymarket" }) {
   const router = useRouter();
   const profile = useProfile();
   const [step, setStep] = useState(0);
@@ -52,14 +52,15 @@ export function Onboarding({ next }: { next?: string }) {
   const [custom, setCustom] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  async function finish() {
+  async function finish(skipped: boolean) {
     if (started.current) return;
     started.current = true;
     setBusy(true);
-    // TOUR_KEY: the spotlight tour starts when setup (finished or skipped) lands on Best bets; elsewhere it waits for Replay
+    // TOUR_KEY: the spotlight tour starts when setup was skipped and lands on Best bets. Finished setup, the last step just said the same things:
+    // five more pop-ups stood between a new user and the first bet (Dec 23). Everyone can replay it from Account.
     try {
       localStorage.setItem(ORDER_STYLE_KEY, style);
-      if (!next || next === "/") localStorage.setItem(TOUR_KEY, "1");
+      if (skipped && (!next || next === "/")) localStorage.setItem(TOUR_KEY, "1");
       localStorage.setItem(NUDGE_KEY, "1");   // P9: setup done in this browser, so no "Choose your topics" banner after it
     } catch { /* storage off */ }
     setError(null);
@@ -99,7 +100,7 @@ export function Onboarding({ next }: { next?: string }) {
         <div className="flex flex-1 items-center gap-2" role="progressbar" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step + 1} aria-label={`Step ${step + 1} of 3`}>
           {STEPS.map((_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-accent" : "bg-track"}`} />)}
         </div>
-        <button type="button" onClick={finish} disabled={!ready || busy} className="min-h-11 rounded-button px-3 py-2 text-sm text-muted hover:text-text disabled:opacity-60">Skip setup</button>
+        <button type="button" onClick={() => finish(true)} disabled={!ready || busy} className="min-h-11 rounded-button px-3 py-2 text-sm text-muted hover:text-text disabled:opacity-60">Skip setup</button>
       </div>
 
       {error && <p role="alert" className="rounded-button border border-border bg-muted-bg px-4 py-3 text-sm text-soft">{error}</p>}
@@ -159,14 +160,14 @@ export function Onboarding({ next }: { next?: string }) {
                   aria-label="Other stake in dollars" className="w-20 bg-transparent py-3 text-base text-text tabular-nums placeholder:text-muted focus:outline-none" />
               </label>
             </div>
-            <p className="text-sm text-muted">Used for the “per {money(profile.default_stake_usd)} bet” figures and the fill check.</p>
+            <p className="text-sm text-muted">Used in a bet&apos;s details and when you log a bet. You can change it anytime.</p>
           </fieldset>
         </div>
       )}
 
       {step === 2 && (
         <ol className="flex flex-col divide-y divide-border border-y border-border">
-          {TOUR.map((t) => (
+          {explain(venue).map((t) => (
             <li key={t.title} className="grid gap-1.5 py-5 md:grid-cols-[220px_1fr] md:gap-8">
               <h2 className="font-heading text-lg font-semibold">{t.title}</h2>
               <p className="max-w-prose leading-relaxed text-muted">{t.body}</p>
@@ -180,7 +181,7 @@ export function Onboarding({ next }: { next?: string }) {
           ? <button type="button" onClick={() => setStep(step - 1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-button px-4 text-sm text-muted hover:text-text">Back</button>
           : <span />}
         {/* not ready until hydration, like the topic tiles and "Skip setup" (a tap on the server HTML is dropped): dimmed and cursor-wait */}
-        <button type="button" onClick={() => (step < 2 ? setStep(step + 1) : finish())} disabled={!ready || busy}
+        <button type="button" onClick={() => (step < 2 ? setStep(step + 1) : finish(false))} disabled={!ready || busy}
           className="rounded-button bg-accent px-5 py-3 text-sm font-semibold text-on-accent enabled:hover:bg-accent-hover disabled:cursor-wait disabled:opacity-60">
           {step < 2 ? "Next" : "Show my list"}
         </button>
