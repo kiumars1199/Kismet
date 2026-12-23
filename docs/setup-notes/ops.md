@@ -112,7 +112,7 @@ expire after 7 days unused.
    | `NEXT_PUBLIC_SITE_URL` | `https://<your domain>` |
    | `CRON_SECRET` | `openssl rand -hex 32` (Sensitive). Vercel sends it as `Authorization: Bearer …` |
    | `HEALTH_MAX_DATA_AGE_MIN` | `30` (use `150` while only the 2-hourly GitHub fallback runs) |
-   | `UNSUBSCRIBE_SECRET` | `openssl rand -hex 32` (Sensitive). Rotating it breaks old unsubscribe links |
+   | `UNSUBSCRIBE_SECRET` | `openssl rand -hex 32` (Sensitive). Rotating it breaks old unsubscribe links, and people turn phone alerts on again (their signing keys come from it unless `VAPID_*` is set) |
    | `RESEND_API_KEY`, `EMAIL_FROM` | step 7 |
    | `NEXT_PUBLIC_SENTRY_DSN` | step 5 |
    | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | step 6 |
