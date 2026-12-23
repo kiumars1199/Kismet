@@ -4,7 +4,7 @@
 //   VAPID_PUBLIC_KEY / NEXT_PUBLIC_VAPID_PUBLIC_KEY  the same public key (the second is what the browser reads)
 //   VAPID_PRIVATE_KEY                                 secret
 //   VAPID_SUBJECT                                     "mailto:you@example.com" or the site URL
-import webpush from "web-push";
+import { sendNotification } from "web-push";   // v4 has no default export: `webpush.sendNotification` threw on every push and read as "failed" (Dec 23)
 
 export interface PushSub { endpoint: string; keys: { p256dh: string; auth: string } }
 export interface PushPayload { title: string; body: string; url: string }
@@ -26,7 +26,7 @@ export async function sendPush(sub: PushSub, payload: PushPayload): Promise<Push
   if (!pushConfigured()) return "failed";
   const v = vapid();
   try {
-    await webpush.sendNotification(sub, JSON.stringify(payload), {
+    await sendNotification(sub, JSON.stringify(payload), {
       vapidDetails: { subject: v.subject, publicKey: v.publicKey, privateKey: v.privateKey },
       TTL: 6 * 3600,   // an alert older than the next daily check is stale
       timeout: 8_000,
