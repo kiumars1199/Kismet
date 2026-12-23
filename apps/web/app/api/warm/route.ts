@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-export const WARM_PATHS = ["/", "/event/0"] as const;
+const WARM_PATHS = ["/", "/event/0"] as const;
 
 const open = async (path: string) => {
   const t = Date.now();
