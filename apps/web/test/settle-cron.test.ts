@@ -27,4 +27,12 @@ describe("settlement cron (T-46)", () => {
     expect(again.updated).toBe(0);
     expect(again.rows).toBe(1);   // only the still-open m2 row is looked at
   });
+
+  it("past 1,000 open bets, reads the oldest first (Dec 23: the sort had slipped into a comment)", async () => {
+    const many = Array.from({ length: 1001 }, (_, i) => bet({ id: `n${i}`, market_id: "new", placed_at: "2026-12-20T00:00:00Z" }));
+    const d = fakeSupabase({ journal: [...many, bet({ id: "old", market_id: "old" })] });
+    const settle = vi.fn(async () => ({ resolved: true, winner_side_index: 0 as const, closing_prices: [0.7, 0.3] as [number, number] }));
+    await settleJournal(d as never, new Date(), settle);
+    expect(d.tables.journal!.find((r) => r.id === "old")).toMatchObject({ result: "won" });
+  });
 });

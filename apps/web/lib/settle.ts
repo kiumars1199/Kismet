@@ -91,7 +91,8 @@ export async function settleJournal(db: SupabaseClient, now = new Date(), settle
   Promise<{ rows: number; markets: number; updated: number; failed: number }> {
   const { data, error } = await db.from("journal").select("*")
     .or("result.is.null,closing_price.is.null")
-    .or("result.is.null,market_id.not.like.kalshi*")   // both must hold: a graded Kalshi bet never gets a closing price (needsSettling), so it isn't read again.order("placed_at", { ascending: true }).limit(1000);
+    .or("result.is.null,market_id.not.like.kalshi*")   // both must hold: a graded Kalshi bet never gets a closing price (needsSettling), so it isn't read again
+    .order("placed_at", { ascending: true }).limit(1000);
   if (error) throw new Error(`journal read failed: ${error.message}`);
   const rows = (data ?? []) as Row[];
   const ids = [...new Set(rows.map((r) => r.market_id))];
