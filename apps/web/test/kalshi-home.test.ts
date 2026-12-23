@@ -369,6 +369,48 @@ describe("the Kalshi bets list", () => {
     vi.doUnmock("next/cache");
     vi.doUnmock("@/lib/data/kalshi-home");
   });
+  it("a fresh server answers Free from the shared cache too, never with a paid page, and never with an old one (Dec 23)", async () => {
+    vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
+    vi.stubEnv("DATA_CLOCK", "scan");
+    vi.stubEnv("VERCEL", "1");
+    const shared = new Map<string, string>();
+    vi.doMock("next/cache", () => ({
+      unstable_cache: <T,>(fn: () => Promise<T>, parts: string[]) => async () => {
+        const k = parts.join("|");
+        if (!shared.has(k)) shared.set(k, JSON.stringify(await fn()));
+        return JSON.parse(shared.get(k)!) as T;
+      },
+    }));
+    const state = (await import("@/lib/filters/state")).defaultState();
+    const q = { ...state, view: "flags" as const, strict_tier: true, sort: { key: "win_prob" as const, dir: "desc" as const }, venue: "kalshi" as const, page_size: 50 };
+    const loads = vi.fn();
+    const server = async (tier: "free" | "premium", more: Partial<typeof q> = {}, share = true) => {
+      vi.resetModules();
+      loads.mockClear();
+      (await import("@/lib/data/kalshi-live"))._setKalshiFetch(null);
+      const { kalshiListBody } = await import("@/lib/data/respond");
+      const { getStore } = await import("@/lib/data/store");
+      return (await kalshiListBody(async () => { loads(); return getStore(); }, { ...q, ...more }, tier, `u:${Math.random()}`, undefined, undefined, share))!;
+    };
+    const own = await server("free", {}, false);     // worked out here, no cache: what Free may see
+    expect(shared.size).toBe(0);
+    const paid = await server("premium");
+    const free = await server("free");               // the paid page is in the cache by now
+    expect(free).toEqual(own);
+    expect(free.free_daily).toBeTruthy();
+    expect(free.rows.length).toBeLessThan(paid.rows.length);
+    expect(shared.size).toBe(2);
+    expect(await server("free")).toEqual(own);       // another visitor, a fresh server: the same list ...
+    expect(loads).not.toHaveBeenCalled();            // ... with no bet data loaded
+    expect(await server("premium")).toEqual(paid);
+    await server("free", { favorites_only: true, topics: ["nothing-here"] } as Partial<typeof q>);
+    expect([...shared.keys()].filter((k) => k.endsWith("lane:free-topics"))).toHaveLength(1);   // "Your topics" may fall back to other bets: its own page
+    // a quiet night: the cache still holds the list, made too long ago to show
+    for (const [k, v] of shared) shared.set(k, v.replace(/"made":\d+/, `"made":${Date.now() - 31 * 60_000}`));
+    expect(await server("free")).toEqual(own);
+    expect(loads).toHaveBeenCalled();
+    vi.doUnmock("next/cache");
+  });
   it("a filter tap answered from the shared cache loads no bet data on a fresh server (Marc, Dec 11: 1.9 s data load on a tap)", async () => {
     vi.stubEnv("KALSHI_DATA_PERMISSION", "true");
     vi.stubEnv("DATA_CLOCK", "scan");

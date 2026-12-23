@@ -90,7 +90,7 @@ export async function kalshiSampleRows(store: Store, n = LANDING_BETS): Promise<
   let found: ApiRow[] = [];
   const all: ApiRow[] = [];   // a second line of a game waits until every step has been asked for another game
   for (const step of SAMPLE_STEPS) {
-    const kb = await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi", ...step }), "free", LANDING_SAMPLE).catch(() => undefined);
+    const kb = await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi", ...step }), "free", LANDING_SAMPLE, undefined, undefined, false).catch(() => undefined);
     if (!kb) break;
     all.push(...landingBets(kb.rows as ApiRow[], kb.rows.length, nowS));
     found = fillSample([], all, n);
