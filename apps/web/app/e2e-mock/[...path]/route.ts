@@ -215,7 +215,7 @@ async function gotrue(req: Request, url: URL, p: string[]) {
 async function rest(req: Request, url: URL, name: string) {
   const who = caller(req);
   if (!who || (name === "stripe_events" && who !== "admin")) return json([], 200);
-  const filters = [...url.searchParams].filter(([k]) => !["select", "order", "on_conflict", "limit", "columns"].includes(k));
+  const filters = [...url.searchParams].filter(([k]) => !["select", "order", "on_conflict", "limit", "offset", "columns"].includes(k));
   const match = (r: Row) =>
     (who === "admin" || r.user_id === who) &&
     filters.every(([k, v]) => (v === "is.null" ? r[k] == null : v.startsWith("eq.") ? String(r[k]) === v.slice(3) : true));
@@ -233,10 +233,11 @@ async function rest(req: Request, url: URL, name: string) {
     let out = rows.filter(match);
     const order = url.searchParams.get("order");
     if (order) {
-      const [col, dir] = order.split(".");
+      const [col, dir] = order.split(",")[0]!.split(".");
       out = [...out].sort((a, b) => String(a[col] ?? "").localeCompare(String(b[col] ?? "")) * (dir === "desc" ? -1 : 1));
     }
-    return reply(out);
+    const from = Number(url.searchParams.get("offset") ?? 0);
+    return reply(out.slice(from, from + Math.min(1000, Number(url.searchParams.get("limit") ?? 1000))));   // like PostgREST: at most 1,000 rows a read
   }
   if (req.method === "PATCH") {
     const patch = (await req.json().catch(() => null)) as Row | null;
