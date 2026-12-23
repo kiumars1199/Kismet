@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useOnce } from "@/lib/useOnce";
 import { runAlertsNow } from "@/components/alerts/AlertRunner";
 import { InboxList, markAllRead, useInbox } from "@/components/alerts/Inbox";
 import { PushToggle } from "@/components/alerts/PushToggle";
@@ -84,9 +85,15 @@ export function describe(r: AlertRule): string {
   }
 }
 
-async function togglePreset(p: Preset, rule: AlertRule | undefined, on: boolean, email: boolean) {
-  if (rule) await getRepo().alert_rules.update(rule.id, { enabled: on });
-  else if (on) await getRepo().alert_rules.insert(presetRow(p, email));
+/** One alert type's switch. The first time it is turned on its alert is made: it shows on at once, and a second tap before the save is
+ *  answered doesn't make another. */
+function PresetSwitch({ p, rule, email }: { p: Preset; rule: AlertRule | undefined; email: boolean }) {
+  const [making, setMaking] = useState(false);
+  const make = useOnce(async () => {
+    setMaking(true);
+    try { await getRepo().alert_rules.insert(presetRow(p, email)); } finally { setMaking(false); }
+  });
+  return <Switch label={p.title} checked={making || !!rule?.enabled} onChange={(on) => { if (rule) void getRepo().alert_rules.update(rule.id, { enabled: on }); else void make(); }} />;
 }
 
 export function AlertsView() {
@@ -158,7 +165,7 @@ export function AlertsView() {
           return (
             <div key={p.id} className="flex min-h-16 items-center gap-3 px-4 py-2">
               <span className="flex min-w-0 flex-1 flex-col"><span className="font-semibold">{p.title}</span><span className="text-[13px] text-faint">{p.sub}</span></span>
-              {!locked && <span className={freeHide}><Switch label={p.title} checked={!!rule?.enabled} onChange={(on) => void togglePreset(p, rule, on, email)} /></span>}
+              {!locked && <span className={freeHide}><PresetSwitch p={p} rule={rule} email={email} /></span>}
             </div>
           );
         })}
@@ -265,7 +272,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
   const needsMarket = d.kind === "market_price" || d.kind === "edge_change";
   const valid = (d.kind === "preset_match" ? !!d.view_id : true) && (!needsMarket || (!!d.market_id && d.threshold != null)) && d.cooldown_minutes >= 1;
 
-  const save = async () => {
+  const save = useOnce(async () => {
     if (!valid) return;
     let query: AlertRule["query"] = null;
     let name = d.name.trim();
@@ -289,7 +296,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
       return setFailed(e instanceof QuotaExceeded ? `${e.message} Delete one first.` : "Couldn't save that. Check your connection and try again.");
     }
     onClose();
-  };
+  });
 
   const toggleBrowser = async (on: boolean) => {
     setD((x) => ({ ...x, channels: toggleChannel(x.channels, "push", on) }));

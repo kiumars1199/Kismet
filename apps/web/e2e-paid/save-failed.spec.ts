@@ -50,4 +50,12 @@ test("a note that can't be saved says so, on top of an open window, then goes aw
   await note.blur();
   expect((await saved).status()).toBe(200);
   await expect(msg).toBeHidden();
+
+  // Settings too: its saves queue behind each other, and a failed one said nothing (Dec 23)
+  await page.goto("/settings");
+  await page.waitForLoadState("networkidle");
+  const theme = page.getByRole("radio", { name: "Light" }).or(page.getByRole("button", { name: "Light", exact: true })).first();
+  await page.route("**/api/data/profile", (r) => r.abort());
+  await theme.click();
+  await expect(msg).toHaveText("Couldn't save that. Check your connection and try again.");
 });

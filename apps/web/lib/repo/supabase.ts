@@ -17,6 +17,12 @@ export class QuotaExceeded extends SaveError {
   readonly code = "quota_exceeded";
 }
 
+/** The queue's own catch marks `p` as handled, so a caller that ignores a failed save would hide it: a fresh promise lets SaveFailed say so. */
+const unhandled = <T>(p: Promise<T>): Promise<T> => p.then((v) => v);
+
+/** The unanswered writes to one row: `row` is what the server last confirmed. */
+type RowWrites = { row: object | null; pending: object[]; open: number; queue: Promise<unknown> };
+
 export class SupabaseRepo implements Repo {
   private data = new Map<CollectionName, unknown[]>();
   private profileRow: Profile = DEFAULT_PROFILE;
@@ -36,10 +42,12 @@ export class SupabaseRepo implements Repo {
   }
 
   private async call(method: string, path: string, body?: unknown): Promise<unknown> {
+    const text = body === undefined ? undefined : JSON.stringify(body);
     const res = await this.fetcher(this.base + path, {
       method, credentials: "same-origin",
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: text === undefined ? undefined : { "Content-Type": "application/json" },
+      body: text,
+      ...(method !== "GET" && (text?.length ?? 0) < 10_000 ? { keepalive: true } : {}),   // it already shows as saved: leaving the page must not cancel it (browsers cap these at 64 KB)
     }).catch((e: unknown) => { if (method !== "GET") unsaved.add(e as object); throw e; });   // the same error: the topic saver retries a TypeError
     if (res.status === 204) return null;
     const json = await res.json().catch(() => null);
@@ -75,16 +83,61 @@ export class SupabaseRepo implements Repo {
         this.set(name, [...rows(), row]);
         return row;
       },
-      update: async (id, patch: Patch<T>) => {
-        const row = (await this.call("PATCH", `/${name}/${encodeURIComponent(id)}`, patch)) as T | null;
-        if (row) this.set(name, rows().map((r) => (r.id === id ? row : r)));
-        return row;
+      // A change or a delete shows on the tap, not after the round trip, and comes back if the server refuses it. Writes to one row go out
+      // one at a time in the order made; what shows is the last row the server confirmed with the unanswered changes laid over it.
+      update: (id, patch: Patch<T>) => {
+        const w = this.writes(name, id);
+        w.pending.push(patch);
+        this.show(name, id, w);
+        return this.inOrder(name, id, w, async () => {
+          try {
+            const row = (await this.call("PATCH", `/${name}/${encodeURIComponent(id)}`, patch)) as T | null;
+            if (row) w.row = row;
+            return row;
+          } finally {
+            w.pending = w.pending.filter((x) => x !== patch);   // answered, either way
+            this.show(name, id, w);
+          }
+        });
       },
-      remove: async (id) => {
-        await this.call("DELETE", `/${name}/${encodeURIComponent(id)}`);
-        if (rows().some((r) => r.id === id)) this.set(name, rows().filter((r) => r.id !== id));
+      remove: (id) => {
+        const w = this.writes(name, id);
+        const at = rows().findIndex((r) => r.id === id);
+        if (at >= 0) this.set(name, rows().filter((r) => r.id !== id));
+        return this.inOrder(name, id, w, async () => {
+          try { await this.call("DELETE", `/${name}/${encodeURIComponent(id)}`); }
+          catch (e) {
+            if (at >= 0 && w.row && !rows().some((r) => r.id === id)) {
+              const back = [...rows()];
+              back.splice(at, 0, w.row as T);
+              this.set(name, back);
+              this.show(name, id, w);
+            }
+            throw e;
+          }
+        });
       },
     };
+  }
+
+  private rowWrites = new Map<string, RowWrites>();
+  private writes(name: CollectionName, id: string): RowWrites {
+    const key = `${name}/${id}`;
+    let w = this.rowWrites.get(key);
+    if (!w) this.rowWrites.set(key, (w = { row: (this.snapshot(name) as { id: string }[]).find((r) => r.id === id) ?? null, pending: [], open: 0, queue: Promise.resolve() }));
+    return w;
+  }
+  private show(name: CollectionName, id: string, w: RowWrites) {
+    const rows = this.snapshot(name) as { id: string }[];
+    if (!w.row || !rows.some((r) => r.id === id)) return;
+    const row = w.pending.reduce<object>((r, p) => ({ ...r, ...p }), w.row);
+    this.set(name, rows.map((r) => (r.id === id ? row : r)));
+  }
+  private inOrder<R>(name: CollectionName, id: string, w: RowWrites, run: () => Promise<R>): Promise<R> {
+    w.open++;
+    const result = w.queue.then(run).finally(() => { if (--w.open === 0) this.rowWrites.delete(`${name}/${id}`); });
+    w.queue = result.then(() => undefined, () => undefined);
+    return unhandled(result);
   }
 
   presets = this.table("presets");
@@ -130,7 +183,7 @@ export class SupabaseRepo implements Repo {
       };
       const result = this.profileQueue.then(run, run);
       this.profileQueue = result.catch(() => undefined);
-      return result;
+      return unhandled(result);
     },
   };
 }
