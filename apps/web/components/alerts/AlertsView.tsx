@@ -25,6 +25,7 @@ import { currentMe } from "@/lib/me";
 import { track } from "@/lib/telemetry";
 import { DEMO_MODE, getRepo, repoReady } from "@/lib/repo";
 import { useCollection } from "@/lib/repo/hooks";
+import { QuotaExceeded } from "@/lib/repo/supabase";
 import type { AlertChannel, AlertRule } from "@/lib/repo/types";
 import type { Market } from "@/lib/types";
 import { allViews, viewById } from "@/lib/views";
@@ -99,6 +100,9 @@ export function AlertsView() {
   // Nov 21 (Q): Free sees a short upgrade note, never a blank page. Before the plan is known the note is in the page but shown only when the
   // server says Free (<body data-tier=free>), so the page does not grow by ~100 px when /api/me answers (T-wt2g, CLS 0.12 at 390).
   const freeNote = !DEMO && (known ? !can("alerts") : true);
+  // Free has no alerts (its limit is 0, lib/entitlements.ts; Pricing says so too): nothing here offers one the server would refuse.
+  // freeHide: the same before /api/me answers, by the server's own <body data-tier>.
+  const locked = !DEMO && known && !can("alerts"), freeHide = known ? "" : "[[data-tier=free]_&]:hidden";
   const email = !DEMO && can("alerts");   // the server cron emails paid plans only
   // Until /api/me answers, what only paid plans see is already in the page and shown by CSS when the server says the plan is Pro or Premium
   // (<body data-tier>), so neither the email sentence nor the Phone alerts card pushes the page down when the plan arrives (T-wt2g).
@@ -136,12 +140,12 @@ export function AlertsView() {
     <div className="mx-auto flex min-h-[100svh] max-w-5xl flex-col gap-6">
       <PageTitle title="Alerts" sub={<>{TAB_TEXT}{email ? ` ${EMAIL_TEXT}` : !DEMO && !known ? <span className={paidHint}>{` ${EMAIL_TEXT}`}</span> : null}</>}>
         {(DEV || DEMO) && <button type="button" className={btn} onClick={runNow} title="Demo and development only">Run now</button>}
-        <button type="button" className={btnPrimary} onClick={() => setDraft({ ...blank(email), view_id: filters ? "current" : "builtin:best" })}>New alert</button>
+        {!locked && <button type="button" className={`${btnPrimary} ${freeHide}`} onClick={() => setDraft({ ...blank(email), view_id: filters ? "current" : "builtin:best" })}>New alert</button>}
       </PageTitle>
       {runMsg && <p role="status" className="-mt-3 text-sm text-muted">{runMsg}</p>}
       {freeNote && (
         <p data-testid="alerts-free-note" className={`${card} -mt-2 px-4 py-3 text-sm text-muted ${known ? "" : "hidden [[data-tier=free]_&]:block"}`}>
-          On Free, alerts reach you only while Kismet is open in a tab. Pro adds email, checked once a day even when Kismet is closed.{" "}
+          Alerts come with Pro. These are the ones you can turn on, by email and on your phone.{" "}
           <Link href="/pricing" onClick={() => track("upgrade_clicked", { feature: "alerts" })} className="font-medium text-accent hover:underline">See plans</Link>
         </p>
       )}
@@ -154,7 +158,7 @@ export function AlertsView() {
           return (
             <div key={p.id} className="flex min-h-16 items-center gap-3 px-4 py-2">
               <span className="flex min-w-0 flex-1 flex-col"><span className="font-semibold">{p.title}</span><span className="text-[13px] text-faint">{p.sub}</span></span>
-              <Switch label={p.title} checked={!!rule?.enabled} onChange={(on) => void togglePreset(p, rule, on, email)} />
+              {!locked && <span className={freeHide}><Switch label={p.title} checked={!!rule?.enabled} onChange={(on) => void togglePreset(p, rule, on, email)} /></span>}
             </div>
           );
         })}
@@ -168,8 +172,8 @@ export function AlertsView() {
         ) : !rules.length ? (
           <div className={`${card} flex flex-col items-start gap-3 p-6`}>
             <h2 className="text-lg font-semibold">No alerts of your own yet</h2>
-            <p className="max-w-xl text-sm text-muted">Flip a switch above, or make your own: when a new bet matches one of your saved views, a price hits your target, or a saved bet is about to close.</p>
-            <button type="button" className={btnPrimary} onClick={() => setDraft(blank(email))}>Create an alert</button>
+            <p className="max-w-xl text-sm text-muted">{locked ? "With Pro you can also make your own" : "Flip a switch above, or make your own"}: when a new bet matches one of your saved views, a price hits your target, or a saved bet is about to close.</p>
+            {!locked && <button type="button" className={`${btnPrimary} ${freeHide}`} onClick={() => setDraft(blank(email))}>Create an alert</button>}
           </div>
         ) : (
           <ul className={`${card} divide-y divide-border`}>
@@ -198,7 +202,7 @@ export function AlertsView() {
           <InboxList events={events} />
         </section>
       )}
-      <RuleEditor draft={draft} filters={filters} email={email} onClose={() => setDraft(null)} />
+      <RuleEditor draft={locked ? null : draft} filters={filters} email={email} onClose={() => setDraft(null)} />
     </div>
   );
 }
@@ -251,7 +255,8 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
   const [d, setD] = useState<Draft>(blank());
   const [sides, setSides] = useState<string[]>(["Yes", "No"]);
   const [auto, setAuto] = useState("");   // the name we filled in from the bet: it follows the bet until the user types their own
-  useEffect(() => { if (draft) { setD(draft); setAuto(""); } }, [draft]);
+  const [failed, setFailed] = useState<string | null>(null);   // said in this window: the page's own "couldn't save" line sits behind it
+  useEffect(() => { if (draft) { setD(draft); setAuto(""); setFailed(null); } }, [draft]);
   useEffect(() => {
     if (d.market_id) fetchMarket(d.market_id).then((r) => setSides(r.market.sides.map((s) => s.outcome)), () => {});
   }, [d.market_id]);
@@ -276,8 +281,13 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
       side_index: d.kind === "preset_match" ? null : d.side_index, threshold: d.threshold,
       channels: d.channels, webhook_url: null, cooldown_minutes: d.cooldown_minutes, quiet_hours: d.quiet_hours,
     };
-    if (d.id) await getRepo().alert_rules.update(d.id, row);
-    else await getRepo().alert_rules.insert({ ...row, last_fired_at: null });
+    setFailed(null);
+    try {
+      if (d.id) await getRepo().alert_rules.update(d.id, row);
+      else await getRepo().alert_rules.insert({ ...row, last_fired_at: null });
+    } catch (e) {
+      return setFailed(e instanceof QuotaExceeded ? `${e.message} alerts. Delete one first.` : "Couldn't save that. Check your connection and try again.");
+    }
     onClose();
   };
 
@@ -362,6 +372,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
           <div className="flex items-center justify-between gap-3 text-sm"><span>Alert is on</span><Switch label="Alert is on" checked={d.enabled} onChange={(v) => set({ enabled: v })} /></div>
         </div>
 
+        {failed && <p role="alert" className="text-sm text-warning">{failed}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className={btn} onClick={onClose}>Cancel</button>
           <button type="submit" className={btnPrimary} disabled={!valid}>{d.id ? "Save" : "Create alert"}</button>

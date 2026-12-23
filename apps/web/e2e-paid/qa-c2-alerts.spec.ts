@@ -65,15 +65,29 @@ test("#23/#64 Pro: /alerts renders before its scripts load, says where alerts go
   expect(alert_rules[0].channels).toEqual(["email"]);
 });
 
-test("Nov 21: Free sees a short upgrade note on /alerts, and no email switch", async ({ page }) => {
+// Dec 23: Free's limit is 0 alerts, but the page said "alerts reach you only while Kismet is open" and let people fill in the whole form.
+test("Free: /alerts says alerts come with Pro and offers none the server would refuse", async ({ page }) => {
   await signUp(page, `nov21-free-alerts-${Date.now()}@example.com`);
   await page.goto("/alerts");
   const note = page.getByTestId("alerts-free-note");
   await expect(note).toBeVisible({ timeout: 30_000 });
-  await expect(note).toContainText("Pro adds email");
+  await expect(note).toContainText("Alerts come with Pro.");
   await expect(note.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/pricing");
-  await page.getByRole("button", { name: "New alert" }).click();
-  await expect(page.getByRole("dialog").getByRole("switch", { name: "Email" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "No alerts of your own yet" })).toBeVisible();
+  await expect(page.getByRole("switch")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /New alert|Create an alert/ })).toHaveCount(0);
+  const bet = page.waitForResponse(/KXNFLGAME-26DEC00-X/);
+  await page.goto("/alerts?market=kalshi:KXNFLGAME-26DEC00-X&side=0");   // "Alert me" on a bet
+  await (await bet).finished();   // the form opened right after this answer
+  await expect(note).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // My list: the "Alert me at" box said "Alert on" for an alert the server had refused
+  const saved = await page.request.post("/api/data/watchlist", { data: { market_id: "kalshi:KXNFLGAME-26DEC00-X", side_index: 0, note: null, target_price: null, snapshot: null }, headers: { origin: new URL(page.url()).origin } });
+  expect(saved.ok()).toBe(true);
+  await page.goto("/watchlist");
+  await expect(page.getByRole("link", { name: "Price alerts come with Pro" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByLabel(/Alert me at/)).toHaveCount(0);
 });
 
 test("#64 /pricing sells no Telegram or Discord alerts and says email is checked once a day", async ({ request }) => {
