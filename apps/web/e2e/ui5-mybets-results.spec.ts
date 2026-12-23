@@ -28,6 +28,8 @@ test("My bets default view: open cards, settled summary; no charts or P&L totals
   await expect(page.getByText("Profit over time")).toBeHidden();
   await page.getByTestId("mybets-more").getByText("More", { exact: true }).click();
   await expect(page.getByTestId("pnl-sport")).toBeVisible();
+  await expect(page.getByText("Profit over time")).toBeVisible({ timeout: 15_000 });   // the charts load when More opens
+  await expect(page.locator("figure svg.recharts-surface").first()).toBeVisible();
 });
 
 test("My bets at 390: empty state, then no horizontal scroll with bets, 44px targets, one header", async ({ page }) => {
