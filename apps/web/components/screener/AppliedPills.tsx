@@ -12,6 +12,7 @@ import { getRepo } from "@/lib/repo";
 import { VERDICT_LABEL } from "@/components/market/labels";
 import { useZone } from "@/components/clock";
 import { BEST_BETS_VERDICTS, queryFor, type Mode } from "./useScreener";
+import { dateText } from "@/lib/intl";
 
 type Pill = { key: string; label: string; patch: Partial<FilterState>; onRemove?: () => Promise<unknown> };
 const c = (x: number) => `${Math.round(x * 1000) / 10}%`;
@@ -54,7 +55,7 @@ function pillsFor(s: FilterState, mode: Mode, timeZone?: string): Pill[] {
   if (s.closes_within_h !== undefined) one("cw", true, `Closes within ${hours(s.closes_within_h)}`, { closes_within_h: undefined });
   if (s.closes_after_h !== undefined) one("ca", true, `Closes after ${hours(s.closes_after_h)}`, { closes_after_h: undefined });
   if (s.closes_from !== undefined || s.closes_to !== undefined) {
-    const d = (u: number) => new Date(u * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone });   // the one clock zone: server and hydration agree
+    const d = (u: number) => dateText(new Date(u * 1000), { month: "short", day: "numeric", timeZone });   // the one clock zone: server and hydration agree
     const [f, t] = [s.closes_from, s.closes_to];
     const label = f !== undefined && t !== undefined ? (d(f) === d(t) ? `Closes ${d(f)}` : `Closes ${d(f)} – ${d(t)}`) : f !== undefined ? `Closes from ${d(f)}` : `Closes by ${d(t!)}`;
     one("cf", true, label, { closes_from: undefined, closes_to: undefined });

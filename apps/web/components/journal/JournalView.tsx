@@ -16,6 +16,7 @@ import { beatClose, betPays, breakdown, byTopic, clv, cumulative, day, fromCsv, 
 import { getRepo } from "@/lib/repo";
 import { useCollection, useProfile } from "@/lib/repo/hooks";
 import type { JournalEntry } from "@/lib/repo/types";
+import { numberText } from "@/lib/intl";
 
 
 /** POST /api/settle for open rows (and rows missing a closing price), then patch them in the repo. */
@@ -43,7 +44,7 @@ function useSettlement(rows: JournalEntry[]) {
 }
 
 /** "+$12.40" / "−$5.00" / "$0.00": the user's own net, in plain dollars. */
-const net = (n: number) => `${n < 0 ? "−" : n > 0 ? "+" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const net = (n: number) => `${n < 0 ? "−" : n > 0 ? "+" : ""}$${numberText(Math.abs(n), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const SHOWN = 20;   // cards shown per list before "Show all"
 
 export function JournalView({ more }: { more?: ReactNode }) {

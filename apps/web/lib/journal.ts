@@ -8,6 +8,7 @@ import type { JournalEntry, Patch } from "@/lib/repo/types";
 import { cell } from "@/lib/csv";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { TAXONOMY } from "@/lib/taxonomy";
+import { dateText } from "@/lib/intl";
 
 export type Result = NonNullable<JournalEntry["result"]>;
 type Bet = Pick<JournalEntry, "price" | "shares" | "fee">;
@@ -122,8 +123,8 @@ export function day(iso: string | null | undefined, timeZone: string): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  try { return d.toLocaleDateString("en-US", { timeZone, month: "short", day: "numeric", year: "numeric" }); }
-  catch { return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); }
+  try { return dateText(d, { timeZone, month: "short", day: "numeric", year: "numeric" }); }
+  catch { return dateText(d, { month: "short", day: "numeric", year: "numeric" }); }
 }
 
 // CSV: one row per bet, header = these columns.

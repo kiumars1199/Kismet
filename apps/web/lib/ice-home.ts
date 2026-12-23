@@ -5,6 +5,7 @@ import { chancePct } from "@/lib/chance";
 import type { FilterState } from "@/lib/filters/state";
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
 import type { Market, Side } from "@/lib/types";
+import { numberText } from "@/lib/intl";
 
 /** The three payout ranges, in the order of the tabs. `max` is exclusive (lib/filters/apply `below`). */
 export const RANGES = [
@@ -114,4 +115,4 @@ export function sportChips(facets: { topics: Record<string, number>; categories:
 }
 
 /** "8 bets", "1 bet". */
-export const betsText = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "bet" : "bets"}`;
+export const betsText = (n: number) => `${numberText(n)} ${n === 1 ? "bet" : "bets"}`;
