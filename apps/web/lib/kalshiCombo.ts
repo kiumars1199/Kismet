@@ -97,13 +97,14 @@ export async function lookupCombo({ legs }: ComboCheckBody, f: Fetch = fetch, ba
     if (typeof ticker !== "string" || !Ticker.safeParse(ticker).success) return { ok: false, error: "Kalshi didn't return a combo market." };
     let ask = askDollars(found.market as Record<string, unknown> | undefined);
     if (ask === null) ask = askDollars((await json(f, `${base}/markets/${encodeURIComponent(ticker)}`)).market as Record<string, unknown> | undefined);
-    if (ask === null) return { ok: false, error: "No one is selling this combo on Kalshi right now." };
+    if (ask === null) return { ok: false, error: "No one is selling this combo on Kalshi right now.", code: "no_ask" };
     const q = { ok: true as const, ticker, ask, ask_cents: Math.round(ask * 100) };
     cache.set(ckey, { at: Date.now(), q });
     return q;
   } catch (e) {
     if (e instanceof KalshiError) {
       console.warn("[kalshi combo]", e.message, e.kcode ?? "");
+      if (e.status === 401 || e.status === 403) return { ok: false, error: "Kalshi didn't accept our connection.", code: "auth" };
       if (e.status === 429) return { ok: false, error: "Kalshi is busy, try again in a minute." };
       if (e.status === 400 && e.kcode && CODE_MSG[e.kcode]) return { ok: false, error: CODE_MSG[e.kcode]! };
     } else console.warn("[kalshi combo]", (e as Error).message);
