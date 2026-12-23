@@ -32,7 +32,7 @@ export function status(m: Live, snap: WatchSnapshot | null): { label: string; to
   return { label: "Open", tone: "text-accent-soft bg-accent-bg" };
 }
 
-/** Its closing time, live or as saved, is known and past. Without one ("no longer listed") the row keeps its alert box, so a target can still be cleared. */
+/** Its time, live or as saved, is known and past: the start for a game (the venue may still trade it, Kismet does not follow it), else the close. Without one ("no longer listed") the row keeps its alert box, so a target can still be cleared. */
 export function isClosed(m: Live, snap: Pick<WatchSnapshot, "closes_at"> | null, now = Date.now()): boolean {
   const at = m && m !== "gone" && m !== "error" ? m.closes_at : snap?.closes_at;
   return at !== undefined && at * 1000 <= now;
@@ -133,7 +133,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
           </div>
 
           {closed ? (
-            <p data-testid="closed-row" className="text-sm text-soft">Betting has closed.{snap && <> The price was {kalshi ? kalshiPct(snap.ask) : price(snap.ask)} when you saved it.</>}</p>
+            <p data-testid="closed-row" className="text-sm text-soft">The game has started, or the bet has closed.{snap && <> The price was {kalshi ? kalshiPct(snap.ask) : price(snap.ask)} when you saved it.</>}</p>
           ) : (
           <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
             <div>
