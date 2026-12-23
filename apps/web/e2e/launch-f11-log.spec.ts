@@ -81,3 +81,20 @@ test("bets list at 390: loading the plan moves nothing (CLS under 0.02)", async 
   expect(cls).toBeLessThan(0.02);
   await ctx.close();
 });
+
+// Dec 23: the form in the bet's numbers is in dollars, and a double tap logs the bet once (a failed save: e2e-paid/kalshi-log-bet).
+test("the \"Log this bet\" form: dollars, and a double tap logs once", async ({ page }) => {
+  await OPEN_MARKETS(page);
+  await page.goto("/");
+  const d = await openFirst(page, "us");
+  const form = d.locator("section[aria-labelledby='log-h']");
+  await form.evaluate((el) => { for (let p = el.parentElement; p; p = p.parentElement) if (p instanceof HTMLDetailsElement) p.open = true; });
+  await form.getByLabel("Amount in dollars").fill("25");
+  await expect(form).toContainText(/\$25 with the fee included\. Pays \$[\d,.]+ if it wins\./);
+  await expect(form).not.toContainText(/shares/i);
+  const count = () => page.evaluate(() => JSON.parse(localStorage.getItem("me:v1:journal") ?? "[]").length);
+  const log = form.getByRole("button", { name: "Log this bet" });
+  await log.evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
+  await expect(form.getByRole("status")).toContainText("Logged $25 on");
+  expect(await count()).toBe(1);
+});

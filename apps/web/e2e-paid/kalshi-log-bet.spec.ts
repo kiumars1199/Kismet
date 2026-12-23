@@ -81,4 +81,18 @@ test("Kalshi card and detail: Pro logs the bet in one tap at Kalshi's price and 
   await page.goto("/m/kalshi:KXNFLGAME-26DEC00-X");
   await expect(page.getByTestId("kalshi-detail").getByTestId("log-bet")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+  // the "Log this bet" form on a Polymarket bet's page: a save that fails says so and can be tried again
+  await page.goto("/m/6674485");
+  const form = page.locator("section[aria-labelledby='log-h']");
+  await expect(form).toBeAttached({ timeout: 30_000 });
+  await form.evaluate((el) => { for (let p = el.parentElement; p; p = p.parentElement) if (p instanceof HTMLDetailsElement) p.open = true; });
+  await form.getByLabel("Amount in dollars").fill("25");
+  await page.route("**/api/data/journal*", (r) => r.abort());
+  await form.getByRole("button", { name: "Log this bet" }).click();
+  await expect(page.getByTestId("save-failed")).toHaveText("Couldn't save that. Check your connection and try again.");
+  await page.unroute("**/api/data/journal*");
+  await form.getByRole("button", { name: "Log this bet" }).click();
+  await expect(form.getByRole("status")).toContainText("Logged $25 on");
+  await expect.poll(async () => (await journal()).filter((r) => r.market_id === "6674485").length).toBe(1);
 });
