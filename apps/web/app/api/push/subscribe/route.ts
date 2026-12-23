@@ -1,6 +1,6 @@
-// F10: POST { endpoint, keys: { p256dh, auth } } saves this device for web push; DELETE { endpoint } turns it off.
+// F10: POST { endpoint, keys: { p256dh, auth } } saves this device for web push and sends it a first alert ({ ok, hello }: did the push service take it); DELETE { endpoint } turns it off.
 // Signed in, same origin, Pro or Premium (lib/alerts-push-store.ts). Stored in push_subscriptions under RLS.
-import { pushPublicKey } from "@/lib/alerts-push";
+import { pushPublicKey, sendHello, type PushSub } from "@/lib/alerts-push";
 import { removeSubscription, saveSubscription } from "@/lib/alerts-push-store";
 import { adminEnabled, authEnabled, getMe, supabaseAdmin } from "@/lib/auth/server";
 import { TOO_LARGE, tooLarge } from "@/lib/body";
@@ -19,7 +19,8 @@ export const POST = (req: Request) =>
   withUser(req, async ({ db, userId }) => {
     const raw = await readBody(req);
     if (raw === TOO_LARGE) return tooLarge();
-    return saveSubscription(db, userId, (await getMe()).tier, raw, adminEnabled() ? supabaseAdmin() : null);
+    const saved = await saveSubscription(db, userId, (await getMe()).tier, raw, adminEnabled() ? supabaseAdmin() : null);
+    return saved.ok ? Response.json({ ok: true, hello: await sendHello(raw as PushSub) }) : saved;   // saved.ok = the body passed its schema
   });
 
 export const DELETE = (req: Request) =>

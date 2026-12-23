@@ -62,3 +62,7 @@ export async function sendPush(sub: PushSub, payload: PushPayload): Promise<Push
     return "failed";
   }
 }
+
+/** The first alert, sent the moment a device is added, so nobody has to wait for a real one to know it works. True = the push service took it. */
+export const sendHello = async (sub: PushSub): Promise<boolean> =>
+  (await sendPush(sub, { title: "Phone alerts are on", body: "This is where your Kismet alerts will show up.", url: "/alerts" })) === "sent";

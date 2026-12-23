@@ -39,6 +39,7 @@ const TURN_ON = "Turn on phone alerts";
 /** `onTurnedOn`: this device was just added. */
 export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
   const [state, setState] = useState<State>("checking");
+  const [hello, setHello] = useState<boolean | null>(null);   // the first alert after turning on: sent, not sent; null = not just turned on
   // Loaded with the card, not on the tap: iPhones only show the permission question right after a tap, so waiting for
   // the network first could lose it. It also says "not switched on yet" before anyone taps a button that can't work.
   const key = useRef<string | null>(null);
@@ -73,6 +74,7 @@ export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub.toJSON()),
       });
       if (!res.ok) { await sub.unsubscribe().catch(() => false); return setState("error"); }
+      setHello(((await res.json().catch(() => ({}))) as { hello?: boolean }).hello ?? null);
       setState("on");
       onTurnedOn?.();
     } catch {
@@ -112,7 +114,9 @@ export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
         <p className="grid text-sm text-muted" aria-live="polite">
           <span className="[grid-area:1/1]">
             {state === "checking" ? "Checking this device…"
-              : state === "on" ? "On for this device. Alerts with Notification turned on reach you here, even when Kismet is closed."
+              : state === "on" ? (hello === true ? "On for this device. We just sent a first alert, so you can see it works."
+                : hello === false ? "On for this device, but the first alert didn't go through. Turn it off, then on again."
+                : "On for this device. Alerts with Notification turned on reach you here, even when Kismet is closed.")
               : note[state] ?? DEFAULT_COPY}
           </span>
           {(state === "checking" || state === "off-server") && <span aria-hidden="true" className="invisible [grid-area:1/1]">{DEFAULT_COPY}</span>}

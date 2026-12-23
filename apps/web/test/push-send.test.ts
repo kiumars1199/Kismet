@@ -5,7 +5,7 @@ import { EventEmitter } from "node:events";
 import https from "node:https";
 import { generateVAPIDKeys } from "web-push";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { pushPublicKey, sendPush } from "@/lib/alerts-push";
+import { pushPublicKey, sendHello, sendPush } from "@/lib/alerts-push";
 
 const phone = createECDH("prime256v1");
 phone.generateKeys();
@@ -37,6 +37,14 @@ describe("sendPush with the real web-push package", () => {
     const o = req.mock.calls[0]![0] as unknown as { hostname: string; path: string; method: string; headers: Record<string, string> };
     expect(o).toMatchObject({ hostname: "push.example.test", path: "/send/abc", method: "POST" });
     expect(o.headers.Authorization).toMatch(/^vapid t=/);
+  });
+  it("the first alert says whether the push service took it", async () => {
+    answer(201);
+    expect(await sendHello(sub)).toBe(true);
+    vi.restoreAllMocks();
+    answer(403);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await sendHello(sub)).toBe(false);
   });
   it("a phone that turned alerts off is gone, a push service error is failed", async () => {
     answer(410);
