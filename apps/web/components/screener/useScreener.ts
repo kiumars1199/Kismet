@@ -4,7 +4,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { softNav } from "@/lib/softNav";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchFlags, fetchMarkets, fetchMeta, type MarketsResponse, type MetaResponse } from "@/lib/api";
+import { fetchFlags, fetchMarkets, fetchMeta, flagsInHand, type MarketsResponse, type MetaResponse } from "@/lib/api";
 import { resolveUserFilters } from "@/lib/filters/user";
 import type { FilterState } from "@/lib/filters/state";
 import { parse, serialize } from "@/lib/filters/url";
@@ -91,17 +91,25 @@ export function useScreener(mode: Mode, initial?: MarketsResponse, defaults?: De
     [mode, keep, state.watchlisted_only],
   );
 
-  const [res, setRes] = useState<Result>(() => (initial ? { key: fetchKey, data: initial } : { key: "" }));
+  const [held, setRes] = useState<Result>(() => (initial ? { key: fetchKey, data: initial } : { key: "" }));
   const [retry, setRetry] = useState(0);
+  // The list for this URL may be here already (the payout tabs' lists come with their counts): then it is drawn in the tap's own frame, with no
+  // dimmed "Updating bets…" step before it. The effect below then holds the same answer.
+  const inHand = useMemo(() => {
+    if (held.key === fetchKey || retry || mode !== "flags" || query.q || state.watchlisted_only) return undefined;
+    const s = serialize(query).toString();
+    return flagsInHand(s ? `?${s}` : "");
+  }, [held.key, fetchKey, retry, mode, query, state.watchlisted_only]);
+  const res = useMemo<Result>(() => (inHand ? { key: fetchKey, data: inHand } : held), [inHand, fetchKey, held]);
   const first = useRef(!!initial);
   useEffect(() => {
     if (first.current) {   // the server already sent this page
       first.current = false;
-      if (res.key === fetchKey) return;
+      if (held.key === fetchKey) return;
     }
     const ac = new AbortController();
-    load(query, { signal: ac.signal })
-      .then((data) => setRes({ key: fetchKey, data }))
+    load(query, { signal: ac.signal, ...(retry ? { cache: "no-store" as const } : {}) })   // a retry (an error, a new scan) never takes a list kept from before
+      .then((data) => { if (!ac.signal.aborted) setRes({ key: fetchKey, data }); })
       .catch((e) => !ac.signal.aborted && setRes((r) => ({ key: fetchKey, data: r.data, error: String(e?.message ?? e) })));
     return () => ac.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps

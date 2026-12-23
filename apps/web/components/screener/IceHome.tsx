@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Ago, useNow } from "@/components/clock";
 import { useOpenDrawer } from "@/components/market/drawer";
-import { fetchFlags, type ApiRow } from "@/lib/api";
+import { fetchFlagsAhead, type ApiRow } from "@/lib/api";
 import type { FilterState } from "@/lib/filters/state";
 import { TAXONOMY } from "@/lib/taxonomy";
 import { GROUPS, multiLabel } from "./FilterBar";
@@ -26,18 +26,19 @@ type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
 
 const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
 
-/** Bets per range for the current sport, from three one-row requests (the tabs show a count on each). null = not in yet. */
+/** Bets per range for the current sport (the tabs show a count on each). null = not in yet. Each range's own first page, about 4 kB: a tap on its tab
+ *  has the bets already (fetchFlagsAhead). */
 function useRangeCounts(state: FilterState, scanned: number | undefined): (number | null)[] {
   const [counts, setCounts] = useState<(number | null)[]>(() => RANGES.map(() => null));
   // everything but the range and the sort: sport, dates and the rest of the user's own filters
-  const base = JSON.stringify({ ...state, pays_min: undefined, pays_max: undefined, sort: BY_CHANCE, strict_tier: true, page: 1, page_size: 1 });
+  const base = JSON.stringify({ ...state, pays_min: undefined, pays_max: undefined, sort: BY_CHANCE, strict_tier: true, page: 1 });
   useEffect(() => {
-    const ac = new AbortController();
+    let live = true;
     const b = JSON.parse(base) as FilterState;
-    Promise.all(RANGES.map((r) => fetchFlags({ ...b, pays_min: r.min, pays_max: r.max }, { signal: ac.signal }).then((d) => d.total)))
-      .then((c) => !ac.signal.aborted && setCounts(c))
+    Promise.all(RANGES.map((r) => fetchFlagsAhead({ ...b, pays_min: r.min, pays_max: r.max }).then((d) => d.total)))
+      .then((c) => { if (live) setCounts(c); })
       .catch(() => {});
-    return () => ac.abort();
+    return () => { live = false; };
   }, [base, scanned]);
   return counts;
 }
@@ -84,6 +85,8 @@ export function SportChips({ state, facets, set, saved = [] }: { state: FilterSt
   const chips = picked && !found.some((c) => c.id === picked) ? [{ id: picked, label: TAXONOMY[picked]?.label ?? picked, cat: !topic, n: 0 }, ...found] : found;
   if (!chips.length && none && !saved.length) return null;   // nothing to pick (the zero-picks state): no lone "All sports" chip
   const chip = (on: boolean) => `inline-flex min-h-11 flex-none items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold ${on ? "border-accent bg-accent/12 text-accent" : "border-border text-muted hover:text-text"}`;
+  // the finger is down on a sport: its list is asked for now, about 0.1 s before the tap ends (a scroll that starts on a chip costs one 4 kB request)
+  const near = (p: Partial<FilterState>) => ({ onPointerDown: () => { fetchFlagsAhead({ ...state, ...p, page: 1 }).catch(() => {}); } });
   const pick = (id: string) => { set(id.includes(".") ? { topics: [id], categories: undefined, favorites_only: undefined } : { categories: [id as never], topics: undefined, favorites_only: undefined }); setMore(false); };
   return (
     <>
@@ -94,12 +97,12 @@ export function SportChips({ state, facets, set, saved = [] }: { state: FilterSt
           {many ? multiLabel(state.favorites_only && !state.topics?.length && saved.length ? { ...state, topics: saved } : state) : `Your topics (${saved.length})`}
         </button>
       )}
-      <button type="button" aria-pressed={none} className={chip(none)} onClick={() => set({ topics: undefined, categories: undefined, favorites_only: false })}>All sports</button>
+      <button type="button" aria-pressed={none} className={chip(none)} {...near({ topics: undefined, categories: undefined, favorites_only: false })} onClick={() => set({ topics: undefined, categories: undefined, favorites_only: false })}>All sports</button>
       {chips.map((c) => {
         const on = c.cat ? cat === c.id : topic === c.id;
+        const to: Partial<FilterState> = c.cat ? { categories: [c.id as never], topics: undefined, favorites_only: undefined } : { topics: [c.id], categories: undefined, favorites_only: undefined };
         return (
-          <button key={c.id} type="button" aria-pressed={on} className={chip(on)}
-            onClick={() => set(c.cat ? { categories: [c.id as never], topics: undefined, favorites_only: undefined } : { topics: [c.id], categories: undefined, favorites_only: undefined })}>
+          <button key={c.id} type="button" aria-pressed={on} className={chip(on)} {...near(to)} onClick={() => set(to)}>
             {c.label}
           </button>
         );
