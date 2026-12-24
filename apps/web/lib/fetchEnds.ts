@@ -3,12 +3,12 @@
 // Not for deleting an account or saving a bet: those may have gone through, and "couldn't" would be a guess. Lists and bets: lib/api-core.ts.
 export const WAIT_MS = 25_000;
 
-export function fetchEnds(url: string, init?: RequestInit): Promise<Response> {
+export function fetchEnds(url: string, init?: RequestInit, ms = WAIT_MS): Promise<Response> {
   const mine = new AbortController();
   const outer = init?.signal;
   if (outer?.aborted) mine.abort(outer.reason);
   outer?.addEventListener("abort", () => mine.abort(outer.reason), { once: true });
   // left running once the answer starts, so an answer that stalls halfway ends too; stopping one that was read does nothing
-  setTimeout(() => mine.abort(new TypeError("no answer")), WAIT_MS);
+  setTimeout(() => mine.abort(new TypeError("no answer")), ms);
   return fetch(url, { ...init, signal: mine.signal });
 }
