@@ -3,10 +3,12 @@
 import { DISCLAIMER } from "@/components/shell/Footer";
 import { getStore } from "@/lib/data/store";
 import { HIT_RATE_VS_PROFIT, siteProof } from "@/lib/proof";
-import { SITE, siteUrl } from "@/lib/site";
+import { SITE, llmsIntro, siteUrl } from "@/lib/site";
+import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { CONNECTOR_PLANS_LINE } from "@/lib/connector-plan";
 
 export const dynamic = "force-dynamic";
+
 
 /** T-290 / T-hon1: the live record (the backtest priced at mids nobody could buy, so it is not quoted); nothing when the
  *  engine output isn't there (the guide still serves). */
@@ -25,15 +27,13 @@ export async function GET() {
   const rec = await record();
   const body = `# ${SITE.name}
 
-> ${SITE.name} shows prediction-market traders which contracts are priced below their estimated win chance, after the
-> fee and after the cost of crossing the spread. Every number comes with its basis: sample size, model level and the
-> live record of every bet it has flagged so far. Flags are the same for everyone; ${SITE.name} gives no personal advice and places no bets.
+> ${llmsIntro(kalshiDataEnabled() ? "Kalshi" : "Polymarket")}
 
 ${DISCLAIMER}
 
 ## Public pages
 
-- [How it works](${u}/about): the model, the price check and what the numbers mean
+- [How it works](${u}/about): where each chance comes from, what a payout means after the fee, and why ${SITE.name} never places bets
 - [Track record](${u}/results): the live settled-bet record by rating, calibration, and our backtest (it used prices you couldn't actually get)
 - [Pricing](${u}/pricing): Free, Pro and Premium
 - [Terms](${u}/terms), [Privacy](${u}/privacy), [Refunds](${u}/refunds), [Disclaimer](${u}/disclaimer), [Contact](${u}/contact)

@@ -3,7 +3,7 @@
 // itself doesn't make on most days. It now says what Kismet does the way the front page does, and carries the disclaimer.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { SITE_DESCRIPTION } from "@/lib/site";
+import { SITE_DESCRIPTION, llmsIntro } from "@/lib/site";
 
 describe("the site's fallback description", () => {
   it("says what Kismet does in a bettor's words", () => {
@@ -23,5 +23,29 @@ describe("the site's fallback description", () => {
     expect(src).toContain('title: "Check a bet"');
     expect(src).toContain("see the bet's chance, its price and what it pays");
     expect(src).not.toContain("better than usual");
+  });
+});
+
+describe("/llms.txt: what an AI assistant tells a person Kismet is (Dec 24)", () => {
+  it("describes the product the site describes: likely winners for casual bettors, not contracts for traders", () => {
+    const t = llmsIntro("Kalshi");
+    expect(t).toContain("is for people placing a bet or two, not traders");
+    expect(t).toContain("the open Kalshi bets most likely to win at each payout");
+    expect(t).toContain("what $10 pays after the fee");
+    expect(t).not.toMatch(/contracts|crossing the spread|priced below|model level/i);
+    expect(llmsIntro("Polymarket")).toContain("the open Polymarket bets");
+  });
+  it("keeps the compliance lines and promises nothing", () => {
+    const t = llmsIntro("Kalshi");
+    expect(t).toContain("The list is the same for everyone");
+    expect(t).toContain("no personal advice, places no bets and holds no money");
+    expect(t).toContain("Any single bet can lose.");
+    expect(t).not.toMatch(/guarantee|will win|profit|beat the/i);
+  });
+  it("is what the route serves, with the disclaimer", () => {
+    const src = readFileSync("app/llms.txt/route.ts", "utf8");
+    expect(src).toContain("> ${llmsIntro(");
+    expect(src).toContain("${DISCLAIMER}");
+    expect(src).not.toContain("prediction-market traders");
   });
 });
