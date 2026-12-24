@@ -291,7 +291,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
         {legs.length < MIN_COMBO_LEGS && <p data-testid="combo-msg" className="text-sm text-soft">{legs.length === 0 ? "Add at least two bets to check a parlay." : "Add at least one more bet."}</p>}
         {legs.length < MIN_COMBO_LEGS && <p data-testid="combo-how" className="text-[13px] leading-relaxed text-muted">How it works: every bet has to win, so the chances multiply and so do the payouts.</p>}
         {/* one height for the button block, the numbers that replace it and the "daily check used" box that takes its place on a 429 (181 px on a phone, 100 from 768): with a same-event note below, it cannot move (T-wt3e) */}
-        <div data-testid="combo-slot" className={`flex flex-col gap-3 ${sameNow.length > 0 ? "min-h-[182px] md:min-h-[100px]" : ""}`}>
+        <div data-testid="combo-slot" className={`flex flex-col gap-3 ${sameNow.length > 0 ? "min-h-[182px] md:min-h-[112px]" : ""}`}>
         {limit && (
           <div data-testid="check-upgrade" className="flex flex-col items-start gap-3 rounded-input border border-accent-border bg-bg p-4 md:flex-row md:items-center md:justify-between">
             <p className="text-sm text-soft">{COMBO_LIMIT_USED}</p>
