@@ -16,10 +16,10 @@ for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { wid
   });
 }
 
-test('a market with no history says "No price history for this market yet" in the same-height box', async ({ page }) => {
+test('a market with no history says "No price history for this bet yet" in the same-height box', async ({ page }) => {
   await page.goto("/m/7078474");
   await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
-  await expect(page.getByTestId("history-empty")).toHaveText("No price history for this market yet");
+  await expect(page.getByTestId("history-empty")).toHaveText("No price history for this bet yet");
   await expect(page.getByTestId("history-chart")).toHaveCount(0);
   const box = await page.getByTestId("history-empty").boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(190);   // the chart's height: no layout jump between states
@@ -86,7 +86,7 @@ for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { wid
 test("the empty state says it plainly, and the details name the source", async ({ page }) => {
   await page.goto("/m/7078474");
   await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
-  await expect(page.getByTestId("history-empty")).toHaveText("No price history for this market yet");
+  await expect(page.getByTestId("history-empty")).toHaveText("No price history for this bet yet");
   await page.getByTestId("history-details").locator("summary").click();
   await expect(page.getByTestId("history-source")).toContainText("Polymarket's own price history");
 });

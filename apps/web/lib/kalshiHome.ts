@@ -139,6 +139,17 @@ export function kalshiTitle(question: string, outcome: string): string {
     if (/^(tie|draw)$/i.test(o)) return neg ? `${q}: not a draw` : `${q}: a draw`;
     return neg ? `${q}: ${o} not to win` : `${q}: ${o} to win`;
   }
+  // Names read off 318 live series (Dec 24): a race, rain, a song's chart place, gas prices, and a question that already holds its answer.
+  const race = /^(.+?): ?race to (\d+) points$/i.exec(q);
+  if (race && !/^(yes|no|neither|tie)$/i.test(o)) return `${race[1]}: ${o} ${neg ? "not first" : "first"} to ${race[2]} points`;
+  const wet = /^where will it (rain|snow) (.+)\?$/i.exec(q);
+  if (wet && !/^(yes|no|none|nowhere)$/i.test(o)) return `${neg ? `No ${wet[1]!.toLowerCase()}` : wet[1]!.toLowerCase() === "rain" ? "Rain" : "Snow"} in ${o} ${wet[2]}`;
+  if (/^any (rain|snow)$/i.test(o) && /^(rain|snow) in [^:?]+$/i.test(q)) return neg ? `No ${q[0]!.toLowerCase()}${q.slice(1)}` : q;
+  const chart = /^(#\d+|top \d+) on the (.+?) for the week of (.+)\?$/i.exec(q);
+  if (chart && !/^(yes|no)$/i.test(o)) return `“${o}” ${neg ? "not to be" : "to be"} ${chart[1]![0] === "#" ? "" : "in the "}${chart[1]!.toLowerCase()} on the ${chart[2]}, week of ${chart[3]}`;
+  const fuel = /\b(?:gas|diesel) prices?\b/i.test(q) ? /^(above|below) (\d+\.\d{2}\d*?)0*$/i.exec(o) : null;
+  if (fuel) return again(q, `${fuel[1]} $${fuel[2]}`);
+  if (/^will .+\?$/i.test(q) && /^(before|by) \S/i.test(o) && q.toLowerCase().includes(` ${o.toLowerCase()}`)) return `${q} ${neg ? "No" : "Yes"}`;   // "… before 2050? Not before 2050"
   const end = neg ? opposite(o) : o0;
   return q.endsWith("?") ? `${q} ${end.charAt(0).toUpperCase()}${end.slice(1)}` : `${q}: ${end}`;
 }
@@ -148,16 +159,21 @@ export function kalshiTitle(question: string, outcome: string): string {
 export function kalshiSideText(question: string, outcome: string): string {
   const q = question.replace(/\s+/g, " ").trim(), t = kalshiTitle(question, outcome);
   if (/^(yes|no)$/i.test(outcome.trim())) return outcome;
-  const rest = q.endsWith("?") ? t.slice(q.length + 1) : / advances$|^(?:not )?(?:above|below) \S| or (?:above|below)$/i.test(outcome) || q.includes(": ") ? t.replace(/^[^:]*: /, "") : outcome;
+  const rest = q.endsWith("?") ? (t.startsWith(q) ? t.slice(q.length + 1) : outcome) : / advances$|^(?:not )?(?:above|below) \S| or (?:above|below|higher|lower)$|^(?:not )?[\d,]+\+ \D/i.test(outcome) || q.includes(": ") ? t.replace(/^[^:]*: /, "") : outcome;
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
 /** The No side of a number or a date, said plainly: "Above $93.99" -> "$93.99 or below", "Before Jan 1" -> "not before Jan 1". */
 function opposite(o: string): string {
   if (/^(yes|no)$/i.test(o)) return o.toLowerCase() === "yes" ? "No" : "Yes";   // "Government shutdown: not Yes" (Dec 24)
-  const x = /^(above|below) (\S+(?: (?:thousand|million|billion|trillion))?)$/i.exec(o), y = /^(\S+) or (above|below)$/i.exec(o);
+  // the number may carry its unit ("Above 750T tokens", "21 mph or higher"), never a date or a place ("Above $5 on Friday")
+  const amount = String.raw`\$?\d\S*(?: (?!(?:on|by|in|at|for|before|after|and|or)\b)\S+){0,2}`;
+  const x = /^(above|below) (\S+(?: (?:thousand|million|billion|trillion))?)$/i.exec(o) ?? new RegExp(`^(above|below) (${amount})$`, "i").exec(o);
+  const y = /^(\S+) or (above|below)$/i.exec(o) ?? new RegExp(`^(${amount}) or (above|higher|below|lower)$`, "i").exec(o);
   if (x) return `${x[2]} or ${x[1]!.toLowerCase() === "above" ? "below" : "above"}`;
-  if (y) return `${y[2]!.toLowerCase() === "above" ? "below" : "above"} ${y[1]}`;
+  if (y) return `${/^(above|higher)$/i.test(y[2]!) ? "below" : "above"} ${y[1]}`;
+  const plus = /^([\d,]+)\+ (\D+)$/.exec(o);
+  if (plus) return plus[1] === "1" ? `no ${plus[2]}` : `fewer than ${plus[1]} ${plus[2]}`;
   const ends = /^(fight|game|match) ends (.+)$/i.exec(o);
   if (ends) return `${ends[1]!.toLowerCase()} doesn't end ${ends[2]}`;
   const none = /^(?:no|neither) (.+)$/i.exec(o), to = /^(.+?) to ((?:win|be|end|score|finish|play|fight|make|reach|lose) .+)$/.exec(o);

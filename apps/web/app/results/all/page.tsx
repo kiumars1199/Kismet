@@ -342,7 +342,7 @@ function PaysTable({ rows }: { rows: ReturnType<typeof paysRows> }) {
 }
 
 function LiveDetails({ ledger, needs }: { ledger?: LedgerSummary; needs: number | null }) {
-  if (!ledger) return <p className="text-xs text-muted">Every bet is logged the moment it is shown, then graded when its market settles.</p>;
+  if (!ledger) return <p className="text-xs text-muted">Every bet is logged the moment it is shown, then graded when it is decided.</p>;
   const once = liveBase(ledger)!;
   const cats = Object.entries(ledger.by_category).sort((a, b) => b[1].entries - a[1].entries);
   return (

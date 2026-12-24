@@ -29,7 +29,7 @@ function guestRepo(local: Repo): Repo {
 
 function summary(counts: Partial<Record<CollectionName, number>>) {
   const words: [CollectionName, string, string][] = [
-    ["presets", "saved view", "saved views"], ["watchlist", "market in My list", "markets in My list"],
+    ["presets", "saved view", "saved views"], ["watchlist", "bet in My list", "bets in My list"],
     ["journal", "bet in My bets", "bets in My bets"], ["alert_rules", "alert", "alerts"], ["dashboards", "dashboard", "dashboards"],
   ];
   const parts = words.filter(([k]) => counts[k]).map(([k, one, many]) => `${counts[k]} ${counts[k] === 1 ? one : many}`);

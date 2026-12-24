@@ -91,7 +91,7 @@ test("signed out: /api/check/search finds markets and leaks nothing else", async
   for (const m of markets) expect(Object.keys(m).sort()).toEqual(["id", "outcome", "pays", "question", "side_index"]);
   expect((await request.get("/api/check/search?q=a")).status()).toBe(400);
   await page.goto("/check");
-  await page.getByLabel("Market link or words").fill("nfl");
+  await page.getByLabel("Bet link or words").fill("nfl");
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await expect(page.getByTestId("check-hits").locator("li").first()).toBeVisible({ timeout: 30_000 });
   await page.getByTestId("check-hits").locator("li button").first().click();

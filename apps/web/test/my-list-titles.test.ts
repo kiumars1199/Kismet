@@ -20,7 +20,7 @@ describe("a saved bet's title", () => {
   });
   it("falls back to the question without a side, and says so when nothing is known", () => {
     expect(savedTitle(false, null, null, snap("Will Arsenal FC win on 2026-11-21?", null), 0)).toBe("Will Arsenal FC win on 2026-11-21?");
-    expect(savedTitle(false, null, null, null, 0)).toBe("Market no longer listed");
+    expect(savedTitle(false, null, null, null, 0)).toBe("Bet no longer listed");
   });
 });
 

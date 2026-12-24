@@ -15,9 +15,9 @@ export const TEXT_ALIASES: Record<string, string> = {
   btts: "both teams to score",
 };
 
-/** "spurs" depends on the sport: Tottenham in soccer, San Antonio in the NBA (default soccer). */
+/** "spurs" is San Antonio when the search is about the NBA. On its own it stays "spurs", which finds both teams (lib/kalshiTeams.ts). */
 export const CONTEXT_ALIASES: Record<string, { default: string; byTopic: Record<string, string> }> = {
-  spurs: { default: "tottenham", byTopic: { "sports.nba": "san antonio" } },
+  spurs: { default: "spurs", byTopic: { "sports.nba": "san antonio" } },
 };
 
 /** Phrase → taxonomy id. Taxonomy labels and slugs ("nfl", "college football", "bitcoin") are added below. */

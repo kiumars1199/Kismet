@@ -51,7 +51,7 @@ Tokens are pulled out left to right; whatever is left is free text.
 | Sort words | `best`, `highest return`, `safest`, `soonest`, `newest` | sort |
 
 Aliases (`lib/search/aliases.ts`, data-driven, easy to extend):
-`barca→barcelona, man u/man utd→manchester united, man city→manchester city, spurs→tottenham (soccer)/san antonio (nba by context), psg→paris saint-germain, real→real madrid, nyc/new york city→new york, la→los angeles, sf→san francisco, epl/prem→premier league, ucl/champions→champions league, cfb/college football→cfb, ncaab/college basketball, btc→bitcoin, eth→ethereum, sol→solana, temp/temperature→weather, ufc/mma, f1/formula 1, cs/cs2/counter strike, lol/league, dota`.
+`barca→barcelona, man u/man utd→manchester united, man city→manchester city, spurs→both Tottenham and San Antonio (San Antonio alone with "nba"), psg→paris saint-germain, real→real madrid, nyc/new york city→new york, la→los angeles, sf→san francisco, epl/prem→premier league, ucl/champions→champions league, cfb/college football→cfb, ncaab/college basketball, btc→bitcoin, eth→ethereum, sol→solana, temp/temperature→weather, ufc/mma, f1/formula 1, cs/cs2/counter strike, lol/league, dota`.
 Also auto-generate aliases from the data at load: team names from outcomes and event titles ("Barcelona",
 "FC Barcelona"), cities from weather questions, player names from props.
 

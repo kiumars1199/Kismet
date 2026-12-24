@@ -31,7 +31,7 @@ it("shows up to three words, and a tap searches that word", async () => {
   expect(screen.getByText(EXAMPLES_LABEL)).toBeTruthy();
   expect(screen.getByTestId("check-examples").querySelectorAll("button")).toHaveLength(3);
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "NFL" })); });
-  expect((screen.getByLabelText("Market link or words") as HTMLInputElement).value).toBe("NFL");
+  expect((screen.getByLabelText("Bet link or words") as HTMLInputElement).value).toBe("NFL");
   await waitFor(() => expect(screen.getByText("Lakers vs. Celtics")).toBeTruthy());
   expect(calls.filter((u) => u.startsWith("/api/check/search"))).toEqual([`/api/check/search?${new URLSearchParams({ q: "NFL", kalshi: "1" })}`]);
   expect(screen.queryByTestId("check-examples")).toBeNull();          // results are on screen: the chips are gone

@@ -118,7 +118,7 @@ export function PriceToday({ m, s, nonPick = false }: { m: Market; s: Side; nonP
               <path d={d} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
               <circle cx={x(t1)} cy={y(b!)} r="3.5" fill="var(--accent)" />
             </svg>
-          : <p className="flex h-14 items-center text-[13px] text-muted">No price history for this market yet.</p>}
+          : <p className="flex h-14 items-center text-[13px] text-muted">No price history for this bet yet.</p>}
       <p className="text-[13px] text-muted">
         {/* a non-pick has no edge to shrink or grow: the move only (Gate 2) */}
         {!has ? "Prices from Polymarket." : move > 0 ? (nonPick ? "Price is rising." : "Price is rising. The gap to our chance shrinks if it keeps climbing.") : move < 0 ? (nonPick ? "Price is falling." : "Price is falling. The gap to our chance grows while it does, unless something changed.") : "Price is steady."}

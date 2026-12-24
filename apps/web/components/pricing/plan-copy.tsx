@@ -6,7 +6,7 @@ import { FREE_BETS_LINE } from "@/lib/entitlements";
 import { FREE_CHECK_LIMIT_LINE, PRO_CHECKER_POINT } from "@/lib/check/copy";
 import { CONNECTOR_NAME, connectorAllowance } from "@/lib/connector-plan";
 
-/** Kalshi bets can be searched on every plan. In a bettor's words (it read "Kalshi markets in search and All markets": Dec 24); no "every",
+/** Kalshi bets can be searched on every plan. In a bettor's words (it read "Kalshi bets in search and All bets": Dec 24); no "every",
  *  because Free's All bets list is capped (the Compare plans table has the limits). */
 export const KALSHI_POINT = "Search Kalshi bets by team or topic";
 

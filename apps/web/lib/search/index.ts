@@ -5,6 +5,7 @@
 // A pasted Polymarket URL or event slug matches `slug`. Aliases are expanded by the parser (lib/search/parse.ts).
 import MiniSearch, { type SearchOptions } from "minisearch";
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
+import { kalshiNicknames, spursToo } from "@/lib/kalshiTeams";
 import type { StoreMarket } from "@/lib/types";
 import { SLUG_URL } from "./parse";
 
@@ -58,7 +59,7 @@ export function buildSearch(markets: StoreMarket[], bySlug: Map<string, StoreMar
     return {
       id: m.id, question: m.question, event: m.event,
       outcomes: m.sides.map((s) => s.outcome).join(" "),
-      entities: names.join(" "),
+      entities: [...names, ...kalshiNicknames(m.kalshi_ticker), ...spursToo(`${m.question} ${m.event}`)].join(" "),
       tags: [...m.tags, m.niche, ...[...topicsOf(m)].map((id) => TAXONOMY[id]?.label ?? "")].join(" "),
     };
   });
