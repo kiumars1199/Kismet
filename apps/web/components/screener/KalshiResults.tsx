@@ -42,7 +42,8 @@ function Row({ r }: { r: KalshiRow }) {
 export function KalshiResults({ page, also = false }: { page: KalshiPage; also?: boolean }) {
   if (also && page.total === 0) return null;
   return (
-    <section aria-labelledby="kalshi-res-h" className="flex flex-col gap-2" data-testid="kalshi-results">
+    // a wide screen: the price stays near the bet it belongs to (it was a screen away on a Mac)
+    <section aria-labelledby="kalshi-res-h" className="flex w-full max-w-3xl flex-col gap-2" data-testid="kalshi-results">
       {/* alone, the page's own line already counts them */}
       <h2 id="kalshi-res-h" className={also ? "font-heading text-base font-semibold" : "sr-only"}>
         {also ? `Also on Kalshi (${formatCount(page.total)})` : "Kalshi bets"}
