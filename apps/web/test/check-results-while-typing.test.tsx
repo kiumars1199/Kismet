@@ -1,0 +1,101 @@
+// @vitest-environment jsdom
+// Check a bet shows results while you type (Dec 24), as the parlay checker beside it does: the rows waited for a tap on Check.
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams("") }));
+vi.mock("@/lib/me", () => ({ useMe: () => null }));
+vi.mock("@/components/journal/LogBetButton", () => ({ LogBetButton: () => null }));
+vi.mock("@/components/check/HowToBet", () => ({ HowToBet: () => null }));
+import { CheckClient, TYPING_WAIT_MS } from "@/components/check/CheckClient";
+
+const row = (id: string, question: string) => ({ id, question, side_index: 0, outcome: "Polymarket", pays: 1.4 });
+let searches: string[] = [];
+let answer: (q: string) => { status?: number; markets?: unknown[]; wait?: Promise<void> } = () => ({ markets: [] });
+beforeEach(() => {
+  vi.useFakeTimers();
+  searches = [];
+  answer = (q) => ({ markets: [row(q, `${q} to win`)] });
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url === "/api/check/examples") return new Response(JSON.stringify({ words: [] }));
+    const q = new URL(url, "http://x").searchParams.get("q") ?? "";
+    searches.push(q);
+    const a = answer(q);
+    if (a.wait) await a.wait;
+    return new Response(JSON.stringify(a.status && a.status !== 200 ? { error: "no" } : { markets: a.markets ?? [] }), { status: a.status ?? 200 });
+  }));
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+const type = (v: string) => fireEvent.change(screen.getByLabelText("Bet link or words"), { target: { value: v } });
+const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+const rows = () => screen.queryAllByRole("listitem").map((li) => li.textContent);
+
+describe("Check a bet: results while typing", () => {
+  it("words show their rows after a short pause, with no tap on Check", async () => {
+    render(<CheckClient />);
+    type("lakers");
+    await wait(TYPING_WAIT_MS - 10);
+    expect(searches).toEqual([]);
+    await wait(20);
+    expect(searches).toEqual(["lakers"]);
+    expect(rows()).toEqual(["lakers to winPolymarket"]);
+    expect(screen.queryByText("Looking it up…")).toBeNull();
+  });
+  it("a word typed at speed asks once, for the whole word", async () => {
+    render(<CheckClient />);
+    for (const v of ["la", "lak", "lake", "laker", "lakers"]) { type(v); await wait(60); }
+    await wait(TYPING_WAIT_MS);
+    expect(searches).toEqual(["lakers"]);
+  });
+  it("an answer to older words never replaces the rows of newer ones", async () => {
+    let letGo = () => {};
+    answer = (q) => q === "lak" ? { markets: [row("old", "OLD ROW")], wait: new Promise<void>((r) => { letGo = r; }) } : { markets: [row("new", "Lakers to win")] };
+    render(<CheckClient />);
+    type("lak"); await wait(TYPING_WAIT_MS + 10);
+    type("lakers"); await wait(TYPING_WAIT_MS + 10);
+    expect(rows()).toEqual(["Lakers to winPolymarket"]);
+    await act(async () => { letGo(); await vi.advanceTimersByTimeAsync(50); });
+    expect(rows()).toEqual(["Lakers to winPolymarket"]);
+  });
+  it("typing then Check at once asks once, not twice", async () => {
+    render(<CheckClient />);
+    type("lakers");
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Check" })); });
+    await wait(TYPING_WAIT_MS * 3);
+    expect(searches).toEqual(["lakers"]);
+    expect(rows()).toHaveLength(1);
+  });
+  it("nothing found while typing says nothing; Check says it", async () => {
+    answer = () => ({ markets: [] });
+    render(<CheckClient />);
+    type("zzzz"); await wait(TYPING_WAIT_MS + 10);
+    expect(screen.queryByText(/match/i)).toBeNull();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Check" })); });
+    await wait(10);
+    expect(screen.getByText(/match/i)).toBeTruthy();
+  });
+  it("a refusal or no connection while typing says nothing and shows nothing", async () => {
+    answer = () => ({ status: 429 });
+    render(<CheckClient />);
+    type("lakers"); await wait(TYPING_WAIT_MS + 10);
+    expect(rows()).toEqual([]);
+    expect(screen.queryByText(/too many|wait|connection/i)).toBeNull();
+  });
+  it("a link, one letter, signs only or a very long text is not searched while typing", async () => {
+    render(<CheckClient />);
+    for (const v of ["https://polymarket.com/event/nfl-ind-hou-2026-11-20", "kalshi.com/markets/kxnbagame", "https://example.com/x", "l", "🏀🏀🏀", "a".repeat(121)]) { type(v); await wait(TYPING_WAIT_MS + 10); }
+    expect(searches).toEqual([]);
+  });
+  it("clearing the box, or cutting it to one letter, takes the rows away", async () => {
+    render(<CheckClient />);
+    type("lakers"); await wait(TYPING_WAIT_MS + 10);
+    expect(rows()).toHaveLength(1);
+    type("l"); await wait(10);
+    expect(rows()).toEqual([]);
+    type("lakers"); await wait(TYPING_WAIT_MS + 10);
+    expect(rows()).toHaveLength(1);
+    type(""); await wait(10);
+    expect(rows()).toEqual([]);
+  });
+});

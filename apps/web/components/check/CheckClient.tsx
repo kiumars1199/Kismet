@@ -63,6 +63,8 @@ export const SIGNUP_CARD = { title: "Today's bets most likely to win", body: "Ki
 export const DEFAULT_STAKE = 10;
 export const EXAMPLES_LABEL = "Try:";
 export const EMPTY_TEXT = "Type a team or topic, or paste a Kalshi or Polymarket link.";
+/** How long after the last letter the rows are asked for. Long enough that a word typed at speed asks once. */
+export const TYPING_WAIT_MS = 250;
 
 export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {}) {
   const sp = useSearchParams();
@@ -78,6 +80,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const [stakeText, setStakeText] = useState(String(DEFAULT_STAKE));
   const started = useRef("");
   const lastHits = useRef<CheckSearchResponse["markets"]>([]);   // the rows a result was opened from, for Back
+  const asked = useRef(0);       // the newest search or check: an answer to an older one is dropped
+  const searched = useRef("");   // the words the rows on screen (or on their way) are for
   const me = useMe();
   const [left, setLeft] = useState<number | null>(null);   // Free checks left today, from the last answer (X-Checks-Left)
   const [bigger, setBigger] = useState<BiggerResponse["bigger"]>(null);
@@ -85,6 +89,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
 
   /** Fills the result; gives back the one bet a Kalshi link names, to open. */
   async function run(body: { m?: string; link?: string; side?: 0 | 1 }): Promise<CheckHit | void> {
+    asked.current++;   // a search still on its way must not put its rows over this answer
     setBusy(true); setHits([]);
     try {
       const r = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: DEFAULT_STAKE }) });
@@ -142,18 +147,47 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   }
 
   async function search(q: string) {
+    const mine = ++asked.current;
+    searched.current = q;
     setBusy(true); setFound(null);
     try {
       const r = await fetch(`/api/check/search?${new URLSearchParams({ q, kalshi: "1" })}`);
       if (!r.ok) void r.body?.cancel().catch(() => undefined);   // not read below: let it go (see run())
+      if (mine !== asked.current) return;   // newer words were typed, or a bet was opened
       if (r.status === 400) { setHits([]); return setFound({ kind: "error", text: SHORT_WORDS }); }   // the rows of the search before are not this one's
       if (!r.ok) { const t = refusedText(r.status); if (t) return setFound({ kind: "error", text: t }); throw new Error(String(r.status)); }
       const list = ((await r.json()) as CheckSearchResponse).markets;
+      if (mine !== asked.current) return;
       setHits(list);
       if (!list.length) setFound({ kind: "error", text: NO_MATCH_TEXT });
-    } catch (e) { setFound({ kind: "error", text: searchFailedText(e) }); }
-    finally { setBusy(false); }
+    } catch (e) { if (mine === asked.current) setFound({ kind: "error", text: searchFailedText(e) }); }
+    finally { if (mine === asked.current) setBusy(false); }
   }
+
+  // Results while typing (Dec 24), as the parlay checker beside it already does: the rows waited for a tap on Check. Only for words: a
+  // link is checked with Check, which counts toward Free's daily check. And only while no answer is on screen: a stray letter must not
+  // take away the result someone is reading. Quiet: no "Looking it up…", no "No bets match" halfway through a word; Check still says those.
+  const words = text.trim();
+  const showing = found?.kind === "ok" || found?.kind === "limit";
+  useEffect(() => {
+    if (showing || words === searched.current) return;
+    if (words.length > MAX_WORDS || parseLink(words) || kismetBet(words) || unreadLinkText(words)) return;   // Check's to answer
+    // cleared, or down to one letter: the rows were for other words, so they go
+    if (!searchable(words)) { if (searched.current) { searched.current = ""; asked.current++; setHits([]); } return; }
+    const t = setTimeout(() => {
+      if (words === searched.current) return;   // Check, or an example, already asked for these words
+      const mine = ++asked.current;
+      searched.current = words;
+      fetch(`/api/check/search?${new URLSearchParams({ q: words, kalshi: "1" })}`)
+        .then(async (r) => {
+          if (!r.ok) { void r.body?.cancel().catch(() => undefined); if (mine === asked.current) searched.current = ""; return; }
+          const list = ((await r.json()) as CheckSearchResponse).markets;
+          if (mine === asked.current) setHits(list);
+        })
+        .catch(() => { if (mine === asked.current) searched.current = ""; });   // offline or refused: nothing to show, and Check will say why
+    }, TYPING_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [words, showing]);
 
   // the empty page's one-tap searches: asked for once, after the page is up, and only when nothing was linked to
   const [examples, setExamples] = useState<string[]>([]);
