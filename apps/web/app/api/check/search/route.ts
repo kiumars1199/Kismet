@@ -8,6 +8,7 @@ import { authEnabled } from "@/lib/auth/server";
 import { parseLink } from "@/lib/check/parse-link";
 import { asksNothing } from "@/lib/check/asks-nothing";
 import { searchable } from "@/lib/check/words";
+import { fullTitle } from "@/lib/card";
 import { withTier } from "@/lib/data/respond";
 import { apply, paysOf } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
@@ -33,8 +34,9 @@ export async function GET(req: Request): Promise<Response> {
     if (parsed.data.q.length > 120) return Response.json({ error: "Type at most 120 characters" }, { status: 400 });
     const kalshi = ks ? kalshiWordHits(ks, parsed.data.q, { own: true }) : [];
     const page = apply(store, FilterState.parse({ q: parsed.data.q, view: "markets", group_by_event: false, page_size: 4 }));
+    // the title names the side ("Singapore vs Brazil: 5 or more goals", as its card says it), the right-hand word the site: as Kalshi's rows
     const poly = page.rows.map((r) => ({
-      id: r.market.id, question: r.market.question, side_index: r.side.side_index, outcome: ks ? `${r.side.outcome} · Polymarket` : r.side.outcome, pays: paysOf(r.side),
+      id: r.market.id, question: fullTitle(r.market, r.side), side_index: r.side.side_index, outcome: "Polymarket", pays: paysOf(r.side),
     }));
     // a Kalshi bet's page needs an account: signed out, the bets that can be checked right here come first
     const markets = parsed.data.kalshi === "first" ? [...kalshi, ...poly]   // both sites' in full: a parlay's bets are all from one, so neither may push the other out
