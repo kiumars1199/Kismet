@@ -10,6 +10,7 @@ export interface MeResponse {
   status: string | null;
   current_period_end: string | null;
   cancel_at_period_end: boolean;
+  trialed?: boolean;   // the account already had its free trial: the plan buttons say "Get Pro", not "Start trial"
   demo: boolean;
   auth: boolean;       // accounts configured
   billing: boolean;    // Stripe configured

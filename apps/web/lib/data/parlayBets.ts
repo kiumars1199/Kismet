@@ -14,7 +14,7 @@ import { betQuote } from "@/lib/betFigures";
 import { closesWithinDay, legOf, MIN_LEGS } from "@/lib/combos";
 
 /** `title`: the bet in plain words, from the full market here (its sport decides "goals" or "points"; a saved leg alone cannot tell). */
-export interface ParlayBet { leg: Leg; title: string; game: string; sport: string; closes_at: number; kalshi: boolean }
+export interface ParlayBet { leg: Leg; title: string; game: string; sport: string; closes_at: number; kalshi: boolean; undated?: boolean }
 export const PARLAY_LIST_MAX = 30;
 
 const isKalshi = (l: Pick<Leg, "market_id" | "kalshi_ticker">) => l.market_id.startsWith("kalshi:") || !!l.kalshi_ticker;

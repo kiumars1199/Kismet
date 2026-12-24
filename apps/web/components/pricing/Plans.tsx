@@ -29,11 +29,13 @@ const SAVE = yearlySavings(SITE.prices);
 const savePct = (id: string) => (id === "pro" ? SAVE.pro : id === "premium" ? SAVE.premium : 0);
 
 /** What the plan buttons need to know; the server's answer first, then /api/me's. */
-export interface PlanCtx { demo: boolean; auth: boolean; billing: boolean; signedIn: boolean; tier: Tier }
+export interface PlanCtx { demo: boolean; auth: boolean; billing: boolean; signedIn: boolean; tier: Tier;
+  /** the account already had its free trial: checkout charges at once, so no button or line offers a trial */
+  trialed?: boolean }
 
 function useCtx(initial: PlanCtx): PlanCtx {
   const me = useMe();
-  return me ? { demo: me.demo, auth: me.auth, billing: me.billing, signedIn: !!me.user, tier: me.tier } : initial;
+  return me ? { demo: me.demo, auth: me.auth, billing: me.billing, signedIn: !!me.user, tier: me.tier, trialed: !!me.trialed } : initial;
 }
 
 /** `delay`: the Free plan delay in minutes, from site settings (free_delay_min). `ctx`: lib/billing/planCtx.ts. */
@@ -50,7 +52,7 @@ function startParam(): { id: string; annual: boolean } | null {
  *  none to an account that had one), so the line promises it to nobody who already used theirs. */
 export const TRIAL_NOTE = "New here? Your first 7 days are free. Cancel anytime.";
 /** The paid buttons read "Start trial": billing is on, and the visitor is signed out or on Free. */
-export const trialOffered = (ctx: PlanCtx) => !ctx.demo && ctx.billing && (!ctx.signedIn || ctx.tier === "free");
+export const trialOffered = (ctx: PlanCtx) => !ctx.demo && ctx.billing && (!ctx.signedIn || ctx.tier === "free") && !(ctx.signedIn && ctx.trialed);
 
 /** Cards in the mockup's order: Pro first (highlighted), then Premium, then Free. */
 const ORDER = ["pro", "premium", "free"] as const;
@@ -167,7 +169,8 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
   return (
     <div className="flex flex-col gap-1.5">
       <button type="button" className={cls} disabled={busy} onClick={start} data-testid={tid(`checkout-${id}`)}>
-        {busy ? "Opening checkout…" : tier === "free" ? (label ?? "Start trial") : `Switch to ${id === "pro" ? "Pro" : "Premium"}`}
+        {/* a used trial (Dec 23): the button said "Start trial" and checkout charged at once. It names the plan instead. */}
+        {busy ? "Opening checkout…" : tier === "free" ? (label ?? (ctx.trialed ? `Get ${id === "pro" ? "Pro" : "Premium"}` : "Start trial")) : `Switch to ${id === "pro" ? "Pro" : "Premium"}`}
       </button>
       {error && <p role="alert" className="text-xs text-warning">{error}</p>}
     </div>

@@ -92,6 +92,7 @@ export async function settleJournal(db: SupabaseClient, now = new Date(), settle
   const { data, error } = await db.from("journal").select("*")
     .or("result.is.null,closing_price.is.null")
     .or("result.is.null,market_id.not.like.kalshi*")   // both must hold: a graded Kalshi bet never gets a closing price (needsSettling), so it isn't read again
+    .or("market_id.not.like.own-*")   // typed in by hand: nothing to ask, and they would fill the 1,000 for good
     .order("placed_at", { ascending: true }).limit(1000);
   if (error) throw new Error(`journal read failed: ${error.message}`);
   const rows = (data ?? []) as Row[];
