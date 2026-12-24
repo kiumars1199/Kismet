@@ -6,6 +6,7 @@ import { MAX_HITS, kalshiLinkHits, kalshiWordHits, type CheckHit } from "@/lib/c
 import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
 import { authEnabled } from "@/lib/auth/server";
 import { parseLink } from "@/lib/check/parse-link";
+import { asksNothing } from "@/lib/check/asks-nothing";
 import { searchable } from "@/lib/check/words";
 import { withTier } from "@/lib/data/respond";
 import { apply, paysOf } from "@/lib/filters/apply";
@@ -30,7 +31,7 @@ export async function GET(req: Request): Promise<Response> {
     if (parsed.data.q.length > 120) return Response.json({ error: "Type at most 120 characters" }, { status: 400 });
     const kalshi = ks ? kalshiWordHits(ks, parsed.data.q) : [];
     const page = apply(store, FilterState.parse({ q: parsed.data.q, view: "markets", group_by_event: false, page_size: 4 }));
-    const poly = page.rows.map((r) => ({
+    const poly = (asksNothing(parsed.data.q, store.search.cities) ? [] : page.rows).map((r) => ({   // only filler words ("the", "who will win"): no rows, not the top of the list
       id: r.market.id, question: r.market.question, side_index: r.side.side_index, outcome: ks ? `${r.side.outcome} · Polymarket` : r.side.outcome, pays: paysOf(r.side),
     }));
     // a Kalshi bet's page needs an account: signed out, the bets that can be checked right here come first

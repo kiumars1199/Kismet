@@ -32,3 +32,21 @@ test("the search route refuses a search with no letters or digits", async ({ req
   expect((await request.get("/api/check/search?q=...&kalshi=first")).status()).toBe(400);
   expect((await request.get("/api/check/search?q=colts&kalshi=1")).status()).toBe(200);
 });
+
+test("only filler words (the, who will win): no rows, and the page says nothing matches", async ({ page, request }) => {
+  for (const q of ["the", "who will win", "vs"]) {
+    const r = await request.get(`/api/check/search?q=${encodeURIComponent(q)}&kalshi=1`);
+    expect(r.status()).toBe(200);
+    expect((await r.json()).markets, q).toEqual([]);
+  }
+  expect(((await (await request.get("/api/check/search?q=will%20the%20colts%20win&kalshi=1")).json()).markets as unknown[]).length, "the filler words around a team still find it").toBeGreaterThan(0);
+
+  await page.setViewportSize({ width: 440, height: 956 });
+  await page.goto("/check");
+  await expect(async () => {
+    await page.getByLabel("Bet link or words").fill("who will win");
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(page.getByText("No open bets match those words. Try a team or a topic.")).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 60_000 });
+  await expect(page.getByTestId("check-hits").locator("li")).toHaveCount(0);
+});
