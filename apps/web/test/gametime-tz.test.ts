@@ -35,3 +35,12 @@ describe("visitor zone (T-288)", async () => {
   });
 });
 
+
+describe("a date more than 300 days off carries its year", () => {
+  const now = Date.UTC(2026, 11, 24), s = (y: number, m: number, d: number) => Date.UTC(y, m, d, 12) / 1000;
+  it("says 2099 for a bet that closes in 2099, and stays short this season", () => {
+    expect(gameTime(s(2099, 7, 1), now, "UTC")).toBe("Aug 1, 2099");
+    expect(gameTime(s(2027, 1, 7), now, "UTC")).toBe("Feb 7");
+    expect(gameTime(s(2027, 11, 20), now, "UTC")).toBe("Dec 20, 2027");
+  });
+});
