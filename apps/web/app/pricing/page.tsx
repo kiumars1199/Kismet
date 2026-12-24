@@ -30,7 +30,7 @@ const rows = (delay: number): [string, string, string, string][] => [
   ["Bet and parlay checker", `${quota("free", "checks_day")} check a day`, "Unlimited", "Unlimited"],
   ["Bets per parlay", `Up to ${quota("free", "combo_legs")}`, `Up to ${quota("pro", "combo_legs")}`, "Unlimited"],
   ["Parlay builder", "—", "—", "Yes"],
-  ["Kalshi markets in search and All markets, and Kalshi links in the bet checker", "Yes", "Yes", "Yes"],
+  ["Search Kalshi bets, and Kalshi links in the bet checker", "Yes", "Yes", "Yes"],
   ["Filters", "Topic, sport, price", "All", "All"],
   ["Saved views", "1", "25", "Unlimited"],
   ["Dashboards", "—", "3", "Unlimited"],

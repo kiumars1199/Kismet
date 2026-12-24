@@ -17,7 +17,7 @@ const BUILTIN_VIEWS = [
   { id: "builtin:weather", name: "Weather, next 36 hours", qs: `${HOME}&t=weather&cw=36` },
   { id: "builtin:crypto", name: "Crypto", qs: `${HOME}&c=crypto` },
   { id: "builtin:capacity", name: "Most likely right now", qs: HOME, old: true },   // was "Big capacity": still opens for a panel or alert made with it, no longer offered
-  { id: "builtin:all", name: "All markets", qs: "" },
+  { id: "builtin:all", name: "All bets", qs: "" },
 ] as const;
 
 /** A built-in view's filters as they are now, for an alert made with one (its row keeps a copy of the filters of that day). */

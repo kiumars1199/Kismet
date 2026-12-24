@@ -47,6 +47,6 @@ test("#9 Free: the filter sheet with the Pro pitch closes with ✕, Escape and a
   // /markets: while a filter change loads, a visible status says so (Best bets has "Updating bets…")
   await page.route((u) => u.pathname === "/api/markets", async (r) => { await new Promise((f) => setTimeout(f, 2_500)); await r.continue(); });
   await page.getByRole("group", { name: "Quick filters" }).getByRole("button", { name: "Pays 2x or more" }).click();
-  await expect(page.getByTestId("markets-updating")).toHaveText("Loading markets…");
+  await expect(page.getByTestId("markets-updating")).toHaveText("Loading bets…");
   await expect(page.getByTestId("markets-updating")).toBeHidden({ timeout: 30_000 });
 });

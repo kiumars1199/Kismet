@@ -57,8 +57,8 @@ test("a direct load of /markets?q=<word> carries the Kalshi matches in the serve
 test("a direct load of the Kalshi view ships its rows and chips in the server HTML", async ({ request }) => {
   const html = await (await request.get("/markets?ven=kalshi&t=sports.nfl")).text();
   expect(html).toContain('data-testid="venue-chips"');   // decided on the server: present in the first paint
-  expect(html).toContain("4 Kalshi markets match");
-  expect(html).not.toContain("0 markets match");
+  expect(html).toContain("4 Kalshi bets match");
+  expect(html).not.toContain("0 bets match");
 });
 
 for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { width: 1440, height: 900 }]] as const) {
@@ -66,10 +66,10 @@ for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { wid
     await page.setViewportSize(size);
     await page.goto("/markets?ven=kalshi&t=sports.nfl");
     await expect(page.getByTestId("kalshi-row")).toHaveCount(4);
-    const header = page.getByRole("heading", { name: "All markets" }).locator("xpath=ancestor::header[1]");
-    await expect(header).toContainText("4 Kalshi markets match");
+    const header = page.getByRole("heading", { name: "All bets" }).locator("xpath=ancestor::header[1]");
+    await expect(header).toContainText("4 Kalshi bets match");
     await expect(header).toContainText("open on Kalshi");
-    await expect(header).not.toContainText("0 markets match");
+    await expect(header).not.toContainText("0 bets match");
     await expect(header).not.toContainText("Export");
     for (const label of ["Pays", "Chance", "Return", "Closes", "Sort", "Filters", "Pays 2x or more", "Hiding long shots"]) {
       await expect(page.getByRole("button", { name: new RegExp(label) })).toHaveCount(0);

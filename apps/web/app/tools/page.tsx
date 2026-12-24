@@ -2,7 +2,7 @@
 import { PageTitle } from "@/components/kit";
 import { Calculators } from "@/components/tools/Calculators";
 
-export const metadata = { title: "Tools", description: "Bet-sizing and estimated-return calculators for prediction markets, based on past results." };
+export const metadata = { title: "Calculators", description: "What a bet pays after the fee, how often it has to win, and how much to bet." };
 
 export default function Page() {
   return (
