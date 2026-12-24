@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseLink, resolveLink, unreadLinkText } from "./parse-link";
+import { linkIn, parseLink, resolveLink, unreadLinkText } from "./parse-link";
 import type { StoreMarket } from "@/lib/types";
 
 const mk = (o: Partial<StoreMarket> & { id: string; slug: string }) => ({ venue: undefined, ...o }) as unknown as StoreMarket;
@@ -72,5 +72,43 @@ describe("a pasted link we can't read gets a straight answer, not a word search"
   it("links we read, and words, are left alone", () => {
     for (const q of ["https://kalshi.com/markets/kxnbagame/x/KXNBAGAME-1", "polymarket.com/event/fed-decision", "Lakers", "utah jazz", "49ers", "St. Louis", "crypto.com", "Crypto.com Arena", "BTC/USD", "U.S. election", ""])
       expect(unreadLinkText(q), q).toBeNull();
+  });
+});
+
+// Dec 24: a phone's share sheet pastes the title with the link, and that was searched as words and found nothing.
+describe("a link pasted with words around it", () => {
+  const EVENT = { venue: "polymarket", parts: ["nfl-ind-hou-2026-11-20"] };
+  it("the share sheet's \"title + link\" is read as the link", () => {
+    for (const t of [
+      "Colts vs. Texans https://polymarket.com/event/nfl-ind-hou-2026-11-20",
+      "Check this out: https://polymarket.com/event/nfl-ind-hou-2026-11-20.",
+      "https://polymarket.com/event/nfl-ind-hou-2026-11-20 what do you think?",
+      "Colts vs. Texans\npolymarket.com/event/nfl-ind-hou-2026-11-20?tid=1",
+      "Colts vs. Texans (https://www.polymarket.com/event/nfl-ind-hou-2026-11-20)",
+    ]) expect(parseLink(t), t).toEqual(EVENT);
+    expect(parseLink("Bet on this https://kalshi.com/markets/kxnflgame/nfl-game/kxnflgame-26nov20indhou-hou!")).toEqual({ venue: "kalshi", parts: ["kxnflgame", "nfl-game", "kxnflgame-26nov20indhou-hou"] });
+    expect(id("Colts vs. Texans https://polymarket.com/event/nfl-ind-hou-2026-11-20/nfl-ind-hou-2026-11-20-spread")).toBe("102");
+  });
+  it("words stay words: no address, another site's address, or two addresses", () => {
+    for (const t of ["colts texans", "will the texans win", "see https://example.com/event/x now", "polymarket or kalshi",
+      "https://polymarket.com/event/a and https://polymarket.com/event/b"]) expect(parseLink(t), t).toBeNull();
+    expect(linkIn("colts  texans")).toBe("colts  texans");
+  });
+  it("a venue page that isn't a bet, pasted with words, still gets the plain note", () => {
+    expect(unreadLinkText("look at this https://polymarket.com/sports")).toMatch(/^That Polymarket link/);
+    expect(unreadLinkText("colts texans")).toBeNull();
+  });
+  it("one token is untouched", () => {
+    expect(linkIn(" https://polymarket.com/event/a ")).toBe("https://polymarket.com/event/a");
+    expect(linkIn("texans")).toBe("texans");
+  });
+});
+
+describe("polymarket.com/market/<slug>", () => {
+  it("one bet's own address finds that bet", () => {
+    expect(parseLink("https://polymarket.com/market/nfl-ind-hou-2026-11-20-spread")).toEqual({ venue: "polymarket", parts: ["nfl-ind-hou-2026-11-20-spread"] });
+    expect(id("https://polymarket.com/market/nfl-ind-hou-2026-11-20-spread")).toBe("102");
+    expect(id("https://polymarket.com/market/not-a-bet")).toBeNull();
+    expect(parseLink("https://polymarket.com/market/")).toBeNull();
   });
 });
