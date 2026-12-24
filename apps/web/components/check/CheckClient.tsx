@@ -32,6 +32,12 @@ const openHref = (h: CheckHit) => `/m/${encodeURIComponent(h.id)}?side=${h.side_
 type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit" } | { kind: "missing" } | { kind: "error"; text: string } | null;
 const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
 
+/** No answer came back at all: the phone's connection, nearly always. */
+export const NO_CONNECTION = "Couldn't reach Kismet. Check your connection and try again.";
+/** A search that failed. With the connection down it said "Search is unavailable right now", which blames the site and names nothing to do
+ *  (Dec 24), while a pasted link said to check the connection. fetch() throws a TypeError when no answer arrives; anything else is ours. */
+export const searchFailedText = (e: unknown): string => (e instanceof TypeError ? NO_CONNECTION : "Search is unavailable right now. Try again in a moment.");
+
 /** Audit, Dec 12: a refused request said "Something went wrong" / "Search is unavailable". Say what to do instead.
  *  401: the session ended; 403: the bot check or the origin check refused this browser (a reload gets a fresh check). */
 export function refusedText(status: number): string | null {
@@ -93,7 +99,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       setSide(data.side);
       setFilled(data.result.price); setPriceText(fillText(data.result.price));
     } catch {
-      setFound({ kind: "error", text: "Couldn't reach Kismet. Check your connection and try again." });
+      setFound({ kind: "error", text: NO_CONNECTION });
     } finally { setBusy(false); }
   }
 
@@ -130,7 +136,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       const list = ((await r.json()) as CheckSearchResponse).markets;
       setHits(list);
       if (!list.length) setFound({ kind: "error", text: NO_MATCH_TEXT });
-    } catch { setFound({ kind: "error", text: "Search is unavailable right now." }); }
+    } catch (e) { setFound({ kind: "error", text: searchFailedText(e) }); }
     finally { setBusy(false); }
   }
 
