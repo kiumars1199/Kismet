@@ -124,6 +124,8 @@ describe("grammar details", () => {
     expect(run("+15%").f.roi_min).toBe(15);
     expect(run("15% return").f.roi_min).toBe(15);
     expect(run("great").f).toMatchObject({ roi_min: 20, sort: { key: "roi", dir: "desc" } });
+    expect(run("double my money").p.pays).toEqual(run("2x").p.pays);
+    expect(run("triple double").p.pays).toBeUndefined();
     expect(run("coin flip").f).toMatchObject({ win_prob_min: 0.4, win_prob_max: 0.55 });
     expect(run("underdogs").f.side).toBe("underdog");
     expect(run("nba ml 1h").f).toMatchObject({ topics: ["sports.nba"], market_types: ["moneyline"], periods: ["1H"] });
