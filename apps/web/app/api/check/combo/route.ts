@@ -10,6 +10,8 @@ import { liveMarketBody, withTier } from "@/lib/data/respond";
 import { comboLegsFor, legLimitText, MAX_COMBO_LEGS, MIN_COMBO_LEGS } from "@/lib/check/combo";
 import { similarBasis } from "@/components/market/labels";
 import { comboBaseOf } from "@/lib/check/compute";
+import { kalshiLegMarket, kalshiLegOf, type KalshiLeg } from "@/lib/check/kalshi-leg";
+import { isKalshiId } from "@/lib/data/kalshi-detail";
 import { comboKey, countCheck } from "@/lib/check/limit";
 import { isOpenIn, NOT_OPEN } from "@/lib/check/open";
 import { buildCheck, type ComboLegsResponse } from "@/lib/check/response";
@@ -30,16 +32,22 @@ export async function POST(req: Request) {
   if (new Set(legs.map((l) => l.m)).size !== legs.length) return Response.json({ error: "A bet can be in a parlay once", code: "duplicate" }, { status: 400 });
 
   return withTier(req, "markets", async (store, tier, me) => {
-    const markets = legs.map((l) => store.byId.get(l.m) ?? store.flagsById.get(l.m));
-    if (markets.some((m) => !m || !isOpenIn(m, store))) return Response.json({ error: NOT_OPEN, code: "not_found" }, { status: 404 });
-
     if (legs.length > comboLegsFor(tier)) return Response.json({ error: legLimitText(tier), code: "leg_limit", max: comboLegsFor(tier) }, { status: 403 });
+
+    const kalshi: (KalshiLeg | null)[] = await Promise.all(legs.map(async (l) => {
+      const km = isKalshiId(l.m) ? await kalshiLegMarket(req, store, tier, me, l.m) : null;
+      return km && kalshiLegOf(km, l.side);
+    }));
+    const markets = legs.map((l) => (isKalshiId(l.m) ? undefined : store.byId.get(l.m) ?? store.flagsById.get(l.m)));
+    if (markets.some((m, i) => !kalshi[i] && (!m || !isOpenIn(m, store)))) return Response.json({ error: NOT_OPEN, code: "not_found" }, { status: 404 });
 
     const c = await countCheck(req, tier, me.user?.id, comboKey(legs), 0);
     if (!c.ok) return Response.json({ error: "Free includes 1 check a day. Upgrade for unlimited checks.", code: "check_limit", left: 0 }, { status: 429 });
 
     const out: ComboLegsResponse["legs"] = [];
     for (const [i, m] of markets.entries()) {
+      const k = kalshi[i];
+      if (k) { out.push({ m: legs[i]!.m, side: legs[i]!.side, base: k.base, basis: k.basis }); continue; }
       const body = await liveMarketBody(store, m!, tier, "pro");
       const one = buildCheck(body.market, legs[i]!.side, undefined, 100);
       if (!one) return Response.json({ error: "Side not found", code: "not_found" }, { status: 404 });
