@@ -3,6 +3,7 @@ import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { venueCopy } from "@/lib/venueCopy";
 import Link from "next/link";
 import { Plans } from "@/components/pricing/Plans";
+import { PricingClose } from "@/components/pricing/PricingClose";
 import { planBodies } from "@/components/pricing/plan-copy";
 import { Faq } from "@/components/pricing/Faq";
 import { ProofLine } from "@/components/results/ProofLine";
@@ -69,9 +70,7 @@ export default async function Page() {
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-8 pb-8 md:gap-14">
       <header className="-mt-3 flex max-w-2xl flex-col gap-3">
-        <Link href={ctx.signedIn ? "/account" : "/"} prefetch={false} aria-label="Close" className="-mr-2 inline-flex h-11 w-11 items-center justify-center self-end rounded-full text-muted hover:text-text">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-        </Link>
+        <PricingClose href={ctx.signedIn ? "/account" : "/"} />
         <h1 className="font-heading text-[30px] font-extrabold leading-tight tracking-[-0.02em]">See every bet</h1>
         <p className="text-[15px] leading-relaxed text-muted">
           Free shows {FREE_BETS_PHRASE}. Upgrade for every bet in each range. Results are free for everyone. <Link href="/results" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-4 hover:underline max-md:-my-3">See results</Link>
