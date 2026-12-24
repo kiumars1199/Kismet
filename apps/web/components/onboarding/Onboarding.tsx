@@ -35,6 +35,8 @@ const within = <T,>(p: Promise<T>, ms: number) =>
 
 /** The last button while setup saves and Today loads (1 to 2 s on a slow phone, and the button only dimmed: Dec 24). */
 export const OPENING = "Opening your list…";
+/** Finishing or skipping with no connection: nothing can be saved or opened, so setup stays on screen. */
+export const OFFLINE_TEXT = "You're offline. Check your connection, then tap again.";
 /** The step the address names: #step-2 → 1, #step-3 → 2, anything else the first. */
 export function stepInUrl(): number {
   const m = /^#step-([23])$/.exec(typeof location === "undefined" ? "" : location.hash);
@@ -78,6 +80,10 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
 
   async function finish(skipped: boolean) {
     if (started.current) return;
+    // No connection (Dec 24): the save failed and the page still moved on, onto the browser's own "no internet" page, with setup not
+    // saved. Stay here and say so; the same button works again once the connection is back. (onLine false is certain; true is not, so
+    // a save that fails while it reads true goes on as before.)
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return setError(OFFLINE_TEXT);
     started.current = true;
     setBusy(true);
     // TOUR_KEY: the spotlight tour starts when setup was skipped and lands on Best bets. Finished setup, the last step just said the same things:
@@ -102,6 +108,11 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
       if (list.length) topics = list;
     } catch (e) {
       console.error("[onboarding] could not save:", e);
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {   // the connection went while saving: same as above
+        started.current = false;
+        setBusy(false);
+        return setError(OFFLINE_TEXT);
+      }
       setError("Couldn't save your setup. You can change it any time in Settings.");
     }
     const to = next && next !== "/" ? next : `/${toQuery(FilterState.parse({ view: "flags", favorites_only: topics ? true : undefined, topics }))}`;
