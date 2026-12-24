@@ -33,6 +33,8 @@ const explain = (venue: string) => [
 const within = <T,>(p: Promise<T>, ms: number) =>
   Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timed out")), ms))]);
 
+/** The last button while setup saves and Today loads (1 to 2 s on a slow phone, and the button only dimmed: Dec 24). */
+export const OPENING = "Opening your list…";
 /** The step the address names: #step-2 → 1, #step-3 → 2, anything else the first. */
 export function stepInUrl(): number {
   const m = /^#step-([23])$/.exec(typeof location === "undefined" ? "" : location.hash);
@@ -197,7 +199,7 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
         {/* not ready until hydration, like the topic tiles and "Skip setup" (a tap on the server HTML is dropped): dimmed and cursor-wait */}
         <button type="button" onClick={() => (step < 2 ? goTo(step + 1) : finish(false))} disabled={!ready || busy}
           className="rounded-button bg-accent px-5 py-3 text-sm font-semibold text-on-accent enabled:hover:bg-accent-hover disabled:cursor-wait disabled:opacity-60">
-          {step < 2 ? "Next" : "Show my list"}
+          {step < 2 ? "Next" : busy ? OPENING : "Show my list"}
         </button>
       </div>
     </section>
