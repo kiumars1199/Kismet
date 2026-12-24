@@ -26,7 +26,7 @@ export async function GET(req: Request): Promise<Response> {
     const link = parseLink(parsed.data.q);   // a pasted Kalshi link (the header's search box): the bet it names, nothing else
     if (link) return Response.json({ markets: ks && link.venue === "kalshi" ? kalshiLinkHits(ks, link.parts) : [] } satisfies CheckSearchResponse);
     if (parsed.data.q.length > 120) return Response.json({ error: "Type at most 120 characters" }, { status: 400 });
-    const kalshi = ks ? kalshiWordHits(ks, parsed.data.q) : [];
+    const kalshi = ks ? kalshiWordHits(ks, parsed.data.q, { own: true }) : [];
     const page = apply(store, FilterState.parse({ q: parsed.data.q, view: "markets", group_by_event: false, page_size: 4 }));
     const poly = page.rows.map((r) => ({
       id: r.market.id, question: r.market.question, side_index: r.side.side_index, outcome: ks ? `${r.side.outcome} · Polymarket` : r.side.outcome, pays: paysOf(r.side),
