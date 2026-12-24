@@ -65,6 +65,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const fill = (ask: number) => { setFilled(ask); setPriceText(fillText(ask)); };
   const [stakeText, setStakeText] = useState(String(DEFAULT_STAKE));
   const started = useRef("");
+  const lastHits = useRef<CheckSearchResponse["markets"]>([]);   // the rows a result was opened from, for Back
   const me = useMe();
   const [left, setLeft] = useState<number | null>(null);   // Free checks left today, from the last answer (X-Checks-Left)
   const [bigger, setBigger] = useState<BiggerResponse["bigger"]>(null);
@@ -101,6 +102,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   useEffect(() => {
     const m = sp.get("m");
     const key = `${m}|${sp.get("side")}`;
+    // Back from a result that was opened from the search rows (Dec 24): the rows come back, with the words still in the box. Before, a tap
+    // on a row replaced the page's address, so Back left Check a bet altogether and a wrong tap meant finding the page and searching again.
+    if (!m && started.current && lastHits.current.length) { started.current = ""; setFound(null); setHits(lastHits.current); return; }
     if (!m || started.current === key) return;
     started.current = key;
     void run({ m, side: sp.get("side") === "1" ? 1 : 0 });
@@ -225,7 +229,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         <ul data-testid="check-hits" className="flex flex-col gap-2">
           {hits.map((h) => (
             <li key={`${h.id}-${h.side_index}`}>
-              <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) router.push(openHref(h)); else window.history.replaceState(null, "", `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`); /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page) */ }}
+              <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) router.push(openHref(h)); else { lastHits.current = hits; window.history.pushState(null, "", `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`); } /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page). A step in the history, so Back returns to these rows. */ }}
                 className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border">
                 <span className="min-w-0 truncate">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
               </button>
