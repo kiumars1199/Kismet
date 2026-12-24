@@ -2,7 +2,8 @@
 // graded when it closed, against the win chance we said, overall and per rating band. Nothing removed, no backtest number. The full
 // record (weeks, categories, payouts, calibration, limits) is one tap away at /results/all.
 import Link from "next/link";
-import { getResults } from "@/lib/data/top";
+import { KalshiRecord } from "@/components/results/KalshiRecord";
+import { getKalshiRecord, getResults } from "@/lib/data/top";
 import { liveBase, liveReturn } from "@/lib/proof";
 import { loadLiveBands } from "@/lib/liveBands";
 import { formatCount, pct, ret } from "@/lib/format";
@@ -12,7 +13,7 @@ export const dynamic = "force-static";   // T-295: prerendered + revalidated (li
 export const revalidate = 300;
 
 export default async function Page() {
-  const [store, bands] = await Promise.all([getResults(), loadLiveBands()]);
+  const [store, bands, games] = await Promise.all([getResults(), loadLiveBands(), getKalshiRecord()]);
   // picks won vs predicted: the live ledger alone (first flag per market and side), whatever the backtest says
   // Gate 2: the headline and the bands come from the same rows (lib/liveBands.ts: ledger.jsonl, each pick once), and every graded pick
   // is in a band, the 15+ one included, so the bands add up to the headline and no losing pick can sit out of sight.
@@ -29,8 +30,8 @@ export default async function Page() {
       <div>
         <h1 id="pvp-h" className="font-heading text-[28px] font-extrabold leading-tight">Do our picks win?</h1>
         <p className="mt-1.5 text-[15px] leading-normal text-muted">Our Polymarket picks since launch, each graded when it closed. Nothing removed.</p>
-        {/* Dec 24: "every pick we've shown" read as Today's Kalshi bets too, and none of those is in this record */}
-        <p data-testid="results-scope" className="mt-1.5 text-[15px] leading-normal text-muted">Today&apos;s Kalshi bets are not in this record. They are listed by their chance to win, not picked by our model.</p>
+        {/* Dec 24: "every pick we've shown" read as Today's Kalshi bets too: those have their own record below, or this line until it exists */}
+        {!games?.meta.since && <p data-testid="results-scope" className="mt-1.5 text-[15px] leading-normal text-muted">Today&apos;s Kalshi bets are not in this record. They are listed by their chance to win, not picked by our model.</p>}
       </div>
       {hero ? (
         <div className="rounded-card border border-border bg-surface p-4">
@@ -86,6 +87,7 @@ export default async function Page() {
         )}
       </section>
       <Link href="/results/all" data-testid="see-every-pick" className="flex min-h-12 items-center justify-center rounded-button border border-border bg-surface px-4 text-[15px] font-bold hover:border-accent-border">See every graded pick</Link>
+      {games && <KalshiRecord file={games} />}
     </article>
   );
 }

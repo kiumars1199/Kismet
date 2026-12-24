@@ -39,6 +39,7 @@ import requests
 
 from engine.kalshi_topics import topic_of
 from engine.match.kalshi import KICKOFF_LEAD_S
+from pipeline import kalshi_record
 
 BASE = "https://api.elections.kalshi.com/trade-api/v2"
 UA = "Kismet scanner"
@@ -59,6 +60,7 @@ SETTLE_PER_RUN = 100        # closed tickers re-asked for a result per run (olde
 SETTLE_GIVE_UP_S = 30 * 86_400   # stop asking about a ticker this long after its close
 SETTLED_KEEP_S = 7 * 86_400      # settlements kept in kalshi.json
 SETTLED_MAX = 500
+RECORD_BUDGET_S = 30        # extra seconds, after everything is written, to ask how the recorded games ended
 KEEP_FULL_S = 1800      # a partial crawl keeps the last complete crawl's other markets for up to 30 min
 TRIES = 5
 
@@ -457,7 +459,7 @@ def index_of(markets, fetched_at):
                      "n": len(rows), "columns": list(INDEX_COLUMNS)}, "rows": rows}
 
 
-def build(client, state=None, prev=None, now=None, budget=BUDGET_S, all_out=None):
+def build(client, state=None, prev=None, now=None, budget=BUDGET_S, all_out=None, rows_out=None):
     """kalshi.json from a crawl. `state` = state_paths(); None = no settlements, no dump (tests). `prev` = the last
     kalshi.json (its recent settlements carry over)."""
     t0 = time.time() if now is None else now
@@ -516,6 +518,8 @@ def build(client, state=None, prev=None, now=None, budget=BUDGET_S, all_out=None
     kept_rows = markets[:KEEP_MARKETS]
     if all_out is not None:
         all_out.append(index_of(markets, fetched_at))
+    if rows_out is not None:
+        rows_out.extend(markets)
     return {
         "meta": {
             "source": "Kalshi",
@@ -543,12 +547,17 @@ def run(out_path, cache_dir, client=None, now=None, budget=BUDGET_S):
     c = client or Client(cache_dir)
     t0 = time.time()
     state = state_paths(cache_dir)
-    full = []
-    data = build(c, state, _read(out_path, None), now=now, budget=budget, all_out=full)
+    full, rows = [], []
+    data = build(c, state, _read(out_path, None), now=now, budget=budget, all_out=full, rows_out=rows)
     data["meta"]["seconds"] = round(time.time() - t0, 1)
     _write(out_path, data)
     if full:
         _write(os.path.join(os.path.dirname(out_path), "kalshi_index.json"), full[0])
+    try:   # Dec 24: how Today's Kalshi bets did (pipeline/kalshi_record.py); never worth failing a crawl for
+        kalshi_record.update(rows, c, os.path.join(os.path.dirname(state["known"]), "kalshi_record_state.json"),
+                             os.path.join(os.path.dirname(out_path), "kalshi_record.json"), now=now, deadline=time.time() + RECORD_BUDGET_S)
+    except Exception as e:  # noqa: BLE001
+        print(f"[kalshi] record not updated: {type(e).__name__}: {e}")
     if hasattr(c, "prune"):
         c.prune()
     return data

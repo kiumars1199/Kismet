@@ -58,7 +58,14 @@ test("status page lists scan, fit and backtest times", async ({ page }) => {
   await expect(page.getByText(/engine instance|instance demo/)).toHaveCount(0);
 });
 
-test("/results says which bets the record covers (Dec 24: \"every pick we've shown\" read as Today's Kalshi bets too)", async ({ page }) => {
+test("/results: Today's Kalshi games have their own record, with the latest games a tap away (Dec 24)", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 956 });
   await page.goto("/results");
-  await expect(page.getByTestId("results-scope")).toHaveText("Today's Kalshi bets are not in this record. They are listed by their chance to win, not picked by our model.");
+  const rec = page.getByTestId("kalshi-record");
+  await expect(rec.getByRole("heading", { level: 2 })).toHaveText("Today's Kalshi games");
+  await expect(rec.getByTestId("kr-won")).toHaveText(/^\d+%$/);
+  await expect(page.getByTestId("results-scope")).toHaveCount(0);
+  await rec.getByText("See the latest games").click();
+  await expect(rec.getByTestId("kr-game").first()).toContainText(/ to beat .+% chance(Won|Lost)$/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

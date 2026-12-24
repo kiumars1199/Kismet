@@ -204,6 +204,15 @@ export interface LedgerEntry {
   us_result?: "won" | "lost"; us_pnl?: number; us_settled_by?: "us" | "intl";
   venue?: "us";                  // US-only market (token null): graded from US settlement only, result/pnl = us_result/us_pnl
 }
+// output/kalshi_record.json (pipeline/kalshi_record.py, Dec 24): how Today's Kalshi games did. Shares are 0-1; `ret` is per $1 staked, after the fee.
+export interface KalshiRecordFigures { n: number; won: number | null; said: number | null; ret: number | null }   // null when n is 0
+export interface KalshiRecordFile {
+  meta: { updated_at: number; since: number | null; waiting: number; no_result: number };   // since: unix s of the first game written down
+  all: KalshiRecordFigures;
+  bands: (KalshiRecordFigures & { lo: number; hi: number })[];   // by the price written down, in percent
+  recent: { ticker: string; title: string; pick: string; topic: string; ask: number; start: number; won: boolean }[];   // newest first, at most 12
+}
+
 // output/ledger_summary.json  (written by the grader)
 export interface LedgerStats { entries: number; graded: number; wins: number; losses: number;
   avg_pnl: number | null; avg_clv: number | null;
