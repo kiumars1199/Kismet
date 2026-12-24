@@ -19,8 +19,8 @@ import { onHomeVenue, viewById, viewHref } from "@/lib/views";
 import { Count } from "@/components/kit";
 
 export const PANEL_KINDS = {
-  preset_table: "Top markets in a view",
-  kpi: "Key numbers for a view",
+  preset_table: "List of bets",
+  kpi: "Count and highest chance",
   watchlist: "My list",
   calibration_chart: "How often bets won, by price",
   journal_summary: "My bets summary",
@@ -48,7 +48,7 @@ export function panelTitle(p: DashboardPanel, presets: ReturnType<typeof useColl
   if (p.title) return p.title;
   const v = viewById(p.preset_id, presets);
   if (p.kind === "calibration_chart") return `How often bets won · ${segName((p.query as { segment?: string })?.segment ?? "all")}`;
-  return v && needsView(p.kind) ? `${v.name}` : PANEL_KINDS[p.kind as PanelKind] ?? p.kind;
+  return v && needsView(p.kind) ? (p.kind === "kpi" ? `${v.name}, in numbers` : v.name) : PANEL_KINDS[p.kind as PanelKind] ?? p.kind;
 }
 
 export function fullViewHref(p: DashboardPanel, presets: ReturnType<typeof useCollection<"presets">>): string {
@@ -63,7 +63,7 @@ export function fullViewHref(p: DashboardPanel, presets: ReturnType<typeof useCo
   }
 }
 
-export const segName = (s: string) => (s === "all" ? "all markets" : s.startsWith("cat:") ? s.slice(4) : s.toUpperCase());
+export const segName = (s: string) => (s === "all" ? "all bets" : s.startsWith("cat:") ? s.charAt(4).toUpperCase() + s.slice(5) : s.toUpperCase());
 
 const Muted = ({ children }: { children: ReactNode }) => <p className="py-6 text-center text-sm text-muted">{children}</p>;
 const Loading = () => (
@@ -71,7 +71,7 @@ const Loading = () => (
     {[0, 1, 2].map((i) => <div key={i} className="h-9 animate-pulse rounded-input bg-muted-bg" />)}
   </div>
 );
-const Failed = () => <Muted>Couldn&apos;t load this panel. It retries every 2 minutes.</Muted>;
+const Failed = () => <Muted>Couldn&apos;t load this box. It retries every 2 minutes.</Muted>;
 
 /** Today's list (Kalshi first) for a view built on it; All markets for the rest. */
 const fetchView = (q: FilterState) => (q.view === "flags" ? fetchFlags(onHomeVenue(q)) : fetchMarkets(q));
@@ -243,7 +243,7 @@ export function PanelBody({ panel }: { panel: DashboardPanel }) {
     }
     case "journal_summary": return <JournalSummary />;
     case "alerts_inbox": return <AlertsInbox />;
-    default: return <Muted>Unknown panel.</Muted>;
+    default: return <Muted>Unknown box.</Muted>;
   }
 }
 

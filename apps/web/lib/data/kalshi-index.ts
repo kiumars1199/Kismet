@@ -9,7 +9,10 @@ export const KALSHI_PAGE_MAX = 50;
 export interface KalshiRow {
   ticker: string; title: string; subtitle: string; topic: string;
   price_cents: number | null; yes_bid_cents: number | null; volume: number;
+  ask_cents: number | null;   // what a Yes costs right now; null = nobody is selling (price_cents is then the last trade)
   closes_at: number | null;   // unix s
+  starts_at: number | null;   // the game's start (unix s), when the crawl knows it
+  has_page?: true;            // Kismet has a page for this bet (/m/kalshi:<ticker>); set by respond.ts
   url: string;
   venue: "kalshi";
 }
@@ -38,7 +41,7 @@ export function indexFromKalshi(f: KalshiFile): KalshiIndex {
 
 const rowOf = (t: Tuple): KalshiRow => ({
   ticker: t[0], title: t[1], subtitle: t[2], topic: t[3],
-  price_cents: t[6] ?? t[7] ?? null, yes_bid_cents: t[5], volume: t[8], closes_at: t[9], url: kalshiPageUrl(t[4], t[0]), venue: "kalshi",
+  price_cents: t[6] ?? t[7] ?? null, yes_bid_cents: t[5], volume: t[8], ask_cents: t[6], closes_at: t[9], starts_at: t[10] ?? null, url: kalshiPageUrl(t[4], t[0]), venue: "kalshi",
 });
 
 /** A row is in topic `id` when its topic is `id` or a child of it ("sports.nfl" is in "sports" and in "sports.nfl"). */

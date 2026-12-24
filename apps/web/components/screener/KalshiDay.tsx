@@ -1,6 +1,7 @@
 "use client";
 // The day a Kalshi bet closes ("Today", "Sat", "Dec 9") in the viewer's own time zone. The only client part of a Kalshi row.
 import { Pending, useNow, useZone } from "@/components/clock";
+import { dayMonth } from "@/lib/format";
 import { dateText } from "@/lib/intl";
 
 export function useDay(closesAt: number | null | undefined) {
@@ -12,7 +13,7 @@ export function useDay(closesAt: number | null | undefined) {
   const at = closesAt * 1000;
   const label = ymd(at) === ymd(now) ? "Today"
     : at - now < 6 * 86_400_000 ? dateText(new Date(at), { weekday: "short", timeZone: z })
-    : dateText(new Date(at), { month: "short", day: "numeric", timeZone: z });
+    : dayMonth(closesAt, now, z);
   return known ? label : <Pending text={label} />;
 }
 

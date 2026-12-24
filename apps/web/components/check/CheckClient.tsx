@@ -13,7 +13,7 @@ import { parseLink, unreadLinkText } from "@/lib/check/parse-link";
 import type { CheckHit } from "@/lib/check/kalshi-find";
 import { KALSHI_ID_PREFIX, kalshiPct } from "@/lib/kalshiHome";
 import type { CheckResponse } from "@/lib/check/response";
-import { SCORE_FORMULA } from "@/lib/check/score";
+import { SCORE_FORMULA, SCORE_LABEL, SCORE_MEANS } from "@/lib/check/score";
 import { payoutMoney } from "@/lib/format";
 import { chancePct, pricePct } from "@/lib/chance";
 import { effectivePrice, fillText } from "@/lib/check/price";
@@ -275,8 +275,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
                 <div className="rounded-inner border border-border bg-surface-2 p-4">
                   {!plain && <div className="flex items-baseline gap-3">
                     <span data-testid="chk-score" className="font-heading text-[40px] font-bold leading-none text-accent">{r.score === null || !rated ? "—" : r.score}</span>
-                    <span className="text-sm text-muted">out of 100</span>
+                    <span data-testid="chk-score-label" className="text-sm text-muted">{SCORE_LABEL}</span>
                   </div>}
+                  {!plain && rated && r.score !== null && <p data-testid="chk-score-means" className="mt-1 text-[13px] text-muted">{SCORE_MEANS}</p>}
                   {rated && r.edge !== null && !r.error && <p data-testid="chk-netedge" className="mt-1 text-[13px] text-soft">After the fee: {pts(r.edge)} of win chance over the price.</p>}
                   {/* T-cov2: the same has-an-edge answer as the bet's card (lib/data/edge.ts), for the side the server checked */}
                   {rated && <p data-testid="chk-pick" className="mt-1 text-[13px] text-soft">Passes our checks at the listed price.</p>}

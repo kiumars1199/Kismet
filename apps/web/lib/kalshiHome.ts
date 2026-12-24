@@ -154,6 +154,7 @@ export function kalshiSideText(question: string, outcome: string): string {
 
 /** The No side of a number or a date, said plainly: "Above $93.99" -> "$93.99 or below", "Before Jan 1" -> "not before Jan 1". */
 function opposite(o: string): string {
+  if (/^(yes|no)$/i.test(o)) return o.toLowerCase() === "yes" ? "No" : "Yes";   // "Government shutdown: not Yes" (Dec 24)
   const x = /^(above|below) (\S+(?: (?:thousand|million|billion|trillion))?)$/i.exec(o), y = /^(\S+) or (above|below)$/i.exec(o);
   if (x) return `${x[2]} or ${x[1]!.toLowerCase() === "above" ? "below" : "above"}`;
   if (y) return `${y[2]!.toLowerCase() === "above" ? "below" : "above"} ${y[1]}`;

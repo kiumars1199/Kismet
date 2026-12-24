@@ -19,7 +19,7 @@ export function ListSearch({ q, onChange }: { q?: string; onChange: (q: string |
   return (
     <form role="search" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); /* the keyboard goes, the bets show */ }} className="md:hidden">
       <input type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={120} value={text} onChange={(e) => setText(e.target.value)}
-        aria-label="Search all markets" placeholder="Search a team, city or topic" data-testid="markets-search"
+        aria-label="Search all bets" placeholder="Search a team, city or topic" data-testid="markets-search"
         className="min-h-14 w-full rounded-[18px] border border-border bg-surface px-4 text-[17px] text-text placeholder:text-muted focus:border-accent focus:outline-none" />
     </form>
   );

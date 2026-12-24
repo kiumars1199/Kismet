@@ -148,7 +148,8 @@ export function closesIn(closesAt: number | null | undefined, now = Date.now()):
   const min = Math.floor(m % 60);
   if (h < 10 && min) return `${h}h ${String(min).padStart(2, "0")}m`;   // written like countdown() below
   if (h < 48) return `${h}h`;
-  return `${Math.floor(h / 24)} days`;
+  const d = Math.floor(h / 24);
+  return d < 730 ? `${d} days` : `${Math.floor(d / 365.25)} years`;   // "Closes in 26518 days" (Dec 24)
 }
 /** Is this bet's time the game's start? Kalshi keeps a game's bets open while it is played, so "closes" there disagreed with Kalshi (Dec 22). Sports only: an
  *  unrecognised series ("other") carries a guessed start that may be no game at all. */
@@ -242,7 +243,11 @@ export const ESTIMATE_HELP = "Win chance × payout, minus the stake, at today's 
 export const PAST_RETURN_HELP =
   "What past bets with a similar estimate actually returned, after the fee and the price you'd really pay. It is usually lower than the estimate above, because big estimates tend to run high.";
 
-/** Game or close time, docs/17 fix 14: "Tue 2:45 PM" within the next 6 days, else "Nov 28". In `timeZone` (the
+/** "Nov 28", or "Aug 1, 2099" when it is more than 300 days off (Dec 24: a bet that closes in 2099 said "Closes Aug 1"). Unix seconds. */
+export const dayMonth = (at: number, now = Date.now(), timeZone?: string): string =>
+  dateText(new Date(at * 1000), { month: "short", day: "numeric", timeZone, ...(at * 1000 - now > 300 * 86400_000 ? { year: "numeric" as const } : {}) });
+
+/** Game or close time, docs/17 fix 14: "Tue 2:45 PM" within the next 6 days, else "Nov 28" (dayMonth). In `timeZone` (the
  *  user's, components/clock.tsx), local when undefined. A narrow no-break space before AM/PM (newer ICU, Node or
  *  browser) becomes a plain space, so the server and the browser print the same bytes. */
 export function gameTime(closesAt: number | null | undefined, now = Date.now(), timeZone?: string, named = false): string {
@@ -250,7 +255,7 @@ export function gameTime(closesAt: number | null | undefined, now = Date.now(), 
   const d = new Date(closesAt * 1000);
   return (closesAt * 1000 - now < 6 * 86400_000
     ? dateText(d, { weekday: "short", hour: "numeric", minute: "2-digit", timeZone, ...(named ? { timeZoneName: "short" as const } : {}) }).replace(",", "")
-    : dateText(d, { month: "short", day: "numeric", timeZone })).replace(/[\u202f\u00a0]/g, " ");
+    : dayMonth(closesAt, now, timeZone)).replace(/[\u202f\u00a0]/g, " ");
 }
 
 /** Live countdown for the closing-soon strip: "2h 05m", "14m", "closing". */
