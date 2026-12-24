@@ -45,6 +45,9 @@ test("password: sign up, confirm by email, stay signed in, sign out, sign in aga
   // An unconfirmed account can't sign in with the password yet.
   await logIn(page, email, PASS);
   await expect(page.getByText("Confirm your email first")).toBeVisible();
+  // Dec 24: and a way out when that email is lost: the Email link tab on this page sends a new one
+  await expect(page.getByText("Can't find it? Tap \"Email link\" below to get a new one.")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Email link" })).toBeVisible();
 
   const link = await inbox(page, email);
   expect(link).toContain("/auth/callback");
