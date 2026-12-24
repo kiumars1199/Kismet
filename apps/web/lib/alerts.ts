@@ -16,6 +16,7 @@ import { UniqueViolation } from "@/lib/repo/types";
 import type { BigTrade } from "@/lib/bigtrade";
 import type { Settlement } from "@/lib/journal";
 import type { Execution, Market, Side } from "@/lib/types";
+import { builtinState, onHomeVenue } from "@/lib/views";
 
 export const KIND_LABEL: Record<AlertRule["kind"], string> = {
   preset_match: "A new bet fits my filters",
@@ -106,11 +107,12 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
   if (rule.kind === "preset_match") {
     const q = FilterState.safeParse(rule.query ?? {});
     if (!q.success) return [];
-    const f = q.data;
+    // made with a built-in view: that view as it is now, not the copy saved with the alert (Dec 24: the old ones matched nothing)
+    const f = builtinState((rule.query as { _view?: string } | null)?._view) ?? q.data;
     // "In my sports": the user's topics, put in here (Dec 22: neither the daily job nor the open tab did, so this alert matched nothing, ever)
     if (f.favorites_only) { f.favorites_only = undefined; if (d.favoriteTopics?.length) f.topics = d.favoriteTopics; }
-    if (f.view === "flags" && f.strict_tier && f.venue === "all") f.venue = "kalshi";   // Today's own list (its default venue); the source falls back to Polymarket without Kalshi data
-    const res = await d.fetchMarkets({ ...f, group_by_event: false, page: 1, page_size: 50 });
+    // onHomeVenue: Today's own list (its default venue); the source falls back to Polymarket without Kalshi data
+    const res = await d.fetchMarkets({ ...onHomeVenue(f), group_by_event: false, page: 1, page_size: 50 });
     const keys = res.rows.map((r) => `${r.market.id}|${r.side.side_index}`);
     const prev = d.memory.get(rule.id);
     d.memory.set(rule.id, new Set(keys));

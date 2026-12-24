@@ -66,6 +66,9 @@ test("Edit bet closes on the tap, and a failed save brings back what was typed; 
   await page.goto("/dashboards");
   await page.getByRole("button", { name: "Create my first dashboard" }).click();
   await expect(page).toHaveURL(/\/dashboards\/.+/);
+  // Dec 24: a new dashboard's first two panels asked for the model's picks (none today) and came up empty; they list Today's Kalshi bets
+  await expect(page.getByText("Highest chance")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("main").locator('a[href^="/m/kalshi"]').first()).toContainText(/% chance · pays \d+\.\d\dx/, { timeout: 30_000 });
   go = await hold(page, "**/api/data/dashboards/*", "DELETE");
   await page.evaluate(() => { new MutationObserver(() => { if (document.body.textContent?.includes("Dashboard not found")) (window as { sawNotFound?: boolean }).sawNotFound = true; }).observe(document.body, { childList: true, subtree: true }); });
   page.once("dialog", (d) => void d.accept());
