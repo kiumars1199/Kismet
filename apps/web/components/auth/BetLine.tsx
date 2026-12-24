@@ -7,18 +7,20 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { fitClamp } from "@/lib/fit-clamp";
 
 export const BET_LEDE = "Sign up for the verdict on: ";
+/** A Kalshi bet's page shows its chance and payout, not a verdict (Dec 24). */
+export const KALSHI_BET_LEDE = "Sign up free to see: ";
 
-export function BetLine({ title }: { title: string }) {
+export function BetLine({ title, lede = BET_LEDE }: { title: string; lede?: string }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const [text, setText] = useState(title);
   useLayoutEffect(() => {
     const p = ref.current;
     const node = p?.firstChild;
     if (!p || !node) return;
-    const fits = (t: string) => { node.nodeValue = BET_LEDE + t; return p.scrollHeight <= p.clientHeight + 1 && p.scrollWidth <= p.clientWidth + 1; };   // line-clamp-2: clipped text counts in scrollHeight
+    const fits = (t: string) => { node.nodeValue = lede + t; return p.scrollHeight <= p.clientHeight + 1 && p.scrollWidth <= p.clientWidth + 1; };   // line-clamp-2: clipped text counts in scrollHeight
     const run = () => {
       const best = fitClamp(title, fits);
-      node.nodeValue = BET_LEDE + best;   // the search leaves the DOM on its last probe, which is not always the answer; and when the answer is the
+      node.nodeValue = lede + best;   // the search leaves the DOM on its last probe, which is not always the answer; and when the answer is the
       setText(best);                      // state React already holds there is no re-render to put it right
     };
     run();
@@ -31,8 +33,8 @@ export function BetLine({ title }: { title: string }) {
     window.addEventListener("load", run);
     const timers = [400, 1500].map((ms) => window.setTimeout(run, ms));
     return () => { ro.disconnect(); document.fonts?.removeEventListener?.("loadingdone", run); window.removeEventListener("load", run); timers.forEach(clearTimeout); };
-  }, [title]);
+  }, [title, lede]);
   return (
-    <p ref={ref} data-testid="signup-bet" title={title} className="line-clamp-2 text-[13px] [@media(max-height:700px)]:text-[12px] font-medium leading-snug text-accent-soft md:text-[15px]">{BET_LEDE + text}</p>
+    <p ref={ref} data-testid="signup-bet" title={title} className="line-clamp-2 text-[13px] [@media(max-height:700px)]:text-[12px] font-medium leading-snug text-accent-soft md:text-[15px]">{lede + text}</p>
   );
 }

@@ -72,7 +72,10 @@ test("a shared Kalshi link: signing in comes back to the side that was shared", 
   await expect(page).toHaveURL(/\/signup\?next=/);
   const bet = "/m/kalshi%3AKXNFLGAME-26DEC00-X?side=1";
   expect(new URL(page.url()).searchParams.get("next")).toBe(bet);
-  await expect(page.getByTestId("signup-wall")).toHaveText(/^Sign up free to see this bet/);
+  // Dec 24: the page names the bet, for the side that was shared (it said only "this bet")
+  await expect(page.getByTestId("signup-bet")).toHaveAttribute("title", /^Colts at Texans: /);
+  await expect(page.getByTestId("signup-bet")).toHaveText(/^Sign up free to see: Colts at Texans/);
+  await expect(page.getByTestId("signup-wall")).toHaveCount(0);
   await expect(page.locator("main").getByRole("link", { name: "Log in" })).toHaveAttribute("href", `/login?next=${encodeURIComponent(bet)}`);
 });
 

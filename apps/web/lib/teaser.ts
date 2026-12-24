@@ -4,6 +4,9 @@ import "server-only";
 import { cleanEventLine } from "@/lib/format";
 import { getStoreFor } from "@/lib/data/store";
 import { indexedEventTeaser, indexedMarketTeaser } from "@/lib/data/teasers";
+import { isKalshiId } from "@/lib/data/kalshi-detail";
+import { getKalshiBet } from "@/lib/data/kalshi-home";
+import { kalshiTitle } from "@/lib/kalshiHome";
 import { TAXONOMY } from "@/lib/taxonomy";
 
 export interface Teaser { kind: "market" | "event"; id: string; title: string; event?: string; category: string; closes_at: number | null; markets?: number;
@@ -37,7 +40,18 @@ export async function signupBetTitle(next: string): Promise<string | null> {
   if (!id) return null;
   let decoded: string;
   try { decoded = decodeURIComponent(id); } catch { return null; }
+  if (isKalshiId(decoded)) return kalshiBetTitle(decoded, /[?&]side=([01])(?:&|#|$)/.exec(next)?.[1]).catch(() => null);
   return (await marketTeaser(decoded).catch(() => null))?.title ?? null;
+}
+
+/** A Kalshi bet ("kalshi:<ticker>") by id: its title, worded as the list and the search word it ("Colts at Texans: Houston to win").
+ *  Before Dec 24 the sign-up page a signed-out visitor reaches from a Kalshi bet said only "this bet". The title is public (the
+ *  signed-out search shows it); nothing else about the bet leaves here. null: switch off, no data, or no such open bet. */
+async function kalshiBetTitle(id: string, side: string | undefined): Promise<string | null> {
+  const m = (await getKalshiBet(await getStoreFor("free"), id))?.market;
+  if (!m) return null;
+  const s = m.sides[side === "1" ? 1 : side === "0" ? 0 : m.best?.side_index === 1 ? 1 : 0];
+  return s ? kalshiTitle(m.question, s.outcome) : null;
 }
 
 export async function eventTeaser(id: string): Promise<Teaser | null> {

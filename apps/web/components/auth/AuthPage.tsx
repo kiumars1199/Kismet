@@ -4,7 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { accountsOffNote, authEnabled, getUser, safeNext } from "@/lib/auth/server";
-import { BetLine } from "@/components/auth/BetLine";
+import { BetLine, KALSHI_BET_LEDE } from "@/components/auth/BetLine";
 import { signupBetTitle } from "@/lib/teaser";
 import { FREE_BETS_LINE } from "@/lib/entitlements";
 
@@ -73,7 +73,7 @@ export async function AuthPage({ mode, searchParams }: {
     <section className="mx-auto flex w-full max-w-[420px] flex-col gap-2 py-0.5 md:gap-4 md:py-6">
       <header className="flex flex-col gap-1 md:gap-2.5">
         <h1 className="text-balance text-[24px] [@media(max-height:700px)]:text-[22px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{c.title}</h1>
-        {betTitle ? <BetLine title={betTitle} /> : wall ? <p data-testid="signup-wall" className="text-[15px] font-medium text-soft">{wall}</p> : null}
+        {betTitle ? <BetLine title={betTitle} lede={/^\/m\/kalshi(?::|%3A)/i.test(next) ? KALSHI_BET_LEDE : undefined} /> : wall ? <p data-testid="signup-wall" className="text-[15px] font-medium text-soft">{wall}</p> : null}
       </header>
       {/* One element: under the heading on a desktop, last on a phone (above the form it pushed the submit button behind the tab bar).
           Not shown at all on a phone when the page names a bet (that line is the lede). */}
