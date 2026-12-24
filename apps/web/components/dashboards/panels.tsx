@@ -5,8 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { drawerHref } from "@/components/market/drawer";
-import { fetchCurve, fetchMarkets, type ApiRow, type Curve } from "@/lib/api";
+import { betHref, drawerHref } from "@/components/market/drawer";
+import { fetchCurve, fetchFlags, fetchMarkets, type ApiRow, type Curve } from "@/lib/api";
 import { DASH, edge, money, pct, price, ret, sideEdge, formatCount } from "@/lib/format";
 import { betQuote } from "@/lib/betFigures";
 import type { FilterState } from "@/lib/filters/state";
@@ -14,7 +14,8 @@ import { summarize } from "@/lib/journal";
 import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { DashboardPanel } from "@/lib/repo/types";
-import { viewById, viewHref } from "@/lib/views";
+import { kalshiChancePct, kalshiPaysText, kalshiTitle, isKalshiBet } from "@/lib/kalshiHome";
+import { onHomeVenue, viewById, viewHref } from "@/lib/views";
 import { Count } from "@/components/kit";
 
 export const PANEL_KINDS = {
@@ -72,11 +73,21 @@ const Loading = () => (
 );
 const Failed = () => <Muted>Couldn&apos;t load this panel. It retries every 2 minutes.</Muted>;
 
+/** Today's list (Kalshi first) for a view built on it; All markets for the rest. */
+const fetchView = (q: FilterState) => (q.view === "flags" ? fetchFlags(onHomeVenue(q)) : fetchMarkets(q));
+
 function MarketRows({ rows, pro }: { rows: ApiRow[]; pro: boolean }) {
   const pathname = usePathname();
   return (
     <ul className="divide-y divide-border">
-      {rows.map(({ market: m, side: s }) => (
+      {rows.map(({ market: m, side: s }) => isKalshiBet(m) ? (
+        <li key={`${m.id}:${s.side_index}`}>
+          <Link href={betHref(m.id, s.side_index, pathname)} className="block py-2.5 hover:text-accent-hover">
+            <span className="block truncate text-sm font-medium">{kalshiTitle(m.question, s.outcome)}</span>
+            <span className="text-xs text-muted">{kalshiChancePct(s)} chance · pays {s.ask === null ? DASH : kalshiPaysText(s.ask)} · <ClosesLine at={m.closes_at} /></span>
+          </Link>
+        </li>
+      ) : (
         <li key={`${m.id}:${s.side_index}`}>
           <Link href={pathname + drawerHref(m.id, s.side_index)} scroll={false} className="flex items-center justify-between gap-3 py-2.5 hover:text-accent-hover">
             <span className="min-w-0">
@@ -94,7 +105,7 @@ function MarketRows({ rows, pro }: { rows: ApiRow[]; pro: boolean }) {
 function PresetTable({ state }: { state: FilterState }) {
   const pro = useProfile().numbers_mode === "pro";
   const q = { ...state, group_by_event: false, page: 1, page_size: 6 };
-  const r = useLoad(JSON.stringify(q), () => fetchMarkets(q));
+  const r = useLoad(JSON.stringify(q), () => fetchView(q));
   if (r.error) return <Failed />;
   if (!r.data) return <Loading />;
   if (!r.data.rows.length) return <Muted>Nothing matches this view right now.</Muted>;
@@ -103,13 +114,14 @@ function PresetTable({ state }: { state: FilterState }) {
 
 function Kpi({ state }: { state: FilterState }) {
   const base = { ...state, group_by_event: false, page: 1, page_size: 1 };
-  const best = { ...base, sort: { key: "roi" as const, dir: "desc" as const } };
+  const home = state.view === "flags" && !!state.strict_tier;   // Today's list is ranked by chance, and a Kalshi bet has no estimated return
+  const best = home ? base : { ...base, sort: { key: "roi" as const, dir: "desc" as const } };
   const soon = { ...base, closes_within_h: Math.min(6, state.closes_within_h ?? 6) };
-  const r = useLoad(JSON.stringify(base), () => Promise.all([fetchMarkets(best), fetchMarkets(soon)]));
+  const r = useLoad(JSON.stringify(base), () => Promise.all([fetchView(best), fetchView(soon)]));
   if (r.error) return <Failed />;
   if (!r.data) return <Loading />;
   const [a, b] = r.data;
-  const top = a.rows[0]?.side.roi_pct;
+  const first = a.rows[0], top = first?.side.roi_pct;
   const cell = (label: string, value: string, accent = false) => (
     <div className="flex flex-col gap-1">
       <span className="text-xs text-muted">{label}</span>
@@ -118,8 +130,8 @@ function Kpi({ state }: { state: FilterState }) {
   );
   return (
     <div className="grid grid-cols-3 gap-4 py-2">
-      {cell(state.view === "flags" ? "Best bets" : "Markets", formatCount(a.total))}
-      {cell("Best estimated return", ret(top), true)}
+      {cell(home ? "Bets" : state.view === "flags" ? "Best bets" : "Markets", formatCount(a.total))}
+      {home ? cell("Highest chance", !first ? DASH : isKalshiBet(first.market) ? kalshiChancePct(first.side) : pct(first.side.win_prob), true) : cell("Best estimated return", ret(top), true)}
       {cell("Closing in 6 h", formatCount(b.total))}
     </div>
   );
