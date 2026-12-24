@@ -53,7 +53,14 @@ export function AccountActions({ kind, tier, billing, hasCustomer }: { kind: "bi
 }
 
 /** After Stripe Checkout: wait for the webhook to change the plan (never grants access itself, docs/15). */
-export function CheckoutStatus() {
+/** What the line says once the plan shows. A free trial took no payment (Dec 24: it said "Payment confirmed" over a $0 checkout, which reads
+ *  as a charge): say so, and when the first payment is. `ends`: the account page's own date for the period's end. */
+export function checkoutDoneText(trialing: boolean, ends?: string | null): string {
+  if (!trialing) return "Payment confirmed. Your plan is active.";
+  return `Your free trial has started. No charge today.${ends ? ` Your first payment is on ${ends}, unless you cancel before then.` : ""}`;
+}
+
+export function CheckoutStatus({ ends }: { ends?: string | null }) {
   const me = useMe();
   const [gaveUp, setGaveUp] = useState(false);
   const paid = !!me && me.tier !== "free";
@@ -73,9 +80,10 @@ export function CheckoutStatus() {
   }, [paid]);
   return (
     <p role="status" data-testid="checkout-status" className="rounded-card border border-accent-border bg-accent-bg px-5 py-4 text-sm text-accent-soft">
-      {paid ? "Payment confirmed. Your plan is active."
-        : gaveUp ? "Payment received. Your plan can take a few minutes to show here; refresh this page shortly."
-        : "Confirming your payment with Stripe…"}
+      {/* before the plan shows we can't tell a trial from a payment, so neither waiting line names one */}
+      {paid ? checkoutDoneText(me.status === "trialing", ends)
+        : gaveUp ? "Checkout complete. Your plan can take a few minutes to show here; refresh this page shortly."
+        : "Confirming with Stripe…"}
     </p>
   );
 }

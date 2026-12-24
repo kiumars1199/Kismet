@@ -1,0 +1,35 @@
+// @vitest-environment jsdom
+// After Stripe Checkout (Dec 24): a 7-day free trial charges nothing, and the account page said "Payment confirmed. Your plan is active."
+// A new customer reads that as a charge. A trial now says no charge today and when the first payment is; a real payment says what it did.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+
+let me: { tier: string; status: string | null } | null = null;
+vi.mock("@/lib/me", () => ({ useMe: () => me, loadMe: async () => me }));
+vi.mock("@/lib/telemetry", () => ({ track: () => {} }));
+const { CheckoutStatus, checkoutDoneText } = await import("@/components/auth/AccountActions");
+
+afterEach(() => { cleanup(); me = null; });
+
+describe("the line after checkout", () => {
+  it("a free trial: no charge today, and the date of the first payment", () => {
+    me = { tier: "pro", status: "trialing" };
+    render(<CheckoutStatus ends="December 31, 2026" />);
+    const line = screen.getByTestId("checkout-status").textContent!;
+    expect(line).toBe("Your free trial has started. No charge today. Your first payment is on December 31, 2026, unless you cancel before then.");
+    expect(line).not.toMatch(/payment confirmed/i);
+  });
+  it("a free trial with no date yet still says no charge today", () => {
+    expect(checkoutDoneText(true, null)).toBe("Your free trial has started. No charge today.");
+  });
+  it("a paid plan: payment confirmed, as before", () => {
+    me = { tier: "premium", status: "active" };
+    render(<CheckoutStatus ends="January 24, 2027" />);
+    expect(screen.getByTestId("checkout-status").textContent).toBe("Payment confirmed. Your plan is active.");
+  });
+  it("while waiting for Stripe, the line names neither a payment nor a trial", () => {
+    me = { tier: "free", status: null };
+    render(<CheckoutStatus />);
+    expect(screen.getByTestId("checkout-status").textContent).toBe("Confirming with Stripe…");
+  });
+});
