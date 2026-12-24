@@ -101,11 +101,13 @@ export default async function Page() {
 
       <section aria-labelledby="compare-h" className="flex flex-col gap-4">
         <h2 id="compare-h" className="text-2xl font-semibold">Compare plans</h2>
-        <div tabIndex={0} role="region" aria-label="Compare plans table, scrolls sideways" className="overflow-x-auto rounded-card border border-border bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
-          <table className="w-full min-w-[620px] border-collapse text-sm">
+        <div tabIndex={0} role="region" aria-label="Compare plans table" className="overflow-x-auto rounded-card border border-border bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+          {/* Phones (Dec 24): the table fits the screen (.compare-fit in globals.css). It used to be 620 px wide inside a 400 px box, so
+              Premium's column was off-screen and Pro's was cut in half, with nothing saying the table moved sideways. */}
+          <table className="compare-fit w-full border-collapse text-sm sm:min-w-[620px]">
             <thead>
               <tr className="text-left text-xs text-muted">
-                <th scope="col" className="sticky left-0 bg-surface px-4 py-3 font-medium max-sm:w-32 max-sm:px-3 max-sm:shadow-[1px_0_0_var(--border)]">Feature</th>
+                <th scope="col" className="sticky left-0 bg-surface px-4 py-3 font-medium">Feature</th>
                 <th scope="col" className="px-4 py-3 font-medium">Free</th>
                 <th scope="col" className="px-4 py-3 font-medium text-accent-softer">Pro · {usd(SITE.prices.pro_monthly)}/mo</th>
                 <th scope="col" className="px-4 py-3 font-medium">Premium · {usd(SITE.prices.premium_monthly)}/mo</th>
@@ -114,7 +116,7 @@ export default async function Page() {
             <tbody>
               {rows(delay).map(([f, ...v]) => (
                 <tr key={f} className="border-t border-border">
-                  <th scope="row" className="sticky left-0 bg-surface px-4 py-2.5 text-left font-normal text-soft max-sm:w-32 max-sm:px-3 max-sm:shadow-[1px_0_0_var(--border)]">{f}</th>
+                  <th scope="row" className="sticky left-0 bg-surface px-4 py-2.5 text-left font-normal text-soft">{f}</th>
                   {v.map((x, i) => <td key={i} className={`px-4 py-2.5 ${x === "—" ? "text-muted" : ""}`} title={x === "—" ? "not included" : undefined}>{x}</td>)}
                 </tr>
               ))}
