@@ -272,7 +272,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
           grows to about 690 px on a phone and 486 on a desktop, with the weakest-leg box: those final sizes are reserved), so adding legs and scoring grow inside
           it and the page below never moves. The result card itself is only as tall as what is in it: the room is blank space under it, not a box (Dec 24:
           with two bets in it was an empty 690 px box). Nothing in the card sits below the answer and stays: the last lines are new ones once it is scored. */}
-      <div data-combo-pending={loaded ? undefined : ""} className={`flex flex-col gap-5 ${legs.length || reserve || engaged ? "min-h-[930px] md:min-h-[700px]" : ""} ${loaded || reserve ? "" : "invisible"}`}>
+      <div data-combo-pending={loaded ? undefined : ""} className={`flex flex-col gap-5 ${legs.length || reserve || engaged ? "min-h-[850px] md:min-h-[700px]" : ""} ${loaded || reserve ? "" : "invisible"}`}>
       <ul data-testid="combo-legs" style={{ "--n": Math.min(MAX_COMBO_LEGS, Math.max(legs.length + (incoming && legs.length > 0 ? 1 : 0), reserve, 2)) } as React.CSSProperties}
         className={`flex flex-col gap-2 ${legs.length || reserve ? "min-h-[calc(var(--n)*104px+(var(--n)-1)*8px)] sm:min-h-[calc(var(--n)*70px+(var(--n)-1)*8px)]" : ""}`}>
         {legs.map((l, i) => {
@@ -317,12 +317,10 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
         {ready && c.error === "no_model" && <p data-testid="combo-msg" className="text-sm text-soft">No model chance for &ldquo;{c.noModel}&rdquo;, so this parlay can&apos;t be scored. Remove that bet.</p>}
         {n && (
             <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <Stat id="chance" label={plain ? "Chance all win" : "Combined chance (cautious)"} value={chancePct(n.chance)} />
+              <Stat id="chance" label="Chance all win" value={chancePct(n.chance)} />
               <Stat id="mult" label="Pays" value={parlayX(n.multiplier)} />
-              {plain ? <Stat id="ten" label={`$${PARLAY_STAKE} pays`} value={parlayStakePays(n.multiplier)} /> : <>
-                <Stat id="edge" label="Gap after fee" value={pts(n.edge)} />
-                <Stat id="score" label="Score (of 100)" value={n.score === null ? "—" : String(n.score)} />
-              </>}
+              <Stat id="ten" label={`$${PARLAY_STAKE} pays`} value={parlayStakePays(n.multiplier)} />
+              {!plain && <Stat id="score" label="Score (of 100)" value={n.score === null ? "—" : String(n.score)} />}
             </dl>
         )}
         </div>
@@ -351,7 +349,8 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
         )}
         {n && !plain && (
           <>
-            <p data-testid="combo-formula" className="text-[13px] leading-relaxed text-muted">{c.scoreNote ? `${c.scoreNote}. ` : ""}{SCORE_FORMULA} For a parlay, the chance is each bet&apos;s chance multiplied together and the sample is that of the bet with the fewest similar past bets. That assumes the bets are independent; bets on the same event aren&apos;t.</p>
+            {/* the answer in plain words; the formula and the gap are under "Why these numbers?" (Dec 24: the first thing under a parlay was a square root) */}
+            <p data-testid="combo-lead" className="text-[13px] leading-relaxed text-muted">{c.scoreNote ? `${c.scoreNote}. ` : "The score is about the price: 50 is fair, higher means a better price. "}The chance is each bet&apos;s chance multiplied together, on the careful side.</p>
             {c.drop && dropLeg && c.drop.numbers.score !== null && n.score !== null && c.drop.numbers.score > n.score && (
               <div data-testid="combo-drop" className="flex flex-col gap-2 rounded-input border border-accent-border bg-bg p-3">
                 <p className="text-[13px] text-soft">Weakest bet: &ldquo;{dropLeg.question}&rdquo;. Without it: {chancePct(c.drop.numbers.chance)} chance, pays {parlayX(c.drop.numbers.multiplier)}, score {c.drop.numbers.score}.</p>
@@ -362,8 +361,10 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
               <summary className="min-h-11 cursor-pointer py-2">Why these numbers?</summary>
               <div className="flex flex-col gap-2 pb-2">
                 <p data-testid="combo-why-pays">Pays {combos.map((l) => multX(1 / (l.base.ask + l.base.fee))).join(" × ")} = {parlayX(n.multiplier)}: each bet&apos;s payout after its fee, multiplied.</p>
-                <p data-testid="combo-why-chance">Combined chance {combos.map((l) => chancePct(l.base.winProb)).join(" × ")} = {chancePct(n.chance)}.</p>
+                <p data-testid="combo-why-chance">Chance {combos.map((l) => chancePct(l.base.winProb)).join(" × ")} = {chancePct(n.chance)}.</p>
                 <p data-testid="combo-why-cautious">Parlays use each bet&apos;s cautious chance, a little below its card, because small errors multiply.</p>
+                <p data-testid="combo-why-gap">Gap after fee: {pts(n.edge)}. That is the chance minus what the parlay costs.</p>
+                <p data-testid="combo-formula">{c.scoreNote ? `${c.scoreNote}. ` : ""}{SCORE_FORMULA} For a parlay, the chance is each bet&apos;s chance multiplied together and the sample is that of the bet with the fewest similar past bets. That assumes the bets are independent; bets on the same event aren&apos;t.</p>
                 <p data-testid="combo-why-sample">Score sample: the bet with the fewest, about {smallest === null ? "—" : Math.round(smallest).toLocaleString("en-US")} similar past bets.</p>
                 <ul className="flex flex-col gap-1">
                   {legs.map((l) => <li key={l.key} data-testid="combo-why-leg"><span className="text-soft">{l.question} ({l.outcome}):</span> {scored!.legs.get(l.key)?.basis}</li>)}
