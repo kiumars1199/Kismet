@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import type { CheckExamplesResponse } from "@/app/api/check/examples/route";
 import { compute, ERROR_TEXT } from "@/lib/check/compute";
-import { parseLink, unreadLinkText } from "@/lib/check/parse-link";
+import { kismetBet, parseLink, unreadLinkText } from "@/lib/check/parse-link";
 import { LONG_WORDS, MAX_WORDS, searchable } from "@/lib/check/words";
 import { nextCheckText } from "@/lib/check/next-check";
 import type { CheckHit } from "@/lib/check/kalshi-find";
@@ -126,6 +126,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     e.preventDefault();
     const q = text.trim();
     if (!q) { setHits([]); return setFound({ kind: "error", text: EMPTY_TEXT }); }   // a tap on Check with nothing typed did nothing at all
+    const own = kismetBet(q);   // a link to a bet on Kismet, as the Share button copies it
+    if (own) return own.m.startsWith(KALSHI_ID_PREFIX) ? router.push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`) : void (await run(own));
     if (parseLink(q)) {
       const one = await run({ link: q });
       if (one) router.push(openHref(one));
@@ -277,11 +279,11 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
           <section data-testid="check-verdict-card" className={`flex flex-col gap-3.5 rounded-hero border bg-surface p-[18px] ${verdict?.good ? "border-accent" : "border-border"}`}>
             <div className="flex items-center justify-between gap-3">
               {/* the event's name, unless the title already says it: "Colts vs. Texans" sat right above "Colts vs. Texans" (lib/format eventLineOver) */}
-              <span data-testid="check-event" className="text-[13px] text-faint">{eventLineOver(data.market.event, data.market.question)}</span>
+              <span data-testid="check-event" className="text-[13px] text-faint">{eventLineOver(data.market.event, cur.title)}</span>
               {verdict && <span data-testid="check-verdict" className={`rounded-full px-2.5 py-1 text-xs font-extrabold tracking-[0.06em] ${verdict.good ? "bg-accent text-on-accent" : "bg-surface-2 text-text"}`}>{verdict.label}</span>}
             </div>
             <div>
-              <h2 className="font-heading text-[20px] font-bold leading-tight">{data.market.question}</h2>
+              <h2 className="font-heading text-[20px] font-bold leading-tight">{cur.title}</h2>
               <p className="text-[15px] text-muted">Your bet: {cur.outcome}</p>
             </div>
 
@@ -372,7 +374,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
           {bigger && (
             <section data-testid="check-bigger" className="flex flex-col gap-2 rounded-card border border-border bg-surface p-4">
               <h3 className="text-[15px] font-bold">Want a bigger payout?</h3>
-              <p className="text-sm leading-normal text-muted">{bigger.question}: {bigger.outcome} pays {paysAfterFee(bigger.pays)}. {bigger.basis ? `${chanceLineText({ p: bigger.chance, basis: bigger.basis })}.` : `We give it ${chancePct(bigger.chance)}, the price says ${pricePct(bigger.price)}.`}</p>
+              <p className="text-sm leading-normal text-muted">{bigger.question} pays {paysAfterFee(bigger.pays)}. {bigger.basis ? `${chanceLineText({ p: bigger.chance, basis: bigger.basis })}.` : `We give it ${chancePct(bigger.chance)}, the price says ${pricePct(bigger.price)}.`}</p>
               <Link href={`/check?m=${encodeURIComponent(bigger.id)}&side=${bigger.side_index}`} className="flex min-h-11 items-center text-[15px] font-semibold text-accent">Check this instead</Link>
             </section>
           )}

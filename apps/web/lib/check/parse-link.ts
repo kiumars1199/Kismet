@@ -4,9 +4,9 @@ import type { StoreMarket } from "@/lib/types";
 export type ParsedLink = { venue: "polymarket" | "polymarket-us" | "kalshi"; parts: string[] };
 
 /** A phone's share sheet pastes the bet's title with its link ("Colts vs. Texans https://polymarket.com/event/…"), and that was searched
- *  as words and found nothing (Dec 24). When the text holds exactly one Kalshi or Polymarket address among other words, that address is
+ *  as words and found nothing (Dec 24). When the text holds exactly one Kalshi, Polymarket or Kismet address among other words, that address is
  *  the link. One token alone is returned as it is; words with no such address, or with two, stay words. */
-const VENUE_LINK = /(?:https?:\/\/)?(?:(?:www|app|trade)\.)?(?:polymarket\.(?:com|us)|kalshi\.com)\/\S+/gi;
+const VENUE_LINK = /(?:https?:\/\/)?(?:(?:www|app|trade)\.)?(?:polymarket\.(?:com|us)|kalshi\.com|kismetodds\.com)\/\S+/gi;
 export function linkIn(input: string): string {
   const raw = input.trim();
   if (!/\s/.test(raw)) return raw;
@@ -33,15 +33,29 @@ export function parseLink(input: string): ParsedLink | null {
   return null;
 }
 
+/** Our own link to a bet, as the Share button copies it: /m/<id>?side=0, and any page of ours with a bet open on it (?m=<id>&side=0).
+ *  Pasted into a checker it was refused with "We can only read Kalshi and Polymarket links" (Dec 24). null = not one of ours, or not a bet. */
+export function kismetBet(input: string): { m: string; side: 0 | 1 } | null {
+  const raw = linkIn(input);
+  if (!raw || /\s/.test(raw)) return null;
+  let url: URL;
+  try { url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `https://${raw}`); } catch { return null; }
+  if (!/^https?:$/.test(url.protocol) || !/^(www\.)?kismetodds\.com$/i.test(url.hostname)) return null;
+  let m: string | null;
+  try { m = /^\/m\/([^/]+)\/?$/.test(url.pathname) ? decodeURIComponent(url.pathname.split("/")[2]!) : url.searchParams.get("m"); } catch { return null; }
+  return m && /^[\w:.-]{1,120}$/.test(m) ? { m, side: url.searchParams.get("side") === "1" ? 1 : 0 } : null;
+}
+
 /** What to say about a pasted link that names no bet we can look up (another site, or a Kalshi/Polymarket page that isn't a bet),
  *  or null for words and for links parseLink reads. Without it such a link was searched as words. */
 export function unreadLinkText(input: string): string | null {
   const raw = linkIn(input);
   if (!/^(https?:\/\/|www\.)\S+$/i.test(raw) && !/^[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|us|net|org|co|app|io)\/\S+$/i.test(raw)) return null;
-  if (parseLink(raw)) return null;
+  if (parseLink(raw) || kismetBet(raw)) return null;
   let host = "";
   try { host = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.toLowerCase(); } catch { /* not a real address: the general line */ }
   const site = /(^|\.)kalshi\.com$/.test(host) ? "Kalshi" : /(^|\.)polymarket\.(com|us)$/.test(host) ? "Polymarket" : null;
+  if (/(^|\.)kismetodds\.com$/.test(host)) return "That Kismet link doesn't go to a bet. Open the bet and copy its link.";
   return site ? `That ${site} link doesn't go to a bet. Open the bet on ${site} and copy its link.` : "We can only read Kalshi and Polymarket links. Try the team or topic instead.";
 }
 

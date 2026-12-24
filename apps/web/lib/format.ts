@@ -278,8 +278,9 @@ export const cleanEventLine = (e: string): string => e.replace(/\s+-\s+more mark
 /** The small event line over a bet's title: the event's name, or nothing when the title already says it. "Colts vs. Texans" over
  *  "Colts vs. Texans", or over "Colts vs. Texans: 1H Moneyline", only repeats it. "Vikings vs. 49ers" over "Spread: 49ers (-14.5)" stays. */
 export const eventLineOver = (event: string, title: string): string => {
-  const e = cleanEventLine(event);
-  return title.toLowerCase().includes(e.trim().toLowerCase()) ? "" : e;
+  const e = cleanEventLine(event), t = title.toLowerCase();
+  // both teams are in it, whatever stands between them: "Lakers to beat Hornets", "Hornets vs Lakers: 225 or more points"
+  return e.trim().toLowerCase().split(/\s+vs\.?\s+/).every((x) => t.includes(x)) ? "" : e;
 };
 
 /** "Today's top 5", but "Today's top bet" when only one shows. */
