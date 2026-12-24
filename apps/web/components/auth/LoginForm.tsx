@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { btn, btnPrimary, input } from "@/components/kit";
 import { suggestEmail } from "@/lib/auth/email-typo";
+import { inboxLink } from "@/lib/auth/inbox-link";
 
 /** Google sign-in shows only once the owner has configured the provider in Supabase (else it 400s). */
 const GOOGLE = process.env.NEXT_PUBLIC_GOOGLE_AUTH === "1";
@@ -149,6 +150,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
   }
 
   if (state === "sent" || state === "confirm") {
+    const inbox = inboxLink(email);
     return (
       <div role="status" className="flex flex-col gap-3 rounded-card border border-accent-border bg-accent-bg p-5">
         <h2 className="text-lg font-semibold text-accent-soft">Check your email</h2>
@@ -161,6 +163,13 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
               this browser and you&apos;re signed in.</>
           )}
         </p>
+        {/* one tap to the inbox, for the web mail we can tell from the address. A new tab: this page, and "Send it again", stay here.
+            noreferrer: the mail provider is not told which page sent them. */}
+        {inbox && (
+          <a data-testid="open-inbox" href={inbox.href} target="_blank" rel="noopener noreferrer" className={`${btnPrimary} min-h-12 w-fit text-[15px]`}>
+            {inbox.label}
+          </a>
+        )}
         {/* the email is the one step we can't see: most "it never came" is the spam folder, or a typo in the address shown above */}
         <p data-testid="email-hint" className="text-sm leading-relaxed text-accent-softer">{EMAIL_HINT}</p>
         {state === "confirm" && (
