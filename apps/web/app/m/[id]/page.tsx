@@ -28,6 +28,7 @@ import { getKalshiHomeStore, preloadKalshi } from "@/lib/data/kalshi-home";
 import { nowFor } from "@/lib/filters/apply";
 import { freeView } from "@/lib/data/gate";
 import { can } from "@/lib/entitlements";
+import { plainTitle } from "@/lib/card";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import { KalshiBetView } from "@/components/market/KalshiDetail";
 import { clientKey, rateLimit } from "@/lib/abuse";
@@ -153,7 +154,7 @@ export default async function Page({ params, searchParams }: Props) {
   const m = data.market;
   return (
     <div className="mx-auto w-full max-w-[720px]">
-      <Breadcrumbs className="mb-3" items={[{ label: "Today", href: "/" }, topicCrumb(m), ...(m.event && m.event !== m.question ? [{ label: cleanEventLine(m.event), href: `/event/${encodeURIComponent(m.event_id)}` }] : []), { label: m.question }]} />
+      <Breadcrumbs className="mb-3" items={[{ label: "Today", href: "/" }, topicCrumb(m), ...(m.event && m.event !== m.question ? [{ label: cleanEventLine(m.event), href: `/event/${encodeURIComponent(m.event_id)}` }] : []), { label: plainTitle(m, m.sides[side === "0" ? 0 : side === "1" ? 1 : m.best.side_index] ?? m.best) }]} />
       <Suspense fallback={<MarketSkeleton />}>
         <MarketDetail id={id} side={side === "0" ? 0 : side === "1" ? 1 : undefined} initial={data} reserve={await actionReserve()} />
       </Suspense>

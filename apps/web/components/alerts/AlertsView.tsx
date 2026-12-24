@@ -17,6 +17,7 @@ import { KIND_LABEL } from "@/lib/alerts";
 import { addPhone, ALERTS_PER_DAY, newTarget, PRESETS, presetOf, presetRow, startChannels, type Preset } from "@/lib/alerts-presets";
 import { fetchMarket } from "@/lib/api";
 import type { CheckHit } from "@/lib/check/kalshi-find";
+import { fullTitle } from "@/lib/card";
 import { KALSHI_ID_PREFIX, kalshiTitle } from "@/lib/kalshiHome";
 import { ago, formatCount, price, ret } from "@/lib/format";
 import { parse } from "@/lib/filters/url";
@@ -121,7 +122,7 @@ export function AlertsView() {
     const side = params.get("side") === "1" ? 1 : params.get("side") === "0" ? 0 : null;
     fetchMarket(id).then(({ market: m }) => {
       const s = m.sides[side ?? m.best.side_index] ?? m.best;
-      setDraft({ ...blank(emailNow()), kind: "market_price", name: `${s.outcome} · ${m.question}`.slice(0, 80), market_id: m.id, side_index: s.side_index, threshold: Math.max(0.01, Math.round((s.ask - 0.02) * 100) / 100), view_id: "" });
+      setDraft({ ...blank(emailNow()), kind: "market_price", name: (isKalshi(m.id) ? kalshiTitle(m.question, s.outcome) : fullTitle(m, s)).slice(0, 80), market_id: m.id, side_index: s.side_index, threshold: Math.max(0.01, Math.round((s.ask - 0.02) * 100) / 100), view_id: "" });
     }, () => setDraft({ ...blank(emailNow()), kind: "market_price", market_id: id, side_index: side, threshold: null, view_id: "" }));
     const p = new URLSearchParams(params);
     p.delete("market"); p.delete("side");
@@ -223,7 +224,7 @@ function MarketPicker({ marketId, side, kalshi, onPick }: { marketId: string | n
   }, [marketId, current?.id]);
   return (
     <div className="flex flex-col gap-2">
-      {current && <p className="rounded-input border border-accent-border bg-accent-bg px-3 py-2 text-sm text-accent-soft">{isKalshi(current.id) ? kalshiTitle(current.question, (current.sides[side ?? current.best.side_index] ?? current.best).outcome) : current.question}</p>}
+      {current && <p className="rounded-input border border-accent-border bg-accent-bg px-3 py-2 text-sm text-accent-soft">{isKalshi(current.id) ? kalshiTitle(current.question, (current.sides[side ?? current.best.side_index] ?? current.best).outcome) : fullTitle(current, current.sides[side ?? current.best.side_index] ?? current.best)}</p>}
       <input className={input} placeholder={current ? "Search to change the bet" : "Search a team, city or topic"} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search bets" />
       {line && <p className="text-sm text-muted">{line}</p>}
       {found !== "failed" && !!found?.length && (

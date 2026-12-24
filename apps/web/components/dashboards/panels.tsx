@@ -14,7 +14,8 @@ import { summarize } from "@/lib/journal";
 import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { DashboardPanel } from "@/lib/repo/types";
-import { kalshiChancePct, kalshiPaysText, kalshiTitle, isKalshiBet } from "@/lib/kalshiHome";
+import { fullTitle, loggedTitle } from "@/lib/card";
+import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiTitle, isKalshiBet } from "@/lib/kalshiHome";
 import { onHomeVenue, viewById, viewHref } from "@/lib/views";
 import { Count } from "@/components/kit";
 
@@ -91,7 +92,7 @@ function MarketRows({ rows, pro }: { rows: ApiRow[]; pro: boolean }) {
         <li key={`${m.id}:${s.side_index}`}>
           <Link href={pathname + drawerHref(m.id, s.side_index)} scroll={false} className="flex items-center justify-between gap-3 py-2.5 hover:text-accent-hover">
             <span className="min-w-0">
-              <span className="block truncate text-sm font-medium">{m.question}</span>
+              <span className="block truncate text-sm font-medium">{fullTitle(m, s)}</span>
               <span className="text-xs text-muted">Bet {s.outcome} · pays {betQuote(m, s).paysText ?? DASH} · Won before {pct(s.win_prob)} · <ClosesLine at={m.closes_at} /></span>
             </span>
             <span className={`flex-none font-heading text-lg font-bold tabular-nums ${(betQuote(m, s).roi ?? 0) > 0 ? "text-accent" : "text-muted"}`}>{pro ? sideEdge(s) : betQuote(m, s).retText}</span>
@@ -146,11 +147,12 @@ function Watchlist() {
   return (
     <ul className="divide-y divide-border">
       {items.slice(0, 8).map((w) => {
-        const snap = (w.snapshot ?? {}) as { question?: string; ask?: number; win_prob?: number };
+        const snap = (w.snapshot ?? {}) as { question?: string; outcome?: string | null; saved_side?: 0 | 1; ask?: number; win_prob?: number };
+        const name = !snap.question ? `Market ${w.market_id}` : !snap.outcome ? snap.question : w.market_id.startsWith(KALSHI_ID_PREFIX) ? kalshiTitle(snap.question, snap.outcome) : loggedTitle(snap.question, snap.outcome, w.side_index === 1 || snap.saved_side === 1 ? 1 : 0, null);
         return (
           <li key={w.id}>
             <Link href={pathname + drawerHref(w.market_id, w.side_index ?? undefined)} scroll={false} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-accent-hover">
-              <span className="truncate">{snap.question ?? `Market ${w.market_id}`}</span>
+              <span className="truncate">{name}</span>
               <span className="flex-none text-muted tabular-nums">{price(snap.ask)}</span>
             </Link>
           </li>

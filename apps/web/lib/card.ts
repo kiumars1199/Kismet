@@ -48,6 +48,7 @@ function unitOf(m: M, text: string): string {
   if (/\bsets?\b/i.test(text)) return "sets";
   if (/\bgames?\b/i.test(text)) return "games";
   const n = m.niche.toLowerCase();
+  if (!n) return "";   // the sport isn't known (a saved bet that is gone): name no unit. It said "points" for a soccer game's goals (Dec 24)
   if (/soccer|football(?!.*american)|nhl|hockey/.test(n) && !/nfl|cfb/.test(n)) return "goals";
   if (/mlb|baseball|cricket/.test(n)) return "runs";
   if (/tennis/.test(n)) return "games";   // a tennis match total ("Match O/U 21.5") counts games, never points
@@ -58,7 +59,7 @@ const halfLine = (x: number) => Math.abs(x * 2 - Math.round(x * 2)) < 1e-9 && !N
 
 /** Over/under a line in whole units: over 52.5 → "53 or more points", under 0.5 → "no goals". */
 function overUnder(over: boolean, line: number, unit: string): string {
-  if (!halfLine(line) || unit === "rounds") return `${over ? "over" : "under"} ${line} ${unit}`;
+  if (!halfLine(line) || unit === "rounds" || !unit) return `${over ? "over" : "under"} ${line} ${unit}`;
   if (over) return `${Math.ceil(line)} or more ${unit}`;
   const n = Math.floor(line);
   return n === 0 ? `no ${unit}` : `${n} or fewer ${unit}`;

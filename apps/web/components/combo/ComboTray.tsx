@@ -13,6 +13,7 @@ import { combo, droppedNote, kalshiComboEdge, LEG_V, MIN_LEGS, multiplyLine, req
 import type { MarketResponse } from "@/lib/api";
 import { kalshiPaysText } from "@/lib/kalshiHome";
 import { winsPhrase, LONG_SHOT_LINE, winsAbout } from "@/lib/format";
+import { legName } from "@/lib/legName";
 import { legPaysText, parlayX } from "@/lib/parlay";
 import { chancePct } from "@/lib/chance";
 import { noLiveRecord } from "@/lib/proof";
@@ -150,7 +151,7 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
   const k = quote?.ok ? kalshiComboEdge(c.q_low, quote.ask * 100) : null;
   const paper = () =>
     openTicket({
-      title: `Parlay: ${legs.map((l) => `${l.outcome} (${l.question})`).join(" + ")}`,
+      title: `Parlay: ${legs.map((l) => legName(l)).join(" + ")}`,
       ticker: quote?.ok ? quote.ticker : null,
       side: 0,
       sides: [
@@ -159,7 +160,7 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
       ],
       journal: {
         market_id: quote?.ok ? `kalshi-${quote.ticker.replace(/[^\w-]/g, "_")}` : `combo-${legs.map((l) => l.market_id).join("-")}`.slice(0, 120),
-        question: `Parlay · ${legs.length} bets: ${legs.map((l) => l.question).join(" + ")}`.slice(0, 300),
+        question: `Parlay · ${legs.length} bets: ${legs.map((l) => legName(l)).join(" + ")}`.slice(0, 300),
         category: null, niche: null,
       },
     });
@@ -171,13 +172,13 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
           <li key={l.market_id} className="flex items-center gap-3 border-b border-border py-2 last:border-b-0">
             <span className="flex size-6 flex-none items-center justify-center rounded-full bg-muted-bg text-xs tabular-nums text-muted">{i + 1}</span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{l.question}</p>
+              <p className="truncate text-sm font-medium">{legName(l)}</p>
               <p className="text-xs text-muted">Bet {l.outcome} · Pays {legPaysText(l)} after fee · {chancePct(l.q_low)} chance to win (cautious)</p>
             </div>
             <a href={l.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 flex-none items-center px-2 text-[13px] text-accent-hover hover:text-accent-soft">
-              Open<span className="sr-only"> {l.question} on Polymarket</span> <ExternalLink size={13} className="inline-block align-[-2px]" />
+              Open<span className="sr-only"> {legName(l)} on Polymarket</span> <ExternalLink size={13} className="inline-block align-[-2px]" />
             </a>
-            <button type="button" onClick={() => onRemove(l.market_id)} aria-label={`Remove ${l.question}`} className="flex size-11 flex-none items-center justify-center rounded-input text-muted hover:bg-raised hover:text-negative">
+            <button type="button" onClick={() => onRemove(l.market_id)} aria-label={`Remove ${legName(l)}`} className="flex size-11 flex-none items-center justify-center rounded-input text-muted hover:bg-raised hover:text-negative">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
           </li>

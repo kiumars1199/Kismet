@@ -2,6 +2,7 @@
 // At most 9 rows: teams/players/cities (3), topics (2), markets (4); the browser adds saved views and the
 // "Search all" row. Plus `line`, how the query is understood ("Barcelona · Pays ~3x"). Target < 50 ms.
 import { canBeta } from "@/lib/beta";
+import { fullTitle } from "@/lib/card";
 import { kalshiSoon, kalshiWordHits } from "@/lib/check/kalshi-find";
 import { getKalshiHomeStore } from "@/lib/data/kalshi-home";
 import { z } from "zod";
@@ -79,7 +80,8 @@ export async function GET(req: Request): Promise<Response> {
     const markets: SuggestResponse["markets"] = [...kalshi, ...page.rows.map((r) => {
       const s = exact ? r.side : rangeSide(r.side);
       return {
-        id: r.market.id, question: r.market.question, side_index: r.side.side_index,
+        id: r.market.id, question: fullTitle(r.market, r.side),   // as its card names it, side included
+         side_index: r.side.side_index,
         outcome: r.side.outcome, pays: paysOf(r.side), roi_pct: s.roi_pct, ...(s.ranges ? { ranges: s.ranges } : {}),
       };
     })].slice(0, 4);
