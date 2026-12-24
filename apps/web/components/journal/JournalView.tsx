@@ -66,6 +66,7 @@ export function JournalView({ more }: { more?: ReactNode }) {
   const s = useMemo(() => summarize(rows), [rows]);
   const { open, settled } = useMemo(() => splitBets(rows), [rows]);
   const line = useMemo(() => settledLine(rows), [rows]);
+  const riding = useMemo(() => ({ staked: open.reduce((a, b) => a + stake(b), 0), back: open.reduce((a, b) => a + b.shares, 0) }), [open]);   // money on bets not settled yet
   const [all, setAll] = useState({ open: false, settled: false });
   const [editing, setEditing] = useState<JournalEntry | null>(null);
   const [adding, setAdding] = useState(false);
@@ -118,6 +119,7 @@ export function JournalView({ more }: { more?: ReactNode }) {
           <section aria-labelledby="mybets-open-h" data-testid="mybets-open" className="grid grid-cols-1 gap-3">
             <h2 id="mybets-open-h" className="text-lg font-semibold">Open bets{open.length ? ` · ${formatCount(open.length)}` : ""}</h2>
             {open.length === 0 && <p className="text-sm text-muted">No open bets. Bets you log stay here until they settle.</p>}
+            {open.length > 0 && <p data-testid="open-summary" className="text-[15px] text-soft">You bet <span className="font-semibold tabular-nums text-text">{dollars(riding.staked)}</span>{open.length > 1 ? <> · <span className="tabular-nums">{dollars(riding.back)}</span> back if they all win</> : null}</p>}
             <BetList rows={all.open ? open : open.slice(0, SHOWN)} tz={profile.timezone} onEdit={setEditing} />
             {open.length > SHOWN && !all.open && <button type="button" className={`${btn} min-h-11`} onClick={() => setAll((a) => ({ ...a, open: true }))}>Show all {formatCount(open.length)}</button>}
           </section>
@@ -217,8 +219,13 @@ const rowTitle = (r: JournalEntry) => (!r.question ? r.market_id
   : r.outcome && !r.market_id.startsWith(KALSHI_ID_PREFIX) && !/^combo\b/i.test(r.question) ? loggedTitle(r.question, r.outcome, r.side_index, r.niche)
     : kalshiTitle(r.question, r.outcome ?? `Side ${r.side_index + 1}`));
 
+/** A typed bet is marked by its own Yes / No, so this button only edits it. */
+const editName = (r: JournalEntry) => (r.result === null && !r.market_id.startsWith(OWN_BET_PREFIX) ? "Mark result" : "Edit");
+
 function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdit: (r: JournalEntry) => void }) {
   const remove = (r: JournalEntry) => { if (confirm(`Remove this bet on “${rowTitle(r)}”?`)) void getRepo().journal.remove(r.id); };
+  // a bet typed in by hand has no site to settle it, so its card asks (Dec 24: it took Mark result, a choice of five, then Save)
+  const mark = (r: JournalEntry, result: "won" | "lost") => void getRepo().journal.update(r.id, { result, pnl_usd: pnl(r, result), settled_at: new Date().toISOString() });
   if (!rows.length) return null;
   return (
     <ul className="grid grid-cols-1 gap-3">
@@ -243,10 +250,18 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
               {money(stake(r))} → {dollars(r.shares)}
               {r.pnl_usd !== null && r.result !== null && <span className={`ml-2 font-bold ${r.pnl_usd > 0 ? "text-positive" : r.pnl_usd < 0 ? "text-negative" : "text-muted"}`}>{net(r.pnl_usd)}</span>}
             </p>
+            {r.note && <p data-testid="bet-note" className="line-clamp-3 whitespace-pre-line break-words text-[13px] text-muted">{r.note}</p>}
+            {r.result === null && r.market_id.startsWith(OWN_BET_PREFIX) && (
+              <div data-testid="did-it-win" className="flex items-center gap-2 pt-1 text-[15px] text-soft">
+                <span className="mr-auto">Did it win?</span>
+                <button type="button" className={`${btn} min-w-20 justify-center`} onClick={() => mark(r, "won")} aria-label={`It won: ${title}`}>Yes</button>
+                <button type="button" className={`${btn} min-w-20 justify-center`} onClick={() => mark(r, "lost")} aria-label={`It lost: ${title}`}>No</button>
+              </div>
+            )}
             <div className="relative z-10 flex items-center justify-between gap-2 text-xs text-muted">
               <span>{r.result === null ? "Logged" : "Settled"} {day(r.result === null ? r.placed_at : r.settled_at ?? r.placed_at, tz)}</span>
               <span className="flex gap-1">
-                <button type="button" className={btnGhost} onClick={() => onEdit(r)} aria-label={`${r.result === null ? "Mark result" : "Edit"}: bet on ${title}`}>{r.result === null ? "Mark result" : "Edit"}</button>
+                <button type="button" className={btnGhost} onClick={() => onEdit(r)} aria-label={`${editName(r)}: bet on ${title}`}>{editName(r)}</button>
                 <button type="button" className={btnGhost} onClick={() => remove(r)} aria-label={`Remove bet on ${title}`}>Remove</button>
               </span>
             </div>
