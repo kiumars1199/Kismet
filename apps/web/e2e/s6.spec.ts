@@ -54,3 +54,8 @@ test("status page lists scan, fit and backtest times", async ({ page }) => {
   await expect(page.getByText("Kismet engine", { exact: false })).toBeVisible();
   await expect(page.getByText(/engine instance|instance demo/)).toHaveCount(0);
 });
+
+test("/results says which bets the record covers (Dec 24: \"every pick we've shown\" read as Today's Kalshi bets too)", async ({ page }) => {
+  await page.goto("/results");
+  await expect(page.getByTestId("results-scope")).toHaveText("Today's Kalshi bets are not in this record. They are listed by their chance to win, not picked by our model.");
+});
