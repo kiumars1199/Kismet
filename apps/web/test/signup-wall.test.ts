@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { trialLede, trialPlan, trialWall, wallLine } from "@/components/auth/AuthPage";
+import { readFileSync } from "node:fs";
+import { SIGNUP_GETS, trialLede, trialPlan, trialWall, wallLine } from "@/components/auth/AuthPage";
 
 describe("sign-up wall line follows ?next= (audit, Dec 12)", () => {
   it("names the page the visitor tapped", () => {
@@ -26,5 +27,14 @@ describe("sign-up after Start trial names the plan (Dec 23)", () => {
     expect(trialLede("Premium")).toContain("Premium trial");
     expect(trialLede("Pro")).toContain("7 days");
     expect(trialLede("Pro")).not.toMatch(/no card/i);
+  });
+});
+
+describe("the line under \"Create your free account\" (Dec 24)", () => {
+  it("says what each bet shows, in the front page's words, and names no feature a new visitor hasn't met", () => {
+    expect(SIGNUP_GETS).toBe("Each with its chance to win and what $10 pays.");
+    const src = readFileSync("components/auth/AuthPage.tsx", "utf8");
+    expect(src).toContain("lede: `${FREE_BETS_LINE}, free, no card. ${SIGNUP_GETS}`");
+    expect(src).not.toMatch(/lede: .*(Save views|My list)/);
   });
 });

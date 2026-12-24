@@ -38,3 +38,15 @@ it("the daily-limit card stays while typing (it is not about the words)", () => 
   fireEvent.change(box(), { target: { value: "Lakers" } });
   expect(screen.getByTestId("check-upgrade")).toBeTruthy();
 });
+
+it("words that find nothing: the note says \"bets\", never \"markets\", and what to type (Dec 24)", async () => {
+  const { NO_MATCH_TEXT } = await import("@/components/check/CheckClient");
+  const { NOT_OPEN } = await import("@/lib/check/open");
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ markets: [] }), { status: 200 }))));
+  render(<CheckClient />);
+  fireEvent.change(box(), { target: { value: "zzzz nothing" } });
+  check();
+  expect(await screen.findByText(NO_MATCH_TEXT)).toBeTruthy();
+  for (const t of [NO_MATCH_TEXT, NOT_OPEN]) expect(t).not.toMatch(/market/i);
+  vi.unstubAllGlobals();
+});

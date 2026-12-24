@@ -19,7 +19,7 @@ describe("/status with Kalshi on", () => {
     vi.resetModules();
     const { default: Page } = await import("@/app/status/page");
     const out = await render((await Page()) as ReactElement);
-    expect(out.replace(/<!-- -->/g, "")).toContain("Venue: Kalshi and Polymarket");
+    expect(out.replace(/<!-- -->/g, "")).toContain("Prices come straight from Kalshi and Polymarket.");
     const m = /data-testid="status-kalshi"[\s\S]*?<dd[^>]*>([^<]+)<\/dd>/.exec(out);
     expect(m?.[1]).toMatch(/^[\d,.]+K?$/);
     expect(Number(m![1]!.replace(/[,K]/g, ""))).toBeGreaterThan(0);
@@ -30,7 +30,7 @@ describe("/status with Kalshi on", () => {
     const { default: Page } = await import("@/app/status/page");
     const out = await render((await Page()) as ReactElement);
     expect(out).not.toContain("status-kalshi");
-    expect(out.replace(/<!-- -->/g, "")).toContain("Venue: Polymarket public");
+    expect(out.replace(/<!-- -->/g, "")).toContain("Prices come straight from Polymarket.");
   });
 });
 

@@ -35,14 +35,18 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClos
       </h3>
       {star && <span className="relative z-10 -mr-3 -mt-2.5 flex-none">{star}</span>}
       </div>
+      {/* Dec 24: both lines beside the button (they were a row each). The button never drops below them (at 390 px that made the card taller):
+          on a small phone the words wrap instead. Only the button is above the title's link, so a tap on the figures still opens the bet. */}
+      <div className="flex items-center justify-between gap-x-2">
+      <div className="flex min-w-0 flex-col gap-0.5">
       <p data-slot="chance-line" className="text-[15px] text-soft">
-        <span className="font-semibold text-text"><span data-slot="chance">{kalshiChancePct(s)}</span> chance</span> · pays <span data-slot="pays" className="font-bold text-accent">{kalshiPaysText(s.ask)}</span>
+        <span className="font-semibold text-text"><span data-slot="chance">{kalshiChancePct(s)}</span> chance</span> · <span className="whitespace-nowrap">pays <span data-slot="pays" className="font-bold text-accent">{kalshiPaysText(s.ask)}</span></span>
       </p>
-      <div className="relative z-10 mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <span data-slot="stake" className="text-[15px] font-semibold tabular-nums text-text">${STAKE} → {kalshiStakePays(s.ask, STAKE)}</span>
+      </div>
         {url && (<WhileOpen at={hideWhenClosed ? m.closes_at : null}>
           <a data-venue="kalshi" data-testid="venue-button" href={url} target="_blank" rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-semibold text-on-accent hover:bg-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            className="relative z-10 inline-flex min-h-11 flex-none items-center justify-center whitespace-nowrap rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
             Bet on Kalshi
           </a>
         </WhileOpen>)}

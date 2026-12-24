@@ -6,10 +6,16 @@
 import Link from "next/link";
 import { plural } from "@/lib/format";
 import { track } from "@/lib/telemetry";
+import { useMe } from "@/lib/me";
+
+/** The line beside "Unlock N more bets". The trial is offered only to an account that hasn't had it (Dec 24: someone back on Free after their
+ *  trial read "Pro, 7 days free" under Today every day, and checkout charges them at once: Plans.tsx trialOffered says the same). */
+export const unlockLine = (trialed: boolean) => (trialed ? "See every bet in each range with Pro." : "See every bet in each range. Pro, 7 days free.");
 
 /** `total`: every Best bet matching the filters (the real N, lib/data/counts.ts); `shown`: how many of the day's
  *  sample match them and are on the page; `daily`: the Free allowance per range (FREE_PER_RANGE). */
 export function LockedBets({ total, shown, topic }: { total: number; shown: number; daily: number; topic?: string; desktop?: boolean }) {
+  const me = useMe();
   const locked = total - shown;
   if (locked <= 0) return null;
   const none = shown === 0;   // none of today's free bets match: nothing to "unlock more" of, so offer the whole list
@@ -22,7 +28,7 @@ export function LockedBets({ total, shown, topic }: { total: number; shown: numb
         ? topic
           ? `None of today's free bets are in ${topic}. Pro shows the ${plural(total, "bet")} in ${topic}, live.`
           : `None of today's free bets match these filters. Pro shows the ${plural(total, "bet")} that ${total === 1 ? "matches" : "match"}, live.`
-        : "See every bet in each range. Pro, 7 days free."}
+        : unlockLine(!!me?.trialed)}
     </p>
   );
   const lock = (

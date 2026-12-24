@@ -35,7 +35,7 @@ test("no connection: the list says so, and loads by itself once it's back", asyn
   await page.waitForLoadState("networkidle");
   await page.getByTestId("markets-tools").click();
   await context.setOffline(true);
-  await page.getByRole("button", { name: "Most likely to win" }).first().click();
+  await page.getByRole("button", { name: "80% chance or more" }).first().click();
   await expect(page.getByText("You're offline.")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Your markets will load as soon as you're connected again.")).toBeVisible();
   await context.setOffline(false);

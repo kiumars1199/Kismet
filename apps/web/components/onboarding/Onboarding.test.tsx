@@ -11,7 +11,7 @@ vi.mock("@/lib/repo", () => ({ DEMO_MODE: true, repoReady: Promise.resolve(), ge
 vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => ({ favorite_topics: [], default_stake_usd: 25 }) }));
 vi.mock("@/components/settings/TopicsPicker", () => ({ TopicsPicker: () => null }));
 
-const { Onboarding } = await import("./Onboarding");
+const { Onboarding, OPENING } = await import("./Onboarding");
 
 describe("Onboarding Skip setup", () => {
   it("is enabled after mount and saves and navigates once however often it is clicked", async () => {
@@ -32,5 +32,23 @@ describe("Onboarding step 2", () => {
     render(<Onboarding />);
     fireEvent.click(screen.getAllByRole("button", { name: "Next" }).at(-1)!);
     expect(screen.getAllByRole("group").map((g) => g.querySelector("legend")!.textContent)).toEqual(["What kind of bets do you like?", "How much do you usually bet?"]);
+  });
+});
+
+// Dec 24: on a slow phone the last button only dimmed for a second or two while setup saved and Today loaded
+describe("Onboarding last step", () => {
+  it("\"Show my list\" says it is opening the list while it works, and can't be tapped twice", async () => {
+    history.replaceState(null, "", "/onboarding");
+    patch.mockClear();
+    patch.mockImplementationOnce(() => new Promise(() => {}));   // the save never answers: the working state stays on screen
+    render(<Onboarding />);
+    const main = () => screen.getAllByRole("button").at(-1) as HTMLButtonElement;
+    fireEvent.click(main()); fireEvent.click(main());
+    expect(main().textContent).toBe("Show my list");
+    await act(async () => { fireEvent.click(main()); });
+    expect(main().textContent).toBe(OPENING);
+    expect(main().disabled).toBe(true);
+    await act(async () => { fireEvent.click(main()); });
+    expect(patch).toHaveBeenCalledTimes(1);
   });
 });

@@ -39,6 +39,8 @@ export function refusedText(status: number): string | null {
 }
 
 /** Check tapped with an empty box. */
+/** Words that found nothing. "Bets", like the rest of the page ("markets" is our word, not a bettor's: Dec 24), and what to type instead. */
+export const NO_MATCH_TEXT = "No open bets match those words. Try a team or a topic.";
 /** Under a signed-out visitor's result (Dec 24): they have just seen what Kismet does, and the only way on was the small "Sign up" in the
  *  header. The front page's own button and line (components/landing/Landing.tsx CTA_TEXT, NO_RISK; kept equal by test/check-signup-card.test.tsx:
  *  importing that file here would put the landing in this page's JS). */
@@ -114,7 +116,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       if (!r.ok) { const t = refusedText(r.status); if (t) return setFound({ kind: "error", text: t }); throw new Error(String(r.status)); }
       const list = ((await r.json()) as CheckSearchResponse).markets;
       setHits(list);
-      if (!list.length) setFound({ kind: "error", text: "No open markets match those words. Try fewer or different words." });
+      if (!list.length) setFound({ kind: "error", text: NO_MATCH_TEXT });
     } catch { setFound({ kind: "error", text: "Search is unavailable right now." }); }
     finally { setBusy(false); }
   }
@@ -192,7 +194,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       {!busy && hits.length === 0 && text && found === null && null}
 
       {found?.kind === "missing" && (
-        <p data-testid="check-missing" style={deepLink ? { minHeight: "var(--miss-h)" } : undefined} className="rounded-card border border-border bg-surface p-4 text-sm text-soft">We couldn&apos;t find an open market at that link. Try searching by words above.</p>
+        <p data-testid="check-missing" style={deepLink ? { minHeight: "var(--miss-h)" } : undefined} className="rounded-card border border-border bg-surface p-4 text-sm text-soft">We couldn&apos;t find an open bet at that link. Try searching by words above.</p>
       )}
       {found?.kind === "error" && <p className="rounded-card border border-border bg-surface p-4 text-sm text-soft">{found.text}</p>}
       {found?.kind === "limit" && (

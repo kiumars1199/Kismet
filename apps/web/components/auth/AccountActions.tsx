@@ -53,7 +53,17 @@ export function AccountActions({ kind, tier, billing, hasCustomer }: { kind: "bi
 }
 
 /** After Stripe Checkout: wait for the webhook to change the plan (never grants access itself, docs/15). */
-export function CheckoutStatus() {
+/** What the line says once the plan shows. A free trial took no payment (Dec 24: it said "Payment confirmed" over a $0 checkout, which reads
+ *  as a charge): say so, and when the first payment is. `ends`: the account page's own date for the period's end. */
+export function checkoutDoneText(trialing: boolean, ends?: string | null): string {
+  if (!trialing) return "Payment confirmed. Your plan is active.";
+  return `Your free trial has started. No charge today.${ends ? ` Your first payment is on ${ends}, unless you cancel before then.` : ""}`;
+}
+
+/** The button beside the line once the plan is active: every bet is on Today now. */
+export const CHECKOUT_NEXT = "See today's bets";
+
+export function CheckoutStatus({ ends }: { ends?: string | null }) {
   const me = useMe();
   const [gaveUp, setGaveUp] = useState(false);
   const paid = !!me && me.tier !== "free";
@@ -72,11 +82,18 @@ export function CheckoutStatus() {
     return () => clearInterval(t);
   }, [paid]);
   return (
-    <p role="status" data-testid="checkout-status" className="rounded-card border border-accent-border bg-accent-bg px-5 py-4 text-sm text-accent-soft">
-      {paid ? "Payment confirmed. Your plan is active."
-        : gaveUp ? "Payment received. Your plan can take a few minutes to show here; refresh this page shortly."
-        : "Confirming your payment with Stripe…"}
-    </p>
+    <div className="flex flex-col gap-3 rounded-card border border-accent-border bg-accent-bg px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <p role="status" data-testid="checkout-status" className="text-sm text-accent-soft">
+        {/* before the plan shows we can't tell a trial from a payment, so neither waiting line names one */}
+        {paid ? checkoutDoneText(me.status === "trialing", ends)
+          : gaveUp ? "Checkout complete. Your plan can take a few minutes to show here; refresh this page shortly."
+          : "Confirming with Stripe…"}
+      </p>
+      {/* The way on (Dec 24: a new customer landed here, on Account, with a line of text and no next step). Its space is held while the
+          plan is confirmed, so nothing below moves when it appears. */}
+      <Link href="/" data-testid="checkout-next" aria-hidden={!paid} tabIndex={paid ? undefined : -1}
+        className={`${btnPrimary} flex-none justify-center ${paid ? "" : "invisible"}`}>{CHECKOUT_NEXT}</Link>
+    </div>
   );
 }
 

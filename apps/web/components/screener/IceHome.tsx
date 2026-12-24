@@ -26,21 +26,23 @@ type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
 
 const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
 
-/** Bets per range for the current sport (the tabs show a count on each). null = not in yet. Each range's own first page, about 4 kB: a tap on its tab
+/** Bets per range for the current sport (the tabs show a count on each). null = not in yet, or it failed. `ready`: they are for the filters on screen
+ *  (the tabs keep the last ones while new ones load). Each range's own first page, about 4 kB: a tap on its tab
  *  has the bets already (fetchFlagsAhead). */
-function useRangeCounts(state: FilterState, scanned: number | undefined): (number | null)[] {
+function useRangeCounts(state: FilterState, scanned: number | undefined): { counts: (number | null)[]; ready: boolean } {
   const [counts, setCounts] = useState<(number | null)[]>(() => RANGES.map(() => null));
+  const [answered, setAnswered] = useState<string | null>(null);   // the filters the last answer (or failure) was for
   // everything but the range and the sort: sport, dates and the rest of the user's own filters
   const base = JSON.stringify({ ...state, pays_min: undefined, pays_max: undefined, sort: BY_CHANCE, strict_tier: true, page: 1 });
   useEffect(() => {
     let live = true;
     const b = JSON.parse(base) as FilterState;
     Promise.all(RANGES.map((r) => fetchFlagsAhead({ ...b, pays_min: r.min, pays_max: r.max }).then((d) => d.total)))
-      .then((c) => { if (live) setCounts(c); })
-      .catch(() => {});
+      .then((c) => { if (live) { setCounts(c); setAnswered(base); } })
+      .catch(() => { if (live) { setCounts(RANGES.map(() => null)); setAnswered(base); } });
     return () => { live = false; };
   }, [base, scanned]);
-  return counts;
+  return { counts, ready: answered === base };
 }
 
 /** K1: "Kalshi | Polymarket", on the home while Kalshi data is on. Kalshi is the default (the URL carries ven=polymarket for the other). */

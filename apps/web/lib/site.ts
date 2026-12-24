@@ -29,3 +29,10 @@ export const siteUrl = () =>
 /** What Kismet does, in one plain sentence, with the footer's disclaimer: the line under the link in a search result or a shared link,
  *  for every page without its own (app/layout.tsx). No one venue named: it is every page's fallback. */
 export const SITE_DESCRIPTION = "Kismet shows which Kalshi and Polymarket bets are most likely to win, with each bet's chance and what $10 pays. Market analytics, not financial advice. 18+.";
+
+/** What an assistant tells a person Kismet is: the front page's own description (app/page.tsx), for /llms.txt, not the old trader wording ("shows
+ *  prediction-market traders which contracts are priced below their estimated win chance… crossing the spread": Dec 24). No promise in it. */
+export const llmsIntro = (venue: "Kalshi" | "Polymarket") =>
+  `${SITE.name} is for people placing a bet or two, not traders. It lists the open ${venue} bets most likely to win at each payout, with each bet's ` +
+  `chance to win, where that chance comes from, and what $10 pays after the fee. The list is the same for everyone; ${SITE.name} gives no ` +
+  "personal advice, places no bets and holds no money. Any single bet can lose.";

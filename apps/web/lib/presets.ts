@@ -2,33 +2,27 @@
 import { clientTier, quota, type Tier } from "@/lib/entitlements";
 import { FilterState, defaultState, type FilterInput } from "@/lib/filters/state";
 import { serialize } from "@/lib/filters/url";
+import { BY_CHANCE } from "@/lib/ice-home";
 import { getRepo, type Preset } from "@/lib/repo";
 import { TAXONOMY } from "@/lib/taxonomy";
 import { track } from "@/lib/telemetry";
 
 export interface BuiltinPreset { id: string; name: string; patch: FilterInput }
 
-/** Built-ins are read-only (duplicate to edit). Ids are stable so active/default detection survives reloads. */
+/** Built-ins are read-only (duplicate to edit). Ids are stable so active/default detection survives reloads.
+ *  Dec 24: plain questions about the whole list, most likely first. Before, two asked for the model's picks (none today: an empty page), four for
+ *  a positive edge, and one was called "Cheap longshots to avoid", which reads as advice. Payouts start at 1.1x, like Today. */
+const LIKELY = { pays_min: 1.1, sort: BY_CHANCE } satisfies FilterInput;
 export const BUILTIN_PRESETS: BuiltinPreset[] = [
-  { id: "builtin:best-bets", name: "Most likely right now",
-    patch: { view: "flags", verdicts: ["worth it", "thin", "no sellers", "no book"], sort: { key: "roi", dir: "desc" } } },
-  { id: "builtin:most-likely", name: "Most likely to win",
-    patch: { view: "flags", win_prob_min: 0.8, sort: { key: "win_prob", dir: "desc" } } },
-  { id: "builtin:weather-tomorrow", name: "Weather tomorrow",
-    patch: { topics: ["weather"], closes_within_h: 36, edge_low_positive: true } },
-  { id: "builtin:nfl-favorites", name: "NFL favorites, 1–3 days out",
-    patch: { topics: ["sports.nfl"], side: "favorite", closes_after_h: 24, closes_within_h: 96, edge_min: 0.02 } },
-  { id: "builtin:soccer-pregame", name: "Soccer pre-game",
-    patch: { topics: ["sports.soccer"], closes_within_h: 48, edge_low_positive: true } },
-  // education: long shots sit under the 40% default floor, so win_prob_min 0 turns it off
-  { id: "builtin:longshots", name: "Cheap longshots to avoid",
-    patch: { side: "underdog", price_max: 0.25, win_prob_min: 0, sort: { key: "edge", dir: "asc" } } },
-  { id: "builtin:closing-6h", name: "Closing in 6 hours",
-    patch: { closes_within_h: 6, edge_low_positive: true } },
-  { id: "builtin:big-capacity", name: "Big capacity",
-    patch: { view: "flags", capacity_min_usd: 1000 } },
-  { id: "builtin:crypto-daily", name: "Crypto daily",
-    patch: { categories: ["crypto"], frequency: ["daily"] } },
+  { id: "builtin:best-bets", name: "Most likely right now", patch: LIKELY },
+  { id: "builtin:most-likely", name: "80% chance or more", patch: { ...LIKELY, win_prob_min: 0.8 } },
+  { id: "builtin:closing-6h", name: "Closing in 6 hours", patch: { ...LIKELY, closes_within_h: 6 } },
+  { id: "builtin:nfl-favorites", name: "NFL, next 4 days", patch: { ...LIKELY, topics: ["sports.nfl"], closes_within_h: 96 } },
+  { id: "builtin:soccer-pregame", name: "Soccer, next 2 days", patch: { ...LIKELY, topics: ["sports.soccer"], closes_within_h: 48 } },
+  { id: "builtin:weather-tomorrow", name: "Weather, next 36 hours", patch: { ...LIKELY, topics: ["weather"], closes_within_h: 36 } },
+  { id: "builtin:crypto-daily", name: "Crypto", patch: { ...LIKELY, categories: ["crypto"] } },
+  // win_prob_min 0: these sit under the 40% default floor
+  { id: "builtin:longshots", name: "Pays 3x or more", patch: { ...LIKELY, pays_min: 3, win_prob_min: 0 } },
 ];
 for (const p of BUILTIN_PRESETS) for (const t of p.patch.topics ?? []) console.assert(t in TAXONOMY, `preset ${p.id}: unknown topic ${t}`);
 

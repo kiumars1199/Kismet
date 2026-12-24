@@ -138,7 +138,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
     setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setHits([]);
     try {
       const r = await fetch("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (r.status === 404) return setNote("We couldn't find an open market at that link.");
+      if (r.status === 404) return setNote("We couldn't find an open bet at that link.");
       if (!r.ok) return setNote("Something went wrong. Try again in a moment.");
       const found = (await r.json()) as LegLookup | { hits: CheckSearchResponse["markets"] };
       if ("hits" in found) { setHits(found.hits); return setNote("Which bet in that game?"); }   // a Kalshi game's link

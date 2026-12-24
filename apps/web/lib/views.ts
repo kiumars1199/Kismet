@@ -4,17 +4,27 @@ import { FilterState, type FilterInput } from "@/lib/filters/state";
 import { parse, toQuery } from "@/lib/filters/url";
 import type { Preset } from "@/lib/repo/types";
 
+/** Dec 24: every one of these reads Today's own list (`bt=1` strict_tier: Kalshi's bets, most likely first). Before, they asked for the model's
+ *  picks or a positive edge, and nothing passes that test today: an alert made on "Most likely right now", the one the editor offers first,
+ *  could never go off, and its dashboard panels were empty. */
+const HOME = "view=flags&bt=1&x0=1.1&s=win_prob.desc";
 const BUILTIN_VIEWS = [
-  { id: "builtin:best", name: "Most likely right now", qs: "view=flags&vd=worth it,thin&wp=0.4&s=roi.desc" },
-  { id: "builtin:likely", name: "Most likely to win", qs: "view=flags&wp=0.8&s=win_prob.desc" },
-  { id: "builtin:weather", name: "Weather tomorrow", qs: "t=weather&cw=36&conf=1" },
-  { id: "builtin:nfl-fav", name: "NFL favorites, 1–3 days out", qs: "t=sports.nfl&side=favorite&ca=24&cw=96&e=0.02" },
-  { id: "builtin:soccer", name: "Soccer pre-game", qs: "t=sports.soccer&cw=48&conf=1" },
-  { id: "builtin:closing", name: "Closing in 6 hours", qs: "cw=6&conf=1" },
-  { id: "builtin:capacity", name: "Big capacity", qs: "view=flags&cap=1000" },
-  { id: "builtin:crypto", name: "Crypto daily", qs: "c=crypto&fq=daily" },
+  { id: "builtin:best", name: "Most likely right now", qs: HOME },
+  { id: "builtin:likely", name: "80% chance or more", qs: `${HOME}&wp=0.8` },
+  { id: "builtin:closing", name: "Closing in 6 hours", qs: `${HOME}&cw=6` },
+  { id: "builtin:nfl-fav", name: "NFL, next 4 days", qs: `${HOME}&t=sports.nfl&cw=96` },
+  { id: "builtin:soccer", name: "Soccer, next 2 days", qs: `${HOME}&t=sports.soccer&cw=48` },
+  { id: "builtin:weather", name: "Weather, next 36 hours", qs: `${HOME}&t=weather&cw=36` },
+  { id: "builtin:crypto", name: "Crypto", qs: `${HOME}&c=crypto` },
+  { id: "builtin:capacity", name: "Most likely right now", qs: HOME, old: true },   // was "Big capacity": still opens for a panel or alert made with it, no longer offered
   { id: "builtin:all", name: "All markets", qs: "" },
 ] as const;
+
+/** A built-in view's filters as they are now, for an alert made with one (its row keeps a copy of the filters of that day). */
+export const builtinState = (id: string | undefined): FilterState | null => { const b = BUILTIN_VIEWS.find((v) => v.id === id); return b ? parse(b.qs) : null; };
+
+/** Today's own list opens on Kalshi: the same question asked from anywhere else (an alert, a panel) gets the same bets. */
+export const onHomeVenue = (f: FilterState): FilterState => (f.view === "flags" && f.strict_tier && f.venue === "all" ? { ...f, venue: "kalshi" } : f);
 
 export interface View { id: string; name: string; state: FilterState }
 
@@ -29,7 +39,7 @@ export function viewById(id: string | null | undefined, presets: Preset[]): View
 }
 
 export const allViews = (presets: Preset[]) => [
-  ...BUILTIN_VIEWS.map((v) => ({ id: v.id, name: v.name })),
+  ...BUILTIN_VIEWS.filter((v) => !("old" in v)).map((v) => ({ id: v.id, name: v.name })),
   ...presets.map((p) => ({ id: p.id, name: p.name })),
 ];
 

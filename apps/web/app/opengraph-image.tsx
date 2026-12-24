@@ -4,7 +4,7 @@ import { ImageResponse } from "next/og";
 import { DISCLAIMER } from "@/components/shell/Footer";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { venueCopy } from "@/lib/venueCopy";
-import { C, TAGLINE, Wordmark, brandFonts } from "./_brand";
+import { C, OG_LINE, TAGLINE, Wordmark, brandFonts } from "./_brand";
 
 export const alt = venueCopy(kalshiDataEnabled()).ogAlt;
 export const size = { width: 1200, height: 630 };
@@ -17,7 +17,7 @@ export default async function Image() {
         <Wordmark />
         <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
           <div style={{ fontFamily: "Inter Tight", fontWeight: 700, fontSize: 104, lineHeight: 1, letterSpacing: "-0.03em" }}>{kalshiDataEnabled() ? venueCopy(true).tagline : TAGLINE}</div>
-          <div style={{ fontSize: 34, lineHeight: 1.35, color: C.muted, maxWidth: 900 }}>Prediction-market prices next to how often similar bets won, after fees and the cost of crossing the spread.</div>
+          <div style={{ fontSize: 34, lineHeight: 1.35, color: C.muted }}>{OG_LINE}</div>
         </div>
         <div style={{ display: "flex", borderTop: `1px solid ${C.border}`, paddingTop: 24, color: C.muted, fontSize: 24 }}>{DISCLAIMER}</div>
       </div>
