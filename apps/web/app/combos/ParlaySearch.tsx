@@ -8,6 +8,7 @@ import type { ParlayBet } from "@/lib/data/parlayBets";
 import { isOffline, useBackOnline } from "@/lib/online";
 import { legPaysText } from "@/lib/parlay";
 import type { ParlaySearchResponse } from "@/app/api/parlay/search/route";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 type State = { q: string; bets: ParlayBet[] } | { q: string; failed: true } | null;
 
@@ -23,7 +24,7 @@ export function useParlaySearch(site: "kalshi" | "polymarket") {
     if (!on) return setRes(null);
     const ac = new AbortController();
     const t = setTimeout(() => {
-      fetch(`/api/parlay/search?${new URLSearchParams({ q, site })}`, { signal: ac.signal })
+      fetchEnds(`/api/parlay/search?${new URLSearchParams({ q, site })}`, { signal: ac.signal })
         .then((r) => (r.ok ? (r.json() as Promise<ParlaySearchResponse>) : Promise.reject(new Error(String(r.status)))))
         .then(({ bets }) => {
           setRes({ q, bets });

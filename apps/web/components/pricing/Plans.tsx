@@ -15,6 +15,7 @@ import { yearlySavings } from "@/lib/billing/plans";
 import { track } from "@/lib/telemetry";
 import { usd } from "@/lib/format";
 import { SITE } from "@/lib/site";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 /** Names and prices only: each card's list is rendered on the server (./plan-copy.tsx planBodies) and passed in, so the plan copy
  *  never ships in this client chunk, which the landing (`/`) also loads (its JS budget). */
@@ -174,11 +175,11 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
     if (tier === "free") track("checkout_started");
     // Already paying: plan changes go through the Stripe portal, never a second subscription.
     const res = await (tier === "free"
-      ? fetch("/api/stripe/checkout", {
+      ? fetchEnds("/api/stripe/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ price: `${id}_${annual ? "yearly" : "monthly"}` }),
       })
-      : fetch("/api/stripe/portal", { method: "POST" })).catch(() => null);
+      : fetchEnds("/api/stripe/portal", { method: "POST" })).catch(() => null);
     const body = await res?.json().catch(() => null);
     if (res?.ok && body?.url) return window.location.assign(body.url);
     setBusy(false);
