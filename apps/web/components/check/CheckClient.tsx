@@ -75,6 +75,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     setBusy(true); setHits([]);
     try {
       const r = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: DEFAULT_STAKE }) });
+      // An answer whose body is never read stays open in the browser (seen Dec 24: the daily-limit answer held its request for as long as the
+      // page lived). These three don't need the body: let it go.
+      if (!r.ok) void r.body?.cancel().catch(() => undefined);
       if (r.status === 429) { setLeft(0); return setFound({ kind: "limit" }); }
       if (r.status === 404) return setFound({ kind: "missing" });
       if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment." });
@@ -121,6 +124,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     setBusy(true); setFound(null);
     try {
       const r = await fetch(`/api/check/search?${new URLSearchParams({ q, kalshi: "1" })}`);
+      if (!r.ok) void r.body?.cancel().catch(() => undefined);   // not read below: let it go (see run())
       if (r.status === 400) return setFound({ kind: "error", text: SHORT_WORDS });
       if (!r.ok) { const t = refusedText(r.status); if (t) return setFound({ kind: "error", text: t }); throw new Error(String(r.status)); }
       const list = ((await r.json()) as CheckSearchResponse).markets;
