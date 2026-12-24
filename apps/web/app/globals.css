@@ -163,6 +163,12 @@
   }
 }
 
+/* A card in a long list: the phone works out its layout only when it comes near the screen (Dec 24: All bets lays out 80 cards to show three; half
+   the layout work, page loaded about a sixth sooner). 185px is a card's usual height, so the scroll bar is right before a card is drawn; "auto"
+   then keeps its real one. It also cuts off what hangs outside the card, so it is off while the card has the focus ring or the star's note. */
+.card-offscreen { content-visibility: auto; contain-intrinsic-size: auto 185px; }
+.card-offscreen:focus-within, .card-offscreen:has([role="status"], [role="alert"]) { content-visibility: visible; }
+
 /* Live price pulse (docs/17): the number briefly highlights when a live refresh changes it. */
 @keyframes price-pulse {
   from { background-color: color-mix(in srgb, var(--accent) 28%, transparent); }
