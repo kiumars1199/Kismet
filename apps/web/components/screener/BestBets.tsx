@@ -131,7 +131,8 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   const zeroNow = !!data && !error && data.total === 0 && !busy;
   const q = state.q?.trim() || "";   // UI v2 Search: best bets that match first, then the other markets with no edge
   const [firstOther, setFirstOther] = useState<ApiRow | null | undefined>();
-  const counts = useRangeCounts(state, scanned);
+  const { counts: tabCounts, ready: countsReady } = useRangeCounts(state, scanned);
+  const counts = countsReady ? tabCounts : tabCounts.map(() => null);   // what the page says and where it goes: never from another filter's counts
   // the topic has no best bet in ANY range: a range tab picked over a sport with bets elsewhere is the Ice empty state instead (next range)
   // M7: a payout range with no bets is never the view: go to the next range that has some (nearest after it). Once per range, so two
   // inconsistent answers can't bounce the page between tabs. The tabs' own counts say where; nothing moves while they load, in a search,
@@ -180,7 +181,10 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   const explicitRange = sp.has("x0") || sp.has("x1");   // the opening range is not a chosen one: parlays load only for a range the user picked (they land late and would push the list)
   const pay = byPayout(state);
   const isHomeDefault = state.pays_min === homeRange.min && state.pays_max === homeRange.max && state.sort.key === "win_prob" && state.sort.dir === "desc";   // the opening view reads as "nothing on"
-  const allEmpty = !!data && data.total === 0 && (honest || pay || counts.every((c) => c === 0));
+  const allEmpty = !!data && data.total === 0 && (pay || !rangeOf(state) || counts.every((c) => c === 0));
+  // An empty range: which message is true ("none in this range" or "none at all") hangs on the other ranges' counts, and the page may be about to
+  // go to one that has bets. Wait for them (Dec 24: it said "No open bets right now" first, then swapped, and kept saying it with bets one tab away).
+  const deciding = zeroNow && !q && !pay && !!rangeOf(state) && (!countsReady || !!jumpTo);
   const flat = slots;   // one row per game (the best bet in it); the rest sit under "+N more in this game"
   // Today: with "All sports" the cards sit under small sport headings (only when 2+ sports are in the list and no sport is picked)
   const noSport = !state.topics?.length && !state.categories?.length && !state.favorites_only;
@@ -204,7 +208,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   const heldHeight = useRef(false);
   if (!reserveNeeded) heldHeight.current = false; else if (!shortForSure) heldHeight.current = true;
   const reserve = reserveHeading({ needed: reserveNeeded, sure: shortForSure, held: heldHeight.current });
-  const loadingList = !data || (busy && (emptySample || data.total === 0));
+  const loadingList = !data || deciding || (busy && (emptySample || data.total === 0));
   // Free's sample: what sits under a short list is in view, and a longer answer would push it off (CLS > 0.1 at 390px). It goes while
   // the next answer loads (a removal on the tap is not a shift) and comes back under the new list, inside the list's screenful of height.
   const hideTail = sample && busy;
@@ -230,7 +234,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
 
       {q && <SearchHead q={q} onSearch={(v) => set({ q: v })} />}
       {q && <SearchChips q={state.q} search={data?.search} onChange={set} />}
-      {!pay && !q && <PayoutTabs state={state} counts={counts.map((c, i) => (rangeOf(state)?.key === RANGES[i]!.key && data && !busy ? data.total : c))} set={set} />}
+      {!pay && !q && <PayoutTabs state={state} counts={tabCounts.map((c, i) => (rangeOf(state)?.key === RANGES[i]!.key && data && !busy ? data.total : c))} set={set} />}
       {!pay && !q && <SportChips state={state} facets={sc.facets} set={set} saved={savedTopics} />}
       <AdminTiming page={pageTiming} />
       {pay && (

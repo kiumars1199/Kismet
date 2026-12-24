@@ -93,9 +93,31 @@ test("never a dead end: a sport and a day with no Kalshi bets still show the nex
   await signIn(page, `k1-near-${Date.now()}@example.com`);
   // NFL, a closing window nothing falls in (Marc, Dec 8: soccer + "closes today" said no results in every range)
   await page.goto("/?x0=1.1&x1=1.5&s=win_prob.desc&t=sports.nfl&ven=kalshi&cf=1&ct=2");
-  await expect(page.getByTestId("ice-empty")).toBeVisible({ timeout: 60_000 });
+  // one message, never two (Dec 24): "No open bets right now" showed first and was swapped for the sport's own line a moment later
+  await page.addInitScript(() => { new MutationObserver(() => { if (document.querySelector('[data-testid="ice-empty"]')) (window as { sawIceEmpty?: boolean }).sawIceEmpty = true; }).observe(document, { childList: true, subtree: true }); });
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("No open bets in NFL right now", { timeout: 60_000 });
+  expect(await page.evaluate(() => (window as { sawIceEmpty?: boolean }).sawIceEmpty)).toBeUndefined();
   const near = page.getByTestId("kalshi-nearest");
   await expect(near).toBeVisible({ timeout: 30_000 });
   await expect(near.getByRole("heading", { level: 2 })).toHaveText("Next games in this sport");
   await expect(near.getByTestId("bet-card").first()).toHaveAttribute("data-venue", "kalshi");
+});
+
+test("an empty payout range says so and offers the next one; it never says nothing is open while other ranges have bets", async ({ page }) => {
+  test.setTimeout(240_000);
+  await signIn(page, `k1-range-${Date.now()}@example.com`);
+  // the 3x+ range answers empty for this page: the first time the page goes to a range with bets by itself, the second time it stays and says so
+  await page.route(/\/api\/flags\?.*x0=3(&|$)/, async (r) => { const res = await r.fetch(); const j = await res.json(); await r.fulfill({ response: res, json: { ...j, total: 0, total_groups: 0, rows: [], groups: undefined } }); });
+  await page.goto("/?ven=kalshi");
+  await expect(page.getByTestId("range-safer")).not.toContainText(/\b0 bets\b/, { timeout: 60_000 });
+  const big = page.getByTestId("range-big");
+  await big.click();
+  await expect(big).toHaveAttribute("aria-selected", "false", { timeout: 30_000 });
+  await big.click();
+  const empty = page.getByTestId("ice-empty");
+  await expect(empty.getByRole("heading")).toHaveText(/^No 3x\+ bets right now$/, { timeout: 30_000 });
+  await expect(empty).not.toContainText("Nothing is open to bet on");
+  await empty.getByRole("button", { name: /^See .+ bets$/ }).click();
+  await expect(page.locator("[data-row]").first()).toBeVisible({ timeout: 30_000 });
 });
