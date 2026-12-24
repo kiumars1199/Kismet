@@ -15,7 +15,7 @@ import type { CheckHit } from "@/lib/check/kalshi-find";
 import { KALSHI_ID_PREFIX, kalshiPct } from "@/lib/kalshiHome";
 import type { CheckResponse } from "@/lib/check/response";
 import { SCORE_FORMULA, SCORE_LABEL, SCORE_MEANS } from "@/lib/check/score";
-import { payoutMoney } from "@/lib/format";
+import { cash, payoutMoney } from "@/lib/format";
 import { chancePct, pricePct } from "@/lib/chance";
 import { effectivePrice, fillText } from "@/lib/check/price";
 import { INTL_ONLY, US_SMALL_PRINT, stars } from "@/lib/card";
@@ -46,6 +46,8 @@ export const NO_MATCH_TEXT = "No open bets match those words. Try a team or a to
  *  header. The front page's own button and line (components/landing/Landing.tsx CTA_TEXT, NO_RISK; kept equal by test/check-signup-card.test.tsx:
  *  importing that file here would put the landing in this page's JS). */
 export const SIGNUP_CARD = { title: "Today's bets most likely to win", body: "Kismet lists them every day, each with its chance and what $10 pays.", cta: "See today's bets, free", note: "Free. No card needed." } as const;
+/** The stake a result opens with. It was $100 ("A $100 bet brings back $124"); every card and the front page say what $10 pays (Dec 24). */
+export const DEFAULT_STAKE = 10;
 export const EXAMPLES_LABEL = "Try:";
 export const EMPTY_TEXT = "Type a team or topic, or paste a Kalshi or Polymarket link.";
 
@@ -60,7 +62,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const [priceText, setPriceText] = useState("");
   const [filled, setFilled] = useState<number | null>(null);   // the exact market price the field was filled with (T-wt3i): the numbers use it while the text is unchanged
   const fill = (ask: number) => { setFilled(ask); setPriceText(fillText(ask)); };
-  const [stakeText, setStakeText] = useState("100");
+  const [stakeText, setStakeText] = useState(String(DEFAULT_STAKE));
   const started = useRef("");
   const me = useMe();
   const [left, setLeft] = useState<number | null>(null);   // Free checks left today, from the last answer (X-Checks-Left)
@@ -71,7 +73,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   async function run(body: { m?: string; link?: string; side?: 0 | 1 }): Promise<CheckHit | void> {
     setBusy(true); setHits([]);
     try {
-      const r = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: 100 }) });
+      const r = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: DEFAULT_STAKE }) });
       if (r.status === 429) { setLeft(0); return setFound({ kind: "limit" }); }
       if (r.status === 404) return setFound({ kind: "missing" });
       if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment." });
@@ -313,7 +315,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
                   {/* T-cov2: the same has-an-edge answer as the bet's card (lib/data/edge.ts), for the side the server checked */}
                   {rated && <p data-testid="chk-pick" className="mt-1 text-[13px] text-soft">Passes our checks at the listed price.</p>}
                   {r.payout !== null && !r.error && (
-                    <p className="mt-2 text-[13px] text-soft">A {payoutMoney(r.stake)} bet brings back {payoutMoney(r.payout)} if it wins. Any single bet can lose.</p>
+                    <p className="mt-2 text-[13px] text-soft">A {payoutMoney(r.stake)} bet brings back {cash(r.payout)} if it wins. Any single bet can lose.</p>
                   )}
                 </div>
               </>
