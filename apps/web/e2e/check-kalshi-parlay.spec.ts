@@ -12,6 +12,8 @@ test("two Kalshi bets: found while typing, one chance, one payout, what $10 pays
     await expect(page.getByTestId("combo-leg")).toHaveCount(i + 1);
   }
   await expect(page.getByTestId("combo-leg").first()).toContainText(/Kalshi price \d/);
+  // Dec 24: with two bets in, the result card was an empty 690 px box around the button
+  expect((await page.getByRole("region", { name: "Parlay result" }).boundingBox())!.height).toBeLessThan(300);
   await page.getByTestId("combo-check-btn").click();
   await expect(page.getByTestId("combo-chance")).toHaveText(/^\d+%$/);
   await expect(page.getByTestId("combo-mult")).toHaveText(/^\d+\.\d\dx$/);

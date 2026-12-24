@@ -53,3 +53,8 @@ it.each([
   ["PAOK vs Larissa", "Not PAOK advances", "PAOK not to advance"],
   ["Silver price on Dec 24?", "Not Above $61.99", "$61.99 or below"], ["Oil price on Dec 24", "Not Above $93.99", "$93.99 or below"], ["Oil price on Dec 24", "Not 5 or above", "Below 5"], ["Will it rain in NYC?", "No", "No"],
 ])("side words: %s + %s", (q, o, want) => expect(kalshiSideText(q, o)).toBe(want));
+
+it("the other side of a yes/no bet is No, never \"not Yes\" (Dec 24)", () => {
+  expect(kalshiTitle("Government shutdown", "Not Yes")).toBe("Government shutdown: No");
+  expect(kalshiTitle("Government shutdown", "Yes")).toBe("Government shutdown: Yes");
+});
