@@ -111,7 +111,8 @@ describe("Check a bet: results while typing", () => {
     expect(screen.getByRole("status").textContent).toBe("Looking it up…");
     type("lakers"); await wait(TYPING_WAIT_MS + 50);
     expect(searches).toEqual(["lak"]);
-    await act(async () => { letGo(); await vi.advanceTimersByTimeAsync(TYPING_WAIT_MS + 50); });
+    await act(async () => { letGo(); await vi.advanceTimersByTimeAsync(10); });
+    await wait(TYPING_WAIT_MS + 50);
     expect(searches).toEqual(["lak", "lakers"]);
     expect(rows()).toEqual(["Lakers to winPolymarket"]);
     expect(screen.queryByText("Looking it up…")).toBeNull();
