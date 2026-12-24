@@ -45,6 +45,14 @@ describe("robots.txt and sitemap.xml (T-76)", () => {
     expect(src).toMatch(/twitter: \{ card: "summary_large_image"/);
     expect(src).toMatch(/openGraph: \{[^}]*images:/);
   });
+  it("the share card's second line is plain words with no promise (Dec 24)", async () => {
+    const { OG_LINE } = await import("@/app/_brand");
+    expect(OG_LINE).toBe("See each bet's chance to win and what $10 pays. Free to start.");
+    expect(OG_LINE).not.toMatch(/spread|prediction.market|edge|guarantee|profit|will win/i);
+    const src = readFileSync(path.resolve(import.meta.dirname, "../app/opengraph-image.tsx"), "utf8");
+    expect(src).toContain("{OG_LINE}");
+    expect(src).not.toContain("crossing the spread");
+  });
   it("/m/<id> link previews use the public share image route, not a file-convention card (F13)", () => {
     const dir = path.resolve(import.meta.dirname, "../app/m/[id]");
     expect(readdirSync(dir)).not.toContain("opengraph-image.tsx");   // a file card would override the metadata image

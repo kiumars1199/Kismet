@@ -5,6 +5,9 @@ import { join } from "node:path";
 import { STAR } from "@/components/shell/brand";
 
 export const TAGLINE = "Good-value bets on Polymarket.";
+/** The share card's second line: what Kismet shows, in the front page's words. (It read "Prediction-market prices next to how often similar
+ *  bets won, after fees and the cost of crossing the spread": trader words, and not where the chance comes from any more. Dec 24.) */
+export const OG_LINE = "See each bet's chance to win and what $10 pays. Free to start.";
 export const C = { bg: "#0A0D12", surface: "#121821", border: "#212A36", text: "#F2F6FA", muted: "#A0AAB8", accent: "#8CCBFF", onAccent: "#06121D", soft: "#D6EDFF" };   // UI v2 "Ice" (docs/design/ui-v2)
 
 // withDefault: keep next/og's own Noto Sans first (the default face), for cards whose body text predates the brand fonts.
