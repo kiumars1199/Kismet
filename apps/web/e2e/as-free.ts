@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 export async function asFree(page: Page) {
   await page.route("**/api/me", async (r) => {
     try { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), tier: "free" } }); }
-    catch (e) { if (!/Test ended|has been closed/.test(String(e))) throw e; }   // the test ended with this request still in the air
+    catch (e) { if (!/Test ended|has been closed|been disposed/.test(String(e))) throw e; }   // the test ended with this request still in the air
   });
   await page.addInitScript(() => {
     const set = () => { if (!document.body) return false; document.body.dataset.tier = "free"; return true; };

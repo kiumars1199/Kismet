@@ -306,7 +306,9 @@ test("leg lines and the combined chance are labelled '(cautious)' once scored", 
   await page.getByTestId("combo-check-btn").click();
   await expect(page.getByTestId("combo-score")).toBeVisible({ timeout: 30_000 });
   for (const t of await page.getByTestId("combo-leg").locator("p").filter({ hasText: /^Bet / }).allInnerTexts()) expect(t).toMatch(/\d+% chance \(cautious\)/);
-  await expect(page.locator("dt", { hasText: "Combined chance" })).toHaveText("Combined chance (cautious)");
+  await expect(page.locator("dt", { hasText: "Chance all win" })).toHaveCount(1);
+  await expect(page.getByTestId("combo-ten")).toHaveText(/^\$/);   // what $10 pays, in the answer itself
+  await expect(page.getByTestId("combo-formula")).toBeHidden();   // the formula is under "Why these numbers?" (Dec 24)
 });
 
 // T-wt3e (review of #108): a REFUSED add (duplicate, 404, network error) must not shift the page either: the room held at the tap is kept
