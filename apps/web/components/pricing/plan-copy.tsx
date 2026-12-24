@@ -6,16 +6,19 @@ import { FREE_BETS_LINE } from "@/lib/entitlements";
 import { FREE_CHECK_LIMIT_LINE, PRO_CHECKER_POINT } from "@/lib/check/copy";
 import { CONNECTOR_NAME, connectorAllowance } from "@/lib/connector-plan";
 
+/** Kalshi bets can be searched on every plan. In a bettor's words (it read "Kalshi markets in search and All markets": Dec 24); no "every",
+ *  because Free's All bets list is capped (the Compare plans table has the limits). */
+export const KALSHI_POINT = "Search Kalshi bets by team or topic";
+
 export const PLANS = [
   { id: "free", name: "Free", monthly: 0, yearly: 0, line: "See how it works.",
-    points: [FREE_BETS_LINE, "Kalshi prices live · Polymarket {delay}", FREE_CHECK_LIMIT_LINE, "1 saved view · 10 bets in My list", "Results and win-chance charts", "Kalshi markets in search and All markets"] },
+    points: [FREE_BETS_LINE, "Kalshi prices live · Polymarket {delay}", FREE_CHECK_LIMIT_LINE, "1 saved view · 10 bets in My list", "Results and win-chance charts", KALSHI_POINT] },
   { id: "pro", name: "Pro", monthly: SITE.prices.pro_monthly, yearly: SITE.prices.pro_yearly, line: "For people who bet every week.",
-    points: ["Every bet in each payout range, no row limit", "Every filter", "Full price check: order book, stake table, how much you can bet", PRO_CHECKER_POINT, "Alerts by email, and in the browser while Kismet is open, no limit", `${CONNECTOR_NAME}: ${connectorAllowance("pro")}`, "My bets with profit and closing-price tracking", "25 saved views · 3 dashboards · CSV export", "Kalshi markets in search and All markets"] },
+    points: ["Every bet in each payout range, no row limit", "Every filter", "Full price check: order book, stake table, how much you can bet", PRO_CHECKER_POINT, "Alerts by email, and in the browser while Kismet is open, no limit", `${CONNECTOR_NAME}: ${connectorAllowance("pro")}`, "My bets with profit and closing-price tracking", "25 saved views · 3 dashboards · CSV export", KALSHI_POINT] },
   { id: "premium", name: "Premium", monthly: SITE.prices.premium_monthly, yearly: SITE.prices.premium_yearly, line: "Everything in Pro, plus new features first.",
     points: ["Everything in Pro", `${CONNECTOR_NAME}: ${connectorAllowance("premium")}`, "Parlays: build your own, with as many bets as you like", "Unlimited saved views and dashboards"] },
 ] as const;
 
-const KALSHI_POINT = "Kalshi markets in search and All markets";
 /** UI v2 (docs/design/ui-v2/Plans): the short list each card shows; the full list is the Compare plans table below the cards. */
 export const SHORT: Record<string, readonly string[]> = {
   pro: ["Every bet in each payout range", PRO_CHECKER_POINT, "Alerts by email and in the browser", KALSHI_POINT],

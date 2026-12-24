@@ -128,7 +128,7 @@ describe("plan cards: Combos and Kalshi follow the entitlements", () => {
       const items = [...card.querySelectorAll("li")].map((li) => li.textContent ?? "");
       const combos = items.filter((t) => /^Parlays/.test(t));
       expect(combos.length, tier).toBe(can(tier, "combos") ? 1 : 0);
-      expect(items.some((t) => /^Kalshi markets/.test(t)) || items.includes("Everything in Pro"), tier).toBe(true);
+      expect(items.some((t) => /^Search Kalshi bets/.test(t)) || items.includes("Everything in Pro"), tier).toBe(true);
       for (const t of [...combos, ...items.filter((x) => /Kalshi/.test(x))]) expect(t, tier).not.toMatch(/coming soon/i);
     }
   });
@@ -148,5 +148,11 @@ describe("#39 only shipped features are sold", () => {
     const table = src.slice(start, src.indexOf("];", start));
     expect(table).toContain("Saved views");
     expect(table).not.toMatch(/coming soon|chrome extension/i);
+  });
+  it("the Kalshi search bullet is in a bettor's words on the Free and Pro cards (Dec 24)", () => {
+    const { container } = render(<Plans bodies={planBodies(15)} ctx={ctx} />);
+    const items = [...container.querySelectorAll("li")].map((li) => li.textContent ?? "");
+    expect(items.filter((t) => t === "Search Kalshi bets by team or topic")).toHaveLength(2);
+    for (const t of items) expect(t).not.toMatch(/markets in search|All markets/);
   });
 });
