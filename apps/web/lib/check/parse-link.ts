@@ -3,10 +3,21 @@ import type { StoreMarket } from "@/lib/types";
 
 export type ParsedLink = { venue: "polymarket" | "polymarket-us" | "kalshi"; parts: string[] };
 
-/** Accepts polymarket.com/event/<slug>[/<market-slug>], polymarket.us/event/<slug> or /market/<slug>, and
+/** A phone's share sheet pastes the bet's title with its link ("Colts vs. Texans https://polymarket.com/event/…"), and that was searched
+ *  as words and found nothing (Dec 24). When the text holds exactly one Kalshi or Polymarket address among other words, that address is
+ *  the link. One token alone is returned as it is; words with no such address, or with two, stay words. */
+const VENUE_LINK = /(?:https?:\/\/)?(?:(?:www|app|trade)\.)?(?:polymarket\.(?:com|us)|kalshi\.com)\/\S+/gi;
+export function linkIn(input: string): string {
+  const raw = input.trim();
+  if (!/\s/.test(raw)) return raw;
+  const found = raw.match(VENUE_LINK);
+  return found?.length === 1 ? found[0]!.replace(/[.,;:!?)\]>"']+$/, "") : raw;
+}
+
+/** Accepts polymarket.com/event/<slug>[/<market-slug>] or /market/<market-slug>, polymarket.us/event/<slug> or /market/<slug>, and
  *  kalshi.com/markets/<series>[/<title>[/<ticker>]]. Anything else (or not a URL) → null. */
 export function parseLink(input: string): ParsedLink | null {
-  const raw = input.trim();
+  const raw = linkIn(input);
   if (!raw || /\s/.test(raw)) return null;
   let url: URL;
   try { url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `https://${raw}`); } catch { return null; }
@@ -16,6 +27,7 @@ export function parseLink(input: string): ParsedLink | null {
   try { segs = url.pathname.split("/").filter(Boolean).map((s) => decodeURIComponent(s)); } catch { return null; }
   const [kind, ...rest] = segs;
   if (host === "polymarket.com" && kind === "event" && rest.length) return { venue: "polymarket", parts: rest };
+  if (host === "polymarket.com" && kind === "market" && rest.length) return { venue: "polymarket", parts: rest };   // one bet's own address; resolveLink matches its market slug
   if (host === "polymarket.us" && (kind === "event" || kind === "market") && rest.length) return { venue: "polymarket-us", parts: rest };
   if (host === "kalshi.com" && kind === "markets" && rest.length) return { venue: "kalshi", parts: rest };
   return null;
@@ -24,7 +36,7 @@ export function parseLink(input: string): ParsedLink | null {
 /** What to say about a pasted link that names no bet we can look up (another site, or a Kalshi/Polymarket page that isn't a bet),
  *  or null for words and for links parseLink reads. Without it such a link was searched as words. */
 export function unreadLinkText(input: string): string | null {
-  const raw = input.trim();
+  const raw = linkIn(input);
   if (!/^(https?:\/\/|www\.)\S+$/i.test(raw) && !/^[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|us|net|org|co|app|io)\/\S+$/i.test(raw)) return null;
   if (parseLink(raw)) return null;
   let host = "";
