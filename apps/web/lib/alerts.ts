@@ -19,7 +19,7 @@ import type { Execution, Market, Side } from "@/lib/types";
 import { builtinState, onHomeVenue } from "@/lib/views";
 
 export const KIND_LABEL: Record<AlertRule["kind"], string> = {
-  preset_match: "A new bet fits my filters",
+  preset_match: "A new bet shows up",
   market_price: "A bet gets cheaper",
   edge_change: "The estimated return changes",
   closing_soon: "A bet closes soon",
