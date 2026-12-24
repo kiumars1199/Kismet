@@ -43,7 +43,7 @@ export function MarketCard({ r, pro = false, notes = true, inEvent = false }: { 
             open(m.id, s.side_index);
           }}
           title={m.question}
-          className="mt-0.5 block text-[15px] font-semibold leading-snug after:absolute after:inset-0 after:rounded-inner focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-accent focus-visible:after:outline-offset-2"
+          className="-mb-3 -mt-2.5 block py-3 text-[15px] font-semibold leading-snug after:absolute after:inset-0 after:rounded-inner focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-accent focus-visible:after:outline-offset-2"
         >
           {name}
         </a>
