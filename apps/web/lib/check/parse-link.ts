@@ -54,12 +54,24 @@ export function kismetBet(input: string): { m: string; side: 0 | 1 } | null {
   return m && /^[\w:.-]{1,120}$/.test(m) ? { m, side: url.searchParams.get("side") === "1" ? 1 : 0 } : null;
 }
 
+/** The bets in our own link to a parlay, as the Parlay checker's Share button copies it (/check/combo?legs=<id>:<side>,...), as they stand in
+ *  the link; lib/check/comboLegs.ts reads them. Pasted back it said "That Kismet link doesn't go to a bet" (Dec 24). null = not one of ours. */
+export function kismetParlay(input: string): string | null {
+  const raw = linkIn(input);
+  if (!raw || /\s/.test(raw)) return null;
+  let url: URL;
+  try { url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `https://${raw}`); } catch { return null; }
+  if (!/^https?:$/.test(url.protocol) || !/^(www\.)?kismetodds\.com$/i.test(url.hostname) || !/^\/(check\/combo|combos)\/?$/.test(url.pathname)) return null;
+  const legs = url.searchParams.get("legs");
+  return legs && /^[\w:.,-]{1,4000}$/.test(legs) ? legs : null;
+}
+
 /** What to say about a pasted link that names no bet we can look up (another site, or a Kalshi/Polymarket page that isn't a bet),
  *  or null for words and for links parseLink reads. Without it such a link was searched as words. */
 export function unreadLinkText(input: string): string | null {
   const raw = linkIn(input);
   if (!/^(https?:\/\/|www\.)\S+$/i.test(raw) && !/^[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|us|net|org|co|app|io)\/\S+$/i.test(raw)) return null;
-  if (parseLink(raw) || kismetBet(raw)) return null;
+  if (parseLink(raw) || kismetBet(raw) || kismetParlay(raw)) return null;
   let host = "";
   try { host = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.toLowerCase(); } catch { /* not a real address: the general line */ }
   const site = /(^|\.)kalshi\.com$/.test(host) ? "Kalshi" : /(^|\.)polymarket\.(com|us)$/.test(host) ? "Polymarket" : null;

@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import type { CheckExamplesResponse } from "@/app/api/check/examples/route";
 import { compute, ERROR_TEXT } from "@/lib/check/compute";
-import { kismetBet, parseLink, unreadLinkText } from "@/lib/check/parse-link";
+import { kismetBet, kismetParlay, parseLink, unreadLinkText } from "@/lib/check/parse-link";
 import { LONG_WORDS, MAX_WORDS, searchable } from "@/lib/check/words";
 import { nextCheckText } from "@/lib/check/next-check";
 import type { CheckHit } from "@/lib/check/kalshi-find";
@@ -138,6 +138,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     if (!q) { setHits([]); return setFound({ kind: "error", text: EMPTY_TEXT }); }   // a tap on Check with nothing typed did nothing at all
     const own = kismetBet(q);   // a link to a bet on Kismet, as the Share button copies it
     if (own) return own.m.startsWith(KALSHI_ID_PREFIX) ? router.push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`) : void (await run(own));
+    const parlay = kismetParlay(q);   // a shared parlay: the Parlay checker opens it
+    if (parlay) return router.push(`/check/combo?${new URLSearchParams({ legs: parlay })}`);
     if (parseLink(q)) {
       const one = await run({ link: q });
       if (one) router.push(openHref(one));
@@ -194,7 +196,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     // busy: Check asked for something and its answer is on the way. Asking again made that answer "older", so nothing ended the wait: Check stayed off
     // and "Looking it up…" stayed on. When it lands, this runs again for the words in the box.
     if (showing || busy || words === searched.current) return;
-    if (words.length > MAX_WORDS || parseLink(words) || kismetBet(words) || unreadLinkText(words)) return;   // Check's to answer
+    if (words.length > MAX_WORDS || parseLink(words) || kismetBet(words) || kismetParlay(words) || unreadLinkText(words)) return;   // Check's to answer
     // cleared, or down to one letter: the rows were for other words, so they go
     if (!searchable(words)) { if (searched.current) { searched.current = ""; asked.current++; setHits([]); remember(""); } return; }
     const t = setTimeout(() => {

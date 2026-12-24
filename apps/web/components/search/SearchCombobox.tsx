@@ -13,7 +13,7 @@ import { formatCount, pays } from "@/lib/format";
 import { useCollection } from "@/lib/repo/hooks";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { SLUG_URL } from "@/lib/search/parse";
-import { kismetBet } from "@/lib/check/parse-link";
+import { kismetBet, kismetParlay } from "@/lib/check/parse-link";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { viewById, viewHref } from "@/lib/views";
 
@@ -24,7 +24,7 @@ const POPULAR = [
 ];
 const MAX_Q = 120;
 const KALSHI_URL = /(?:^|\/\/|\.)kalshi\.com\/markets\/\S/i;
-const isLink = (x: string) => SLUG_URL.test(x) || KALSHI_URL.test(x) || !!kismetBet(x);
+const isLink = (x: string) => SLUG_URL.test(x) || KALSHI_URL.test(x) || !!kismetBet(x) || !!kismetParlay(x);
 
 function readRecent(): string[] {
   try {
@@ -183,6 +183,14 @@ function Combobox() {
   const jump = async (raw: string) => {
     const own = kismetBet(raw);   // a link to a bet on Kismet: its own page
     if (own) { setNote(""); setOpen(false); router.push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`); return true; }
+    const parlay = kismetParlay(raw);
+    if (parlay) {
+      setNote(""); setOpen(false);
+      const to = `/check/combo?${new URLSearchParams({ legs: parlay })}`;
+      if (pathname === "/check/combo") window.location.assign(to);   // already there: it reads its link once, when it opens
+      else router.push(to);
+      return true;
+    }
     if (KALSHI_URL.test(raw)) {
       setNote("Finding that bet…");
       const hits = await fetch(`/api/check/search?${new URLSearchParams({ q: raw.trim(), kalshi: "1" })}`).then((r) => (r.ok ? (r.json() as Promise<CheckSearchResponse>) : null)).then((j) => j?.markets ?? [], () => []);
