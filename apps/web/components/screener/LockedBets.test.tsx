@@ -5,8 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const track = vi.fn();
 vi.mock("@/lib/telemetry", () => ({ track }));
+let me: { trialed?: boolean } | null = null;
+vi.mock("@/lib/me", () => ({ useMe: () => me }));
 const { LockedBets } = await import("./LockedBets");
-afterEach(cleanup);
+afterEach(() => { cleanup(); me = null; });
 
 describe("LockedBets", () => {
   it("one link to pricing naming the locked count, with no market rows and no fake cards", () => {
@@ -52,5 +54,15 @@ describe("LockedBets", () => {
     cleanup();
     const many = render(<LockedBets total={3} shown={0} daily={10} topic="NFL" />);
     expect(many.container.textContent).toContain("Pro shows the 3 bets in NFL, live.");
+  });
+
+  it("offers the 7 days free only to an account that hasn't had its trial (Dec 24)", () => {
+    const fresh = render(<LockedBets total={15} shown={3} daily={3} />);
+    expect(fresh.getByTestId("locked-message").textContent).toBe("See every bet in each range. Pro, 7 days free.");
+    fresh.unmount();
+    me = { trialed: true };
+    const back = render(<LockedBets total={15} shown={3} daily={3} />);
+    expect(back.getByTestId("locked-message").textContent).toBe("See every bet in each range with Pro.");
+    expect(back.getByTestId("unlock-all").textContent).toBe("Unlock 12 more bets");
   });
 });
