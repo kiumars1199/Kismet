@@ -14,7 +14,7 @@ export interface Chip { kind: ChipKind; label: string; raw: string }   // raw = 
 export interface ParsedQuery {
   text: string[];                       // leftover words, matched fuzzily
   pays?: [number, number]; price?: [number, number]; chance?: [number, number];
-  roiMin?: number; closes?: { from: number; to: number }; live?: boolean;
+  roiMin?: number; closes?: { from: number; to: number };
   side?: FilterState["side"]; marketTypes?: MarketType[]; periods?: Period[]; topics?: string[];
   sort?: { key: SortKey; dir: "asc" | "desc" };
   chips: Chip[];
@@ -91,7 +91,7 @@ const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   "good edge": (p) => ((p.roiMin = 10), { kind: "return", label: "Return 10%+" }),
   "good value": (p) => ((p.roiMin = 10), { kind: "return", label: "Return 10%+" }),
   value: (p) => ((p.roiMin = 10), { kind: "return", label: "Return 10%+" }),
-  edge: (p) => ((p.roiMin ??= 0.01), { kind: "return", label: "With an edge" }),
+  edge: (p) => ((p.roiMin ??= 0.01), { kind: "return", label: "Return above 0%" }),
   great: (p) => ((p.roiMin = 20), (p.sort = { key: "roi", dir: "desc" }), { kind: "return", label: "Return 20%+" }),
   "great value": (p) => ((p.roiMin = 20), (p.sort = { key: "roi", dir: "desc" }), { kind: "return", label: "Return 20%+" }),
   // "best" sorts only: the docs/13 example "ufc tonight best" → sort best return (no 20% cut).
@@ -104,7 +104,8 @@ const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   newest: (p) => ((p.sort = { key: "newest", dir: "desc" }), { kind: "sort", label: "Newest first" }),
   "biggest payout": (p) => ((p.sort = { key: "pays", dir: "desc" }), { kind: "sort", label: "Biggest payout first" }),
   "biggest payouts": (p) => ((p.sort = { key: "pays", dir: "desc" }), { kind: "sort", label: "Biggest payout first" }),
-  live: (p) => ((p.live = true), { kind: "time", label: "Live now" }),
+  // No scan lists a game in play (Dec 24: 0 of 13,971 bets), so "live" as a filter always came back empty. What is on soonest is the honest answer.
+  ...Object.fromEntries(["live", "live now", "in play"].map((w) => [w, (p: ParsedQuery) => ((p.sort = { key: "closes", dir: "asc" }), { kind: "sort" as const, label: "Closing soon first" })])),
   ...Object.fromEntries(["double up", "double my money", "double your money"].map((w) => [w, (p: ParsedQuery) => pays(p, around(2), "Pays ~2x")])),
   yes: (p) => ((p.side = "yes"), { kind: "side", label: "Yes side" }),
   no: (p) => ((p.side = "no"), { kind: "side", label: "No side" }),
@@ -291,7 +292,6 @@ export function toFilterState(p: ParsedQuery, base: FilterState, scanMs = Date.n
     set("closes_after_h", after > 0.05 ? r2(after) : undefined);
     set("closes_within_h", r2((p.closes.to - scanMs) / H));
   }
-  if (p.live) set("live_only", true);
   if (p.side && base.side === "best") f.side = p.side;
   if (p.marketTypes) set("market_types", p.marketTypes);
   if (p.periods) set("periods", p.periods);
@@ -317,7 +317,7 @@ export function relax(p: ParsedQuery, step: RelaxStep): ParsedQuery | null {
       return { ...p, pays: w, chips: p.chips.map((c) => (c.kind === "pays" ? { ...c, label } : c)) };
     }
     case "time":
-      return !p.closes && !p.live ? null : { ...p, closes: undefined, live: undefined, chips: drop(["time"]) };
+      return !p.closes ? null : { ...p, closes: undefined, chips: drop(["time"]) };
     case "text":
       if (!p.text.length) return null;
       return { text: p.text, chips: p.chips.filter((c) => c.kind === "text"), liftsLongShotFloor: false };

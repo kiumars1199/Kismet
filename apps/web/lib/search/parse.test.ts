@@ -133,7 +133,11 @@ describe("grammar details", () => {
     expect(run("safest").f.sort).toEqual({ key: "win_prob", dir: "desc" });
     expect(run("soonest").f.sort).toEqual({ key: "closes", dir: "asc" });
     expect(run("biggest payout").f.sort).toEqual({ key: "pays", dir: "desc" });
-    expect(run("live").f.live_only).toBe(true);
+    for (const q of ["live", "live now", "in play"]) {   // no scan lists a game in play: what closes soonest, never an empty page
+      expect(run(q).f.sort, q).toEqual({ key: "closes", dir: "asc" });
+      expect(run(q).f.live_only, q).toBeUndefined();
+    }
+    expect(run("nba live").f).toMatchObject({ topics: ["sports.nba"], sort: { key: "closes", dir: "asc" } });
     expect(run("in 6 hours").f).toMatchObject({ closes_within_h: 6 });
   });
 
