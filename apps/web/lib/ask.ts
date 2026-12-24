@@ -12,7 +12,7 @@ export async function ask(path: string, init?: RequestInit): Promise<{ res: Resp
   const drop = (reason?: unknown) => tries.forEach((t) => t.abort(reason));
   const onOuter = () => drop(outer?.reason);
   let again: ReturnType<typeof setTimeout> | undefined;
-  const end = setTimeout(() => drop(new Error(`${path}: no answer`)), GIVE_UP_MS);
+  const end = setTimeout(() => drop(new TypeError(`${path}: no answer`)), GIVE_UP_MS);
   const finish = () => { clearTimeout(again); clearTimeout(end); outer?.removeEventListener("abort", onOuter); };
   outer?.addEventListener("abort", onOuter);
   try {

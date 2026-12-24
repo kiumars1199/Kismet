@@ -90,6 +90,12 @@ export async function insertRow(ctx: Ctx, name: string, body: unknown): Promise<
   const row: Record<string, unknown> = { ...parsed.data };
   if (name === "alert_events") delete row.id;   // bigserial
 
+  // The same save sent twice (its answer was lost, lib/ask.ts) names the same id: give back the row it made, instead of a refusal
+  const mine = async () => {
+    const { data: had } = typeof row.id === "string" ? await ctx.db.from(name).select("*").eq("id", row.id).eq("user_id", ctx.userId).maybeSingle() : { data: null };
+    return had ? Response.json(out(had)) : null;
+  };
+
   const tier = await getTier();
   if (name === "journal" && !can(tier, "journal")) return err(403, "My bets is part of Pro", { upgrade: true });
   const key = QUOTA[name];
@@ -97,7 +103,7 @@ export async function insertRow(ctx: Ctx, name: string, body: unknown): Promise<
     const limit = quota(tier, key);
     if (limit !== Infinity) {
       const { count } = await ctx.db.from(name).select("id", { count: "exact", head: true });
-      if ((count ?? 0) >= limit) return err(403, limitText(name, limit), { upgrade: true, limit });
+      if ((count ?? 0) >= limit) return (await mine()) ?? err(403, limitText(name, limit), { upgrade: true, limit });
     }
   }
   // The count above is the fast path; the database trigger (plan_quota, RT-08) is the exact one under races.
@@ -107,9 +113,9 @@ export async function insertRow(ctx: Ctx, name: string, body: unknown): Promise<
   }
   if (error?.message?.startsWith("plan_quota")) {
     const limit = Number(error.hint) || (key ? quota(tier, key) : 0);
-    return err(403, limitText(name, limit), { upgrade: true, limit });
+    return (await mine()) ?? err(403, limitText(name, limit), { upgrade: true, limit });
   }
-  if (error) return error.code === "23505" ? err(409, "unique_violation") : err(400, "Couldn't save");
+  if (error) return error.code === "23505" ? (await mine()) ?? err(409, "unique_violation") : err(400, "Couldn't save");
   const saved = out(data);
   // sent after the answer, and loaded only then: saving a bet never waits for the alert code
   if (name === "alert_events" && can(tier, "alerts") && adminEnabled())

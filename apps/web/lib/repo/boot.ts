@@ -2,7 +2,7 @@ import { ME_RETRY_MS, loadMe, type MeResponse } from "@/lib/me";
 import { fetchTwice } from "@/lib/ask";
 import { SupabaseRepo } from "./supabase";
 
-/** The signed-in user's rows. Lost on the way, the request is sent again and then ends, so the tries below go on (My bets said "loading" for good, Dec 24). */
+/** The signed-in user's rows. A request lost on the way is sent again and then ends, so the tries below go on (My bets said "loading" for good, Dec 24). */
 export const openAccount = () => new SupabaseRepo("/api/data", undefined, (u, i) => fetchTwice(String(u), i)).load();
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
