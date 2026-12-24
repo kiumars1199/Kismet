@@ -1,0 +1,68 @@
+// @vitest-environment jsdom
+// Check a bet opened as a blank box (Dec 24). "Try: NBA NFL Hockey": one tap puts the word in the box and searches it. The row is there
+// (empty) before the words arrive, so nothing moves; it goes once there are results; a bet opened by link never asks for it.
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+const params = vi.hoisted(() => ({ value: "" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(params.value) }));
+vi.mock("@/lib/me", () => ({ useMe: () => null }));
+vi.mock("@/components/journal/LogBetButton", () => ({ LogBetButton: () => null }));
+vi.mock("@/components/check/HowToBet", () => ({ HowToBet: () => null }));
+
+import { CheckClient, EXAMPLES_LABEL } from "@/components/check/CheckClient";
+
+let calls: string[] = [];
+beforeEach(() => {
+  calls = []; params.value = "";
+  vi.stubGlobal("fetch", vi.fn((url: string) => {
+    calls.push(url);
+    if (url === "/api/check/examples") return Promise.resolve(new Response(JSON.stringify({ words: ["NBA", "NFL", "Hockey", "Extra"] }), { status: 200 }));
+    if (url.startsWith("/api/check/search")) return Promise.resolve(new Response(JSON.stringify({ markets: [{ id: "1", question: "Lakers vs. Celtics", side_index: 0, outcome: "Lakers", pays: 1.4 }] }), { status: 200 }));
+    return Promise.resolve(new Response("{}", { status: 404 }));
+  }));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+it("shows up to three words, and a tap searches that word", async () => {
+  render(<CheckClient />);
+  expect(screen.getByTestId("check-examples").textContent).toBe("");   // the row holds its place before the words arrive
+  await waitFor(() => expect(screen.getByRole("button", { name: "NBA" })).toBeTruthy());
+  expect(screen.getByText(EXAMPLES_LABEL)).toBeTruthy();
+  expect(screen.getByTestId("check-examples").querySelectorAll("button")).toHaveLength(3);
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "NFL" })); });
+  expect((screen.getByLabelText("Market link or words") as HTMLInputElement).value).toBe("NFL");
+  await waitFor(() => expect(screen.getByText("Lakers vs. Celtics")).toBeTruthy());
+  expect(calls.filter((u) => u.startsWith("/api/check/search"))).toEqual([`/api/check/search?${new URLSearchParams({ q: "NFL", kalshi: "1" })}`]);
+  expect(screen.queryByTestId("check-examples")).toBeNull();          // results are on screen: the chips are gone
+});
+
+it("no words from the server: an empty row, no label", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ words: [] }), { status: 200 }))));
+  render(<CheckClient />);
+  await act(async () => { await Promise.resolve(); });
+  expect(screen.getByTestId("check-examples").textContent).toBe("");
+});
+
+it("the server is down: the box still works, no chips", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("offline"))));
+  render(<CheckClient />);
+  await act(async () => { await Promise.resolve(); });
+  expect(screen.getByTestId("check-examples").textContent).toBe("");
+  expect(screen.getByRole("button", { name: "Check" })).toBeTruthy();
+});
+
+it("the daily-limit card: no chips are asked for or shown", async () => {
+  render(<CheckClient limitedNow />);
+  await act(async () => { await Promise.resolve(); });
+  expect(calls).not.toContain("/api/check/examples");
+  expect(screen.queryByTestId("check-examples")).toBeNull();
+});
+
+it("a bet opened by its link: no chips are asked for or shown", async () => {
+  params.value = "m=6417673&side=0";
+  render(<CheckClient />);
+  await act(async () => { await Promise.resolve(); });
+  expect(calls).not.toContain("/api/check/examples");
+  expect(screen.queryByTestId("check-examples")).toBeNull();
+});

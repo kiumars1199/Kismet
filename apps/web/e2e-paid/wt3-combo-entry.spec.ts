@@ -98,9 +98,12 @@ test("Free, then Pro: both reach the parlay checker from /check and the drawer; 
       await page.goto(`/check/combo?m=${r.market.id}&side=${r.side.side_index}`);
       await expect(page.getByTestId("combo-leg")).toHaveCount(i + 1, { timeout: 30_000 });
     }
-    await expect(page.getByTestId("combo-check-btn")).toBeVisible();
+    if (plan !== "free") {   // no daily limit: the answer comes by itself (Dec 24)
+      await expect(page.getByTestId("combo-mult")).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("combo-check-btn")).toHaveCount(0);
+    } else await expect(page.getByTestId("combo-check-btn")).toBeVisible();
     if (plan === "free") await expect(page.getByTestId("combo-free-note")).toHaveText("Free includes 1 check a day (a bet or a parlay); this parlay counts as one.");
-    else await expect(page.getByTestId("combo-free-note")).toHaveText("");
+    else await expect(page.getByTestId("combo-free-note")).toHaveCount(0);
     await page.evaluate(() => sessionStorage.clear());
     if (plan === "free") {
       await page.goto("/pricing");

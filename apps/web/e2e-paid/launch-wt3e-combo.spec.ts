@@ -61,7 +61,8 @@ test("a same-event pair in 4 legs: scoring after a 900 ms answer shifts nothing 
   await signIn(page, `wt3e-a-${Date.now()}@example.com`);
   await makePremium(page);
   await page.addInitScript(watchCls);
-  await page.route("**/api/check/combo", async (r) => { await new Promise((ok) => setTimeout(ok, 900)); await r.continue(); });
+  let answer = () => {};   // Premium is scored without a tap (Dec 24): the answer is held until the page has been measured
+  await page.route("**/api/check/combo", async (r) => { await new Promise<void>((ok) => { answer = ok; }); await r.continue(); });
   const legs = await fourLegs(page);
   const worst: number[] = [];
   const texts: string[] = [];
@@ -77,7 +78,7 @@ test("a same-event pair in 4 legs: scoring after a 900 ms answer shifts nothing 
     await page.waitForTimeout(800);
     if (run === 0) await shot(page, "before-tap-390.png");
     const before = await cls(page);
-    await page.getByTestId("combo-check-btn").click();
+    answer();
     await expect(page.getByTestId("combo-chance")).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(800);
     worst.push((await cls(page)) - before);

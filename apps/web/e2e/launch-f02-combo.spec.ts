@@ -1,6 +1,7 @@
 // F2 (SPEC): add legs (here by ?m= deep links; "from cards" is added once BetCard has "Add to combo"), see the combined numbers,
 // drop the suggested weakest leg with one tap, and see the same-event warning. Fixture data.
 import { expect, test, type Page } from "@playwright/test";
+import { asFree } from "./as-free";
 
 type Row = { market: { id: string; event_id: string }; side: { side_index: number } };
 async function rows(page: Page): Promise<Row[]> {
@@ -14,6 +15,7 @@ async function addByUrl(page: Page, r: Row) {
 }
 
 test("3 legs: combined numbers, drop the weakest with one tap, numbers update", async ({ page }) => {
+  await asFree(page);
   test.setTimeout(120_000);
   const all = await rows(page);
   const distinct = all.filter((r, i) => all.findIndex((x) => x.market.event_id === r.market.event_id) === i).slice(0, 3);
@@ -50,6 +52,7 @@ test("3 legs: combined numbers, drop the weakest with one tap, numbers update", 
 });
 
 test("a 2nd leg from the same event shows the same-event warning; a duplicate is refused", async ({ page }) => {
+  await asFree(page);
   const all = await rows(page);
   const byEvent = new Map<string, Row[]>();
   for (const r of all) byEvent.set(r.market.event_id, [...(byEvent.get(r.market.event_id) ?? []), r]);

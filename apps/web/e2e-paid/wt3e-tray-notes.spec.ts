@@ -72,7 +72,7 @@ test("N2: legs saved before the deploy are re-quoted: the tray and the checker a
   await seed(page, two.map((r) => savedLeg(r, 0.9, 0.05, at + 86_400)));   // plainly wrong old numbers
   await page.goto(`/check/combo?legs=${two.map((r) => `${r.market.id}:${r.side.side_index}`).join(",")}`);
   await expect(page.getByTestId("combo-leg")).toHaveCount(2, { timeout: 30_000 });
-  await page.getByTestId("combo-check-btn").click();
+  // Pro and Premium: the answer comes by itself (Dec 24)
   await expect(page.getByTestId("combo-mult")).toBeVisible({ timeout: 30_000 });
   const checkerPays = parseFloat((await page.getByTestId("combo-mult").innerText()).replace("x", ""));
   await page.goto("/");
