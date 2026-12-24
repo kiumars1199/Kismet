@@ -3,6 +3,7 @@
 // Rate-limited like /api/suggest (the "suggest" rule, per IP signed out / per user) and BotID-checked via withTier.
 import { z } from "zod";
 import { MAX_HITS, kalshiLinkHits, kalshiWordHits, type CheckHit } from "@/lib/check/kalshi-find";
+import { searchable } from "@/lib/check/words";
 import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
 import { authEnabled } from "@/lib/auth/server";
 import { parseLink } from "@/lib/check/parse-link";
@@ -16,7 +17,8 @@ export const dynamic = "force-dynamic";
 export interface CheckSearchResponse { markets: CheckHit[] }
 
 /** kalshi=1: the caller can open a Kalshi bet's own page. "first": the parlay checker, which takes a Kalshi bet as a leg (no page needed): Kalshi leads for everyone. */
-const Query = z.object({ q: z.string().trim().min(2).max(400), kalshi: z.enum(["1", "first"]).nullable() }).strict();
+// Two letters or digits, not two characters: an emoji or only signs is nothing to look for (lib/check/words.ts). A link always has them.
+const Query = z.object({ q: z.string().trim().min(2).max(400).refine(searchable), kalshi: z.enum(["1", "first"]).nullable() }).strict();
 
 export async function GET(req: Request): Promise<Response> {
   const parsed = Query.safeParse({ q: new URL(req.url).searchParams.get("q") ?? "", kalshi: new URL(req.url).searchParams.get("kalshi") });

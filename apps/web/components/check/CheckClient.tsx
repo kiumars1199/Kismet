@@ -11,6 +11,7 @@ import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import type { CheckExamplesResponse } from "@/app/api/check/examples/route";
 import { compute, ERROR_TEXT } from "@/lib/check/compute";
 import { parseLink, unreadLinkText } from "@/lib/check/parse-link";
+import { LONG_WORDS, MAX_WORDS, searchable } from "@/lib/check/words";
 import { nextCheckText } from "@/lib/check/next-check";
 import type { CheckHit } from "@/lib/check/kalshi-find";
 import { KALSHI_ID_PREFIX, kalshiPct } from "@/lib/kalshiHome";
@@ -117,6 +118,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     }
     const unread = unreadLinkText(q);
     if (unread) { setHits([]); return setFound({ kind: "error", text: unread }); }
+    // nothing to look for, or more than the search takes: say so here (the route would refuse both, and its refusal read "at least 2 letters")
+    const cant = q.length > MAX_WORDS ? LONG_WORDS : searchable(q) ? null : SHORT_WORDS;
+    if (cant) { setHits([]); return setFound({ kind: "error", text: cant }); }
     await search(q);
   }
 
@@ -125,7 +129,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     try {
       const r = await fetch(`/api/check/search?${new URLSearchParams({ q, kalshi: "1" })}`);
       if (!r.ok) void r.body?.cancel().catch(() => undefined);   // not read below: let it go (see run())
-      if (r.status === 400) return setFound({ kind: "error", text: SHORT_WORDS });
+      if (r.status === 400) { setHits([]); return setFound({ kind: "error", text: SHORT_WORDS }); }   // the rows of the search before are not this one's
       if (!r.ok) { const t = refusedText(r.status); if (t) return setFound({ kind: "error", text: t }); throw new Error(String(r.status)); }
       const list = ((await r.json()) as CheckSearchResponse).markets;
       setHits(list);
