@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { Dialog, NumberInput, Segmented, Stat, btn, btnDanger, btnGhost, btnPrimary, card, input } from "@/components/kit";
+import { InfoTip } from "@/components/market/bits";
 import { LogUpsell } from "@/components/journal/LogBetButton";
 import { loggedTitle } from "@/lib/card";
 import { KALSHI_ID_PREFIX, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
@@ -163,11 +164,11 @@ export function JournalView({ more }: { more?: ReactNode }) {
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
                 <Stat label="Bets" value={s.open ? `${formatCount(s.bets)} · ${formatCount(s.open)} open` : formatCount(s.bets)} />
                 <Stat label="Staked" value={money(s.staked)} />
-                <Stat label="Profit / loss" value={s.settled ? money(s.pnl, true) : DASH} title="Settled bets only" />
-                <Stat label="Return (ROI)" value={ret(s.roi)} title="Profit ÷ money staked on settled bets" />
-                <Stat label="Win rate" value={pct(s.win_rate)} title="Won ÷ (won + lost); voids excluded" />
+                <Stat label="Profit / loss" value={s.settled ? money(s.pnl, true) : DASH} info={<InfoTip label="What profit / loss means" text="What your settled bets paid back, minus what you paid for them, fees included. Open bets don't count yet." />} />
+                <Stat label="Return (ROI)" value={ret(s.roi)} info={<InfoTip label="What return means" text="Your profit or loss as a share of what you staked on settled bets. +10% means $10 made for every $100 bet." />} />
+                <Stat label="Win rate" value={pct(s.win_rate)} info={<InfoTip label="What win rate means" text="How many of your settled bets won. Void and split bets don't count. A high win rate can still lose money: likely bets pay little." />} />
                 <Stat label="Beat the closing price" value={beat.of ? `${formatCount(beat.n)} of ${formatCount(beat.of)} bets` : DASH}
-                  title={`You beat the closing price when you paid less than the price just before the market closed. On average: ${pro ? edge(s.avg_clv) : ret(clvRel)}.`} />
+                  info={<InfoTip label="What beating the closing price means" text={`You beat the closing price when you paid less than the price just before the market closed.${s.avg_clv === null ? "" : ` On average: ${pro ? edge(s.avg_clv) : ret(clvRel)}.`}`} />} />
               </div>
               {!rows.some((r) => r.result !== null)
                 ? <p className={`${card} p-5 text-sm text-muted`}>Charts appear once a bet settles.</p>
