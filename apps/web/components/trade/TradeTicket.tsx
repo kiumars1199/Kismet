@@ -199,8 +199,10 @@ function OrderForm({ p, cfg, vault, onReview }: { p: TicketPrefill; cfg: TradeCo
 }
 
 /** Asks our server for a one-time nonce bound to this order, then hands both to the extension. */
-async function placeOrder(cfg: TradeConfig, o: OrderIntent): Promise<{ ok: true; order_id: string } | { ok: false; error: string }> {
-  const res = await fetch("/api/trade/nonce", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "place", payload: o }) });
+export async function placeOrder(cfg: TradeConfig, o: OrderIntent): Promise<{ ok: true; order_id: string } | { ok: false; error: string }> {
+  const res = await fetch("/api/trade/nonce", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "place", payload: o }) }).catch(() => null);
+  // no connection: it never reached the extension, so nothing was placed. It used to stay on "Placing…" with Back off too (Dec 24)
+  if (!res) return { ok: false, error: "Couldn't reach Kismet, so no order was placed. Check your connection and try again." };
   const j = (await res.json().catch(() => ({}))) as { nonce?: string; error?: string };
   if (!res.ok || !j.nonce) return { ok: false, error: j.error ?? "Couldn't confirm the order with Kismet." };
   return ext<{ order_id: string }>(cfg.extensionId, { type: "place", nonce: j.nonce, order: o });
