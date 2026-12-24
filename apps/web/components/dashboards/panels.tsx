@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { beforeClose } from "@/components/market/labels";
 import { betHref, drawerHref } from "@/components/market/drawer";
 import { fetchCurve, fetchFlags, fetchMarkets, type ApiRow, type Curve } from "@/lib/api";
 import { DASH, edge, money, pct, price, ret, sideEdge, formatCount } from "@/lib/format";
@@ -170,7 +171,7 @@ function Calibration({ segment, h }: { segment: string; h: number }) {
   const data = c.points.map((p) => ({ price: Math.round(p.price * 100), won: Math.round(p.win_prob * 1000) / 10, fair: Math.round(p.price * 100) }));
   return (
     <div className="flex h-full min-h-48 flex-col gap-2">
-      <p className="text-xs text-muted"><Count n={c.neff} /> eff. samples · <Count n={c.events} /> events · ~{c.horizon_h} h out. Above the dashed line = won more often than the price said.</p>
+      <p className="text-xs text-muted">Based on <Count n={c.events} /> past events, priced {beforeClose(c.horizon_h)} before closing. Many overlap, so we count them as about <Count n={c.neff} /> separate bets. Above the dashed line, bets won more often than the price said.</p>
       <div className="min-h-40 flex-1">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -12 }}>

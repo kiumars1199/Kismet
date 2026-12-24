@@ -63,7 +63,7 @@ export function EventView({ ev }: { ev: EventResponse }) {
       )}
       {desktop !== true && (
         <ul className={`flex flex-col gap-2.5 ${desktop === false ? "" : "md:hidden"}`}>
-          {rows.map((r) => <li key={r.market.id}><MarketCard r={r} pro={pro} /></li>)}
+          {rows.map((r) => <li key={r.market.id}><MarketCard r={r} pro={pro} inEvent /></li>)}
         </ul>
       )}
     </div>
