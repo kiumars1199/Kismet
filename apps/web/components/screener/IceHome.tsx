@@ -144,7 +144,7 @@ function KalshiRow({ r, more = 0 }: { r: ApiRow; more?: number }) {
     href={`/m/${encodeURIComponent(r.market.id)}?side=${r.side.side_index}`}
     pending={<LinkPending preview={() => <KalshiBetView m={r.market} sideIndex={r.side.side_index === 1 ? 1 : 0} nowS={nowS} />} />}
     star={<WatchStar marketId={r.market.id} side={r.side.side_index} market={r.market} />}
-    action={<LogBetButton target={kalshiLogTarget(r.market, r.side)} price={r.side.ask} className="mb-2 w-full" />} />;
+    action={<LogBetButton target={kalshiLogTarget(r.market, r.side)} price={r.side.ask} />} />;
 }
 
 /** Step 7: one Polymarket bet in the screener: the same simple card as Kalshi's (PolymarketRow.tsx), with the live day label and the title opening the detail. */
