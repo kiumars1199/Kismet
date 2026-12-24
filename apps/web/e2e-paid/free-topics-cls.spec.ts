@@ -53,7 +53,10 @@ const empty = (j: Flags): Flags => ({ ...j, rows: [], groups: [], total: Math.ma
 /** A short sample: the first row (M2b: Free's full list on one payout range is its top 3, so "a few" is fewer than that). */
 const few = (j: Flags): Flags => ({ ...j, rows: j.rows.slice(0, 1), groups: undefined, total: Math.max(j.total, 5), free_daily: j.free_daily ?? 10 });
 const EMPTY_URL = "/?fav=1&t=sports.nfl";   // any topic: the answer for t= is shaped empty
-const push = (page: Page, u: string) => page.evaluate((x) => { window.history.pushState(null, "", x); }, u);
+/** The filter change comes with a real tap (on a blank corner), as a person's does: the heading makes its room on the tap, which browsers excuse for
+ *  500 ms. Without one the test passed only when the "Skip tour" tap was still that recent, so it went red on a busy machine. What the answer moves,
+ *  1.5 s later, still counts in full. */
+const push = async (page: Page, u: string) => { await page.mouse.click(3, 3); await page.evaluate((x) => { window.history.pushState(null, "", x); }, u); };
 const loadFull = async (page: Page, url = "/?fav=0") => {
   await page.goto(url);
   await expect(page.getByTestId("bets-list").locator("article").first()).toBeVisible({ timeout: 60_000 });
