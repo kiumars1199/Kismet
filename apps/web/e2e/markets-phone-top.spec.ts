@@ -8,10 +8,10 @@ test("the search box and the first bet are on the first screen; saved views and 
   const first = page.getByTestId("check-link").locator("visible=true").first();
   await expect(first).toBeVisible();
   expect((await first.boundingBox())!.y).toBeLessThan(820);   // the whole first card, down to its buttons, above the tab bar (with the "prices are old" notice the sample data always has)
-  await expect(page.getByRole("button", { name: "Ranked bets only" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Pays 2x or more" })).toBeHidden();
   await expect(page.getByRole("button", { name: /Export CSV/ })).toBeHidden();
   await page.getByTestId("markets-tools").click();
-  await expect(page.getByRole("button", { name: "Ranked bets only" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pays 2x or more" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Export CSV/ })).toBeVisible();
 });
 
@@ -37,7 +37,7 @@ test("typing searches the list; the box follows Clear search and Back", async ({
 test("from 768 px nothing changed: no extra box, chips and export in place", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/markets");
-  await expect(page.getByRole("button", { name: "Ranked bets only" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pays 2x or more" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Export CSV/ })).toBeVisible();
   await expect(page.getByTestId("markets-search")).toBeHidden();
   await expect(page.getByTestId("markets-tools")).toBeHidden();

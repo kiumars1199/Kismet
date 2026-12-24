@@ -177,7 +177,7 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, to
           <Num label="to" unit="%" value={s.price_max === undefined ? undefined : Math.round(s.price_max * 100)} min={0} max={100} onCommit={(v) => onChange({ price_max: v === undefined ? undefined : v / 100 })} />
         </div>
         <Select label="Min win chance" value={s.win_prob_min === undefined ? "" : String(s.win_prob_min)} onChange={(v) => onChange({ win_prob_min: v === "" ? undefined : Number(v) })}
-          options={[["0", "Any (show long shots)"], ["", "40% (default)"], ["0.55", "55%"], ["0.7", "70%"], ["0.8", "80% · likely to hit"], ["0.9", "90%"]]} />
+          options={[["0", "Any (show long shots)"], ["", "40% (default)"], ["0.55", "55%"], ["0.7", "70%"], ["0.8", "80%"], ["0.9", "90%"]]} />
       </Section>
 
       <UpgradeGate feature="all_filters">
@@ -209,7 +209,8 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, to
             <Num label="Within (custom)" unit="h" value={s.closes_within_h} min={0} onCommit={(v) => onChange({ closes_within_h: v })} />
             <Num label="Closes after" unit="h" value={s.closes_after_h} min={0} onCommit={(v) => onChange({ closes_after_h: v })} />
           </div>
-          <Check label="Live now" on={!!s.live_only} onChange={(on) => onChange({ live_only: on || undefined })} />
+          {/* games in progress are left out of every scan: only a link or a saved view that already asks for them shows the box, to turn it off */}
+          {s.live_only && <Check label="Live now" on={!!s.live_only} onChange={(on) => onChange({ live_only: on || undefined })} />}
           <p className="mt-1 text-xs text-muted">Repeats</p>
           {FrequencyEnum.options.map((f) => (
             <Check key={f} label={{ recurring: "Recurring", "15M": "Every 15 min", hourly: "Hourly", daily: "Daily", weekly: "Weekly" }[f]} count={meta?.facets.frequency[f]} countTitle="open markets (all filters off)" on={!!s.frequency?.includes(f)} onChange={() => onChange({ frequency: toggle(s.frequency, f) })} />

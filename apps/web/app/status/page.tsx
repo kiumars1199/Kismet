@@ -1,5 +1,4 @@
 // Status (T-29, F-24): when each part of the data was last refreshed, and what it holds.
-import { DATA_SOURCE } from "@/lib/config";
 import { zonedTime } from "@/lib/zone";
 import { requestZone } from "@/lib/zone-server";
 import { cache, Suspense } from "react";
@@ -14,7 +13,6 @@ import { DASH, delayWords, formatCount } from "@/lib/format";
 import { REFRESH_WORDS, freshness, scanLate } from "@/lib/freshness";
 import { Ago } from "@/components/clock";
 import { delayMin } from "@/lib/settings-core";
-import { SITE } from "@/lib/site";
 import { ScanStamp } from "@/lib/scanClock";
 import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
 import { kalshiKeyProblem } from "@/lib/kalshiAuth";
@@ -29,7 +27,7 @@ const n = (x: number | null | undefined) => formatCount(x);   // docs/18 §4
 /** In the visitor's zone (T-288), else UTC; always named. */
 const when = (unix: unknown, zone: string | null) =>
   typeof unix === "number" ? zonedTime(unix, zone, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }, "UTC") : DASH;
-const VERDICT_LABEL: Record<string, string> = { "worth it": "Fair price", thin: "Small gap after the buy price" };
+const VERDICT_LABEL: Record<string, string> = { "worth it": "Good price", thin: "Only just a good price" };
 
 /** What this page prints from the bet data, small and the same for everyone on the plan. */
 async function summaryOf(tier: Tier) {
@@ -90,10 +88,10 @@ function StatusView({ d, tier, zone, kalshi, checking = false }: { d: Summary; t
   const level = freshness(d.scanned_at);
   const late = scanLate(d.scanned_at, delay);   // QA-A #2: "current" only while the scan is as new as the cadence allows
   const times: [string, unknown, string][] = [
-    ["Last market scan", checking ? "checking" : d.scanned_at, "Prices, win chances and bets"],
-    ["Last model fit", d.fitted_at, "Win-chance curves from settled markets"],
-    ["Last backtest", d.ran_at, "The test behind Results"],
-    ["Live record updated", d.live_at, "Bets graded after they settle"],
+    ["Prices last checked", checking ? "checking" : d.scanned_at, "Every price, chance and bet"],
+    ["Chances last updated", d.fitted_at, "Learned from bets that already finished"],
+    ["Last test on past bets", d.ran_at, "How our chances would have done before"],
+    ["Results last updated", d.live_at, "Won or lost, once a bet is decided"],
   ];
 
   return (
@@ -129,20 +127,21 @@ function StatusView({ d, tier, zone, kalshi, checking = false }: { d: Summary; t
       </section>
 
       <section aria-labelledby="counts-h" className="flex flex-col gap-3">
-        <h2 id="counts-h" className="text-xl font-semibold">What&apos;s in the data</h2>
-        <dl className={`grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border ${kalshi ? "md:grid-cols-5" : "md:grid-cols-4"}`}>
+        <h2 id="counts-h" className="text-xl font-semibold">What we look at</h2>
+        <dl className={`grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border [&>:last-child:nth-child(odd)]:col-span-2 md:[&>:last-child:nth-child(odd)]:col-span-1 ${kalshi ? "md:grid-cols-5" : "md:grid-cols-4"}`}>
           {/* audit, Dec 12: Kalshi is the main venue, so its bets are counted here too (they read "0 bets" and "Polymarket" before) */}
           {kalshi && <Suspense fallback={<Stat label="Kalshi bets" value={DASH} testId="status-kalshi" />}><KalshiCount tier={tier} /></Suspense>}
-          <Stat label={kalshi ? "Polymarket markets scanned" : "Markets scanned"} value={n(d.markets_scanned)} />
-          <Stat label={kalshi ? "Polymarket bets passing our checks" : "Bets passing our checks"} value={<Count n={best.total} />} testId="status-best-bets" />
-          <Stat label="Events" value={n(d.events)} />
-          <Stat label="Live record" value={rec ? `${n(rec.logged)} logged` : DASH} testId="status-record"
-            sub={rec ? `${n(rec.settled)} settled · ${n(rec.won)} won · ${n(rec.lost)} lost${rec.void ? ` · ${n(rec.void)} void` : ""}` : "No live record yet"} />
+          <Stat label={kalshi ? "Polymarket bets" : "Open bets"} value={n(d.markets_scanned)} />
+          <Stat label={kalshi ? "Polymarket picks today" : "Picks today"} value={<Count n={best.total} />} testId="status-best-bets" sub={best.total ? "passed every check" : "none passed every check"} />
+          <Stat label={kalshi ? "Polymarket games and events" : "Games and events"} value={n(d.events)} />
+          <Stat label={kalshi ? "Polymarket picks so far" : "Picks so far"} value={rec ? n(rec.logged) : DASH} testId="status-record"
+            sub={rec ? `${n(rec.settled)} decided · ${n(rec.won)} won · ${n(rec.lost)} lost${rec.void ? ` · ${n(rec.void)} void` : ""}` : "None yet"} />
         </dl>
       </section>
 
-      <section aria-labelledby="checks-h" className="flex flex-col gap-3">
-        <h2 id="checks-h" className="text-xl font-semibold">{kalshi ? "Polymarket price checks" : "Price checks"}</h2>
+      {/* Dec 24: with no pick today this was a table of three zeros */}
+      {best.total > 0 && <section aria-labelledby="checks-h" className="flex flex-col gap-3">
+        <h2 id="checks-h" className="text-xl font-semibold">{kalshi ? "Polymarket picks today, by price" : "Picks today, by price"}</h2>
         <ul className="overflow-hidden rounded-card border border-border bg-surface" data-testid="status-sections">
           {Object.entries(best.sections).map(([v, c]) => (
             <li key={v} className="flex justify-between border-t border-border px-4 py-3 first:border-t-0 md:px-5">
@@ -150,16 +149,15 @@ function StatusView({ d, tier, zone, kalshi, checking = false }: { d: Summary; t
             </li>
           ))}
           <li className="flex justify-between border-t border-border px-4 py-3 font-medium md:px-5">
-            <span>Bets passing our checks</span><span className="tabular-nums"><Count n={best.total} /></span>
+            <span>All picks</span><span className="tabular-nums"><Count n={best.total} /></span>
           </li>
         </ul>
-      </section>
+      </section>}
 
       <section aria-labelledby="source-h" className="flex flex-col gap-2 text-sm text-soft">
-        <h2 id="source-h" className="text-xl font-semibold text-text">Data source</h2>
+        <h2 id="source-h" className="text-xl font-semibold text-text">Where prices come from</h2>
         <p>
-          Venue: {kalshi ? "Kalshi and Polymarket" : d.platform === "polymarket" ? "Polymarket" : "Kalshi"} public market data · {SITE.name} engine ·
-          read from {DATA_SOURCE === "local" ? "local files" : "the published scan data"}.
+          Prices come straight from {kalshi ? "Kalshi and Polymarket" : d.platform === "polymarket" ? "Polymarket" : "Kalshi"}.
         </p>
         {kalshi && <Suspense fallback={null}><ParlayPricesLine tier={tier} /></Suspense>}
       </section>

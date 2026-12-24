@@ -26,11 +26,10 @@ const topicChip = (id: string, label?: string): Chip => ({
 });
 
 const STANDARD: Chip[] = [
-  { key: "flags", label: "Ranked bets only", on: (s) => s.view === "flags", toggle: (s) => ({ view: s.view === "flags" ? "markets" : "flags" }) },
-  flag("conf", "Confident", "edge_low_positive", true),
-  flag("val", "Validated", "validated_only", true),
-  flag("cw", "Closes < 24h", "closes_within_h", 24),
-  flag("live", "Live", "live_only", true),
+  // Dec 24: plain questions that find bets. "Ranked bets only", "Confident" and "Validated" stood here (the old model's checks,
+  // which pass nothing today) and "Live" (games in progress, which every scan leaves out): each one emptied the page.
+  flag("x2", "Pays 2x or more", "pays_min", 2),
+  flag("cw", "Closes in 24 hours", "closes_within_h", 24),
   topicChip("weather", "Weather"), topicChip("sports.nfl"), topicChip("sports.soccer"),
   { key: "c:crypto", label: "Crypto", on: (s) => !!s.categories?.includes("crypto"), toggle: (s) => ({ categories: toggleIn(s.categories, "crypto") }) },
   { key: "xc:sports", label: "Hide sports", on: (s) => !!s.exclude_categories?.includes("sports"), toggle: (s) => ({ exclude_categories: toggleIn(s.exclude_categories, "sports") }) },

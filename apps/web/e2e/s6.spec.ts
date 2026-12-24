@@ -52,9 +52,9 @@ test("pricing: yearly toggle shows the yearly price", async ({ page }) => {
 
 test("status page lists scan, fit and backtest times", async ({ page }) => {
   await page.goto("/status");
-  for (const name of ["Last market scan", "Last model fit", "Last backtest"]) await expect(page.getByText(name)).toBeVisible();
-  // T-291 #16: the data source names the product engine, never the config instance ("engine instance demo")
-  await expect(page.getByText("Kismet engine", { exact: false })).toBeVisible();
+  for (const name of ["Prices last checked", "Chances last updated", "Last test on past bets"]) await expect(page.getByText(name)).toBeVisible();
+  // T-291 #16: the data source never names the config instance ("engine instance demo")
+  await expect(page.getByText(/^Prices come straight from /)).toBeVisible();
   await expect(page.getByText(/engine instance|instance demo/)).toHaveCount(0);
 });
 
