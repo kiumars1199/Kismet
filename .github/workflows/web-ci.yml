@@ -168,7 +168,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pip-audit==2.10.1 && pip-audit -r requirements.txt && pip-audit --no-deps --disable-pip -r ops/requirements.lock
+      # pypi.org answering slowly failed this on a change with no packages in it (Dec 24): a longer wait, and up to 3 tries. A real finding fails all 3.
+      - run: |
+          pip install pip-audit==2.10.1
+          audit() { for i in 1 2 3; do pip-audit --timeout 60 "$@" && return 0; sleep 10; done; return 1; }
+          audit -r requirements.txt
+          audit --no-deps --disable-pip -r ops/requirements.lock
 
   python:
     runs-on: ubuntu-latest

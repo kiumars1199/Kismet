@@ -7,6 +7,7 @@ import { getKalshiRecord, getResults } from "@/lib/data/top";
 import { liveBase, liveReturn } from "@/lib/proof";
 import { loadLiveBands } from "@/lib/liveBands";
 import { formatCount, pct, ret } from "@/lib/format";
+import { saidVsWon } from "@/lib/saidVsWon";
 
 export const metadata = { title: "Results", description: "Do Kismet's picks win? Our Polymarket picks, each graded when it closed, against the chance we said. Nothing removed.", alternates: { canonical: "/results" } };
 export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
@@ -44,9 +45,11 @@ export default async function Page() {
             <div>
               <dt className="text-xs font-bold uppercase tracking-[0.08em] text-faint">We predicted</dt>
               <dd data-testid="picks-said" className="font-heading text-4xl font-extrabold">{pct(hero.said)}</dd>
-              <dd className="text-[13px] text-muted">close = honest model</dd>
+              <dd className="text-[13px] text-muted">on average</dd>
             </div>
           </dl>
+          {/* Dec 24: "close = honest model" left the comparison to the reader; the sentence says it, whichever way it falls */}
+          <p data-testid="picks-verdict" className="mt-3 text-[14px] leading-snug text-text">{saidVsWon(hero.said, hero.won)}</p>
           {back !== null && (
             <p data-testid="picks-return" className="mt-3 border-t border-border pt-3 text-[14px] leading-snug text-muted">
               Money: <strong className={back < 0 ? "text-negative" : "text-text"}>{ret(back)}</strong> return on {formatCount(first!.graded)} settled picks,
@@ -63,7 +66,7 @@ export default async function Page() {
       <section aria-labelledby="bands-h" data-testid="bands" className="flex flex-col gap-3">
         <h2 id="bands-h" className="font-heading text-lg font-bold">Predicted vs actually won</h2>
         {/* audit, Dec 12: "pts" with no explanation */}
-        <p className="-mt-1 text-[13px] text-muted">Gap: how many points our chance was above the price when the pick was listed. Close bars mean our chances held up.</p>
+        <p className="-mt-1 text-[13px] text-muted">Gap: how many points our chance was above the price when the pick was listed. The closer the bar ends to the line, the better our chance was.</p>
         {pickBands.length ? (
           <>
             {pickBands.map((b) => (
