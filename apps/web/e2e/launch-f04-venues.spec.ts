@@ -78,6 +78,6 @@ test("/check: a pasted Kalshi link resolves to its market (not 'missing') and sh
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("check-missing")).toHaveCount(0);
-  await expect(page.getByText("Denmark vs. Norway").first()).toBeVisible();
+  await expect(page.getByTestId("check-verdict-card").getByRole("heading", { name: /Denmark|Norway/ })).toBeVisible();
   await expect(page.getByTestId("check-kalshi")).toContainText(/Kalshi's own price for Yes is \d+%/);
 });

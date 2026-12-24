@@ -102,7 +102,7 @@ test("/markets at 390px: the card list's event group header drops '- More Market
 test("/check: the event line under a market's title drops '- More Markets'", async ({ page }) => {
   await page.goto("/check?m=6674492&side=0");
   await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText("Denmark vs. Norway").first()).toBeVisible();
+  await expect(page.getByTestId("check-verdict-card").getByRole("heading", { name: /Denmark|Norway/ })).toBeVisible();
   expect(await page.locator("main").innerText()).not.toMatch(/more markets/i);
 });
 

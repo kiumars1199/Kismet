@@ -39,7 +39,7 @@ it("words: Kalshi's bet first, once per game, Polymarket named as such", async (
   expect(markets[0]).toMatchObject({ id: `kalshi:${EVENT}-DEN`, question: "Denver to beat Utah", outcome: "Kalshi" });
   expect(markets.filter((m: { question: string }) => m.question === "Denver to beat Utah")).toHaveLength(1);
   expect(markets.length).toBeLessThanOrEqual(4);
-  for (const m of markets as { id: string; outcome: string }[]) if (!m.id.startsWith("kalshi:")) expect(m.outcome).toMatch(/ · Polymarket$/);
+  for (const m of markets as { id: string; outcome: string }[]) if (!m.id.startsWith("kalshi:")) expect(m.outcome).toBe("Polymarket");
 });
 
 describe("the header's search box", () => {
