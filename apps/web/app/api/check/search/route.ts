@@ -3,10 +3,10 @@
 // Rate-limited like /api/suggest (the "suggest" rule, per IP signed out / per user) and BotID-checked via withTier.
 import { z } from "zod";
 import { MAX_HITS, kalshiLinkHits, kalshiWordHits, type CheckHit } from "@/lib/check/kalshi-find";
-import { searchable } from "@/lib/check/words";
 import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
 import { authEnabled } from "@/lib/auth/server";
 import { parseLink } from "@/lib/check/parse-link";
+import { searchable } from "@/lib/check/words";
 import { withTier } from "@/lib/data/respond";
 import { apply, paysOf } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
