@@ -2,7 +2,7 @@
 // market. Kalshi bets first, Polymarket fills the rest. Returns at most 4 rows of id, title, side and payout multiplier, nothing else (no edge, return, chance or bands).
 // Rate-limited like /api/suggest (the "suggest" rule, per IP signed out / per user) and BotID-checked via withTier.
 import { z } from "zod";
-import { MAX_HITS, kalshiLinkHits, kalshiWordHits, type CheckHit } from "@/lib/check/kalshi-find";
+import { kalshiLinkHits, kalshiWordHits, mergeHits, type CheckHit } from "@/lib/check/kalshi-find";
 import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
 import { authEnabled } from "@/lib/auth/server";
 import { parseLink } from "@/lib/check/parse-link";
@@ -31,9 +31,9 @@ export async function GET(req: Request): Promise<Response> {
     const poly = page.rows.map((r) => ({
       id: r.market.id, question: r.market.question, side_index: r.side.side_index, outcome: ks ? `${r.side.outcome} · Polymarket` : r.side.outcome, pays: paysOf(r.side),
     }));
-    // a Kalshi bet's page needs an account: signed out, the bets that can be checked right here come first
+    // a Kalshi bet's page needs an account: signed out, the bets that can be checked right here come first, with one place kept for Kalshi (mergeHits)
     const markets = parsed.data.kalshi === "first" ? [...kalshi, ...poly]   // both sites' in full: a parlay's bets are all from one, so neither may push the other out
-      : (me.user || !authEnabled() ? [...kalshi, ...poly] : [...poly, ...kalshi]).slice(0, MAX_HITS);
+      : mergeHits(kalshi, poly, me.user || !authEnabled() ? "kalshi" : "poly");
     return Response.json({ markets } satisfies CheckSearchResponse, { headers: { "Cache-Control": "private, max-age=30" } });
   });
 }
