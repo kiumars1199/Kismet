@@ -11,7 +11,7 @@ import { addStored, comboUrl, parseLegsParam, readStored, writeStored } from "@/
 import { COMBO_CHECK_FREE_NOTE, COMBO_LIMIT_USED, SHORT_WORDS } from "@/lib/check/copy";
 import { useMe } from "@/lib/me";
 import { useCombo } from "@/components/combo/useCombo";
-import { parseLink, unreadLinkText } from "@/lib/check/parse-link";
+import { kismetBet, parseLink, unreadLinkText } from "@/lib/check/parse-link";
 import type { ComboLegsResponse, LegLookup } from "@/lib/check/response";
 import { SCORE_FORMULA } from "@/lib/check/score";
 import { multX } from "@/lib/card";
@@ -95,7 +95,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   // Results while typing (Dec 24): the box waited for a tap on Add. A link is not words: it is added when pasted, or with Add.
   const words = text.trim();
   useEffect(() => {
-    if (words.length < 2 || words.length > 120 || parseLink(words) || unreadLinkText(words)) return setHits([]);
+    if (words.length < 2 || words.length > 120 || parseLink(words) || kismetBet(words) || unreadLinkText(words)) return setHits([]);
     const ac = new AbortController();
     const t = setTimeout(() => void search(words, ac.signal), 150);
     return () => { clearTimeout(t); ac.abort(); };
@@ -122,11 +122,12 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     } catch { return null; }
   }
 
-  async function add(body: { m?: string; link?: string; side?: 0 | 1 }) {
+  /** `pasted`: the box's words when they are only now being put in it (a paste), so the box is emptied once the bet is in. */
+  async function add(body: { m?: string; link?: string; side?: 0 | 1 }, pasted?: string) {
     asked.current++;
     // a bet that is already a leg is refused on the page: no lookup, no room held for a leg that is not coming
     if (body.m && legsRef.current.some((x) => x.marketId === body.m)) { setHits([]); setNote("That bet is already in your parlay."); return; }
-    const typed = (body.link ?? textRef.current).trim();
+    const typed = (pasted ?? body.link ?? textRef.current).trim();
     setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setHits([]);
     try {
       const r = await fetch("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -206,6 +207,8 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     const q = text.trim();
     if (!q) return;
     setEngaged(true);
+    const own = kismetBet(q);   // a link to a bet on Kismet, as the Share button copies it
+    if (own) return void add(own, q);
     if (parseLink(q)) return void add({ link: q });
     const unread = unreadLinkText(q);
     if (unread) { setHits([]); return setNote(unread); }
@@ -247,7 +250,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="combo-q">Add a bet by link or words</label>
         <input id="combo-q" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={text}
-          onPaste={(e) => { const v = e.clipboardData.getData("text").trim(); if (parseLink(v)) { e.preventDefault(); setText(v); void add({ link: v }); } }} onChange={(e) => { setText(e.target.value); if (!busy) setIncoming(false); }}
+          onPaste={(e) => { const v = e.clipboardData.getData("text").trim(); const own = kismetBet(v); if (own || parseLink(v)) { e.preventDefault(); setText(v); void add(own ?? { link: v }, v); } }} onChange={(e) => { setText(e.target.value); if (!busy) setIncoming(false); }}
           onFocus={() => { if (!busy) setIncoming(false); }} onPointerDown={() => { if (!busy) setIncoming(false); }} placeholder="Search a team, or paste a link"
           className="min-h-14 min-w-0 flex-1 rounded-[18px] border border-border bg-surface px-4 text-[17px] text-text placeholder:text-muted" />
         <button type="submit" disabled={busy} className="min-h-14 rounded-[18px] bg-accent px-6 text-base font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">Add</button>

@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import type { CheckExamplesResponse } from "@/app/api/check/examples/route";
 import { compute, ERROR_TEXT } from "@/lib/check/compute";
-import { parseLink, unreadLinkText } from "@/lib/check/parse-link";
+import { kismetBet, parseLink, unreadLinkText } from "@/lib/check/parse-link";
 import { LONG_WORDS, MAX_WORDS, searchable } from "@/lib/check/words";
 import { nextCheckText } from "@/lib/check/next-check";
 import type { CheckHit } from "@/lib/check/kalshi-find";
@@ -126,6 +126,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     e.preventDefault();
     const q = text.trim();
     if (!q) { setHits([]); return setFound({ kind: "error", text: EMPTY_TEXT }); }   // a tap on Check with nothing typed did nothing at all
+    const own = kismetBet(q);   // a link to a bet on Kismet, as the Share button copies it
+    if (own) return own.m.startsWith(KALSHI_ID_PREFIX) ? router.push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`) : void (await run(own));
     if (parseLink(q)) {
       const one = await run({ link: q });
       if (one) router.push(openHref(one));
