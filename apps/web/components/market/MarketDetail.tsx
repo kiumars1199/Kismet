@@ -10,7 +10,7 @@ import { softNav } from "@/lib/softNav";
 import { useEffect, useRef, useState } from "react";
 import { fetchBook, fetchMarket, type BookResponse, type MarketResponse } from "@/lib/api";
 import { useWhen } from "./When";
-import { ago, cleanEventLine, basis, edge, money, pct, points, price, sideEdge, formatCount, LONG_SHOT_LINE } from "@/lib/format";
+import { winsPhrase, ago, cleanEventLine, basis, edge, money, pct, points, price, sideEdge, formatCount, LONG_SHOT_LINE } from "@/lib/format";
 import { betFigures, betQuote, PTS_HELP, RETURN_HELP_ONE, RETURN_LABEL_LONG } from "@/lib/betFigures";
 import { useProfile } from "@/lib/repo/hooks";
 import { useEntitlements } from "@/lib/entitlements";
@@ -227,7 +227,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
             {m.tier === "edge" && <LowerConfidence />}
           </div>
           <p data-testid="one-bet" className="mt-2 font-heading text-[26px] font-bold leading-tight text-text" title={basis(m, s)}>
-            <span title={f.feeHelp}>Pays {f.pays}</span> <span className="font-sans text-base font-medium text-accent-soft">after the fee · <span className="whitespace-nowrap" title={`Won ${f.winPct} of the time in similar past bets`}>wins about {f.wins}</span></span>
+            <span title={f.feeHelp}>Pays {f.pays}</span> <span className="font-sans text-base font-medium text-accent-soft">after the fee · <span className="whitespace-nowrap" title={`Won ${f.winPct} of the time in similar past bets`}>{winsPhrase(f.wins)}</span></span>
           </p>
           <p data-testid="verdict" className={`text-[13px] ${f.verdict.tone === "up" ? "text-accent-softer" : VERDICT_TONE[f.verdict.tone]}`}>{f.verdict.text} <span className="font-semibold" title={PTS_HELP}>({f.pts})</span></p>
           {s.win_prob < 0.25 && <p data-testid="long-shot-line" className="mt-2 text-[13px] leading-relaxed text-text">{f.verdict.tone === "up" ? LONG_SHOT_LINE : "Most of the time this loses."}</p>}

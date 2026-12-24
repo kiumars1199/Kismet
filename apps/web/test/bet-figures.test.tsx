@@ -2,6 +2,7 @@
 // "wins about" rounds right, and the fee is shown. Every surface reads lib/betFigures, so this checks the helper on a
 // table of real-shaped sides, then checks that the card, the compact card, the drawer and the MCP text print exactly
 // the helper's figures and never a positive label on a side whose edge is not above zero.
+import { winsPhrase } from "@/lib/format";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { sideHasEdge } from "@/lib/data/edge";
@@ -156,7 +157,7 @@ describe("card, compact card, drawer and MCP print the same figures", async () =
           continue;
         }
         expect(t, `${where} pays`).toContain(`Pays ${f.pays}`);
-        expect(t, `${where} wins`).toContain(`wins about ${f.wins}`);
+        expect(t, `${where} wins`).toContain(winsPhrase(f.wins));
         expect(t, `${where} pts`).toContain(`(${f.pts})`);
         expect(t, `${where} return`).toContain(f.ret.text);
         expect(t, `${where} payout`).toMatch(new RegExp(`${f.stakeText.replace("$", "\\$")} → (get )?${f.payoutText.replace("$", "\\$")} back`));

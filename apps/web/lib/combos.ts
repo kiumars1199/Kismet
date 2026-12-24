@@ -3,6 +3,7 @@
 // sit in two events); same-event legs are correlated and the simple product is wrong. Suggested combos never pair
 // them, the tray refuses them (legProblem), and combo() still reports any that slip in (an old saved tray).
 // One chance everywhere (Marc #15, #74): the return, "wins about" and every leg's chance use the cautious chance.
+import { winsPhrase } from "@/lib/format";
 import { chancePct } from "@/lib/chance";
 import { betQuote } from "@/lib/betFigures";
 import { kalshiFee } from "@/lib/kalshiHome";
@@ -155,4 +156,4 @@ export function rangeLine(combos: Pick<Combo, "legs" | "pays">[]): string | null
 
 /** "Combo · 3 legs · pays 4.1x · wins about 1 in 3" */
 export const comboLabel = (c: Pick<Combo, "legs" | "pays">, wins: string) =>
-  `Parlay · ${c.legs} bets · pays ${c.pays >= 10 ? Math.round(c.pays) : c.pays.toFixed(1)}x · wins about ${wins}`;
+  `Parlay · ${c.legs} bets · pays ${c.pays >= 10 ? Math.round(c.pays) : c.pays.toFixed(1)}x · ${winsPhrase(wins)}`;

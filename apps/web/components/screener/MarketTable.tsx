@@ -2,6 +2,7 @@
 
 // Desktop rows (F-01): TanStack Table for columns + visibility, TanStack Virtual over the window for rows.
 // Sorting is server-side (manualSorting): a header click asks the page to change `sort` in the URL.
+import { fullTitle } from "@/lib/card";
 import { BREAKPOINTS, COL_CLASS, minWidthAt } from "@/lib/market-table-cols";
 import { ClosesIn, ClosesLine } from "@/components/clock";
 import Link from "next/link";
@@ -85,7 +86,7 @@ function columns(pro: boolean): Col[] {
     h.display({ id: "capacity", header: "Capacity", meta: { label: "Capacity", pro: true, sort: "capacity", right: true }, cell: ({ row: { original: r } }) => <Val v={usd(r.market.execution?.capacity_usd)} /> }),
     h.display({ id: "verdict", header: "Price check", meta: { label: "Price check", pro: true }, cell: ({ row: { original: r } }) => { const v = r.market.execution?.verdict; return <Val v={v ? VERDICT_LABEL[v] : DASH} className="whitespace-nowrap" />; } }),
     h.display({ id: "realistic", header: "Realistic gap", meta: { label: "Realistic gap", pro: true, sort: "realistic_edge", right: true }, cell: ({ row: { original: r } }) => <Val v={edge(r.side.realistic_edge)} /> }),
-    h.display({ id: "alert", header: () => <span className="sr-only">Alert me</span>, meta: { label: "Alert me" }, cell: ({ row: { original: r } }) => <span className="flex flex-col items-end"><span className="flex"><Link href={checkHref(r.market.id, r.side.side_index)} data-testid="check-link" aria-label={`Check this bet: ${r.market.question}`} className="flex min-h-11 items-center px-2 text-xs font-semibold text-accent-hover hover:text-accent-soft">Check</Link><VenueIconLink m={r.market} /><AlertLink marketId={r.market.id} side={r.side.side_index} /></span><span data-testid="row-risk-note" className="pointer-events-none -mt-3 whitespace-nowrap px-2 text-[11px] leading-3 text-faint">{RISK_NOTE}</span></span> }),
+    h.display({ id: "alert", header: () => <span className="sr-only">Alert me</span>, meta: { label: "Alert me" }, cell: ({ row: { original: r } }) => <span className="flex flex-col items-end"><span className="flex"><Link href={checkHref(r.market.id, r.side.side_index)} data-testid="check-link" aria-label={`Check this bet: ${fullTitle(r.market, r.side)}`} className="flex min-h-11 items-center px-2 text-xs font-semibold text-accent-hover hover:text-accent-soft">Check</Link><VenueIconLink m={r.market} /><AlertLink marketId={r.market.id} side={r.side.side_index} /></span><span data-testid="row-risk-note" className="pointer-events-none -mt-3 whitespace-nowrap px-2 text-[11px] leading-3 text-faint">{RISK_NOTE}</span></span> }),
   ] as Col[];
 }
 
@@ -101,9 +102,10 @@ function MarketCell({ r }: { r: ApiRow }) {
           if (e.metaKey || e.ctrlKey) window.open(r.market.url, "_blank", "noopener,noreferrer");
           else open(r.market.id, r.side.side_index);
         }}
+        title={r.market.question}
         className="line-clamp-2 min-h-11 font-medium leading-[22px] text-text hover:text-accent-hover"   /* 2 x 22 px = the 44 px tap target, so no sliver of a 3rd line shows under the clamp */
       >
-        {r.market.question}
+        {fullTitle(r.market, r.side)}
       </a>
       <Notes notes={rowNotes(r.market.execution)} className="mt-1" />
     </div>

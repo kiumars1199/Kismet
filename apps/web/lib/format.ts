@@ -216,6 +216,8 @@ export function winsAbout(p: number | null | undefined): string {
   if (f >= 0.75) return `${lo + 1} in 10`;
   return `${lo}–${lo + 1} in 10`;
 }
+/** "wins about 7 in 10", "wins over 9 in 10" (it read "wins about over 9 in 10", Dec 24). `wins`: winsAbout's text. */
+export const winsPhrase = (wins: string): string => (/^(over|under|less|more)\b/.test(wins) ? `wins ${wins}` : `wins about ${wins}`);
 /** How a payout band (or combo size) did in the walk-forward test (docs/18 §2). Gate 2: always null. A backtest return, a
  *  gain (T-hon1) or a loss ("lost money in testing (−6.2%)"), is a backtest return claim, which is banned on every surface.
  *  Kept as a function so its callers (cards, combo tray, MCP) need no change; the live record is quoted instead. */
