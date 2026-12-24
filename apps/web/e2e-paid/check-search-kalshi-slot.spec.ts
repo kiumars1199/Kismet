@@ -8,7 +8,7 @@ test("signed out at 440 px: \"texans\" finds the Kalshi bet too, and tapping it 
   await page.goto("/check");
   const rows = page.getByTestId("check-hits").locator("li");
   await expect(async () => {
-    await page.getByLabel("Market link or words").fill("texans");
+    await page.getByLabel("Bet link or words").fill("texans");
     await page.getByRole("button", { name: "Check", exact: true }).click();
     await expect(rows.first()).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 60_000 });
@@ -20,5 +20,5 @@ test("signed out at 440 px: \"texans\" finds the Kalshi bet too, and tapping it 
   await kalshi.getByRole("button").click();
   await page.waitForURL(/\/signup\?next=/, { timeout: 30_000 });
   expect(decodeURIComponent(decodeURIComponent(new URL(page.url()).searchParams.get("next")!))).toContain("/m/kalshi:KXNFLGAME");
-  await expect(page.getByText("Sign up free to see this bet")).toBeVisible();
+  await expect(page.getByTestId("signup-bet")).toContainText("Sign up free to see: Colts at Texans: Houston to win");   // the sign-up page names the bet
 });
