@@ -14,7 +14,7 @@ export const MarketTable = dynamic(() => import("./MarketTable").then((m) => m.M
 
 /** md breakpoint and up: rows; below: cards. null on the server and during hydration: the caller renders both
  *  layouts and lets CSS pick (`hidden md:block` / `md:hidden`), so a phone gets cards from the first HTML.
- *  `phone`: the server knows the request came from a phone (lib/phone.ts), so it draws the cards alone. It used to send a phone the
- *  50-row table too, hidden, and the phone built all of it before throwing it away (Dec 24). A phone turned sideways past 768 px still
+ *  `phone`: the server knows the request came from a phone (lib/phone.ts), so it draws the cards alone. It used to send the hidden table
+ *  too, so a phone downloaded the table's code and set it up before throwing it away (Dec 24). A phone turned sideways past 768 px still
  *  gets the table, from the browser. */
 export const useDesktop = (phone = false): boolean | null => useSyncExternalStore(sub, () => window.matchMedia(Q).matches, () => (phone ? false : null));
