@@ -32,7 +32,7 @@ export class SupabaseRepo implements Repo {
   private profileRow: Profile = DEFAULT_PROFILE;
   private listeners = new Set<() => void>();
 
-  constructor(private base = "/api/data", private fetcher: Fetch = (...a) => fetch(...a)) {}
+  constructor(private base = "/api/data", private fetcher: Fetch = (...a) => fetch(...a), private reader: Fetch = fetcher) {}
 
   /** Load everything once (one request). */
   async load(): Promise<this> {
@@ -47,7 +47,7 @@ export class SupabaseRepo implements Repo {
 
   private async call(method: string, path: string, body?: unknown): Promise<unknown> {
     const text = body === undefined ? undefined : JSON.stringify(body);
-    const res = await this.fetcher(this.base + path, {
+    const res = await (method === "GET" ? this.reader : this.fetcher)(this.base + path, {
       method, credentials: "same-origin",
       headers: text === undefined ? undefined : { "Content-Type": "application/json" },
       body: text,
