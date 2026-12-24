@@ -275,5 +275,12 @@ export const behindWords = (min: number) => (min <= 0 ? "live" : `${delayWords(m
 /** Polymarket names a game's second event "<game> - More Markets": drop the suffix wherever the event name is shown. */
 export const cleanEventLine = (e: string): string => e.replace(/\s+-\s+more markets\s*$/i, "").trim() || e;
 
+/** The small event line over a bet's title: the event's name, or nothing when the title already says it. "Colts vs. Texans" over
+ *  "Colts vs. Texans", or over "Colts vs. Texans: 1H Moneyline", only repeats it. "Vikings vs. 49ers" over "Spread: 49ers (-14.5)" stays. */
+export const eventLineOver = (event: string, title: string): string => {
+  const e = cleanEventLine(event);
+  return title.toLowerCase().includes(e.trim().toLowerCase()) ? "" : e;
+};
+
 /** "Today's top 5", but "Today's top bet" when only one shows. */
 export const todayHeading = (n: number) => (n === 1 ? "Today's top bet" : `Today's top ${n}`);

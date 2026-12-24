@@ -3,7 +3,7 @@
 // Only the first lookup calls /api/check (it counts toward Free's daily check); edits recompute here with the same
 // pure function the server used (lib/check/compute.ts), so nothing waits on the network.
 import { SHORT_WORDS } from "@/lib/check/copy";
-import { cleanEventLine } from "@/lib/format";
+import { eventLineOver } from "@/lib/format";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -268,7 +268,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         <div aria-label="Check result" role="region" style={{ minHeight: "var(--check-h)" }} className="flex flex-col gap-3">
           <section data-testid="check-verdict-card" className={`flex flex-col gap-3.5 rounded-hero border bg-surface p-[18px] ${verdict?.good ? "border-accent" : "border-border"}`}>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[13px] text-faint">{cleanEventLine(data.market.event)}</span>
+              {/* the event's name, unless the title already says it: "Colts vs. Texans" sat right above "Colts vs. Texans" (lib/format eventLineOver) */}
+              <span data-testid="check-event" className="text-[13px] text-faint">{eventLineOver(data.market.event, data.market.question)}</span>
               {verdict && <span data-testid="check-verdict" className={`rounded-full px-2.5 py-1 text-xs font-extrabold tracking-[0.06em] ${verdict.good ? "bg-accent text-on-accent" : "bg-surface-2 text-text"}`}>{verdict.label}</span>}
             </div>
             <div>
