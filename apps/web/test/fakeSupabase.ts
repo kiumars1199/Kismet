@@ -40,7 +40,10 @@ export function fakeSupabase(tables: Record<string, R[]>, emails: Record<string,
       eq: (k: string, v: unknown) => { where.push((r) => r[k] === v); return b; },
       in: (k: string, vs: unknown[]) => { where.push((r) => vs.includes(r[k])); return b; },
       is: (k: string, v: null) => { where.push((r) => (r[k] ?? null) === v); return b; },
-      or: (s: string) => { where.push((r) => s.split(",").some((c) => r[c.split(".")[0]!] == null)); return b; },
+      or: (s: string) => { where.push((r) => s.split(",").some((c) => {
+        const like = /^(\w+)\.not\.like\.(.+)\*$/.exec(c);
+        return like ? !String(r[like[1]!]).startsWith(like[2]!) : r[c.split(".")[0]!] == null;
+      })); return b; },
       insert: (row: R) => { op = "insert"; body = row; return b; },
       update: (p: R) => { op = "update"; body = p; return b; },
       delete: () => { op = "delete"; return b; },

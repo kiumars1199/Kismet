@@ -35,4 +35,11 @@ describe("settlement cron (T-46)", () => {
     await settleJournal(d as never, new Date(), settle);
     expect(d.tables.journal!.find((r) => r.id === "old")).toMatchObject({ result: "won" });
   });
+
+  it("a bet typed in by hand has no market: it is never asked about", async () => {
+    const d = fakeSupabase({ journal: [bet({ id: "own", market_id: "own-1" }), bet()] });
+    const settle = vi.fn(async (_id: string) => ({ resolved: true, winner_side_index: 0 as const, closing_prices: [0.7, 0.3] as [number, number] }));
+    expect(await settleJournal(d as never, new Date(), settle)).toMatchObject({ rows: 1, updated: 1 });
+    expect(settle.mock.calls.map((c) => c[0])).toEqual(["m1"]);
+  });
 });

@@ -12,7 +12,7 @@ import { chancePct } from "@/lib/chance";
 import { useEntitlements } from "@/lib/entitlements";
 import { dollars } from "@/lib/card";
 import { DASH, edge, formatCount, money, pct, ret } from "@/lib/format";
-import { beatClose, betPays, breakdown, clv, day, fromCsv, idsToSettle, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
+import { beatClose, betPays, breakdown, clv, day, fromCsv, hasPage, idsToSettle, OWN_BET_PREFIX, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { getRepo, storeReady } from "@/lib/repo";
 import { together } from "@/lib/together";
 import { useOnce } from "@/lib/useOnce";
@@ -21,6 +21,7 @@ import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { JournalEntry } from "@/lib/repo/types";
 import { numberText } from "@/lib/intl";
 
+const AddBet = dynamic(() => import("./AddBet").then((m) => m.AddBet), { ssr: false });   // only once "Add a bet" is tapped
 const JournalCharts = dynamic(() => import("./JournalCharts").then((m) => m.JournalCharts), { ssr: false, loading: () => <div aria-hidden="true" className="h-[312px] animate-pulse rounded-card bg-muted-bg" /> });
 
 
@@ -67,6 +68,7 @@ export function JournalView({ more }: { more?: ReactNode }) {
   const line = useMemo(() => settledLine(rows), [rows]);
   const [all, setAll] = useState({ open: false, settled: false });
   const [editing, setEditing] = useState<JournalEntry | null>(null);
+  const [adding, setAdding] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const beat = useMemo(() => {
     const known = rows.map(beatClose).filter((x): x is boolean => x !== null);
@@ -102,11 +104,14 @@ export function JournalView({ more }: { more?: ReactNode }) {
     <div className="grid grid-cols-1 gap-5">
       <p className="min-h-5 text-sm text-muted empty:hidden" role="status" aria-live="polite">{status}</p>
 
+      {known && can("journal") && store === "ready" && (
+        <button type="button" data-testid="add-bet" onClick={() => setAdding(true)} className={`${rows.length ? btn : btnPrimary} min-h-14 w-full justify-center rounded-[18px] text-base`}>+ Add a bet</button>
+      )}
       {!rows.length && store !== "ready" ? <StoreNotice what="your bets" /> : !rows.length ? (
         <section data-testid="mybets-empty" className="flex flex-col items-start gap-3">
           {/* Free has no "I placed this" button: don't send them looking for it. What tracking needs is said once, by <LogUpsell> below */}
-          <p className="text-[15px] text-soft">{known && !can("journal") ? "No bets yet." : "No bets yet. Placed a bet? Tap “I placed this” on it in Today."}</p>
-          <Link href="/" data-testid="mybets-to-today" className={btnPrimary}>Go to Today</Link>
+          <p className="text-[15px] text-soft">{known && !can("journal") ? "No bets yet." : "No bets yet. Add one you placed, or tap “I placed this” on a bet in Today."}</p>
+          <Link href="/" data-testid="mybets-to-today" className={known && can("journal") ? btn : btnPrimary}>Go to Today</Link>
         </section>
       ) : (
         <>
@@ -171,6 +176,7 @@ export function JournalView({ more }: { more?: ReactNode }) {
           {more}
         </div>
       </details>
+      {adding && <AddBet onClose={() => setAdding(false)} stake={profile.default_stake_usd} />}
       <EditDialog row={editing} onClose={() => setEditing(null)} />
     </div>
   );
@@ -207,6 +213,7 @@ const PILL: Record<Result | "open", string> = {
 
 /** One bet, one simple card (same shape as the Today cards): title, chance and payout as logged, stake → payout, a status pill, one action. */
 const rowTitle = (r: JournalEntry) => (!r.question ? r.market_id
+  : r.market_id.startsWith(OWN_BET_PREFIX) ? r.question
   : r.outcome && !r.market_id.startsWith(KALSHI_ID_PREFIX) && !/^combo\b/i.test(r.question) ? loggedTitle(r.question, r.outcome, r.side_index, r.niche)
     : kalshiTitle(r.question, r.outcome ?? `Side ${r.side_index + 1}`));
 
@@ -225,12 +232,12 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
           <li key={r.id} data-testid="my-bet" data-state={state} className="relative flex min-w-0 flex-col gap-1.5 rounded-[18px] border border-border bg-surface px-4 pb-1.5 pt-3.5">
             <div className="flex items-start justify-between gap-3">
               <h3 className="line-clamp-2 min-w-0 break-words text-[17px] font-semibold leading-snug text-text">
-                <Link href={`/m/${encodeURIComponent(r.market_id)}`} className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{title}<LinkPending /></Link>
+                {hasPage(r.market_id) ? <Link href={`/m/${encodeURIComponent(r.market_id)}`} className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{title}<LinkPending /></Link> : title}
               </h3>
               <span data-testid="bet-status" className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${PILL[state]}`}>{RESULT_TEXT[state]}</span>
             </div>
             <p className="text-[15px] text-soft">
-              <span className="font-semibold text-text">{chance} chance</span>{pays !== null && <> · pays <span className="font-bold text-accent">{(Math.round(pays * 100) / 100).toFixed(2)}x</span></>}
+              {/* a typed bet has no chance of ours, and its price is only what it pays */}{hasPage(r.market_id) && <><span className="font-semibold text-text">{chance} chance</span> · </>}{pays !== null && <>pays <span className="font-bold text-accent">{(Math.round(pays * 100) / 100).toFixed(2)}x</span></>}
             </p>
             <p className="text-[15px] font-semibold tabular-nums text-text">
               {money(stake(r))} → {dollars(r.shares)}
@@ -252,6 +259,7 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
 
 function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () => void }) {
   const [cents, setCents] = useState<number | null>(null);
+  const [back, setBack] = useState<number | null>(null);   // a typed bet: what it pays back, as it was typed in (it has no market price)
   const [amount, setAmount] = useState<number | null>(null);   // dollars, what the bettor paid: nobody types shares
   const [result, setResult] = useState<Result | "open">("open");
   const [note, setNote] = useState("");
@@ -263,14 +271,15 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
   if (row !== filled) {
     setFilled(row);
     setSaving(false);
-    if (row) { setCents(+(row.price * 100).toFixed(2)); setAmount(+stake(row).toFixed(2)); setResult(row.result ?? "open"); setNote(row.note ?? ""); }
+    if (row) { setCents(+(row.price * 100).toFixed(2)); setAmount(+stake(row).toFixed(2)); setBack(+row.shares.toFixed(2)); setResult(row.result ?? "open"); setNote(row.note ?? ""); }
   }
-  const p = cents === null ? NaN : cents / 100;
+  const own = !!row?.market_id.startsWith(OWN_BET_PREFIX);
+  const p = own ? (amount && back ? amount / back : NaN) : cents === null ? NaN : cents / 100;
   const valid = p > 0 && p < 1 && amount !== null && amount > 0;
   const save = async () => {
     if (!row || !valid) return;
     const fee = row.price > 0 && row.price < 1 ? (row.fee / (row.price * (1 - row.price))) * p * (1 - p) : row.fee; // same fee rate, new price
-    const same = cents === +(row.price * 100).toFixed(2) && amount === +stake(row).toFixed(2);   // only the result or the note changed: the bet stays as it was
+    const same = (own ? back === +row.shares.toFixed(2) : cents === +(row.price * 100).toFixed(2)) && amount === +stake(row).toFixed(2);   // only the result or the note changed: the bet stays as it was
     const base = same ? { price: row.price, shares: row.shares, fee: row.fee } : { price: p, shares: amount / (p + fee), fee };
     const r = result === "open" ? null : result;
     setSaving(true);
@@ -292,7 +301,9 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
         <>
           <p className="text-sm text-muted">{rowTitle(row)}</p>
           <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Price paid<NumberInput value={cents} onChange={setCents} suffix="%" ariaLabel="Price paid, as a percent" /></label>
+            {own
+              ? <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">You get if it wins<NumberInput value={back} onChange={setBack} prefix="$" min={0} ariaLabel="What you get back if it wins, in dollars" /></label>
+              : <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Price paid<NumberInput value={cents} onChange={setCents} suffix="%" ariaLabel="Price paid, as a percent" /></label>}
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Amount you bet<NumberInput value={amount} onChange={setAmount} prefix="$" ariaLabel="Amount you bet, in dollars" /></label>
           </div>
           <div className="flex flex-col gap-1.5">
