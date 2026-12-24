@@ -35,7 +35,7 @@ it("a search the server refuses: its answer is let go too", async () => {
   const a = answer(429, { error: "slow down" });
   stub(() => a.res);
   render(<CheckClient />);
-  fireEvent.change(screen.getByLabelText("Market link or words"), { target: { value: "lakers" } });
+  fireEvent.change(screen.getByLabelText("Bet link or words"), { target: { value: "lakers" } });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Check" })); });
   await waitFor(() => expect(a.cancel).toHaveBeenCalledTimes(1));
 });
@@ -44,7 +44,7 @@ it("a search that works is read, not cancelled", async () => {
   const a = answer(200, { markets: [{ id: "1", question: "Lakers vs. Celtics", side_index: 0, outcome: "Lakers", pays: 1.4 }] });
   stub(() => a.res);
   render(<CheckClient />);
-  fireEvent.change(screen.getByLabelText("Market link or words"), { target: { value: "lakers" } });
+  fireEvent.change(screen.getByLabelText("Bet link or words"), { target: { value: "lakers" } });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Check" })); });
   await waitFor(() => expect(screen.getByText("Lakers vs. Celtics")).toBeTruthy());
   expect(a.cancel).not.toHaveBeenCalled();
