@@ -260,7 +260,7 @@ function Combobox() {
   };
 
   const groups: [string, Item["kind"][]][] = typed
-    ? [["Teams & players", ["entity"]], ["Topics", ["topic"]], ["Markets", ["market"]], ["Your saved views", ["view"]], ["", ["all"]]]
+    ? [["Teams & players", ["entity"]], ["Topics", ["topic"]], ["Bets", ["market"]], ["Your saved views", ["view"]], ["", ["all"]]]
     : [["Recent searches", ["recent"]], ["Your saved views", ["view"]], ["Popular topics", ["topic"]]];
   const optId = (i: number) => `${listId}-o${i}`;
   const line = typed && res?.q === typed.slice(0, MAX_Q) ? res.line : "";
