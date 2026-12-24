@@ -165,7 +165,7 @@ function Watchlist() {
 
 function Calibration({ segment, h }: { segment: string; h: number }) {
   const r = useLoad(`${segment}|${h}`, () => fetchCurve(segment, h));
-  if (r.error) return <Muted>No curve for {segName(segment)} at this horizon.</Muted>;
+  if (r.error) return <Muted>Nothing to show yet for {segName(segment)} this long before closing.</Muted>;
   if (!r.data) return <Loading />;
   const c = r.data as Curve;
   const data = c.points.map((p) => ({ price: Math.round(p.price * 100), won: Math.round(p.win_prob * 1000) / 10, fair: Math.round(p.price * 100) }));

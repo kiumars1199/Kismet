@@ -6,7 +6,7 @@ import { NumberInput, Segmented, btnPrimary, inner } from "@/components/kit";
 import { feePerShare } from "@/lib/calc";
 import { feeRate } from "@/lib/execution";
 import { edge, money, pays, pct, price } from "@/lib/format";
-import { kelly } from "@/lib/kelly";
+import { kelly, sizePart } from "@/lib/kelly";
 import { getRepo } from "@/lib/repo";
 import { useProfile } from "@/lib/repo/hooks";
 import { savedWhere } from "@/lib/saved-where";
@@ -47,8 +47,7 @@ export function DrawerExtras({ market, side }: { market: Market; side: 0 | 1 }) 
   );
 }
 
-const FRACTION_NAME: Record<string, string> = { "0.1": "10%-Kelly", "0.25": "Quarter-Kelly", "0.5": "Half-Kelly", "1": "Full Kelly" };
-
+// Said as arithmetic ("the formula gives"), never as a suggestion: Kismet doesn't tell anyone what to bet (docs/01).
 function Sizing({ market, side }: { market: Market; side: 0 | 1 }) {
   const profile = useProfile();
   const s = market.sides[side] ?? market.best;
@@ -84,30 +83,29 @@ function Sizing({ market, side }: { market: Market; side: 0 | 1 }) {
     return () => { live = false; };
   }, [stakeUsd, token, q, market.category, ex]);
 
-  const name = FRACTION_NAME[String(profile.kelly_fraction)] ?? `${Math.round(profile.kelly_fraction * 100)}%-Kelly`;
   return (
     <section aria-labelledby="sizing-h" className={`${inner} flex flex-col gap-3 p-4`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="sizing-h" className="font-semibold">Sizing</h3>
-        <Segmented label="Win chance used for sizing" value={basis} onChange={setBasis}
+        <h3 id="sizing-h" className="font-semibold">Bet size</h3>
+        <Segmented label="Win chance used for the bet size" value={basis} onChange={setBasis}
           options={[{ value: "low", label: `Cautious ${pct(s.win_prob_low)}` }, { value: "est", label: `Estimate ${pct(s.win_prob)}` }]} />
       </div>
       {!bankroll ? (
-        <p className="text-sm text-soft">Set your bankroll in <Link href="/settings#s-sizing" className="-my-3 inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-2 hover:underline">Settings</Link> to see a Kelly stake for this bet.</p>
+        <p className="text-sm text-soft">Add your betting money in <Link href="/settings#s-sizing" className="-my-3 inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-2 hover:underline">Settings</Link> to see what the bet size formula gives here.</p>
       ) : base === "loading" ? (
-        <p className="text-sm text-muted" aria-live="polite">Checking the order book…</p>
+        <p className="text-sm text-muted" aria-live="polite">Checking the live price…</p>
       ) : !k ? (
         <p className="text-sm text-muted">Not available for this price.</p>
       ) : k.f_star <= 0 || stakeUsd === 0 ? (
-        <p className="text-sm text-soft">At {price(cost)} with a {pct(q)} win chance, Kelly stakes nothing: the price is at or above the chance.</p>
+        <p className="text-sm text-soft">At {price(cost)} with a {pct(q)} win chance, the formula gives $0: the price is at or above the chance.</p>
       ) : (
         <p className="text-sm leading-relaxed text-soft" aria-live="polite">
-          <span className="font-semibold text-text">{name} suggests {money(stakeUsd)} ({k.shares.toFixed(1)} shares).</span>{" "}
-          {fill ? <>At {money(stakeUsd)} the average fill is {price(fill.avg_price)}{profile.numbers_mode === "pro" ? <> and the gap is {edge(fill.edge)}</> : <>, pays {pays(fill.avg_price)}</>}.</> : ex ? "Checking the fill…" : "Live order book unavailable, so this uses the last scan price."}
-          {k.capped && <> Capped at about {money(ex?.capacity_usd)}, what the book offers at a good price.</>}
+          <span className="font-semibold text-text">The formula gives {money(stakeUsd)} ({k.shares.toFixed(1)} shares), using {sizePart(profile.kelly_fraction)}.</span>{" "}
+          {fill ? <>At {money(stakeUsd)} you would pay {price(fill.avg_price)} on average{profile.numbers_mode === "pro" ? <> and the gap is {edge(fill.edge)}</> : <>, pays {pays(fill.avg_price)}</>}.</> : ex ? "Checking the price for that size…" : "The live price didn't answer, so this uses the last one we saw."}
+          {k.capped && <> Limited to about {money(ex?.capacity_usd)}: that is all there is at a good price.</>}
         </p>
       )}
-      <p className="text-xs text-muted">Math on your own bankroll{bankroll ? ` (${money(bankroll)})` : ""} and Kelly fraction, not advice. Change them in Settings.</p>
+      <p className="text-xs text-muted">Math on your own betting money{bankroll ? ` (${money(bankroll)})` : ""} with the Kelly formula, not advice. Change it in Settings.</p>
     </section>
   );
 }

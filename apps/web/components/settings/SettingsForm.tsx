@@ -94,15 +94,15 @@ export function SettingsForm() {
         </Row>
       </Section>
 
-      <Section id="s-sizing" title="Bet size calculator" sub="Optional. Used under Sizing in a bet's full details. It is math on your own numbers, not advice.">
-        <Row title="Betting money (bankroll)" sub={savedWhere().bankroll}>
+      <Section id="s-sizing" title="Bet size calculator" sub="Optional. Used under Bet size in a bet's full details. It is math on your own numbers, not advice.">
+        <Row title="Betting money" sub={savedWhere().bankroll}>
           <div className="md:w-48">
-            <NumberInput ariaLabel="Bankroll in dollars" prefix="$" min={0} step="1" value={profile.bankroll_usd}
+            <NumberInput ariaLabel="Betting money in dollars" prefix="$" min={0} step="1" value={profile.bankroll_usd}
               onChange={(v) => patch({ bankroll_usd: v !== null && v >= 0 ? v : null })} placeholder="e.g. 1000" />
           </div>
         </Row>
-        <Row title="Kelly fraction" sub="The Kelly formula turns a chance and a price into a bet size. This is how much of that size to use: smaller is more careful.">
-          <Segmented label="Kelly fraction" value={String(profile.kelly_fraction)}
+        <Row title="How much of the size to use" sub="The Kelly formula turns a chance and a price into a bet size. This is how much of that size to use: smaller is more careful.">
+          <Segmented label="How much of the size to use" value={String(profile.kelly_fraction)}
             onChange={(v) => patch({ kelly_fraction: Number(v) })}
             options={KELLY.map((f) => ({ value: String(f), label: kellyName(f) }))} />
         </Row>
