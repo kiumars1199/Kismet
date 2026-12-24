@@ -17,6 +17,7 @@ import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiSid
 import { useCollection, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
 import { useEntitlements } from "@/lib/entitlements";
+import { AddToList } from "./AddToList";
 import { WatchStar, type WatchSnapshot } from "./WatchStar";
 import { kalshiLogTarget, LogBetButton } from "@/components/journal/LogBetButton";
 import { sideChance } from "@/lib/betFigures";
@@ -245,11 +246,13 @@ export function MyList() {
         )}
       </header>
 
+      {(items.length > 0 || store === "ready") && <AddToList />}
+
       {items.length === 0 && store !== "ready" ? <StoreNotice what="your list" /> : items.length === 0 ? (
         <div className="flex flex-col items-start gap-4 rounded-card border border-dashed border-border p-8">
           <h2 className="text-xl font-semibold">Nothing saved yet</h2>
           <p className="max-w-prose text-muted">
-            Tap the star on any bet to save it here. We keep the price from the moment you saved it, so you can see how it moved, and you can set a price to be alerted at.
+            Search above and tap the star, or tap the star on any bet you see. We keep the price from the moment you saved it, so you can see how it moved, and you can set a price to be alerted at.
           </p>
           <Link href="/" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover">Go to Today</Link>
         </div>
