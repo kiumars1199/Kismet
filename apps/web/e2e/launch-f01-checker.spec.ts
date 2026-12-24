@@ -105,7 +105,7 @@ test("0%, 100%, 0.5% and 99.5% are rejected, unknown links say so, the formula i
   await page.goto("/check");
   await page.getByLabel("Market link or words").fill("https://polymarket.com/event/definitely-not-a-real-market");
   await page.getByRole("button", { name: "Check", exact: true }).click();
-  await expect(page.getByTestId("check-missing")).toContainText("We couldn't find an open market at that link");
+  await expect(page.getByTestId("check-missing")).toContainText("We couldn't find an open bet at that link");
 });
 
 test("the venue line matches the card: International only, not on Polymarket US", async ({ page }) => {

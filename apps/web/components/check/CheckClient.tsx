@@ -39,6 +39,8 @@ export function refusedText(status: number): string | null {
 }
 
 /** Check tapped with an empty box. */
+/** Words that found nothing. "Bets", like the rest of the page ("markets" is our word, not a bettor's: Dec 24), and what to type instead. */
+export const NO_MATCH_TEXT = "No open bets match those words. Try a team or a topic.";
 export const EMPTY_TEXT = "Type a team or topic, or paste a Kalshi or Polymarket link.";
 
 export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {}) {
@@ -110,7 +112,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       if (!r.ok) { const t = refusedText(r.status); if (t) return setFound({ kind: "error", text: t }); throw new Error(String(r.status)); }
       const list = ((await r.json()) as CheckSearchResponse).markets;
       setHits(list);
-      if (!list.length) setFound({ kind: "error", text: "No open markets match those words. Try fewer or different words." });
+      if (!list.length) setFound({ kind: "error", text: NO_MATCH_TEXT });
     } catch { setFound({ kind: "error", text: "Search is unavailable right now." }); }
     finally { setBusy(false); }
   }
@@ -188,7 +190,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       {!busy && hits.length === 0 && text && found === null && null}
 
       {found?.kind === "missing" && (
-        <p data-testid="check-missing" style={deepLink ? { minHeight: "var(--miss-h)" } : undefined} className="rounded-card border border-border bg-surface p-4 text-sm text-soft">We couldn&apos;t find an open market at that link. Try searching by words above.</p>
+        <p data-testid="check-missing" style={deepLink ? { minHeight: "var(--miss-h)" } : undefined} className="rounded-card border border-border bg-surface p-4 text-sm text-soft">We couldn&apos;t find an open bet at that link. Try searching by words above.</p>
       )}
       {found?.kind === "error" && <p className="rounded-card border border-border bg-surface p-4 text-sm text-soft">{found.text}</p>}
       {found?.kind === "limit" && (

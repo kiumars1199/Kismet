@@ -110,7 +110,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
     setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setHits([]);
     try {
       const r = await fetch("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (r.status === 404) return setNote("We couldn't find an open market at that link.");
+      if (r.status === 404) return setNote("We couldn't find an open bet at that link.");
       if (!r.ok) return setNote("Something went wrong. Try again in a moment.");
       const l = listed((await r.json()) as LegLookup);
       const cur = legsRef.current;
@@ -183,7 +183,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
       if (!r.ok) throw new Error(String(r.status));
       const list = ((await r.json()) as CheckSearchResponse).markets;
       setHits(list);
-      if (!list.length) setNote("No open markets match those words.");
+      if (!list.length) setNote("No open bets match those words. Try a team or a topic.");
     } catch { setNote("Search is unavailable right now."); }
     finally { setBusy(false); }
   }
