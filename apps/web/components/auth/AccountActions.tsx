@@ -5,9 +5,10 @@ import { Dialog, Field, btn, btnDanger, btnPrimary, input } from "@/components/k
 import { loadMe, useMe } from "@/lib/me";
 import { track } from "@/lib/telemetry";
 import type { Tier } from "@/lib/entitlements";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 async function goTo(path: string, setError: (s: string) => void) {
-  const res = await fetch(path, { method: "POST" }).catch(() => null);
+  const res = await fetchEnds(path, { method: "POST" }).catch(() => null);
   const body = await res?.json().catch(() => null);
   if (res?.ok && body?.url) window.location.assign(body.url);
   else setError(body?.error ?? "Something went wrong. Try again.");

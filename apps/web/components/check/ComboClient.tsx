@@ -19,6 +19,7 @@ import { PARLAY_STAKE, parlayStakePays, parlayX } from "@/lib/parlay";
 import { cleanEventLine } from "@/lib/format";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { chancePct } from "@/lib/chance";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
 
@@ -109,7 +110,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   async function search(q: string, signal?: AbortSignal) {
     const mine = ++asked.current;
     try {
-      const r = await fetch(`/api/check/search?${new URLSearchParams({ q, kalshi: "first" })}`, { signal });
+      const r = await fetchEnds(`/api/check/search?${new URLSearchParams({ q, kalshi: "first" })}`, { signal });
       if (r.status === 400) return mine === asked.current ? setNote(SHORT_WORDS) : undefined;
       if (!r.ok) throw new Error(String(r.status));
       const list = ((await r.json()) as CheckSearchResponse).markets;
@@ -122,7 +123,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   /** One leg's lookup (no model numbers, not a check). null = not found or not reachable. */
   async function lookup(body: { m?: string; link?: string; side?: 0 | 1 }): Promise<Listed | null> {
     try {
-      const r = await fetch("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const r = await fetchEnds("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       return r.ok ? listed((await r.json()) as LegLookup) : null;
     } catch { return null; }
   }
@@ -135,7 +136,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     const typed = (pasted ?? body.link ?? textRef.current).trim();
     setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setHits([]);
     try {
-      const r = await fetch("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const r = await fetchEnds("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (r.status === 404) return setNote("We couldn't find an open bet at that link.");
       if (!r.ok) return setNote("Something went wrong. Try again in a moment.");
       const found = (await r.json()) as LegLookup | { hits: CheckSearchResponse["markets"] };
@@ -174,7 +175,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     const mine = ++seq.current;
     setScoring(true); setLimit(false); setNote("");
     try {
-      const r = await fetch("/api/check/combo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ legs: list.map((l) => ({ m: l.marketId, side: l.side })) }) });
+      const r = await fetchEnds("/api/check/combo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ legs: list.map((l) => ({ m: l.marketId, side: l.side })) }) });
       if (mine !== seq.current) return;
       if (r.status === 429) { setLimit(true); setScored(null); return; }   // the legs keep the numbers they already have (known)
       if (r.status === 403) { const e = (await r.json().catch(() => null)) as { error?: string } | null; setNote(e?.error ?? "Your plan can't check this many bets."); return; }

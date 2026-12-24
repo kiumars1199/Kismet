@@ -28,6 +28,7 @@ import { LogBetButton } from "@/components/journal/LogBetButton";
 import type { BiggerResponse } from "@/app/api/check/bigger/route";
 import { useMe, type MeResponse } from "@/lib/me";
 import { HowToBet } from "./HowToBet";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 const openHref = (h: CheckHit) => `/m/${encodeURIComponent(h.id)}?side=${h.side_index}`;
 type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit" } | { kind: "missing" } | { kind: "error"; text: string } | null;
@@ -96,7 +97,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     asked.current++;   // a search still on its way must not put its rows over this answer
     setBusy(true); setHits([]);
     try {
-      const r = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: DEFAULT_STAKE }) });
+      const r = await fetchEnds("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: DEFAULT_STAKE }) });
       // An answer whose body is never read stays open in the browser (seen Dec 24: the daily-limit answer held its request for as long as the
       // page lived). These three don't need the body: let it go.
       if (!r.ok) void r.body?.cancel().catch(() => undefined);
@@ -155,7 +156,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     searched.current = q;
     setBusy(true); setFound(null);
     try {
-      const r = await fetch(`/api/check/search?${new URLSearchParams({ q, kalshi: "1" })}`);
+      const r = await fetchEnds(`/api/check/search?${new URLSearchParams({ q, kalshi: "1" })}`);
       if (!r.ok) void r.body?.cancel().catch(() => undefined);   // not read below: let it go (see run())
       if (mine !== asked.current) return;   // newer words were typed, or a bet was opened
       if (r.status === 400) { setHits([]); return setFound({ kind: "error", text: SHORT_WORDS }); }   // the rows of the search before are not this one's
@@ -200,7 +201,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       if (words === searched.current) return;   // Check, or an example, already asked for these words
       const mine = ++asked.current;
       searched.current = words;
-      fetch(`/api/check/search?${new URLSearchParams({ q: words, kalshi: "1" })}`)
+      fetchEnds(`/api/check/search?${new URLSearchParams({ q: words, kalshi: "1" })}`)
         .then(async (r) => {
           if (!r.ok) { void r.body?.cancel().catch(() => undefined); if (mine === asked.current) searched.current = ""; return; }
           const list = ((await r.json()) as CheckSearchResponse).markets;

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { card } from "@/components/kit";
 import { US_STATES } from "@/lib/venues/states";
 import { useAvailability } from "./VenueAvailability";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 /** `next`: a same-site path (already checked by safeNext) to go back to after saving, e.g. from /state. */
 export function StatePicker({ next = null, as: Heading = "h2" }: { next?: string | null; as?: "h1" | "h2" } = {}) {
@@ -13,7 +14,7 @@ export function StatePicker({ next = null, as: Heading = "h2" }: { next?: string
   const [error, setError] = useState("");
   async function pick(value: string) {
     setError("");
-    const res = await fetch("/api/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ state: value || null }) }).catch(() => null);
+    const res = await fetchEnds("/api/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ state: value || null }) }).catch(() => null);
     if (res?.ok) { if (next) window.location.assign(next); else router.refresh(); }
     else setError("Couldn't save your state. Try again.");
   }
