@@ -49,3 +49,13 @@ describe("/llms.txt: what an AI assistant tells a person Kismet is (Dec 24)", ()
     expect(src).not.toContain("prediction-market traders");
   });
 });
+
+// Dec 24: the home-screen app's description still read "Bets priced below their true win chance, after fees."
+describe("the web app manifest", () => {
+  it("describes Kismet with the same plain sentence as the site", async () => {
+    const { manifest } = await import("@/lib/pwa-manifest");
+    const { SITE_DESCRIPTION } = await import("@/lib/site");
+    expect(manifest().description).toBe(SITE_DESCRIPTION);
+    expect(manifest().description).not.toMatch(/true win chance|after fees/);
+  });
+});

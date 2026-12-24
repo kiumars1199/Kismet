@@ -1,12 +1,13 @@
 // F10: web app manifest, served at /manifest.webmanifest (app/manifest.webmanifest/route.ts). With public/sw.js it makes Kismet installable (Chrome, Android)
 // and addable to the Home Screen on iOS 16.4+, which web push needs. Icons are generated from app/icon.svg.
 import type { MetadataRoute } from "next";
+import { SITE_DESCRIPTION } from "@/lib/site";
 
 export function manifest(): MetadataRoute.Manifest {
   return {
     name: "Kismet",
     short_name: "Kismet",
-    description: "Bets priced below their true win chance, after fees. Market analytics, not financial advice. 18+.",
+    description: SITE_DESCRIPTION,   // the one plain sentence the site's own pages use (it was the old "priced below their true win chance, after fees")
     start_url: "/",
     scope: "/",
     display: "standalone",
