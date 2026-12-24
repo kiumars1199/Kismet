@@ -67,8 +67,11 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClos
         </ul>
       </details>
       </div>
-      <p data-testid="risk-note" className="-mt-1 pb-1 text-xs text-muted">{RISK_NOTE}</p>
-      {action}
+      {/* one line for the note and "I placed this" (Dec 24): the button's own full-width row made two cards fill a phone's screen */}
+      <div className={`flex flex-wrap items-center justify-between gap-x-3 ${action ? "-mt-1.5 pb-1.5" : "-mt-1 pb-1"}`}>
+        <p data-testid="risk-note" className="text-xs text-muted">{RISK_NOTE}</p>
+        {action}
+      </div>
     </article>
   );
 }

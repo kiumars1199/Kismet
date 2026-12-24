@@ -6,7 +6,7 @@ import { Header } from "@/components/shell/Header";
 import { Footer } from "@/components/shell/Footer";
 import { MobileNav } from "@/components/shell/MobileNav";
 import { LazyHosts } from "@/components/shell/LazyHosts";
-import { siteUrl } from "@/lib/site";
+import { SITE_DESCRIPTION, siteUrl } from "@/lib/site";
 import { getSettings } from "@/lib/settings";
 import { hasSessionCookie, requestClock } from "@/lib/zone-server";
 import { authEnabled, getMe } from "@/lib/auth/server";
@@ -33,7 +33,9 @@ export const metadata: Metadata = {
   openGraph: { siteName: "Kismet", type: "website", images: [{ url: "/opengraph-image", width: 1200, height: 630 }] },   // fallback; app/opengraph-image.tsx and twitter-image.tsx (and /m/[id]) win
   twitter: { card: "summary_large_image", images: ["/opengraph-image"] },
   title: { default: "Kismet", template: "%s · Kismet" },
-  description: "Prediction-market analytics: which contracts are priced below how often bets like them have won.",
+  // the line under the link in a search result or a shared link, for every page without its own (Log in, a missing page): what Kismet
+  // does in a bettor's words (it said "Prediction-market analytics: which contracts are priced below how often bets like them have won")
+  description: SITE_DESCRIPTION,
 };
 
 export const viewport: Viewport = { themeColor: "#0A0D12" };

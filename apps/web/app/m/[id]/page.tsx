@@ -25,6 +25,7 @@ import { shareableFacts } from "@/lib/share/card-data";
 import { canBeta } from "@/lib/beta";
 import { kalshiDetail, isKalshiId } from "@/lib/data/kalshi-detail";
 import { getKalshiHomeStore, preloadKalshi } from "@/lib/data/kalshi-home";
+import { nowFor } from "@/lib/filters/apply";
 import { freeView } from "@/lib/data/gate";
 import { can } from "@/lib/entitlements";
 import { kalshiTitle } from "@/lib/kalshiHome";
@@ -84,7 +85,7 @@ const loadKalshi = cache(async (id: string) => {
   const m = await kalshiDetail(store, id, async () => !(await rateLimit("book", clientKey(ctx.req, ctx.me.user?.id))));
   if (!m) return null;
   await pageBudget(ctx, [m.id]);   // Free: the same distinct-row budget as the Polymarket page
-  return m;
+  return { m, openS: Math.min(m.starts_at ?? Infinity, m.closes_at) - nowFor(ctx.store) };
 });
 
 const kalshiSide = (m: Market, side?: string): 0 | 1 => (side === "0" ? 0 : side === "1" ? 1 : m.best.side_index === 1 ? 1 : 0);
@@ -96,7 +97,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     if (!canBeta(await getMe(), "kalshi")) return { title: "Market" };
     // signed out, the page below only sends them to sign up: a fresh server loaded all the bet data (4.7 s, Dec 23) for a title nobody sees
     if (await teaser()) return { title: "Kalshi bet", robots: { index: false } };
-    const m = await loadKalshi(kid).catch(() => null);   // cached: the page below reads the same one
+    const m = (await loadKalshi(kid).catch(() => null))?.m;   // cached: the page below reads the same one
     return { title: m ? kalshiTitle(m.question, m.sides[kalshiSide(m, sp.side)]!.outcome) : "Kalshi bet", robots: { index: false } };
   }
   if (await teaser()) {
@@ -128,8 +129,8 @@ export default async function Page({ params, searchParams }: Props) {
       return <div className="mx-auto w-full max-w-[720px]"><PendingState line={pendingLine(e)} /></div>;
     }
     if (!km) notFound();
-    const sideIndex = kalshiSide(km, side);
-    return <KalshiBetView m={km} sideIndex={sideIndex} nowS={Math.floor(Date.now() / 1000)} zone={(await requestZone()) ?? undefined} />;
+    const sideIndex = kalshiSide(km.m, side);
+    return <KalshiBetView m={km.m} openS={km.openS} sideIndex={sideIndex} nowS={Math.floor(Date.now() / 1000)} zone={(await requestZone()) ?? undefined} />;
   }
   if (await teaser()) {
     let t: Awaited<ReturnType<typeof marketTeaser>>;

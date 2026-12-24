@@ -51,7 +51,7 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
 
   // Reserve the button's height until the plan is known, so it mounting late moves nothing (CLS)
   // Free (the server knows: <body data-tier>) never gets the button, so it reserves nothing: no 52 px that drops once the plan is known
-  if (!known) return <div aria-hidden="true" data-testid="log-bet-slot" className={`min-h-11 [[data-tier=free]_&]:hidden ${className}`} />;
+  if (!known) return <div aria-hidden="true" data-testid="log-bet-slot" className={`min-h-11 border border-transparent px-3 text-sm font-medium [[data-tier=free]_&]:hidden ${className}`}><span className="invisible">I placed this</span></div>;   // the words hold its width too
   if (!can("journal") || !t) return null;
   if (saved) {
     const act = "inline-flex min-h-11 min-w-11 items-center justify-center underline underline-offset-2 hover:text-text";

@@ -58,6 +58,7 @@ for (const w of [390, 1100, 1280]) {
       expect(seen, `${dir}: "${f.text}" is fully visible (${Math.round(seen)} of ${Math.round(f.width)} px)`).toBeGreaterThanOrEqual(f.width - 1);
       return f.text;
     };
+    if (await page.getByTestId("markets-tools").isVisible()) await page.getByTestId("markets-tools").click();   // a phone keeps this row behind one button (Dec 24)
     await page.locator('[aria-label="Quick filters"]').nth(1).getByRole("button").first().focus();
     const forward: string[] = [await check("start")];
     for (let i = 0; i < 20 && forward.at(-1) !== "Saved views"; i++) { await page.keyboard.press("Tab"); forward.push(await check("Tab")); }

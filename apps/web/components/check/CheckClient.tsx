@@ -41,6 +41,10 @@ export function refusedText(status: number): string | null {
 /** Check tapped with an empty box. */
 /** Words that found nothing. "Bets", like the rest of the page ("markets" is our word, not a bettor's: Dec 24), and what to type instead. */
 export const NO_MATCH_TEXT = "No open bets match those words. Try a team or a topic.";
+/** Under a signed-out visitor's result (Dec 24): they have just seen what Kismet does, and the only way on was the small "Sign up" in the
+ *  header. The front page's own button and line (components/landing/Landing.tsx CTA_TEXT, NO_RISK; kept equal by test/check-signup-card.test.tsx:
+ *  importing that file here would put the landing in this page's JS). */
+export const SIGNUP_CARD = { title: "Today's bets most likely to win", body: "Kismet lists them every day, each with its chance and what $10 pays.", cta: "See today's bets, free", note: "Free. No card needed." } as const;
 export const EMPTY_TEXT = "Type a team or topic, or paste a Kalshi or Polymarket link.";
 
 export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {}) {
@@ -305,6 +309,15 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
             </section>
           )}
           <HowToBet links={data.market.links} />
+          {/* last on the page, so its arrival (once /api/me answers) moves nothing above it */}
+          {me && me.auth && !me.demo && !me.user && (
+            <section data-testid="check-signup" className="flex flex-col gap-2 rounded-card border border-accent-border bg-surface p-4">
+              <h3 className="text-[15px] font-bold">{SIGNUP_CARD.title}</h3>
+              <p className="text-sm leading-normal text-muted">{SIGNUP_CARD.body}</p>
+              <Link href="/signup" className="mt-1 flex min-h-12 items-center justify-center rounded-button bg-accent px-4 text-[15px] font-bold text-on-accent hover:bg-accent-hover">{SIGNUP_CARD.cta}</Link>
+              <p className="text-center text-xs text-faint">{SIGNUP_CARD.note}</p>
+            </section>
+          )}
         </div>
       )}
     </div>

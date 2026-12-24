@@ -55,3 +55,25 @@ test("S5 a saved bet that has closed shows no live numbers and no price alert", 
   await expect(row).not.toContainText("Chance to win");
   await expect(row).not.toContainText("Alert me at");
 });
+
+test("S5 My list: a saved bet can be logged as placed, and finished bets go with one tap (Dec 24)", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 956 });
+  const snap = (closes_at: number) => ({ ask: 0.5, win_prob: 0.9, edge: 0.05, roi_pct: 40, question: "Colts vs. Texans", outcome: "Texans", closes_at, saved_side: 0 });
+  await page.addInitScript((rows) => { if (!localStorage.getItem("me:v1:watchlist")) localStorage.setItem("me:v1:watchlist", JSON.stringify(rows)); }, [
+    { id: "w1", market_id: "6417673", side_index: 0, note: null, target_price: null, snapshot: snap(1795137300), created_at: "2026-11-16T10:00:00.000Z" },
+    { id: "w2", market_id: "gone-1", side_index: 0, note: null, target_price: null, snapshot: snap(1794000000), created_at: "2026-11-01T10:00:00.000Z" },
+    { id: "w3", market_id: "gone-2", side_index: 0, note: null, target_price: null, snapshot: snap(1794000000), created_at: "2026-11-01T09:00:00.000Z" },
+  ]);
+  await page.clock.setFixedTime(new Date("2026-11-16T23:58:00Z"));
+  await page.goto("/watchlist");
+  await expect(page.locator("[data-row]")).toHaveCount(3);
+  await expect(page.getByTestId("log-bet")).toHaveCount(1);   // not on the two that are over
+  await page.getByTestId("log-bet").click();
+  await expect(page.getByTestId("log-bet-done")).toContainText("Logged $100");
+  page.on("dialog", (d) => void d.accept());
+  await page.getByTestId("remove-over").click();   // "Remove finished bets · 2"
+  await expect(page.locator("[data-row]")).toHaveCount(1);
+  await expect(page.getByTestId("remove-over")).toHaveCount(0);
+  await page.goto("/bets");
+  await expect(page.getByTestId("my-bet")).toHaveCount(1);
+});
