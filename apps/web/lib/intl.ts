@@ -20,6 +20,9 @@ function kept<T>(map: Map<string, T>, locale: string, opts: object | undefined, 
 export const dateText = (d: Date, opts: Intl.DateTimeFormatOptions, locale = "en-US"): string =>
   Number.isNaN(d.getTime()) ? "Invalid Date" : kept(dates, locale, opts, () => new Intl.DateTimeFormat(locale, opts)).format(d);
 
+/** A plain day from our own files, as people write it: "2026-11-22" → "Nov 22, 2026". */
+export const dayText = (iso: string): string => dateText(new Date(`${iso}T00:00:00Z`), { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
 /** `n.toLocaleString("en-US", opts)`. */
 export const numberText = (n: number, opts?: Intl.NumberFormatOptions): string =>
   kept(numbers, "en-US", opts, () => new Intl.NumberFormat("en-US", opts)).format(n);
