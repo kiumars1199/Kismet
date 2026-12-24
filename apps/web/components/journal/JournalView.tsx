@@ -139,6 +139,8 @@ export function JournalView({ more }: { more?: ReactNode }) {
         </>
       )}
 
+      {/* nothing to tap under "Loading your bets…": the bets push it down as they land, and the tap opened one of them (Dec 24) */}
+      {(rows.length > 0 || store !== "loading") && <>
       <LogUpsell />
 
       {/* Everything advanced sits behind this one tap: saved bets, CSV, profit totals and charts, the paper account. */}
@@ -179,6 +181,7 @@ export function JournalView({ more }: { more?: ReactNode }) {
           {more}
         </div>
       </details>
+      </>}
       {adding && <AddBet onClose={() => setAdding(false)} stake={profile.default_stake_usd} />}
       <EditDialog row={editing} onClose={() => setEditing(null)} />
     </div>

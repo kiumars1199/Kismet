@@ -13,6 +13,7 @@ test("each My bets number says what it means on a tap, inside the screen", async
     [row("1", {}), row("2", { result: "won", pnl_usd: 4, settled_at: "2026-11-17T00:00:00.000Z" }), row("3", { result: "lost", pnl_usd: -6, settled_at: "2026-11-17T00:00:00.000Z" })]);
   await page.route("**/api/settle", (r) => r.fulfill({ json: {} }));
   await page.goto("/bets");
+  await expect(page.getByTestId("my-bet")).toHaveCount(3);   // the demo's bets are read once the page is awake
   await page.getByTestId("mybets-more").getByText("More", { exact: true }).tap();
   for (const [name, says] of [
     ["What profit / loss means", "Open bets don't count yet"], ["What return means", "$10 made for every $100 bet"],
