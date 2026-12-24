@@ -1,5 +1,4 @@
 // Combo checker (SPEC F2): 2 or more legs from any market (Free up to 3, Pro up to 4, Premium no limit), one combined chance, payout and score.
-import { Suspense } from "react";
 import { ComboClient } from "@/components/check/ComboClient";
 import { CheckSwitch } from "@/components/check/CheckSwitch";
 import { reservedLegs } from "@/lib/check/comboLegs";
@@ -20,9 +19,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
         <p className="mt-1 text-[13px] leading-relaxed text-muted">Every bet has to win, so the payout is bigger and the chance is lower.</p>
         <CheckSwitch on="parlay" />
       </div>
-      <Suspense fallback={<div className="h-11" aria-hidden="true" />}>
-        <ComboClient reserve={reserve} />
-      </Suspense>
+      {/* no <Suspense>: everything is loaded already, and React would send its placeholder first and this in a late <template>: the page jumped (Dec 24) */}
+      <ComboClient reserve={reserve} />
     </div>
   );
 }

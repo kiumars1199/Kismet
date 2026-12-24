@@ -2,7 +2,6 @@
 // The answer depends only on market, side, price and stake, never on who is asking.
 import { headers } from "next/headers";
 import { after } from "next/server";
-import { Suspense } from "react";
 import { CheckClient } from "@/components/check/CheckClient";
 import { CheckSwitch } from "@/components/check/CheckSwitch";
 import { getMe } from "@/lib/auth/server";
@@ -46,9 +45,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         <p className="mt-1 text-[15px] leading-normal text-muted">Paste a Kalshi or Polymarket link, or search. We&apos;ll show its chance, its price and what it pays.</p>
         <CheckSwitch on="bet" />
       </div>
-      <Suspense fallback={<div className="h-11" aria-hidden="true" />}>
-        <CheckClient limitedNow={limited} />
-      </Suspense>
+      {/* no <Suspense>: everything is loaded already, and React would send its placeholder first and this in a late <template>: the page jumped (Dec 24) */}
+      <CheckClient limitedNow={limited} />
     </div>
   );
 }
