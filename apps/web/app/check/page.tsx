@@ -10,7 +10,7 @@ import { checkWouldLimit } from "@/lib/check/limit";
 import { isOpenIn } from "@/lib/check/open";
 import { getStoreFor } from "@/lib/data/store";
 
-export const metadata = { title: "Bet checker", description: "Paste a Kalshi or Polymarket link and see whether the price is better than usual.", alternates: { canonical: "/check" } };
+export const metadata = { title: "Check a bet", description: "Paste a Kalshi or Polymarket link, or type a team, and see the bet's chance, its price and what it pays.", alternates: { canonical: "/check" } };
 
 type Search = Record<string, string | string[] | undefined>;
 

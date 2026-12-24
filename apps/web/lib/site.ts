@@ -25,3 +25,7 @@ export const SITE = {
 /** Canonical origin for metadata, sitemap and robots. */
 export const siteUrl = () =>
   (process.env.NEXT_PUBLIC_SITE_URL || (site.domain ? `https://${site.domain.replace(/^https?:\/\//, "")}` : "http://localhost:3000")).replace(/\/$/, "");
+
+/** What Kismet does, in one plain sentence, with the footer's disclaimer: the line under the link in a search result or a shared link,
+ *  for every page without its own (app/layout.tsx). No one venue named: it is every page's fallback. */
+export const SITE_DESCRIPTION = "Kismet shows which Kalshi and Polymarket bets are most likely to win, with each bet's chance and what $10 pays. Market analytics, not financial advice. 18+.";

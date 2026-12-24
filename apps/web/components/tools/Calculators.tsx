@@ -1,66 +1,21 @@
 "use client";
 // /tools (T-27, docs/05 F-15): return calculator, payout, fee, Kelly, multi-bet EV. All client-side.
 import { useState, type ReactNode } from "react";
-import { Field, NumberInput, Segmented, Tabs, btn, btnGhost, card, input } from "@/components/kit";
+import { Field, NumberInput, Segmented, Tabs, btn, btnGhost } from "@/components/kit";
 import { expectedReturn, feePerShare, multiBet, type Bet } from "@/lib/calc";
-import { FEE_RATE } from "@/lib/execution";
 import { DASH, edge, money, pct, price, ret, RETURN_HELP } from "@/lib/format";
 import { kelly } from "@/lib/kelly";
-import { formatOdds, fromAmerican, fromDecimal } from "@/lib/odds";
+import { PayoutTab } from "./Payout";
+import { FeeSelect, Headline, KALSHI_FEE, Layout, Lines, rateOf } from "./parts";
 import { useProfile } from "@/lib/repo/hooks";
 
 type Tab = "return" | "payout" | "fee" | "kelly" | "multi";
 const TABS = [
-  { value: "return", label: "Return calculator" }, { value: "payout", label: "Payout & odds" },
-  { value: "fee", label: "Fee" }, { value: "kelly", label: "Kelly sizing" }, { value: "multi", label: "Multi-bet" },
+  { value: "payout", label: "Payout" }, { value: "return", label: "Average return" },
+  { value: "fee", label: "Fee" }, { value: "kelly", label: "Bet size" }, { value: "multi", label: "Several bets" },
 ] as const;
 
-/** Kalshi first (the main venue): 7% x price x (1 - price) on nearly every market, whatever the topic (lib/kalshiHome.ts kalshiFee). Then Polymarket's rate by topic. */
-const KALSHI_FEE = "0.07:kalshi";
-const FEE_OPTIONS = [{ value: KALSHI_FEE, label: "Kalshi · 7%", rate: 0.07 },
-  ...Object.entries(FEE_RATE).map(([k, r]) => ({ value: String(r) + ":" + k, label: `Polymarket ${k} · ${+(r * 100).toFixed(1)}%`, rate: r }))];
 const c2p = (c: number | null) => (c === null ? NaN : c / 100);
-
-function FeeSelect({ id, value, onChange, allowNone }: { id: string; value: string; onChange: (v: string) => void; allowNone?: boolean }) {
-  return (
-    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={input}>
-      {allowNone && <option value="0:none">No fee</option>}
-      {FEE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
-  );
-}
-const rateOf = (v: string) => Number(v.split(":")[0]);
-
-function Layout({ inputs, result }: { inputs: ReactNode; result: ReactNode }) {
-  return (
-    <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className={`${card} flex flex-col gap-4 p-5`}>{inputs}</div>
-      <div className="flex flex-col gap-4">{result}</div>
-    </div>
-  );
-}
-
-function Headline({ label, value, sub, testId }: { label: string; value: string; sub?: ReactNode; testId?: string }) {
-  return (
-    <div className="rounded-inner border border-accent-border bg-accent-bg p-5">
-      <div className="text-[13px] text-accent-softer">{label}</div>
-      <div data-testid={testId} className="mt-1 font-heading text-[42px] font-bold leading-[1.05] tracking-[-0.02em] text-accent-soft tabular-nums">{value}</div>
-      {sub && <div className="mt-1 text-[13px] text-accent-soft">{sub}</div>}
-    </div>
-  );
-}
-
-function Lines({ rows }: { rows: [string, ReactNode][] }) {
-  return (
-    <dl className={`${card} divide-y divide-border px-5`}>
-      {rows.map(([k, v]) => (
-        <div key={k} className="flex items-center justify-between gap-4 py-3 text-sm">
-          <dt className="text-muted">{k}</dt><dd className="font-medium tabular-nums">{v}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 function ReturnTab() {
   const pro = useProfile().numbers_mode === "pro";
@@ -84,34 +39,6 @@ function ReturnTab() {
           ...(pro ? [["Gap per share", r ? edge(r.edge) : DASH] as [string, ReactNode]] : []),
         ]} />
         <p className="text-xs text-muted">{RETURN_HELP}</p>
-      </>}
-    />
-  );
-}
-
-type PayMode = "cents" | "decimal" | "american";
-function PayoutTab() {
-  const [mode, setMode] = useState<PayMode>("cents");
-  const [v, setV] = useState<number | null>(40);
-  const p = v === null ? null : mode === "cents" ? (v > 0 && v < 100 ? v / 100 : null) : mode === "decimal" ? fromDecimal(v) : fromAmerican(v);
-  return (
-    <Layout
-      inputs={<>
-        <Segmented label="Enter as" value={mode} onChange={(m) => { setMode(m); setV(m === "cents" ? 40 : m === "decimal" ? 2.5 : 150); }}
-          options={[{ value: "cents", label: "Price %" }, { value: "decimal", label: "Decimal odds" }, { value: "american", label: "American odds" }]} />
-        <Field label={mode === "cents" ? "Price (%)" : mode === "decimal" ? "Decimal odds (e.g. 2.50)" : "American odds (e.g. +150 or −200)"}>
-          {(id) => <NumberInput id={id} value={v} onChange={setV} suffix={mode === "cents" ? "%" : undefined} />}
-        </Field>
-      </>}
-      result={<>
-        <Headline label="Payout multiplier" value={p ? `${(1 / p).toFixed(2)}×` : DASH} sub={p ? <>$100 bet pays {money(100 / p)} if it hits (profit {money(100 / p - 100)})</> : "Enter a valid price or odds."} />
-        <Lines rows={[
-          ["Price", p ? price(p) : DASH],
-          ["Market says (implied chance)", p ? formatOdds(p, "percent") : DASH],
-          ["Decimal odds", p ? formatOdds(p, "decimal") : DASH],
-          ["American odds", p ? formatOdds(p, "american") : DASH],
-        ]} />
-        <p className="text-xs text-muted">Before fees. Polymarket shares pay $1 when they hit.</p>
       </>}
     />
   );
@@ -220,7 +147,7 @@ function MultiTab() {
 }
 
 export function Calculators() {
-  const [tab, setTab] = useState<Tab>("return");
+  const [tab, setTab] = useState<Tab>("payout");
   return (
     <div className="flex flex-col gap-5">
       <Tabs label="Calculators" value={tab} tabs={TABS} onChange={setTab} />

@@ -22,12 +22,13 @@ import { EmptyState, ErrorState, StaleBanner } from "./States";
 import { useDesktop } from "./useDesktop";
 import { useMeta, useScreener } from "./useScreener";
 import { usePublishScan } from "@/lib/scanClock";
+import { ListSearch } from "./ListSearch";
 import { SortNote } from "./SortNote";
 import { KalshiResults } from "./KalshiResults";
 import { UnpricedResults } from "./UnpricedResults";
 import { VenueAvailabilityBar } from "@/components/venues/VenueAvailability";
 
-const VENUES = [["all", "All"], ["polymarket", "Polymarket"], ["kalshi", "Kalshi"]] as const;
+const VENUES = [["all", "All"], ["kalshi", "Kalshi"], ["polymarket", "Polymarket"]] as const;
 
 type Expanded = Record<string, { rows?: ApiRow[]; loading?: boolean }>;
 
@@ -42,6 +43,11 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
   // first paint and nothing shifts when /api/meta lands; the meta count is only the fallback when the page gave no answer.
   const showVenues = kalshiOn ?? (meta?.counts.kalshi ?? 0) > 0;
   const kalshiView = showVenues && state.venue === "kalshi";
+
+  // A phone's first screen was five rows of buttons and no bet (Dec 24). Saved views, the quick chips and the export wait behind one button there;
+  // from 768 px everything is where it was. Hidden with CSS, so the server's page and the browser's are the same.
+  const [tools, setTools] = useState(false);
+  const wide = tools ? "contents" : "hidden md:contents";
 
   const [expanded, setExpanded] = useState<Expanded>({});
   useEffect(() => setExpanded({}), [data]);
@@ -115,11 +121,12 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
           {/* the button mounts after /api/me answers: its row is reserved (min-h-11, own line on a phone), so the filter rows
               below don't jump 56 px (CLS, F3 review). The Kalshi view has no export, so it has no row. */}
           {!kalshiView && (
-            <div className="flex min-h-11 w-full flex-wrap items-center gap-2 md:w-auto">
+            <div className={`${tools ? "flex" : "hidden md:flex"} min-h-11 w-full flex-wrap items-center gap-2 md:w-auto`}>
               <ExportCsv state={state} />
             </div>
           )}
         </header>
+        <ListSearch q={state.q} onChange={(q, replace) => set({ q }, { replace })} />
         {showVenues && (
           <div role="group" aria-label="Venue" className="flex flex-wrap items-center gap-2" data-testid="venue-chips">
             {VENUES.map(([v, label]) => (
@@ -131,8 +138,12 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
           </div>
         )}
         <FilterPills state={state} mode="markets" facets={kalshiView ? undefined : sc.facets} meta={meta} onChange={set} onReset={reset} kalshiView={kalshiView} />
-        {!kalshiView && <PresetBar state={state} onChange={set} />}
-        {!kalshiView && <QuickChips state={state} onChange={set} />}
+        {!kalshiView && (
+          <button type="button" data-testid="markets-tools" aria-expanded={tools} onClick={() => setTools((o) => !o)} className="-my-2 min-h-11 self-start text-[13px] font-medium text-accent-hover md:hidden">
+            {tools ? "Hide views and export" : "Saved views and export"}
+          </button>
+        )}
+        {!kalshiView && <div className={wide}><PresetBar state={state} onChange={set} /><QuickChips state={state} onChange={set} /></div>}
         <SearchChips q={state.q} search={data?.search} onChange={set} />
         <AppliedPills state={state} mode="markets" onChange={set} onReset={reset} />
         {!kalshiView && <SortNote />}

@@ -86,18 +86,22 @@ function BetCard({ b, added, onToggle, reason }: { b: ParlayBet; added: boolean;
   const day = useDay(b.closes_at);
   const title = b.title;
   return (
-    <article data-testid="parlay-bet" data-market-id={l.market_id} className="grid grid-cols-1 gap-1.5 rounded-[18px] border border-border bg-surface px-4 pb-2 pt-3.5">
+    <article data-testid="parlay-bet" data-market-id={l.market_id} className="grid grid-cols-1 gap-1 rounded-[18px] border border-border bg-surface px-4 pb-1 pt-3.5">
       <h3 className="line-clamp-2 break-words text-[17px] font-semibold leading-snug text-text">{title}</h3>
-      <p className="text-[15px] text-soft"><span className="font-semibold text-text">{chancePct(l.q_low)} chance</span> · pays <span className="font-bold text-accent">{legPays(l)}</span></p>
+      {/* Dec 24: the figures beside the button, and the note beside "Why this bet?": each card was five rows, two of them nearly empty */}
       <div className="flex items-center justify-between gap-3">
-        <span className="min-w-0 truncate text-xs text-muted">{b.sport} · {day}</span>
+        <div className="min-w-0">
+          <p className="text-[15px] text-soft"><span className="font-semibold text-text">{chancePct(l.q_low)} chance</span> · pays <span className="font-bold text-accent">{legPays(l)}</span></p>
+          <p className="truncate text-xs text-muted">{b.sport} · {day}</p>
+        </div>
         <button type="button" data-testid="parlay-add" aria-pressed={added} aria-label={`${added ? "Added" : "Add"}: ${title}`} onClick={(e) => onToggle(e.currentTarget.closest("article"))}
           className={`inline-flex min-h-11 min-w-[104px] items-center justify-center rounded-xl px-5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${added ? "border border-accent bg-accent/12 text-accent" : "bg-accent text-on-accent hover:bg-accent-hover"}`}>
           {added ? "Added ✓" : "+ Add"}
         </button>
       </div>
       {reason && <p role="alert" data-testid="parlay-reason" className="text-[13px] text-warning">{reason}</p>}
-      <details className="text-[13px] text-muted">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+      <details className="text-[13px] text-muted [&[open]]:basis-full">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-medium text-accent [&::-webkit-details-marker]:hidden">Why this bet?</summary>
         <ul className="mb-1 flex flex-col gap-1.5 pb-1">
           <li>Chance: our cautious estimate for this bet, a little under its single-bet card, because small errors multiply in a parlay.</li>
@@ -105,7 +109,8 @@ function BetCard({ b, added, onToggle, reason }: { b: ParlayBet; added: boolean;
           <li>One bet per game, so the results don&apos;t move together.</li>
         </ul>
       </details>
-      <p className="-mt-1 pb-1 text-xs text-muted">{RISK_NOTE}</p>
+      <p className="text-xs text-muted">{RISK_NOTE}</p>
+      </div>
     </article>
   );
 }
