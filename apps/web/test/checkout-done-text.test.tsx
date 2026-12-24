@@ -7,7 +7,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 let me: { tier: string; status: string | null } | null = null;
 vi.mock("@/lib/me", () => ({ useMe: () => me, loadMe: async () => me }));
 vi.mock("@/lib/telemetry", () => ({ track: () => {} }));
-const { CheckoutStatus, checkoutDoneText } = await import("@/components/auth/AccountActions");
+vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
+const { CheckoutStatus, checkoutDoneText, CHECKOUT_NEXT } = await import("@/components/auth/AccountActions");
 
 afterEach(() => { cleanup(); me = null; });
 
@@ -31,5 +32,22 @@ describe("the line after checkout", () => {
     me = { tier: "free", status: null };
     render(<CheckoutStatus />);
     expect(screen.getByTestId("checkout-status").textContent).toBe("Confirming with Stripe…");
+  });
+  it("once the plan is active there is a way on: a button to Today (Dec 24)", () => {
+    me = { tier: "pro", status: "trialing" };
+    render(<CheckoutStatus ends="December 31, 2026" />);
+    const next = screen.getByTestId("checkout-next") as HTMLAnchorElement;
+    expect(next.textContent).toBe(CHECKOUT_NEXT);
+    expect(next.getAttribute("href")).toBe("/");
+    expect(next.className).not.toContain("invisible");
+    expect(next.getAttribute("aria-hidden")).not.toBe("true");
+  });
+  it("while Stripe is still confirming, the button holds its space but can't be seen, tapped or tabbed to", () => {
+    me = { tier: "free", status: null };
+    render(<CheckoutStatus />);
+    const next = screen.getByTestId("checkout-next");
+    expect(next.className).toContain("invisible");
+    expect(next.getAttribute("aria-hidden")).toBe("true");
+    expect(next.getAttribute("tabindex")).toBe("-1");
   });
 });
