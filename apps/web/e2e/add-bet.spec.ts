@@ -48,10 +48,14 @@ test("a parlay is typed in: no chance claimed, no page, and marked won by hand",
   await expect(bet).toContainText("$10 → $42.00");
   await expect(bet).not.toContainText("chance");
   await expect(bet.getByRole("link")).toHaveCount(0);
-  await bet.getByRole("button", { name: /^Mark result/ }).click();
+  await expect(page.getByTestId("open-summary")).toHaveText("You bet $10.00");
+  await bet.getByRole("button", { name: /^Edit/ }).click();
   await expect(page.getByRole("dialog", { name: "Edit bet" }).getByLabel("What you get back if it wins, in dollars")).toHaveValue("42");
-  await page.getByRole("dialog", { name: /Edit bet/ }).getByRole("radio", { name: "Won", exact: true }).click();
+  await page.getByRole("dialog", { name: /Edit bet/ }).getByLabel("Note").fill("For the Christmas game");
   await page.getByRole("dialog", { name: /Edit bet/ }).getByRole("button", { name: "Save" }).click();
+  await expect(bet.getByTestId("bet-note")).toHaveText("For the Christmas game");
+  await bet.getByRole("button", { name: /^It won/ }).click();   // "Did it win?" Yes: one tap
+  await expect(page.getByTestId("did-it-win")).toHaveCount(0);
   await expect(page.getByTestId("settled-summary")).toContainText("+$32.00");
   expect(asked.join()).not.toContain("own-");
 });
