@@ -7,7 +7,7 @@
 // quote a real combo, and in paper mode that combo can go to the demo order ticket. No "safe" combos, ever.
 import { ExternalLink } from "@/components/kit/icons";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { btn, btnGhost, btnPrimary } from "@/components/kit";
 import { combo, droppedNote, kalshiComboEdge, LEG_V, MIN_LEGS, multiplyLine, requoteLeg, type Leg } from "@/lib/combos";
 import type { MarketResponse } from "@/lib/api";
@@ -125,7 +125,7 @@ export function ComboTray() {
   );
 }
 
-function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemove: (id: string) => void; onClear: () => void }) {
+export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemove: (id: string) => void; onClear: () => void }) {
   const c = combo(legs);
   const ready = legs.length >= MIN_LEGS;
   const kalshiOn = useKalshiCheck();
@@ -134,19 +134,23 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
   const [quote, setQuote] = useState<Quote | null>(null);
   const [checking, setChecking] = useState(false);
   const key = legs.map((l) => `${l.market_id}:${l.side_index}`).join(",");
-  useEffect(() => setQuote(null), [key]);
+  const asked = useRef(0);
+  // bets changed: the old price goes, and so does one still on its way (it showed up under the new parlay, Dec 24)
+  useEffect(() => { asked.current++; setQuote(null); setChecking(false); }, [key]);
 
   const check = async () => {
+    const mine = ++asked.current;
     setChecking(true);
+    let q: Quote = { ok: false, error: "Couldn't check Kalshi right now." };
     try {
       const r = await fetch("/api/combos/kalshi", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ legs: legs.map((l) => ({ ticker: l.kalshi_ticker, side: l.side_index === 0 ? "yes" : "no" })) }),
       });
-      setQuote(r.ok ? await r.json() : { ok: false, error: "Couldn't check Kalshi right now." });
-    } finally {
-      setChecking(false);
-    }
+      if (r.ok) q = await r.json();
+    } catch { /* no connection: q says so */ }
+    if (mine !== asked.current) return;
+    setQuote(q); setChecking(false);
   };
   const k = quote?.ok ? kalshiComboEdge(c.q_low, quote.ask * 100) : null;
   const paper = () =>

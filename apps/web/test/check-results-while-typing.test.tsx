@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSea
 vi.mock("@/lib/me", () => ({ useMe: () => null }));
 vi.mock("@/components/journal/LogBetButton", () => ({ LogBetButton: () => null }));
 vi.mock("@/components/check/HowToBet", () => ({ HowToBet: () => null }));
-import { CheckClient, TYPING_WAIT_MS } from "@/components/check/CheckClient";
+import { CheckClient, FIND, TYPING_WAIT_MS } from "@/components/check/CheckClient";
 
 const row = (id: string, question: string) => ({ id, question, side_index: 0, outcome: "Polymarket", pays: 1.4 });
 let searches: string[] = [];
@@ -117,5 +117,66 @@ describe("Check a bet: results while typing", () => {
     expect(rows()).toEqual(["Lakers to winPolymarket"]);
     expect(screen.queryByText("Looking it up…")).toBeNull();
     expect((screen.getByRole("button", { name: "Check" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+// The searched words live in the address, so Back or a refresh brings the search back (a signed-out tap on a Kalshi row leaves for sign-up).
+describe("Check a bet: the search is in the address", () => {
+  const at = () => window.location.pathname + window.location.search;
+  beforeEach(() => window.history.replaceState(null, "", "/check"));
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("words that found rows are written to the address; clearing the box takes them out", async () => {
+    render(<CheckClient />);
+    type("lakers"); await wait(TYPING_WAIT_MS + 10);
+    expect(at()).toBe(`/check?${FIND}=lakers`);
+    type("la lakers"); await wait(TYPING_WAIT_MS + 10);
+    expect(at()).toBe(`/check?${FIND}=la+lakers`);
+    type(""); await wait(10);
+    expect(at()).toBe("/check");
+  });
+  it("words that found nothing are not kept", async () => {
+    answer = () => ({ markets: [] });
+    render(<CheckClient />);
+    type("zzzz"); await wait(TYPING_WAIT_MS + 10);
+    expect(at()).toBe("/check");
+  });
+  it("Check writes them too", async () => {
+    render(<CheckClient />);
+    type("lakers");
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Check" })); });
+    await wait(10);
+    expect(at()).toBe(`/check?${FIND}=lakers`);
+  });
+  it("opening the address fills the box and shows the rows, with one request", async () => {
+    window.history.replaceState(null, "", `/check?${FIND}=lakers`);
+    render(<CheckClient />);
+    await wait(TYPING_WAIT_MS + 10);
+    expect((screen.getByLabelText("Bet link or words") as HTMLInputElement).value).toBe("lakers");
+    expect(rows()).toEqual(["lakers to winPolymarket"]);
+    expect(searches).toEqual(["lakers"]);
+  });
+  it("an address with nothing searchable, or far too long, asks for nothing or is cut to the limit", async () => {
+    window.history.replaceState(null, "", `/check?${FIND}=%F0%9F%8F%80`);
+    render(<CheckClient />);
+    await wait(TYPING_WAIT_MS + 10);
+    expect(searches).toEqual([]);
+    cleanup();
+    window.history.replaceState(null, "", `/check?${FIND}=${"a".repeat(500)}`);
+    render(<CheckClient />);
+    await wait(TYPING_WAIT_MS + 10);
+    expect(searches).toEqual(["a".repeat(120)]);
+  });
+  it("a page with a bet open keeps its own address", async () => {
+    window.history.replaceState(null, "", "/check?m=123&side=0");
+    render(<CheckClient />);
+    type("lakers"); await wait(TYPING_WAIT_MS + 10);
+    expect(at()).toBe("/check?m=123&side=0");
+  });
+  it("on another page the address is left alone", async () => {
+    window.history.replaceState(null, "", "/somewhere");
+    render(<CheckClient />);
+    type("lakers"); await wait(TYPING_WAIT_MS + 10);
+    expect(at()).toBe("/somewhere");
   });
 });

@@ -25,7 +25,7 @@ test("signed out at 440 px: Back from a result returns to the search rows, with 
   expect(asked).toEqual([]);
 
   await page.goBack();
-  await expect(page).toHaveURL(/\/check$/);
+  await expect(page).toHaveURL(/\/check\?find=colts$/);       // the searched words are in the address, so a refresh keeps them too
   await expect(rows).toHaveCount(count);
   expect((await rows.first().innerText()).trim()).toBe(first);
   await expect(box).toHaveValue("colts");

@@ -146,6 +146,12 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
     void start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
+  // Back from Stripe: a phone brings this page back as it was left, with the button still off (Dec 24)
+  useEffect(() => {
+    const back = (e: PageTransitionEvent) => { if (e.persisted) setBusy(false); };
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
   const [error, setError] = useState("");
   const cls = `flex ${bar ? "min-h-[52px] text-base font-bold" : "min-h-11 font-semibold"} w-full items-center justify-center rounded-button px-4 disabled:cursor-not-allowed disabled:opacity-60 ${featured ? "bg-accent text-on-accent hover:bg-accent-hover" : "border border-border bg-muted-bg hover:border-accent-border"}`;
   const tid = (t: string) => (bar ? undefined : t);   // the sticky copy carries no testids (one button per test id)

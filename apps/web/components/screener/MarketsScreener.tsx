@@ -95,7 +95,7 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
                   it.kind === "group" ? (
                     <li key={`g${it.g.event_id}`} className="px-1 pt-3 font-heading text-sm font-semibold text-soft">{cleanEventLine(it.g.event)}</li>
                   ) : it.kind === "row" ? (
-                    <li key={`${it.r.market.id}:${it.r.side.side_index}`}><MarketCard r={it.r} pro={pro} /></li>
+                    <li key={`${it.r.market.id}:${it.r.side.side_index}`} className="card-offscreen"><MarketCard r={it.r} pro={pro} /></li>
                   ) : (
                     <li key={`m${it.g.event_id}`}>
                       <button type="button" onClick={() => toggle(it.g)} aria-expanded={it.expanded} className="min-h-11 px-1 text-[13px] text-accent-hover">
