@@ -324,13 +324,13 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
               <li key={o.id}>
                 <Link href={onClose ? drawerHref(o.id, undefined, params) : `/m/${o.id}`} replace={!!onClose} scroll={!onClose}
                   className="flex min-h-11 items-center justify-between gap-3 border-t border-border py-2 text-[13px] hover:text-accent-hover">
-                  <span className="line-clamp-2">{o.question}</span>
+                  <span className="line-clamp-2">{plainTitle(o, o.best)}</span>
                   <span className={`flex-none tabular-nums ${returnTone(betQuote(o, o.best).roi)}`}>{betQuote(o, o.best).retText}</span>
                 </Link>
               </li>
             ))}
           </ul>
-          {data.event_markets.length > 8 && <Link href={`/event/${m.event_id}`} className="mt-2 inline-flex min-h-11 items-center text-[13px] text-accent-hover">All {formatCount(data.event_markets.length + 1)} markets in this event</Link>}
+          {data.event_markets.length > 8 && <Link href={`/event/${m.event_id}`} className="mt-2 inline-flex min-h-11 items-center text-[13px] text-accent-hover">All {formatCount(data.event_markets.length + 1)} bets in this event</Link>}
         </section>
       )}
         </div>

@@ -7,19 +7,15 @@ import { createPortal } from "react-dom";
 import { useDay } from "@/components/screener/KalshiDay";
 import { useCombo } from "@/components/combo/useCombo";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
-import { plainTitle } from "@/lib/card";
 import { chancePct } from "@/lib/chance";
 import { multiplyLine, type Leg } from "@/lib/combos";
 import type { ParlayBet } from "@/lib/data/parlayBets";
-import { kalshiTitle } from "@/lib/kalshiHome";
 import { noLiveRecord } from "@/lib/proof";
+import { legName } from "@/lib/legName";
 import { legPaysText, otherSiteReason, PARLAY_STAKE, parlayTotals, sameGameReason } from "@/lib/parlay";
 import { ParlaySearch, useParlaySearch } from "./ParlaySearch";
 
 const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
-/** The bet in plain words: the Kalshi card's title for a Kalshi bet, else the same plain title the other lists use (a leg carries no market type, so the question's own rules decide). */
-const legTitle = (l: Pick<Leg, "question" | "outcome" | "event" | "side_index" | "kalshi_ticker">) =>
-  l.kalshi_ticker ? kalshiTitle(l.question, l.outcome) : plainTitle({ question: l.question, event: l.event, category: "other", niche: "", market_type: "yes/no" } as never, { outcome: l.outcome, side_index: l.side_index });
 const legPays = legPaysText;
 
 function YourParlay({ legs, onRemove, onClear, titleOf }: { legs: Leg[]; onRemove: (id: string) => void; onClear: () => void; titleOf: (l: Leg) => string }) {
@@ -167,7 +163,7 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
   const known = [...search.seen, ...bets];   // a side's own title: both sides of a game can be found
   const gameOf = new Map(known.map((b) => [b.leg.market_id, b.game]));
   const titles = new Map(known.map((b) => [b.leg.market_id + b.leg.side_index, b.title]));
-  const titleOf = (l: Leg) => titles.get(l.market_id + l.side_index) ?? legTitle(l);   // a leg no longer listed keeps the question's own wording
+  const titleOf = (l: Leg) => titles.get(l.market_id + l.side_index) ?? legName(l, true);   // a leg no longer listed keeps the question's own wording
   const picked = legs.map((l) => ({ market_id: l.market_id, event_id: l.event_id, game: gameOf.get(l.market_id) }));
 
   // The box above grows and shrinks with each bet. Browsers with scroll anchoring keep the list still; iPhone Safari has none, so the list jumped
