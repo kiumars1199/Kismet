@@ -96,7 +96,10 @@ test("password: forgot → reset link → set a new one → sign in with it", as
 
   // Without a reset link the page explains and points back to "Forgot password?".
   await page.goto("/reset-password");
-  await expect(page.getByRole("link", { name: /Forgot password/ })).toBeVisible();
+  await expect(page.getByTestId("reset-again")).toContainText("type your email and tap “Forgot password?”");
+  const toLogin = page.getByRole("main").getByRole("link", { name: "Go to log in" });
+  await expect(toLogin).toHaveAttribute("href", "/login");
+  expect((await toLogin.boundingBox())!.height, "a button a thumb can hit").toBeGreaterThanOrEqual(44);
   await expect(page.getByLabel("New password")).toHaveCount(0);
 
   // The same answer for an address with no account.
@@ -116,6 +119,7 @@ test("password: forgot → reset link → set a new one → sign in with it", as
   await page.getByLabel("New password").fill(NEW_PASS);
   await page.getByRole("button", { name: "Save new password" }).click();
   await expect(page.getByRole("heading", { name: "Password changed" })).toBeVisible({ timeout: 30_000 });
+  expect((await page.getByRole("main").getByRole("link", { name: "Go to Today" }).boundingBox())!.height, "the only way on: button-sized").toBeGreaterThanOrEqual(44);
 
   await signOut(page);
   await logIn(page, email, PASS);
