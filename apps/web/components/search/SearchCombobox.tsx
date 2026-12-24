@@ -190,7 +190,7 @@ function Combobox() {
     }
     const slug = SLUG_URL.exec(raw)?.[1];
     if (!slug) return false;
-    setNote("Finding that market…");
+    setNote("Finding that bet…");
     try {
       const ev = await fetchEventBySlug(slug.toLowerCase());
       const best = ev.markets[0];
@@ -199,7 +199,7 @@ function Combobox() {
       setOpen(false);
       router.push(`/markets?q=${encodeURIComponent(ev.slug)}&m=${best.id}&side=${best.best.side_index}`);
     } catch {
-      setNote("That market isn't open in our scan.");
+      setNote("That bet isn't open in our scan.");
     }
     return true;
   };

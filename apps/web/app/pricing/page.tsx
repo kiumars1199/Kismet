@@ -26,7 +26,7 @@ const rows = (delay: number): [string, string, string, string][] => [
   ["Bets in each payout range", FREE_BETS_LINE, "Every bet", "Every bet"],
   // audit, Dec 12: Kalshi prices are read live on every plan (lib/data/kalshi-live.ts); the Polymarket scan runs about every 15 minutes
   ["Prices", `Kalshi live · Polymarket ${behindWords(delay)}`, "Kalshi live · Polymarket every ~15 min", "Kalshi live · Polymarket every ~15 min"],
-  ["All open markets", "Top 10 rows", "Unlimited", "Unlimited"],
+  ["All open bets", "Top 10 rows", "Unlimited", "Unlimited"],
   ["Bet and parlay checker", `${quota("free", "checks_day")} check a day`, "Unlimited", "Unlimited"],
   ["Bets per parlay", `Up to ${quota("free", "combo_legs")}`, `Up to ${quota("pro", "combo_legs")}`, "Unlimited"],
   ["Parlay builder", "—", "—", "Yes"],
@@ -52,7 +52,7 @@ const PRICING_FAQ: { q: string; a: React.ReactNode }[] = [
   { q: "Do these bets usually win?", a: HIT_RATE_VS_PROFIT },
   { q: "Is this betting advice?", a: `No. Kismet is market analytics, based on how past markets settled. ${SAME_FOR_EVERYONE} Any single bet can lose.` },
   { q: "Do you place bets for me?", a: tradingEnv()
-    ? "No. Each market links to Polymarket or Kalshi, where you decide and bet yourself. Paper trading on Kalshi's demo exchange (fake money) sends an order only after you confirm it, every time."
+    ? "No. Each bet links to Polymarket or Kalshi, where you decide and bet yourself. Paper trading on Kalshi's demo exchange (fake money) sends an order only after you confirm it, every time."
     : venueCopy(kalshiDataEnabled()).pricingPlace },
   { q: "Who can use it?", a: "Adults 18 and over, where prediction markets are legal for them." },
 ];

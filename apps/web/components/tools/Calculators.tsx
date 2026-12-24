@@ -57,7 +57,7 @@ function FeeTab() {
       inputs={<>
         <Field label="Price (%)">{(id) => <NumberInput id={id} value={p} onChange={setP} min={1} max={99} suffix="%" />}</Field>
         <Field label="Shares">{(id) => <NumberInput id={id} value={shares} onChange={setShares} min={0} step="1" />}</Field>
-        <Field label="Topic" hint="Kalshi charges the same rate on nearly every market. Polymarket's depends on the topic.">{(id) => <FeeSelect id={id} value={fee} onChange={setFee} />}</Field>
+        <Field label="Topic" hint="Kalshi charges the same rate on nearly every bet. Polymarket's depends on the topic.">{(id) => <FeeSelect id={id} value={fee} onChange={setFee} />}</Field>
       </>}
       result={<>
         <Headline label="Total fee" value={per !== null && shares !== null ? money(per * shares) : DASH} sub={per !== null ? <>{price(per)} per share · rate × price × (1 − price)</> : "Enter a price between 1% and 99%."} />

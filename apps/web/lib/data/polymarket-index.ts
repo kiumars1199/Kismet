@@ -2,6 +2,7 @@
 // words and topic. Pure functions (no I/O): store.ts loads output/polymarket_index.json (engine/pm_index.py) and caches
 // the built index. These rows carry no price and no model chance, so they are never flags or Best bets and never leak a
 // live price past the Free delay: the page says "Not priced yet" and links to polymarket.com.
+import { spursToo } from "@/lib/kalshiTeams";
 import { topicsOf } from "@/lib/taxonomy";
 import type { Market, PolymarketIndexFile } from "@/lib/types";
 
@@ -21,7 +22,7 @@ export interface UnpricedRow {
 export interface UnpricedPage { total: number; rows: UnpricedRow[] }
 
 const EMPTY_TAGS: string[] = [];
-const hayOf = (t: Tuple) => `${t[1]} ${t[2]}`.toLowerCase();
+const hayOf = (t: Tuple) => [t[1], t[2], ...spursToo(`${t[1]} ${t[2]}`)].join(" ").toLowerCase();
 
 /** From polymarket_index.json. Topic ids come from the same taxonomy the priced rows use (taxonomy.ts), computed once. */
 export function indexFromPmFile(f: PolymarketIndexFile): PolymarketIndex {

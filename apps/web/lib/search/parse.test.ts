@@ -144,7 +144,7 @@ describe("grammar details", () => {
   it("aliases: man u, psg, spurs by sport, epl, btc, cs2", () => {
     expect(run("man u").p.text).toEqual(["manchester", "united"]);
     expect(run("psg").p.text).toEqual(["paris", "saint-germain"]);
-    expect(run("spurs").p.text).toEqual(["tottenham"]);
+    expect(run("spurs").p.text).toEqual(["spurs"]);   // both teams: the index knows Tottenham by it too
     expect(run("spurs nba").p.text).toEqual(["san", "antonio"]);
     expect(run("epl").f.topics).toEqual(["sports.soccer.premier-league"]);
     expect(run("btc").f.topics).toEqual(["crypto.bitcoin"]);

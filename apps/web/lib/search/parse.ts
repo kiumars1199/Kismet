@@ -235,7 +235,7 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
     pushText(clean, word);
   }
 
-  // "spurs": Tottenham unless the query is about the NBA.
+  // "spurs": San Antonio when the query is about the NBA, else both teams that go by it.
   for (const [w, a] of Object.entries(CONTEXT_ALIASES)) {
     const i = p.text.indexOf(w);
     if (i < 0) continue;

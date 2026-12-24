@@ -35,7 +35,7 @@ const COPY = {
 
 /** Audit, Dec 12: a sign-up wall names what the visitor tapped, not only the generic pitch. By the page `next` points at. */
 const WALL: [RegExp, string][] = [
-  [/^\/markets(?:[/?#]|$)/, "Sign up free to browse every market."],
+  [/^\/markets(?:[/?#]|$)/, "Sign up free to browse every bet."],
   [/^\/combos(?:[/?#]|$)/, "Sign up free to build a parlay."],
   [/^\/(?:watchlist|bets)(?:[/?#]|$)/, "Sign up free to keep My list on every device."],
   [/^\/m\//, "Sign up free to see this bet: its chance, its price and what it pays."],

@@ -227,7 +227,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
           {/* Today: one short line. Free: the allowance and the way up; paid: the order. No reserved height (it was the big gap under the title). */}
           <p data-testid="bets-subline" className="text-[15px] text-muted">
             {sample ? <>{daily} bets per range on Free{kal ? "" : ", with delayed prices"}. <Link href="/pricing" className="relative inline-block text-accent-hover underline-offset-4 after:absolute after:-inset-x-1 after:-inset-y-3 after:content-[''] hover:underline">Upgrade to see all.</Link>{honest && <span className="mt-1 block">{HONEST_LINE}</span>}</>
-              : honest ? HONEST_LINE : q ? "Open bets that match come first, then the other markets." : pay ? "Biggest payouts first." : "Most likely to win first."}
+              : honest ? HONEST_LINE : q ? "Open bets that match come first, then the others." : pay ? "Biggest payouts first." : "Most likely to win first."}
           </p>
         </BestBetsHeading>
       </section>}

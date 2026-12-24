@@ -213,7 +213,7 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, to
           {s.live_only && <Check label="Live now" on={!!s.live_only} onChange={(on) => onChange({ live_only: on || undefined })} />}
           <p className="mt-1 text-xs text-muted">Repeats</p>
           {FrequencyEnum.options.map((f) => (
-            <Check key={f} label={{ recurring: "Recurring", "15M": "Every 15 min", hourly: "Hourly", daily: "Daily", weekly: "Weekly" }[f]} count={meta?.facets.frequency[f]} countTitle="open markets (all filters off)" on={!!s.frequency?.includes(f)} onChange={() => onChange({ frequency: toggle(s.frequency, f) })} />
+            <Check key={f} label={{ recurring: "Recurring", "15M": "Every 15 min", hourly: "Hourly", daily: "Daily", weekly: "Weekly" }[f]} count={meta?.facets.frequency[f]} countTitle="open bets (all filters off)" on={!!s.frequency?.includes(f)} onChange={() => onChange({ frequency: toggle(s.frequency, f) })} />
           ))}
         </Section>
 
