@@ -33,6 +33,14 @@ const explain = (venue: string) => [
 const within = <T,>(p: Promise<T>, ms: number) =>
   Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timed out")), ms))]);
 
+/** The step the address names: #step-2 → 1, #step-3 → 2, anything else the first. */
+export function stepInUrl(): number {
+  const m = /^#step-([23])$/.exec(typeof location === "undefined" ? "" : location.hash);
+  return m ? Number(m[1]) - 1 : 0;
+}
+/** How many of setup's own history entries lie under this one (0 after a refresh, or on the first step). */
+const depthHere = (): number => { try { const d = (history.state as { obDepth?: unknown } | null)?.obDepth; return typeof d === "number" && d > 0 ? d : 0; } catch { return 0; } };
+
 /** `next`: a same-origin path already checked by the page (safeNext); "/" counts as none. */
 export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: "Kalshi" | "Polymarket" }) {
   const router = useRouter();
@@ -42,9 +50,26 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
+  const leaving = useRef(false);
+  // The phone's own Back (Dec 24): each step is a history entry (#step-2, #step-3), so Back goes to the step before instead of out of setup
+  // with it half done, and a refresh stays on the step. finish() folds those entries away, so Back from Today never reopens setup.
   useEffect(() => {
     setReady(true);
+    setStep(stepInUrl());
+    const onPop = () => { if (!leaving.current) setStep(stepInUrl()); };
+    addEventListener("popstate", onPop);
+    return () => removeEventListener("popstate", onPop);
   }, []);
+  function goTo(n: number) {
+    if (n > step) {
+      try { history.pushState({ obDepth: depthHere() + 1 }, "", `${location.pathname}${location.search}#step-${n + 1}`); } catch { /* history off: the step still changes */ }
+      setStep(n);
+    } else if (depthHere() > 0) history.back();   // our own entry: popstate sets the step
+    else {   // arrived on this step by a refresh or a link: nothing of ours underneath
+      try { history.replaceState(history.state, "", `${location.pathname}${location.search}${n > 0 ? `#step-${n + 1}` : ""}`); } catch { /* as above */ }
+      setStep(n);
+    }
+  }
   const [digest, setDigest] = useState(false);   // F12: morning email, explicit opt-in, off unless ticked
   const [custom, setCustom] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -80,10 +105,14 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
     const to = next && next !== "/" ? next : `/${toQuery(FilterState.parse({ view: "flags", favorites_only: topics ? true : undefined, topics }))}`;
     // F5: to land on the filtered Best bets, load the page fresh. A client navigation shows the route's loading
     // skeleton first and then swaps in the cards (layout shift); a full load arrives with the cards and the pill.
-    if (topics && !(next && next !== "/")) { location.assign(to); return; }
-    router.push(to);
+    // Replace, never push: setup is done, so Back from the list must not open it again. First step back over our own step entries.
+    leaving.current = true;
+    const depth = depthHere();
+    if (depth > 0) await new Promise<void>((done) => { addEventListener("popstate", () => done(), { once: true }); setTimeout(done, 600); history.go(-depth); });
+    if (topics && !(next && next !== "/")) { location.replace(to); return; }
+    router.replace(to);
     // A client navigation can stall (e.g. a route still compiling); fall back to a full page load.
-    setTimeout(() => { if (location.pathname === "/onboarding") location.assign(to); }, 10_000);
+    setTimeout(() => { if (location.pathname === "/onboarding") location.replace(to); }, 10_000);
   }
 
   const setStake = (usd: number) => usd > 0 && getRepo().profile.patch({ default_stake_usd: usd });
@@ -163,10 +192,10 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
 
       <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-border bg-background px-4 pb-[calc(1rem+49px+max(env(safe-area-inset-bottom),8px))] pt-4 md:mx-0 md:px-0 md:pb-4">
         {step > 0
-          ? <button type="button" onClick={() => setStep(step - 1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-button px-4 text-sm text-muted hover:text-text">Back</button>
+          ? <button type="button" onClick={() => goTo(step - 1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-button px-4 text-sm text-muted hover:text-text">Back</button>
           : <span />}
         {/* not ready until hydration, like the topic tiles and "Skip setup" (a tap on the server HTML is dropped): dimmed and cursor-wait */}
-        <button type="button" onClick={() => (step < 2 ? setStep(step + 1) : finish(false))} disabled={!ready || busy}
+        <button type="button" onClick={() => (step < 2 ? goTo(step + 1) : finish(false))} disabled={!ready || busy}
           className="rounded-button bg-accent px-5 py-3 text-sm font-semibold text-on-accent enabled:hover:bg-accent-hover disabled:cursor-wait disabled:opacity-60">
           {step < 2 ? "Next" : "Show my list"}
         </button>
