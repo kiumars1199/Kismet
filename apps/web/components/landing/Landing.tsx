@@ -189,7 +189,7 @@ export async function Landing() {
       {/* 4. Price: one line and a link; the plan cards are on /pricing */}
       <section aria-labelledby="price-h" data-testid="landing-price" className="flex flex-col gap-1 rounded-card border border-border bg-surface px-4 py-3.5">
         <h2 id="price-h" className="sr-only">Price</h2>
-        <p className="text-[16px] leading-snug text-soft"><strong className="font-semibold text-text">Free:</strong> {FREE_BETS_PHRASE}. <strong className="font-semibold text-text">Pro:</strong> every bet, live, 7 days free.</p>
+        <p className="text-[16px] leading-snug text-soft"><strong className="font-semibold text-text">Free:</strong> {FREE_BETS_PHRASE}. <strong className="font-semibold text-text">Pro:</strong> {proLine(kalshiOn)}</p>
         <Link href="/pricing" className={`${LINK} w-fit`}>See plans</Link>
       </section>
 
@@ -214,8 +214,14 @@ export const steps = (kalshiOn = false): string[] => [
 export const STEPS = steps();
 
 /** Three questions, plain answers (R1-7). */
+/** What Pro adds, on the price line. With Kalshi, Free's prices are live too, so "live" is not the difference: every bet is. */
+export const proLine = (kalshiOn: boolean) => (kalshiOn ? "every bet, 7 days free." : "every bet, live, 7 days free.");
 export const faq = (delay: string, kalshiOn = false) => [
-  { q: "Is it really free?", a: `Yes. A free account shows ${FREE_BETS_PHRASE}, ${delay}, with no card. Pro and Premium show every bet in each range, live, and start with 7 days free. Cancel any time.` },
+  // Kalshi: Free sees the same live Kalshi prices as Pro (decisions.md K2; the plan cards say "Kalshi prices live"). This answer said Free
+  // was "at least 15 minutes behind" and that Pro adds "live", which is only true of Polymarket (Dec 24). Kalshi off: the old words, unchanged.
+  { q: "Is it really free?", a: kalshiOn
+    ? `Yes. A free account shows ${FREE_BETS_PHRASE}, with live Kalshi prices and no card. Pro and Premium show every bet in each range and start with 7 days free. Cancel any time.`
+    : `Yes. A free account shows ${FREE_BETS_PHRASE}, ${delay}, with no card. Pro and Premium show every bet in each range, live, and start with 7 days free. Cancel any time.` },
   { q: "Does Kismet place bets for me?", a: venueCopy(kalshiOn).placeAnswer },
   { q: "Can I lose money?", a: "Yes. Any single bet can lose, including the likely ones, and past results don't promise future ones. Only bet what you can afford to lose." },
 ];

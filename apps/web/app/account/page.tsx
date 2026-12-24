@@ -4,7 +4,7 @@ import { signInClause } from "@/lib/auth/method";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountActions, CheckoutStatus, DeleteAccount } from "@/components/auth/AccountActions";
-import { PageTitle, card } from "@/components/kit";
+import { PageTitle } from "@/components/kit";
 import { InviteCard } from "@/components/share/InviteScreen";
 import { AccountRows } from "@/components/account/AccountRows";
 import { SITE } from "@/lib/site";
@@ -98,18 +98,24 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         <div className="mt-4"><McpSetup tier={me.tier} url={`${siteUrl()}/api/mcp`} /></div>
       </details>
 
+      {/* Dec 24: a closed row like the one above, not a box of its own */}
+      <details data-testid="data-details" className="group -mt-8">
+        <summary className="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-3 border-b border-border py-2 font-semibold">
+          Download my data
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="flex-none text-faint transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
+        </summary>
+        <div className="mt-4 flex flex-col gap-4">
+          <p className="text-sm text-soft">Everything saved to your account: settings, saved views, My list, My bets, alerts and plan status.</p>
+          <a href="/api/account/export" download className="inline-flex min-h-11 w-fit items-center rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">
+            Download (JSON file)
+          </a>
+        </div>
+      </details>
+
       <section aria-label="Sign out" className="flex flex-col gap-2">
         <p data-testid="signin-method" className="text-sm text-soft">Signed in as <span className="font-medium text-text">{me.user.email}</span>{signInClause(me.user.method)}.</p>
         <AccountActions kind="signout" tier={me.tier} billing={billing} hasCustomer={!!me.status} />
         <p className="text-xs text-faint">An account can be signed in on up to 3 devices. Signing in on a 4th signs out the oldest.</p>
-      </section>
-
-      <section aria-labelledby="data-h" className={`${card} flex flex-col gap-4 p-5 md:p-6`}>
-        <h2 id="data-h" className="text-lg font-semibold">Your data</h2>
-        <p className="text-sm text-soft">Download everything saved to your account: settings, saved views, My list, My bets, alerts and plan status.</p>
-        <a href="/api/account/export" download className="inline-flex min-h-11 w-fit items-center rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">
-          Download my data (JSON)
-        </a>
       </section>
 
       <section aria-labelledby="del-h" className="flex flex-col gap-4 rounded-card border border-negative/40 p-5 md:p-6">
