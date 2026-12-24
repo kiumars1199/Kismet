@@ -15,6 +15,7 @@ import type { ParlayBet } from "@/lib/data/parlayBets";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import { noLiveRecord } from "@/lib/proof";
 import { legPaysText, PARLAY_STAKE, parlayTotals, sameGameReason } from "@/lib/parlay";
+import { matchBets, PARLAY_SEARCH_MIN } from "@/lib/parlay-search";
 
 const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
 /** The bet in plain words: the Kalshi card's title for a Kalshi bet, else the same plain title the other lists use (a leg carries no market type, so the question's own rules decide). */
@@ -142,14 +143,6 @@ function ParlayBar({ legs, end }: { legs: Leg[]; end: RefObject<HTMLDivElement |
 
 const chip = (on: boolean) => `inline-flex min-h-11 flex-none items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold ${on ? "border-accent bg-accent/12 text-accent" : "border-border text-muted hover:text-text"}`;
 
-/** The list narrowed to what was typed: every word has to be in the bet's title or its sport, in any order and any case ("celtics nba").
- *  Nothing typed: the whole list. */
-export function matchBets<T extends Pick<ParlayBet, "title" | "sport">>(bets: T[], q: string): T[] {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return bets;
-  return bets.filter((b) => { const hay = `${b.title} ${b.sport}`.toLowerCase(); return words.every((w) => hay.includes(w)); });
-}
-
 /** The sports in the list, the biggest first (ties keep list order): the chips over Today's bets. */
 export function sportsOf(bets: Pick<ParlayBet, "sport">[]): { label: string; n: number }[] {
   const n = new Map<string, number>();
@@ -166,10 +159,34 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
   const [sport, setSport] = useState<string | null>(null);
   const sports = sportsOf(bets);
   const [q, setQ] = useState("");   // owner, Dec 23: "I can't search, I can just add from the given ones"
+  // The list is today's 30 likeliest games; the search also asks the server for today's other games that match (GET /api/parlays/bets:
+  // the same rules and numbers as the list). `more`: those answers, by the words they answer. `seen`: every bet met this way, so one that
+  // was added keeps its title and its game (the same-game rule) after the box is cleared.
+  const [more, setMore] = useState<{ q: string; bets: ParlayBet[] } | null>(null);
+  const seen = useRef(new Map<string, ParlayBet>());
+  const words = q.trim();
+  useEffect(() => {
+    if (words.length < PARLAY_SEARCH_MIN) return;
+    const stop = new AbortController();
+    const t = setTimeout(() => {
+      fetch(`/api/parlays/bets?${new URLSearchParams({ q: words })}`, { signal: stop.signal })
+        .then((r) => (r.ok ? (r.json() as Promise<{ bets: ParlayBet[] }>) : { bets: [] }))
+        .then((d) => { for (const b of d.bets) seen.current.set(b.leg.market_id, b); setMore({ q: words, bets: d.bets }); })
+        .catch(() => { /* offline or a newer search: the page's own list still answers */ });
+    }, 200);
+    return () => { clearTimeout(t); stop.abort(); };
+  }, [words]);
   const inSport = sport && sports.some((x) => x.label === sport) ? bets.filter((b) => b.sport === sport) : bets;
-  const shown = matchBets(inSport, q);
-  const gameOf = new Map(bets.map((b) => [b.leg.market_id, b.game]));
-  const titles = new Map(bets.map((b) => [b.leg.market_id, b.title]));
+  const listed = new Set(bets.map((b) => b.leg.market_id));
+  const games = new Set(bets.map((b) => b.game));
+  // a game already in the list is not shown twice; a sport chip narrows these too
+  const extra = more && more.q === words && words.length >= PARLAY_SEARCH_MIN
+    ? more.bets.filter((b) => !listed.has(b.leg.market_id) && !games.has(b.game) && (inSport === bets || b.sport === sport)) : [];
+  const shown = extra.length ? [...matchBets(inSport, q), ...extra] : matchBets(inSport, q);
+  const searching = words.length >= PARLAY_SEARCH_MIN && more?.q !== words;   // the server has not answered these words yet
+  const every = [...seen.current.values(), ...bets];
+  const gameOf = new Map(every.map((b) => [b.leg.market_id, b.game]));
+  const titles = new Map(every.map((b) => [b.leg.market_id, b.title]));
   const titleOf = (l: Leg) => titles.get(l.market_id) ?? legTitle(l);   // a leg no longer listed keeps the question's own wording
   const picked = legs.map((l) => ({ market_id: l.market_id, event_id: l.event_id, game: gameOf.get(l.market_id) }));
 
@@ -219,10 +236,12 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
         )}
         {bets.length === 0 ? (
           <p data-testid="parlay-none" className="text-[15px] text-muted">No open bets to pick from right now. Check back soon.</p>
+        ) : shown.length === 0 && searching ? (
+          <p role="status" data-testid="parlay-searching" className="min-h-[148px] text-[15px] text-muted">Searching today&apos;s games…</p>
         ) : shown.length === 0 ? (
           <div data-testid="parlay-no-match" className="flex flex-col items-start gap-1 rounded-[18px] border border-border bg-surface p-4">
-            <p role="status" className="text-[15px] text-soft">No bet in today&apos;s list matches “{q.trim()}”{inSport !== bets ? ` in ${sport}` : ""}.</p>
-            <p className="text-sm text-muted">This list is today&apos;s games, one bet a game. A parlay with other bets? <Link href="/check/combo" className="text-accent-hover underline underline-offset-4">Check it here</Link>.</p>
+            <p role="status" className="text-[15px] text-soft">No bet in today&apos;s games matches “{q.trim()}”{inSport !== bets ? ` in ${sport}` : ""}.</p>
+            <p className="text-sm text-muted">This is today&apos;s games, one bet a game. A parlay with other bets? <Link href="/check/combo" className="text-accent-hover underline underline-offset-4">Check it here</Link>.</p>
             <button type="button" onClick={() => { setQ(""); setSport(null); }} className="mt-1 inline-flex min-h-11 items-center rounded-input border border-border bg-muted-bg px-4 text-sm font-semibold hover:border-accent-border">Show all bets</button>
           </div>
         ) : (

@@ -52,6 +52,27 @@ test("Free at 440 px: Check a parlay and Check a bet are big buttons under the t
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(440);
 });
 
+test("the server lookup behind the search: Premium gets today's matching bets, Free gets none, two characters at least", async ({ page }) => {
+  await signIn(page, `parlay-api-${Date.now()}@example.com`);
+  const free = await page.request.get("/api/parlays/bets?q=to%20win");
+  expect(free.status()).toBe(200);
+  expect((await free.json()).bets, "the builder is Premium's").toEqual([]);
+  await setPremium(page);
+  expect((await page.request.get("/api/parlays/bets?q=a")).status()).toBe(400);
+  const res = await page.request.get("/api/parlays/bets?q=to%20WIN");
+  expect(res.status()).toBe(200);
+  const { bets } = await res.json() as { bets: { title: string; sport: string; game: string; leg: { market_id: string; q_low: number } }[] };
+  expect(bets.length).toBeGreaterThan(0);
+  expect(bets.length).toBeLessThanOrEqual(20);
+  for (const b of bets) {
+    expect(`${b.title} ${b.sport}`.toLowerCase()).toContain("to win");
+    expect(b.leg.market_id).toBeTruthy();
+    expect(b.leg.q_low).toBeGreaterThan(0);
+  }
+  expect(new Set(bets.map((b) => b.game)).size, "one bet a game, as in the list").toBe(bets.length);
+  expect((await (await page.request.get("/api/parlays/bets?q=zzzz%20no%20such%20team")).json()).bets).toEqual([]);
+});
+
 test("Premium at 440 px: the search box narrows the list as you type, and no match says so", async ({ page }) => {
   await page.setViewportSize({ width: 440, height: 956 });
   await signIn(page, `parlay-search-${Date.now()}@example.com`);
@@ -81,7 +102,7 @@ test("Premium at 440 px: the search box narrows the list as you type, and no mat
 
   // nothing matches: the page says so, points at the parlay checker, and one tap brings the list back
   await box.fill("zzzz no such team");
-  await expect(page.getByTestId("parlay-no-match")).toContainText("No bet in today's list matches");
+  await expect(page.getByTestId("parlay-no-match")).toContainText("No bet in today's games matches");
   await expect(page.getByTestId("parlay-no-match").getByRole("link", { name: "Check it here" })).toHaveAttribute("href", "/check/combo");
   await page.getByRole("button", { name: "Show all bets" }).click();
   await expect(cards).toHaveCount(all);

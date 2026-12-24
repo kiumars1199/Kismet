@@ -1,6 +1,7 @@
 // The Parlay list's sport chips: every sport in the list, the biggest first.
 import { describe, expect, it } from "vitest";
-import { matchBets, sportsOf } from "@/app/combos/ParlayBuilder";
+import { sportsOf } from "@/app/combos/ParlayBuilder";
+import { matchBets } from "@/lib/parlay-search";
 
 describe("sportsOf", () => {
   it("counts each sport once, biggest first, ties in list order", () => {
