@@ -21,7 +21,7 @@ import { chosenResult } from "@/lib/data/model";
 import { nowFor } from "@/lib/filters/apply";
 import { BEST_BETS_VERDICTS, FilterState } from "@/lib/filters/state";
 import { Category } from "@/lib/schemas";
-import { basis, betLine, closesLine, timeIsStart, edge, formatCount, money, pct, price, ret, testedLine } from "@/lib/format";
+import { winsPhrase, basis, betLine, closesLine, timeIsStart, edge, formatCount, money, pct, price, ret, testedLine } from "@/lib/format";
 import { betFigures, RETURN_LABEL_LONG, sideRecord } from "@/lib/betFigures";
 import { BACKTEST_CAVEAT, HIT_RATE_VS_PROFIT, evenNote, liveBase, oldRule, siteProof } from "@/lib/proof";
 import { loadLiveBands } from "@/lib/liveBands";
@@ -112,7 +112,7 @@ export function sideLines(m: StoreMarket, s: Side, now: number, n?: number): str
   const verdict = m.execution?.verdict;
   return [
     `${n ? `${n}. ` : ""}${m.question}`,
-    `   ${betLine(s)} · ${f.feeLine} · wins about ${f.wins} (${f.winPct}, model) · ${f.verdict.text.toLowerCase()} (${f.pts}) · ${f.ret.text} ${RETURN_LABEL_LONG}`,
+    `   ${betLine(s)} · ${f.feeLine} · ${winsPhrase(f.wins)} (${f.winPct}, model) · ${f.verdict.text.toLowerCase()} (${f.pts}) · ${f.ret.text} ${RETURN_LABEL_LONG}`,
     `   ${verdict ? `Price check: ${verdict}` : "Not flagged"}${f.record ? ` · ${f.record}` : ""} · ${closesLine(m.closes_at, now)} · ${m.category}`,
     `   Basis: ${basis(m, s)}`,
     `   ${marketUrl(m)}`,
