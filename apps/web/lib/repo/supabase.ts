@@ -32,7 +32,7 @@ export class SupabaseRepo implements Repo {
   private profileRow: Profile = DEFAULT_PROFILE;
   private listeners = new Set<() => void>();
 
-  constructor(private base = "/api/data", private fetcher: Fetch = (...a) => fetch(...a), private reader: Fetch = fetcher) {}
+  constructor(private base = "/api/data", private fetcher: Fetch = (...a) => fetch(...a), private steady: Fetch = fetcher) {}
 
   /** Load everything once (one request). */
   async load(): Promise<this> {
@@ -45,9 +45,13 @@ export class SupabaseRepo implements Repo {
     return this;
   }
 
+  /** `steady` asks again when no answer comes, and ends (lib/ask.ts): a save lost on the way showed as saved, and nobody was told it wasn't (Dec 24).
+   *  Safe to send twice: changes and deletes by nature, a new row because it names its own id (the server gives back the one it has).
+   *  An alert event gets its id from the database, so it goes once. */
   private async call(method: string, path: string, body?: unknown): Promise<unknown> {
+    const again = !(method === "POST" && path === "/alert_events");
     const text = body === undefined ? undefined : JSON.stringify(body);
-    const res = await (method === "GET" ? this.reader : this.fetcher)(this.base + path, {
+    const res = await (again ? this.steady : this.fetcher)(this.base + path, {
       method, credentials: "same-origin",
       headers: text === undefined ? undefined : { "Content-Type": "application/json" },
       body: text,
@@ -89,7 +93,7 @@ export class SupabaseRepo implements Repo {
       list: async () => rows(),
       get: async (id) => rows().find((r) => r.id === id) ?? null,
       insert: async (input: Insert<T>) => {
-        const row = (await this.call("POST", `/${name}`, input)) as T;
+        const row = (await this.call("POST", `/${name}`, name === "alert_events" ? input : { id: crypto.randomUUID(), ...input })) as T;
         this.set(name, [...rows(), row]);
         return row;
       },

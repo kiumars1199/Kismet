@@ -268,6 +268,7 @@ async function rest(req: Request, url: URL, name: string) {
       if (prefer.includes("merge-duplicates")) { Object.assign(existing, row); out.push(existing); continue; }
       return json({ code: "23505", message: "duplicate key" }, 409);
     }
+    if (row.id && rows.some((r) => r.id === row.id)) return json({ code: "23505", message: "duplicate key" }, 409);   // the primary key
     const r = { id: randomUUID(), created_at: new Date().toISOString(), ...row };
     rows.push(r);
     out.push(r);
