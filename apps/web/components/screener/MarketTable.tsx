@@ -13,14 +13,14 @@ import { createPortal } from "react-dom";
 import type { ApiGroup, ApiRow } from "@/lib/api";
 import type { SortKey } from "@/lib/filters/state";
 import type { FilterState } from "@/lib/filters/state";
-import { basis, DASH, edge, money, pct, price, RETURN_HELP, sideEdge, formatCount, cleanEventLine } from "@/lib/format";
+import { DASH, edge, money, pct, price, RETURN_HELP, sideEdge, formatCount, cleanEventLine } from "@/lib/format";
 import { WatchStar } from "@/components/watch/WatchStar";
 import { checkHref } from "@/lib/check/href";
 import { drawerHref, useOpenDrawer } from "@/components/market/drawer";
 import { AlertLink, Notes, Val } from "@/components/market/bits";
 import { VenueIconLink } from "@/components/trade/TradeButton";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
-import { VERDICT_LABEL, chanceTone, returnTone, rowNotes, topicLabel } from "@/components/market/labels";
+import { VERDICT_LABEL, chanceTone, plainBasis, returnTone, rowNotes, topicLabel } from "@/components/market/labels";
 import { betFigures, betQuote, NOT_A_PICK, PAYS_AFTER_FEE_HELP } from "@/lib/betFigures";
 
 export type Item =
@@ -57,14 +57,14 @@ function columns(pro: boolean): Col[] {
       id: "return", meta: { label: pro ? "Gap after fee" : "Estimated return", sort: pro ? "edge" : "roi", right: true, help: RETURN_HELP },
       header: pro ? "Gap after fee" : "Estimated return",
       cell: ({ row: { original: r } }) => pro
-        ? <Val v={sideEdge(r.side)} className={`font-heading text-base ${returnTone(r.side.roi_pct)}`} title={basis(r.market, r.side)} />
+        ? <Val v={sideEdge(r.side)} className={`font-heading text-base ${returnTone(r.side.roi_pct)}`} title={plainBasis(r.market, r.side)} />
         : (() => {
           // Gate 2: no estimated return on a bet our checks don't back
           if (betFigures(r.side, { market: r.market }).verdict.text === NOT_A_PICK) return <Val v={DASH} title={NOT_A_PICK} />;
-          const q = betQuote(r.market, r.side); return <Val v={q.retText} className={`font-heading text-base ${returnTone(q.roi)}`} title={q.math ?? basis(r.market, r.side)} />;
+          const q = betQuote(r.market, r.side); return <Val v={q.retText} className={`font-heading text-base ${returnTone(q.roi)}`} title={q.math ?? plainBasis(r.market, r.side)} />;
         })(),
     }),
-    h.display({ id: "won", header: "Won before", meta: { label: "Won before", sort: "win_prob", right: true }, cell: ({ row: { original: r } }) => <Val v={pct(r.side.win_prob)} className="text-accent-soft" title={basis(r.market, r.side)} /> }),
+    h.display({ id: "won", header: "Won before", meta: { label: "Won before", sort: "win_prob", right: true }, cell: ({ row: { original: r } }) => <Val v={pct(r.side.win_prob)} className="text-accent-soft" title={plainBasis(r.market, r.side)} /> }),
     h.display({ id: "says", header: "Market says", meta: { label: "Market says", sort: "price", right: true }, cell: ({ row: { original: r } }) => <Val v={pct(betQuote(r.market, r.side).ask)} /> }),
     h.display({
       id: "chance", header: "Chance", meta: { label: "Chance" },
@@ -79,7 +79,7 @@ function columns(pro: boolean): Col[] {
     h.display({ id: "volume", header: "Volume", meta: { label: "Volume", pro: true, sort: "volume", right: true }, cell: ({ row: { original: r } }) => <Val v={usd(r.market.volume)} /> }),
     h.display({ id: "volume_24h", header: "24h volume", meta: { label: "24h volume", pro: true, sort: "volume_24h", right: true }, cell: ({ row: { original: r } }) => <Val v={usd(r.market.volume_24h)} /> }),
     h.display({ id: "liquidity", header: "Liquidity", meta: { label: "Liquidity", pro: true, sort: "liquidity", right: true }, cell: ({ row: { original: r } }) => <Val v={usd(r.market.liquidity)} /> }),
-    h.display({ id: "evidence", header: "Evidence", meta: { label: "Evidence (events)", pro: true, sort: "evidence", right: true }, cell: ({ row: { original: r } }) => <Val v={num(r.side.model_events, formatCount)} title={basis(r.market, r.side)} /> }),
+    h.display({ id: "evidence", header: "Evidence", meta: { label: "Evidence (events)", pro: true, sort: "evidence", right: true }, cell: ({ row: { original: r } }) => <Val v={num(r.side.model_events, formatCount)} title={plainBasis(r.market, r.side)} /> }),
     h.display({ id: "level", header: "Model level", meta: { label: "Model level", pro: true }, cell: ({ row: { original: r } }) => <span className="whitespace-nowrap">{LEVEL[r.side.model_level] ?? r.side.model_level}</span> }),
     h.display({ id: "type", header: "Market type", meta: { label: "Market type", pro: true }, cell: ({ row: { original: r } }) => <span className="whitespace-nowrap">{r.market.market_type}</span> }),
     h.display({ id: "retention", header: "Retention", meta: { label: "Retention", pro: true, sort: "retention", right: true }, cell: ({ row: { original: r } }) => <Val v={pct(r.market.execution?.retention)} /> }),

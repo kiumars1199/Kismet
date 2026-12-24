@@ -7,7 +7,7 @@ import { fullTitle } from "@/lib/card";
 import Link from "next/link";
 import type { ApiRow } from "@/lib/api";
 import { useWhen } from "./When";
-import { winsPhrase, basis, pct, priceAsOf, sideEdge } from "@/lib/format";
+import { winsPhrase, pct, priceAsOf, sideEdge } from "@/lib/format";
 import { betFigures, NOT_A_PICK, RETURN_HELP_ONE } from "@/lib/betFigures";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
 import { WatchStar } from "@/components/watch/WatchStar";
@@ -15,7 +15,7 @@ import { VenueIconLink } from "@/components/trade/TradeButton";
 import { checkHref } from "@/lib/check/href";
 import { drawerHref, useOpenDrawer } from "./drawer";
 import { AlertLink, Notes } from "./bits";
-import { PTS_HELP, VERDICT_TONE, returnTone, rowNotes, topicLabel } from "./labels";
+import { PTS_HELP, VERDICT_TONE, plainBasis, returnTone, rowNotes, topicLabel } from "./labels";
 import { LowerConfidence, TierNote } from "./TierNote";
 
 export function MarketCard({ r, pro = false, notes = true }: { r: ApiRow; pro?: boolean; notes?: boolean }) {
@@ -47,7 +47,7 @@ export function MarketCard({ r, pro = false, notes = true }: { r: ApiRow; pro?: 
           {name}
         </a>
         {/* no "·" separators: on a 390 px card they wrapped to the start or end of a line */}
-        <p data-testid="one-bet" className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-sm" title={basis(m, s)}>
+        <p data-testid="one-bet" className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-sm" title={plainBasis(m, s)}>
           <span className="whitespace-nowrap" title={f.feeHelp}><span className="font-heading font-bold">Pays {f.pays}</span> <span className="text-soft">after the fee</span></span>
           <span className="whitespace-nowrap text-soft" title={`Won ${f.winPct} of the time in similar past bets`}>{winsPhrase(f.wins)}</span>
         </p>

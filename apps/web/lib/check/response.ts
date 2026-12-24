@@ -1,7 +1,7 @@
 // F1: the JSON /api/check returns. A pure function of (market, side, price, stake): nothing about the caller goes in,
 // so two accounts get byte-identical bodies (test/check-api.test.ts).
 import { fullTitle } from "@/lib/card";
-import { basis } from "@/lib/format";
+import { plainBasis } from "@/components/market/labels";
 import { venueLinks, type VenueId } from "@/lib/venues/guides";
 import { baseOf, compute, type CheckBase, type CheckResult } from "./compute";
 import { sideHasEdge } from "@/lib/data/edge";
@@ -30,7 +30,7 @@ export function buildCheck(m: StoreMarket, sideIndex: 0 | 1, price: number | und
       id: m.id, question: m.question, event: m.event, event_id: m.event_id, url: m.url, closes_at: m.closes_at, category: m.category, niche: m.niche,
       market_type: m.market_type, horizon_h: m.horizon_h, venue: m.venue === "us" ? "polymarket-us" : "polymarket", links: venueLinks(m),
     },
-    sides: m.sides.map((x) => ({ index: x.side_index, outcome: x.outcome, title: fullTitle(m, x), base: baseOf(m, x), basis: basis(m, x) })),
+    sides: m.sides.map((x) => ({ index: x.side_index, outcome: x.outcome, title: fullTitle(m, x), base: baseOf(m, x), basis: plainBasis(m, x) })),
     side: sideIndex,
     result: compute(base, price ?? base.ask, stake),
     has_edge: sideHasEdge(m, s),

@@ -26,7 +26,7 @@ import { LogBetButton } from "@/components/journal/LogBetButton";
 // Recharts (~390 KB) loads only when a drawer opens, not with Best bets; the placeholder keeps the chart's height.
 const CurveChart = dynamic(() => import("./CurveChart").then((m) => m.CurveChart), { ssr: false, loading: () => <div className="h-[236px]" /> });
 import { InfoTip, OddsBars, Skeleton, Val } from "./bits";
-import { VERDICT_LABEL, VERDICT_TONE, chanceTone, returnTone, topicLabel } from "./labels";
+import { VERDICT_LABEL, VERDICT_TONE, basisWords, beforeClose, chanceTone, plainBasis, returnTone, topicLabel } from "./labels";
 import { LowerConfidence, TierNote } from "./TierNote";
 import { AddToCombo } from "@/components/combo/AddToCombo";
 import { drawerHref } from "./drawer";
@@ -226,7 +226,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
             <LiveBet s={s} pays={f.pays} ask={f.quote.venue === "us" ? undefined : liveX?.best_ask} />
             {m.tier === "edge" && <LowerConfidence />}
           </div>
-          <p data-testid="one-bet" className="mt-2 font-heading text-[26px] font-bold leading-tight text-text" title={basis(m, s)}>
+          <p data-testid="one-bet" className="mt-2 font-heading text-[26px] font-bold leading-tight text-text" title={plainBasis(m, s)}>
             <span title={f.feeHelp}>Pays {f.pays}</span> <span className="font-sans text-base font-medium text-accent-soft">after the fee · <span className="whitespace-nowrap" title={`Won ${f.winPct} of the time in similar past bets`}>{winsPhrase(f.wins)}</span></span>
           </p>
           <p data-testid="verdict" className={`text-[13px] ${f.verdict.tone === "up" ? "text-accent-softer" : VERDICT_TONE[f.verdict.tone]}`}>{f.verdict.text} <span className="font-semibold" title={PTS_HELP}>({f.pts})</span></p>
@@ -269,7 +269,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
                   <span className="shrink-0 whitespace-nowrap tabular-nums">pays {xq.paysText ?? "—"}</span>
                 </div>
                 <div className="mt-1 flex flex-wrap justify-between gap-x-2 whitespace-nowrap text-xs text-muted">
-                  <span title={basis(m, x)}>won {pct(x.win_prob)} before</span>
+                  <span title={plainBasis(m, x)}>won {pct(x.win_prob)} before</span>
                   {/* docs/17 fix 11: no scary negative return on the other side; just say so */}
                   {x.ranges || (xq.roi ?? 0) >= 0
                     ? <span className={returnTone(xq.roi)}>{xq.retText}</span>
@@ -283,10 +283,9 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
 
       <section className={card} aria-labelledby="why">
         <h3 id="why" className="mb-3 font-sans text-sm font-semibold">{f.verdict.tone === "up" ? "Why it's a good price" : "How the price compares"}</h3>
-        <OddsBars big market={s.ask} won={s.win_prob} labels={["Market's odds", "How often similar bets won"]} basis={basis(m, s)} />
+        <OddsBars big market={s.ask} won={s.win_prob} labels={["Market's odds", "How often similar bets won"]} basis={plainBasis(m, s)} />
         <p className="mt-3 text-[13px] leading-relaxed text-soft">
-          Based on <Count n={s.model_events} /> past {topicLabel(m)} events ({m.market_type}, about {m.horizon_h} h before close
-          {s.model_level === "all" || s.model_level === "cat" ? `, using all ${LEVEL[s.model_level]}` : ""}). Bets like this priced at {price(s.ask)} won {pct(s.win_prob)} of the time
+          Based on <Count n={s.model_events} /> past events in {basisWords(m, s)}, priced {beforeClose(m.horizon_h)} before closing. Bets like this priced at {price(s.ask)} won {pct(s.win_prob)} of the time
           {s.win_prob_low > 0 ? `; a cautious estimate is ${pct(s.win_prob_low)}` : ""}.
         </p>
         {data.curve && <div className="mt-3"><CurveChart curve={data.curve} ask={s.ask} winProb={s.win_prob} /></div>}
@@ -524,7 +523,7 @@ function Warnings({ m, s, x }: { m: StoreMarket; s: Side; x?: Execution }) {
   if (s.edge >= 0.15) w.push("Higher risk: estimates this high have usually been too optimistic. In testing, bets that looked this good earned far less than shown. Bet small.");
   if (s.model_events < 50) w.push(`Small evidence: only ${formatCount(s.model_events)} past events like this.`);
   if (s.model_level === "all" || s.model_level === "cat")
-    w.push(`Few markets like this one, so the estimate leans on ${s.model_level === "all" ? "all markets" : `all ${m.category} markets`}.`);
+    w.push(`Few past bets like this one, so the estimate leans on ${basisWords(m, s)}.`);
   if (!w.length) return null;
   return (
     <section aria-label="Warnings" className="rounded-inner border border-warning/30 bg-warning/5 p-4">
