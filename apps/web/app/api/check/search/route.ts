@@ -7,6 +7,7 @@ import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
 import { authEnabled } from "@/lib/auth/server";
 import { parseLink } from "@/lib/check/parse-link";
 import { asksNothing } from "@/lib/check/asks-nothing";
+import { PHRASE_POOL, phraseFirst } from "@/lib/check/phrase-first";
 import { searchable } from "@/lib/check/words";
 import { fullTitle } from "@/lib/card";
 import { withTier } from "@/lib/data/respond";
@@ -33,7 +34,9 @@ export async function GET(req: Request): Promise<Response> {
     if (asksNothing(parsed.data.q, store.search.cities)) return Response.json({ markets: [] } satisfies CheckSearchResponse);
     if (parsed.data.q.length > 120) return Response.json({ error: "Type at most 120 characters" }, { status: 400 });
     const kalshi = ks ? kalshiWordHits(ks, parsed.data.q, { own: true }) : [];
-    const page = apply(store, FilterState.parse({ q: parsed.data.q, view: "markets", group_by_event: false, page_size: 4 }));
+    // more than the 4 shown, so a title holding the words as typed ("ohio state") can lead the ones that only hold each word somewhere
+    const found = apply(store, FilterState.parse({ q: parsed.data.q, view: "markets", group_by_event: false, page_size: PHRASE_POOL }));
+    const page = { rows: phraseFirst(found.rows, parsed.data.q, (r) => `${r.market.question} | ${r.market.event ?? ""} | ${fullTitle(r.market, r.side)}`).slice(0, 4) };
     // the title names the side ("Singapore vs Brazil: 5 or more goals", as its card says it), the right-hand word the site: as Kalshi's rows
     const poly = page.rows.map((r) => ({
       id: r.market.id, question: fullTitle(r.market, r.side), side_index: r.side.side_index, outcome: "Polymarket", pays: paysOf(r.side),
