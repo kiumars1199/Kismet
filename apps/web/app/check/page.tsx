@@ -44,7 +44,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
       <div>
         <h1 className="font-heading text-[30px] font-extrabold leading-tight">Check a bet</h1>
         <p className="mt-1 text-[15px] leading-normal text-muted">Paste a Kalshi or Polymarket link, or search. We&apos;ll show its chance, its price and what it pays.</p>
-        <Link href="/check/combo" className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-accent-hover underline-offset-4 hover:underline">Check a parlay</Link>
+        {/* Marc, Dec 24: the way to the parlay checker was small writing (a 14px text link here). A switch the width of the page: where you
+            are, and the other checker. The link's name is still "Check a parlay", as on the Parlay tab and in the footer. */}
+        <nav aria-label="Check one bet or a parlay" data-testid="check-switch" className="mt-3 grid grid-cols-2 gap-1 rounded-[14px] border border-border bg-surface p-1">
+          <span aria-current="page" className="flex min-h-11 items-center justify-center rounded-[10px] bg-raised text-[15px] font-semibold text-text">One bet</span>
+          <Link href="/check/combo" aria-label="Check a parlay" className="flex min-h-11 items-center justify-center rounded-[10px] text-[15px] font-semibold text-accent-hover hover:bg-raised">Parlay</Link>
+        </nav>
       </div>
       <Suspense fallback={<div className="h-11" aria-hidden="true" />}>
         <CheckClient limitedNow={limited} />

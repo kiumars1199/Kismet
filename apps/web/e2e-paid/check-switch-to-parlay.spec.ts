@@ -1,0 +1,24 @@
+// Check a bet (Marc, Dec 24): the way to the parlay checker was small writing, a 14px text link. It is a switch the width of the page now.
+import { expect, test } from "./fixtures";
+
+for (const [width, height] of [[440, 956], [320, 640]] as const) {
+  test(`${width}px: a full-width switch shows where you are and opens the parlay checker`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/check");
+    const nav = page.getByTestId("check-switch");
+    await expect(nav.locator("[aria-current=page]")).toHaveText("One bet");
+    const link = nav.getByRole("link", { name: "Check a parlay" });
+    await expect(link).toHaveText("Parlay");
+    const box = (await link.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(width * 0.4);                       // half the page, not a few words
+    expect(parseFloat(await link.evaluate((e) => getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(15);
+    await expect(page.getByRole("button", { name: "Check", exact: true })).toBeInViewport();   // the page's own button is still on the first screen
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(async () => {
+      if (!/\/check\/combo/.test(page.url())) await link.click({ timeout: 3_000 });
+      await expect(page).toHaveURL(/\/check\/combo$/, { timeout: 8_000 });
+    }).toPass({ timeout: 60_000 });
+    await expect(page.getByRole("heading", { name: "Parlay checker" })).toBeVisible();
+  });
+}
