@@ -37,6 +37,8 @@ test("#32 → #18: Start trial (Premium, yearly) signed out → sign-up → chec
   await expect(page.getByText("Free trial", { exact: true })).toBeVisible();
   await expect(page.getByText(/^Trial ends [A-Z][a-z]+ \d{1,2}, \d{4}$/)).toBeVisible();
   await expect(page.getByTestId("manage-billing")).toHaveText("Manage billing or cancel");
+  // the account has now had its trial: the page is told so (the plan buttons then say "Get Pro", never a second "Start trial")
+  expect((await (await page.request.get("/api/me")).json()).trialed).toBe(true);
   await expect(page.getByTestId("billing-note")).toContainText("cancel");
   // the button opens the Stripe portal (the mock answers with /account as the portal URL)
   const portal = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/stripe/portal");

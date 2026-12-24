@@ -31,12 +31,13 @@ async function firstBets(me: Awaited<ReturnType<typeof getMe>>): Promise<ParlayB
   }
 }
 
-/** Check a bet or a combo you found elsewhere: small text links at the bottom (they were tabs until Dec 8). */
+/** Check a bet or a parlay you found elsewhere: two big buttons at the top (Marc, Dec 24: they were small links at the very bottom). */
 function CheckLinks() {
   return (
-    <nav aria-label="Check a bet or parlay" data-testid="parlay-checks" className="flex flex-wrap gap-x-5 text-sm">
-      <Link href="/check" className="inline-flex min-h-11 items-center text-accent-hover underline underline-offset-4">Check a bet</Link>
-      <Link href="/check/combo" className="inline-flex min-h-11 items-center text-accent-hover underline underline-offset-4">Check a parlay</Link>
+    <nav aria-label="Check a bet or parlay" data-testid="parlay-checks" className="grid grid-cols-2 gap-3">
+      {[["/check/combo", "Check a parlay"], ["/check", "Check a bet"]].map(([href, label]) => (
+        <Link key={href} href={href!} className="flex min-h-14 items-center justify-center rounded-[18px] border border-accent-border bg-surface px-3 text-center text-base font-semibold text-accent hover:bg-raised">{label}</Link>
+      ))}
     </nav>
   );
 }
@@ -54,6 +55,7 @@ export default async function Page() {
         <h1 className="font-[family-name:var(--font-inter-tight),Inter,sans-serif] text-[30px] font-extrabold leading-tight tracking-[-0.02em]">Parlay</h1>
         <p className="mt-1 text-[15px] text-muted">Pick 2 or more bets. They all have to win.</p>
       </div>
+      <CheckLinks />
       {allowed ? (
         <ParlayBuilder bets={bets} />
       ) : (
@@ -65,7 +67,6 @@ export default async function Page() {
         </div>
         </>
       )}
-      <CheckLinks />
     </div>
   );
 }

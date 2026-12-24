@@ -7,7 +7,7 @@ import { DEMO_MODE } from "@/lib/config";
 import type { PlanCtx } from "@/components/pricing/Plans";
 
 /** `me`: pass it when the page already has it (one auth lookup per request). */
-export async function planCtx(me?: Pick<Me, "user" | "tier">): Promise<PlanCtx> {
+export async function planCtx(me?: Pick<Me, "user" | "tier"> & Partial<Pick<Me, "trialed">>): Promise<PlanCtx> {
   const m = me ?? (await getMe());
-  return { demo: DEMO_MODE, auth: authEnabled(), billing: billingMode() !== null, signedIn: !!m.user, tier: m.tier };
+  return { demo: DEMO_MODE, auth: authEnabled(), billing: billingMode() !== null, signedIn: !!m.user, tier: m.tier, trialed: !!m.trialed };
 }

@@ -1,0 +1,56 @@
+// The Parlay page's search (Marc, Dec 24: "I can't search for a parlay, I can just add from the givens"): every open game bet the words find, not
+// only today's 30, grouped by game with "who wins" first. One site per answer (a parlay is placed on one): `site`, where the
+// parlay's bets already are, else Kalshi; the other one only when that finds nothing.
+import { plainTitle } from "@/lib/card";
+import { betQuote } from "@/lib/betFigures";
+import { legOf, pastDated } from "@/lib/combos";
+import { apply, nowFor } from "@/lib/filters/apply";
+import { FilterState } from "@/lib/filters/state";
+import { sportLabel } from "@/lib/ice-home";
+import { kalshiTitle } from "@/lib/kalshiHome";
+import type { Side, StoreMarket } from "@/lib/types";
+import { gameId } from "./gameId";
+import { isGameMarket } from "./honestCombos";
+import { honestBetOk } from "./honest";
+import { kalshiGameKey, type ParlayBet } from "./parlayBets";
+import type { Store } from "./store";
+
+export const SEARCH_GAMES = 8, SEARCH_PER_GAME = 8;
+const WINNER = /^kalshi:KX[A-Z0-9]+(GAME|MATCH|FIGHT)-/;
+
+/** Both sides of a market, but not a Kalshi "Not Denver": Denver's opponent has a market of its own that says it plainly. */
+const sidesOf = (m: StoreMarket, kalshi: boolean): Side[] => kalshi ? m.sides.filter((s) => !/^not /i.test(kalshiTitle(m.question, s.outcome)) && !/\bnot to\b/i.test(kalshiTitle(m.question, s.outcome))) : [...m.sides];
+
+export function searchParlayBets(base: Store, q: string, ks?: Store, site: "kalshi" | "polymarket" = "kalshi"): ParlayBet[] {
+  const poly = () => find(base, q, false), kal = () => (ks ? find(ks, q, true) : []);
+  const first = site === "kalshi" ? kal() : poly();
+  return first.length ? first : site === "kalshi" ? poly() : kal();
+}
+
+function find(store: Store, q: string, kalshi: boolean): ParlayBet[] {
+  const now = nowFor(store);
+  const page = apply(store, FilterState.parse({ q, view: "markets", group_by_event: false, page_size: 200, sort: { key: "closes", dir: "asc" } }));
+  const games = new Map<string, (ParlayBet & { winner: boolean })[]>();
+  const seen = new Set<string>();
+  for (const { market: m } of page.rows) {
+    if (seen.has(m.id) || !(kalshi ? m.category === "sports" : isGameMarket(m)) || !honestBetOk(m, now)) continue;
+    seen.add(m.id);
+    if ((m.starts_at ?? Infinity) <= now || pastDated(`${m.question} ${m.event}`, now, m.closes_at)) continue;
+    const game = kalshi ? kalshiGameKey(m) : gameId(m).key;
+    for (const s of sidesOf(m, kalshi)) {
+      const pay = betQuote(m, s);
+      if (pay.pays === null || !Number.isFinite(pay.pays) || pay.pays < 1.05 || pay.ask === null || !(pay.ask > 0 && pay.ask < 1) || !(s.win_prob_low > 0)) continue;
+      const bet = {
+        leg: legOf(m, s), title: kalshi ? kalshiTitle(m.question, s.outcome) : plainTitle(m, s), game, sport: sportLabel(m), closes_at: m.closes_at, kalshi,
+        ...(kalshi && !m.starts_at ? { undated: true } : {}),   // no start time known: closes_at is Kalshi's settlement deadline, weeks after the game
+        winner: kalshi ? WINNER.test(m.event_id) : m.market_type === "moneyline",
+      };
+      const list = games.get(game);
+      if (list) list.push(bet); else games.set(game, [bet]);
+    }
+  }
+  return [...games.values()].slice(0, SEARCH_GAMES).flatMap((bets) => bets
+    .sort((a, b) => Number(b.winner) - Number(a.winner) || b.leg.q_low - a.leg.q_low)
+    .slice(0, SEARCH_PER_GAME)
+    .map(({ winner: _w, ...b }) => b));
+}
