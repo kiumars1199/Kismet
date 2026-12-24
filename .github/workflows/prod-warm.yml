@@ -28,6 +28,6 @@ jobs:
           # Several at once: more than one new instance gets its data loaded and its Kalshi bets built.
           for round in 1 2 3; do
             echo "round $round"
-            for p in "/" "/" "/" "/api/health" "/combos" "/status" "/signup" "/login" "/check" "/results" "/pricing" "/about"; do hit "$p" & done
+            for p in "/" "/" "/" "/api/health" "/combos" "/status" "/signup" "/login" "/check" "/results" "/results/all" "/pricing" "/about"; do hit "$p" & done
             wait
           done
