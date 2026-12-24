@@ -11,7 +11,7 @@ import { betQuote, quoteStars } from "@/lib/betFigures";
 import { chanceLine } from "@/lib/ice-home";
 import { backLine, cardVenue, STAKE, INTL_ONLY, NOT_FOR_US } from "@/lib/card";
 import { costPct, ESTIMATE_HELP, money, pct, ret } from "@/lib/format";
-import { noLiveRecord, type Proof } from "@/lib/proof";
+import type { Proof } from "@/lib/proof";
 import type { Execution } from "@/lib/types";
 import dynamic from "next/dynamic";
 // T-295: the star sits inside the closed "Why this bet?" body, so it loads on its own (keeps the landing under 150 kB)
@@ -146,7 +146,7 @@ export function Why({ r, livePrice, nonPick, open: startOpen = false }: { r: Api
           )}
           {!nonPick && <Line label="Live record so far" testid="why-live">
             {m.tier === "edge"
-              ? <span data-testid="band-live" className="cursor-help underline decoration-dotted underline-offset-4" title={noLiveRecord("lower-confidence bets")}>No live record for lower-confidence bets yet</span>
+              ? <span data-testid="band-live">No live record for lower-confidence bets<span className="block text-xs text-muted">Our record counts Best bets only.</span></span>   // docs/03: ledger.jsonl holds tier "best" only
               : live
                 ? <span data-testid="live-record">{live.text}<span className="block text-xs text-muted">{live.note}</span></span>
                 // the size of the answer from the first paint, or the page below jumps 55 px when it arrives late (Dec 22)
