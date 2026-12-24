@@ -46,17 +46,15 @@ export function reservedLegs(m: string | undefined, legs?: string): number {
 /** The legs in the URL: /check/combo?legs=<id>:<side>,<id>:<side> (&check=1 scores them on load). Shared links and reloads carry
  *  every leg. Ids and sides are validated, duplicates dropped, at most the combo maximum; a missing side means 0. */
 export interface LegRef { m: string; side: 0 | 1 }
-const ID = /^[A-Za-z0-9._-]{1,120}$/;   // market ids never contain ":" (that separates the side)
+const REF = /^((?:kalshi:)?[A-Za-z0-9._-]{1,113})(?::([01]))?$/;   // ":" separates the side; of the ids only a Kalshi one has it ("kalshi:<ticker>")
 
 export function parseLegsParam(v: string | null | undefined): LegRef[] {
   if (!v) return [];
   const out: LegRef[] = [];
   const seen = new Set<string>();
   for (const part of v.split(",")) {
-    const bits = part.split(":");
-    if (bits.length > 2) continue;
-    const [m, side = "0"] = bits;
-    if (!m || !ID.test(m) || !/^[01]$/.test(side) || seen.has(m)) continue;
+    const [, m, side] = REF.exec(part) ?? [];
+    if (!m || seen.has(m)) continue;
     seen.add(m);
     out.push({ m, side: side === "1" ? 1 : 0 });
     if (out.length >= MAX_COMBO_LEGS) break;

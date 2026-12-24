@@ -8,6 +8,8 @@ import { paysAfterFee } from "./pays";
 import type { CheckBase } from "./compute";
 import { cleanEventLine } from "@/lib/format";
 import { score } from "./score";
+import { KALSHI_ID_PREFIX, kalshiPct } from "@/lib/kalshiHome";
+import { parlayX } from "@/lib/parlay";
 import { quota, type Tier } from "@/lib/entitlements";
 
 export const MIN_COMBO_LEGS = 2;
@@ -53,7 +55,7 @@ function numbersOf(legs: ComboLeg[]): ComboNumbers | null {
   const chance = legs.reduce((a, l) => a * l.base.winProb!, 1);
   const multiplier = 1 / comboPrice(legs.map((l) => l.base));   // the tray's payout rule (lib/combos.ts)
   const edge = chance - 1 / multiplier;
-  const n = Math.min(...legs.map((l) => l.base.n ?? 0));
+  const n = legs.some((l) => l.base.n === null) ? null : Math.min(...legs.map((l) => l.base.n ?? 0));   // null: a Kalshi price, no past bets behind it
   return { legs: legs.length, chance, multiplier, edge, score: sameEvents(legs).length ? null : score(edge, n) };
 }
 
@@ -68,7 +70,7 @@ type AdviceLeg = Pick<ComboLeg, "eventId" | "event"> & Partial<Pick<ComboLeg, "k
 /** Of two legs from one event, the one whose removal leaves the better combo (the checkCombo "weakest leg" rule: higher score, then
  *  higher edge). Null when the legs are not scored yet, or when it makes no difference. Only the combo's own legs are used. */
 function weakerOfPair(legs: AdviceLeg[], pair: AdviceLeg[]): AdviceLeg | null {
-  if (legs.some((l) => !l.base || l.base.winProb === null)) return null;
+  if (legs.some((l) => !l.base || l.base.winProb === null || l.base.n === null)) return null;
   const full = legs as ComboLeg[];
   const rest = (gone: AdviceLeg) => numbersOf(full.filter((l) => l !== gone))!;
   const [a, b] = pair.map(rest);
@@ -115,7 +117,12 @@ export function addLeg(legs: ComboLeg[], leg: ComboLeg, max = MAX_COMBO_LEGS): {
 
 /** A leg's line under its title: the price you pay, and once scored the chance and payout. The chance is the cautious one (the tray's
  *  one chance, docs/18 §5), and says so: the card and drawer show the central estimate for a single bet. */
-export function legLine(l: { outcome: string; price: number }, b?: CheckBase): string {
+export function legLine(l: { outcome: string; price: number; marketId?: string }, b?: CheckBase): string {
+  if (l.marketId?.startsWith(KALSHI_ID_PREFIX)) {   // its title names the side; the chance is that price, unless sportsbooks gave one
+    const at = `Kalshi price ${kalshiPct(l.price)}`;
+    if (!b) return at;
+    return `${b.winProb === null || b.winProb === b.ask ? `${kalshiPct(b.ask)} chance` : `${at} · ${chancePct(b.winProb)} chance`} · pays ${parlayX(1 / (b.ask + b.fee))}`;
+  }
   const head = `Bet ${l.outcome} at ${pricePct(l.price)}`;
   if (!b) return head;
   return `${head} · ${b.winProb === null ? "No model chance" : `${chancePct(b.winProb)} chance (cautious)`} · pays ${paysAfterFee(1 / (b.ask + b.fee))}`;

@@ -15,8 +15,8 @@ export const dynamic = "force-dynamic";
 
 export interface CheckSearchResponse { markets: CheckHit[] }
 
-/** kalshi=1: the caller can open a Kalshi bet's own page. Without it (the combo checker, whose legs are Polymarket's) only bets it can use. */
-const Query = z.object({ q: z.string().trim().min(2).max(400), kalshi: z.literal("1").nullable() }).strict();
+/** kalshi=1: the caller can open a Kalshi bet's own page. "first": the parlay checker, which takes a Kalshi bet as a leg (no page needed): Kalshi leads for everyone. */
+const Query = z.object({ q: z.string().trim().min(2).max(400), kalshi: z.enum(["1", "first"]).nullable() }).strict();
 
 export async function GET(req: Request): Promise<Response> {
   const parsed = Query.safeParse({ q: new URL(req.url).searchParams.get("q") ?? "", kalshi: new URL(req.url).searchParams.get("kalshi") });
@@ -32,7 +32,8 @@ export async function GET(req: Request): Promise<Response> {
       id: r.market.id, question: r.market.question, side_index: r.side.side_index, outcome: ks ? `${r.side.outcome} · Polymarket` : r.side.outcome, pays: paysOf(r.side),
     }));
     // a Kalshi bet's page needs an account: signed out, the bets that can be checked right here come first
-    const markets = (me.user || !authEnabled() ? [...kalshi, ...poly] : [...poly, ...kalshi]).slice(0, MAX_HITS);
+    const markets = parsed.data.kalshi === "first" ? [...kalshi, ...poly]   // both sites' in full: a parlay's bets are all from one, so neither may push the other out
+      : (me.user || !authEnabled() ? [...kalshi, ...poly] : [...poly, ...kalshi]).slice(0, MAX_HITS);
     return Response.json({ markets } satisfies CheckSearchResponse, { headers: { "Cache-Control": "private, max-age=30" } });
   });
 }

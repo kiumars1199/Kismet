@@ -15,8 +15,9 @@ import { parseLink, unreadLinkText } from "@/lib/check/parse-link";
 import type { ComboLegsResponse, LegLookup } from "@/lib/check/response";
 import { SCORE_FORMULA } from "@/lib/check/score";
 import { multX } from "@/lib/card";
-import { parlayX } from "@/lib/parlay";
+import { PARLAY_STAKE, parlayStakePays, parlayX } from "@/lib/parlay";
 import { cleanEventLine } from "@/lib/format";
+import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { chancePct } from "@/lib/chance";
 
 const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
@@ -49,10 +50,13 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
   const planRef = useRef({ tier, maxLegs });   // read by add(), which the ?m= effect calls once
   planRef.current = { tier, maxLegs };
   const trayLegs = useCombo((c) => c.legs.length);   // Premium's combo tray is fixed to the bottom of the screen: leave room under the page for it
+  const textRef = useRef(text);
+  textRef.current = text;
   const legsRef = useRef(legs);
   legsRef.current = legs;
   const started = useRef("");
   const seq = useRef(0);
+  const asked = useRef(0);   // the newest search
   const box = useRef<HTMLDivElement>(null);
 
   // The legs come from the link (?legs=id:side,... : a shared or reloaded URL, scored again when it says check=1), else from what this
@@ -96,6 +100,28 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
   }, [hits.length]);
 
+  // Results while typing (Dec 24): the box waited for a tap on Add. A link is not words: it is added when pasted, or with Add.
+  const words = text.trim();
+  useEffect(() => {
+    if (words.length < 2 || words.length > 120 || parseLink(words) || unreadLinkText(words)) return setHits([]);
+    const ac = new AbortController();
+    const t = setTimeout(() => void search(words, ac.signal), 150);
+    return () => { clearTimeout(t); ac.abort(); };
+  }, [words]);
+
+  async function search(q: string, signal?: AbortSignal) {
+    const mine = ++asked.current;
+    try {
+      const r = await fetch(`/api/check/search?${new URLSearchParams({ q, kalshi: "first" })}`, { signal });
+      if (r.status === 400) return mine === asked.current ? setNote(SHORT_WORDS) : undefined;
+      if (!r.ok) throw new Error(String(r.status));
+      const list = ((await r.json()) as CheckSearchResponse).markets;
+      if (mine !== asked.current) return;   // a bet was picked, or newer words were typed: a late answer would wipe the note and reopen the list
+      setHits(list);
+      setNote(list.length ? "" : "No open bets match those words.");
+    } catch { if (mine === asked.current && !signal?.aborted) setNote("Search is unavailable right now."); }
+  }
+
   /** One leg's lookup (no model numbers, not a check). null = not found or not reachable. */
   async function lookup(body: { m?: string; link?: string; side?: 0 | 1 }): Promise<Listed | null> {
     try {
@@ -105,14 +131,18 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
   }
 
   async function add(body: { m?: string; link?: string; side?: 0 | 1 }) {
+    asked.current++;
     // a bet that is already a leg is refused on the page: no lookup, no room held for a leg that is not coming
     if (body.m && legsRef.current.some((x) => x.marketId === body.m)) { setHits([]); setNote("That bet is already in your parlay."); return; }
+    const typed = (body.link ?? textRef.current).trim();
     setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setHits([]);
     try {
       const r = await fetch("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (r.status === 404) return setNote("We couldn't find an open market at that link.");
       if (!r.ok) return setNote("Something went wrong. Try again in a moment.");
-      const l = listed((await r.json()) as LegLookup);
+      const found = (await r.json()) as LegLookup | { hits: CheckSearchResponse["markets"] };
+      if ("hits" in found) { setHits(found.hits); return setNote("Which bet in that game?"); }   // a Kalshi game's link
+      const l = listed(found);
       const cur = legsRef.current;
       // A polymarket.com EVENT link (no market in it) resolves to one of that event's markets, which may not be the one already in the
       // combo: when the event already has a leg, that is a duplicate too (to add another market of it, paste that market's own link).
@@ -124,7 +154,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
       const r2 = addStored(cur, l, plan.maxLegs);
       if (r2.refused === "duplicate") return setNote("That bet is already in your parlay.");
       if (r2.refused === "full") return setNote(plan.tier && plan.tier !== "premium" ? legLimitText(plan.tier) : `A parlay holds at most ${MAX_COMBO_LEGS} bets.`);
-      legsRef.current = r2.legs; setLegs(r2.legs); setText(""); setIncoming(false);
+      legsRef.current = r2.legs; setLegs(r2.legs); setText((t) => (t.trim() === typed ? "" : t)); setIncoming(false);   // the next team, typed while this one was looked up, stays
     } catch { setNote("Couldn't reach Kismet. Check your connection and try again."); }
     finally { setBusy(false); }   // a refusal (404, network, duplicate, full) keeps the room it held: giving it back would move the page
   }
@@ -166,6 +196,8 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
   const n = ready ? c.numbers : null;
   const dropLeg = c.drop ? legs[c.drop.index] : null;
   const sameNow = legs.length >= MIN_COMBO_LEGS ? sameEvents(legs) : [];
+  const plain = ready && combos.some((l) => l.base.n === null);   // a Kalshi price: no past bets of ours behind it, so a chance and a payout but no gap or score
+  const sites = new Set(legs.map((l) => l.marketId.startsWith(KALSHI_ID_PREFIX))).size;
   const over = !!tier && legs.length > maxLegs;   // e.g. a Premium link opened on Free: shown, not scored, until legs are removed or the plan allows them
 
   async function submit(e: React.FormEvent) {
@@ -177,15 +209,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
     const unread = unreadLinkText(q);
     if (unread) { setHits([]); return setNote(unread); }
     setBusy(true); setNote("");
-    try {
-      const r = await fetch(`/api/check/search?${new URLSearchParams({ q })}`);
-      if (r.status === 400) return setNote(SHORT_WORDS);
-      if (!r.ok) throw new Error(String(r.status));
-      const list = ((await r.json()) as CheckSearchResponse).markets;
-      setHits(list);
-      if (!list.length) setNote("No open markets match those words.");
-    } catch { setNote("Search is unavailable right now."); }
-    finally { setBusy(false); }
+    try { await search(q); } finally { setBusy(false); }
   }
 
   // The legs are kept in this tab and in the URL (a reload or a shared link brings them back; check=1 scores them again).
@@ -221,18 +245,19 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
       <div ref={box} className="relative">
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="combo-q">Add a bet by link or words</label>
-        <input id="combo-q" value={text} onChange={(e) => { setText(e.target.value); if (!busy) setIncoming(false); }}
-          onFocus={() => { if (!busy) setIncoming(false); }} onPointerDown={() => { if (!busy) setIncoming(false); }} placeholder="Add a bet: paste a link or type a team or topic"
-          className="min-h-11 min-w-0 flex-1 rounded-input border border-border bg-surface px-3 text-sm text-text placeholder:text-muted" />
-        <button type="submit" disabled={busy} className="min-h-11 rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">Add</button>
+        <input id="combo-q" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={text}
+          onPaste={(e) => { const v = e.clipboardData.getData("text").trim(); if (parseLink(v)) { e.preventDefault(); setText(v); void add({ link: v }); } }} onChange={(e) => { setText(e.target.value); if (!busy) setIncoming(false); }}
+          onFocus={() => { if (!busy) setIncoming(false); }} onPointerDown={() => { if (!busy) setIncoming(false); }} placeholder="Search a team, or paste a link"
+          className="min-h-14 min-w-0 flex-1 rounded-[18px] border border-border bg-surface px-4 text-[17px] text-text placeholder:text-muted" />
+        <button type="submit" disabled={busy} className="min-h-14 rounded-[18px] bg-accent px-6 text-base font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">Add</button>
       </form>
       {hits.length > 0 && (
-        <ul data-testid="combo-hits" className="absolute inset-x-0 top-full z-30 mt-1 flex max-h-72 flex-col gap-1 overflow-auto rounded-card border border-border bg-surface p-1.5 shadow-lg">
+        <ul data-testid="combo-hits" className="absolute inset-x-0 top-full z-30 mt-1 flex max-h-96 flex-col gap-1 overflow-auto rounded-card border border-border bg-surface p-1.5 shadow-lg">
           {hits.map((h) => (
             <li key={`${h.id}-${h.side_index}`}>
               <button type="button" onClick={() => void add({ m: h.id, side: h.side_index })}
-                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-input px-3 py-2 text-left text-sm hover:bg-raised">
-                <span className="min-w-0 truncate">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
+                className="flex min-h-14 w-full flex-col items-start justify-center rounded-input px-3 py-2 text-left hover:bg-raised">
+                <span className="text-[15px] font-semibold">{h.question}</span><span className="text-[13px] text-muted">{h.outcome}{h.pays ? ` · pays ${parlayX(h.pays)}` : ""}</span>
               </button>
             </li>
           ))}
@@ -245,15 +270,15 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
       {/* Once there is a leg, a link with legs, or the person has started adding, this region holds the height of the legs and a scored result (the sub-line wraps to 36 px once scored, the result
           grows to about 690 px on a phone and 486 on a desktop, with the weakest-leg box: those final sizes are reserved), so adding legs and scoring grow inside
           it and the page below never moves. The empty result card itself stays small: the room is blank space under it, not a box. */}
-      <div data-combo-pending={loaded ? undefined : ""} className={`flex flex-col gap-5 ${legs.length || reserve || engaged ? "min-h-[890px] md:min-h-[700px]" : ""} ${loaded || reserve ? "" : "invisible"}`}>
+      <div data-combo-pending={loaded ? undefined : ""} className={`flex flex-col gap-5 ${legs.length || reserve || engaged ? "min-h-[930px] md:min-h-[700px]" : ""} ${loaded || reserve ? "" : "invisible"}`}>
       <ul data-testid="combo-legs" style={{ "--n": Math.min(MAX_COMBO_LEGS, Math.max(legs.length + (incoming && legs.length > 0 ? 1 : 0), reserve, 2)) } as React.CSSProperties}
-        className={`flex flex-col gap-2 ${legs.length || reserve ? "min-h-[calc(var(--n)*84px+(var(--n)-1)*8px)] sm:min-h-[calc(var(--n)*70px+(var(--n)-1)*8px)]" : ""}`}>
+        className={`flex flex-col gap-2 ${legs.length || reserve ? "min-h-[calc(var(--n)*104px+(var(--n)-1)*8px)] sm:min-h-[calc(var(--n)*70px+(var(--n)-1)*8px)]" : ""}`}>
         {legs.map((l, i) => {
           const b = known.get(l.key);
           return (
-            <li key={l.key} data-testid="combo-leg" className="flex items-center gap-3 rounded-card border border-border bg-surface p-3">
+            <li key={l.key} data-testid="combo-leg" className="flex min-h-[104px] items-center sm:min-h-[70px] gap-3 rounded-card border border-border bg-surface p-3">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{l.question}</p>
+                <p className="line-clamp-2 text-[15px] font-semibold leading-5 sm:line-clamp-1">{l.question}</p>
                 <p className="min-h-9 text-[12px] text-muted sm:min-h-4">{legLine(l, b)}</p>
               </div>
               <button type="button" aria-label={`Remove ${l.question}`} onClick={() => setLegs(legs.filter((_, j) => j !== i))} className="min-h-11 min-w-11 rounded-input border border-border text-soft">✕</button>
@@ -266,7 +291,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
         {legs.length < MIN_COMBO_LEGS && <p data-testid="combo-msg" className="text-sm text-soft">{legs.length === 0 ? "Add at least two bets to check a parlay." : "Add at least one more bet."}</p>}
         {legs.length < MIN_COMBO_LEGS && <p data-testid="combo-how" className="text-[13px] leading-relaxed text-muted">How it works: every bet has to win, so the chances multiply and so do the payouts.</p>}
         {/* one height for the button block, the numbers that replace it and the "daily check used" box that takes its place on a 429 (181 px on a phone, 100 from 768): with a same-event note below, it cannot move (T-wt3e) */}
-        <div data-testid="combo-slot" className={`flex flex-col gap-3 ${sameNow.length > 0 ? "min-h-[182px] md:min-h-[100px]" : ""}`}>
+        <div data-testid="combo-slot" className={`flex flex-col gap-3 ${sameNow.length > 0 ? "min-h-[182px] md:min-h-[112px]" : ""}`}>
         {limit && (
           <div data-testid="check-upgrade" className="flex flex-col items-start gap-3 rounded-input border border-accent-border bg-bg p-4 md:flex-row md:items-center md:justify-between">
             <p className="text-sm text-soft">{COMBO_LIMIT_USED}</p>
@@ -283,16 +308,18 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
           <div className="flex flex-col items-start gap-2">
             <p data-testid="combo-msg" className="text-sm text-soft">{scoring ? "Scoring your parlay…" : "Ready when you are."}</p>
             <p data-testid="combo-free-note" className="min-h-10 text-[13px] text-muted sm:min-h-5">{me?.tier === "free" && !scoring ? COMBO_CHECK_FREE_NOTE : ""}</p>
-            <button type="button" data-testid="combo-check-btn" disabled={scoring} onClick={() => void checkNow()} className="min-h-11 rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">Check this parlay</button>
+            <button type="button" data-testid="combo-check-btn" disabled={scoring} onClick={() => void checkNow()} className="min-h-14 w-full rounded-[18px] bg-accent px-4 text-base font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">Check this parlay</button>
           </div>
         )}
         {ready && c.error === "no_model" && <p data-testid="combo-msg" className="text-sm text-soft">No model chance for &ldquo;{c.noModel}&rdquo;, so this parlay can&apos;t be scored. Remove that bet.</p>}
         {n && (
             <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <Stat id="chance" label="Combined chance (cautious)" value={chancePct(n.chance)} />
+              <Stat id="chance" label={plain ? "Chance all win" : "Combined chance (cautious)"} value={chancePct(n.chance)} />
               <Stat id="mult" label="Pays" value={parlayX(n.multiplier)} />
-              <Stat id="edge" label="Gap after fee" value={pts(n.edge)} />
-              <Stat id="score" label="Score (of 100)" value={n.score === null ? "—" : String(n.score)} />
+              {plain ? <Stat id="ten" label={`$${PARLAY_STAKE} pays`} value={parlayStakePays(n.multiplier)} /> : <>
+                <Stat id="edge" label="Gap after fee" value={pts(n.edge)} />
+                <Stat id="score" label="Score (of 100)" value={n.score === null ? "—" : String(n.score)} />
+              </>}
             </dl>
         )}
         </div>
@@ -303,7 +330,23 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
             Same event ({sameNow.map(cleanEventLine).join(", ")}): these bets move together, the combined chance is likely off. {sameEventAdvice(ready ? combos : legs).join(" ")}
           </p>
         )}
-        {n && (
+        {sites > 1 && <p data-testid="combo-sites" className="rounded-input border border-border bg-bg p-3 text-[13px] text-soft">Some of these bets are on Kalshi and some on Polymarket. A parlay is placed on one site, so pick them all from the same one.</p>}
+        {n && plain && (
+          <>
+            <p data-testid="combo-plain" className="text-[13px] leading-relaxed text-muted">Each bet&apos;s chance multiplied together. A Kalshi bet&apos;s chance is its price there, or the sportsbooks&apos; where we have it. No score: that needs our own past results for every bet. Kalshi sets its own price for a parlay, so check the payout there before you bet.</p>
+            <details data-testid="combo-why" className="text-[13px] text-muted">
+              <summary className="min-h-11 cursor-pointer py-2">Why these numbers?</summary>
+              <div className="flex flex-col gap-2 pb-2">
+                <p data-testid="combo-why-pays">Pays {combos.map((l) => parlayX(1 / (l.base.ask + l.base.fee))).join(" × ")} = {parlayX(n.multiplier)}: each bet&apos;s payout after its fee, multiplied.</p>
+                <p data-testid="combo-why-chance">Chance {combos.map((l) => chancePct(l.base.winProb)).join(" × ")} = {chancePct(n.chance)}.</p>
+                <ul className="flex flex-col gap-1">
+                  {legs.map((l) => <li key={l.key} data-testid="combo-why-leg"><span className="text-soft">{l.question}:</span> {scored!.legs.get(l.key)?.basis}</li>)}
+                </ul>
+              </div>
+            </details>
+          </>
+        )}
+        {n && !plain && (
           <>
             <p data-testid="combo-formula" className="text-[13px] leading-relaxed text-muted">{c.scoreNote ? `${c.scoreNote}. ` : ""}{SCORE_FORMULA} For a parlay, the chance is each bet&apos;s chance multiplied together and the sample is that of the bet with the fewest similar past bets. That assumes the bets are independent; bets on the same event aren&apos;t.</p>
             {c.drop && dropLeg && c.drop.numbers.score !== null && n.score !== null && c.drop.numbers.score > n.score && (

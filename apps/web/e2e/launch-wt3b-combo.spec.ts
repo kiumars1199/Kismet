@@ -348,7 +348,7 @@ for (const [name, size] of SIZES) {
       }, [picks[0]!.market.id, String(picks[0]!.side.side_index)]);
       await typeIn(q.split(/\s+/).slice(0, 3).join(" "));
       await p.getByRole("button", { name: "Add", exact: true }).click();
-      const hit = p.getByTestId("combo-hits").getByRole("button").filter({ hasText: q.slice(0, 25) }).first();
+      const hit = p.getByTestId("combo-hits").getByRole("button").filter({ hasText: q.slice(0, 25) }).filter({ hasText: "Polymarket" }).first();   // not the same game's Kalshi bet
       await expect(hit).toBeVisible({ timeout: 20_000 });
       await p.waitForTimeout(700);
       let lookups = 0;
