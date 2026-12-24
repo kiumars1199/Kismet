@@ -73,8 +73,10 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
   const ctx = useCtx(initial);
   const demo = ctx.demo;
   const cards = useRef<HTMLDivElement>(null);
+  // No bottom padding for the sticky bar (it was pb-40: a 160 px hole before "Compare plans" on a phone, Dec 24): the page goes on below
+  // the cards, so the last card always scrolls clear of the bar.
   return (
-    <div className={`flex flex-col gap-3.5 ${sticky ? "pb-40" : ""}`}>
+    <div className="flex flex-col gap-3.5">
       <div role="radiogroup" aria-label="Billing period" className="grid max-w-md grid-cols-2 rounded-button border border-border bg-surface p-1 text-sm">
         {[false, true].map((a) => (
           <button key={String(a)} type="button" role="radio" aria-checked={annual === a} onClick={() => setAnnual(a)}

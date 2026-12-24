@@ -133,3 +133,14 @@ for (const [w, min] of [[390, 44], [1440, 24]] as const) {
     for (const s of sizes) { expect(s.h, `${s.t} height`).toBeGreaterThanOrEqual(min); expect(s.w, `${s.t} width`).toBeGreaterThanOrEqual(w === 390 ? 44 : 24); }
   });
 }
+
+// Dec 24: 160 px of padding kept for the sticky bar left an empty hole between the last plan card and "Compare plans" on a phone.
+test("phone: no empty hole between the plan cards and Compare plans", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 956 });
+  await page.goto("/pricing");
+  const free = (await page.locator('section[aria-labelledby="plan-free"]').boundingBox())!;
+  const compare = (await page.getByRole("heading", { name: "Compare plans" }).boundingBox())!;
+  const gap = compare.y - (free.y + free.height);
+  expect(gap, "space between the Free card and the Compare plans heading").toBeGreaterThan(16);
+  expect(gap).toBeLessThan(72);
+});
