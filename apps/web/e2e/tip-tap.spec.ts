@@ -26,4 +26,11 @@ test("a tap on the i says what the return means; a tap elsewhere closes it, and 
   await i.press("Escape");   // closes the explanation, not the bet
   await expect(tip).toHaveCount(0);
   await expect(detail(page)).toBeVisible();
+  // Escape in the same moment it opens, before the page has been told it did
+  await i.evaluate((b) => {
+    ((b as HTMLButtonElement).popoverTargetElement as HTMLElement).showPopover();
+    b.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  });
+  await expect(tip).toHaveCount(0);
+  await expect(detail(page)).toBeVisible();
 });

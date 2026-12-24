@@ -30,7 +30,9 @@ async function pro(page: Page) {
 test("the full results list is ready-made, with rounded curves for visitors and exact ones for Pro only", async ({ page, request }) => {
   test.setTimeout(240_000);
   const first = await request.get("/results/all");
-  expect(first.headers()["x-nextjs-cache"]).toMatch(/HIT|STALE/);   // made before anyone asked
+  // a page kept for everyone (MISS: another test here just saved a setting, which drops it); one built per visit has no such header
+  expect(first.headers()["x-nextjs-cache"]).toMatch(/HIT|STALE|MISS/);
+  expect(first.headers()["cache-control"]).toContain("s-maxage");
   expect(longest(await first.text())).toBe(10);
 
   await pro(page);
