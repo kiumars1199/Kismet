@@ -63,6 +63,8 @@ export const SIGNUP_CARD = { title: "Today's bets most likely to win", body: "Ki
 export const DEFAULT_STAKE = 10;
 export const EXAMPLES_LABEL = "Try:";
 export const EMPTY_TEXT = "Type a team or topic, or paste a Kalshi or Polymarket link.";
+/** The address parameter that holds the searched words: /check?find=lakers. */
+export const FIND = "find";
 /** What a screen reader hears when rows arrive. */
 export const foundText = (n: number) => (n === 1 ? "1 bet found" : `${n} bets found`);
 /** How long after the last letter the rows are asked for. Long enough that a word typed at speed asks once. */
@@ -161,10 +163,26 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       const list = ((await r.json()) as CheckSearchResponse).markets;
       if (mine !== asked.current) return;
       setHits(list);
+      if (list.length) remember(q);
       if (!list.length) setFound({ kind: "error", text: NO_MATCH_TEXT });
     } catch (e) { if (mine === asked.current) setFound({ kind: "error", text: searchFailedText(e) }); }
     finally { if (mine === asked.current) setBusy(false); }
   }
+
+  // The words searched for are kept in the address (/check?find=lakers). A signed-out visitor who tapped a Kalshi row was sent to sign up,
+  // and Back returned to an empty page: the words and the rows were gone (Dec 24). Now Back, or a refresh, finds them again. Not "q":
+  // the header's search box reads that one. A page with a bet open (?m=) keeps its own address.
+  const remember = (q: string) => {
+    if (typeof window === "undefined" || window.location.pathname !== "/check") return;
+    const now = new URLSearchParams(window.location.search);
+    if (now.get("m") || (now.get(FIND) ?? "") === q) return;
+    window.history.replaceState(null, "", q ? `/check?${new URLSearchParams({ [FIND]: q })}` : "/check");
+  };
+  useEffect(() => {
+    const now = new URLSearchParams(window.location.search);
+    const q = (now.get(FIND) ?? "").trim().slice(0, MAX_WORDS);
+    if (q && !now.get("m")) setText((t) => t || q);   // the typing search below then asks for them
+  }, []);
 
   // Results while typing (Dec 24), as the parlay checker beside it already does: the rows waited for a tap on Check. Only for words: a
   // link is checked with Check, which counts toward Free's daily check. And only while no answer is on screen: a stray letter must not
@@ -175,7 +193,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     if (showing || words === searched.current) return;
     if (words.length > MAX_WORDS || parseLink(words) || kismetBet(words) || unreadLinkText(words)) return;   // Check's to answer
     // cleared, or down to one letter: the rows were for other words, so they go
-    if (!searchable(words)) { if (searched.current) { searched.current = ""; asked.current++; setHits([]); } return; }
+    if (!searchable(words)) { if (searched.current) { searched.current = ""; asked.current++; setHits([]); remember(""); } return; }
     const t = setTimeout(() => {
       if (words === searched.current) return;   // Check, or an example, already asked for these words
       const mine = ++asked.current;
@@ -184,7 +202,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         .then(async (r) => {
           if (!r.ok) { void r.body?.cancel().catch(() => undefined); if (mine === asked.current) searched.current = ""; return; }
           const list = ((await r.json()) as CheckSearchResponse).markets;
-          if (mine === asked.current) setHits(list);
+          if (mine === asked.current) { setHits(list); if (list.length) remember(words); }
         })
         .catch(() => { if (mine === asked.current) searched.current = ""; });   // offline or refused: nothing to show, and Check will say why
     }, TYPING_WAIT_MS);

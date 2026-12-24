@@ -57,3 +57,32 @@ test("typing never takes away a result, never checks a link, and clearing the bo
   await page.getByRole("button", { name: "Check", exact: true }).click();   // Check still searches
   await expect(rows.first()).toBeVisible({ timeout: 15_000 });
 });
+
+test("Back and refresh bring the search back: the words are in the address", async ({ page }) => {
+  await page.setExtraHTTPHeaders({ "x-e2e-device": `typing-c-${Date.now()}` });
+  await page.goto("/check");
+  const input = page.getByLabel("Bet link or words");
+  const rows = page.getByTestId("check-hits").locator("li");
+  await input.pressSequentially("colts", { delay: 40 });
+  await expect(rows.first()).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(/\/check\?find=colts$/);
+  const first = await rows.first().innerText();
+
+  // leave for another page (what a signed-out tap on a Kalshi row does), then Back
+  await page.goto("/signup");
+  await expect(page.getByRole("heading", { name: "Create your free account" })).toBeVisible();
+  await page.goBack();
+  await expect(input).toHaveValue("colts");
+  await expect(rows.first()).toHaveText(first, { useInnerText: true, timeout: 15_000 });
+
+  await page.reload();
+  await expect(input).toHaveValue("colts");
+  await expect(rows.first()).toBeVisible({ timeout: 15_000 });
+
+  await input.fill("");
+  await expect(rows).toHaveCount(0);
+  await expect(page).toHaveURL(/\/check$/);
+  await page.reload();
+  await expect(input).toHaveValue("");
+  await expect(page.getByTestId("check-examples")).toBeVisible();
+});
