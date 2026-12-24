@@ -48,6 +48,14 @@ function startParam(): { id: string; annual: boolean } | null {
   return m ? { id: m[1]!, annual: m[2] === "yearly" } : null;
 }
 
+/** The period the visitor picked, for this tab (Dec 24): choose Monthly, open sign-up or Stripe, come back, and the page had gone back to
+ *  Yearly, so the price in front of them changed. sessionStorage: it ends with the tab, and a fresh visit still opens on Yearly. */
+const PERIOD_KEY = "kismet:pricing-period";
+export function keptPeriod(): boolean | null {
+  try { const v = sessionStorage.getItem(PERIOD_KEY); return v === "monthly" ? false : v === "yearly" ? true : null; } catch { return null; }
+}
+function keepPeriod(annual: boolean) { try { sessionStorage.setItem(PERIOD_KEY, annual ? "yearly" : "monthly"); } catch { /* storage off: the toggle still works */ } }
+
 /** Under a paid card's "Start trial": the length, and that leaving is free. "New here?": the trial is once per account (checkout gives
  *  none to an account that had one), so the line promises it to nobody who already used theirs. */
 export const TRIAL_NOTE = "New here? Your first 7 days are free. Cancel anytime.";
@@ -69,7 +77,9 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
   useEffect(() => {   // the page is prerendered (T-295): read the query once in the browser
     const st = startParam();
     if (st) { setAnnual(st.annual); setResume(st.id); if (st.id === "pro" || st.id === "premium") setChosen(st.id); }
+    else { const kept = keptPeriod(); if (kept !== null) setAnnual(kept); }
   }, []);
+  const pickPeriod = (a: boolean) => { setAnnual(a); keepPeriod(a); };
   const ctx = useCtx(initial);
   const demo = ctx.demo;
   const cards = useRef<HTMLDivElement>(null);
@@ -79,7 +89,7 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
     <div className="flex flex-col gap-3.5">
       <div role="radiogroup" aria-label="Billing period" className="grid max-w-md grid-cols-2 rounded-button border border-border bg-surface p-1 text-sm">
         {[false, true].map((a) => (
-          <button key={String(a)} type="button" role="radio" aria-checked={annual === a} onClick={() => setAnnual(a)}
+          <button key={String(a)} type="button" role="radio" aria-checked={annual === a} onClick={() => pickPeriod(a)}
             className={`min-h-11 rounded-[10px] ${annual === a ? "bg-accent font-bold text-on-accent" : "font-semibold text-muted hover:text-text"}`}>
             {a ? <>Yearly{MONTHS_FREE > 0 && <> · {MONTHS_FREE} months free</>}</> : "Monthly"}
           </button>
