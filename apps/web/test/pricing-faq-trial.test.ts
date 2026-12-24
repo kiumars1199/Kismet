@@ -13,6 +13,9 @@ describe("pricing FAQ: the trial is once per account", () => {
     expect(page).not.toContain("Pro and Premium start with 7 days free.");
     expect(page).not.toContain("Cancel before day 7");
   });
+  it("the Refunds page says the same", () => {
+    expect(readFileSync("app/refunds/page.tsx", "utf8")).toContain("7-day free trial if you haven&apos;t had one before: cancel during it");
+  });
   it("agrees with the Terms and the plan cards", () => {
     expect(terms).toMatch(/7-day free trial if you haven&apos;t had one before/);
     expect(TRIAL_NOTE).toMatch(/^New here\?/);
