@@ -108,10 +108,11 @@ export function DeleteAccount({ email }: { email: string }) {
   async function remove() {
     setBusy(true);
     setError("");
-    const res = await fetch("/api/account", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: typed }) }).catch(() => null);
+    const res = await fetchEnds("/api/account", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: typed }) }).catch(() => null);
     if (res?.ok) return window.location.assign("/?deleted=1");
     setBusy(false);
-    setError((await res?.json().catch(() => null))?.error ?? "Couldn't delete the account. Try again.");
+    if (!res) return setError("We didn't hear back, so it may already be deleted. Reload the page: if you're still signed in, try again.");   // never "couldn't": it may have gone through (Dec 24)
+    setError((await res.json().catch(() => null))?.error ?? "Couldn't delete the account. Try again.");
   }
 
   return (
