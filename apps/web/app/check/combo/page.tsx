@@ -1,6 +1,7 @@
 // Combo checker (SPEC F2): 2 or more legs from any market (Free up to 3, Pro up to 4, Premium no limit), one combined chance, payout and score.
 import { Suspense } from "react";
 import { ComboClient } from "@/components/check/ComboClient";
+import { CheckSwitch } from "@/components/check/CheckSwitch";
 import { reservedLegs } from "@/lib/check/comboLegs";
 
 export const metadata = { title: "Parlay checker", description: "Add 2 or more bets and see the combined chance, payout and score.", alternates: { canonical: "/check/combo" } };
@@ -17,6 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
       <div>
         <h1 className="font-heading text-[28px] font-bold leading-tight">Parlay checker</h1>
         <p className="mt-1 text-[13px] leading-relaxed text-muted">Every bet has to win, so the payout is bigger and the chance is lower.</p>
+        <CheckSwitch on="parlay" />
       </div>
       <Suspense fallback={<div className="h-11" aria-hidden="true" />}>
         <ComboClient reserve={reserve} />

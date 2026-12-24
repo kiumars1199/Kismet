@@ -20,5 +20,23 @@ for (const [width, height] of [[440, 956], [320, 640]] as const) {
       await expect(page).toHaveURL(/\/check\/combo$/, { timeout: 8_000 });
     }).toPass({ timeout: 60_000 });
     await expect(page.getByRole("heading", { name: "Parlay checker" })).toBeVisible();
+
+    // The parlay checker has the same switch (it was gone there, and nothing in the page led back): it shows Parlay, and One bet returns.
+    const there = page.getByTestId("check-switch");
+    await expect(there.locator("[aria-current=page]")).toHaveText("Parlay");
+    const back = there.getByRole("link", { name: "Check a bet" });
+    await expect(back).toHaveText("One bet");
+    const b = (await back.boundingBox())!;
+    expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(b.width).toBeGreaterThanOrEqual(width * 0.4);
+    expect(Math.abs(b.y - box.y), "the switch sits at about the same height on both pages").toBeLessThanOrEqual(40);
+    await expect(page.getByRole("button", { name: "Add", exact: true })).toBeInViewport();   // the parlay page's own button is still on the first screen
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(async () => {
+      if (!/\/check$/.test(page.url())) await back.click({ timeout: 3_000 });
+      await expect(page).toHaveURL(/\/check$/, { timeout: 8_000 });
+    }).toPass({ timeout: 60_000 });
+    await expect(page.getByRole("heading", { name: "Check a bet", level: 1 })).toBeVisible();
+    await expect(page.getByTestId("check-switch").locator("[aria-current=page]")).toHaveText("One bet");
   });
 }
