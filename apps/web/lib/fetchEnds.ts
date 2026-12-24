@@ -1,6 +1,6 @@
 // fetch for a button someone waits on: it ends. A phone's connection can stall for good, and "Looking it up…" or a switched-off button then
 // stayed for ever (Dec 24). After WAIT_MS it fails as "no connection" does (a TypeError), so each place says what it already says for that.
-// Not for deleting an account or saving a bet: those may have gone through, and "couldn't" would be a guess. Lists and bets: lib/api-core.ts.
+// Where the request may have gone through all the same (a pause, deleting an account) the caller says it did not hear back, never "couldn't". Lists and bets: lib/api-core.ts.
 export const WAIT_MS = 25_000;
 
 export function fetchEnds(url: string, init?: RequestInit): Promise<Response> {
