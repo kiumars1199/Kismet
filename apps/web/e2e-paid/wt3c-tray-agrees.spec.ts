@@ -74,7 +74,7 @@ test("Premium, 3 legs: the tray and /check/combo show the same chance and payout
   const loadCls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
   console.log(`CLS /check/combo with the tray at 1440px: ${loadCls.toFixed(4)}`);
   expect(loadCls).toBeLessThan(0.02);
-  await page.getByTestId("combo-check-btn").click();
+  // Pro and Premium: the answer comes by itself (Dec 24)
   await expect(page.getByTestId("combo-mult")).toBeVisible({ timeout: 30_000 });
   const checkerChance = (await page.getByTestId("combo-chance").innerText()).trim();
   const checkerPays = parseFloat((await page.getByTestId("combo-mult").innerText()).replace("x", ""));
@@ -107,7 +107,7 @@ test("the tray refuses a second bet from the same event and names the parlay che
   expect(new URL(href, "http://x").searchParams.get("legs")).toBe(`${a!.market.id}:${a!.side.side_index},${b!.market.id}:${b!.side.side_index}`);
 });
 
-test("at 390 with the tray shown, 'Check this parlay' can be scrolled above the tray and the tab bar", async ({ page }) => {
+test("at 390 with the tray shown, the parlay's last button can be scrolled above the tray and the tab bar", async ({ page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, `wt3c-pad-${Date.now()}@example.com`);
@@ -118,7 +118,8 @@ test("at 390 with the tray shown, 'Check this parlay' can be scrolled above the 
   for (const r of legs) await addToTray(page, r.market.id);
   await page.addInitScript(watchCls);
   await page.goto(`/check/combo?legs=${legs.map((r) => `${r.market.id}:${r.side.side_index}`).join(",")}`);
-  const btn = page.getByTestId("combo-check-btn");
+  await expect(page.getByTestId("combo-mult")).toBeVisible({ timeout: 30_000 });   // Premium: it answers by itself
+  const btn = page.getByRole("button", { name: /^(Copy|Share) link$/ });
   await expect(btn).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("combo-tray")).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));   // as far down as the page goes

@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
+import type { CheckExamplesResponse } from "@/app/api/check/examples/route";
 import { compute, ERROR_TEXT } from "@/lib/check/compute";
 import { parseLink, unreadLinkText } from "@/lib/check/parse-link";
 import type { CheckHit } from "@/lib/check/kalshi-find";
@@ -47,6 +48,7 @@ export const NO_MATCH_TEXT = "No open bets match those words. Try a team or a to
 export const SIGNUP_CARD = { title: "Today's bets most likely to win", body: "Kismet lists them every day, each with its chance and what $10 pays.", cta: "See today's bets, free", note: "Free. No card needed." } as const;
 /** The stake a result opens with. It was $100 ("A $100 bet brings back $124"); every card and the front page say what $10 pays (Dec 24). */
 export const DEFAULT_STAKE = 10;
+export const EXAMPLES_LABEL = "Try:";
 export const EMPTY_TEXT = "Type a team or topic, or paste a Kalshi or Polymarket link.";
 
 export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {}) {
@@ -111,6 +113,10 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     }
     const unread = unreadLinkText(q);
     if (unread) { setHits([]); return setFound({ kind: "error", text: unread }); }
+    await search(q);
+  }
+
+  async function search(q: string) {
     setBusy(true); setFound(null);
     try {
       const r = await fetch(`/api/check/search?${new URLSearchParams({ q, kalshi: "1" })}`);
@@ -122,6 +128,17 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     } catch { setFound({ kind: "error", text: "Search is unavailable right now." }); }
     finally { setBusy(false); }
   }
+
+  // the empty page's one-tap searches: asked for once, after the page is up, and only when nothing was linked to
+  const [examples, setExamples] = useState<string[]>([]);
+  const deepLinked = !!sp.get("m");
+  useEffect(() => {
+    if (deepLinked || limitedNow) return;
+    let live = true;
+    fetch("/api/check/examples").then((r) => (r.ok ? (r.json() as Promise<CheckExamplesResponse>) : null)).then((j) => { if (live && j?.words?.length) setExamples(j.words.slice(0, 3)); }).catch(() => { /* no chips: the box still works */ });
+    return () => { live = false; };
+  }, [deepLinked, limitedNow]);
+  const blank = !deepLinked && !found && hits.length === 0;
 
   const data = found?.kind === "ok" ? found.data : null;
   const biggerFor = data ? `${data.market.id}:${side}` : null;
@@ -177,6 +194,20 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       <p data-testid="check-free-line" className="-mt-1 min-h-5 text-[13px] text-faint">{/* the row is always there, so the plan arriving moves nothing */}
         {freeKnown && <>Free plan: {left === null ? "1 check a day" : left === 1 ? "1 check left today" : `${left} checks left today`} · <Link href="/pricing" className="-my-3 inline-block py-3 font-semibold text-text">Unlimited with Pro</Link></>}
       </p>
+
+      {/* Dec 24: the page opened as a blank box. One-tap searches for sports with open bets today; the row keeps its height, so the words
+          arriving move nothing, and it goes once there is something on screen. */}
+      {blank && (
+        <div data-testid="check-examples" className="-mt-2 flex min-h-11 flex-wrap items-center gap-2">
+          {examples.length > 0 && <>
+            <span className="text-[13px] text-muted">{EXAMPLES_LABEL}</span>
+            {examples.map((w) => (
+              <button key={w} type="button" disabled={busy} onClick={() => { setText(w); void search(w); }}
+                className="min-h-11 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-text hover:border-accent-border disabled:opacity-60">{w}</button>
+            ))}
+          </>}
+        </div>
+      )}
 
       {/* one fixed-height status row so loading never shifts the page */}
       <div className="min-h-6 text-[13px] text-muted" role="status" aria-live="polite">{busy ? "Looking it up…" : ""}</div>

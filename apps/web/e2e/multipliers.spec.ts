@@ -105,9 +105,6 @@ test("parlay page: add two bets, totals match the checker, remove, big checker b
   const ids = await page.evaluate(() => (JSON.parse(localStorage.getItem("me-combo-v1")!).state.legs as { market_id: string; side_index: number }[]).map((l) => `${l.market_id}:${l.side_index}`));
   expect(ids).toHaveLength(2);
   await page.goto(`/check/combo?legs=${encodeURIComponent(ids.join(","))}`);
-  const check = page.getByTestId("combo-check-btn");
-  await expect(check.or(page.getByTestId("combo-chance"))).toBeVisible({ timeout: 30_000 });
-  if (await check.isVisible()) await check.click();
   await expect(page.getByTestId("combo-chance")).toHaveText(`${chance}%`, { timeout: 30_000 });
   expect(Math.abs(Number((await page.getByTestId("combo-mult").innerText()).replace("x", "")) - pays)).toBeLessThan(0.06);
 
