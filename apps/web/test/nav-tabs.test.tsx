@@ -29,6 +29,16 @@ describe("navigation", () => {
     const foot = MORE_LINKS.map((l) => l.href);
     for (const h of ["/check", "/check/combo", "/results"]) expect(foot).toContain(h);
   });
+  // Dec 24: signed in, Check a bet was only in the footer, a scroll to the very bottom of Today
+  it("the menu has Check a bet, near the top, and it opens /check", () => {
+    const i = MENU_LINKS.findIndex((l) => l.href === "/check");
+    expect(MENU_LINKS[i]).toEqual({ href: "/check", label: "Check a bet", hint: "Paste a link or search" });
+    expect(i).toBeLessThan(3);
+    render(<AccountMenu />);
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    expect(screen.getByRole("link", { name: /Check a bet/ }).getAttribute("href")).toBe("/check");
+    expect(TABS.map((t) => t.label)).toEqual(["Today", "Parlay", "My bets"]);   // the three tabs are untouched
+  });
   it("the menu button toggles aria-expanded, lists the links and Log out, and Esc closes it and returns focus", () => {
     render(<AccountMenu />);
     const btn = screen.getByRole("button", { name: "Menu" });

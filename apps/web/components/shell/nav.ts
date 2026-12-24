@@ -2,7 +2,7 @@
 // bar) and desktop (top bar): Today, Parlay, My bets. Everything else (Results, Alerts, My list, All bets, Tools, Dashboards,
 // Settings, How it works, Plan, Account, Log out) sits in the one Menu button in the header (MENU_LINKS, components/shell/AccountMenu).
 // Signed out the bar is How it works, Pricing and Sign up. Check a bet (/check) and Check a combo (/check/combo) are no tabs:
-// the Parlay page links to both, and the footer lists them (MORE_LINKS). /kalshi redirects to / (next.config.ts).
+// the Parlay page links to both, the Menu has Check a bet, and the footer lists them (MORE_LINKS). /kalshi redirects to / (next.config.ts).
 
 export type TabIcon = "star" | "combo" | "check" | "ticket";
 
@@ -24,6 +24,9 @@ export const SALES_TABS = [
 export const MENU_LINKS: readonly { href: string; label: string; hint?: string }[] = [
   { href: "/results", label: "Results", hint: "How bets did" },
   { href: "/live", label: "Live", hint: "Games in progress" },
+  // Dec 24: signed in, the single-bet checker could only be reached from the footer (a scroll to the very bottom of Today) or the
+  // Parlay page. No tab for it (Dec 8), so it sits here with the rest.
+  { href: "/check", label: "Check a bet", hint: "Paste a link or search" },
   { href: "/alerts", label: "Alerts" },
   { href: "/watchlist", label: "My list" },
   { href: "/markets", label: "All bets" },
