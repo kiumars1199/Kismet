@@ -14,8 +14,13 @@ export function linkIn(input: string): string {
   return found?.length === 1 ? found[0]!.replace(/[.,;:!?)\]>"']+$/, "") : raw;
 }
 
-/** Accepts polymarket.com/event/<slug>[/<market-slug>] or /market/<market-slug>, polymarket.us/event/<slug> or /market/<slug>, and
- *  kalshi.com/markets/<series>[/<title>[/<ticker>]]. Anything else (or not a URL) → null. */
+/** A Polymarket game page's address ends in the game's own slug: league, the two teams, the date ("nba-hou-mem-2026-12-18"). */
+const GAME_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+){2,}-\d{4}-\d{2}-\d{2}$/i;
+
+/** Accepts polymarket.com/event/<slug>[/<market-slug>] or /market/<market-slug>, polymarket.us/event/<slug> or /market/<slug>,
+ *  a Polymarket game page (polymarket.com/sports/nba/nba-hou-mem-2026-12-18, also …/games/week/3/<game>: the address in the browser
+ *  when a game is open, refused as "doesn't go to a bet" until Dec 24), and kalshi.com/markets/<series>[/<title>[/<ticker>]].
+ *  Anything else (or not a URL) → null. A sports list (/sports/nba/games, /sports/nba/hub) names no game and stays unread. */
 export function parseLink(input: string): ParsedLink | null {
   const raw = linkIn(input);
   if (!raw || /\s/.test(raw)) return null;
@@ -29,6 +34,9 @@ export function parseLink(input: string): ParsedLink | null {
   if (host === "polymarket.com" && kind === "event" && rest.length) return { venue: "polymarket", parts: rest };
   if (host === "polymarket.com" && kind === "market" && rest.length) return { venue: "polymarket", parts: rest };   // one bet's own address; resolveLink matches its market slug
   if (host === "polymarket.us" && (kind === "event" || kind === "market") && rest.length) return { venue: "polymarket-us", parts: rest };
+  const game = kind === "sports" && rest.length >= 2 ? rest[rest.length - 1]! : "";   // the game is the event: its slug is the same in /event/<slug>
+  if (GAME_SLUG.test(game) && host === "polymarket.com") return { venue: "polymarket", parts: [game] };
+  if (GAME_SLUG.test(game) && host === "polymarket.us") return { venue: "polymarket-us", parts: [game] };
   if (host === "kalshi.com" && kind === "markets" && rest.length) return { venue: "kalshi", parts: rest };
   return null;
 }
