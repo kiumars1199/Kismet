@@ -16,7 +16,7 @@ export function Count({ n, className }: { n: number | null | undefined; classNam
 
 export function PageTitle({ title, sub, children }: { title: string; sub?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className={`flex flex-wrap justify-between gap-4 ${sub ? "items-end" : "items-center"}`}>
       <div className="max-w-2xl">
         <h1 className="text-[28px] font-bold leading-[1.1] tracking-[-0.02em] md:text-[34px]">{title}</h1>
         {sub && <p className="mt-2 text-[15px] leading-relaxed text-muted">{sub}</p>}
