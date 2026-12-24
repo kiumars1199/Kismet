@@ -19,12 +19,10 @@ test("search a team, add it, and the parlay stays in view; the checkers are big 
   await expect(found.first().getByTestId("parlay-add")).toHaveAttribute("aria-pressed", "true");
   const bar = page.getByTestId("parlay-bar");
   await expect(bar).toContainText("Your parlay · 1 bet");
-  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/ps-found.png` });
   await box.fill("zzzzzz");
   await expect(page.getByTestId("parlay-no-match")).toBeVisible();
   await bar.click();   // back to the parlay: the search is cleared
   await expect(page.getByTestId("parlay-leg")).toHaveCount(1);
   await expect(cards.first()).toBeVisible();
-  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/ps-home.png` });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

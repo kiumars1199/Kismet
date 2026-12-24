@@ -7,6 +7,10 @@ import { notFound, withTier } from "@/lib/data/respond";
 import { isOpenIn, NOT_OPEN } from "@/lib/check/open";
 import { parseLink, resolveLink } from "@/lib/check/parse-link";
 import { buildLeg } from "@/lib/check/response";
+import { kalshiLinkHits } from "@/lib/check/kalshi-find";
+import { kalshiLegMarket, kalshiLegOf } from "@/lib/check/kalshi-leg";
+import { isKalshiId } from "@/lib/data/kalshi-detail";
+import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,12 +29,22 @@ export async function POST(req: Request) {
   if (!parsed.success) return Response.json({ error: "Send a market id or a link", code: "bad_request" }, { status: 400 });
   const { m: id, link, side } = parsed.data;
 
-  return withTier(req, "markets", (store) => {
-    let market = id ? (store.byId.get(id) ?? store.flagsById.get(id)) : undefined;
-    if (link) {
-      const p = parseLink(link);
-      market = p ? (resolveLink(p, store) ?? undefined) : undefined;
+  return withTier(req, "markets", async (store, tier, me) => {
+    const pasted = link ? parseLink(link) : null;
+    let kid = id && isKalshiId(id) ? id : null, kside = side;
+    if (pasted?.venue === "kalshi" && (await kalshiHomeOn(me))) {   // the Kalshi bet itself; the same bet on Polymarket only when Kalshi's list doesn't have it
+      const ks = await getKalshiHomeStore(store).catch(() => undefined);
+      const hits = ks ? kalshiLinkHits(ks, pasted.parts) : [];
+      if (hits.length > 1) return Response.json({ hits });   // the game's link: which of its bets?
+      if (hits[0]) { kid = hits[0].id; kside = hits[0].side_index; }
     }
+    if (kid) {
+      const km = await kalshiLegMarket(req, store, tier, me, kid);
+      const k = km && kalshiLegOf(km, kside);
+      return k ? Response.json(k.lookup) : Response.json({ error: NOT_OPEN, code: "not_found" }, { status: 404 });
+    }
+    let market = id ? (store.byId.get(id) ?? store.flagsById.get(id)) : undefined;
+    if (pasted) market = resolveLink(pasted, store) ?? undefined;
     if (!market || !isOpenIn(market, store)) return Response.json({ error: NOT_OPEN, code: "not_found" }, { status: 404 });
     const out = buildLeg(market, side);
     return out ? Response.json(out) : notFound("Side");

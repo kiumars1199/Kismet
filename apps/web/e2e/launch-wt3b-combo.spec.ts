@@ -336,7 +336,7 @@ for (const [name, size] of SIZES) {
         expect(d, label).toBeLessThan(0.02);
       };
       // 404: a link to a market that is not ours
-      await step("404", async () => { await typeIn("https://polymarket.com/event/not-a-real-market-xyz"); await p.getByRole("button", { name: "Add", exact: true }).click(); }, /find an open market/);
+      await step("404", async () => { await typeIn("https://polymarket.com/event/not-a-real-market-xyz"); await p.getByRole("button", { name: "Add", exact: true }).click(); }, /find an open bet/);
       // network error
       mode = "abort";
       await step("network", async () => { await typeIn("https://polymarket.com/event/anything-else-abc"); await p.getByRole("button", { name: "Add", exact: true }).click(); }, /Couldn't reach Kismet/);
@@ -348,7 +348,7 @@ for (const [name, size] of SIZES) {
       }, [picks[0]!.market.id, String(picks[0]!.side.side_index)]);
       await typeIn(q.split(/\s+/).slice(0, 3).join(" "));
       await p.getByRole("button", { name: "Add", exact: true }).click();
-      const hit = p.getByTestId("combo-hits").getByRole("button").filter({ hasText: q.slice(0, 25) }).first();
+      const hit = p.getByTestId("combo-hits").getByRole("button").filter({ hasText: q.slice(0, 25) }).filter({ hasText: "Polymarket" }).first();   // not the same game's Kalshi bet
       await expect(hit).toBeVisible({ timeout: 20_000 });
       await p.waitForTimeout(700);
       let lookups = 0;
@@ -378,7 +378,7 @@ for (const [name, size] of SIZES) {
     const input = p.getByLabel("Add a bet by link or words");
     await input.fill("https://polymarket.com/event/not-a-real-market-xyz");
     await p.getByRole("button", { name: "Add", exact: true }).click();
-    await expect(p.getByTestId("combo-note")).toContainText("find an open market", { timeout: 20_000 });
+    await expect(p.getByTestId("combo-note")).toContainText("find an open bet", { timeout: 20_000 });
     await p.waitForTimeout(900);
     const held = await legsH();
     const idle = await cls(p);
@@ -466,7 +466,7 @@ for (const [name, size] of SIZES) {
     await input.press("End"); await input.press("x");
     await input.fill("https://polymarket.com/event/not-a-real-market-xyz");
     await p.getByRole("button", { name: "Add", exact: true }).click();
-    await expect(p.getByTestId("combo-note")).toContainText("find an open market", { timeout: 20_000 });
+    await expect(p.getByTestId("combo-note")).toContainText("find an open bet", { timeout: 20_000 });
     await p.waitForTimeout(900);
     const before = await cls(p);
     await input.click();   // the tap that starts a long-press Paste

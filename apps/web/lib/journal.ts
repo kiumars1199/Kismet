@@ -31,9 +31,21 @@ export const entryReturn = (b: Pick<JournalEntry, "price" | "fee" | "model_edge"
 
 export interface Settlement { resolved: boolean; winner_side_index: 0 | 1 | null; closing_prices: [number | null, number | null] }
 
+/** A bet the person typed in (components/journal/AddBet.tsx: a parlay, or one Kismet doesn't list): no page, no market to ask, its result is marked by hand. */
+export const OWN_BET_PREFIX = "own-";
+/** Does this bet have a page of its own? Not a typed one, nor a paper parlay ("combo-…"). */
+export const hasPage = (market_id: string): boolean => !/^(own|combo)-/.test(market_id);
+
+/** The price a share cost before the fee, from what it cost with it (what you bet ÷ what you get back). */
+export function priceFrom(cost: number, fee: (price: number) => number): number {
+  let lo = 0, hi = cost;
+  for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (mid + fee(mid) < cost) lo = mid; else hi = mid; }
+  return hi;
+}
+
 /** Rows that still need a look: no result yet, or no closing price. Kalshi bets never get a closing price, so a graded one is done. */
 export const needsSettling = (r: Pick<JournalEntry, "market_id" | "result" | "closing_price">): boolean =>
-  r.result === null || (r.closing_price === null && !r.market_id.startsWith(KALSHI_ID_PREFIX));
+  !r.market_id.startsWith(OWN_BET_PREFIX) && (r.result === null || (r.closing_price === null && !r.market_id.startsWith(KALSHI_ID_PREFIX)));
 
 /** The market ids My bets asks /api/settle about: bets with no result first, then newest first (the daily job works from the oldest). At most 200, which is
  *  all it answers for; it refuses a list over 1,000, so a long history never got a result there (Dec 23). */
