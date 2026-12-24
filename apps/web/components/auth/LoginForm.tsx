@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent 
 import { btn, btnPrimary, input } from "@/components/kit";
 import { suggestEmail } from "@/lib/auth/email-typo";
 import { inboxLink } from "@/lib/auth/inbox-link";
+import { useSignedInElsewhere } from "@/components/auth/useSignedInElsewhere";
 import { fetchEnds } from "@/lib/fetchEnds";
 
 /** Google sign-in shows only once the owner has configured the provider in Supabase (else it 400s). */
@@ -149,6 +150,8 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
     pick(to.value);
     tabRefs.current[to.value]?.focus();
   }
+
+  useSignedInElsewhere(state === "sent" || state === "confirm", next);
 
   if (state === "sent" || state === "confirm") {
     const inbox = inboxLink(email);
