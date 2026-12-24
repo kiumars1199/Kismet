@@ -65,6 +65,20 @@ describe("useSignedInElsewhere", () => {
     await comeBack();
     expect(go).not.toHaveBeenCalled();
   });
+  it("a check lost on the way ends, and the next return asks again", async () => {
+    vi.useFakeTimers();
+    try {
+      const go = vi.fn();
+      vi.stubGlobal("fetch", vi.fn((_: string, i: RequestInit) => new Promise((_ok, no) => i.signal!.addEventListener("abort", () => no(i.signal!.reason)))));
+      renderHook(() => useSignedInElsewhere(true, "/", go));
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(8_000);
+      vi.stubGlobal("fetch", vi.fn(async () => Response.json({ user: { id: "u1" } })));
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(go).toHaveBeenCalledWith("/");
+    } finally { vi.useRealTimers(); }
+  });
   it("after the screen is left, coming back asks nothing", async () => {
     const go = vi.fn();
     const h = renderHook(({ w }) => useSignedInElsewhere(w, "/", go), { initialProps: { w: true } });
