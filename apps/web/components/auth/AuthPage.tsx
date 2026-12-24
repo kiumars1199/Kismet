@@ -17,6 +17,8 @@ const ERRORS: Record<string, string> = {
   closed: "New sign-ups are paused right now. Existing accounts can still log in.",
 };
 
+/** The second sentence under "Create your free account": what each of those bets shows. */
+export const SIGNUP_GETS = "Each with its chance to win and what $10 pays.";
 const COPY = {
   login: {
     title: "Log in",
@@ -25,7 +27,8 @@ const COPY = {
   },
   signup: {
     title: "Create your free account",
-    lede: `${FREE_BETS_LINE}, free, no card. Save views and keep My list on every device.`,
+    // what a new visitor gets, in the front page's words ("Save views and keep My list on every device" named two things they haven't met: Dec 24)
+    lede: `${FREE_BETS_LINE}, free, no card. ${SIGNUP_GETS}`,
     other: { q: "Already have an account?", label: "Log in", href: "/login" },
   },
 } as const;
