@@ -33,6 +33,7 @@ test("no connection: the list says so, and loads by itself once it's back", asyn
   await signUpPro(page, `offline-list-${Date.now()}@example.com`);
   await page.goto("/markets");
   await page.waitForLoadState("networkidle");
+  await page.getByTestId("markets-tools").click();
   await context.setOffline(true);
   await page.getByRole("button", { name: "Most likely to win" }).first().click();
   await expect(page.getByText("You're offline.")).toBeVisible({ timeout: 30_000 });
