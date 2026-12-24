@@ -212,8 +212,8 @@ describe("one live-record count (QA-A #49/#63)", () => {
     const store = await getStoreFor("pro");
     const out = await html(StatusPage());
     const c = settledCount(store.ledgerSummary);
-    if (!c) return expect(out).toContain("No live record yet");
+    if (!c) return expect(out).toContain("None yet");
     const { formatCount } = await import("@/lib/format");
-    expect(out).toContain(`${formatCount(c.settled)} settled · ${formatCount(c.won)} won · ${formatCount(c.lost)} lost`);
+    expect(out).toContain(`${formatCount(c.settled)} decided · ${formatCount(c.won)} won · ${formatCount(c.lost)} lost`);
   });
 });
