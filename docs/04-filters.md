@@ -142,15 +142,14 @@ A preset is a named FilterState + sort + visible columns (`03` §3 `presets`). B
 read-only (can be duplicated):
 | Preset | Patch |
 |---|---|
-| Best bets right now (default) | `view=flags, vd=worth it, wp=0.4, s=roi.desc` |
-| Most likely to win | `view=flags, wp=0.8, s=win_prob.desc` |
-| Weather tomorrow | `t=weather, cw=36, conf=1` |
-| NFL favorites, 1–3 days out | `t=sports.nfl, side=favorite, ca=24, cw=96, e=0.02` |
-| Soccer pre-game | `t=sports.soccer, cw=48, conf=1` |
-| Cheap longshots to avoid | `side=underdog, p1=0.25, s=edge.asc` (education) |
-| Closing in 6 hours | `cw=6, conf=1` |
-| Big capacity | `view=flags, cap=1000` |
-| Crypto daily | `c=crypto, fq=daily` |
+| Most likely right now | `x0=1.1, s=win_prob.desc` (every one below adds to this) |
+| 80% chance or more | `wp=0.8` |
+| Closing in 6 hours | `cw=6` |
+| NFL, next 4 days | `t=sports.nfl, cw=96` |
+| Soccer, next 2 days | `t=sports.soccer, cw=48` |
+| Weather, next 36 hours | `t=weather, cw=36` |
+| Crypto | `c=crypto` |
+| Pays 3x or more | `x0=3, wp=0` |
 
 An alert or a dashboard panel offers its own built-in views (`lib/views.ts`, Dec 24 2026). All but "All markets" read Today's list
 (`view=flags, bt=1, x0=1.1, s=win_prob.desc`, Kalshi first), plus one condition each: 80% chance or more, closing in 6 hours, NFL, soccer,

@@ -12,15 +12,18 @@ const get = (id: string) => presetState(BUILTIN_PRESETS.find((p) => p.id === id)
 
 it("built-ins use real taxonomy ids and parse", () => {
   for (const p of BUILTIN_PRESETS) for (const t of p.patch.topics ?? []) expect(TAXONOMY[t]).toBeDefined();
-  expect(get("builtin:best-bets").verdicts).not.toContain("not worth it");
+  expect(new Set(BUILTIN_PRESETS.map((p) => p.name)).size).toBe(BUILTIN_PRESETS.length);
 });
 
-it("best bets and longshots return rows on fixtures", async () => {
+it("every built-in is a question about the bets, never the model's picks or an edge (with none today, those showed an empty page)", async () => {
   const store = await getStore();
-  expect(apply(store, get("builtin:best-bets")).total).toBeGreaterThan(0);
-  const longshots = apply(store, get("builtin:longshots"));
-  expect(longshots.total).toBeGreaterThan(0);
-  expect(longshots.rows.every((r) => r.side.ask <= 0.25)).toBe(true);
+  const none = { ...store, flags: [], meta: { ...store.meta, tiers: { best: 0, edge: 0 } } };   // no pick in the scan, as live
+  for (const p of BUILTIN_PRESETS) {
+    const s = get(p.id);
+    expect([s.view, s.verdicts, s.edge_min, s.edge_low_positive], p.name).toEqual(["markets", undefined, undefined, undefined]);
+  }
+  for (const id of ["builtin:best-bets", "builtin:most-likely", "builtin:nfl-favorites", "builtin:longshots"]) expect(apply(none, get(id)).total, id).toBeGreaterThan(0);
+  expect(apply(none, { ...get("builtin:longshots"), group_by_event: false }).rows.every((r) => r.side.ask < 1 / 3)).toBe(true);
 });
 
 it("savePresetFromState stores the view and a share link reproduces it", async () => {
