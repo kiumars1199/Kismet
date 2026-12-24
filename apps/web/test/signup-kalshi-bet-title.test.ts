@@ -31,6 +31,13 @@ describe("sign-up from a Kalshi bet: the page names the bet", () => {
     expect(await signupBetTitle(next("kalshi:<b>Free money</b>"))).toBeNull();
     expect(await signupBetTitle("/m/%E0%A4%A")).toBeNull();
   });
+  it("the tab title and the link preview name the bet too; plain sign-up keeps its own", async () => {
+    const { signupMetadata, SIGNUP_METADATA, SIGNUP_BET_DESCRIPTION } = await import("@/lib/teaser");
+    expect(await signupMetadata(next(`kalshi:${EVENT}-DEN`, "?side=0"))).toEqual({ title: "Denver to beat Utah", description: SIGNUP_BET_DESCRIPTION, robots: { index: false } });
+    expect(SIGNUP_BET_DESCRIPTION).toMatch(/not financial advice\. 18\+\.$/);
+    for (const n of ["/", "/pricing", next("kalshi:KXNOPE-1")]) expect(await signupMetadata(n), n).toBe(SIGNUP_METADATA);
+    expect(SIGNUP_METADATA.title).toBe("Sign up free");
+  });
   it("its lead-in doesn't promise a verdict", () => {
     expect(KALSHI_BET_LEDE).toBe("Sign up free to see: ");
     expect(KALSHI_BET_LEDE).not.toMatch(/verdict/i);
