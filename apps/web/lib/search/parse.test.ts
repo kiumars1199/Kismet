@@ -124,6 +124,8 @@ describe("grammar details", () => {
     expect(run("+15%").f.roi_min).toBe(15);
     expect(run("15% return").f.roi_min).toBe(15);
     expect(run("great").f).toMatchObject({ roi_min: 20, sort: { key: "roi", dir: "desc" } });
+    expect(run("double my money").p.pays).toEqual(run("2x").p.pays);
+    expect(run("triple double").p.pays).toBeUndefined();
     expect(run("coin flip").f).toMatchObject({ win_prob_min: 0.4, win_prob_max: 0.55 });
     expect(run("underdogs").f.side).toBe("underdog");
     expect(run("nba ml 1h").f).toMatchObject({ topics: ["sports.nba"], market_types: ["moneyline"], periods: ["1H"] });
@@ -131,14 +133,18 @@ describe("grammar details", () => {
     expect(run("safest").f.sort).toEqual({ key: "win_prob", dir: "desc" });
     expect(run("soonest").f.sort).toEqual({ key: "closes", dir: "asc" });
     expect(run("biggest payout").f.sort).toEqual({ key: "pays", dir: "desc" });
-    expect(run("live").f.live_only).toBe(true);
+    for (const q of ["live", "live now", "in play"]) {   // no scan lists a game in play: what closes soonest, never an empty page
+      expect(run(q).f.sort, q).toEqual({ key: "closes", dir: "asc" });
+      expect(run(q).f.live_only, q).toBeUndefined();
+    }
+    expect(run("nba live").f).toMatchObject({ topics: ["sports.nba"], sort: { key: "closes", dir: "asc" } });
     expect(run("in 6 hours").f).toMatchObject({ closes_within_h: 6 });
   });
 
   it("aliases: man u, psg, spurs by sport, epl, btc, cs2", () => {
     expect(run("man u").p.text).toEqual(["manchester", "united"]);
     expect(run("psg").p.text).toEqual(["paris", "saint-germain"]);
-    expect(run("spurs").p.text).toEqual(["tottenham"]);
+    expect(run("spurs").p.text).toEqual(["spurs"]);   // both teams: the index knows Tottenham by it too
     expect(run("spurs nba").p.text).toEqual(["san", "antonio"]);
     expect(run("epl").f.topics).toEqual(["sports.soccer.premier-league"]);
     expect(run("btc").f.topics).toEqual(["crypto.bitcoin"]);

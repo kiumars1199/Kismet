@@ -24,3 +24,17 @@ describe("front page: what Free gets and what Pro adds", () => {
     expect(proLine(false)).toBe("every bet, live, 7 days free.");
   });
 });
+
+// Dec 24: Check a bet works signed out, and nothing on the front page led to it (only the footer did).
+describe("front page: the way to Check a bet", () => {
+  it("one line under the sample bets, with the page's own name as the link", async () => {
+    const { CHECK_LEAD, CHECK_LINK } = await import("@/components/landing/Landing");
+    const { MORE_LINKS } = await import("@/components/shell/nav");
+    expect(CHECK_LEAD).toBe("Already have a bet in mind?");
+    expect(CHECK_LINK).toBe(MORE_LINKS.find((l) => l.href === "/check")!.label);
+    const src = (await import("node:fs")).readFileSync("components/landing/Landing.tsx", "utf8");
+    expect(src).toMatch(/data-testid="landing-check"[\s\S]{0,200}href="\/check"/);
+    expect(src.indexOf('data-testid="landing-bets"')).toBeLessThan(src.indexOf('data-testid="landing-check"'));
+    expect(src.indexOf('data-testid="landing-check"')).toBeLessThan(src.indexOf('data-testid="landing-steps"'));
+  });
+});

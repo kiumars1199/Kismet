@@ -72,7 +72,10 @@ test("a shared Kalshi link: signing in comes back to the side that was shared", 
   await expect(page).toHaveURL(/\/signup\?next=/);
   const bet = "/m/kalshi%3AKXNFLGAME-26DEC00-X?side=1";
   expect(new URL(page.url()).searchParams.get("next")).toBe(bet);
-  await expect(page.getByTestId("signup-wall")).toHaveText(/^Sign up free to see this bet/);
+  // Dec 24: the page names the bet, for the side that was shared (it said only "this bet")
+  await expect(page.getByTestId("signup-bet")).toHaveAttribute("title", /^Colts at Texans: /);
+  await expect(page.getByTestId("signup-bet")).toHaveText(/^Sign up free to see: Colts at Texans/);
+  await expect(page.getByTestId("signup-wall")).toHaveCount(0);
   await expect(page.locator("main").getByRole("link", { name: "Log in" })).toHaveAttribute("href", `/login?next=${encodeURIComponent(bet)}`);
 });
 
@@ -81,13 +84,13 @@ test("Check a bet: a pasted Kalshi link opens that bet; a team's name finds it o
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, `k2-check-${Date.now()}@example.com`);
   await page.goto("/check");
-  await page.getByLabel("Market link or words").fill("https://kalshi.com/markets/kxnflgame/professional-football-game/kxnflgame-26dec00-x");
+  await page.getByLabel("Bet link or words").fill("https://kalshi.com/markets/kxnflgame/professional-football-game/kxnflgame-26dec00-x");
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await expect(page).toHaveURL(/\/m\/kalshi(%3A|:)KXNFLGAME-26DEC00-X\?side=0/, { timeout: 20_000 });
   await expect(page.getByTestId("kalshi-detail").locator('[data-slot="price"]')).toHaveText("82%");
 
   await page.goto("/check");
-  await page.getByLabel("Market link or words").fill("Texans");
+  await page.getByLabel("Bet link or words").fill("Texans");
   await page.getByRole("button", { name: "Check", exact: true }).click();
   const hit = page.getByTestId("check-hits").getByRole("button").first();
   await expect(hit).toContainText("Houston to win");

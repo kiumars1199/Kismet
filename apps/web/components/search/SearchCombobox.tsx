@@ -190,7 +190,7 @@ function Combobox() {
     }
     const slug = SLUG_URL.exec(raw)?.[1];
     if (!slug) return false;
-    setNote("Finding that market…");
+    setNote("Finding that bet…");
     try {
       const ev = await fetchEventBySlug(slug.toLowerCase());
       const best = ev.markets[0];
@@ -199,7 +199,7 @@ function Combobox() {
       setOpen(false);
       router.push(`/markets?q=${encodeURIComponent(ev.slug)}&m=${best.id}&side=${best.best.side_index}`);
     } catch {
-      setNote("That market isn't open in our scan.");
+      setNote("That bet isn't open in our scan.");
     }
     return true;
   };
@@ -260,7 +260,7 @@ function Combobox() {
   };
 
   const groups: [string, Item["kind"][]][] = typed
-    ? [["Teams & players", ["entity"]], ["Topics", ["topic"]], ["Markets", ["market"]], ["Your saved views", ["view"]], ["", ["all"]]]
+    ? [["Teams & players", ["entity"]], ["Topics", ["topic"]], ["Bets", ["market"]], ["Your saved views", ["view"]], ["", ["all"]]]
     : [["Recent searches", ["recent"]], ["Your saved views", ["view"]], ["Popular topics", ["topic"]]];
   const optId = (i: number) => `${listId}-o${i}`;
   const line = typed && res?.q === typed.slice(0, MAX_Q) ? res.line : "";

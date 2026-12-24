@@ -1,9 +1,11 @@
 // The parlay checker on a phone (Dec 24): Kalshi bets, found while typing, checked together. It knew Polymarket bets only.
 import { expect, test } from "@playwright/test";
+import { asFree } from "./as-free";
 
 test.use({ viewport: { width: 440, height: 956 } });
 
 test("two Kalshi bets: found while typing, one chance, one payout, what $10 pays; a reload keeps them", async ({ page }) => {
+  await asFree(page);
   await page.goto("/check/combo");
   const box = page.locator("#combo-q");
   for (const [i, words] of ["celtics", "texans"].entries()) {

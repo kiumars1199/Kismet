@@ -43,7 +43,7 @@ Tokens are pulled out left to right; whatever is left is free text.
 | Price | `40c`, `40¢`, `under 40c`, `below 40 cents` | ask range |
 | Chance | `60%`, `60% chance`, `likely` (≥80), `safe` (≥80), `coin flip` (40–55), `long shot(s)` (< 40) | win_prob range |
 | Return / quality | `good`, `good edge`, `good value` (≥10%), `great`/`best` (≥20%, sort return), `+15%`, `15% return` | roi min |
-| Time | `today`, `tonight` (closes before 4 AM local), `tomorrow`, `this week`, `this weekend`, `live`, `in 6 hours` | closes window (user's timezone) |
+| Time | `today`, `tonight` (closes before 4 AM local), `tomorrow`, `this week`, `this weekend`, `in 6 hours` | closes window (user's timezone). `live`, `live now`, `in play` sort by closing soon first (no scan lists a game in play) |
 | Side | `yes`, `no`, `favorite(s)`, `underdog(s)`, `over`, `under` (when followed by a number, keep as text: `under 2.5`) | side filter or text |
 | Market type | `moneyline`/`ml`/`to win`, `spread`, `total`/`o/u`, `btts`/`both teams to score`, `prop(s)`, `1h`/`first half`, `1q` | market_type / period |
 | Topic | taxonomy labels + aliases (below) | topic ids |
@@ -51,7 +51,7 @@ Tokens are pulled out left to right; whatever is left is free text.
 | Sort words | `best`, `highest return`, `safest`, `soonest`, `newest` | sort |
 
 Aliases (`lib/search/aliases.ts`, data-driven, easy to extend):
-`barca→barcelona, man u/man utd→manchester united, man city→manchester city, spurs→tottenham (soccer)/san antonio (nba by context), psg→paris saint-germain, real→real madrid, nyc/new york city→new york, la→los angeles, sf→san francisco, epl/prem→premier league, ucl/champions→champions league, cfb/college football→cfb, ncaab/college basketball, btc→bitcoin, eth→ethereum, sol→solana, temp/temperature→weather, ufc/mma, f1/formula 1, cs/cs2/counter strike, lol/league, dota`.
+`barca→barcelona, man u/man utd→manchester united, man city→manchester city, spurs→both Tottenham and San Antonio (San Antonio alone with "nba"), psg→paris saint-germain, real→real madrid, nyc/new york city→new york, la→los angeles, sf→san francisco, epl/prem→premier league, ucl/champions→champions league, cfb/college football→cfb, ncaab/college basketball, btc→bitcoin, eth→ethereum, sol→solana, temp/temperature→weather, ufc/mma, f1/formula 1, cs/cs2/counter strike, lol/league, dota`.
 Also auto-generate aliases from the data at load: team names from outcomes and event titles ("Barcelona",
 "FC Barcelona"), cities from weather questions, player names from props.
 

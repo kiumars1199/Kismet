@@ -45,7 +45,7 @@ export function isClosed(m: Live, snap: Pick<WatchSnapshot, "closes_at"> | null,
 /** The saved bet in the words its card and My bets use, not the venue's raw question (Dec 23). A bet that is gone is named from what was saved. */
 export function savedTitle(kalshi: boolean, m: StoreMarket | null, s: StoreMarket["best"] | null, snap: Pick<WatchSnapshot, "question" | "outcome"> | null, side: 0 | 1): string {
   const question = m?.question ?? snap?.question, outcome = s?.outcome ?? snap?.outcome;
-  if (!question) return "Market no longer listed";
+  if (!question) return "Bet no longer listed";
   if (!outcome) return question;
   return kalshi ? kalshiTitle(question, outcome) : m && s ? fullTitle(m, s) : loggedTitle(question, outcome, side, null);
 }

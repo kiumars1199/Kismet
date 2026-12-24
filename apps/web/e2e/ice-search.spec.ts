@@ -17,7 +17,7 @@ for (const [w, h] of [[390, 844], [820, 1180], [1440, 900]] as const) {
     await expect(page.getByRole("tablist", { name: "Payout range" })).toHaveCount(0);   // a search spans every range
     const other = page.getByTestId("other-markets");
     if (await other.count()) {
-      await expect(other.getByRole("heading")).toHaveText("Other markets · price only");
+      await expect(other.getByRole("heading")).toHaveText("Other bets · price only");
       const ids = await row(page).evaluateAll((els) => els.map((e) => e.getAttribute("data-market-id")));
       // no best bet at all among the others: not the rows shown, nor one folded into "+N more" or on a later page (review #193)
       const best = new Set(((await (await request.get(`/api/flags?q=${encodeURIComponent(word)}&ps=200&g=0`)).json()).rows as { market: { id: string } }[]).map((r) => r.market.id));

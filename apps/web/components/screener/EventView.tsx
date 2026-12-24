@@ -48,8 +48,8 @@ export function EventView({ ev }: { ev: EventResponse }) {
         <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-tight md:text-[34px]">{cleanEventLine(ev.event)}</h1>
         <p className="mt-1.5 text-sm text-muted">
           {flagged.size > 0
-            ? `${formatCount(flagged.size)} of ${formatCount(ev.markets.length)} ${ev.markets.length === 1 ? "market is a" : "markets are"} best ${flagged.size === 1 ? "bet" : "bets"}.`
-            : `${formatCount(ev.markets.length)} open ${ev.markets.length === 1 ? "market" : "markets"}; none is priced below how often similar bets won.`}
+            ? `${formatCount(flagged.size)} of ${formatCount(ev.markets.length)} ${ev.markets.length === 1 ? "bet here is a" : "bets here are"} best ${flagged.size === 1 ? "bet" : "bets"}.`
+            : `${formatCount(ev.markets.length)} open ${ev.markets.length === 1 ? "bet" : "bets"}; none is priced below how often similar bets won.`}
           {ev.slug && (
             <><VenueAvailability venue="polymarket_intl" className="mt-1 !text-left" /> <a href={`https://polymarket.com/event/${ev.slug}`} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap text-accent-hover hover:text-accent-soft">Open on Polymarket <ExternalLink size={14} className="inline-block align-[-2px]" /></a> <RiskNote className="inline" /></>
           )}

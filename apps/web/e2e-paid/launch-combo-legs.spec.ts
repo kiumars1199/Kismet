@@ -71,7 +71,7 @@ test("Premium: a 6-leg combo scores, and the page offers the check with no limit
   expect((await combo(page, ids)).status()).toBe(200);
   await page.goto(`/check/combo?legs=${ids.map((m) => `${m}:0`).join(",")}`);
   await expect(page.getByTestId("combo-leg")).toHaveCount(6, { timeout: 30_000 });
-  await page.getByTestId("combo-check-btn").click();
+  // Pro and Premium: the answer comes by itself (Dec 24)
   await expect(page.getByTestId("combo-score")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("combo-leg-limit")).toHaveCount(0);
 });

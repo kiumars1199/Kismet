@@ -43,7 +43,7 @@ export function PriceHistory({ id, outcome }: { id: string; outcome: string }) {
             <button type="button" onClick={() => setRetry((n) => n + 1)} className="min-h-11 rounded-input border border-border px-4 text-text hover:border-accent-border">Try again</button>
           </div>
         ) : pts.length < 2 ? (
-          <div key="empty" className={`${H} flex items-center text-sm text-muted`} data-testid="history-empty">No price history for this market yet</div>
+          <div key="empty" className={`${H} flex items-center text-sm text-muted`} data-testid="history-empty">No price history for this bet yet</div>
         ) : (
           <div key="chart" className={`${H} w-full`} role="img" aria-label={`Chart: the price of ${outcome} from ${tickPct(pts[0]!.p)} on ${day(pts[0]!.t)} to ${tickPct(pts.at(-1)!.p)} on ${day(pts.at(-1)!.t)}.`} data-testid="history-chart">
             <LineChart responsive style={{ width: "100%", height: "100%" }} data={pts} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>

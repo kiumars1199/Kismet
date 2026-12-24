@@ -4,7 +4,11 @@ import "server-only";
 import { cleanEventLine } from "@/lib/format";
 import { getStoreFor } from "@/lib/data/store";
 import { indexedEventTeaser, indexedMarketTeaser } from "@/lib/data/teasers";
+import { isKalshiId } from "@/lib/data/kalshi-detail";
+import { getKalshiBet } from "@/lib/data/kalshi-home";
+import { kalshiTitle } from "@/lib/kalshiHome";
 import { TAXONOMY } from "@/lib/taxonomy";
+import { FREE_BETS_LINE } from "@/lib/entitlements";
 
 export interface Teaser { kind: "market" | "event"; id: string; title: string; event?: string; category: string; closes_at: number | null; markets?: number;
   /** Walk-through 1: the market's own price (side 0 mid, 0..1) and that side's name. Public, not model output; markets only. */
@@ -37,7 +41,18 @@ export async function signupBetTitle(next: string): Promise<string | null> {
   if (!id) return null;
   let decoded: string;
   try { decoded = decodeURIComponent(id); } catch { return null; }
+  if (isKalshiId(decoded)) return kalshiBetTitle(decoded, /[?&]side=([01])(?:&|#|$)/.exec(next)?.[1]).catch(() => null);
   return (await marketTeaser(decoded).catch(() => null))?.title ?? null;
+}
+
+/** A Kalshi bet ("kalshi:<ticker>") by id: its title, worded as the list and the search word it ("Colts at Texans: Houston to win").
+ *  Before Dec 24 the sign-up page a signed-out visitor reaches from a Kalshi bet said only "this bet". The title is public (the
+ *  signed-out search shows it); nothing else about the bet leaves here. null: switch off, no data, or no such open bet. */
+async function kalshiBetTitle(id: string, side: string | undefined): Promise<string | null> {
+  const m = (await getKalshiBet(await getStoreFor("free"), id))?.market;
+  if (!m) return null;
+  const s = m.sides[side === "1" ? 1 : side === "0" ? 0 : m.best?.side_index === 1 ? 1 : 0];
+  return s ? kalshiTitle(m.question, s.outcome) : null;
 }
 
 export async function eventTeaser(id: string): Promise<Teaser | null> {
@@ -53,3 +68,13 @@ export async function eventTeaser(id: string): Promise<Teaser | null> {
 
 export const TEASER_LINE = "Kismet has a verdict on this market. Sign up free to see it.";
 export const TEASER_DESCRIPTION = "Kismet has a verdict on this market. Sign up free to see it. Market analytics, not financial advice.";
+
+/** /signup's title and description. Plain /signup (and its ready-made twin): the general ones. */
+export const SIGNUP_METADATA = { title: "Sign up free", description: `Create a free Kismet account with Google or an email and password: ${FREE_BETS_LINE}, free, no card.` };
+export const SIGNUP_BET_DESCRIPTION = "Sign up free to see this bet: its chance, its price and what it pays. Market analytics, not financial advice. 18+.";
+/** /signup?next=/m/<id>: a shared bet link opened signed out ends here, and so does the link preview a chat app draws for it. It read
+ *  "Sign up free · Kismet" (Dec 24); it now carries the bet's title. Same lookup as the page (by id, never from the URL); never indexed. */
+export async function signupMetadata(next: string): Promise<{ title: string; description: string; robots?: { index: false } }> {
+  const bet = await signupBetTitle(next).catch(() => null);
+  return bet ? { title: bet, description: SIGNUP_BET_DESCRIPTION, robots: { index: false } } : SIGNUP_METADATA;
+}

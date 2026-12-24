@@ -4,7 +4,7 @@
 // Free check for that set); the numbers, and the weakest-leg suggestion, are computed here from what it returns.
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { checkCombo, comboLegsFor, legLimitText, legLine, MAX_COMBO_LEGS, MIN_COMBO_LEGS, sameEvents, sameEventAdvice, type ComboLeg } from "@/lib/check/combo";
 import { addStored, comboUrl, parseLegsParam, readStored, writeStored } from "@/lib/check/comboLegs";
@@ -27,7 +27,7 @@ type Scored = { setKey: string; legs: Map<string, { base: ComboLeg["base"]; basi
 const listed = (d: LegLookup): Listed => ({ key: `${d.market.id}:${d.side}`, marketId: d.market.id, side: d.side, question: d.market.question, outcome: d.outcome, eventId: d.market.event_id, event: d.market.event, price: d.price });
 const setKeyOf = (legs: Listed[]) => legs.map((l) => l.key).sort().join("|");
 
-export function ComboClient({ reserve = 0 }: { reserve?: number }) {
+export function ComboClient({ reserve = 0, path, below }: { reserve?: number; path?: string; below?: ReactNode }) {
   const sp = useSearchParams();
   const [legs, setLegs] = useState<Listed[]>([]);
   const [text, setText] = useState("");
@@ -43,9 +43,11 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
   const [engaged, setEngaged] = useState(false);   // the person has started adding: from then on the page keeps its reserved height
   const [incoming, setIncoming] = useState(false);   // a leg is being looked up: its room is held from the tap, so it lands in it
   const [touch, setTouch] = useState(false);   // a touch device: the link button opens the share sheet
-  const pendingCheck = useRef<Listed[] | null>(null);   // a shared link asked for a score; Pro and Premium get it without a tap
+  const [tried, setTried] = useState("");   // the last set of bets scored without a tap (Pro and Premium): one try each, then the button is there
   const me = useMe();
-  const tier = me?.tier;
+  // the plan the server already wrote on <body> until /api/me answers, so the box never swaps a button for an answer (read once the legs are in: client only)
+  const hint = loaded ? document.body.dataset.tier : undefined;
+  const tier = me?.tier ?? (hint === "pro" || hint === "premium" ? hint : undefined);
   const maxLegs = tier ? comboLegsFor(tier) : MAX_COMBO_LEGS;   // the plan's legs (Free 3, Pro 4, Premium no limit); the server enforces it too
   const planRef = useRef({ tier, maxLegs });   // read by add(), which the ?m= effect calls once
   planRef.current = { tier, maxLegs };
@@ -64,7 +66,6 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
   // them moves nothing visible.
   useEffect(() => {
     const refs = parseLegsParam(sp.get("legs"));
-    const wantCheck = sp.get("check") === "1";
     void (async () => {
       let initial: Listed[];
       if (refs.length) {
@@ -76,20 +77,11 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
       } else initial = readStored();
       legsRef.current = initial; setLegs(initial);
       setLoaded(true);
-      if (wantCheck && initial.length >= MIN_COMBO_LEGS) pendingCheck.current = initial;
     })();
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps -- once, on mount
 
-  // A shared link (&check=1) loads the legs; Pro and Premium see the score at once. Signed-out and Free visitors tap to score:
-  // that tap spends the day's one check, so a link must not spend it for them (nor show a 429 for a check they never asked for).
   useEffect(() => { setIncoming(false); }, [legs.length]);   // a leg arrived or went: the held room is the list's own now
   useEffect(() => { setTouch(window.matchMedia("(pointer: coarse)").matches); }, []);
-  useEffect(() => {
-    const list = pendingCheck.current;
-    if (!loaded || !list || !me) return;
-    pendingCheck.current = null;
-    if ((me.tier === "pro" || me.tier === "premium") && list.length <= comboLegsFor(me.tier)) void checkNow(list);
-  }, [loaded, me]);   // eslint-disable-line react-hooks/exhaustive-deps
   // the search dropdown closes on Escape or a tap outside it
   useEffect(() => {
     if (!hits.length) return;
@@ -166,8 +158,8 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
     const key = `${m}|${sp.get("side")}`;
     if (!loaded || !m || started.current === key) return;
     started.current = key;
-    void add({ m, side: sp.get("side") === "1" ? 1 : 0 }).then(() => window.history.replaceState(window.history.state, "", comboUrl(legsRef.current.map((l) => ({ m: l.marketId, side: l.side })), false)));
-  }, [sp, loaded]);
+    void add({ m, side: sp.get("side") === "1" ? 1 : 0 }).then(() => window.history.replaceState(window.history.state, "", comboUrl(legsRef.current.map((l) => ({ m: l.marketId, side: l.side })), false, path)));
+  }, [sp, loaded, path]);
 
   // Scoring is an explicit tap ("Check this combo"): one Free check for this set. The response carries every leg's inputs, so
   // removing legs afterwards (including "Drop that leg") recomputes here and never asks the server again. Adding a leg is a new set.
@@ -194,6 +186,15 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
   const combos: ComboLeg[] = useMemo(() => (ready ? legs.map((l) => ({ ...l, base: scored!.legs.get(l.key)!.base })) : []), [ready, legs, scored]);
   const c = useMemo(() => checkCombo(combos), [combos]);
   const n = ready ? c.numbers : null;
+  // Dec 24: Pro and Premium have no daily check limit, so the answer comes by itself once two bets are in, and again for every bet added
+  // or a shared link opened. Signed out and Free tap "Check this parlay": that tap spends the day's one check, so nothing spends it for them.
+  const setKey = setKeyOf(legs), paid = tier === "pro" || tier === "premium";
+  const auto = loaded && paid && legs.length >= MIN_COMBO_LEGS && legs.length <= maxLegs && !ready && !limit && tried !== setKey;
+  useEffect(() => {
+    if (!auto || scoring || busy) return;
+    const t = setTimeout(() => { setTried(setKey); void checkNow(); }, 150);   // a second bet tapped right after lands in the same check
+    return () => clearTimeout(t);
+  }, [auto, scoring, busy, setKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   const dropLeg = c.drop ? legs[c.drop.index] : null;
   const sameNow = legs.length >= MIN_COMBO_LEGS ? sameEvents(legs) : [];
   const plain = ready && combos.some((l) => l.base.n === null);   // a Kalshi price: no past bets of ours behind it, so a chance and a payout but no gap or score
@@ -218,8 +219,8 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
     if (!loaded) return;
     const m = new URLSearchParams(window.location.search).get("m");
     if (m && started.current !== `${m}|${new URLSearchParams(window.location.search).get("side")}`) return;   // a ?m= add is still to come: it writes the URL
-    window.history.replaceState(window.history.state, "", comboUrl(legs.map((l) => ({ m: l.marketId, side: l.side })), ready));
-  }, [legs, ready, loaded]);
+    window.history.replaceState(window.history.state, "", comboUrl(legs.map((l) => ({ m: l.marketId, side: l.side })), ready, path));
+  }, [legs, ready, loaded, path]);
 
   async function copyLink() {
     const url = `${window.location.origin}${comboUrl(legs.map((l) => ({ m: l.marketId, side: l.side })), true)}`;
@@ -264,7 +265,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
         </ul>
       )}
       </div>
-      <div className="min-h-10 text-[13px] text-muted sm:min-h-6" role="status" aria-live="polite" data-testid="combo-note">{busy ? "Looking it up…" : scoring ? "Scoring your parlay…" : note}</div>
+      <div className="-my-2.5 min-h-10 text-[13px] text-muted sm:min-h-6" role="status" aria-live="polite" data-testid="combo-note">{busy ? "Looking it up…" : scoring ? "Working out your parlay…" : note}</div>
 
 
       {/* Once there is a leg, a link with legs, or the person has started adding, this region holds the height of the legs and a scored result (the sub-line wraps to 36 px once scored, the result
@@ -308,9 +309,9 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
         )}
         {legs.length >= MIN_COMBO_LEGS && !ready && !limit && !over && (
           <div className="flex flex-col items-start gap-2">
-            <p data-testid="combo-msg" className="text-sm text-soft">{scoring ? "Scoring your parlay…" : "See what they pay together, and the chance they all win."}</p>
-            <p data-testid="combo-free-note" className="min-h-10 text-[13px] text-muted sm:min-h-5 [[data-tier=premium]_&]:hidden [[data-tier=pro]_&]:hidden">{me?.tier === "free" && !scoring ? COMBO_CHECK_FREE_NOTE : ""}</p>
-            <button type="button" data-testid="combo-check-btn" disabled={scoring} onClick={() => void checkNow()} className="min-h-14 w-full rounded-[18px] bg-accent px-4 text-base font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">Check this parlay</button>
+            <p data-testid="combo-msg" className="text-sm text-soft">{scoring || auto ? "Working out your parlay…" : "See the payout and the chance they all win."}</p>
+            <p data-testid="combo-free-note" className="min-h-10 text-[13px] text-muted sm:min-h-5 [[data-tier=premium]_&]:hidden [[data-tier=pro]_&]:hidden">{me?.tier === "free" ? COMBO_CHECK_FREE_NOTE : ""}</p>
+            {!(paid && (auto || scoring)) && <button type="button" data-testid="combo-check-btn" disabled={scoring} onClick={() => void checkNow()} className="min-h-14 w-full rounded-[18px] bg-accent px-4 text-base font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">Check this parlay</button>}
           </div>
         )}
         {ready && c.error === "no_model" && <p data-testid="combo-msg" className="text-sm text-soft">No model chance for &ldquo;{c.noModel}&rdquo;, so this parlay can&apos;t be scored. Remove that bet.</p>}
@@ -385,6 +386,8 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
         </div>
       </section>
       </div>
+      {/* what the Parlay tab says under an empty checker. Never with bets in it: they come back from this tab after the first paint, and would push it down. */}
+      {below && legs.length === 0 && !engaged && (loaded || !reserve) && <div className={`flex flex-col gap-4 ${loaded ? "" : "invisible"}`}>{below}</div>}
     </div>
   );
 }

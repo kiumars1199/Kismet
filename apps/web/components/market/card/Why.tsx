@@ -46,7 +46,7 @@ export function bandTested(r: { flags?: number; win_rate?: number; roi_pct?: num
 
 /** The live record beside it: every best bet, all payouts (the ledger isn't split by payout band), with its count. */
 export function liveSoFar(p: Proof | undefined): { text: string; note: string } {
-  if (!p || !p.settled || p.liveRoi === null) return { text: "No settled bets yet", note: "Each bet we show is logged then and graded when its market settles." };
+  if (!p || !p.settled || p.liveRoi === null) return { text: "No settled bets yet", note: "Each bet we show is logged then and graded when it is decided." };
   return {
     text: `${ret(p.liveRoi)} ${p.settled >= 1000 ? "" : "over "}${countWords(p.settled)} settled bet${p.settled === 1 ? "" : "s"} we showed`,
     note: `All payouts together; not split by payout yet. ${calibrationNote(p.live)}`.trim(),

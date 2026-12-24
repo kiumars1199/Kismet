@@ -89,18 +89,21 @@ test("Free, then Pro: both reach the parlay checker from /check and the drawer; 
       // /combos: the checker is theirs, suggested combos and the tray are Premium's
       await page.goto("/combos");
       const box = page.getByTestId("combos-upgrade");
-      await expect(box).toContainText("Have a parlay in mind? Check it here first.");
-      await expect(box).toContainText("With Premium you pick the bets on this page and see what they pay together, and the chance that all of them win.");
-      await expect(box.getByRole("link", { name: "Have a parlay in mind? Check it here first." })).toHaveAttribute("href", "/check/combo");
+      await expect(box).toContainText("With Premium, today's bets are listed here too: tap two or more to see what they pay together, and the chance that all of them win.");
+      await expect(page.getByTestId("combo-check")).toBeVisible();   // the checker is on the page itself (Dec 24)
+      await expect(page).toHaveURL(/\/combos$/);
     }
     // the check note: two legs make "Check this combo" appear
     for (const [i, r] of ids.slice(0, 2).entries()) {   // a full load each: the first leg is kept in sessionStorage for the second
       await page.goto(`/check/combo?m=${r.market.id}&side=${r.side.side_index}`);
       await expect(page.getByTestId("combo-leg")).toHaveCount(i + 1, { timeout: 30_000 });
     }
-    await expect(page.getByTestId("combo-check-btn")).toBeVisible();
+    if (plan !== "free") {   // no daily limit: the answer comes by itself (Dec 24)
+      await expect(page.getByTestId("combo-mult")).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("combo-check-btn")).toHaveCount(0);
+    } else await expect(page.getByTestId("combo-check-btn")).toBeVisible();
     if (plan === "free") await expect(page.getByTestId("combo-free-note")).toHaveText("Free includes 1 check a day (a bet or a parlay); this parlay counts as one.");
-    else await expect(page.getByTestId("combo-free-note")).toHaveText("");
+    else await expect(page.getByTestId("combo-free-note")).toHaveCount(0);
     await page.evaluate(() => sessionStorage.clear());
     if (plan === "free") {
       await page.goto("/pricing");

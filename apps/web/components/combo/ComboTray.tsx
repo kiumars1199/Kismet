@@ -12,7 +12,7 @@ import { btn, btnGhost, btnPrimary } from "@/components/kit";
 import { combo, droppedNote, kalshiComboEdge, LEG_V, MIN_LEGS, multiplyLine, requoteLeg, type Leg } from "@/lib/combos";
 import type { MarketResponse } from "@/lib/api";
 import { kalshiPaysText } from "@/lib/kalshiHome";
-import { LONG_SHOT_LINE, winsAbout } from "@/lib/format";
+import { winsPhrase, LONG_SHOT_LINE, winsAbout } from "@/lib/format";
 import { legPaysText, parlayX } from "@/lib/parlay";
 import { chancePct } from "@/lib/chance";
 import { noLiveRecord } from "@/lib/proof";
@@ -93,7 +93,7 @@ export function ComboTray() {
           <button type="button" aria-expanded={open} aria-controls="combo-body" onClick={() => setOpen(!open)} className="flex min-h-11 min-w-0 flex-1 flex-col items-start text-left">
             <span className="flex items-center gap-2"><span className="text-xs text-muted">Your parlay · {legs.length} {legs.length === 1 ? "bet" : "bets"}</span><BetaBadge /></span>
             <span data-testid="combo-summary" className="truncate font-heading text-[17px] font-bold">
-              {ready ? <>Pays {parlayX(c.pays)} <span className="font-sans text-sm font-medium text-soft">· wins about {winsAbout(c.q_low)}</span></> : <span className="font-sans text-sm font-medium text-soft">Add one more bet to see the parlay</span>}
+              {ready ? <>Pays {parlayX(c.pays)} <span className="font-sans text-sm font-medium text-soft">· {winsPhrase(winsAbout(c.q_low))}</span></> : <span className="font-sans text-sm font-medium text-soft">Add one more bet to see the parlay</span>}
             </span>
           </button>
           {ready && (

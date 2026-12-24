@@ -103,7 +103,7 @@ test("0%, 100%, 0.5% and 99.5% are rejected, unknown links say so, the formula i
   await page.getByTestId("check-stake").fill("0");
   await expect(page.getByTestId("check-error")).toContainText("$1 and $100,000");
   await page.goto("/check");
-  await page.getByLabel("Market link or words").fill("https://polymarket.com/event/definitely-not-a-real-market");
+  await page.getByLabel("Bet link or words").fill("https://polymarket.com/event/definitely-not-a-real-market");
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await expect(page.getByTestId("check-missing")).toContainText("We couldn't find an open bet at that link");
 });

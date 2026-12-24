@@ -6,6 +6,7 @@ import { Ago } from "@/components/clock";
 import { useEffect, useMemo, useState } from "react";
 import { fetchEvent, groupRows, type ApiGroup, type ApiRow, type MarketsResponse } from "@/lib/api";
 import { pickSide, sideOk } from "@/lib/filters/apply";
+import { emptyList } from "@/lib/filters/empty";
 import { defaultState } from "@/lib/filters/state";
 import { formatCount } from "@/lib/format";
 import { useProfile } from "@/lib/repo/hooks";
@@ -80,6 +81,10 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
     });
   }, [data, expanded]);
 
+  // every list on the page counts: a search whose only bets are on Kalshi, or not priced yet, read "0 bets match" above them (Dec 24)
+  const found = (data?.total ?? 0) + (data?.kalshi?.total ?? 0) + (data?.unpriced?.total ?? 0);
+  const empty = emptyList(state);
+
   // QA-A #46: the scan the rows on screen come from; the header pill names the same one
   const scanned = data?.scanned_at ?? scannedAt ?? meta?.meta.scanned_at;
   usePublishScan(scanned);
@@ -112,7 +117,7 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
             <p data-testid="markets-count-line" className={`mt-1 text-sm text-muted ${kalshiView ? "min-h-5" : "min-h-10 md:min-h-5"}`}>
               {kalshiView
                 ? (data?.kalshi ? `${formatCount(data.kalshi.total)} ${data.kalshi.total === 1 ? "Kalshi bet matches" : "Kalshi bets match"}` : "Loading bets…")
-                : data ? `${formatCount(data.total)} ${data.total === 1 ? "bet matches" : "bets match"}` : "Loading bets…"}
+                : data ? `${formatCount(found)} ${found === 1 ? "bet matches" : "bets match"}` : "Loading bets…"}
               {meta && (kalshiView
                 ? <> · {formatCount(meta.counts.kalshi)} open on Kalshi</>
                 : <> · {formatCount(meta.counts.polymarket)} open ({formatCount(meta.counts.markets)} priced) · scanned <Ago at={scanned} /></>)}
@@ -172,12 +177,10 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
             {data.unpriced && <UnpricedResults page={data.unpriced} />}
           </>
         ) : data.total === 0 ? (
-          <EmptyState
-            title={state.q ? "No open bets match your search" : "No bets match these filters"}
-            line={state.q ? `Nothing open matches “${state.q}” with the filters you have on. Clear the filters to search every open market.` : "Every open market is hidden by at least one filter. Remove a filter above, or start over."}
-            onReset={state.q ? () => set({ ...defaultState(), q: state.q }) : reset}
-            resetLabel={state.q ? "Clear filters, keep search" : undefined}
-          />
+          <EmptyState title={empty.title} line={empty.line} resetLabel={empty.label} onReset={
+            empty.way === "clear_filters" ? () => set({ ...defaultState(), q: state.q })
+            : empty.way === "show_long_shots" ? () => set({ win_prob_min: 0 })
+            : empty.way === "clear_search" ? () => set({ q: undefined }) : reset} />
         ) : (
           <>
             {error && <ErrorState onRetry={sc.retry} error={error} />}

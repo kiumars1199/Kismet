@@ -62,11 +62,12 @@ export function parseLegsParam(v: string | null | undefined): LegRef[] {
   return out;
 }
 export const legsParam = (refs: LegRef[]): string => refs.map((r) => `${r.m}:${r.side}`).join(",");
-export function comboUrl(refs: LegRef[], check: boolean): string {
-  if (!refs.length) return "/check/combo";
+/** `path`: the checker also sits on the Parlay tab for Free and Pro (/combos), which keeps its own address. */
+export function comboUrl(refs: LegRef[], check: boolean, path = "/check/combo"): string {
+  if (!refs.length) return path;
   const q = new URLSearchParams({ legs: legsParam(refs) });
   if (check) q.set("check", "1");
-  return `/check/combo?${q}`;
+  return `${path}?${q}`;
 }
 
 export const readStored = (): StoredLeg[] => { try { return parseStored(sessionStorage.getItem(STORE_KEY)); } catch { return []; } };
