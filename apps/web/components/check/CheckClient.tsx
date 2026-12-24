@@ -11,6 +11,7 @@ import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import type { CheckExamplesResponse } from "@/app/api/check/examples/route";
 import { compute, ERROR_TEXT } from "@/lib/check/compute";
 import { parseLink, unreadLinkText } from "@/lib/check/parse-link";
+import { nextCheckText } from "@/lib/check/next-check";
 import type { CheckHit } from "@/lib/check/kalshi-find";
 import { KALSHI_ID_PREFIX, kalshiPct } from "@/lib/kalshiHome";
 import type { CheckResponse } from "@/lib/check/response";
@@ -138,6 +139,10 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   }, [deepLinked, limitedNow]);
   const blank = !deepLinked && !found && hits.length === 0;
 
+  const limited = found?.kind === "limit";
+  const [nextCheck, setNextCheck] = useState("");
+  useEffect(() => { if (limited) setNextCheck(nextCheckText(Date.now())); }, [limited]);
+
   const data = found?.kind === "ok" ? found.data : null;
   const biggerFor = data ? `${data.market.id}:${side}` : null;
   useEffect(() => {
@@ -231,6 +236,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       {found?.kind === "limit" && (
         <div data-testid="check-upgrade" className="flex flex-col items-start gap-3 rounded-card border border-accent-border bg-surface p-5">
           <p className="text-sm text-soft">Free includes 1 bet check a day, and you&apos;ve used it. Pro and Premium check as many bets as you like.</p>
+          {/* when the next one comes: worked out in the browser (the card can be in the server's HTML), in a line that is always there, so it moves nothing */}
+          <p data-testid="check-next" className="-mt-1 min-h-5 text-[13px] text-muted">{nextCheck}</p>
           <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See plans</Link>
         </div>
       )}
