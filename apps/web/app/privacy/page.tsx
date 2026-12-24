@@ -79,12 +79,18 @@ export default function Page() {
     {
       id: "cookies", title: "Cookies and local storage",
       body: <>
-        <p>We use only cookies the site needs to work:</p>
+        {/* Dec 24: the list named four cookies and the site set nine (lib: me_reset, me_topics, us_state, me_invite, me_campaign, me_scan
+            were missing). Every cookie the app sets is here; test/privacy-cookie-list.test.ts fails when one is added without a line. */}
+        <p>We use only our own cookies, for the site&apos;s own features:</p>
         <ul>
           <li>sign-in session cookies (secure, not readable by scripts);</li>
           <li>a short-lived cookie that carries your terms acceptance through sign-in;</li>
+          <li data-cookie="me_reset">a 15-minute cookie that shows a password-reset link was opened in this browser, so only that browser can set the new password;</li>
           <li>on the Free plan, a cookie that counts how many details you&apos;ve opened today;</li>
-          <li>a cookie with your time zone (for example America/New_York), so times show in your zone from the first load.</li>
+          <li>a cookie with your time zone (for example America/New_York), so times show in your zone from the first load;</li>
+          <li data-cookie="me_topics">a cookie with the topics you saved, so your list opens on them from the first load;</li>
+          <li data-cookie="us_state">if you tell us your US state, a cookie with it, so we can show which betting sites are open to you there;</li>
+          <li data-cookie="me_invite me_campaign me_scan">if you arrive through a friend&apos;s invite link, or one of our own links or QR codes, a cookie that remembers which one for up to 30 days, so it can be credited if you sign up, and a cookie of a few minutes so one visit is not counted twice.</li>
         </ul>
         <p>When you&apos;re signed out, your settings and saved items stay in your browser&apos;s local storage. Analytics run without cookies. We don&apos;t use advertising cookies.</p>
       </>,
