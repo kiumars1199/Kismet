@@ -2,6 +2,7 @@
 # A deploy starts new server instances. The first request on each one loads the bet data and builds the Kalshi bets:
 # 16 s for the home page right after the Dec 10 deploy, then 0.5 s. This job makes those first requests instead of a visitor.
 # Sign up, Log in and Check are built per visit too: Sign up took 1.1 s on its first load after a deploy, then 0.15 s.
+# Results took 2.1 s on its first load after a deploy, then 0.13 s (Dec 24).
 # Public pages only, no secrets. Optional repo variable SITE_URL (default https://kismetodds.com).
 name: prod-warm
 
@@ -27,6 +28,6 @@ jobs:
           # Several at once: more than one new instance gets its data loaded and its Kalshi bets built.
           for round in 1 2 3; do
             echo "round $round"
-            for p in "/" "/" "/" "/api/health" "/combos" "/status" "/signup" "/login" "/check"; do hit "$p" & done
+            for p in "/" "/" "/" "/api/health" "/combos" "/status" "/signup" "/login" "/check" "/results" "/pricing" "/about"; do hit "$p" & done
             wait
           done
