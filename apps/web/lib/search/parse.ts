@@ -106,6 +106,7 @@ const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   "biggest payouts": (p) => ((p.sort = { key: "pays", dir: "desc" }), { kind: "sort", label: "Biggest payout first" }),
   // No scan lists a game in play (Dec 24: 0 of 13,971 bets), so "live" as a filter always came back empty. What is on soonest is the honest answer.
   ...Object.fromEntries(["live", "live now", "in play"].map((w) => [w, (p: ParsedQuery) => ((p.sort = { key: "closes", dir: "asc" }), { kind: "sort" as const, label: "Closing soon first" })])),
+  ...Object.fromEntries(["double up", "double my money", "double your money"].map((w) => [w, (p: ParsedQuery) => pays(p, around(2), "Pays ~2x")])),
   yes: (p) => ((p.side = "yes"), { kind: "side", label: "Yes side" }),
   no: (p) => ((p.side = "no"), { kind: "side", label: "No side" }),
   ...Object.fromEntries(["favorite", "favorites", "favourite", "favourites", "fav", "favs"].map((w) => [w, (p: ParsedQuery) => ((p.side = "favorite"), { kind: "side" as const, label: "Favorites" })])),
