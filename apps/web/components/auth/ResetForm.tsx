@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useId, useState, type FormEvent } from "react";
 import { btnPrimary, input } from "@/components/kit";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 export function ResetForm() {
   const [password, setPassword] = useState("");
@@ -15,7 +16,7 @@ export function ResetForm() {
     e.preventDefault();
     setState("busy");
     setError("");
-    const res = await fetch("/api/auth/password/update", {
+    const res = await fetchEnds("/api/auth/password/update", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }),
     }).catch(() => null);
     if (res?.ok) return setState("done");
