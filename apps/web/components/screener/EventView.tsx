@@ -15,8 +15,7 @@ import type { FilterState } from "@/lib/filters/state";
 import { cleanEventLine, formatCount } from "@/lib/format";
 import { useProfile } from "@/lib/repo/hooks";
 import { MarketCard } from "@/components/market/MarketCard";
-import { MarketTable } from "./MarketTable";
-import { useDesktop } from "./useDesktop";
+import { MarketTable, useDesktop } from "./useDesktop";
 
 // "… be 28°C on …", "… 70–71°F …", "… 18°C or higher …": the bucket is the temperature text in the question.
 const BUCKET = /(-?\d+(?:[–-]\d+)?°[CF](?: or (?:higher|below|lower))?)/;
@@ -31,9 +30,9 @@ function bucketsOf(ev: EventResponse) {
   }).sort((x, y) => parseFloat(x.b) - parseFloat(y.b) || (/below|lower/.test(x.b) ? -1 : /higher/.test(x.b) ? 1 : 0));
 }
 
-export function EventView({ ev }: { ev: EventResponse }) {
+export function EventView({ ev, phone }: { ev: EventResponse; phone?: boolean }) {
   const [sort, setSort] = useState<FilterState["sort"]>({ key: "roi", dir: "desc" });
-  const desktop = useDesktop();
+  const desktop = useDesktop(phone);
   const pro = useProfile().numbers_mode === "pro";
   const flagged = new Set(ev.flags.filter((f) => f.execution?.verdict !== "not worth it").map((f) => f.id));
   const rows = ev.markets.map((m) => ({ market: ev.flags.find((f) => f.id === m.id) ?? m, side: m.best })).sort(comparator(sort));

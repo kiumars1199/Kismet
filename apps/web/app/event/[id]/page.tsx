@@ -11,6 +11,7 @@ import { TeaserView } from "@/components/market/Teaser";
 import { requestZone } from "@/lib/zone-server";
 import { authEnabled, getUser } from "@/lib/auth/server";
 import { TEASER_DESCRIPTION, eventTeaser } from "@/lib/teaser";
+import { onPhone } from "@/lib/phone";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +63,7 @@ export default async function Page({ params }: Props) {
   if (!ev) notFound();
   return (
     <Suspense fallback={<EventSkeleton rows={ev.markets.length} />}>
-      <EventView ev={ev} />
+      <EventView ev={ev} phone={await onPhone()} />
     </Suspense>
   );
 }

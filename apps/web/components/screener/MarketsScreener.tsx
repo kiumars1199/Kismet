@@ -18,9 +18,9 @@ import { Skeleton } from "@/components/market/bits";
 import { FilterPills } from "@/components/search/FilterPills";
 import { SearchChips } from "@/components/search/SearchChips";
 import { AppliedPills } from "./AppliedPills";
-import { MarketTable, type Item } from "./MarketTable";
+import type { Item } from "./MarketTable";
 import { EmptyState, ErrorState, StaleBanner } from "./States";
-import { useDesktop } from "./useDesktop";
+import { MarketTable, useDesktop } from "./useDesktop";
 import { useMeta, useScreener } from "./useScreener";
 import { usePublishScan } from "@/lib/scanClock";
 import { ListSearch } from "./ListSearch";
@@ -34,11 +34,11 @@ const VENUES = [["all", "All"], ["kalshi", "Kalshi"], ["polymarket", "Polymarket
 type Expanded = Record<string, { rows?: ApiRow[]; loading?: boolean }>;
 
 /** initial: the server's /api/markets page 1 for this URL (no first fetch). */
-export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: MarketsResponse; scannedAt?: number; kalshiOn?: boolean } = {}) {
+export function MarketsScreener({ initial, scannedAt, kalshiOn, phone }: { initial?: MarketsResponse; scannedAt?: number; kalshiOn?: boolean; phone?: boolean } = {}) {
   const sc = useScreener("markets", initial);
   const { state, set, reset, data, loading, error } = sc;
   const meta = useMeta();
-  const desktop = useDesktop();
+  const desktop = useDesktop(phone);
   const pro = useProfile().numbers_mode === "pro";
   // F3: the venue chips are decided on the server (kalshiOn: permission on and a Kalshi index loaded), so the row is in the
   // first paint and nothing shifts when /api/meta lands; the meta count is only the fallback when the page gave no answer.
