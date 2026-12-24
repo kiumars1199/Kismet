@@ -12,3 +12,9 @@ describe("help line config (F8)", () => {
     expect(HELPLINE.number_display).toBe("1-800-GAMBLER");   // one helpline everywhere (ui-v2 README)
   });
 });
+
+it("its date is shown the way people write one, on every page's footer (Dec 24: \"checked 2026-11-22\")", async () => {
+  const { dayText } = await import("@/lib/intl");
+  expect(dayText("2026-11-22")).toBe("Nov 22, 2026");
+  expect(dayText(HELPLINE.checked)).not.toMatch(/\d{4}-\d{2}|Invalid/);
+});

@@ -46,7 +46,9 @@ export default function Page() {
       </div>
 
       <div className="flex flex-col items-stretch gap-1 border-t border-border pt-5 sm:items-start">
-        <Link href="/signup" data-testid="about-cta" className="inline-flex min-h-14 items-center justify-center rounded-input bg-accent px-8 text-[17px] font-semibold text-on-accent transition-colors hover:bg-accent-hover">See today&apos;s bets, free</Link>
+        {/* signed in, a sign-up button is for someone else: straight to the bets (Dec 24) */}
+        <Link href="/" data-testid="about-today" className="hidden min-h-14 items-center justify-center rounded-input bg-accent px-8 text-[17px] font-semibold text-on-accent transition-colors hover:bg-accent-hover [[data-session=in]_&]:inline-flex">Go to today&apos;s bets</Link>
+        <Link href="/signup" data-testid="about-cta" className="[[data-session=in]_&]:hidden inline-flex min-h-14 items-center justify-center rounded-input bg-accent px-8 text-[17px] font-semibold text-on-accent transition-colors hover:bg-accent-hover">See today&apos;s bets, free</Link>
         <Link href="/pricing" className={`${LINK} self-center sm:self-start`}>See plans</Link>
       </div>
     </article>

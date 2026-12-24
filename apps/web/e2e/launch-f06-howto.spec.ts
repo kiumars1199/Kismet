@@ -23,7 +23,7 @@ test("how to bet this at 390px: 3 steps, the venue link, close", async ({ page }
   // sources one tap away
   await guide.getByTestId("howto-sources").locator("summary").click();
   await expect(guide.getByTestId("howto-sources").locator("a")).toHaveCount(3);
-  await expect(guide.getByTestId("howto-sources")).toContainText(/Read 20\d\d-\d\d-\d\d/);
+  await expect(guide.getByTestId("howto-sources")).toContainText(/Read [A-Z][a-z]{2} \d{1,2}, 20\d\d/);
   // exactly one afford note on the page
   await expect(page.getByText("afford to lose")).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

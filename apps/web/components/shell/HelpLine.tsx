@@ -1,4 +1,5 @@
 import { HELPLINE, helplineLinks } from "@/lib/helpline";
+import { dayText } from "@/lib/intl";
 
 /** F8: where to get help, from config/site.json. Footer, /account and the pause screen.
  *  The two actions are their own row of real buttons (>= 44 x 44, no negative margins, so no box overlaps another link);
@@ -18,7 +19,7 @@ export function HelpLine({ className = "" }: { className?: string }) {
       <p className="mt-1.5">
         ({HELPLINE.operator}, 24/7,{" "}
         <a href={HELPLINE.source_url} target="_blank" rel="noopener noreferrer" data-inline-link className="relative underline underline-offset-2 after:absolute after:-inset-x-[3px] after:-top-[4px] after:-bottom-[24px] after:content-[''] hover:text-text">source</a>
-        , checked {HELPLINE.checked}).
+        , checked {dayText(HELPLINE.checked)}).
       </p>
     </div>
   );

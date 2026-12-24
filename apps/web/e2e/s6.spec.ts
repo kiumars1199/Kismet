@@ -27,6 +27,9 @@ test("/about: the plain How it works explainer (Dec 7): no counters, sample bets
   await expect(page.locator("article[data-testid=bet-card]")).toHaveCount(0);   // the sample bets are on the front page
   await expect(page.getByRole("link", { name: "Open screener" })).toHaveCount(0);
   await expect(page.getByTestId("about-cta")).toHaveAttribute("href", "/signup");
+  // signed in (as the demo is): straight to the bets, no sign-up button
+  await expect(page.getByTestId("about-today")).toBeVisible();
+  await expect(page.getByTestId("about-cta")).toBeHidden();
   await page.getByRole("main").getByRole("link", { name: "See plans" }).click();
   await expect(page).toHaveURL(/\/pricing/);
 });

@@ -1,6 +1,7 @@
 "use client";
 // F6: "How to bet this": a 3-step guide for the venue and a link that opens the market there. Used on /check; the BetCard
 // button is a separate task (BetCard is shared). Steps and sources: lib/venues/guides.ts.
+import { dayText } from "@/lib/intl";
 import { useState } from "react";
 import { RiskNote } from "@/components/trade/RiskNote";
 import { StateLink, useAvailability } from "@/components/venues/VenueAvailability";
@@ -48,7 +49,7 @@ export function HowToBet({ links }: { links: { venue: VenueId; url: string | nul
                   {g.steps.map((s) => (
                     <li key={s.text}>
                       <a href={s.source.url} target="_blank" rel="noopener noreferrer" className="break-all underline underline-offset-2">{s.source.url}</a>
-                      <span className="block">Read {s.source.checked}{s.source.printed ? `, page dated ${s.source.printed}` : ""}</span>
+                      <span className="block">Read {dayText(s.source.checked)}{s.source.printed ? `, page dated ${dayText(s.source.printed)}` : ""}</span>
                     </li>
                   ))}
                 </ol>
