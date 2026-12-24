@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { SIGNUP_GETS, trialLede, trialPlan, trialWall, wallLine } from "@/components/auth/AuthPage";
+import { INVITED_LINE, SIGNUP_GETS, trialLede, trialPlan, trialWall, wallLine } from "@/components/auth/AuthPage";
 
 describe("sign-up wall line follows ?next= (audit, Dec 12)", () => {
   it("names the page the visitor tapped", () => {
@@ -36,5 +36,24 @@ describe("the line under \"Create your free account\" (Dec 24)", () => {
     const src = readFileSync("components/auth/AuthPage.tsx", "utf8");
     expect(src).toContain("lede: `${FREE_BETS_LINE}, free, no card. ${SIGNUP_GETS}`");
     expect(src).not.toMatch(/lede: .*(Save views|My list)/);
+  });
+});
+
+describe("a friend's invite link (Dec 24: it opened a bare sign-up form)", () => {
+  it("the sign-up page says they were invited and what Kismet is, with no promise", () => {
+    expect(INVITED_LINE).toBe("A friend invited you. Kismet shows today's bets most likely to win.");
+    expect(INVITED_LINE).not.toMatch(/guarantee|will win|profit|free money/i);
+    const page = readFileSync("components/auth/AuthPage.tsx", "utf8");
+    expect(page).toContain('sp.invited === "1" ? INVITED_LINE : null');
+  });
+  it("a good code goes to /signup?invited=1; a bad one to plain /signup with no cookie", async () => {
+    const { GET } = await import("@/app/invite/[code]/route");
+    const good = await GET(new Request("https://kismetodds.com/invite/abcd2345"), { params: Promise.resolve({ code: "abcd2345" }) });
+    expect(good.status).toBe(307);
+    expect(good.headers.get("location")).toBe("https://kismetodds.com/signup?invited=1");
+    expect(good.headers.get("set-cookie")).toMatch(/^me_invite=abcd2345/);
+    const bad = await GET(new Request("https://kismetodds.com/invite/not-a-code!"), { params: Promise.resolve({ code: "not-a-code!" }) });
+    expect(bad.headers.get("location")).toBe("https://kismetodds.com/signup");
+    expect(bad.headers.get("set-cookie")).toBeNull();
   });
 });
