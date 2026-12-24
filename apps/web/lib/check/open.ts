@@ -5,4 +5,4 @@ import type { Store } from "@/lib/data/store";
 
 export const isOpen = (m: { closes_at: number }, now: number): boolean => m.closes_at > now;
 export const isOpenIn = (m: { closes_at: number }, store: Pick<Store, "meta">): boolean => isOpen(m, nowFor(store));
-export const NOT_OPEN = "We couldn't find an open market at that link";
+export const NOT_OPEN = "We couldn't find an open bet at that link";
