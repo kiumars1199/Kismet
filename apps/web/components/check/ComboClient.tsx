@@ -11,7 +11,7 @@ import { addStored, comboUrl, parseLegsParam, readStored, writeStored } from "@/
 import { COMBO_CHECK_FREE_NOTE, COMBO_LIMIT_USED, SHORT_WORDS } from "@/lib/check/copy";
 import { useMe } from "@/lib/me";
 import { useCombo } from "@/components/combo/useCombo";
-import { kismetBet, parseLink, unreadLinkText } from "@/lib/check/parse-link";
+import { kismetBet, kismetParlay, parseLink, unreadLinkText } from "@/lib/check/parse-link";
 import type { ComboLegsResponse, LegLookup } from "@/lib/check/response";
 import { SCORE_FORMULA } from "@/lib/check/score";
 import { multX } from "@/lib/card";
@@ -99,7 +99,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   // Results while typing (Dec 24): the box waited for a tap on Add. A link is not words: it is added when pasted, or with Add.
   const words = text.trim();
   useEffect(() => {
-    if (words.length < 2 || words.length > 120 || parseLink(words) || kismetBet(words) || unreadLinkText(words)) return setHits([]);
+    if (words.length < 2 || words.length > 120 || parseLink(words) || kismetBet(words) || kismetParlay(words) || unreadLinkText(words)) return setHits([]);
     const ac = new AbortController();
     const t = setTimeout(() => void search(words, ac.signal), 150);
     typing.current = t;
@@ -155,6 +155,31 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
       legsRef.current = r2.legs; setLegs(r2.legs); setText((t) => (t.trim() === typed ? "" : t)); setIncoming(false);   // the next team, typed while this one was looked up, stays
     } catch { setNote("Couldn't reach Kismet. Check your connection and try again."); }
     finally { setBusy(false); }   // a refusal (404, network, duplicate, full) keeps the room it held: giving it back would move the page
+  }
+
+  /** A shared parlay's link, pasted: its bets join the ones already here. */
+  async function addParlay(link: string, legs: string) {
+    asked.current++;
+    setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setHits([]);
+    const have = new Set(legsRef.current.map((l) => l.marketId)), all = parseLegsParam(legs), fresh = all.filter((r) => !have.has(r.m));
+    try {
+      const got = await Promise.all(fresh.map((r) => lookup(r)));
+      let next: Listed[] = legsRef.current, full = false;
+      for (const l of got) {
+        if (!l) continue;
+        const r = addStored(next, l, planRef.current.maxLegs);
+        if (r.refused === "full") { full = true; break; }
+        next = r.legs as Listed[];
+      }
+      const { tier: t, maxLegs: most } = planRef.current;
+      if (next !== legsRef.current) { legsRef.current = next; setLegs(next); setIncoming(false); }
+      setText((x) => (x.trim() === link ? "" : x));
+      if (!all.length) setNote("We couldn't read any bets in that link.");
+      else if (!fresh.length) setNote("Those bets are already in your parlay.");
+      else if (full) setNote(t && t !== "premium" ? legLimitText(t) : `A parlay holds at most ${most} bets.`);
+      else if (got.every((l) => !l)) setNote("We couldn't find open bets at that link.");
+      else if (got.some((l) => !l)) setNote("Some bets in that link aren't open any more.");
+    } finally { setBusy(false); }
   }
 
   // A card, the drawer or /m links here with ?m=<id>&side=<n>: add that bet once the tab's legs are in. The URL then holds the legs
@@ -214,6 +239,8 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     setEngaged(true);
     const own = kismetBet(q);   // a link to a bet on Kismet, as the Share button copies it
     if (own) return void add(own, q);
+    const parlay = kismetParlay(q);
+    if (parlay) return void addParlay(q, parlay);
     if (parseLink(q)) return void add({ link: q });
     const unread = unreadLinkText(q);
     if (unread) { setHits([]); return setNote(unread); }
@@ -256,7 +283,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="combo-q">Add a bet by link or words</label>
         <input id="combo-q" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={text}
-          onPaste={(e) => { const v = e.clipboardData.getData("text").trim(); const own = kismetBet(v); if (own || parseLink(v)) { e.preventDefault(); setText(v); void add(own ?? { link: v }, v); } }} onChange={(e) => { setText(e.target.value); if (!busy) setIncoming(false); }}
+          onPaste={(e) => { const v = e.clipboardData.getData("text").trim(); const own = kismetBet(v), parlay = kismetParlay(v); if (parlay) { e.preventDefault(); setText(v); return void addParlay(v, parlay); } if (own || parseLink(v)) { e.preventDefault(); setText(v); void add(own ?? { link: v }, v); } }} onChange={(e) => { setText(e.target.value); if (!busy) setIncoming(false); }}
           onFocus={() => { if (!busy) setIncoming(false); }} onPointerDown={() => { if (!busy) setIncoming(false); }} placeholder="Search a team, or paste a link"
           className="min-h-14 min-w-0 flex-1 rounded-[18px] border border-border bg-surface px-4 text-[17px] text-text placeholder:text-muted" />
         <button type="submit" disabled={busy} className="min-h-14 rounded-[18px] bg-accent px-6 text-base font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">Add</button>
