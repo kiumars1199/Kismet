@@ -81,8 +81,9 @@ describe("lifecycle email templates", () => {
         expect(body, kind).not.toMatch(BANNED);
         expect(body, kind).not.toMatch(PROFIT_CLAIM);
       }
-      expect(e.html, kind).not.toMatch(/<script|undefined|NaN|null/);
-      expect(e.text, kind).not.toMatch(/undefined|NaN/);
+      // the unsubscribe token is random letters: about once in a few hundred runs it spelled "NaN" or "null" (Dec 24)
+      expect(e.html.replace(/([?&]t=)[\w.%-]+/g, "$1"), kind).not.toMatch(/<script|undefined|NaN|null/);
+      expect(e.text.replace(/([?&]t=)[\w.%-]+/g, "$1"), kind).not.toMatch(/undefined|NaN/);
       const ls = links(e);
       expect(ls.length, kind).toBeGreaterThan(0);
       for (const l of ls) {
