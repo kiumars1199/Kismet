@@ -102,6 +102,22 @@ describe("Check a bet: results while typing", () => {
     type(""); await wait(10);
     expect(rows()).toEqual([]);
   });
+  it("Check, then more typing before the answer: the wait ends, Check works again, and the new words are searched", async () => {
+    let letGo = () => {};
+    answer = (q) => q === "lak" ? { markets: [row("old", "Lak to win")], wait: new Promise<void>((r) => { letGo = r; }) } : { markets: [row("new", "Lakers to win")] };
+    render(<CheckClient />);
+    type("lak");
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Check" })); });
+    expect(screen.getByRole("status").textContent).toBe("Looking it up…");
+    type("lakers"); await wait(TYPING_WAIT_MS + 50);
+    expect(searches).toEqual(["lak"]);
+    await act(async () => { letGo(); await vi.advanceTimersByTimeAsync(10); });
+    await wait(TYPING_WAIT_MS + 50);
+    expect(searches).toEqual(["lak", "lakers"]);
+    expect(rows()).toEqual(["Lakers to winPolymarket"]);
+    expect(screen.queryByText("Looking it up…")).toBeNull();
+    expect((screen.getByRole("button", { name: "Check" }) as HTMLButtonElement).disabled).toBe(false);
+  });
 });
 
 // The searched words live in the address, so Back or a refresh brings the search back (a signed-out tap on a Kalshi row leaves for sign-up).

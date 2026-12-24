@@ -22,3 +22,7 @@ export function kelly({ q, p, bankroll, fraction, capacity }: KellyInput): Kelly
 
 /** price incl. Polymarket taker fee: p + rate·p·(1−p) */
 export const withFee = (price: number, rate: number) => price + rate * price * (1 - price);
+
+/** How much of the formula's full size is used, in words that finish "using …" (it read "Quarter-Kelly", Dec 24). */
+export const sizePart = (fraction: number): string =>
+  fraction === 1 ? "the full size" : fraction === 0.5 ? "half of the full size" : fraction === 0.25 ? "a quarter of the full size" : `${Math.round(fraction * 100)}% of the full size`;
