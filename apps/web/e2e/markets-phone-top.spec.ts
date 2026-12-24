@@ -5,9 +5,9 @@ test.use({ viewport: { width: 440, height: 956 } });
 
 test("the search box and the first bet are on the first screen; saved views and export are one tap away", async ({ page }) => {
   await page.goto("/markets");
-  const first = page.getByTestId("one-bet").locator("visible=true").first();
+  const first = page.getByTestId("check-link").locator("visible=true").first();
   await expect(first).toBeVisible();
-  expect((await first.boundingBox())!.y).toBeLessThan(560);
+  expect((await first.boundingBox())!.y).toBeLessThan(820);   // the whole first card, down to its buttons, above the tab bar (with the "prices are old" notice the sample data always has)
   await expect(page.getByRole("button", { name: "Ranked bets only" })).toBeHidden();
   await expect(page.getByRole("button", { name: /Export CSV/ })).toBeHidden();
   await page.getByTestId("markets-tools").click();
