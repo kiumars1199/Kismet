@@ -50,6 +50,8 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
   const planRef = useRef({ tier, maxLegs });   // read by add(), which the ?m= effect calls once
   planRef.current = { tier, maxLegs };
   const trayLegs = useCombo((c) => c.legs.length);   // Premium's combo tray is fixed to the bottom of the screen: leave room under the page for it
+  const textRef = useRef(text);
+  textRef.current = text;
   const legsRef = useRef(legs);
   legsRef.current = legs;
   const started = useRef("");
@@ -132,7 +134,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
     asked.current++;
     // a bet that is already a leg is refused on the page: no lookup, no room held for a leg that is not coming
     if (body.m && legsRef.current.some((x) => x.marketId === body.m)) { setHits([]); setNote("That bet is already in your parlay."); return; }
-    const typed = (body.link ?? text).trim();
+    const typed = (body.link ?? textRef.current).trim();
     setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setHits([]);
     try {
       const r = await fetch("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
