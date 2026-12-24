@@ -102,3 +102,15 @@ export function WhileOpen({ at, children }: { at: number | null | undefined; chi
   const now = useNow(15_000);
   return typeof at === "number" && Number.isFinite(at) && at * 1000 <= now ? null : <>{children}</>;
 }
+
+/** The same by a count of seconds left when the page was made, so a wrong clock on the phone hides nothing. No `s`: always shown. */
+export function WhileLeft({ s, children }: { s: number | undefined; children: ReactNode }) {
+  const [passed, setPassed] = useState(false);
+  useEffect(() => {
+    setPassed(false);
+    if (s === undefined || s > 86_400) return;   // setTimeout can't hold a month; a day is longer than any page stays open
+    const t = setTimeout(() => setPassed(true), Math.max(0, s) * 1000);
+    return () => clearTimeout(t);
+  }, [s]);
+  return passed ? null : <>{children}</>;
+}

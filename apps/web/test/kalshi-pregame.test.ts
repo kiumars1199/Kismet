@@ -20,7 +20,16 @@ const row = (ticker: string, over: Partial<Record<number, unknown>> = {}): Tuple
   Object.assign([ticker, "Colts at Texans", "Houston", "sports.nfl", ticker.split("-")[0], 82, 84, 83, 1000, SCAN + 86_400], over) as Tuple;
 
 describe("games that have started are not bets", () => {
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("a bet with no start time (weather, prices) that has closed says so and has no button (Dec 24)", () => {
+    const m = kalshiBetMarket(row("KXHIGHNY-26DEC00-X", { 9: SCAN + 600 }), new Map(), SCAN)!;
+    const html = (openS: number) => renderToStaticMarkup(createElement(KalshiDetail, { m, sideIndex: 0, nowS: SCAN, openS }));
+    expect(html(600)).toContain("venue-button");
+    expect(html(600)).not.toContain("This bet has closed.");
+    expect(html(-1)).toContain("This bet has closed.");
+    expect(html(-1)).not.toContain("venue-button");
+  });
 
   it("kalshiBetMarket drops a row whose start is at or before the scan; later, unknown and 10-element rows stay", () => {
     expect(kalshiBetMarket(row("KXNFLGAME-26DEC00-X", { 10: SCAN - 3600 }), new Map(), SCAN)).toBeNull();
