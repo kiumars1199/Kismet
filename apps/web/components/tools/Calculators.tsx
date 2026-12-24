@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Field, NumberInput, Segmented, Tabs, btn, btnGhost } from "@/components/kit";
 import { expectedReturn, feePerShare, multiBet, type Bet } from "@/lib/calc";
 import { DASH, edge, money, pct, price, ret, RETURN_HELP } from "@/lib/format";
-import { kelly } from "@/lib/kelly";
+import { kelly, sizePart } from "@/lib/kelly";
 import { PayoutTab } from "./Payout";
 import { FeeSelect, Headline, KALSHI_FEE, Layout, Lines, rateOf } from "./parts";
 import { useProfile } from "@/lib/repo/hooks";
@@ -82,29 +82,28 @@ function KellyTab() {
   const pp = c2p(p);
   const cost = pp + feePerShare(pp, rateOf(fee));
   const k = kelly({ q: c2p(q), p: cost, bankroll: bank ?? NaN, fraction: Number(frac) });
-  const name = { "0.1": "10% Kelly", "0.25": "Quarter-Kelly", "0.5": "Half-Kelly", "1": "Full Kelly" }[frac] ?? "Kelly";
   return (
     <Layout
       inputs={<>
         <Field label="Win chance (%)">{(id) => <NumberInput id={id} value={q} onChange={setQ} min={0} max={100} suffix="%" />}</Field>
         <Field label="Price (%)">{(id) => <NumberInput id={id} value={p} onChange={setP} min={1} max={99} suffix="%" />}</Field>
         <Field label="Fee">{(id) => <FeeSelect id={id} value={fee} onChange={setFee} allowNone />}</Field>
-        <Field label="Bankroll">{(id) => <NumberInput id={id} value={bank} onChange={setBank} min={0} step="1" prefix="$" />}</Field>
+        <Field label="Betting money">{(id) => <NumberInput id={id} value={bank} onChange={setBank} min={0} step="1" prefix="$" />}</Field>
         <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-medium text-muted">Kelly fraction</span>
-          <Segmented label="Kelly fraction" value={frac} onChange={setFrac}
+          <span className="text-xs font-medium text-muted">How much of the size to use</span>
+          <Segmented label="How much of the size to use" value={frac} onChange={setFrac}
             options={[{ value: "0.1", label: "10%" }, { value: "0.25", label: "Quarter" }, { value: "0.5", label: "Half" }, { value: "1", label: "Full" }]} />
         </div>
       </>}
       result={<>
-        <Headline label="Full Kelly (share of bankroll)" testId="full-kelly" value={k ? pct(Math.max(0, k.f_star)) : DASH}
-          sub={k ? (k.f_star > 0 ? <>{name} stakes {money(k.stake)} ({k.shares.toFixed(1)} shares)</> : "The price is not below your win chance, so Kelly stakes nothing.") : "Enter a win chance, a price between 1% and 99% and a bankroll."} />
+        <Headline label="Full size, as a share of your betting money" testId="full-kelly" value={k ? pct(Math.max(0, k.f_star)) : DASH}
+          sub={k ? (k.f_star > 0 ? <>Using {sizePart(Number(frac))}: {money(k.stake)} ({k.shares.toFixed(1)} shares)</> : "The price is not below your win chance, so the formula gives $0.") : "Enter a win chance, a price between 1% and 99% and your betting money."} />
         <Lines rows={[
           ["Formula", "(win chance − price) ÷ (1 − price)"],
           ["Price incl. fee", Number.isFinite(cost) && pp > 0 && pp < 1 ? price(cost) : DASH],
-          [name, k ? money(k.stake) : DASH],
+          ["Bet size", k ? money(k.stake) : DASH],
         ]} />
-        <p className="text-xs text-muted">Sizing math on your own inputs, not advice. Full Kelly swings hard; most people use a fraction. A wrong win chance makes any size wrong.</p>
+        <p className="text-xs text-muted">The Kelly formula on your own numbers, not advice. The full size can lose a lot quickly; a smaller part is more careful. A wrong win chance makes any size wrong.</p>
       </>}
     />
   );
