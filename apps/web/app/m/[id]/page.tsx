@@ -2,7 +2,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
-import { Suspense, cache } from "react";
+import { cache } from "react";
 import type { MarketResponse } from "@/lib/api";
 import { SlowDown, liveMarketBody, pageBudget, pageStore, pendingLine } from "@/lib/data/respond";
 import { PendingState } from "@/components/screener/States";
@@ -14,7 +14,6 @@ import type { Market, StoreMarket } from "@/lib/types";
 import { MarketDetail } from "@/components/market/MarketDetail";
 import { actionReserve } from "@/lib/trade/reserve";
 import { InviteRef } from "@/components/share/InviteRef";
-import { MarketSkeleton } from "@/components/market/MarketSkeleton";
 import { TeaserView } from "@/components/market/Teaser";
 import { requestZone } from "@/lib/zone-server";
 import { Breadcrumbs } from "@/components/shell/Breadcrumbs";
@@ -155,9 +154,8 @@ export default async function Page({ params, searchParams }: Props) {
   return (
     <div className="mx-auto w-full max-w-[720px]">
       <Breadcrumbs className="mb-3" items={[{ label: "Today", href: "/" }, topicCrumb(m), ...(m.event && m.event !== m.question ? [{ label: cleanEventLine(m.event), href: `/event/${encodeURIComponent(m.event_id)}` }] : []), { label: plainTitle(m, m.sides[side === "0" ? 0 : side === "1" ? 1 : m.best.side_index] ?? m.best) }]} />
-      <Suspense fallback={<MarketSkeleton />}>
-        <MarketDetail id={id} side={side === "0" ? 0 : side === "1" ? 1 : undefined} initial={data} reserve={await actionReserve()} />
-      </Suspense>
+      {/* no <Suspense>: see app/check/page.tsx */}
+      <MarketDetail id={id} side={side === "0" ? 0 : side === "1" ? 1 : undefined} initial={data} reserve={await actionReserve()} />
     </div>
   );
 }
