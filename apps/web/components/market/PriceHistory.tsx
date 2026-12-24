@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 import { Ago } from "@/components/clock";
 import { basisLine, tickPct, type HistoryPoint } from "@/lib/history/points";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 type Body = { points: HistoryPoint[]; interval_s: number | null; venue: string; source?: "file" | "live" | null; as_of?: number | null };
 type State = { status: "loading" } | { status: "error" } | { status: "ok"; body: Body };
@@ -22,7 +23,7 @@ export function PriceHistory({ id, outcome }: { id: string; outcome: string }) {
   useEffect(() => {
     const ac = new AbortController();
     setState({ status: "loading" });
-    fetch(`/api/markets/${encodeURIComponent(id)}/history`, { signal: ac.signal })
+    fetchEnds(`/api/markets/${encodeURIComponent(id)}/history`, { signal: ac.signal })
       .then((r) => (r.ok ? (r.json() as Promise<Body>) : Promise.reject(new Error(String(r.status)))))
       .then((body) => setState({ status: "ok", body }))
       .catch(() => { if (!ac.signal.aborted) setState({ status: "error" }); });

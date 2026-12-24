@@ -21,6 +21,7 @@ import { openTicket, useTradeConfig } from "@/lib/trade/ext";
 import { useCombo } from "./useCombo";
 import { BetaBadge } from "@/components/beta/BetaBadge";
 import { useEntitlements } from "@/lib/entitlements";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 type Quote = { ok: true; ticker: string; ask: number; ask_cents: number } | { ok: false; error: string; code?: string };
 
@@ -143,7 +144,7 @@ export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[];
     setChecking(true);
     let q: Quote = { ok: false, error: "Couldn't check Kalshi right now." };
     try {
-      const r = await fetch("/api/combos/kalshi", {
+      const r = await fetchEnds("/api/combos/kalshi", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ legs: legs.map((l) => ({ ticker: l.kalshi_ticker, side: l.side_index === 0 ? "yes" : "no" })) }),
       });

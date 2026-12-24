@@ -6,8 +6,7 @@ import { SaveFailed } from "@/components/auth/SaveFailed";
 import { Dialog, btn, btnPrimary } from "@/components/kit";
 import { loadMe, useMe } from "@/lib/me";
 import { DEMO_MODE, getLocalRepo, setRepo, storeFailed, type CollectionName, type Repo } from "@/lib/repo";
-import { loadAccount } from "@/lib/repo/boot";
-import { SupabaseRepo } from "@/lib/repo/supabase";
+import { loadAccount, openAccount } from "@/lib/repo/boot";
 
 const NAMES: CollectionName[] = ["presets", "dashboards", "watchlist", "alert_rules", "alert_events", "journal"];
 const askedKey = (uid: string) => `me:v1:import_asked:${uid}`;
@@ -40,6 +39,7 @@ export function AuthBoot() {
   const me = useMe();
   const [offer, setOffer] = useState<{ uid: string; counts: Partial<Record<CollectionName, number>> } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (DEMO_MODE) { void loadMe(); return; }   // #17/#73: demo has no layout hint; the header's Combos/Kalshi links come from /api/me
@@ -62,16 +62,16 @@ export function AuthBoot() {
 
   async function importNow() {
     if (!offer) return;
-    setBusy(true);
+    setBusy(true); setFailed(false);
     const local = getLocalRepo();
     const body = { profile: local.profileSnapshot(), ...Object.fromEntries(NAMES.map((n) => [n, local.snapshot(n)])) };
-    const res = await fetch("/api/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ import: body }) });
-    if (res.ok) {
-      try {
-        for (const n of [...NAMES, "profile"]) localStorage.removeItem(`me:v1:${n}`);
-      } catch { /* storage off */ }
-      setRepo(await new SupabaseRepo().load());
-    }
+    const res = await fetch("/api/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ import: body }) }).catch(() => null);
+    // No connection left it on "Importing…"; a refusal closed it and never offered again (Dec 24). The items are still in this browser: say so.
+    if (!res?.ok) { setBusy(false); setFailed(true); return; }
+    try {
+      for (const n of [...NAMES, "profile"]) localStorage.removeItem(`me:v1:${n}`);
+    } catch { /* storage off */ }
+    await openAccount().then(setRepo, () => {});   // they are in: the next page load shows them
     done();
   }
   function done() {
@@ -93,6 +93,7 @@ export function AuthBoot() {
           This browser has {offer && summary(offer.counts)}. Import them into your account? They&apos;ll then be on every device
           you sign in on, and removed from this browser.
         </p>
+        {failed && <p role="alert" className="text-sm text-warning">Couldn&apos;t import them. They&apos;re still saved in this browser. Check your connection and try again.</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className={btn} onClick={done} disabled={busy}>Not now</button>
           <button type="button" className={btnPrimary} onClick={importNow} disabled={busy}>{busy ? "Importing…" : "Import"}</button>

@@ -1,6 +1,7 @@
 // Dec 24: a Kismet bet link (what our own Share button copies) pasted into a checker said "We can only read Kalshi and Polymarket links".
 import { describe, expect, it } from "vitest";
-import { kismetBet, parseLink, unreadLinkText } from "@/lib/check/parse-link";
+import { comboUrl, parseLegsParam } from "@/lib/check/comboLegs";
+import { kismetBet, kismetParlay, parseLink, unreadLinkText } from "@/lib/check/parse-link";
 
 describe("kismetBet", () => {
   it.each([
@@ -20,4 +21,17 @@ describe("kismetBet", () => {
     expect(kismetBet("https://kismetodds.com/m/1 https://kalshi.com/markets/x")).toBeNull();
     expect(parseLink("https://kalshi.com/markets/kxfixture")).toEqual({ venue: "kalshi", parts: ["kxfixture"] });
   });
+});
+
+describe("kismetParlay", () => {
+  const refs = [{ m: "6654461", side: 1 as const }, { m: "kalshi:KXNBAGAME-26DEC25LALDEN-LAL", side: 0 as const }];
+  it("the link our Share button copies gives the same bets back", () => {
+    const link = `https://kismetodds.com${comboUrl(refs, true)}`;
+    expect(parseLegsParam(kismetParlay(link))).toEqual(refs);
+    expect(parseLegsParam(kismetParlay(`A parlay on Kismet ${link}`))).toEqual(refs);   // a phone's share sheet adds the title
+    expect(unreadLinkText(link)).toBeNull();
+    expect(kismetBet(link)).toBeNull();
+  });
+  it("from the Parlay tab too", () => expect(parseLegsParam(kismetParlay(`https://kismetodds.com${comboUrl(refs, false, "/combos")}`))).toEqual(refs));
+  it.each(["lakers", "", "https://kismetodds.com/check/combo", "https://evil.com/check/combo?legs=1:0", "https://kismetodds.com/results?legs=1:0", "https://kismetodds.com/combos?legs=<b>"])("not a parlay: %s", (x) => expect(kismetParlay(x)).toBeNull());
 });

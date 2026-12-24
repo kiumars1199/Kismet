@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent 
 import { btn, btnPrimary, input } from "@/components/kit";
 import { suggestEmail } from "@/lib/auth/email-typo";
 import { inboxLink } from "@/lib/auth/inbox-link";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 /** Google sign-in shows only once the owner has configured the provider in Supabase (else it 400s). */
 const GOOGLE = process.env.NEXT_PUBLIC_GOOGLE_AUTH === "1";
@@ -23,7 +24,7 @@ export const SIGNUP_FAILED = "Couldn't create your account. Check your connectio
 export const RESET_SENT = "If that email has an account, we sent a reset link. Open it in this browser within 15 minutes.";
 
 const post = (url: string, body: unknown) =>
-  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  fetchEnds(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
 const errorOf = async (res: Response | null, fallback: string) =>
   ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? fallback;
 

@@ -80,7 +80,8 @@ test("Copy link puts every leg in the URL; opening it loads the legs and scores 
   await expect(page.getByTestId("combo-leg")).toHaveCount(3, { timeout: 30_000 });
   const copy = page.getByRole("button", { name: "Copy link" });
   await expect(copy).toBeVisible();
-  expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // its row is drawn anew when the answer lands (ComboClient, key={ready ...}): for that instant the button has no box
+  await expect.poll(async () => (await copy.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   await copy.click();
   await expect(page.getByTestId("combo-copied")).toHaveText("Link copied");
   const url = await page.evaluate(() => navigator.clipboard.readText());

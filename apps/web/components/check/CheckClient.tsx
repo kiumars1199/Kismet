@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import type { CheckExamplesResponse } from "@/app/api/check/examples/route";
 import { compute, ERROR_TEXT } from "@/lib/check/compute";
-import { kismetBet, parseLink, unreadLinkText } from "@/lib/check/parse-link";
+import { kismetBet, kismetParlay, parseLink, unreadLinkText } from "@/lib/check/parse-link";
 import { LONG_WORDS, MAX_WORDS, searchable } from "@/lib/check/words";
 import { nextCheckText } from "@/lib/check/next-check";
 import type { CheckHit } from "@/lib/check/kalshi-find";
@@ -28,6 +28,7 @@ import { LogBetButton } from "@/components/journal/LogBetButton";
 import type { BiggerResponse } from "@/app/api/check/bigger/route";
 import { useMe, type MeResponse } from "@/lib/me";
 import { HowToBet } from "./HowToBet";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 const openHref = (h: CheckHit) => `/m/${encodeURIComponent(h.id)}?side=${h.side_index}`;
 type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit" } | { kind: "missing" } | { kind: "error"; text: string } | null;
@@ -96,7 +97,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     asked.current++;   // a search still on its way must not put its rows over this answer
     setBusy(true); setHits([]);
     try {
-      const r = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: DEFAULT_STAKE }) });
+      const r = await fetchEnds("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: DEFAULT_STAKE }) });
       // An answer whose body is never read stays open in the browser (seen Dec 24: the daily-limit answer held its request for as long as the
       // page lived). These three don't need the body: let it go.
       if (!r.ok) void r.body?.cancel().catch(() => undefined);
@@ -137,6 +138,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     if (!q) { setHits([]); return setFound({ kind: "error", text: EMPTY_TEXT }); }   // a tap on Check with nothing typed did nothing at all
     const own = kismetBet(q);   // a link to a bet on Kismet, as the Share button copies it
     if (own) return own.m.startsWith(KALSHI_ID_PREFIX) ? router.push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`) : void (await run(own));
+    const parlay = kismetParlay(q);   // a shared parlay: the Parlay checker opens it
+    if (parlay) return router.push(`/check/combo?${new URLSearchParams({ legs: parlay })}`);
     if (parseLink(q)) {
       const one = await run({ link: q });
       if (one) router.push(openHref(one));
@@ -155,7 +158,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     searched.current = q;
     setBusy(true); setFound(null);
     try {
-      const r = await fetch(`/api/check/search?${new URLSearchParams({ q, kalshi: "1" })}`);
+      const r = await fetchEnds(`/api/check/search?${new URLSearchParams({ q, kalshi: "1" })}`);
       if (!r.ok) void r.body?.cancel().catch(() => undefined);   // not read below: let it go (see run())
       if (mine !== asked.current) return;   // newer words were typed, or a bet was opened
       if (r.status === 400) { setHits([]); return setFound({ kind: "error", text: SHORT_WORDS }); }   // the rows of the search before are not this one's
@@ -193,14 +196,14 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     // busy: Check asked for something and its answer is on the way. Asking again made that answer "older", so nothing ended the wait: Check stayed off
     // and "Looking it up…" stayed on. When it lands, this runs again for the words in the box.
     if (showing || busy || words === searched.current) return;
-    if (words.length > MAX_WORDS || parseLink(words) || kismetBet(words) || unreadLinkText(words)) return;   // Check's to answer
+    if (words.length > MAX_WORDS || parseLink(words) || kismetBet(words) || kismetParlay(words) || unreadLinkText(words)) return;   // Check's to answer
     // cleared, or down to one letter: the rows were for other words, so they go
     if (!searchable(words)) { if (searched.current) { searched.current = ""; asked.current++; setHits([]); remember(""); } return; }
     const t = setTimeout(() => {
       if (words === searched.current) return;   // Check, or an example, already asked for these words
       const mine = ++asked.current;
       searched.current = words;
-      fetch(`/api/check/search?${new URLSearchParams({ q: words, kalshi: "1" })}`)
+      fetchEnds(`/api/check/search?${new URLSearchParams({ q: words, kalshi: "1" })}`)
         .then(async (r) => {
           if (!r.ok) { void r.body?.cancel().catch(() => undefined); if (mine === asked.current) searched.current = ""; return; }
           const list = ((await r.json()) as CheckSearchResponse).markets;

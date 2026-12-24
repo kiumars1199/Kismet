@@ -11,7 +11,7 @@ import { addStored, comboUrl, parseLegsParam, readStored, writeStored } from "@/
 import { COMBO_CHECK_FREE_NOTE, COMBO_LIMIT_USED, SHORT_WORDS } from "@/lib/check/copy";
 import { useMe } from "@/lib/me";
 import { useCombo } from "@/components/combo/useCombo";
-import { kismetBet, parseLink, unreadLinkText } from "@/lib/check/parse-link";
+import { kismetBet, kismetParlay, parseLink, unreadLinkText } from "@/lib/check/parse-link";
 import type { ComboLegsResponse, LegLookup } from "@/lib/check/response";
 import { SCORE_FORMULA } from "@/lib/check/score";
 import { multX } from "@/lib/card";
@@ -19,6 +19,7 @@ import { PARLAY_STAKE, parlayStakePays, parlayX } from "@/lib/parlay";
 import { cleanEventLine } from "@/lib/format";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { chancePct } from "@/lib/chance";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
 
@@ -99,7 +100,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   // Results while typing (Dec 24): the box waited for a tap on Add. A link is not words: it is added when pasted, or with Add.
   const words = text.trim();
   useEffect(() => {
-    if (words.length < 2 || words.length > 120 || parseLink(words) || kismetBet(words) || unreadLinkText(words)) return setHits([]);
+    if (words.length < 2 || words.length > 120 || parseLink(words) || kismetBet(words) || kismetParlay(words) || unreadLinkText(words)) return setHits([]);
     const ac = new AbortController();
     const t = setTimeout(() => void search(words, ac.signal), 150);
     typing.current = t;
@@ -109,7 +110,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   async function search(q: string, signal?: AbortSignal) {
     const mine = ++asked.current;
     try {
-      const r = await fetch(`/api/check/search?${new URLSearchParams({ q, kalshi: "first" })}`, { signal });
+      const r = await fetchEnds(`/api/check/search?${new URLSearchParams({ q, kalshi: "first" })}`, { signal });
       if (r.status === 400) return mine === asked.current ? setNote(SHORT_WORDS) : undefined;
       if (!r.ok) throw new Error(String(r.status));
       const list = ((await r.json()) as CheckSearchResponse).markets;
@@ -122,7 +123,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   /** One leg's lookup (no model numbers, not a check). null = not found or not reachable. */
   async function lookup(body: { m?: string; link?: string; side?: 0 | 1 }): Promise<Listed | null> {
     try {
-      const r = await fetch("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const r = await fetchEnds("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       return r.ok ? listed((await r.json()) as LegLookup) : null;
     } catch { return null; }
   }
@@ -135,7 +136,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     const typed = (pasted ?? body.link ?? textRef.current).trim();
     setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setHits([]);
     try {
-      const r = await fetch("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const r = await fetchEnds("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (r.status === 404) return setNote("We couldn't find an open bet at that link.");
       if (!r.ok) return setNote("Something went wrong. Try again in a moment.");
       const found = (await r.json()) as LegLookup | { hits: CheckSearchResponse["markets"] };
@@ -157,6 +158,31 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     finally { setBusy(false); }   // a refusal (404, network, duplicate, full) keeps the room it held: giving it back would move the page
   }
 
+  /** A shared parlay's link, pasted: its bets join the ones already here. */
+  async function addParlay(link: string, legs: string) {
+    asked.current++;
+    setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setHits([]);
+    const have = new Set(legsRef.current.map((l) => l.marketId)), all = parseLegsParam(legs), fresh = all.filter((r) => !have.has(r.m));
+    try {
+      const got = await Promise.all(fresh.map((r) => lookup(r)));
+      let next: Listed[] = legsRef.current, full = false;
+      for (const l of got) {
+        if (!l) continue;
+        const r = addStored(next, l, planRef.current.maxLegs);
+        if (r.refused === "full") { full = true; break; }
+        next = r.legs as Listed[];
+      }
+      const { tier: t, maxLegs: most } = planRef.current;
+      if (next !== legsRef.current) { legsRef.current = next; setLegs(next); setIncoming(false); }
+      setText((x) => (x.trim() === link ? "" : x));
+      if (!all.length) setNote("We couldn't read any bets in that link.");
+      else if (!fresh.length) setNote("Those bets are already in your parlay.");
+      else if (full) setNote(t && t !== "premium" ? legLimitText(t) : `A parlay holds at most ${most} bets.`);
+      else if (got.every((l) => !l)) setNote("We couldn't find open bets at that link.");
+      else if (got.some((l) => !l)) setNote("Some bets in that link aren't open any more.");
+    } finally { setBusy(false); }
+  }
+
   // A card, the drawer or /m links here with ?m=<id>&side=<n>: add that bet once the tab's legs are in. The URL then holds the legs
   // (below), so a reload keeps them and never says "already in your combo".
   useEffect(() => {
@@ -174,7 +200,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     const mine = ++seq.current;
     setScoring(true); setLimit(false); setNote("");
     try {
-      const r = await fetch("/api/check/combo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ legs: list.map((l) => ({ m: l.marketId, side: l.side })) }) });
+      const r = await fetchEnds("/api/check/combo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ legs: list.map((l) => ({ m: l.marketId, side: l.side })) }) });
       if (mine !== seq.current) return;
       if (r.status === 429) { setLimit(true); setScored(null); return; }   // the legs keep the numbers they already have (known)
       if (r.status === 403) { const e = (await r.json().catch(() => null)) as { error?: string } | null; setNote(e?.error ?? "Your plan can't check this many bets."); return; }
@@ -214,6 +240,8 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     setEngaged(true);
     const own = kismetBet(q);   // a link to a bet on Kismet, as the Share button copies it
     if (own) return void add(own, q);
+    const parlay = kismetParlay(q);
+    if (parlay) return void addParlay(q, parlay);
     if (parseLink(q)) return void add({ link: q });
     const unread = unreadLinkText(q);
     if (unread) { setHits([]); return setNote(unread); }
@@ -256,7 +284,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="combo-q">Add a bet by link or words</label>
         <input id="combo-q" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={text}
-          onPaste={(e) => { const v = e.clipboardData.getData("text").trim(); const own = kismetBet(v); if (own || parseLink(v)) { e.preventDefault(); setText(v); void add(own ?? { link: v }, v); } }} onChange={(e) => { setText(e.target.value); if (!busy) setIncoming(false); }}
+          onPaste={(e) => { const v = e.clipboardData.getData("text").trim(); const own = kismetBet(v), parlay = kismetParlay(v); if (parlay) { e.preventDefault(); setText(v); return void addParlay(v, parlay); } if (own || parseLink(v)) { e.preventDefault(); setText(v); void add(own ?? { link: v }, v); } }} onChange={(e) => { setText(e.target.value); if (!busy) setIncoming(false); }}
           onFocus={() => { if (!busy) setIncoming(false); }} onPointerDown={() => { if (!busy) setIncoming(false); }} placeholder="Search a team, or paste a link"
           className="min-h-14 min-w-0 flex-1 rounded-[18px] border border-border bg-surface px-4 text-[17px] text-text placeholder:text-muted" />
         <button type="submit" disabled={busy} className="min-h-14 rounded-[18px] bg-accent px-6 text-base font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">Add</button>
