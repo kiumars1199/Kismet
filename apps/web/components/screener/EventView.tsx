@@ -15,7 +15,8 @@ import type { FilterState } from "@/lib/filters/state";
 import { cleanEventLine, formatCount } from "@/lib/format";
 import { useProfile } from "@/lib/repo/hooks";
 import { MarketCard } from "@/components/market/MarketCard";
-import { MarketTable, useDesktop } from "./useDesktop";
+import { MarketTable } from "./MarketTable";
+import { useDesktop } from "./useDesktop";
 
 // "… be 28°C on …", "… 70–71°F …", "… 18°C or higher …": the bucket is the temperature text in the question.
 const BUCKET = /(-?\d+(?:[–-]\d+)?°[CF](?: or (?:higher|below|lower))?)/;
