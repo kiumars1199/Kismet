@@ -58,7 +58,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
           <Link href="/admin" className="inline-flex min-h-11 items-center rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">Admin panel</Link>
         )}
       </PageTitle>
-      {checkout === "success" && <CheckoutStatus />}
+      {checkout === "success" && <CheckoutStatus ends={renew} />}
 
       <section aria-label="You" className="flex items-center gap-3.5">
         <span aria-hidden="true" className="flex size-14 flex-none items-center justify-center rounded-full bg-accent-bg font-heading text-2xl font-extrabold text-accent">{(me.user.email?.[0] ?? "?").toUpperCase()}</span>
