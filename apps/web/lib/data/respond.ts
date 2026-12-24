@@ -2,9 +2,10 @@
 import { ctxOf, livePrices, repriceMarkets, repricePage, type QuoteSource } from "@/lib/reprice";
 import { DelayedPending, getKalshiIndex, getPolymarketIndex, getStore, getStoreFor, type Store } from "./store";
 import { searchKalshi } from "./kalshi-index";
-import { getKalshiHomeStore, withLiveAsks } from "./kalshi-home";
+import { getKalshiHomeStore, kalshiBetMarket, withLiveAsks } from "./kalshi-home";
 import { sharedKalshiPage } from "./shared-page";
 import { liveQuotes, liveQuotesOn } from "./kalshi-live";
+import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { kalshiHomeDefault, kalshiTickerOf } from "@/lib/kalshiHome";
 import { searchUnpriced } from "./polymarket-index";
 import { canBeta } from "@/lib/beta";
@@ -488,7 +489,12 @@ async function kalshiPage(f: FilterState, store: Store): Promise<MarketsResponse
   if (!ix) return undefined;
   const alone = f.venue === "kalshi";
   const now = process.env.DATA_CLOCK === "scan" ? store.meta.scanned_at : undefined;
-  return searchKalshi(ix, { q: f.q, topics: f.topics, categories: f.categories, page: alone ? f.page : 1, page_size: alone ? f.page_size : 5 }, now);
+  const page = searchKalshi(ix, { q: f.q, topics: f.topics, categories: f.categories, page: alone ? f.page : 1, page_size: alone ? f.page_size : 5 }, now);
+  if (!kalshiDataEnabled()) return page;
+  // which of these rows open on Kismet: the same rule as the bet's page (kalshiBetMarket), asked for this page's rows only
+  const want = new Set(page.rows.map((r) => r.ticker)), scanned = Math.floor(ix.fetchedAt), open = new Set<string>();
+  for (const t of ix.rows) if (want.has(t[0]) && kalshiBetMarket(t, new Map(), scanned)) open.add(t[0]);
+  return { ...page, rows: page.rows.map((r) => (open.has(r.ticker) ? { ...r, has_page: true as const } : r)) };
 }
 
 /** F3 fix: open Polymarket markets the model does not price, matching q or the topic filters (top 10 + the total), beside
