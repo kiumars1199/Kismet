@@ -36,3 +36,34 @@ it("a dropped request on /login still says it couldn't sign you in", async () =>
   fireEvent.click(screen.getByRole("button", { name: "Log in" }));
   await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Couldn't sign you in. Check your connection and try again."));
 });
+
+// "Check your email" (Dec 24): one button to the inbox when the address says where it is.
+const signUpAs = async (email: string) => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("{}", { status: 200 }))));
+  render(<LoginForm mode="signup" next="/" />);
+  fill();
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  await screen.findByRole("heading", { name: "Check your email" });
+};
+
+it("a Gmail sign-up shows Open Gmail: a new tab, no referrer, and the address is not in the link", async () => {
+  await signUpAs("private.name@gmail.com");
+  const a = screen.getByRole("link", { name: "Open Gmail" });
+  expect(a.getAttribute("href")).toMatch(/^https:\/\/mail\.google\.com\/mail\//);
+  expect(a.getAttribute("href")).not.toContain("private.name");
+  expect(a.getAttribute("target")).toBe("_blank");
+  expect(a.getAttribute("rel")).toBe("noopener noreferrer");
+  // it is the next step: before the spam hint and before "Send it again"
+  const order = (el: Element, other: Element) => !!(el.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(order(a, screen.getByTestId("email-hint"))).toBe(true);
+  expect(order(a, screen.getByTestId("resend-email"))).toBe(true);
+});
+
+it("an address whose inbox we can't know shows no button, and the rest of the screen is as it was", async () => {
+  await signUpAs("someone@mycompany.example");
+  expect(screen.queryByTestId("open-inbox")).toBeNull();
+  expect(screen.getByTestId("email-hint")).toBeTruthy();
+  expect(screen.getByTestId("resend-email")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Use a different email" })).toBeTruthy();
+});
