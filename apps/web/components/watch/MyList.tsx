@@ -18,6 +18,7 @@ import { useCollection, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
 import { useEntitlements } from "@/lib/entitlements";
 import { WatchStar, type WatchSnapshot } from "./WatchStar";
+import { kalshiLogTarget, LogBetButton } from "@/components/journal/LogBetButton";
 import { sideChance } from "@/lib/betFigures";
 
 // undefined = loading; "gone" = the server says the market no longer exists (404); "error" = any other failure
@@ -173,6 +174,8 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
               <span id={`t-${item.id}`} className="sr-only">Target price as a percent, 1% to 99%. We alert you when the price drops to it.</span>
               {item.target_price !== null && <span className="text-xs text-accent-softer" aria-live="polite">Alert on</span>}
             </label>}
+            {/* saved, then placed: My bets was only reachable from the bet's own page (Dec 24). Nothing on Free, as everywhere */}
+            {!closed && m && s && quoted && (kalshi ? <LogBetButton target={kalshiLogTarget(m, s)} price={s.ask} /> : <LogBetButton market={m} side={sideIndex} />)}
           </div>
         </div>
       </div>
@@ -205,6 +208,14 @@ export function MyList() {
     return () => ac.abort();
   }, [ids]);
 
+  // Bets that are over pile up, and each had to be ticked to go (Dec 24). Only those whose time is known and past; "no longer listed" stays the person's call.
+  const over = sorted.filter((i) => isClosed(live[i.market_id], i.snapshot as WatchSnapshot | null));
+  const [clearing, setClearing] = useState(false);
+  const removeOver = async () => {
+    if (!confirm(`Remove ${over.length === 1 ? "the 1 bet" : `the ${formatCount(over.length)} bets`} that ${over.length === 1 ? "has" : "have"} started or closed? My bets is not changed.`)) return;
+    setClearing(true);
+    try { await together(over, 100, (i) => getRepo().watchlist.remove(i.id)); } finally { setClearing(false); }
+  };
   const chosen = sorted.filter((i) => selected.has(i.id));
   const removeSelected = async () => {
     const repo = getRepo();
@@ -244,6 +255,11 @@ export function MyList() {
         </div>
       ) : (
         <ul className="flex flex-col gap-3">
+          {over.length > 0 && !clearing && (
+            <li><button type="button" data-testid="remove-over" onClick={() => void removeOver()} className="min-h-11 rounded-input border border-border px-4 text-sm font-medium text-soft hover:border-accent-border">
+              Remove finished bets · {formatCount(over.length)}
+            </button></li>
+          )}
           {sorted.map((i) => (
             <Row key={i.id} item={i} live={live[i.market_id]} selected={selected.has(i.id)} onRetry={() => retry(i.market_id)}
               onSelect={(on) => setSelected((s) => { const n = new Set(s); if (on) n.add(i.id); else n.delete(i.id); return n; })} />
