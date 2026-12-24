@@ -142,14 +142,14 @@ A preset is a named FilterState + sort + visible columns (`03` §3 `presets`). B
 read-only (can be duplicated):
 | Preset | Patch |
 |---|---|
-| Most likely right now | `pmn=1.1, s=win_prob.desc` (every one below adds to this) |
+| Most likely right now | `x0=1.1, s=win_prob.desc` (every one below adds to this) |
 | 80% chance or more | `wp=0.8` |
 | Closing in 6 hours | `cw=6` |
 | NFL, next 4 days | `t=sports.nfl, cw=96` |
 | Soccer, next 2 days | `t=sports.soccer, cw=48` |
 | Weather, next 36 hours | `t=weather, cw=36` |
 | Crypto | `c=crypto` |
-| Pays 3x or more | `pmn=3, wp=0` |
+| Pays 3x or more | `x0=3, wp=0` |
 
 An alert or a dashboard panel offers its own built-in views (`lib/views.ts`, Dec 24 2026). All but "All markets" read Today's list
 (`view=flags, bt=1, x0=1.1, s=win_prob.desc`, Kalshi first), plus one condition each: 80% chance or more, closing in 6 hours, NFL, soccer,
