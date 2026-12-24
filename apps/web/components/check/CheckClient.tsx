@@ -25,7 +25,7 @@ import { gapPts, NOT_A_PICK } from "@/lib/betFigures";
 import { chanceLineText } from "@/lib/ice-home";
 import { LogBetButton } from "@/components/journal/LogBetButton";
 import type { BiggerResponse } from "@/app/api/check/bigger/route";
-import { useMe } from "@/lib/me";
+import { useMe, type MeResponse } from "@/lib/me";
 import { HowToBet } from "./HowToBet";
 
 const openHref = (h: CheckHit) => `/m/${encodeURIComponent(h.id)}?side=${h.side_index}`;
@@ -42,6 +42,11 @@ export function refusedText(status: number): string | null {
 
 /** Check tapped with an empty box. */
 /** Words that found nothing. "Bets", like the rest of the page ("markets" is our word, not a bettor's: Dec 24), and what to type instead. */
+/** Under the limit card's "See plans": the same words as under a plan card's "Start trial" (components/pricing/Plans TRIAL_NOTE; a test holds them equal). */
+export const LIMIT_TRIAL_NOTE = "New here? Your first 7 days are free. Cancel anytime.";
+/** Who can still start a trial, as far as the browser knows (Plans' trialOffered; checkout decides again): a visitor or a Free account that has not had one. */
+export const trialOpen = (me: Pick<MeResponse, "user" | "tier" | "trialed" | "demo" | "billing"> | null): boolean =>
+  !!me && !me.demo && me.billing && me.tier === "free" && !(me.user && me.trialed);
 export const NO_MATCH_TEXT = "No open bets match those words. Try a team or a topic.";
 /** Under a signed-out visitor's result (Dec 24): they have just seen what Kismet does, and the only way on was the small "Sign up" in the
  *  header. The front page's own button and line (components/landing/Landing.tsx CTA_TEXT, NO_RISK; kept equal by test/check-signup-card.test.tsx:
@@ -245,6 +250,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
           {/* when the next one comes: worked out in the browser (the card can be in the server's HTML), in a line that is always there, so it moves nothing */}
           <p data-testid="check-next" className="-mt-1 min-h-5 text-[13px] text-muted">{nextCheck}</p>
           <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See plans</Link>
+          {/* Dec 24: the card never said the paid plans start free. The plan cards' own line, for those who can still have the trial.
+              The line's room is always there (who is asking is known a moment after the card), so nothing moves when it fills in. */}
+          <p data-testid="check-trial" className="-mt-1 min-h-4 text-xs text-muted">{trialOpen(me) ? LIMIT_TRIAL_NOTE : ""}</p>
         </div>
       )}
 
