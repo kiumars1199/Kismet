@@ -48,7 +48,7 @@ for (const w of [390, 1100, 1280]) {
     await page.setViewportSize({ width: w, height: 800 });
     await signUpWithTopics(page, `wt2k-chips-${w}-${Date.now()}@example.com`, THREE);
     await page.goto("/markets?q=texans", { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { level: 1, name: "All markets" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "All bets" })).toBeVisible();
     await page.waitForTimeout(1_500);
     const check = async (dir: string) => {
       const f = (await focusedChip(page))!;
@@ -212,7 +212,7 @@ for (const w of [390, 1100, 1440]) {
       const saved = await signUpWithN(page, `wt2k-cls-${w}-${n}-${url.length}-${Date.now()}@example.com`, n);
       await installCls(page);
       await page.goto(url, { waitUntil: "networkidle" });
-      await expect(page.getByRole("heading", { level: 1, name: "All markets" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "All bets" })).toBeVisible();
       await page.waitForTimeout(2_500);
       const v = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
       console.log(`CLS ${url} at ${w}px with ${saved} saved topics: ${v.toFixed(4)}`);

@@ -10,7 +10,7 @@ test("S1 / is Best bets → All markets rows + freshness pill", async ({ page })
   await expect(page).toHaveURL(/\/markets$/);
   await expect(page.locator("[data-row]").first()).toBeVisible();
   await expect(page.getByTestId("freshness")).toBeVisible();
-  await expect(page.getByText(/markets? match/)).toBeVisible();
+  await expect(page.getByText(/bets? match/)).toBeVisible();
 });
 
 test("S1 /about (How it works), linked from the footer; /flags redirects to /", async ({ page }) => {

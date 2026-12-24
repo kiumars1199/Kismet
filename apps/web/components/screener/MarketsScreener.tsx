@@ -107,12 +107,12 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-[28px] font-bold leading-tight tracking-tight md:text-[34px]">All markets</h1>
+            <h1 className="text-[28px] font-bold leading-tight tracking-tight md:text-[34px]">All bets</h1>
             {/* two lines reserved on a phone (the Kalshi view's line stays on one): the meta part ("· N open … scanned …") lands after /api/meta and wraps (CLS) */}
             <p data-testid="markets-count-line" className={`mt-1 text-sm text-muted ${kalshiView ? "min-h-5" : "min-h-10 md:min-h-5"}`}>
               {kalshiView
-                ? (data?.kalshi ? `${formatCount(data.kalshi.total)} ${data.kalshi.total === 1 ? "Kalshi market matches" : "Kalshi markets match"}` : "Loading markets…")
-                : data ? `${formatCount(data.total)} ${data.total === 1 ? "market matches" : "markets match"}` : "Loading markets…"}
+                ? (data?.kalshi ? `${formatCount(data.kalshi.total)} ${data.kalshi.total === 1 ? "Kalshi bet matches" : "Kalshi bets match"}` : "Loading bets…")
+                : data ? `${formatCount(data.total)} ${data.total === 1 ? "bet matches" : "bets match"}` : "Loading bets…"}
               {meta && (kalshiView
                 ? <> · {formatCount(meta.counts.kalshi)} open on Kalshi</>
                 : <> · {formatCount(meta.counts.polymarket)} open ({formatCount(meta.counts.markets)} priced) · scanned <Ago at={scanned} /></>)}
@@ -153,7 +153,7 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
           <ErrorState onRetry={sc.retry} error={error} />
         ) : data?.kalshi && state.venue === "kalshi" ? (
           data.kalshi.total === 0 ? (
-            <EmptyState title="No Kalshi markets match" line="Try other words or clear the topic." onReset={() => set({ q: undefined, topics: undefined, categories: undefined })} resetLabel="Clear search and topics" />
+            <EmptyState title="No Kalshi bets match" line="Try other words or clear the topic." onReset={() => set({ q: undefined, topics: undefined, categories: undefined })} resetLabel="Clear search and topics" />
           ) : (
             <>
               <KalshiResults page={data.kalshi} />
@@ -161,9 +161,9 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
             </>
           )
         ) : !data ? (
-          <div className="flex flex-col gap-2" aria-busy="true" aria-label="Loading markets">
+          <div className="flex flex-col gap-2" aria-busy="true" aria-label="Loading bets">
             {/* #9 (Nov 20): a filter change says it is loading, as Best bets' "Updating bets…" does */}
-            <p role="status" data-testid="markets-updating" className="text-sm font-medium text-soft">Loading markets…</p>
+            <p role="status" data-testid="markets-updating" className="text-sm font-medium text-soft">Loading bets…</p>
             {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-16" />)}
           </div>
         ) : data.total === 0 && (data.kalshi?.total || data.unpriced?.total) ? (
@@ -173,7 +173,7 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
           </>
         ) : data.total === 0 ? (
           <EmptyState
-            title={state.q ? "No matches in open markets" : "No markets match these filters"}
+            title={state.q ? "No open bets match your search" : "No bets match these filters"}
             line={state.q ? `Nothing open matches “${state.q}” with the filters you have on. Clear the filters to search every open market.` : "Every open market is hidden by at least one filter. Remove a filter above, or start over."}
             onReset={state.q ? () => set({ ...defaultState(), q: state.q }) : reset}
             resetLabel={state.q ? "Clear filters, keep search" : undefined}
