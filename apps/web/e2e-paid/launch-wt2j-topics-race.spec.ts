@@ -57,10 +57,14 @@ async function tapQuickly(page: Page, names: string[]) {
   }, names);
 }
 
-async function settle(page: Page, expected: string[]) {
+/** Wait until the server's profile holds exactly these topics. Pass the user's id, read BEFORE the taps: asking /api/me for it here
+ *  rewrites the me_topics cookie from the profile as it stood when that call read it, and when that call overlapped the last save its
+ *  older list landed in the cookie after the save's own (Dec 24: about 1 run in 20 on a busy machine ended with a stale cookie and a
+ *  red test, while the product had saved everything). */
+async function settle(page: Page, expected: string[], id?: string) {
+  const who = id ?? await userId(page);
   await expect(async () => {
-    const id = await userId(page);
-    expect(await serverTopics(page, id)).toEqual(expected);
+    expect(await serverTopics(page, who)).toEqual(expected);
   }).toPass({ timeout: 20_000 });
 }
 
@@ -72,10 +76,11 @@ for (const { w, h } of SIZES) {
     await signUp(page, `wt2j-onb-${w}-${Date.now()}@example.com`);
     await expect(page.getByRole("button", { name: "NFL", exact: true })).toContainText("open", { timeout: 60_000 });
     await expect(page.getByTestId("topics-picker")).toHaveAttribute("aria-busy", "false");
+    const id = await userId(page);    // before the taps (see settle)
     await page.waitForTimeout(500);   // once the page has settled, as the reviewer's repro did
     expect(await tapQuickly(page, ["NFL", "College football", "NBA"])).toEqual(["true", "true", "true"]);   // shown chosen before the first save answers
     await page.screenshot({ path: `${SHOTS}/${w}-onboarding-tapped.png` });
-    await settle(page, ["sports.cfb", "sports.nba", "sports.nfl"]);
+    await settle(page, ["sports.cfb", "sports.nba", "sports.nfl"], id);
     await expect.poll(() => cookieTopics(page), { timeout: 10_000 }).toEqual(["sports.cfb", "sports.nba", "sports.nfl"]);   // the cookie rides the last save's answer
     for (const n of ["NFL", "College football", "NBA"]) await expect(page.getByRole("button", { name: n, exact: true })).toHaveAttribute("aria-pressed", "true");
     expect(saves.at(-1)!.slice().sort()).toEqual(["sports.cfb", "sports.nba", "sports.nfl"]);   // the last write carried the whole set
@@ -99,7 +104,7 @@ for (const { w, h } of SIZES) {
     await expect(nba).toHaveAttribute("aria-pressed", "true");
     await page.screenshot({ path: `${SHOTS}/${w}-settings-tapped.png` });
     const want = ["sports.nba", "sports.ncaab", "sports.nfl", "sports.soccer"];
-    await settle(page, want);
+    await settle(page, want, id);
     await expect.poll(() => cookieTopics(page), { timeout: 10_000 }).toEqual(want);   // the cookie rides the last save's answer
     expect(saves.at(-1)!.slice().sort()).toEqual(want);
     await page.reload();
@@ -141,12 +146,12 @@ for (const { w, h } of SIZES) {
     await expect(page.getByRole("button", { name: "Tennis", exact: true })).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByRole("button", { name: "Esports", exact: true })).toHaveAttribute("aria-pressed", "true");
     await page.screenshot({ path: `${SHOTS}/${w}-settings-save-error.png` });
-    await settle(page, ["sports.esports", "sports.nfl"]);   // Esports was rebased on the confirmed list and sent
+    await settle(page, ["sports.esports", "sports.nfl"], id);   // Esports was rebased on the confirmed list and sent
     expect(sent[0].slice().sort()).toEqual(["sports.nfl", "sports.tennis"].sort());
     await expect(line).toHaveText("Couldn't save Tennis. Tap it to try again.");   // still there after the later save succeeded
     await page.getByRole("button", { name: "Tennis", exact: true }).click();   // tapping the dropped topic again clears it
     await expect(line).not.toContainText("Couldn't save");
-    await settle(page, ["sports.esports", "sports.nfl", "sports.tennis"]);
+    await settle(page, ["sports.esports", "sports.nfl", "sports.tennis"], id);
     expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls)).toBeLessThanOrEqual(0.02);
   });
 }
@@ -253,7 +258,7 @@ for (const delay of [80, 300]) {
       await page.waitForURL(/fav=1/, { timeout: 60_000 });
       const want = ["sports.nba", "sports.nfl", "sports.soccer"];
       expect((new URL(page.url()).searchParams.get("t") ?? "").split(",").filter(Boolean).sort(), "the first screen is filtered to all three").toEqual(want);
-      await settle(page, want);
+      await settle(page, want, id);
       await expect.poll(() => cookieTopics(page), { timeout: 10_000 }).toEqual(want);
       expect(id).toBeTruthy();
     });
