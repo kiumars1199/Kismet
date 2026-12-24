@@ -172,7 +172,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const words = text.trim();
   const showing = found?.kind === "ok" || found?.kind === "limit";
   useEffect(() => {
-    if (showing || words === searched.current) return;
+    // busy: Check asked for something and its answer is on the way. Asking again made that answer "older", so nothing ended the wait: Check stayed off
+    // and "Looking it up…" stayed on. When it lands, this runs again for the words in the box.
+    if (showing || busy || words === searched.current) return;
     if (words.length > MAX_WORDS || parseLink(words) || kismetBet(words) || unreadLinkText(words)) return;   // Check's to answer
     // cleared, or down to one letter: the rows were for other words, so they go
     if (!searchable(words)) { if (searched.current) { searched.current = ""; asked.current++; setHits([]); } return; }
@@ -189,7 +191,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         .catch(() => { if (mine === asked.current) searched.current = ""; });   // offline or refused: nothing to show, and Check will say why
     }, TYPING_WAIT_MS);
     return () => clearTimeout(t);
-  }, [words, showing]);
+  }, [words, showing, busy]);
 
   // the empty page's one-tap searches: asked for once, after the page is up, and only when nothing was linked to
   const [examples, setExamples] = useState<string[]>([]);
