@@ -13,6 +13,7 @@ export interface Leg {
   market_id: string; side_index: 0 | 1;
   question: string; outcome: string; event_id: string; event: string;
   url: string; kalshi_ticker?: string | null;
+  niche?: string;       // the sport, for the bet's name ("goals", not "points"); legs saved before Dec 24 have none
   ask: number; fee: number;
   q: number;        // our win chance (win_prob)
   q_low: number;    // cautious win chance (win_prob_low)
@@ -31,12 +32,13 @@ export const MAX_LEGS = 6;
 
 /** A leg is priced where its card prices it (betQuote: the US price and fee on a US card, else the international one): the same ask and
  *  fee the combo checker uses (lib/check/compute.ts baseOf), so the tray and the checker pay the same (T-wt3c). */
-export const legOf = (m: Pick<StoreMarket, "id" | "question" | "event_id" | "event" | "url" | "kalshi_ticker"> & Partial<Pick<StoreMarket, "closes_at" | "us" | "best">>, s: Side): Leg => {
+export const legOf = (m: Pick<StoreMarket, "id" | "question" | "event_id" | "event" | "url" | "kalshi_ticker"> & Partial<Pick<StoreMarket, "closes_at" | "us" | "best" | "niche">>, s: Side): Leg => {
   const q = betQuote(m.best ? { us: m.us, best: m.best } : null, s);
   return {
     market_id: m.id, side_index: s.side_index, question: m.question, outcome: s.outcome, event_id: m.event_id, event: m.event,
     url: m.url, kalshi_ticker: m.kalshi_ticker ?? null, ask: q.ask ?? s.ask, fee: q.fee ?? s.fee, q: s.win_prob, q_low: s.win_prob_low,
     ...(m.closes_at ? { closes_at: m.closes_at } : {}),
+    ...(m.niche ? { niche: m.niche } : {}),
     v: LEG_V,
   };
 };

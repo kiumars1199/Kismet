@@ -95,7 +95,7 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
                   it.kind === "group" ? (
                     <li key={`g${it.g.event_id}`} className="px-1 pt-3 font-heading text-sm font-semibold text-soft">{cleanEventLine(it.g.event)}</li>
                   ) : it.kind === "row" ? (
-                    <li key={`${it.r.market.id}:${it.r.side.side_index}`}><MarketCard r={it.r} pro={pro} /></li>
+                    <li key={`${it.r.market.id}:${it.r.side.side_index}`} className="card-offscreen"><MarketCard r={it.r} pro={pro} /></li>
                   ) : (
                     <li key={`m${it.g.event_id}`}>
                       <button type="button" onClick={() => toggle(it.g)} aria-expanded={it.expanded} className="min-h-11 px-1 text-[13px] text-accent-hover">
@@ -113,14 +113,14 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-[28px] font-bold leading-tight tracking-tight md:text-[34px]">All bets</h1>
-            {/* two lines reserved on a phone (the Kalshi view's line stays on one): the meta part ("· N open … scanned …") lands after /api/meta and wraps (CLS) */}
-            <p data-testid="markets-count-line" className={`mt-1 text-sm text-muted ${kalshiView ? "min-h-5" : "min-h-10 md:min-h-5"}`}>
+            {/* one line, also after /api/meta lands (CLS). It read "477 bets match · 527 open (502 priced) · scanned …": three counts, and nothing said why they differ (Dec 24) */}
+            <p data-testid="markets-count-line" className="mt-1 min-h-5 text-sm text-muted">
               {kalshiView
                 ? (data?.kalshi ? `${formatCount(data.kalshi.total)} ${data.kalshi.total === 1 ? "Kalshi bet matches" : "Kalshi bets match"}` : "Loading bets…")
                 : data ? `${formatCount(found)} ${found === 1 ? "bet matches" : "bets match"}` : "Loading bets…"}
               {meta && (kalshiView
                 ? <> · {formatCount(meta.counts.kalshi)} open on Kalshi</>
-                : <> · {formatCount(meta.counts.polymarket)} open ({formatCount(meta.counts.markets)} priced) · scanned <Ago at={scanned} /></>)}
+                : <> · prices from <Ago at={scanned} /></>)}
             </p>
           </div>
           {/* the button mounts after /api/me answers: its row is reserved (min-h-11, own line on a phone), so the filter rows

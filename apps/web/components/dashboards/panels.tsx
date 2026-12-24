@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { beforeClose } from "@/components/market/labels";
 import { betHref, drawerHref } from "@/components/market/drawer";
 import { fetchCurve, fetchFlags, fetchMarkets, type ApiRow, type Curve } from "@/lib/api";
 import { DASH, edge, money, pct, price, ret, sideEdge, formatCount } from "@/lib/format";
@@ -14,7 +15,8 @@ import { summarize } from "@/lib/journal";
 import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { DashboardPanel } from "@/lib/repo/types";
-import { kalshiChancePct, kalshiPaysText, kalshiTitle, isKalshiBet } from "@/lib/kalshiHome";
+import { fullTitle, loggedTitle } from "@/lib/card";
+import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiTitle, isKalshiBet } from "@/lib/kalshiHome";
 import { onHomeVenue, viewById, viewHref } from "@/lib/views";
 import { Count } from "@/components/kit";
 
@@ -91,7 +93,7 @@ function MarketRows({ rows, pro }: { rows: ApiRow[]; pro: boolean }) {
         <li key={`${m.id}:${s.side_index}`}>
           <Link href={pathname + drawerHref(m.id, s.side_index)} scroll={false} className="flex items-center justify-between gap-3 py-2.5 hover:text-accent-hover">
             <span className="min-w-0">
-              <span className="block truncate text-sm font-medium">{m.question}</span>
+              <span className="block truncate text-sm font-medium">{fullTitle(m, s)}</span>
               <span className="text-xs text-muted">Bet {s.outcome} · pays {betQuote(m, s).paysText ?? DASH} · Won before {pct(s.win_prob)} · <ClosesLine at={m.closes_at} /></span>
             </span>
             <span className={`flex-none font-heading text-lg font-bold tabular-nums ${(betQuote(m, s).roi ?? 0) > 0 ? "text-accent" : "text-muted"}`}>{pro ? sideEdge(s) : betQuote(m, s).retText}</span>
@@ -146,11 +148,12 @@ function Watchlist() {
   return (
     <ul className="divide-y divide-border">
       {items.slice(0, 8).map((w) => {
-        const snap = (w.snapshot ?? {}) as { question?: string; ask?: number; win_prob?: number };
+        const snap = (w.snapshot ?? {}) as { question?: string; outcome?: string | null; saved_side?: 0 | 1; ask?: number; win_prob?: number };
+        const name = !snap.question ? `Market ${w.market_id}` : !snap.outcome ? snap.question : w.market_id.startsWith(KALSHI_ID_PREFIX) ? kalshiTitle(snap.question, snap.outcome) : loggedTitle(snap.question, snap.outcome, w.side_index === 1 || snap.saved_side === 1 ? 1 : 0, null);
         return (
           <li key={w.id}>
             <Link href={pathname + drawerHref(w.market_id, w.side_index ?? undefined)} scroll={false} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-accent-hover">
-              <span className="truncate">{snap.question ?? `Market ${w.market_id}`}</span>
+              <span className="truncate">{name}</span>
               <span className="flex-none text-muted tabular-nums">{price(snap.ask)}</span>
             </Link>
           </li>
@@ -162,13 +165,13 @@ function Watchlist() {
 
 function Calibration({ segment, h }: { segment: string; h: number }) {
   const r = useLoad(`${segment}|${h}`, () => fetchCurve(segment, h));
-  if (r.error) return <Muted>No curve for {segName(segment)} at this horizon.</Muted>;
+  if (r.error) return <Muted>Nothing to show yet for {segName(segment)} this long before closing.</Muted>;
   if (!r.data) return <Loading />;
   const c = r.data as Curve;
   const data = c.points.map((p) => ({ price: Math.round(p.price * 100), won: Math.round(p.win_prob * 1000) / 10, fair: Math.round(p.price * 100) }));
   return (
     <div className="flex h-full min-h-48 flex-col gap-2">
-      <p className="text-xs text-muted"><Count n={c.neff} /> eff. samples · <Count n={c.events} /> events · ~{c.horizon_h} h out. Above the dashed line = won more often than the price said.</p>
+      <p className="text-xs text-muted">Based on <Count n={c.events} /> past events, priced {beforeClose(c.horizon_h)} before closing. Many overlap, so we count them as about <Count n={c.neff} /> separate bets. Above the dashed line, bets won more often than the price said.</p>
       <div className="min-h-40 flex-1">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -12 }}>

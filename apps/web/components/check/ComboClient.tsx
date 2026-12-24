@@ -11,7 +11,7 @@ import { addStored, comboUrl, parseLegsParam, readStored, writeStored } from "@/
 import { COMBO_CHECK_FREE_NOTE, COMBO_LIMIT_USED, SHORT_WORDS } from "@/lib/check/copy";
 import { useMe } from "@/lib/me";
 import { useCombo } from "@/components/combo/useCombo";
-import { parseLink, unreadLinkText } from "@/lib/check/parse-link";
+import { kismetBet, parseLink, unreadLinkText } from "@/lib/check/parse-link";
 import type { ComboLegsResponse, LegLookup } from "@/lib/check/response";
 import { SCORE_FORMULA } from "@/lib/check/score";
 import { multX } from "@/lib/card";
@@ -59,6 +59,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   const started = useRef("");
   const seq = useRef(0);
   const asked = useRef(0);   // the newest search
+  const typing = useRef<ReturnType<typeof setTimeout> | null>(null);   // the search queued while typing (150 ms after the last letter)
   const box = useRef<HTMLDivElement>(null);
 
   // The legs come from the link (?legs=id:side,... : a shared or reloaded URL, scored again when it says check=1), else from what this
@@ -85,8 +86,11 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   // the search dropdown closes on Escape or a tap outside it
   useEffect(() => {
     if (!hits.length) return;
-    const away = (e: Event) => { if (box.current && !box.current.contains(e.target as Node)) setHits([]); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setHits([]); };
+    // Closing also drops any answer still on its way (asked) and the search that typing had queued (typing): typed words followed at once
+    // by Add ran the search twice, and the second answer opened the list again after it was closed (Dec 24: 10 times out of 10).
+    const close = () => { asked.current++; if (typing.current) clearTimeout(typing.current); setHits([]); };
+    const away = (e: Event) => { if (box.current && !box.current.contains(e.target as Node)) close(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
@@ -95,9 +99,10 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   // Results while typing (Dec 24): the box waited for a tap on Add. A link is not words: it is added when pasted, or with Add.
   const words = text.trim();
   useEffect(() => {
-    if (words.length < 2 || words.length > 120 || parseLink(words) || unreadLinkText(words)) return setHits([]);
+    if (words.length < 2 || words.length > 120 || parseLink(words) || kismetBet(words) || unreadLinkText(words)) return setHits([]);
     const ac = new AbortController();
     const t = setTimeout(() => void search(words, ac.signal), 150);
+    typing.current = t;
     return () => { clearTimeout(t); ac.abort(); };
   }, [words]);
 
@@ -122,11 +127,12 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     } catch { return null; }
   }
 
-  async function add(body: { m?: string; link?: string; side?: 0 | 1 }) {
+  /** `pasted`: the box's words when they are only now being put in it (a paste), so the box is emptied once the bet is in. */
+  async function add(body: { m?: string; link?: string; side?: 0 | 1 }, pasted?: string) {
     asked.current++;
     // a bet that is already a leg is refused on the page: no lookup, no room held for a leg that is not coming
     if (body.m && legsRef.current.some((x) => x.marketId === body.m)) { setHits([]); setNote("That bet is already in your parlay."); return; }
-    const typed = (body.link ?? textRef.current).trim();
+    const typed = (pasted ?? body.link ?? textRef.current).trim();
     setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setHits([]);
     try {
       const r = await fetch("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -206,10 +212,13 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     const q = text.trim();
     if (!q) return;
     setEngaged(true);
+    const own = kismetBet(q);   // a link to a bet on Kismet, as the Share button copies it
+    if (own) return void add(own, q);
     if (parseLink(q)) return void add({ link: q });
     const unread = unreadLinkText(q);
     if (unread) { setHits([]); return setNote(unread); }
     setBusy(true); setNote("");
+    if (typing.current) clearTimeout(typing.current);   // Add asks now: the search queued by the typing would only ask the same thing again
     try { await search(q); } finally { setBusy(false); }
   }
 
@@ -247,7 +256,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="combo-q">Add a bet by link or words</label>
         <input id="combo-q" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={text}
-          onPaste={(e) => { const v = e.clipboardData.getData("text").trim(); if (parseLink(v)) { e.preventDefault(); setText(v); void add({ link: v }); } }} onChange={(e) => { setText(e.target.value); if (!busy) setIncoming(false); }}
+          onPaste={(e) => { const v = e.clipboardData.getData("text").trim(); const own = kismetBet(v); if (own || parseLink(v)) { e.preventDefault(); setText(v); void add(own ?? { link: v }, v); } }} onChange={(e) => { setText(e.target.value); if (!busy) setIncoming(false); }}
           onFocus={() => { if (!busy) setIncoming(false); }} onPointerDown={() => { if (!busy) setIncoming(false); }} placeholder="Search a team, or paste a link"
           className="min-h-14 min-w-0 flex-1 rounded-[18px] border border-border bg-surface px-4 text-[17px] text-text placeholder:text-muted" />
         <button type="submit" disabled={busy} className="min-h-14 rounded-[18px] bg-accent px-6 text-base font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">Add</button>
@@ -272,7 +281,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
           grows to about 690 px on a phone and 486 on a desktop, with the weakest-leg box: those final sizes are reserved), so adding legs and scoring grow inside
           it and the page below never moves. The result card itself is only as tall as what is in it: the room is blank space under it, not a box (Dec 24:
           with two bets in it was an empty 690 px box). Nothing in the card sits below the answer and stays: the last lines are new ones once it is scored. */}
-      <div data-combo-pending={loaded ? undefined : ""} className={`flex flex-col gap-5 ${legs.length || reserve || engaged ? "min-h-[930px] md:min-h-[700px]" : ""} ${loaded || reserve ? "" : "invisible"}`}>
+      <div data-combo-pending={loaded ? undefined : ""} className={`flex flex-col gap-5 ${legs.length || reserve || engaged ? "min-h-[850px] md:min-h-[700px]" : ""} ${loaded || reserve ? "" : "invisible"}`}>
       <ul data-testid="combo-legs" style={{ "--n": Math.min(MAX_COMBO_LEGS, Math.max(legs.length + (incoming && legs.length > 0 ? 1 : 0), reserve, 2)) } as React.CSSProperties}
         className={`flex flex-col gap-2 ${legs.length || reserve ? "min-h-[calc(var(--n)*104px+(var(--n)-1)*8px)] sm:min-h-[calc(var(--n)*70px+(var(--n)-1)*8px)]" : ""}`}>
         {legs.map((l, i) => {
@@ -317,12 +326,10 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
         {ready && c.error === "no_model" && <p data-testid="combo-msg" className="text-sm text-soft">No model chance for &ldquo;{c.noModel}&rdquo;, so this parlay can&apos;t be scored. Remove that bet.</p>}
         {n && (
             <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <Stat id="chance" label={plain ? "Chance all win" : "Combined chance (cautious)"} value={chancePct(n.chance)} />
+              <Stat id="chance" label="Chance all win" value={chancePct(n.chance)} />
               <Stat id="mult" label="Pays" value={parlayX(n.multiplier)} />
-              {plain ? <Stat id="ten" label={`$${PARLAY_STAKE} pays`} value={parlayStakePays(n.multiplier)} /> : <>
-                <Stat id="edge" label="Gap after fee" value={pts(n.edge)} />
-                <Stat id="score" label="Score (of 100)" value={n.score === null ? "—" : String(n.score)} />
-              </>}
+              <Stat id="ten" label={`$${PARLAY_STAKE} pays`} value={parlayStakePays(n.multiplier)} />
+              {!plain && <Stat id="score" label="Score (of 100)" value={n.score === null ? "—" : String(n.score)} />}
             </dl>
         )}
         </div>
@@ -351,7 +358,8 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
         )}
         {n && !plain && (
           <>
-            <p data-testid="combo-formula" className="text-[13px] leading-relaxed text-muted">{c.scoreNote ? `${c.scoreNote}. ` : ""}{SCORE_FORMULA} For a parlay, the chance is each bet&apos;s chance multiplied together and the sample is that of the bet with the fewest similar past bets. That assumes the bets are independent; bets on the same event aren&apos;t.</p>
+            {/* the answer in plain words; the formula and the gap are under "Why these numbers?" (Dec 24: the first thing under a parlay was a square root) */}
+            <p data-testid="combo-lead" className="text-[13px] leading-relaxed text-muted">{c.scoreNote ? `${c.scoreNote}. ` : "The score is about the price: 50 is fair, higher means a better price. "}The chance is each bet&apos;s chance multiplied together, on the careful side.</p>
             {c.drop && dropLeg && c.drop.numbers.score !== null && n.score !== null && c.drop.numbers.score > n.score && (
               <div data-testid="combo-drop" className="flex flex-col gap-2 rounded-input border border-accent-border bg-bg p-3">
                 <p className="text-[13px] text-soft">Weakest bet: &ldquo;{dropLeg.question}&rdquo;. Without it: {chancePct(c.drop.numbers.chance)} chance, pays {parlayX(c.drop.numbers.multiplier)}, score {c.drop.numbers.score}.</p>
@@ -362,8 +370,10 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
               <summary className="min-h-11 cursor-pointer py-2">Why these numbers?</summary>
               <div className="flex flex-col gap-2 pb-2">
                 <p data-testid="combo-why-pays">Pays {combos.map((l) => multX(1 / (l.base.ask + l.base.fee))).join(" × ")} = {parlayX(n.multiplier)}: each bet&apos;s payout after its fee, multiplied.</p>
-                <p data-testid="combo-why-chance">Combined chance {combos.map((l) => chancePct(l.base.winProb)).join(" × ")} = {chancePct(n.chance)}.</p>
+                <p data-testid="combo-why-chance">Chance {combos.map((l) => chancePct(l.base.winProb)).join(" × ")} = {chancePct(n.chance)}.</p>
                 <p data-testid="combo-why-cautious">Parlays use each bet&apos;s cautious chance, a little below its card, because small errors multiply.</p>
+                <p data-testid="combo-why-gap">Gap after fee: {pts(n.edge)}. That is the chance minus what the parlay costs.</p>
+                <p data-testid="combo-formula">{c.scoreNote ? `${c.scoreNote}. ` : ""}{SCORE_FORMULA} For a parlay, the chance is each bet&apos;s chance multiplied together and the sample is that of the bet with the fewest similar past bets. That assumes the bets are independent; bets on the same event aren&apos;t.</p>
                 <p data-testid="combo-why-sample">Score sample: the bet with the fewest, about {smallest === null ? "—" : Math.round(smallest).toLocaleString("en-US")} similar past bets.</p>
                 <ul className="flex flex-col gap-1">
                   {legs.map((l) => <li key={l.key} data-testid="combo-why-leg"><span className="text-soft">{l.question} ({l.outcome}):</span> {scored!.legs.get(l.key)?.basis}</li>)}

@@ -6,10 +6,11 @@ import { paysOf } from "@/lib/filters/apply";
 import { honestList } from "@/lib/data/honest";
 import { betQuote } from "@/lib/betFigures";
 import { chanceOf } from "@/lib/ice-home";
+import { fullTitle } from "@/lib/card";
 import type { Side, StoreMarket } from "@/lib/types";
 import { allRows } from "@/lib/topBets";
 
-/** `basis`: where `chance` comes from. Absent = our own estimate (a validated pick); "sharp" / "market" = the plain chance line of the ranked list (M2b). */
+/** `question`: the bet in plain words, side included. `basis`: where `chance` comes from. Absent = our own estimate (a validated pick); "sharp" / "market" = the plain chance line of the ranked list (M2b). */
 export interface BiggerPayout { id: string; side_index: 0 | 1; question: string; outcome: string; chance: number; price: number; pays: number; basis?: "sharp" | "market" }
 /** At least this many times the checked bet's payout; a smaller step isn't a different bet. */
 export const MIN_STEP = 1.25;
@@ -35,7 +36,7 @@ export function biggerPayout(store: Store, marketId: string, side: 0 | 1, allowe
   if (honest) {
     const c = chanceOf(r.market, r.side);
     const q = betQuote(r.market, r.side);
-    return { id: r.market.id, side_index: r.side.side_index as 0 | 1, question: r.market.question, outcome: r.side.outcome, chance: c.p, basis: c.basis, price: q.ask as number, pays: q.pays! };
+    return { id: r.market.id, side_index: r.side.side_index as 0 | 1, question: fullTitle(r.market, r.side), outcome: r.side.outcome, chance: c.p, basis: c.basis, price: q.ask as number, pays: q.pays! };
   }
-  return { id: r.market.id, side_index: r.side.side_index as 0 | 1, question: r.market.question, outcome: r.side.outcome, chance: r.side.win_prob as number, price: r.side.ask as number, pays: paysOf(r.side)! };
+  return { id: r.market.id, side_index: r.side.side_index as 0 | 1, question: fullTitle(r.market, r.side), outcome: r.side.outcome, chance: r.side.win_prob as number, price: r.side.ask as number, pays: paysOf(r.side)! };
 }

@@ -41,8 +41,17 @@ export const kalshiSoon = async (load: Promise<Store | undefined>, ms = 600): Pr
   return Promise.race([load.catch(() => undefined), new Promise<undefined>((r) => { t = setTimeout(() => r(undefined), ms); })]).finally(() => clearTimeout(t));
 };
 
-/** The Kalshi bets these words find, the likelier side of each. */
-export function kalshiWordHits(ks: Store, q: string): CheckHit[] {
+/** A team's own bet. In a game each team has its own Kalshi bet, and the likelier side of the underdog's is "Utah not to win": the
+ *  favourite's bet a second time, in worse words, while "Utah to beat Denver" was never offered to someone who typed "Utah" (Dec 24).
+ *  Yes on a team's bet is that team to win; it is kept only when it can be bought. Anything that is not a team's win keeps its side. */
+const teamToWin = (m: Market, s: Side): Side => {
+  const yes = m.sides[0];
+  return yes && yes !== s && kalshiPays(yes.ask) !== null && / to beat /.test(kalshiTitle(m.question, yes.outcome)) ? yes : s;
+};
+
+/** The Kalshi bets these words find, the likelier side of each. `own`: the checker's search, where a team's bet is the team to win
+ *  (as a pasted link to the game already lists them). */
+export function kalshiWordHits(ks: Store, q: string, { own = false }: { own?: boolean } = {}): CheckHit[] {
   const page = apply(ks, FilterState.parse({ q, view: "markets", group_by_event: false, page_size: 12 }));
-  return unique(page.rows.map((r) => hit(r.market, r.side)));
+  return unique(page.rows.map((r) => hit(r.market, own ? teamToWin(r.market, r.side) : r.side)));
 }

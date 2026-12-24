@@ -163,6 +163,12 @@
   }
 }
 
+/* A card in a long list: the phone works out its layout only when it comes near the screen (Dec 24: All bets lays out 80 cards to show three; half
+   the layout work, page loaded about a sixth sooner). 185px is a card's usual height, so the scroll bar is right before a card is drawn; "auto"
+   then keeps its real one. It also cuts off what hangs outside the card, so it is off while the card has the focus ring or the star's note. */
+.card-offscreen { content-visibility: auto; contain-intrinsic-size: auto 185px; }
+.card-offscreen:focus-within, .card-offscreen:has([role="status"], [role="alert"]) { content-visibility: visible; }
+
 /* Live price pulse (docs/17): the number briefly highlights when a live refresh changes it. */
 @keyframes price-pulse {
   from { background-color: color-mix(in srgb, var(--accent) 28%, transparent); }
@@ -207,3 +213,20 @@ body:has([data-account-page]) footer [data-testid="helpline"] { display: none; }
 
 /* LinkPending covers the page: the old footer, out of sight under it, must not count as jumping when the new page takes its place (CLS) */
 body:has(> [data-testid="opening"]) footer { display: none; }
+
+/* Pricing's Compare plans table on a phone: all four columns on screen, no sideways scroll. Plain CSS (not utilities) because the
+   three sizes must override each other in this order. From 640 px the table keeps its roomy layout. */
+@media (max-width: 639px) {
+  .compare-fit { table-layout: fixed; font-size: 13px; }
+  .compare-fit th, .compare-fit td { padding-left: 8px; padding-right: 8px; vertical-align: top; overflow-wrap: break-word; }
+  .compare-fit tr > :first-child { width: 27%; }
+}
+@media (max-width: 399px) {
+  .compare-fit { font-size: 12px; }
+  .compare-fit th, .compare-fit td { padding-left: 5px; padding-right: 5px; }
+  .compare-fit tr > :first-child { padding-left: 8px; }
+  .compare-fit thead th { font-size: 11px; }
+}
+@media (max-width: 349px) {
+  .compare-fit th, .compare-fit td { hyphens: auto; }   /* the smallest phones: a long word breaks with a hyphen, not mid-letter */
+}

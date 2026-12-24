@@ -137,14 +137,17 @@ test("Free: the daily-limit box sits inside the result and moves nothing (CLS < 
       await expect(page.getByTestId("combo-leg")).toHaveCount(i + 1, { timeout: 30_000 });
     }
     await page.waitForTimeout(800);
-    const legsTop = (await page.getByTestId("combo-legs").boundingBox())!.y;
+    // Where the legs sit on the page, not on the screen: the click below may scroll the button into view (it does at 390x844 since the
+    // One bet / Parlay switch made the page 66px taller), and a scroll is not the legs being pushed.
+    const legsY = async () => (await page.getByTestId("combo-legs").boundingBox())!.y + (await page.evaluate(() => window.scrollY));
+    const legsTop = await legsY();
     const before = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
     await page.getByTestId("combo-check-btn").click();
     const box = page.getByTestId("check-upgrade");
     await expect(box).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(800);
     expect(await page.getByRole("region", { name: "Parlay result" }).getByTestId("check-upgrade").count(), "inside the result").toBe(1);
-    expect((await page.getByTestId("combo-legs").boundingBox())!.y).toBe(legsTop);
+    expect(await legsY()).toBe(legsTop);
     const delta = (await page.evaluate(() => (window as unknown as { __cls: number }).__cls)) - before;
     console.log(`limit box CLS at ${size.width}px: ${delta.toFixed(4)}`);
     expect(delta).toBeLessThan(0.02);

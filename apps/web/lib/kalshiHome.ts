@@ -150,6 +150,22 @@ export function kalshiTitle(question: string, outcome: string): string {
   const fuel = /\b(?:gas|diesel) prices?\b/i.test(q) ? /^(above|below) (\d+\.\d{2}\d*?)0*$/i.exec(o) : null;
   if (fuel) return again(q, `${fuel[1]} $${fuel[2]}`);
   if (/^will .+\?$/i.test(q) && /^(before|by) \S/i.test(o) && q.toLowerCase().includes(` ${o.toLowerCase()}`)) return `${q} ${neg ? "No" : "Yes"}`;   // "… before 2050? Not before 2050"
+  // Names read off 316 live series (Dec 24): who, which party, an election's winner, a question that already holds its answer, two things at once.
+  const named2 = !/^(yes|no|none|no one|nobody|neither|tie|draw|other|another|someone else|anyone else|field)\b|^[\d$]|^(above|below|over|under|between|before|after|by|at least|at most|more than|less than)\b/i.test(o);
+  if (named2) {
+    // only verbs whose subject is the answer: "Who will Trump nominate?" asks for the object, and stays a question
+    const who = /^(?:who|which (?:country|countries|party|parties|teams?|person|company|companies)) will ((?:be|become|win|host|lead|leave|replace|succeed|advance|join|have|make|finish|control|play|perform|star|headline|start|run) [^?:]+)(?:: ([^?:]+))?\?$/i.exec(q);
+    if (who) return `${o} ${neg ? "not to" : "to"} ${who[1]}${who[2] ? ` (${who[2]})` : ""}`;
+    const pope = /^who will (the next [^?:]+) be\?$/i.exec(q);
+    if (pope) return `${o} ${neg ? "not to be" : "to be"} ${pope[1]}`;
+    const won = /^(?!who |which |will |what )([^?]+) winner\?(?: \(([^)]+)\))?$/i.exec(q);
+    if (won) return `${won[1]}${won[2] && !/^party$/i.test(won[2]) ? ` (${won[2]})` : ""}: ${o} ${neg ? "not to win" : "to win"}`;
+    // "Will Elon Musk visit Mars in his lifetime?" + "Mars": the answer is yes or no. Not where the question offers a choice ("Ramp or Brex").
+    const will = /(?:^|: )will ([^?:]+)\?$/i.exec(q);
+    if (will && !/ or |\/|,| vs\.? /i.test(will[1]!) && ` ${will[1]!.toLowerCase()} `.includes(` ${o.toLowerCase()} `)) return `${q} ${neg ? "No" : "Yes"}`;
+  }
+  const two = neg && / × /.test(q) ? /^((?:democrat|republican)[a-z]*), (.+)$/i.exec(o) : null;   // No wins unless both happen: "not Democrat, 1.9% or below" read as two answers
+  if (two) return `${q}: not both ${two[1]} and ${two[2]}`;
   const end = neg ? opposite(o) : o0;
   return q.endsWith("?") ? `${q} ${end.charAt(0).toUpperCase()}${end.slice(1)}` : `${q}: ${end}`;
 }
@@ -172,6 +188,8 @@ function opposite(o: string): string {
   const y = /^(\S+) or (above|below)$/i.exec(o) ?? new RegExp(`^(${amount}) or (above|higher|below|lower)$`, "i").exec(o);
   if (x) return `${x[2]} or ${x[1]!.toLowerCase() === "above" ? "below" : "above"}`;
   if (y) return `${/^(above|higher)$/i.test(y[2]!) ? "below" : "above"} ${y[1]}`;
+  const least = /^at (least|most) (\$?\d.*)$/i.exec(o);   // "Not at least $100"
+  if (least) return `${least[1]!.toLowerCase() === "least" ? "less" : "more"} than ${least[2]}`;
   const plus = /^([\d,]+)\+ (\D+)$/.exec(o);
   if (plus) return plus[1] === "1" ? `no ${plus[2]}` : `fewer than ${plus[1]} ${plus[2]}`;
   const ends = /^(fight|game|match) ends (.+)$/i.exec(o);

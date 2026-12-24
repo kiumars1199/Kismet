@@ -3,7 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { asFree } from "./as-free";
 
-type Row = { market: { id: string; event_id: string }; side: { side_index: number } };
+type Row = { market: { id: string; event_id: string; question: string }; side: { side_index: number } };
 const rows = async (page: Page): Promise<Row[]> => (await (await page.request.get("/api/markets?limit=60&sort=edge")).json()).rows as Row[];
 const distinct = (all: Row[], n: number) => all.filter((r, i) => all.findIndex((x) => x.market.event_id === r.market.event_id) === i).slice(0, n);
 const legsQuery = (rs: Row[]) => rs.map((r) => `${r.market.id}:${r.side.side_index}`).join(",");
@@ -223,12 +223,12 @@ for (const [name, size] of SIZES) {
       await page.waitForTimeout(600);
       for (const [i, key] of (["third", "fourth"] as const).entries()) {
         const target = picks[2 + i]!;
-        // find the market's own words in the result list: search for the first words of its question
+        // search for the first words of the market's own question; the result (and the leg) carry the bet's plain name
         const q = await page.evaluate(async ([m, s]) => {
           const r = await fetch("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ m, side: Number(s) }) });
           return ((await r.json()) as { market: { question: string } }).market.question;
         }, [target.market.id, String(target.side.side_index)]);
-        await page.getByLabel("Add a bet by link or words").fill(q.split(/\s+/).slice(0, 3).join(" "));
+        await page.getByLabel("Add a bet by link or words").fill(target.market.question.split(/\s+/).slice(0, 3).join(" "));
         await page.getByRole("button", { name: "Add", exact: true }).click();
         const hit = page.getByTestId("combo-hits").getByRole("button").filter({ hasText: q.slice(0, 25) }).first();
         await expect(hit).toBeVisible({ timeout: 20_000 });
@@ -306,7 +306,9 @@ test("leg lines and the combined chance are labelled '(cautious)' once scored", 
   await page.getByTestId("combo-check-btn").click();
   await expect(page.getByTestId("combo-score")).toBeVisible({ timeout: 30_000 });
   for (const t of await page.getByTestId("combo-leg").locator("p").filter({ hasText: /^Bet / }).allInnerTexts()) expect(t).toMatch(/\d+% chance \(cautious\)/);
-  await expect(page.locator("dt", { hasText: "Combined chance" })).toHaveText("Combined chance (cautious)");
+  await expect(page.locator("dt", { hasText: "Chance all win" })).toHaveCount(1);
+  await expect(page.getByTestId("combo-ten")).toHaveText(/^\$/);   // what $10 pays, in the answer itself
+  await expect(page.getByTestId("combo-formula")).toBeHidden();   // the formula is under "Why these numbers?" (Dec 24)
 });
 
 // T-wt3e (review of #108): a REFUSED add (duplicate, 404, network error) must not shift the page either: the room held at the tap is kept

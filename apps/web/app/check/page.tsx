@@ -1,10 +1,9 @@
 // Bet checker (SPEC F1): paste a link or search, see our chance, the market's price, the payout, the edge and a 0–100 score.
 // The answer depends only on market, side, price and stake, never on who is asking.
-import Link from "next/link";
 import { headers } from "next/headers";
 import { after } from "next/server";
-import { Suspense } from "react";
 import { CheckClient } from "@/components/check/CheckClient";
+import { CheckSwitch } from "@/components/check/CheckSwitch";
 import { getMe } from "@/lib/auth/server";
 import { checkWouldLimit } from "@/lib/check/limit";
 import { isOpenIn } from "@/lib/check/open";
@@ -44,11 +43,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
       <div>
         <h1 className="font-heading text-[30px] font-extrabold leading-tight">Check a bet</h1>
         <p className="mt-1 text-[15px] leading-normal text-muted">Paste a Kalshi or Polymarket link, or search. We&apos;ll show its chance, its price and what it pays.</p>
-        <Link href="/check/combo" className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-accent-hover underline-offset-4 hover:underline">Check a parlay</Link>
+        <CheckSwitch on="bet" />
       </div>
-      <Suspense fallback={<div className="h-11" aria-hidden="true" />}>
-        <CheckClient limitedNow={limited} />
-      </Suspense>
+      {/* no <Suspense>: everything is loaded already, and React would send its placeholder first and this in a late <template>: the page jumped (Dec 24) */}
+      <CheckClient limitedNow={limited} />
     </div>
   );
 }

@@ -7,12 +7,13 @@
 // quote a real combo, and in paper mode that combo can go to the demo order ticket. No "safe" combos, ever.
 import { ExternalLink } from "@/components/kit/icons";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { btn, btnGhost, btnPrimary } from "@/components/kit";
 import { combo, droppedNote, kalshiComboEdge, LEG_V, MIN_LEGS, multiplyLine, requoteLeg, type Leg } from "@/lib/combos";
 import type { MarketResponse } from "@/lib/api";
 import { kalshiPaysText } from "@/lib/kalshiHome";
 import { winsPhrase, LONG_SHOT_LINE, winsAbout } from "@/lib/format";
+import { legName } from "@/lib/legName";
 import { legPaysText, parlayX } from "@/lib/parlay";
 import { chancePct } from "@/lib/chance";
 import { noLiveRecord } from "@/lib/proof";
@@ -124,7 +125,7 @@ export function ComboTray() {
   );
 }
 
-function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemove: (id: string) => void; onClear: () => void }) {
+export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemove: (id: string) => void; onClear: () => void }) {
   const c = combo(legs);
   const ready = legs.length >= MIN_LEGS;
   const kalshiOn = useKalshiCheck();
@@ -133,24 +134,28 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
   const [quote, setQuote] = useState<Quote | null>(null);
   const [checking, setChecking] = useState(false);
   const key = legs.map((l) => `${l.market_id}:${l.side_index}`).join(",");
-  useEffect(() => setQuote(null), [key]);
+  const asked = useRef(0);
+  // bets changed: the old price goes, and so does one still on its way (it showed up under the new parlay, Dec 24)
+  useEffect(() => { asked.current++; setQuote(null); setChecking(false); }, [key]);
 
   const check = async () => {
+    const mine = ++asked.current;
     setChecking(true);
+    let q: Quote = { ok: false, error: "Couldn't check Kalshi right now." };
     try {
       const r = await fetch("/api/combos/kalshi", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ legs: legs.map((l) => ({ ticker: l.kalshi_ticker, side: l.side_index === 0 ? "yes" : "no" })) }),
       });
-      setQuote(r.ok ? await r.json() : { ok: false, error: "Couldn't check Kalshi right now." });
-    } finally {
-      setChecking(false);
-    }
+      if (r.ok) q = await r.json();
+    } catch { /* no connection: q says so */ }
+    if (mine !== asked.current) return;
+    setQuote(q); setChecking(false);
   };
   const k = quote?.ok ? kalshiComboEdge(c.q_low, quote.ask * 100) : null;
   const paper = () =>
     openTicket({
-      title: `Parlay: ${legs.map((l) => `${l.outcome} (${l.question})`).join(" + ")}`,
+      title: `Parlay: ${legs.map((l) => legName(l)).join(" + ")}`,
       ticker: quote?.ok ? quote.ticker : null,
       side: 0,
       sides: [
@@ -159,7 +164,7 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
       ],
       journal: {
         market_id: quote?.ok ? `kalshi-${quote.ticker.replace(/[^\w-]/g, "_")}` : `combo-${legs.map((l) => l.market_id).join("-")}`.slice(0, 120),
-        question: `Parlay · ${legs.length} bets: ${legs.map((l) => l.question).join(" + ")}`.slice(0, 300),
+        question: `Parlay · ${legs.length} bets: ${legs.map((l) => legName(l)).join(" + ")}`.slice(0, 300),
         category: null, niche: null,
       },
     });
@@ -171,13 +176,13 @@ function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemo
           <li key={l.market_id} className="flex items-center gap-3 border-b border-border py-2 last:border-b-0">
             <span className="flex size-6 flex-none items-center justify-center rounded-full bg-muted-bg text-xs tabular-nums text-muted">{i + 1}</span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{l.question}</p>
+              <p className="truncate text-sm font-medium">{legName(l)}</p>
               <p className="text-xs text-muted">Bet {l.outcome} · Pays {legPaysText(l)} after fee · {chancePct(l.q_low)} chance to win (cautious)</p>
             </div>
             <a href={l.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 flex-none items-center px-2 text-[13px] text-accent-hover hover:text-accent-soft">
-              Open<span className="sr-only"> {l.question} on Polymarket</span> <ExternalLink size={13} className="inline-block align-[-2px]" />
+              Open<span className="sr-only"> {legName(l)} on Polymarket</span> <ExternalLink size={13} className="inline-block align-[-2px]" />
             </a>
-            <button type="button" onClick={() => onRemove(l.market_id)} aria-label={`Remove ${l.question}`} className="flex size-11 flex-none items-center justify-center rounded-input text-muted hover:bg-raised hover:text-negative">
+            <button type="button" onClick={() => onRemove(l.market_id)} aria-label={`Remove ${legName(l)}`} className="flex size-11 flex-none items-center justify-center rounded-input text-muted hover:bg-raised hover:text-negative">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
           </li>

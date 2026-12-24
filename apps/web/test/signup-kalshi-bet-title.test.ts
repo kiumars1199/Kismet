@@ -37,6 +37,9 @@ describe("sign-up from a Kalshi bet: the page names the bet", () => {
     expect(SIGNUP_BET_DESCRIPTION).toMatch(/not financial advice\. 18\+\.$/);
     for (const n of ["/", "/pricing", next("kalshi:KXNOPE-1")]) expect(await signupMetadata(n), n).toBe(SIGNUP_METADATA);
     expect(SIGNUP_METADATA.title).toBe("Sign up free");
+    // what Google shows under the link: whole sentences (it read "…email and password: The top 3 bets…, free, no card.")
+    expect(SIGNUP_METADATA.description).toBe("Create a free Kismet account with Google or an email and password. See the top 3 bets in each payout range, free. No card needed.");
+    expect(SIGNUP_METADATA.description.length).toBeLessThanOrEqual(155);   // longer is cut off in search results
   });
   it("its lead-in doesn't promise a verdict", () => {
     expect(KALSHI_BET_LEDE).toBe("Sign up free to see: ");
