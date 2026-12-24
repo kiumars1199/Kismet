@@ -96,7 +96,7 @@ export function OtherMarkets({ q, exclude, onFirst }: { q: string; exclude: Set<
   if (rows !== null && !list.length) return null;
   return (
     <section aria-labelledby="other-h" data-testid="other-markets" className="mt-2 flex flex-col gap-1">
-      <h2 id="other-h" className={caption}>Other markets · price only</h2>
+      <h2 id="other-h" className={caption}>Other bets · price only</h2>
       {rows === null
         ? <div aria-busy="true" className="h-40 animate-pulse rounded-[14px] bg-surface" />
         : <ul className="flex flex-col">{list.map((r) => <OtherRow key={`${r.market.id}:${r.side.side_index}`} r={r} />)}</ul>}

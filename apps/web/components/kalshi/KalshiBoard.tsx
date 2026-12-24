@@ -38,7 +38,7 @@ function MarketsTable({ markets }: { markets: KalshiMarket[] }) {
   return (
     <div className="overflow-x-auto rounded-card border border-border bg-surface">
       <table className="w-full min-w-[640px] border-collapse text-sm">
-        <caption className="sr-only">Kalshi markets by volume. Prices, volume and close times: Kalshi.</caption>
+        <caption className="sr-only">Kalshi bets, most traded first. Prices, volume and close times: Kalshi.</caption>
         <thead>
           <tr className="border-b border-border text-left">
             <th scope="col" className={th}>Market</th>
@@ -119,7 +119,7 @@ export function KalshiBoard({ data, limit = 100 }: { data: KalshiFile; limit?: n
 
       <section aria-labelledby="kalshi-markets-h" className="flex flex-col gap-3">
         <h2 id="kalshi-markets-h" className="text-xl font-semibold">Most traded</h2>
-        {markets.length ? <MarketsTable markets={markets} /> : <p className="text-sm text-muted">Kalshi returned no open markets on the last scan.</p>}
+        {markets.length ? <MarketsTable markets={markets} /> : <p className="text-sm text-muted">Kalshi had no open bets on the last scan.</p>}
         {data.markets.length > markets.length && (
           <p className="text-xs text-muted">Top {markets.length} of {formatCount(data.markets.length)} by volume. The rest are on kalshi.com.</p>
         )}
