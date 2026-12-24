@@ -59,6 +59,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   const started = useRef("");
   const seq = useRef(0);
   const asked = useRef(0);   // the newest search
+  const typing = useRef<ReturnType<typeof setTimeout> | null>(null);   // the search queued while typing (150 ms after the last letter)
   const box = useRef<HTMLDivElement>(null);
 
   // The legs come from the link (?legs=id:side,... : a shared or reloaded URL, scored again when it says check=1), else from what this
@@ -85,8 +86,11 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   // the search dropdown closes on Escape or a tap outside it
   useEffect(() => {
     if (!hits.length) return;
-    const away = (e: Event) => { if (box.current && !box.current.contains(e.target as Node)) setHits([]); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setHits([]); };
+    // Closing also drops any answer still on its way (asked) and the search that typing had queued (typing): typed words followed at once
+    // by Add ran the search twice, and the second answer opened the list again after it was closed (Dec 24: 10 times out of 10).
+    const close = () => { asked.current++; if (typing.current) clearTimeout(typing.current); setHits([]); };
+    const away = (e: Event) => { if (box.current && !box.current.contains(e.target as Node)) close(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
@@ -98,6 +102,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     if (words.length < 2 || words.length > 120 || parseLink(words) || kismetBet(words) || unreadLinkText(words)) return setHits([]);
     const ac = new AbortController();
     const t = setTimeout(() => void search(words, ac.signal), 150);
+    typing.current = t;
     return () => { clearTimeout(t); ac.abort(); };
   }, [words]);
 
@@ -213,6 +218,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     const unread = unreadLinkText(q);
     if (unread) { setHits([]); return setNote(unread); }
     setBusy(true); setNote("");
+    if (typing.current) clearTimeout(typing.current);   // Add asks now: the search queued by the typing would only ask the same thing again
     try { await search(q); } finally { setBusy(false); }
   }
 
