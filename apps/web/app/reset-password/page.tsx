@@ -1,6 +1,7 @@
 // Set a new password (T-275). Reached from a password-reset email via /auth/callback, which signs the browser in and
 // sets the 15-minute reset marker (lib/auth/password.ts). Without both, explain and point back to "Forgot password?".
 import Link from "next/link";
+import { btnPrimary } from "@/components/kit/classes";   // the class names only: this page is rendered on the server
 import { ResetForm } from "@/components/auth/ResetForm";
 import { getUser } from "@/lib/auth/server";
 import { hasResetProof } from "@/lib/auth/password";
@@ -25,9 +26,10 @@ export default async function Page() {
             This page works only right after you open a password-reset link from your email, in this browser, within
             15 minutes. The link may have expired or been opened somewhere else.
           </p>
-          <p>
-            <Link href="/login" className="font-medium text-accent-hover underline underline-offset-4">Forgot password? Send a new reset link</Link>
-          </p>
+          {/* Dec 24: the link read "Send a new reset link" but only opened the login page, where nothing is sent until the email is typed
+              and "Forgot password?" is tapped. It now says what to do, and is a button a thumb can hit (it was a 20 px tall text link). */}
+          <p data-testid="reset-again">To get a new link: on the login page, type your email and tap “Forgot password?”.</p>
+          <Link href="/login" className={`${btnPrimary} w-fit`}>Go to log in</Link>
         </div>
       )}
     </section>
