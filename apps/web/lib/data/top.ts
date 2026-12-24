@@ -8,7 +8,7 @@ import "server-only";
 import { delayMin } from "@/lib/settings-core";
 import { getSettings } from "@/lib/settings";
 import type { Tier } from "@/lib/entitlements";
-import type { BacktestFile, CountsFile, LedgerSummary, ModelFile, ScanMeta, TopFile, VenuesFile } from "@/lib/types";
+import type { BacktestFile, CountsFile, KalshiRecordFile, LedgerSummary, ModelFile, ScanMeta, TopFile, VenuesFile } from "@/lib/types";
 import { buildStore, firstFlaggedAt, forgetVersion, getStoreFor, readSource, sourceChain, type Store } from "./store";
 import { headlineBacktest } from "./model";
 import { DATA_SOURCE } from "@/lib/config";
@@ -81,6 +81,12 @@ export async function getResults(): Promise<Results> {
   }
   const ledgerSince = ledgerSummary ? await firstFlaggedAt(sourceChain(DATA_SOURCE)[0]!).catch(() => null) : null;
   return { model, backtest: headlineBacktest(backtest), ledgerSummary, ledgerSince, meta };   // Nov 21: even-weeks run first
+}
+
+/** How Today's Kalshi games did (pipeline/kalshi_record.py). undefined until the engine has written one, or when it isn't in the shape the page reads. */
+export async function getKalshiRecord(): Promise<KalshiRecordFile | undefined> {
+  const f = await cachedJson<KalshiRecordFile>("kalshi_record.json");
+  return f && typeof f.all?.n === "number" && Array.isArray(f.bands) && Array.isArray(f.recent) && f.meta ? f : undefined;
 }
 
 /** Free tier: the newest copy whose scan is at least the delay old (same rule as getStoreFor). */

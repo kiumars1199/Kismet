@@ -1,0 +1,166 @@
+{
+ "meta": {
+  "updated_at": 1794873420,
+  "since": 1794207420,
+  "waiting": 2,
+  "no_result": 1
+ },
+ "all": {
+  "n": 64,
+  "won": 0.7188,
+  "said": 0.6734,
+  "ret": 0.0332
+ },
+ "bands": [
+  {
+   "lo": 0,
+   "hi": 50,
+   "n": 7,
+   "won": 0.2857,
+   "said": 0.4829,
+   "ret": -0.4313
+  },
+  {
+   "lo": 50,
+   "hi": 60,
+   "n": 10,
+   "won": 0.8,
+   "said": 0.557,
+   "ret": 0.4011
+  },
+  {
+   "lo": 60,
+   "hi": 70,
+   "n": 20,
+   "won": 0.55,
+   "said": 0.6365,
+   "ret": -0.1502
+  },
+  {
+   "lo": 70,
+   "hi": 80,
+   "n": 11,
+   "won": 0.9091,
+   "said": 0.7355,
+   "ret": 0.2126
+  },
+  {
+   "lo": 80,
+   "hi": 100,
+   "n": 16,
+   "won": 0.9375,
+   "said": 0.8331,
+   "ret": 0.1125
+  }
+ ],
+ "recent": [
+  {
+   "ticker": "KXNBAGAME-26NOV00X-A",
+   "title": "Dallas vs Sacramento",
+   "pick": "Dallas",
+   "topic": "sports.nba",
+   "ask": 0.65,
+   "start": 1794864420,
+   "won": false
+  },
+  {
+   "ticker": "KXNBAGAME-26NOV01X-A",
+   "title": "Denver vs Los Angeles L",
+   "pick": "Denver",
+   "topic": "sports.nba",
+   "ask": 0.7,
+   "start": 1794855420,
+   "won": true
+  },
+  {
+   "ticker": "KXNBAGAME-26NOV02X-A",
+   "title": "Boston vs Miami",
+   "pick": "Boston",
+   "topic": "sports.nba",
+   "ask": 0.49,
+   "start": 1794846420,
+   "won": false
+  },
+  {
+   "ticker": "KXNBAGAME-26NOV03X-A",
+   "title": "Golden State vs Phoenix",
+   "pick": "Golden State",
+   "topic": "sports.nba",
+   "ask": 0.51,
+   "start": 1794837420,
+   "won": true
+  },
+  {
+   "ticker": "KXNBAGAME-26NOV04X-A",
+   "title": "San Antonio vs New York",
+   "pick": "San Antonio",
+   "topic": "sports.nba",
+   "ask": 0.48,
+   "start": 1794828420,
+   "won": false
+  },
+  {
+   "ticker": "KXNBAGAME-26NOV05X-A",
+   "title": "Houston vs Utah",
+   "pick": "Houston",
+   "topic": "sports.nba",
+   "ask": 0.58,
+   "start": 1794819420,
+   "won": true
+  },
+  {
+   "ticker": "KXNBAGAME-26NOV06X-A",
+   "title": "Dallas vs Sacramento",
+   "pick": "Dallas",
+   "topic": "sports.nba",
+   "ask": 0.72,
+   "start": 1794810420,
+   "won": true
+  },
+  {
+   "ticker": "KXNBAGAME-26NOV07X-A",
+   "title": "Denver vs Los Angeles L",
+   "pick": "Denver",
+   "topic": "sports.nba",
+   "ask": 0.6,
+   "start": 1794801420,
+   "won": true
+  },
+  {
+   "ticker": "KXNBAGAME-26NOV08X-A",
+   "title": "Boston vs Miami",
+   "pick": "Boston",
+   "topic": "sports.nba",
+   "ask": 0.72,
+   "start": 1794792420,
+   "won": true
+  },
+  {
+   "ticker": "KXNBAGAME-26NOV09X-A",
+   "title": "Golden State vs Phoenix",
+   "pick": "Golden State",
+   "topic": "sports.nba",
+   "ask": 0.81,
+   "start": 1794783420,
+   "won": true
+  },
+  {
+   "ticker": "KXNBAGAME-26NOV10X-A",
+   "title": "San Antonio vs New York",
+   "pick": "San Antonio",
+   "topic": "sports.nba",
+   "ask": 0.59,
+   "start": 1794774420,
+   "won": false
+  },
+  {
+   "ticker": "KXNBAGAME-26NOV11X-A",
+   "title": "Houston vs Utah",
+   "pick": "Houston",
+   "topic": "sports.nba",
+   "ask": 0.82,
+   "start": 1794765420,
+   "won": false
+  }
+ ]
+}

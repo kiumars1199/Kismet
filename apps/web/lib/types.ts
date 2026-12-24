@@ -243,6 +243,15 @@ export interface CountsFile {
 // output/events.json (T-05): event slug -> markets, used by the extension lookup
 export type EventsFile = Record<string, { event_id: string; event: string; market_ids: string[]; flag_ids: string[] }>;
 
+// output/kalshi_record.json (pipeline/kalshi_record.py, Dec 24): how Today's Kalshi games did. Shares are 0-1; `ret` is per $1 staked, after the fee.
+export interface KalshiRecordFigures { n: number; won: number | null; said: number | null; ret: number | null }   // null when n is 0
+export interface KalshiRecordFile {
+  meta: { updated_at: number; since: number | null; waiting: number; no_result: number };   // since: unix s of the first game written down
+  all: KalshiRecordFigures;
+  bands: (KalshiRecordFigures & { lo: number; hi: number })[];   // by the price written down, in percent
+  recent: { ticker: string; title: string; pick: string; topic: string; ask: number; start: number; won: boolean }[];   // newest first, at most 12
+}
+
 // output/ledger.jsonl + ledger_summary.json (T-04, F-29): live forward record of every flag
 export interface LedgerEntry {
   id: string; side_index: 0 | 1; outcome: string; question: string;

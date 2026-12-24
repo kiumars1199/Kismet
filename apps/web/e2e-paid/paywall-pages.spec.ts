@@ -55,6 +55,9 @@ test("signed out: data APIs are 401, app pages redirect with next, public pages 
   await expect(page.getByTestId("placeholder")).toHaveCount(0);
   await expect(page.getByTestId("landing-cta")).toHaveAttribute("href", "/signup");
 
+  await page.goto("/results");   // the record of Today's Kalshi games is public, like the picks' (Dec 24)
+  await expect(page.getByTestId("kalshi-record").getByTestId("kr-money")).toContainText("after Kalshi's fee");
+
   await page.goto("/about");   // the explainer: no sample bets (the landing has them), a button to /signup
   await expect(page.locator("[data-row]")).toHaveCount(0);
   await expect(page.getByTestId("about-cta")).toHaveAttribute("href", "/signup");
