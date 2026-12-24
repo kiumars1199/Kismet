@@ -1,5 +1,6 @@
 // T-wt3 (walk-through 3): the combo checker has a way in for everyone, and its copy and layout are tidy. Fixture data, demo server.
 import { expect, test, type Page } from "@playwright/test";
+import { asFree } from "./as-free";
 
 type Row = { market: { id: string; event_id: string }; side: { side_index: number } };
 const rows = async (page: Page): Promise<Row[]> => (await (await page.request.get("/api/markets?limit=60&sort=edge")).json()).rows as Row[];
@@ -54,6 +55,7 @@ test("legs already chosen are kept when another bet is added from its drawer or 
 });
 
 test("same-event legs: no score ('—'), the formula line says why, chance and pays stay", async ({ page }) => {
+  await asFree(page);
   const all = await rows(page);
   const byEvent = new Map<string, Row[]>();
   for (const r of all) byEvent.set(r.market.event_id, [...(byEvent.get(r.market.event_id) ?? []), r]);
@@ -74,6 +76,7 @@ test("same-event legs: no score ('—'), the formula line says why, chance and p
 });
 
 test("different events still get a score", async ({ page }) => {
+  await asFree(page);
   const [a, b] = distinctEvents(await rows(page), 2);
   await page.goto("/check/combo");
   await addByUrl(page, a!);
@@ -84,6 +87,7 @@ test("different events still get a score", async ({ page }) => {
 });
 
 test("Why these numbers?: each leg's basis is the drawer's plain wording, not the model code", async ({ page }) => {
+  await asFree(page);
   const [a, b] = distinctEvents(await rows(page), 2);
   await page.goto("/check/combo");
   await addByUrl(page, a!);
@@ -120,6 +124,7 @@ test("search hits are a dropdown over the page: the legs and the result below do
 // by the region around legs and result (so the page below never moves), and adding the 2nd leg and scoring each shift under 0.02.
 for (const [name, size] of SIZES) {
   test(`the empty parlay checker is compact, and the 2nd leg and the scoring each shift the page < 0.02 at ${name}px`, async ({ page }) => {
+    await asFree(page);
     await page.setViewportSize(size);
     await page.addInitScript(() => {
       const w = window as unknown as { __cls: number };
@@ -195,6 +200,7 @@ for (const [name, size] of SIZES) {
     for (let run = 0; run < 5; run++) {
       const ctx = await browser.newContext({ viewport: size, baseURL: test.info().project.use.baseURL });
       const page = await ctx.newPage();
+      await asFree(page);
       await page.route("**/api/check/leg", async (r) => { await new Promise((ok) => setTimeout(ok, 700)); await r.continue(); });   // a slow lookup
       await page.addInitScript(watchCls);
       const cls = () => page.evaluate(() => (window as unknown as { __cls: number }).__cls);

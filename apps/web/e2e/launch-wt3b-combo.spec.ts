@@ -1,6 +1,7 @@
 // T-wt3b (walk-through 3): the combo checker keeps its legs in the URL (reload and share), restores without a shift, scores without a
 // shift, and tells you what to do about same-event legs. Fixture data, demo server.
 import { expect, test, type Page } from "@playwright/test";
+import { asFree } from "./as-free";
 
 type Row = { market: { id: string; event_id: string }; side: { side_index: number } };
 const rows = async (page: Page): Promise<Row[]> => (await (await page.request.get("/api/markets?limit=60&sort=edge")).json()).rows as Row[];
@@ -47,7 +48,8 @@ for (const [name, size] of SIZES) {
     test.setTimeout(300_000);
     await page.setViewportSize(size);
     await page.addInitScript(watchCls);
-    await page.route("**/api/check/combo", async (r) => { await new Promise((ok) => setTimeout(ok, 900)); await r.continue(); });
+    let answer = () => {};   // it answers by itself (Dec 24): held until the page has been measured
+    await page.route("**/api/check/combo", async (r) => { await new Promise<void>((ok) => { answer = ok; }); await r.continue(); });
     const all = distinct(await rows(page), 4);
     const out: string[] = [];
     for (const n of [3, 4]) {
@@ -57,7 +59,7 @@ for (const [name, size] of SIZES) {
       await expect(page.getByTestId("combo-leg")).toHaveCount(n, { timeout: 30_000 });
       await page.waitForTimeout(700);
       const before = await cls(page);
-      await page.getByTestId("combo-check-btn").click();
+      answer();
       await expect(page.getByTestId("combo-score")).toBeVisible({ timeout: 30_000 });
       await page.waitForTimeout(800);
       const delta = (await cls(page)) - before;
@@ -128,7 +130,6 @@ test("a scored combo is scored again after a reload (the URL keeps check=1)", as
   const all = distinct(await rows(page), 2);
   await page.goto(`/check/combo?legs=${legsQuery(all)}`);
   await expect(page.getByTestId("combo-leg")).toHaveCount(2, { timeout: 30_000 });
-  await page.getByTestId("combo-check-btn").click();
   await expect(page.getByTestId("combo-score")).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => new URL(page.url()).searchParams.get("check")).toBe("1");
   await page.reload();
@@ -276,6 +277,7 @@ test("same-event legs: the note shows before the tap (no check spent), and loadi
     for (let run = 0; run < 5; run++) {
       const ctx = await browser.newContext({ viewport: size, baseURL: test.info().project.use.baseURL });
       const p = await ctx.newPage();
+      await asFree(p);
       let posts = 0;
       p.on("request", (r) => { if (r.method() === "POST" && new URL(r.url()).pathname === "/api/check/combo") posts++; });
       await p.addInitScript(watchCls);
@@ -297,6 +299,7 @@ test("same-event legs: the note shows before the tap (no check spent), and loadi
 });
 
 test("leg lines and the combined chance are labelled '(cautious)' once scored", async ({ page }) => {
+  await asFree(page);
   const [a, b] = distinct(await rows(page), 2);
   await page.goto(`/check/combo?legs=${legsQuery([a!, b!])}`);
   await expect(page.getByTestId("combo-leg")).toHaveCount(2, { timeout: 30_000 });
@@ -399,6 +402,7 @@ for (const [name, size] of SIZES) {
 
 // T-wt3f 2: "(cautious)" is explained once, in plain words, in the Why details.
 test("the Why details explain '(cautious)' once, in plain words", async ({ page }) => {
+  await asFree(page);
   const [a, b] = distinct(await rows(page), 2);
   await page.goto(`/check/combo?legs=${legsQuery([a!, b!])}`);
   await expect(page.getByTestId("combo-leg")).toHaveCount(2, { timeout: 30_000 });
