@@ -26,6 +26,10 @@ const Body = z.object({
 
 const WRONG = "Wrong email or password.";
 
+// Logging in before the email is confirmed. It said only "open the link we sent you": a dead end when that email is lost (Dec 24).
+// The "Email link" tab on the same page sends a new one, which signs in and confirms the address.
+const UNCONFIRMED = "Confirm your email first: open the link we sent you. Can't find it? Tap \"Email link\" below to get a new one.";
+
 export async function POST(req: Request) {
   if (!authEnabled()) return Response.json({ error: "Accounts are not set up yet" }, { status: 503 });
   if (!sameOrigin(req)) return Response.json({ error: "Bad origin" }, { status: 403 });
@@ -71,7 +75,7 @@ export async function POST(req: Request) {
   if (limited) return limited;
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error || !data.user) {
-    if (error?.code === "email_not_confirmed") return Response.json({ error: "Confirm your email first: open the link we sent you." }, { status: 403 });
+    if (error?.code === "email_not_confirmed") return Response.json({ error: UNCONFIRMED }, { status: 403 });
     if (error?.status === 429) return Response.json({ error: "Too many tries. Wait a minute and try again." }, { status: 429 });
     return Response.json({ error: WRONG }, { status: 401 });
   }

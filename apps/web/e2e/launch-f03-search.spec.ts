@@ -51,7 +51,7 @@ test("a direct load of /markets?q=<word> carries the Kalshi matches in the serve
   expect(html).toContain("Nikola Jokic points");
   await page.goto("/markets?q=Jokic");
   await expect(page.getByTestId("kalshi-results")).toContainText("Also on Kalshi");
-  await expect(page.getByTestId("kalshi-row").first()).toContainText("Nikola Jokic points");
+  await expect(page.getByTestId("kalshi-row").first()).toContainText("Nikola Jokic: 29 or more points");
 });
 
 test("a direct load of the Kalshi view ships its rows and chips in the server HTML", async ({ request }) => {
@@ -132,4 +132,18 @@ test("a market past its close time that still accepts orders says it is waiting 
   const waiting = page.getByTestId("unpriced-row").filter({ hasText: "Past close time, waiting for the result" });
   await expect(waiting).toHaveCount(1);
   await expect(waiting).toContainText("Already closed market");
+});
+
+test("a Kalshi row opens our own page for that bet, and it is there for every row that says so", async ({ page, request }) => {
+  const b = (await (await request.get("/api/markets?venue=kalshi")).json()) as { kalshi: { rows: { ticker: string; has_page?: boolean }[] } };
+  const open = b.kalshi.rows.filter((r) => r.has_page);
+  expect(open.length).toBeGreaterThan(5);
+  for (const r of open) expect((await request.get(`/m/${encodeURIComponent(`kalshi:${r.ticker}`)}`)).status(), r.ticker).toBe(200);
+  await page.setViewportSize({ width: 440, height: 956 });
+  await page.goto("/markets?ven=kalshi");
+  const link = page.getByTestId("kalshi-row-open").first();
+  const title = await link.innerText();
+  await link.click();
+  await expect(page).toHaveURL(/\/m\/kalshi/);
+  await expect(page.locator("main h1")).toContainText(title.split(":")[0]!.trim());
 });
