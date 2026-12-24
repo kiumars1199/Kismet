@@ -309,8 +309,9 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
           grows to about 690 px on a phone and 486 on a desktop, with the weakest-leg box: those final sizes are reserved), so adding legs and scoring grow inside
           it and the page below never moves. The result card itself is only as tall as what is in it: the room is blank space under it, not a box (Dec 24:
           with two bets in it was an empty 690 px box). Nothing in the card sits below the answer and stays: the last lines are new ones once it is scored. */}
-      <div data-combo-pending={loaded ? undefined : ""} className={`flex flex-col gap-5 ${legs.length || reserve || engaged ? "min-h-[850px] md:min-h-[700px]" : ""} ${loaded || reserve ? "" : "invisible"}`}>
-      <ul data-testid="combo-legs" style={{ "--n": Math.min(MAX_COMBO_LEGS, Math.max(legs.length + (incoming && legs.length > 0 ? 1 : 0), reserve, 2)) } as React.CSSProperties}
+      {/* room for the bets (112 px each on a phone) and their answer, held before it lands so nothing below moves; a fixed 850 px left 220 blank under two bets (Dec 24) */}
+      <div data-combo-pending={loaded ? undefined : ""} style={{ "--n": Math.min(MAX_COMBO_LEGS, Math.max(legs.length + (incoming && legs.length > 0 ? 1 : 0), reserve, 2)) } as React.CSSProperties} className={`flex flex-col gap-5 ${legs.length || reserve || engaged ? "min-h-[calc(var(--n)*112px+450px)] md:min-h-[700px]" : ""} ${loaded || reserve ? "" : "invisible"}`}>
+      <ul data-testid="combo-legs"
         className={`flex flex-col gap-2 ${legs.length || reserve ? "min-h-[calc(var(--n)*104px+(var(--n)-1)*8px)] sm:min-h-[calc(var(--n)*70px+(var(--n)-1)*8px)]" : ""}`}>
         {legs.map((l, i) => {
           const b = known.get(l.key);
