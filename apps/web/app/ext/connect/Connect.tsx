@@ -32,7 +32,7 @@ export function Connect({ storeUrl }: { storeUrl: string | null }) {
         <>
           <h2 className="text-lg font-semibold text-accent-soft">The extension is signed in</h2>
           <p className="text-sm text-soft">
-            Plan: <span className="capitalize text-text">{s.tier}</span>. {s.tier === "premium" ? "Open any Polymarket event page to see Kismet next to each market." : "Badges on Polymarket are a Premium feature."}
+            Plan: <span className="capitalize text-text">{s.tier}</span>. {s.tier === "premium" ? "Open any Polymarket event page to see Kismet next to each bet." : "Badges on Polymarket are a Premium feature."}
           </p>
           {s.tier !== "premium" && <Link href="/pricing" className={btnPrimary}>See Premium</Link>}
           <p className="text-xs text-muted">The sign-in lasts 30 minutes and renews itself while your browser is open. You can close this tab.</p>

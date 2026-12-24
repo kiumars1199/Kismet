@@ -13,7 +13,7 @@ import { CheckClient, EMPTY_TEXT } from "@/components/check/CheckClient";
 import { unreadLinkText } from "@/lib/check/parse-link";
 afterEach(cleanup);
 
-const box = () => screen.getByLabelText("Market link or words");
+const box = () => screen.getByLabelText("Bet link or words");
 const check = () => fireEvent.click(screen.getByRole("button", { name: "Check" }));
 
 it("Check with nothing typed says what to type", () => {

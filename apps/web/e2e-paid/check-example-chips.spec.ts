@@ -16,7 +16,7 @@ test("signed out at 440 px: the empty page offers one-tap searches, and a tap sh
   const word = (await chips.first().innerText()).trim();
   await expect(async () => {   // a tap before hydration does nothing: tap until the box takes the word
     await chips.first().click({ timeout: 2_000 }).catch(() => {});
-    await expect(page.getByLabel("Market link or words")).toHaveValue(word, { timeout: 2_000 });
+    await expect(page.getByLabel("Bet link or words")).toHaveValue(word, { timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
   await expect(page.getByTestId("check-hits").locator("li").first()).toBeVisible({ timeout: 30_000 });
   await expect(row).toHaveCount(0);

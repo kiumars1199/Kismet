@@ -319,7 +319,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
 
       {data.event_markets.length > 0 && (
         <section aria-labelledby="others">
-          <h3 id="others" className="mb-2 font-sans text-sm font-semibold">Other markets in this event</h3>
+          <h3 id="others" className="mb-2 font-sans text-sm font-semibold">Other bets in this event</h3>
           <ul className="flex flex-col">
             {data.event_markets.slice(0, 8).map((o) => (
               <li key={o.id}>
