@@ -21,10 +21,12 @@ const OPENS_ON: Record<PayoutPref, string> = { safer: "1.1–1.5x", mid: "1.5–
 const KELLY = [0.1, 0.25, 0.5, 1] as const;
 const kellyName = (f: number) => (f === 1 ? "Full" : f === 0.5 ? "Half" : f === 0.25 ? "Quarter" : `${Math.round(f * 100)}%`);
 
+const JUMPS = [["s-display", "Display"], ["s-topics", "Topics"], ["s-notify", "Notifications"], ["s-sizing", "Bet size"], ["s-data", "Your data"]] as const;
+
 function Section({ id, title, sub, children }: { id: string; title: string; sub?: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className={`${card} p-5 md:p-6`}>
-      <h2 id={id} className="text-lg font-semibold">{title}</h2>
+      <h2 id={id} className="scroll-mt-24 text-lg font-semibold">{title}</h2>
       {sub && <p className="mt-1 text-sm text-muted">{sub}</p>}
       <div className="mt-4 flex flex-col divide-y divide-border">{children}</div>
     </section>
@@ -49,6 +51,12 @@ export function SettingsForm() {
 
   return (
     <div className="flex flex-col gap-5">
+      {/* a phone's Settings is six screens long, most of it topics: straight to a part of it (Dec 24) */}
+      <nav aria-label="Settings sections" data-testid="settings-jump" className="flex flex-wrap gap-2 md:hidden">
+        {JUMPS.map(([id, label]) => (
+          <a key={id} href={`#${id}`} className="inline-flex min-h-11 items-center rounded-full border border-border bg-surface px-4 text-[14px] font-medium text-soft hover:border-accent-border">{label}</a>
+        ))}
+      </nav>
       <Section id="s-display" title="Display">
         {/* Dec 23: setup asks for this and says "You can change it anytime", and nowhere could */}
         <Row title="Today opens on" sub="The payouts you see first. Bigger payouts win less often.">
@@ -113,8 +121,7 @@ export function SettingsForm() {
   );
 }
 
-const STATE_TEXT: Record<NotifyState, string> = {
-  unsupported: "This browser doesn't support notifications.",
+const STATE_TEXT: Record<Exclude<NotifyState, "unsupported">, string> = {
   default: "The browser will ask for permission when you turn this on.",
   granted: "Permission granted.",
   denied: "Blocked in your browser settings. Allow notifications for this site to use them.",
@@ -130,10 +137,16 @@ function Notifications() {
     if (v) setState(await askPermission());
   };
   return (
-    <Section id="s-notify" title="Notifications" sub="Alerts always show under the bell. Browser notifications show while Kismet is open in a tab.">
-      <Row title="Browser notifications" sub={STATE_TEXT[state]}>
-        <Switch label="Browser notifications" checked={on && state === "granted"} onChange={toggle} />
+    <Section id="s-notify" title="Notifications" sub="Alerts always show under the bell.">
+      <Row title="Alerts on this phone or computer" sub="Choose what you're told about, and get it even when Kismet is closed.">
+        <Link href="/alerts" className={btn}>Go to Alerts</Link>
       </Row>
+      {/* an iPhone has none of these, and "doesn't support notifications" read as if no alert could reach it */}
+      {state !== "unsupported" && (
+        <Row title="Pop-ups while Kismet is open" sub={STATE_TEXT[state]}>
+          <Switch label="Pop-ups while Kismet is open" checked={on && state === "granted"} onChange={toggle} />
+        </Row>
+      )}
     </Section>
   );
 }
