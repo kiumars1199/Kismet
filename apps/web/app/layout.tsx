@@ -17,6 +17,7 @@ import type { HeaderHint } from "@/lib/me";
 import { unstable_rethrow } from "next/navigation";
 import { ClockProvider } from "@/components/clock";
 import { HelpLine } from "@/components/shell/HelpLine";
+import { PageError } from "@/components/shell/PageError";
 import dynamic from "next/dynamic";
 import { isPaused } from "@/lib/account/pause";
 import "./globals.css";
@@ -82,7 +83,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <>
             <Header signedOutHint={signedOut} hint={hint} />
             <main id="main" className="flex-1 px-4 pb-6 pt-4 min-[380px]:px-5 [@media(max-height:700px)]:pt-2 md:px-8 md:pt-6">{/* a short phone screen (360x640): the first view needs the room */}
-              {children}
+              <PageError>{children}</PageError>
             </main>
             <Footer signedOut={signedOut} />
             <MobileNav signedOutHint={signedOut} hint={hint} />
