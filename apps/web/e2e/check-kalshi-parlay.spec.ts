@@ -20,7 +20,6 @@ test("two Kalshi bets: found while typing, one chance, one payout, what $10 pays
   await expect(page.getByTestId("combo-plain")).toContainText("Kalshi");
   await expect(page.getByTestId("combo-sites")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.screenshot({ path: process.env.SHOT ?? "test-results/check-kalshi-parlay.png" });
   await page.reload();
   await expect(page.getByTestId("combo-leg")).toHaveCount(2);
 });
