@@ -150,3 +150,25 @@ describe("#39 only shipped features are sold", () => {
     expect(table).not.toMatch(/coming soon|chrome extension/i);
   });
 });
+
+// Dec 24: pick Monthly, go to sign-up or Stripe, come back: the page had reset to Yearly and the price in front of you changed.
+describe("the period you picked is kept for the tab", () => {
+  it("Monthly stays chosen when the page is opened again; a fresh tab opens on Yearly", () => {
+    cleanup();   // earlier cases in this file leave their cards mounted
+    sessionStorage.clear();
+    const first = render(<Plans bodies={planBodies(15)} ctx={ctx} />);
+    expect(first.getByRole("radio", { name: /Yearly/ }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(first.getByRole("radio", { name: "Monthly" }));
+    first.unmount();
+    const again = render(<Plans bodies={planBodies(15)} ctx={ctx} />);
+    expect(again.getByRole("radio", { name: "Monthly" }).getAttribute("aria-checked")).toBe("true");
+    expect(again.getByTestId("price-period-pro").textContent).toBe("$11.99");
+    fireEvent.click(again.getByRole("radio", { name: /Yearly/ }));
+    again.unmount();
+    const third = render(<Plans bodies={planBodies(15)} ctx={ctx} />);
+    expect(third.getByRole("radio", { name: /Yearly/ }).getAttribute("aria-checked")).toBe("true");
+    third.unmount();
+    sessionStorage.clear();
+  });
+});
+
