@@ -12,6 +12,7 @@ import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiId";
 import { getRepo, type JournalEntry } from "@/lib/repo";
 import { QuotaExceeded } from "@/lib/repo/supabase";
 import { useOnce } from "@/lib/useOnce";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 const cents2 = (x: number) => Math.round(x * 100) / 100;
 type Hit = CheckSearchResponse["markets"][number];
@@ -31,7 +32,7 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
     if (words.length < 2) return setHits(null);
     const ac = new AbortController();
     const t = setTimeout(() => {
-      fetch(`/api/check/search?${new URLSearchParams({ q: words.slice(0, 120), kalshi: "1" })}`, { signal: ac.signal })
+      fetchEnds(`/api/check/search?${new URLSearchParams({ q: words.slice(0, 120), kalshi: "1" })}`, { signal: ac.signal })
         .then((r) => (r.ok ? (r.json() as Promise<CheckSearchResponse>) : Promise.reject(new Error(String(r.status)))))
         .then((j) => setHits({ q: words, list: j.markets }), () => { if (!ac.signal.aborted) setHits({ q: words, list: null }); });
     }, 150);

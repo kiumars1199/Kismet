@@ -15,6 +15,7 @@ import { useMeta } from "@/components/screener/useScreener";
 import { venueLinks } from "@/lib/venues/guides";
 import type { HistoryPoint } from "@/lib/history/points";
 import type { Market, Side } from "@/lib/types";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
 const ok = (x: number | null | undefined): x is number => typeof x === "number" && Number.isFinite(x);
@@ -85,7 +86,7 @@ export function PriceToday({ m, s, nonPick = false }: { m: Market; s: Side; nonP
   const [pts, setPts] = useState<HistoryPoint[] | null>(null);
   useEffect(() => {
     const ac = new AbortController();
-    fetch(`/api/markets/${encodeURIComponent(m.id)}/history`, { signal: ac.signal })
+    fetchEnds(`/api/markets/${encodeURIComponent(m.id)}/history`, { signal: ac.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((b: { points: HistoryPoint[] }) => setPts(b.points ?? []))
       .catch(() => { if (!ac.signal.aborted) setPts([]); });
