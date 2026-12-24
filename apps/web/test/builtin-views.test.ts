@@ -2,6 +2,7 @@
 // (today's real state) "Most likely right now", the default for a new alert, could never match a bet.
 import { describe, expect, it, vi } from "vitest";
 import { runRules } from "@/lib/alerts";
+import { rangePays } from "@/lib/betFigures";
 import { buildStore, loadRaw } from "@/lib/data/store";
 import { apply } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
@@ -19,11 +20,12 @@ describe("built-in views", () => {
     expect(rows(parse("view=flags&vd=worth it,thin&wp=0.4&s=roi.desc"))).toHaveLength(0);
     const now = rows(viewById("builtin:best", [])!.state);
     expect(now.length).toBeGreaterThan(5);
+    expect(now.every((r) => (rangePays(r.market, r.side) ?? 0) >= 1.1)).toBe(true);   // the payout as printed; never a 99% bet that pays 1.01x
     expect(rows(viewById("builtin:closing", [])!.state).every((r) => r.market.closes_at - base.meta.scanned_at <= 6 * 3600 + 60)).toBe(true);
     expect(rows(viewById("builtin:nfl-fav", [])!.state).length).toBeGreaterThan(0);
   });
   it("every one but All markets reads Today's list on Today's own site, and a retired one still opens", () => {
-    for (const v of allViews([]).filter((x) => x.id !== "builtin:all")) expect(onHomeVenue(viewById(v.id, [])!.state), v.name).toMatchObject({ view: "flags", strict_tier: true, venue: "kalshi" });
+    for (const v of allViews([]).filter((x) => x.id !== "builtin:all")) expect(onHomeVenue(viewById(v.id, [])!.state), v.name).toMatchObject({ view: "flags", strict_tier: true, venue: "kalshi", pays_min: 1.1, sort: { key: "win_prob", dir: "desc" } });
     expect(onHomeVenue(viewById("builtin:all", [])!.state).venue).toBe("all");
     expect(allViews([]).some((v) => v.id === "builtin:capacity")).toBe(false);
     expect(viewById("builtin:capacity", [])).not.toBeNull();

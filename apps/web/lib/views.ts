@@ -7,7 +7,7 @@ import type { Preset } from "@/lib/repo/types";
 /** Dec 24: every one of these reads Today's own list (`bt=1` strict_tier: Kalshi's bets, most likely first). Before, they asked for the model's
  *  picks or a positive edge, and nothing passes that test today: an alert made on "Most likely right now", the one the editor offers first,
  *  could never go off, and its dashboard panels were empty. */
-const HOME = "view=flags&bt=1&pmn=1.1&s=win_prob.desc";
+const HOME = "view=flags&bt=1&x0=1.1&s=win_prob.desc";
 const BUILTIN_VIEWS = [
   { id: "builtin:best", name: "Most likely right now", qs: HOME },
   { id: "builtin:likely", name: "80% chance or more", qs: `${HOME}&wp=0.8` },

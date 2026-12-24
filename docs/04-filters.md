@@ -153,6 +153,6 @@ read-only (can be duplicated):
 | Crypto daily | `c=crypto, fq=daily` |
 
 An alert or a dashboard panel offers its own built-in views (`lib/views.ts`, Dec 24 2026). All but "All markets" read Today's list
-(`view=flags, bt=1, pmn=1.1, s=win_prob.desc`, Kalshi first), plus one condition each: 80% chance or more, closing in 6 hours, NFL, soccer,
+(`view=flags, bt=1, x0=1.1, s=win_prob.desc`, Kalshi first), plus one condition each: 80% chance or more, closing in 6 hours, NFL, soccer,
 weather, crypto. They used to ask for the model's picks, so with no pick in the scan the alert could never go off. An alert saved with a
 built-in view follows the view as it is now.
