@@ -41,6 +41,10 @@ describe("Check a bet: results while typing", () => {
     expect(searches).toEqual(["lakers"]);
     expect(rows()).toEqual(["lakers to winPolymarket"]);
     expect(screen.queryByText("Looking it up…")).toBeNull();
+    // nobody tapped anything: a screen reader is told the rows are there
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("1 bet found");
+    expect(status.querySelector(".sr-only")).not.toBeNull();
   });
   it("a word typed at speed asks once, for the whole word", async () => {
     render(<CheckClient />);

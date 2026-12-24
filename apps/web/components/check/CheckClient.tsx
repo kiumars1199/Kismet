@@ -63,6 +63,8 @@ export const SIGNUP_CARD = { title: "Today's bets most likely to win", body: "Ki
 export const DEFAULT_STAKE = 10;
 export const EXAMPLES_LABEL = "Try:";
 export const EMPTY_TEXT = "Type a team or topic, or paste a Kalshi or Polymarket link.";
+/** What a screen reader hears when rows arrive. */
+export const foundText = (n: number) => (n === 1 ? "1 bet found" : `${n} bets found`);
 /** How long after the last letter the rows are asked for. Long enough that a word typed at speed asks once. */
 export const TYPING_WAIT_MS = 250;
 
@@ -274,7 +276,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       )}
 
       {/* one fixed-height status row so loading never shifts the page */}
-      <div className="min-h-6 text-[13px] text-muted" role="status" aria-live="polite">{busy ? "Looking it up…" : ""}</div>
+      {/* rows that arrive while typing came from no tap: a screen reader hears how many there are (not shown: the rows are the sighted answer) */}
+      <div className="min-h-6 text-[13px] text-muted" role="status" aria-live="polite">{busy ? "Looking it up…" : hits.length > 0 && !showing ? <span className="sr-only">{foundText(hits.length)}</span> : ""}</div>
 
       {hits.length > 0 && (
         <ul data-testid="check-hits" className="flex flex-col gap-2">
