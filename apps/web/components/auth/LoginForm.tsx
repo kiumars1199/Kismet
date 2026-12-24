@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { btn, btnPrimary, input } from "@/components/kit";
+import { suggestEmail } from "@/lib/auth/email-typo";
 
 /** Google sign-in shows only once the owner has configured the provider in Supabase (else it 400s). */
 const GOOGLE = process.env.NEXT_PUBLIC_GOOGLE_AUTH === "1";
@@ -29,6 +30,9 @@ const errorOf = async (res: Response | null, fallback: string) =>
 export const RESEND = "Send it again";
 export const RESEND_AFTER_MS = 60_000;
 export const RESENT = "Sent again. Open the newest email.";
+/** Under the email field, once, when the address looks like a slip (lib/auth/email-typo.ts). */
+export const TYPO_ASK = "Did you mean:";
+export const TYPO_KEEP = "Tap it to fix. If yours is right, press the button again.";
 /** Under "Check your email": what to do when it doesn't show up. */
 export const EMAIL_HINT = "Not there after a minute? Look in your spam folder, and check the address above for a typo.";
 
@@ -48,6 +52,20 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
   const base = useId();
   const ids = { terms: `${base}terms`, email: `${base}email`, pw: `${base}pw`, hint: `${base}hint`, err: `${base}err`, panel: `${base}panel`, tab: (t: Tab) => `${base}tab-${t}` };
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ password: null, link: null });
+
+  // A slip in the address (gmial.com, gmail.con) sends the email nowhere. Asked once per address, when they press the button: tapping the
+  // suggestion fixes it, pressing the button again sends what they typed.
+  const [typo, setTypo] = useState<string | null>(null);
+  const askedTypo = useRef("");
+  const heldForTypo = () => {
+    const typed = email.trim();
+    const fix = suggestEmail(typed);
+    if (!fix || askedTypo.current === typed) return false;
+    askedTypo.current = typed;
+    setTypo(fix);
+    setError(""); setNote("");
+    return true;
+  };
 
   const needTerms = (e: FormEvent) => {
     if (accept) return false;
@@ -74,7 +92,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
 
   async function sendLink(e: FormEvent) {
     e.preventDefault();
-    if (needTerms(e)) return;
+    if (needTerms(e) || heldForTypo()) return;
     setState("busy");
     setError("");
     const res = await post("/api/auth/magic-link", { email: email.trim(), accept: true, next });
@@ -85,7 +103,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
 
   async function withPassword(e: FormEvent) {
     e.preventDefault();
-    if (needTerms(e)) return;
+    if (needTerms(e) || heldForTypo()) return;
     setState("busy");
     setError("");
     setNote("");
@@ -162,8 +180,16 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
       <label htmlFor={ids.email} className="text-xs font-medium text-muted">Email</label>
       <input
         id={ids.email} type="email" required autoComplete="email" inputMode="email" placeholder="you@example.com"
-        value={email} onChange={(e) => setEmail(e.target.value)} className={input}
+        value={email} onChange={(e) => { setEmail(e.target.value); setTypo(null); }} className={input}
       />
+      {typo && (
+        <p data-testid="email-typo" role="status" className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-snug text-soft">
+          {TYPO_ASK}
+          <button type="button" data-testid="email-typo-fix" onClick={() => { setEmail(typo); setTypo(null); }}
+            className="inline-flex min-h-11 items-center break-all text-left font-semibold text-accent-hover underline underline-offset-4">{typo}</button>
+          <span className="basis-full text-xs text-muted">{TYPO_KEEP}</span>
+        </p>
+      )}
     </>
   );
   const terms = (
