@@ -42,6 +42,7 @@ test("a view with the same filters as another has its own menu; default and dele
   await signUpPro(page, `views-${Date.now()}@example.com`);
   await page.evaluate(async () => { for (const [i, n] of ["AAA", "BBB"].entries()) { const r = await fetch("/api/data/presets", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: n, emoji: null, query: { v: 1 }, columns: null, sort: null, is_default: i === 0, position: i }) }); if (!r.ok) throw new Error(await r.text()); } });
   await page.goto("/markets"); await page.waitForLoadState("networkidle");
+  await page.getByTestId("markets-tools").click();
   const bar = page.getByRole("toolbar", { name: "Saved views" });
   await bar.getByRole("button", { name: /^BBB/ }).click();
   const more = () => page.getByRole("button", { name: "More actions for BBB" }).click();
