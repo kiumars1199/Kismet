@@ -27,7 +27,7 @@ import { LogBetButton } from "@/components/journal/LogBetButton";
 const CurveChart = dynamic(() => import("./CurveChart").then((m) => m.CurveChart), { ssr: false, loading: () => <div className="h-[236px]" /> });
 import { InfoTip, OddsBars, Skeleton, Val } from "./bits";
 import { VERDICT_LABEL, VERDICT_TONE, basisWords, beforeClose, chanceTone, plainBasis, returnTone, topicLabel } from "./labels";
-import { LowerConfidence, TierNote } from "./TierNote";
+import { LowerConfidenceTip, TierNote } from "./TierNote";
 import { AddToCombo } from "@/components/combo/AddToCombo";
 import { drawerHref } from "./drawer";
 import { TradeButton, VenueLink } from "@/components/trade/TradeButton";
@@ -224,7 +224,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
       <section aria-label="Headline" className="rounded-inner border border-accent-border bg-accent-bg p-[18px]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <LiveBet s={s} pays={f.pays} ask={f.quote.venue === "us" ? undefined : liveX?.best_ask} />
-            {m.tier === "edge" && <LowerConfidence />}
+            {m.tier === "edge" && <LowerConfidenceTip />}
           </div>
           <p data-testid="one-bet" className="mt-2 font-heading text-[26px] font-bold leading-tight text-text" title={plainBasis(m, s)}>
             <span title={f.feeHelp}>Pays {f.pays}</span> <span className="font-sans text-base font-medium text-accent-soft">after the fee · <span className="whitespace-nowrap" title={`Won ${f.winPct} of the time in similar past bets`}>{winsPhrase(f.wins)}</span></span>

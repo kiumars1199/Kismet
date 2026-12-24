@@ -3,6 +3,7 @@
 // behind the estimate (Gate 2: no tested-band record; backtest return claims are banned). The label is never dropped.
 import { useEffect, useState } from "react";
 import { backtestOnce, type BacktestResponse } from "@/lib/api";
+import { Tip } from "./Tip";
 import { formatCount, exactCount } from "@/lib/format";
 import type { Side } from "@/lib/types";
 
@@ -19,12 +20,13 @@ export function useBacktest(): BacktestResponse | null {
 const LOWER_CONFIDENCE_HELP =
   "The price beats how often similar bets won, but by less than our cautious estimate needs, or in a kind of market that hasn't been tested as much as Best bets.";
 
+const PILL = "whitespace-nowrap rounded-full border border-border px-2 py-px text-xs text-muted";
 export function LowerConfidence({ className = "" }: { className?: string }) {
-  return (
-    <span title={LOWER_CONFIDENCE_HELP} className={`whitespace-nowrap rounded-full border border-border px-2 py-px text-xs text-muted ${className}`}>
-      Lower confidence
-    </span>
-  );
+  return <span title={LOWER_CONFIDENCE_HELP} className={`${PILL} ${className}`}>Lower confidence</span>;
+}
+/** The same label on a bet's own page, where a tap says what it means (a list's row opens the bet instead). */
+export function LowerConfidenceTip() {
+  return <Tip text={LOWER_CONFIDENCE_HELP} className="-my-3 inline-flex min-h-11 items-center"><span className={`${PILL} underline decoration-dotted underline-offset-2`}>Lower confidence</span></Tip>;
 }
 
 /** Sample size only. Rendered for tier "edge" only. Gate 2: the tested payout band's record ("won 87% of the time, lost money in

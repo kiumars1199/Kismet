@@ -181,7 +181,7 @@ export function siteProof(o: { backtest: BacktestFile | null | undefined; ledger
   });
 }
 
-/** T-290: test records with no live counterpart (payout bands, lower-confidence bets, combos) say so instead of
+/** T-290: test records with no live counterpart (payout bands, combos) say so instead of
  *  borrowing the live record, which would mislead: the ledger logs single bets only. */
 export const noLiveRecord = (group: string) => `No live record for ${group} yet: the live record tracks single bets only.`;
 /** The payout-band notes: the ledger is not split by payout, so its one line lives on Results, not beside each band. */
