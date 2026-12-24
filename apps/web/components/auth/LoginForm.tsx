@@ -3,7 +3,7 @@
 // /login signs in, /signup creates an account (Supabase emails a confirmation link). The 18+/Terms box gates every
 // way in. Answers never say whether an address has an account (the server words them that way too).
 import Link from "next/link";
-import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { btn, btnPrimary, input } from "@/components/kit";
 
 /** Google sign-in shows only once the owner has configured the provider in Supabase (else it 400s). */
@@ -25,6 +25,10 @@ const post = (url: string, body: unknown) =>
 const errorOf = async (res: Response | null, fallback: string) =>
   ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? fallback;
 
+/** "Check your email": the button that sends another link, how long it waits first, and what it says once sent. */
+export const RESEND = "Send it again";
+export const RESEND_AFTER_MS = 60_000;
+export const RESENT = "Sent again. Open the newest email.";
 /** Under "Check your email": what to do when it doesn't show up. */
 export const EMAIL_HINT = "Not there after a minute? Look in your spam folder, and check the address above for a typo.";
 
@@ -38,6 +42,9 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
   const [error, setError] = useState(initialError ?? "");
   const [note, setNote] = useState("");
   const [termsError, setTermsError] = useState(false);
+  const [canResend, setCanResend] = useState(false);
+  const [resend, setResend] = useState<"idle" | "busy">("idle");
+  const [resendNote, setResendNote] = useState("");
   const base = useId();
   const ids = { terms: `${base}terms`, email: `${base}email`, pw: `${base}pw`, hint: `${base}hint`, err: `${base}err`, panel: `${base}panel`, tab: (t: Tab) => `${base}tab-${t}` };
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ password: null, link: null });
@@ -50,13 +57,28 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
     return true;
   };
 
+  // "Send it again" under "Check your email": a sign-in link to the same address (for a new password account it confirms the email too).
+  const waiting = state === "sent" || state === "confirm";
+  useEffect(() => {
+    if (!waiting || canResend) return;
+    const t = setTimeout(() => setCanResend(true), RESEND_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [waiting, canResend]);
+  async function sendAgain() {
+    setResend("busy"); setResendNote("");
+    const res = await post("/api/auth/magic-link", { email: email.trim(), accept: true, next });
+    setResend("idle");
+    if (res?.ok) { setCanResend(false); return setResendNote(RESENT); }
+    setResendNote(await errorOf(res, "Couldn't send it. Check your connection and try again."));
+  }
+
   async function sendLink(e: FormEvent) {
     e.preventDefault();
     if (needTerms(e)) return;
     setState("busy");
     setError("");
     const res = await post("/api/auth/magic-link", { email: email.trim(), accept: true, next });
-    if (res?.ok) return setState("sent");
+    if (res?.ok) { setCanResend(false); return setState("sent"); }
     setState("idle");
     setError(await errorOf(res, "Couldn't send the link. Check your connection and try again."));
   }
@@ -69,7 +91,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
     setNote("");
     const action = mode === "signup" ? "signup" : "signin";
     const res = await post("/api/auth/password", { action, email: email.trim(), password, accept: true, next });
-    if (res?.ok && action === "signup") { setPassword(""); return setState("confirm"); }
+    if (res?.ok && action === "signup") { setPassword(""); setCanResend(false); return setState("confirm"); }
     const body = res?.ok ? ((await res.json().catch(() => null)) as { to?: string } | null) : null;
     if (body?.to) return window.location.assign(body.to);   // full load: the server renders with the new session
     setState("idle");
@@ -118,9 +140,18 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
         </p>
         {/* the email is the one step we can't see: most "it never came" is the spam folder, or a typo in the address shown above */}
         <p data-testid="email-hint" className="text-sm leading-relaxed text-accent-softer">{EMAIL_HINT}</p>
-        <button type="button" className="inline-flex min-h-11 w-fit items-center text-sm text-accent-hover underline-offset-4 hover:underline" onClick={() => setState("idle")}>
-          Use a different email
-        </button>
+        {/* Dec 24: the only way to get another email was "Use a different email" and typing the same address again. Sending is held for a
+            minute first: the mail provider refuses a second email to an address sooner than that, and most arrive within it. */}
+        <div className="flex flex-wrap items-center gap-x-5">
+          <button type="button" data-testid="resend-email" disabled={!canResend || resend === "busy"} onClick={sendAgain}
+            className="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-accent-hover underline-offset-4 enabled:hover:underline disabled:cursor-not-allowed disabled:opacity-50">
+            {resend === "busy" ? "Sending…" : RESEND}
+          </button>
+          <button type="button" className="inline-flex min-h-11 w-fit items-center text-sm text-accent-hover underline-offset-4 hover:underline" onClick={() => { setState("idle"); setResend("idle"); setResendNote(""); }}>
+            Use a different email
+          </button>
+        </div>
+        {resendNote && <p data-testid="resend-note" role="status" className="text-sm text-accent-softer">{resendNote}</p>}
       </div>
     );
   }
