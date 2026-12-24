@@ -60,6 +60,9 @@ export function checkoutDoneText(trialing: boolean, ends?: string | null): strin
   return `Your free trial has started. No charge today.${ends ? ` Your first payment is on ${ends}, unless you cancel before then.` : ""}`;
 }
 
+/** The button beside the line once the plan is active: every bet is on Today now. */
+export const CHECKOUT_NEXT = "See today's bets";
+
 export function CheckoutStatus({ ends }: { ends?: string | null }) {
   const me = useMe();
   const [gaveUp, setGaveUp] = useState(false);
@@ -79,12 +82,18 @@ export function CheckoutStatus({ ends }: { ends?: string | null }) {
     return () => clearInterval(t);
   }, [paid]);
   return (
-    <p role="status" data-testid="checkout-status" className="rounded-card border border-accent-border bg-accent-bg px-5 py-4 text-sm text-accent-soft">
-      {/* before the plan shows we can't tell a trial from a payment, so neither waiting line names one */}
-      {paid ? checkoutDoneText(me.status === "trialing", ends)
-        : gaveUp ? "Checkout complete. Your plan can take a few minutes to show here; refresh this page shortly."
-        : "Confirming with Stripe…"}
-    </p>
+    <div className="flex flex-col gap-3 rounded-card border border-accent-border bg-accent-bg px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <p role="status" data-testid="checkout-status" className="text-sm text-accent-soft">
+        {/* before the plan shows we can't tell a trial from a payment, so neither waiting line names one */}
+        {paid ? checkoutDoneText(me.status === "trialing", ends)
+          : gaveUp ? "Checkout complete. Your plan can take a few minutes to show here; refresh this page shortly."
+          : "Confirming with Stripe…"}
+      </p>
+      {/* The way on (Dec 24: a new customer landed here, on Account, with a line of text and no next step). Its space is held while the
+          plan is confirmed, so nothing below moves when it appears. */}
+      <Link href="/" data-testid="checkout-next" aria-hidden={!paid} tabIndex={paid ? undefined : -1}
+        className={`${btnPrimary} flex-none justify-center ${paid ? "" : "invisible"}`}>{CHECKOUT_NEXT}</Link>
+    </div>
   );
 }
 
