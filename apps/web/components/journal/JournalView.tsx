@@ -217,7 +217,8 @@ const PILL: Record<Result | "open", string> = {
 const rowTitle = (r: JournalEntry) => (!r.question ? r.market_id
   : r.market_id.startsWith(OWN_BET_PREFIX) ? r.question
   : r.outcome && !r.market_id.startsWith(KALSHI_ID_PREFIX) && !/^combo\b/i.test(r.question) ? loggedTitle(r.question, r.outcome, r.side_index, r.niche)
-    : kalshiTitle(r.question, r.outcome ?? `Side ${r.side_index + 1}`));
+    // a bet from a file that doesn't name its side: the bet's own name (Dec 24: "Lakers to beat Celtics: Side 1")
+    : r.outcome ? kalshiTitle(r.question, r.outcome) : r.side_index === 0 ? r.question : `${r.question} (the other side)`);
 
 /** A typed bet is marked by its own Yes / No, so this button only edits it. */
 const editName = (r: JournalEntry) => (r.result === null && !r.market_id.startsWith(OWN_BET_PREFIX) ? "Mark result" : "Edit");
