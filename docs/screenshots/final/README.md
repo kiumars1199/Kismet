@@ -58,7 +58,7 @@ A note on the phone captures: the bottom navigation bar is fixed to the screen, 
 
 The signed-out Free captures used the `playwright.paid.config.ts` environment on `next dev`, with `DEMO_MODE=false`, `E2E_MOCK=1` and the mock Supabase and Stripe. That is why the Next dev badge appears in them.
 
-There is no capture of the 500 page. No route can be made to throw on demand, so `app/error.tsx` was checked in code instead: it has a heading, a "Try again" button and a link back to Best bets, and the footer disclaimer still shows.
+There is no capture of the 500 page. No route can be made to throw on demand, so `components/shell/PageError.tsx` (then `app/error.tsx`) was checked in code instead: it has a heading, a "Try again" button and a link back to Best bets, and the footer disclaimer still shows.
 
 ## Lighthouse (mobile)
 
