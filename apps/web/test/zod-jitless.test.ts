@@ -21,7 +21,7 @@ describe("zod in the browser", () => {
         if (statSync(p).isDirectory()) walk(p);
         else if (/\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n)) {
           const src = readFileSync(p, "utf8");
-          const zod = src.search(/^import [^;]*from "zod"/m);
+          const zod = src.search(/^import [^;]*from "zod(?:\/mini)?"/m);
           if (zod >= 0 && !(src.indexOf('import "@/lib/zod-jitless";') >= 0 && src.indexOf('import "@/lib/zod-jitless";') < zod)) bad.push(path.relative(root, p));
         }
       }

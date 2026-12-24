@@ -3,7 +3,7 @@
 // /event/[id] (T-25): every market in one event, same table as /markets; weather events add a bucket chart.
 import { RiskNote } from "@/components/trade/RiskNote";
 import { VenueAvailability } from "@/components/venues/VenueAvailability";
-import { ClosesLine } from "@/components/clock";
+import { ClosesLine, useNow } from "@/components/clock";
 import { ExternalLink } from "@/components/kit/icons";
 import { Breadcrumbs } from "@/components/shell/Breadcrumbs";
 import { topicCrumb } from "@/components/market/labels";
@@ -38,6 +38,8 @@ export function EventView({ ev }: { ev: EventResponse }) {
   const flagged = new Set(ev.flags.filter((f) => f.execution?.verdict !== "not worth it").map((f) => f.id));
   const rows = ev.markets.map((m) => ({ market: ev.flags.find((f) => f.id === m.id) ?? m, side: m.best })).sort(comparator(sort));
   const first = ev.markets[0];
+  const now = useNow();
+  const closed = ev.markets.length > 0 && ev.markets.every((m) => m.closes_at * 1000 <= now);   // "Closed" stood above "10 open bets" (Dec 24)
   const buckets = first?.category === "weather" ? bucketsOf(ev) : [];
 
   return (
@@ -47,7 +49,9 @@ export function EventView({ ev }: { ev: EventResponse }) {
         {first && <p className="text-xs text-muted"><ClosesLine at={first.closes_at} cap /></p>}
         <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-tight md:text-[34px]">{cleanEventLine(ev.event)}</h1>
         <p className="mt-1.5 text-sm text-muted">
-          {flagged.size > 0
+          {closed
+            ? `Betting has closed. ${ev.markets.length === 1 ? "The bet below shows" : `The ${formatCount(ev.markets.length)} bets below show`} the last price we saw.`
+            : flagged.size > 0
             ? `${formatCount(flagged.size)} of ${formatCount(ev.markets.length)} ${ev.markets.length === 1 ? "bet here is a" : "bets here are"} best ${flagged.size === 1 ? "bet" : "bets"}.`
             : `${formatCount(ev.markets.length)} open ${ev.markets.length === 1 ? "bet" : "bets"}; none is priced below how often similar bets won.`}
           {ev.slug && (
@@ -63,7 +67,7 @@ export function EventView({ ev }: { ev: EventResponse }) {
       )}
       {desktop !== true && (
         <ul className={`flex flex-col gap-2.5 ${desktop === false ? "" : "md:hidden"}`}>
-          {rows.map((r) => <li key={r.market.id}><MarketCard r={r} pro={pro} /></li>)}
+          {rows.map((r) => <li key={r.market.id}><MarketCard r={r} pro={pro} inEvent /></li>)}
         </ul>
       )}
     </div>
