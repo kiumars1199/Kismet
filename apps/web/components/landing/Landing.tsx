@@ -38,6 +38,9 @@ export const sentence = (kalshiOn: boolean) => `${kalshiOn ? "Kalshi is a US sit
 export const SENTENCE = sentence(false);
 export const NO_RISK = "Free. No card needed.";
 export const CTA_TEXT = "See today's bets, free";
+/** Under the sample bets: the way to the bet checker, which a visitor can use without an account. The link is the page's own name. */
+export const CHECK_LEAD = "Already have a bet in mind?";
+export const CHECK_LINK = "Check a bet";
 // The landing's title and description are strings in app/page.tsx (lane C owns that file).
 
 /** Real bets on the page: three, no more. */
@@ -172,6 +175,11 @@ export async function Landing() {
           </ul>
         </section>
       )}
+
+      {/* Dec 24: Check a bet works signed out, and nothing on this page led to it (only the footer did). One line, under the bets. */}
+      <p data-testid="landing-check" className="-mt-3 flex flex-wrap items-center gap-x-1.5 text-[15px] text-muted">
+        {CHECK_LEAD} <Link href="/check" className={LINK}>{CHECK_LINK}</Link>
+      </p>
 
       {/* 3. How it works: three lines */}
       <section aria-labelledby="steps-h" data-testid="landing-steps" className="flex flex-col gap-3">
