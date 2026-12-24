@@ -307,22 +307,16 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
         <div className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-muted">Alert me when</span>
           <Segmented label="Alert kind" value={d.kind} onChange={(k) => set({ kind: k, ...kindDefaults[k], ...(isKalshi(d.market_id) && !takesKalshi(k) ? { market_id: null, side_index: null, name: d.name === auto ? "" : d.name } : {}) })}
-            options={(Object.keys(KIND_LABEL) as AlertRule["kind"][]).filter((k) => k !== "weekly_results" && (k !== "big_trade" || bigTradeOk || d.kind === "big_trade")).map((k) => ({ value: k, label: KIND_LABEL[k] }))} />
+            options={(Object.keys(KIND_LABEL) as AlertRule["kind"][]).filter((k) => k !== "weekly_results" && (k !== "edge_change" || draft?.kind === "edge_change") && (k !== "big_trade" || bigTradeOk || d.kind === "big_trade")).map((k) => ({ value: k, label: KIND_LABEL[k] }))} />
         </div>
 
         {d.kind === "preset_match" && (
-          <div className="grid grid-cols-[1fr_auto] gap-3">
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
-              Which bets (a saved view)
+              Which bets
               <select className={input} value={d.view_id} onChange={(e) => set({ view_id: e.target.value })}>
                 {views.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
               </select>
             </label>
-            <label className="flex w-24 flex-col gap-1.5 text-xs font-medium text-muted sm:w-32">
-              At most, at once
-              <NumberInput ariaLabel="Max alerts per check" value={d.threshold} onChange={(v) => set({ threshold: v === null ? null : Math.min(10, Math.max(1, Math.round(v))) })} min={1} max={10} step="1" />
-            </label>
-          </div>
         )}
 
         {d.kind !== "preset_match" && (
@@ -355,6 +349,24 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
           </label>
         )}
 
+
+        <div className="flex flex-col gap-3 rounded-inner border border-border p-3">
+          <div className="flex items-center justify-between gap-3 text-sm"><span>In the bell on Kismet</span><span className="text-muted">Always on</span></div>
+          <div className="flex items-center justify-between gap-3 text-sm"><span>Notification<span className="block text-xs text-muted">While Kismet is open, and on every device with alerts turned on</span></span><Switch label="Notification" checked={d.channels.includes("push")} onChange={toggleBrowser} /></div>
+          {email && <div className="flex items-center justify-between gap-3 text-sm"><span>Email<span className="block text-xs text-muted">Even when Kismet is closed</span></span><Switch label="Email" checked={d.channels.includes("email")} onChange={(v) => setD((x) => ({ ...x, channels: toggleChannel(x.channels, "email", v) }))} /></div>}
+          {d.id && <div className="flex items-center justify-between gap-3 text-sm"><span>Alert is on</span><Switch label="Alert is on" checked={d.enabled} onChange={(v) => set({ enabled: v })} /></div>}
+        </div>
+
+        {/* Dec 24: these stood in everyone's way; what they start on is right for most (one bet at a time, at most one an hour) */}
+        <details data-testid="alert-more" className="-my-1">
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-accent-hover">More options</summary>
+          <div className="flex flex-col gap-3 pt-1">
+            {d.kind === "preset_match" && (
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
+              How many bets at most in one alert
+              <NumberInput ariaLabel="Max alerts per check" value={d.threshold} onChange={(v) => set({ threshold: v === null ? null : Math.min(10, Math.max(1, Math.round(v))) })} min={1} max={10} step="1" />
+            </label>
+            )}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
             Name (optional)
@@ -365,13 +377,8 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
             <NumberInput ariaLabel="Cooldown in minutes" value={d.cooldown_minutes} onChange={(v) => set({ cooldown_minutes: Math.max(1, Math.round(v ?? 60)) })} min={1} step="1" />
           </label>
         </div>
-
-        <div className="flex flex-col gap-3 rounded-inner border border-border p-3">
-          <div className="flex items-center justify-between gap-3 text-sm"><span>In the bell on Kismet</span><span className="text-muted">Always on</span></div>
-          <div className="flex items-center justify-between gap-3 text-sm"><span>Notification<span className="block text-xs text-muted">While Kismet is open, and on every device with alerts turned on</span></span><Switch label="Notification" checked={d.channels.includes("push")} onChange={toggleBrowser} /></div>
-          {email && <div className="flex items-center justify-between gap-3 text-sm"><span>Email<span className="block text-xs text-muted">Even when Kismet is closed</span></span><Switch label="Email" checked={d.channels.includes("email")} onChange={(v) => setD((x) => ({ ...x, channels: toggleChannel(x.channels, "email", v) }))} /></div>}
-          <div className="flex items-center justify-between gap-3 text-sm"><span>Alert is on</span><Switch label="Alert is on" checked={d.enabled} onChange={(v) => set({ enabled: v })} /></div>
-        </div>
+          </div>
+        </details>
 
         {failed && <p role="alert" className="text-sm text-warning">{failed}</p>}
         <div className="flex justify-end gap-2">

@@ -137,6 +137,10 @@ test("New alert finds Kalshi bets for a price alert, and never for the two alert
   await page.goto("/alerts");
   await page.getByRole("button", { name: "New alert" }).click();
   const dialog = page.getByRole("dialog"), hit = dialog.getByRole("button", { name: /Colts at Texans: Houston to win.*Kalshi/ });
+  // Dec 24: the form asks only what most people need; the rest is under More options, and an alert that can't watch a Kalshi bet isn't offered
+  await expect(dialog.getByText("The estimated return changes")).toHaveCount(0);
+  await expect(dialog.getByLabel("Cooldown in minutes")).toBeHidden();
+  await expect(dialog.getByRole("switch", { name: "Alert is on" })).toHaveCount(0);
   await dialog.getByText("A bet gets cheaper").click();
   await dialog.getByLabel("Search bets").fill("texans");
   await hit.click({ timeout: 30_000 });
@@ -148,9 +152,13 @@ test("New alert finds Kalshi bets for a price alert, and never for the two alert
   expect(alert_rules).toHaveLength(1);
   expect(alert_rules[0]).toMatchObject({ kind: "market_price", market_id: "kalshi:KXNFLGAME-26DEC00-X", side_index: 0, name: "Colts at Texans: Houston to win", threshold: 0.7 });
 
-  await page.getByRole("button", { name: "Edit" }).click();
-  await dialog.getByText("The estimated return changes").click();
-  await expect(dialog.getByText("Colts at Texans: Houston to win")).toHaveCount(0);   // a Kalshi bet has no estimated return to watch
+  // someone who already has the other kind keeps it: its search never offers a Kalshi bet, which has no estimated return to watch
+  const r = alert_rules[0], row = { enabled: true, query: null, channels: r.channels, webhook_url: null, cooldown_minutes: 60, quiet_hours: null, last_fired_at: null };
+  const old = await page.request.post("/api/data/alert_rules", { data: { ...row, kind: "edge_change", market_id: null, side_index: null, name: "Old kind", threshold: 5 }, headers: { origin: new URL(page.url()).origin } });
+  expect(old.ok(), await old.text()).toBe(true);
+  await page.reload();
+  await page.getByRole("listitem").filter({ hasText: "Old kind" }).getByRole("button", { name: "Edit" }).click();
+  await expect(dialog.getByRole("switch", { name: "Alert is on" })).toBeVisible();
   await dialog.getByLabel("Search bets").fill("texans");
   await expect(dialog.locator("li button").first()).toBeVisible({ timeout: 30_000 });
   await expect(hit).toHaveCount(0);
