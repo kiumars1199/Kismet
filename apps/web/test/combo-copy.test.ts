@@ -6,9 +6,8 @@ import { quota } from "@/lib/entitlements";
 import { PLANS } from "@/components/pricing/plan-copy";
 
 describe("parlay checker copy", () => {
-  it("/combos for Free and Pro says what they have and what Premium adds", () => {
-    expect(COMBOS_PAGE_FREE_PRO.have).toBe("Have a parlay in mind? Check it here first.");
-    expect(COMBOS_PAGE_FREE_PRO.premium).toBe("With Premium you pick the bets on this page and see what they pay together, and the chance that all of them win.");
+  it("/combos for Free and Pro says what Premium adds (the checker itself is on the page)", () => {
+    expect(COMBOS_PAGE_FREE_PRO.premium).toBe("With Premium, today's bets are listed here too: tap two or more to see what they pay together, and the chance that all of them win.");
   });
   it("Free's note names the real limit and only Free sees it", () => {
     expect(quota("free", "checks_day")).toBe(1);

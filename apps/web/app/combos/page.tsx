@@ -1,8 +1,12 @@
 // Parlay (overhaul step 5): "Pick 2 or more bets. They all have to win." A "Your parlay" box on top, today's bets below as simple cards (ParlayBuilder).
-// The builder is Premium's (lib/beta.ts combos); Free and Pro get one small upsell card and the checker links.
+// The builder is Premium's (lib/beta.ts combos); Free and Pro get the parlay checker itself, with one small Premium card under it (Dec 24: the tab was
+// two buttons and an upsell, nothing to do on it).
+import { Suspense } from "react";
 import Link from "next/link";
+import { ComboClient } from "@/components/check/ComboClient";
 import { getMe } from "@/lib/auth/server";
 import { canBeta } from "@/lib/beta";
+import { reservedLegs } from "@/lib/check/comboLegs";
 import { COMBOS_PAGE_FREE_PRO } from "@/lib/check/copy";
 import { pausedResponse } from "@/lib/account/pause";
 import { parlayBets, type ParlayBet } from "@/lib/data/parlayBets";
@@ -42,11 +46,14 @@ function CheckLinks() {
   );
 }
 
-export default async function Page() {
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ m?: string | string[]; legs?: string | string[] }> }) {
   const me = await getMe();
   // The page is dynamic (getMe reads the cookies). No <Suspense>: React would outline a big boundary into a <template> that streams in after the footer (T-wt3k).
   const allowed = canBeta(me, "combos");
   const bets = allowed ? await firstBets(me) : [];
+  const { m, legs } = await searchParams;
   // M4: on a zero-picks day every plan reads the honest line first; the builder is Premium's, the others get one upsell card
   const none = !allowed && await getStoreFor(me.tier).then((st) => noPicks(st.meta), () => false);
   return (
@@ -55,16 +62,23 @@ export default async function Page() {
         <h1 className="font-[family-name:var(--font-inter-tight),Inter,sans-serif] text-[30px] font-extrabold leading-tight tracking-[-0.02em]">Parlay</h1>
         <p className="mt-1 text-[15px] text-muted">Pick 2 or more bets. They all have to win.</p>
       </div>
-      <CheckLinks />
       {allowed ? (
+        <>
+        <CheckLinks />
         <ParlayBuilder bets={bets} />
+        </>
       ) : (
         <>
         {none && <p data-testid="combos-honest" className="text-[15px] text-muted">{HONEST_LINE}</p>}
-        <div data-testid="combos-upgrade" className="flex flex-col items-start gap-3 rounded-[18px] border border-border bg-surface p-4">
-          <p className="text-sm text-soft"><Link href="/check/combo" className="text-accent-hover underline underline-offset-4">{COMBOS_PAGE_FREE_PRO.have}</Link> {COMBOS_PAGE_FREE_PRO.premium}</p>
-          <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See Premium</Link>
-        </div>
+        <Suspense fallback={<div className="h-11" aria-hidden="true" />}>
+          <ComboClient reserve={reservedLegs(one(m), one(legs))} path="/combos" below={<>
+            <p className="text-[15px] text-muted">Only one bet? <Link href="/check" className="inline-flex min-h-11 items-center text-accent-hover underline-offset-4 hover:underline">Check a bet</Link></p>
+            <div data-testid="combos-upgrade" className="flex flex-col items-start gap-3 rounded-[18px] border border-border bg-surface p-4">
+              <p className="text-sm text-soft">{COMBOS_PAGE_FREE_PRO.premium}</p>
+              <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See Premium</Link>
+            </div>
+          </>} />
+        </Suspense>
         </>
       )}
     </div>

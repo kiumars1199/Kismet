@@ -4,7 +4,7 @@
 // Free check for that set); the numbers, and the weakest-leg suggestion, are computed here from what it returns.
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { checkCombo, comboLegsFor, legLimitText, legLine, MAX_COMBO_LEGS, MIN_COMBO_LEGS, sameEvents, sameEventAdvice, type ComboLeg } from "@/lib/check/combo";
 import { addStored, comboUrl, parseLegsParam, readStored, writeStored } from "@/lib/check/comboLegs";
@@ -27,7 +27,7 @@ type Scored = { setKey: string; legs: Map<string, { base: ComboLeg["base"]; basi
 const listed = (d: LegLookup): Listed => ({ key: `${d.market.id}:${d.side}`, marketId: d.market.id, side: d.side, question: d.market.question, outcome: d.outcome, eventId: d.market.event_id, event: d.market.event, price: d.price });
 const setKeyOf = (legs: Listed[]) => legs.map((l) => l.key).sort().join("|");
 
-export function ComboClient({ reserve = 0 }: { reserve?: number }) {
+export function ComboClient({ reserve = 0, path, below }: { reserve?: number; path?: string; below?: ReactNode }) {
   const sp = useSearchParams();
   const [legs, setLegs] = useState<Listed[]>([]);
   const [text, setText] = useState("");
@@ -158,8 +158,8 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
     const key = `${m}|${sp.get("side")}`;
     if (!loaded || !m || started.current === key) return;
     started.current = key;
-    void add({ m, side: sp.get("side") === "1" ? 1 : 0 }).then(() => window.history.replaceState(window.history.state, "", comboUrl(legsRef.current.map((l) => ({ m: l.marketId, side: l.side })), false)));
-  }, [sp, loaded]);
+    void add({ m, side: sp.get("side") === "1" ? 1 : 0 }).then(() => window.history.replaceState(window.history.state, "", comboUrl(legsRef.current.map((l) => ({ m: l.marketId, side: l.side })), false, path)));
+  }, [sp, loaded, path]);
 
   // Scoring is an explicit tap ("Check this combo"): one Free check for this set. The response carries every leg's inputs, so
   // removing legs afterwards (including "Drop that leg") recomputes here and never asks the server again. Adding a leg is a new set.
@@ -219,8 +219,8 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
     if (!loaded) return;
     const m = new URLSearchParams(window.location.search).get("m");
     if (m && started.current !== `${m}|${new URLSearchParams(window.location.search).get("side")}`) return;   // a ?m= add is still to come: it writes the URL
-    window.history.replaceState(window.history.state, "", comboUrl(legs.map((l) => ({ m: l.marketId, side: l.side })), ready));
-  }, [legs, ready, loaded]);
+    window.history.replaceState(window.history.state, "", comboUrl(legs.map((l) => ({ m: l.marketId, side: l.side })), ready, path));
+  }, [legs, ready, loaded, path]);
 
   async function copyLink() {
     const url = `${window.location.origin}${comboUrl(legs.map((l) => ({ m: l.marketId, side: l.side })), true)}`;
@@ -265,7 +265,7 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
         </ul>
       )}
       </div>
-      <div className="min-h-10 text-[13px] text-muted sm:min-h-6" role="status" aria-live="polite" data-testid="combo-note">{busy ? "Looking it up…" : scoring ? "Working out your parlay…" : note}</div>
+      <div className="-my-2.5 min-h-10 text-[13px] text-muted sm:min-h-6" role="status" aria-live="polite" data-testid="combo-note">{busy ? "Looking it up…" : scoring ? "Working out your parlay…" : note}</div>
 
 
       {/* Once there is a leg, a link with legs, or the person has started adding, this region holds the height of the legs and a scored result (the sub-line wraps to 36 px once scored, the result
@@ -386,6 +386,8 @@ export function ComboClient({ reserve = 0 }: { reserve?: number }) {
         </div>
       </section>
       </div>
+      {/* what the Parlay tab says under an empty checker. Never with bets in it: they come back from this tab after the first paint, and would push it down. */}
+      {below && legs.length === 0 && !engaged && (loaded || !reserve) && <div className={`flex flex-col gap-4 ${loaded ? "" : "invisible"}`}>{below}</div>}
     </div>
   );
 }
