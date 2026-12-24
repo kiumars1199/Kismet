@@ -30,8 +30,9 @@ for (const [name, size] of [["390", { width: 390, height: 844 }], ["768", { widt
     await expect(line).toBeVisible({ timeout: 20_000 });
     await expect(line).toContainText(/bets? match/);
     const before = (await line.boundingBox())!.height;
-    await expect(line).toContainText("scanned", { timeout: 10_000 });
+    await expect(line).toContainText("prices from", { timeout: 10_000 });
     const after = (await line.boundingBox())!.height;
+    expect(after, "one line").toBe(20);
     expect(after, `count line height before ${before} after ${after}`).toBe(before);
     await page.waitForTimeout(800);
     const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);

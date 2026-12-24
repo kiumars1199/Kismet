@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Facets, MetaResponse } from "@/lib/api";
 import { FrequencyEnum, PeriodEnum, type FilterState } from "@/lib/filters/state";
-import { MarketType, Verdict } from "@/lib/schemas";
+import { MarketType, Verdict } from "@/lib/enums";
 import { TAXONOMY, TAXONOMY_TREE, type TaxNode } from "@/lib/taxonomy";
 import { useProfile } from "@/lib/repo/hooks";
 import { savePresetFromState } from "@/lib/presets";

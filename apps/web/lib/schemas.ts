@@ -1,11 +1,13 @@
 // Zod mirrors of lib/types.ts, used to validate engine output on load (log, don't crash).
 import "@/lib/zod-jitless";
 import { z } from "zod";
+import * as words from "@/lib/enums";
 
-export const Category = z.enum(["sports", "crypto", "politics", "finance", "culture", "weather", "tech", "geopolitics", "other"]);
-export const MarketType = z.enum(["moneyline", "spreads", "totals", "props", "yes/no", "multi-outcome"]);
+// the same words as the browser's lists, in the full library: lib/mcp/server.ts turns them into JSON Schema, which the mini ones can't do
+export const Category = z.enum(words.Category.options);
+export const MarketType = z.enum(words.MarketType.options);
+export const Verdict = z.enum(words.Verdict.options);
 export const ModelLevel = z.enum(["all", "cat", "niche", "nmt"]);
-export const Verdict = z.enum(["worth it", "thin", "not worth it", "no sellers", "no book"]);
 
 export const ScanMeta = z.object({
   instance: z.string(),

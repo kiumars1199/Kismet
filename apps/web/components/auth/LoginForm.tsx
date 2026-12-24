@@ -26,6 +26,11 @@ const post = (url: string, body: unknown) =>
 const errorOf = async (res: Response | null, fallback: string) =>
   ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? fallback;
 
+/** After "Create account", for someone who already has one (Dec 24): the server answers the same for every address, so nobody can test which
+ *  emails have accounts, and for an existing account no new email is sent. That person waited on "Check your email" for nothing. The line is
+ *  shown to everyone, so it says nothing about this address. */
+export const HAVE_ACCOUNT = "Already have an account with this email? Then no new email is coming.";
+export const HAVE_ACCOUNT_LINK = "Log in instead";
 /** "Check your email": the button that sends another link, how long it waits first, and what it says once sent. */
 export const RESEND = "Send it again";
 export const RESEND_AFTER_MS = 60_000;
@@ -158,6 +163,12 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
         </p>
         {/* the email is the one step we can't see: most "it never came" is the spam folder, or a typo in the address shown above */}
         <p data-testid="email-hint" className="text-sm leading-relaxed text-accent-softer">{EMAIL_HINT}</p>
+        {state === "confirm" && (
+          <p data-testid="have-account" className="text-sm leading-relaxed text-accent-softer">
+            {HAVE_ACCOUNT}{" "}
+            <Link href={next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`} className="inline-flex min-h-11 items-center font-semibold text-accent-hover underline underline-offset-4">{HAVE_ACCOUNT_LINK}</Link>
+          </p>
+        )}
         {/* Dec 24: the only way to get another email was "Use a different email" and typing the same address again. Sending is held for a
             minute first: the mail provider refuses a second email to an address sooner than that, and most arrive within it. */}
         <div className="flex flex-wrap items-center gap-x-5">

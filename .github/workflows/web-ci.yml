@@ -32,7 +32,9 @@ jobs:
   # Demo-mode smoke flows (Chromium and WebKit); builds and serves the app itself (playwright.config.ts webServer).
   e2e-demo:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # 40, as e2e-paid: 12 min of tests, and a slow apt mirror can take 13 min of setup. At 25 it was cancelled as its last test passed
+    # (Dec 24, #506: 393 of 393 had passed; #498 the same day).
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: apps/web

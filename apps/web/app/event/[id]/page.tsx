@@ -1,12 +1,11 @@
 import { cleanEventLine } from "@/lib/format";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense, cache } from "react";
+import { cache } from "react";
 import { SlowDown, eventBody, pageBudget, pageStore, pendingLine } from "@/lib/data/respond";
 import { PendingState } from "@/components/screener/States";
 import { SlowDownState } from "@/components/screener/SlowDownState";
 import { EventView } from "@/components/screener/EventView";
-import { EventSkeleton } from "@/components/screener/EventSkeleton";
 import { TeaserView } from "@/components/market/Teaser";
 import { requestZone } from "@/lib/zone-server";
 import { authEnabled, getUser } from "@/lib/auth/server";
@@ -60,9 +59,5 @@ export default async function Page({ params }: Props) {
     return <div className="mx-auto w-full max-w-[720px]"><PendingState line={pendingLine(e)} /></div>;   // a missing store is not a missing event
   }
   if (!ev) notFound();
-  return (
-    <Suspense fallback={<EventSkeleton rows={ev.markets.length} />}>
-      <EventView ev={ev} />
-    </Suspense>
-  );
+  return <EventView ev={ev} />;   // no <Suspense>: see app/check/page.tsx
 }

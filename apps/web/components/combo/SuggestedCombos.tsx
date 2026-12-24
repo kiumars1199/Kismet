@@ -3,6 +3,7 @@
 // different events closing within 24 h. Every number is labelled and uses the one (cautious) chance (Marc #74); the
 // intro's leg counts and payouts come from the combos shown (Marc #65). Shows the combo backtest record; the server already drops a leg count
 // that lost money in testing, so an empty answer hides the row.
+import { legName } from "@/lib/legName";
 import { useEffect, useState } from "react";
 import { fetchCombos } from "@/lib/api";
 import { comboLabel, multiplyLine, rangeLine } from "@/lib/combos";
@@ -59,7 +60,7 @@ export function ComboCard({ c, wide = false }: { c: SuggestedCombo; wide?: boole
       <ol className="flex flex-col gap-1.5 text-[13px]">
         {c.items.map((l) => (
           <li key={l.market_id} data-testid="combo-leg" className="flex flex-col">
-            <span className="line-clamp-1 text-soft">{l.question}</span>
+            <span className="line-clamp-1 text-soft">{legName(l)}</span>
             <span className="text-xs tabular-nums text-muted">
               <span className="font-medium text-soft">{l.outcome}</span> · Pays {pays(l.ask + l.fee)} after fee · {chancePct(l.q_low)} chance to win (cautious)
             </span>

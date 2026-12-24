@@ -3,11 +3,11 @@
 // Compact row card (MobileHybrid artboard): topic · closes, question, then what happens on this one bet
 // ("Pays 10x · wins about 1 in 7", docs/18 §6), the price line, and the return on the right, smaller.
 // The question link covers the card (opens the drawer); star and alert sit above it.
-import { fullTitle } from "@/lib/card";
+import { fullTitle, plainTitle } from "@/lib/card";
 import Link from "next/link";
 import type { ApiRow } from "@/lib/api";
 import { useWhen } from "./When";
-import { winsPhrase, basis, pct, priceAsOf, sideEdge } from "@/lib/format";
+import { winsPhrase, pct, priceAsOf, sideEdge } from "@/lib/format";
 import { betFigures, NOT_A_PICK, RETURN_HELP_ONE } from "@/lib/betFigures";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
 import { WatchStar } from "@/components/watch/WatchStar";
@@ -15,13 +15,14 @@ import { VenueIconLink } from "@/components/trade/TradeButton";
 import { checkHref } from "@/lib/check/href";
 import { drawerHref, useOpenDrawer } from "./drawer";
 import { AlertLink, Notes } from "./bits";
-import { PTS_HELP, VERDICT_TONE, returnTone, rowNotes, topicLabel } from "./labels";
+import { PTS_HELP, VERDICT_TONE, plainBasis, returnTone, rowNotes, topicLabel } from "./labels";
 import { LowerConfidence, TierNote } from "./TierNote";
 
-export function MarketCard({ r, pro = false, notes = true }: { r: ApiRow; pro?: boolean; notes?: boolean }) {
+export function MarketCard({ r, pro = false, notes = true, inEvent = false }: { r: ApiRow; pro?: boolean; notes?: boolean; inEvent?: boolean }) {
   const { open } = useOpenDrawer();
   const { market: m, side: s } = r;
-  const name = fullTitle(m, s);   // the bet itself, as Today names it: "Spread: FC Barcelona (-1.5)" headed a bet on Mallorca (Dec 24)
+  // the bet itself, as Today names it: "Spread: FC Barcelona (-1.5)" headed a bet on Mallorca (Dec 24). inEvent: the page's heading names the game already
+  const name = inEvent ? plainTitle(m, s) : fullTitle(m, s);
   const when = useWhen(m.closes_at);
   const edgeTier = m.tier === "edge";
   const f = betFigures(s, { market: m });   // T-289/QA-B: the same price, payout, return and $10 stake as BetCard and the drawer
@@ -42,12 +43,12 @@ export function MarketCard({ r, pro = false, notes = true }: { r: ApiRow; pro?: 
             open(m.id, s.side_index);
           }}
           title={m.question}
-          className="mt-0.5 block min-h-11 text-[15px] font-semibold leading-snug after:absolute after:inset-0 after:rounded-inner focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-accent focus-visible:after:outline-offset-2"
+          className="-mb-3 -mt-2.5 block py-3 text-[15px] font-semibold leading-snug after:absolute after:inset-0 after:rounded-inner focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-accent focus-visible:after:outline-offset-2"
         >
           {name}
         </a>
         {/* no "·" separators: on a 390 px card they wrapped to the start or end of a line */}
-        <p data-testid="one-bet" className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-sm" title={basis(m, s)}>
+        <p data-testid="one-bet" className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-sm" title={plainBasis(m, s)}>
           <span className="whitespace-nowrap" title={f.feeHelp}><span className="font-heading font-bold">Pays {f.pays}</span> <span className="text-soft">after the fee</span></span>
           <span className="whitespace-nowrap text-soft" title={`Won ${f.winPct} of the time in similar past bets`}>{winsPhrase(f.wins)}</span>
         </p>

@@ -1,6 +1,6 @@
 // Plain-language labels and token classes shared by rows, cards, BetCard and the drawer (docs/06 § Display language).
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
-import { money, type Chance } from "@/lib/format";
+import { formatCount, money, type Chance } from "@/lib/format";
 import type { Execution, Market, Verdict } from "@/lib/types";
 
 /** Return color: ≥10% strong green, 3–10% green, 0–3% grey, <0 red. */
@@ -64,20 +64,33 @@ export { PTS_HELP } from "@/lib/betFigures";
 export const VERDICT_TONE = { up: "text-soft", thin: "text-muted", down: "text-negative" } as const;
 
 const TYPE_WORDS: Record<Market["market_type"], string> = {
-  moneyline: "match-winner bets", spreads: "handicap bets", totals: "over/under bets", props: "in-game bets",
+  moneyline: "match-winner bets", spreads: "handicap bets", totals: "over/under bets", props: "prop bets",
   "yes/no": "yes/no bets", "multi-outcome": "multiple-choice bets",
 };
-/** What the estimate is built from, in words: model_level nmt / niche / cat / all. */
-export function basisWords(m: Pick<Market, "category" | "niche" | "tags" | "market_type">, s: { model_level: string }): string {
-  const topic = topicLabel(m);
+/** The engine's own kinds of history (pipeline classify), in words. Not the card's topic: a La Liga bet's history is all of soccer. */
+const NICHE_WORDS: Record<string, string> = {
+  nfl: "NFL", nba: "NBA", nhl: "NHL", mlb: "MLB", ufc: "UFC", f1: "F1", cfb: "college football", ncaab: "college basketball",
+  bitcoin: "Bitcoin", ethereum: "Ethereum", solana: "Solana", xrp: "XRP", fed: "Fed", sports: "other sports", crypto: "other crypto",
+};
+const CATEGORY_WORDS: Record<string, string> = { sports: "sports", crypto: "crypto", geopolitics: "world news" };
+/** What the estimate is built from, in words: model_level nmt / niche / cat / all. It names the history that was really used (Dec 24: a bet on
+ *  a basketball player whose estimate stands on every sport said "NBA bets of every kind", and a La Liga one "La Liga bets"). */
+export function basisWords(m: Pick<Market, "category" | "niche" | "market_type">, s: { model_level: string }): string {
+  const niche = NICHE_WORDS[m.niche] ?? m.niche;
   switch (s.model_level) {
-    case "nmt": return `${topic} ${TYPE_WORDS[m.market_type]}`;
-    case "niche": return `${topic} bets`;
-    case "cat": return `${topic} bets of every kind`;
+    case "nmt": return `${niche} ${TYPE_WORDS[m.market_type]}`;
+    case "niche": return `${niche} bets`;
+    case "cat": return `${CATEGORY_WORDS[m.category] ?? m.category} bets of every kind`;
     default: return "bets of every kind";
   }
 }
+/** How long before closing the past prices were read, in words. */
+export const beforeClose = (h: number): string => (h <= 1 ? "about an hour" : h < 24 ? `about ${h} hours` : h < 48 ? "about a day" : h < 168 ? `about ${Math.round(h / 24)} days` : "about a week");
 /** "about 240 similar past bets"; never a four-digit count on a card. */
 export const pastBets = (n: number) => (n >= 1000 ? "over a thousand similar past bets" : `about ${Math.max(1, Math.round(n))} similar past bets`);
 /** The drawer's and cards' plain sentence for what an estimate stands on: "about 130 similar past bets in NFL match-winner bets". */
-export const similarBasis = (m: Pick<Market, "category" | "niche" | "tags" | "market_type">, s: { model_level: string; model_neff: number }) => `${pastBets(s.model_neff)} in ${basisWords(m, s)}`;
+export const similarBasis = (m: Pick<Market, "category" | "niche" | "market_type">, s: { model_level: string; model_neff: number }) => `${pastBets(s.model_neff)} in ${basisWords(m, s)}`;
+/** The basis behind a number, one tap away, in plain words (it read "Model: NBA · props · ~1 h · 308 eff. samples · 2,142 events (category level)").
+ *  Same facts: the sample, the events, what kind of bets, how long before closing. The technical line stays in the drawer's "Details for pros". */
+export const plainBasis = (m: Pick<Market, "category" | "niche" | "market_type" | "horizon_h">, s: { model_level: string; model_neff: number; model_events: number }): string =>
+  `Based on ${formatCount(s.model_events)} past events in ${basisWords(m, s)}, priced ${beforeClose(m.horizon_h)} before closing. Many overlap, so we count them as about ${formatCount(Math.max(1, s.model_neff))} separate bets.`;

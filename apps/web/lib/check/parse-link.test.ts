@@ -12,6 +12,41 @@ const markets = [
 const store = { markets, bySlug: new Map([["nfl-ind-hou-2026-11-20", [markets[0]!, markets[1]!]], ["aec-nba-7", [markets[3]!]]]) };
 const id = (u: string) => { const p = parseLink(u); return p ? resolveLink(p, store)?.id ?? null : null; };
 
+// Dec 24: a Polymarket game page's address (what the browser shows with a game open) was refused as "doesn't go to a bet".
+describe("Polymarket game pages (polymarket.com/sports/…)", () => {
+  it("the game page: league, then the game's slug", () => {
+    expect(parseLink("https://polymarket.com/sports/nfl/nfl-ind-hou-2026-11-20")).toEqual({ venue: "polymarket", parts: ["nfl-ind-hou-2026-11-20"] });
+    expect(parseLink("polymarket.com/sports/nba/nba-hou-mem-2026-12-18?tid=17")?.parts).toEqual(["nba-hou-mem-2026-12-18"]);
+    expect(parseLink("https://www.polymarket.com/sports/nba/nba-lal-den-2026-12-19/")?.parts).toEqual(["nba-lal-den-2026-12-19"]);
+  });
+  it("the older shape with the week in it", () => {
+    expect(parseLink("https://polymarket.com/sports/nba-2026/games/week/3/nba-bos-phi-2025-10-31")).toEqual({ venue: "polymarket", parts: ["nba-bos-phi-2025-10-31"] });
+  });
+  it("it is the same bet as the game's /event/ link", () => {
+    expect(id("https://polymarket.com/sports/nfl/nfl-ind-hou-2026-11-20")).toBe("101");
+    expect(id("https://polymarket.com/sports/nfl/nfl-ind-hou-2026-11-20")).toBe(id("https://polymarket.com/event/nfl-ind-hou-2026-11-20"));
+  });
+  it("pasted from a share sheet, with the title in front", () => {
+    expect(id("Colts vs. Texans https://polymarket.com/sports/nfl/nfl-ind-hou-2026-11-20")).toBe("101");
+  });
+  it("a list of games names no game: still unread, with the line that says so", () => {
+    for (const u of ["https://polymarket.com/sports/nba/games", "https://polymarket.com/sports/nba/hub", "https://polymarket.com/sports/basketball/games/live",
+      "https://polymarket.com/sports/nba/games?week=5", "https://polymarket.com/sports/nba-2026/games/week/3", "https://polymarket.com/sports", "https://polymarket.com/sports/2026-12-18",
+      "https://polymarket.com/sports/nba/props"]) {
+      expect(parseLink(u), u).toBeNull();
+      expect(unreadLinkText(u), u).toBe("That Polymarket link doesn't go to a bet. Open the bet on Polymarket and copy its link.");
+    }
+  });
+  it("a game page is no longer called unreadable", () => {
+    expect(unreadLinkText("https://polymarket.com/sports/nba/nba-hou-mem-2026-12-18")).toBeNull();
+  });
+  it("only on Polymarket", () => {
+    expect(parseLink("https://example.com/sports/nba/nba-hou-mem-2026-12-18")).toBeNull();
+    expect(parseLink("https://kalshi.com/sports/nba/nba-hou-mem-2026-12-18")).toBeNull();
+    expect(parseLink("https://polymarket.us/sports/nba/nba-hou-mem-2026-12-18")?.venue).toBe("polymarket-us");
+  });
+});
+
 describe("parseLink", () => {
   it("polymarket.com event link", () => expect(parseLink("https://polymarket.com/event/nfl-ind-hou-2026-11-20")).toEqual({ venue: "polymarket", parts: ["nfl-ind-hou-2026-11-20"] }));
   it("polymarket.com event + market slug, www and query string", () =>
