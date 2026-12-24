@@ -4,6 +4,7 @@
 // /alerts?filters=<screener query> offers "Current filters" as a view. /alerts?tab=inbox opens the inbox.
 // #23/#64 (Marc, Nov 20): delivery is said plainly. The open tab checks every 2 minutes (bell + browser notification);
 // email is the server cron (/api/alerts/run daily, /api/alerts/run/soon every 10 minutes), paid plans only, never in demo.
+import { foundLine, useBetSearch } from "@/components/search/useBetSearch";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -14,7 +15,6 @@ import { PushToggle } from "@/components/alerts/PushToggle";
 import { Dialog, NumberInput, PageTitle, Segmented, Switch, Tabs, btn, btnGhost, btnPrimary, card, input } from "@/components/kit";
 import { KIND_LABEL } from "@/lib/alerts";
 import { addPhone, ALERTS_PER_DAY, newTarget, PRESETS, presetOf, presetRow, startChannels, type Preset } from "@/lib/alerts-presets";
-import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { fetchMarket } from "@/lib/api";
 import type { CheckHit } from "@/lib/check/kalshi-find";
 import { KALSHI_ID_PREFIX, kalshiTitle } from "@/lib/kalshiHome";
@@ -214,31 +214,23 @@ const isKalshi = (id: string | null) => !!id?.startsWith(KALSHI_ID_PREFIX);
 
 function MarketPicker({ marketId, side, kalshi, onPick }: { marketId: string | null; side: 0 | 1 | null; kalshi: boolean; onPick: (h: CheckHit) => void }) {
   const [q, setQ] = useState("");
-  const [found, setFound] = useState<CheckHit[] | "failed" | null>(null);   // null: nothing searched yet
+  const found = useBetSearch(q, kalshi), line = foundLine(found);
   const [current, setCurrent] = useState<Market | null>(null);
   useEffect(() => {
     if (!marketId) { setCurrent(null); return; }
     if (current?.id === marketId) return;
     fetchMarket(marketId).then((r) => setCurrent(r.market), () => setCurrent(null));
   }, [marketId, current?.id]);
-  useEffect(() => {
-    if (q.trim().length < 2) { setFound(null); return; }
-    let live = true;   // a slow answer to older words never replaces a newer one
-    const t = setTimeout(() => fetch(`/api/check/search?${new URLSearchParams({ q: q.trim(), ...(kalshi ? { kalshi: "1" } : {}) })}`)
-      .then(async (r) => (r.ok ? ((await r.json()) as CheckSearchResponse).markets : "failed" as const)).catch(() => "failed" as const)
-      .then((hits) => { if (live) setFound(hits); }), 250);
-    return () => { live = false; clearTimeout(t); };
-  }, [q, kalshi]);
   return (
     <div className="flex flex-col gap-2">
       {current && <p className="rounded-input border border-accent-border bg-accent-bg px-3 py-2 text-sm text-accent-soft">{isKalshi(current.id) ? kalshiTitle(current.question, (current.sides[side ?? current.best.side_index] ?? current.best).outcome) : current.question}</p>}
       <input className={input} placeholder={current ? "Search to change the bet" : "Search a team, city or topic"} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search bets" />
-      {(found === "failed" || found?.length === 0) && <p className="text-sm text-muted">{found === "failed" ? "Search is unavailable right now. Try again in a moment." : "No open bets match those words. Try fewer or different words."}</p>}
+      {line && <p className="text-sm text-muted">{line}</p>}
       {found !== "failed" && !!found?.length && (
         <ul className="max-h-48 overflow-y-auto rounded-input border border-border">
           {found.map((h) => (
             <li key={`${h.id}|${h.side_index}`}>
-              <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-raised" onClick={() => { onPick(h); setQ(""); setFound(null); }}>
+              <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-raised" onClick={() => { onPick(h); setQ(""); }}>
                 <span>{h.question}</span><span className="shrink-0 text-xs text-muted">{h.outcome}</span>
               </button>
             </li>

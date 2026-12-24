@@ -121,6 +121,7 @@ CMDS = {
     "scan": [["-m", "engine", "scan"], ["ops/upload.py", "output"],
              ["-m", "engine", "kalshi"], ["ops/upload.py", "--only", "output/kalshi.json"],
              ["ops/upload.py", "--only", "output/kalshi_index.json"],   # F3: every open Kalshi market (skipped when the crawl wrote none)
+             ["ops/upload.py", "--only", "output/kalshi_record.json"],   # Dec 24: how Today's Kalshi bets did. Only from here: this volume holds the one record
              ["ops/upload.py", "--only", "output/venues.json"],   # F4: the same outcome on every venue
              ["-m", "engine", "history"], ["ops/upload.py", "--only", "output/history.json"],   # F14: price history
              ["-m", "engine", "pmindex"], ["ops/upload.py", "--only", "output/polymarket_index.json"],

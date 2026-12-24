@@ -51,6 +51,8 @@ export const trialPlan = (next: string): "Pro" | "Premium" | null => {
   const m = /^\/pricing\?start=(pro|premium)_(?:monthly|yearly)$/.exec(next);
   return m ? (m[1] === "pro" ? "Pro" : "Premium") : null;
 };
+/** Under the heading for someone who came from a friend's invite link (app/invite/[code]): that they were invited, and what Kismet is. */
+export const INVITED_LINE = "A friend invited you. Kismet shows today's bets most likely to win.";
 export const trialWall = (plan: string) => `Create your account, then start your ${plan} trial.`;
 export const trialLede = (plan: string) => `Your account is free. Checkout for your ${plan} trial opens next: the first 7 days are free, and you can cancel anytime.`;
 
@@ -64,7 +66,7 @@ export async function AuthPage({ mode, searchParams }: {
   const c = COPY[mode];
   const betTitle = mode === "signup" ? await signupBetTitle(next) : null;   // from the store by id, never from the URL
   const plan = mode === "signup" ? trialPlan(next) : null;
-  const wall = mode === "signup" && !betTitle ? (plan ? trialWall(plan) : wallLine(next)) : null;
+  const wall = mode === "signup" && !betTitle ? (plan ? trialWall(plan) : wallLine(next) ?? (sp.invited === "1" ? INVITED_LINE : null)) : null;
   const other = next === "/" ? c.other.href : `${c.other.href}?next=${encodeURIComponent(next)}`;
 
   return (

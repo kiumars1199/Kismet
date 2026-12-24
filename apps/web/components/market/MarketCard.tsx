@@ -50,7 +50,11 @@ export function MarketCard({ r, pro = false, notes = true }: { r: ApiRow; pro?: 
         </p>
         <div className="mt-0.5 text-xs text-muted">
           Bet {s.outcome} at {pct(f.ask)}
-          <span data-testid="verdict" className={`block ${VERDICT_TONE[f.verdict.tone]}`}>{f.verdict.text.toLowerCase()} <span className="whitespace-nowrap" title={PTS_HELP}>({f.pts})</span></span>
+          {/* Dec 24: a bet our checks don't back read "we don't rate this bet: our checks don't back this price (+4 pts)", and the plus said the
+              opposite. The reason and the figures are one tap away, on the bet's page. */}
+          <span data-testid="verdict" className={`block ${VERDICT_TONE[f.verdict.tone]}`}>{backed
+            ? <>{f.verdict.text} <span className="whitespace-nowrap" title={PTS_HELP}>({f.pts})</span></>
+            : "We don't rate this bet"}</span>
           {r.price_at && <span data-testid="price-as-of" className="block" title="Live Polymarket price read when this page loaded; the gap, Pays and payout use it.">{priceAsOf(r.price_at)}</span>}
           {f.payout !== null && (
             <span data-testid="payout" className="block" title={f.feeHelp}>

@@ -64,7 +64,7 @@ for (const size of SIZES) {
     for (const t of await cards.locator("[data-slot=title]").allInnerTexts()) expect(t, "no quarter/half/period bet on the front page").not.toMatch(PART);
     await expect(cards.first().getByTestId("venue-button")).toHaveText("Bet on Kalshi");
     const price = page.getByTestId("landing-price");
-    await expect(price).toContainText("Free: the top 3 bets in each payout range. Pro: every bet, live, 7 days free.");
+    await expect(price).toContainText("Free: the top 3 bets in each payout range. Pro: every bet, 7 days free.");
     await expect(price.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/pricing");
     await expect(page.getByRole("link", { name: "Start trial" })).toHaveCount(0);   // the plan cards live on /pricing
     await expect(page.getByTestId("landing-cta")).toHaveText("See today's bets, free");

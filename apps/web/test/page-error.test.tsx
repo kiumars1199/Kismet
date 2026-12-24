@@ -1,0 +1,44 @@
+// @vitest-environment jsdom
+// The 500 screen is part of the layout's code since Dec 24 (components/shell/PageError.tsx), not app/error.tsx: it must still do what Next's did.
+import { existsSync } from "node:fs";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { notFound, redirect } from "next/navigation";
+import { Component, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Boundary } from "@/components/shell/PageError";
+
+let boom: (() => void) | null = null;
+const Page = () => { boom?.(); return <p>the page</p>; };
+class Outer extends Component<{ children: ReactNode }, { got: string | null }> {
+  state = { got: null as string | null };
+  static getDerivedStateFromError(e: Error & { digest?: string }) { return { got: e.digest ?? e.message }; }
+  render() { return this.state.got ? <p>outer: {this.state.got}</p> : this.props.children; }
+}
+beforeEach(() => { boom = null; vi.spyOn(console, "error").mockImplementation(() => {}); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+describe("PageError", () => {
+  it("shows the screen when a page breaks; Try again brings the page back", () => {
+    boom = () => { throw new Error("broken"); };
+    render(<Boundary path="/a"><Page /></Boundary>);
+    expect(screen.getByRole("heading").textContent).toBe("Something went wrong on our side");
+    boom = null;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByText("the page")).toBeTruthy();
+  });
+  it("going to another page leaves the error behind", () => {
+    boom = () => { throw new Error("broken"); };
+    const { rerender } = render(<Boundary path="/a"><Page /></Boundary>);
+    boom = null;
+    rerender(<Boundary path="/b"><Page /></Boundary>);
+    expect(screen.getByText("the page")).toBeTruthy();
+  });
+  it.each([["a redirect", () => redirect("/login"), "NEXT_REDIRECT"], ["a missing page", () => notFound(), "NEXT_HTTP_ERROR_FALLBACK"]] as const)("leaves %s to Next", (_n, go, digest) => {
+    boom = go;
+    render(<Outer><Boundary path="/a"><Page /></Boundary></Outer>);
+    expect(screen.getByText(/^outer:/).textContent).toContain(digest);
+  });
+  it("app/error.tsx doesn't come back: Next would load it as a file of its own on every visit, and a late one made React draw the page twice", () => {
+    expect(existsSync("app/error.tsx")).toBe(false);
+  });
+});

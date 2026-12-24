@@ -128,7 +128,7 @@ describe("plan cards: Combos and Kalshi follow the entitlements", () => {
       const items = [...card.querySelectorAll("li")].map((li) => li.textContent ?? "");
       const combos = items.filter((t) => /^Parlays/.test(t));
       expect(combos.length, tier).toBe(can(tier, "combos") ? 1 : 0);
-      expect(items.some((t) => /^Kalshi markets/.test(t)) || items.includes("Everything in Pro"), tier).toBe(true);
+      expect(items.some((t) => /^Search Kalshi bets/.test(t)) || items.includes("Everything in Pro"), tier).toBe(true);
       for (const t of [...combos, ...items.filter((x) => /Kalshi/.test(x))]) expect(t, tier).not.toMatch(/coming soon/i);
     }
   });
@@ -149,4 +149,32 @@ describe("#39 only shipped features are sold", () => {
     expect(table).toContain("Saved views");
     expect(table).not.toMatch(/coming soon|chrome extension/i);
   });
+  it("the Kalshi search bullet is in a bettor's words on the Free and Pro cards (Dec 24)", () => {
+    const { container } = render(<Plans bodies={planBodies(15)} ctx={ctx} />);
+    const items = [...container.querySelectorAll("li")].map((li) => li.textContent ?? "");
+    expect(items.filter((t) => t === "Search Kalshi bets by team or topic")).toHaveLength(2);
+    for (const t of items) expect(t).not.toMatch(/markets in search|All markets/);
+  });
 });
+
+// Dec 24: pick Monthly, go to sign-up or Stripe, come back: the page had reset to Yearly and the price in front of you changed.
+describe("the period you picked is kept for the tab", () => {
+  it("Monthly stays chosen when the page is opened again; a fresh tab opens on Yearly", () => {
+    cleanup();   // earlier cases in this file leave their cards mounted
+    sessionStorage.clear();
+    const first = render(<Plans bodies={planBodies(15)} ctx={ctx} />);
+    expect(first.getByRole("radio", { name: /Yearly/ }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(first.getByRole("radio", { name: "Monthly" }));
+    first.unmount();
+    const again = render(<Plans bodies={planBodies(15)} ctx={ctx} />);
+    expect(again.getByRole("radio", { name: "Monthly" }).getAttribute("aria-checked")).toBe("true");
+    expect(again.getByTestId("price-period-pro").textContent).toBe("$11.99");
+    fireEvent.click(again.getByRole("radio", { name: /Yearly/ }));
+    again.unmount();
+    const third = render(<Plans bodies={planBodies(15)} ctx={ctx} />);
+    expect(third.getByRole("radio", { name: /Yearly/ }).getAttribute("aria-checked")).toBe("true");
+    third.unmount();
+    sessionStorage.clear();
+  });
+});
+

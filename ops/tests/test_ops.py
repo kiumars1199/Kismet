@@ -361,6 +361,15 @@ def test_scheduler_runs_kalshi_after_the_polymarket_upload():
     assert steps.index("ops/upload.py output") < steps.index("-m engine kalshi") < steps.index("ops/upload.py --only output/kalshi.json")
 
 
+def test_the_kalshi_record_is_uploaded_by_the_scheduler_only():
+    """Dec 24: the one record lives on Railway's volume; the GitHub runner's own would be shorter (see RECORD_SUMMARY)."""
+    steps = [" ".join(x) for x in scheduler.CMDS["scan"]]
+    assert steps.index("-m engine kalshi") < steps.index("ops/upload.py --only output/kalshi_record.json")
+    assert "kalshi_record.json" in upload.SIDE_FILES   # so a whole-folder upload skips it
+    with open(".github/workflows/refresh.yml", encoding="utf-8") as f:
+        assert "kalshi_record" not in f.read()
+
+
 def test_housekeep_prunes_stale_kalshi_cache_and_reports_disk(monkeypatch, tmp_path, capsys):
     """Nov 22: a full volume (Kalshi cache pages kept 24 h) left a truncated model.json and 4 h of failed scans. The
     scheduler now prunes stale cache pages before every tick, even while the scan keeps failing, and logs disk use."""
