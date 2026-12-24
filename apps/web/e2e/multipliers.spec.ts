@@ -64,7 +64,7 @@ test("combo #15: a second leg from the same event (by event id) is refused", asy
 
 // Overhaul step 5: the Parlay page. "Your parlay" box on top (empty = one line), today's bets as simple cards with one + Add / Added ✓ toggle,
 // totals in plain words, and the combo checker's own numbers for the same legs.
-test("parlay page: add two bets, totals match the checker, remove, links at the bottom", async ({ page }) => {
+test("parlay page: add two bets, totals match the checker, remove, big checker buttons on top", async ({ page }) => {
   await atScan(page);
   await page.goto("/combos");
   await page.evaluate(() => localStorage.removeItem("me-combo-v1"));
@@ -74,7 +74,7 @@ test("parlay page: add two bets, totals match the checker, remove, links at the 
   await expect(page.getByTestId("beta-banner")).toHaveCount(0);
   await expect(page.locator("header")).toHaveCount(1);
   // empty: one line, and no combo tray over the page
-  await expect(page.getByTestId("parlay-empty")).toHaveText("Tap + Add on any bet below.");
+  await expect(page.getByTestId("parlay-empty")).toHaveText("Search for a team above, or tap + Add on any bet below.");
   const adds = page.getByTestId("parlay-add");
   expect(await adds.count()).toBeGreaterThanOrEqual(2);
   for (const b of await adds.all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -123,12 +123,13 @@ test("parlay page: add two bets, totals match the checker, remove, links at the 
   await expect(page.getByTestId("parlay-totals")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  // links to the checkers, small, at the bottom
+  // the checkers: two big buttons above the parlay (Marc, Dec 24: they were small links at the very bottom)
   const checks = page.getByTestId("parlay-checks");
   await expect(checks.getByRole("link", { name: "Check a bet" })).toHaveAttribute("href", "/check");
   await expect(checks.getByRole("link", { name: "Check a parlay" })).toHaveAttribute("href", "/check/combo");
   const [boxBox, linkBox] = await Promise.all([page.getByTestId("parlay-box").boundingBox(), checks.boundingBox()]);
-  expect(linkBox!.y).toBeGreaterThan(boxBox!.y);
+  expect(linkBox!.y).toBeLessThan(boxBox!.y);
+  expect(linkBox!.height).toBeGreaterThanOrEqual(56);
 });
 
 test("parlay page: sport chips narrow Today's bets to one sport, All sports brings them back", async ({ page }) => {

@@ -13,7 +13,8 @@ import { multiplyLine, type Leg } from "@/lib/combos";
 import type { ParlayBet } from "@/lib/data/parlayBets";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import { noLiveRecord } from "@/lib/proof";
-import { legPaysText, PARLAY_STAKE, parlayTotals, sameGameReason } from "@/lib/parlay";
+import { legPaysText, otherSiteReason, PARLAY_STAKE, parlayTotals, sameGameReason } from "@/lib/parlay";
+import { ParlaySearch, useParlaySearch } from "./ParlaySearch";
 
 const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
 /** The bet in plain words: the Kalshi card's title for a Kalshi bet, else the same plain title the other lists use (a leg carries no market type, so the question's own rules decide). */
@@ -27,7 +28,7 @@ function YourParlay({ legs, onRemove, onClear, titleOf }: { legs: Leg[]; onRemov
     <section aria-label="Your parlay" data-testid="parlay-box" className="flex flex-col gap-2 rounded-[18px] border border-accent-border bg-surface px-4 py-3.5">
       <h2 className="text-xs font-semibold text-muted">Your parlay{legs.length > 0 ? ` · ${legs.length} ${legs.length === 1 ? "bet" : "bets"}` : ""}</h2>
       {legs.length === 0 ? (
-        <p data-testid="parlay-empty" className="text-[15px] text-soft">Tap + Add on any bet below.</p>
+        <p data-testid="parlay-empty" className="text-[15px] text-soft">Search for a team above, or tap + Add on any bet below.</p>
       ) : (
         <>
           <ul className="grid grid-cols-1">
@@ -111,7 +112,7 @@ function BetCard({ b, added, onToggle, reason }: { b: ParlayBet; added: boolean;
 
 /** Dec 23: with the list scrolled, "Your parlay" is far above, so a tap on + Add changed a chance and payout nobody could see. Its last line, kept
  *  over the phone's tabs while the box's own is off the top of the screen; a tap goes back up to it. */
-function ParlayBar({ legs, end }: { legs: Leg[]; end: RefObject<HTMLDivElement | null> }) {
+function ParlayBar({ legs, end, always, onOpen }: { legs: Leg[]; end: RefObject<HTMLDivElement | null>; always: boolean; onOpen: () => void }) {
   const [away, setAway] = useState(false);
   useEffect(() => {
     if (!end.current) return;
@@ -119,13 +120,13 @@ function ParlayBar({ legs, end }: { legs: Leg[]; end: RefObject<HTMLDivElement |
     io.observe(end.current);
     return () => io.disconnect();
   }, [end]);
-  if (!away || legs.length === 0) return null;
+  if (!(away || always) || legs.length === 0) return null;
   const t = parlayTotals(legs);
   return (
     <>
       {/* room after the footer, so its last lines (the disclaimer) can scroll clear of the bar */}
       {createPortal(<div aria-hidden="true" className="h-16 flex-none" />, document.body)}
-    <button type="button" data-testid="parlay-bar" onClick={() => window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
+    <button type="button" data-testid="parlay-bar" onClick={() => { onOpen(); window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }}
       className="fixed inset-x-3 bottom-[calc(68px+env(safe-area-inset-bottom))] z-30 mx-auto flex min-h-14 max-w-[720px] items-center justify-between gap-3 rounded-[18px] border border-accent-border bg-surface px-4 py-2 text-left lg:bottom-4">
       <span className="min-w-0">
         <span className="block text-xs text-muted">Your parlay · {legs.length} {legs.length === 1 ? "bet" : "bets"}</span>
@@ -153,13 +154,15 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
   const add = useCombo((s) => s.add);
   const remove = useCombo((s) => s.remove);
   const clear = useCombo((s) => s.clear);
-  const [notice, setNotice] = useState<{ id: string; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ id: string; side: number; text: string } | null>(null);
   const [sport, setSport] = useState<string | null>(null);
   const sports = sportsOf(bets);
   const shown = sport && sports.some((x) => x.label === sport) ? bets.filter((b) => b.sport === sport) : bets;
-  const gameOf = new Map(bets.map((b) => [b.leg.market_id, b.game]));
-  const titles = new Map(bets.map((b) => [b.leg.market_id, b.title]));
-  const titleOf = (l: Leg) => titles.get(l.market_id) ?? legTitle(l);   // a leg no longer listed keeps the question's own wording
+  const search = useParlaySearch(legs.length && !legs.some((l) => l.kalshi_ticker || l.market_id.startsWith("kalshi:")) ? "polymarket" : "kalshi");
+  const known = [...search.seen, ...bets];   // a side's own title: both sides of a game can be found
+  const gameOf = new Map(known.map((b) => [b.leg.market_id, b.game]));
+  const titles = new Map(known.map((b) => [b.leg.market_id + b.leg.side_index, b.title]));
+  const titleOf = (l: Leg) => titles.get(l.market_id + l.side_index) ?? legTitle(l);   // a leg no longer listed keeps the question's own wording
   const picked = legs.map((l) => ({ market_id: l.market_id, event_id: l.event_id, game: gameOf.get(l.market_id) }));
 
   // The box above grows and shrinks with each bet. Browsers with scroll anchoring keep the list still; iPhone Safari has none, so the list jumped
@@ -174,15 +177,19 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
   const toggle = (b: ParlayBet, added: boolean, card: Element | null) => {
     held.current = card && !CSS.supports("overflow-anchor", "auto") && (end.current?.getBoundingClientRect().top ?? 0) < 0 ? { el: card, top: card.getBoundingClientRect().top } : null;
     if (added) { setNotice(null); return remove(b.leg.market_id); }
-    const reason = sameGameReason({ market_id: b.leg.market_id, event_id: b.leg.event_id, game: b.game }, picked) ?? add(b.leg);
-    setNotice(reason ? { id: b.leg.market_id, text: reason } : null);
+    const reason = sameGameReason({ market_id: b.leg.market_id, event_id: b.leg.event_id, game: b.game }, picked) ?? otherSiteReason(b.kalshi, legs) ?? add(b.leg);
+    setNotice(reason ? { id: b.leg.market_id, side: b.leg.side_index, text: reason } : null);
   };
 
+  const isAdded = (b: ParlayBet) => legs.some((l) => l.market_id === b.leg.market_id && l.side_index === b.leg.side_index);
   return (
     <div className="grid grid-cols-1 gap-4">
+      <ParlaySearch search={search} isAdded={isAdded} onToggle={(b) => toggle(b, isAdded(b), null)} notice={notice} />
+      {/* while searching, the results sit right under the box and the parlay is the bar at the bottom */}
+      <div hidden={search.on} className="grid grid-cols-1 gap-4 [&[hidden]]:hidden">
       <YourParlay legs={legs} titleOf={titleOf} onRemove={(id) => { setNotice(null); remove(id); }} onClear={() => { setNotice(null); clear(); }} />
       <div ref={end} aria-hidden="true" className="-mt-4 h-px" />
-      <ParlayBar legs={legs} end={end} />
+      {!search.on && <ParlayBar legs={legs} end={end} always={false} onOpen={() => {}} />}
       <section aria-labelledby="parlay-bets-h" className="grid grid-cols-1 gap-3">
         <h2 id="parlay-bets-h" className="text-base font-semibold text-text">Today&apos;s bets</h2>
         {sports.length > 1 && (
@@ -198,7 +205,7 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
         ) : (
           <ul aria-label="Today's bets" className="grid grid-cols-1 gap-3">
             {shown.map((b) => {
-              const added = legs.some((l) => l.market_id === b.leg.market_id && l.side_index === b.leg.side_index);
+              const added = isAdded(b);
               return (
                 <li key={b.leg.market_id + b.leg.side_index} className="grid grid-cols-1">
                   <BetCard b={b} added={added} onToggle={(card) => toggle(b, added, card)} reason={notice?.id === b.leg.market_id ? notice.text : null} />
@@ -208,6 +215,8 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
           </ul>
         )}
       </section>
+      </div>
+      {search.on && <ParlayBar legs={legs} end={end} always onOpen={search.clear} />}
     </div>
   );
 }
