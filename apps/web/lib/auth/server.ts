@@ -88,6 +88,9 @@ export interface Me {
   beta: boolean;
   /** F8 self-pause: ISO end time (may be in the past), set only by the server. Null when never paused. */
   paused_until: string | null;
+  /** The account already had its free trial (subscriptions.trialed_at, written by the Stripe webhook): checkout gives no second one
+   *  (app/api/stripe/checkout), so the plan buttons don't say "Start trial" (Dec 23). */
+  trialed: boolean;
 }
 
 const NO_SUB = { status: null, current_period_end: null, cancel_at_period_end: false };
@@ -96,9 +99,9 @@ const NO_SUB = { status: null, current_period_end: null, cancel_at_period_end: f
  *  React cache(): one auth check and one row read per page render, shared by the root layout's header (#17/#73) and
  *  the page itself. Outside a server render (route handlers) cache() doesn't memoize, so each call reads fresh. */
 export const getMe = cache(async function getMe(): Promise<Me> {
-  if (DEMO_MODE) return { user: null, tier: "premium", ...NO_SUB, beta: true, paused_until: null };   // demo has no customers
+  if (DEMO_MODE) return { user: null, tier: "premium", ...NO_SUB, beta: true, paused_until: null, trialed: false };   // demo has no customers
   const user = await getUser();
-  if (!user) return { user: null, tier: "free", ...NO_SUB, beta: false, paused_until: null };
+  if (!user) return { user: null, tier: "free", ...NO_SUB, beta: false, paused_until: null, trialed: false };
   // "*" so a deploy that runs before the T-140 migration (comp columns) still reads the paid tier.
   // #40 (Nov 20): a failed read used to come back as "no subscription", so a paying user saw the Free view until the
   // next load. Retry once; if it still fails, throw rather than quietly downgrade (pages show their error state).
@@ -123,7 +126,7 @@ export async function pausedUntilOf(db: SupabaseClient, userId: string): Promise
   }
 }
 
-type SubRow = { tier?: unknown; comp_tier?: unknown; comp_expires_at?: string | null; status?: string | null; current_period_end?: string | null; cancel_at_period_end?: boolean | null };
+type SubRow = { tier?: unknown; comp_tier?: unknown; comp_expires_at?: string | null; status?: string | null; current_period_end?: string | null; cancel_at_period_end?: boolean | null; trialed_at?: string | null };
 
 /** Plan, beta and admin from a verified user and their subscriptions row: the one rule getMe and getMeForUser share. */
 export function meOf(user: SessionUser, data: SubRow | null | undefined): Me {
@@ -135,6 +138,7 @@ export function meOf(user: SessionUser, data: SubRow | null | undefined): Me {
     current_period_end: data?.current_period_end ?? null,
     cancel_at_period_end: !!data?.cancel_at_period_end,
     paused_until: null,
+    trialed: !!data?.trialed_at,
   };
 }
 
