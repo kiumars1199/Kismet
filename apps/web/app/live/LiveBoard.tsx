@@ -5,20 +5,27 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
 import { LIVE_DOWN, LIVE_EMPTY, LIVE_REFRESH_MS, liveFigures, type LiveBody, type LiveGame } from "@/lib/live";
+import { fetchEnds } from "@/lib/fetchEnds";
+
+/** One request at a time, so one that never answers must end: it froze the prices for good (Dec 24). */
+const ANSWER_MS = 12_000;
+const STALE_MS = 30_000;
 
 export function LiveBoard({ initial }: { initial?: LiveBody }) {
   const [body, setBody] = useState<LiveBody | undefined>(initial);
   const [locked, setLocked] = useState(false);
   const busy = useRef(false);
+  const lastOk = useRef(Date.now());
+  const [late, setLate] = useState(false);   // no new prices for STALE_MS: the ones on the page are not "right now" any more
 
   const load = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
     try {
-      const res = await fetch("/api/live", { cache: "no-store", headers: { accept: "application/json" } });
+      const res = await fetchEnds("/api/live", { cache: "no-store", headers: { accept: "application/json" } }, ANSWER_MS);
       if (res.status === 401 || res.status === 403) return setLocked(true);
-      if (res.ok) setBody((await res.json()) as LiveBody);
-    } catch { /* keep the last prices; the next poll tries again */ } finally { busy.current = false; }
+      if (res.ok) { setBody((await res.json()) as LiveBody); lastOk.current = Date.now(); }
+    } catch { /* keep the last prices; the next poll tries again */ } finally { busy.current = false; setLate(Date.now() - lastOk.current > STALE_MS); }
   }, []);
 
   useEffect(() => {
@@ -37,11 +44,12 @@ export function LiveBoard({ initial }: { initial?: LiveBody }) {
       </div>
     );
   }
-  if (!body) return <p aria-busy="true" className="text-[15px] text-muted">Loading live prices…</p>;
+  if (!body) return late ? <p role="status" className="text-[15px] text-muted">Couldn&apos;t get the live prices. Trying again.</p> : <p aria-busy="true" className="text-[15px] text-muted">Loading live prices…</p>;
   if (body.unavailable) return <p data-testid="live-down" className="text-[15px] text-muted">{LIVE_DOWN}</p>;
   if (!body.games.length) return <p data-testid="live-empty" className="text-[15px] text-muted">{LIVE_EMPTY}</p>;
   return (
     <div data-testid="live-games" className="grid grid-cols-1 gap-4">
+      {late && <p role="status" data-testid="live-late" className="text-[15px] text-warning">These prices may be out of date. Trying to get new ones.</p>}
       {body.games.map((g) => <Game key={g.key} g={g} />)}
     </div>
   );
