@@ -51,14 +51,14 @@ test("a direct load of /markets?q=<word> carries the Kalshi matches in the serve
   expect(html).toContain("Nikola Jokic points");
   await page.goto("/markets?q=Jokic");
   await expect(page.getByTestId("kalshi-results")).toContainText("Also on Kalshi");
-  await expect(page.getByTestId("kalshi-row").first()).toContainText("Nikola Jokic points");
+  await expect(page.getByTestId("kalshi-row").first()).toContainText("Nikola Jokic: 29 or more points");
 });
 
 test("a direct load of the Kalshi view ships its rows and chips in the server HTML", async ({ request }) => {
   const html = await (await request.get("/markets?ven=kalshi&t=sports.nfl")).text();
   expect(html).toContain('data-testid="venue-chips"');   // decided on the server: present in the first paint
-  expect(html).toContain("4 Kalshi markets match");
-  expect(html).not.toContain("0 markets match");
+  expect(html).toContain("4 Kalshi bets match");
+  expect(html).not.toContain("0 bets match");
 });
 
 for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { width: 1440, height: 900 }]] as const) {
@@ -66,10 +66,10 @@ for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { wid
     await page.setViewportSize(size);
     await page.goto("/markets?ven=kalshi&t=sports.nfl");
     await expect(page.getByTestId("kalshi-row")).toHaveCount(4);
-    const header = page.getByRole("heading", { name: "All markets" }).locator("xpath=ancestor::header[1]");
-    await expect(header).toContainText("4 Kalshi markets match");
+    const header = page.getByRole("heading", { name: "All bets" }).locator("xpath=ancestor::header[1]");
+    await expect(header).toContainText("4 Kalshi bets match");
     await expect(header).toContainText("open on Kalshi");
-    await expect(header).not.toContainText("0 markets match");
+    await expect(header).not.toContainText("0 bets match");
     await expect(header).not.toContainText("Export");
     for (const label of ["Pays", "Chance", "Return", "Closes", "Sort", "Filters", "Pays 2x or more", "Hiding long shots"]) {
       await expect(page.getByRole("button", { name: new RegExp(label) })).toHaveCount(0);
@@ -132,4 +132,18 @@ test("a market past its close time that still accepts orders says it is waiting 
   const waiting = page.getByTestId("unpriced-row").filter({ hasText: "Past close time, waiting for the result" });
   await expect(waiting).toHaveCount(1);
   await expect(waiting).toContainText("Already closed market");
+});
+
+test("a Kalshi row opens our own page for that bet, and it is there for every row that says so", async ({ page, request }) => {
+  const b = (await (await request.get("/api/markets?venue=kalshi")).json()) as { kalshi: { rows: { ticker: string; has_page?: boolean }[] } };
+  const open = b.kalshi.rows.filter((r) => r.has_page);
+  expect(open.length).toBeGreaterThan(5);
+  for (const r of open) expect((await request.get(`/m/${encodeURIComponent(`kalshi:${r.ticker}`)}`)).status(), r.ticker).toBe(200);
+  await page.setViewportSize({ width: 440, height: 956 });
+  await page.goto("/markets?ven=kalshi");
+  const link = page.getByTestId("kalshi-row-open").first();
+  const title = await link.innerText();
+  await link.click();
+  await expect(page).toHaveURL(/\/m\/kalshi/);
+  await expect(page.locator("main h1")).toContainText(title.split(":")[0]!.trim());
 });

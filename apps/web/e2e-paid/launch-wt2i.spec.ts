@@ -122,7 +122,7 @@ for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
       // twice: the first visit after sign-up has the profile in the browser already; a reload must be as still as the first load
       for (let i = 0; i < 2; i++) {
         await page.goto("/markets?q=texans", { waitUntil: "networkidle" });
-        await expect(page.getByRole("heading", { level: 1, name: "All markets" })).toBeVisible();
+        await expect(page.getByRole("heading", { level: 1, name: "All bets" })).toBeVisible();
         await settle(page);
         const v = await clsOf(page);
         console.log(`CLS /markets?q=texans at ${w}px (visit ${i + 1}): ${v.toFixed(4)}`);
@@ -197,7 +197,7 @@ test("/markets?q=texans at 1100px with 3 saved topics: CLS <= 0.02, chips stay o
   await signUpWithTopics(page, `wt2i-1100-${Date.now()}@example.com`, THREE);
   await installCls(page);
   await page.goto("/markets?q=texans", { waitUntil: "networkidle" });
-  await expect(page.getByRole("heading", { level: 1, name: "All markets" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "All bets" })).toBeVisible();
   await settle(page);
   const v = await clsOf(page);
   console.log(`CLS /markets?q=texans at 1100px: ${v.toFixed(4)}`);
@@ -228,7 +228,7 @@ test("/markets?q=texans at 1280px with 3 saved topics: CLS <= 0.02", async ({ pa
   await signUpWithTopics(page, `wt2i-1280-${Date.now()}@example.com`, THREE);
   await installCls(page);
   await page.goto("/markets?q=texans", { waitUntil: "networkidle" });
-  await expect(page.getByRole("heading", { level: 1, name: "All markets" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "All bets" })).toBeVisible();
   await settle(page);
   const v = await clsOf(page);
   console.log(`CLS /markets?q=texans at 1280px: ${v.toFixed(4)}`);

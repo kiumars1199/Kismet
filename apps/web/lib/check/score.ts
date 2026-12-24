@@ -3,6 +3,10 @@
 export const SCORE_FORMULA =
   "Score = 50 + 250 × (our chance − price after fee) × √(past bets behind it ÷ 400, at most 1), kept between 0 and 100. 50 means the price is fair; higher means a better price than bets like this usually get; fewer past bets pull it toward 50.";
 
+/** Beside and under the big number on a check result. It stood alone as "74 out of 100" with nothing saying what it scores (Dec 24). */
+export const SCORE_LABEL = "Price score, out of 100";
+export const SCORE_MEANS = "50 is a fair price. Higher is a better price than bets like this usually get.";
+
 const ok = (x: number | null | undefined): x is number => typeof x === "number" && Number.isFinite(x);
 
 /** netEdge: our chance minus the price after fee (a fraction, e.g. 0.08). n: the model level's sample size

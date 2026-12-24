@@ -148,7 +148,8 @@ export function closesIn(closesAt: number | null | undefined, now = Date.now()):
   const min = Math.floor(m % 60);
   if (h < 10 && min) return `${h}h ${String(min).padStart(2, "0")}m`;   // written like countdown() below
   if (h < 48) return `${h}h`;
-  return `${Math.floor(h / 24)} days`;
+  const d = Math.floor(h / 24);
+  return d < 730 ? `${d} days` : `${Math.floor(d / 365.25)} years`;   // "Closes in 26518 days" (Dec 24)
 }
 /** Is this bet's time the game's start? Kalshi keeps a game's bets open while it is played, so "closes" there disagreed with Kalshi (Dec 22). Sports only: an
  *  unrecognised series ("other") carries a guessed start that may be no game at all. */
