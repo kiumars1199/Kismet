@@ -7,7 +7,7 @@ import { liveBase, liveReturn } from "@/lib/proof";
 import { loadLiveBands } from "@/lib/liveBands";
 import { formatCount, pct, ret } from "@/lib/format";
 
-export const metadata = { title: "Results", description: "Do Kismet's picks win? Every pick we showed, graded when it closed, against the chance we said. Nothing removed.", alternates: { canonical: "/results" } };
+export const metadata = { title: "Results", description: "Do Kismet's picks win? Our Polymarket picks, each graded when it closed, against the chance we said. Nothing removed.", alternates: { canonical: "/results" } };
 export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
 export const revalidate = 300;
 
@@ -28,7 +28,9 @@ export default async function Page() {
     <article data-testid="picks-vs-predicted" aria-labelledby="pvp-h" className="mx-auto flex w-full max-w-[640px] flex-col gap-[18px] pb-8">
       <div>
         <h1 id="pvp-h" className="font-heading text-[28px] font-extrabold leading-tight">Do our picks win?</h1>
-        <p className="mt-1.5 text-[15px] leading-normal text-muted">Every pick we&apos;ve shown since launch, graded when it closed. Nothing removed.</p>
+        <p className="mt-1.5 text-[15px] leading-normal text-muted">Our Polymarket picks since launch, each graded when it closed. Nothing removed.</p>
+        {/* Dec 24: "every pick we've shown" read as Today's Kalshi bets too, and none of those is in this record */}
+        <p data-testid="results-scope" className="mt-1.5 text-[15px] leading-normal text-muted">Today&apos;s Kalshi bets are not in this record. They are listed by their chance to win, not picked by our model.</p>
       </div>
       {hero ? (
         <div className="rounded-card border border-border bg-surface p-4">

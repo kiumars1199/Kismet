@@ -74,7 +74,7 @@ export default async function Page() {
       <header className="flex flex-col gap-3">
         <h1 className="max-w-3xl text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">How bets have done</h1>
         <p className="max-w-2xl text-[15px] leading-relaxed text-muted">
-          Every bet we showed, logged live and graded when its market settled, at the price you&apos;d really pay plus the fee. Past results, not a promise: any single bet can lose.
+          Every Polymarket pick we showed, logged live and graded when its market settled, at the price you&apos;d really pay plus the fee. Past results, not a promise: any single bet can lose.
         </p>
         <p data-testid="backtest-caveat" className="max-w-2xl rounded-card border border-border bg-surface p-4 text-[15px] leading-relaxed text-soft">
           Our backtest used prices you couldn&apos;t actually get; the live record below is the real one.
