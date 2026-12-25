@@ -34,6 +34,18 @@ it("no answers for a while: it says the prices may be old, until new ones come",
   expect(screen.queryByTestId("live-late")).toBeNull();
   expect(screen.getByText("Kalshi price 60%")).toBeTruthy();
 });
+it("no games, then no answers for a while: it no longer says there are none", async () => {
+  let dead = true;
+  vi.stubGlobal("fetch", vi.fn((u: string, i?: RequestInit) => (dead ? lost(u, i) : Promise.resolve(Response.json({ games: [] })))));
+  render(<LiveBoard initial={{ games: [] } as unknown as LiveBody} />);
+  expect(screen.getByTestId("live-empty")).toBeTruthy();
+  await pass(60_000);
+  expect(screen.queryByTestId("live-empty")).toBeNull();
+  expect(screen.getByRole("status").textContent).toContain("Couldn't get the live prices");
+  dead = false;
+  await pass(25_000);
+  expect(screen.getByTestId("live-empty")).toBeTruthy();
+});
 it("the share card can't be made: it says so instead of waiting", async () => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };

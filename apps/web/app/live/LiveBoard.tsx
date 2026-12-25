@@ -44,7 +44,8 @@ export function LiveBoard({ initial }: { initial?: LiveBody }) {
       </div>
     );
   }
-  if (!body) return late ? <p role="status" className="text-[15px] text-muted">Couldn&apos;t get the live prices. Trying again.</p> : <p aria-busy="true" className="text-[15px] text-muted">Loading live prices…</p>;
+  // no answers for a while: "no games in progress" is not known any more either (Dec 25)
+  if (!body || (late && !body.games.length)) return late ? <p role="status" className="text-[15px] text-muted">Couldn&apos;t get the live prices. Trying again.</p> : <p aria-busy="true" className="text-[15px] text-muted">Loading live prices…</p>;
   if (body.unavailable) return <p data-testid="live-down" className="text-[15px] text-muted">{LIVE_DOWN}</p>;
   if (!body.games.length) return <p data-testid="live-empty" className="text-[15px] text-muted">{LIVE_EMPTY}</p>;
   return (

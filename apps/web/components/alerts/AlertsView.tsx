@@ -257,18 +257,22 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
   const [market, setMarket] = useState<Market | null>(null);   // the chosen bet: its sides, its name and its price now
   const current = market?.id === d.market_id ? market : null;   // never the bet chosen before it
   const [auto, setAuto] = useState("");   // the name we filled in from the bet: it follows the bet until the user types their own
+  const [lost, setLost] = useState<string | null>(null);   // the chosen bet that did not load: the form asked for a price and never said of what (Dec 25)
+  const [again, setAgain] = useState(0);
   const [failed, setFailed] = useState<string | null>(null);   // said in this window: the page's own "couldn't save" line sits behind it
   useEffect(() => { if (draft) { setD(draft); setAuto(draft.id ? "" : draft.name); setFailed(null); } }, [draft]);
   useEffect(() => {
+    setLost(null);
     if (!d.market_id) return;
-    const ac = new AbortController();
+    const id = d.market_id, ac = new AbortController();
     fetchMarket(d.market_id, { signal: ac.signal }).then(({ market: m }) => {
       if (ac.signal.aborted) return;
       setMarket(m);
+      if (again) setD((x) => (x.market_id === m.id && !x.name ? { ...x, name: betName(m, x.side_index) } : x));   // it had no name while its bet was missing
       setD((x) => (x.market_id === m.id && x.kind === "market_price" && x.threshold === null ? { ...x, threshold: targetFor(m, x.side_index) } : x));
-    }, () => {});
+    }, () => { if (!ac.signal.aborted) setLost(id); });
     return () => ac.abort();
-  }, [d.market_id]);
+  }, [d.market_id, again]);
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
   const ours = !d.name || d.name === auto || (!!current && d.name === betName(current, d.side_index));   // not a name they typed (an alert opened to edit too)
   /** The other side is another bet: its own name and price (Dec 25: the alert kept the first side's name while it watched the second). */
@@ -340,6 +344,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-muted">{d.kind === "closing_soon" || d.kind === "settled" || d.kind === "big_trade" ? "Which bet (leave empty for every bet you saved or have alerts on)" : "Which bet"}</span>
             <MarketPicker current={current} side={d.side_index} kalshi={takesKalshi(d.kind)} onPick={(h) => { const n = h.question.slice(0, 80); set({ market_id: h.id, side_index: h.side_index, ...(d.kind === "market_price" && h.id !== d.market_id ? { threshold: null } : {}), name: ours ? n : d.name }); setAuto(n); }} />
+            {lost === d.market_id && d.market_id && <p role="alert" className="text-sm text-muted">{d.name || "That bet"} didn&apos;t load. <button type="button" onClick={() => setAgain((n) => n + 1)} className="-my-3 min-h-11 font-semibold text-accent-hover underline">Try again</button></p>}
             {d.market_id && (
               <Segmented label="Side" value={String(d.side_index ?? 0)} onChange={(v) => pickSide(v === "1" ? 1 : 0)}
                 options={(current?.sides.map((s) => s.outcome) ?? ["Yes", "No"]).map((s, i) => ({ value: String(i), label: s }))} />
