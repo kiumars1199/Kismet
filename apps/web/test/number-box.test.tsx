@@ -2,7 +2,7 @@
 // Dec 25: in Settings, $100 deleted and 25 typed saved $125: the last digit came straight back each time it was deleted.
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { NumberInput } from "@/components/kit";
 
 afterEach(cleanup);
@@ -57,4 +57,18 @@ it("a number put in from outside shows at once, even with the box in use", () =>
   type("12");
   fireEvent.click(screen.getByText("seven"));
   expect(box().value).toBe("7");
+});
+
+it("a price filled in while the empty box is in use is selected, so typing replaces it", () => {
+  render(<Settings start={null as never} />);
+  const select = vi.spyOn(box(), "select");
+  fireEvent.click(screen.getByText("seven"));
+  expect(select).not.toHaveBeenCalled();   // nobody in the box: nothing is grabbed
+  cleanup();
+  render(<Settings start={null as never} />);
+  const again = vi.spyOn(box(), "select");
+  box().focus();
+  fireEvent.click(screen.getByText("seven"));
+  expect(box().value).toBe("7");
+  expect(again).toHaveBeenCalledTimes(1);
 });

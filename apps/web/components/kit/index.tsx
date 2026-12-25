@@ -148,17 +148,21 @@ export function NumberInput({ id, value, onChange, step = "any", min, max, place
   placeholder?: string; prefix?: string; suffix?: string; ariaLabel?: string; required?: boolean;
 }) {
   const [typed, setTyped] = useState<string | null>(null);
-  const had = useRef(value), last = useRef(value), mine = useRef(false);
+  const had = useRef(value), last = useRef(value), mine = useRef(false), fresh = useRef(false), box = useRef<HTMLInputElement>(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- after every draw: a change of ours that left the number as it was must be forgotten too
   useEffect(() => {   // a number put in from outside while the box is in use (another choice was tapped) shows
-    if (value !== last.current && !mine.current) setTyped(null);
+    if (value !== last.current && !mine.current) { setTyped(null); fresh.current = true; }
     last.current = value; mine.current = false;
+    if (!fresh.current || typed !== null) return;
+    fresh.current = false;
+    // selected, so what they type next replaces it: a price filled in at 63 under a thumb about to type 70 made 6370 (Dec 25)
+    if (document.activeElement === box.current) box.current?.select();
   });
   return (
     <div className="relative flex items-center">
       {prefix && <span className="pointer-events-none absolute left-3 text-muted">{prefix}</span>}
       <input
-        id={id} type="number" inputMode="decimal" step={step} min={min} max={max} placeholder={placeholder} aria-label={ariaLabel}
+        ref={box} id={id} type="number" inputMode="decimal" step={step} min={min} max={max} placeholder={placeholder} aria-label={ariaLabel}
         value={typed ?? value ?? ""} onFocus={() => { had.current = value; }}
         onChange={(e) => { const n = e.target.valueAsNumber; mine.current = true; setTyped(e.target.value); onChange(Number.isFinite(n) ? n : null); }}
         onBlur={(e) => { if (required && e.target.value === "" && had.current !== null) onChange(had.current); setTyped(null); }}
