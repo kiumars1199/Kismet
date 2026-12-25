@@ -224,6 +224,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
       <label htmlFor={ids.terms} className="flex cursor-pointer items-start gap-3 rounded-input border border-border bg-surface p-2 [@media(max-height:700px)]:py-1.5 text-[13px] md:p-4 md:text-sm leading-snug md:leading-relaxed text-soft has-[:focus-visible]:border-accent-border">
         <input
           id={ids.terms} type="checkbox" checked={accept} required aria-invalid={termsError && !accept}
+          aria-describedby={termsError && !accept ? `${ids.terms}-error` : undefined}
           onChange={(e) => { setAccept(e.target.checked); setTermsError(false); }}
           className="mt-0.5 size-5 flex-none accent-[var(--accent)]"
         />
@@ -234,7 +235,8 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
         <Link href="/terms" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline underline-offset-4" target="_blank">Terms</Link>
         <Link href="/privacy" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline underline-offset-4" target="_blank">Privacy Policy</Link>
       </p>
-      {termsError && !accept && <p className="text-xs text-warning">Tick this box to continue.</p>}
+      {/* tied to the box and announced (Dec 25): the box was focused and marked invalid, but a screen reader was never told why */}
+      {termsError && !accept && <p id={`${ids.terms}-error`} role="alert" className="text-xs text-warning">Tick this box to continue.</p>}
     </div>
   );
   return (

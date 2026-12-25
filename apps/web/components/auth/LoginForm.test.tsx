@@ -103,3 +103,21 @@ it("Forgot password? with no email typed shows the hint and no inbox button", ()
   expect(screen.getByRole("status").textContent).toMatch(/Enter your email above/);
   expect(screen.queryByTestId("open-inbox")).toBeNull();
 });
+
+// The 18+ box (Dec 25): left unticked, the box was focused and marked invalid, but the reason was not tied to it or announced.
+it("an unticked 18+ box: the reason is announced and belongs to the box; ticking it clears both", () => {
+  render(<LoginForm mode="signup" next="/" />);
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.com" } });
+  fireEvent.change(document.querySelector('input[type="password"]')!, { target: { value: "a long password" } });
+  const box = screen.getByRole("checkbox");
+  expect(box.getAttribute("aria-describedby")).toBeNull();
+  fireEvent.submit(box.closest("form") ?? document.querySelector("form")!);
+  const why = screen.getByRole("alert");
+  expect(why.textContent).toBe("Tick this box to continue.");
+  expect(box.getAttribute("aria-invalid")).toBe("true");
+  expect(box.getAttribute("aria-describedby")).toBe(why.id);
+  expect(why.id).not.toBe("");
+  fireEvent.click(box);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(box.getAttribute("aria-describedby")).toBeNull();
+});
