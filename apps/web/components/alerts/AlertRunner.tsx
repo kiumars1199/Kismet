@@ -28,7 +28,7 @@ export function runAlertsNow(): Promise<number> {
       const told = await repo.alert_events.list(), wait = recall(rules, told, memory, new Date());
       const used = told.filter((e) => Date.parse(e.fired_at) >= dayStart).length;
       const events = await runRules(rules, {
-        repo, dailyCap: { max: ALERTS_PER_DAY, used }, timeZone: timezone, favoriteTopics: favorite_topics, odds: odds_format, memory, resting: (r) => wait.has(r.id),
+        repo, dailyCap: { max: ALERTS_PER_DAY, used }, timeZone: timezone, favoriteTopics: favorite_topics, odds: odds_format, memory, told: new Set(told.map((e) => `${e.rule_id}|${e.market_id}`)), resting: (r) => wait.has(r.id),
         fetchMarkets: (q) => (q.view === "flags" ? fetchFlags(q) : fetchMarkets(q))   /* flags: Today's list, Kalshi included */,
         fetchMarket: (id) => fetchMarket(id).then((r) => r.market, () => null),
         fetchSettlement: async (id) => {   // only called by "settled" rules

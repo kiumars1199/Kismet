@@ -14,7 +14,7 @@ import { DEMO_MODE } from "@/lib/config";
 import { alertEmail, DISCLAIMER, weeklyResultsEmail } from "@/lib/email/templates";
 import { isPaused } from "@/lib/account/pause";
 import { can, effectiveTier, type Tier } from "@/lib/entitlements";
-import { UniqueViolation, type AlertEvent, type AlertKind, type AlertRule, type OddsFormat, type Repo } from "@/lib/repo/types";
+import { UniqueViolation, type AlertEvent, type AlertKind, type AlertRule, type OddsFormat, type Repo, type WatchlistItem } from "@/lib/repo/types";
 
 type Row = AlertRule & { user_id: string };
 export type Source = Pick<Deps, "fetchMarkets" | "fetchMarket" | "fetchBook" | "fetchSettlement" | "fetchBigTrades">;
@@ -179,7 +179,7 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
     await db.from("subscriptions").select("*").in("user_id", some), "subscriptions read") ?? []);
   // preset_match "new market" memory survives serverless runs as the rule's past events.
   // ponytail: last 5000 events per 100 preset rules; a seen-keys column if rules match more than that.
-  const presetIds = rules.filter((r) => r.kind === "preset_match").map((r) => r.id);
+  const presetIds = rules.filter((r) => r.kind === "preset_match" || r.kind === "settled").map((r) => r.id);
   const moveIds = rules.filter((r) => r.kind === "edge_change" && !r.market_id).map((r) => r.id);
   const moves = await readByIds(moveIds, (some) => readPages<{ rule_id: string; market_id: string; payload: { above?: boolean } | null }>((a, b) =>
     db.from("alert_events").select("rule_id, market_id, payload, fired_at").in("rule_id", some)
@@ -225,8 +225,8 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
           db.from("journal").select("result, settled_at").eq("user_id", uid).order("id").range(a, b), "journal"),
       },
       watchlist: {
-        list: async () => must<{ market_id: string; side_index: 0 | 1 | null }[]>(
-          await db.from("watchlist").select("market_id, side_index").eq("user_id", uid), "watchlist read") ?? [],
+        list: async () => readPages<Pick<WatchlistItem, "market_id" | "side_index" | "snapshot">>((a, b) =>   // snapshot: when the bet closes
+          db.from("watchlist").select("market_id, side_index, snapshot").eq("user_id", uid).order("id").range(a, b), "watchlist"),
       },
     } as unknown as Repo;
     // the hard daily cap: alerts already sent to this user since UTC midnight (the table's own rows), so a rule can't push past it
@@ -236,6 +236,7 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
       // the count couldn't be read: treat the day as full (fail closed), so an outage never lifts the cap
       ...src, repo, now, dailyCap: { max: ALERTS_PER_DAY, used: todays.error || typeof todays.count !== "number" ? ALERTS_PER_DAY : todays.count }, timeZone, favoriteTopics: prof?.favorite_topics ?? undefined, odds: prof?.odds_format ?? "percent", memory, kinds: opts.kinds, owner: uid,
       resting: (r) => restsADay(r, now),
+      told: new Set(seen.map((e) => `${e.rule_id}|${e.market_id}`)),
       // F16: Premium only. Free and Pro get no feed, so a big_trade rule on those plans can never fire.
       fetchBigTrades: tier === "premium" ? bigTrades : undefined,
       fetchBook: async (token, q, cat) => {
