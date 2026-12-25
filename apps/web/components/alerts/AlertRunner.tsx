@@ -31,10 +31,9 @@ export function runAlertsNow(): Promise<number> {
         repo, dailyCap: { max: ALERTS_PER_DAY, used }, timeZone: timezone, favoriteTopics: favorite_topics, odds: odds_format, memory, told: new Set(told.map((e) => `${e.rule_id}|${e.market_id}`)), resting: (r) => wait.has(r.id),
         fetchMarkets: (q) => (q.view === "flags" ? fetchFlags(q) : fetchMarkets(q))   /* flags: Today's list, Kalshi included */,
         fetchMarket: (id) => fetchMarket(id).then((r) => r.market, () => null),
-        fetchSettlement: async (id) => {   // only called by "settled" rules
-          const res = await fetchEnds("/api/settle", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [id] }) });
-          const out = res.ok ? ((await res.json()) as Record<string, Settlement>) : {};
-          return out[id] ?? { resolved: false, winner_side_index: null, closing_prices: [null, null] };
+        fetchSettlements: async (ids) => {   // only called by "settled" rules
+          const res = await fetchEnds("/api/settle", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
+          return res.ok ? ((await res.json()) as Record<string, Settlement>) : {};
         },
         fetchBook: async (token, q, cat) => {
           const res = await fetchEnds(`/api/book?${new URLSearchParams({ token, q: String(q), cat })}`);

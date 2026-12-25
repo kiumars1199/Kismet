@@ -83,6 +83,9 @@ export interface Deps {
   told?: Set<string>;
   /** "settled" rules: has this market resolved (Polymarket's own market status, lib/settle.ts)? Omitted: those rules never fire. */
   fetchSettlement?: (id: string) => Promise<Settlement>;
+  /** The same for all of a rule's markets at once. An open tab asked one by one, up to 20 requests every 2 minutes, out of the 30 a minute that opening
+   *  a bet needs too (Dec 25). Omitted (the server asks the venues itself): one by one. */
+  fetchSettlements?: (ids: string[]) => Promise<Record<string, Settlement>>;
   /** "big_trade" rules (F16, Premium): recent trades of $10,000+ in these Polymarket events. Omitted: those rules never fire. */
   fetchBigTrades?: (eventIds: string[], sinceSec: number) => Promise<BigTrade[]>;
   now?: Date;
@@ -325,10 +328,11 @@ export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[
     if (rule.kind === "settled") {
       // once per rule and market, ever: a resolved market never reopens, so no cooldown bucket in the key
       try {
-        if (!d.fetchSettlement) continue;
+        if (!d.fetchSettlement && !d.fetchSettlements) continue;
         const ids = settledIds(rule, rules, rule.market_id ? [] : savedOver(await d.repo.watchlist.list(), now), (id) => d.told?.has(`${rule.id}|${id}`) ?? false);
+        const known = d.fetchSettlements && ids.length ? await d.fetchSettlements(ids) : null;
         for (const id of ids) {
-          const st = await d.fetchSettlement(id).catch(() => null);
+          const st = known ? known[id] : await d.fetchSettlement!(id).catch(() => null);
           if (!st?.resolved) continue;
           const m = await d.fetchMarket(id).catch(() => null);
           if (!room()) break;

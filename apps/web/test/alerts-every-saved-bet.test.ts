@@ -51,3 +51,17 @@ it("a decided bet is told once, then never asked about again; the next ones get 
   await run(rule({ kind: "settled", market_id: "over0" }), [], { fetchSettlement, told: new Set(["r|over0"]) });
   expect(fetchSettlement).not.toHaveBeenCalled();
 });
+
+it("an open tab asks about all of them in one request, and an answer that leaves one out tells nothing about it", async () => {
+  const list = many(12, "over", (i) => at - (i + 1) * H);
+  const won = { resolved: true, winner_side_index: 0 as const, closing_prices: [null, null] as [null, null] };
+  const fetchSettlements = vi.fn(async (ids: string[]) => Object.fromEntries(ids.slice(1).map((id) => [id, won])));
+  const { told } = await run(rule({ kind: "settled" }), list, { fetchSettlements });
+  expect(fetchSettlements).toHaveBeenCalledExactlyOnceWith(list.map((x) => x.market_id));
+  expect(told).toEqual(list.slice(1).map((x) => x.market_id));
+  fetchSettlements.mockClear();
+  await run(rule({ kind: "settled" }), [], { fetchSettlements });
+  expect(fetchSettlements).not.toHaveBeenCalled();   // nothing saved: nothing asked
+  fetchSettlements.mockRejectedValueOnce(new Error("offline"));
+  expect((await run(rule({ kind: "settled" }), list, { fetchSettlements })).told).toEqual([]);
+});
