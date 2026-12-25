@@ -3,7 +3,7 @@
 import { closesIn, pct } from "@/lib/format";
 import { multX } from "@/lib/card";
 import { siteUrl, type Email } from "./index";
-import { layout } from "./templates";
+import { esc, layout } from "./templates";
 
 export const MAX_DIGEST_BETS = 5;
 
@@ -17,8 +17,16 @@ export function paysOf(b: Pick<DigestBet, "ask" | "fee" | "pays">): string | nul
   return cost > 0 && cost < 1 ? multX(1 / cost) : null;
 }
 
-const line = (b: DigestBet, now: number) =>
-  `${b.title}${b.outcome ? `: ${b.outcome}` : ""}${paysOf(b) ? ` · pays ${paysOf(b)}` : ""} · ${b.chance_line ?? `won ${pct(b.win_prob)} before`}${b.closes_at ? ` · ${b.starts ? "starts" : "closes"} ${closesIn(b.closes_at, now)}` : ""}`;
+const name = (b: DigestBet) => `${b.title}${b.outcome ? `: ${b.outcome}` : ""}`;
+const facts = (b: DigestBet, now: number) =>
+  [paysOf(b) && `pays ${paysOf(b)}`, b.chance_line ?? `won ${pct(b.win_prob)} before`, b.closes_at && `${b.starts ? "starts" : "closes"} ${closesIn(b.closes_at, now)}`].filter(Boolean).join(" · ");
+const href = (b: DigestBet) => `${siteUrl()}/m/${encodeURIComponent(b.id)}?side=${b.side_index}`;
+
+/** One bet: a box that is one link, its name first. (Dec 25: the names were plain text, and five links that all read "Open in Kismet" stood below the list.) */
+const box = (b: DigestBet, now: number) =>
+  `<a href="${esc(href(b))}" style="display:block;margin:0 0 10px;padding:12px 16px;border:1px solid #212A36;border-radius:12px;background:#11161F;text-decoration:none">
+<span style="display:block;color:#8CCBFF;font-weight:600">${esc(name(b))}</span>
+<span style="display:block;margin-top:4px;color:#A0AAB8;font-size:14px">${esc(facts(b, now))}</span></a>`;
 
 export function digestEmail(i: { to: string; bets: DigestBet[]; unsubscribeUrl: string; now: number; timeZone?: string }): Email {
   const bets = i.bets.slice(0, MAX_DIGEST_BETS);
@@ -27,24 +35,16 @@ export function digestEmail(i: { to: string; bets: DigestBet[]; unsubscribeUrl: 
   const subject = plain ? `Today on Kismet: the most likely ${bets.length === 1 ? "bet" : "bets"} at each payout` : `Today on Kismet: ${bets.length} ${bets.length === 1 ? "bet" : "bets"} priced below their win chance`;
   const NOTE = plain ? "These are the most likely winners at each payout. A chance is not a promise: any single bet can lose." : "Each one passed our checks: its price is below the win chance our history gives it. Live, those chances have run high (see Results). Any single bet can lose.";
   const HEAD = plain ? "Today's most likely bets in your topics" : "Today's best bets in your topics";
+  const WHY = "You get this because you turned on the morning email.", STOP = "Unsubscribe";
   const ALL = plain ? "See the full list" : "See all best bets";
-  const base = layout(
-    HEAD,
-    [...bets.map((b) => line(b, i.now)), NOTE],
-    { href: `${siteUrl()}/?view=flags`, label: ALL },
-    i.unsubscribeUrl,
-    "You get this morning email because you turned on the digest.",
-    "Unsubscribe from the digest",
-  );
-  // one link per bet, after the heading: "Open in Kismet"
-  const links = bets.map((b) => `<p style="margin:0 0 14px"><a href="${siteUrl()}/m/${encodeURIComponent(b.id)}?side=${b.side_index}" style="color:#8CCBFF">Open in Kismet</a></p>`);
-  const html = base.html.replace(/<p style="margin:20px 0">/, `${links.join("\n")}\n<p style="margin:20px 0">`);
+  const base = layout(HEAD, [NOTE], { href: `${siteUrl()}/?view=flags`, label: ALL }, i.unsubscribeUrl, WHY, STOP);
+  const html = base.html.replace("</h1>", () => `</h1>\n${bets.map((b) => box(b, i.now)).join("\n")}`);
   const text = [
     HEAD, "",
-    ...bets.flatMap((b) => [line(b, i.now), `Open in Kismet: ${siteUrl()}/m/${encodeURIComponent(b.id)}?side=${b.side_index}`, ""]),
+    ...bets.flatMap((b) => [`${name(b)} · ${facts(b, i.now)}`, `Open in Kismet: ${href(b)}`, ""]),
     NOTE, "",
     `${ALL}: ${siteUrl()}/?view=flags`, "",
-    `You get this morning email because you turned on the digest. Unsubscribe from the digest: ${i.unsubscribeUrl}`,
+    `${WHY} ${STOP}: ${i.unsubscribeUrl}`,
     base.text.split("\n").pop()!,
   ].join("\n");
   return { to: i.to, subject, html, text, unsubscribeUrl: i.unsubscribeUrl };

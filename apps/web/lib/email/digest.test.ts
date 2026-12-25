@@ -27,7 +27,9 @@ describe("digestEmail", () => {
   const e = digestEmail({ to: "a@example.test", bets: Array.from({ length: 9 }, (_, i) => bet(i)), unsubscribeUrl: UNSUB, now: NOW, timeZone: "UTC" });
   it("shows at most 5 bets", () => {
     expect(MAX_DIGEST_BETS).toBe(5);
-    expect((e.html.match(/Open in Kismet/g) ?? []).length).toBe(5);
+    // each bet is one link to its own page, named (Dec 25: five links that all read "Open in Kismet" stood below the list)
+    const links = [...e.html.matchAll(/<a href="[^"]*\/m\/(\w+)\?side=0"[\s\S]*?<\/a>/g)].map((m) => [m[1], /Game (\d)/.exec(m[0])?.[1]]);
+    expect(links).toEqual([["m0", "0"], ["m1", "1"], ["m2", "2"], ["m3", "3"], ["m4", "4"]]);
     expect(e.text).not.toContain("Game 5");
   });
   it("uses multipliers and percentages, never cents or dollars-and-cents", () => {
