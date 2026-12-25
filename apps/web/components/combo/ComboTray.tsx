@@ -23,6 +23,7 @@ import { useCombo } from "./useCombo";
 import { BetaBadge } from "@/components/beta/BetaBadge";
 import { useEntitlements } from "@/lib/entitlements";
 import { fetchEnds } from "@/lib/fetchEnds";
+import { fetchTwice } from "@/lib/ask";
 import { useCameBack } from "@/lib/online";
 
 type Quote = { ok: true; ticker: string; ask: number; ask_cents: number } | { ok: false; error: string; code?: string };
@@ -31,7 +32,11 @@ let kalshiP: Promise<boolean> | null = null;
 function useKalshiCheck(): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    kalshiP ??= fetch("/api/combos/kalshi").then((r) => (r.ok ? r.json() : { enabled: false })).then((b) => !!b.enabled, () => false);
+    // a lost answer is not "no": it hid the Kalshi price for the rest of the visit, so the next parlay opened asks again (Dec 25)
+    kalshiP ??= fetchTwice("/api/combos/kalshi").then(async (r) => {
+      if (r.status >= 500) throw new Error("no answer");
+      return r.ok && !!((await r.json()) as { enabled?: boolean }).enabled;
+    }).catch(() => ((kalshiP = null), false));
     let live = true;
     kalshiP.then((v) => live && setOn(v));
     return () => void (live = false);
@@ -45,7 +50,7 @@ async function requoteSaved() {
   const stale = useCombo.getState().legs.filter((l) => l.v !== LEG_V);
   await Promise.all(stale.map(async (l) => {
     try {
-      const r = await fetch(`/api/markets/${encodeURIComponent(l.market_id)}`);
+      const r = await fetchTwice(`/api/markets/${encodeURIComponent(l.market_id)}`);
       if (!r.ok) return;
       const m = ((await r.json()) as MarketResponse).market;
       const s = m.sides.find((x) => x.side_index === l.side_index);

@@ -3,6 +3,7 @@
 // Built parlays on Best bets (owner, Dec 1 2026): with a payout range chosen ("2–3x"), up to 3 parlays of 2–3 games
 // whose payouts multiply into it, next to the single bets. Pro and Premium; Free sees one upgrade card.
 // Legs and math: lib/data/parlays.ts. Every number's basis is one tap away (Details).
+import { fetchTwice } from "@/lib/ask";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { chancePct } from "@/lib/chance";
@@ -66,7 +67,7 @@ export function Parlays({ state }: { state: FilterState }) {
   useEffect(() => {
     if (!on) return;
     let live = true;
-    fetch(`/api/parlays${qs}`).then((r) => (r.ok ? r.json() : null)).then((body: ParlaysResponse | null) => {
+    fetchTwice(`/api/parlays${qs}`).then((r) => (r.ok ? r.json() : null)).then((body: ParlaysResponse | null) => {
       if (live && body) setRes({ qs, body });
     }).catch(() => {});
     return () => void (live = false);

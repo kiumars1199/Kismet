@@ -7,6 +7,7 @@ import { Dialog, btn, btnPrimary } from "@/components/kit";
 import { loadMe, useMe } from "@/lib/me";
 import { DEMO_MODE, getLocalRepo, setRepo, storeFailed, type CollectionName, type Repo } from "@/lib/repo";
 import { loadAccount, openAccount } from "@/lib/repo/boot";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 const NAMES: CollectionName[] = ["presets", "dashboards", "watchlist", "alert_rules", "alert_events", "journal"];
 const askedKey = (uid: string) => `me:v1:import_asked:${uid}`;
@@ -65,11 +66,14 @@ export function AuthBoot() {
     setBusy(true); setFailed(false);
     const local = getLocalRepo();
     const body = { profile: local.profileSnapshot(), ...Object.fromEntries(NAMES.map((n) => [n, local.snapshot(n)])) };
-    const res = await fetch("/api/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ import: body }) }).catch(() => null);
+    const res = await fetchEnds("/api/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ import: body }) }, 60_000).catch(() => null);   // one row at a time there: a long list takes a while
     // No connection left it on "Importing…"; a refusal closed it and never offered again (Dec 24). The items are still in this browser: say so.
     if (!res?.ok) { setBusy(false); setFailed(true); return; }
+    const { imported = {} } = (await res.json().catch(() => ({}))) as { imported?: Partial<Record<CollectionName, number>> };
     try {
-      for (const n of [...NAMES, "profile"]) localStorage.removeItem(`me:v1:${n}`);
+      // only the lists that arrived whole: a row the account had no room for is saved nowhere but here (Dec 25: all of them were removed)
+      for (const n of NAMES) if ((imported[n] ?? 0) >= local.snapshot(n).length) localStorage.removeItem(`me:v1:${n}`);
+      localStorage.removeItem("me:v1:profile");
     } catch { /* storage off */ }
     await openAccount().then(setRepo, () => {});   // they are in: the next page load shows them
     done();

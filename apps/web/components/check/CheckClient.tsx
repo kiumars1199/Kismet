@@ -29,6 +29,7 @@ import { LogBetButton } from "@/components/journal/LogBetButton";
 import type { BiggerResponse } from "@/app/api/check/bigger/route";
 import { useMe, type MeResponse } from "@/lib/me";
 import { HowToBet } from "./HowToBet";
+import { fetchTwice } from "@/lib/ask";
 import { fetchEnds } from "@/lib/fetchEnds";
 
 const openHref = (h: CheckHit) => `/m/${encodeURIComponent(h.id)}?side=${h.side_index}`;
@@ -223,7 +224,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   useEffect(() => {
     if (deepLinked || limitedNow) return;
     let live = true;
-    fetch("/api/check/examples").then((r) => (r.ok ? (r.json() as Promise<CheckExamplesResponse>) : null)).then((j) => { if (live && j?.words?.length) setExamples(j.words.slice(0, 3)); }).catch(() => { /* no chips: the box still works */ });
+    fetchTwice("/api/check/examples").then((r) => (r.ok ? (r.json() as Promise<CheckExamplesResponse>) : null)).then((j) => { if (live && j?.words?.length) setExamples(j.words.slice(0, 3)); }).catch(() => { /* no chips: the box still works */ });
     return () => { live = false; };
   }, [deepLinked, limitedNow]);
   const blank = !deepLinked && !found && hits.length === 0;
@@ -239,7 +240,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     if (!biggerFor) return;
     const [m, sd] = biggerFor.split(":");
     let live = true;
-    fetch(`/api/check/bigger?${new URLSearchParams({ m: m!, side: sd! })}`).then((r) => (r.ok ? (r.json() as Promise<BiggerResponse>) : null)).then((j) => { if (live && j) setBigger(j.bigger); }).catch(() => {});
+    fetchTwice(`/api/check/bigger?${new URLSearchParams({ m: m!, side: sd! })}`).then((r) => (r.ok ? (r.json() as Promise<BiggerResponse>) : null)).then((j) => { if (live && j) setBigger(j.bigger); }).catch(() => {});
     return () => { live = false; };
   }, [biggerFor]);
   const deepLink = !!sp.get("m");
