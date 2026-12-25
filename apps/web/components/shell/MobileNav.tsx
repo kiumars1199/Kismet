@@ -49,7 +49,7 @@ export function MobileNav({ signedOutHint = false, hint = null }: { signedOutHin
       {TABS.map((t) => {
         const on = isActive(pathname, t.href);
         return (   // prefetch: the whole page, not just its loading shape, so a tap on a tab shows it at once (not during setup, whose answers change Today)
-          <Link key={t.href} href={t.href} prefetch={pathname === "/onboarding" ? undefined : true} onClick={tabTapped} aria-current={on ? "page" : undefined} className={`${tab} ${on ? "font-semibold text-accent" : "font-medium text-faint"}`}>
+          <Link key={t.href} href={t.href} prefetch={pathname === "/onboarding" ? undefined : true} onClick={t.href === "/" && pathname !== "/" ? tabTapped : undefined} aria-current={on ? "page" : undefined} className={`${tab} ${on ? "font-semibold text-accent" : "font-medium text-faint"}`}>
             <TabFace t={t} />
           </Link>
         );
