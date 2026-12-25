@@ -19,10 +19,14 @@ export function FreshnessPill({ scannedAt: initial }: { scannedAt?: number }) {
   const now = useNow(30_000);   // QA-A #34/#67: the page's one clock, so the pill's age and the body's tick together
 
   useEffect(() => {
-    const load = () => fetchMeta().then((m) => { setScannedAt(m.meta.scanned_at); setDelay(m.delay_min ?? 0); }).catch(() => {});
+    // the header hides it below this width (Header.tsx, max-xl:hidden): every phone asked for the scan time on every page, for nothing (Dec 25)
+    const wide = window.matchMedia?.("(min-width: 1280px)");
+    const load = () => wide?.matches !== false && void fetchMeta().then((m) => { setScannedAt(m.meta.scanned_at); setDelay(m.delay_min ?? 0); }).catch(() => {});
     if (initial === undefined) load();
     const refetch = setInterval(load, 5 * 60_000);
-    return () => clearInterval(refetch);
+    const widened = () => { if (initial === undefined) load(); };
+    wide?.addEventListener?.("change", widened);
+    return () => { clearInterval(refetch); wide?.removeEventListener?.("change", widened); };
   }, [initial]);
 
   // QA-A #46: on a page built from a scan, name that scan (the body's), not whatever /api/meta's server holds
