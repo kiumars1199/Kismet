@@ -47,3 +47,21 @@ test("typing alone still shows results, and one search is asked for typed words 
   expect(asked, "Add asked; the search queued by typing did not ask again").toEqual(["Denmark"]);
   await expect(hits).toBeVisible();   // and the list the visitor is reading is not touched
 });
+
+test("Escape in the very moment the list appears closes it (it was ignored: the page started listening a beat later, Dec 25)", async ({ page }) => {
+  await page.addInitScript(() => {
+    let done = false;
+    new MutationObserver(() => {
+      if (done || !document.querySelector("[data-testid=combo-hits]")) return;
+      done = true;
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      document.documentElement.dataset.escaped = "1";
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto("/check/combo");
+  await expect(page.locator("[data-combo-pending]")).toHaveCount(0, { timeout: 20_000 });
+  await page.getByLabel("Add a bet by link or words").fill("Denmark");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.locator("html[data-escaped]")).toHaveCount(1, { timeout: 20_000 });
+  await expect(page.getByTestId("combo-hits")).toHaveCount(0);
+});

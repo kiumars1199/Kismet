@@ -13,6 +13,11 @@ const AuthBoot = dynamic(() => import("@/components/auth/AuthBoot").then((m) => 
 const DisplayEffects = dynamic(() => import("@/components/settings/DisplayEffects").then((m) => m.DisplayEffects), { ssr: false });
 const KeptPages = dynamic(() => import("@/components/shell/KeptPages").then((m) => m.KeptPages), { ssr: false });
 
+// A page reloaded with a bet open (?m=<id>): fetch the bet window's code along with the rest. It waited for the gate above to load and draw first,
+// so the bet itself was asked for only after two more round trips (Dec 25).
+if (typeof window !== "undefined" && !window.location.pathname.startsWith("/check") && new URLSearchParams(window.location.search).has("m"))
+  void import("@/components/market/DrawerHost").catch(() => {});
+
 export function LazyHosts() {
   return (
     <>

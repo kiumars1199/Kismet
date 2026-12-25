@@ -91,8 +91,8 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
 
   useEffect(() => { setIncoming(false); }, [legs.length]);   // a leg arrived or went: the held room is the list's own now
   useEffect(() => { setTouch(window.matchMedia("(pointer: coarse)").matches); }, []);
-  // the search dropdown closes on Escape or a tap outside it
-  useEffect(() => {
+  // the search dropdown closes on Escape or a tap outside it; a layout effect, so it listens from the moment the list shows, not a beat later
+  useLayoutEffect(() => {
     if (!hits.length) return;
     // Closing also drops any answer still on its way (asked) and the search that typing had queued (typing): typed words followed at once
     // by Add ran the search twice, and the second answer opened the list again after it was closed (Dec 24: 10 times out of 10).
