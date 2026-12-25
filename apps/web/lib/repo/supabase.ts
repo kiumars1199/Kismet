@@ -1,5 +1,6 @@
 // Signed-in user data (docs/03 §3) behind the same Repo interface as LocalRepo. Talks to /api/data,
 // which reads and writes Supabase as the user (RLS) with HttpOnly session cookies; no Supabase client here.
+import { SIGNED_OUT_EVENT } from "@/lib/signedOut";
 import { profileSaved } from "@/lib/pageCache";
 import {
   DEFAULT_PROFILE, SaveError, UniqueViolation,
@@ -14,7 +15,7 @@ export const unsaved = new WeakSet<object>();
 
 /** 401 on a write: the sign-in ended while the page was open. No retry can work, so SaveFailed offers Log in, whichever button it was. */
 export class SignedOut extends SaveError {}
-export const SIGNED_OUT_EVENT = "kismet:signed-out";
+export { SIGNED_OUT_EVENT };
 
 /** 403 with { upgrade: true }: the plan's quota is used up (server-enforced). */
 export class QuotaExceeded extends SaveError {

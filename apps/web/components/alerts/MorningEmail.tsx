@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { btnGhost, card, Switch } from "@/components/kit";
 import { fetchTwice } from "@/lib/ask";
+import { saidSignedOut } from "@/lib/signedOut";
 
 const TITLE = "Morning email";
 
@@ -24,8 +25,8 @@ export function MorningEmail() {
     setOn(next);
     setProblem(null);
     // saying the same thing twice changes nothing, so a lost request is simply sent again
-    const ok = await fetchTwice("/api/digest/optin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: next }) }).then((r) => r.ok).catch(() => false);
-    if (!ok && mine === saves.current) { setOn(!next); setProblem("save"); }
+    const res = await fetchTwice("/api/digest/optin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: next }) }).catch(() => null);
+    if (!res?.ok && mine === saves.current) { setOn(!next); if (!saidSignedOut(res)) setProblem("save"); }
   };
 
   return (

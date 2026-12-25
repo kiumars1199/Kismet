@@ -31,7 +31,7 @@ import { together } from "@/lib/together";
 import { DEMO_MODE, getRepo } from "@/lib/repo";
 import { useCollection, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
-import { QuotaExceeded } from "@/lib/repo/supabase";
+import { QuotaExceeded, SignedOut } from "@/lib/repo/supabase";
 import type { AlertChannel, AlertRule } from "@/lib/repo/types";
 import type { Market } from "@/lib/types";
 import { allViews, viewById } from "@/lib/views";
@@ -326,7 +326,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
       if (d.id) await getRepo().alert_rules.update(d.id, { ...row, ...(draft ? newTarget(draft, d.threshold) : null) });
       else await getRepo().alert_rules.insert({ ...row, last_fired_at: null });
     } catch (e) {
-      return setFailed(e instanceof QuotaExceeded ? `${e.message} Delete one first.` : "Couldn't save that. Check your connection and try again.");
+      return setFailed(e instanceof SignedOut ? null /* the site-wide line says so, with Log in */ : e instanceof QuotaExceeded ? `${e.message} Delete one first.` : "Couldn't save that. Check your connection and try again.");
     }
     onClose();
   });
