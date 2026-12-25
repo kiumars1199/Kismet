@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { btn, btnPrimary, input } from "@/components/kit";
 import { suggestEmail } from "@/lib/auth/email-typo";
+import { IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
 import { inboxLink } from "@/lib/auth/inbox-link";
 import { useSignedInElsewhere } from "@/components/auth/useSignedInElsewhere";
 import { fetchEnds } from "@/lib/fetchEnds";
@@ -72,9 +73,15 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
     if (e) setEmail((v) => v || e);
     if (p) setPassword((v) => v || p);
     if (box(ids.terms)?.checked) setAccept(true);
+    setInApp(inAppBrowser(navigator.userAgent));
     setReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Inside TikTok's or Instagram's own browser Google refuses to sign anyone in (lib/auth/in-app.ts): its button ended on a Google error
+  // page. There the form says so and points to the email form and the phone's real browser. Known only once the scripts run (the page is
+  // made ahead of time, the same for everyone); "Try Google anyway" brings the button back, should we ever read a browser wrongly.
+  const [inApp, setInApp] = useState<string | null>(null);
+  const [googleAnyway, setGoogleAnyway] = useState(false);
   // The same gap, for the button: tapped before the scripts were ready, the browser sent the form itself, which loads the page again with
   // every box empty and the tick gone (Dec 25). Until then the button is a plain one: an early tap does nothing, and the form stays as
   // filled. (Google's button is a real form post and works either way.)
@@ -273,6 +280,12 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
       {GOOGLE && terms}
 
       {GOOGLE && <>
+      {inApp && !googleAnyway ? (
+        <div data-testid="in-app-note" className="rounded-input border border-border bg-surface px-3 py-2 text-[13px] leading-snug text-soft md:p-4 md:text-sm">
+          <p><strong className="font-semibold text-text">{inAppGoogleLine(inApp)}</strong> {IN_APP_WAY_OUT}</p>
+          <button type="button" onClick={() => setGoogleAnyway(true)} className="-mb-1 inline-flex min-h-11 items-center text-accent-hover underline underline-offset-4">Try Google anyway</button>
+        </div>
+      ) : (
       <form id={`${ids.terms}-google`} method="post" action="/api/auth/google" onSubmit={needTerms} noValidate>{/* noValidate: our own "Tick this box" line, as before */}
         <input type="hidden" name="next" value={next} />
         <button type="submit" className={`${btn} w-full min-h-11 text-[15px] md:min-h-12`}>
@@ -282,6 +295,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
           Continue with Google
         </button>
       </form>
+      )}
 
       <div className="hidden items-center gap-3 text-xs text-muted md:flex" aria-hidden="true">
         <span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" />
