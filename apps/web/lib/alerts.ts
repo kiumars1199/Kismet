@@ -115,7 +115,7 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
     const res = await d.fetchMarkets({ ...onHomeVenue(f), group_by_event: false, page: 1, page_size: 50 });
     const keys = res.rows.map((r) => `${r.market.id}|${r.side.side_index}`);
     const prev = d.memory.get(rule.id);
-    d.memory.set(rule.id, new Set(keys));
+    d.memory.set(rule.id, new Set([...(prev instanceof Set ? prev : []), ...keys]));   // everything seen, not the last look: a bet on the edge of its range drops off and comes back
     const fresh = res.rows.filter((r, i) => !(prev instanceof Set) || !prev.has(keys[i]!));
     return fresh.slice(0, Math.max(1, Math.min(10, rule.threshold ?? 1))).map((r) => ({ market: r.market, side: r.side }));
   }
@@ -241,6 +241,22 @@ export function isoWeek(now: Date, timeZone: string): { dow: number; key: string
   const d = new Date(`${ymd}T00:00:00Z`);
   const dow = d.getUTCDay() === 0 ? 7 : d.getUTCDay();   // 1 = Monday
   return { dow, key: ymd };   // the date itself: one Monday, one summary
+}
+
+/** The open tab forgets on every page load, so "a new bet fits" told the same bets again each hour (Dec 25). Before a run, a rule this page has not
+ *  looked at yet gets the bets it already told (the server's daily run does the same with the past events). Returns the rules that wait: told
+ *  something within their "at most every N min" and nothing remembered on this page yet. Changes `memory`. */
+export function recall(rules: AlertRule[], told: Pick<AlertEvent, "rule_id" | "market_id" | "side_index">[], memory: Deps["memory"], now: Date): Set<string> {
+  const wait = new Set<string>();
+  for (const r of rules) {
+    if (r.kind !== "preset_match" || memory.has(r.id)) continue;
+    if (r.last_fired_at && now.getTime() - Date.parse(r.last_fired_at) < r.cooldown_minutes * 60_000) wait.add(r.id);
+    else {
+      const keys = told.filter((e) => e.rule_id === r.id).map((e) => `${e.market_id}|${e.side_index}`);
+      if (keys.length) memory.set(r.id, new Set(keys));
+    }
+  }
+  return wait;
 }
 
 /** Evaluate enabled rules once. Returns the events it inserted (dedupe_key unique per cooldown bucket). */
