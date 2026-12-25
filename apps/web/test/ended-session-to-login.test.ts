@@ -23,8 +23,9 @@ describe("hadSession", () => {
 
 describe("the wall", () => {
   it("a browser that had a session: Log in, and the page they wanted is kept", () => {
-    expect(to(accountWall(new NextRequest("http://localhost:3100/account"), true))).toBe("/login?next=%2Faccount");
-    expect(to(accountWall(new NextRequest("http://localhost:3100/bets?range=2"), true))).toBe(`/login?next=${encodeURIComponent("/bets?range=2")}`);
+    // ended=1: Log in says why they are there (AuthPage ENDED_LINE)
+    expect(to(accountWall(new NextRequest("http://localhost:3100/account"), true))).toBe("/login?next=%2Faccount&ended=1");
+    expect(to(accountWall(new NextRequest("http://localhost:3100/bets?range=2"), true))).toBe(`/login?next=${encodeURIComponent("/bets?range=2")}&ended=1`);
   });
   it("a new visitor: Sign up, as before", () => {
     expect(to(accountWall(new NextRequest("http://localhost:3100/account")))).toBe("/signup?next=%2Faccount");

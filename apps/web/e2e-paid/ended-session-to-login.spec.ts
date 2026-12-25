@@ -29,8 +29,16 @@ test("an ended session opens Log in for the page it wanted; a new visitor still 
   await page.context().addCookies([{ ...session!, value: `base64-${Buffer.from(JSON.stringify(ended)).toString("base64")}` }]);
 
   await page.goto("/account");
-  await expect(page).toHaveURL(/\/login\?next=%2Faccount$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Faccount&ended=1$/);
   await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
+  // and the page says why they are looking at a login form
+  await expect(page.getByTestId("login-ended")).toHaveText("You were signed out. Log in to pick up where you left off.");
+  // a small phone with Google on: the line must not push the Log in button behind the bottom bar
+  await page.setViewportSize({ width: 375, height: 667 });
+  const button = (await page.getByRole("button", { name: "Log in", exact: true }).boundingBox())!;
+  const bar = await page.locator("nav").filter({ hasText: "Pricing" }).last().boundingBox();
+  expect(button.y + button.height, "Log in button clears the bottom bar").toBeLessThanOrEqual(bar ? bar.y : 667);
+  await page.setViewportSize({ width: 440, height: 956 });
   await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
 
   // someone who never signed in here: Sign up, as before
