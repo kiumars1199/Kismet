@@ -29,7 +29,7 @@ it("lost saved bets are asked for again and load", async () => {
 it.each([["no connection", () => Promise.reject(new TypeError("Load failed"))], ["refused", () => Promise.resolve(new Response("{}", { status: 500 }))]])("import, %s: says so, keeps the items, and can be tried again", async (_, answer) => {
   localStorage.setItem("me:v1:watchlist", JSON.stringify([{ id: "w1", market_id: "1", side_index: 0, created_at: "2026-12-01T00:00:00Z" }]));
   let posts = 0;
-  vi.stubGlobal("fetch", vi.fn((u: string, i?: RequestInit) => (i?.method === "POST" ? (++posts === 1 ? answer() : Promise.resolve(Response.json({ imported: {} }))) : Promise.resolve(Response.json(u === "/api/me" ? me : { profile: {} })))));
+  vi.stubGlobal("fetch", vi.fn((u: string, i?: RequestInit) => (i?.method === "POST" ? (++posts === 1 ? answer() : Promise.resolve(Response.json({ imported: { watchlist: 1 } }))) : Promise.resolve(Response.json(u === "/api/me" ? me : { profile: {} })))));
   vi.resetModules();
   vi.doMock("@/lib/repo", async (real) => ({ ...(await real<object>()), DEMO_MODE: false }));
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
@@ -42,4 +42,16 @@ it.each([["no connection", () => Promise.reject(new TypeError("Load failed"))], 
   fireEvent.click(screen.getByText("Import"));
   await waitFor(() => expect(localStorage.getItem("me:v1:watchlist")).toBeNull());
   expect(posts).toBe(2);
+});
+it("import, some bets had no room in the account: that list stays in this browser, the rest is cleared", async () => {
+  localStorage.setItem("me:v1:watchlist", JSON.stringify([1, 2].map((n) => ({ id: `w${n}`, market_id: `${n}`, side_index: 0, created_at: "2026-12-01T00:00:00Z" }))));
+  localStorage.setItem("me:v1:presets", JSON.stringify([{ id: "p1", name: "Mine", created_at: "2026-12-01T00:00:00Z" }]));
+  vi.stubGlobal("fetch", vi.fn((u: string, i?: RequestInit) => Promise.resolve(Response.json(i?.method === "POST" ? { imported: { watchlist: 1, presets: 1 } } : u === "/api/me" ? me : { profile: {} }))));
+  vi.resetModules();
+  vi.doMock("@/lib/repo", async (real) => ({ ...(await real<object>()), DEMO_MODE: false }));
+  const { AuthBoot } = await import("@/components/auth/AuthBoot");
+  render(<AuthBoot />);
+  fireEvent.click(await screen.findByText("Import"));
+  await waitFor(() => expect(localStorage.getItem("me:v1:presets")).toBeNull());
+  expect(localStorage.getItem("me:v1:watchlist")).toContain("w2");
 });

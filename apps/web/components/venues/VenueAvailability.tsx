@@ -1,6 +1,7 @@
 "use client";
 // F9: "Kalshi: available in Texas" above a bet button or deep link. The server hands the visitor's state and the three
 // statuses to <AvailabilityProvider> (root layout); no state chosen: "Check your state", linking to where it is set.
+import { fetchTwice } from "@/lib/ask";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type MouseEvent, type ReactNode } from "react";
@@ -17,7 +18,7 @@ export function AvailabilityProvider({ value, children }: { value: Avail; childr
   useEffect(() => {
     if (value.state) return;
     let live = true;
-    fetch("/api/state", { cache: "no-store" })
+    fetchTwice("/api/state", { cache: "no-store" })
       .then((r) => (r.ok ? (r.json() as Promise<Avail>) : null))
       .then((a) => { if (live && a?.state && a.statuses) setFetched(a); })
       .catch(() => {});

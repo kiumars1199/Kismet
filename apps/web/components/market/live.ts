@@ -4,6 +4,7 @@
 //   checks the tier again). Only cards in view, only while the tab is visible.
 // - useLastVisit: when the previous visit started, for the "New" badge.
 import { useEffect, useState, useSyncExternalStore, type RefObject } from "react";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 export type Tick = { ask: number; at: number };
 const REFRESH_MS = 60_000;
@@ -16,10 +17,17 @@ let timer: ReturnType<typeof setInterval> | null = null;
 let kick: ReturnType<typeof setTimeout> | null = null;
 let off = false;   // 403/401: not on a plan with live prices; stop asking
 
+let asking = false;   // one request at a time: a slow one is not joined by the next minute's
+
 async function poll() {
+  if (asking) return;
+  asking = true;
+  try { await ask(); } finally { asking = false; }
+}
+async function ask() {
   if (off || document.visibilityState !== "visible" || !inView.size) return;
   const tokens = [...inView.keys()].slice(0, MAX);
-  const res = await fetch(`/api/book?tokens=${tokens.join(",")}`, { cache: "no-store" }).catch(() => null);
+  const res = await fetchEnds(`/api/book?tokens=${tokens.join(",")}`, { cache: "no-store" }).catch(() => null);
   if (!res) return;
   if (res.status === 401 || res.status === 403) return void (off = true);
   if (!res.ok) return;
