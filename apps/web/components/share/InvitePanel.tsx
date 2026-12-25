@@ -14,6 +14,9 @@ export function useInvite(active = true) {
   const load = useCallback(async () => {
     try {
       const res = await fetchEnds("/api/invite", { credentials: "same-origin", cache: "no-store" });
+      // An answer whose body is never read stays open in the browser. Signed out on /invite, this one was held for as long as the page
+      // lived, and the next pages opened in that tab could wait behind it (Dec 25; the same on Check a bet, Dec 24). Let it go.
+      if (!res.ok) void res.body?.cancel().catch(() => undefined);
       if ([401, 404, 503].includes(res.status)) { setOff(true); return; }
       if (!res.ok) throw new Error(String(res.status));
       setInfo((await res.json()) as InviteInfo);

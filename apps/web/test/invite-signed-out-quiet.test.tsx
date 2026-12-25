@@ -42,3 +42,28 @@ it("a failed request (not a refusal) keeps trying", async () => {
   await act(async () => { await vi.advanceTimersByTimeAsync(31_000); });
   expect(f.mock.calls.length).toBe(2);
 });
+
+// Dec 25: an answer whose body is never read stays open in the browser. Signed out on /invite the refusal was held for as long as the page
+// lived, and the next pages opened in that tab could wait behind it.
+const answer = (status: number, body: unknown) => {
+  const cancel = vi.fn(async () => undefined), json = vi.fn(async () => body);
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: status < 400, status, json, body: { cancel } })));
+  return { cancel, json };
+};
+
+it.each([401, 404, 503, 500])("a refused answer (%i) is let go, not left open", async (status) => {
+  const { cancel, json } = answer(status, { error: "Sign in to use this." });
+  renderHook(() => useInvite());
+  await flush();
+  expect(cancel).toHaveBeenCalledTimes(1);
+  expect(json).not.toHaveBeenCalled();
+});
+
+it("a good answer is read, not thrown away", async () => {
+  const { cancel, json } = answer(200, { code: "abcd2345", url: "https://x/invite/abcd2345", verified: 0, target: 5, rewarded: false, comp_until: null });
+  const { result } = renderHook(() => useInvite());
+  await flush();
+  expect(json).toHaveBeenCalledTimes(1);
+  expect(cancel).not.toHaveBeenCalled();
+  expect(result.current.info?.code).toBe("abcd2345");
+});
