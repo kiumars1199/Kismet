@@ -82,7 +82,10 @@ test("Kalshi card and detail: Pro logs the bet in one tap at Kalshi's price and 
   await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(paid).toBe(20);
   await page.goto("/m/kalshi:KXNFLGAME-26DEC00-X");
-  await expect(page.getByTestId("kalshi-detail").getByTestId("log-bet")).toBeVisible();
+  await expect(page.getByTestId("kalshi-detail").getByTestId("log-bet-held")).toContainText("In My bets · $20");   // already logged: it says so (Dec 25)
+  await expect(page.getByTestId("kalshi-detail").getByTestId("log-bet")).toHaveCount(0);
+  await page.getByTestId("kalshi-detail").getByRole("navigation", { name: "Side" }).getByRole("link").nth(1).click();
+  await expect(page.getByTestId("kalshi-detail").getByTestId("log-bet")).toBeVisible();   // the other side is another bet
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
   // the "Log this bet" form on a Polymarket bet's page: a save that fails says so and can be tried again

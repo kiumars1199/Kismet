@@ -19,13 +19,15 @@ export function useInvite(active = true) {
     } catch { setError(true); }
   }, []);
   useEffect(() => {
-    if (!active) return;
+    // `off`: the answer was "signed out" (or accounts are off). Asking again every 30 s got the same refusal for as long as the tab stayed
+    // open (Dec 25); signing in loads the page afresh, so there is nothing to wait for.
+    if (!active || off) return;
     void load();
     const tick = () => { if (document.visibilityState === "visible") void load(); };
     const t = setInterval(tick, 30_000);
     document.addEventListener("visibilitychange", tick);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); };
-  }, [active, load]);
+  }, [active, load, off]);
   return { info, error, off, retry: load };
 }
 
