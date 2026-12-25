@@ -13,6 +13,7 @@ import { runAlertsNow } from "@/components/alerts/AlertRunner";
 import { InboxList, markAllRead, useInbox } from "@/components/alerts/Inbox";
 import { MorningEmail } from "@/components/alerts/MorningEmail";
 import { PushToggle } from "@/components/alerts/PushToggle";
+import { useOverBets, watchesBet } from "@/components/alerts/useOverBets";
 import { Dialog, NumberInput, PageTitle, Segmented, Switch, Tabs, btn, btnGhost, btnPrimary, card, input } from "@/components/kit";
 import { KIND_LABEL, onceADay } from "@/lib/alerts";
 import { addPhone, ALERTS_PER_DAY, newTarget, PRESETS, presetOf, presetRow, startChannels, type Preset } from "@/lib/alerts-presets";
@@ -26,6 +27,7 @@ import { askPermission } from "@/lib/notify";
 import { can as tierCan, useEntitlements } from "@/lib/entitlements";
 import { currentMe } from "@/lib/me";
 import { track } from "@/lib/telemetry";
+import { together } from "@/lib/together";
 import { DEMO_MODE, getRepo } from "@/lib/repo";
 import { useCollection, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
@@ -126,6 +128,15 @@ export function AlertsView() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [runMsg, setRunMsg] = useState<string | null>(null);
   const filters = params.get("filters");
+  const overBets = useOverBets(rules, tab === "rules" && store === "ready");
+  const isOver = (r: AlertRule) => watchesBet(r) && overBets.has(r.market_id!);
+  const over = rules.filter(isOver);
+  const [clearing, setClearing] = useState(false);
+  const removeOver = async () => {
+    if (!confirm(`Remove ${over.length === 1 ? "the 1 alert" : `the ${formatCount(over.length)} alerts`} on bets that have started, closed or are no longer listed?`)) return;
+    setClearing(true);
+    try { await together(over, 100, (r) => getRepo().alert_rules.remove(r.id)); } finally { setClearing(false); }
+  };
 
   // Drawer's "Alert me": pre-fill a price alert for that market once, then drop the params.
   useEffect(() => {
@@ -191,13 +202,17 @@ export function AlertsView() {
             {!locked && <button type="button" className={`${btnPrimary} ${freeHide}`} onClick={() => setDraft(blank(emailNow()))}>Create an alert</button>}
           </div>
         ) : (
+          <>
+          {over.length > 0 && !clearing && (
+            <button type="button" data-testid="remove-over-alerts" onClick={() => void removeOver()} className={`${btn} self-start`}>Remove alerts on finished bets · {formatCount(over.length)}</button>
+          )}
           <ul className={`${card} divide-y divide-border`}>
             {rules.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
                 <Switch label={`${r.name} enabled`} checked={r.enabled} onChange={(v) => void getRepo().alert_rules.update(r.id, { enabled: v })} />
                 <div className="min-w-0 flex-1 basis-60">
                   <div className={`line-clamp-2 break-words font-medium ${r.enabled ? "" : "text-muted"}`}>{r.name}</div>
-                  <div className="text-sm text-muted">{describe(r)}</div>
+                  <div className="text-sm text-muted">{isOver(r) ? "This bet has started, closed or is no longer listed, so this alert won't go off." : describe(r)}</div>
                   <div className="text-xs text-muted">{KIND_LABEL[r.kind]} · {onceADay(r) ? "at most once a day" : `at most every ${r.cooldown_minutes} min`} · {channelWords(r.channels)}{r.last_fired_at ? ` · last alert ${ago(Date.parse(r.last_fired_at) / 1000)}` : ""}</div>
                 </div>
                 <div className="ml-auto flex gap-1">
@@ -207,6 +222,7 @@ export function AlertsView() {
               </li>
             ))}
           </ul>
+          </>
         )
       ) : (
         <section aria-label="Inbox" className={`${card} overflow-hidden`}>
