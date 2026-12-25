@@ -18,6 +18,7 @@ test("confirming in another tab: the first tab moves on when the person comes ba
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
 
   // waiting asks nothing by itself
+  await page.waitForLoadState("networkidle");   // the page asks once who this is as it loads; on a slow machine that is still out here
   checks.length = 0;
   await page.waitForTimeout(1500);
   expect(checks).toEqual([]);

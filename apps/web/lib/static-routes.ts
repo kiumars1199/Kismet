@@ -8,17 +8,17 @@
 
 /** Every page that must be prerendered. scripts/perf/static-routes.test checks this against prerender-manifest.json. */
 export const STATIC_PAGES: readonly string[] = [
-  "/", "/pricing", "/about", "/results",
+  "/", "/pricing", "/about", "/results", "/results/all",
   "/terms", "/privacy", "/refunds", "/disclaimer", "/contact",
 ];
 
 /** Static pages with per-user content: signed-in requests go to `${SIGNED_IN_PREFIX}${path}` (app/signed-in/*). */
-export const TWINNED: readonly string[] = ["/pricing", "/about", "/results"];
+export const TWINNED: readonly string[] = ["/pricing", "/about", "/results", "/results/all"];
 export const SIGNED_IN_PREFIX = "/signed-in";
 /** Pages that are the same for every signed-out visitor who opens them plain: those get `${SIGNED_OUT_PREFIX}${path}` (app/signed-out/*), ready-made.
  *  Sign up took 1.7 s and Check 1.4 s when no server was awake (Dec 23). With ?next=, an error or a bet (?m=) the page shows it, and signed in it differs,
  *  so those still render per request. */
-export const SIGNED_OUT_TWINS: readonly string[] = ["/signup", "/login", "/check"];
+export const SIGNED_OUT_TWINS: readonly string[] = ["/signup", "/login", "/check", "/check/combo"];
 export const SIGNED_OUT_PREFIX = "/signed-out";
 /** UI v2 routes (docs/design/ui-v2/README.md): Best bets is `/` (this internal page, served by the rewrite below); /bets is My bets. */
 export const BEST_BETS_PATH = `${SIGNED_IN_PREFIX}/best`;

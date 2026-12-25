@@ -3,6 +3,7 @@
 // this one stayed on "Check your email" with a signed-out header for good (Dec 24). When the person comes back to this tab we ask once
 // whether they are signed in now, and if so take them where they were going. Only on coming back: nothing is asked on a timer.
 import { useEffect } from "react";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 /** Only ever a path on this site (the page already checked it on the server; this is the same rule again, cheaply). */
 export const onSite = (next: string) => (/^\/(?![/\\])/.test(next) ? next : "/");
@@ -17,7 +18,7 @@ export function useSignedInElsewhere(waiting: boolean, next: string, go: (to: st
       if (done || asking || document.visibilityState !== "visible") return;
       asking = true;
       try {
-        const r = await fetch("/api/me", { cache: "no-store" });
+        const r = await fetchEnds("/api/me", { cache: "no-store" }, 8_000);   // it ends: a phone waking up often loses its first request, and one that never answered blocked every later look
         const me = r.ok ? ((await r.json()) as { user?: unknown }) : null;
         if (!done && me?.user) { done = true; go(onSite(next)); }   // a full load: the header and the bars are the signed-in ones
       } catch { /* offline: they can still use the page as it is */ }

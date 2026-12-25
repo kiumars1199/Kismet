@@ -124,6 +124,8 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
     setError(await errorOf(res, mode === "signup" ? SIGNUP_FAILED : "Couldn't sign you in. Check your connection and try again."));
   }
 
+  const [resetTo, setResetTo] = useState("");   // the address the reset link went to (the box can be edited afterwards)
+  const resetInbox = inboxLink(resetTo);
   async function forgot() {
     const el = document.getElementById(ids.email) as HTMLInputElement | null;
     setError("");
@@ -137,6 +139,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
     setState("idle");
     // Same answer whether or not the address has an account; only a rate limit or a bad address says otherwise.
     if (res && (res.status === 429 || res.status === 400)) return setError(await errorOf(res, "Try again in a minute."));
+    setResetTo(email.trim());
     setNote(RESET_SENT);
   }
 
@@ -305,6 +308,13 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
                 Forgot password?
               </button>}
               {note && <p role="status" className="text-sm leading-relaxed text-soft">{note}</p>}
+              {/* the reset link is in their inbox too: the same one tap there as on "Check your email". For the address it was sent to,
+                  whether or not it has an account (the note above doesn't say either). */}
+              {note === RESET_SENT && resetInbox && (
+                <a data-testid="open-inbox" href={resetInbox.href} target="_blank" rel="noopener noreferrer" className={`${btn} min-h-11 w-fit`}>
+                  {resetInbox.label}
+                </a>
+              )}
             </form>
           ) : (
             <form method="post" onSubmit={sendLink} className="flex flex-col gap-3">{/* post: never put the email in the URL */}
