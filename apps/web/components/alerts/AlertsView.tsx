@@ -286,6 +286,8 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
   const views = [...(filters ? [{ id: "current", name: "Current filters" }] : []), ...allViews(presets)];
   const needsMarket = d.kind === "market_price" || d.kind === "edge_change";
   const valid = (d.kind === "preset_match" ? !!d.view_id : true) && (!needsMarket || (!!d.market_id && d.threshold != null)) && d.cooldown_minutes >= 1;
+  // why Create is off: it stood grey with no word of what was missing (Dec 25)
+  const why = valid ? null : needsMarket && !d.market_id ? "Pick a bet first." : needsMarket && d.threshold == null ? `Enter a ${d.kind === "market_price" ? "price" : "number"} to watch for.` : d.kind === "preset_match" && !d.view_id ? "Pick a list to watch first." : null;
 
   const save = useOnce(async () => {
     if (!valid) return;
@@ -405,6 +407,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
         </details>
 
         {failed && <p role="alert" className="text-sm text-warning">{failed}</p>}
+        {why && <p role="status" data-testid="alert-why" className="text-right text-[13px] text-muted">{why}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className={btn} onClick={onClose}>Cancel</button>
           <button type="submit" className={btnPrimary} disabled={!valid}>{d.id ? "Save" : "Create alert"}</button>
