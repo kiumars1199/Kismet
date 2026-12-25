@@ -1,6 +1,7 @@
 "use client";
 
 // Market detail (F-04): drawer body and the shareable /m/[id] page. Live price check from /api/book every 5 s.
+import { SignedOutNote, isSignedOut } from "@/components/auth/SignedOutNote";
 import { checkHref } from "@/lib/check/href";
 import { isOffline, useBackOnline } from "@/lib/online";
 import dynamic from "next/dynamic";
@@ -44,7 +45,7 @@ const LEVEL = { all: "all markets", cat: "category", niche: "niche", nmt: "niche
 export interface ActionReserve { trade: boolean; combo: boolean }
 const NO_RESERVE: ActionReserve = { trade: false, combo: false };
 export function MarketDetail({ id, side, initial, onClose, reserve = NO_RESERVE }: { id: string; side?: 0 | 1; initial?: MarketResponse; onClose?: () => void; reserve?: ActionReserve }) {
-  const [res, setRes] = useState<{ id: string; data?: MarketResponse; error?: boolean; gone?: boolean }>(initial ? { id, data: initial } : { id: "" });
+  const [res, setRes] = useState<{ id: string; data?: MarketResponse; error?: boolean; gone?: boolean; out?: boolean }>(initial ? { id, data: initial } : { id: "" });
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     if (initial && initial.market.id === id) return;
@@ -52,13 +53,14 @@ export function MarketDetail({ id, side, initial, onClose, reserve = NO_RESERVE 
     setRes({ id });
     fetchMarket(id, { signal: ac.signal }, true)
       .then((data) => setRes({ id, data }))
-      .catch((e) => !ac.signal.aborted && setRes({ id, error: true, gone: /HTTP 404$/.test(String(e?.message)) }));
+      .catch((e) => !ac.signal.aborted && setRes({ id, error: true, gone: /HTTP 404$/.test(String(e?.message)), out: isSignedOut(e?.message) }));
     return () => ac.abort();
   }, [id, initial, retry]);
 
   const data = res.id === id ? res.data : undefined;
   const failed = res.id === id && !!res.error;
-  useBackOnline(failed && !res.gone, () => setRetry((n) => n + 1));
+  useBackOnline(failed && !res.gone && !res.out, () => setRetry((n) => n + 1));
+  if (failed && res.out) return <Frame onClose={onClose}><SignedOutNote /></Frame>;
   // an old alert or link: the bet has left the list. It said to check the connection and try again, which could never help (Dec 25)
   if (failed && res.gone)
     return (
