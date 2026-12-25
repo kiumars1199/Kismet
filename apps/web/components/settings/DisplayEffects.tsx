@@ -2,10 +2,19 @@
 // Applies display prefs from the profile to <html> (T-34): data-theme (globals.css [data-theme="light"])
 // and data-density (compact scales the rem base). Mounted once in app/layout.tsx.
 import { useEffect } from "react";
-import { useProfile } from "@/lib/repo/hooks";
+import { useMe } from "@/lib/me";
+import { getRepo } from "@/lib/repo";
+import { zoneChosen, zoneToSave } from "@/lib/repo/homeZone";
+import { useProfile, useStoreState } from "@/lib/repo/hooks";
 
 export function DisplayEffects() {
-  const { theme, density } = useProfile();
+  const { theme, density, timezone } = useProfile();
+  const signedIn = !!useMe()?.user, ready = useStoreState() === "ready";
+  useEffect(() => {   // accounts only, and only once the saved profile is here: before that it reads as the starting value
+    if (!signedIn || !ready) return;
+    const z = zoneToSave(timezone, Intl.DateTimeFormat().resolvedOptions().timeZone, zoneChosen());
+    if (z) void getRepo().profile.patch({ timezone: z }).catch(() => {});   // not saved: the next page load tries again
+  }, [signedIn, ready, timezone]);
   useEffect(() => {
     const html = document.documentElement;
     html.dataset.theme = theme;

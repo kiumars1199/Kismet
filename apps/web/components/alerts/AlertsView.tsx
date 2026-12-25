@@ -11,9 +11,10 @@ import { useEffect, useState } from "react";
 import { useOnce } from "@/lib/useOnce";
 import { runAlertsNow } from "@/components/alerts/AlertRunner";
 import { InboxList, markAllRead, useInbox } from "@/components/alerts/Inbox";
+import { MorningEmail } from "@/components/alerts/MorningEmail";
 import { PushToggle } from "@/components/alerts/PushToggle";
 import { Dialog, NumberInput, PageTitle, Segmented, Switch, Tabs, btn, btnGhost, btnPrimary, card, input } from "@/components/kit";
-import { KIND_LABEL } from "@/lib/alerts";
+import { KIND_LABEL, onceADay } from "@/lib/alerts";
 import { addPhone, ALERTS_PER_DAY, newTarget, PRESETS, presetOf, presetRow, startChannels, type Preset } from "@/lib/alerts-presets";
 import { fetchMarket } from "@/lib/api";
 import type { CheckHit } from "@/lib/check/kalshi-find";
@@ -166,6 +167,7 @@ export function AlertsView() {
         })}
         <p data-testid="alerts-cap" className="px-4 py-3 text-[13px] text-faint">Max {ALERTS_PER_DAY} alerts a day, so we never spam you. While Kismet is open, we check every 2 minutes. While it&apos;s closed, saved bets about every 10 minutes and new bets once a day.</p>
       </section>
+      {!DEMO && <MorningEmail />}
       <Tabs label="Alerts" value={tab} onChange={setTab} tabs={[{ value: "rules", label: rules.length ? `Alerts you made (${rules.length})` : "Alerts you made" }, { value: "inbox", label: unread ? `Inbox (${formatCount(unread)} new)` : "Inbox" }]} />
 
       {tab === "rules" ? (
@@ -185,7 +187,7 @@ export function AlertsView() {
                 <div className="min-w-0 flex-1 basis-60">
                   <div className={`truncate font-medium ${r.enabled ? "" : "text-muted"}`}>{r.name}</div>
                   <div className="text-sm text-muted">{describe(r)}</div>
-                  <div className="text-xs text-muted">{KIND_LABEL[r.kind]} · at most every {r.cooldown_minutes} min · {channelWords(r.channels)}{r.last_fired_at ? ` · last alert ${ago(Date.parse(r.last_fired_at) / 1000)}` : ""}</div>
+                  <div className="text-xs text-muted">{KIND_LABEL[r.kind]} · {onceADay(r) ? "at most once a day" : `at most every ${r.cooldown_minutes} min`} · {channelWords(r.channels)}{r.last_fired_at ? ` · last alert ${ago(Date.parse(r.last_fired_at) / 1000)}` : ""}</div>
                 </div>
                 <div className="ml-auto flex gap-1">
                   <button type="button" className={btnGhost} onClick={() => edit(r)}>Edit</button>
@@ -365,10 +367,11 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
             Name (optional)
             <input className={input} value={d.name} onChange={(e) => set({ name: e.target.value })} maxLength={80} placeholder="We name it for you" />
           </label>
-          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
+          {/* once a day whatever it says (lib/alerts.ts restsADay): no box that does nothing */}
+          {!onceADay(d) && <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
             Then wait this many minutes before the next one
             <NumberInput ariaLabel="Cooldown in minutes" value={d.cooldown_minutes} onChange={(v) => set({ cooldown_minutes: Math.max(1, Math.round(v ?? 60)) })} min={1} step="1" />
-          </label>
+          </label>}
         </div>
           </div>
         </details>

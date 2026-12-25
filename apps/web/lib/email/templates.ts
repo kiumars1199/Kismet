@@ -6,7 +6,7 @@ import { siteUrl, type Email } from "./index";
 
 export const DISCLAIMER = "Market analytics, not financial advice. Based on past results. 18+.";
 
-const esc = (s: string) =>
+export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** unsub null = a required notice with no unsubscribe link (T-300 transactional mail); the reason line stays. */
