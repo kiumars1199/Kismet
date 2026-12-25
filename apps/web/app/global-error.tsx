@@ -22,6 +22,11 @@ function mayReloadNow(now = Date.now()): boolean {
   } catch { return false; }
 }
 
+/** Leaving looks the same: Safari cancels unfinished script files when a link is tapped. Wait, so the reload never beats the tapped page (Dec 25). */
+let leftAt = 0;
+if (typeof window !== "undefined") window.addEventListener("beforeunload", () => { leftAt = Date.now(); });
+const reloadWaitMs = () => (Date.now() - leftAt < 10_000 ? 10_000 : 1_200);
+
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => { console.error(error); }, [error]);
   // "Try again" could not help with a missing file: the failure is remembered. Reloading gets the new files, so it is done for the
@@ -31,7 +36,8 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
   useEffect(() => {
     if (!updated || navigator.onLine === false || !mayReloadNow()) return;
     setReloading(true);
-    window.location.reload();
+    const t = setTimeout(() => window.location.reload(), reloadWaitMs());
+    return () => clearTimeout(t);
   }, [updated]);
   return (
     <html lang="en">

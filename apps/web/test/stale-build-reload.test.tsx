@@ -13,11 +13,14 @@ function Throws({ error }: { error: Error }): never { throw error; }
 const reload = vi.fn();
 const online = (on: boolean) => Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => on });
 beforeEach(() => {
+  vi.useFakeTimers();
   reload.mockClear(); sessionStorage.clear(); online(true);
   Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, reload } });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(async () => { cleanup(); await vi.advanceTimersByTimeAsync(20_000); vi.useRealTimers(); vi.restoreAllMocks(); });
+/** The wait before the reload is over. */
+const waited = () => act(async () => { await vi.advanceTimersByTimeAsync(1_200); });
 const show = (error: Error) => act(async () => { render(<Boundary path="/pricing"><Throws error={error} /></Boundary>); });
 
 describe("which errors are a missing script file", () => {
@@ -40,12 +43,31 @@ describe("which errors are a missing script file", () => {
 describe("the page after a missing script file", () => {
   it("reloads by itself, and says so meanwhile", async () => {
     await show(chunkError());
+    await waited();
     expect(reload).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("status").textContent).toBe("Getting the latest version…");
     expect(screen.queryByText("Something went wrong on our side")).toBeNull();
   });
+  it("someone on their way to another page gets that page: it waits, and longer once the browser says they are leaving", async () => {
+    await show(chunkError());
+    expect(screen.getByRole("status").textContent).toBe("Getting the latest version…");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(reload).not.toHaveBeenCalled();
+    cleanup(); sessionStorage.clear();   // the page they went to took its place: no reload follows
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    expect(reload).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new Event("beforeunload"));
+    await show(chunkError());
+    await act(async () => { await vi.advanceTimersByTimeAsync(9_000); });
+    expect(reload).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(reload).toHaveBeenCalledTimes(1);   // still here after all: the reload comes
+    await vi.advanceTimersByTimeAsync(20_000);
+  });
   it("does not reload a second time within a minute: it says what happened, and its button reloads", async () => {
     await show(chunkError());
+    await waited();
     cleanup(); reload.mockClear();
     await show(chunkError());
     expect(reload).not.toHaveBeenCalled();
@@ -98,6 +120,8 @@ describe("the top-level error page does the same", () => {
   };
   it("a missing script file: reloads by itself", async () => {
     const host = await top(chunkError());
+    expect(reload).not.toHaveBeenCalled();   // the same wait
+    await waited();
     expect(reload).toHaveBeenCalledTimes(1);
     expect(host.textContent).toContain("Getting the latest version…");
     expect(host.textContent).not.toContain("Something went wrong");
@@ -123,6 +147,7 @@ describe("the top-level error page does the same", () => {
       reload.mockClear(); sessionStorage.clear(); cleanup();
       expect(staleBuild(e)).toBe(true);
       await top(e);
+      await waited();
       expect(reload, e.message).toHaveBeenCalledTimes(1);
     }
   });
