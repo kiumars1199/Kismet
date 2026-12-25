@@ -10,7 +10,8 @@ for (const [path, label] of [["/check/combo", "Add a bet by link or words"], ["/
     await page.route(slow, async (r) => { await gate; await r.continue().catch(() => {}); });
     await page.goto(path, { waitUntil: "commit" });
     const box = page.getByLabel(label);
-    await expect(page.getByRole("contentinfo")).toBeAttached();   // the whole page is here, its code is not
+    await box.click();   // tapped first, as a person does: typing before the box is on screen goes nowhere
+    await expect(box).toBeFocused();
     await box.pressSequentially("texans");
     await expect(box).toHaveValue("texans");
     const asked = page.waitForRequest((r) => /[?&]q=texans/.test(r.url()));
