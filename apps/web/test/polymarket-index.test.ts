@@ -121,12 +121,13 @@ describe("Polymarket index is downloaded only when its meta changes (follow-up)"
     expect(await getPolymarketIndex()).toBe(first);
     write(dir, 200, ["a", "b", "c"]);
     vi.setSystemTime(Date.now() + 20 * 60_000);
-    const second = await getPolymarketIndex();
+    expect(await getPolymarketIndex()).toBe(first);   // nobody waits for the 35 MB refresh: the copy in hand now, the new one right after (Dec 25)
+    const second = await vi.waitFor(async () => { const ix = await getPolymarketIndex(); expect(ix!.fetchedAt).toBe(200); return ix; });
     expect(second!.rows).toHaveLength(3);
     expect(second!.fetchedAt).toBe(200);
     rmSync(path.join(dir, "polymarket_index_meta.json"));
     write(dir, 300, ["a"], false);
     vi.setSystemTime(Date.now() + 30 * 60_000);
-    expect((await getPolymarketIndex())!.rows).toHaveLength(1);   // an older publisher with no meta still works
+    await vi.waitFor(async () => expect((await getPolymarketIndex())!.rows).toHaveLength(1));   // an older publisher with no meta still works
   });
 });
