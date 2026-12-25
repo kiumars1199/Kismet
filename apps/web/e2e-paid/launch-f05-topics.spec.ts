@@ -34,7 +34,7 @@ async function makePremium(page: Page, tier: "pro" | "premium" = "premium") {
 const hydrated = (el: Locator) => expect.poll(() => el.evaluate((n) => Object.keys(n).some((k) => k.startsWith("__reactProps$"))), { timeout: 30_000 }).toBe(true);
 // UI v2 (Main): the sport chip row is the bar. "Your topics (N)" is its first chip; "Everything" is "All sports".
 const chipRow = (page: Page) => page.getByRole("group", { name: "Sport" });
-const activeChip = (page: Page) => chipRow(page).locator('button[aria-pressed="true"]').first();
+const activeChip = (page: Page) => chipRow(page).locator('[aria-pressed="true"]').first();
 const pill = (page: Page) => page.getByRole("link", { name: "Remove filter: Your topics" });
 
 const SHOTS = path.resolve(process.cwd(), "../../docs/launch/review/f05");   // repo-relative: <repo>/docs/launch/review/f05

@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Ago, useNow } from "@/components/clock";
 import { useOpenDrawer } from "@/components/market/drawer";
+import { TapLink } from "./TapLink";
 import { fetchFlagsAhead, type ApiRow } from "@/lib/api";
 import type { FilterState } from "@/lib/filters/state";
 import { TAXONOMY } from "@/lib/taxonomy";
@@ -64,17 +65,18 @@ export function PayoutTabs({ state, counts, set }: { state: FilterState; counts:
       {RANGES.map((r, i) => {
         const sel = on?.key === r.key;
         return (
-          <button key={r.key} type="button" role="tab" aria-selected={sel} data-testid={`range-${r.key}`} onClick={() => set(rangePatch(r))}
+          <TapLink key={r.key} state={state} patch={rangePatch(r)} mode="flags" role="tab" aria-selected={sel} data-testid={`range-${r.key}`} onTap={() => set(rangePatch(r))}
             className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl ${sel ? "bg-accent text-on-accent" : "text-text hover:bg-raised"}`}>
             <span className={`${tight} text-base font-bold`}>{r.label}</span>
             <span className={`text-xs font-semibold ${sel ? "text-on-accent" : "text-faint"}`}>{counts[i] === null ? " " : betsText(counts[i]!)}</span>
-          </button>
+          </TapLink>
         );
       })}
     </div>
   );
 }
 
+const ALL_SPORTS: Partial<FilterState> = { topics: undefined, categories: undefined, favorites_only: false };
 export function SportChips({ state, facets, set, saved = [] }: { state: FilterState; facets: Parameters<typeof sportChips>[0]; set: Change; saved?: string[] }) {
   const [more, setMore] = useState(false);   // the "More" panel: every other sport and topic (the bar has no Sport or topic dropdown any more)
   const found = sportChips(facets);
@@ -99,14 +101,14 @@ export function SportChips({ state, facets, set, saved = [] }: { state: FilterSt
           {many ? multiLabel(state.favorites_only && !state.topics?.length && saved.length ? { ...state, topics: saved } : state) : `Your topics (${saved.length})`}
         </button>
       )}
-      <button type="button" aria-pressed={none} className={chip(none)} {...near({ topics: undefined, categories: undefined, favorites_only: false })} onClick={() => set({ topics: undefined, categories: undefined, favorites_only: false })}>All sports</button>
+      <TapLink state={state} patch={ALL_SPORTS} mode="flags" aria-pressed={none} className={chip(none)} {...near(ALL_SPORTS)} onTap={() => set(ALL_SPORTS)}>All sports</TapLink>
       {chips.map((c) => {
         const on = c.cat ? cat === c.id : topic === c.id;
         const to: Partial<FilterState> = c.cat ? { categories: [c.id as never], topics: undefined, favorites_only: undefined } : { topics: [c.id], categories: undefined, favorites_only: undefined };
         return (
-          <button key={c.id} type="button" aria-pressed={on} className={chip(on)} {...near(to)} onClick={() => set(to)}>
+          <TapLink key={c.id} state={state} patch={to} mode="flags" aria-pressed={on} className={chip(on)} {...near(to)} onTap={() => set(to)}>
             {c.label}
-          </button>
+          </TapLink>
         );
       })}
       <button type="button" data-testid="chip-more" aria-expanded={more} aria-controls="sport-more" className={chip(more)} onClick={() => setMore((v) => !v)}>More</button>
