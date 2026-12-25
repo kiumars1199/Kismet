@@ -1,6 +1,7 @@
 "use client";
 // Search on the Parlay page (Marc, Dec 24): type a team or game, tap + Add. Results replace the list under the box, grouped by game.
 import { useEffect, useRef, useState } from "react";
+import { useEarlyText } from "@/lib/earlyText";
 import { useDay } from "@/components/screener/KalshiDay";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
 import { chancePct } from "@/lib/chance";
@@ -84,6 +85,7 @@ interface Props { search: ReturnType<typeof useParlaySearch>; isAdded: (b: Parla
 export function ParlaySearch({ search, isAdded, onToggle, notice }: Props) {
   const { text, setText, clear, q, on, res, retry } = search;
   const input = useRef<HTMLInputElement>(null);
+  useEarlyText(input, setText);
   const bets = res && "bets" in res ? res.bets : null;   // the last answer stays while the next one loads
   const games = new Map<string, ParlayBet[]>();
   for (const b of bets ?? []) games.set(b.game, [...(games.get(b.game) ?? []), b]);
