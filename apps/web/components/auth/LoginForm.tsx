@@ -338,7 +338,9 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
 
         <div id={ids.panel} role="tabpanel" aria-labelledby={ids.tab(tab)}>
           {tab === "password" ? (
-            <form method="post" onSubmit={withPassword} className="flex flex-col gap-1.5 md:gap-3">{/* post: never put credentials in the URL */}
+            /* key (and on the other form): the two forms are different things. Without it React turned one into the other line by line,
+               which a page the browser translated cannot survive (components/shell/translateGuard.ts). What was typed is kept in state. */
+            <form key="password" method="post" onSubmit={withPassword} className="flex flex-col gap-1.5 md:gap-3">{/* post: never put credentials in the URL */}
               {emailField}
               <label htmlFor={ids.pw} className="mt-1 text-xs font-medium text-muted md:mt-0">Password</label>
               <div className="relative">
@@ -374,7 +376,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
               )}
             </form>
           ) : (
-            <form method="post" onSubmit={sendLink} className="flex flex-col gap-3">{/* post: never put the email in the URL */}
+            <form key="link" method="post" onSubmit={sendLink} className="flex flex-col gap-3">{/* post: never put the email in the URL */}
               {emailField}
               {!GOOGLE && terms}
               <button type={send} className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>

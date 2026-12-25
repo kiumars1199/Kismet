@@ -6,6 +6,7 @@
 import { unstable_rethrow, usePathname } from "next/navigation";
 import Link from "next/link";
 import { Component, useEffect, type ReactNode } from "react";
+import "./translateGuard";   // a translated page must not end on this screen: see that file
 import { btnGhost, btnPrimary } from "@/components/kit/classes";   // not the kit: its client code would load on every page
 
 function Screen({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {

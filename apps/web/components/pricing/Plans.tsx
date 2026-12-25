@@ -126,12 +126,14 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
               {featured && <span className="absolute -top-[11px] right-4 rounded-full bg-accent px-2.5 py-1 text-[11px] font-extrabold tracking-[0.06em] text-on-accent">MOST POPULAR</span>}
               <div className="flex items-baseline justify-between gap-3">
                 <h2 id={`plan-${p.id}`} className="font-heading text-xl font-extrabold">{p.name}</h2>
-                <span>
+                {/* key (here and on the line below): on a page the browser translated, React cannot change these words in place; a key makes
+                    it swap the whole element, so Monthly never keeps showing the yearly price (components/shell/translateGuard.ts) */}
+                <span key={annual ? "yearly" : "monthly"}>
                   <span className="font-heading text-2xl font-extrabold" data-testid={`price-period-${p.id}`}>{paid ? usd(annual ? p.yearly : p.monthly) : usd(0)}</span>
                   <span className="text-[13px] text-muted">{paid ? (annual ? "/yr" : "/mo") : ""}</span>
                 </span>
               </div>
-              <p className="-mt-2 text-[13px] text-muted">
+              <p key={annual ? "yearly" : "monthly"} className="-mt-2 text-[13px] text-muted">
                 {!paid ? <>Free forever · <span data-testid="price-free">{usd(0)}</span> a month</>
                   : annual ? <>{usd(p.yearly)} billed yearly · that&apos;s <span data-testid={`price-${p.id}`}>{money2(perMonth)}</span>/mo{savePct(p.id) > 0 && <span data-testid={`save-${p.id}`}> · save {savePct(p.id)}%</span>}</>
                   : <><span data-testid={`price-${p.id}`}>{money2(perMonth)}</span> a month</>}
