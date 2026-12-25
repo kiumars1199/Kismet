@@ -1,0 +1,18 @@
+// Dec 25: "Alert me" on a bet that didn't load opened a form asking for a price, with no word of which bet or that anything had failed.
+import { expect, test } from "@playwright/test";
+
+test("the form says the bet didn't load, and Try again brings its name and price", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 956 });
+  let down = true;
+  await page.route("**/api/markets/6417673", (r) => (down ? r.fulfill({ status: 503, json: { error: "busy" } }) : r.continue()));
+  await page.goto("/alerts?market=6417673&side=0");
+  const dialog = page.getByRole("dialog"), line = dialog.getByText("That bet didn't load.");
+  await expect(line).toBeVisible({ timeout: 30_000 });
+  down = false;
+  await dialog.getByRole("button", { name: "Try again" }).click();
+  await expect(line).toHaveCount(0);
+  await expect(dialog.getByText("Texans to win")).toBeVisible();
+  await expect(dialog.getByLabel("Target price, as a percent")).not.toHaveValue("");
+  await dialog.getByRole("button", { name: "Create alert" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Texans to win" })).toBeVisible();
+});
