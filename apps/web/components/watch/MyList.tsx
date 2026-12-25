@@ -111,7 +111,14 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
   const st = status(live, snap);
   const closed = isClosed(live, snap);   // over: no live numbers, and no alert that could never go off (Dec 23)
   const label = s && !kalshi ? sideChance(s) : null;
-  const [note, setNote] = useState(item.note ?? "");
+  const [draft, setDraft] = useState<string | null>(null);   // null: the box shows the note as it is, also one written on another device since
+  const note = draft ?? item.note ?? "";
+  const saveNote = () => {
+    if (draft === null) return;
+    const done = () => setDraft((t) => (t === draft ? null : t));   // not over what was typed meanwhile; refused, the words stay in the box
+    if ((draft.trim() || null) === item.note) return done();
+    void getRepo().watchlist.update(item.id, { note: draft.trim() || null }).then(done);   // SaveFailed says why
+  };
   const rule = targetRule(useCollection("alert_rules"), item.market_id, sideIndex);
   const [typed, setTyped] = useState<string | null>(null);   // null: the box shows the alert as it is
   const target = typed ?? (rule?.threshold == null ? "" : String(+(rule.threshold * 100).toFixed(1)));
@@ -178,8 +185,8 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
           <div className="flex flex-wrap gap-3 border-t border-border pt-3">
             <label className="flex min-w-0 flex-1 basis-56 items-center gap-2 text-sm text-muted">
               Note
-              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={280} placeholder="Why you saved it"
-                onBlur={() => (note.trim() || null) !== item.note && getRepo().watchlist.update(item.id, { note: note.trim() || null })}
+              <input value={note} onChange={(e) => setDraft(e.target.value)} maxLength={280} placeholder="Why you saved it"
+                onBlur={saveNote}
                 className="min-h-11 min-w-0 flex-1 rounded-input border border-border bg-input px-3 py-2 text-text placeholder:text-muted focus:border-accent focus:outline-none" />
             </label>
             {closed || (!live && !snap?.question) ? null /* no name yet to call its alert by */ : locked ? <Link href="/pricing" className="flex min-h-11 items-center text-sm text-accent hover:underline">Price alerts come with Pro</Link> : <label className="flex items-center gap-2 text-sm text-muted">
