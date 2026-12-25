@@ -2,6 +2,9 @@
 
 /** No answer after this long: ask once more. A phone's connection can stall for good while a new request gets straight through. */
 export const AGAIN_MS = 6_000;
+/** The first request failed outright while the phone says it is online: ask once more after this long. Back from another app, an iPhone sends the
+ *  first request down a connection that died meanwhile, and it fails at once ("Load failed"); the next one opens a new connection (Dec 25). */
+export const RETRY_MS = 400;
 /** Then stop waiting, so the page can say so and offer "Try again". It waited for ever: grey boxes and no word (Dec 24). */
 export const GIVE_UP_MS = 25_000;
 
@@ -28,7 +31,12 @@ export async function ask(path: string, init?: RequestInit): Promise<{ res: Resp
           clearTimeout(again);
           tries.forEach((t) => t !== mine && t.abort());
           resolve(r);
-        }, (e) => { if (--waiting === 0 && !won) { clearTimeout(again); reject(e); } });
+        }, (e) => {
+          if (--waiting > 0 || won) return;
+          clearTimeout(again);
+          const once = tries.length === 1 && !mine.signal.aborted && !path.startsWith("/api/book") && !(typeof navigator !== "undefined" && navigator.onLine === false);
+          if (once) again = setTimeout(start, RETRY_MS); else reject(e);
+        });
       };
       start();
       // the live price is asked for again every 5 s anyway, and is slow when the venue is: a second request would only add to that
