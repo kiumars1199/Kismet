@@ -144,7 +144,7 @@ export function useScreener(mode: Mode, initial?: MarketsResponse, defaults?: De
         if (r.key !== fetchKey) return r;
         const offset = (r.data?.rows.length ?? 0) + (r.more?.length ?? 0);   // next page's group starts shift past the rows already held
         const groups = next.groups?.map((g) => ({ ...g, start: g.start + offset }));
-        return { ...r, more: [...(r.more ?? []), ...next.rows], moreGroups: groups ? [...(r.moreGroups ?? []), ...groups] : r.moreGroups, extra: (r.extra ?? 0) + 1 };
+        return { ...r, more: [...(r.more ?? []), ...next.rows], moreGroups: groups ? [...(r.moreGroups ?? []), ...groups] : r.moreGroups, extra: Math.max((r.extra ?? 0) + 1, next.page - (r.data?.page ?? 1)) };   // the server skips a page live prices emptied
       });
     } catch {
       // a failed page leaves the list as it was; the button stays for another try

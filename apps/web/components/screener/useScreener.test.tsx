@@ -87,4 +87,17 @@ describe("useScreener Show more (QA-A #71)", () => {
     await act(async () => { await result.current.loadMore(); });
     expect(pending).toHaveLength(2);
   });
+
+  it("the server skipped a page that live prices emptied: Show more goes on after the page it did send, so no bet comes twice (Dec 25)", async () => {
+    const { result } = renderHook(() => useScreener("flags", pageN(1, 4, 2)));
+    let done: Promise<void>;
+    act(() => { done = result.current.loadMore(); });
+    await waitFor(() => expect(pending).toHaveLength(1));
+    await act(async () => { pending[0]!.resolve(pageN(3, 4, 2)); await done; });   // asked for 2, got 3
+    act(() => { done = result.current.loadMore(); });
+    await waitFor(() => expect(pending).toHaveLength(2));
+    await act(async () => { pending[1]!.resolve(pageN(4, 4, 2)); await done; });
+    expect(result.current.more.map((r) => r.market.id)).toEqual(["p3-0", "p3-1", "p4-0", "p4-1"]);
+    expect(result.current.hasMore).toBe(false);
+  });
 });

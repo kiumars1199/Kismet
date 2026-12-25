@@ -447,6 +447,7 @@ async function listBodyOf(store: Store, f: FilterState, tier: Tier, sampleKey: s
  *  the Kalshi bets store. Prices are Kalshi's own, so no live re-pricing runs (that reads Polymarket's order books). null = a paid page
  *  past the last one; undefined = no Kalshi data (switch off or nothing crawled): the caller serves the Polymarket list. Callers check
  *  canBeta(me, "kalshi") first. `share: false`: always from this server's own bets (the prerendered front page, rebuilt behind the visitor). */
+const NEXT_PAGES = 3;   // pages looked at past one that live prices emptied
 export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>), f: FilterState, tier: Tier, sampleKey: string, allow?: () => Promise<boolean>, t?: StepTimer, share = true): Promise<MarketsResponse | null | undefined> {
   const fallback = !!f.favorites_only && !!f.topics?.length;
   const q: FilterState = { ...f, view: "flags", strict_tier: true, us: false, venue: "all", favorites_only: undefined };
@@ -456,22 +457,22 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
   // the Free view: neither plan can ever read the other's page. Dec 23: only paid lists were shared, so a Free page on a fresh server waited for the build.
   // The Polymarket store (its fair chances) is loaded only when this server builds the Kalshi bets: a shared page needs nothing loaded
   const store = () => (typeof storeOrLoad === "function" ? storeOrLoad() : Promise.resolve(storeOrLoad));
-  const work = async () => {
+  const work = async (f = q) => {
     const s = await store();
     const ks = await getKalshiHomeStore(live || isFreeView(s) ? s : freeView(s));
-    return ks ? { page: live ? marketsPage(ks, q) : freeFlagsPage(ks, q, sampleKey, fallback, true), scanned_at: ks.meta.scanned_at } : null;
+    return ks ? { page: live ? marketsPage(ks, f) : freeFlagsPage(ks, q, sampleKey, fallback, true), scanned_at: ks.meta.scanned_at } : null;
   };
-  const shared = share ? await sharedKalshiPage(q, work, live ? "" : fallback ? "free-spares-topics" : "free-spares") : await work();
+  const shared = share ? await sharedKalshiPage(q, () => work(), live ? "" : fallback ? "free-spares-topics" : "free-spares") : await work();
   t?.mark("kalshi");   // Kalshi's numbers are the same for every plan: no Free banding, no Free delay (docs/03 Kalshi bets)
   if (!shared) return undefined;
-  const { page, scanned_at: scannedAt } = shared;
+  let { page } = shared;
+  const { scanned_at: scannedAt } = shared;
   t?.mark("list");
   if (live && q.page > Math.max(1, page.pages)) return null;
   // Kalshi's live BUY prices for the rows on this page (one batched call, 10 s cache); a failure keeps the crawled price (xvenue.at says how old)
-  let rows = page.rows;
-  if (rows.length && liveQuotesOn()) {
-    const quotes = await liveQuotes(rows.map((r) => kalshiTickerOf(r.market)), { allow });
-    rows = rows.map((r) => {
+  const atLivePrices = async (from: MarketsResponse["rows"]) => {
+    const quotes = await liveQuotes(from.map((r) => kalshiTickerOf(r.market)), { allow });
+    let rows = from.map((r) => {
       const lq = quotes.get(kalshiTickerOf(r.market));
       if (!lq) return r;
       const market = withLiveAsks(r.market, lq.yes, lq.no, lq.at);
@@ -490,7 +491,21 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
       const c = chanceP(r.market, r.side);
       return p >= lo && (hi === undefined || p < hi) && c >= cLo && (cHi === undefined || c <= cHi);
     });
-    if (live) rows = [...rows].sort(withSportsFirst(comparator(q.sort, false, true), sportsFirstOn(q)));
+    return live ? [...rows].sort(withSportsFirst(comparator(q.sort, false, true), sportsFirstOn(q))) : rows;
+  };
+  let rows = page.rows;
+  if (rows.length && liveQuotesOn()) {
+    rows = await atLivePrices(rows);
+    // A paid page can lose every bet that way (likeliest first is the edge of the range): it said "2 bets" over nothing (Dec 25). The next page
+    // that still has bets is served instead, under its own number, so "Show more" goes on from there.
+    for (let n = 0; live && !rows.length && page.page < page.pages && n < NEXT_PAGES; n++) {
+      const want = { ...q, page: page.page + 1 };
+      const next = share ? await sharedKalshiPage(want, () => work(want), "") : await work(want);
+      if (!next || next.scanned_at !== scannedAt || !next.page.rows.length) break;   // another scan's page 2 is not this list's
+      page = next.page;
+      rows = await atLivePrices(page.rows);
+    }
+    if (live && page.pages <= 1) page = { ...page, total: rows.length };   // the whole list is here, so it is counted as it is
     t?.mark("prices");
   }
   if (!live) rows = freeTrim(rows, q);   // always, live prices or not: the page carries spares that Free must not get
