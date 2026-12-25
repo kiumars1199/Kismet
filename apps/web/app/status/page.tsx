@@ -20,7 +20,7 @@ import { CHECK_TTL_S, parlayPrices } from "@/lib/kalshiParlayCheck";
 import { freeView } from "@/lib/data/gate";
 import { sharedFlag } from "@/lib/data/shared-page";
 
-export const metadata = { title: "Status", description: "When Kismet data last refreshed." };
+export const metadata = { title: "Status", description: "When Kismet data last refreshed.", alternates: { canonical: "/status" } };
 export const dynamic = "force-dynamic";
 
 const n = (x: number | null | undefined) => formatCount(x);   // docs/18 §4
