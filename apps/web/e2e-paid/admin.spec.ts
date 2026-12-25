@@ -76,6 +76,8 @@ async function expectNoAdmin(page: Page) {
   expect((await (await page.request.get("/api/me")).json()).admin).toBeFalsy();
 }
 
+const READY_MADE = ["/signup", "/login", "/check", "/check/combo", "/pricing", "/"];
+
 test("admin: sees /admin with a user count, flips the banner and everyone sees it", async ({ page, browser }) => {
   test.setTimeout(300_000);   // ~15 routes compile on first hit under `next dev` (3-25 s each): the 120 s default ends mid-navigation as ERR_ABORTED
   await signIn(page, ADMIN);
@@ -122,7 +124,11 @@ test("admin: sees /admin with a user count, flips the banner and everyone sees i
   const other = await anon.newPage();
   await other.goto("/");
   await expect(other.getByTestId("site-banner")).toHaveText(text);
-  await anon.close();
+  // the ready-made pages a signed-out visitor gets (lib/static-routes.ts SIGNED_OUT_TWINS) too: on at once, and below, off at once
+  for (const p of READY_MADE) {
+    await other.goto(p);
+    await expect(other.getByTestId("site-banner"), p).toHaveText(text);
+  }
 
   await page.goto("/admin/audit");
   await expect(page.getByTestId("audit-log")).toContainText("settings.update");
@@ -133,6 +139,12 @@ test("admin: sees /admin with a user count, flips the banner and everyone sees i
   await saveSettings(page);
   await page.goto("/pricing");
   await expect(page.getByTestId("site-banner")).toHaveCount(0);
+  for (const p of READY_MADE) {
+    await other.goto(p);
+    await expect(other.locator("h1").first()).toBeVisible();
+    await expect(other.getByTestId("site-banner"), p).toHaveCount(0);
+  }
+  await anon.close();
 });
 
 test("normal user and anonymous visitor: 404 on every admin page and API route, no Admin link; Kalshi yes, Combos Premium only", async ({ page, browser }) => {
