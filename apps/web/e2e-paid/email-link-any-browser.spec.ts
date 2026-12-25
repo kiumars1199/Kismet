@@ -104,3 +104,13 @@ test("a password reset opened in a different browser reaches the new-password pa
   await expect(b.locator('input[type="password"]').first()).toBeVisible();
   await first.close(); await asker.close(); await other.close();
 });
+
+test("a link with its token cut off says so and offers Log in", async ({ browser }) => {
+  const ctx = await phone(browser, "cut");
+  const page = await ctx.newPage();
+  await page.goto("/auth/confirm?type=email");
+  await expect(page.getByText("This link isn't complete.")).toBeVisible();
+  await page.getByTestId("confirm-to-login").click();
+  await expect(page).toHaveURL(/\/login$/);
+  await ctx.close();
+});

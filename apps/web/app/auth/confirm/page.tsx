@@ -46,7 +46,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </form>
         </>
       ) : (
-        <p className="text-[15px] leading-relaxed text-muted">This link isn&apos;t complete. Ask for a new one from the log in page.</p>
+        <>
+          <p className="text-[15px] leading-relaxed text-muted">This link isn&apos;t complete. Ask for a new one from the log in page.</p>
+          {/* the way there: the page named it and offered no button (Dec 25) */}
+          <Link href="/login" className={`${btnPrimary} min-h-12`} data-testid="confirm-to-login">Log in</Link>
+        </>
       )}
     </section>
   );
