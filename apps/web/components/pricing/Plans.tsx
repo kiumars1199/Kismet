@@ -156,6 +156,10 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
   );
 }
 
+export const SIGN_IN_ENDED = "Your sign-in ended. Log in again, then choose your plan.";
+/** Where a plan button goes when the sign-in ended under it: Log in, then back to Pricing with the plan chosen (null: just Pricing). */
+export const signInAgainHref = (price: string | null): string => `/login?next=${encodeURIComponent(price ? `/pricing?start=${price}` : "/pricing")}`;
+
 export function PlanButton({ id, annual, ctx, featured, resume = false, bar = false, label }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean; bar?: boolean; label?: string }) {
   const [busy, setBusy] = useState(false);
   const resumed = useRef(false);
@@ -164,7 +168,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
     if (!ready || resumed.current) return;
     resumed.current = true;
     usedStart(annual);
-    void start();
+    void start(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
   // Back from Stripe: a phone brings this page back as it was left, with the button still off (Dec 24)
@@ -192,7 +196,8 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
   if (act === "included") return <Link href="/account" className={cls} data-testid={tid(`included-${id}`)}>Included in your plan</Link>;
   const name = id === "pro" ? "Pro" : "Premium";
 
-  async function start() {
+  /** `resumed`: opened by the page itself on the way back from signing in, not by a tap. */
+  async function start(resumed = false) {
     setBusy(true);
     setError("");
     if (tier === "free") track("checkout_started");
@@ -205,12 +210,17 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
       : fetchEnds("/api/stripe/portal", { method: "POST" })).catch(() => null);
     const body = await res?.json().catch(() => null);
     if (res?.ok && body?.url) return window.location.assign(body.url);
+    // The sign-in ended while this page was open (signed out in another tab, or the session ran out). The button answered "Sign in to use
+    // this." and stayed where it was: a dead end on the one button that takes payment (Dec 25). Now it goes to Log in and comes back to this
+    // plan, the way a signed-out visitor's button does. Not when the page opened checkout by itself on the way back from signing in:
+    // sending that back to Log in could go round in a circle, so it says what to do instead.
+    if (res?.status === 401 && !resumed) return window.location.assign(signInAgainHref(act === "checkout" ? `${id}_${annual ? "yearly" : "monthly"}` : null));
     setBusy(false);
-    setError(body?.error ?? "Couldn't start checkout. Try again.");
+    setError(res?.status === 401 ? SIGN_IN_ENDED : body?.error ?? "Couldn't start checkout. Try again.");
   }
   return (
     <div className="flex flex-col gap-1.5">
-      <button type="button" className={cls} disabled={busy} onClick={start} data-testid={tid(`checkout-${id}`)}>
+      <button type="button" className={cls} disabled={busy} onClick={() => void start()} data-testid={tid(`checkout-${id}`)}>
         {/* a used trial (Dec 23): the button said "Start trial" and checkout charged at once. It names the plan instead. */}
         {busy ? "Opening checkout…" : tier === "free" ? (label ?? (ctx.trialed ? `Get ${name}` : "Start trial")) : act === "checkout" ? `Get ${name}` : `Switch to ${name}`}
       </button>
