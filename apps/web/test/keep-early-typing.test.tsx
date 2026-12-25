@@ -16,6 +16,7 @@ vi.mock("@/components/check/HowToBet", () => ({ HowToBet: () => null }));
 
 import { LoginForm } from "@/components/auth/LoginForm";
 import { CheckClient } from "@/components/check/CheckClient";
+import { ResetForm } from "@/components/auth/ResetForm";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); document.body.innerHTML = ""; params.value = ""; window.history.replaceState(null, "", "/"); });
 
@@ -93,4 +94,16 @@ it("Check a bet: nothing typed early, words in the address: those, as before", a
   vi.stubGlobal("fetch", vi.fn((url: string) => Promise.resolve(new Response(JSON.stringify(url === "/api/check/examples" ? { words: [] } : { markets: [] })))));
   const root = await arriveThen(<CheckClient />, () => undefined);
   await waitFor(() => expect((root.querySelector("#check-q") as HTMLInputElement).value).toBe("colts"));
+});
+
+it("New password: one typed before the scripts is kept, and saved", async () => {
+  const sent: { password?: string }[] = [];
+  vi.stubGlobal("fetch", vi.fn((_url: string, init?: { body?: string }) => { sent.push(JSON.parse(init?.body ?? "{}")); return Promise.resolve(new Response("{}", { status: 200 })); }));
+  const root = await arriveThen(<ResetForm />, (r) => typeEarly(r, 'input[type="password"]', "my new password 7"));
+  fireEvent.click(screen.getByRole("button", { name: "Show password" }));   // draws the form again: this emptied the box
+  expect((root.querySelector("input") as HTMLInputElement).value).toBe("my new password 7");
+  fireEvent.click(screen.getByRole("button", { name: "Save new password" }));
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toEqual({ password: "my new password 7" });
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Password changed" })).toBeTruthy());
 });

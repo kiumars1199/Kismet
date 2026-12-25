@@ -1,7 +1,7 @@
 "use client";
 // /reset-password form: POST /api/auth/password/update (needs the session and reset marker the email link set).
 import Link from "next/link";
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { btnPrimary, input } from "@/components/kit";
 import { fetchEnds } from "@/lib/fetchEnds";
 
@@ -11,6 +11,12 @@ export function ResetForm() {
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
   const [error, setError] = useState("");
   const id = useId();
+  // Typed before this page's scripts were ready (the email link opens the page afresh; on a slow phone the box is there a second or more
+  // earlier). The box held the password and this form did not: it was emptied at the next tap (Dec 25). Read once, when the scripts arrive.
+  useEffect(() => {
+    const early = (document.getElementById(id) as HTMLInputElement | null)?.value;
+    if (early) setPassword((v) => v || early);
+  }, [id]);
 
   async function save(e: FormEvent) {
     e.preventDefault();
