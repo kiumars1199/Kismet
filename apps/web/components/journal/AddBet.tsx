@@ -1,7 +1,7 @@
 "use client";
 // "Add a bet" on My bets (Dec 24): the only way in was "I placed this" on a bet Kismet lists. Find the bet by a team or game and its result fills in by
 // itself; a parlay, or a bet we don't have, is typed in and marked won or lost by hand. Two amounts anyone knows: what you bet, what you get back.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dialog, NumberInput, btn, btnPrimary, input } from "@/components/kit";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { fetchMarket } from "@/lib/api";
@@ -27,6 +27,7 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
   const [bet, setBet] = useState<number | null>(stake);
   const [back, setBack] = useState<number | null>(null);
   const [note, setNote] = useState("");
+  const ownBack = useRef(false);   // they typed what their app pays: a corrected amount put our own figure over it (Dec 25). Emptied, ours comes back
   const words = q.trim();
   useEffect(() => {
     if (words.length < 2) return setHits(null);
@@ -45,6 +46,7 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
     const s = m?.sides[h.side_index];
     if (!m || !s) return setNote("Couldn't open that bet. Try again, or type it yourself.");
     setPicked({ market_id: m.id, side_index: h.side_index, outcome: s.outcome, question: m.question, category: m.category, niche: m.niche, title: h.question, side: h.outcome, pays: h.pays });
+    ownBack.current = false;
     setBack(h.pays && bet ? cents2(bet * h.pays) : null);
   });
   const isOwn = !!picked?.market_id.startsWith(OWN_BET_PREFIX);
@@ -94,8 +96,8 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
             </label>
           ) : <p className="text-[15px] font-semibold text-text">{title}<span className="block text-[13px] font-normal text-muted">{picked.side}</span></p>}
           <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">You bet<NumberInput value={bet} onChange={(v) => { setBet(v); if (picked.pays && v) setBack(cents2(v * picked.pays)); }} prefix="$" min={0} ariaLabel="How much you bet, in dollars" /></label>
-            <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">You get if it wins<NumberInput value={back} onChange={setBack} prefix="$" min={0} ariaLabel="What you get back if it wins, in dollars" /></label>
+            <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">You bet<NumberInput value={bet} onChange={(v) => { setBet(v); if (picked.pays && v && !ownBack.current) setBack(cents2(v * picked.pays)); }} prefix="$" min={0} ariaLabel="How much you bet, in dollars" /></label>
+            <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">You get if it wins<NumberInput value={back} onChange={(v) => { ownBack.current = v !== null; setBack(v); }} prefix="$" min={0} ariaLabel="What you get back if it wins, in dollars" /></label>
           </div>
           <p className="text-[13px] text-muted">
             {bet !== null && back !== null && bet > 0 && back <= bet ? "What you get if it wins should be more than you bet." : <>The total your {isOwn ? "app" : "bet"} pays back, your ${bet ?? 0} included.{valid && <> That&apos;s <span className="font-bold text-accent">{(back! / bet!).toFixed(2)}x</span>.</>}</>}
