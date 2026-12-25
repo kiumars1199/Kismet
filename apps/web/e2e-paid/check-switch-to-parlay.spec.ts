@@ -10,6 +10,9 @@ for (const [width, height] of [[440, 956], [320, 640]] as const) {
     const link = nav.getByRole("link", { name: "Check a parlay" });
     await expect(link).toHaveText("Parlay");
     const box = (await link.boundingBox())!;
+    // from the page's own top: a site-wide notice another test puts up for a moment can be on one of the two pages and not the other
+    const top = async () => (await page.locator("main").boundingBox())!.y;
+    const from = box.y - (await top());
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.width).toBeGreaterThanOrEqual(width * 0.4);                       // half the page, not a few words
     expect(parseFloat(await link.evaluate((e) => getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(15);
@@ -29,7 +32,7 @@ for (const [width, height] of [[440, 956], [320, 640]] as const) {
     const b = (await back.boundingBox())!;
     expect(b.height).toBeGreaterThanOrEqual(44);
     expect(b.width).toBeGreaterThanOrEqual(width * 0.4);
-    expect(Math.abs(b.y - box.y), "the switch sits at about the same height on both pages").toBeLessThanOrEqual(40);
+    expect(Math.abs(b.y - (await top()) - from), "the switch sits at about the same height on both pages").toBeLessThanOrEqual(40);
     await expect(page.getByRole("button", { name: "Add", exact: true })).toBeInViewport();   // the parlay page's own button is still on the first screen
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await expect(async () => {
