@@ -8,13 +8,7 @@ test("inside TikTok's browser the sign-up and log-in forms explain Google instea
   const ctx = await browser.newContext({ userAgent: TIKTOK, viewport: { width: 375, height: 667 }, extraHTTPHeaders: { "x-e2e-device": `tiktok-${Date.now()}` } });
   const page = await ctx.newPage();
   for (const [path, button] of [["/signup", "Create account"], ["/login", "Log in"]] as const) {
-    // admin.spec switches the announcement bar (41 px) on and off on this same server, and a ready-made page can keep the copy with it for one more
-    // visit: the space below is measured on the page without it (Dec 25: failed two runs, always by 35 px)
-    await expect(async () => {
-      await page.goto(path);
-      await expect(page.getByTestId("in-app-note")).toBeVisible();
-      expect(await page.getByTestId("site-banner").count()).toBe(0);
-    }).toPass({ timeout: 60_000 });
+    await page.goto(path);
     const note = page.getByTestId("in-app-note");
     await expect(note).toContainText("Google sign-in doesn't work inside TikTok.");
     await expect(note).toContainText("or use your email below");
