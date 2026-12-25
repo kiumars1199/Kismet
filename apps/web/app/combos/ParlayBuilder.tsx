@@ -4,6 +4,9 @@
 // the same legs show the same chance and payout on /check/combo. Every figure has its basis one tap away (Details, Why this bet?).
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
+import { fetchMeta } from "@/lib/api-core";
+import { useCameBack } from "@/lib/online";
 import { useDay } from "@/components/screener/KalshiDay";
 import { useCombo } from "@/components/combo/useCombo";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
@@ -155,6 +158,9 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
   const add = useCombo((s) => s.add);
   const remove = useCombo((s) => s.remove);
   const clear = useCombo((s) => s.clear);
+  // Today's bets come with the page. Asked for only once our server has answered: a refresh with no connection would leave the page for the browser's error screen.
+  const router = useRouter();
+  useCameBack(() => void fetchMeta().then(() => router.refresh(), () => {}));
   const [notice, setNotice] = useState<{ id: string; side: number; text: string } | null>(null);
   const [sport, setSport] = useState<string | null>(null);
   const sports = sportsOf(bets);

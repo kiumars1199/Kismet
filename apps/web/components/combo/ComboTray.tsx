@@ -22,6 +22,7 @@ import { useCombo } from "./useCombo";
 import { BetaBadge } from "@/components/beta/BetaBadge";
 import { useEntitlements } from "@/lib/entitlements";
 import { fetchEnds } from "@/lib/fetchEnds";
+import { useCameBack } from "@/lib/online";
 
 type Quote = { ok: true; ticker: string; ask: number; ask_cents: number } | { ok: false; error: string; code?: string };
 
@@ -65,6 +66,7 @@ export function ComboTray() {
       await requoteSaved();
     });
   }, []);
+  useCameBack(() => { const n = useCombo.getState().prune(); if (n > 0) setDropped((d) => d + n); });   // a bet that closed while the page sat in the background
   useEffect(() => {
     if (!open) return;
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
