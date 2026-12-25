@@ -9,7 +9,8 @@ export const dynamic = "force-dynamic";
 export const GET = (req: Request) =>
   withUser(req, async ({ userId }) => {
     if (!adminEnabled()) return Response.json({ on: false });
-    const { data } = await supabaseAdmin().from("profiles").select("digest_opt_in").eq("user_id", userId).maybeSingle();
+    const { data, error } = await supabaseAdmin().from("profiles").select("digest_opt_in").eq("user_id", userId).maybeSingle();
+    if (error) return Response.json({ error: "Couldn't load" }, { status: 500 });   // never "off" for someone who gets the email
     return Response.json({ on: data?.digest_opt_in === true }, { headers: { "Cache-Control": "no-store" } });
   });
 

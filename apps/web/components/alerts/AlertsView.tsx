@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { useOnce } from "@/lib/useOnce";
 import { runAlertsNow } from "@/components/alerts/AlertRunner";
 import { InboxList, markAllRead, useInbox } from "@/components/alerts/Inbox";
+import { MorningEmail } from "@/components/alerts/MorningEmail";
 import { PushToggle } from "@/components/alerts/PushToggle";
 import { Dialog, NumberInput, PageTitle, Segmented, Switch, Tabs, btn, btnGhost, btnPrimary, card, input } from "@/components/kit";
 import { KIND_LABEL, onceADay } from "@/lib/alerts";
@@ -166,6 +167,7 @@ export function AlertsView() {
         })}
         <p data-testid="alerts-cap" className="px-4 py-3 text-[13px] text-faint">Max {ALERTS_PER_DAY} alerts a day, so we never spam you. While Kismet is open, we check every 2 minutes. While it&apos;s closed, saved bets about every 10 minutes and new bets once a day.</p>
       </section>
+      {!DEMO && <MorningEmail />}
       <Tabs label="Alerts" value={tab} onChange={setTab} tabs={[{ value: "rules", label: rules.length ? `Alerts you made (${rules.length})` : "Alerts you made" }, { value: "inbox", label: unread ? `Inbox (${formatCount(unread)} new)` : "Inbox" }]} />
 
       {tab === "rules" ? (
