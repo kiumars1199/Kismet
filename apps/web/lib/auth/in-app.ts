@@ -25,4 +25,7 @@ export function inAppBrowser(userAgent: string | null | undefined): string | nul
 
 /** What the sign-up and log-in forms say in place of the Google button. */
 export const inAppGoogleLine = (app: string) => `Google sign-in doesn't work inside ${app}.`;
-export const IN_APP_WAY_OUT = "Open this page in your phone's browser (tap ⋯, then “Open in browser”), or use your email below.";
+export const IN_APP_WAY_OUT = "Use your email below, or open this page in your phone's browser.";
+/** How, on a screen with room for it. Plain words: the "⋯" sign came from a stand-in font on some machines and made its line twice as
+ *  tall, which pushed "Create account" under the bottom bar on a small phone (CI, Dec 25). */
+export const IN_APP_HOW = "Tap the menu (three dots), then “Open in browser”.";

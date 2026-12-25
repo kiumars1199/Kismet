@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { btn, btnPrimary, input } from "@/components/kit";
 import { suggestEmail } from "@/lib/auth/email-typo";
-import { IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
+import { IN_APP_HOW, IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
 import { inboxLink } from "@/lib/auth/inbox-link";
 import { useSignedInElsewhere } from "@/components/auth/useSignedInElsewhere";
 import { fetchEnds } from "@/lib/fetchEnds";
@@ -282,8 +282,14 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
       {GOOGLE && <>
       {inApp && !googleAnyway ? (
         <div data-testid="in-app-note" className="rounded-input border border-border bg-surface px-3 py-2 text-[13px] leading-snug text-soft md:p-4 md:text-sm">
-          <p><strong className="font-semibold text-text">{inAppGoogleLine(inApp)}</strong> {IN_APP_WAY_OUT}</p>
-          <button type="button" onClick={() => setGoogleAnyway(true)} className="-mb-1 inline-flex min-h-11 items-center text-accent-hover underline underline-offset-4">Try Google anyway</button>
+          {/* Short: it stands where a 44 px button stood, and the main button must still clear the bottom bar on a small phone (375x667).
+              The how-to line shows only on a taller screen. "Try Google anyway" sits in the text; its padding makes the tap area taller
+              than the line without moving anything. */}
+          <p>
+            <strong className="font-semibold text-text">{inAppGoogleLine(inApp)}</strong> {IN_APP_WAY_OUT}{" "}
+            <span className="[@media(max-height:700px)]:hidden">{IN_APP_HOW}{" "}</span>
+            <button type="button" onClick={() => setGoogleAnyway(true)} className="-my-3 inline py-3 text-accent-hover underline underline-offset-4">Try Google anyway</button>
+          </p>
         </div>
       ) : (
       <form id={`${ids.terms}-google`} method="post" action="/api/auth/google" onSubmit={needTerms} noValidate>{/* noValidate: our own "Tick this box" line, as before */}
