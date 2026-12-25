@@ -77,7 +77,7 @@ export function InvitePanel({ compact = false }: { compact?: boolean }) {
   const [canShare, setCanShare] = useState(false);
   useEffect(() => setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function"), []);
 
-  if (off) return compact ? null : <p className="text-sm text-muted">Sign in to get your invite link.</p>;
+  if (off) return compact ? null : <p className="text-sm text-muted">Log in to get your invite link.</p>;
   if (error && !info) {
     return (
       <div className="flex min-h-24 flex-col items-start gap-2" role="alert">
