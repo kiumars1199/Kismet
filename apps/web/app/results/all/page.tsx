@@ -23,8 +23,10 @@ import type { CalibrationSet } from "../Charts";
 import { CalibrationChart, EdgeChart, FoldCharts } from "../LazyCharts";
 
 export const metadata = { title: "Every graded pick", description: "The full Kismet record: every bet we showed, graded at the price you'd really pay, by rating, week, category and payout.", alternates: { canonical: "/results/all" } };
-// Rendered per request, so a paid plan gets its exact curves (RT3-01); the one-screen Results page stays prerendered.
-export const dynamic = "force-dynamic";
+// Ready-made like Results (it took 1 to 1.7 s per visit, Dec 24): no cookie is read here, so this copy always has the rounded curves (RT3-01).
+// Signed in: app/signed-in/results/all, rendered per request, with a paid plan's exact ones.
+export const dynamic = "force-static";
+export const revalidate = 300;
 
 const DATE = { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" } as const;
 const date = (unix: unknown) => (typeof unix === "number" ? new Date(unix * 1000).toLocaleDateString("en-US", DATE) : DASH);
