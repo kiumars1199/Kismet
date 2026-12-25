@@ -55,9 +55,9 @@ export const clearComboCache = () => cache.clear();
 
 const NO_KEY: ComboQuote = { ok: false, error: "Kalshi's own parlay price isn't connected yet.", code: "no_key" };
 const CODE_MSG: Record<string, string> = {
-  conflicting_leg_outcomes: "Those bets can't all win together, so Kalshi has no combo for them.",
-  duplicated_legs: "The same bet is in this combo twice.",
-  invalid_market_combination: "Kalshi doesn't offer a combo with this mix of bets.",
+  conflicting_leg_outcomes: "Those bets can't all win together, so Kalshi has no parlay for them.",
+  duplicated_legs: "The same bet is in this parlay twice.",
+  invalid_market_combination: "Kalshi doesn't offer a parlay with this mix of bets.",
 };
 
 type Ev = { ticker?: string; is_yes_only?: boolean };
@@ -71,19 +71,19 @@ export async function lookupCombo({ legs }: ComboCheckBody, f: Fetch = fetch, ba
       const m = (await json(f, `${base}/markets/${encodeURIComponent(l.ticker)}`)).market as Record<string, unknown> | undefined;
       return typeof m?.event_ticker === "string" ? m.event_ticker : null;
     }));
-    if (events.some((e) => !e)) return { ok: false, error: "A leg isn't an open Kalshi market." };
-    if (new Set(events).size < events.length) return { ok: false, error: "Two legs share a Kalshi event; combos need different events." };
+    if (events.some((e) => !e)) return { ok: false, error: "One of these bets isn't open on Kalshi." };
+    if (new Set(events).size < events.length) return { ok: false, error: "Two of these bets are on the same event. Kalshi parlays need different events." };
 
     const body = await json(f, `${base}/multivariate_event_collections?status=open&associated_event_ticker=${encodeURIComponent(events[0]!)}&limit=200`);
     // ponytail: first page only (200 collections); page with `cursor` if Kalshi grows past that
     const list = ((body.multivariate_contracts ?? body.collections) as Record<string, unknown>[] | undefined) ?? [];
     const evOf = (c: Record<string, unknown>) => (Array.isArray(c.associated_events) ? (c.associated_events as Ev[]) : []);
     const covers = list.filter((c) => typeof c.collection_ticker === "string" && events.every((ev) => evOf(c).some((a) => a.ticker === ev)));
-    if (!covers.length) return { ok: false, error: "Kalshi has no combo that covers these legs." };
+    if (!covers.length) return { ok: false, error: "Kalshi has no parlay for these bets." };
     const sized = covers.filter((c) => (typeof c.size_min !== "number" || legs.length >= c.size_min) && (typeof c.size_max !== "number" || c.size_max <= 0 || legs.length <= c.size_max));
-    if (!sized.length) return { ok: false, error: "Kalshi's combo for these bets takes a different number of legs." };
+    if (!sized.length) return { ok: false, error: "Kalshi's parlay for these bets takes a different number of bets." };
     const allowed = sized.filter((c) => legs.every((l, i) => l.side === "yes" || !evOf(c).find((a) => a.ticker === events[i])?.is_yes_only));
-    if (!allowed.length) return { ok: false, error: "Kalshi only lets you pick Yes on one of these bets in a combo." };
+    if (!allowed.length) return { ok: false, error: "Kalshi only lets you pick Yes on one of these bets in a parlay." };
     const coll = allowed[0]!.collection_ticker as string;
 
     const url = `${base}/multivariate_event_collections/${encodeURIComponent(coll)}`;
@@ -94,10 +94,10 @@ export async function lookupCombo({ legs }: ComboCheckBody, f: Fetch = fetch, ba
       body: JSON.stringify({ selected_markets: legs.map((l, i) => ({ market_ticker: l.ticker, event_ticker: events[i], side: l.side })), with_market_payload: true }),
     });
     const ticker = found.market_ticker;
-    if (typeof ticker !== "string" || !Ticker.safeParse(ticker).success) return { ok: false, error: "Kalshi didn't return a combo market." };
+    if (typeof ticker !== "string" || !Ticker.safeParse(ticker).success) return { ok: false, error: "Kalshi didn't send a price for this parlay." };
     let ask = askDollars(found.market as Record<string, unknown> | undefined);
     if (ask === null) ask = askDollars((await json(f, `${base}/markets/${encodeURIComponent(ticker)}`)).market as Record<string, unknown> | undefined);
-    if (ask === null) return { ok: false, error: "No one is selling this combo on Kalshi right now.", code: "no_ask" };
+    if (ask === null) return { ok: false, error: "No one is selling this parlay on Kalshi right now.", code: "no_ask" };
     const q = { ok: true as const, ticker, ask, ask_cents: Math.round(ask * 100) };
     cache.set(ckey, { at: Date.now(), q });
     return q;
