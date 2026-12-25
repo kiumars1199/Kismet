@@ -74,6 +74,17 @@ describe("/results under the old-rule backtest", () => {
     expect(tile("events")).toBe(formatCount(r.events));
     bt.newRule = false;
   });
+  it("what each number means and rests on needs no mouse: an i on every tile, events and win rate in the payout table (Dec 25)", async () => {
+    bt.newRule = true;
+    const out = await html();
+    bt.newRule = false;
+    for (const k of ["bets", "ret", "cents", "t", "events"]) {
+      const at = out.slice(out.indexOf(`data-testid="tile-${k}"`));
+      expect(at.slice(0, at.indexOf('data-testid="tile-value"')), k).toMatch(/<button[^>]*popoverTarget="[^"]+"[^>]*aria-label="What “[^”]+” means"/i);
+    }
+    const pays = out.slice(out.indexOf('id="pays-h"'));
+    expect(pays.slice(0, pays.indexOf("</section>"))).toMatch(/>[\d,.kK]+ events<\/span><span[^>]*>won \d+%</);
+  });
 });
 
 describe("MCP track_record under the old-rule backtest", () => {
