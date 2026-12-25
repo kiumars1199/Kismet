@@ -30,3 +30,7 @@ export function pausedResponse(me: { paused_until?: string | null }, now = Date.
     ? Response.json(pausedBody(me.paused_until!), { status: 423, headers: { "Cache-Control": "private, no-store", Vary: "Cookie" } })
     : null;
 }
+
+/** The plan will charge again: a break doesn't stop that, so the break's card and screen say it. */
+export const planRenews = (me: { status: string | null; cancel_at_period_end: boolean }): boolean =>
+  ["active", "trialing", "past_due"].includes(me.status ?? "") && !me.cancel_at_period_end;

@@ -1,10 +1,12 @@
 "use client";
 // F8: while an account is paused this is all the app shows (root layout). The end time is in the user's time zone.
 import { Pending, fullTime, useZone } from "@/components/clock";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { ManageBilling } from "@/components/auth/AccountActions";
 
-/** `help` is the server-rendered <HelpLine />: importing it here would pull config/site.json into every page's first load. */
-export function PauseScreen({ until, help }: { until: string; help: ReactNode }) {
+/** `billing`: they have a subscription, so its page stays in reach. `renews`: it will charge again. `help` is the server-rendered <HelpLine />: importing it here would pull config/site.json into every page's first load. */
+export function PauseScreen({ until, help, billing = false, renews = false }: { until: string; help: ReactNode; billing?: boolean; renews?: boolean }) {
+  const [error, setError] = useState("");
   const { zone, known } = useZone();
   const unix = Math.floor(Date.parse(until) / 1000);
   const text = fullTime(unix, known ? zone : "UTC");
@@ -15,8 +17,10 @@ export function PauseScreen({ until, help }: { until: string; help: ReactNode })
         You asked for a break. Kismet is off until{" "}
         <strong data-testid="pause-until" className="text-text">{known ? text : <Pending text={text} />}</strong>.
       </p>
-      <p className="text-sm text-muted">There is nothing to do. The pause can&apos;t be ended early, and your plan and data are kept.</p>
+      <p className="text-sm text-muted">There is nothing to do. The pause can&apos;t be ended early, and your plan and data are kept.{renews && " Your plan keeps renewing, unless you cancel it."}</p>
       {help}
+      {billing && <div className="flex justify-center"><ManageBilling onError={setError} /></div>}
+      {error && <p role="alert" className="text-sm text-warning">{error}</p>}
       <form method="post" action="/api/auth/signout" className="flex justify-center">
         <button className="inline-flex min-h-11 items-center rounded-input border border-border px-4 text-sm font-medium hover:border-accent-border">Sign out</button>
       </form>

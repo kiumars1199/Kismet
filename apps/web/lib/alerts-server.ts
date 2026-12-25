@@ -12,6 +12,7 @@ import { sendEmail, siteUrl, unsubscribeUrl } from "@/lib/email";
 import { isAdminEmail } from "@/lib/admin/core";
 import { DEMO_MODE } from "@/lib/config";
 import { alertEmail, DISCLAIMER, weeklyResultsEmail } from "@/lib/email/templates";
+import { isPaused } from "@/lib/account/pause";
 import { can, effectiveTier, type Tier } from "@/lib/entitlements";
 import { UniqueViolation, type AlertEvent, type AlertKind, type AlertRule, type OddsFormat, type Repo } from "@/lib/repo/types";
 
@@ -158,7 +159,8 @@ export async function deliverSaved(db: SupabaseClient, src: Pick<Source, "fetchM
   const today = await db.from("alert_events").select("id", { count: "exact", head: true }).eq("user_id", uid).gte("fired_at", dayStart);
   // this alert is already one of them; the weekly summary may be one past the cap (lib/alerts.ts)
   if (today.error || typeof today.count !== "number" || today.count > ALERTS_PER_DAY + (rule.kind === "weekly_results" ? 1 : 0)) return counts;
-  const prof = (must<{ timezone: string | null }[]>(await db.from("profiles").select("timezone").eq("user_id", uid), "profiles read") ?? [])[0];
+  const prof = (must<{ timezone: string | null; paused_until?: string | null }[]>(await db.from("profiles").select("*").eq("user_id", uid), "profiles read") ?? [])[0];
+  if (isPaused(prof?.paused_until, now.getTime())) return counts;   // a tab left open on another device during a break
   const devices = pushConfigured() && can(tier, "push") && rule.channels.includes("push") ? await devicesOf(db, uid, counts) : [];
   await deliver(db, src, { uid, tier, timeZone: prof?.timezone || "America/New_York", devices }, rule, ev, new Map(), counts);
   return counts;
@@ -174,8 +176,8 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
   if (!rules.length) return counts;
   const bigTrades = src.fetchBigTrades ? memoTrades(src.fetchBigTrades) : undefined;
   const users = [...new Set(rules.map((r) => r.user_id))];
-  const profiles = await readByIds(users, async (some) => must<{ user_id: string; timezone: string | null; odds_format: OddsFormat | null; favorite_topics?: string[] | null }[]>(
-    await db.from("profiles").select("user_id, timezone, odds_format, favorite_topics").in("user_id", some), "profiles read") ?? []);
+  const profiles = await readByIds(users, async (some) => must<{ user_id: string; timezone: string | null; odds_format: OddsFormat | null; favorite_topics?: string[] | null; paused_until?: string | null }[]>(
+    await db.from("profiles").select("*").in("user_id", some), "profiles read") ?? []);
   // "*": tier plus the admin comp columns (T-140) when the migration has run
   const subs = await readByIds(users, async (some) => must<{ user_id: string; tier: string; comp_tier?: string | null; comp_expires_at?: string | null }[]>(
     await db.from("subscriptions").select("*").in("user_id", some), "subscriptions read") ?? []);
@@ -191,6 +193,8 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
       .order("fired_at", { ascending: false }).order("id", { ascending: false }).range(a, b), "alert_events", 5));
 
   for (const uid of users) {
+    // F8 "Take a break": no bet alerts until it ends, on the phone, by email or in the bell (Dec 25: only the morning email stopped)
+    if (isPaused(profiles.find((p) => p.user_id === uid)?.paused_until, now.getTime())) continue;
     let tier: Tier = effectiveTier(subs.find((s) => s.user_id === uid), now.getTime());
     if (tier === "free" && await isAdmin(db, uid)) tier = "premium";   // as on the site (lib/auth/server.ts meOf): Marc's alerts were skipped as a lapsed plan (Dec 23)
     if (!can(tier, "alerts")) continue;   // lapsed plan: rules stay stored but never fire
