@@ -308,7 +308,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
             <li key={`${h.id}-${h.side_index}`}>
               <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) router.push(openHref(h)); else { lastHits.current = hits; window.history.pushState(null, "", `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`); } /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page). A step in the history, so Back returns to these rows. */ }}
                 className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border">
-                <span className="min-w-0 truncate">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
+                <span className="line-clamp-2 min-w-0 break-words">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
               </button>
             </li>
           ))}

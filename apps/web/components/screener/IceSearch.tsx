@@ -69,7 +69,7 @@ function OtherRow({ r }: { r: ApiRow }) {
         onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); open(r.market.id, r.side.side_index); }}
         className="flex min-h-14 items-center justify-between gap-3 py-2 hover:bg-raised/40">
         <span className="flex min-w-0 flex-col">
-          <span className="truncate font-semibold text-text">{plainTitle(r.market, r.side)}</span>
+          <span className="line-clamp-2 break-words font-semibold leading-snug text-text">{plainTitle(r.market, r.side)}</span>
           <span className="text-[13px] text-faint">{sportLabel(r.market)} · {when.game}</span>
         </span>
         <span className="flex-none text-sm text-muted">price {wholePct(q.ask)}</span>
