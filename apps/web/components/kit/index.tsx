@@ -129,12 +129,12 @@ function CloseButton({ onClick, label: l = "Close" }: { onClick: () => void; lab
   );
 }
 
-/** Small stat: label over a big number. */
-export function Stat({ label: l, value, tone, title }: { label: string; value: ReactNode; tone?: "pos" | "neg" | "accent"; title?: string }) {
+/** Small stat: label over a big number. `info` (an InfoTip) explains it on a tap. */
+export function Stat({ label: l, value, tone, info }: { label: string; value: ReactNode; tone?: "pos" | "neg" | "accent"; info?: ReactNode }) {
   const color = tone === "pos" ? "text-positive" : tone === "neg" ? "text-negative" : tone === "accent" ? "text-accent" : "text-text";
   return (
-    <div className={`${card} flex flex-col gap-1 px-4 py-3.5`} title={title}>
-      <span className="text-xs text-muted">{l}</span>
+    <div className={`${card} flex flex-col gap-1 px-4 py-3.5`}>
+      <span className="flex items-center text-xs text-muted">{l}{info}</span>
       <span className={`font-heading text-[26px] font-bold leading-tight tracking-[-0.02em] tabular-nums ${color}`}>{value}</span>
     </div>
   );
