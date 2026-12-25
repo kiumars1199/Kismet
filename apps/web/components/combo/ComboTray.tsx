@@ -66,7 +66,7 @@ export function ComboTray() {
   const onParlay = usePathname() === "/combos";   // the Parlay page has its own "Your parlay" box: no second tray over it
   useEffect(() => {
     // A dev build runs this twice (StrictMode): the second prune finds nothing, so only a real count is kept, never reset to 0.
-    void Promise.resolve(useCombo.persist.rehydrate()).then(async () => {
+    void Promise.resolve(useCombo.persist?.rehydrate()).then(async () => {   // ?. : never the reason a whole page fails (useCombo.ts, comboStorage)
       const n = useCombo.getState().prune();
       if (n > 0) setDropped((d) => d + n);
       await requoteSaved();
