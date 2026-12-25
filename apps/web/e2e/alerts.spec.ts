@@ -53,3 +53,35 @@ test("the inbox: Your week opens My bets, and a long title is read whole", async
   await page.getByTestId("inbox").getByRole("button", { name: /Jacksonville/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
+
+// Dec 25: switching the alert to the other team kept the first team's name, and a price alert never said what the price is now.
+test("a price alert follows its side: the name, the price now and the target", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 956 });
+  await page.goto("/alerts?market=6417673&side=0");
+  const dialog = page.getByRole("dialog"), name = dialog.getByLabel("Name (optional)"), target = dialog.getByLabel("Target price, as a percent"), now = dialog.getByTestId("price-now");
+  await expect(now).toHaveText(/^It's [\d.]+% now\.$/);
+  const read = async () => ({ name: await name.inputValue(), target: Number(await target.inputValue()), now: Number((await now.innerText()).match(/[\d.]+/)![0]) });
+  const first = await read();
+  expect(first.name).toMatch(/^(Colts|Texans) to beat (Colts|Texans)$/);
+  expect(first.now - first.target).toBeGreaterThan(1);
+
+  await dialog.getByRole("radiogroup", { name: "Side" }).or(dialog.getByRole("group", { name: "Side" })).locator("button, [role=radio], label").nth(1).click();
+  await expect(name).not.toHaveValue(first.name);
+  const other = await read();
+  expect(other.name).toBe(first.name.replace(/^(\w+) to beat (\w+)$/, "$2 to beat $1"));
+  expect(other.now).not.toBe(first.now);
+  expect(other.now - other.target).toBeGreaterThan(1);
+
+  await target.fill("99");
+  await expect(now).toContainText("This would alert you right away");
+  await dialog.screenshot({ path: test.info().outputPath("alert.png") });
+  await target.fill(String(other.target));
+
+  await dialog.getByText("More options").click();   // a name they typed stays theirs
+  await name.fill("My game");
+  await dialog.getByRole("radiogroup", { name: "Side" }).or(dialog.getByRole("group", { name: "Side" })).locator("button, [role=radio], label").nth(0).click();
+  await expect(name).toHaveValue("My game");
+  await dialog.getByRole("button", { name: "Create alert" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("My game")).toBeVisible();
+});
