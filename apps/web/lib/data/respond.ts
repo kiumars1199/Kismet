@@ -316,7 +316,7 @@ const bandedReadsAbove = (r: Row): boolean => {
   return readsAbovePrice(g, g.sides.find((s) => s.side_index === r.side.side_index) ?? r.side);
 };
 
-export function freeTopRows(rows: Row[], honest: boolean, sportsFirst = false): Set<string> {
+export function freeTopRows(rows: Row[], honest: boolean, sportsFirst = false, n = FREE_PER_RANGE): Set<string> {
   const chance = (r: Row) => (honest ? chanceP(r.market, r.side) : r.side.win_prob);
   const buckets: Row[][] = RANGES.map(() => []);
   for (const r of rows) {
@@ -332,7 +332,7 @@ export function freeTopRows(rows: Row[], honest: boolean, sportsFirst = false): 
     const hasGame = b.some((x) => isKalshiGame(x.market));
     const later = (r: Row) => (hasGame && r.market.kalshi_ticker && !isKalshiGame(r.market) ? 1 : 0);
     b.sort((x, y) => later(x) - later(y) || (sportsFirst ? Number(isSports(y)) - Number(isSports(x)) : 0) || chance(y) - chance(x) || x.market.closes_at - y.market.closes_at || (x.market.id < y.market.id ? -1 : 1));
-    b.slice(0, FREE_PER_RANGE).forEach((r) => ids.add(r.market.id));
+    b.slice(0, n).forEach((r) => ids.add(r.market.id));
   }
   return ids;
 }
@@ -371,19 +371,37 @@ export const freeSample = (store: Store, _key?: string, _now?: number, us = defa
 /** Free Best bets: every match is counted (`total` is the real N for "Unlock all N bets"), but only the day's sample
  *  leaves the server, ungrouped (a game group would carry the other bets in it). `free_daily` marks the page as the
  *  Free sample, so the client draws the locked cards from the server's answer, never from its own guess of the tier. */
-function freeFlagsPage(store: Store, f: FilterState, key: string, fallback = false): MarketsResponse {
+/** Kalshi's live prices can move a bet out of the range it was picked for, and the likeliest sit right on the edge (90% pays 1.10x), so a Free list
+ *  could lose all three of a range (Dec 25). Its page carries this many of each range; freeTrim keeps the 3 once the live prices are on. */
+const FREE_SPARES = FREE_PER_RANGE * 3;
+function freeCandidates(store: Store, f: FilterState): Row[] {
+  const runs = f.pays_min !== undefined || f.pays_max !== undefined ? [f] : RANGES.map((r) => ({ ...f, pays_min: r.min, pays_max: r.max }));
+  return runs.flatMap((q) => { const rows = marketsPage(store, q).rows, keep = freeTopRows(rows, true, sportsFirstOn(f, true), FREE_SPARES); return rows.filter((r) => keep.has(r.market.id)); });
+}
+/** Free's allowance, at the prices the rows show now: the top 3 of each range, a market in one range only (its first), in the list's order. */
+export function freeTrim(rows: Row[], f: FilterState): Row[] {
+  const seen = new Set<string>(), out: Row[] = [];
+  for (const g of RANGES) {
+    const here = rows.filter((r) => { const p = rangePays(r.market, r.side); return p !== null && p >= g.min && (g.max === undefined || p < g.max) && !seen.has(r.market.id); });
+    const keep = freeTopRows(here, true, sportsFirstOn(f, true));
+    for (const r of here) if (keep.has(r.market.id) && !seen.has(r.market.id)) { seen.add(r.market.id); out.push(r); }
+  }
+  return out.sort(withSportsFirst(comparator(f.sort, f.us, true), sportsFirstOn(f)));
+}
+
+function freeFlagsPage(store: Store, f: FilterState, key: string, fallback = false, spares = false): MarketsResponse {
   const us = f.us && (honestList(store.meta) || freeUsOn(store));   // the sample comes from the set the list shows: US only when the user turned it on
   const q = { ...f, us, page: 1, page_size: Number.MAX_SAFE_INTEGER, group_by_event: false };
   const page = marketsPage(store, q);
   const honest = honestList(store.meta);
   const keep = honest && f.view === "flags" && f.strict_tier ? null : freeTopRows(page.rows, honest, sportsFirstOn(q, true));
-  const rows = keep ? page.rows.filter((r) => keep.has(r.market.id)) : honestFreeRows(store, q);
+  const rows = keep ? page.rows.filter((r) => keep.has(r.market.id)) : spares ? freeCandidates(store, q) : honestFreeRows(store, q);
   // First screen after onboarding (fav=1, "Your topics"): when none of the day's sample is in the chosen topics, answer with
   // that user's own unfiltered sample instead (same freeSample, nothing from positions or history), marked so the page says so.
   // T-wt2b: also when the topics have no best bets at all today (page.total 0): the first screen is never empty. The answer says
   // how many the topics have (free_fallback_topic_total), so the page can tell "none today" from "none in your sample".
   if (!rows.length && fallback) {
-    const all = freeFlagsPage(store, { ...f, topics: undefined }, key);
+    const all = freeFlagsPage(store, { ...f, topics: undefined }, key, false, spares);
     if (all.rows.length) return { ...all, free_fallback: true, free_fallback_topic_total: page.total };
   }
   return { ...page, page_size: f.page_size, total_groups: undefined, groups: undefined, rows, free_daily: FREE_PER_RANGE };
@@ -441,9 +459,9 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
   const work = async () => {
     const s = await store();
     const ks = await getKalshiHomeStore(live || isFreeView(s) ? s : freeView(s));
-    return ks ? { page: live ? marketsPage(ks, q) : freeFlagsPage(ks, q, sampleKey, fallback), scanned_at: ks.meta.scanned_at } : null;
+    return ks ? { page: live ? marketsPage(ks, q) : freeFlagsPage(ks, q, sampleKey, fallback, true), scanned_at: ks.meta.scanned_at } : null;
   };
-  const shared = share ? await sharedKalshiPage(q, work, live ? "" : fallback ? "free-topics" : "free") : await work();
+  const shared = share ? await sharedKalshiPage(q, work, live ? "" : fallback ? "free-spares-topics" : "free-spares") : await work();
   t?.mark("kalshi");   // Kalshi's numbers are the same for every plan: no Free banding, no Free delay (docs/03 Kalshi bets)
   if (!shared) return undefined;
   const { page, scanned_at: scannedAt } = shared;
@@ -475,6 +493,7 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
     if (live) rows = [...rows].sort(withSportsFirst(comparator(q.sort, false, true), sportsFirstOn(q)));
     t?.mark("prices");
   }
+  if (!live) rows = freeTrim(rows, q);   // always, live prices or not: the page carries spares that Free must not get
   return { ...page, rows, scanned_at: scannedAt, honest: true };
 }
 
