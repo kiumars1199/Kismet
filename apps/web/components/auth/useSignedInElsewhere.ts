@@ -8,6 +8,20 @@ import { fetchEnds } from "@/lib/fetchEnds";
 /** Only ever a path on this site (the page already checked it on the server; this is the same rule again, cheaply). */
 export const onSite = (next: string) => (/^\/(?![/\\])/.test(next) ? next : "/");
 
+/** Where this tab goes. A plan picked before sign-up comes back as /pricing?start=<plan>, which opens that plan's checkout by itself.
+ *  The tab that opened the email link has already done that, and may still be on the payment page: a second payment page here could be
+ *  paid as well. So this tab goes to Pricing with nothing started; the plan button is there if they want it. */
+export function calmDestination(next: string): string {
+  const to = onSite(next);
+  const [path, query = ""] = to.split("?");
+  if (path !== "/pricing" || !query) return to;
+  const q = new URLSearchParams(query.split("#")[0]);
+  if (!q.has("start")) return to;
+  q.delete("start");
+  const rest = q.toString();
+  return rest ? `/pricing?${rest}` : "/pricing";
+}
+
 const load = (to: string) => window.location.assign(to);   // one function for every render, so the listeners below are set once
 
 export function useSignedInElsewhere(waiting: boolean, next: string, go: (to: string) => void = load) {
@@ -20,7 +34,7 @@ export function useSignedInElsewhere(waiting: boolean, next: string, go: (to: st
       try {
         const r = await fetchEnds("/api/me", { cache: "no-store" }, 8_000);   // it ends: a phone waking up often loses its first request, and one that never answered blocked every later look
         const me = r.ok ? ((await r.json()) as { user?: unknown }) : null;
-        if (!done && me?.user) { done = true; go(onSite(next)); }   // a full load: the header and the bars are the signed-in ones
+        if (!done && me?.user) { done = true; go(calmDestination(next)); }   // a full load: the header and the bars are the signed-in ones
       } catch { /* offline: they can still use the page as it is */ }
       finally { asking = false; }
     };
