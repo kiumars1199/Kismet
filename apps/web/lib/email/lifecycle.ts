@@ -36,6 +36,8 @@ export interface MailDeps {
   /** The user's subscriptions row as the webhook just left it (plan for a receipt; which subscription is current). */
   subOf: (userId: string) => Promise<{ tier: string | null; stripe_subscription_id: string | null } | null>;
   unsubscribe: (userId: string) => string;
+  /** The member's saved time zone, for the dates in the notices. Missing or failing: New York. */
+  zoneOf?: (userId: string) => Promise<string | null>;
 }
 
 export interface LifecycleDeps {
@@ -99,8 +101,11 @@ export function defaultMail(): MailDeps | null {
     send: sendEmail,
     subOf: async (userId) => (await db.from("subscriptions").select("tier, stripe_subscription_id").eq("user_id", userId).maybeSingle()).data ?? null,
     unsubscribe: (userId) => unsubscribeUrl(userId),
+    zoneOf: async (userId) => (await db.from("profiles").select("timezone").eq("user_id", userId).maybeSingle()).data?.timezone ?? null,
   };
 }
+
+const zoneFor = (mail: MailDeps, userId: string) => Promise.resolve(mail.zoneOf?.(userId) ?? null).catch(() => null);   // never holds a notice back
 
 const mailOf = (deps: LifecycleDeps) => (deps.mail === undefined ? defaultMail() : deps.mail);
 
@@ -171,7 +176,7 @@ export async function afterBillingEvent(event: Stripe.Event, db: Pick<BillingDb,
           const paidSec = inv.status_transitions?.paid_at ?? inv.created ?? Math.floor(now / 1000);
           await sendOnce(mail, userId, "receipt", "", async () => receiptEmail({
             to, plan: planName((await mail.subOf(userId))?.tier), cents: inv.amount_paid, currency: inv.currency,
-            paidAt: paidSec * 1000, invoice: inv.number ?? null,
+            paidAt: paidSec * 1000, invoice: inv.number ?? null, timeZone: await zoneFor(mail, userId),
           }));
         }
         return;
@@ -195,8 +200,8 @@ export async function afterBillingEvent(event: Stripe.Event, db: Pick<BillingDb,
         const { tierFromPrice } = await import("@/lib/billing/stripe");   // lazy: stripe.ts imports this module
         const endSec = ended ? null : sub.cancel_at ?? periodEnd(sub);
         // ref = subscription id: one confirmation per subscription, so "canceled" now and "ended" at period end send one.
-        await sendOnce(mail, userId, "cancel", sub.id, () => cancelEmail({
-          to, plan: planName(tierFromPrice(sub.items?.data?.[0]?.price)), endsAt: endSec ? endSec * 1000 : null, now,
+        await sendOnce(mail, userId, "cancel", sub.id, async () => cancelEmail({
+          to, plan: planName(tierFromPrice(sub.items?.data?.[0]?.price)), endsAt: endSec ? endSec * 1000 : null, now, timeZone: await zoneFor(mail, userId),
         }));
         return;
       }
@@ -245,7 +250,7 @@ export async function runTrialReminders(
       const to = await source.emailFor(r.user_id);
       if (!to) continue;
       const endsAt = Date.parse(r.current_period_end!);
-      if (await sendOnce(mail, r.user_id, "trial_ending", r.stripe_subscription_id!, () => trialEndingEmail({ to, plan: planName(r.tier), endsAt, now }))) sent++;
+      if (await sendOnce(mail, r.user_id, "trial_ending", r.stripe_subscription_id!, async () => trialEndingEmail({ to, plan: planName(r.tier), endsAt, now, timeZone: await zoneFor(mail, r.user_id) }))) sent++;
     } catch (e) {
       failed++;
       log("trial reminder", e);
