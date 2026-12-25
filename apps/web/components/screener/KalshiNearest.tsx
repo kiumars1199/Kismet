@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { fetchFlags, type ApiRow } from "@/lib/api";
 import type { FilterState } from "@/lib/filters/state";
 import { IceRow } from "./IceHome";
+import { NearestFailed } from "./NearestFailed";
 import { queryFor } from "./useScreener";
 
 type Step = { kind: "payout" | "later" | "sports" | "any"; state: FilterState };
@@ -39,20 +40,22 @@ const HEADING: Record<Step["kind"], string> = {
 
 export function KalshiNearest({ state }: { state: FilterState }) {
   const key = queryFor(state, "flags");
-  const [res, setRes] = useState<{ key: string; kind: Step["kind"] | null; rows: ApiRow[] } | null>(null);
+  const [res, setRes] = useState<{ key: string; kind: Step["kind"] | "failed" | null; rows: ApiRow[] } | null>(null);
+  const [again, setAgain] = useState(0);
   useEffect(() => {
     let live = true;
     (async () => {
       for (const step of nearestPlan(state)) {
-        const rows = (await fetchFlags(step.state).catch(() => null))?.rows ?? [];
+        const rows = (await fetchFlags(step.state)).rows ?? [];
         if (rows.length) return { kind: step.kind, rows };
       }
       return { kind: null, rows: [] };
-    })().then((a) => { if (live) setRes({ key, ...a }); });
+    })().then((a) => { if (live) setRes({ key, ...a }); }, () => { if (live) setRes({ key, kind: "failed", rows: [] }); });
     return () => void (live = false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key is the state's query; refetch only when it changes
-  }, [key]);
+  }, [key, again]);
   if (!res || res.key !== key || !res.kind) return null;
+  if (res.kind === "failed") return <NearestFailed onRetry={() => setAgain((n) => n + 1)} />;
   return (
     <section aria-labelledby="nearest-h" data-testid="kalshi-nearest" className="flex flex-col gap-2.5">
       <h2 id="nearest-h" className="px-1 pt-2 text-[17px] font-bold text-text">{HEADING[res.kind]}</h2>

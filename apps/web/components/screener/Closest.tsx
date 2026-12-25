@@ -8,6 +8,8 @@ import { useEffect, useState } from "react";
 import type { ApiRow, MarketsResponse } from "@/lib/api";
 import type { FilterState } from "@/lib/filters/state";
 import { BetCard } from "@/components/market/BetCard";
+import { get } from "@/lib/api-core";
+import { NearestFailed } from "./NearestFailed";
 import { queryFor } from "./useScreener";
 
 const trim = (n: number) => String(Math.round(n * 10) / 10);
@@ -34,14 +36,13 @@ export function closestPlan(s: FilterState): { kind: ClosestAnswer["kind"]; stat
 }
 
 async function rowsFor(s: FilterState): Promise<ApiRow[]> {
-  const r = await fetch(`/api/markets${queryFor(s, "markets")}`);
-  if (!r.ok) return [];
-  return ((await r.json()) as MarketsResponse).rows ?? [];
+  return (await get<MarketsResponse>(`/api/markets${queryFor(s, "markets")}`)).rows ?? [];
 }
 
 export function Closest({ state }: { state: FilterState }) {
   const key = queryFor(state, "flags");
-  const [res, setRes] = useState<{ key: string; answer: ClosestAnswer | null } | null>(null);
+  const [res, setRes] = useState<{ key: string; answer: ClosestAnswer | null | "failed" } | null>(null);
+  const [again, setAgain] = useState(0);
   useEffect(() => {
     let live = true;
     (async () => {
@@ -50,11 +51,12 @@ export function Closest({ state }: { state: FilterState }) {
         if (rows.length) return { rows, kind: step.kind };
       }
       return null;
-    })().then((answer) => { if (live) setRes({ key, answer }); }).catch(() => {});
+    })().then((answer) => { if (live) setRes({ key, answer }); }).catch(() => { if (live) setRes({ key, answer: "failed" }); });
     return () => void (live = false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key is the state's query; refetch only when it changes
-  }, [key]);
+  }, [key, again]);
   if (!res || res.key !== key) return null;
+  if (res.answer === "failed") return <NearestFailed onRetry={() => setAgain((n) => n + 1)} />;
   if (!res.answer) return <p data-testid="closest-none" className="text-sm text-muted">No game fits these filters at all right now: nothing in that sport closes in that window. Try another date or sport.</p>;
   const { rows, kind } = res.answer;
   const range = rangeWords(state.pays_min, state.pays_max);
