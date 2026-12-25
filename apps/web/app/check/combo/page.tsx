@@ -3,7 +3,7 @@ import { ComboClient } from "@/components/check/ComboClient";
 import { CheckSwitch } from "@/components/check/CheckSwitch";
 import { reservedLegs } from "@/lib/check/comboLegs";
 
-export const metadata = { title: "Parlay checker", description: "Add 2 or more bets and see the combined chance, payout and score.", alternates: { canonical: "/check/combo" } };
+export const metadata = { title: "Parlay checker", description: "Add 2 or more bets and see the chance they all win, and what the parlay pays.", alternates: { canonical: "/check/combo" } };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ m?: string | string[]; legs?: string | string[] }> }) {
   // T-89c: the server knows a leg is coming when the URL carries one (?m=), so the legs list holds its height from the first paint

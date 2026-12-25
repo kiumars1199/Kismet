@@ -57,7 +57,7 @@ test("Pro on a phone: the answer comes by itself, follows every change, and a fa
   await add("chelsea");
   const btn = page.getByTestId("combo-check-btn");
   await expect(btn).toBeVisible();
-  await expect(page.getByTestId("combo-note")).toHaveText("Couldn't score this parlay. Try again in a moment.");
+  await expect(page.getByTestId("combo-note")).toHaveText("Couldn't work out this parlay. Try again in a moment.");
   await page.waitForTimeout(1500);
   expect(calls, "one try, not a loop").toBe(3);
   fail = false;

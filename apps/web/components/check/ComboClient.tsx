@@ -218,7 +218,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
       if (mine !== seq.current) return;
       if (r.status === 429) { setLimit(true); setScored(null); return; }   // the legs keep the numbers they already have (known)
       if (r.status === 403) { const e = (await r.json().catch(() => null)) as { error?: string } | null; setNote(e?.error ?? "Your plan can't check this many bets."); return; }
-      if (!r.ok) { setNote("Couldn't score this parlay. Try again in a moment."); return; }
+      if (!r.ok) { setNote("Couldn't work out this parlay. Try again in a moment."); return; }
       const out = ((await r.json()) as ComboLegsResponse).legs;
       const map = new Map<string, { base: ComboLeg["base"]; basis: string }>();
       for (const d of out) map.set(`${d.m}:${d.side}`, { base: d.base, basis: d.basis });
