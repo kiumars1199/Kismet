@@ -2,6 +2,7 @@
 // F13: share one bet. A button (mounted in the bet drawer) opens a sheet with the bet's share image
 // (/api/og/bet/<id>), Share / Copy link / Save image, and your invite link with the live "n of 5" counter.
 // The link is signed by the server (/api/share/link): only a link made here renders numbers in the public image.
+import { useBackCloses } from "@/lib/backCloses";
 import { useEffect, useId, useRef, useState } from "react";
 import { InvitePanel } from "./InvitePanel";
 import { fetchEnds } from "@/lib/fetchEnds";
@@ -25,6 +26,7 @@ export function ShareSheet({ marketId, className }: { marketId: string; classNam
     return () => { live = false; };
   }, [open, marketId]);
   useEffect(() => setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function"), []);
+  useBackCloses(open, () => setOpen(false));
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
