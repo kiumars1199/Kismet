@@ -11,6 +11,7 @@ import { OWN_BET_PREFIX, priceFrom } from "@/lib/journal";
 import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiId";
 import { getRepo, type JournalEntry } from "@/lib/repo";
 import { QuotaExceeded } from "@/lib/repo/supabase";
+import { useBackCloses } from "@/lib/backCloses";
 import { useOnce } from "@/lib/useOnce";
 import { fetchEnds } from "@/lib/fetchEnds";
 
@@ -28,6 +29,8 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
   const [back, setBack] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const ownBack = useRef(false);   // they typed what their app pays: a corrected amount put our own figure over it (Dec 25). Emptied, ours comes back
+  const step1 = () => { setNote(""); setPicked(null); };
+  useBackCloses(!!picked, step1);   // the edge swipe does what the form's own Back does
   const words = q.trim();
   useEffect(() => {
     if (words.length < 2) return setHits(null);
@@ -104,7 +107,7 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
             {" "}{isOwn ? "You'll mark it won or lost yourself." : "We'll fill in the result when it's over."}
           </p>
           <div className="flex justify-end gap-2">
-            <button type="button" className={btn} onClick={() => { setNote(""); setPicked(null); }}>Back</button>
+            <button type="button" className={btn} onClick={step1}>Back</button>
             <button type="submit" className={btnPrimary} disabled={!valid}>Save</button>
           </div>
         </form>

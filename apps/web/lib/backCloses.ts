@@ -8,17 +8,23 @@ import { useEffect, useRef } from "react";
 interface State { kWin?: number }
 const stateNow = () => (history.state ?? {}) as State;
 const live = new Map<number, () => void>();   // open windows: id → close
+const under = new Map<number, number>();      // a window opened from inside a window: its step → the step right under it
 let last = 0;
-let spare: { href: string; length: number } | null = null;   // on (or just above) a step whose window is already closed
+let spare: { id: number; href: string; length: number } | null = null;   // on a step whose window is already closed
 let listening = false;
+
+/** On a step with no window left: Back should pass over it. */
+const markSpare = () => {
+  const id = stateNow().kWin;
+  spare = id && !live.has(id) ? { id, href: location.href, length: history.length } : null;
+};
 
 function onPop(e: PopStateEvent) {
   const at = ((e.state ?? {}) as State).kWin ?? 0;
   const above = [...live].filter(([id]) => id > at);
-  if (above.length) { spare = null; above.forEach(([, close]) => close()); return; }
-  if (at) { spare = live.has(at) ? null : { href: location.href, length: history.length }; return; }
-  const pass = spare?.href === location.href && spare.length === history.length;
-  spare = null;
+  const pass = !above.length && !!spare && (at ? under.get(spare.id) === at : spare.href === location.href && spare.length === history.length);
+  markSpare();
+  above.forEach(([, close]) => close());
   if (pass) history.back();
 }
 
@@ -33,13 +39,14 @@ export function useBackCloses(open: boolean, onClose: () => void) {
     if (!top || live.has(top)) {   // else: a closed window's step is on top, use it again
       id = last = Math.max(last, top ?? 0) + 1;
       // the page's own state comes along (Next keeps its place in it), so to the site nothing has moved
+      if (top) under.set(id, top);
       try { history.pushState({ ...history.state, kWin: id }, ""); } catch { return; }   // history off: Back works as it did
     }
     spare = null;
     live.set(id, () => close.current());
     return () => {
       live.delete(id);
-      if (stateNow().kWin === id) spare = { href: location.href, length: history.length };
+      markSpare();
     };
   }, [open]);
 }

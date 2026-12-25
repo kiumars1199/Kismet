@@ -105,3 +105,45 @@ test("More filters: Back closes the sheet and keeps what was picked", async ({ p
   await page.waitForTimeout(500);
   expect(page.url()).toBe(picked);
 });
+
+const step2 = async (page: Page) => {
+  await win(page).getByRole("button", { name: /I can't find it/ }).tap();
+  await expect(win(page).getByLabel("What did you bet on?")).toBeVisible();
+};
+const step1 = (page: Page) => expect(win(page).getByLabel("Find the bet you placed")).toBeVisible();
+
+test("Add a bet, second step: Back goes to the first, then closes, then leaves", async ({ page }) => {
+  await start(page);
+  await step2(page);
+  await page.goBack();
+  await step1(page);
+  await page.goBack();
+  await expect(win(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/bets$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/results$/);
+});
+
+test("Add a bet, second step, its own Back button: one Back closes, the next leaves", async ({ page }) => {
+  await start(page);
+  await step2(page);
+  await win(page).getByRole("button", { name: "Back", exact: true }).tap();
+  await step1(page);
+  await page.goBack();
+  await expect(win(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/bets$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/results$/);
+});
+
+for (const way of ["X on the second step", "Back button, then X"]) {
+  test(`Add a bet closed (${way}): one Back leaves the page`, async ({ page }) => {
+    await start(page);
+    await step2(page);
+    if (way.startsWith("Back")) { await win(page).getByRole("button", { name: "Back", exact: true }).tap(); await step1(page); }
+    await win(page).getByRole("button", { name: "Close" }).tap();
+    await expect(win(page)).toBeHidden();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/results$/);
+  });
+}
