@@ -1,6 +1,6 @@
 // Kalshi names US teams by city ("Denver", "Los Angeles L"), never by nickname, so a search for "lakers" or "chiefs" found no Kalshi bet
 // (Dec 24). The nickname comes from the league and the team code in the ticker, and is only added to the searchable text: names shown on the
-// site stay Kalshi's own. A code that isn't here adds nothing.
+// site stay Kalshi's own, but for a city with two teams (plainTeams below). A code that isn't here adds nothing.
 const TEAMS: Record<string, Record<string, string>> = {
   NBA: {
     ATL: "hawks", BKN: "nets", BOS: "celtics", CHA: "hornets", CHI: "bulls", CLE: "cavaliers cavs", DAL: "mavericks mavs", DEN: "nuggets",
@@ -37,6 +37,24 @@ const NONE: string[] = [];
 
 /** Fans of two teams type "spurs": a bet that names Tottenham answers to it as well as San Antonio's. */
 export const spursToo = (text: string): string[] => (/\btottenham\b/i.test(text) ? ["spurs"] : NONE);
+
+/** A city with two teams: Kalshi tells them apart by a letter, "Los Angeles L". */
+const SHARED: Record<string, Record<string, string>> = {
+  NBA: { "Los Angeles L": "Lakers", "Los Angeles C": "Clippers" },
+  NFL: { "Los Angeles R": "Rams", "Los Angeles C": "Chargers", "New York G": "Giants", "New York J": "Jets" },
+  NHL: { "New York R": "Rangers", "New York I": "Islanders" },
+  MLB: { "Los Angeles D": "Dodgers", "Los Angeles A": "Angels", "New York Y": "Yankees", "New York M": "Mets", "Chicago C": "Cubs", "Chicago WS": "White Sox" },
+};
+/** "Philadelphia vs Los Angeles L" as people say it: "Philadelphia vs Los Angeles Lakers" (Dec 25: the front page showed the letter). The city stays,
+ *  so the bet is still easy to find on Kalshi. Every text of a bet goes through here (kalshi-index.ts), so its title and its sides keep matching. */
+export function plainTeams(text: string, ticker: string): string {
+  const league = LEAGUE.exec(ticker)?.[1];
+  if (!league || !text) return text;
+  return text.replace(/\b(Los Angeles|New York|Chicago) ([A-Z]{1,2})\b/g, (all, city: string) => {
+    const team = SHARED[league]![all];
+    return team ? `${city} ${team}` : all;
+  });
+}
 
 /** Search words for the teams of a Kalshi bet: both teams of a game, spread or total, or the one team a season bet is on. */
 export function kalshiNicknames(ticker: string | null | undefined): string[] {
