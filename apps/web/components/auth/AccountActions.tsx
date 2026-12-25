@@ -14,6 +14,11 @@ async function goTo(path: string, setError: (s: string) => void) {
   else setError(body?.error ?? "Something went wrong. Try again.");
 }
 
+/** The line for a plan nobody is billed for. With an end date it says so (Dec 25: a one-month reward never said it ends). */
+export const giftNote = (ends?: string | null): string => ends
+  ? `Your plan was given to you by Kismet and runs until ${ends}. There's no subscription, so nothing to cancel or bill.`
+  : "Your plan was given to you by Kismet: there's no subscription, so nothing to cancel or bill.";
+
 /** Opens Stripe's billing page. Also on the pause screen: a break must not keep anyone from cancelling a plan that renews (Dec 25). */
 export function ManageBilling({ onError }: { onError: (s: string) => void }) {
   const [busy, setBusy] = useState(false);
@@ -25,7 +30,7 @@ export function ManageBilling({ onError }: { onError: (s: string) => void }) {
   );
 }
 
-export function AccountActions({ kind, tier, billing, hasCustomer }: { kind: "billing" | "signout"; tier: Tier; billing: boolean; hasCustomer: boolean }) {
+export function AccountActions({ kind, tier, billing, hasCustomer, giftEnds }: { kind: "billing" | "signout"; tier: Tier; billing: boolean; hasCustomer: boolean; giftEnds?: string | null }) {
   const [error, setError] = useState("");
   if (kind === "signout") {
     return (
@@ -51,7 +56,7 @@ export function AccountActions({ kind, tier, billing, hasCustomer }: { kind: "bi
         {hasCustomer
           ? "Change plan, update your card, see receipts or cancel. Cancelling keeps your plan until the end of the period you paid for."
           : tier === "free" ? "No subscription, so nothing to cancel or bill."
-          : "Your plan was given to you by Kismet: there's no subscription, so nothing to cancel or bill."}
+          : giftNote(giftEnds)}
       </p>
       {error && <p role="alert" className="text-sm text-warning">{error}</p>}
     </div>

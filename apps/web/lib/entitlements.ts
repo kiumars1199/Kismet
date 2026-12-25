@@ -69,6 +69,15 @@ export function compLive(row: { comp_tier?: unknown; comp_expires_at?: string | 
   return !(exp <= now);
 }
 
+/** When the plan in effect is a gift that ends: its end time (ISO). Null when the plan is paid for, when the gift never ends, when it is
+ *  over, or when a paid plan at least as high is what the account is really on. For the Account page's "runs until" (Dec 25: a one-month
+ *  reward said nothing about ending). */
+export function giftEnds(row: { tier?: unknown; comp_tier?: unknown; comp_expires_at?: string | null } | null | undefined, now = Date.now()): string | null {
+  const exp = row?.comp_expires_at;
+  if (!exp || !compLive(row, now) || !Number.isFinite(Date.parse(exp))) return null;
+  return RANK[asTier(row?.comp_tier)] > RANK[asTier(row?.tier)] ? exp : null;
+}
+
 export const can = (tier: Tier, feature: Feature): boolean => FEATURES[tier].includes(feature);
 export const quota = (tier: Tier, key: QuotaKey): number => QUOTAS[tier][key];
 

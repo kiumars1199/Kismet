@@ -45,7 +45,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   }
   const me = await getMe();
   if (!me.user) redirect("/signup?next=/account");
-  const renew = date(me.current_period_end, (await requestZone()) ?? undefined);
+  const zone = (await requestZone()) ?? undefined;
+  const renew = date(me.current_period_end, zone);
   const billing = billingMode() !== null;
   const admin = isAdminEmail(me.user, process.env.ADMIN_EMAILS, DEMO_MODE);
 
@@ -80,7 +81,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
           <span aria-hidden="true" className="text-xl text-accent">›</span>
         </Link>
       ) : (
-        <AccountActions kind="billing" tier={me.tier} billing={billing} hasCustomer={!!me.status} />
+        <AccountActions kind="billing" tier={me.tier} billing={billing} hasCustomer={!!me.status} giftEnds={date(me.gift_ends ?? null, zone)} />
       )}
       <InviteCard />
       <AccountRows admin={admin} supportEmail={SITE.supportEmail} />
