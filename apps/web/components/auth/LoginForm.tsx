@@ -70,8 +70,14 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
     if (e) setEmail((v) => v || e);
     if (p) setPassword((v) => v || p);
     if (box(ids.terms)?.checked) setAccept(true);
+    setReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // The same gap, for the button: tapped before the scripts were ready, the browser sent the form itself, which loads the page again with
+  // every box empty and the tick gone (Dec 25). Until then the button is a plain one: an early tap does nothing, and the form stays as
+  // filled. (Google's button is a real form post and works either way.)
+  const [ready, setReady] = useState(false);
+  const send = ready ? "submit" : "button";
 
   // A slip in the address (gmial.com, gmail.con) sends the email nowhere. Asked once per address, when they press the button: tapping the
   // suggestion fixes it, pressing the button again sends what they typed.
@@ -314,7 +320,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
               {/* the visible hint under the field (it was a placeholder only); signing up is where the rule matters */}
               {mode === "signup" && <p id={ids.hint} className="-mt-1 text-xs leading-4 text-muted">At least {PASSWORD_MIN} characters</p>}
               {!GOOGLE && terms}
-              <button type="submit" className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
+              <button type={send} className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
                 {busy ? "One moment…" : mode === "signup" ? "Create account" : "Log in"}
               </button>
               {/* only where there is a password to forget: on /signup it sat under "Create account" (Dec 23) */}
@@ -334,7 +340,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
             <form method="post" onSubmit={sendLink} className="flex flex-col gap-3">{/* post: never put the email in the URL */}
               {emailField}
               {!GOOGLE && terms}
-              <button type="submit" className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
+              <button type={send} className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
                 {busy ? "Sending…" : "Email me a sign-in link"}
               </button>
               <p className="text-xs text-muted">We email you a link that signs you in. Nothing to remember.</p>

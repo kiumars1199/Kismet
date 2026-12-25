@@ -16,7 +16,11 @@ export function ResetForm() {
   useEffect(() => {
     const early = (document.getElementById(id) as HTMLInputElement | null)?.value;
     if (early) setPassword((v) => v || early);
+    setReady(true);
   }, [id]);
+  // Tapped before the scripts were ready, the button made the browser send the form itself: the page loaded again with the box empty.
+  // Until then it is a plain button, so an early tap does nothing and the password stays.
+  const [ready, setReady] = useState(false);
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -54,7 +58,7 @@ export function ResetForm() {
           {show ? "Hide" : "Show"}
         </button>
       </div>
-      <button type="submit" className={`${btnPrimary} min-h-12 text-[15px]`} disabled={state === "busy"}>
+      <button type={ready ? "submit" : "button"} className={`${btnPrimary} min-h-12 text-[15px]`} disabled={state === "busy"}>
         {state === "busy" ? "Saving…" : "Save new password"}
       </button>
     </form>

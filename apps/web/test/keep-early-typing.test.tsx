@@ -107,3 +107,24 @@ it("New password: one typed before the scripts is kept, and saved", async () => 
   expect(sent[0]).toEqual({ password: "my new password 7" });
   await waitFor(() => expect(screen.getByRole("heading", { name: "Password changed" })).toBeTruthy());
 });
+
+// The button itself, tapped early: the browser sent the form, which loads the page again with every box empty. In the server's HTML the
+// button is a plain one (a tap does nothing); once the scripts are ready it sends the form.
+it("the buttons do not send the form by themselves before the scripts are ready, and do afterwards", async () => {
+  for (const [ui, name] of [[<LoginForm key="s" mode="signup" next="/" />, "Create account"], [<LoginForm key="l" mode="login" next="/" />, "Log in"], [<ResetForm key="r" />, "Save new password"]] as const) {
+    const html = document.createElement("div");
+    html.innerHTML = renderToString(ui);
+    const early = [...html.querySelectorAll("button")].find((b) => b.textContent?.trim() === name)!;
+    expect(early.getAttribute("type"), `${name}, server HTML`).toBe("button");
+    await arriveThen(ui, () => undefined);
+    expect(screen.getByRole("button", { name }).getAttribute("type"), `${name}, ready`).toBe("submit");
+    cleanup(); document.body.innerHTML = "";
+  }
+});
+
+it("Continue with Google stays a real form post: it works before the scripts too", () => {
+  const html = document.createElement("div");
+  html.innerHTML = renderToString(<LoginForm mode="signup" next="/" />);
+  const google = [...html.querySelectorAll("button")].find((b) => b.textContent?.includes("Continue with Google"));
+  if (google) expect(google.getAttribute("type")).toBe("submit");
+});
