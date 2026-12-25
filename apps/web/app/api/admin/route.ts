@@ -87,7 +87,11 @@ async function act(ctx: AdminCtx, b: Body): Promise<Response> {
     await done(ctx, "settings.update", keys.join(","), b.patch);
     // The banner, maintenance mode and the Free limits also live in the prerendered pages (ISR, 300 s): regenerate them now
     // (after the audit's .done row), or "/" keeps the old banner for up to five minutes while every dynamic page shows the new one.
-    for (const p of [...STATIC_PAGES, ...SIGNED_OUT_TWINS.map((t) => SIGNED_OUT_PREFIX + t)]) revalidatePath(p);
+    for (const p of STATIC_PAGES) revalidatePath(p);
+    // "page": a twin is reached through a rewrite, and once a visit has remade it Next files it under the address the visitor typed (/signup), not its
+    // own (/signed-out/signup). Only the page label stays the same. Without it the second change never reached these pages (Dec 25: a banner switched
+    // off stayed on Sign up until its 300 s ran out).
+    for (const p of SIGNED_OUT_TWINS) revalidatePath(SIGNED_OUT_PREFIX + p, "page");
     return Response.json({ ok: true, settings: await getSettings() });
   }
 
