@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { guard } from "@/lib/abuse";
 import { getUser, sameOrigin, supabaseServer } from "@/lib/auth/server";
-import { PRICE_KEYS, billingMode, clientRef, paymentLinkUrl, priceId, stripeClient } from "@/lib/billing/stripe";
+import { ALREADY_PAYING, PRICE_KEYS, alreadyPaying, billingMode, clientRef, paymentLinkUrl, priceId, stripeClient } from "@/lib/billing/stripe";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/body";
 
 export const runtime = "nodejs";
@@ -25,10 +25,14 @@ export async function POST(req: Request) {
   if (refused) return refused;
 
   const { price } = parsed.data;
+  const { data: sub } = await (await supabaseServer())
+    .from("subscriptions").select("stripe_customer_id, trialed_at, status, stripe_subscription_id").eq("user_id", user.id).maybeSingle();
+  // One subscription per account (Dec 25). The pricing page already sends a paying account to the billing portal, but only the page
+  // knew: a second tab that still showed Free, or a request made by hand, got a second subscription's payment page. Before the payment
+  // link too: that is a checkout as well.
+  if (alreadyPaying(sub)) return Response.json({ error: ALREADY_PAYING, account: "/account" }, { status: 409 });
   if (mode === "links") return Response.json({ url: paymentLinkUrl(price, user) });
 
-  const { data: sub } = await (await supabaseServer())
-    .from("subscriptions").select("stripe_customer_id, trialed_at").eq("user_id", user.id).maybeSingle();
   const origin = new URL(req.url).origin;
   try {
     const session = await stripeClient()!.checkout.sessions.create({
