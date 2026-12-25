@@ -1,6 +1,6 @@
 "use client";
 // Small UI kit for Lane D2 pages (settings, dashboards, My bets, tools, alerts). Tokens only (docs/06).
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { exactCount, formatCount } from "@/lib/format";
 
 export { card, inner, input, btn, btnPrimary, btnGhost } from "./classes";
@@ -150,7 +150,7 @@ export function NumberInput({ id, value, onChange, step = "any", min, max, place
   const [typed, setTyped] = useState<string | null>(null);
   const had = useRef(value), last = useRef(value), mine = useRef(false), fresh = useRef(false), box = useRef<HTMLInputElement>(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- after every draw: a change of ours that left the number as it was must be forgotten too
-  useEffect(() => {   // a number put in from outside while the box is in use (another choice was tapped) shows
+  useLayoutEffect(() => {   // in the same step as it is drawn, so no key lands between. A number put in from outside while the box is in use (another choice was tapped) shows
     if (value !== last.current && !mine.current) { setTyped(null); fresh.current = true; }
     last.current = value; mine.current = false;
     if (!fresh.current || typed !== null) return;
