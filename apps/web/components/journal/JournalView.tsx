@@ -299,7 +299,12 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
   }
   const own = !!row?.market_id.startsWith(OWN_BET_PREFIX);
   const p = own ? (amount && back ? amount / back : NaN) : cents === null ? NaN : cents / 100;
-  const valid = p > 0 && p < 1 && amount !== null && amount > 0;
+  const valid = p > 0 && p < 1 && amount !== null && amount > 0 && amount <= 1e6;
+  // why Save is off: it only went grey (Dec 25). Add a bet and Log this bet already say
+  const why = valid ? null
+    : !(amount !== null && amount > 0 && amount <= 1e6) ? "Enter the amount you bet, up to $1,000,000."
+    : own ? "What you get if it wins should be more than you bet."
+    : "Enter a price between 0.1% and 99.9%.";
   const save = async () => {
     if (!row || !valid) return;
     const fee = row.price > 0 && row.price < 1 ? (row.fee / (row.price * (1 - row.price))) * p * (1 - p) : row.fee; // same fee rate, new price
@@ -330,12 +335,13 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
               : <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Price paid<NumberInput value={cents} onChange={setCents} suffix="%" ariaLabel="Price paid, as a percent" /></label>}
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Amount you bet<NumberInput value={amount} onChange={setAmount} prefix="$" ariaLabel="Amount you bet, in dollars" /></label>
           </div>
+          {why && <p role="status" className="text-[13px] text-muted">{why}</p>}
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-muted">Result</span>
             <Segmented label="Result" value={result} onChange={setResult}
               options={[{ value: "open", label: "Open" }, { value: "won", label: "Won" }, { value: "lost", label: "Lost" }, { value: "void", label: "Void" }, { value: "split", label: "Split 50/50" }]} />
           </div>
-          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Note<textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={input} /></label>
+          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Note<textarea value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} rows={2} className={input} /></label>
           <div className="flex justify-between gap-2">
             <button type="button" className={btnDanger} onClick={() => { if (!confirm(`Delete this bet on “${rowTitle(row)}”? It can't be undone.`)) return; void getRepo().journal.remove(row.id); onClose(); }}>Delete</button>
             <div className="flex gap-2">
