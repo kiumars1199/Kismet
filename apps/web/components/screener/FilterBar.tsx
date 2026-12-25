@@ -42,7 +42,7 @@ export const MULTIPLIERS: { key: string; label: string; min?: number; max?: numb
   { key: "5+", label: "5x or more", min: 5 },
 ];
 export const SORTS: { key: string; label: string; sort: FilterState["sort"] }[] = [
-  { key: "roi", label: "Best value", sort: { key: "roi", dir: "desc" } },
+  { key: "roi", label: "Best return", sort: { key: "roi", dir: "desc" } },
   { key: "win_prob", label: "Most likely to win", sort: { key: "win_prob", dir: "desc" } },
   { key: "pays", label: "Biggest payout", sort: { key: "pays", dir: "desc" } },
   { key: "closes", label: "Closing soonest", sort: { key: "closes", dir: "asc" } },
@@ -130,7 +130,7 @@ export function FilterBar({ state, win, total, shown, fallback = false, honest =
   useEffect(() => setDraft(applied), [key]);   // eslint-disable-line react-hooks/exhaustive-deps -- follow the URL (back, pills, reset)
   const dirty = (Object.keys(draft) as (keyof Bar)[]).some((k) => draft[k] !== applied[k]);
 
-  // While nothing validates (honest), no "Best value" sort: the page can't stand behind that word (M2b).
+  // While nothing validates (honest), no "Best return" sort: the page can't stand behind that word (M2b).
   const sorts = honest ? SORTS.filter((o) => o.key !== "roi") : SORTS;
   const sortKey = sorts.find((o) => o.sort.key === state.sort.key && o.sort.dir === state.sort.dir)?.key ?? "";
 

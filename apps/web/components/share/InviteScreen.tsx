@@ -1,6 +1,7 @@
 "use client";
 // UI v2 Invite (docs/design/ui-v2/Invite) and the Account invite card (docs/design/ui-v2/Account). Same live counter as the share
 // sheet (useInvite: /api/invite, refreshed on focus and every 30 s). Signed out there is no invite link: say so and offer sign-in.
+import { INVITE_TEXT } from "@/lib/share/inviteText";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Counter, InviteQr, useInvite, type InviteInfo } from "./InvitePanel";
@@ -36,7 +37,7 @@ export function InviteScreen() {
 
   const share = async () => {
     if (canShare) {
-      try { await navigator.share({ title: "Kismet", text: "Good-value bets, in plain words.", url: info.url }); return; }
+      try { await navigator.share({ title: "Kismet", text: INVITE_TEXT, url: info.url }); return; }
       catch (e) { if ((e as Error).name === "AbortError") return; }
     }
     setCopied(await copy(info.url));
