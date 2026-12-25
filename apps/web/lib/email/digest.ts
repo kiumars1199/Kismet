@@ -43,7 +43,7 @@ export async function runDigest(deps: DigestDeps, now = Date.now()): Promise<{ u
       if (!bets.length) { skipped++; continue; }   // nothing to say today: no empty email
       if (!(await deps.claim(u.user_id, day))) continue;
       try {
-        if ((await deps.send(digestEmail({ to: u.email, bets, unsubscribeUrl: deps.unsubscribe(u.user_id), now, timeZone: u.timezone ?? deps.timeZone }))).sent) { sent++; continue; }
+        if ((await deps.send(digestEmail({ to: u.email, bets, unsubscribeUrl: deps.unsubscribe(u.user_id), now, timeZone: u.timezone ?? deps.timeZone, topics: u.topics.length > 0 }))).sent) { sent++; continue; }
       } catch (e) {
         await deps.release(u.user_id, day).catch(() => {});
         throw e;

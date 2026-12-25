@@ -96,10 +96,14 @@ describe("lifecycle email templates", () => {
 
   it("content: welcome explains a card in 3 lines; trial says when and how to cancel; receipt and cancel give the facts", () => {
     const m = renderAll();
-    expect(m.welcome.text).toMatch(/Bet Yes/);
-    expect(m.welcome.text).toMatch(/Sharp sportsbooks: 72%/);
-    expect(m.welcome.text).toMatch(/Market price: 72%/);
-    expect(m.welcome.text).toMatch(/1\.47x/);
+    // the words a card shows today (components/screener/KalshiRow.tsx): it quoted "Bet Yes" and "Sharp sportsbooks: 72%" long after they left (Dec 25)
+    expect(m.welcome.text).toContain("“Texans to win”");
+    expect(m.welcome.text).toContain("“72% chance”");
+    expect(m.welcome.text).toContain("“pays 1.38x”");
+    const card = readFileSync(path.resolve(__dirname, "../../components/screener/KalshiRow.tsx"), "utf8");
+    expect(card).toMatch(/<\/span> chance<\/span>/);
+    expect(card).toMatch(/pays <span data-slot="pays"/);
+    expect(card).not.toMatch(/Bet Yes/);
     expect(m.welcome.text).toMatch(/Why this bet\?/);
     expect(m.welcome.html.match(/<p style="margin:0 0 8px">/g)).toHaveLength(3);
     expect(m.welcome.html).toContain(`${SITE}/"`);
@@ -122,6 +126,17 @@ describe("lifecycle email templates", () => {
 
     expect(m.cancel.text).toContain("You keep Pro until Mon, Nov 30, 2026");
     expect(m.cancel_ended.subject).toBe("Your Kismet Premium plan has ended");
+  });
+
+  it("dates are the member's own day, with the time and its zone: a trial ending Friday evening in New York never reads Saturday", () => {
+    const endsAt = Date.parse("2027-01-02T02:00:00Z"), now = Date.parse("2026-12-31T14:00:00Z");
+    const e = trialEndingEmail({ to: "a", plan: "Pro", endsAt, now, timeZone: "America/New_York" });
+    expect(e.text).toContain("ends on Fri, Jan 1, 2027, 9:00 PM EST.");
+    expect(e.subject).toBe("Your Kismet Pro trial ends tomorrow");
+    expect(trialEndingEmail({ to: "a", plan: "Pro", endsAt, now, timeZone: "Asia/Beirut" }).text).toMatch(/ends on Sat, Jan 2, 2027, 4:00 AM /);
+    expect(trialEndingEmail({ to: "a", plan: "Pro", endsAt, now }).text).toContain("9:00 PM EST");   // no zone saved
+    expect(cancelEmail({ to: "a", plan: "Pro", endsAt, now, timeZone: "America/Los_Angeles" }).text).toContain("until Fri, Jan 1, 2027, 6:00 PM PST.");
+    expect(receiptEmail({ to: "a", plan: "Pro", cents: 1199, paidAt: endsAt, timeZone: "America/New_York" }).text).toContain("on Fri, Jan 1, 2027.");
   });
 
   it("unsubscribe: the optional welcome has the link and List-Unsubscribe; trial, receipt and cancel notices have neither", async () => {
