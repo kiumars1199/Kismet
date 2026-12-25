@@ -164,6 +164,10 @@ The combo detail shows "Kalshi's combo price takes about N% more than the legs d
   pull requests" must be on, or PR creation fails. (2) A PR opened by Actions does not trigger CI; it changes one markdown
   file, but a person should read it before merging. Every run also uploads the report as a workflow artifact, so there is
   output even when PR creation fails.
+- **Without the setting (Dec 26).** The first three runs pushed the report to `bot/shadow-ledger` but opened no PR: two hit
+  the setting above, one a GitHub server error. `ops/deliver_shadow_report.sh` now falls back to one issue, updated weekly,
+  with the report and a link that opens the PR, and retries other errors before failing. It does not commit to `final`
+  itself: every push there deploys, and a person should read the report first.
 
 ### M5 review round 2 changes (Dec 4)
 - **A failing OddsPapi league cannot burn the daily cap.** Each league's last attempt (success or failure) is kept in
