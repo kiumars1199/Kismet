@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { btn, btnPrimary, card } from "@/components/kit";
 import { fetchEnds } from "@/lib/fetchEnds";
+import { saidSignedOut } from "@/lib/signedOut";
 
 type State = "checking" | "unsupported" | "ios-install" | "off-server" | "blocked" | "off" | "on" | "busy" | "error";
 
@@ -74,7 +75,7 @@ export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
       const res = await fetchEnds("/api/push/subscribe", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub.toJSON()),
       });
-      if (!res.ok) { await sub.unsubscribe().catch(() => false); return setState("error"); }
+      if (!res.ok) { await sub.unsubscribe().catch(() => false); return setState(saidSignedOut(res) ? "off" : "error"); }
       setHello(((await res.json().catch(() => ({}))) as { hello?: boolean }).hello ?? null);
       setState("on");
       onTurnedOn?.();

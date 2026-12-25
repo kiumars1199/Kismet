@@ -10,7 +10,7 @@ import { feeRate } from "@/lib/execution";
 import { OWN_BET_PREFIX, priceFrom } from "@/lib/journal";
 import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiId";
 import { getRepo, type JournalEntry } from "@/lib/repo";
-import { QuotaExceeded } from "@/lib/repo/supabase";
+import { QuotaExceeded, SignedOut } from "@/lib/repo/supabase";
 import { useBackCloses } from "@/lib/backCloses";
 import { useOnce } from "@/lib/useOnce";
 import { fetchEnds } from "@/lib/fetchEnds";
@@ -67,7 +67,7 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
         model_win_prob: null, model_edge: null, closing_price: null, result: null, settled_at: null, pnl_usd: null, tags: [], note: null,
       });
       onClose();
-    } catch (e) { setNote(e instanceof QuotaExceeded ? e.message : "Couldn't save that. Check your connection and try again."); }
+    } catch (e) { setNote(e instanceof SignedOut ? "" /* the site-wide line says so, with Log in */ : e instanceof QuotaExceeded ? e.message : "Couldn't save that. Check your connection and try again."); }
   });
 
   return (

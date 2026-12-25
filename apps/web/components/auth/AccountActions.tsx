@@ -6,9 +6,11 @@ import { loadMe, useMe } from "@/lib/me";
 import { track } from "@/lib/telemetry";
 import type { Tier } from "@/lib/entitlements";
 import { fetchEnds } from "@/lib/fetchEnds";
+import { wentToLogin } from "@/lib/signedOut";
 
 async function goTo(path: string, setError: (s: string) => void) {
   const res = await fetchEnds(path, { method: "POST" }).catch(() => null);
+  if (wentToLogin(res)) return;
   const body = await res?.json().catch(() => null);
   if (res?.ok && body?.url) window.location.assign(body.url);
   else setError(body?.error ?? "Something went wrong. Try again.");
@@ -120,6 +122,7 @@ export function DeleteAccount({ email }: { email: string }) {
     setError("");
     const res = await fetchEnds("/api/account", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: typed }) }).catch(() => null);
     if (res?.ok) return window.location.assign("/?deleted=1");
+    if (wentToLogin(res)) return;
     setBusy(false);
     if (!res) return setError("We didn't hear back, so it may already be deleted. Reload the page: if you're still signed in, try again.");   // never "couldn't": it may have gone through (Dec 24)
     setError((await res.json().catch(() => null))?.error ?? "Couldn't delete the account. Try again.");
