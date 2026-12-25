@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { btn, btnPrimary, input } from "@/components/kit";
 import { suggestEmail } from "@/lib/auth/email-typo";
-import { IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
+import { IN_APP_CONFIRM, IN_APP_LINK, IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
 import { inboxLink } from "@/lib/auth/inbox-link";
 import { useSignedInElsewhere } from "@/components/auth/useSignedInElsewhere";
 import { fetchEnds } from "@/lib/fetchEnds";
@@ -191,11 +191,14 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
       <div role="status" className="flex flex-col gap-3 rounded-card border border-accent-border bg-accent-bg p-5">
         <h2 className="text-lg font-semibold text-accent-soft">Check your email</h2>
         <p className="text-sm leading-relaxed text-accent-softer">
+          {/* inside TikTok's or Instagram's browser (lib/auth/in-app.ts) "in this browser" can't be done: the link opens in the phone's own */}
           {state === "sent" ? (
-            <>We sent a sign-in link to <span className="font-medium text-accent-soft">{email}</span>. Open it in this browser.
+            inApp ? <>We sent a sign-in link to <span className="font-medium text-accent-soft">{email}</span>. {IN_APP_LINK}</>
+              : <>We sent a sign-in link to <span className="font-medium text-accent-soft">{email}</span>. Open it in this browser.
               It works once and expires in 15 minutes.</>
           ) : (
-            <>To finish, confirm your email: open the link we sent to <span className="font-medium text-accent-soft">{email}</span> in
+            inApp ? <>To finish, confirm your email: open the link we sent to <span className="font-medium text-accent-soft">{email}</span>. {IN_APP_CONFIRM}</>
+              : <>To finish, confirm your email: open the link we sent to <span className="font-medium text-accent-soft">{email}</span> in
               this browser and you&apos;re signed in.</>
           )}
         </p>

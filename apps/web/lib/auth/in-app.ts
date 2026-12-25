@@ -26,3 +26,8 @@ export function inAppBrowser(userAgent: string | null | undefined): string | nul
 /** What the sign-up and log-in forms say in place of the Google button. */
 export const inAppGoogleLine = (app: string) => `Google sign-in doesn't work inside ${app}.`;
 export const IN_APP_WAY_OUT = "Open this page in your phone's browser (tap ⋯, then “Open in browser”), or use your email below.";
+
+/** "Check your email", inside such an app: the link in the email opens in the phone's real browser, not back here, so "open it in this
+ *  browser" could not be done. These say what happens there instead (the Log in page it lands on says the same). */
+export const IN_APP_CONFIRM = "It opens in your phone's browser, not here. Your email is confirmed there: log in with your password.";
+export const IN_APP_LINK = "It opens in your phone's browser, not here, and can't sign you in there. If that happens, tap “Email link” on that page to get a new one.";
