@@ -185,18 +185,27 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
   );
 }
 
+/** Dec 25: every visit asked for every saved bet again, ended ones too, and the server answers 60 a minute: with 20 saved, a fourth look within the
+ *  minute said "Couldn't load" on all of them. An answer is kept for a minute; an older one is on screen while its new one loads. */
+const kept = new Map<string, { at: number; m: StoreMarket }>();
+const FRESH_MS = 60_000, SHOW_MS = 10 * 60_000;
+const keptFor = (id: string, ms: number) => { const k = kept.get(id); return k && Date.now() - k.at < ms ? k.m : undefined; };
+/** Over for two days by its saved time: not asked for. Sooner than that a postponed game can still have a new one. */
+const LONG_OVER_MS = 48 * 3600e3;
+const longOver = (snap: Pick<WatchSnapshot, "closes_at"> | null) => isClosed(undefined, snap, Date.now() - LONG_OVER_MS);
+
 export function MyList() {
   const items = useCollection("watchlist");
   const store = useStoreState();
   const sorted = useMemo(() => [...items].sort((a, b) => b.created_at.localeCompare(a.created_at)), [items]);
   const [live, setLive] = useState<Record<string, Live>>({});
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const ids = [...new Set(items.map((i) => i.market_id))].sort().join(",");
+  const ids = [...new Set(items.filter((i) => !longOver(i.snapshot as WatchSnapshot | null)).map((i) => i.market_id))].sort().join(",");
 
   /** `keep`: asked again behind what is on screen, so a failure leaves that there */
   const load = (id: string, signal?: AbortSignal, keep = false) =>
     fetchMarket(id, { signal }).then(
-      (r) => setLive((l) => ({ ...l, [id]: r.market })),
+      (r) => { kept.set(id, { at: Date.now(), m: r.market }); setLive((l) => ({ ...l, [id]: r.market })); },
       (e) => !signal?.aborted && setLive((l) => ({ ...l, [id]: keep && l[id] && failureKind(e) !== "gone" ? l[id] : failureKind(e) })),
     );
   const retry = (id: string) => {
@@ -207,7 +216,13 @@ export function MyList() {
   useEffect(() => {
     if (!ids) return;
     const ac = new AbortController();
-    for (const id of ids.split(",")) load(id, ac.signal);
+    const have: Record<string, Live> = {};
+    for (const id of ids.split(",")) {
+      const m = keptFor(id, SHOW_MS);
+      if (m) have[id] = m;
+      if (!keptFor(id, FRESH_MS)) void load(id, ac.signal, !!m);
+    }
+    setLive((l) => ({ ...have, ...l }));
     return () => ac.abort();
   }, [ids]);
 
