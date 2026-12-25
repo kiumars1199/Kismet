@@ -84,7 +84,7 @@ export function tierFromPrice(p: { id: string; unit_amount?: number | null; meta
   return (p.unit_amount != null && LEGACY_CENTS[p.unit_amount]) || null;
 }
 
-const PAYING = new Set(["trialing", "active", "past_due"]);
+export const PAYING = new Set(["trialing", "active", "past_due"]);
 
 type PriceLike = { id: string; recurring?: { interval?: string; interval_count?: number } | null } | null | undefined;
 /** F15: how often the plan bills, for the admin's MRR: Stripe's recurring interval, else which env price id it is. */
