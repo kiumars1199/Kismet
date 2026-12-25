@@ -7,7 +7,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { DEMO_MODE } from "@/lib/config";
-import { FREE_BETS_PHRASE, compLive, effectiveTier, type Tier } from "@/lib/entitlements";
+import { FREE_BETS_PHRASE, compLive, effectiveTier, type Tier, giftEnds } from "@/lib/entitlements";
 import { isAdminEmail } from "@/lib/admin/core";
 import { delayMin } from "@/lib/settings-core";
 import { behindWords } from "@/lib/format";
@@ -91,6 +91,8 @@ export interface Me {
   /** The account already had its free trial (subscriptions.trialed_at, written by the Stripe webhook): checkout gives no second one
    *  (app/api/stripe/checkout), so the plan buttons don't say "Start trial" (Dec 23). */
   trialed: boolean;
+  /** The plan is a gift with an end date (lib/entitlements.ts giftEnds): that date, ISO. Unset or null otherwise. */
+  gift_ends?: string | null;
 }
 
 const NO_SUB = { status: null, current_period_end: null, cancel_at_period_end: false };
@@ -139,6 +141,7 @@ export function meOf(user: SessionUser, data: SubRow | null | undefined): Me {
     cancel_at_period_end: !!data?.cancel_at_period_end,
     paused_until: null,
     trialed: !!data?.trialed_at,
+    gift_ends: admin ? null : giftEnds(data),   // an admin's Premium is not the gift and does not end with it
   };
 }
 
