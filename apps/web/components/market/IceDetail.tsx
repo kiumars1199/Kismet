@@ -16,7 +16,6 @@ import { venueLinks } from "@/lib/venues/guides";
 import { loadHistory } from "@/lib/history/load";
 import type { HistoryPoint } from "@/lib/history/points";
 import type { Market, Side } from "@/lib/types";
-import { fetchEnds } from "@/lib/fetchEnds";
 
 const tight = "font-[family-name:var(--font-inter-tight),Inter,sans-serif]";
 const ok = (x: number | null | undefined): x is number => typeof x === "number" && Number.isFinite(x);
