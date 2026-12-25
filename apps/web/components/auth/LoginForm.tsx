@@ -29,6 +29,8 @@ const post = (url: string, body: unknown) =>
 const errorOf = async (res: Response | null, fallback: string) =>
   ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? fallback;
 
+/** "Forgot password?" when the request never got an answer. */
+export const RESET_NOT_SENT = "Couldn't send the reset link. Check your connection and try again.";
 /** After "Create account", for someone who already has one (Dec 24): the server answers the same for every address, so nobody can test which
  *  emails have accounts, and for an existing account no new email is sent. That person waited on "Check your email" for nothing. The line is
  *  shown to everyone, so it says nothing about this address. */
@@ -155,8 +157,10 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
     setState("busy");
     const res = await post("/api/auth/reset", { email: email.trim() });
     setState("idle");
-    // Same answer whether or not the address has an account; only a rate limit or a bad address says otherwise.
-    if (res && (res.status === 429 || res.status === 400)) return setError(await errorOf(res, "Try again in a minute."));
+    // Same answer whether or not the address has an account; only a rate limit or a bad address says otherwise. And only when the
+    // server answered: with no connection (or the server down) this said "we sent a reset link" and the person waited for an email
+    // that was never asked for (Dec 25).
+    if (!res?.ok) return setError(await errorOf(res, RESET_NOT_SENT));
     setResetTo(email.trim());
     setNote(RESET_SENT);
   }
