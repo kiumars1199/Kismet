@@ -10,7 +10,7 @@ import { SITE } from "@/lib/site";
 
 export const dynamic = "force-static";
 export const revalidate = 300;
-export const metadata = { title: "How it works", description: "Where each chance comes from, what a payout means after the fee, and why Kismet never places bets for you." };
+export const metadata = { title: "How it works", description: "Where each chance comes from, what a payout means after the fee, and why Kismet never places bets for you.", alternates: { canonical: "/about" } };
 
 const LINK = "inline-flex min-h-11 items-center font-medium text-accent-hover underline-offset-4 hover:underline";
 
