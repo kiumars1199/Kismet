@@ -30,13 +30,14 @@ const box = (b: DigestBet, now: number, zone: string) =>
 <span style="display:block;color:#8CCBFF;font-weight:600">${esc(name(b))}</span>
 <span style="display:block;margin-top:4px;color:#A0AAB8;font-size:14px">${esc(facts(b, now, zone))}</span></a>`;
 
-export function digestEmail(i: { to: string; bets: DigestBet[]; unsubscribeUrl: string; now: number; timeZone?: string }): Email {
+export function digestEmail(i: { to: string; bets: DigestBet[]; unsubscribeUrl: string; now: number; timeZone?: string; topics?: boolean }): Email {
   const bets = i.bets.slice(0, MAX_DIGEST_BETS), zone = validZone(i.timeZone) ?? "America/New_York";
   // M2b: bets that carry a chance line are the home's ranked list (nothing validated): plain wording, no claim about price
   const plain = bets.length > 0 && bets.every((b) => b.chance_line);
   const subject = plain ? `Today on Kismet: the most likely ${bets.length === 1 ? "bet" : "bets"} at each payout` : `Today on Kismet: ${bets.length} ${bets.length === 1 ? "bet" : "bets"} priced below their win chance`;
   const NOTE = plain ? "These are the most likely winners at each payout. A chance is not a promise: any single bet can lose." : "Each one passed our checks: its price is below the win chance our history gives it. Live, those chances have run high (see Results). Any single bet can lose.";
-  const HEAD = plain ? "Today's most likely bets in your topics" : "Today's best bets in your topics";
+  // "in your topics" only to someone who picked some: without any, the list is from every topic (Dec 25)
+  const HEAD = `Today's ${plain ? "most likely" : "best"} bets${i.topics ? " in your topics" : ""}`;
   const WHY = "You get this because you turned on the morning email.", STOP = "Unsubscribe";
   const ALL = plain ? "See the full list" : "See all best bets";
   const base = layout(HEAD, [NOTE], { href: `${siteUrl()}/?view=flags`, label: ALL }, i.unsubscribeUrl, WHY, STOP);

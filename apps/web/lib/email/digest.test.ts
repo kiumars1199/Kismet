@@ -54,6 +54,12 @@ describe("digestEmail", () => {
     expect(at("Asia/Beirut").html).toContain("starts Mon 5:07 PM GMT+2");
     expect(at("not/a zone").text).toContain("starts Mon 10:07 AM EST");
   });
+  it("says \"in your topics\" only to someone who picked some", () => {
+    const at = (topics?: boolean) => digestEmail({ to: "a@example.test", bets: [bet(1)], unsubscribeUrl: UNSUB, now: NOW, topics });
+    expect(at(true).text).toContain("bets in your topics");
+    expect(at(false).text).not.toContain("your topics");
+    expect(at(false).html).not.toContain("your topics");
+  });
   it("never says bet this / guarantees", () => {
     expect(e.html + e.text).not.toMatch(/guarantee|sure thing|can'?t lose|risk[- ]free|bet this|\bpick\b/i);
   });
