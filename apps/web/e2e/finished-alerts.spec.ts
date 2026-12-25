@@ -14,18 +14,25 @@ test("alerts on finished bets say so, and one tap clears only those", async ({ p
     ]));
   });
   const now = Date.now() / 1000;
-  await page.route(/\/api\/markets\/(gone|played|later|busy)/, async (r) => {
-    const id = new URL(r.request().url()).pathname.split("/").pop()!;
-    if (id === "gone") return r.fulfill({ status: 404, json: { error: "not found" } });
-    if (id === "busy") return r.fulfill({ status: 503, json: { error: "busy" } });
-    return r.fulfill({ json: { market: { id, closes_at: id === "played" ? now - 60 : now + 9e5, sides: [], best: {}, tokens: [] } } });
+  let busy = true, refused = 0;
+  await page.route("**/api/markets/some?ids=*", async (r) => {   // all of them in one request (Dec 25)
+    if (busy) { refused++; return r.fulfill({ status: 503, json: { error: "busy" } }); }
+    const ids = new URL(r.request().url()).searchParams.get("ids")!.split(",");
+    return r.fulfill({ json: { markets: Object.fromEntries(ids.map((id) => [id, id === "gone" ? null : { id, closes_at: id === "played" ? now - 60 : now + 9e5, sides: [], best: {}, tokens: [] }])) } });
   });
+  await page.reload();
+  await expect.poll(() => refused).toBeGreaterThan(0);
+  await page.waitForTimeout(300);
+  for (const n of ["Gone bet", "Played bet", "Later bet", "Busy bet"]) await expect(page.getByRole("listitem").filter({ hasText: n }).first()).toBeVisible();
+  await expect(page.getByText("won't go off")).toHaveCount(0);   // a failed request says nothing about any bet
+  await expect(page.getByTestId("remove-over-alerts")).toHaveCount(0);
+  busy = false;
   await page.reload();
   const clear = page.getByTestId("remove-over-alerts"), row = (name: string) => page.getByRole("listitem").filter({ hasText: name });
   await expect(clear).toHaveText("Remove alerts on finished bets · 2", { timeout: 30_000 });
   await expect(row("Played bet")).toContainText("won't go off");
   await expect(row("Later bet")).toContainText("When the price is 50% or lower");
-  await expect(row("Busy bet")).toContainText("When the price is 50% or lower");   // a failed request says nothing about the bet
+  await expect(row("Busy bet")).toContainText("When the price is 50% or lower");
   await expect(row("Result of the gone bet")).toContainText("When this bet is decided");
   page.once("dialog", (d) => void d.accept());
   await clear.click();

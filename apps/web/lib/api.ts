@@ -17,6 +17,7 @@
 //   /api/combos/kalshi             → GET { enabled }; POST { legs } → Kalshi combo quote (KALSHI_DATA_PERMISSION)
 //   /api/markets/[id][?detail=1]   → MarketResponse  market + its model curve + category backtest record +
 //                                    the other markets in its event
+//   /api/markets/some?ids=a,b,…    → SomeMarkets     several bets' own rows at once (≤ SOME_MAX); null = not listed any more
 //   /api/events/[id]               → EventResponse   all markets of one event (by event_id)
 //   /api/events/by-slug/[slug]     → EventResponse   same, by Polymarket event slug; CORS * (Chrome extension)
 //   /api/model/curve?segment=&h=   → Curve           segment = "all" | "cat:<category>" | "<niche>" | "<niche>:<market_type>"
@@ -156,6 +157,32 @@ export async function fetchFlagsAhead(state: FilterInput = {}): Promise<MarketsR
 /** `detail` = the details panel is opening (counts toward the Free tier's 3 exact reveals a day). */
 export const fetchMarket = (id: string, init?: RequestInit, detail = false) =>
   get<MarketResponse>(`/api/markets/${encodeURIComponent(id)}${detail ? "?detail=1" : ""}`, init);
+
+export interface SomeMarkets { markets: Record<string, StoreMarket | null> }
+export const SOME_MAX = 40;
+type Waiting = { ok: (m: StoreMarket) => void; no: (e: unknown) => void };
+let waiting: Map<string, Waiting[]> | null = null;
+/** One bet's own row. Those asked for in the same moment go out together, SOME_MAX at a time: a list of saved bets is one request, not one each
+ *  (Dec 25). One by itself asks its own address. Fails as fetchMarket does: "HTTP 404" = not listed any more. */
+export const fetchRow = (id: string): Promise<StoreMarket> => new Promise((ok, no) => {
+  if (!waiting) { waiting = new Map(); queueMicrotask(sendRows); }
+  waiting.set(id, [...(waiting.get(id) ?? []), { ok, no }]);
+});
+function sendRows() {
+  const all = [...waiting!]; waiting = null;
+  if (all.length === 1) {
+    const [id, who] = all[0]!;
+    fetchMarket(id).then((r) => who.forEach((w) => w.ok(r.market)), (e) => who.forEach((w) => w.no(e)));
+    return;
+  }
+  for (let i = 0; i < all.length; i += SOME_MAX) {
+    const part = all.slice(i, i + SOME_MAX);
+    get<SomeMarkets>(`/api/markets/some?ids=${part.map(([id]) => encodeURIComponent(id)).join(",")}`).then(
+      ({ markets }) => part.forEach(([id, who]) => { const m = markets[id]; who.forEach((w) => (m ? w.ok(m) : w.no(new Error(`/api/markets/${id}: HTTP 404`)))); }),
+      (e) => part.forEach(([, who]) => who.forEach((w) => w.no(e))),
+    );
+  }
+}
 export const fetchEvent = (id: string, init?: RequestInit) => get<EventResponse>(`/api/events/${encodeURIComponent(id)}`, init);
 export const fetchEventBySlug = (slug: string, init?: RequestInit) => get<EventResponse>(`/api/events/by-slug/${encodeURIComponent(slug)}`, init);
 export const fetchCurve = (segment: string, h: number, init?: RequestInit) =>

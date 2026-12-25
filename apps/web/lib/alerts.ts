@@ -78,6 +78,8 @@ export interface Deps {
   owner?: string;
   fetchMarkets: (q: FilterState) => Promise<MarketsResponse>;
   fetchMarket: (id: string) => Promise<Market | null>;
+  /** Ask for a rule's bets at the same moment: in the browser they then go out as one request (lib/api.ts fetchRow). The server's own run asks in turn. */
+  together?: true;
   fetchBook: (token: string, q: number, cat: string) => Promise<Live>;
   /** "settled" rules: `rule|market` already announced. It is said once ever, so there is nothing left to ask: an open tab asked again every 2 minutes. */
   told?: Set<string>;
@@ -152,8 +154,9 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
     const ids = rule.market_id ? [rule.market_id] : savedOpen(await d.repo.watchlist.list(), d.now ?? new Date(), hours + 48).slice(0, 20);   // 48: a game can be moved forward after it was saved
     const now = (d.now ?? new Date()).getTime() / 1000;
     const hits: Hit[] = [];
-    for (const id of ids) {
-      const m = await d.fetchMarket(id);
+    const rows = d.together ? await Promise.all(ids.map((id) => d.fetchMarket(id))) : null;
+    for (const [i, id] of ids.entries()) {
+      const m = rows ? rows[i] : await d.fetchMarket(id);
       if (!m || !m.closes_at) continue;
       const left = m.closes_at - now;
       if (left > 0 && left <= hours * 3600) hits.push({ market: m, side: m.sides[rule.side_index ?? m.best.side_index] ?? m.best });
@@ -167,8 +170,9 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
     const hits: Hit[] = [];
     const state: Record<string, boolean> = {};
     const was = (rule.query as { _prices?: Record<string, number> } | null)?._prices ?? {}, prices: Record<string, number> = {};
-    for (const id of ids) {
-      const m = await d.fetchMarket(id);
+    const rows = d.together ? await Promise.all(ids.map((id) => d.fetchMarket(id))) : null;
+    for (const [i, id] of ids.entries()) {
+      const m = rows ? rows[i] : await d.fetchMarket(id);
       if (!m || m.closes_at * 1000 <= (d.now ?? new Date()).getTime()) continue;
       if (isKalshi(m)) {
         const s = m.sides[sideOf.get(id) ?? m.best.side_index] ?? m.best, ask = kalshiLiveAsk(s, d.now ?? new Date()), from = was[id];
