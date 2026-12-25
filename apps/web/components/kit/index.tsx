@@ -1,5 +1,6 @@
 "use client";
 // Small UI kit for Lane D2 pages (settings, dashboards, My bets, tools, alerts). Tokens only (docs/06).
+import { useBackCloses } from "@/lib/backCloses";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { exactCount, formatCount } from "@/lib/format";
 
@@ -96,6 +97,7 @@ export function Switch({ checked, onChange, label: l }: { checked: boolean; onCh
 /** Native <dialog> with a title and close button. Open while `open` is true. */
 export function Dialog({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useBackCloses(open, onClose);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
