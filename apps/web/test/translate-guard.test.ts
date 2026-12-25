@@ -59,4 +59,53 @@ describe("a page the browser translated", () => {
     section.removeChild(p);
     expect(section.textContent).toBe("$11.99 a month");
   });
+
+  const settle = () => new Promise((r) => setTimeout(r, 0));   // the notes are taken right after the translator's own step
+  it("new words for a replaced piece reach the page: a bet's side and its payout", async () => {
+    const p = document.body.appendChild(document.createElement("p"));
+    const a = p.appendChild(document.createTextNode("$10 → ")), b = p.appendChild(document.createTextNode("$12.04"));
+    translate(a); translate(b);
+    await settle();
+    b.nodeValue = "$49.81";
+    expect(p.textContent).toBe("$10 → $49.81");
+    expect(b.parentNode).toBe(p);
+    translate(b);   // the translator translates the new words, and the next change reaches the page too
+    await settle();
+    b.nodeValue = "$50.00";
+    expect(p.textContent).toBe("$10 → $50.00");
+    p.remove();
+  });
+  it("a replaced piece is really taken out, and a new one goes in its right place", async () => {
+    const p = document.body.appendChild(document.createElement("p"));
+    const a = p.appendChild(document.createTextNode("old")), b = p.appendChild(document.createTextNode("last"));
+    translate(a); translate(b);
+    await settle();
+    p.insertBefore(document.createTextNode("new "), b);
+    p.removeChild(a);
+    expect(p.textContent).toBe("new last");
+    p.remove();
+  });
+  it("one stand-in for two pieces, put beside them before they are taken out", async () => {
+    const p = document.body.appendChild(document.createElement("p"));
+    const a = p.appendChild(document.createTextNode("Bet ")), b = p.appendChild(document.createTextNode("Houston"));
+    const font = document.createElement("font");
+    font.textContent = "Apuesta Houston";
+    p.insertBefore(font, a);
+    a.remove(); b.remove();
+    await settle();
+    b.nodeValue = "Not Houston";
+    expect(p.textContent).toBe("Bet Not Houston");
+    p.remove();
+  });
+  it("text taken out for good beside an older stand-in never comes back", async () => {
+    const p = document.body.appendChild(document.createElement("p"));
+    const a = p.appendChild(document.createTextNode("one ")), b = p.appendChild(document.createTextNode("two"));
+    translate(a);
+    await settle();
+    p.removeChild(b);
+    await settle();
+    a.nodeValue = "1";
+    expect(p.textContent).toBe("1");
+    p.remove();
+  });
 });
