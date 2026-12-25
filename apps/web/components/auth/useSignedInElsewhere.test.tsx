@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { onSite, useSignedInElsewhere } from "./useSignedInElsewhere";
+import { calmDestination, onSite, useSignedInElsewhere } from "./useSignedInElsewhere";
 
 let user: unknown = null;
 let status = 200;
@@ -89,5 +89,32 @@ describe("useSignedInElsewhere", () => {
   });
   it.each([["/", "/"], ["/check?find=colts", "/check?find=colts"], ["//evil.example", "/"], ["/\\evil.example", "/"], ["https://evil.example", "/"], ["javascript:alert(1)", "/"], ["", "/"]])("only ever a path on this site: %s → %s", (next, to) => {
     expect(onSite(next)).toBe(to);
+  });
+});
+
+// A plan picked before sign-up: /pricing?start=<plan> opens that plan's checkout by itself. The tab that opened the email link already
+// did, and may still be on the payment page. This tab must not open a second one.
+describe("the returning tab never starts a checkout", () => {
+  it.each([
+    ["/pricing?start=premium_monthly", "/pricing"],
+    ["/pricing?start=pro_yearly", "/pricing"],
+    ["/pricing?start=pro_yearly&ref=abc", "/pricing?ref=abc"],
+    ["/pricing?ref=abc&start=pro_yearly", "/pricing?ref=abc"],
+    ["/pricing?start=", "/pricing"],
+    ["/pricing", "/pricing"],
+    ["/pricing?ref=abc", "/pricing?ref=abc"],
+    ["/", "/"],
+    ["/check?find=colts", "/check?find=colts"],
+    ["/m/123?side=0&start=1", "/m/123?side=0&start=1"],
+    ["//evil.example/pricing?start=pro_yearly", "/"],
+  ])("%s → %s", (next, to) => expect(calmDestination(next)).toBe(to));
+
+  it("signed in on return with a plan link: goes to Pricing, with nothing to start", async () => {
+    const go = vi.fn();
+    renderHook(() => useSignedInElsewhere(true, "/pricing?start=premium_monthly", go));
+    user = { id: "u1" };
+    await comeBack();
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(go).toHaveBeenCalledWith("/pricing");
   });
 });
