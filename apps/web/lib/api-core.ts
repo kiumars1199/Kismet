@@ -42,4 +42,7 @@ export async function get<T>(path: string, init?: RequestInit): Promise<T> {
   } finally { finish(); }
 }
 
-export const fetchMeta = (init?: RequestInit) => get<MetaResponse>("/api/meta", init);
+let metaNow: Promise<MetaResponse> | null = null;
+/** The header and the page both ask as a page opens: one request between them while it is on its way (Dec 25). One with its own `init` is its own. */
+export const fetchMeta = (init?: RequestInit): Promise<MetaResponse> =>
+  init ? get<MetaResponse>("/api/meta", init) : (metaNow ??= get<MetaResponse>("/api/meta").finally(() => { metaNow = null; }));
