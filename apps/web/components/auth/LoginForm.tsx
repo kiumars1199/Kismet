@@ -49,7 +49,8 @@ export const TYPO_KEEP = "Tap it to fix. If yours is right, press the button aga
 /** Under "Check your email": what to do when it doesn't show up. */
 export const EMAIL_HINT = "Not there after a minute? Look in your spam folder, and check the address above for a typo.";
 
-export function LoginForm({ next, error: initialError, mode = "login" }: { next: string; error?: string; mode?: Mode }) {
+/** `termsAsked`: the server sent this visitor back because the account has never accepted the Terms (?error=terms). */
+export function LoginForm({ next, error: initialError, mode = "login", termsAsked = false }: { next: string; error?: string; mode?: Mode; termsAsked?: boolean }) {
   const [tab, setTab] = useState<Tab>("password");
   const [accept, setAccept] = useState(false);
   const [email, setEmail] = useState("");
@@ -108,6 +109,11 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
     return true;
   };
 
+  // Logging in with a password does not ask for the 18+ and Terms tick again (Dec 25): the account accepted them when it was made, and that
+  // is stored with it (docs/08: the box is a sign-up requirement). Until now every log-in stopped on "Tick this box to continue." The server
+  // still refuses an account that never accepted, with or without this page (lib/auth/finish.ts): it sends them back here with
+  // `termsAsked`, and then the tick is needed. Google and the email link can make a NEW account, so they still need it every time.
+  const tickOptional = mode === "login" && tab === "password" && !termsAsked;
   const needTerms = (e: FormEvent) => {
     if (accept) return false;
     e.preventDefault();
@@ -144,12 +150,13 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
 
   async function withPassword(e: FormEvent) {
     e.preventDefault();
-    if (needTerms(e) || heldForTypo()) return;
+    if ((!tickOptional && needTerms(e)) || heldForTypo()) return;
     setState("busy");
     setError("");
     setNote("");
     const action = mode === "signup" ? "signup" : "signin";
-    const res = await post("/api/auth/password", { action, email: email.trim(), password, accept: true, next });
+    // `accept` is what the box says: never "ticked" for someone who logged in without ticking it
+    const res = await post("/api/auth/password", { action, email: email.trim(), password, accept: tickOptional ? accept : true, next });
     if (res?.ok && action === "signup") { setPassword(""); setCanResend(false); return setState("confirm"); }
     const body = res?.ok ? ((await res.json().catch(() => null)) as { to?: string } | null) : null;
     if (body?.to) return window.location.assign(body.to);   // full load: the server renders with the new session
@@ -261,7 +268,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
     <div className="flex flex-col gap-0.5 md:gap-1.5">
       <label htmlFor={ids.terms} className="flex cursor-pointer items-start gap-3 rounded-input border border-border bg-surface p-2 [@media(max-height:700px)]:py-1.5 text-[13px] md:p-4 md:text-sm leading-snug md:leading-relaxed text-soft has-[:focus-visible]:border-accent-border">
         <input
-          id={ids.terms} type="checkbox" checked={accept} required aria-invalid={termsError && !accept}
+          id={ids.terms} type="checkbox" checked={accept} required={!tickOptional} aria-invalid={termsError && !accept}
           /* With Google on, the box belongs to Google's form: the browser itself sends the tick with it. (A hidden field carried it, and a
              button tapped before the scripts were ready sent that field empty: "tick the box" to someone who had ticked it. Dec 25.) */
           {...(GOOGLE ? { name: "accept", form: `${ids.terms}-google` } : {})}
