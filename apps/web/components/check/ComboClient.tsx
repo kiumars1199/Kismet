@@ -293,13 +293,8 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
       <div ref={box} className="relative">
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="combo-q">Add a bet by link or words</label>
-<<<<<<< HEAD
-        <input id="combo-q" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={text}
-          onPaste={(e) => { const v = e.clipboardData.getData("text").trim(); const own = kismetBet(v), parlay = kismetParlay(v); if (parlay) { e.preventDefault(); setText(v); return void addParlay(v, parseLegsParam(parlay)); } if (own || parseLink(v)) { e.preventDefault(); setText(v); void add(own ?? { link: v }, v); } }} onChange={(e) => { setText(e.target.value); if (!busy) setIncoming(false); }}
-=======
         <input ref={early} id="combo-q" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={text}
-          onPaste={(e) => { const v = e.clipboardData.getData("text").trim(); const own = kismetBet(v), parlay = kismetParlay(v); if (parlay) { e.preventDefault(); setText(v); return void addParlay(v, parlay); } if (own || parseLink(v)) { e.preventDefault(); setText(v); void add(own ?? { link: v }, v); } }} onChange={(e) => { setText(e.target.value); if (!busy) setIncoming(false); }}
->>>>>>> origin/final
+          onPaste={(e) => { const v = e.clipboardData.getData("text").trim(); const own = kismetBet(v), parlay = kismetParlay(v); if (parlay) { e.preventDefault(); setText(v); return void addParlay(v, parseLegsParam(parlay)); } if (own || parseLink(v)) { e.preventDefault(); setText(v); void add(own ?? { link: v }, v); } }} onChange={(e) => { setText(e.target.value); if (!busy) setIncoming(false); }}
           onFocus={() => { if (!busy) setIncoming(false); }} onPointerDown={() => { if (!busy) setIncoming(false); }} placeholder="Search a team, or paste a link"
           className="min-h-14 min-w-0 flex-1 rounded-[18px] border border-border bg-surface px-4 text-[17px] text-text placeholder:text-muted" />
         <button type="submit" disabled={busy} className="min-h-14 rounded-[18px] bg-accent px-6 text-base font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">Add</button>
