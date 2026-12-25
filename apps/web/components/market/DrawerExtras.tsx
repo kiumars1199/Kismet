@@ -39,10 +39,11 @@ export function DrawerVenues({ market }: { market: Market }) {
   return <VenuesBlock market={market} />;
 }
 
-export function DrawerExtras({ market, side }: { market: Market; side: 0 | 1 }) {
+/** `opened`: "More numbers" has been opened. The bet size asks for live prices, so it waits for that. */
+export function DrawerExtras({ market, side, opened = true }: { market: Market; side: 0 | 1; opened?: boolean }) {
   return (
     <div className="flex flex-col gap-4">
-      <Sizing market={market} side={side} />
+      {opened && <Sizing market={market} side={side} />}
       <LogBet key={`${market.id}:${side}`} market={market} side={side} />
     </div>
   );
