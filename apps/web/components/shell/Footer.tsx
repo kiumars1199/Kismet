@@ -26,8 +26,8 @@ export function Footer({ signedOut = false }: { signedOut?: boolean }) {
           {more.map((p) => <Link key={p.href} href={p.href} className={link}>{p.label}</Link>)}
         </nav>
         <nav aria-label="Site" className="-mx-2 flex flex-wrap gap-x-0.5 md:-mx-1 md:gap-x-2 md:gap-y-1">
-          {[{ href: "/about", label: "How it works" }, { href: "/pricing", label: "Pricing" }, ...LEGAL_PAGES].map((p) => (
-            <Link key={p.href} href={p.href} className={link}>{p.label}</Link>
+          {[{ href: "/about", label: "How it works" }, { href: "/pricing", label: "Pricing" }, ...LEGAL_PAGES].map((p) => (   // the legal pages load when tapped: five requests saved on every page short enough to show the footer (Dec 25)
+            <Link key={p.href} href={p.href} prefetch={LEGAL_PAGES.some((l) => l.href === p.href) ? false : undefined} className={link}>{p.label}</Link>
           ))}
         </nav>
       </div>

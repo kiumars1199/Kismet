@@ -13,9 +13,11 @@ import { AccountLink } from "@/components/auth/AccountLink";
 import { STAR } from "@/components/shell/brand";
 
 /** The mark and wordmark (docs/design/ui-v2 header): a star on a 26 px Ice square, "Kismet" in Inter Tight 800. */
-export function Logo() {
+/** `tabbed`: a Today tab on the same page loads the whole page ahead, and a tap here uses that copy. Without it the logo asked for a second, lighter
+ *  copy, so every signed-in page made the server start Today twice (Dec 25). */
+export function Logo({ tabbed = false }: { tabbed?: boolean }) {
   return (
-    <Link href="/" className="flex min-h-11 flex-none items-center gap-2 font-heading text-[22px] font-extrabold tracking-[-0.01em]">
+    <Link href="/" prefetch={tabbed ? false : undefined} className="flex min-h-11 flex-none items-center gap-2 font-heading text-[22px] font-extrabold tracking-[-0.01em]">
       <span aria-hidden="true" className="flex size-[26px] items-center justify-center rounded-[8px] bg-accent">
         <svg width="15" height="15" viewBox="0 0 24 24" className="fill-on-accent"><path d={STAR} /></svg>
       </span>
@@ -52,7 +54,7 @@ export function Header({ signedOutHint = false, hint = null }: { signedOutHint?:
   return (
     <header className="md:border-b md:border-border lg:sticky lg:top-0 lg:z-30 lg:bg-background/90 lg:backdrop-blur">
       <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-3 pl-4 pr-3 pt-4 min-[380px]:pl-5 md:h-16 md:gap-4 md:px-8 md:pt-0 lg:gap-6">
-        <Logo />
+        <Logo tabbed={!signedOut && pathname !== "/onboarding"} />
         <nav aria-label="Main" className="hidden flex-[1_0_auto] items-center gap-1 lg:flex">
           {(signedOut ? SALES_TABS.map((t) => ({ ...t, icon: null })) : TABS).map((t) => {
             const active = signedOut ? pathname === t.href : isActive(pathname, t.href);
