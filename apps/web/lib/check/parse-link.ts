@@ -5,13 +5,18 @@ export type ParsedLink = { venue: "polymarket" | "polymarket-us" | "kalshi"; par
 
 /** A phone's share sheet pastes the bet's title with its link ("Colts vs. Texans https://polymarket.com/event/…"), and that was searched
  *  as words and found nothing (Dec 24). When the text holds exactly one Kalshi, Polymarket or Kismet address among other words, that address is
- *  the link. One token alone is returned as it is; words with no such address, or with two, stay words. */
+ *  the link. Words with no such address, or with two, stay words.
+ *  One token alone that is an address loses what a sentence or a mail app left around it: the full stop after it, the <…>, (…) or quotes
+ *  around it. "…/kxnbagame-26nov19lacsas." was looked up with the full stop as part of the bet's name and never found, and
+ *  "<https://kalshi.com/…>" was searched as a word (Dec 25). One token that is not an address (a team's name) is returned as it is. */
+const ADDRESS = /^[<(\["'“‘]*(?:https?:\/\/|www\.|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|us|net|org|co|app|io)\/)/i;
+const AROUND = { before: /^[<(\["'“‘]+/, after: /[.,;:!?)\]>"'”’]+$/ };
 const VENUE_LINK = /(?:https?:\/\/)?(?:(?:www|app|trade)\.)?(?:polymarket\.(?:com|us)|kalshi\.com|kismetodds\.com)\/\S+/gi;
 export function linkIn(input: string): string {
   const raw = input.trim();
-  if (!/\s/.test(raw)) return raw;
+  if (!/\s/.test(raw)) return ADDRESS.test(raw) ? raw.replace(AROUND.before, "").replace(AROUND.after, "") : raw;
   const found = raw.match(VENUE_LINK);
-  return found?.length === 1 ? found[0]!.replace(/[.,;:!?)\]>"']+$/, "") : raw;
+  return found?.length === 1 ? found[0]!.replace(AROUND.after, "") : raw;
 }
 
 /** A Polymarket game page's address ends in the game's own slug: league, the two teams, the date ("nba-hou-mem-2026-12-18"). */
