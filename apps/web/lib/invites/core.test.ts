@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REWARD_AT, emailDomain, evaluateInvite, ipHash, isInviteCode, newInviteCode, inviteUrl, type GuardInput } from "./core";
+import { REWARD_AT, emailDomain, evaluateInvite, ipHash, isInviteCode, newInviteCode, inviteUrl, readInviteCode, type GuardInput } from "./core";
 
 const NOW = Date.parse("2026-11-22T12:00:00Z");
 const hrs = (h: number) => new Date(NOW - h * 3_600_000).toISOString();
@@ -75,4 +75,20 @@ describe("invite codes, links and address hashes", () => {
     expect(emailDomain("nope")).toBeNull();
   });
   it("rewards at 5", () => { expect(REWARD_AT).toBe(5); });
+});
+
+// A link in capitals, or with the sentence's full stop still on it, went to a plain sign-up: the inviter got no credit (Dec 25).
+describe("readInviteCode: the code as a person left it", () => {
+  it("a code as it was made is read as it is", () => {
+    expect(readInviteCode("3r2pt459")).toBe("3r2pt459");
+  });
+  it("capitals, spaces around it, and the punctuation of the sentence it was pasted into", () => {
+    for (const typed of ["3R2PT459", " 3r2pt459 ", "3r2pt459.", "3r2pt459,", "3r2pt459!", "(3r2pt459)", "<3r2pt459>", "“3r2pt459”", "3R2pt459.)"]) expect(readInviteCode(typed), typed).toBe("3r2pt459");
+  });
+  it("anything that is not a code stays not a code", () => {
+    for (const bad of [null, undefined, "", "short", "abcdefghi", "abc-defg", "abc defgh", "../../etc", "3r2pt45.9", "...", "3r2pt459/x"]) expect(readInviteCode(bad), String(bad)).toBeNull();
+  });
+  it("every new code reads back as itself", () => {
+    for (let i = 0; i < 50; i++) { const c = newInviteCode(); expect(readInviteCode(c)).toBe(c); expect(readInviteCode(c.toUpperCase() + ".")).toBe(c); }
+  });
 });

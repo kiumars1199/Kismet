@@ -8,6 +8,14 @@ const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";   // no 0/o/1/l/i: easy to r
 const CODE = /^[a-z0-9]{8}$/;
 
 export const isInviteCode = (s: string): boolean => CODE.test(s);
+/** The code a link carries, as a person may have left it: in capitals (a phone's keyboard, or read out and typed), or with the full stop,
+ *  bracket or quote of the sentence it was pasted into still attached. Those links went to a plain sign-up and the friend who sent the
+ *  invite got no credit for it (Dec 25). Codes are only ever lower case, so reading "3R2PT459." as "3r2pt459" cannot name another
+ *  code. null: not a code. */
+export function readInviteCode(raw: string | null | undefined): string | null {
+  const s = (raw ?? "").trim().replace(/^[<(\["'“‘]+/, "").replace(/[.,;:!?)\]>"'”’]+$/, "").toLowerCase();
+  return isInviteCode(s) ? s : null;
+}
 export function newInviteCode(rng: () => number = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32): string {
   return Array.from({ length: 8 }, () => ALPHABET[Math.floor(rng() * ALPHABET.length)]).join("");
 }
