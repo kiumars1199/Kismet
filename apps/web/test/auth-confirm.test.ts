@@ -33,3 +33,42 @@ describe("emailed sign-in links need a tap on our own page (audit, Dec 12)", () 
     expect(res.headers.get("location")).toContain("/login?error=link&next=%2Fbets");   // the mock refuses the hash
   });
 });
+
+// The email templates (lib/email/templates.ts) send {{ .SiteURL }}/auth/callback?token_hash=…&type=…&redirect_to={{ .RedirectTo }}:
+// the page to go to afterwards is inside redirect_to, the address we asked Supabase to come back to.
+describe("a link from the email templates: where it goes afterwards", () => {
+  const to = async (query: string) => new URL((await GET(new Request(`https://kismetodds.com/auth/callback?${query}`))).headers.get("location")!);
+  it("reads next from redirect_to, as Supabase fills it in", async () => {
+    const u = await to("token_hash=abc&type=email&redirect_to=https://kismetodds.com/auth/callback?next=%2Fm%2F123");
+    expect(u.pathname).toBe("/auth/confirm");
+    expect(u.searchParams.get("type")).toBe("email");
+    expect(u.searchParams.get("next")).toBe("/m/123");
+  });
+  it("also when the whole address arrives percent-encoded", async () => {
+    const u = await to(`token_hash=abc&type=email&redirect_to=${encodeURIComponent("https://kismetodds.com/auth/callback?next=%2Fpricing%3Fstart%3Dpro_yearly")}`);
+    expect(u.searchParams.get("next")).toBe("/pricing?start=pro_yearly");
+  });
+  it("another site's address, a broken one or none: the default page, never off the site", async () => {
+    for (const r of ["https://evil.test/auth/callback?next=%2Fbets", "https://kismetodds.com.evil.test/?next=/bets", "javascript:alert(1)", "not a url", ""]) {
+      const u = await to(`token_hash=abc&type=email&redirect_to=${encodeURIComponent(r)}`);
+      expect(u.origin).toBe("https://kismetodds.com");
+      expect(u.searchParams.get("next"), r).toBe("/");
+    }
+    expect((await to("token_hash=abc&type=email")).searchParams.get("next")).toBe("/");
+  });
+  it("a next inside redirect_to that points off the site is dropped", async () => {
+    for (const n of ["https://evil.test", "//evil.test", "/\\evil.test"]) {
+      const u = await to(`token_hash=abc&type=email&redirect_to=${encodeURIComponent(`https://kismetodds.com/auth/callback?next=${encodeURIComponent(n)}`)}`);
+      expect(u.searchParams.get("next"), n).toBe("/");
+    }
+  });
+  it("our own next still wins (the admin's sign-in link)", async () => {
+    const u = await to("token_hash=abc&type=magiclink&next=/bets&redirect_to=https://kismetodds.com/auth/callback?next=%2Fm%2F123");
+    expect(u.searchParams.get("next")).toBe("/bets");
+  });
+  it("opening the link alone still uses nothing up", async () => {
+    verifyOtp.mockClear();
+    await to("token_hash=abc&type=email&redirect_to=https://kismetodds.com/auth/callback?next=%2Fbets");
+    expect(verifyOtp).not.toHaveBeenCalled();
+  });
+});

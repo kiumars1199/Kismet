@@ -17,10 +17,22 @@ export async function GET(req: Request) {
   // account can't sign this browser into it without a tap here, and an email scanner's GET doesn't use the link up.
   const tokenHash = url.searchParams.get("token_hash");
   if (!code && tokenHash && authEnabled()) {
-    const q = new URLSearchParams({ token_hash: tokenHash, type: url.searchParams.get("type") ?? "", next: safeNext(url.searchParams.get("next")) });
+    const q = new URLSearchParams({ token_hash: tokenHash, type: url.searchParams.get("type") ?? "", next: nextOf(url) });
     return NextResponse.redirect(new URL(`/auth/confirm?${q}`, url.origin), 303);
   }
   return land(url, url.searchParams);
+}
+
+/** Where a token_hash link goes after sign-in. Our own links say `next`. The Supabase email templates (lib/email/templates.ts) can only
+ *  pass along the whole address we asked Supabase to come back to, as `redirect_to` (…/auth/callback?next=…): `next` is read from it,
+ *  and only when that address is this site's own. Anything else is the default page. */
+function nextOf(url: URL): string {
+  const own = url.searchParams.get("next");
+  if (own) return safeNext(own);
+  try {
+    const back = new URL(url.searchParams.get("redirect_to") ?? "");
+    return back.origin === url.origin ? safeNext(back.searchParams.get("next")) : safeNext(null);
+  } catch { return safeNext(null); }
 }
 
 /** The /auth/confirm button. Same-origin only: a form on another site can't post a link here. */
@@ -29,7 +41,7 @@ export async function POST(req: Request) {
   if (!sameOrigin(req)) return NextResponse.redirect(new URL("/login?error=link", url.origin), 303);
   const form = await req.formData().catch(() => null);
   const p = new URLSearchParams();
-  for (const k of ["token_hash", "type", "next"]) { const v = form?.get(k); if (typeof v === "string") p.set(k, v); }
+  for (const k of ["token_hash", "type", "next", "accept"]) { const v = form?.get(k); if (typeof v === "string") p.set(k, v); }
   if (!p.get("token_hash")) return NextResponse.redirect(new URL("/login?error=link", url.origin), 303);
   return land(url, p);
 }
@@ -42,6 +54,10 @@ async function land(url: URL, params: URLSearchParams) {
   if (!authEnabled() || (!code && !tokenHash)) return go("/login?error=link");
 
   const supabase = await supabaseServer();
+  // The 18+ tick. It is kept in the browser that filled in the form (lib/auth/terms.ts); a link opened in another browser has none, so
+  // /auth/confirm asks for it there and its form sends accept=on. Read only for an account that has never accepted (lib/auth/finish.ts).
+  const ticked = params.get("accept") === "on";
+  const termsAt = async () => (await takeTerms()) ?? (ticked ? new Date().toISOString() : null);
   const type = params.get("type");
   const otpType = type === "recovery" || type === "signup" || type === "email" ? type : "magiclink";
   let recovery = false;
@@ -63,7 +79,7 @@ async function land(url: URL, params: URLSearchParams) {
   // a password-reset link lands on the set-password page; the signed marker proves this browser just opened it
   if (recovery) {
     await markResetProof(user.id);
-    return go(await finishSignIn(supabase, user, RESET_PATH, takeTerms).then((to) => (to.startsWith("/login?error=") ? to : RESET_PATH)));
+    return go(await finishSignIn(supabase, user, RESET_PATH, termsAt).then((to) => (to.startsWith("/login?error=") ? to : RESET_PATH)));
   }
-  return go(await finishSignIn(supabase, user, next, takeTerms));
+  return go(await finishSignIn(supabase, user, next, termsAt));
 }
