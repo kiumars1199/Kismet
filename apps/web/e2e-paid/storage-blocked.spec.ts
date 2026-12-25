@@ -24,7 +24,8 @@ for (const [mode, script] of [
     }
     // and the pages do things: the plan switch on Pricing, the sign-up form
     await page.goto("/pricing");
-    await page.getByRole("button", { name: /Monthly/ }).first().click();
+    await page.getByRole("radio", { name: /Monthly/ }).click();
+    await expect(page.getByRole("radio", { name: /Monthly/ })).toBeChecked();
     await expect(page.getByText("Something went wrong")).toHaveCount(0);
     const email = `no-storage-${Date.now()}@example.com`;
     await page.goto("/signup");
