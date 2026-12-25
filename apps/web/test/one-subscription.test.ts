@@ -25,7 +25,7 @@ it.each(["trialing", "active", "past_due"])("someone whose plan is %s gets no se
   h.sub = { stripe_customer_id: "cus_1", stripe_subscription_id: "sub_1", status, trialed_at: null };
   const res = await open();
   expect(res.status).toBe(409);
-  expect((await res.json()).error).toMatch(/already have a plan/);
+  expect((await res.json()).error).toMatch(/already have a plan. To change or cancel it/);
   expect(h.created).toEqual([]);
 });
 

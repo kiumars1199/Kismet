@@ -84,7 +84,14 @@ export function tierFromPrice(p: { id: string; unit_amount?: number | null; meta
   return (p.unit_amount != null && LEGACY_CENTS[p.unit_amount]) || null;
 }
 
-export const PAYING = new Set(["trialing", "active", "past_due"]);
+const PAYING = new Set(["trialing", "active", "past_due"]);
+
+/** The account has a live Stripe subscription (trial, paid, or a failed payment still being retried). Its plan changes go through the
+ *  billing portal; a new checkout would be a second subscription, billed as well. */
+export const alreadyPaying = (sub: { status?: string | null; stripe_subscription_id?: string | null } | null | undefined): boolean =>
+  !!sub?.stripe_subscription_id && PAYING.has(sub.status ?? "");
+/** What checkout answers to an account that already has one (409). */
+export const ALREADY_PAYING = "You already have a plan. To change or cancel it, open Manage billing on your Account page.";
 
 type PriceLike = { id: string; recurring?: { interval?: string; interval_count?: number } | null } | null | undefined;
 /** F15: how often the plan bills, for the admin's MRR: Stripe's recurring interval, else which env price id it is. */
