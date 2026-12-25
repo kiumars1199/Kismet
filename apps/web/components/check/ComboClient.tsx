@@ -12,7 +12,7 @@ import { addStored, comboUrl, parseLegsParam, readStored, writeStored } from "@/
 import { COMBO_CHECK_FREE_NOTE, COMBO_LIMIT_USED, SHORT_WORDS } from "@/lib/check/copy";
 import { useMe } from "@/lib/me";
 import { useCombo } from "@/components/combo/useCombo";
-import { kismetBet, kismetParlay, parseLink, unreadLinkText } from "@/lib/check/parse-link";
+import { kismetBet, kismetParlay, linkToSend, LONG_LINK, parseLink, unreadLinkText } from "@/lib/check/parse-link";
 import type { ComboLegsResponse, LegLookup } from "@/lib/check/response";
 import { SCORE_FORMULA } from "@/lib/check/score";
 import { multX } from "@/lib/card";
@@ -142,6 +142,11 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     // a bet that is already a leg is refused on the page: no lookup, no room held for a leg that is not coming
     if (body.m && legsRef.current.some((x) => x.marketId === body.m)) { setHits([]); setNote("That bet is already in your parlay."); return; }
     const typed = (pasted ?? body.link ?? textRef.current).trim();
+    if (body.link) {   // without a long tail of tracking; null: the address itself is longer than the route takes (Dec 25)
+      const link = linkToSend(body.link);
+      if (!link) { setHits([]); return setNote(LONG_LINK); }
+      body = { ...body, link };
+    }
     setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setHits([]);
     try {
       const r = await fetchEnds("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
