@@ -11,8 +11,8 @@ test("the form says the bet didn't load, and Try again brings its name and price
   down = false;
   await dialog.getByRole("button", { name: "Try again" }).click();
   await expect(line).toHaveCount(0);
-  await expect(dialog.getByText("Texans to win")).toBeVisible();
+  await expect(dialog.getByText("Texans to beat Colts")).toBeVisible();
   await expect(dialog.getByLabel("Target price, as a percent")).not.toHaveValue("");
   await dialog.getByRole("button", { name: "Create alert" }).click();
-  await expect(page.getByRole("listitem").filter({ hasText: "Texans to win" })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Texans to beat Colts" })).toBeVisible();
 });
