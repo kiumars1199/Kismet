@@ -19,7 +19,13 @@ test("Start trial after the sign-in ended: Log in, then straight to that plan's 
   await page.getByRole("radio", { name: /Monthly/ }).click();
   const start = page.getByTestId("checkout-pro");
   await expect(start).toBeVisible();   // a signed-in Free user's button
-  await context.clearCookies();        // the sign-in ends under the open page
+  // The sign-in ends under the open page, at the moment of the tap. (Ending it before the tap left a gap in which the page could notice
+  // by itself and swap this button for the signed-out one: the test then waited for a button that was gone. Dec 25.) The request goes
+  // to the server without its cookies, so the refusal is the server's own.
+  await page.route("**/api/stripe/checkout", async (route) => {
+    await context.clearCookies();
+    await route.continue({ headers: { ...route.request().headers(), cookie: "" } });
+  }, { times: 1 });
 
   await start.click();
   await expect(page).toHaveURL(/\/login\?next=%2Fpricing%3Fstart%3Dpro_monthly/);
