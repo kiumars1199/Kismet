@@ -122,7 +122,7 @@ function LogBet({ market, side }: { market: Market; side: 0 | 1 }) {
   const [saved, setSaved] = useState(false);
   const busy = useRef(false);   // a ref, so a second tap in the same instant is already refused
   const p = cents === null ? NaN : cents / 100;
-  const valid = p > 0 && p < 1 && amount !== null && amount > 0;
+  const valid = p > 0 && p < 1 && amount !== null && amount > 0 && amount <= 1e6;
   const fee = valid ? feePerShare(p, rate) : 0;
   const stake = valid ? amount : 0;   // dollars, fee included; My bets keeps shares
   const shares = stake / (p + fee);
@@ -168,7 +168,7 @@ function LogBet({ market, side }: { market: Market; side: 0 | 1 }) {
             </label>
           </div>
           <p className="text-sm text-soft tabular-nums">
-            {valid ? <>{money(stake)} with the fee included. Pays {money(shares)} if it wins.</> : "Enter a price between 0.1% and 99.9% and an amount."}
+            {valid ? <>{money(stake)} with the fee included. Pays {money(shares)} if it wins.</> : "Enter a price between 0.1% and 99.9%, and an amount up to $1,000,000."}
           </p>
           <button type="button" className={btnPrimary} onClick={save} disabled={!valid}>Log this bet</button>
         </>

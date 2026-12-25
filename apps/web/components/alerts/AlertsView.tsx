@@ -386,7 +386,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
         {d.kind === "closing_soon" && (
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
             How many hours before
-            <NumberInput ariaLabel="Hours before close" value={d.threshold} onChange={(v) => set({ threshold: v === null ? null : Math.max(1, v) })} min={1} step="1" />
+            <NumberInput ariaLabel="Hours before close" value={d.threshold} onChange={(v) => set({ threshold: v === null ? null : Math.min(720, Math.max(1, v)) })} min={1} max={720} step="1" />
           </label>
         )}
 
@@ -416,7 +416,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
           {/* once a day whatever it says (lib/alerts.ts restsADay): no box that does nothing */}
           {!onceADay(d) && <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
             Then wait this many minutes before the next one
-            <NumberInput ariaLabel="Cooldown in minutes" value={d.cooldown_minutes} onChange={(v) => set({ cooldown_minutes: Math.max(1, Math.round(v ?? 60)) })} min={1} step="1" />
+            <NumberInput ariaLabel="Cooldown in minutes" value={d.cooldown_minutes} onChange={(v) => set({ cooldown_minutes: Math.min(10_080, Math.max(1, Math.round(v ?? 60))) })} min={1} max={10_080} step="1" />
           </label>}
         </div>
           </div>
