@@ -67,3 +67,39 @@ it("an address whose inbox we can't know shows no button, and the rest of the sc
   expect(screen.getByTestId("resend-email")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Use a different email" })).toBeTruthy();
 });
+
+// Forgot password (Dec 24): the reset link is an email too, so the same one tap to the inbox.
+it("Forgot password? with a Gmail address shows Open Gmail under the note; a work address shows only the note", async () => {
+  const { RESET_SENT } = await import("./LoginForm");
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("{}", { status: 200 }))));
+  render(<LoginForm mode="login" next="/" />);
+  const emailBox = screen.getByLabelText("Email") as HTMLInputElement;
+  emailBox.checkValidity = () => true;
+  fireEvent.change(emailBox, { target: { value: "private.name@gmail.com" } });
+  fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+  await screen.findByText(RESET_SENT);
+  const a = screen.getByRole("link", { name: "Open Gmail" });
+  expect(a.getAttribute("href")).toMatch(/^https:\/\/mail\.google\.com\/mail\//);
+  expect(a.getAttribute("href")).not.toContain("private.name");
+  expect(a.getAttribute("target")).toBe("_blank");
+  expect(a.getAttribute("rel")).toBe("noopener noreferrer");
+  // the box is edited afterwards: the button is still the one for the address the link went to
+  fireEvent.change(emailBox, { target: { value: "other@mycompany.example" } });
+  expect(screen.getByRole("link", { name: "Open Gmail" })).toBeTruthy();
+  cleanup();
+
+  render(<LoginForm mode="login" next="/" />);
+  const box2 = screen.getByLabelText("Email") as HTMLInputElement;
+  box2.checkValidity = () => true;
+  fireEvent.change(box2, { target: { value: "someone@mycompany.example" } });
+  fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+  await screen.findByText(RESET_SENT);
+  expect(screen.queryByTestId("open-inbox")).toBeNull();
+});
+
+it("Forgot password? with no email typed shows the hint and no inbox button", () => {
+  render(<LoginForm mode="login" next="/" />);
+  fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+  expect(screen.getByRole("status").textContent).toMatch(/Enter your email above/);
+  expect(screen.queryByTestId("open-inbox")).toBeNull();
+});
