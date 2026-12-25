@@ -41,7 +41,7 @@ export function TopicsPicker({ inSettings = false }: { inSettings?: boolean } = 
   useEffect(() => setReady(true), []);
   useEffect(() => {
     const ac = new AbortController();
-    fetchMeta({ signal: ac.signal }).then((m) => setCounts(m.facets.topics), () => setCounts({}));
+    fetchMeta({ signal: ac.signal }).then((m) => setCounts(m.facets.topics), () => { /* no answer: no counts. It said "none open" under every sport (Dec 25) */ });
     return () => ac.abort();
   }, []);
 
