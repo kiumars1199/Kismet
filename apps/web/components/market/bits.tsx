@@ -53,9 +53,9 @@ export function Notes({ notes, className = "" }: { notes: Note[]; className?: st
 
 /** Small ⓘ that explains a number (docs/17 fix 4): same affordance on every card. Hover shows the title; keyboard
  *  and screen readers get it as the label. Sits above a card's full-cover link. */
-export function InfoTip({ text, className = "" }: { text: string; className?: string }) {
+export function InfoTip({ text, label = "What this means", className = "" }: { text: string; label?: string; className?: string }) {
   return (
-    <Tip text={text} label="What this means" className={`relative z-10 -my-2.5 -mx-1.5 inline-flex size-11 flex-none items-center justify-center rounded-full align-middle text-muted hover:text-text ${className}`}>
+    <Tip text={text} label={label} className={`relative z-10 -my-2.5 -mx-1.5 inline-flex size-11 flex-none items-center justify-center rounded-full align-middle text-muted hover:text-text ${className}`}>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9.5" /><path d="M12 11v5.5" /><path d="M12 7.6v.1" />
       </svg>
