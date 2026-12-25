@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Dec 23: Edit bet opened with an empty price for a moment, then filled it in: "62.5" typed that fast became "5062.5".
-import { act, render, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 import type { JournalEntry } from "@/lib/repo/types";
 
 const row: JournalEntry = {
@@ -16,6 +16,8 @@ HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { t
 HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
 const { JournalView } = await import("./JournalView");
 
+afterEach(cleanup);
+
 it("the price is there from the first moment the dialog is on the page", async () => {
   render(<JournalView />);
   const seen: string[] = [];
@@ -25,4 +27,22 @@ it("the price is there from the first moment the dialog is on the page", async (
   watch.disconnect();
   expect((document.querySelector('[aria-label="Price paid, as a percent"]') as HTMLInputElement).value).toBe("50");
   expect(seen).not.toContain("");
+});
+
+it("Save is off: it says why, and stops saying it once the box is right", async () => {
+  render(<JournalView />);
+  await act(async () => { screen.getAllByRole("button", { name: /^Mark result: / })[0]!.click(); });
+  const price = screen.getByLabelText("Price paid, as a percent"), amount = screen.getByLabelText("Amount you bet, in dollars");
+  const off = () => (screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled;
+  expect(off()).toBe(false);
+  fireEvent.change(amount, { target: { value: "" } });
+  expect(off()).toBe(true);
+  expect(screen.getByText("Enter the amount you bet, up to $1,000,000.")).toBeTruthy();
+  fireEvent.change(amount, { target: { value: "10" } });
+  fireEvent.change(price, { target: { value: "120" } });
+  expect(off()).toBe(true);
+  expect(screen.getByText("Enter a price between 0.1% and 99.9%.")).toBeTruthy();
+  fireEvent.change(price, { target: { value: "60" } });
+  expect(off()).toBe(false);
+  expect(screen.queryByText(/^Enter /)).toBeNull();
 });

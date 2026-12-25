@@ -62,7 +62,9 @@ describe("the form, with Google on", () => {
     await act(async () => { render(<LoginForm mode={mode} next="/" />); });
     const note = screen.getByTestId("in-app-note");
     expect(note.textContent).toContain("Google sign-in doesn't work inside TikTok.");
-    expect(note.textContent).toContain("Open this page in your phone's browser");
+    expect(note.textContent).toContain("Use your email below, or open this page in your phone's browser.");
+    expect(note.textContent).toContain("Tap the menu (three dots), then “Open in browser”.");
+    expect(note.textContent).not.toMatch(/[⋯•…]/);   // no sign a stand-in font could draw tall
     expect(google()).toBeNull();
     expect(screen.getByLabelText("Email")).toBeTruthy();
     expect(screen.getByRole("button", { name: mode === "signup" ? "Create account" : "Log in" })).toBeTruthy();

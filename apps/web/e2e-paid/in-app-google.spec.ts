@@ -11,12 +11,14 @@ test("inside TikTok's browser the sign-up and log-in forms explain Google instea
     await page.goto(path);
     const note = page.getByTestId("in-app-note");
     await expect(note).toContainText("Google sign-in doesn't work inside TikTok.");
-    await expect(note).toContainText("or use your email below");
+    await expect(note).toContainText("Use your email below");
     await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCount(0);
     // a small phone: the note is taller than the button it replaces, and the main button must still sit above the bottom bar
     const main = (await page.getByRole("button", { name: button, exact: true }).boundingBox())!;
     const bar = (await page.locator("nav").filter({ hasText: "Pricing" }).last().boundingBox())!;
-    expect(main.y + main.height, `${button} clears the bottom bar`).toBeLessThanOrEqual(bar.y);
+    // with room to spare: 6 px was all there was, and one tall line in the note put the button under the bar (CI, Dec 25)
+    expect(main.y + main.height, `${button} clears the bottom bar with room to spare`).toBeLessThanOrEqual(bar.y - 30);
+    expect((await note.boundingBox())!.height, "the note is short on a small phone").toBeLessThanOrEqual(80);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scroll").toBe(true);
   }
   // the email form works there as it always did

@@ -11,7 +11,7 @@ import { DASH, betLine, formatCount, pct, price, ret, timeIsStart } from "@/lib/
 import { newTarget, startChannels } from "@/lib/alerts-presets";
 import { fullTitle, loggedTitle, sideLabel } from "@/lib/card";
 import { DEMO_MODE } from "@/lib/config";
-import { getRepo, type WatchlistItem } from "@/lib/repo";
+import { getRepo, type AlertRule, type WatchlistItem } from "@/lib/repo";
 import { together } from "@/lib/together";
 import { useCameBack } from "@/lib/online";
 import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiSideText, kalshiTitle } from "@/lib/kalshiHome";
@@ -62,11 +62,18 @@ function since(snap: WatchSnapshot, ask: number, roi: number, kalshi: boolean): 
   return `Since saved: price ${p0.replace("%", "")}→${p1}`;
 }
 
+/** The price alert on this saved bet, one that is on first. The row read its own copy of the target (Dec 25): an alert deleted or switched off on
+ *  Alerts still said "Alert on" here, one made there did not show, and typing the same price again did nothing. */
+export const targetRule = (rules: AlertRule[], marketId: string, side: 0 | 1): AlertRule | undefined => {
+  const mine = rules.filter((r) => r.kind === "market_price" && r.market_id === marketId && r.side_index === side);
+  return mine.find((r) => r.enabled) ?? mine[0];
+};
+
 async function setTarget(item: WatchlistItem, percent: number | null, question: string, sideIndex: 0 | 1) {
   const repo = getRepo();
   const threshold = percent === null ? null : percent / 100;
   const save = () => repo.watchlist.update(item.id, { target_price: threshold });
-  const rule = (await repo.alert_rules.list()).find((r) => r.kind === "market_price" && r.market_id === item.market_id && r.side_index === sideIndex);
+  const rule = targetRule(await repo.alert_rules.list(), item.market_id, sideIndex);
   if (threshold === null) { if (rule) await repo.alert_rules.remove(rule.id); return save(); }
   const name = `${question}: price at ${price(threshold)} or lower`;
   // the alert first: a refused one (the plan's limit) must not leave this row saying "Alert on"
@@ -97,14 +104,17 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
   const closed = isClosed(live, snap);   // over: no live numbers, and no alert that could never go off (Dec 23)
   const label = s && !kalshi ? sideChance(s) : null;
   const [note, setNote] = useState(item.note ?? "");
-  const [target, setTargetText] = useState(item.target_price === null ? "" : String(Math.round(item.target_price * 100)));
+  const rule = targetRule(useCollection("alert_rules"), item.market_id, sideIndex);
+  const [typed, setTyped] = useState<string | null>(null);   // null: the box shows the alert as it is
+  const target = typed ?? (rule?.threshold == null ? "" : String(+(rule.threshold * 100).toFixed(1)));
 
   const saveTarget = () => {
-    const n = target.trim() === "" ? null : Number(target);
-    const back = () => setTargetText(item.target_price === null ? "" : String(Math.round(item.target_price * 100)));
-    if (n !== null && !(n >= 1 && n <= 99)) return back();
-    if ((n === null ? null : n / 100) !== item.target_price)
-      setTarget(item, n === null ? null : Math.round(n), question, sideIndex).catch((e: unknown) => { back(); throw e; });   // SaveFailed says why
+    if (typed === null) return;
+    const done = () => setTyped((t) => (t === typed ? null : t));   // not over a number typed meanwhile
+    const n = typed.trim() === "" ? null : Number(typed);
+    if (n !== null && !(n >= 1 && n <= 99)) return done();
+    if (n === null ? !rule : rule?.enabled && rule.threshold === n / 100) return done();
+    setTarget(item, n, question, sideIndex).finally(done);   // SaveFailed says why
   };
 
   return (
@@ -167,15 +177,16 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
             {closed ? null : locked ? <Link href="/pricing" className="flex min-h-11 items-center text-sm text-accent hover:underline">Price alerts come with Pro</Link> : <label className="flex items-center gap-2 text-sm text-muted">
               Alert me at
               <span className="flex min-h-11 items-center rounded-input border border-border bg-input pr-3 focus-within:border-accent">
-                <input inputMode="numeric" value={target} onChange={(e) => setTargetText(e.target.value.replace(/[^\d]/g, "").slice(0, 2))}
+                <input inputMode="numeric" value={target} onChange={(e) => setTyped(e.target.value.replace(/[^\d]/g, "").slice(0, 2))}
                   onBlur={saveTarget} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
                   placeholder="—" aria-describedby={`t-${item.id}`}
-                  className="w-12 bg-transparent px-3 py-2 text-right text-text tabular-nums placeholder:text-muted focus:outline-none" />
+                  className="w-16 bg-transparent px-3 py-2 text-right text-text tabular-nums placeholder:text-muted focus:outline-none" />
                 <span aria-hidden="true">%</span>
               </span>
               <span id={`t-${item.id}`} className="sr-only">Target price as a percent, 1% to 99%. We alert you when the price drops to it.</span>
-              {item.target_price !== null && <span className="text-xs text-accent-softer" aria-live="polite">Alert on</span>}
             </label>}
+            {!closed && !locked && rule && (rule.enabled ? <span className="flex min-h-11 items-center text-xs text-accent-softer" aria-live="polite">Alert on</span>
+              : <span className="flex min-h-11 items-center gap-2 text-xs text-muted">Alert off <button type="button" onClick={() => void getRepo().alert_rules.update(rule.id, { enabled: true })} aria-label={`Turn on the alert: ${question}`} className="min-h-11 px-1 text-sm font-semibold text-accent hover:underline">Turn on</button></span>)}
             {/* saved, then placed: My bets was only reachable from the bet's own page (Dec 24). Nothing on Free, as everywhere */}
             {!closed && m && s && quoted && (kalshi ? <LogBetButton target={kalshiLogTarget(m, s)} price={s.ask} /> : <LogBetButton market={m} side={sideIndex} />)}
           </div>
