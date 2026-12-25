@@ -77,3 +77,30 @@ test("S5 My list: a saved bet can be logged as placed, and finished bets go with
   await page.goto("/bets");
   await expect(page.getByTestId("my-bet")).toHaveCount(1);
 });
+
+test("S5 My list asks once for each bet still on, and coming back within a minute asks for nothing (Dec 25)", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 956 });
+  const snap = (closes_at: number) => ({ ask: 0.5, win_prob: 0.9, edge: 0.05, roi_pct: 40, question: "Colts vs. Texans", outcome: "Texans", closes_at, saved_side: 0 });
+  await page.addInitScript((rows) => { if (!localStorage.getItem("me:v1:watchlist")) localStorage.setItem("me:v1:watchlist", JSON.stringify(rows)); }, [
+    { id: "w1", market_id: "6417673", side_index: 0, note: null, target_price: null, snapshot: snap(1795137300), created_at: "2026-11-16T10:00:00.000Z" },
+    { id: "w2", market_id: "6841043", side_index: 0, note: null, target_price: null, snapshot: snap(1795137300), created_at: "2026-11-16T09:00:00.000Z" },
+    { id: "w3", market_id: "long-over", side_index: 0, note: null, target_price: null, snapshot: snap(1794000000), created_at: "2026-11-01T10:00:00.000Z" },
+  ]);
+  await page.clock.setFixedTime(new Date("2026-11-16T23:58:00Z"));
+  const asked: string[] = [];
+  page.on("request", (r) => { const id = new URL(r.url()).pathname.match(/^\/api\/markets\/(.+)$/)?.[1]; if (id) asked.push(id); });
+  const priced = page.getByText(/^Since saved: price 50→/);
+  await page.goto("/watchlist");
+  await expect(priced).toHaveCount(2);
+  await expect(page.getByTestId("closed-row")).toHaveCount(1);   // from what was saved, without asking
+  expect(asked.sort()).toEqual(["6417673", "6841043"]);
+
+  await page.locator('a[href="/bets"]:visible').first().click();
+  await expect(page).toHaveURL(/\/bets$/);
+  await page.getByRole("contentinfo").getByRole("link", { name: "My list" }).click();
+  await expect(priced).toHaveCount(2);
+  await page.getByRole("button", { name: "Saved", exact: true }).first().click();   // one bet fewer: the others are not asked for again
+  await expect(page.locator("[data-row]")).toHaveCount(2);
+  await page.waitForTimeout(500);
+  expect(asked).toHaveLength(2);
+});
