@@ -155,7 +155,7 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
           {!DEMO_MODE && (
             <label className="flex min-h-12 items-start gap-3 rounded-button border border-border bg-input px-4 py-3 text-sm text-soft">
               <input type="checkbox" checked={digest} onChange={(e) => setDigest(e.target.checked)} className="mt-1 size-4 accent-accent" />
-              <span><span className="block font-medium text-text">Email me a short morning list</span><span className="text-muted">Up to 5 bets in your topics, once a day. Turn it off any time from the email.</span></span>
+              <span><span className="block font-medium text-text">Email me a short morning list</span><span className="text-muted">Up to 5 bets in your topics, once a day. Turn it off any time from the email or on Alerts.</span></span>
             </label>
           )}
         </>
