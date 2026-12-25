@@ -162,7 +162,12 @@ export async function deliverSaved(db: SupabaseClient, src: Pick<Source, "fetchM
   return counts;
 }
 
-export async function runServerAlerts(db: SupabaseClient, src: Source, now = new Date(), opts: { kinds?: AlertKind[] } = {}): Promise<RunCounts> {
+/** The run may take 60 s (app/api/alerts/run); it takes nobody new on in time to finish those it has. */
+const RUN_MS = 45_000;
+const PEOPLE_AT_ONCE = 5;
+
+export async function runServerAlerts(db: SupabaseClient, src: Source, now = new Date(), opts: { kinds?: AlertKind[]; clock?: () => number } = {}): Promise<RunCounts> {
+  const clock = opts.clock ?? Date.now, t0 = clock();
   // page by page: the database returns at most 1,000 rows a read, and paid plans have no alert limit, so one person's rules could push out everyone else's
   const all = await readPages<Row>((a, b) => db.from("alert_rules").select("*").eq("enabled", true).order("id").range(a, b), "alert_rules", Infinity);
   const counts: RunCounts = { users: 0, rules: 0, events: 0, emails: 0, webhooks: 0, pushes: 0, errors: 0 };
@@ -188,12 +193,12 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
     db.from("alert_events").select("rule_id, market_id, side_index").in("rule_id", some)
       .order("fired_at", { ascending: false }).order("id", { ascending: false }).range(a, b), "alert_events", 5));
 
-  for (const uid of users) {
+  const one = async (uid: string): Promise<void> => {
     // F8 "Take a break": no bet alerts until it ends, on the phone, by email or in the bell (Dec 25: only the morning email stopped)
-    if (isPaused(profiles.find((p) => p.user_id === uid)?.paused_until, now.getTime())) continue;
+    if (isPaused(profiles.find((p) => p.user_id === uid)?.paused_until, now.getTime())) return;
     let tier: Tier = effectiveTier(subs.find((s) => s.user_id === uid), now.getTime());
     if (tier === "free" && await isAdmin(db, uid)) tier = "premium";   // as on the site (lib/auth/server.ts meOf): Marc's alerts were skipped as a lapsed plan (Dec 23)
-    if (!can(tier, "alerts")) continue;   // lapsed plan: rules stay stored but never fire
+    if (!can(tier, "alerts")) return;   // lapsed plan: rules stay stored but never fire
     const mine = rules.filter((r) => r.user_id === uid);
     const prof = profiles.find((p) => p.user_id === uid);
     const timeZone = prof?.timezone || "America/New_York";
@@ -252,7 +257,7 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
     try { events = await runRules(mine, deps); } catch (e) {
       console.error("[alerts/run] user failed:", (e as Error).message);
       counts.errors++;
-      continue;
+      return;
     }
     counts.events += events.length;
     // F10: this user's devices, read once and only when a fired rule asks for push on a plan that has it.
@@ -260,6 +265,21 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
     const wantsPush = pushConfigured() && can(tier, "push") && events.some((e) => mine.find((r) => r.id === e.rule_id)?.channels.includes("push"));
     const to: To = { uid, tier, timeZone, devices: wantsPush ? await devicesOf(db, uid, counts) : [] };
     for (const ev of events) await deliver(db, src, to, mine.find((r) => r.id === ev.rule_id)!, ev, live, counts);
-  }
+  };
+  // Dec 25: one person after another, always in the same order: a run out of time left the same people without their alerts every time. Now a few at
+  // once, each run starts with someone else, and one person's failed read no longer ends the run for everyone after them.
+  const slot = Math.floor(now.getTime() / 600_000), at = (slot * 7 + Math.floor(slot / 144) * 11) % users.length;
+  const order = [...users.slice(at), ...users.slice(0, at)];
+  let next = 0;
+  await Promise.all(Array.from({ length: PEOPLE_AT_ONCE }, async () => {
+    while (next < order.length && clock() - t0 < RUN_MS) {
+      const uid = order[next++]!;
+      try { await one(uid); } catch (e) {
+        console.error("[alerts/run] user failed:", (e as Error).message);
+        counts.errors++;
+      }
+    }
+  }));
+  if (next < order.length) console.warn(`[alerts/run] out of time: ${order.length - next} of ${order.length} people left for the next run`);
   return counts;
 }
