@@ -182,7 +182,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
                 onBlur={() => (note.trim() || null) !== item.note && getRepo().watchlist.update(item.id, { note: note.trim() || null })}
                 className="min-h-11 min-w-0 flex-1 rounded-input border border-border bg-input px-3 py-2 text-text placeholder:text-muted focus:border-accent focus:outline-none" />
             </label>
-            {closed || live === "gone" || (!live && !snap?.question) ? null /* no longer listed: an alert on it could not go off */ : locked ? <Link href="/pricing" className="flex min-h-11 items-center text-sm text-accent hover:underline">Price alerts come with Pro</Link> : <label className="flex items-center gap-2 text-sm text-muted">
+            {closed || (!live && !snap?.question) ? null /* no name yet to call its alert by */ : locked ? <Link href="/pricing" className="flex min-h-11 items-center text-sm text-accent hover:underline">Price alerts come with Pro</Link> : <label className="flex items-center gap-2 text-sm text-muted">
               Alert me at
               <span className="flex min-h-11 items-center rounded-input border border-border bg-input pr-3 focus-within:border-accent">
                 <input inputMode="numeric" value={target} onChange={(e) => setTyped(e.target.value.replace(/[^\d]/g, "").slice(0, 2))}
@@ -193,7 +193,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
               </span>
               <span id={`t-${item.id}`} className="sr-only">Target price as a percent, 1% to 99%. We alert you when the price drops to it.</span>
             </label>}
-            {!closed && live !== "gone" && !locked && rule && (rule.enabled ? <span className="flex min-h-11 items-center text-xs text-accent-softer" aria-live="polite">Alert on</span>
+            {!closed && !locked && rule && (rule.enabled ? <span className="flex min-h-11 items-center text-xs text-accent-softer" aria-live="polite">Alert on</span>
               : <span className="flex min-h-11 items-center gap-2 text-xs text-muted">Alert off <button type="button" onClick={() => void getRepo().alert_rules.update(rule.id, { enabled: true })} aria-label={`Turn on the alert: ${question}`} className="min-h-11 px-1 text-sm font-semibold text-accent hover:underline">Turn on</button></span>)}
             {/* saved, then placed: My bets was only reachable from the bet's own page (Dec 24). Nothing on Free, as everywhere */}
             {!closed && m && s && quoted && (kalshi ? <LogBetButton target={kalshiLogTarget(m, s)} price={s.ask} /> : <LogBetButton market={m} side={sideIndex} />)}
