@@ -35,8 +35,8 @@ test("an import that stops halfway says how far it got; the same file again adds
   await page.waitForLoadState("networkidle");
   const file = { name: "my-bets.csv", mimeType: "text/csv", buffer: Buffer.from("market_id,side_index,question,price,shares,placed_at\nimp-a,0,Bet A,0.5,20,2026-11-16T03:30:00.000Z\nimp-b,0,Bet B,0.4,10,2026-11-16T04:30:00.000Z\n") };
   const pick = page.locator('input[type="file"]');
-  let n = 0;
-  await page.route("**/api/data/journal", (r) => (r.request().method() === "POST" && ++n === 2 ? r.abort() : r.continue()));
+  let n = 0;   // the connection goes at the second bet and stays gone: one failed save alone is sent again by itself (lib/ask.ts)
+  await page.route("**/api/data/journal", (r) => (r.request().method() === "POST" && ++n >= 2 ? r.abort() : r.continue()));
   await pick.setInputFiles(file);
   await expect(page.getByText("Saved 1 of 2 bets, then it stopped.")).toBeVisible();
   await page.unroute("**/api/data/journal");
