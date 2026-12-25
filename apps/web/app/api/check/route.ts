@@ -11,7 +11,7 @@ import { notFound, liveMarketBody, withTier } from "@/lib/data/respond";
 import { MAX_STAKE, MIN_STAKE, validate } from "@/lib/check/compute";
 import { countCheck } from "@/lib/check/limit";
 import { isOpenIn, NOT_OPEN } from "@/lib/check/open";
-import { parseLink, resolveLink } from "@/lib/check/parse-link";
+import { MAX_LINK, parseLink, resolveLink } from "@/lib/check/parse-link";
 import { buildCheck } from "@/lib/check/response";
 import { kalshiOwnPrices } from "@/lib/check/kalshi-price";
 import { getKalshiIndex } from "@/lib/data/store";
@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 
 const Body = z.object({
   m: z.string().trim().min(1).max(120).optional(),
-  link: z.string().trim().min(1).max(500).optional(),
+  link: z.string().trim().min(1).max(MAX_LINK).optional(),
   side: z.union([z.literal(0), z.literal(1)]).default(0),
   price: z.number().optional(),
   stake: z.number().default(100),
