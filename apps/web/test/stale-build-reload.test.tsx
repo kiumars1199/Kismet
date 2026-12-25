@@ -2,23 +2,36 @@
 // Every deploy replaces the site's script files. A tab opened before it asks for an old one the first time it goes to a page it has not
 // shown yet: the visitor landed on "Something went wrong on our side", and "Try again" failed again (Dec 25). The page now reloads
 // itself once, and says what happened when that is not possible.
+// It first asks the server whether the file is really gone (Dec 25): Safari stops a page's unfinished loads the moment the person taps
+// something that leaves it, which looked the same, and the reload cancelled where they were going.
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/pricing", unstable_rethrow: () => {} }));
-const { Boundary, staleBuild, mayReloadNow, UPDATED_TITLE, UPDATED_TEXT } = await import("@/components/shell/PageError");
+const { Boundary, staleBuild, mayReloadNow, reallyGone, UPDATED_TITLE, UPDATED_TEXT, CUT_TITLE, CUT_TEXT } = await import("@/components/shell/PageError");
 
 const chunkError = () => Object.assign(new Error("Loading chunk 2364 failed.\n(error: https://kismetodds.com/_next/static/chunks/2364.dba9.js)"), { name: "ChunkLoadError" });
 function Throws({ error }: { error: Error }): never { throw error; }
 const reload = vi.fn();
+const CHUNK = "https://kismetodds.com/_next/static/chunks/2364.dba9.js";
+/** What the server answers when asked for the file: 404 after a deploy, 200 when the load was only cut off. */
+const server = (status: number | "down") => {
+  const f = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => { if (status === "down") throw new TypeError("Load failed"); return new Response(null, { status }); });
+  vi.stubGlobal("fetch", f);
+  return f;
+};
 const online = (on: boolean) => Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => on });
 beforeEach(() => {
   reload.mockClear(); sessionStorage.clear(); online(true);
   Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, reload } });
   vi.spyOn(console, "error").mockImplementation(() => {});
+  server(404);   // after a deploy, unless a test says otherwise
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
-const show = (error: Error) => act(async () => { render(<Boundary path="/pricing"><Throws error={error} /></Boundary>); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+const show = async (error: Error) => {
+  await act(async () => { render(<Boundary path="/pricing"><Throws error={error} /></Boundary>); });
+  await act(async () => { await new Promise((ok) => setTimeout(ok, 0)); });   // the server's answer
+};
 
 describe("which errors are a missing script file", () => {
   it.each([
@@ -43,6 +56,42 @@ describe("the page after a missing script file", () => {
     expect(reload).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("status").textContent).toBe("Getting the latest version…");
     expect(screen.queryByText("Something went wrong on our side")).toBeNull();
+  });
+  it("asks the server for the very file that failed, without downloading it", async () => {
+    const asked = server(404);
+    await show(chunkError());
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(String(asked.mock.calls[0][0])).toBe(CHUNK);
+    expect(asked.mock.calls[0][1]).toMatchObject({ method: "HEAD", cache: "no-store" });
+  });
+  it("the file is still on the server (the load was cut off, as when leaving the page in Safari): no reload by itself", async () => {
+    server(200);
+    await show(chunkError());
+    expect(reload).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading").textContent).toBe(CUT_TITLE);
+    expect(screen.getByText(CUT_TEXT)).toBeTruthy();
+    expect(screen.queryByText(UPDATED_TITLE)).toBeNull();
+    expect(sessionStorage.getItem("me:reloaded-for-build"), "the once-a-minute reload is not used up").toBeNull();
+    screen.getByRole("button", { name: "Reload" }).click();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+  it("the server can't be asked: no reload by itself", async () => {
+    server("down");
+    await show(chunkError());
+    expect(reload).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading").textContent).toBe(CUT_TITLE);
+  });
+  it("an error that names no file: one of the page's own script files is asked for", async () => {
+    const own = document.createElement("script"); own.src = "https://kismetodds.com/_next/static/chunks/main-app-1a2b.js"; document.head.appendChild(own);
+    const asked = server(404);
+    expect(await reallyGone(new TypeError("Importing a module script failed."))).toBe(true);
+    expect(String(asked.mock.calls[0][0])).toBe(own.src);
+    own.remove();
+    expect(await reallyGone(new TypeError("Importing a module script failed.")), "nothing to ask about: not known to be gone").toBe(false);
+  });
+  it.each([[404, true], [410, true], [200, false], [304, false], [500, false], [403, false]])("the server answers %i: gone is %s", async (status, gone) => {
+    server(status);
+    expect(await reallyGone(chunkError())).toBe(gone);
   });
   it("does not reload a second time within a minute: it says what happened, and its button reloads", async () => {
     await show(chunkError());
@@ -94,6 +143,7 @@ describe("the top-level error page does the same", () => {
     document.body.appendChild(host);
     vi.spyOn(console, "error").mockImplementation(() => {});
     await act(async () => { render(<GlobalError error={error} reset={() => {}} />, { container: host }); });
+    await act(async () => { await new Promise((ok) => setTimeout(ok, 0)); });   // the server's answer
     return host;
   };
   it("a missing script file: reloads by itself", async () => {
@@ -112,6 +162,16 @@ describe("the top-level error page does the same", () => {
     (host.querySelector('[data-testid="reload-for-update"]') as HTMLButtonElement).click();
     expect(reload).toHaveBeenCalledTimes(1);
   });
+  it("the file is still on the server: no reload by itself, and the screen says the load was cut off", async () => {
+    server(200);
+    const host = await top(chunkError());
+    expect(reload).not.toHaveBeenCalled();
+    expect(host.textContent).toContain(CUT_TITLE);
+    expect(host.textContent).toContain(CUT_TEXT);
+    expect(host.textContent).not.toContain(UPDATED_TITLE);
+    (host.querySelector('[data-testid="reload-for-update"]') as HTMLButtonElement).click();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
   it("any other error: the screen it always was", async () => {
     const host = await top(new TypeError("boom"));
     expect(reload).not.toHaveBeenCalled();
@@ -119,11 +179,13 @@ describe("the top-level error page does the same", () => {
     expect(host.querySelector("button")!.textContent).toBe("Try again");
   });
   it("the same errors count in both places", async () => {
+    const own = document.createElement("script"); own.src = "https://kismetodds.com/_next/static/chunks/main-app-1a2b.js"; document.head.appendChild(own);   // every real page has one
     for (const e of [chunkError(), new Error("Loading chunk app/refunds/page failed."), new TypeError("Importing a module script failed.")]) {
       reload.mockClear(); sessionStorage.clear(); cleanup();
       expect(staleBuild(e)).toBe(true);
       await top(e);
       expect(reload, e.message).toHaveBeenCalledTimes(1);
     }
+    own.remove();
   });
 });
