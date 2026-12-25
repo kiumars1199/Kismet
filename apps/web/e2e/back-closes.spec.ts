@@ -61,3 +61,47 @@ test("Share on a bet: Back closes the share window, not the bet", async ({ page 
   await page.goBack();
   await expect(page).not.toHaveURL(/[?&]m=/);
 });
+
+for (const [name, button, panel] of [["Menu", /^Menu$/, "[data-testid=account-menu]"], ["bell", /^Alerts/, "[aria-label='Alerts inbox']"]] as const) {
+  test(`the ${name}: Back closes it and stays on the page`, async ({ page }) => {
+    await page.goto("/results");
+    await page.goto("/bets");
+    await page.waitForLoadState("networkidle");
+    await page.locator("header").getByRole("button", { name: button }).tap();
+    await expect(page.locator(panel)).toBeVisible();
+    await page.goBack();
+    await expect(page.locator(panel)).toBeHidden();
+    await expect(page).toHaveURL(/\/bets$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/results$/);
+  });
+}
+
+test("a page opened from the Menu: one Back returns to the page, menu shut", async ({ page }) => {
+  await page.goto("/bets");
+  await page.waitForLoadState("networkidle");
+  await page.locator("header").getByRole("button", { name: "Menu" }).tap();
+  await page.getByTestId("account-menu").getByRole("link", { name: /^Results/ }).tap();
+  await expect(page).toHaveURL(/\/results$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/bets$/);
+  await expect(page.getByTestId("account-menu")).toBeHidden();
+});
+
+test("More filters: Back closes the sheet and keeps what was picked", async ({ page }) => {
+  await page.goto("/markets");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: /more filters/i }).first().tap();
+  const sheet = page.getByRole("dialog", { name: "Filters" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByText("Group by event").tap();
+  await expect(page).toHaveURL(/\?/);
+  await sheet.getByLabel(/per page/i).selectOption({ index: 0 });
+  await page.waitForTimeout(500);
+  const picked = page.url();
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(picked);
+  await page.waitForTimeout(500);
+  expect(page.url()).toBe(picked);
+});

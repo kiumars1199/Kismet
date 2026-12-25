@@ -1,6 +1,7 @@
 "use client";
 // Header bell (F-23): unread count, last 50 alert events, mark all read, click → market drawer.
 // No useSearchParams here: the header renders outside a Suspense boundary.
+import { useBackCloses } from "@/lib/backCloses";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { InboxList, markAllRead, useInbox } from "@/components/alerts/Inbox";
@@ -9,6 +10,7 @@ export function Bell() {
   const { events, unread } = useInbox();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  useBackCloses(open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;
