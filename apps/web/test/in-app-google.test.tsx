@@ -62,7 +62,9 @@ describe("the form, with Google on", () => {
     await act(async () => { render(<LoginForm mode={mode} next="/" />); });
     const note = screen.getByTestId("in-app-note");
     expect(note.textContent).toContain("Google sign-in doesn't work inside TikTok.");
-    expect(note.textContent).toContain("Open this page in your phone's browser");
+    expect(note.textContent).toContain("Use your email below, or open this page in your phone's browser.");
+    expect(note.textContent).toContain("Tap the menu (three dots), then “Open in browser”.");
+    expect(note.textContent).not.toMatch(/[⋯•…]/);   // no sign a stand-in font could draw tall
     expect(google()).toBeNull();
     expect(screen.getByLabelText("Email")).toBeTruthy();
     expect(screen.getByRole("button", { name: mode === "signup" ? "Create account" : "Log in" })).toBeTruthy();
@@ -87,6 +89,37 @@ describe("the form, with Google on", () => {
     await act(async () => { render(<LoginForm mode="signup" next="/" />); });
     expect(google()).toBeTruthy();
     expect(screen.queryByTestId("in-app-note")).toBeNull();
+  });
+
+  // "Check your email": inside the app the link opens in the phone's real browser, so "open it in this browser" can't be done
+  const signUp = async (ua: string, tabName?: string) => {
+    as(ua);
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json({ ok: true, confirm: true }))));
+    await act(async () => { render(<LoginForm mode="signup" next="/" />); });
+    if (tabName) fireEvent.click(screen.getByRole("tab", { name: tabName }));
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.com" } });
+    if (!tabName) fireEvent.change(document.querySelector('input[type="password"]')!, { target: { value: "a long password 1" } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    await act(async () => { fireEvent.submit(screen.getByLabelText("Email").closest("form")!); });
+    return (await screen.findByRole("status")).textContent ?? "";
+  };
+  it("inside TikTok, after Create account: the link opens in the phone's browser, log in there with the password", async () => {
+    const said = await signUp(UA.tiktokIos);
+    expect(said).toContain("It opens in your phone's browser, not here. Your email is confirmed there: log in with your password.");
+    expect(said).not.toContain("this browser and you're signed in");
+    vi.unstubAllGlobals();
+  });
+  it("inside TikTok, after asking for an email link: it can't sign in there, and how to get one that can", async () => {
+    const said = await signUp(UA.tiktokIos, "Email link");
+    expect(said).toContain("can't sign you in there");
+    expect(said).not.toContain("Open it in this browser");
+    vi.unstubAllGlobals();
+  });
+  it("in Safari both read as before", async () => {
+    expect(await signUp(UA.safari)).toContain("this browser and you're signed in");
+    cleanup();
+    expect(await signUp(UA.safari, "Email link")).toContain("Open it in this browser.");
+    vi.unstubAllGlobals();
   });
 
   it("the page as the server makes it (the same for everyone) has the Google button: the note comes only once the scripts know the browser", () => {
