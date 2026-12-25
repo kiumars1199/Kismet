@@ -11,7 +11,7 @@ import { chanceLine } from "@/lib/ice-home";
 import { betQuote } from "@/lib/betFigures";
 import { KALSHI_ID_PREFIX, KALSHI_STALE_S, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
 import { kalshiChanceLine } from "@/lib/kalshiChance";
-import type { AlertEvent, AlertKind, AlertRule, OddsFormat, Repo } from "@/lib/repo/types";
+import type { AlertEvent, AlertKind, AlertRule, OddsFormat, Repo, WatchlistItem } from "@/lib/repo/types";
 import { UniqueViolation } from "@/lib/repo/types";
 import type { BigTrade } from "@/lib/bigtrade";
 import type { Settlement } from "@/lib/journal";
@@ -79,6 +79,8 @@ export interface Deps {
   fetchMarkets: (q: FilterState) => Promise<MarketsResponse>;
   fetchMarket: (id: string) => Promise<Market | null>;
   fetchBook: (token: string, q: number, cat: string) => Promise<Live>;
+  /** "settled" rules: `rule|market` already announced. It is said once ever, so there is nothing left to ask: an open tab asked again every 2 minutes. */
+  told?: Set<string>;
   /** "settled" rules: has this market resolved (Polymarket's own market status, lib/settle.ts)? Omitted: those rules never fire. */
   fetchSettlement?: (id: string) => Promise<Settlement>;
   /** "big_trade" rules (F16, Premium): recent trades of $10,000+ in these Polymarket events. Omitted: those rules never fire. */
@@ -103,6 +105,29 @@ export const KALSHI_MOVE = 0.05;
 /** Kalshi's own price for this side, read just now; null when nobody sells it or only the crawled price is known. */
 const kalshiLiveAsk = (s: Side, now: Date): number | null => (s.xvenue?.at && now.getTime() / 1000 - s.xvenue.at <= KALSHI_STALE_S ? s.ask : null);
 
+/** Which saved bets a "My list" alert looks at. A run looks at a few (each is a request or two), and they were simply the first ones in the list: a
+ *  bet that was over kept its place for good, so with more than 20 saved the others were never looked at, and nothing said so (Dec 25). Bets that
+ *  are over give up their place, and the ones starting or closing soonest come first. No date kept with it: looked at first, we can't tell. The date
+ *  is the one it was saved with, so one that passed under two days ago is still looked at, last: the game may have been put off. */
+type Saved = Pick<WatchlistItem, "market_id" | "side_index" | "snapshot">;
+const closesOf = (w: Saved): number | null => { const c = (w.snapshot as { closes_at?: unknown } | null)?.closes_at; return typeof c === "number" ? c : null; };
+const oncePerBet = (list: Saved[]) => [...new Map([...list].reverse().map((w) => [w.market_id, w])).values()].reverse();
+export function savedOpen(list: Saved[], now: Date, withinH = Infinity): string[] {
+  const at = now.getTime() / 1000;
+  return oncePerBet(list).map((w) => ({ id: w.market_id, closes: closesOf(w) }))
+    .filter((w) => w.closes === null || (w.closes > at - 2 * 86_400 && w.closes - at <= withinH * 3600))
+    .map((w) => ({ ...w, order: w.closes === null ? -Infinity : w.closes > at ? w.closes - at : 1e12 }))
+    .sort((a, b) => (a.order === b.order ? 0 : a.order - b.order)).map((w) => w.id);
+}
+/** For "a bet is decided" the bets that are over come first, the latest first; what ended over two weeks ago is no news. Then the open ones: some are
+ *  decided early. */
+const NEWS_S = 14 * 86_400;
+export function savedOver(list: Saved[], now: Date): string[] {
+  const at = now.getTime() / 1000;
+  const over = oncePerBet(list).map((w) => ({ id: w.market_id, closes: closesOf(w) })).filter((w) => w.closes !== null && w.closes <= at && w.closes >= at - NEWS_S);
+  return [...over.sort((a, b) => b.closes! - a.closes!).map((w) => w.id), ...savedOpen(list, now)];
+}
+
 async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
   if (rule.kind === "preset_match") {
     const q = FilterState.safeParse(rule.query ?? {});
@@ -120,8 +145,8 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
     return fresh.slice(0, Math.max(1, Math.min(10, rule.threshold ?? 1))).map((r) => ({ market: r.market, side: r.side }));
   }
   if (rule.kind === "closing_soon") {
-    const ids = rule.market_id ? [rule.market_id] : [...new Set((await d.repo.watchlist.list()).map((w) => w.market_id))].slice(0, 20);
     const hours = rule.threshold ?? 6;
+    const ids = rule.market_id ? [rule.market_id] : savedOpen(await d.repo.watchlist.list(), d.now ?? new Date(), hours + 48).slice(0, 20);   // 48: a game can be moved forward after it was saved
     const now = (d.now ?? new Date()).getTime() / 1000;
     const hits: Hit[] = [];
     for (const id of ids) {
@@ -134,8 +159,8 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
   }
   // edge_change on My list (no market named): each saved market's live return against the level; fires when it crosses it
   if (rule.kind === "edge_change" && !rule.market_id && rule.threshold != null) {
-    const ids = [...new Set((await d.repo.watchlist.list()).map((w) => w.market_id))].slice(0, 10);
-    const sideOf = new Map((await d.repo.watchlist.list()).map((w) => [w.market_id, w.side_index]));
+    const listed = await d.repo.watchlist.list(), ids = savedOpen(listed, d.now ?? new Date()).slice(0, 10);
+    const sideOf = new Map(listed.map((w) => [w.market_id, w.side_index]));
     const hits: Hit[] = [];
     const state: Record<string, boolean> = {};
     const was = (rule.query as { _prices?: Record<string, number> } | null)?._prices ?? {}, prices: Record<string, number> = {};
@@ -194,10 +219,10 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
 
 /** F10 "settled": markets a rule watches. One market when the rule names it; otherwise every market the user has any
  *  other alert rule on, plus My list (the same set "closing soon" uses). Capped so one rule can't fan out. */
-function settledIds(rule: AlertRule, all: AlertRule[], listed: string[]): string[] {
-  if (rule.market_id) return [rule.market_id];
+function settledIds(rule: AlertRule, all: AlertRule[], listed: string[], told: (id: string) => boolean = () => false): string[] {
+  if (rule.market_id) return told(rule.market_id) ? [] : [rule.market_id];
   const own = all.filter((r) => r.enabled && r.kind !== "settled" && r.kind !== "big_trade" && r.market_id).map((r) => r.market_id!);
-  return [...new Set([...own, ...listed])].slice(0, 20);
+  return [...new Set([...own, ...listed])].filter((id) => !told(id)).slice(0, 20);
 }
 
 /** Settled payload: what happened, in plain words (no "bet this", no cents). */
@@ -217,7 +242,7 @@ const usd0 = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 /** F16: trades of $10,000+ on the markets a "big_trade" rule watches (same set as "settled"). One hit per trade. */
 async function bigTradeHits(rule: AlertRule, d: Deps, all: AlertRule[], now: Date) {
   if (!d.fetchBigTrades) return [];
-  const listed = rule.market_id ? [] : (await d.repo.watchlist.list()).map((w) => w.market_id);
+  const listed = rule.market_id ? [] : savedOpen(await d.repo.watchlist.list(), now);
   const markets = (await Promise.all(settledIds(rule, all, listed).map((id) => d.fetchMarket(id).catch(() => null))))
     .filter((m): m is Market => !!m);   // a market that left the live data has nothing left to follow
   if (!markets.length) return [];
@@ -301,7 +326,7 @@ export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[
       // once per rule and market, ever: a resolved market never reopens, so no cooldown bucket in the key
       try {
         if (!d.fetchSettlement) continue;
-        const ids = settledIds(rule, rules, rule.market_id ? [] : (await d.repo.watchlist.list()).map((w) => w.market_id));
+        const ids = settledIds(rule, rules, rule.market_id ? [] : savedOver(await d.repo.watchlist.list(), now), (id) => d.told?.has(`${rule.id}|${id}`) ?? false);
         for (const id of ids) {
           const st = await d.fetchSettlement(id).catch(() => null);
           if (!st?.resolved) continue;
