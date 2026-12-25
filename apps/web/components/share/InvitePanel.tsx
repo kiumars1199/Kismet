@@ -1,6 +1,7 @@
 "use client";
 // F13: your invite link, its QR code and the live "n of 5" counter. Used on /account (full) and in the share sheet
 // (compact). The counter refreshes on focus and every 30 s while the tab is visible. Space is reserved while loading.
+import { INVITE_TEXT } from "@/lib/share/inviteText";
 import { useCallback, useEffect, useState } from "react";
 import { fetchEnds } from "@/lib/fetchEnds";
 
@@ -99,7 +100,7 @@ export function InvitePanel({ compact = false }: { compact?: boolean }) {
           <button type="button" onClick={async () => { setCopied(await copy(info.url)); setTimeout(() => setCopied(false), 2000); }}
             className="min-h-11 rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">{copied ? "Copied" : "Copy link"}</button>
           {canShare && (
-            <button type="button" onClick={() => navigator.share({ title: "Kismet", text: "Good-value bets, in plain words.", url: info.url }).catch(() => {})}
+            <button type="button" onClick={() => navigator.share({ title: "Kismet", text: INVITE_TEXT, url: info.url }).catch(() => {})}
               className="min-h-11 rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Share</button>
           )}
         </div>
