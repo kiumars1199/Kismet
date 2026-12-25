@@ -3,6 +3,7 @@
 // Simple filters (docs/13 §2, docs/18 §3): Topic · Pays · Chance · Return · Closes as dropdown pills, then Sort and
 // "More filters" (the full panel, as a sheet). Each choice shows how many bets it leaves (facets = every filter
 // but its own). Everything lives in the URL through `onChange`, like the rest of the screener.
+import { TapLink } from "@/components/screener/TapLink";
 import { LIVE_NOT_BY_BAND } from "@/lib/proof";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -255,9 +256,9 @@ export function FilterPills({ state: s, mode, facets, meta, onChange, onReset, c
       <Pill name="Closes" value={closesValue}>{(close) => <Options opts={closes} onChange={onChange} close={close} />}</Pill>
       <FilterPanel state={s} mode={mode} facets={facets} meta={meta} onChange={onChange} onReset={onReset} />
       {floorOn && (
-        <button type="button" onClick={() => onChange({ win_prob_min: 0 })} title="Bets under a 40% chance are hidden by default" className="min-h-11 whitespace-nowrap px-2 text-[13px] text-muted hover:text-text">
-          Hiding long shots · <span className="text-accent-hover">Show</span>
-        </button>
+        <TapLink state={s} patch={{ win_prob_min: 0 }} mode={mode} onTap={() => onChange({ win_prob_min: 0 })} title="Bets under a 40% chance are hidden by default" className="inline-flex min-h-11 items-center whitespace-nowrap px-2 text-[13px] text-muted hover:text-text">
+          Hiding long shots ·&nbsp;<span className="text-accent-hover">Show</span>
+        </TapLink>
       )}
       {children}
       <div className="md:ml-auto">
