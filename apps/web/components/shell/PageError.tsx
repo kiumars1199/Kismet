@@ -26,6 +26,12 @@ export function mayReloadNow(now = Date.now()): boolean {
     return sessionStorage.getItem(RELOADED_KEY) === String(now);
   } catch { return false; }
 }
+/** Someone leaving looks the same: Safari cancels a page's unfinished script files the moment a link is tapped, each ends as a missing file, and the
+ *  reload took the place of the page they were going to (Dec 25: they landed back where they were). So it waits a moment, longer when the browser
+ *  has said the page is being left; the page they tapped for arrives meanwhile, and this one is gone with its timer. */
+let leftAt = 0;
+if (typeof window !== "undefined") window.addEventListener("beforeunload", () => { leftAt = Date.now(); });
+export const reloadWaitMs = (now = Date.now()): number => (now - leftAt < 10_000 ? 10_000 : 1_200);
 export const UPDATED_TITLE = "Kismet was just updated";
 export const UPDATED_TEXT = "This page was open while we updated the site. Reload to get the new version.";
 export const CUT_TITLE = "This page didn't finish loading";
@@ -62,15 +68,15 @@ function Updated({ error }: { error: unknown }) {
   const [phase, setPhase] = useState<"checking" | "reloading" | "updated" | "cut">("checking");
   useEffect(() => {
     if (navigator.onLine === false) { setPhase("cut"); return; }
-    let here = true;
+    let here = true, timer: ReturnType<typeof setTimeout> | undefined;
     void reallyGone(error).then((gone) => {
       if (!here) return;
       if (!gone) return setPhase("cut");
       if (!mayReloadNow()) return setPhase("updated");
       setPhase("reloading");
-      window.location.reload();
+      timer = setTimeout(() => window.location.reload(), reloadWaitMs());
     });
-    return () => { here = false; };
+    return () => { here = false; clearTimeout(timer); };
   }, [error]);
   if (phase === "checking") return <section className="mx-auto max-w-xl py-16 md:py-24" aria-busy="true" />;   // a moment: no screen to flash
   if (phase === "reloading") return <section className="mx-auto max-w-xl py-16 md:py-24"><p role="status" className="text-[15px] text-muted">Getting the latest version…</p></section>;

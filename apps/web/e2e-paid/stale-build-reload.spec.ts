@@ -51,6 +51,25 @@ test("when the reload does not help, the page says what happened and offers Relo
   await ctx.close();
 });
 
+// Dec 25: Safari cancels a page's unfinished script files when a link is tapped, which looks like files that are gone. The reload then took the
+// place of the page they tapped for. Here the files fail while the tapped page, slow to answer, is on its way.
+test("script files that fail while another page is on its way: the visitor gets the page they tapped for", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, extraHTTPHeaders: { "x-e2e-device": `stale-3-${Date.now()}` } });
+  const page = await ctx.newPage();
+  let gone = false;
+  await ctx.route("**/_next/static/chunks/**", (route) => (gone ? route.fulfill({ status: 404, body: "gone" }) : route.continue()));
+  await ctx.route("**/terms", async (route) => { await new Promise((r) => setTimeout(r, 2_500)); gone = false; await route.continue().catch(() => {}); });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const link = page.getByRole("contentinfo").getByRole("link", { name: "Refunds" });
+  await link.scrollIntoViewIfNeeded();
+  gone = true;
+  await link.evaluate((a: HTMLAnchorElement) => { a.click(); location.assign("/terms"); });   // a script fails while a full page load has begun
+  await expect(page).toHaveURL(/\/terms$/, { timeout: 15_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/Terms/);
+  await ctx.close();
+});
+
 // Dec 25: a file fails to load for another reason too. Safari stops a page's unfinished loads the moment the person taps something that
 // leaves it; that looked like a deploy, and the reload cancelled where they were going. Here the files are cut off in transit while the
 // server still has them: the page asks the server, hears they are there, and does not reload by itself.
@@ -91,10 +110,12 @@ test("a file cut off in transit, still on the server: no reload by itself, and R
 });
 
 // The case itself, as close as Chromium gets to it: a file is still loading when the person leaves for another page, the new page is
-// slow to answer, and the unfinished load is dropped meanwhile. They must arrive where they were going, not be reloaded back.
-test("leaving the page while a file is still loading: you arrive where you were going", async ({ browser }) => {
+// slow to answer (3 s: longer than the short wait before a reload), and the unfinished load is dropped meanwhile. The browser does not
+// say the page is being left, as phones often don't (the longer wait depends on that). They must arrive where they were going.
+test("leaving the page while a file is still loading, on a slow connection: you arrive where you were going", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, hasTouch: true, extraHTTPHeaders: { "x-e2e-device": `leave-${Date.now()}` } });
   const page = await ctx.newPage();
+  await ctx.addInitScript(() => { window.addEventListener("beforeunload", (e) => e.stopImmediatePropagation(), true); });   // leaving is not announced
   let hold = false, homeLoads = 0;
   const held: Array<() => void> = [];
   await ctx.route("**/*", async (route) => {

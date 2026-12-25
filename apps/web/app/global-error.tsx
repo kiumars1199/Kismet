@@ -22,6 +22,10 @@ function mayReloadNow(now = Date.now()): boolean {
   } catch { return false; }
 }
 
+/** Leaving looks the same: Safari cancels unfinished script files when a link is tapped. Wait, so the reload never beats the tapped page (Dec 25). */
+let leftAt = 0;
+if (typeof window !== "undefined") window.addEventListener("beforeunload", () => { leftAt = Date.now(); });
+const reloadWaitMs = () => (Date.now() - leftAt < 10_000 ? 10_000 : 1_200);
 // A file fails to load for another reason too: Safari stops a page's unfinished loads the moment the person taps something that leaves
 // it. Reloading then would cancel where they were going. So the server is asked first: only a file it no longer has means a deploy.
 async function reallyGone(error: unknown): Promise<boolean> {
@@ -46,15 +50,15 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
   useEffect(() => {
     if (!stale) return;
     if (navigator.onLine === false) { setPhase("cut"); return; }
-    let here = true;
+    let here = true, timer: ReturnType<typeof setTimeout> | undefined;
     void reallyGone(error).then((gone) => {
       if (!here) return;
       if (!gone) return setPhase("cut");
       if (!mayReloadNow()) return setPhase("updated");
       setPhase("reloading");
-      window.location.reload();
+      timer = setTimeout(() => window.location.reload(), reloadWaitMs());
     });
-    return () => { here = false; };
+    return () => { here = false; clearTimeout(timer); };
   }, [stale, error]);
   const updated = stale && phase === "updated", cut = stale && phase === "cut";
   const quiet = stale && phase === "checking", reloading = stale && phase === "reloading";

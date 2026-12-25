@@ -9,6 +9,17 @@ import type { Market, Side } from "@/lib/types";
 export interface CheckHit { id: string; question: string; side_index: 0 | 1; outcome: string; pays: number | null }
 export const MAX_HITS = 4;
 
+/** The checker's word search, both sites in one short list.
+ *  - "kalshi": a visitor who can open a Kalshi bet's page (signed in, or accounts off): Kalshi first, Polymarket fills the rest.
+ *  - "poly": signed out. A Kalshi bet's page needs an account, so the bets that can be checked right here come first. But one place is
+ *    always kept for Kalshi's best match: before Dec 24, four Polymarket rows filled the list and the bet shown on the front page
+ *    ("Colts at Texans") could not be found by its own team names. */
+export function mergeHits(kalshi: CheckHit[], poly: CheckHit[], lead: "kalshi" | "poly"): CheckHit[] {
+  if (lead === "kalshi") return [...kalshi, ...poly].slice(0, MAX_HITS);
+  const keep = Math.min(1, kalshi.length);
+  return [...poly.slice(0, MAX_HITS - keep), ...kalshi].slice(0, MAX_HITS);
+}
+
 /** The title already names the side; the right-hand word names the site. */
 const hit = (m: Market, s: Side): CheckHit => ({ id: m.id, question: kalshiTitle(m.question, s.outcome), side_index: s.side_index, outcome: "Kalshi", pays: kalshiPays(s.ask) });
 const unique = (hits: CheckHit[]) => { const seen = new Set<string>(); return hits.filter((h) => h.pays !== null && !seen.has(h.question) && !!seen.add(h.question)).slice(0, MAX_HITS); };

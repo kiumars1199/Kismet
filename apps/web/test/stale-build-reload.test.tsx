@@ -20,18 +20,20 @@ const server = (status: number | "down") => {
   vi.stubGlobal("fetch", f);
   return f;
 };
+/** The server's answer has arrived. */
+const answered = () => act(async () => { await vi.advanceTimersByTimeAsync(0); for (let i = 0; i < 10; i++) await Promise.resolve(); });
 const online = (on: boolean) => Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => on });
 beforeEach(() => {
+  vi.useFakeTimers();
   reload.mockClear(); sessionStorage.clear(); online(true);
   Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, reload } });
   vi.spyOn(console, "error").mockImplementation(() => {});
   server(404);   // after a deploy, unless a test says otherwise
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-const show = async (error: Error) => {
-  await act(async () => { render(<Boundary path="/pricing"><Throws error={error} /></Boundary>); });
-  await act(async () => { await new Promise((ok) => setTimeout(ok, 0)); });   // the server's answer
-};
+afterEach(async () => { cleanup(); await vi.advanceTimersByTimeAsync(20_000); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+/** The wait before the reload is over. */
+const waited = () => act(async () => { await vi.advanceTimersByTimeAsync(1_200); });
+const show = async (error: Error) => { await act(async () => { render(<Boundary path="/pricing"><Throws error={error} /></Boundary>); }); await answered(); };
 
 describe("which errors are a missing script file", () => {
   it.each([
@@ -53,6 +55,7 @@ describe("which errors are a missing script file", () => {
 describe("the page after a missing script file", () => {
   it("reloads by itself, and says so meanwhile", async () => {
     await show(chunkError());
+    await waited();
     expect(reload).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("status").textContent).toBe("Getting the latest version…");
     expect(screen.queryByText("Something went wrong on our side")).toBeNull();
@@ -64,9 +67,10 @@ describe("the page after a missing script file", () => {
     expect(String(asked.mock.calls[0][0])).toBe(CHUNK);
     expect(asked.mock.calls[0][1]).toMatchObject({ method: "HEAD", cache: "no-store" });
   });
-  it("the file is still on the server (the load was cut off, as when leaving the page in Safari): no reload by itself", async () => {
+  it("the file is still on the server (the load was cut off, as when leaving the page in Safari): no reload by itself, however long", async () => {
     server(200);
     await show(chunkError());
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
     expect(reload).not.toHaveBeenCalled();
     expect(screen.getByRole("heading").textContent).toBe(CUT_TITLE);
     expect(screen.getByText(CUT_TEXT)).toBeTruthy();
@@ -78,6 +82,7 @@ describe("the page after a missing script file", () => {
   it("the server can't be asked: no reload by itself", async () => {
     server("down");
     await show(chunkError());
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
     expect(reload).not.toHaveBeenCalled();
     expect(screen.getByRole("heading").textContent).toBe(CUT_TITLE);
   });
@@ -93,8 +98,26 @@ describe("the page after a missing script file", () => {
     server(status);
     expect(await reallyGone(chunkError())).toBe(gone);
   });
+  it("someone on their way to another page gets that page: it waits, and longer once the browser says they are leaving", async () => {
+    await show(chunkError());
+    expect(screen.getByRole("status").textContent).toBe("Getting the latest version…");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(reload).not.toHaveBeenCalled();
+    cleanup(); sessionStorage.clear();   // the page they went to took its place: no reload follows
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    expect(reload).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new Event("beforeunload"));
+    await show(chunkError());
+    await act(async () => { await vi.advanceTimersByTimeAsync(9_000); });
+    expect(reload).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(reload).toHaveBeenCalledTimes(1);   // still here after all: the reload comes
+    await vi.advanceTimersByTimeAsync(20_000);
+  });
   it("does not reload a second time within a minute: it says what happened, and its button reloads", async () => {
     await show(chunkError());
+    await waited();
     cleanup(); reload.mockClear();
     await show(chunkError());
     expect(reload).not.toHaveBeenCalled();
@@ -143,11 +166,13 @@ describe("the top-level error page does the same", () => {
     document.body.appendChild(host);
     vi.spyOn(console, "error").mockImplementation(() => {});
     await act(async () => { render(<GlobalError error={error} reset={() => {}} />, { container: host }); });
-    await act(async () => { await new Promise((ok) => setTimeout(ok, 0)); });   // the server's answer
+    await answered();
     return host;
   };
   it("a missing script file: reloads by itself", async () => {
     const host = await top(chunkError());
+    expect(reload).not.toHaveBeenCalled();   // the same wait
+    await waited();
     expect(reload).toHaveBeenCalledTimes(1);
     expect(host.textContent).toContain("Getting the latest version…");
     expect(host.textContent).not.toContain("Something went wrong");
@@ -165,6 +190,7 @@ describe("the top-level error page does the same", () => {
   it("the file is still on the server: no reload by itself, and the screen says the load was cut off", async () => {
     server(200);
     const host = await top(chunkError());
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
     expect(reload).not.toHaveBeenCalled();
     expect(host.textContent).toContain(CUT_TITLE);
     expect(host.textContent).toContain(CUT_TEXT);
@@ -184,6 +210,7 @@ describe("the top-level error page does the same", () => {
       reload.mockClear(); sessionStorage.clear(); cleanup();
       expect(staleBuild(e)).toBe(true);
       await top(e);
+      await waited();
       expect(reload, e.message).toHaveBeenCalledTimes(1);
     }
     own.remove();
