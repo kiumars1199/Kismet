@@ -61,6 +61,24 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
   const ids = { terms: `${base}terms`, email: `${base}email`, pw: `${base}pw`, hint: `${base}hint`, err: `${base}err`, panel: `${base}panel`, tab: (t: Tab) => `${base}tab-${t}` };
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ password: null, link: null });
 
+  // What was typed, filled in by a password manager, or ticked before this page's scripts were ready (a slow phone: the form is on screen
+  // a second or more earlier). The boxes hold it and this form did not know: at the next tap the boxes were emptied and the tick was
+  // gone, so "Log in" had nothing to send (Dec 25). Read once, when the scripts arrive.
+  useEffect(() => {
+    const box = (id: string) => document.getElementById(id) as HTMLInputElement | null;
+    const e = box(ids.email)?.value, p = box(ids.pw)?.value;
+    if (e) setEmail((v) => v || e);
+    if (p) setPassword((v) => v || p);
+    if (box(ids.terms)?.checked) setAccept(true);
+    setReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // The same gap, for the button: tapped before the scripts were ready, the browser sent the form itself, which loads the page again with
+  // every box empty and the tick gone (Dec 25). Until then the button is a plain one: an early tap does nothing, and the form stays as
+  // filled. (Google's button is a real form post and works either way.)
+  const [ready, setReady] = useState(false);
+  const send = ready ? "submit" : "button";
+
   // A slip in the address (gmial.com, gmail.con) sends the email nowhere. Asked once per address, when they press the button: tapping the
   // suggestion fixes it, pressing the button again sends what they typed.
   const [typo, setTypo] = useState<string | null>(null);
@@ -302,7 +320,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
               {/* the visible hint under the field (it was a placeholder only); signing up is where the rule matters */}
               {mode === "signup" && <p id={ids.hint} className="-mt-1 text-xs leading-4 text-muted">At least {PASSWORD_MIN} characters</p>}
               {!GOOGLE && terms}
-              <button type="submit" className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
+              <button type={send} className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
                 {busy ? "One moment…" : mode === "signup" ? "Create account" : "Log in"}
               </button>
               {/* only where there is a password to forget: on /signup it sat under "Create account" (Dec 23) */}
@@ -322,7 +340,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
             <form method="post" onSubmit={sendLink} className="flex flex-col gap-3">{/* post: never put the email in the URL */}
               {emailField}
               {!GOOGLE && terms}
-              <button type="submit" className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
+              <button type={send} className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
                 {busy ? "Sending…" : "Email me a sign-in link"}
               </button>
               <p className="text-xs text-muted">We email you a link that signs you in. Nothing to remember.</p>
