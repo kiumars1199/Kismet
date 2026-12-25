@@ -307,6 +307,13 @@ export async function liveMarketBody(store: Store, m: StoreMarket, tier: Tier, s
   return at === undefined ? body : { ...body, price_at: at };
 }
 
+/** Several bets' own rows, each as liveMarketBody gives it (same gate, same live prices), in one batched price call. */
+export async function liveMarketRows(store: Store, ms: StoreMarket[], tier: Tier): Promise<StoreMarket[]> {
+  const own = ms.map((m) => store.flagsById.get(m.id) ?? m);
+  const live = can(tier, "live_data") && repriceOn() ? (await repriceMarkets(own, ctxOf(store), quoteSource())).markets : own;
+  return live.map((m) => plainForFree(gateMarket(m, tier), tier));
+}
+
 /** The top FREE_PER_RANGE rows of each payout range among `rows` (the list as the page filtered it), most likely first: what a Free
  *  list page lets through. Bucketed by the payout the row shows, so it holds for the home's range tabs (one bucket), for the by-payout
  *  and search views (all three) and for the classic list alike, and a page can't disagree with its own allowance. Ties: earlier close, then id. */

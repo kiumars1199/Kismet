@@ -88,7 +88,7 @@ test("S5 My list asks once for each bet still on, and coming back within a minut
   ]);
   await page.clock.setFixedTime(new Date("2026-11-16T23:58:00Z"));
   const asked: string[] = [];
-  page.on("request", (r) => { const id = new URL(r.url()).pathname.match(/^\/api\/markets\/(.+)$/)?.[1]; if (id) asked.push(id); });
+  page.on("request", (r) => { const u = new URL(r.url()), id = u.pathname.match(/^\/api\/markets\/(.+)$/)?.[1]; if (id) asked.push(...(id === "some" ? u.searchParams.get("ids")!.split(",") : [id])); });
   const priced = page.getByText(/^Since saved: price 50→/);
   await page.goto("/watchlist");
   await expect(priced).toHaveCount(2);

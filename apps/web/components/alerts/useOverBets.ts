@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
-import { fetchMarket } from "@/lib/api";
+import { fetchRow } from "@/lib/api";
 import type { AlertRule } from "@/lib/repo/types";
 
-/** Asked for on one visit at most: the server answers 60 a minute. */
-export const MOST_ASKED = 30;
+/** Asked for on one visit at most, 40 to a request. */
+export const MOST_ASKED = 400;
 const AGAIN_MS = 5 * 60_000;
 const known = new Map<string, { over: boolean; at: number }>();
 export const forgetOverBets = () => known.clear();   // for tests
@@ -23,8 +23,8 @@ export function useOverBets(rules: AlertRule[], on: boolean): Set<string> {
     const ask = ids.split(",").filter((id) => { const k = known.get(id); return !k || Date.now() - k.at > AGAIN_MS; }).slice(0, MOST_ASKED);
     const tell = (id: string, over: boolean) => { known.set(id, { over, at: Date.now() }); if (!ac.signal.aborted) drawn((n) => n + 1); };
     for (const id of ask)
-      void fetchMarket(id, { signal: ac.signal }).then(
-        ({ market: m }) => tell(id, m.closes_at * 1000 <= Date.now()),
+      void fetchRow(id).then(
+        (m) => tell(id, m.closes_at * 1000 <= Date.now()),
         (e: unknown) => { if (e instanceof Error && /HTTP 404$/.test(e.message)) tell(id, true); },
       );
     return () => ac.abort();

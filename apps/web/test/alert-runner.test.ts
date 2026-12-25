@@ -10,7 +10,7 @@ vi.mock("@/lib/repo", () => ({ getRepo: () => ({
   profile: { get: async () => ({ timezone: "UTC", odds_format: "percent", favorite_topics: [] }) },
 }) }));
 const side = { side_index: 0, outcome: "Yes", ask: 0.4, win_prob: 0.5, fee: 0, roi_pct: 1 };
-vi.mock("@/lib/api", () => ({ fetchFlags: vi.fn(), fetchMarkets: vi.fn(), fetchMarket: async () => ({ market: { id: "m", question: "Q?", category: "sports", niche: "nfl", closes_at: Date.now() / 1000 + 9e5, tokens: ["t", "u"], sides: [side, side], best: side } }) }));
+vi.mock("@/lib/api", () => ({ fetchFlags: vi.fn(), fetchMarkets: vi.fn(), fetchRow: async () => ({ id: "m", question: "Q?", category: "sports", niche: "nfl", closes_at: Date.now() / 1000 + 9e5, tokens: ["t", "u"], sides: [side, side], best: side }) }));
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });

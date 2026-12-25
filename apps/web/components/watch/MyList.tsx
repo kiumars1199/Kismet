@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { betHref } from "@/components/market/drawer";
-import { fetchMarket, type StoreMarket } from "@/lib/api";
+import { fetchRow, type StoreMarket } from "@/lib/api";
 import { DASH, betLine, formatCount, pct, price, ret, timeIsStart } from "@/lib/format";
 import { newTarget, startChannels } from "@/lib/alerts-presets";
 import { fullTitle, loggedTitle, sideLabel } from "@/lib/card";
@@ -230,8 +230,8 @@ export function MyList() {
 
   /** `keep`: asked again behind what is on screen, so a failure leaves that there */
   const load = (id: string, signal?: AbortSignal, keep = false) =>
-    fetchMarket(id, { signal }).then(
-      (r) => { kept.set(id, { at: Date.now(), m: r.market }); setLive((l) => ({ ...l, [id]: r.market })); },
+    fetchRow(id).then(
+      (m) => { kept.set(id, { at: Date.now(), m }); if (!signal?.aborted) setLive((l) => ({ ...l, [id]: m })); },
       (e) => !signal?.aborted && setLive((l) => ({ ...l, [id]: keep && l[id] && failureKind(e) !== "gone" ? l[id] : failureKind(e) })),
     );
   const retry = (id: string) => {
