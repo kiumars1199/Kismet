@@ -9,7 +9,8 @@ import { fetchEnds } from "@/lib/fetchEnds";
 
 const btn = "inline-flex min-h-11 items-center rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border";
 
-export function PauseCard() {
+/** `renews`: a plan that will charge again, so say that a break doesn't stop it. */
+export function PauseCard({ renews = false }: { renews?: boolean }) {
   const router = useRouter();
   const [pick, setPick] = useState<PauseKey | null>(null);
   const [busy, setBusy] = useState(false);
@@ -30,7 +31,7 @@ export function PauseCard() {
   return (
     <section aria-labelledby="pause-card-h" data-testid="pause-card" className={`${card} flex flex-col gap-4 p-5 md:p-6`}>
       <h2 id="pause-card-h" className="text-lg font-semibold">Take a break</h2>
-      <p className="text-sm text-soft">Pause your account for 24 hours, 7 days or 30 days. While it is paused Kismet shows only a pause screen, and it can&apos;t be ended early.</p>
+      <p className="text-sm text-soft">Pause your account for 24 hours, 7 days or 30 days. While it is paused Kismet shows only a pause screen, and it can&apos;t be ended early. Alerts and the morning email stop too.{renews && " Your plan keeps renewing during a break, unless you cancel it."}</p>
       <div className="flex flex-wrap gap-2">
         {PAUSE_OPTIONS.map((o) => (
           <button key={o.key} type="button" className={`${btn} ${pick === o.key ? "border-accent-border" : ""}`} aria-pressed={pick === o.key}

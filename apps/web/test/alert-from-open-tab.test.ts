@@ -10,10 +10,10 @@ import { deliverSaved } from "@/lib/alerts-server";
 const NOW = new Date("2026-12-23T15:00:00Z");
 const event = (o: Partial<AlertEvent> = {}) => ({ id: "e1", rule_id: "r1", market_id: "m1", side_index: 0, payload: { title: "Bulls win", message: "Closes in 1 hour" },
   sent_channels: ["in_app", "push"], read_at: null, dedupe_key: "k1", fired_at: "2026-12-23T14:59:00Z", ...o }) as AlertEvent;
-const setup = (o: { rule?: object; earlier?: number } = {}) => fakeSupabase({
+const setup = (o: { rule?: object; earlier?: number; paused?: string } = {}) => fakeSupabase({
   alert_rules: [{ id: "r1", user_id: "me", name: "Closing soon", enabled: true, kind: "closing_soon", channels: ["push"], webhook_url: null, ...o.rule }],
   alert_events: [{ ...event(), user_id: "me" }, ...Array.from({ length: o.earlier ?? 0 }, (_, i) => ({ id: `x${i}`, user_id: "me", fired_at: "2026-12-23T09:00:00Z" }))],
-  profiles: [{ user_id: "me", timezone: "UTC" }],
+  profiles: [{ user_id: "me", timezone: "UTC", paused_until: o.paused }],
   push_subscriptions: [{ id: "phone", user_id: "me", endpoint: "https://web.push.apple.com/abc", keys: {} }, { id: "other", user_id: "you", endpoint: "https://web.push.apple.com/xyz", keys: {} }],
 });
 const send = (db: ReturnType<typeof setup>, uid = "me", tier: "free" | "pro" = "pro") =>
@@ -36,6 +36,12 @@ describe("an alert saved by an open tab", () => {
     await send(setup({ rule: { enabled: false } }));
     await send(setup({ rule: { channels: [] } }));
     expect(push).not.toHaveBeenCalled();
+  });
+  it("sends nothing during a break, from a tab left open elsewhere (Dec 25)", async () => {
+    await send(setup({ paused: "2026-12-24T15:00:00Z" }));
+    expect(push).not.toHaveBeenCalled();
+    await send(setup({ paused: "2026-12-23T14:00:00Z" }));
+    expect(push).toHaveBeenCalledTimes(1);
   });
   it("keeps the 5 a day: the 5th is sent, the 6th is not", async () => {
     await send(setup({ earlier: 4 }));
