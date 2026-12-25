@@ -1,6 +1,6 @@
 // Start an upgrade (docs/08): Stripe Checkout session, or a Payment Link with the user attached.
 // Never grants access itself; the tier changes only when the webhook arrives.
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { guard } from "@/lib/abuse";
 import { getUser, sameOrigin, supabaseServer } from "@/lib/auth/server";
@@ -48,7 +48,13 @@ export async function POST(req: Request) {
       cancel_url: `${origin}/pricing`,
     };
     const idempotencyKey = `checkout-${createHash("sha256").update(JSON.stringify([user.id, sub?.stripe_subscription_id ?? null, params])).digest("hex")}`;
-    const session = await stripeClient()!.checkout.sessions.create(params, { idempotencyKey });
+    const create = (key: string) => stripeClient()!.checkout.sessions.create(params, { idempotencyKey: key });
+    // Stripe repeats a failed answer (5xx) for a repeated key too, so one bad moment there would keep this plan shut until the hour ends.
+    // Once more with a key of its own: whatever the failed try made, nobody was given its address.
+    const session = await create(idempotencyKey).catch((e: unknown) => {
+      if (((e as { statusCode?: number } | null)?.statusCode ?? 0) >= 500) return create(randomUUID());
+      throw e;
+    });
     return Response.json({ url: session.url });
   } catch (e) {
     console.error("[stripe] checkout failed", e instanceof Error ? e.message : e);
