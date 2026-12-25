@@ -404,7 +404,7 @@ describe("the Kalshi bets list", () => {
     expect(loads).not.toHaveBeenCalled();            // ... with no bet data loaded
     expect(await server("premium")).toEqual(paid);
     await server("free", { favorites_only: true, topics: ["nothing-here"] } as Partial<typeof q>);
-    expect([...shared.keys()].filter((k) => k.endsWith("lane:free-topics"))).toHaveLength(1);   // "Your topics" may fall back to other bets: its own page
+    expect([...shared.keys()].filter((k) => k.endsWith("lane:free-spares-topics"))).toHaveLength(1);   // "Your topics" may fall back to other bets: its own page
     // a quiet night: the cache still holds the list, made too long ago to show
     for (const [k, v] of shared) shared.set(k, v.replace(/"made":\d+/, `"made":${Date.now() - 31 * 60_000}`));
     expect(await server("free")).toEqual(own);
