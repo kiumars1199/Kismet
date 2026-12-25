@@ -13,7 +13,7 @@ import Link from "next/link";
 import { choiceHasBets, reserveHeading } from "./headingReserve";
 import { useSearchParams } from "next/navigation";
 import { cameFromTab, tabTapDone } from "@/lib/tabTap";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNow, useZone } from "@/components/clock";
 import { timeWindow } from "@/lib/search/parse";
 import type { ApiGroup, ApiRow, MarketsResponse } from "@/lib/api";
@@ -83,6 +83,8 @@ export function firstCards<S, G extends { slots: S[] }>(groups: G[], n: number):
 /** `homeRange`: the range the home opens on (the payout preference), always; every view the user moves to without naming a range gets it.
  *  `bareLanding`: the server left this saved-topics landing without a range (no best bet in the topics in any range today: their own
  *  empty state or Free's whole-sample fallback), so the client shows no range while the URL is still those saved topics. */
+const noChange = () => () => {};
+
 export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, kalshi = false, kalshiDefault = false, pageTiming }: { initial?: { main: MarketsResponse; soon?: MarketsResponse; scanned_at?: number }; homeRange?: { min: number; max?: number }; bareLanding?: boolean; kalshi?: boolean; kalshiDefault?: boolean; pageTiming?: PageTiming }) {
   const noHome = bareLanding;
   // the opening range: the user's payout preference, decided on the server (app/signed-in/best/page.tsx); a stable reference per range
@@ -192,7 +194,9 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   // "Show more" pages are grouped on their own and added below: loading more never moves what is already on screen
   const firstN = data ? slotsOf(data.rows, data.groups).length : 0;
   // Marc, Dec 23 ("disgustingly quick"): after a tab tap the first screen of cards is drawn at once, the rest right after it
-  const [whole, setWhole] = useState(() => !cameFromTab());
+  // Never while the page starts: the server drew every card, so a tap on Today in that moment made React draw the whole page again (Dec 25).
+  const tapped = useSyncExternalStore(noChange, cameFromTab, () => false);
+  const [whole, setWhole] = useState(!tapped);
   useEffect(() => { tabTapDone(); const t = setTimeout(() => setWhole(true), 60); return () => clearTimeout(t); }, []);
   const groupChunks = firstN >= flat.length ? [flat] : [flat.slice(0, firstN), flat.slice(firstN)];
   const groups = groupChunks.flatMap((chunk, ci) => groupBySport(chunk).map((g, gi) => ({ ...g, key: `${ci}:${g.sport}`, same: ci > 0 && gi === 0 && groupBySport(groupChunks[ci - 1]!).at(-1)?.sport === g.sport })));
