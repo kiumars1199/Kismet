@@ -103,6 +103,7 @@ export async function middleware(req: NextRequest) {
   const adminApi = under(req.nextUrl.pathname, ["/api/admin"]);
   if (DEMO_MODE || !url || !anon) return adminApi ? hidden() : page(false, next(), false);
 
+  const known = hadSession(req.cookies.getAll().map((c) => c.name));   // read now: the refresh below clears a session that has ended
   let res = next();
   const supabase = createServerClient(url, anon, {
     cookieOptions: COOKIE_OPTIONS,
@@ -140,7 +141,7 @@ export async function middleware(req: NextRequest) {
   }
   if (!data.user && req.cookies.has(TOPICS_COOKIE)) res.cookies.delete(TOPICS_COOKIE);   // F5: the topics hint belongs to a signed-in user
   if (!data.user) {
-    const wall = accountWall(req);
+    const wall = accountWall(req, known);
     if (wall) {
       for (const c of res.cookies.getAll()) wall.cookies.set(c);   // keep any cookie the refresh just cleared
       return wall;
@@ -163,8 +164,14 @@ export async function middleware(req: NextRequest) {
   return page(!!data.user, res, true);
 }
 
-/** The signed-out answer for a request outside the public list (T-276), or null to let it through. */
-export function accountWall(req: NextRequest): NextResponse | null {
+/** This browser arrived with a sign-in session cookie (Supabase's `sb-<project>-auth-token`, whole or in numbered parts). When the session
+ *  behind it has ended (signed out everywhere, a 4th device, a new password), the person has an account: they are sent to Log in, not to
+ *  "Create your free account" (Dec 25). The sign-in-in-progress cookie (`…-code-verifier`) is not one: that visitor may have no account. */
+export const hadSession = (cookieNames: readonly string[]): boolean => cookieNames.some((n) => /^sb-.+-auth-token(\.\d+)?$/.test(n));
+
+/** The signed-out answer for a request outside the public list (T-276), or null to let it through.
+ *  `known`: hadSession() for this request. */
+export function accountWall(req: NextRequest, known = false): NextResponse | null {
   const path = req.nextUrl.pathname;
   if (req.method === "OPTIONS") return null;   // CORS preflights carry no cookies
   // The e2e Stripe mock (next.config rewrite /v1/* → /e2e-mock/stripe, only where e2eMockOn() is true: lib/e2e-mock.ts): server-to-server, no cookies.
@@ -178,7 +185,7 @@ export function accountWall(req: NextRequest): NextResponse | null {
     return NextResponse.redirect(new URL(betPageFor(req.nextUrl.searchParams)!, req.nextUrl), 307);
   }
   const to = req.nextUrl.clone();
-  to.pathname = access === "login" ? "/login" : "/signup";
+  to.pathname = access === "login" || known ? "/login" : "/signup";
   to.search = `?next=${encodeURIComponent(path + req.nextUrl.search)}`;
   return NextResponse.redirect(to);
 }

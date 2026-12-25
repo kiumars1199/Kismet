@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEarlyText } from "@/lib/earlyText";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { checkCombo, comboLegsFor, legLimitText, legLine, MAX_COMBO_LEGS, MIN_COMBO_LEGS, sameEvents, sameEventAdvice, type ComboLeg } from "@/lib/check/combo";
 import { addStored, comboUrl, parseLegsParam, readStored, writeStored } from "@/lib/check/comboLegs";
@@ -32,6 +33,8 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   const sp = useSearchParams();
   const [legs, setLegs] = useState<Listed[]>([]);
   const [text, setText] = useState("");
+  const early = useRef<HTMLInputElement>(null);
+  useEarlyText(early, setText);
   const [busy, setBusy] = useState(false);
   const [scoring, setScoring] = useState(false);
   const [note, setNote] = useState("");
@@ -283,7 +286,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
       <div ref={box} className="relative">
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="combo-q">Add a bet by link or words</label>
-        <input id="combo-q" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={text}
+        <input ref={early} id="combo-q" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={text}
           onPaste={(e) => { const v = e.clipboardData.getData("text").trim(); const own = kismetBet(v), parlay = kismetParlay(v); if (parlay) { e.preventDefault(); setText(v); return void addParlay(v, parlay); } if (own || parseLink(v)) { e.preventDefault(); setText(v); void add(own ?? { link: v }, v); } }} onChange={(e) => { setText(e.target.value); if (!busy) setIncoming(false); }}
           onFocus={() => { if (!busy) setIncoming(false); }} onPointerDown={() => { if (!busy) setIncoming(false); }} placeholder="Search a team, or paste a link"
           className="min-h-14 min-w-0 flex-1 rounded-[18px] border border-border bg-surface px-4 text-[17px] text-text placeholder:text-muted" />

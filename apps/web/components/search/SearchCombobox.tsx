@@ -5,6 +5,7 @@
 // aborted). ↑/↓ move, Enter picks (or searches), Esc closes, Tab completes the highlighted team. Under 768 px it
 // becomes a full-screen sheet. Enter on Best bets or All markets searches that page; elsewhere All markets.
 // The URL keeps the raw query (?q=barcelona+3x), so searches are shareable and savable as views.
+import { fetchEnds } from "@/lib/fetchEnds";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { softNav } from "@/lib/softNav";
 import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -23,6 +24,7 @@ const POPULAR = [
   { id: "weather", label: "Weather" }, { id: "crypto.bitcoin", label: "Bitcoin" },
 ];
 const MAX_Q = 120;
+const CANT_LOOK = "Couldn't look that bet up. Check your connection and try again.";
 const KALSHI_URL = /(?:^|\/\/|\.)kalshi\.com\/markets\/\S/i;
 const isLink = (x: string) => SLUG_URL.test(x) || KALSHI_URL.test(x) || !!kismetBet(x) || !!kismetParlay(x);
 
@@ -193,7 +195,8 @@ function Combobox() {
     }
     if (KALSHI_URL.test(raw)) {
       setNote("Finding that bet…");
-      const hits = await fetch(`/api/check/search?${new URLSearchParams({ q: raw.trim(), kalshi: "1" })}`).then((r) => (r.ok ? (r.json() as Promise<CheckSearchResponse>) : null)).then((j) => j?.markets ?? [], () => []);
+      const hits = await fetchEnds(`/api/check/search?${new URLSearchParams({ q: raw.trim(), kalshi: "1" })}`).then((r) => (r.ok ? (r.json() as Promise<CheckSearchResponse>) : null)).then((j) => j?.markets ?? null, () => null);
+      if (!hits) return setNote(CANT_LOOK), true;   // no answer is not "isn't open" (Dec 25)
       if (!hits[0]) return setNote("That bet isn't open on Kalshi right now."), true;
       setNote(""); setOpen(false);
       router.push(`/m/${encodeURIComponent(hits[0].id)}?side=${hits[0].side_index}`);
@@ -209,8 +212,8 @@ function Combobox() {
       setNote("");
       setOpen(false);
       router.push(`/markets?q=${encodeURIComponent(ev.slug)}&m=${best.id}&side=${best.best.side_index}`);
-    } catch {
-      setNote("That bet isn't open in our scan.");
+    } catch (e) {
+      setNote(e instanceof Error && /^empty$|HTTP 404$/.test(e.message) ? "That bet isn't open in our scan." : CANT_LOOK);
     }
     return true;
   };
