@@ -1,5 +1,6 @@
 "use client";
 
+import { SignedOutNote, isSignedOut } from "@/components/auth/SignedOutNote";
 import { Ago } from "@/components/clock";
 import Link from "next/link";
 import { PENDING_PREFIX } from "@/lib/api";
@@ -39,8 +40,10 @@ export function PendingState({ line }: { line: string }) {
 
 export function ErrorState({ onRetry, what = "markets", error }: { onRetry: () => void; what?: string; error?: string }) {
   const pending = !!error?.startsWith(PENDING_PREFIX);
-  useBackOnline(!pending, onRetry);
+  const out = isSignedOut(error);
+  useBackOnline(!pending && !out, onRetry);
   if (pending) return <PendingState line={error!.slice(PENDING_PREFIX.length)} />;
+  if (out) return <div className="rounded-card border border-border bg-surface p-6"><SignedOutNote /></div>;
   const offline = isOffline();
   return (
     <div role="alert" className="flex flex-col items-start gap-3 rounded-card border border-border bg-surface p-6">
