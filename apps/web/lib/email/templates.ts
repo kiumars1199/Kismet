@@ -89,8 +89,22 @@ export function paymentFailedEmail(to: string, unsubscribeUrl: string): Email {
  * Supabase Auth emails (confirm sign-up, magic link, password reset, email change). Supabase sends these itself, so
  * they live as templates in supabase/templates/ and the owner pastes them into Auth > Email Templates. Same layout,
  * disclaimer and footer as our own mail. They're sent only when someone asks; the footer still carries an unsubscribe
- * link (docs/OVERNIGHT §3: unsubscribe in every email) to /alerts, where every alert email can be turned off. Go template fields: {{ .ConfirmationURL }}, {{ .SiteURL }}.
+ * link (docs/OVERNIGHT §3: unsubscribe in every email) to /alerts, where every alert email can be turned off. Go template fields: {{ .ConfirmationURL }}, {{ .SiteURL }}, {{ .TokenHash }}, {{ .RedirectTo }}.
+ *
+ * The link (Dec 25). {{ .ConfirmationURL }} only finishes in the browser that asked for the email: that browser holds the other half of
+ * the exchange. Signing up in Safari and tapping the link inside the Gmail app, or signing up inside TikTok (the link then opens in
+ * Safari), ended on "That link didn't work". Confirm, sign-in and reset links now carry the token itself to /auth/callback, which
+ * shows /auth/confirm: one tap there signs in whichever browser opened it. {{ .RedirectTo }} is the address we asked Supabase to
+ * come back to (…/auth/callback?next=…); the callback reads `next` from it. It goes last: it has a "?" of its own.
+ * Changing an email address keeps {{ .ConfirmationURL }}: it is asked for and opened signed in, on the same device.
  */
+const anyBrowser = (type: "email" | "recovery") => `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=${type}&redirect_to={{ .RedirectTo }}`;
+export const AUTH_EMAIL_LINKS = {
+  confirmation: anyBrowser("email"),
+  magic_link: anyBrowser("email"),
+  recovery: anyBrowser("recovery"),
+  email_change: "{{ .ConfirmationURL }}",
+} as const;
 export const AUTH_EMAILS = {
   confirmation: {
     subject: "Confirm your Kismet account",
@@ -121,7 +135,7 @@ export const AUTH_EMAILS = {
 export function authEmailHtml(kind: keyof typeof AUTH_EMAILS): string {
   const e = AUTH_EMAILS[kind];
   return layout(
-    e.heading, [...e.lines], { href: "{{ .ConfirmationURL }}", label: e.cta }, "{{ .SiteURL }}/alerts",
+    e.heading, [...e.lines], { href: AUTH_EMAIL_LINKS[kind], label: e.cta }, "{{ .SiteURL }}/alerts",
     "You get this because someone asked for it with this address on Kismet. Sign-in emails only come when asked for; alert emails can be turned off any time.",
     "Unsubscribe from Kismet emails",
   ).html;
