@@ -10,11 +10,13 @@ import dynamic from "next/dynamic";
 const PlansSticky = dynamic(() => import("./PlansSticky").then((m) => m.PlansSticky), { ssr: false });
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Tier } from "@/lib/entitlements";
+import { noSubscription, otherPlanAction } from "@/lib/billing/plan-action";
 import { useMe } from "@/lib/me";
 import { yearlySavings } from "@/lib/billing/plans";
 import { track } from "@/lib/telemetry";
 import { usd } from "@/lib/format";
 import { SITE } from "@/lib/site";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 /** Names and prices only: each card's list is rendered on the server (./plan-copy.tsx planBodies) and passed in, so the plan copy
  *  never ships in this client chunk, which the landing (`/`) also loads (its JS budget). */
@@ -31,11 +33,14 @@ const savePct = (id: string) => (id === "pro" ? SAVE.pro : id === "premium" ? SA
 /** What the plan buttons need to know; the server's answer first, then /api/me's. */
 export interface PlanCtx { demo: boolean; auth: boolean; billing: boolean; signedIn: boolean; tier: Tier;
   /** the account already had its free trial: checkout charges at once, so no button or line offers a trial */
-  trialed?: boolean }
+  trialed?: boolean;
+  /** on a paid plan with no Stripe subscription behind it: a gifted plan (the invite reward, a comp) or an admin account. There is no
+   *  billing account for "Switch to …" to open (Dec 25: it answered "No billing account yet"). Same sign the Account page goes by. */
+  noSub?: boolean }
 
 function useCtx(initial: PlanCtx): PlanCtx {
   const me = useMe();
-  return me ? { demo: me.demo, auth: me.auth, billing: me.billing, signedIn: !!me.user, tier: me.tier, trialed: !!me.trialed } : initial;
+  return me ? { demo: me.demo, auth: me.auth, billing: me.billing, signedIn: !!me.user, tier: me.tier, trialed: !!me.trialed, noSub: noSubscription(me) } : initial;
 }
 
 /** `delay`: the Free plan delay in minutes, from site settings (free_delay_min). `ctx`: lib/billing/planCtx.ts. */
@@ -55,6 +60,19 @@ export function keptPeriod(): boolean | null {
   try { const v = sessionStorage.getItem(PERIOD_KEY); return v === "monthly" ? false : v === "yearly" ? true : null; } catch { return null; }
 }
 function keepPeriod(annual: boolean) { try { sessionStorage.setItem(PERIOD_KEY, annual ? "yearly" : "monthly"); } catch { /* storage off: the toggle still works */ } }
+
+/** The plan in the address (?start=) is used once (Dec 25). It stayed there, so Back from Stripe's payment page loaded this page again,
+ *  which opened a new checkout and threw the visitor forward again: every Back, until the hourly limit. Taken out of the address the
+ *  moment it is used, Back lands on Pricing as they left it, on the period they had picked. */
+export function usedStart(annual: boolean) {
+  keepPeriod(annual);
+  try {
+    const u = new URL(window.location.href);
+    if (!u.searchParams.has("start")) return;
+    u.searchParams.delete("start");
+    window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
+  } catch { /* the checkout still opens */ }
+}
 
 /** Under a paid card's "Start trial": the length, and that leaving is free. "New here?": the trial is once per account (checkout gives
  *  none to an account that had one), so the line promises it to nobody who already used theirs. */
@@ -108,12 +126,14 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
               {featured && <span className="absolute -top-[11px] right-4 rounded-full bg-accent px-2.5 py-1 text-[11px] font-extrabold tracking-[0.06em] text-on-accent">MOST POPULAR</span>}
               <div className="flex items-baseline justify-between gap-3">
                 <h2 id={`plan-${p.id}`} className="font-heading text-xl font-extrabold">{p.name}</h2>
-                <span>
+                {/* key (here and on the line below): on a page the browser translated, React cannot change these words in place; a key makes
+                    it swap the whole element, so Monthly never keeps showing the yearly price (components/shell/translateGuard.ts) */}
+                <span key={annual ? "yearly" : "monthly"}>
                   <span className="font-heading text-2xl font-extrabold" data-testid={`price-period-${p.id}`}>{paid ? usd(annual ? p.yearly : p.monthly) : usd(0)}</span>
                   <span className="text-[13px] text-muted">{paid ? (annual ? "/yr" : "/mo") : ""}</span>
                 </span>
               </div>
-              <p className="-mt-2 text-[13px] text-muted">
+              <p key={annual ? "yearly" : "monthly"} className="-mt-2 text-[13px] text-muted">
                 {!paid ? <>Free forever · <span data-testid="price-free">{usd(0)}</span> a month</>
                   : annual ? <>{usd(p.yearly)} billed yearly · that&apos;s <span data-testid={`price-${p.id}`}>{money2(perMonth)}</span>/mo{savePct(p.id) > 0 && <span data-testid={`save-${p.id}`}> · save {savePct(p.id)}%</span>}</>
                   : <><span data-testid={`price-${p.id}`}>{money2(perMonth)}</span> a month</>}
@@ -136,6 +156,10 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
   );
 }
 
+export const SIGN_IN_ENDED = "Your sign-in ended. Log in again, then choose your plan.";
+/** Where a plan button goes when the sign-in ended under it: Log in, then back to Pricing with the plan chosen (null: just Pricing). */
+export const signInAgainHref = (price: string | null): string => `/login?next=${encodeURIComponent(price ? `/pricing?start=${price}` : "/pricing")}`;
+
 export function PlanButton({ id, annual, ctx, featured, resume = false, bar = false, label }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean; bar?: boolean; label?: string }) {
   const [busy, setBusy] = useState(false);
   const resumed = useRef(false);
@@ -143,7 +167,8 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
   useEffect(() => {   // #32: back from sign-up with this plan chosen: open its checkout once
     if (!ready || resumed.current) return;
     resumed.current = true;
-    void start();
+    usedStart(annual);
+    void start(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
   // Back from Stripe: a phone brings this page back as it was left, with the button still off (Dec 24)
@@ -167,28 +192,37 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
   }
   if (ctx.tier === id) return <Link href="/account" className={cls}>Your plan</Link>;
   const tier = ctx.tier;
+  const act = tier === "free" ? "checkout" : otherPlanAction(id, tier, !!ctx.noSub);
+  if (act === "included") return <Link href="/account" className={cls} data-testid={tid(`included-${id}`)}>Included in your plan</Link>;
+  const name = id === "pro" ? "Pro" : "Premium";
 
-  async function start() {
+  /** `resumed`: opened by the page itself on the way back from signing in, not by a tap. */
+  async function start(resumed = false) {
     setBusy(true);
     setError("");
     if (tier === "free") track("checkout_started");
     // Already paying: plan changes go through the Stripe portal, never a second subscription.
-    const res = await (tier === "free"
-      ? fetch("/api/stripe/checkout", {
+    const res = await (act === "checkout"
+      ? fetchEnds("/api/stripe/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ price: `${id}_${annual ? "yearly" : "monthly"}` }),
       })
-      : fetch("/api/stripe/portal", { method: "POST" })).catch(() => null);
+      : fetchEnds("/api/stripe/portal", { method: "POST" })).catch(() => null);
     const body = await res?.json().catch(() => null);
     if (res?.ok && body?.url) return window.location.assign(body.url);
+    // The sign-in ended while this page was open (signed out in another tab, or the session ran out). The button answered "Sign in to use
+    // this." and stayed where it was: a dead end on the one button that takes payment (Dec 25). Now it goes to Log in and comes back to this
+    // plan, the way a signed-out visitor's button does. Not when the page opened checkout by itself on the way back from signing in:
+    // sending that back to Log in could go round in a circle, so it says what to do instead.
+    if (res?.status === 401 && !resumed) return window.location.assign(signInAgainHref(act === "checkout" ? `${id}_${annual ? "yearly" : "monthly"}` : null));
     setBusy(false);
-    setError(body?.error ?? "Couldn't start checkout. Try again.");
+    setError(res?.status === 401 ? SIGN_IN_ENDED : body?.error ?? "Couldn't start checkout. Try again.");
   }
   return (
     <div className="flex flex-col gap-1.5">
-      <button type="button" className={cls} disabled={busy} onClick={start} data-testid={tid(`checkout-${id}`)}>
+      <button type="button" className={cls} disabled={busy} onClick={() => void start()} data-testid={tid(`checkout-${id}`)}>
         {/* a used trial (Dec 23): the button said "Start trial" and checkout charged at once. It names the plan instead. */}
-        {busy ? "Opening checkout…" : tier === "free" ? (label ?? (ctx.trialed ? `Get ${id === "pro" ? "Pro" : "Premium"}` : "Start trial")) : `Switch to ${id === "pro" ? "Pro" : "Premium"}`}
+        {busy ? "Opening checkout…" : tier === "free" ? (label ?? (ctx.trialed ? `Get ${name}` : "Start trial")) : act === "checkout" ? `Get ${name}` : `Switch to ${name}`}
       </button>
       {error && <p role="alert" className="text-xs text-warning">{error}</p>}
     </div>

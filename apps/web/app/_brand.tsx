@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { STAR } from "@/components/shell/brand";
 
-export const TAGLINE = "Good-value bets on Polymarket.";
+export const TAGLINE = "The Polymarket bets most likely to win.";
 /** The share card's second line: what Kismet shows, in the front page's words. (It read "Prediction-market prices next to how often similar
  *  bets won, after fees and the cost of crossing the spread": trader words, and not where the chance comes from any more. Dec 24.) */
 export const OG_LINE = "See each bet's chance to win and what $10 pays. Free to start.";

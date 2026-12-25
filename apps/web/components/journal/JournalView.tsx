@@ -5,17 +5,20 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { Dialog, NumberInput, Segmented, Stat, btn, btnDanger, btnGhost, btnPrimary, card, input } from "@/components/kit";
+import { InfoTip } from "@/components/market/bits";
 import { LogUpsell } from "@/components/journal/LogBetButton";
 import { loggedTitle } from "@/lib/card";
 import { KALSHI_ID_PREFIX, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
 import { chancePct } from "@/lib/chance";
 import { useEntitlements } from "@/lib/entitlements";
 import { dollars } from "@/lib/card";
+import { fetchEnds } from "@/lib/fetchEnds";
 import { DASH, edge, formatCount, money, pct, ret } from "@/lib/format";
 import { beatClose, betPays, breakdown, clv, day, fromCsv, hasPage, idsToSettle, OWN_BET_PREFIX, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { getRepo, storeReady } from "@/lib/repo";
 import { together } from "@/lib/together";
 import { useOnce } from "@/lib/useOnce";
+import { useCameBack } from "@/lib/online";
 import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { JournalEntry } from "@/lib/repo/types";
@@ -29,13 +32,15 @@ const JournalCharts = dynamic(() => import("./JournalCharts").then((m) => m.Jour
 function useSettlement(rows: JournalEntry[]) {
   const [state, setState] = useState<"idle" | "checking" | "done" | "error">("idle");
   const ran = useRef(false);
+  const [round, setRound] = useState(0);
+  useCameBack(() => { ran.current = false; setRound((n) => n + 1); });   // a game that ended while the page sat in the background
   useEffect(() => {
     if (ran.current || !rows.length) return;
     const ids = idsToSettle(rows);
     ran.current = true;
     if (!ids.length) return;
     setState("checking");
-    fetch("/api/settle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids }) })
+    fetchEnds("/api/settle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids }) })
       .then((r) => (r.ok ? (r.json() as Promise<Record<string, Settlement>>) : Promise.reject()))
       .then(async (res) => {
         await together(rows.filter((r) => res[r.market_id]), 50, async ({ id }) => {
@@ -46,7 +51,7 @@ function useSettlement(rows: JournalEntry[]) {
         setState("done");
       })
       .catch(() => setState("error"));
-  }, [rows]);
+  }, [rows, round]);
   return state;
 }
 
@@ -54,7 +59,7 @@ function useSettlement(rows: JournalEntry[]) {
 const net = (n: number) => `${n < 0 ? "−" : n > 0 ? "+" : ""}$${numberText(Math.abs(n), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const SHOWN = 20;   // cards shown per list before "Show all"
 
-export function JournalView({ more }: { more?: ReactNode }) {
+export function JournalView({ more, foot }: { more?: ReactNode; /** the page's last line: with More, it waits for the bets */ foot?: ReactNode }) {
   const rows = useCollection("journal");
   const store = useStoreState();
   const [moreOpen, setMoreOpen] = useState(false);   // the charts load once More has been opened
@@ -138,6 +143,8 @@ export function JournalView({ more }: { more?: ReactNode }) {
         </>
       )}
 
+      {/* nothing to tap under "Loading your bets…": the bets push it down as they land, and the tap opened one of them (Dec 24) */}
+      {(rows.length > 0 || store !== "loading") && <>
       <LogUpsell />
 
       {/* Everything advanced sits behind this one tap: saved bets, CSV, profit totals and charts, the paper account. */}
@@ -163,11 +170,11 @@ export function JournalView({ more }: { more?: ReactNode }) {
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
                 <Stat label="Bets" value={s.open ? `${formatCount(s.bets)} · ${formatCount(s.open)} open` : formatCount(s.bets)} />
                 <Stat label="Staked" value={money(s.staked)} />
-                <Stat label="Profit / loss" value={s.settled ? money(s.pnl, true) : DASH} title="Settled bets only" />
-                <Stat label="Return (ROI)" value={ret(s.roi)} title="Profit ÷ money staked on settled bets" />
-                <Stat label="Win rate" value={pct(s.win_rate)} title="Won ÷ (won + lost); voids excluded" />
+                <Stat label="Profit / loss" value={s.settled ? money(s.pnl, true) : DASH} info={<InfoTip label="What profit / loss means" text="What your settled bets paid back, minus what you paid for them, fees included. Open bets don't count yet." />} />
+                <Stat label="Return (ROI)" value={ret(s.roi)} info={<InfoTip label="What return means" text="Your profit or loss as a share of what you staked on settled bets. +10% means $10 made for every $100 bet." />} />
+                <Stat label="Win rate" value={pct(s.win_rate)} info={<InfoTip label="What win rate means" text="How many of your settled bets won. Void and split bets don't count. A high win rate can still lose money: likely bets pay little." />} />
                 <Stat label="Beat the closing price" value={beat.of ? `${formatCount(beat.n)} of ${formatCount(beat.of)} bets` : DASH}
-                  title={`You beat the closing price when you paid less than the price just before the market closed. On average: ${pro ? edge(s.avg_clv) : ret(clvRel)}.`} />
+                  info={<InfoTip label="What beating the closing price means" text={`You beat the closing price when you paid less than the price just before the market closed.${s.avg_clv === null ? "" : ` On average: ${pro ? edge(s.avg_clv) : ret(clvRel)}.`}`} />} />
               </div>
               {!rows.some((r) => r.result !== null)
                 ? <p className={`${card} p-5 text-sm text-muted`}>Charts appear once a bet settles.</p>
@@ -178,6 +185,8 @@ export function JournalView({ more }: { more?: ReactNode }) {
           {more}
         </div>
       </details>
+      {foot}
+      </>}
       {adding && <AddBet onClose={() => setAdding(false)} stake={profile.default_stake_usd} />}
       <EditDialog row={editing} onClose={() => setEditing(null)} />
     </div>
@@ -291,7 +300,13 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
   }
   const own = !!row?.market_id.startsWith(OWN_BET_PREFIX);
   const p = own ? (amount && back ? amount / back : NaN) : cents === null ? NaN : cents / 100;
-  const valid = p > 0 && p < 1 && amount !== null && amount > 0;
+  const valid = p > 0 && p < 1 && !(own && (back ?? 0) > 1e8) && amount !== null && amount > 0 && amount <= 1e6;
+  // why Save is off: it only went grey (Dec 25). Add a bet and Log this bet already say
+  const why = valid ? null
+    : !(amount !== null && amount > 0 && amount <= 1e6) ? "Enter the amount you bet, up to $1,000,000."
+    : own && (back ?? 0) > 1e8 ? "Enter up to $100,000,000 for what you get back."
+    : own ? "What you get if it wins should be more than you bet."
+    : "Enter a price between 0.1% and 99.9%.";
   const save = async () => {
     if (!row || !valid) return;
     const fee = row.price > 0 && row.price < 1 ? (row.fee / (row.price * (1 - row.price))) * p * (1 - p) : row.fee; // same fee rate, new price
@@ -322,12 +337,13 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
               : <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Price paid<NumberInput value={cents} onChange={setCents} suffix="%" ariaLabel="Price paid, as a percent" /></label>}
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Amount you bet<NumberInput value={amount} onChange={setAmount} prefix="$" ariaLabel="Amount you bet, in dollars" /></label>
           </div>
+          {why && <p role="status" className="text-[13px] text-muted">{why}</p>}
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-muted">Result</span>
             <Segmented label="Result" value={result} onChange={setResult}
               options={[{ value: "open", label: "Open" }, { value: "won", label: "Won" }, { value: "lost", label: "Lost" }, { value: "void", label: "Void" }, { value: "split", label: "Split 50/50" }]} />
           </div>
-          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Note<textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={input} /></label>
+          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Note<textarea value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} rows={2} className={input} /></label>
           <div className="flex justify-between gap-2">
             <button type="button" className={btnDanger} onClick={() => { if (!confirm(`Delete this bet on “${rowTitle(row)}”? It can't be undone.`)) return; void getRepo().journal.remove(row.id); onClose(); }}>Delete</button>
             <div className="flex gap-2">

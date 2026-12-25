@@ -16,6 +16,7 @@ const fresh = () => ({
   users: new Map<string, User>(),                 // id → user
   codes: new Map<string, Code>(),                 // auth code (or "hash:" + token hash) → email + link kind
   inbox: new Map<string, string>(),               // email → last link emailed (sign-in, sign-up confirmation, reset)
+  templateInbox: new Map<string, string>(),       // the same email with the link our Supabase templates send (token_hash, any browser)
   refresh: new Map<string, string>(),             // refresh token → user id
   tables: new Map<string, Row[]>(),
   stripe: { sessions: new Map<string, Row>(), subs: new Map<string, Row>() },
@@ -113,7 +114,7 @@ function caller(req: Request): "admin" | string | null {
 async function supabase(req: Request, path: string[]) {
   const url = new URL(req.url);
   const [area, ...p] = path;
-  if (area === "_inbox") return json({ url: db().inbox.get(url.searchParams.get("email") ?? "") ?? null });
+  if (area === "_inbox") return json({ url: (url.searchParams.get("as") === "template" ? db().templateInbox : db().inbox).get(url.searchParams.get("email") ?? "") ?? null });
   if (area === "_reset") { g.__e2eMock = fresh(); return json({}); }
   if (area === "auth") return gotrue(req, url, p.slice(1));   // auth/v1/...
   if (area === "rest") return p[1] === "rpc" ? rpc(req, p[2] ?? "") : rest(req, url, p[1]);   // rest/v1/<table> | rest/v1/rpc/<fn>
@@ -128,6 +129,12 @@ async function gotrue(req: Request, url: URL, p: string[]) {
     const code = randomUUID();
     db().codes.set(code, { email, kind });
     const to = new URL(url.searchParams.get("redirect_to") ?? `${url.origin}/auth/callback`);
+    // The same email as the templates in supabase/templates/ send it (lib/email/templates.ts): the token goes to our own page and
+    // works in any browser. Read with _inbox?email=…&as=template. The hash is good for a sign-in or a sign-up alike, as type=email is.
+    const hash = randomUUID();
+    db().codes.set(`hash:${hash}`, { email, kind });
+    const back = to.toString();
+    db().templateInbox.set(email, `${url.origin}/auth/callback?token_hash=${hash}&type=${kind === "recovery" ? "recovery" : "email"}&redirect_to=${back}`);
     to.searchParams.set("code", code);
     db().inbox.set(email, to.toString());
   };
@@ -191,7 +198,8 @@ async function gotrue(req: Request, url: URL, p: string[]) {
   if (route === "verify" && body.token_hash) {   // token_hash links: magiclink, or a signup / recovery email template
     const c = db().codes.get(`hash:${body.token_hash}`);
     const kinds: Record<string, Code["kind"]> = { magiclink: "magiclink", email: "magiclink", signup: "signup", recovery: "recovery" };
-    if (!c || (kinds[String(body.type)] ?? "magiclink") !== c.kind) return json({ code: 403, error_code: "otp_expired", msg: "Token has expired or is invalid" }, 403);
+    const fits = body.type === "email" ? c?.kind !== "recovery" : (kinds[String(body.type)] ?? "magiclink") === c?.kind;   // type=email: a sign-in or a sign-up
+    if (!c || !fits) return json({ code: 403, error_code: "otp_expired", msg: "Token has expired or is invalid" }, 403);
     db().codes.delete(`hash:${body.token_hash}`);
     const u = signUp(c.email);
     u.confirmed = true;
@@ -268,6 +276,7 @@ async function rest(req: Request, url: URL, name: string) {
       if (prefer.includes("merge-duplicates")) { Object.assign(existing, row); out.push(existing); continue; }
       return json({ code: "23505", message: "duplicate key" }, 409);
     }
+    if (row.id && rows.some((r) => r.id === row.id)) return json({ code: "23505", message: "duplicate key" }, 409);   // the primary key
     const r = { id: randomUUID(), created_at: new Date().toISOString(), ...row };
     rows.push(r);
     out.push(r);

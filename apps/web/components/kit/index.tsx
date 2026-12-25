@@ -1,6 +1,7 @@
 "use client";
 // Small UI kit for Lane D2 pages (settings, dashboards, My bets, tools, alerts). Tokens only (docs/06).
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useBackCloses } from "@/lib/backCloses";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { exactCount, formatCount } from "@/lib/format";
 
 export { card, inner, input, btn, btnPrimary, btnGhost } from "./classes";
@@ -96,6 +97,7 @@ export function Switch({ checked, onChange, label: l }: { checked: boolean; onCh
 /** Native <dialog> with a title and close button. Open while `open` is true. */
 export function Dialog({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useBackCloses(open, onClose);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -129,28 +131,43 @@ function CloseButton({ onClick, label: l = "Close" }: { onClick: () => void; lab
   );
 }
 
-/** Small stat: label over a big number. */
-export function Stat({ label: l, value, tone, title }: { label: string; value: ReactNode; tone?: "pos" | "neg" | "accent"; title?: string }) {
+/** Small stat: label over a big number. `info` (an InfoTip) explains it on a tap. */
+export function Stat({ label: l, value, tone, info }: { label: string; value: ReactNode; tone?: "pos" | "neg" | "accent"; info?: ReactNode }) {
   const color = tone === "pos" ? "text-positive" : tone === "neg" ? "text-negative" : tone === "accent" ? "text-accent" : "text-text";
   return (
-    <div className={`${card} flex flex-col gap-1 px-4 py-3.5`} title={title}>
-      <span className="text-xs text-muted">{l}</span>
+    <div className={`${card} flex flex-col gap-1 px-4 py-3.5`}>
+      <span className="flex items-center text-xs text-muted">{l}{info}</span>
       <span className={`font-heading text-[26px] font-bold leading-tight tracking-[-0.02em] tabular-nums ${color}`}>{value}</span>
     </div>
   );
 }
 
-/** Number input that reports a finite number or null. */
-export function NumberInput({ id, value, onChange, step = "any", min, max, placeholder, prefix, suffix, ariaLabel }: {
+/** Number input that reports a finite number or null. While someone types, the box shows what they typed, whatever its owner makes of it:
+ *  an owner that ignored an empty box (or put its own number in) gave the last digit straight back, so $100 changed to 25 became $125
+ *  (Dec 25). Left empty, a `required` box goes back to the number it had. */
+export function NumberInput({ id, value, onChange, step = "any", min, max, placeholder, prefix, suffix, ariaLabel, required = false }: {
   id?: string; value: number | null; onChange: (v: number | null) => void; step?: string; min?: number; max?: number;
-  placeholder?: string; prefix?: string; suffix?: string; ariaLabel?: string;
+  placeholder?: string; prefix?: string; suffix?: string; ariaLabel?: string; required?: boolean;
 }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const had = useRef(value), last = useRef(value), mine = useRef(false), fresh = useRef(false), box = useRef<HTMLInputElement>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- after every draw: a change of ours that left the number as it was must be forgotten too
+  useLayoutEffect(() => {   // in the same step as it is drawn, so no key lands between. A number put in from outside while the box is in use (another choice was tapped) shows
+    if (value !== last.current && !mine.current) { setTyped(null); fresh.current = true; }
+    last.current = value; mine.current = false;
+    if (!fresh.current || typed !== null) return;
+    fresh.current = false;
+    // selected, so what they type next replaces it: a price filled in at 63 under a thumb about to type 70 made 6370 (Dec 25)
+    if (document.activeElement === box.current) box.current?.select();
+  });
   return (
     <div className="relative flex items-center">
       {prefix && <span className="pointer-events-none absolute left-3 text-muted">{prefix}</span>}
       <input
-        id={id} type="number" inputMode="decimal" step={step} min={min} max={max} placeholder={placeholder} aria-label={ariaLabel}
-        value={value ?? ""} onChange={(e) => { const n = e.target.valueAsNumber; onChange(Number.isFinite(n) ? n : null); }}
+        ref={box} id={id} type="number" inputMode="decimal" step={step} min={min} max={max} placeholder={placeholder} aria-label={ariaLabel}
+        value={typed ?? value ?? ""} onFocus={() => { had.current = value; }}
+        onChange={(e) => { const n = e.target.valueAsNumber; mine.current = true; setTyped(e.target.value); onChange(Number.isFinite(n) ? n : null); }}
+        onBlur={(e) => { if (required && e.target.value === "" && had.current !== null) onChange(had.current); setTyped(null); }}
         className={`${input} tabular-nums ${prefix ? "pl-7" : ""} ${suffix ? "pr-9" : ""}`}
       />
       {suffix && <span className="pointer-events-none absolute right-3 text-muted">{suffix}</span>}

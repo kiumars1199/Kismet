@@ -40,3 +40,12 @@ for (const [name, size] of [["390", { width: 390, height: 844 }], ["768", { widt
     expect(cls).toBeLessThan(0.1);
   });
 }
+
+test("the Kalshi view with nothing chosen says its count once (Dec 25)", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 956 });
+  const meta = page.waitForResponse("**/api/meta");
+  await page.goto("/markets?ven=kalshi");
+  await meta;   // the second count came with it
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId("markets-count-line")).toHaveText(/^[\d,.K]+ bets open on Kalshi$/);
+});

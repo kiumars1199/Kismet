@@ -13,6 +13,7 @@ import { CHANCE_BASIS_LABEL, chanceLineText, chanceOf, shownChance, wholePct } f
 import { HowToBet } from "@/components/check/HowToBet";
 import { useMeta } from "@/components/screener/useScreener";
 import { venueLinks } from "@/lib/venues/guides";
+import { loadHistory } from "@/lib/history/load";
 import type { HistoryPoint } from "@/lib/history/points";
 import type { Market, Side } from "@/lib/types";
 
@@ -83,14 +84,14 @@ export function IceHero({ m, s, nonPick = false }: { m: Market; s: Side; nonPick
  *  market's own Polymarket history (GET /api/markets/<id>/history). The full chart is under "More numbers". */
 export function PriceToday({ m, s, nonPick = false }: { m: Market; s: Side; nonPick?: boolean }) {
   const [pts, setPts] = useState<HistoryPoint[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    const ac = new AbortController();
-    fetch(`/api/markets/${encodeURIComponent(m.id)}/history`, { signal: ac.signal })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((b: { points: HistoryPoint[] }) => setPts(b.points ?? []))
-      .catch(() => { if (!ac.signal.aborted) setPts([]); });
-    return () => ac.abort();
-  }, [m.id]);
+    let live = true;
+    setFailed(false);
+    loadHistory(m.id).then((b) => { if (live) setPts(b.points ?? []); }, () => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [m.id, retry]);
   // the history is the best side's price; the other side of a two-way market is 1 − that
   const flip = s.side_index !== m.best.side_index;
   const all = (pts ?? []).map((p) => ({ t: p.t, p: flip ? 1 - p.p : p.p }));
@@ -111,7 +112,9 @@ export function PriceToday({ m, s, nonPick = false }: { m: Market; s: Side; nonP
         <h3 id="today-h" className={`${tight} text-lg font-bold`}>Price today</h3>
         {has && <span data-testid="price-today-move" className="text-[13px] text-muted">{wholePct(a)} → {wholePct(b)}</span>}
       </div>
-      {pts === null
+      {failed   // it said "No price history for this bet yet": nobody knew (Dec 25)
+        ? <p role="alert" className="flex h-14 items-center gap-1.5 text-[13px] text-muted">Couldn&apos;t load the price history. <button type="button" onClick={() => { setPts(null); setRetry((n) => n + 1); }} className="min-h-11 font-semibold text-accent-hover underline">Try again</button></p>
+        : pts === null
         ? <div aria-busy="true" className="h-14 animate-pulse rounded-[10px] bg-raised" />
         : has
           ? <svg viewBox={`0 0 ${W} ${H}`} className="h-14 w-full" role="img" aria-label={`Price of ${s.outcome}: ${wholePct(a)} to ${wholePct(b)}`}>

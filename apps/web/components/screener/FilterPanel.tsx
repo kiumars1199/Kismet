@@ -5,6 +5,8 @@
 // T-302: the body renders only while the sheet is open (its words were in the page's HTML, unseen, before), labels
 // are plain (no "spread", lib/banned.ts), every control is at least 44px tall, and on Best bets the sheet also holds
 // Sort and "On Polymarket US" (the chip row on the page keeps only the everyday choices).
+import { softNav, went } from "@/lib/softNav";
+import { useBackCloses } from "@/lib/backCloses";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Facets, MetaResponse } from "@/lib/api";
@@ -41,6 +43,13 @@ const fmt = (n: number | undefined) => (n === undefined ? "" : String(n));
 export function FilterPanel(props: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  // Back closes the sheet and keeps the filters picked in it. Each pick moved the address on, so Back also went one pick back: put the address right.
+  useEffect(() => { if (open) went.href = ""; }, [open]);
+  useBackCloses(open, () => {
+    const picked = went.href;
+    dialog.current?.close();
+    if (picked && picked !== location.pathname + location.search && picked.split("?")[0] === location.pathname) softNav(picked);
+  });
   const today = !!props.top;
   const active = props.count ?? countActive(props.state, props.mode);
   const noun = today ? "Filters" : "More filters";

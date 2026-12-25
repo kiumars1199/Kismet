@@ -1,6 +1,7 @@
 "use client";
 
 // Market detail (F-04): drawer body and the shareable /m/[id] page. Live price check from /api/book every 5 s.
+import { SignedOutNote, isSignedOut } from "@/components/auth/SignedOutNote";
 import { checkHref } from "@/lib/check/href";
 import { isOffline, useBackOnline } from "@/lib/online";
 import dynamic from "next/dynamic";
@@ -27,7 +28,7 @@ import { LogBetButton } from "@/components/journal/LogBetButton";
 const CurveChart = dynamic(() => import("./CurveChart").then((m) => m.CurveChart), { ssr: false, loading: () => <div className="h-[236px]" /> });
 import { InfoTip, OddsBars, Skeleton, Val } from "./bits";
 import { VERDICT_LABEL, VERDICT_TONE, basisWords, beforeClose, chanceTone, plainBasis, returnTone, topicLabel } from "./labels";
-import { LowerConfidence, TierNote } from "./TierNote";
+import { LowerConfidenceTip, TierNote } from "./TierNote";
 import { AddToCombo } from "@/components/combo/AddToCombo";
 import { drawerHref } from "./drawer";
 import { TradeButton, VenueLink } from "@/components/trade/TradeButton";
@@ -44,7 +45,7 @@ const LEVEL = { all: "all markets", cat: "category", niche: "niche", nmt: "niche
 export interface ActionReserve { trade: boolean; combo: boolean }
 const NO_RESERVE: ActionReserve = { trade: false, combo: false };
 export function MarketDetail({ id, side, initial, onClose, reserve = NO_RESERVE }: { id: string; side?: 0 | 1; initial?: MarketResponse; onClose?: () => void; reserve?: ActionReserve }) {
-  const [res, setRes] = useState<{ id: string; data?: MarketResponse; error?: boolean }>(initial ? { id, data: initial } : { id: "" });
+  const [res, setRes] = useState<{ id: string; data?: MarketResponse; error?: boolean; gone?: boolean; out?: boolean }>(initial ? { id, data: initial } : { id: "" });
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     if (initial && initial.market.id === id) return;
@@ -52,19 +53,34 @@ export function MarketDetail({ id, side, initial, onClose, reserve = NO_RESERVE 
     setRes({ id });
     fetchMarket(id, { signal: ac.signal }, true)
       .then((data) => setRes({ id, data }))
-      .catch(() => !ac.signal.aborted && setRes({ id, error: true }));
+      .catch((e) => !ac.signal.aborted && setRes({ id, error: true, gone: /HTTP 404$/.test(String(e?.message)), out: isSignedOut(e?.message) }));
     return () => ac.abort();
   }, [id, initial, retry]);
 
   const data = res.id === id ? res.data : undefined;
   const failed = res.id === id && !!res.error;
-  useBackOnline(failed, () => setRetry((n) => n + 1));
+  useBackOnline(failed && !res.gone && !res.out, () => setRetry((n) => n + 1));
+  if (failed && res.out) return <Frame onClose={onClose}><SignedOutNote /></Frame>;
+  // an old alert or link: the bet has left the list. It said to check the connection and try again, which could never help (Dec 25)
+  if (failed && res.gone)
+    return (
+      <Frame onClose={onClose}>
+        <div role="alert" className="flex flex-col items-start gap-3">
+          <p className="font-semibold">This bet is no longer on Kismet.</p>
+          <p className="text-sm text-muted">It has most likely closed. If you logged it, you&apos;ll find it in My bets.</p>
+          <div className="flex gap-2">
+            <Link href="/" className="flex min-h-11 items-center rounded-input bg-accent px-4 font-semibold text-on-accent">See today&apos;s bets</Link>
+            <Link href="/bets" className="flex min-h-11 items-center rounded-input border border-border px-4">My bets</Link>
+          </div>
+        </div>
+      </Frame>
+    );
   if (failed)
     return (
       <Frame onClose={onClose}>
         <div role="alert" className="flex flex-col items-start gap-3">
           <p className="font-semibold">{isOffline() ? "You're offline." : <>Couldn&apos;t load this bet.</>}</p>
-          <p className="text-sm text-muted">{isOffline() ? "It will load as soon as you're connected again." : "It may have closed. Check your connection and try again."}</p>
+          <p className="text-sm text-muted">{isOffline() ? "It will load as soon as you're connected again." : "Check your connection and try again."}</p>
           <div className="flex gap-2">
             <button type="button" onClick={() => setRetry((n) => n + 1)} className="min-h-11 rounded-input bg-accent px-4 font-semibold text-on-accent">Try again</button>
             <Link href="/status" className="flex min-h-11 items-center rounded-input border border-border px-4">Data status</Link>
@@ -105,16 +121,21 @@ function Frame({ onClose, children, title }: { onClose?: () => void; children: R
 }
 
 type Live = { book?: BookResponse; error?: boolean };
-function useLiveBook(m: StoreMarket, s: Side, stake?: number): Live {
+export function useLiveBook(m: StoreMarket, s: Side, stake?: number, on = true): Live {
   const [live, setLive] = useState<Live>({});
   useEffect(() => {
     setLive({});
-    let stop = false;
+    if (!on) return;
+    let stop = false, busy = false;   // one at a time: on a slow line five were on their way at once, and an older price could land on a newer one (Dec 25)
     const ac = new AbortController();
-    const load = () =>
-      fetchBook({ token: m.tokens[s.side_index], q: s.win_prob, cat: m.category, stake }, { signal: ac.signal })
+    const load = () => {
+      if (busy) return;
+      busy = true;
+      return fetchBook({ token: m.tokens[s.side_index], q: s.win_prob, cat: m.category, stake }, { signal: ac.signal })
         .then((book) => !stop && setLive({ book }))
-        .catch(() => !stop && !ac.signal.aborted && setLive((l) => ({ book: l.book, error: true })));
+        .catch(() => !stop && !ac.signal.aborted && setLive((l) => ({ book: l.book, error: true })))
+        .finally(() => { busy = false; });
+    };
     void load();
     const t = setInterval(() => document.visibilityState === "visible" && void load(), 5000);
     return () => {
@@ -122,7 +143,7 @@ function useLiveBook(m: StoreMarket, s: Side, stake?: number): Live {
       ac.abort();
       clearInterval(t);
     };
-  }, [m.tokens, m.category, s.side_index, s.win_prob, stake]);
+  }, [m.tokens, m.category, s.side_index, s.win_prob, stake, on]);
   return live;
 }
 
@@ -169,7 +190,10 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
   const pathname = usePathname();
   const params = useSearchParams();
   const [stake, setStake] = useState<number | undefined>();
-  const live = useLiveBook(m, s, stake);
+  // Everything the live price feeds sits inside "More numbers". It was asked for every 5 s all the same, opened or not, also for a game that
+  // was over (Dec 25): on a phone that is data and battery for nothing. Its words are on the page from the start; the live price, the chart and the bet size come when it is opened.
+  const [opened, setOpened] = useState(false), [moreOpen, setMoreOpen] = useState(false);
+  const live = useLiveBook(m, s, stake, moreOpen && !over);
 
   // live check; scan-time fallback only for the side it was computed for
   const scanX = s.side_index === m.best.side_index ? m.execution : undefined;
@@ -209,14 +233,14 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
       <LogBetButton market={m} side={s} className="w-full" />
 
       {/* Every number's basis one tap away (CLAUDE.md rule 3): the pro sections of the old drawer live here */}
-      <details data-testid="more-numbers" className="group flex flex-col gap-4">
+      <details data-testid="more-numbers" className="group flex flex-col gap-4" onToggle={(e) => { if (e.target !== e.currentTarget) return; setMoreOpen(e.currentTarget.open); if (e.currentTarget.open) setOpened(true); }}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-[14px] border border-border px-4 text-[15px] font-semibold text-text hover:bg-raised">
           More numbers
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
         </summary>
         <div className="mt-4 flex flex-col gap-4">
       <TrackRecord data={data} />
-      <DrawerHistory market={m} />
+      {opened && <DrawerHistory market={m} />}
       <DrawerVenues market={m} />
 
       {/* Gate 2: a bet that isn't a pick (a closest game) gets no value, edge or return headline; only its chance and price, above */}
@@ -224,7 +248,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
       <section aria-label="Headline" className="rounded-inner border border-accent-border bg-accent-bg p-[18px]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <LiveBet s={s} pays={f.pays} ask={f.quote.venue === "us" ? undefined : liveX?.best_ask} />
-            {m.tier === "edge" && <LowerConfidence />}
+            {m.tier === "edge" && <LowerConfidenceTip />}
           </div>
           <p data-testid="one-bet" className="mt-2 font-heading text-[26px] font-bold leading-tight text-text" title={plainBasis(m, s)}>
             <span title={f.feeHelp}>Pays {f.pays}</span> <span className="font-sans text-base font-medium text-accent-soft">after the fee · <span className="whitespace-nowrap" title={`Won ${f.winPct} of the time in similar past bets`}>{winsPhrase(f.wins)}</span></span>
@@ -314,7 +338,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
         <p className="mt-2 text-xs text-muted">{basis(m, s)}</p>
       </details>
 
-      <DrawerExtras market={m} side={s.side_index} />
+      <DrawerExtras market={m} side={s.side_index} opened={opened} />
 
       {data.event_markets.length > 0 && (
         <section aria-labelledby="others">

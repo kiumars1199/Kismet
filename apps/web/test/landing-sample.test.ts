@@ -6,9 +6,11 @@ import { indexFromKalshi } from "@/lib/data/kalshi-index";
 
 const SCAN = 1795111601;   // the fixtures' scan: "now" under DATA_CLOCK=scan
 type Tuple = ReturnType<typeof indexFromKalshi>["rows"][number];
-const state = vi.hoisted(() => ({ rows: [] as unknown[] }));
+const state = vi.hoisted(() => ({ rows: [] as unknown[], live: {} as Record<string, number> }));
 vi.mock("@/lib/kalshiCombo", async (orig) => ({ ...(await orig<typeof import("@/lib/kalshiCombo")>()), kalshiDataEnabled: () => true }));
 vi.mock("@/lib/data/store", async (orig) => ({ ...(await orig<typeof import("@/lib/data/store")>()), getKalshiIndex: async () => ({ rows: state.rows, fetchedAt: SCAN }) }));
+vi.mock("@/lib/data/kalshi-live", async (orig) => ({ ...(await orig<typeof import("@/lib/data/kalshi-live")>()), liveQuotesOn: () => true,
+  liveQuotes: async (ts: string[]) => new Map(ts.filter((t) => state.live[t]).map((t) => [t, { yes: state.live[t]! / 100, no: 1.01 - state.live[t]! / 100, at: SCAN }])) }));
 
 const { kalshiSampleRows, fillSample } = await import("@/components/landing/Landing");
 const { _resetKalshiHome } = await import("@/lib/data/kalshi-home");
@@ -24,7 +26,7 @@ const sample = async (rows: Tuple[]) => {
   const out = await kalshiSampleRows(freeView(await getStore()));
   return out.map((r) => ({ q: r.market.question, chance: r.side.ask, h: (r.market.closes_at - SCAN) / 3600 }));
 };
-afterEach(() => { state.rows = []; });
+afterEach(() => { state.rows = []; state.live = {}; });
 
 describe("kalshiSampleRows", () => {
   it("the likeliest bets all close within 2 h: the page still gets 3 likely bets of today, never the long shot", async () => {
@@ -41,6 +43,21 @@ describe("kalshiSampleRows", () => {
     const line = (series: string, ask: number) => [`${series}-26DEC22AABB-X`, "Aa at Bb: Total Points", "Over 140.5 points", "sports.nba", series, ask - 1, ask, ask, 1000, SCAN + 10 * 3600] as unknown as Tuple;
     const out = await sample([line("KXNBATOTAL", 65), line("KXNBASPREAD", 62), game("LATER", 80, 60), game("LATEST", 75, 70)]);
     expect(out.map((b) => b.h)).toEqual([10, 60, 70]);
+  });
+  // Dec 24: the third of "Today's bets most likely to win" was a 32% bet two days away. The likeliest bets of a payout range sit on its edge (90%
+  // pays 1.10x), so one point of live movement takes them all out of it, and nothing behind them was asked for.
+  it("live prices push the likeliest bets out of their range: the likely bets behind them are shown, not a long shot", async () => {
+    const edge = [["AAA", 90], ["BBB", 89], ["CCC", 88]] as const;
+    state.live = Object.fromEntries(edge.map(([id]) => [`KXNBAGAME-26DEC22${id}-A`, 96]));
+    const out = await sample([...edge.map(([id, a]) => game(id, a, 8)), game("DDD", 78, 9), game("EEE", 75, 10), game("FFF", 72, 30)]);
+    expect(out.map((b) => b.q)).toEqual(["DDD to win", "EEE to win", "FFF to win"]);
+  });
+  it("only two likely games: a second likely line of one comes before a bet that will probably lose; with one, the long shot fills the page last", async () => {
+    const line = (ask: number, n: number) => [`KXNBATOTAL-26DEC22AABB-${n}`, "Aa at Bb: Total Points", `Over ${n}.5 points`, "sports.nba", "KXNBATOTAL", ask - 1, ask, ask, 1000, SCAN + 10 * 3600] as unknown as Tuple;
+    const three = await sample([line(80, 120), line(62, 140), game("OTHER", 70, 9), game("LONGSHOT", 5, 48)]);
+    expect(three).toHaveLength(3);
+    for (const b of three) expect(b.chance).toBeGreaterThanOrEqual(0.5);
+    expect((await sample([game("ONE", 80, 8), game("LONGSHOT", 5, 48)])).map((b) => b.h)).toEqual([8, 48]);
   });
   it("no Kalshi rows: no sample (the page falls back to Polymarket)", async () => {
     expect(await sample([])).toEqual([]);

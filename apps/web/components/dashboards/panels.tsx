@@ -152,7 +152,7 @@ function Watchlist() {
         const name = !snap.question ? `Market ${w.market_id}` : !snap.outcome ? snap.question : w.market_id.startsWith(KALSHI_ID_PREFIX) ? kalshiTitle(snap.question, snap.outcome) : loggedTitle(snap.question, snap.outcome, w.side_index === 1 || snap.saved_side === 1 ? 1 : 0, null);
         return (
           <li key={w.id}>
-            <Link href={pathname + drawerHref(w.market_id, w.side_index ?? undefined)} scroll={false} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-accent-hover">
+            <Link href={betHref(w.market_id, w.side_index ?? undefined, pathname)} scroll={false} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-accent-hover">
               <span className="truncate">{name}</span>
               <span className="flex-none text-muted tabular-nums">{price(snap.ask)}</span>
             </Link>
@@ -222,7 +222,7 @@ function AlertsInbox() {
         const p = (e.payload ?? {}) as { title?: string; message?: string };
         return (
           <li key={e.id}>
-            <Link href={pathname + drawerHref(e.market_id, e.side_index ?? undefined)} scroll={false} className="block py-2.5 text-sm hover:text-accent-hover">
+            <Link href={e.market_id === "weekly" ? "/bets" : betHref(e.market_id, e.side_index ?? undefined, pathname)} scroll={false} className="block py-2.5 text-sm hover:text-accent-hover">
               <span className={`block truncate ${e.read_at ? "" : "font-semibold"}`}>{p.title ?? e.market_id}</span>
               <span className="block truncate text-xs text-muted">{p.message}</span>
             </Link>

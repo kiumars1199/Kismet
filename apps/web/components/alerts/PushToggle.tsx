@@ -4,6 +4,8 @@
 // sets VAPID_* on the server. iOS only allows web push for a site added to the Home Screen (iOS 16.4+): say so.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { btn, btnPrimary, card } from "@/components/kit";
+import { fetchEnds } from "@/lib/fetchEnds";
+import { saidSignedOut } from "@/lib/signedOut";
 
 type State = "checking" | "unsupported" | "ios-install" | "off-server" | "blocked" | "off" | "on" | "busy" | "error";
 
@@ -28,7 +30,7 @@ function keyBytes(b64: string): Uint8Array<ArrayBuffer> {
 
 /** The server's public key; null = the site has none set. Throws when the request fails. */
 async function serverKey(): Promise<string | null> {
-  const k = await fetch("/api/push/subscribe", { cache: "no-store" });
+  const k = await fetchEnds("/api/push/subscribe", { cache: "no-store" });
   if (!k.ok) throw new Error("key");
   return ((await k.json()) as { publicKey: string | null }).publicKey;
 }
@@ -70,10 +72,10 @@ export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
       const reg = await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
       const sub = (await reg.pushManager.getSubscription()) ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
-      const res = await fetch("/api/push/subscribe", {
+      const res = await fetchEnds("/api/push/subscribe", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sub.toJSON()),
       });
-      if (!res.ok) { await sub.unsubscribe().catch(() => false); return setState("error"); }
+      if (!res.ok) { await sub.unsubscribe().catch(() => false); return setState(saidSignedOut(res) ? "off" : "error"); }
       setHello(((await res.json().catch(() => ({}))) as { hello?: boolean }).hello ?? null);
       setState("on");
       onTurnedOn?.();
@@ -88,7 +90,7 @@ export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
       const reg = await navigator.serviceWorker.getRegistration("/sw.js");
       const sub = await reg?.pushManager.getSubscription();
       if (sub) {
-        await fetch("/api/push/subscribe", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+        await fetchEnds("/api/push/subscribe", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) });
         await sub.unsubscribe();
       }
       setState("off");
@@ -102,7 +104,7 @@ export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
     "ios-install": IOS_INTRO,
     "off-server": "Alerts on this device aren't switched on yet. Alerts still land in the bell.",
     blocked: "Notifications are blocked for Kismet. Allow them in your browser or phone settings, then come back.",
-    error: "Couldn't turn alerts on for this device. Try again in a moment.",
+    error: "Couldn't change alerts on this device. Try again in a moment.",
   };
 
   return (

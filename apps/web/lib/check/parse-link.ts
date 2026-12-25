@@ -5,13 +5,18 @@ export type ParsedLink = { venue: "polymarket" | "polymarket-us" | "kalshi"; par
 
 /** A phone's share sheet pastes the bet's title with its link ("Colts vs. Texans https://polymarket.com/event/…"), and that was searched
  *  as words and found nothing (Dec 24). When the text holds exactly one Kalshi, Polymarket or Kismet address among other words, that address is
- *  the link. One token alone is returned as it is; words with no such address, or with two, stay words. */
+ *  the link. Words with no such address, or with two, stay words.
+ *  One token alone that is an address loses what a sentence or a mail app left around it: the full stop after it, the <…>, (…) or quotes
+ *  around it. "…/kxnbagame-26nov19lacsas." was looked up with the full stop as part of the bet's name and never found, and
+ *  "<https://kalshi.com/…>" was searched as a word (Dec 25). One token that is not an address (a team's name) is returned as it is. */
+const ADDRESS = /^[<(\["'“‘]*(?:https?:\/\/|www\.|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|us|net|org|co|app|io)\/)/i;
+const AROUND = { before: /^[<(\["'“‘]+/, after: /[.,;:!?)\]>"'”’]+$/ };
 const VENUE_LINK = /(?:https?:\/\/)?(?:(?:www|app|trade)\.)?(?:polymarket\.(?:com|us)|kalshi\.com|kismetodds\.com)\/\S+/gi;
 export function linkIn(input: string): string {
   const raw = input.trim();
-  if (!/\s/.test(raw)) return raw;
+  if (!/\s/.test(raw)) return ADDRESS.test(raw) ? raw.replace(AROUND.before, "").replace(AROUND.after, "") : raw;
   const found = raw.match(VENUE_LINK);
-  return found?.length === 1 ? found[0]!.replace(/[.,;:!?)\]>"']+$/, "") : raw;
+  return found?.length === 1 ? found[0]!.replace(AROUND.after, "") : raw;
 }
 
 /** A Polymarket game page's address ends in the game's own slug: league, the two teams, the date ("nba-hou-mem-2026-12-18"). */
@@ -41,6 +46,20 @@ export function parseLink(input: string): ParsedLink | null {
   return null;
 }
 
+/** The longest link the check route takes. */
+export const MAX_LINK = 500;
+export const LONG_LINK = "That link is too long to read. Open the bet on Kalshi or Polymarket and copy its link.";
+
+/** What to send for a pasted link. Only the address names the bet; what follows "?" or "#" is tracking a share adds, and it can be long.
+ *  A link over the limit was refused by the route and the page said "Something went wrong. Try again in a moment.", which trying again
+ *  never fixed (Dec 25). Now the tracking is left off; null when the address alone is still too long. */
+export function linkToSend(input: string): string | null {
+  const q = input.trim();
+  if (q.length <= MAX_LINK) return q;
+  const bare = linkIn(q).replace(/[?#].*$/, "");
+  return bare.length <= MAX_LINK && parseLink(bare) ? bare : null;
+}
+
 /** Our own link to a bet, as the Share button copies it: /m/<id>?side=0, and any page of ours with a bet open on it (?m=<id>&side=0).
  *  Pasted into a checker it was refused with "We can only read Kalshi and Polymarket links" (Dec 24). null = not one of ours, or not a bet. */
 export function kismetBet(input: string): { m: string; side: 0 | 1 } | null {
@@ -54,12 +73,24 @@ export function kismetBet(input: string): { m: string; side: 0 | 1 } | null {
   return m && /^[\w:.-]{1,120}$/.test(m) ? { m, side: url.searchParams.get("side") === "1" ? 1 : 0 } : null;
 }
 
+/** The bets in our own link to a parlay, as the Parlay checker's Share button copies it (/check/combo?legs=<id>:<side>,...), as they stand in
+ *  the link; lib/check/comboLegs.ts reads them. Pasted back it said "That Kismet link doesn't go to a bet" (Dec 24). null = not one of ours. */
+export function kismetParlay(input: string): string | null {
+  const raw = linkIn(input);
+  if (!raw || /\s/.test(raw)) return null;
+  let url: URL;
+  try { url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `https://${raw}`); } catch { return null; }
+  if (!/^https?:$/.test(url.protocol) || !/^(www\.)?kismetodds\.com$/i.test(url.hostname) || !/^\/(check\/combo|combos)\/?$/.test(url.pathname)) return null;
+  const legs = url.searchParams.get("legs");
+  return legs && /^[\w:.,-]{1,4000}$/.test(legs) ? legs : null;
+}
+
 /** What to say about a pasted link that names no bet we can look up (another site, or a Kalshi/Polymarket page that isn't a bet),
  *  or null for words and for links parseLink reads. Without it such a link was searched as words. */
 export function unreadLinkText(input: string): string | null {
   const raw = linkIn(input);
   if (!/^(https?:\/\/|www\.)\S+$/i.test(raw) && !/^[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|us|net|org|co|app|io)\/\S+$/i.test(raw)) return null;
-  if (parseLink(raw) || kismetBet(raw)) return null;
+  if (parseLink(raw) || kismetBet(raw) || kismetParlay(raw)) return null;
   let host = "";
   try { host = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.toLowerCase(); } catch { /* not a real address: the general line */ }
   const site = /(^|\.)kalshi\.com$/.test(host) ? "Kalshi" : /(^|\.)polymarket\.(com|us)$/.test(host) ? "Polymarket" : null;

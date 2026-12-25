@@ -13,7 +13,8 @@ import { feeRate } from "@/lib/execution";
 import { cash, price as fmtPrice } from "@/lib/format";
 import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiId";
 import { getRepo, storeReady } from "@/lib/repo";
-import { useProfile } from "@/lib/repo/hooks";
+import { SignedOut } from "@/lib/repo/supabase";
+import { useCollection, useProfile } from "@/lib/repo/hooks";
 import type { Market, Side } from "@/lib/types";
 
 /** What a journal row needs from a bet when the caller has no full Market (the /check result). */
@@ -42,6 +43,8 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
   const [amount, setAmount] = useState<string | null>(null);   // the "Change amount" box: null = closed
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
+  const [undoing, setUndoing] = useState(false);   // Undo is on its way: the bet is still in the list for a moment
+  const journal = useCollection("journal");
   const s = market ? (typeof side === "number" ? market.sides[side] ?? market.best : side) : null;
   const t: LogTarget | null = target ?? (market && s ? { id: market.id, question: market.question, category: market.category, niche: market.niche, side_index: s.side_index, outcome: s.outcome, win_prob: s.win_prob } : null);
   const cardAsk = market && s ? cardVenue(market, s).ask : undefined;
@@ -64,7 +67,7 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
       const was = saved.stake;
       setErr(false); setAmount(null); setSaved({ ...saved, stake: next });
       saved.row.then((r) => getRepo().journal.update(r.id, { shares: next / saved.cost }))
-        .catch(() => { setErr(true); setSaved((s) => (s?.row === saved.row ? { ...s, stake: was } : s)); });
+        .catch((e: unknown) => { setErr(!(e instanceof SignedOut)); setSaved((s) => (s?.row === saved.row ? { ...s, stake: was } : s)); });
     };
     return (
       <div data-testid="log-bet-done" onClick={(e) => e.stopPropagation()} className="relative z-10 flex min-h-11 flex-wrap items-center gap-x-2 text-xs text-muted">
@@ -74,7 +77,7 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
             <button type="button" data-testid="log-bet-change" className={act} onClick={() => { setErr(false); setAmount(String(saved.stake)); }}>Change amount</button>
             <Link href="/bets" className="inline-flex min-h-11 items-center text-accent-hover hover:underline">See My bets</Link>
             <button type="button" className={act}
-              onClick={() => { void saved.row.then((r) => getRepo().journal.remove(r.id), () => {}); setSaved(null); }}>Undo</button>
+              onClick={() => { setUndoing(true); void saved.row.then((r) => getRepo().journal.remove(r.id), () => {}).finally(() => setUndoing(false)); setSaved(null); }}>Undo</button>
           </>
         ) : (
           <form onSubmit={change} className="flex w-full items-center gap-2 py-1">
@@ -108,9 +111,23 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
         result: null, settled_at: null, pnl_usd: null, tags: [], note: null,
       });
       setSaved({ row, stake, p, cost: p + fee });
-      row.catch(() => { setErr(true); setSaved((s) => (s?.row === row ? null : s)); setAmount(null); });
+      row.catch((e: unknown) => { setErr(!(e instanceof SignedOut));   // the site-wide line then offers Log in
+        setSaved((s) => (s?.row === row ? null : s)); setAmount(null); });
     } catch { setErr(true); } finally { setBusy(false); }
   };
+  // Logged on an earlier visit: the button was back as if it never had been, and a second tap put the bet in My bets twice (Dec 25)
+  const held = undoing || busy ? [] : journal.filter((r) => r.market_id === t.id && r.side_index === t.side_index && r.result === null);
+  if (held.length > 0) {
+    const total = held.reduce((a, r) => a + r.shares * (r.price + r.fee), 0);
+    return (
+      <div data-testid="log-bet-held" onClick={(e) => e.stopPropagation()} className={`relative z-10 flex min-h-11 flex-wrap items-center justify-center gap-x-4 text-sm text-muted ${className}`}>
+        <Link href="/bets" className="inline-flex min-h-11 items-center text-accent-hover hover:underline">In My bets · {cash(Math.round(total * 100) / 100)}</Link>
+        <button type="button" data-testid="log-bet-again" disabled={!valid} onClick={log} aria-label={`Log another ${cash(stake)} on ${t.outcome ?? "this side"} in My bets`}
+          className="inline-flex min-h-11 min-w-11 items-center justify-center underline underline-offset-2 hover:text-text">Add another</button>
+        {err && <span role="alert" className="text-xs text-negative">Couldn&apos;t save. Try again.</span>}
+      </div>
+    );
+  }
   return (
     <>
       <button type="button" data-testid="log-bet" disabled={!valid || busy} onClick={log} className={base}

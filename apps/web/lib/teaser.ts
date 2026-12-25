@@ -70,11 +70,19 @@ export const TEASER_LINE = "Kismet has a verdict on this market. Sign up free to
 export const TEASER_DESCRIPTION = "Kismet has a verdict on this market. Sign up free to see it. Market analytics, not financial advice.";
 
 /** /signup's title and description. Plain /signup (and its ready-made twin): the general ones. */
-export const SIGNUP_METADATA = { title: "Sign up free", description: `Create a free Kismet account with Google or an email and password. See ${FREE_BETS_PHRASE}, free. No card needed.` };
+export const SIGNUP_METADATA = { title: "Sign up free", description: `Create a free Kismet account with Google or an email and password. See ${FREE_BETS_PHRASE}, free. No card needed.`, alternates: { canonical: "/signup" } };
+/** /signup?invited=1, where a friend's invite link (/invite/<code>) lands, and so the card a chat app draws when that link is pasted. It
+ *  read "Sign up free · Kismet" (Dec 25): nothing about a friend, or about what Kismet is. The same page as /signup, so never indexed. */
+export const INVITED_METADATA = {
+  title: { absolute: "A friend invited you to Kismet" },
+  description: `Kismet shows today's bets most likely to win, with each one's chance and what $10 pays. See ${FREE_BETS_PHRASE}, free. No card needed.`,
+  robots: { index: false } as const, alternates: { canonical: "/signup" },
+};
 export const SIGNUP_BET_DESCRIPTION = "Sign up free to see this bet: its chance, its price and what it pays. Market analytics, not financial advice. 18+.";
 /** /signup?next=/m/<id>: a shared bet link opened signed out ends here, and so does the link preview a chat app draws for it. It read
  *  "Sign up free · Kismet" (Dec 24); it now carries the bet's title. Same lookup as the page (by id, never from the URL); never indexed. */
-export async function signupMetadata(next: string): Promise<{ title: string; description: string; robots?: { index: false } }> {
+export async function signupMetadata(next: string, invited = false): Promise<{ title: string | { absolute: string }; description: string; robots?: { index: false }; alternates?: { canonical: string } }> {
   const bet = await signupBetTitle(next).catch(() => null);
-  return bet ? { title: bet, description: SIGNUP_BET_DESCRIPTION, robots: { index: false } } : SIGNUP_METADATA;
+  if (bet) return { title: bet, description: SIGNUP_BET_DESCRIPTION, robots: { index: false } };
+  return invited ? INVITED_METADATA : SIGNUP_METADATA;
 }

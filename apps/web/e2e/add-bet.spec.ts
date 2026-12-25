@@ -17,6 +17,9 @@ test("find a bet by a team, say what you bet, and it's in My bets with its own p
   const back = dialog.getByLabel("What you get back if it wins, in dollars");
   expect(Number(await back.inputValue())).toBeGreaterThan(20);   // filled in from today's payout; theirs to change
   await back.fill("30");
+  await dialog.getByLabel("How much you bet, in dollars").fill("25");   // the amount corrected afterwards: the payout they typed stays (Dec 25)
+  await expect(back).toHaveValue("30");
+  await dialog.getByLabel("How much you bet, in dollars").fill("20");
   await expect(dialog).toContainText("1.50x");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();

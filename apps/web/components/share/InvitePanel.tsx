@@ -1,7 +1,9 @@
 "use client";
 // F13: your invite link, its QR code and the live "n of 5" counter. Used on /account (full) and in the share sheet
 // (compact). The counter refreshes on focus and every 30 s while the tab is visible. Space is reserved while loading.
+import { INVITE_TEXT } from "@/lib/share/inviteText";
 import { useCallback, useEffect, useState } from "react";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 export interface InviteInfo { code: string; url: string; verified: number; target: number; rewarded: boolean; comp_until: string | null }
 
@@ -11,7 +13,10 @@ export function useInvite(active = true) {
   const [off, setOff] = useState(false);   // signed out, or accounts are off (demo): there is no invite link
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/invite", { credentials: "same-origin", cache: "no-store" });
+      const res = await fetchEnds("/api/invite", { credentials: "same-origin", cache: "no-store" });
+      // An answer whose body is never read stays open in the browser. Signed out on /invite, this one was held for as long as the page
+      // lived, and the next pages opened in that tab could wait behind it (Dec 25; the same on Check a bet, Dec 24). Let it go.
+      if (!res.ok) void res.body?.cancel().catch(() => undefined);
       if ([401, 404, 503].includes(res.status)) { setOff(true); return; }
       if (!res.ok) throw new Error(String(res.status));
       setInfo((await res.json()) as InviteInfo);
@@ -19,13 +24,15 @@ export function useInvite(active = true) {
     } catch { setError(true); }
   }, []);
   useEffect(() => {
-    if (!active) return;
+    // `off`: the answer was "signed out" (or accounts are off). Asking again every 30 s got the same refusal for as long as the tab stayed
+    // open (Dec 25); signing in loads the page afresh, so there is nothing to wait for.
+    if (!active || off) return;
     void load();
     const tick = () => { if (document.visibilityState === "visible") void load(); };
     const t = setInterval(tick, 30_000);
     document.addEventListener("visibilitychange", tick);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); };
-  }, [active, load]);
+  }, [active, load, off]);
   return { info, error, off, retry: load };
 }
 
@@ -73,7 +80,7 @@ export function InvitePanel({ compact = false }: { compact?: boolean }) {
   const [canShare, setCanShare] = useState(false);
   useEffect(() => setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function"), []);
 
-  if (off) return compact ? null : <p className="text-sm text-muted">Sign in to get your invite link.</p>;
+  if (off) return compact ? null : <p className="text-sm text-muted">Log in to get your invite link.</p>;
   if (error && !info) {
     return (
       <div className="flex min-h-24 flex-col items-start gap-2" role="alert">
@@ -96,7 +103,7 @@ export function InvitePanel({ compact = false }: { compact?: boolean }) {
           <button type="button" onClick={async () => { setCopied(await copy(info.url)); setTimeout(() => setCopied(false), 2000); }}
             className="min-h-11 rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">{copied ? "Copied" : "Copy link"}</button>
           {canShare && (
-            <button type="button" onClick={() => navigator.share({ title: "Kismet", text: "Good-value bets, in plain words.", url: info.url }).catch(() => {})}
+            <button type="button" onClick={() => navigator.share({ title: "Kismet", text: INVITE_TEXT, url: info.url }).catch(() => {})}
               className="min-h-11 rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Share</button>
           )}
         </div>

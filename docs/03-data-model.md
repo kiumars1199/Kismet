@@ -391,7 +391,7 @@ export interface KalshiIndexFile {
 // open, order-accepting, two-outcome Polymarket market, no price and no model chance. markets.json holds only the ~14-16K
 // the model prices (a live bid and ask, closing 0.5 h to 10 days out); this feeds search and topic filters, shown as
 // "Not priced yet" (`unpriced` in /api/markets), never flags. /api/meta counts.polymarket = priced + the rows of this
-// file the scan does not price; counts.polymarket_priced = markets.json rows. Source: Gamma GET /events/keyset.
+// file the scan does not price (left out for a moment on a server that is still loading this file); counts.polymarket_priced = markets.json rows. Source: Gamma GET /events/keyset.
 export interface PolymarketIndexFile {
   meta: { source: "Polymarket"; fetched_at: number; n: number; columns: string[] };
   rows: [id: string, question: string, event: string, slug: string, category: string, niche: string, tags: string[],

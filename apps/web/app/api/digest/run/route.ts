@@ -22,15 +22,15 @@ async function run(req: Request): Promise<Response> {
     const free = getStoreFor("free").catch(() => null);   // Free's delayed copy may not exist yet: its users get no email this run
     const result = await runDigest({
       users: async () => {
-        const { data, error } = await db.from("profiles").select("user_id, favorite_topics, paused_until").eq("digest_opt_in", true);
+        const { data, error } = await db.from("profiles").select("user_id, favorite_topics, paused_until, timezone").eq("digest_opt_in", true);
         if (error) throw new Error(error.message);
         const out: DigestUser[] = [];
-        for (const p of (data ?? []) as { user_id: string; favorite_topics: string[] | null; paused_until?: string | null }[]) {
+        for (const p of (data ?? []) as { user_id: string; favorite_topics: string[] | null; paused_until?: string | null; timezone?: string | null }[]) {
           const u = (await db.auth.admin.getUserById(p.user_id)).data.user;
           const email = u?.email;
           if (!email) continue;
           const sub = await db.from("subscriptions").select("*").eq("user_id", p.user_id).maybeSingle();
-          out.push({ user_id: p.user_id, email, topics: p.favorite_topics ?? [], tier: meOf({ id: p.user_id, email, verified: !!u.email_confirmed_at }, sub.error ? null : sub.data).tier, paused_until: p.paused_until ?? null });
+          out.push({ user_id: p.user_id, email, topics: p.favorite_topics ?? [], tier: meOf({ id: p.user_id, email, verified: !!u.email_confirmed_at }, sub.error ? null : sub.data).tier, paused_until: p.paused_until ?? null, timezone: p.timezone });
         }
         return out;
       },

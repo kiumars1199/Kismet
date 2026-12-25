@@ -1,6 +1,7 @@
 "use client";
 // UI v2 Invite (docs/design/ui-v2/Invite) and the Account invite card (docs/design/ui-v2/Account). Same live counter as the share
-// sheet (useInvite: /api/invite, refreshed on focus and every 30 s). Signed out there is no invite link: say so and offer sign-in.
+// sheet (useInvite: /api/invite, refreshed on focus and every 30 s). Signed out there is no invite link: say so and offer Log in and Sign up.
+import { INVITE_TEXT } from "@/lib/share/inviteText";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Counter, InviteQr, useInvite, type InviteInfo } from "./InvitePanel";
@@ -19,8 +20,11 @@ export function InviteScreen() {
   if (off) {
     return (
       <div className="flex flex-col items-center gap-3 text-center" data-testid="invite-signed-out">
-        <p className="text-[15px] text-muted">Sign in to get your own invite link and QR code.</p>
-        <Link href="/login?next=/invite" className="flex min-h-[52px] w-full items-center justify-center rounded-button bg-accent px-5 text-base font-bold text-on-accent">Sign in</Link>
+        {/* "Log in", the word on every other page (this one said "Sign in"), and a way in for someone with no account yet: the page
+            offered them nothing (Dec 25). Both come back here. */}
+        <p className="text-[15px] text-muted">Log in to get your own invite link and QR code.</p>
+        <Link href="/login?next=/invite" className="flex min-h-[52px] w-full items-center justify-center rounded-button bg-accent px-5 text-base font-bold text-on-accent">Log in</Link>
+        <p className="text-sm text-muted">New here? <Link href="/signup?next=/invite" data-testid="invite-sign-up" className="inline-flex min-h-11 items-center font-semibold text-accent-hover underline-offset-4 hover:underline">Sign up free</Link></p>
       </div>
     );
   }
@@ -36,7 +40,7 @@ export function InviteScreen() {
 
   const share = async () => {
     if (canShare) {
-      try { await navigator.share({ title: "Kismet", text: "Good-value bets, in plain words.", url: info.url }); return; }
+      try { await navigator.share({ title: "Kismet", text: INVITE_TEXT, url: info.url }); return; }
       catch (e) { if ((e as Error).name === "AbortError") return; }
     }
     setCopied(await copy(info.url));

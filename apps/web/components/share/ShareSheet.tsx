@@ -2,8 +2,10 @@
 // F13: share one bet. A button (mounted in the bet drawer) opens a sheet with the bet's share image
 // (/api/og/bet/<id>), Share / Copy link / Save image, and your invite link with the live "n of 5" counter.
 // The link is signed by the server (/api/share/link): only a link made here renders numbers in the public image.
+import { useBackCloses } from "@/lib/backCloses";
 import { useEffect, useId, useRef, useState } from "react";
 import { InvitePanel } from "./InvitePanel";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 export function ShareSheet({ marketId, className }: { marketId: string; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -13,15 +15,18 @@ export function ShareSheet({ marketId, className }: { marketId: string; classNam
   const [canShare, setCanShare] = useState(false);
   const [imgOk, setImgOk] = useState(true);
   // the server signs the link (market + the recommended side) and puts the sharer's invite code on it
+  const [failed, setFailed] = useState(false);   // it stayed on "Making your share card…" (Dec 24)
   const [made, setMade] = useState<{ path: string; image: string } | null>(null);
   useEffect(() => {
     if (!open) return;
     let live = true;
-    fetch(`/api/share/link?m=${encodeURIComponent(marketId)}`, { credentials: "same-origin", cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null)).then((j) => { if (live && j?.path) setMade(j); }).catch(() => {});
+    setFailed(false);
+    fetchEnds(`/api/share/link?m=${encodeURIComponent(marketId)}`, { credentials: "same-origin", cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => { if (live) { if (j?.path) setMade(j); else setFailed(true); } }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [open, marketId]);
   useEffect(() => setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function"), []);
+  useBackCloses(open, () => setOpen(false));
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -49,8 +54,8 @@ export function ShareSheet({ marketId, className }: { marketId: string; classNam
               <button type="button" onClick={() => setOpen(false)} className="min-h-11 rounded-input px-3 text-sm text-muted hover:text-text">Close</button>
             </div>
             <div className="aspect-[1200/630] w-full overflow-hidden rounded-input border border-border bg-muted-bg">
-              {!img ? <p className="flex size-full items-center justify-center p-4 text-center text-sm text-muted">Making your share card…</p>
-                : imgOk
+              {!img && !failed ? <p className="flex size-full items-center justify-center p-4 text-center text-sm text-muted">Making your share card…</p>
+                : img && imgOk
                 ? <img src={img} alt="Share card for this bet" width={1200} height={630} onError={() => setImgOk(false)} className="size-full object-cover" /> // eslint-disable-line @next/next/no-img-element
                 : <p className="flex size-full items-center justify-center p-4 text-center text-sm text-muted">The image isn&apos;t available right now. You can still copy the link.</p>}
             </div>

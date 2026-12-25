@@ -3,6 +3,7 @@
 // tab (nav.ts MENU_LINKS) and Log out. A disclosure, not an ARIA menu: plain links in a list, so Tab and screen readers work as
 // on any page. Opening focuses the first link; Esc, a tap outside, a route change or tabbing out closes it (Esc returns focus to
 // the button). The panel is absolutely positioned, so opening it moves nothing.
+import { useBackCloses } from "@/lib/backCloses";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { pagePath } from "@/lib/pagePath";
@@ -22,6 +23,7 @@ export function AccountMenu({ signOut = true }: { signOut?: boolean }) {
   const path = pagePath(usePathname());   // not the raw value: the ready-made /signup reads "/signed-out/signup" on the server (lib/pagePath.ts)
 
   useEffect(() => { setOpen(false); }, [path]);
+  useBackCloses(open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;

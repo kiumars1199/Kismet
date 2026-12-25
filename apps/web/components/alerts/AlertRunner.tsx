@@ -2,10 +2,11 @@
 // Demo alert evaluator (docs/10 demo deltas): runs enabled rules in the open tab once on load and every
 // 2 minutes, writes alert_events (inbox) and shows a browser notification when allowed. Mounted in app/layout.tsx.
 import { useEffect } from "react";
-import { betHref } from "@/components/market/drawer";
-import { runRules } from "@/lib/alerts";
+import { eventHref } from "@/components/alerts/eventHref";
+import { recall, runRules } from "@/lib/alerts";
 import { ALERTS_PER_DAY } from "@/lib/alerts-presets";
 import { fetchFlags, fetchMarket, fetchMarkets } from "@/lib/api";
+import { fetchEnds } from "@/lib/fetchEnds";
 import type { Settlement } from "@/lib/journal";
 import { hasPhoneAlerts, showNotification } from "@/lib/notify";
 import { getRepo } from "@/lib/repo";
@@ -13,7 +14,7 @@ import type { Execution } from "@/lib/types";
 
 const EVERY_MS = 120_000;
 const memory = new Map<string, Set<string> | boolean>();
-let running: Promise<number> | null = null;
+let running: Promise<number> | null = null;   // so every request in a run must end (fetchEnds): one lost answer stopped the alerts for as long as the tab stayed open (Dec 25)
 
 /** Evaluate all enabled rules now. Returns how many new alerts fired. Shared by the timer and "Run now". */
 export function runAlertsNow(): Promise<number> {
@@ -24,18 +25,19 @@ export function runAlertsNow(): Promise<number> {
       if (!rules.length) return 0;
       const { timezone, odds_format, favorite_topics } = await repo.profile.get();
       const dayStart = new Date(new Date().toISOString().slice(0, 10)).getTime();
-      const used = (await repo.alert_events.list()).filter((e) => Date.parse(e.fired_at) >= dayStart).length;
+      const told = await repo.alert_events.list(), wait = recall(rules, told, memory, new Date());
+      const used = told.filter((e) => Date.parse(e.fired_at) >= dayStart).length;
       const events = await runRules(rules, {
-        repo, dailyCap: { max: ALERTS_PER_DAY, used }, timeZone: timezone, favoriteTopics: favorite_topics, odds: odds_format, memory,
+        repo, dailyCap: { max: ALERTS_PER_DAY, used }, timeZone: timezone, favoriteTopics: favorite_topics, odds: odds_format, memory, resting: (r) => wait.has(r.id),
         fetchMarkets: (q) => (q.view === "flags" ? fetchFlags(q) : fetchMarkets(q))   /* flags: Today's list, Kalshi included */,
         fetchMarket: (id) => fetchMarket(id).then((r) => r.market, () => null),
         fetchSettlement: async (id) => {   // only called by "settled" rules
-          const res = await fetch("/api/settle", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [id] }) });
+          const res = await fetchEnds("/api/settle", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [id] }) });
           const out = res.ok ? ((await res.json()) as Record<string, Settlement>) : {};
           return out[id] ?? { resolved: false, winner_side_index: null, closing_prices: [null, null] };
         },
         fetchBook: async (token, q, cat) => {
-          const res = await fetch(`/api/book?${new URLSearchParams({ token, q: String(q), cat })}`);
+          const res = await fetchEnds(`/api/book?${new URLSearchParams({ token, q: String(q), cat })}`);
           const x = res.ok ? ((await res.json()) as Execution) : null;
           return x?.book_ok ? (x as Execution & { book_ok: true }) : null;
         },
@@ -45,7 +47,7 @@ export function runAlertsNow(): Promise<number> {
         if (sentByServer || !e.sent_channels.includes("push")) continue;
         const p = e.payload as { title: string; message: string };
         showNotification(p.title, p.message, () => {
-          location.assign(betHref(e.market_id, e.side_index ?? undefined, location.pathname, location.search));
+          location.assign(eventHref(e, location.pathname, location.search));
         });
       }
       return events.length;

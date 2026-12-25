@@ -68,7 +68,7 @@ describe("page files", () => {
     for (const p of TWINNED) {
       const twin = src(SIGNED_IN_PREFIX + p);
       expect(twin).toMatch(/export const dynamic = "force-dynamic"/);
-      expect(twin).toContain(`from "../..${p}/page"`);
+      expect(twin).toContain(`from "${"../".repeat(p.split("/").length)}${p.slice(1)}/page"`);
     }
   });
 });
@@ -124,7 +124,7 @@ describe("middleware.ts", () => {
   });
 
   it("signed in: / → Best bets (/signed-in/best) and /pricing → its twin, both with a nonce", async () => {
-    for (const [from, to] of [["/", "/signed-in/best"], ["/pricing", "/signed-in/pricing"], ["/results", "/signed-in/results"]]) {
+    for (const [from, to] of [["/", "/signed-in/best"], ["/pricing", "/signed-in/pricing"], ["/results", "/signed-in/results"], ["/results/all", "/signed-in/results/all"]]) {
       vi.resetModules();
       const r = await mw(`http://t${from}`, { user: USER });
       expect(rewrite(r), from).toBe(to);

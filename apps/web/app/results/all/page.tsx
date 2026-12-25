@@ -23,8 +23,10 @@ import type { CalibrationSet } from "../Charts";
 import { CalibrationChart, EdgeChart, FoldCharts } from "../LazyCharts";
 
 export const metadata = { title: "Every graded pick", description: "The full Kismet record: every bet we showed, graded at the price you'd really pay, by rating, week, category and payout.", alternates: { canonical: "/results/all" } };
-// Rendered per request, so a paid plan gets its exact curves (RT3-01); the one-screen Results page stays prerendered.
-export const dynamic = "force-dynamic";
+// Ready-made like Results (it took 1 to 1.7 s per visit, Dec 24): no cookie is read here, so this copy always has the rounded curves (RT3-01).
+// Signed in: app/signed-in/results/all, rendered per request, with a paid plan's exact ones.
+export const dynamic = "force-static";
+export const revalidate = 300;
 
 const DATE = { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" } as const;
 const date = (unix: unknown) => (typeof unix === "number" ? new Date(unix * 1000).toLocaleDateString("en-US", DATE) : DASH);
@@ -263,7 +265,7 @@ function Section({ id, title, note, head, children }: { id: string; title: strin
         <h2 id={`${id}-h`} className="text-2xl font-semibold tracking-[-0.01em]">{title}</h2>
         {head && (
           <p className="max-w-2xl text-sm leading-relaxed text-muted">
-            <span data-testid="headline" className={`mr-1.5 font-heading text-xl font-bold ${TONE[head.tone]}`}>{head.value}</span>
+            <span data-testid="headline" className={`mr-0.5 font-heading text-xl font-bold ${TONE[head.tone]}`}>{head.value}</span>{" "}
             {head.sentence}
           </p>
         )}
@@ -328,8 +330,10 @@ function PaysTable({ rows }: { rows: ReturnType<typeof paysRows> }) {
   const cell = (x: BacktestRecord | undefined) => {
     if (!x?.flags) return <span className="text-muted" title="no bets at this payout in the backtest">{DASH}</span>;
     return (
-      <span title={`${exactCount(x.flags)} bets · ${x.events !== undefined ? exactCount(x.events) : DASH} events · won ${x.win_rate !== undefined ? pct(x.win_rate) : DASH}`}>
+      <span title={`${exactCount(x.flags)} bets`}>
         <Count n={x.flags} /> · <span className={(x.roi_pct ?? 0) < 0 ? "text-negative" : "text-positive"}>{ret(x.roi_pct)}</span>
+        {/* what the return rests on, in view: it was a hover note only (Dec 25) */}
+        <span className="block text-xs text-muted"><span className="block whitespace-nowrap">{x.events !== undefined ? formatCount(x.events) : DASH} events</span><span className="block whitespace-nowrap">won {x.win_rate !== undefined ? pct(x.win_rate) : DASH}</span></span>
       </span>
     );
   };

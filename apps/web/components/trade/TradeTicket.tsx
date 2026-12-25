@@ -13,6 +13,7 @@ import { getRepo } from "@/lib/repo";
 import { ext, useTicket, useTradeConfig, type TicketPrefill, type TradeConfig } from "@/lib/trade/ext";
 import { markFinal, recordFills, trackOrder, type OrderView, type TrackedOrder } from "@/lib/trade/fills";
 import { Ticker, fillableNow, kalshiMarketUrl, ticketMath, type OrderIntent } from "@/lib/trade/intent";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 interface Vault { connected: boolean; keyId: string | null; caps: { maxOrderUsd: number; maxDayUsd: number }; spentTodayCents: number }
 interface Quote { ticker: string; title: string; status: string; yes_ask: number | null; no_ask: number | null; asks: { yes: [number, number][]; no: [number, number][] } }
@@ -200,7 +201,7 @@ function OrderForm({ p, cfg, vault, onReview }: { p: TicketPrefill; cfg: TradeCo
 
 /** Asks our server for a one-time nonce bound to this order, then hands both to the extension. */
 export async function placeOrder(cfg: TradeConfig, o: OrderIntent): Promise<{ ok: true; order_id: string } | { ok: false; error: string }> {
-  const res = await fetch("/api/trade/nonce", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "place", payload: o }) }).catch(() => null);
+  const res = await fetchEnds("/api/trade/nonce", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "place", payload: o }) }).catch(() => null);
   // no connection: it never reached the extension, so nothing was placed. It used to stay on "Placing…" with Back off too (Dec 24)
   if (!res) return { ok: false, error: "Couldn't reach Kismet, so no order was placed. Check your connection and try again." };
   const j = (await res.json().catch(() => ({}))) as { nonce?: string; error?: string };
@@ -278,11 +279,11 @@ function Status({ cfg, t }: { cfg: TradeConfig; t: TrackedOrder }) {
   const cancel = async () => {
     setCancelling(true);
     const payload = { order_id: t.order_id, ticker: t.ticker };
-    const res = await fetch("/api/trade/nonce", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "cancel", payload }) });
-    const j = (await res.json().catch(() => ({}))) as { nonce?: string; error?: string };
+    const res = await fetchEnds("/api/trade/nonce", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "cancel", payload }) }).catch(() => null);
+    const j = (res ? await res.json().catch(() => ({})) : { error: "Couldn't reach Kismet, so the order is not cancelled. Check your connection and try again." }) as { nonce?: string; error?: string };   // it stayed on "Cancelling…" for good (Dec 25)
     const r = j.nonce ? await ext(cfg.extensionId, { type: "cancel", nonce: j.nonce, ...payload }) : { ok: false as const, error: j.error ?? "Couldn't cancel." };
-    if (!r.ok) setErr(r.error);
     await refresh();
+    if (!r.ok) setErr(r.error);   // after the refresh, which clears the line
     setCancelling(false);
   };
 

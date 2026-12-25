@@ -1,5 +1,6 @@
 "use client";
 // Name + emoji dialog shared by PresetBar (save, save as new, rename) and QuickChips ("+ Save this view").
+import { useBackCloses } from "@/lib/backCloses";
 import { useEffect, useId, useRef, useState } from "react";
 import { useOnce } from "@/lib/useOnce";
 
@@ -17,6 +18,7 @@ export function SaveViewDialog({ open, title, submitLabel = "Save", name = "", e
   const id = useId();
   const [n, setN] = useState(name);
   const [e, setE] = useState(emoji ?? "");
+  useBackCloses(open, onClose);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;

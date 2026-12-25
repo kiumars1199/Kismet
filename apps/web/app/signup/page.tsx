@@ -9,9 +9,11 @@ export const dynamic = "force-dynamic";
 
 type Props = { searchParams: Promise<Record<string, string | undefined>> };
 
-/** ?next=/m/<id> (a shared bet opened signed out): the tab and the link preview name the bet. Anything else: "Sign up free". */
+/** ?next=/m/<id> (a shared bet opened signed out): the tab and the link preview name the bet. ?invited=1 (a friend's invite link): they say
+ *  a friend invited you. Anything else: "Sign up free". */
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  return signupMetadata(safeNext((await searchParams).next));
+  const sp = await searchParams;
+  return signupMetadata(safeNext(sp.next), sp.invited === "1");
 }
 
 export default function Page({ searchParams }: Props) {

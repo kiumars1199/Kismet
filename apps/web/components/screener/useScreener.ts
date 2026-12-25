@@ -9,6 +9,7 @@ import { resolveUserFilters } from "@/lib/filters/user";
 import type { FilterState } from "@/lib/filters/state";
 import { parse, serialize } from "@/lib/filters/url";
 import { useCollection, useProfile } from "@/lib/repo/hooks";
+import { useCameBack } from "@/lib/online";
 
 export type Mode = "markets" | "flags";
 
@@ -115,6 +116,14 @@ export function useScreener(mode: Mode, initial?: MarketsResponse, defaults?: De
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchKey, retry]);
 
+  // back after a while: the list is asked for again behind the one on screen, which stays until the new one is here, and stays if it can't be had
+  const asked = useRef(fetchKey);
+  useEffect(() => { asked.current = fetchKey; }, [fetchKey]);
+  useCameBack(() => {
+    const mine = fetchKey;
+    load(query, { cache: "no-store" }).then((data) => { if (asked.current === mine) setRes({ key: mine, data }); }, () => {});
+  });
+
   const set = useCallback(
     (patch: Partial<FilterState>, opts?: { replace?: boolean }) => {
       const href = pathname + queryFor({ ...state, page: 1, ...leaveSavedTopics(state, patch, profile.favorite_topics) }, mode);
@@ -144,7 +153,7 @@ export function useScreener(mode: Mode, initial?: MarketsResponse, defaults?: De
         if (r.key !== fetchKey) return r;
         const offset = (r.data?.rows.length ?? 0) + (r.more?.length ?? 0);   // next page's group starts shift past the rows already held
         const groups = next.groups?.map((g) => ({ ...g, start: g.start + offset }));
-        return { ...r, more: [...(r.more ?? []), ...next.rows], moreGroups: groups ? [...(r.moreGroups ?? []), ...groups] : r.moreGroups, extra: (r.extra ?? 0) + 1 };
+        return { ...r, more: [...(r.more ?? []), ...next.rows], moreGroups: groups ? [...(r.moreGroups ?? []), ...groups] : r.moreGroups, extra: Math.max((r.extra ?? 0) + 1, next.page - (r.data?.page ?? 1)) };   // the server skips a page live prices emptied
       });
     } catch {
       // a failed page leaves the list as it was; the button stays for another try

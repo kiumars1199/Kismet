@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { NumberInput, Segmented, btnPrimary, inner } from "@/components/kit";
 import { feePerShare } from "@/lib/calc";
 import { feeRate } from "@/lib/execution";
+import { fetchEnds } from "@/lib/fetchEnds";
 import { edge, money, pays, pct, price } from "@/lib/format";
 import { kelly, sizePart } from "@/lib/kelly";
 import { getRepo } from "@/lib/repo";
@@ -23,7 +24,7 @@ async function fetchBook(token: string, q: number, cat: string, stake?: number):
   const p = new URLSearchParams({ token, q: String(q), cat });
   if (stake && stake > 0) p.set("stake", String(Math.round(stake * 100) / 100));
   try {
-    const res = await fetch(`/api/book?${p}`);
+    const res = await fetchEnds(`/api/book?${p}`);
     const body = (await res.json()) as Book;   // read an error too: an unread body keeps the request open (lib/api-core.ts)
     return res.ok ? body : null;
   } catch { return null; }
@@ -38,10 +39,11 @@ export function DrawerVenues({ market }: { market: Market }) {
   return <VenuesBlock market={market} />;
 }
 
-export function DrawerExtras({ market, side }: { market: Market; side: 0 | 1 }) {
+/** `opened`: "More numbers" has been opened. The bet size asks for live prices, so it waits for that. */
+export function DrawerExtras({ market, side, opened = true }: { market: Market; side: 0 | 1; opened?: boolean }) {
   return (
     <div className="flex flex-col gap-4">
-      <Sizing market={market} side={side} />
+      {opened && <Sizing market={market} side={side} />}
       <LogBet key={`${market.id}:${side}`} market={market} side={side} />
     </div>
   );
@@ -55,7 +57,7 @@ function Sizing({ market, side }: { market: Market; side: 0 | 1 }) {
   const q = basis === "low" ? s.win_prob_low : s.win_prob;
   const token = market.tokens[side];
   const [base, setBase] = useState<Book | null | "loading">("loading");
-  const [fill, setFill] = useState<Execution["stakes"][number] | null>(null);
+  const [fill, setFill] = useState<Execution["stakes"][number] | null | "none">(null);   // "none": asked, and no answer for that size
 
   useEffect(() => {
     let live = true;
@@ -76,9 +78,9 @@ function Sizing({ market, side }: { market: Market; side: 0 | 1 }) {
     setFill(null);
     if (!stakeUsd || !token || !ex) return;
     fetchBook(token, q, market.category, stakeUsd).then((b) => {
-      if (!live || !b || !b.book_ok) return;
-      const rows = (b as Execution).stakes;
-      setFill(rows.find((r) => Math.abs(r.stake_usd - stakeUsd) < 0.01) ?? null);
+      if (!live) return;
+      // a check that failed stayed on "Checking the price for that size…" (Dec 25)
+      setFill((b?.book_ok ? (b as Execution).stakes.find((r) => Math.abs(r.stake_usd - stakeUsd) < 0.01) : null) ?? "none");
     });
     return () => { live = false; };
   }, [stakeUsd, token, q, market.category, ex]);
@@ -101,7 +103,7 @@ function Sizing({ market, side }: { market: Market; side: 0 | 1 }) {
       ) : (
         <p className="text-sm leading-relaxed text-soft" aria-live="polite">
           <span className="font-semibold text-text">The formula gives {money(stakeUsd)} ({k.shares.toFixed(1)} shares), using {sizePart(profile.kelly_fraction)}.</span>{" "}
-          {fill ? <>At {money(stakeUsd)} you would pay {price(fill.avg_price)} on average{profile.numbers_mode === "pro" ? <> and the gap is {edge(fill.edge)}</> : <>, pays {pays(fill.avg_price)}</>}.</> : ex ? "Checking the price for that size…" : "The live price didn't answer, so this uses the last one we saw."}
+          {fill === "none" ? "We couldn't check the price for that size, so this uses the best price." : fill ? <>At {money(stakeUsd)} you would pay {price(fill.avg_price)} on average{profile.numbers_mode === "pro" ? <> and the gap is {edge(fill.edge)}</> : <>, pays {pays(fill.avg_price)}</>}.</> : ex ? "Checking the price for that size…" : "The live price didn't answer, so this uses the last one we saw."}
           {k.capped && <> Limited to about {money(ex?.capacity_usd)}: that is all there is at a good price.</>}
         </p>
       )}
@@ -120,7 +122,7 @@ function LogBet({ market, side }: { market: Market; side: 0 | 1 }) {
   const [saved, setSaved] = useState(false);
   const busy = useRef(false);   // a ref, so a second tap in the same instant is already refused
   const p = cents === null ? NaN : cents / 100;
-  const valid = p > 0 && p < 1 && amount !== null && amount > 0;
+  const valid = p > 0 && p < 1 && amount !== null && amount > 0 && amount <= 1e6;
   const fee = valid ? feePerShare(p, rate) : 0;
   const stake = valid ? amount : 0;   // dollars, fee included; My bets keeps shares
   const shares = stake / (p + fee);
@@ -166,7 +168,7 @@ function LogBet({ market, side }: { market: Market; side: 0 | 1 }) {
             </label>
           </div>
           <p className="text-sm text-soft tabular-nums">
-            {valid ? <>{money(stake)} with the fee included. Pays {money(shares)} if it wins.</> : "Enter a price between 0.1% and 99.9% and an amount."}
+            {valid ? <>{money(stake)} with the fee included. Pays {money(shares)} if it wins.</> : "Enter a price between 0.1% and 99.9%, and an amount up to $1,000,000."}
           </p>
           <button type="button" className={btnPrimary} onClick={save} disabled={!valid}>Log this bet</button>
         </>

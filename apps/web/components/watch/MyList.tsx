@@ -11,8 +11,9 @@ import { DASH, betLine, formatCount, pct, price, ret, timeIsStart } from "@/lib/
 import { newTarget, startChannels } from "@/lib/alerts-presets";
 import { fullTitle, loggedTitle, sideLabel } from "@/lib/card";
 import { DEMO_MODE } from "@/lib/config";
-import { getRepo, type WatchlistItem } from "@/lib/repo";
+import { getRepo, type AlertRule, type WatchlistItem } from "@/lib/repo";
 import { together } from "@/lib/together";
+import { useCameBack } from "@/lib/online";
 import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiSideText, kalshiTitle } from "@/lib/kalshiHome";
 import { useCollection, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
@@ -61,13 +62,27 @@ function since(snap: WatchSnapshot, ask: number, roi: number, kalshi: boolean): 
   return `Since saved: price ${p0.replace("%", "")}→${p1}`;
 }
 
+/** The price alert on this saved bet, one that is on first. The row read its own copy of the target (Dec 25): an alert deleted or switched off on
+ *  Alerts still said "Alert on" here, one made there did not show, and typing the same price again did nothing. */
+export const targetRule = (rules: AlertRule[], marketId: string, side: 0 | 1): AlertRule | undefined => {
+  const mine = rules.filter((r) => r.kind === "market_price" && r.market_id === marketId && r.side_index === side);
+  return mine.find((r) => r.enabled) ?? mine[0];
+};
+
+/** The alert's name: the server takes 80 characters, so a long bet's name gives way and the price stays. A third of the bets were longer: their
+ *  target could never be saved, and the page said to check the connection (Dec 25). */
+export function targetName(question: string, threshold: number): string {
+  const end = `: price at ${price(threshold)} or lower`, room = 80 - end.length;
+  return (question.length > room ? `${question.slice(0, room - 1).trimEnd()}…` : question) + end;
+}
+
 async function setTarget(item: WatchlistItem, percent: number | null, question: string, sideIndex: 0 | 1) {
   const repo = getRepo();
   const threshold = percent === null ? null : percent / 100;
   const save = () => repo.watchlist.update(item.id, { target_price: threshold });
-  const rule = (await repo.alert_rules.list()).find((r) => r.kind === "market_price" && r.market_id === item.market_id && r.side_index === sideIndex);
+  const rule = targetRule(await repo.alert_rules.list(), item.market_id, sideIndex);
   if (threshold === null) { if (rule) await repo.alert_rules.remove(rule.id); return save(); }
-  const name = `${question}: price at ${price(threshold)} or lower`;
+  const name = targetName(question, threshold);
   // the alert first: a refused one (the plan's limit) must not leave this row saying "Alert on"
   // Dec 23: these only reached the bell inside Kismet. A rule from before that (["inapp"], which nobody can pick) gets the usual channels too.
   const channels = startChannels(!DEMO_MODE);
@@ -91,19 +106,30 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
   const quoted = !!s && (!kalshi || !!s.xvenue);   // Kalshi has no seller on this side right now: no price to show
   const plain = m?.question ?? snap?.question;
   const outcome = s?.outcome ?? snap?.outcome;
-  const question = savedTitle(kalshi, m, s, snap, sideIndex);
+  // nothing kept about it and no answer yet: not "no longer listed", which its alert would then have been named after (Dec 25)
+  const question = !live && !snap?.question ? "Loading this bet…" : savedTitle(kalshi, m, s, snap, sideIndex);
   const st = status(live, snap);
   const closed = isClosed(live, snap);   // over: no live numbers, and no alert that could never go off (Dec 23)
   const label = s && !kalshi ? sideChance(s) : null;
-  const [note, setNote] = useState(item.note ?? "");
-  const [target, setTargetText] = useState(item.target_price === null ? "" : String(Math.round(item.target_price * 100)));
+  const [draft, setDraft] = useState<string | null>(null);   // null: the box shows the note as it is, also one written on another device since
+  const note = draft ?? item.note ?? "";
+  const saveNote = () => {
+    if (draft === null) return;
+    const done = () => setDraft((t) => (t === draft ? null : t));   // not over what was typed meanwhile; refused, the words stay in the box
+    if ((draft.trim() || null) === item.note) return done();
+    void getRepo().watchlist.update(item.id, { note: draft.trim() || null }).then(done);   // SaveFailed says why
+  };
+  const rule = targetRule(useCollection("alert_rules"), item.market_id, sideIndex);
+  const [typed, setTyped] = useState<string | null>(null);   // null: the box shows the alert as it is
+  const target = typed ?? (rule?.threshold == null ? "" : String(+(rule.threshold * 100).toFixed(1)));
 
   const saveTarget = () => {
-    const n = target.trim() === "" ? null : Number(target);
-    const back = () => setTargetText(item.target_price === null ? "" : String(Math.round(item.target_price * 100)));
-    if (n !== null && !(n >= 1 && n <= 99)) return back();
-    if ((n === null ? null : n / 100) !== item.target_price)
-      setTarget(item, n === null ? null : Math.round(n), question, sideIndex).catch((e: unknown) => { back(); throw e; });   // SaveFailed says why
+    if (typed === null) return;
+    const done = () => setTyped((t) => (t === typed ? null : t));   // not over a number typed meanwhile
+    const n = typed.trim() === "" ? null : Number(typed);
+    if (n !== null && !(n >= 1 && n <= 99)) return done();
+    if (n === null ? !rule : rule?.enabled && rule.threshold === n / 100) return done();
+    setTarget(item, n, question, sideIndex).finally(done);   // SaveFailed says why
   };
 
   return (
@@ -159,22 +185,23 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
           <div className="flex flex-wrap gap-3 border-t border-border pt-3">
             <label className="flex min-w-0 flex-1 basis-56 items-center gap-2 text-sm text-muted">
               Note
-              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={280} placeholder="Why you saved it"
-                onBlur={() => (note.trim() || null) !== item.note && getRepo().watchlist.update(item.id, { note: note.trim() || null })}
+              <input value={note} onChange={(e) => setDraft(e.target.value)} maxLength={280} placeholder="Why you saved it"
+                onBlur={saveNote}
                 className="min-h-11 min-w-0 flex-1 rounded-input border border-border bg-input px-3 py-2 text-text placeholder:text-muted focus:border-accent focus:outline-none" />
             </label>
-            {closed ? null : locked ? <Link href="/pricing" className="flex min-h-11 items-center text-sm text-accent hover:underline">Price alerts come with Pro</Link> : <label className="flex items-center gap-2 text-sm text-muted">
+            {closed || (!live && !snap?.question) ? null /* no name yet to call its alert by */ : locked ? <Link href="/pricing" className="flex min-h-11 items-center text-sm text-accent hover:underline">Price alerts come with Pro</Link> : <label className="flex items-center gap-2 text-sm text-muted">
               Alert me at
               <span className="flex min-h-11 items-center rounded-input border border-border bg-input pr-3 focus-within:border-accent">
-                <input inputMode="numeric" value={target} onChange={(e) => setTargetText(e.target.value.replace(/[^\d]/g, "").slice(0, 2))}
+                <input inputMode="numeric" value={target} onChange={(e) => setTyped(e.target.value.replace(/[^\d]/g, "").slice(0, 2))}
                   onBlur={saveTarget} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
                   placeholder="—" aria-describedby={`t-${item.id}`}
-                  className="w-12 bg-transparent px-3 py-2 text-right text-text tabular-nums placeholder:text-muted focus:outline-none" />
+                  className="w-16 bg-transparent px-3 py-2 text-right text-text tabular-nums placeholder:text-muted focus:outline-none" />
                 <span aria-hidden="true">%</span>
               </span>
               <span id={`t-${item.id}`} className="sr-only">Target price as a percent, 1% to 99%. We alert you when the price drops to it.</span>
-              {item.target_price !== null && <span className="text-xs text-accent-softer" aria-live="polite">Alert on</span>}
             </label>}
+            {!closed && !locked && rule && (rule.enabled ? <span className="flex min-h-11 items-center text-xs text-accent-softer" aria-live="polite">Alert on</span>
+              : <span className="flex min-h-11 items-center gap-2 text-xs text-muted">Alert off <button type="button" onClick={() => void getRepo().alert_rules.update(rule.id, { enabled: true })} aria-label={`Turn on the alert: ${question}`} className="min-h-11 px-1 text-sm font-semibold text-accent hover:underline">Turn on</button></span>)}
             {/* saved, then placed: My bets was only reachable from the bet's own page (Dec 24). Nothing on Free, as everywhere */}
             {!closed && m && s && quoted && (kalshi ? <LogBetButton target={kalshiLogTarget(m, s)} price={s.ask} /> : <LogBetButton market={m} side={sideIndex} />)}
           </div>
@@ -184,18 +211,28 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
   );
 }
 
+/** Dec 25: every visit asked for every saved bet again, ended ones too, and the server answers 60 a minute: with 20 saved, a fourth look within the
+ *  minute said "Couldn't load" on all of them. An answer is kept for a minute; an older one is on screen while its new one loads. */
+const kept = new Map<string, { at: number; m: StoreMarket }>();
+const FRESH_MS = 60_000, SHOW_MS = 10 * 60_000;
+const keptFor = (id: string, ms: number) => { const k = kept.get(id); return k && Date.now() - k.at < ms ? k.m : undefined; };
+/** Over for two days by its saved time: not asked for. Sooner than that a postponed game can still have a new one. */
+const LONG_OVER_MS = 48 * 3600e3;
+const longOver = (snap: Pick<WatchSnapshot, "closes_at"> | null) => isClosed(undefined, snap, Date.now() - LONG_OVER_MS);
+
 export function MyList() {
   const items = useCollection("watchlist");
   const store = useStoreState();
   const sorted = useMemo(() => [...items].sort((a, b) => b.created_at.localeCompare(a.created_at)), [items]);
   const [live, setLive] = useState<Record<string, Live>>({});
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const ids = [...new Set(items.map((i) => i.market_id))].sort().join(",");
+  const ids = [...new Set(items.filter((i) => !longOver(i.snapshot as WatchSnapshot | null)).map((i) => i.market_id))].sort().join(",");
 
-  const load = (id: string, signal?: AbortSignal) =>
+  /** `keep`: asked again behind what is on screen, so a failure leaves that there */
+  const load = (id: string, signal?: AbortSignal, keep = false) =>
     fetchMarket(id, { signal }).then(
-      (r) => setLive((l) => ({ ...l, [id]: r.market })),
-      (e) => !signal?.aborted && setLive((l) => ({ ...l, [id]: failureKind(e) })),
+      (r) => { kept.set(id, { at: Date.now(), m: r.market }); setLive((l) => ({ ...l, [id]: r.market })); },
+      (e) => !signal?.aborted && setLive((l) => ({ ...l, [id]: keep && l[id] && failureKind(e) !== "gone" ? l[id] : failureKind(e) })),
     );
   const retry = (id: string) => {
     setLive((l) => ({ ...l, [id]: undefined }));
@@ -205,9 +242,17 @@ export function MyList() {
   useEffect(() => {
     if (!ids) return;
     const ac = new AbortController();
-    for (const id of ids.split(",")) load(id, ac.signal);
+    const have: Record<string, Live> = {};
+    for (const id of ids.split(",")) {
+      const m = keptFor(id, SHOW_MS);
+      if (m) have[id] = m;
+      if (!keptFor(id, FRESH_MS)) void load(id, ac.signal, !!m);
+    }
+    setLive((l) => ({ ...have, ...l }));
     return () => ac.abort();
   }, [ids]);
+
+  useCameBack(() => { if (ids) for (const id of ids.split(",")) void load(id, undefined, true); });
 
   // Bets that are over pile up, and each had to be ticked to go (Dec 24). Only those whose time is known and past; "no longer listed" stays the person's call.
   const over = sorted.filter((i) => isClosed(live[i.market_id], i.snapshot as WatchSnapshot | null));
@@ -225,7 +270,8 @@ export function MyList() {
   };
 
   return (
-    <section className="mx-auto flex max-w-4xl flex-col gap-6">
+    // a screen of its own, before and after the list loads: the foot of the page was in view and jumped when it landed (Dec 25)
+    <section className="mx-auto flex min-h-[85svh] max-w-4xl flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight md:text-4xl">My list</h1>

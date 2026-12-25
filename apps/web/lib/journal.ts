@@ -155,7 +155,14 @@ const CSV_COLS = [
 export const toCsv = (rows: JournalEntry[]) =>
   [CSV_COLS.join(","), ...rows.map((r) => CSV_COLS.map((c) => cell(r[c])).join(","))].join("\n");
 
-function parseCsvRows(text: string): string[][] {
+/** What separates the columns. Excel set to most European languages saves a CSV with semicolons, and "0,62" for 0.62: every bet in it was skipped
+ *  (Dec 25). The column names hold none of the three, so the first line tells. */
+function separator(text: string): "," | ";" | "\t" {
+  const head = /^\s*[^\r\n]*/.exec(text)![0], n = (c: string) => head.split(c).length;
+  return n(";") > n(",") ? ";" : n("\t") > n(",") ? "\t" : ",";
+}
+
+function parseCsvRows(text: string, sep: string): string[][] {
   const out: string[][] = [];
   let row: string[] = [], f = "", q = false;
   for (let i = 0; i < text.length; i++) {
@@ -165,7 +172,7 @@ function parseCsvRows(text: string): string[][] {
       else if (ch === '"') q = false;
       else f += ch;
     } else if (ch === '"') q = true;
-    else if (ch === ",") { row.push(f); f = ""; }
+    else if (ch === sep) { row.push(f); f = ""; }
     else if (ch === "\n" || ch === "\r") {
       if (ch === "\r" && text[i + 1] === "\n") i++;
       row.push(f); out.push(row); row = []; f = "";
@@ -185,7 +192,8 @@ const betKey = (b: HeldBet, dated: boolean) => [b.market_id, b.side_index, b.pri
  *  `have`: the bets already in My bets. Each one takes out one matching row of the file (`already`), so an import that stopped halfway can be run
  *  again, and a file imported twice adds nothing (Dec 23: both logged the same bets a second time). */
 export function fromCsv(text: string, have: readonly HeldBet[] = []): { rows: JournalImport[]; skipped: number; already: number } {
-  const [head, ...body] = parseCsvRows(text);
+  const sep = separator(text);
+  const [head, ...body] = parseCsvRows(text, sep);
   if (!head) return { rows: [], skipped: 0, already: 0 };
   const left = [...have];
   const known = (b: HeldBet, dated: boolean) => {
@@ -198,22 +206,28 @@ export function fromCsv(text: string, have: readonly HeldBet[] = []): { rows: Jo
     const v = r[idx[k] ?? -1]?.trim().replace(/^'(?=[=+\-@])/, "");   // undo the export's formula guard (lib/csv cell)
     return v === undefined || v === "" ? null : v;
   };
-  const num = (r: string[], k: string) => { const v = get(r, k); const n = v === null ? NaN : Number(v); return Number.isFinite(n) ? n : null; };
+  const num = (r: string[], k: string) => { const v = get(r, k); const n = v === null ? NaN : Number(sep === "," ? v : v.replace(/^(-?\d*),(\d+)$/, "$1.$2")); return Number.isFinite(n) ? n : null; };
+  // What the server takes (lib/repo/schemas.ts). One row outside it stopped the import, and importing again stopped at the same row (Dec 25): a long
+  // text is cut, a chance that isn't one is left out, and a bet of an impossible size is skipped like any row that can't be read.
+  const words = (r: string[], k: string, max: number) => get(r, k)?.slice(0, max) ?? null;
+  const chance = (r: string[], k: string) => { const n = num(r, k); return n !== null && n >= 0 && n <= 1 ? n : null; };
+  const amount = (r: string[], k: string) => { const n = num(r, k); return n !== null && Math.abs(n) <= 1e9 ? n : null; };
   const rows: JournalImport[] = [];
   let skipped = 0, already = 0;
   for (const r of body) {
     const market_id = get(r, "market_id"), side = num(r, "side_index"), price = num(r, "price"), shares = num(r, "shares");
     const result = get(r, "result");
-    if (!market_id || (side !== 0 && side !== 1) || price === null || !(price > 0 && price < 1) || shares === null || shares <= 0) { skipped++; continue; }
+    if (!market_id || (side !== 0 && side !== 1) || price === null || !(price > 0 && price < 1) || shares === null || shares <= 0 || shares > 1e9 || market_id.length > 100) { skipped++; continue; }
     const placed = get(r, "placed_at");
     const dated = !!placed && !Number.isNaN(Date.parse(placed));
+    const settled = get(r, "settled_at");   // left out when it is no date: the database refused it, and the import stopped there
     const row: JournalImport = {
-      market_id, side_index: side, outcome: get(r, "outcome"), question: get(r, "question"),
-      category: get(r, "category"), niche: get(r, "niche"), price, shares, fee: num(r, "fee") ?? 0,
+      market_id, side_index: side, outcome: words(r, "outcome", 200), question: words(r, "question", 500),
+      category: words(r, "category", 40), niche: words(r, "niche", 40), price, shares, fee: chance(r, "fee") ?? 0,
       placed_at: dated ? new Date(placed).toISOString() : new Date().toISOString(),
-      model_win_prob: num(r, "model_win_prob"), model_edge: num(r, "model_edge"), closing_price: num(r, "closing_price"),
+      model_win_prob: chance(r, "model_win_prob"), model_edge: amount(r, "model_edge"), closing_price: chance(r, "closing_price"),
       result: result === "won" || result === "lost" || result === "void" || result === "split" ? result : null,
-      settled_at: get(r, "settled_at"), pnl_usd: num(r, "pnl_usd"), tags: [], note: get(r, "note"),
+      settled_at: settled && !Number.isNaN(Date.parse(settled)) ? new Date(settled).toISOString() : null, pnl_usd: amount(r, "pnl_usd"), tags: [], note: words(r, "note", 2000),
     };
     if (known(row, dated)) already++; else rows.push(row);
   }

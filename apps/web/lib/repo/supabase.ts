@@ -1,5 +1,6 @@
 // Signed-in user data (docs/03 §3) behind the same Repo interface as LocalRepo. Talks to /api/data,
 // which reads and writes Supabase as the user (RLS) with HttpOnly session cookies; no Supabase client here.
+import { SIGNED_OUT_EVENT } from "@/lib/signedOut";
 import { profileSaved } from "@/lib/pageCache";
 import {
   DEFAULT_PROFILE, SaveError, UniqueViolation,
@@ -14,7 +15,7 @@ export const unsaved = new WeakSet<object>();
 
 /** 401 on a write: the sign-in ended while the page was open. No retry can work, so SaveFailed offers Log in, whichever button it was. */
 export class SignedOut extends SaveError {}
-export const SIGNED_OUT_EVENT = "kismet:signed-out";
+export { SIGNED_OUT_EVENT };
 
 /** 403 with { upgrade: true }: the plan's quota is used up (server-enforced). */
 export class QuotaExceeded extends SaveError {
@@ -24,6 +25,13 @@ export class QuotaExceeded extends SaveError {
 /** The queue's own catch marks `p` as handled, so a caller that ignores a failed save would hide it: a fresh promise lets SaveFailed say so. */
 const unhandled = <T>(p: Promise<T>): Promise<T> => p.then((v) => v);
 
+/** The same values, whatever order the server listed them in. */
+const same = (a: object, b: object): boolean => {
+  const x = a as Record<string, unknown>, y = b as Record<string, unknown>;
+  const keys = Object.keys(x);
+  return keys.length === Object.keys(y).length && keys.every((k) => k in y && (x[k] === y[k] || JSON.stringify(x[k]) === JSON.stringify(y[k])));
+};
+
 /** The unanswered writes to one row: `row` is what the server last confirmed. */
 type RowWrites = { row: object | null; pending: object[]; open: number; queue: Promise<unknown> };
 
@@ -32,7 +40,7 @@ export class SupabaseRepo implements Repo {
   private profileRow: Profile = DEFAULT_PROFILE;
   private listeners = new Set<() => void>();
 
-  constructor(private base = "/api/data", private fetcher: Fetch = (...a) => fetch(...a)) {}
+  constructor(private base = "/api/data", private fetcher: Fetch = (...a) => fetch(...a), private steady: Fetch = fetcher) {}
 
   /** Load everything once (one request). */
   async load(): Promise<this> {
@@ -45,9 +53,47 @@ export class SupabaseRepo implements Repo {
     return this;
   }
 
+  private saves = { open: 0, n: 0 };   // unanswered saves, and how many there have been: refresh() must never put an older answer over one
+  private saving<R>(run: () => Promise<R>): Promise<R> {
+    this.saves.open++; this.saves.n++;
+    return run().finally(() => { this.saves.open--; });
+  }
+
+  /** The account again, behind what is on screen, for a page someone comes back to: a bet added on the computer, or an alert that went off
+   *  meanwhile, showed on the phone only after a reload (Dec 25). A save made while it was asked wins, and it asks once more; a failure changes
+   *  nothing. Rows that did not change stay the same objects, so an open "Edit bet" keeps what was typed. */
+  async refresh(tries = 3, waitMs = 2_000): Promise<boolean> {
+    for (let i = 0; i < tries; i++) {
+      if (i > 0) await new Promise((r) => setTimeout(r, waitMs));
+      if (this.saves.open > 0) continue;
+      const n = this.saves.n;
+      const all = (await this.call("GET", "").catch(() => null)) as (Record<string, unknown> & { profile?: Profile }) | null;
+      if (!all?.profile) return false;
+      if (this.saves.n !== n) continue;
+      let changed = false;
+      for (const name of NAMES) {
+        const had = this.snapshot(name) as { id: string }[];
+        const was = new Map(had.map((r) => [r.id, r]));
+        const now = ((all[name] as { id: string }[]) ?? []).map((r) => { const old = was.get(r.id); return old && same(old, r) ? old : r; });
+        if (now.length === had.length && now.every((r, k) => r === had[k])) continue;
+        this.data.set(name, now);
+        changed = true;
+      }
+      const profile = { ...DEFAULT_PROFILE, ...all.profile };
+      if (!same(profile, this.profileRow)) { this.confirmed = profile; this.recompute(); changed = true; }
+      if (changed) this.emit();
+      return true;
+    }
+    return false;
+  }
+
+  /** `steady` asks again when no answer comes, and ends (lib/ask.ts): a save lost on the way showed as saved, and nobody was told it wasn't (Dec 24).
+   *  Safe to send twice: changes and deletes by nature, a new row because it names its own id (the server gives back the one it has).
+   *  An alert event gets its id from the database, so it goes once. */
   private async call(method: string, path: string, body?: unknown): Promise<unknown> {
+    const again = !(method === "POST" && path === "/alert_events");
     const text = body === undefined ? undefined : JSON.stringify(body);
-    const res = await this.fetcher(this.base + path, {
+    const res = await (again ? this.steady : this.fetcher)(this.base + path, {
       method, credentials: "same-origin",
       headers: text === undefined ? undefined : { "Content-Type": "application/json" },
       body: text,
@@ -89,9 +135,11 @@ export class SupabaseRepo implements Repo {
       list: async () => rows(),
       get: async (id) => rows().find((r) => r.id === id) ?? null,
       insert: async (input: Insert<T>) => {
-        const row = (await this.call("POST", `/${name}`, input)) as T;
-        this.set(name, [...rows(), row]);
-        return row;
+        return this.saving(async () => {
+          const row = (await this.call("POST", `/${name}`, name === "alert_events" ? input : { id: crypto.randomUUID(), ...input })) as T;
+          this.set(name, [...rows(), row]);
+          return row;
+        });
       },
       // A change or a delete shows on the tap, not after the round trip, and comes back if the server refuses it. Writes to one row go out
       // one at a time in the order made; what shows is the last row the server confirmed with the unanswered changes laid over it.
@@ -145,7 +193,7 @@ export class SupabaseRepo implements Repo {
   }
   private inOrder<R>(name: CollectionName, id: string, w: RowWrites, run: () => Promise<R>): Promise<R> {
     w.open++;
-    const result = w.queue.then(run).finally(() => { if (--w.open === 0) this.rowWrites.delete(`${name}/${id}`); });
+    const result = this.saving(() => w.queue.then(run)).finally(() => { if (--w.open === 0) this.rowWrites.delete(`${name}/${id}`); });
     w.queue = result.then(() => undefined, () => undefined);
     return unhandled(result);
   }
@@ -191,7 +239,7 @@ export class SupabaseRepo implements Repo {
           this.emit();
         }
       };
-      const result = this.profileQueue.then(run, run);
+      const result = this.saving(() => this.profileQueue.then(run, run));
       this.profileQueue = result.catch(() => undefined);
       return unhandled(result);
     },

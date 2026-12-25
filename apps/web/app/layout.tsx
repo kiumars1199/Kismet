@@ -19,7 +19,7 @@ import { ClockProvider } from "@/components/clock";
 import { HelpLine } from "@/components/shell/HelpLine";
 import { PageError } from "@/components/shell/PageError";
 import dynamic from "next/dynamic";
-import { isPaused } from "@/lib/account/pause";
+import { isPaused, planRenews } from "@/lib/account/pause";
 import "./globals.css";
 
 const PauseScreen = dynamic(() => import("@/components/account/PauseScreen").then((m) => m.PauseScreen));   // only while paused
@@ -51,7 +51,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const signedOut = authEnabled() && !session;
   // Nov 21: demo mode too (getMe answers from config there), so Combos/Kalshi don't pop into the header after /api/me
   const hint = (authEnabled() && session) || DEMO_MODE ? await headerHint() : null;
-  const pausedUntil = (authEnabled() && session) ? await pausedUntilOf() : null;   // F8: getMe() is cached, no second read
+  const paused = (authEnabled() && session) ? await pausedOf() : null;   // F8: getMe() is cached, no second read
   const avail = await requestAvailability();   // F9: the visitor's chosen state
   const now = Date.now();   // one clock for the server render and the hydration render (components/clock.tsx)
   const banner = settings.banner_on && settings.banner_text ? settings.banner_text : null;
@@ -74,9 +74,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             {banner}
           </div>
         )}
-        {pausedUntil ? (
+        {paused ? (
           <>
-            <main id="main" className="flex-1 px-4 py-10 min-[380px]:px-5 md:px-8"><PauseScreen until={pausedUntil} help={<HelpLine className="text-sm text-muted" />} /></main>
+            <main id="main" className="flex-1 px-4 py-10 min-[380px]:px-5 md:px-8"><PauseScreen {...paused} help={<HelpLine className="text-sm text-muted" />} /></main>
             <Footer signedOut={signedOut} />
           </>
         ) : (
@@ -110,11 +110,11 @@ async function headerHint(): Promise<HeaderHint | null> {
   }
 }
 
-/** F8: the end of an active self-pause, else null. A failed read shows the page (data routes check again). */
-async function pausedUntilOf(): Promise<string | null> {
+/** F8: an active self-pause (its end, and whether there is a plan to manage), else null. A failed read shows the page (data routes check again). */
+async function pausedOf(): Promise<{ until: string; billing: boolean; renews: boolean } | null> {
   try {
     const me = await getMe();
-    return isPaused(me.paused_until) ? me.paused_until : null;
+    return isPaused(me.paused_until) ? { until: me.paused_until!, billing: !!me.status, renews: planRenews(me) } : null;
   } catch (e) {
     unstable_rethrow(e);
     return null;

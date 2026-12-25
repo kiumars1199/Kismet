@@ -1,11 +1,15 @@
 import { ME_RETRY_MS, loadMe, type MeResponse } from "@/lib/me";
+import { fetchTwice } from "@/lib/ask";
 import { SupabaseRepo } from "./supabase";
+
+/** The signed-in user's rows. A request lost on the way is sent again and then ends, so the tries below go on (My bets said "loading" for good, Dec 24). */
+export const openAccount = () => new SupabaseRepo("/api/data", undefined, (u, i) => fetchTwice(String(u), i)).load();
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Who this is and, when signed in, their saved rows. A failed request is asked again after ME_RETRY_MS (Dec 22: one hiccup left My list and My bets
  *  empty for the whole visit, and a star tapped then was kept in the browser, not the account). repo null: signed out, or accounts are off (me.auth). null: `live` says stop, or every try failed. */
-export async function loadAccount(live: () => boolean, open: () => Promise<SupabaseRepo> = () => new SupabaseRepo().load()): Promise<{ me: MeResponse; repo: SupabaseRepo | null } | null> {
+export async function loadAccount(live: () => boolean, open: () => Promise<SupabaseRepo> = () => openAccount()): Promise<{ me: MeResponse; repo: SupabaseRepo | null } | null> {
   for (let attempt = 0; ; attempt++) {
     const me = await loadMe();
     if (!live()) return null;

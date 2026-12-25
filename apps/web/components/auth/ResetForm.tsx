@@ -1,8 +1,9 @@
 "use client";
 // /reset-password form: POST /api/auth/password/update (needs the session and reset marker the email link set).
 import Link from "next/link";
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { btnPrimary, input } from "@/components/kit";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 export function ResetForm() {
   const [password, setPassword] = useState("");
@@ -10,12 +11,22 @@ export function ResetForm() {
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
   const [error, setError] = useState("");
   const id = useId();
+  // Typed before this page's scripts were ready (the email link opens the page afresh; on a slow phone the box is there a second or more
+  // earlier). The box held the password and this form did not: it was emptied at the next tap (Dec 25). Read once, when the scripts arrive.
+  useEffect(() => {
+    const early = (document.getElementById(id) as HTMLInputElement | null)?.value;
+    if (early) setPassword((v) => v || early);
+    setReady(true);
+  }, [id]);
+  // Tapped before the scripts were ready, the button made the browser send the form itself: the page loaded again with the box empty.
+  // Until then it is a plain button, so an early tap does nothing and the password stays.
+  const [ready, setReady] = useState(false);
 
   async function save(e: FormEvent) {
     e.preventDefault();
     setState("busy");
     setError("");
-    const res = await fetch("/api/auth/password/update", {
+    const res = await fetchEnds("/api/auth/password/update", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }),
     }).catch(() => null);
     if (res?.ok) return setState("done");
@@ -47,7 +58,7 @@ export function ResetForm() {
           {show ? "Hide" : "Show"}
         </button>
       </div>
-      <button type="submit" className={`${btnPrimary} min-h-12 text-[15px]`} disabled={state === "busy"}>
+      <button type={ready ? "submit" : "button"} className={`${btnPrimary} min-h-12 text-[15px]`} disabled={state === "busy"}>
         {state === "busy" ? "Saving…" : "Save new password"}
       </button>
     </form>

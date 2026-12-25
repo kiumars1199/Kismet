@@ -1,6 +1,8 @@
 "use client";
 // Search on the Parlay page (Marc, Dec 24): type a team or game, tap + Add. Results replace the list under the box, grouped by game.
 import { useEffect, useRef, useState } from "react";
+import { SignedOutNote, isSignedOut } from "@/components/auth/SignedOutNote";
+import { useEarlyText } from "@/lib/earlyText";
 import { useDay } from "@/components/screener/KalshiDay";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
 import { chancePct } from "@/lib/chance";
@@ -8,8 +10,9 @@ import type { ParlayBet } from "@/lib/data/parlayBets";
 import { isOffline, useBackOnline } from "@/lib/online";
 import { legPaysText } from "@/lib/parlay";
 import type { ParlaySearchResponse } from "@/app/api/parlay/search/route";
+import { fetchEnds } from "@/lib/fetchEnds";
 
-type State = { q: string; bets: ParlayBet[] } | { q: string; failed: true } | null;
+type State = { q: string; bets: ParlayBet[] } | { q: string; failed: true; out: boolean } | null;
 
 /** `site`: where the parlay's bets already are (none yet: Kalshi first). */
 export function useParlaySearch(site: "kalshi" | "polymarket") {
@@ -23,18 +26,18 @@ export function useParlaySearch(site: "kalshi" | "polymarket") {
     if (!on) return setRes(null);
     const ac = new AbortController();
     const t = setTimeout(() => {
-      fetch(`/api/parlay/search?${new URLSearchParams({ q, site })}`, { signal: ac.signal })
-        .then((r) => (r.ok ? (r.json() as Promise<ParlaySearchResponse>) : Promise.reject(new Error(String(r.status)))))
+      fetchEnds(`/api/parlay/search?${new URLSearchParams({ q, site })}`, { signal: ac.signal })
+        .then((r) => (r.ok ? (r.json() as Promise<ParlaySearchResponse>) : Promise.reject(new Error(`HTTP ${r.status}`))))
         .then(({ bets }) => {
           setRes({ q, bets });
           setSeen((old) => [...new Map([...old, ...bets].map((b) => [b.leg.market_id + b.leg.side_index, b])).values()].slice(-400));
         })
-        .catch(() => { if (!ac.signal.aborted) setRes({ q, failed: true }); });
+        .catch((e) => { if (!ac.signal.aborted) setRes({ q, failed: true, out: isSignedOut(e?.message) }); });
     }, 150);
     return () => { clearTimeout(t); ac.abort(); };
   }, [q, on, again, site]);
   const retry = () => setAgain((n) => n + 1);
-  useBackOnline(on && !!res && "failed" in res, retry);
+  useBackOnline(on && !!res && "failed" in res && !res.out, retry);
   return { text, setText, clear: () => setText(""), q, on, res, seen, retry };
 }
 
@@ -83,6 +86,7 @@ interface Props { search: ReturnType<typeof useParlaySearch>; isAdded: (b: Parla
 export function ParlaySearch({ search, isAdded, onToggle, notice }: Props) {
   const { text, setText, clear, q, on, res, retry } = search;
   const input = useRef<HTMLInputElement>(null);
+  useEarlyText(input, setText);
   const bets = res && "bets" in res ? res.bets : null;   // the last answer stays while the next one loads
   const games = new Map<string, ParlayBet[]>();
   for (const b of bets ?? []) games.set(b.game, [...(games.get(b.game) ?? []), b]);
@@ -103,7 +107,7 @@ export function ParlaySearch({ search, isAdded, onToggle, notice }: Props) {
       {on && (
         <div aria-busy={!fresh} data-testid="parlay-results" className="grid min-h-[50dvh] grid-cols-1 content-start gap-3">
           <p role="status" className="sr-only">{fresh && bets ? `${games.size} ${games.size === 1 ? "game" : "games"} found` : ""}</p>
-          {res && "failed" in res ? (
+          {res && "failed" in res && res.out ? <SignedOutNote /> : res && "failed" in res ? (
             <div role="alert" className="flex flex-col items-start gap-3 text-[15px] text-muted">
               <p>{isOffline() ? "You're offline. Your search will run as soon as you're connected again." : "Couldn't search. Check your connection and try again."}</p>
               <button type="button" onClick={retry} className="min-h-11 rounded-input bg-accent px-4 font-semibold text-on-accent">Try again</button>

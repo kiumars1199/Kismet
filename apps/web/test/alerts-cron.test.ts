@@ -66,6 +66,17 @@ describe("alerts cron (T-45)", () => {
     expect(d.tables.alert_events).toHaveLength(1);
   });
 
+  it("a break stops every alert, for that person only, and they come back when it ends (Dec 25)", async () => {
+    const d = db([rule({ channels: ["email", "push"] }), rule({ id: "r2", user_id: "u2" })]);
+    d.tables.profiles = [{ user_id: "u1", timezone: "UTC", paused_until: "2026-11-23T12:00:00Z" }, { user_id: "u2", timezone: "UTC", paused_until: "2026-11-01T00:00:00Z" }];
+    d.tables.subscriptions!.push({ user_id: "u2", tier: "pro" });
+    await runServerAlerts(d as never, src(), NOON);
+    expect(d.tables.alert_events!.map((e) => e.user_id)).toEqual(["u2"]);
+    expect(sendPush).not.toHaveBeenCalled();
+    await runServerAlerts(d as never, src(["b"]), new Date("2026-11-23T12:01:00Z"));
+    expect(d.tables.alert_events!.map((e) => e.user_id).sort()).toEqual(["u1", "u2", "u2"]);
+  });
+
   it("dedupe_key stops a repeat in the same cooldown bucket even when memory is lost", async () => {
     const d = db([rule({ kind: "market_price", market_id: "a", side_index: 0, threshold: 0.8, channels: [] })]);
     const live = { ...src(), fetchBook: async () => ({ book_ok: true, best_ask: 0.7, net_edge: 0.05, fee_at_ask: 0.01 }) as never };

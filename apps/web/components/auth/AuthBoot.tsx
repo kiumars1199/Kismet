@@ -1,13 +1,14 @@
 "use client";
 // After load (paid mode only): ask /api/me who this is, switch My data to the account (SupabaseRepo),
 // offer the one-time import of this browser's data (docs/08), and show the dev-only billing banner.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SaveFailed } from "@/components/auth/SaveFailed";
 import { Dialog, btn, btnPrimary } from "@/components/kit";
 import { loadMe, useMe } from "@/lib/me";
 import { DEMO_MODE, getLocalRepo, setRepo, storeFailed, type CollectionName, type Repo } from "@/lib/repo";
-import { loadAccount } from "@/lib/repo/boot";
-import { SupabaseRepo } from "@/lib/repo/supabase";
+import { loadAccount, openAccount } from "@/lib/repo/boot";
+import { fetchEnds } from "@/lib/fetchEnds";
+import { useCameBack } from "@/lib/online";
 
 const NAMES: CollectionName[] = ["presets", "dashboards", "watchlist", "alert_rules", "alert_events", "journal"];
 const askedKey = (uid: string) => `me:v1:import_asked:${uid}`;
@@ -40,6 +41,9 @@ export function AuthBoot() {
   const me = useMe();
   const [offer, setOffer] = useState<{ uid: string; counts: Partial<Record<CollectionName, number>> } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const account = useRef<Awaited<ReturnType<typeof openAccount>> | null>(null);
+  useCameBack(() => void account.current?.refresh());   // a page left open: what was saved on another device meanwhile
 
   useEffect(() => {
     if (DEMO_MODE) { void loadMe(); return; }   // #17/#73: demo has no layout hint; the header's Combos/Kalshi links come from /api/me
@@ -49,7 +53,7 @@ export function AuthBoot() {
       if (!got) { if (live) storeFailed(); return; }
       if (!got.me.auth) { setRepo(getLocalRepo()); return; }   // no accounts in this build: this browser is the store
       if (!got.repo || !got.me.user) { setRepo(guestRepo(getLocalRepo())); return; }
-      setRepo(got.repo);
+      setRepo(account.current = got.repo);
       const m = { user: got.me.user };
       const local = getLocalRepo();
       const counts = Object.fromEntries(NAMES.filter((n) => n !== "alert_events").map((n) => [n, local.snapshot(n).length]).filter(([, c]) => c));
@@ -62,16 +66,19 @@ export function AuthBoot() {
 
   async function importNow() {
     if (!offer) return;
-    setBusy(true);
+    setBusy(true); setFailed(false);
     const local = getLocalRepo();
     const body = { profile: local.profileSnapshot(), ...Object.fromEntries(NAMES.map((n) => [n, local.snapshot(n)])) };
-    const res = await fetch("/api/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ import: body }) });
-    if (res.ok) {
-      try {
-        for (const n of [...NAMES, "profile"]) localStorage.removeItem(`me:v1:${n}`);
-      } catch { /* storage off */ }
-      setRepo(await new SupabaseRepo().load());
-    }
+    const res = await fetchEnds("/api/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ import: body }) }, 60_000).catch(() => null);   // one row at a time there: a long list takes a while
+    // No connection left it on "Importing…"; a refusal closed it and never offered again (Dec 24). The items are still in this browser: say so.
+    if (!res?.ok) { setBusy(false); setFailed(true); return; }
+    const { imported = {} } = (await res.json().catch(() => ({}))) as { imported?: Partial<Record<CollectionName, number>> };
+    try {
+      // only the lists that arrived whole: a row the account had no room for is saved nowhere but here (Dec 25: all of them were removed)
+      for (const n of NAMES) if ((imported[n] ?? 0) >= local.snapshot(n).length) localStorage.removeItem(`me:v1:${n}`);
+      localStorage.removeItem("me:v1:profile");
+    } catch { /* storage off */ }
+    await openAccount().then((r) => setRepo(account.current = r), () => {});   // they are in: the next page load shows them
     done();
   }
   function done() {
@@ -93,6 +100,7 @@ export function AuthBoot() {
           This browser has {offer && summary(offer.counts)}. Import them into your account? They&apos;ll then be on every device
           you sign in on, and removed from this browser.
         </p>
+        {failed && <p role="alert" className="text-sm text-warning">Couldn&apos;t import them. They&apos;re still saved in this browser. Check your connection and try again.</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className={btn} onClick={done} disabled={busy}>Not now</button>
           <button type="button" className={btnPrimary} onClick={importNow} disabled={busy}>{busy ? "Importing…" : "Import"}</button>

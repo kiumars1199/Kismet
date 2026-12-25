@@ -1,8 +1,8 @@
 "use client";
 // Alert inbox list (F-23): used by the header bell and the Inbox tab on /alerts.
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { softNav } from "@/lib/softNav";
-import { betHref } from "@/components/market/drawer";
+import { eventHref } from "@/components/alerts/eventHref";
 import { ago } from "@/lib/format";
 import { getRepo } from "@/lib/repo";
 import { together } from "@/lib/together";
@@ -23,11 +23,13 @@ export async function markAllRead() {
 }
 
 export function InboxList({ events, onOpen, compact }: { events: AlertEvent[]; onOpen?: () => void; compact?: boolean }) {
-  const pathname = usePathname();
+  const pathname = usePathname(), router = useRouter();
   const open = (e: AlertEvent) => {
     if (!e.read_at) void getRepo().alert_events.update(e.id, { read_at: new Date().toISOString() });
     onOpen?.();
-    softNav(betHref(e.market_id, e.side_index ?? undefined, pathname, window.location.search));
+    const href = eventHref(e, pathname, window.location.search);
+    // softNav is for this same page (the drawer). A Kalshi bet has a page of its own: the address changed and nothing opened (Dec 25)
+    if (href.split("?")[0] === pathname) softNav(href); else router.push(href);
   };
   const store = useStoreState();
   if (!events.length && store !== "ready") return <StoreNotice what="your alerts" className="px-4" />;
@@ -43,7 +45,7 @@ export function InboxList({ events, onOpen, compact }: { events: AlertEvent[]; o
             <button type="button" onClick={() => open(e)} className={`flex w-full gap-3 px-4 text-left hover:bg-raised ${compact ? "py-3" : "py-4"}`}>
               <span aria-hidden="true" className={`mt-1.5 size-2 flex-none rounded-full ${e.read_at ? "bg-transparent" : "bg-accent"}`} />
               <span className="min-w-0 flex-1">
-                <span className={`block truncate text-sm ${e.read_at ? "text-soft" : "font-semibold text-text"}`}>{p.title ?? `Market ${e.market_id}`}</span>
+                <span className={`line-clamp-2 break-words text-sm ${e.read_at ? "text-soft" : "font-semibold text-text"}`}>{p.title ?? `Market ${e.market_id}`}</span>
                 <span className="mt-0.5 block text-[13px] leading-snug text-muted">{p.message}</span>
                 <span className="mt-1 block text-xs text-muted">{p.rule_name ? `${p.rule_name} · ` : ""}{ago(Date.parse(e.fired_at) / 1000)}{e.read_at ? "" : <span className="sr-only"> · unread</span>}</span>
               </span>

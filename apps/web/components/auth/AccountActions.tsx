@@ -5,17 +5,35 @@ import { Dialog, Field, btn, btnDanger, btnPrimary, input } from "@/components/k
 import { loadMe, useMe } from "@/lib/me";
 import { track } from "@/lib/telemetry";
 import type { Tier } from "@/lib/entitlements";
+import { fetchEnds } from "@/lib/fetchEnds";
+import { wentToLogin } from "@/lib/signedOut";
 
 async function goTo(path: string, setError: (s: string) => void) {
-  const res = await fetch(path, { method: "POST" }).catch(() => null);
+  const res = await fetchEnds(path, { method: "POST" }).catch(() => null);
+  if (wentToLogin(res)) return;
   const body = await res?.json().catch(() => null);
   if (res?.ok && body?.url) window.location.assign(body.url);
   else setError(body?.error ?? "Something went wrong. Try again.");
 }
 
-export function AccountActions({ kind, tier, billing, hasCustomer }: { kind: "billing" | "signout"; tier: Tier; billing: boolean; hasCustomer: boolean }) {
-  const [error, setError] = useState("");
+/** The line for a plan nobody is billed for. With an end date it says so (Dec 25: a one-month reward never said it ends). */
+export const giftNote = (ends?: string | null): string => ends
+  ? `Your plan was given to you by Kismet and runs until ${ends}. There's no subscription, so nothing to cancel or bill.`
+  : "Your plan was given to you by Kismet: there's no subscription, so nothing to cancel or bill.";
+
+/** Opens Stripe's billing page. Also on the pause screen: a break must not keep anyone from cancelling a plan that renews (Dec 25). */
+export function ManageBilling({ onError }: { onError: (s: string) => void }) {
   const [busy, setBusy] = useState(false);
+  return (
+    <button type="button" className={btn} disabled={busy} data-testid="manage-billing"
+      onClick={async () => { onError(""); setBusy(true); await goTo("/api/stripe/portal", onError); setBusy(false); }}>
+      {busy ? "Opening…" : "Manage billing or cancel"}
+    </button>
+  );
+}
+
+export function AccountActions({ kind, tier, billing, hasCustomer, giftEnds }: { kind: "billing" | "signout"; tier: Tier; billing: boolean; hasCustomer: boolean; giftEnds?: string | null }) {
+  const [error, setError] = useState("");
   if (kind === "signout") {
     return (
       <div className="flex flex-wrap gap-2">
@@ -30,12 +48,7 @@ export function AccountActions({ kind, tier, billing, hasCustomer }: { kind: "bi
   return (
     <div className="flex flex-col items-start gap-2 sm:items-end">
       <div className="flex flex-wrap gap-2">
-        {hasCustomer && (
-          <button type="button" className={btn} disabled={busy} data-testid="manage-billing"
-            onClick={async () => { setBusy(true); await goTo("/api/stripe/portal", setError); setBusy(false); }}>
-            {busy ? "Opening…" : "Manage billing or cancel"}
-          </button>
-        )}
+        {hasCustomer && <ManageBilling onError={setError} />}
         {tier !== "premium" && (billing
           ? <Link href="/pricing" className={btnPrimary}>{tier === "free" ? "Upgrade" : "Get Premium"}</Link>
           : <span className="text-sm text-muted">Paid plans: coming soon</span>)}
@@ -45,7 +58,7 @@ export function AccountActions({ kind, tier, billing, hasCustomer }: { kind: "bi
         {hasCustomer
           ? "Change plan, update your card, see receipts or cancel. Cancelling keeps your plan until the end of the period you paid for."
           : tier === "free" ? "No subscription, so nothing to cancel or bill."
-          : "Your plan was given to you by Kismet: there's no subscription, so nothing to cancel or bill."}
+          : giftNote(giftEnds)}
       </p>
       {error && <p role="alert" className="text-sm text-warning">{error}</p>}
     </div>
@@ -107,10 +120,12 @@ export function DeleteAccount({ email }: { email: string }) {
   async function remove() {
     setBusy(true);
     setError("");
-    const res = await fetch("/api/account", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: typed }) }).catch(() => null);
+    const res = await fetchEnds("/api/account", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: typed }) }).catch(() => null);
     if (res?.ok) return window.location.assign("/?deleted=1");
+    if (wentToLogin(res)) return;
     setBusy(false);
-    setError((await res?.json().catch(() => null))?.error ?? "Couldn't delete the account. Try again.");
+    if (!res) return setError("We didn't hear back, so it may already be deleted. Reload the page: if you're still signed in, try again.");   // never "couldn't": it may have gone through (Dec 24)
+    setError((await res.json().catch(() => null))?.error ?? "Couldn't delete the account. Try again.");
   }
 
   return (

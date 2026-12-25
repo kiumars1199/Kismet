@@ -4,7 +4,7 @@
 <h1 style="margin:0 0 16px;font-size:18px;font-family:'Inter Tight',Inter,system-ui,sans-serif">Reset your password</h1>
 <p style="margin:0 0 8px">Tap the button to set a new password. The link works once and expires soon.</p>
 <p style="margin:0 0 8px">If you didn&#39;t ask for this, ignore this email. Your password stays the same.</p>
-<p style="margin:20px 0"><a href="{{ .ConfirmationURL }}" style="background:#8CCBFF;color:#06121D;padding:10px 16px;border-radius:12px;text-decoration:none;font-weight:600">Set a new password</a></p>
+<p style="margin:20px 0"><a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&amp;type=recovery&amp;redirect_to={{ .RedirectTo }}" style="background:#8CCBFF;color:#06121D;padding:10px 16px;border-radius:12px;text-decoration:none;font-weight:600">Set a new password</a></p>
 <hr style="border:0;border-top:1px solid #212A36;margin:24px 0">
 <p style="margin:0 0 8px;font-size:12px;color:#A0AAB8">You get this because someone asked for it with this address on Kismet. Sign-in emails only come when asked for; alert emails can be turned off any time. <a href="{{ .SiteURL }}/alerts" style="color:#A0AAB8">Unsubscribe from Kismet emails</a></p>
 <p style="margin:0;font-size:12px;color:#A0AAB8">Market analytics, not financial advice. Based on past results. 18+.</p>

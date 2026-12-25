@@ -76,7 +76,7 @@ describe("Kalshi combo check", () => {
     const size = fake(base({ "/multivariate_event_collections?": { multivariate_contracts: [
       { collection_ticker: "KXMVE", size_min: 3, size_max: 5, associated_events: [{ ticker: "EVA" }, { ticker: "EVB" }] },
     ] } }));
-    expect(await lookupCombo({ legs }, size.f, BASE)).toMatchObject({ ok: false, error: expect.stringContaining("number of legs") });
+    expect(await lookupCombo({ legs }, size.f, BASE)).toMatchObject({ ok: false, error: expect.stringContaining("number of bets") });
   });
 
   it("maps Kalshi's 400 codes and 429 to plain messages", async () => {
@@ -108,9 +108,9 @@ describe("Kalshi combo check", () => {
 
   it("refuses same-event legs and reports a missing collection or network failure", async () => {
     const same = fake({ "/markets/": { market: { event_ticker: "EVA" } } });
-    expect(await lookupCombo({ legs }, same.f, BASE)).toMatchObject({ ok: false, error: expect.stringContaining("share a Kalshi event") });
+    expect(await lookupCombo({ legs }, same.f, BASE)).toMatchObject({ ok: false, error: expect.stringContaining("on the same event") });
     const none = fake(base({ "/multivariate_event_collections?": { multivariate_contracts: [] } }));
-    expect(await lookupCombo({ legs }, none.f, BASE)).toMatchObject({ ok: false, error: expect.stringContaining("no combo") });
+    expect(await lookupCombo({ legs }, none.f, BASE)).toMatchObject({ ok: false, error: expect.stringContaining("no parlay") });
     const down = vi.fn(async () => { throw new Error("offline"); }) as unknown as typeof fetch;
     expect(await lookupCombo({ legs }, down, BASE)).toMatchObject({ ok: false });
   });

@@ -1,7 +1,7 @@
 "use client";
 // "Add a bet" on My bets (Dec 24): the only way in was "I placed this" on a bet Kismet lists. Find the bet by a team or game and its result fills in by
 // itself; a parlay, or a bet we don't have, is typed in and marked won or lost by hand. Two amounts anyone knows: what you bet, what you get back.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dialog, NumberInput, btn, btnPrimary, input } from "@/components/kit";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { fetchMarket } from "@/lib/api";
@@ -10,8 +10,10 @@ import { feeRate } from "@/lib/execution";
 import { OWN_BET_PREFIX, priceFrom } from "@/lib/journal";
 import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiId";
 import { getRepo, type JournalEntry } from "@/lib/repo";
-import { QuotaExceeded } from "@/lib/repo/supabase";
+import { QuotaExceeded, SignedOut } from "@/lib/repo/supabase";
+import { useBackCloses } from "@/lib/backCloses";
 import { useOnce } from "@/lib/useOnce";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 const cents2 = (x: number) => Math.round(x * 100) / 100;
 type Hit = CheckSearchResponse["markets"][number];
@@ -26,12 +28,15 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
   const [bet, setBet] = useState<number | null>(stake);
   const [back, setBack] = useState<number | null>(null);
   const [note, setNote] = useState("");
+  const ownBack = useRef(false);   // they typed what their app pays: a corrected amount put our own figure over it (Dec 25). Emptied, ours comes back
+  const step1 = () => { setNote(""); setPicked(null); };
+  useBackCloses(!!picked, step1);   // the edge swipe does what the form's own Back does
   const words = q.trim();
   useEffect(() => {
     if (words.length < 2) return setHits(null);
     const ac = new AbortController();
     const t = setTimeout(() => {
-      fetch(`/api/check/search?${new URLSearchParams({ q: words.slice(0, 120), kalshi: "1" })}`, { signal: ac.signal })
+      fetchEnds(`/api/check/search?${new URLSearchParams({ q: words.slice(0, 120), kalshi: "1" })}`, { signal: ac.signal })
         .then((r) => (r.ok ? (r.json() as Promise<CheckSearchResponse>) : Promise.reject(new Error(String(r.status)))))
         .then((j) => setHits({ q: words, list: j.markets }), () => { if (!ac.signal.aborted) setHits({ q: words, list: null }); });
     }, 150);
@@ -44,6 +49,7 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
     const s = m?.sides[h.side_index];
     if (!m || !s) return setNote("Couldn't open that bet. Try again, or type it yourself.");
     setPicked({ market_id: m.id, side_index: h.side_index, outcome: s.outcome, question: m.question, category: m.category, niche: m.niche, title: h.question, side: h.outcome, pays: h.pays });
+    ownBack.current = false;
     setBack(h.pays && bet ? cents2(bet * h.pays) : null);
   });
   const isOwn = !!picked?.market_id.startsWith(OWN_BET_PREFIX);
@@ -61,7 +67,7 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
         model_win_prob: null, model_edge: null, closing_price: null, result: null, settled_at: null, pnl_usd: null, tags: [], note: null,
       });
       onClose();
-    } catch (e) { setNote(e instanceof QuotaExceeded ? e.message : "Couldn't save that. Check your connection and try again."); }
+    } catch (e) { setNote(e instanceof SignedOut ? "" /* the site-wide line says so, with Log in */ : e instanceof QuotaExceeded ? e.message : "Couldn't save that. Check your connection and try again."); }
   });
 
   return (
@@ -93,15 +99,15 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
             </label>
           ) : <p className="text-[15px] font-semibold text-text">{title}<span className="block text-[13px] font-normal text-muted">{picked.side}</span></p>}
           <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">You bet<NumberInput value={bet} onChange={(v) => { setBet(v); if (picked.pays && v) setBack(cents2(v * picked.pays)); }} prefix="$" min={0} ariaLabel="How much you bet, in dollars" /></label>
-            <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">You get if it wins<NumberInput value={back} onChange={setBack} prefix="$" min={0} ariaLabel="What you get back if it wins, in dollars" /></label>
+            <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">You bet<NumberInput value={bet} onChange={(v) => { setBet(v); if (picked.pays && v && !ownBack.current) setBack(cents2(v * picked.pays)); }} prefix="$" min={0} ariaLabel="How much you bet, in dollars" /></label>
+            <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">You get if it wins<NumberInput value={back} onChange={(v) => { ownBack.current = v !== null; setBack(v); }} prefix="$" min={0} ariaLabel="What you get back if it wins, in dollars" /></label>
           </div>
           <p className="text-[13px] text-muted">
-            {bet !== null && back !== null && bet > 0 && back <= bet ? "What you get if it wins should be more than you bet." : <>The total your {isOwn ? "app" : "bet"} pays back, your ${bet ?? 0} included.{valid && <> That&apos;s <span className="font-bold text-accent">{(back! / bet!).toFixed(2)}x</span>.</>}</>}
+            {bet !== null && bet > 1e6 ? "Enter up to $1,000,000 for what you bet." : back !== null && back > 1e8 ? "Enter up to $100,000,000 for what you get back." : bet !== null && back !== null && bet > 0 && back <= bet ? "What you get if it wins should be more than you bet." : <>The total your {isOwn ? "app" : "bet"} pays back, your ${bet ?? 0} included.{valid && <> That&apos;s <span className="font-bold text-accent">{(back! / bet!).toFixed(2)}x</span>.</>}</>}
             {" "}{isOwn ? "You'll mark it won or lost yourself." : "We'll fill in the result when it's over."}
           </p>
           <div className="flex justify-end gap-2">
-            <button type="button" className={btn} onClick={() => { setNote(""); setPicked(null); }}>Back</button>
+            <button type="button" className={btn} onClick={step1}>Back</button>
             <button type="submit" className={btnPrimary} disabled={!valid}>Save</button>
           </div>
         </form>

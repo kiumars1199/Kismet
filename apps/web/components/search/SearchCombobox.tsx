@@ -5,6 +5,7 @@
 // aborted). ↑/↓ move, Enter picks (or searches), Esc closes, Tab completes the highlighted team. Under 768 px it
 // becomes a full-screen sheet. Enter on Best bets or All markets searches that page; elsewhere All markets.
 // The URL keeps the raw query (?q=barcelona+3x), so searches are shareable and savable as views.
+import { fetchEnds } from "@/lib/fetchEnds";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { softNav } from "@/lib/softNav";
 import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -13,7 +14,7 @@ import { formatCount, pays } from "@/lib/format";
 import { useCollection } from "@/lib/repo/hooks";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { SLUG_URL } from "@/lib/search/parse";
-import { kismetBet } from "@/lib/check/parse-link";
+import { kismetBet, kismetParlay } from "@/lib/check/parse-link";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { viewById, viewHref } from "@/lib/views";
 
@@ -23,8 +24,9 @@ const POPULAR = [
   { id: "weather", label: "Weather" }, { id: "crypto.bitcoin", label: "Bitcoin" },
 ];
 const MAX_Q = 120;
+const CANT_LOOK = "Couldn't look that bet up. Check your connection and try again.";
 const KALSHI_URL = /(?:^|\/\/|\.)kalshi\.com\/markets\/\S/i;
-const isLink = (x: string) => SLUG_URL.test(x) || KALSHI_URL.test(x) || !!kismetBet(x);
+const isLink = (x: string) => SLUG_URL.test(x) || KALSHI_URL.test(x) || !!kismetBet(x) || !!kismetParlay(x);
 
 function readRecent(): string[] {
   try {
@@ -183,9 +185,18 @@ function Combobox() {
   const jump = async (raw: string) => {
     const own = kismetBet(raw);   // a link to a bet on Kismet: its own page
     if (own) { setNote(""); setOpen(false); router.push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`); return true; }
+    const parlay = kismetParlay(raw);
+    if (parlay) {
+      setNote(""); setOpen(false);
+      const to = `/check/combo?${new URLSearchParams({ legs: parlay })}`;
+      if (pathname === "/check/combo") window.location.assign(to);   // already there: it reads its link once, when it opens
+      else router.push(to);
+      return true;
+    }
     if (KALSHI_URL.test(raw)) {
       setNote("Finding that bet…");
-      const hits = await fetch(`/api/check/search?${new URLSearchParams({ q: raw.trim(), kalshi: "1" })}`).then((r) => (r.ok ? (r.json() as Promise<CheckSearchResponse>) : null)).then((j) => j?.markets ?? [], () => []);
+      const hits = await fetchEnds(`/api/check/search?${new URLSearchParams({ q: raw.trim(), kalshi: "1" })}`).then((r) => (r.ok ? (r.json() as Promise<CheckSearchResponse>) : null)).then((j) => j?.markets ?? null, () => null);
+      if (!hits) return setNote(CANT_LOOK), true;   // no answer is not "isn't open" (Dec 25)
       if (!hits[0]) return setNote("That bet isn't open on Kalshi right now."), true;
       setNote(""); setOpen(false);
       router.push(`/m/${encodeURIComponent(hits[0].id)}?side=${hits[0].side_index}`);
@@ -201,8 +212,8 @@ function Combobox() {
       setNote("");
       setOpen(false);
       router.push(`/markets?q=${encodeURIComponent(ev.slug)}&m=${best.id}&side=${best.best.side_index}`);
-    } catch {
-      setNote("That bet isn't open in our scan.");
+    } catch (e) {
+      setNote(e instanceof Error && /^empty$|HTTP 404$/.test(e.message) ? "That bet isn't open in our scan." : CANT_LOOK);
     }
     return true;
   };
@@ -361,7 +372,7 @@ function Combobox() {
                         onMouseMove={() => setActive(i)}
                         className={`mx-1.5 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[10px] px-2.5 py-2 text-sm ${i === active ? "bg-accent-bg" : ""} ${it.kind === "all" ? "mt-1 border-t border-border text-accent-hover" : "text-text"}`}
                       >
-                        <span className="min-w-0 truncate">
+                        <span className="line-clamp-2 min-w-0 break-words">
                           {it.kind === "all" ? <>Search {view === "flags" && here ? "bets" : "all bets"} for “{it.label}”</> : <Highlight label={it.label} q={typed} />}
                         </span>
                         {"meta" in it && it.meta && <span className="shrink-0 text-xs tabular-nums text-muted">{it.meta}</span>}

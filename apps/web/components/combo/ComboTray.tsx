@@ -18,9 +18,13 @@ import { legPaysText, parlayX } from "@/lib/parlay";
 import { chancePct } from "@/lib/chance";
 import { noLiveRecord } from "@/lib/proof";
 import { openTicket, useTradeConfig } from "@/lib/trade/ext";
+import { InfoTip } from "@/components/market/bits";
 import { useCombo } from "./useCombo";
 import { BetaBadge } from "@/components/beta/BetaBadge";
 import { useEntitlements } from "@/lib/entitlements";
+import { fetchEnds } from "@/lib/fetchEnds";
+import { fetchTwice } from "@/lib/ask";
+import { useCameBack } from "@/lib/online";
 
 type Quote = { ok: true; ticker: string; ask: number; ask_cents: number } | { ok: false; error: string; code?: string };
 
@@ -28,7 +32,11 @@ let kalshiP: Promise<boolean> | null = null;
 function useKalshiCheck(): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    kalshiP ??= fetch("/api/combos/kalshi").then((r) => (r.ok ? r.json() : { enabled: false })).then((b) => !!b.enabled, () => false);
+    // a lost answer is not "no": it hid the Kalshi price for the rest of the visit, so the next parlay opened asks again (Dec 25)
+    kalshiP ??= fetchTwice("/api/combos/kalshi").then(async (r) => {
+      if (r.status >= 500) throw new Error("no answer");
+      return r.ok && !!((await r.json()) as { enabled?: boolean }).enabled;
+    }).catch(() => ((kalshiP = null), false));
     let live = true;
     kalshiP.then((v) => live && setOn(v));
     return () => void (live = false);
@@ -42,7 +50,7 @@ async function requoteSaved() {
   const stale = useCombo.getState().legs.filter((l) => l.v !== LEG_V);
   await Promise.all(stale.map(async (l) => {
     try {
-      const r = await fetch(`/api/markets/${encodeURIComponent(l.market_id)}`);
+      const r = await fetchTwice(`/api/markets/${encodeURIComponent(l.market_id)}`);
       if (!r.ok) return;
       const m = ((await r.json()) as MarketResponse).market;
       const s = m.sides.find((x) => x.side_index === l.side_index);
@@ -58,12 +66,13 @@ export function ComboTray() {
   const onParlay = usePathname() === "/combos";   // the Parlay page has its own "Your parlay" box: no second tray over it
   useEffect(() => {
     // A dev build runs this twice (StrictMode): the second prune finds nothing, so only a real count is kept, never reset to 0.
-    void Promise.resolve(useCombo.persist.rehydrate()).then(async () => {
+    void Promise.resolve(useCombo.persist?.rehydrate()).then(async () => {   // ?. : never the reason a whole page fails (useCombo.ts, comboStorage)
       const n = useCombo.getState().prune();
       if (n > 0) setDropped((d) => d + n);
       await requoteSaved();
     });
   }, []);
+  useCameBack(() => { const n = useCombo.getState().prune(); if (n > 0) setDropped((d) => d + n); });   // a bet that closed while the page sat in the background
   useEffect(() => {
     if (!open) return;
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -143,7 +152,7 @@ export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[];
     setChecking(true);
     let q: Quote = { ok: false, error: "Couldn't check Kalshi right now." };
     try {
-      const r = await fetch("/api/combos/kalshi", {
+      const r = await fetchEnds("/api/combos/kalshi", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ legs: legs.map((l) => ({ ticker: l.kalshi_ticker, side: l.side_index === 0 ? "yes" : "no" })) }),
       });
@@ -176,7 +185,7 @@ export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[];
           <li key={l.market_id} className="flex items-center gap-3 border-b border-border py-2 last:border-b-0">
             <span className="flex size-6 flex-none items-center justify-center rounded-full bg-muted-bg text-xs tabular-nums text-muted">{i + 1}</span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{legName(l)}</p>
+              <p className="line-clamp-2 text-sm font-medium">{legName(l)}</p>
               <p className="text-xs text-muted">Bet {l.outcome} · Pays {legPaysText(l)} after fee · {chancePct(l.q_low)} chance to win (cautious)</p>
             </div>
             <a href={l.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 flex-none items-center px-2 text-[13px] text-accent-hover hover:text-accent-soft">
@@ -194,8 +203,8 @@ export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[];
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
             <div><dt className="text-xs text-muted">Chance to win</dt><dd data-testid="combo-chance" className="font-semibold">{chancePct(c.q_low)} <span className="font-normal text-muted">(about {winsAbout(c.q_low)})</span></dd></div>
             <div><dt className="text-xs text-muted">{k && quote?.ok ? "Kalshi pays" : "Pays"}</dt><dd data-testid="combo-pays" className="font-semibold">{k && quote?.ok ? kalshiPaysText(quote.ask) : parlayX(c.pays)}</dd></div>
-            <div title="The chance to win, against the parlay's price after fees. The parlay only counts as a better price than usual if the chance still beats the price.">
-              <dt className="text-xs text-muted">Against the price</dt>
+            <div>
+              <dt className="text-xs text-muted">Against the price<InfoTip label="What “Against the price” means" text="The chance to win, against the parlay's price after fees. The parlay only counts as a better price than usual if the chance still beats the price." /></dt>
               <dd className={`font-semibold ${c.has_edge ? "text-accent-softer" : "text-warning"}`}>{c.has_edge ? "Beats it" : "Doesn't beat it"}</dd>
             </div>
           </dl>
@@ -213,11 +222,11 @@ export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[];
                 {k.edge > 0 ? <span className="text-accent">Better than our price by {Math.round(k.edge * 100)} pts after Kalshi&apos;s fee.</span>
                   : <span className="text-warning">Doesn&apos;t beat our price after Kalshi&apos;s fee.</span>}
               </p>
-              <p className="text-muted">Legs multiplied: {parlayX(c.pays)}. Kalshi prices parlays on their own.</p>
+              <p className="text-muted">Bets multiplied: {parlayX(c.pays)}. Kalshi prices parlays on their own.</p>
             </div>
           )}
           {quote && !quote.ok && <p className="text-[13px] text-muted">{quote.error}</p>}
-          {kalshiOn && allKalshi && !quote?.ok && <p data-testid="kalshi-estimate-note" className="text-[13px] text-muted">Estimate: legs multiplied. Kalshi&apos;s own parlay price can be lower.</p>}
+          {kalshiOn && allKalshi && !quote?.ok && <p data-testid="kalshi-estimate-note" className="text-[13px] text-muted">Estimate: bets multiplied. Kalshi&apos;s own parlay price can be lower.</p>}
         </>
       )}
 

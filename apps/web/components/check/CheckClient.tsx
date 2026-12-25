@@ -7,10 +7,11 @@ import { eventLineOver } from "@/lib/format";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useEarlyText } from "@/lib/earlyText";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import type { CheckExamplesResponse } from "@/app/api/check/examples/route";
 import { compute, ERROR_TEXT } from "@/lib/check/compute";
-import { kismetBet, parseLink, unreadLinkText } from "@/lib/check/parse-link";
+import { kismetBet, kismetParlay, linkToSend, LONG_LINK, parseLink, unreadLinkText } from "@/lib/check/parse-link";
 import { LONG_WORDS, MAX_WORDS, searchable } from "@/lib/check/words";
 import { nextCheckText } from "@/lib/check/next-check";
 import type { CheckHit } from "@/lib/check/kalshi-find";
@@ -28,6 +29,8 @@ import { LogBetButton } from "@/components/journal/LogBetButton";
 import type { BiggerResponse } from "@/app/api/check/bigger/route";
 import { useMe, type MeResponse } from "@/lib/me";
 import { HowToBet } from "./HowToBet";
+import { fetchTwice } from "@/lib/ask";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 const openHref = (h: CheckHit) => `/m/${encodeURIComponent(h.id)}?side=${h.side_index}`;
 type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit" } | { kind: "missing" } | { kind: "error"; text: string } | null;
@@ -74,6 +77,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const sp = useSearchParams();
   const router = useRouter();
   const [text, setText] = useState("");
+  const early = useRef<HTMLInputElement>(null);
+  useEarlyText(early, setText);
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<Found>(limitedNow ? { kind: "limit" } : null);   // T-wt2i: the server page read the day's limit state (no check consumed); /api/check still answers and replaces this if it disagrees
   const [hits, setHits] = useState<CheckSearchResponse["markets"]>([]);
@@ -96,7 +101,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     asked.current++;   // a search still on its way must not put its rows over this answer
     setBusy(true); setHits([]);
     try {
-      const r = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: DEFAULT_STAKE }) });
+      const r = await fetchEnds("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: DEFAULT_STAKE }) });
       // An answer whose body is never read stays open in the browser (seen Dec 24: the daily-limit answer held its request for as long as the
       // page lived). These three don't need the body: let it go.
       if (!r.ok) void r.body?.cancel().catch(() => undefined);
@@ -137,8 +142,12 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     if (!q) { setHits([]); return setFound({ kind: "error", text: EMPTY_TEXT }); }   // a tap on Check with nothing typed did nothing at all
     const own = kismetBet(q);   // a link to a bet on Kismet, as the Share button copies it
     if (own) return own.m.startsWith(KALSHI_ID_PREFIX) ? router.push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`) : void (await run(own));
+    const parlay = kismetParlay(q);   // a shared parlay: the Parlay checker opens it
+    if (parlay) return router.push(`/check/combo?${new URLSearchParams({ legs: parlay })}`);
     if (parseLink(q)) {
-      const one = await run({ link: q });
+      const link = linkToSend(q);   // without a long tail of tracking; null: the address itself is longer than the route takes
+      if (!link) { setHits([]); return setFound({ kind: "error", text: LONG_LINK }); }
+      const one = await run({ link });
       if (one) router.push(openHref(one));
       return;
     }
@@ -155,7 +164,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     searched.current = q;
     setBusy(true); setFound(null);
     try {
-      const r = await fetch(`/api/check/search?${new URLSearchParams({ q, kalshi: "1" })}`);
+      const r = await fetchEnds(`/api/check/search?${new URLSearchParams({ q, kalshi: "1" })}`);
       if (!r.ok) void r.body?.cancel().catch(() => undefined);   // not read below: let it go (see run())
       if (mine !== asked.current) return;   // newer words were typed, or a bet was opened
       if (r.status === 400) { setHits([]); return setFound({ kind: "error", text: SHORT_WORDS }); }   // the rows of the search before are not this one's
@@ -193,14 +202,14 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     // busy: Check asked for something and its answer is on the way. Asking again made that answer "older", so nothing ended the wait: Check stayed off
     // and "Looking it up…" stayed on. When it lands, this runs again for the words in the box.
     if (showing || busy || words === searched.current) return;
-    if (words.length > MAX_WORDS || parseLink(words) || kismetBet(words) || unreadLinkText(words)) return;   // Check's to answer
+    if (words.length > MAX_WORDS || parseLink(words) || kismetBet(words) || kismetParlay(words) || unreadLinkText(words)) return;   // Check's to answer
     // cleared, or down to one letter: the rows were for other words, so they go
     if (!searchable(words)) { if (searched.current) { searched.current = ""; asked.current++; setHits([]); remember(""); } return; }
     const t = setTimeout(() => {
       if (words === searched.current) return;   // Check, or an example, already asked for these words
       const mine = ++asked.current;
       searched.current = words;
-      fetch(`/api/check/search?${new URLSearchParams({ q: words, kalshi: "1" })}`)
+      fetchEnds(`/api/check/search?${new URLSearchParams({ q: words, kalshi: "1" })}`)
         .then(async (r) => {
           if (!r.ok) { void r.body?.cancel().catch(() => undefined); if (mine === asked.current) searched.current = ""; return; }
           const list = ((await r.json()) as CheckSearchResponse).markets;
@@ -217,7 +226,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   useEffect(() => {
     if (deepLinked || limitedNow) return;
     let live = true;
-    fetch("/api/check/examples").then((r) => (r.ok ? (r.json() as Promise<CheckExamplesResponse>) : null)).then((j) => { if (live && j?.words?.length) setExamples(j.words.slice(0, 3)); }).catch(() => { /* no chips: the box still works */ });
+    fetchTwice("/api/check/examples").then((r) => (r.ok ? (r.json() as Promise<CheckExamplesResponse>) : null)).then((j) => { if (live && j?.words?.length) setExamples(j.words.slice(0, 3)); }).catch(() => { /* no chips: the box still works */ });
     return () => { live = false; };
   }, [deepLinked, limitedNow]);
   const blank = !deepLinked && !found && hits.length === 0;
@@ -233,7 +242,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     if (!biggerFor) return;
     const [m, sd] = biggerFor.split(":");
     let live = true;
-    fetch(`/api/check/bigger?${new URLSearchParams({ m: m!, side: sd! })}`).then((r) => (r.ok ? (r.json() as Promise<BiggerResponse>) : null)).then((j) => { if (live && j) setBigger(j.bigger); }).catch(() => {});
+    fetchTwice(`/api/check/bigger?${new URLSearchParams({ m: m!, side: sd! })}`).then((r) => (r.ok ? (r.json() as Promise<BiggerResponse>) : null)).then((j) => { if (live && j) setBigger(j.bigger); }).catch(() => {});
     return () => { live = false; };
   }, [biggerFor]);
   const deepLink = !!sp.get("m");
@@ -270,7 +279,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     <div className={`flex flex-col gap-5 [--check-h:1000px] md:[--check-h:700px] [--miss-h:640px] ${deepLink && !(limitedNow && found?.kind === "limit") ? "min-h-[100svh]" : ""}`} data-testid="check-page">
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="check-q">Bet link or words</label>
-        <input id="check-q" value={text} onChange={(e) => { setText(e.target.value); setFound((f) => (f?.kind === "error" || f?.kind === "missing" ? null : f)); /* the note was about the old words */ }} placeholder="Kalshi link, team or topic"
+        <input ref={early} id="check-q" name={FIND} /* Check pressed before the code starts: the page itself opens /check?find=… */ value={text} onChange={(e) => { setText(e.target.value); setFound((f) => (f?.kind === "error" || f?.kind === "missing" ? null : f)); /* the note was about the old words */ }} placeholder="Kalshi link, team or topic"
           /* a phone's keyboard: the big key says Search (as in the header search), and it leaves a team name, a ticker or a pasted link as typed */
           enterKeyHint="search" autoCapitalize="none" autoCorrect="off" spellCheck={false}
           className="min-h-[52px] min-w-0 flex-1 rounded-button border border-border bg-surface px-3.5 text-base text-text placeholder:text-muted" />
@@ -305,7 +314,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
             <li key={`${h.id}-${h.side_index}`}>
               <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) router.push(openHref(h)); else { lastHits.current = hits; window.history.pushState(null, "", `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`); } /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page). A step in the history, so Back returns to these rows. */ }}
                 className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border">
-                <span className="min-w-0 truncate">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
+                <span className="line-clamp-2 min-w-0 break-words">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
               </button>
             </li>
           ))}
@@ -314,9 +323,10 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       {!busy && hits.length === 0 && text && found === null && null}
 
       {found?.kind === "missing" && (
-        <p data-testid="check-missing" style={deepLink ? { minHeight: "var(--miss-h)" } : undefined} className="rounded-card border border-border bg-surface p-4 text-sm text-soft">We couldn&apos;t find an open bet at that link. Try searching by words above.</p>
+        <p data-testid="check-missing" role="alert" style={deepLink ? { minHeight: "var(--miss-h)" } : undefined} className="rounded-card border border-border bg-surface p-4 text-sm text-soft">We couldn&apos;t find an open bet at that link. Try searching by words above.</p>
       )}
-      {found?.kind === "error" && <p className="rounded-card border border-border bg-surface p-4 text-sm text-soft">{found.text}</p>}
+      {/* announced (Dec 25): these two answers were plain text, so a screen reader heard nothing after a tap on Check that failed */}
+      {found?.kind === "error" && <p role="alert" data-testid="check-problem" className="rounded-card border border-border bg-surface p-4 text-sm text-soft">{found.text}</p>}
       {found?.kind === "limit" && (
         <div data-testid="check-upgrade" className="flex flex-col items-start gap-3 rounded-card border border-accent-border bg-surface p-5">
           <p className="text-sm text-soft">Free includes 1 bet check a day, and you&apos;ve used it. Pro and Premium check as many bets as you like.</p>

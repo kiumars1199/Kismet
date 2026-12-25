@@ -27,7 +27,7 @@ const POLY: VenueCopy = {
   aboutCover: "Polymarket today. Kalshi later, once we have their permission to use the data.",
   pricingPlace: "No. Kismet never places orders. Each market links to Polymarket, where you decide and bet yourself.",
   ogAlt: "Kismet: the Polymarket bets most likely to win at each payout, where each chance comes from, and what $10 pays",
-  tagline: "Good-value bets on Polymarket.",
+  tagline: "The Polymarket bets most likely to win.",
 };
 
 const KALSHI: VenueCopy = {

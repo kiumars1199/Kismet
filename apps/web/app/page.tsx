@@ -14,6 +14,8 @@ const venue = kalshiDataEnabled() ? "Kalshi" : "Polymarket";   // K1: Kalshi dat
 export const metadata = {
   title: { absolute: `Kismet · Which ${venue} bets are most likely to win?` },
   description: `Placing a bet or two? See the open ${venue} bets most likely to win at each payout, where each chance comes from, and what $10 pays. ${FREE_BETS_LINE}, free. No card.`,
+  // one address for the homepage (Dec 25): invite and campaign links (/?ref=…, /?view=…) are the same page, not copies for a search engine
+  alternates: { canonical: "/" },
 };
 
 export default function Page() {

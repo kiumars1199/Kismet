@@ -12,11 +12,12 @@ vi.mock("@/lib/auth/server", () => ({
   getMe: async () => ({ user: h.user, tier: h.tier }),
   getTier: async () => h.tier,
   getUser: async () => h.user,
-  supabaseServer: async () => ({ auth: { signInWithOtp: async () => ({ error: null }) } }),
+  // from(): checkout reads the account's subscription before anything else (one subscription per account). None on file here.
+  supabaseServer: async () => ({ auth: { signInWithOtp: async () => ({ error: null }) }, from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }) }),
 }));
 vi.mock("botid/server", () => ({ checkBotId: async () => ({ isBot: false }) }));
 vi.mock("@/lib/auth/terms", () => ({ rememberTerms: async () => {} }));
-vi.mock("@/lib/billing/stripe", () => ({ PRICE_KEYS: ["pro_monthly"], billingMode: () => "links", paymentLinkUrl: () => "https://buy.stripe.com/x" }));
+vi.mock("@/lib/billing/stripe", () => ({ PRICE_KEYS: ["pro_monthly"], billingMode: () => "links", paymentLinkUrl: () => "https://buy.stripe.com/x", alreadyPaying: () => false, ALREADY_PAYING: "" }));
 
 const abuse = await import("@/lib/abuse");
 const { GET: markets } = await import("@/app/api/markets/route");

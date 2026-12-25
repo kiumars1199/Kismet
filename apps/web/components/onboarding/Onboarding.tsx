@@ -2,6 +2,7 @@
 // Onboarding (docs/05 F-19): 3 skippable steps. Topics → favorites; how you bet → default stake; a short tour.
 // Ends on the safe `next` page when sign-in brought one, else Best bets filtered to the chosen topics.
 // Finishing or skipping sets profile.onboarded_at; a failed or slow save shows an error and still navigates.
+import { fetchTwice } from "@/lib/ask";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { TopicsPicker } from "@/components/settings/TopicsPicker";
@@ -94,9 +95,11 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
     } catch { /* storage off */ }
     setError(null);
     let topics: string[] | undefined;
-    if (digest && !DEMO_MODE) {   // best effort: failing to save an email preference must not block setup
-      fetch("/api/digest/optin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: true }) }).catch(() => {});
-    }
+    // The morning email they ticked. keepalive and a second try: the page moves on right below, which dropped a request still on its way, and
+    // nothing said the email was off (Dec 25). It gets 2 s of its own before that; failing to save it never blocks setup.
+    const email = digest && !DEMO_MODE
+      ? fetchTwice("/api/digest/optin", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: true }) }).catch(() => null)
+      : null;
     try {
       // Signed in: wait until AuthBoot has switched to the account store, or the flag would land only in this browser.
       if (!DEMO_MODE) await within(repoReady, 8_000).catch(() => {});
@@ -115,6 +118,7 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
       }
       setError("Couldn't save your setup. You can change it any time in Settings.");
     }
+    if (email) await within(email, 2_000).catch(() => {});
     const to = next && next !== "/" ? next : `/${toQuery(FilterState.parse({ view: "flags", favorites_only: topics ? true : undefined, topics }))}`;
     // F5: to land on the filtered Best bets, load the page fresh. A client navigation shows the route's loading
     // skeleton first and then swaps in the cards (layout shift); a full load arrives with the cards and the pill.
@@ -144,7 +148,8 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
       {error && <p role="alert" className="rounded-button border border-border bg-muted-bg px-4 py-3 text-sm text-soft">{error}</p>}
 
       <header>
-        <p className="text-sm text-muted">Step {step + 1} of 3</p>
+        {/* key: on a page the browser translated, React cannot change the number in place, and every step said "Step 1 of 3" (Dec 25) */}
+        <p key={step} className="text-sm text-muted">Step {step + 1} of 3</p>
         <h1 className="mt-1 font-heading text-[28px] font-extrabold tracking-tight text-balance md:text-4xl">{STEPS[step].title}</h1>
         <p className="mt-2 text-muted">{STEPS[step].line}</p>
       </header>
@@ -155,7 +160,7 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
           {!DEMO_MODE && (
             <label className="flex min-h-12 items-start gap-3 rounded-button border border-border bg-input px-4 py-3 text-sm text-soft">
               <input type="checkbox" checked={digest} onChange={(e) => setDigest(e.target.checked)} className="mt-1 size-4 accent-accent" />
-              <span><span className="block font-medium text-text">Email me a short morning list</span><span className="text-muted">Up to 5 bets in your topics, once a day. Turn it off any time from the email.</span></span>
+              <span><span className="block font-medium text-text">Email me a short morning list</span><span className="text-muted">Up to 5 bets in your topics, once a day. Turn it off any time from the email or on Alerts.</span></span>
             </label>
           )}
         </>

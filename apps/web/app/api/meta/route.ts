@@ -1,7 +1,7 @@
 import type { MetaResponse } from "@/lib/api";
 import { getMe } from "@/lib/auth/server";
 import { canBeta } from "@/lib/beta";
-import { getKalshiIndex, getPolymarketIndex, getStoreFor } from "@/lib/data/store";
+import { getKalshiIndex, getPolymarketIndex, getStoreFor, keepAlive } from "@/lib/data/store";
 import { countUnpriced } from "@/lib/data/polymarket-index";
 import { withStore } from "@/lib/data/respond";
 import { settledCount } from "@/lib/data/counts";
@@ -19,7 +19,9 @@ export async function GET() {
   const { tier } = me;
   const [kIx, pmIx] = await Promise.all([
     canBeta(me, "kalshi") ? getKalshiIndex() : undefined,   // F3: open Kalshi markets
-    getPolymarketIndex(),   // F3 fix: every open Polymarket market, priced or not
+    // F3 fix: every open Polymarket market, priced or not. A fresh server has to download and parse 35 MB for it, and only counts.polymarket needs
+    // it (no page shows it): past a moment the answer goes out with the priced ones, and the file finishes loading for the first search (Dec 25).
+    soon(getPolymarketIndex()),
     getStoreFor(tier).catch(() => undefined),   // started here so a fresh server loads all three at once; withStore below reads (and reports) it
   ]);
   const kalshi = kIx?.rows.length ?? 0;
@@ -37,6 +39,12 @@ export async function GET() {
     };
     return Response.json(body);
   }, undefined, tier);
+}
+
+const SOON_MS = 250;
+function soon<T>(p: Promise<T>): Promise<T | undefined> {
+  keepAlive(p);
+  return Promise.race([p, new Promise<undefined>((r) => setTimeout(r, SOON_MS))]);
 }
 
 function resultsOf(l: Parameters<typeof settledCount>[0]): MetaResponse["results"] {

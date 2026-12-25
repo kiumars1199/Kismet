@@ -6,6 +6,10 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { btn, btnPrimary, input } from "@/components/kit";
 import { suggestEmail } from "@/lib/auth/email-typo";
+import { IN_APP_CONFIRM, IN_APP_HOW, IN_APP_LINK, IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
+import { inboxLink } from "@/lib/auth/inbox-link";
+import { useSignedInElsewhere } from "@/components/auth/useSignedInElsewhere";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 /** Google sign-in shows only once the owner has configured the provider in Supabase (else it 400s). */
 const GOOGLE = process.env.NEXT_PUBLIC_GOOGLE_AUTH === "1";
@@ -19,13 +23,17 @@ const TABS: readonly { value: Tab; label: string }[] = [
 ];
 /** /signup with no answer from the server (offline, a dropped request): it said "Couldn't sign you in" to someone creating an account. */
 export const SIGNUP_FAILED = "Couldn't create your account. Check your connection and try again.";
+/** Shown on Sign up and Log in when the browser reports cookies are off. */
+export const COOKIES_OFF = "Your browser is blocking cookies, so Kismet can't keep you signed in. Turn cookies on for this site, then reload this page.";
 export const RESET_SENT = "If that email has an account, we sent a reset link. Open it in this browser within 15 minutes.";
 
 const post = (url: string, body: unknown) =>
-  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  fetchEnds(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
 const errorOf = async (res: Response | null, fallback: string) =>
   ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? fallback;
 
+/** "Forgot password?" when the request never got an answer. */
+export const RESET_NOT_SENT = "Couldn't send the reset link. Check your connection and try again.";
 /** After "Create account", for someone who already has one (Dec 24): the server answers the same for every address, so nobody can test which
  *  emails have accounts, and for an existing account no new email is sent. That person waited on "Check your email" for nothing. The line is
  *  shown to everyone, so it says nothing about this address. */
@@ -57,6 +65,34 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
   const base = useId();
   const ids = { terms: `${base}terms`, email: `${base}email`, pw: `${base}pw`, hint: `${base}hint`, err: `${base}err`, panel: `${base}panel`, tab: (t: Tab) => `${base}tab-${t}` };
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ password: null, link: null });
+
+  // What was typed, filled in by a password manager, or ticked before this page's scripts were ready (a slow phone: the form is on screen
+  // a second or more earlier). The boxes hold it and this form did not know: at the next tap the boxes were emptied and the tick was
+  // gone, so "Log in" had nothing to send (Dec 25). Read once, when the scripts arrive.
+  useEffect(() => {
+    const box = (id: string) => document.getElementById(id) as HTMLInputElement | null;
+    const e = box(ids.email)?.value, p = box(ids.pw)?.value;
+    if (e) setEmail((v) => v || e);
+    if (p) setPassword((v) => v || p);
+    if (box(ids.terms)?.checked) setAccept(true);
+    setInApp(inAppBrowser(navigator.userAgent));
+    setNoCookies(navigator.cookieEnabled === false);
+    setReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Inside TikTok's or Instagram's own browser Google refuses to sign anyone in (lib/auth/in-app.ts): its button ended on a Google error
+  // page. There the form says so and points to the email form and the phone's real browser. Known only once the scripts run (the page is
+  // made ahead of time, the same for everyone); "Try Google anyway" brings the button back, should we ever read a browser wrongly.
+  const [inApp, setInApp] = useState<string | null>(null);
+  // Cookies turned off (Safari's "Block All Cookies", a browser set to refuse them): signing in looked like it worked and the next page
+  // was signed out again, with no reason given. The browser says so itself; the form still works for anyone it is wrong about.
+  const [noCookies, setNoCookies] = useState(false);
+  const [googleAnyway, setGoogleAnyway] = useState(false);
+  // The same gap, for the button: tapped before the scripts were ready, the browser sent the form itself, which loads the page again with
+  // every box empty and the tick gone (Dec 25). Until then the button is a plain one: an early tap does nothing, and the form stays as
+  // filled. (Google's button is a real form post and works either way.)
+  const [ready, setReady] = useState(false);
+  const send = ready ? "submit" : "button";
 
   // A slip in the address (gmial.com, gmail.con) sends the email nowhere. Asked once per address, when they press the button: tapping the
   // suggestion fixes it, pressing the button again sends what they typed.
@@ -121,6 +157,8 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
     setError(await errorOf(res, mode === "signup" ? SIGNUP_FAILED : "Couldn't sign you in. Check your connection and try again."));
   }
 
+  const [resetTo, setResetTo] = useState("");   // the address the reset link went to (the box can be edited afterwards)
+  const resetInbox = inboxLink(resetTo);
   async function forgot() {
     const el = document.getElementById(ids.email) as HTMLInputElement | null;
     setError("");
@@ -132,8 +170,11 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
     setState("busy");
     const res = await post("/api/auth/reset", { email: email.trim() });
     setState("idle");
-    // Same answer whether or not the address has an account; only a rate limit or a bad address says otherwise.
-    if (res && (res.status === 429 || res.status === 400)) return setError(await errorOf(res, "Try again in a minute."));
+    // Same answer whether or not the address has an account; only a rate limit or a bad address says otherwise. And only when the
+    // server answered: with no connection (or the server down) this said "we sent a reset link" and the person waited for an email
+    // that was never asked for (Dec 25).
+    if (!res?.ok) return setError(await errorOf(res, RESET_NOT_SENT));
+    setResetTo(email.trim());
     setNote(RESET_SENT);
   }
 
@@ -148,19 +189,32 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
     tabRefs.current[to.value]?.focus();
   }
 
+  useSignedInElsewhere(state === "sent" || state === "confirm", next);
+
   if (state === "sent" || state === "confirm") {
+    const inbox = inboxLink(email);
     return (
       <div role="status" className="flex flex-col gap-3 rounded-card border border-accent-border bg-accent-bg p-5">
         <h2 className="text-lg font-semibold text-accent-soft">Check your email</h2>
         <p className="text-sm leading-relaxed text-accent-softer">
+          {/* inside TikTok's or Instagram's browser (lib/auth/in-app.ts) "in this browser" can't be done: the link opens in the phone's own */}
           {state === "sent" ? (
-            <>We sent a sign-in link to <span className="font-medium text-accent-soft">{email}</span>. Open it in this browser.
+            inApp ? <>We sent a sign-in link to <span className="font-medium text-accent-soft">{email}</span>. {IN_APP_LINK}</>
+              : <>We sent a sign-in link to <span className="font-medium text-accent-soft">{email}</span>. Open it in this browser.
               It works once and expires in 15 minutes.</>
           ) : (
-            <>To finish, confirm your email: open the link we sent to <span className="font-medium text-accent-soft">{email}</span> in
+            inApp ? <>To finish, confirm your email: open the link we sent to <span className="font-medium text-accent-soft">{email}</span>. {IN_APP_CONFIRM}</>
+              : <>To finish, confirm your email: open the link we sent to <span className="font-medium text-accent-soft">{email}</span> in
               this browser and you&apos;re signed in.</>
           )}
         </p>
+        {/* one tap to the inbox, for the web mail we can tell from the address. A new tab: this page, and "Send it again", stay here.
+            noreferrer: the mail provider is not told which page sent them. */}
+        {inbox && (
+          <a data-testid="open-inbox" href={inbox.href} target="_blank" rel="noopener noreferrer" className={`${btnPrimary} min-h-12 w-fit text-[15px]`}>
+            {inbox.label}
+          </a>
+        )}
         {/* the email is the one step we can't see: most "it never came" is the spam folder, or a typo in the address shown above */}
         <p data-testid="email-hint" className="text-sm leading-relaxed text-accent-softer">{EMAIL_HINT}</p>
         {state === "confirm" && (
@@ -208,6 +262,10 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
       <label htmlFor={ids.terms} className="flex cursor-pointer items-start gap-3 rounded-input border border-border bg-surface p-2 [@media(max-height:700px)]:py-1.5 text-[13px] md:p-4 md:text-sm leading-snug md:leading-relaxed text-soft has-[:focus-visible]:border-accent-border">
         <input
           id={ids.terms} type="checkbox" checked={accept} required aria-invalid={termsError && !accept}
+          /* With Google on, the box belongs to Google's form: the browser itself sends the tick with it. (A hidden field carried it, and a
+             button tapped before the scripts were ready sent that field empty: "tick the box" to someone who had ticked it. Dec 25.) */
+          {...(GOOGLE ? { name: "accept", form: `${ids.terms}-google` } : {})}
+          aria-describedby={termsError && !accept ? `${ids.terms}-error` : undefined}
           onChange={(e) => { setAccept(e.target.checked); setTermsError(false); }}
           className="mt-0.5 size-5 flex-none accent-[var(--accent)]"
         />
@@ -218,11 +276,13 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
         <Link href="/terms" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline underline-offset-4" target="_blank">Terms</Link>
         <Link href="/privacy" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline underline-offset-4" target="_blank">Privacy Policy</Link>
       </p>
-      {termsError && !accept && <p className="text-xs text-warning">Tick this box to continue.</p>}
+      {/* tied to the box and announced (Dec 25): the box was focused and marked invalid, but a screen reader was never told why */}
+      {termsError && !accept && <p id={`${ids.terms}-error`} role="alert" className="text-xs text-warning">Tick this box to continue.</p>}
     </div>
   );
   return (
     <div className="flex flex-col gap-2.5 md:gap-6">{/* tight on a phone: with Google on, the submit button must clear the tab bar at 375x667 (e2e-paid/launch-wt1c-auth) */}
+      {noCookies && <p data-testid="cookies-off" role="status" className="rounded-input border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-text">{COOKIES_OFF}</p>}
       {error && <p id={ids.err} role="alert" className="rounded-input border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-text">{error}</p>}
 
       {/* P9: with Google on, the box gates that button too, so it sits above everything; without it, the box sits
@@ -230,9 +290,21 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
       {GOOGLE && terms}
 
       {GOOGLE && <>
-      <form method="post" action="/api/auth/google" onSubmit={needTerms}>
+      {inApp && !googleAnyway ? (
+        <div data-testid="in-app-note" className="rounded-input border border-border bg-surface px-3 py-2 text-[13px] leading-snug text-soft md:p-4 md:text-sm">
+          {/* Short: it stands where a 44 px button stood, and the main button must still clear the bottom bar on a small phone (375x667),
+              also on a day the site banner (app/layout.tsx, 41 px) is on: the first, taller note put the button under the bar then.
+              The how-to line shows only on a taller screen. "Try Google anyway" sits in the text; its padding makes the tap area taller
+              than the line without moving anything. */}
+          <p>
+            <strong className="font-semibold text-text">{inAppGoogleLine(inApp)}</strong> {IN_APP_WAY_OUT}{" "}
+            <span className="[@media(max-height:700px)]:hidden">{IN_APP_HOW}{" "}</span>
+            <button type="button" onClick={() => setGoogleAnyway(true)} className="-my-3 inline py-3 text-accent-hover underline underline-offset-4">Try Google anyway</button>
+          </p>
+        </div>
+      ) : (
+      <form id={`${ids.terms}-google`} method="post" action="/api/auth/google" onSubmit={needTerms} noValidate>{/* noValidate: our own "Tick this box" line, as before */}
         <input type="hidden" name="next" value={next} />
-        <input type="hidden" name="accept" value={accept ? "on" : ""} />
         <button type="submit" className={`${btn} w-full min-h-11 text-[15px] md:min-h-12`}>
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.4-1.7 4.1-5.5 4.1-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.5 12 2.5 6.8 2.5 2.6 6.7 2.6 12s4.2 9.5 9.4 9.5c5.4 0 9-3.8 9-9.2 0-.6-.1-1.1-.2-1.6H12z" />
@@ -240,6 +312,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
           Continue with Google
         </button>
       </form>
+      )}
 
       <div className="hidden items-center gap-3 text-xs text-muted md:flex" aria-hidden="true">
         <span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" />
@@ -265,7 +338,9 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
 
         <div id={ids.panel} role="tabpanel" aria-labelledby={ids.tab(tab)}>
           {tab === "password" ? (
-            <form method="post" onSubmit={withPassword} className="flex flex-col gap-1.5 md:gap-3">{/* post: never put credentials in the URL */}
+            /* key (and on the other form): the two forms are different things. Without it React turned one into the other line by line,
+               which a page the browser translated cannot survive (components/shell/translateGuard.ts). What was typed is kept in state. */
+            <form key="password" method="post" onSubmit={withPassword} className="flex flex-col gap-1.5 md:gap-3">{/* post: never put credentials in the URL */}
               {emailField}
               <label htmlFor={ids.pw} className="mt-1 text-xs font-medium text-muted md:mt-0">Password</label>
               <div className="relative">
@@ -284,7 +359,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
               {/* the visible hint under the field (it was a placeholder only); signing up is where the rule matters */}
               {mode === "signup" && <p id={ids.hint} className="-mt-1 text-xs leading-4 text-muted">At least {PASSWORD_MIN} characters</p>}
               {!GOOGLE && terms}
-              <button type="submit" className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
+              <button type={send} className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
                 {busy ? "One moment…" : mode === "signup" ? "Create account" : "Log in"}
               </button>
               {/* only where there is a password to forget: on /signup it sat under "Create account" (Dec 23) */}
@@ -292,12 +367,19 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
                 Forgot password?
               </button>}
               {note && <p role="status" className="text-sm leading-relaxed text-soft">{note}</p>}
+              {/* the reset link is in their inbox too: the same one tap there as on "Check your email". For the address it was sent to,
+                  whether or not it has an account (the note above doesn't say either). */}
+              {note === RESET_SENT && resetInbox && (
+                <a data-testid="open-inbox" href={resetInbox.href} target="_blank" rel="noopener noreferrer" className={`${btn} min-h-11 w-fit`}>
+                  {resetInbox.label}
+                </a>
+              )}
             </form>
           ) : (
-            <form method="post" onSubmit={sendLink} className="flex flex-col gap-3">{/* post: never put the email in the URL */}
+            <form key="link" method="post" onSubmit={sendLink} className="flex flex-col gap-3">{/* post: never put the email in the URL */}
               {emailField}
               {!GOOGLE && terms}
-              <button type="submit" className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
+              <button type={send} className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
                 {busy ? "Sending…" : "Email me a sign-in link"}
               </button>
               <p className="text-xs text-muted">We email you a link that signs you in. Nothing to remember.</p>

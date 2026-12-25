@@ -92,7 +92,8 @@ test("Free: /alerts says alerts come with Pro and offers none the server would r
   await expect(note).toContainText("Alerts come with Pro.");
   await expect(note.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/pricing");
   await expect(page.getByRole("heading", { name: "No alerts of your own yet" })).toBeVisible();
-  await expect(page.getByRole("switch")).toHaveCount(0);
+  await expect(page.getByTestId("morning-email").getByRole("switch")).toBeVisible();   // Free too (Dec 25)
+  await expect(page.getByRole("switch")).toHaveCount(1);   // and no other
   await expect(page.getByRole("button", { name: /New alert|Create an alert/ })).toHaveCount(0);
   const bet = page.waitForResponse(/KXNFLGAME-26DEC00-X/);
   await page.goto("/alerts?market=kalshi:KXNFLGAME-26DEC00-X&side=0");   // "Alert me" on a bet
