@@ -5,10 +5,9 @@
 import { useEffect, useState } from "react";
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 import { Ago } from "@/components/clock";
-import { basisLine, tickPct, type HistoryPoint } from "@/lib/history/points";
-import { fetchEnds } from "@/lib/fetchEnds";
+import { basisLine, tickPct } from "@/lib/history/points";
+import { loadHistory, type History as Body } from "@/lib/history/load";
 
-type Body = { points: HistoryPoint[]; interval_s: number | null; venue: string; source?: "file" | "live" | null; as_of?: number | null };
 type State = { status: "loading" } | { status: "error" } | { status: "ok"; body: Body };
 
 const H = "h-[200px]";
@@ -21,13 +20,10 @@ export function PriceHistory({ id, outcome }: { id: string; outcome: string }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [retry, setRetry] = useState(0);
   useEffect(() => {
-    const ac = new AbortController();
+    let live = true;
     setState({ status: "loading" });
-    fetchEnds(`/api/markets/${encodeURIComponent(id)}/history`, { signal: ac.signal })
-      .then((r) => (r.ok ? (r.json() as Promise<Body>) : Promise.reject(new Error(String(r.status)))))
-      .then((body) => setState({ status: "ok", body }))
-      .catch(() => { if (!ac.signal.aborted) setState({ status: "error" }); });
-    return () => ac.abort();
+    loadHistory(id).then((body) => { if (live) setState({ status: "ok", body }); }, () => { if (live) setState({ status: "error" }); });
+    return () => { live = false; };
   }, [id, retry]);
 
   const body = state.status === "ok" ? state.body : null;
