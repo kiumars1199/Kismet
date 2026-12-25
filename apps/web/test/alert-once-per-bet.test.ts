@@ -59,3 +59,12 @@ it("a bet that left for one look and came back is not new; a real new one is tol
   s.bets("a", "z");
   expect(await s.at("12:00")).toEqual(["z"]);
 });
+
+it("a price alert that stays true is said once a day by an open tab, as by the server; another price asks again", () => {
+  const price: AlertRule = { ...rule, id: "p", kind: "market_price", market_id: "a", side_index: 0, threshold: 0.8, last_fired_at: "2026-12-25T10:00:00Z" };
+  const waits = (r: AlertRule, time: string) => recall([r], [], new Map(), new Date(time)).has(r.id);
+  expect(waits(price, "2026-12-25T11:30:00Z")).toBe(true);
+  expect(waits(price, "2026-12-26T10:01:00Z")).toBe(false);
+  expect(waits({ ...price, last_fired_at: null }, "2026-12-25T11:30:00Z")).toBe(false);   // never said, or the price was changed (newTarget)
+  expect(waits({ ...price, kind: "closing_soon" }, "2026-12-25T11:30:00Z")).toBe(false);
+});

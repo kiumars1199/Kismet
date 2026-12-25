@@ -243,12 +243,20 @@ export function isoWeek(now: Date, timeZone: string): { dow: number; key: string
   return { dow, key: ymd };   // the date itself: one Monday, one summary
 }
 
+/** A price or return alert on one bet stays true for as long as the price does, so it is said once a day at most, by the server and by
+ *  an open tab alike (the tab said it every hour, to the phone and email too, until the day's alerts were gone: Dec 25). */
+const RESTS_MS = 24 * 3_600_000;
+export const onceADay = (r: Pick<AlertRule, "kind" | "market_id">) => r.kind === "market_price" || (r.kind === "edge_change" && !!r.market_id);
+export const restsADay = (r: AlertRule, now: Date) =>
+  onceADay(r) && !!r.last_fired_at && now.getTime() - Date.parse(r.last_fired_at) < RESTS_MS;
+
 /** The open tab forgets on every page load, so "a new bet fits" told the same bets again each hour (Dec 25). Before a run, a rule this page has not
  *  looked at yet gets the bets it already told (the server's daily run does the same with the past events). Returns the rules that wait: told
- *  something within their "at most every N min" and nothing remembered on this page yet. Changes `memory`. */
+ *  something within their "at most every N min" and nothing remembered on this page yet, or a price alert already said today. Changes `memory`. */
 export function recall(rules: AlertRule[], told: Pick<AlertEvent, "rule_id" | "market_id" | "side_index">[], memory: Deps["memory"], now: Date): Set<string> {
   const wait = new Set<string>();
   for (const r of rules) {
+    if (restsADay(r, now)) wait.add(r.id);
     if (r.kind !== "preset_match" || memory.has(r.id)) continue;
     if (r.last_fired_at && now.getTime() - Date.parse(r.last_fired_at) < r.cooldown_minutes * 60_000) wait.add(r.id);
     else {
