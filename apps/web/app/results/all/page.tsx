@@ -330,8 +330,10 @@ function PaysTable({ rows }: { rows: ReturnType<typeof paysRows> }) {
   const cell = (x: BacktestRecord | undefined) => {
     if (!x?.flags) return <span className="text-muted" title="no bets at this payout in the backtest">{DASH}</span>;
     return (
-      <span title={`${exactCount(x.flags)} bets · ${x.events !== undefined ? exactCount(x.events) : DASH} events · won ${x.win_rate !== undefined ? pct(x.win_rate) : DASH}`}>
+      <span title={`${exactCount(x.flags)} bets`}>
         <Count n={x.flags} /> · <span className={(x.roi_pct ?? 0) < 0 ? "text-negative" : "text-positive"}>{ret(x.roi_pct)}</span>
+        {/* what the return rests on, in view: it was a hover note only (Dec 25) */}
+        <span className="block text-xs text-muted"><span className="block whitespace-nowrap">{x.events !== undefined ? formatCount(x.events) : DASH} events</span><span className="block whitespace-nowrap">won {x.win_rate !== undefined ? pct(x.win_rate) : DASH}</span></span>
       </span>
     );
   };
