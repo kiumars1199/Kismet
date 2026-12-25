@@ -322,7 +322,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
         <p className="mt-2 text-xs text-muted">{basis(m, s)}</p>
       </details>
 
-      {opened && <DrawerExtras market={m} side={s.side_index} />}
+      <DrawerExtras market={m} side={s.side_index} opened={opened} />
 
       {data.event_markets.length > 0 && (
         <section aria-labelledby="others">
