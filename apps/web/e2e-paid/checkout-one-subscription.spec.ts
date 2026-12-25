@@ -29,7 +29,10 @@ test("a Free account gets a checkout; once on a plan, a second one is refused an
 
   // a second tab opened while still Free: it keeps showing "Start trial" after the first tab has paid
   const stale = await context.newPage();
+  // it must have heard "Free" before the plan is bought: heard after, it knows the plan and opens the portal, as it should (CI, Dec 25)
+  const heard = stale.waitForResponse((r) => new URL(r.url()).pathname === "/api/me");
   await stale.goto("/pricing");
+  expect(((await (await heard).json()) as { tier: string }).tier).toBe("free");
   await expect(stale.getByTestId("checkout-premium")).toBeVisible();
 
   await page.getByTestId("checkout-pro").click();
