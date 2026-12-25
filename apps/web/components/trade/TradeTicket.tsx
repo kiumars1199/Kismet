@@ -279,11 +279,11 @@ function Status({ cfg, t }: { cfg: TradeConfig; t: TrackedOrder }) {
   const cancel = async () => {
     setCancelling(true);
     const payload = { order_id: t.order_id, ticker: t.ticker };
-    const res = await fetch("/api/trade/nonce", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "cancel", payload }) });
-    const j = (await res.json().catch(() => ({}))) as { nonce?: string; error?: string };
+    const res = await fetchEnds("/api/trade/nonce", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "cancel", payload }) }).catch(() => null);
+    const j = (res ? await res.json().catch(() => ({})) : { error: "Couldn't reach Kismet, so the order is not cancelled. Check your connection and try again." }) as { nonce?: string; error?: string };   // it stayed on "Cancelling…" for good (Dec 25)
     const r = j.nonce ? await ext(cfg.extensionId, { type: "cancel", nonce: j.nonce, ...payload }) : { ok: false as const, error: j.error ?? "Couldn't cancel." };
-    if (!r.ok) setErr(r.error);
     await refresh();
+    if (!r.ok) setErr(r.error);   // after the refresh, which clears the line
     setCancelling(false);
   };
 

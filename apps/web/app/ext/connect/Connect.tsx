@@ -1,4 +1,5 @@
 "use client";
+import { fetchEnds } from "@/lib/fetchEnds";
 import { ExternalLink } from "@/components/kit/icons";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -12,12 +13,13 @@ export function Connect({ storeUrl }: { storeUrl: string | null }) {
 
   const run = useCallback(async () => {
     setS({ at: "working" });
-    const cfg = (await fetch("/api/trade/config").then((r) => r.json()).catch(() => null)) as { extensionId?: string } | null;
+    const cfg = (await fetchEnds("/api/trade/config").then((r) => r.json()).catch(() => null)) as { extensionId?: string } | null;
     const id = cfg?.extensionId;
     if (!id) return setS({ at: "error", msg: "Couldn't reach Kismet. Try again." });
     const ping = await ext(id, { type: "ping" }, 5000);
     if (!ping.ok) return setS(ping.missing ? { at: "missing" } : { at: "error", msg: ping.error });
-    const res = await fetch("/api/ext/token", { method: "POST" });
+    const res = await fetchEnds("/api/ext/token", { method: "POST" }).catch(() => null);
+    if (!res) return setS({ at: "error", msg: "Couldn't reach Kismet. Try again." });   // it stayed on "Connecting…" for good (Dec 25)
     const auth = (await res.json().catch(() => ({}))) as { token?: string; exp?: number; tier?: string; error?: string };
     if (!res.ok || !auth.token) return setS({ at: "error", msg: auth.error ?? "Couldn't sign the extension in." });
     const r = await ext<{ tier: string }>(id, { type: "token", auth });
