@@ -18,6 +18,7 @@ import { legPaysText, parlayX } from "@/lib/parlay";
 import { chancePct } from "@/lib/chance";
 import { noLiveRecord } from "@/lib/proof";
 import { openTicket, useTradeConfig } from "@/lib/trade/ext";
+import { InfoTip } from "@/components/market/bits";
 import { useCombo } from "./useCombo";
 import { BetaBadge } from "@/components/beta/BetaBadge";
 import { useEntitlements } from "@/lib/entitlements";
@@ -177,7 +178,7 @@ export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[];
           <li key={l.market_id} className="flex items-center gap-3 border-b border-border py-2 last:border-b-0">
             <span className="flex size-6 flex-none items-center justify-center rounded-full bg-muted-bg text-xs tabular-nums text-muted">{i + 1}</span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{legName(l)}</p>
+              <p className="line-clamp-2 text-sm font-medium">{legName(l)}</p>
               <p className="text-xs text-muted">Bet {l.outcome} · Pays {legPaysText(l)} after fee · {chancePct(l.q_low)} chance to win (cautious)</p>
             </div>
             <a href={l.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 flex-none items-center px-2 text-[13px] text-accent-hover hover:text-accent-soft">
@@ -195,8 +196,8 @@ export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[];
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
             <div><dt className="text-xs text-muted">Chance to win</dt><dd data-testid="combo-chance" className="font-semibold">{chancePct(c.q_low)} <span className="font-normal text-muted">(about {winsAbout(c.q_low)})</span></dd></div>
             <div><dt className="text-xs text-muted">{k && quote?.ok ? "Kalshi pays" : "Pays"}</dt><dd data-testid="combo-pays" className="font-semibold">{k && quote?.ok ? kalshiPaysText(quote.ask) : parlayX(c.pays)}</dd></div>
-            <div title="The chance to win, against the parlay's price after fees. The parlay only counts as a better price than usual if the chance still beats the price.">
-              <dt className="text-xs text-muted">Against the price</dt>
+            <div>
+              <dt className="text-xs text-muted">Against the price<InfoTip label="What “Against the price” means" text="The chance to win, against the parlay's price after fees. The parlay only counts as a better price than usual if the chance still beats the price." /></dt>
               <dd className={`font-semibold ${c.has_edge ? "text-accent-softer" : "text-warning"}`}>{c.has_edge ? "Beats it" : "Doesn't beat it"}</dd>
             </div>
           </dl>
@@ -214,11 +215,11 @@ export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[];
                 {k.edge > 0 ? <span className="text-accent">Better than our price by {Math.round(k.edge * 100)} pts after Kalshi&apos;s fee.</span>
                   : <span className="text-warning">Doesn&apos;t beat our price after Kalshi&apos;s fee.</span>}
               </p>
-              <p className="text-muted">Legs multiplied: {parlayX(c.pays)}. Kalshi prices parlays on their own.</p>
+              <p className="text-muted">Bets multiplied: {parlayX(c.pays)}. Kalshi prices parlays on their own.</p>
             </div>
           )}
           {quote && !quote.ok && <p className="text-[13px] text-muted">{quote.error}</p>}
-          {kalshiOn && allKalshi && !quote?.ok && <p data-testid="kalshi-estimate-note" className="text-[13px] text-muted">Estimate: legs multiplied. Kalshi&apos;s own parlay price can be lower.</p>}
+          {kalshiOn && allKalshi && !quote?.ok && <p data-testid="kalshi-estimate-note" className="text-[13px] text-muted">Estimate: bets multiplied. Kalshi&apos;s own parlay price can be lower.</p>}
         </>
       )}
 
