@@ -147,3 +147,16 @@ for (const way of ["X on the second step", "Back button, then X"]) {
     await expect(page).toHaveURL(/\/results$/);
   });
 }
+
+test("a sport tapped twice is one step: Back undoes it at once", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const chip = page.getByText("Soccer", { exact: true }).first();
+  await chip.tap();
+  await expect(page).toHaveURL(/t=sports\.soccer/);
+  await chip.tap();
+  await page.waitForTimeout(400);
+  await expect(page).toHaveURL(/t=sports\.soccer/);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/t=sports\.soccer/);
+});
