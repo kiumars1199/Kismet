@@ -6,7 +6,8 @@ afterEach(cleanup);
 
 let ent = { known: true, can: (_: string) => false };
 vi.mock("@/lib/entitlements", () => ({ useEntitlements: () => ent }));
-vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => ({ default_stake_usd: 100 }) }));
+let mine: object[] = [];
+vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => ({ default_stake_usd: 100 }), useCollection: () => mine }));
 // Dec 22: tapped before the account loaded, the button shows the $100 default; what is logged must be the account's own stake
 let loaded = () => {};
 const insert = vi.fn(async (r: object) => ({ id: "j1", ...r }));
@@ -92,5 +93,22 @@ describe("LogBetButton", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByRole("alert");
     expect(screen.getByRole("status").textContent).toBe("Logged $25 at 60%.");
+  });
+  // Dec 25: after a reload the button was back as if the bet had never been logged, and a second tap logged it twice
+  it("a bet logged before says so, with its total; only the same side, and only while it is open", () => {
+    ent = { known: true, can: () => true };
+    const row = (o: object) => ({ market_id: "m1", side_index: 0, result: null, shares: 100, price: 0.58, fee: 0.02, ...o });
+    mine = [row({}), row({ shares: 50 })];
+    render(<LogBetButton target={target} price={0.6} />);
+    expect(screen.getByRole("link", { name: "In My bets · $90" }).getAttribute("href")).toBe("/bets");
+    expect(screen.queryByTestId("log-bet")).toBeNull();
+    expect(screen.getByTestId("log-bet-again").textContent).toBe("Add another");
+    for (const other of [{ side_index: 1 }, { result: "won" }, { market_id: "m2" }]) {
+      cleanup();
+      mine = [row(other)];
+      render(<LogBetButton target={target} price={0.6} />);
+      expect(screen.getByTestId("log-bet")).toBeTruthy();
+    }
+    mine = [];
   });
 });

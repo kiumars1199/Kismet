@@ -23,6 +23,16 @@ test("one tap from a Best bets card adds a row to /journal", async ({ page }) =>
 
   await page.reload();   // kept after a reload
   await expect(rows().first()).toBeVisible();
+
+  // Dec 25: back on the bet, it says so; the button used to be there again, and a second tap logged it twice
+  await rows().first().getByRole("link").click();
+  await expect(page.getByTestId("log-bet-held").first()).toContainText("In My bets · $");
+  await expect(page.getByTestId("log-bet")).toHaveCount(0);
+  await page.getByTestId("log-bet-held").first().screenshot({ path: test.info().outputPath("held.png") });
+  await page.getByTestId("log-bet-again").first().click();
+  await expect(page.getByTestId("log-bet-done").first()).toContainText("Logged");
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect(page.getByTestId("log-bet-held").first()).toBeVisible();   // the first one is still there
 });
 
 test("settled fixture bets: sport and topic totals equal the profit tile", async ({ page }) => {
