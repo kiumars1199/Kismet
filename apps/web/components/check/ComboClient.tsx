@@ -4,7 +4,7 @@
 // Free check for that set); the numbers, and the weakest-leg suggestion, are computed here from what it returns.
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useEarlyText } from "@/lib/earlyText";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { checkCombo, comboLegsFor, legLimitText, legLine, MAX_COMBO_LEGS, MIN_COMBO_LEGS, sameEvents, sameEventAdvice, type ComboLeg } from "@/lib/check/combo";
@@ -21,10 +21,12 @@ import { cleanEventLine } from "@/lib/format";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { chancePct } from "@/lib/chance";
 import { fetchEnds } from "@/lib/fetchEnds";
+import { fetchTwice } from "@/lib/ask";
 
 const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
 
 type Listed = { key: string; marketId: string; side: 0 | 1; question: string; outcome: string; eventId: string; event: string; price: number };
+type Ref = { m: string; side: 0 | 1 };
 type Scored = { setKey: string; legs: Map<string, { base: ComboLeg["base"]; basis: string }> };
 const listed = (d: LegLookup): Listed => ({ key: `${d.market.id}:${d.side}`, marketId: d.market.id, side: d.side, question: d.market.question, outcome: d.outcome, eventId: d.market.event_id, event: d.market.event, price: d.price });
 const setKeyOf = (legs: Listed[]) => legs.map((l) => l.key).sort().join("|");
@@ -38,6 +40,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   const [busy, setBusy] = useState(false);
   const [scoring, setScoring] = useState(false);
   const [note, setNote] = useState("");
+  const [lost, setLost] = useState<Ref[]>([]);   // bets of a link whose lookup got no answer: kept in the address, and asked for again on a tap
   const [limit, setLimit] = useState(false);
   const [scored, setScored] = useState<Scored | null>(null);
   const [hits, setHits] = useState<CheckSearchResponse["markets"]>([]);
@@ -76,8 +79,9 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
       if (refs.length) {
         setBusy(true);
         const got = await Promise.all(refs.map((r) => lookup({ m: r.m, side: r.side })));
-        initial = got.filter((x): x is Listed => !!x);
-        if (initial.length < refs.length) setNote("Some bets in that link aren't open any more.");
+        initial = got.filter((x): x is Listed => !!x && x !== "lost");
+        setLost(refs.filter((_, i) => got[i] === "lost"));
+        if (got.includes(null)) setNote("Some bets in that link aren't open any more.");
         setBusy(false);
       } else initial = readStored();
       legsRef.current = initial; setLegs(initial);
@@ -123,12 +127,13 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     } catch { if (mine === asked.current && !signal?.aborted) setNote("Search is unavailable right now."); }
   }
 
-  /** One leg's lookup (no model numbers, not a check). null = not found or not reachable. */
-  async function lookup(body: { m?: string; link?: string; side?: 0 | 1 }): Promise<Listed | null> {
+  /** One leg's lookup (no model numbers, not a check). null = not open; "lost" = no answer, which said "aren't open any more" too and
+   *  dropped the bet from the parlay (Dec 25). */
+  async function lookup(body: { m?: string; link?: string; side?: 0 | 1 }): Promise<Listed | null | "lost"> {
     try {
-      const r = await fetchEnds("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      return r.ok ? listed((await r.json()) as LegLookup) : null;
-    } catch { return null; }
+      const r = await fetchTwice("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      return r.ok ? listed((await r.json()) as LegLookup) : r.status === 404 || r.status === 400 ? null : "lost";
+    } catch { return "lost"; }
   }
 
   /** `pasted`: the box's words when they are only now being put in it (a paste), so the box is emptied once the bet is in. */
@@ -162,15 +167,15 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   }
 
   /** A shared parlay's link, pasted: its bets join the ones already here. */
-  async function addParlay(link: string, legs: string) {
+  async function addParlay(link: string, all: Ref[]) {
     asked.current++;
     setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setHits([]);
-    const have = new Set(legsRef.current.map((l) => l.marketId)), all = parseLegsParam(legs), fresh = all.filter((r) => !have.has(r.m));
+    const have = new Set(legsRef.current.map((l) => l.marketId)), fresh = all.filter((r) => !have.has(r.m));
     try {
       const got = await Promise.all(fresh.map((r) => lookup(r)));
       let next: Listed[] = legsRef.current, full = false;
       for (const l of got) {
-        if (!l) continue;
+        if (!l || l === "lost") continue;
         const r = addStored(next, l, planRef.current.maxLegs);
         if (r.refused === "full") { full = true; break; }
         next = r.legs as Listed[];
@@ -178,6 +183,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
       const { tier: t, maxLegs: most } = planRef.current;
       if (next !== legsRef.current) { legsRef.current = next; setLegs(next); setIncoming(false); }
       setText((x) => (x.trim() === link ? "" : x));
+      setLost(fresh.filter((_, i) => got[i] === "lost"));
       if (!all.length) setNote("We couldn't read any bets in that link.");
       else if (!fresh.length) setNote("Those bets are already in your parlay.");
       else if (full) setNote(t && t !== "premium" ? legLimitText(t) : `A parlay holds at most ${most} bets.`);
@@ -223,8 +229,9 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   const n = ready ? c.numbers : null;
   // Dec 24: Pro and Premium have no daily check limit, so the answer comes by itself once two bets are in, and again for every bet added
   // or a shared link opened. Signed out and Free tap "Check this parlay": that tap spends the day's one check, so nothing spends it for them.
+  const missing = lost.filter((r) => !legs.some((l) => l.marketId === r.m));
   const setKey = setKeyOf(legs), paid = tier === "pro" || tier === "premium";
-  const auto = loaded && paid && legs.length >= MIN_COMBO_LEGS && legs.length <= maxLegs && !ready && !limit && tried !== setKey;
+  const auto = loaded && paid && !missing.length && legs.length >= MIN_COMBO_LEGS && legs.length <= maxLegs && !ready && !limit && tried !== setKey;
   useEffect(() => {
     if (!auto || scoring || busy) return;
     const t = setTimeout(() => { setTried(setKey); void checkNow(); }, 150);   // a second bet tapped right after lands in the same check
@@ -244,7 +251,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     const own = kismetBet(q);   // a link to a bet on Kismet, as the Share button copies it
     if (own) return void add(own, q);
     const parlay = kismetParlay(q);
-    if (parlay) return void addParlay(q, parlay);
+    if (parlay) return void addParlay(q, parseLegsParam(parlay));
     if (parseLink(q)) return void add({ link: q });
     const unread = unreadLinkText(q);
     if (unread) { setHits([]); return setNote(unread); }
@@ -254,13 +261,14 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   }
 
   // The legs are kept in this tab and in the URL (a reload or a shared link brings them back; check=1 scores them again).
-  useEffect(() => { if (loaded) writeStored(legs); }, [legs, loaded]);
+  // in the same step as they are drawn: a page left right after they appeared lost them (Dec 25)
+  useLayoutEffect(() => { if (loaded) writeStored(legs); }, [legs, loaded]);
   useEffect(() => {
     if (!loaded) return;
     const m = new URLSearchParams(window.location.search).get("m");
     if (m && started.current !== `${m}|${new URLSearchParams(window.location.search).get("side")}`) return;   // a ?m= add is still to come: it writes the URL
-    window.history.replaceState(window.history.state, "", comboUrl(legs.map((l) => ({ m: l.marketId, side: l.side })), ready, path));
-  }, [legs, ready, loaded, path]);
+    window.history.replaceState(window.history.state, "", comboUrl([...legs.map((l) => ({ m: l.marketId, side: l.side })), ...missing], ready && !missing.length, path));
+  }, [legs, lost, ready, loaded, path]);   // eslint-disable-line react-hooks/exhaustive-deps -- missing comes from legs and lost
 
   async function copyLink() {
     const url = `${window.location.origin}${comboUrl(legs.map((l) => ({ m: l.marketId, side: l.side })), true)}`;
@@ -287,7 +295,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="combo-q">Add a bet by link or words</label>
         <input ref={early} id="combo-q" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} value={text}
-          onPaste={(e) => { const v = e.clipboardData.getData("text").trim(); const own = kismetBet(v), parlay = kismetParlay(v); if (parlay) { e.preventDefault(); setText(v); return void addParlay(v, parlay); } if (own || parseLink(v)) { e.preventDefault(); setText(v); void add(own ?? { link: v }, v); } }} onChange={(e) => { setText(e.target.value); if (!busy) setIncoming(false); }}
+          onPaste={(e) => { const v = e.clipboardData.getData("text").trim(); const own = kismetBet(v), parlay = kismetParlay(v); if (parlay) { e.preventDefault(); setText(v); return void addParlay(v, parseLegsParam(parlay)); } if (own || parseLink(v)) { e.preventDefault(); setText(v); void add(own ?? { link: v }, v); } }} onChange={(e) => { setText(e.target.value); if (!busy) setIncoming(false); }}
           onFocus={() => { if (!busy) setIncoming(false); }} onPointerDown={() => { if (!busy) setIncoming(false); }} placeholder="Search a team, or paste a link"
           className="min-h-14 min-w-0 flex-1 rounded-[18px] border border-border bg-surface px-4 text-[17px] text-text placeholder:text-muted" />
         <button type="submit" disabled={busy} className="min-h-14 rounded-[18px] bg-accent px-6 text-base font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">Add</button>
@@ -305,7 +313,11 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
         </ul>
       )}
       </div>
-      <div className="-my-2.5 min-h-10 text-[13px] text-muted sm:min-h-6" role="status" aria-live="polite" data-testid="combo-note">{busy ? "Looking it up…" : scoring ? "Working out your parlay…" : note}</div>
+      <div className="-my-2.5 min-h-10 text-[13px] text-muted sm:min-h-6" role="status" aria-live="polite" data-testid="combo-note">{busy ? "Looking it up…" : scoring ? "Working out your parlay…" : (
+        <>
+          {note}{note && missing.length > 0 && " "}
+          {missing.length > 0 && <>{missing.length === 1 ? "1 bet in that link didn't load." : `${missing.length} bets in that link didn't load.`} <button type="button" onClick={() => void addParlay("", missing)} className="-my-3 py-3 font-semibold text-accent-hover underline">Try again</button></>}
+        </>)}</div>
 
 
       {/* Once there is a leg, a link with legs, or the person has started adding, this region holds the height of the legs and a scored result (the sub-line wraps to 36 px once scored, the result
