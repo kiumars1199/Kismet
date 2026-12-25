@@ -69,13 +69,20 @@ export const targetRule = (rules: AlertRule[], marketId: string, side: 0 | 1): A
   return mine.find((r) => r.enabled) ?? mine[0];
 };
 
+/** The alert's name: the server takes 80 characters, so a long bet's name gives way and the price stays. A third of the bets were longer: their
+ *  target could never be saved, and the page said to check the connection (Dec 25). */
+export function targetName(question: string, threshold: number): string {
+  const end = `: price at ${price(threshold)} or lower`, room = 80 - end.length;
+  return (question.length > room ? `${question.slice(0, room - 1).trimEnd()}…` : question) + end;
+}
+
 async function setTarget(item: WatchlistItem, percent: number | null, question: string, sideIndex: 0 | 1) {
   const repo = getRepo();
   const threshold = percent === null ? null : percent / 100;
   const save = () => repo.watchlist.update(item.id, { target_price: threshold });
   const rule = targetRule(await repo.alert_rules.list(), item.market_id, sideIndex);
   if (threshold === null) { if (rule) await repo.alert_rules.remove(rule.id); return save(); }
-  const name = `${question}: price at ${price(threshold)} or lower`;
+  const name = targetName(question, threshold);
   // the alert first: a refused one (the plan's limit) must not leave this row saying "Alert on"
   // Dec 23: these only reached the bell inside Kismet. A rule from before that (["inapp"], which nobody can pick) gets the usual channels too.
   const channels = startChannels(!DEMO_MODE);
@@ -99,11 +106,19 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
   const quoted = !!s && (!kalshi || !!s.xvenue);   // Kalshi has no seller on this side right now: no price to show
   const plain = m?.question ?? snap?.question;
   const outcome = s?.outcome ?? snap?.outcome;
-  const question = savedTitle(kalshi, m, s, snap, sideIndex);
+  // nothing kept about it and no answer yet: not "no longer listed", which its alert would then have been named after (Dec 25)
+  const question = !live && !snap?.question ? "Loading this bet…" : savedTitle(kalshi, m, s, snap, sideIndex);
   const st = status(live, snap);
   const closed = isClosed(live, snap);   // over: no live numbers, and no alert that could never go off (Dec 23)
   const label = s && !kalshi ? sideChance(s) : null;
-  const [note, setNote] = useState(item.note ?? "");
+  const [draft, setDraft] = useState<string | null>(null);   // null: the box shows the note as it is, also one written on another device since
+  const note = draft ?? item.note ?? "";
+  const saveNote = () => {
+    if (draft === null) return;
+    const done = () => setDraft((t) => (t === draft ? null : t));   // not over what was typed meanwhile; refused, the words stay in the box
+    if ((draft.trim() || null) === item.note) return done();
+    void getRepo().watchlist.update(item.id, { note: draft.trim() || null }).then(done);   // SaveFailed says why
+  };
   const rule = targetRule(useCollection("alert_rules"), item.market_id, sideIndex);
   const [typed, setTyped] = useState<string | null>(null);   // null: the box shows the alert as it is
   const target = typed ?? (rule?.threshold == null ? "" : String(+(rule.threshold * 100).toFixed(1)));
@@ -170,11 +185,11 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
           <div className="flex flex-wrap gap-3 border-t border-border pt-3">
             <label className="flex min-w-0 flex-1 basis-56 items-center gap-2 text-sm text-muted">
               Note
-              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={280} placeholder="Why you saved it"
-                onBlur={() => (note.trim() || null) !== item.note && getRepo().watchlist.update(item.id, { note: note.trim() || null })}
+              <input value={note} onChange={(e) => setDraft(e.target.value)} maxLength={280} placeholder="Why you saved it"
+                onBlur={saveNote}
                 className="min-h-11 min-w-0 flex-1 rounded-input border border-border bg-input px-3 py-2 text-text placeholder:text-muted focus:border-accent focus:outline-none" />
             </label>
-            {closed ? null : locked ? <Link href="/pricing" className="flex min-h-11 items-center text-sm text-accent hover:underline">Price alerts come with Pro</Link> : <label className="flex items-center gap-2 text-sm text-muted">
+            {closed || (!live && !snap?.question) ? null /* no name yet to call its alert by */ : locked ? <Link href="/pricing" className="flex min-h-11 items-center text-sm text-accent hover:underline">Price alerts come with Pro</Link> : <label className="flex items-center gap-2 text-sm text-muted">
               Alert me at
               <span className="flex min-h-11 items-center rounded-input border border-border bg-input pr-3 focus-within:border-accent">
                 <input inputMode="numeric" value={target} onChange={(e) => setTyped(e.target.value.replace(/[^\d]/g, "").slice(0, 2))}

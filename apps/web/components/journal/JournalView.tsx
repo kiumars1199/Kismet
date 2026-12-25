@@ -300,10 +300,11 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
   }
   const own = !!row?.market_id.startsWith(OWN_BET_PREFIX);
   const p = own ? (amount && back ? amount / back : NaN) : cents === null ? NaN : cents / 100;
-  const valid = p > 0 && p < 1 && amount !== null && amount > 0 && amount <= 1e6;
+  const valid = p > 0 && p < 1 && !(own && (back ?? 0) > 1e8) && amount !== null && amount > 0 && amount <= 1e6;
   // why Save is off: it only went grey (Dec 25). Add a bet and Log this bet already say
   const why = valid ? null
     : !(amount !== null && amount > 0 && amount <= 1e6) ? "Enter the amount you bet, up to $1,000,000."
+    : own && (back ?? 0) > 1e8 ? "Enter up to $100,000,000 for what you get back."
     : own ? "What you get if it wins should be more than you bet."
     : "Enter a price between 0.1% and 99.9%.";
   const save = async () => {

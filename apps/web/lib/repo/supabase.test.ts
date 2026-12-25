@@ -113,4 +113,66 @@ describe("SupabaseRepo", () => {
     await expect(repo.presets.insert(preset)).rejects.toBeInstanceOf(QuotaExceeded);
     expect(repo.snapshot("presets")).toHaveLength(1);
   });
+
+  // Dec 25: the account loaded once, so a phone left open showed a bet added on the computer only after a reload
+  describe("refresh(): what another device saved meanwhile", () => {
+    const two = async () => { const api = fakeApi(); return { api, phone: await make(api), mac: await make(api) }; };
+
+    it("brings in new, changed and deleted rows and settings; what did not change is the same object", async () => {
+      const { api, phone } = await two();
+      const kept = await phone.watchlist.insert(watch), gone = await phone.watchlist.insert({ ...watch, market_id: "m2" });
+      const mac = await make(api);
+      await mac.watchlist.remove(gone.id);
+      const added = await mac.presets.insert(preset);
+      await mac.profile.patch({ default_stake_usd: 25 });
+      const told = vi.fn(); phone.subscribe(told);
+      const before = phone.snapshot("watchlist").find((r) => r.id === kept.id);
+      expect(await phone.refresh()).toBe(true);
+      expect(phone.snapshot("watchlist")).toEqual([kept]);
+      expect(phone.snapshot("watchlist")[0]).toBe(before);
+      expect(phone.snapshot("presets").map((p) => p.id)).toEqual([added.id]);
+      expect(phone.profileSnapshot().default_stake_usd).toBe(25);
+      expect(told).toHaveBeenCalledTimes(1);
+    });
+
+    it("nothing new: nobody is told, and the lists are the same ones", async () => {
+      const { phone } = await two();
+      await phone.watchlist.insert(watch);
+      const list = phone.snapshot("watchlist"), told = vi.fn(); phone.subscribe(told);
+      expect(await phone.refresh()).toBe(true);
+      expect(phone.snapshot("watchlist")).toBe(list);
+      expect(told).not.toHaveBeenCalled();
+    });
+
+    it("a save made while it was asked is never undone by the older answer", async () => {
+      const { api, phone } = await two();
+      const real = api.fetcher.getMockImplementation()!;
+      let release = () => {};
+      let held = false;
+      api.fetcher.mockImplementation(async (url, init) => {
+        const res = await real(url, init);   // answered with the list as it was, and slow to arrive
+        if (init?.method === "GET" && !held) { held = true; await new Promise<void>((r) => { release = r; }); }
+        return res;
+      });
+      const asked = phone.refresh(3, 1);
+      await vi.waitFor(() => expect(held).toBe(true));
+      const row = await phone.watchlist.insert(watch);
+      await phone.profile.patch({ default_stake_usd: 40 });
+      release();
+      expect(await asked).toBe(true);
+      expect(phone.snapshot("watchlist").map((r) => r.id)).toEqual([row.id]);
+      expect(phone.profileSnapshot().default_stake_usd).toBe(40);
+    });
+
+    it("no answer, or signed out: everything stays, and nothing is thrown", async () => {
+      const { api, phone } = await two();
+      await phone.watchlist.insert(watch);
+      const list = phone.snapshot("watchlist");
+      for (const bad of [async () => { throw new TypeError("Failed to fetch"); }, async () => new Response('{"error":"Sign in first"}', { status: 401 }), async () => new Response("[]", { status: 200 })]) {
+        api.fetcher.mockImplementationOnce(bad);
+        expect(await phone.refresh()).toBe(false);
+        expect(phone.snapshot("watchlist")).toBe(list);
+      }
+    });
+  });
 });

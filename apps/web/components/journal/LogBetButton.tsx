@@ -13,6 +13,7 @@ import { feeRate } from "@/lib/execution";
 import { cash, price as fmtPrice } from "@/lib/format";
 import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiId";
 import { getRepo, storeReady } from "@/lib/repo";
+import { SignedOut } from "@/lib/repo/supabase";
 import { useCollection, useProfile } from "@/lib/repo/hooks";
 import type { Market, Side } from "@/lib/types";
 
@@ -66,7 +67,7 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
       const was = saved.stake;
       setErr(false); setAmount(null); setSaved({ ...saved, stake: next });
       saved.row.then((r) => getRepo().journal.update(r.id, { shares: next / saved.cost }))
-        .catch(() => { setErr(true); setSaved((s) => (s?.row === saved.row ? { ...s, stake: was } : s)); });
+        .catch((e: unknown) => { setErr(!(e instanceof SignedOut)); setSaved((s) => (s?.row === saved.row ? { ...s, stake: was } : s)); });
     };
     return (
       <div data-testid="log-bet-done" onClick={(e) => e.stopPropagation()} className="relative z-10 flex min-h-11 flex-wrap items-center gap-x-2 text-xs text-muted">
@@ -110,7 +111,8 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
         result: null, settled_at: null, pnl_usd: null, tags: [], note: null,
       });
       setSaved({ row, stake, p, cost: p + fee });
-      row.catch(() => { setErr(true); setSaved((s) => (s?.row === row ? null : s)); setAmount(null); });
+      row.catch((e: unknown) => { setErr(!(e instanceof SignedOut));   // the site-wide line then offers Log in
+        setSaved((s) => (s?.row === row ? null : s)); setAmount(null); });
     } catch { setErr(true); } finally { setBusy(false); }
   };
   // Logged on an earlier visit: the button was back as if it never had been, and a second tap put the bet in My bets twice (Dec 25)

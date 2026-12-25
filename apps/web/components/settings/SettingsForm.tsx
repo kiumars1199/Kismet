@@ -67,7 +67,7 @@ export function SettingsForm() {
         <Row title="How much you usually bet" sub="Filled in for you when you save a bet you placed.">
           <div className="md:w-48">
             <NumberInput required ariaLabel="How much you usually bet, in dollars" prefix="$" min={1} step="1" value={profile.default_stake_usd}
-              onChange={(v) => v !== null && v > 0 && patch({ default_stake_usd: v })} />
+              onChange={(v) => v !== null && v > 0 && patch({ default_stake_usd: Math.min(1e6, v) }) /* the most a bet in My bets can be */} />
           </div>
         </Row>
         <Row title="Odds format" sub={`How a price is written. Now: ${formatOdds(0.68, profile.odds_format)}`}>
@@ -99,7 +99,7 @@ export function SettingsForm() {
         <Row title="Betting money" sub={savedWhere().bankroll}>
           <div className="md:w-48">
             <NumberInput ariaLabel="Betting money in dollars" prefix="$" min={0} step="1" value={profile.bankroll_usd}
-              onChange={(v) => patch({ bankroll_usd: v !== null && v >= 0 ? v : null })} placeholder="e.g. 1000" />
+              onChange={(v) => patch({ bankroll_usd: v !== null && v >= 0 ? Math.min(1e9, v) : null })} placeholder="e.g. 1000" />
           </div>
         </Row>
         <Row title="How much of the size to use" sub="The Kelly formula turns a chance and a price into a bet size. This is how much of that size to use: smaller is more careful.">

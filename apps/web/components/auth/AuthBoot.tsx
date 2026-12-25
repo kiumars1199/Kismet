@@ -1,13 +1,14 @@
 "use client";
 // After load (paid mode only): ask /api/me who this is, switch My data to the account (SupabaseRepo),
 // offer the one-time import of this browser's data (docs/08), and show the dev-only billing banner.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SaveFailed } from "@/components/auth/SaveFailed";
 import { Dialog, btn, btnPrimary } from "@/components/kit";
 import { loadMe, useMe } from "@/lib/me";
 import { DEMO_MODE, getLocalRepo, setRepo, storeFailed, type CollectionName, type Repo } from "@/lib/repo";
 import { loadAccount, openAccount } from "@/lib/repo/boot";
 import { fetchEnds } from "@/lib/fetchEnds";
+import { useCameBack } from "@/lib/online";
 
 const NAMES: CollectionName[] = ["presets", "dashboards", "watchlist", "alert_rules", "alert_events", "journal"];
 const askedKey = (uid: string) => `me:v1:import_asked:${uid}`;
@@ -41,6 +42,8 @@ export function AuthBoot() {
   const [offer, setOffer] = useState<{ uid: string; counts: Partial<Record<CollectionName, number>> } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const account = useRef<Awaited<ReturnType<typeof openAccount>> | null>(null);
+  useCameBack(() => void account.current?.refresh());   // a page left open: what was saved on another device meanwhile
 
   useEffect(() => {
     if (DEMO_MODE) { void loadMe(); return; }   // #17/#73: demo has no layout hint; the header's Combos/Kalshi links come from /api/me
@@ -50,7 +53,7 @@ export function AuthBoot() {
       if (!got) { if (live) storeFailed(); return; }
       if (!got.me.auth) { setRepo(getLocalRepo()); return; }   // no accounts in this build: this browser is the store
       if (!got.repo || !got.me.user) { setRepo(guestRepo(getLocalRepo())); return; }
-      setRepo(got.repo);
+      setRepo(account.current = got.repo);
       const m = { user: got.me.user };
       const local = getLocalRepo();
       const counts = Object.fromEntries(NAMES.filter((n) => n !== "alert_events").map((n) => [n, local.snapshot(n).length]).filter(([, c]) => c));
@@ -75,7 +78,7 @@ export function AuthBoot() {
       for (const n of NAMES) if ((imported[n] ?? 0) >= local.snapshot(n).length) localStorage.removeItem(`me:v1:${n}`);
       localStorage.removeItem("me:v1:profile");
     } catch { /* storage off */ }
-    await openAccount().then(setRepo, () => {});   // they are in: the next page load shows them
+    await openAccount().then((r) => setRepo(account.current = r), () => {});   // they are in: the next page load shows them
     done();
   }
   function done() {
