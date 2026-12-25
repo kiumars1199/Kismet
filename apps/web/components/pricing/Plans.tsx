@@ -57,6 +57,19 @@ export function keptPeriod(): boolean | null {
 }
 function keepPeriod(annual: boolean) { try { sessionStorage.setItem(PERIOD_KEY, annual ? "yearly" : "monthly"); } catch { /* storage off: the toggle still works */ } }
 
+/** The plan in the address (?start=) is used once (Dec 25). It stayed there, so Back from Stripe's payment page loaded this page again,
+ *  which opened a new checkout and threw the visitor forward again: every Back, until the hourly limit. Taken out of the address the
+ *  moment it is used, Back lands on Pricing as they left it, on the period they had picked. */
+export function usedStart(annual: boolean) {
+  keepPeriod(annual);
+  try {
+    const u = new URL(window.location.href);
+    if (!u.searchParams.has("start")) return;
+    u.searchParams.delete("start");
+    window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
+  } catch { /* the checkout still opens */ }
+}
+
 /** Under a paid card's "Start trial": the length, and that leaving is free. "New here?": the trial is once per account (checkout gives
  *  none to an account that had one), so the line promises it to nobody who already used theirs. */
 export const TRIAL_NOTE = "New here? Your first 7 days are free. Cancel anytime.";
@@ -144,6 +157,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
   useEffect(() => {   // #32: back from sign-up with this plan chosen: open its checkout once
     if (!ready || resumed.current) return;
     resumed.current = true;
+    usedStart(annual);
     void start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
