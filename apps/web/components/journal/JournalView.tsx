@@ -17,6 +17,7 @@ import { beatClose, betPays, breakdown, clv, day, fromCsv, hasPage, idsToSettle,
 import { getRepo, storeReady } from "@/lib/repo";
 import { together } from "@/lib/together";
 import { useOnce } from "@/lib/useOnce";
+import { useCameBack } from "@/lib/online";
 import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { JournalEntry } from "@/lib/repo/types";
@@ -30,6 +31,8 @@ const JournalCharts = dynamic(() => import("./JournalCharts").then((m) => m.Jour
 function useSettlement(rows: JournalEntry[]) {
   const [state, setState] = useState<"idle" | "checking" | "done" | "error">("idle");
   const ran = useRef(false);
+  const [round, setRound] = useState(0);
+  useCameBack(() => { ran.current = false; setRound((n) => n + 1); });   // a game that ended while the page sat in the background
   useEffect(() => {
     if (ran.current || !rows.length) return;
     const ids = idsToSettle(rows);
@@ -47,7 +50,7 @@ function useSettlement(rows: JournalEntry[]) {
         setState("done");
       })
       .catch(() => setState("error"));
-  }, [rows]);
+  }, [rows, round]);
   return state;
 }
 

@@ -9,6 +9,7 @@ import { resolveUserFilters } from "@/lib/filters/user";
 import type { FilterState } from "@/lib/filters/state";
 import { parse, serialize } from "@/lib/filters/url";
 import { useCollection, useProfile } from "@/lib/repo/hooks";
+import { useCameBack } from "@/lib/online";
 
 export type Mode = "markets" | "flags";
 
@@ -114,6 +115,14 @@ export function useScreener(mode: Mode, initial?: MarketsResponse, defaults?: De
     return () => ac.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchKey, retry]);
+
+  // back after a while: the list is asked for again behind the one on screen, which stays until the new one is here, and stays if it can't be had
+  const asked = useRef(fetchKey);
+  useEffect(() => { asked.current = fetchKey; }, [fetchKey]);
+  useCameBack(() => {
+    const mine = fetchKey;
+    load(query, { cache: "no-store" }).then((data) => { if (asked.current === mine) setRes({ key: mine, data }); }, () => {});
+  });
 
   const set = useCallback(
     (patch: Partial<FilterState>, opts?: { replace?: boolean }) => {
