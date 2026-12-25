@@ -20,7 +20,7 @@ describe("a typed bet", () => {
     expect(needsSettling(row({}))).toBe(false);
     expect(needsSettling(row({ result: "won" }))).toBe(false);
     expect(idsToSettle([row({}), row({ id: "2", market_id: "123" })])).toEqual(["123"]);
-    expect([hasPage("own-a"), hasPage("combo-a"), hasPage("kalshi:KXNBA-1"), hasPage("123")]).toEqual([false, false, true, true]);
+    expect([hasPage("own-a"), hasPage("combo-a"), hasPage("kalshi-KXMVE-1"), hasPage("kalshi:KXNBA-1"), hasPage("123")]).toEqual([false, false, false, true, true]);
   });
 });
 

@@ -20,6 +20,11 @@ describe("settleOne on a Kalshi bet", () => {
     kalshi({ status: "settled", result: "no" });
     expect(await settleOne("kalshi:KX-NO")).toMatchObject({ resolved: true, winner_side_index: 1 });
   });
+  it("a parlay kept at Kalshi's price is Kalshi's market too (Dec 25: Polymarket was asked about it, so it stayed open for good)", async () => {
+    const f = kalshi({ status: "finalized", result: "no" });
+    expect(await settleOne("kalshi-KXMVESPORTS-S2026ABC-12F")).toEqual({ resolved: true, winner_side_index: 1, closing_prices: [null, null] });
+    expect(String(f.mock.calls[0]![0])).toBe("https://api.elections.kalshi.com/trade-api/v2/markets/KXMVESPORTS-S2026ABC-12F");
+  });
   it("open, only determined, called off at a fair price, or Kalshi down: not graded", async () => {
     kalshi({ status: "active", result: "" }); expect(await settleOne("kalshi:KX-A")).toMatchObject(open);
     kalshi({ status: "determined", result: "yes" }); expect(await settleOne("kalshi:KX-B")).toMatchObject(open);
@@ -46,5 +51,7 @@ describe("POST /api/settle", () => {
 it("a graded Kalshi bet is done: it never gets a closing price, so it isn't asked about again", () => {
   expect(needsSettling({ market_id: "kalshi:K", result: "won", closing_price: null })).toBe(false);
   expect(needsSettling({ market_id: "kalshi:K", result: null, closing_price: null })).toBe(true);
+  expect(needsSettling({ market_id: "kalshi-K", result: "won", closing_price: null })).toBe(false);
+  expect(needsSettling({ market_id: "combo-1-2", result: null, closing_price: null })).toBe(false);   // never one market: nothing to ask
   expect(needsSettling({ market_id: "123", result: "won", closing_price: null })).toBe(true);
 });

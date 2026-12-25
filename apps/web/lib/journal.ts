@@ -33,8 +33,15 @@ export interface Settlement { resolved: boolean; winner_side_index: 0 | 1 | null
 
 /** A bet the person typed in (components/journal/AddBet.tsx: a parlay, or one Kismet doesn't list): no page, no market to ask, its result is marked by hand. */
 export const OWN_BET_PREFIX = "own-";
-/** Does this bet have a page of its own? Not a typed one, nor a paper parlay ("combo-…"). */
-export const hasPage = (market_id: string): boolean => !/^(own|combo)-/.test(market_id);
+/** A parlay kept at Kalshi's own price (components/combo/ComboTray.tsx): "kalshi-<ticker>", one market on Kalshi, which publishes its result. */
+export const KALSHI_PARLAY_PREFIX = "kalshi-";
+/** Does this bet have a page of its own? Not a typed one, nor a parlay ("combo-…", "kalshi-…": its title opened a page that can't exist, Dec 25). */
+export const hasPage = (market_id: string): boolean => !/^(own|combo|kalshi)-/.test(market_id);
+/** Kalshi's ticker for a bet Kalshi grades, one bet or a parlay; null for the others. */
+export const kalshiGrades = (market_id: string): string | null =>
+  [KALSHI_ID_PREFIX, KALSHI_PARLAY_PREFIX].filter((p) => market_id.startsWith(p)).map((p) => market_id.slice(p.length))[0] ?? null;
+/** No site has a result for it: typed in by hand, or a parlay that was never one market anywhere ("combo-…"). */
+export const byHand = (market_id: string): boolean => /^(own|combo)-/.test(market_id);
 
 /** The price a share cost before the fee, from what it cost with it (what you bet ÷ what you get back). */
 export function priceFrom(cost: number, fee: (price: number) => number): number {
@@ -45,7 +52,7 @@ export function priceFrom(cost: number, fee: (price: number) => number): number 
 
 /** Rows that still need a look: no result yet, or no closing price. Kalshi bets never get a closing price, so a graded one is done. */
 export const needsSettling = (r: Pick<JournalEntry, "market_id" | "result" | "closing_price">): boolean =>
-  !r.market_id.startsWith(OWN_BET_PREFIX) && (r.result === null || (r.closing_price === null && !r.market_id.startsWith(KALSHI_ID_PREFIX)));
+  !byHand(r.market_id) && (r.result === null || (r.closing_price === null && kalshiGrades(r.market_id) === null));
 
 /** The market ids My bets asks /api/settle about: bets with no result first, then newest first (the daily job works from the oldest). At most 200, which is
  *  all it answers for; it refuses a list over 1,000, so a long history never got a result there (Dec 23). */
