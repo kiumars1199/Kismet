@@ -11,7 +11,7 @@ import { useEarlyText } from "@/lib/earlyText";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import type { CheckExamplesResponse } from "@/app/api/check/examples/route";
 import { compute, ERROR_TEXT } from "@/lib/check/compute";
-import { kismetBet, kismetParlay, parseLink, unreadLinkText } from "@/lib/check/parse-link";
+import { kismetBet, kismetParlay, linkToSend, LONG_LINK, parseLink, unreadLinkText } from "@/lib/check/parse-link";
 import { LONG_WORDS, MAX_WORDS, searchable } from "@/lib/check/words";
 import { nextCheckText } from "@/lib/check/next-check";
 import type { CheckHit } from "@/lib/check/kalshi-find";
@@ -145,7 +145,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     const parlay = kismetParlay(q);   // a shared parlay: the Parlay checker opens it
     if (parlay) return router.push(`/check/combo?${new URLSearchParams({ legs: parlay })}`);
     if (parseLink(q)) {
-      const one = await run({ link: q });
+      const link = linkToSend(q);   // without a long tail of tracking; null: the address itself is longer than the route takes
+      if (!link) { setHits([]); return setFound({ kind: "error", text: LONG_LINK }); }
+      const one = await run({ link });
       if (one) router.push(openHref(one));
       return;
     }

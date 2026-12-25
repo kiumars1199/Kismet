@@ -46,6 +46,20 @@ export function parseLink(input: string): ParsedLink | null {
   return null;
 }
 
+/** The longest link the check route takes. */
+export const MAX_LINK = 500;
+export const LONG_LINK = "That link is too long to read. Open the bet on Kalshi or Polymarket and copy its link.";
+
+/** What to send for a pasted link. Only the address names the bet; what follows "?" or "#" is tracking a share adds, and it can be long.
+ *  A link over the limit was refused by the route and the page said "Something went wrong. Try again in a moment.", which trying again
+ *  never fixed (Dec 25). Now the tracking is left off; null when the address alone is still too long. */
+export function linkToSend(input: string): string | null {
+  const q = input.trim();
+  if (q.length <= MAX_LINK) return q;
+  const bare = linkIn(q).replace(/[?#].*$/, "");
+  return bare.length <= MAX_LINK && parseLink(bare) ? bare : null;
+}
+
 /** Our own link to a bet, as the Share button copies it: /m/<id>?side=0, and any page of ours with a bet open on it (?m=<id>&side=0).
  *  Pasted into a checker it was refused with "We can only read Kalshi and Polymarket links" (Dec 24). null = not one of ours, or not a bet. */
 export function kismetBet(input: string): { m: string; side: 0 | 1 } | null {
