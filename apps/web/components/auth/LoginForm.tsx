@@ -61,6 +61,18 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
   const ids = { terms: `${base}terms`, email: `${base}email`, pw: `${base}pw`, hint: `${base}hint`, err: `${base}err`, panel: `${base}panel`, tab: (t: Tab) => `${base}tab-${t}` };
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ password: null, link: null });
 
+  // What was typed, filled in by a password manager, or ticked before this page's scripts were ready (a slow phone: the form is on screen
+  // a second or more earlier). The boxes hold it and this form did not know: at the next tap the boxes were emptied and the tick was
+  // gone, so "Log in" had nothing to send (Dec 25). Read once, when the scripts arrive.
+  useEffect(() => {
+    const box = (id: string) => document.getElementById(id) as HTMLInputElement | null;
+    const e = box(ids.email)?.value, p = box(ids.pw)?.value;
+    if (e) setEmail((v) => v || e);
+    if (p) setPassword((v) => v || p);
+    if (box(ids.terms)?.checked) setAccept(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // A slip in the address (gmial.com, gmail.con) sends the email nowhere. Asked once per address, when they press the button: tapping the
   // suggestion fixes it, pressing the button again sends what they typed.
   const [typo, setTypo] = useState<string | null>(null);

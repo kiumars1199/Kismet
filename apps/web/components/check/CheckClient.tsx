@@ -184,6 +184,10 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   useEffect(() => {
     const now = new URLSearchParams(window.location.search);
     const q = (now.get(FIND) ?? "").trim().slice(0, MAX_WORDS);
+    // Typed before this page's scripts were ready (a slow phone: the box is on screen a second or more earlier). The box holds the words
+    // and this page did not know: they were erased when the scripts arrived (Dec 25). They come first: they are what the person wants now.
+    const early = (document.getElementById("check-q") as HTMLInputElement | null)?.value ?? "";
+    if (early.trim()) return setText((t) => t || early);
     if (q && !now.get("m")) setText((t) => t || q);   // the typing search below then asks for them
   }, []);
 
