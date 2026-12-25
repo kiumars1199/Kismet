@@ -265,7 +265,7 @@ function Section({ id, title, note, head, children }: { id: string; title: strin
         <h2 id={`${id}-h`} className="text-2xl font-semibold tracking-[-0.01em]">{title}</h2>
         {head && (
           <p className="max-w-2xl text-sm leading-relaxed text-muted">
-            <span data-testid="headline" className={`mr-1.5 font-heading text-xl font-bold ${TONE[head.tone]}`}>{head.value}</span>
+            <span data-testid="headline" className={`mr-0.5 font-heading text-xl font-bold ${TONE[head.tone]}`}>{head.value}</span>{" "}
             {head.sentence}
           </p>
         )}
