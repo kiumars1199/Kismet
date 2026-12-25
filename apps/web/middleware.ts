@@ -186,7 +186,8 @@ export function accountWall(req: NextRequest, known = false): NextResponse | nul
   }
   const to = req.nextUrl.clone();
   to.pathname = access === "login" || known ? "/login" : "/signup";
-  to.search = `?next=${encodeURIComponent(path + req.nextUrl.search)}`;
+  // ended=1: Log in says why they are there ("You were signed out"); without it the page they tapped just turned into a login form
+  to.search = `?next=${encodeURIComponent(path + req.nextUrl.search)}${known ? "&ended=1" : ""}`;
   return NextResponse.redirect(to);
 }
 

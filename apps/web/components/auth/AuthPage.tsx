@@ -54,6 +54,9 @@ export const trialPlan = (next: string): "Pro" | "Premium" | null => {
 };
 /** Under the heading for someone who came from a friend's invite link (app/invite/[code]): that they were invited, and what Kismet is. */
 export const INVITED_LINE = "A friend invited you. Kismet shows today's bets most likely to win.";
+/** Under "Log in" for someone whose session ended (signed out from another device, or it ran out) and who then opened one of their pages:
+ *  middleware.ts sends them here with ended=1. Without it, the page they tapped had just turned into a login form with no reason given. */
+export const ENDED_LINE = "You were signed out. Log in to pick up where you left off.";
 export const trialWall = (plan: string) => `Create your account, then start your ${plan} trial.`;
 export const trialLede = (plan: string) => `Your account is free. Checkout for your ${plan} trial opens next: the first 7 days are free, and you can cancel anytime.`;
 
@@ -70,13 +73,15 @@ export async function AuthPage({ mode, searchParams }: {
   const betTitle = mode === "signup" ? await signupBetTitle(next) : null;   // from the store by id, never from the URL
   const plan = mode === "signup" ? trialPlan(next) : null;
   const wall = mode === "signup" && !betTitle ? (plan ? trialWall(plan) : wallLine(next) ?? (sp.invited === "1" ? INVITED_LINE : null)) : null;
+  const ended = mode === "login" && sp.ended === "1";
   const other = next === "/" ? c.other.href : `${c.other.href}?next=${encodeURIComponent(next)}`;
 
   return (
     <section className="mx-auto flex w-full max-w-[420px] flex-col gap-2 py-0.5 md:gap-4 md:py-6">
       <header className="flex flex-col gap-1 md:gap-2.5">
         <h1 className="text-balance text-[24px] [@media(max-height:700px)]:text-[22px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{c.title}</h1>
-        {betTitle ? <BetLine title={betTitle} lede={/^\/m\/kalshi(?::|%3A)/i.test(next) ? KALSHI_BET_LEDE : undefined} /> : wall ? <p data-testid="signup-wall" className="text-[15px] font-medium text-soft">{wall}</p> : null}
+        {betTitle ? <BetLine title={betTitle} lede={/^\/m\/kalshi(?::|%3A)/i.test(next) ? KALSHI_BET_LEDE : undefined} /> : wall ? <p data-testid="signup-wall" className="text-[15px] font-medium text-soft">{wall}</p>
+          : ended ? <p data-testid="login-ended" className="text-[15px] font-medium text-soft">{ENDED_LINE}</p> : null}
       </header>
       {/* One element: under the heading on a desktop, last on a phone (above the form it pushed the submit button behind the tab bar).
           Not shown at all on a phone when the page names a bet (that line is the lede). */}
