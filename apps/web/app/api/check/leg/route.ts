@@ -5,7 +5,7 @@ import { sameOrigin } from "@/lib/auth/server";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/body";
 import { notFound, withTier } from "@/lib/data/respond";
 import { isOpenIn, NOT_OPEN } from "@/lib/check/open";
-import { parseLink, resolveLink } from "@/lib/check/parse-link";
+import { MAX_LINK, parseLink, resolveLink } from "@/lib/check/parse-link";
 import { buildLeg } from "@/lib/check/response";
 import { kalshiLinkHits } from "@/lib/check/kalshi-find";
 import { kalshiLegMarket, kalshiLegOf } from "@/lib/check/kalshi-leg";
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 const Body = z.object({
   m: z.string().trim().min(1).max(120).optional(),
-  link: z.string().trim().min(1).max(500).optional(),
+  link: z.string().trim().min(1).max(MAX_LINK).optional(),
   side: z.union([z.literal(0), z.literal(1)]).default(0),
 }).strict().refine((b) => !!b.m !== !!b.link, { message: "Send m or link" });
 
