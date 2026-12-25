@@ -69,3 +69,42 @@ test("a page left open shows what was saved on another device, and an older note
   expect(watchlist.find((r) => r.id === first.id)?.note).toBe("from the computer");
   await mac.close();
 });
+
+test("upgraded on another device: the page left open on the phone unlocks when they come back to it", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 440, height: 956 });
+  await signUp(page, `other-device-plan-${Date.now()}@example.com`);
+  await page.goto("/alerts");
+  await expect(page.getByTestId("alerts-free-note")).toBeVisible();
+  let loads = 0;
+  page.on("load", () => loads++);
+  await away(page, 30);   // nothing changed: the page stays
+  await page.waitForTimeout(1_500);
+  expect(loads).toBe(0);
+
+  const mac = await browser.newContext({ storageState: await page.context().storageState() });
+  const desk = await mac.newPage();
+  await desk.goto("/pricing");
+  await desk.getByTestId("checkout-pro").click();
+  await expect(desk).toHaveURL(/\/account\?checkout=success/, { timeout: 45_000 });
+  await expectPlanActive(desk);
+  await mac.close();
+
+  await expect(page.getByTestId("alerts-free-note")).toBeVisible();
+  await away(page, 30);
+  await expect(page.getByTestId("alerts-free-note")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "New alert" })).toBeVisible();
+  expect(loads).toBe(1);
+});
+
+test("signed out in another tab: coming back shows the page for someone signed out", async ({ page }) => {
+  test.setTimeout(240_000);
+  await signUp(page, `other-device-out-${Date.now()}@example.com`);
+  const who = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/me");
+  await page.goto("/check");
+  await (await who).finished();   // the page knows who this is
+  await expect(page.locator("body")).toHaveAttribute("data-session", "in");
+  await page.context().clearCookies();
+  await away(page, 30);
+  await expect(page.locator("body")).toHaveAttribute("data-session", "out");
+});

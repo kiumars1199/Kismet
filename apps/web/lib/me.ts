@@ -53,6 +53,15 @@ export function loadMe(force = false, attempt = 0): Promise<MeResponse | null> {
   return inflight;
 }
 
+/** Someone comes back to a page left open: is it still made for them? Upgraded (or signed out, or in as someone else) on another device or tab
+ *  meanwhile, the page kept its old locks, or its "Log in", until a reload (Dec 25). true: the account or the plan is another one now. No answer
+ *  says nothing. */
+export async function meChanged(): Promise<boolean> {
+  const was = me;
+  const now = was && (await loadMe(true));
+  return !!was && !!now && (now.tier !== was.tier || now.user?.id !== was.user?.id);
+}
+
 /** Tests only: forget the cached answer and any pending retry. */
 export function _resetMe() {
   me = null; inflight = null;

@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SaveFailed } from "@/components/auth/SaveFailed";
 import { Dialog, btn, btnPrimary } from "@/components/kit";
-import { loadMe, useMe } from "@/lib/me";
+import { loadMe, meChanged, useMe } from "@/lib/me";
 import { DEMO_MODE, getLocalRepo, setRepo, storeFailed, type CollectionName, type Repo } from "@/lib/repo";
 import { loadAccount, openAccount } from "@/lib/repo/boot";
 import { fetchEnds } from "@/lib/fetchEnds";
@@ -43,7 +43,8 @@ export function AuthBoot() {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const account = useRef<Awaited<ReturnType<typeof openAccount>> | null>(null);
-  useCameBack(() => void account.current?.refresh());   // a page left open: what was saved on another device meanwhile
+  // a page left open: another plan or account meanwhile needs a page of its own; else what was saved on another device
+  useCameBack(() => { if (!DEMO_MODE) void meChanged().then((yes) => { if (yes) window.location.reload(); else void account.current?.refresh(); }); });
 
   useEffect(() => {
     if (DEMO_MODE) { void loadMe(); return; }   // #17/#73: demo has no layout hint; the header's Combos/Kalshi links come from /api/me
