@@ -17,7 +17,9 @@ import { STAR } from "@/components/shell/brand";
  *  copy, so every signed-in page made the server start Today twice (Dec 25). */
 export function Logo({ tabbed = false }: { tabbed?: boolean }) {
   return (
-    <Link href="/" prefetch={tabbed ? false : undefined} className="flex min-h-11 flex-none items-center gap-2 font-heading text-[22px] font-extrabold tracking-[-0.01em]">
+    /* translate="no": "kismet" is also an ordinary word, and a browser translating the page may turn the logo into its own word for "fate"
+       (Dec 25). The name in running text is left to the translator, which keeps a capitalised name far more often than a word alone. */
+    <Link href="/" translate="no" prefetch={tabbed ? false : undefined} className="flex min-h-11 flex-none items-center gap-2 font-heading text-[22px] font-extrabold tracking-[-0.01em]">
       <span aria-hidden="true" className="flex size-[26px] items-center justify-center rounded-[8px] bg-accent">
         <svg width="15" height="15" viewBox="0 0 24 24" className="fill-on-accent"><path d={STAR} /></svg>
       </span>
