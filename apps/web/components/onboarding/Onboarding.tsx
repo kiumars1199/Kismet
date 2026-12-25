@@ -148,7 +148,8 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
       {error && <p role="alert" className="rounded-button border border-border bg-muted-bg px-4 py-3 text-sm text-soft">{error}</p>}
 
       <header>
-        <p className="text-sm text-muted">Step {step + 1} of 3</p>
+        {/* key: on a page the browser translated, React cannot change the number in place, and every step said "Step 1 of 3" (Dec 25) */}
+        <p key={step} className="text-sm text-muted">Step {step + 1} of 3</p>
         <h1 className="mt-1 font-heading text-[28px] font-extrabold tracking-tight text-balance md:text-4xl">{STEPS[step].title}</h1>
         <p className="mt-2 text-muted">{STEPS[step].line}</p>
       </header>
