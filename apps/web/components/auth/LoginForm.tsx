@@ -242,6 +242,9 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
       <label htmlFor={ids.terms} className="flex cursor-pointer items-start gap-3 rounded-input border border-border bg-surface p-2 [@media(max-height:700px)]:py-1.5 text-[13px] md:p-4 md:text-sm leading-snug md:leading-relaxed text-soft has-[:focus-visible]:border-accent-border">
         <input
           id={ids.terms} type="checkbox" checked={accept} required aria-invalid={termsError && !accept}
+          /* With Google on, the box belongs to Google's form: the browser itself sends the tick with it. (A hidden field carried it, and a
+             button tapped before the scripts were ready sent that field empty: "tick the box" to someone who had ticked it. Dec 25.) */
+          {...(GOOGLE ? { name: "accept", form: `${ids.terms}-google` } : {})}
           aria-describedby={termsError && !accept ? `${ids.terms}-error` : undefined}
           onChange={(e) => { setAccept(e.target.checked); setTermsError(false); }}
           className="mt-0.5 size-5 flex-none accent-[var(--accent)]"
@@ -266,9 +269,8 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
       {GOOGLE && terms}
 
       {GOOGLE && <>
-      <form method="post" action="/api/auth/google" onSubmit={needTerms}>
+      <form id={`${ids.terms}-google`} method="post" action="/api/auth/google" onSubmit={needTerms} noValidate>{/* noValidate: our own "Tick this box" line, as before */}
         <input type="hidden" name="next" value={next} />
-        <input type="hidden" name="accept" value={accept ? "on" : ""} />
         <button type="submit" className={`${btn} w-full min-h-11 text-[15px] md:min-h-12`}>
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.4-1.7 4.1-5.5 4.1-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.5 12 2.5 6.8 2.5 2.6 6.7 2.6 12s4.2 9.5 9.4 9.5c5.4 0 9-3.8 9-9.2 0-.6-.1-1.1-.2-1.6H12z" />
