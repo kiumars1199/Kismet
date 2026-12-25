@@ -84,3 +84,46 @@ describe("once a minute", () => {
     expect(mayReloadNow(t + 61_000)).toBe(true);
   });
 });
+
+// The page's own file missing ends in app/global-error.tsx, above every page. It carries its own copy of the same rule (it may import
+// nothing from the app): these keep the two in step.
+describe("the top-level error page does the same", () => {
+  const top = async (error: Error) => {
+    const { default: GlobalError } = await import("@/app/global-error");
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await act(async () => { render(<GlobalError error={error} reset={() => {}} />, { container: host }); });
+    return host;
+  };
+  it("a missing script file: reloads by itself", async () => {
+    const host = await top(chunkError());
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(host.textContent).toContain("Getting the latest version…");
+    expect(host.textContent).not.toContain("Something went wrong");
+    expect(host.textContent).toContain("Market analytics, not financial advice. Based on past results. 18+.");
+  });
+  it("a second time within the minute: says what happened, and the button reloads", async () => {
+    sessionStorage.setItem("me:reloaded-for-build", String(Date.now()));
+    const host = await top(chunkError());
+    expect(reload).not.toHaveBeenCalled();
+    expect(host.textContent).toContain(UPDATED_TITLE);
+    expect(host.textContent).toContain(UPDATED_TEXT);
+    (host.querySelector('[data-testid="reload-for-update"]') as HTMLButtonElement).click();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+  it("any other error: the screen it always was", async () => {
+    const host = await top(new TypeError("boom"));
+    expect(reload).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("Something went wrong on our side");
+    expect(host.querySelector("button")!.textContent).toBe("Try again");
+  });
+  it("the same errors count in both places", async () => {
+    for (const e of [chunkError(), new Error("Loading chunk app/refunds/page failed."), new TypeError("Importing a module script failed.")]) {
+      reload.mockClear(); sessionStorage.clear(); cleanup();
+      expect(staleBuild(e)).toBe(true);
+      await top(e);
+      expect(reload, e.message).toHaveBeenCalledTimes(1);
+    }
+  });
+});

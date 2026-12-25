@@ -6,24 +6,29 @@ import { expect, test } from "./fixtures";
 test("a tab open across a deploy: tapping to another page reloads into it, no error page", async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, hasTouch: true, extraHTTPHeaders: { "x-e2e-device": `stale-${Date.now()}` } });
   const page = await ctx.newPage();
+  // After the deploy the old script files are gone for good; a page loaded afresh gets the new ones. Here the names are the same, so
+  // "gone" lasts until the next full page load.
   let gone = false, refused = 0, reloads = 0;
-  await ctx.route("**/_next/static/chunks/**", (route) => { if (!gone) return route.continue(); refused++; return route.fulfill({ status: 404, body: "gone" }); });
-  page.on("load", () => { reloads++; });
+  await ctx.route("**/*", (route) => {
+    const req = route.request();
+    if (req.resourceType() === "document" && gone) { gone = false; reloads++; }
+    if (gone && req.url().includes("/_next/static/chunks/")) { refused++; return route.fulfill({ status: 404, body: "gone" }); }
+    return route.continue();
+  });
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Today's bets");
   await page.waitForLoadState("networkidle");
-  reloads = 0;
   gone = true;   // the deploy
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Pricing" }).tap();
-  await expect.poll(() => refused, { message: "the tap asked for a file that is gone" }).toBeGreaterThan(0);
-  gone = false;   // the new files are served
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("See every bet", { timeout: 20_000 });
-  await expect(page).toHaveURL(/\/pricing$/);
+  // a page this tab has not fetched ahead: its link is at the bottom, out of view until now
+  const link = page.getByRole("contentinfo").getByRole("link", { name: "Refunds" });
+  await link.scrollIntoViewIfNeeded();
+  await link.tap();
+  await expect(page).toHaveURL(/\/refunds$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/Refund/, { timeout: 20_000 });
+  await page.waitForLoadState("networkidle");
   await expect(page.getByText("Something went wrong")).toHaveCount(0);
+  expect(refused, "the tap asked for files that were gone").toBeGreaterThan(0);
   expect(reloads, "one reload, not a loop").toBe(1);
-  // and the page works: the plan switch
-  await page.getByRole("radio", { name: /Monthly/ }).click();
-  await expect(page.getByRole("radio", { name: /Monthly/ })).toBeChecked();
   await ctx.close();
 });
 
