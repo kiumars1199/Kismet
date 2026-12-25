@@ -5,11 +5,52 @@
 // by the layout, it comes with the code every page needs anyway. Same place in the tree, same screen. e2e/first-load.spec.ts.
 import { unstable_rethrow, usePathname } from "next/navigation";
 import Link from "next/link";
-import { Component, useEffect, type ReactNode } from "react";
+import { Component, useEffect, useState, type ReactNode } from "react";
 import { btnGhost, btnPrimary } from "@/components/kit/classes";   // not the kit: its client code would load on every page
+
+/** A page's script file that is no longer on the server. Every deploy replaces them; a tab opened before it still asks for the old
+ *  ones the first time it goes to a page it has not shown yet. (Also a file cut off by a dropped connection.) */
+export const staleBuild = (error: unknown): boolean => {
+  const e = error as { name?: unknown; message?: unknown } | null;
+  return /ChunkLoadError|Loading (?:CSS )?chunk \S+ failed|dynamically imported module|Importing a module script failed/i.test(`${String(e?.name ?? "")} ${String(e?.message ?? "")}`);
+};
+const RELOADED_KEY = "me:reloaded-for-build";
+const AGAIN_AFTER_MS = 60_000;
+/** True once per minute, and only where it can be remembered: a reload that did not help must not loop. */
+export function mayReloadNow(now = Date.now()): boolean {
+  try {
+    const last = Number(sessionStorage.getItem(RELOADED_KEY));
+    if (Number.isFinite(last) && last > 0 && now - last < AGAIN_AFTER_MS) return false;
+    sessionStorage.setItem(RELOADED_KEY, String(now));
+    return sessionStorage.getItem(RELOADED_KEY) === String(now);
+  } catch { return false; }
+}
+export const UPDATED_TITLE = "Kismet was just updated";
+export const UPDATED_TEXT = "This page was open while we updated the site. Reload to get the new version.";
+
+/** Dec 25: with the old file gone the visitor landed on "Something went wrong on our side", and "Try again" could not help: the failed
+ *  file is remembered, so it failed again. Only reloading the page gets the new files. So that is done for them, once; if it does not
+ *  help (or there is no connection: a reload would swap this page for the browser's own), the screen says what happened and its button reloads. */
+function Updated() {
+  const [reloading, setReloading] = useState(false);
+  useEffect(() => {
+    if (navigator.onLine === false || !mayReloadNow()) return;
+    setReloading(true);
+    window.location.reload();
+  }, []);
+  if (reloading) return <section className="mx-auto max-w-xl py-16 md:py-24"><p role="status" className="text-[15px] text-muted">Getting the latest version…</p></section>;
+  return (
+    <section className="mx-auto flex max-w-xl flex-col items-start gap-4 py-16 md:py-24">
+      <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{UPDATED_TITLE}</h1>
+      <p className="text-[15px] leading-relaxed text-muted">{UPDATED_TEXT}</p>
+      <button type="button" onClick={() => window.location.reload()} className={`${btnPrimary} mt-2 min-h-12`} data-testid="reload-for-update">Reload</button>
+    </section>
+  );
+}
 
 function Screen({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => { console.error(error); }, [error]);
+  if (staleBuild(error)) return <Updated />;
   return (
     <section className="mx-auto flex max-w-xl flex-col items-start gap-4 py-16 md:py-24">
       <p className="font-heading text-sm font-semibold tabular-nums text-negative">500</p>
