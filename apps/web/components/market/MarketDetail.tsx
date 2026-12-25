@@ -44,7 +44,7 @@ const LEVEL = { all: "all markets", cat: "category", niche: "niche", nmt: "niche
 export interface ActionReserve { trade: boolean; combo: boolean }
 const NO_RESERVE: ActionReserve = { trade: false, combo: false };
 export function MarketDetail({ id, side, initial, onClose, reserve = NO_RESERVE }: { id: string; side?: 0 | 1; initial?: MarketResponse; onClose?: () => void; reserve?: ActionReserve }) {
-  const [res, setRes] = useState<{ id: string; data?: MarketResponse; error?: boolean }>(initial ? { id, data: initial } : { id: "" });
+  const [res, setRes] = useState<{ id: string; data?: MarketResponse; error?: boolean; gone?: boolean }>(initial ? { id, data: initial } : { id: "" });
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     if (initial && initial.market.id === id) return;
@@ -52,19 +52,33 @@ export function MarketDetail({ id, side, initial, onClose, reserve = NO_RESERVE 
     setRes({ id });
     fetchMarket(id, { signal: ac.signal }, true)
       .then((data) => setRes({ id, data }))
-      .catch(() => !ac.signal.aborted && setRes({ id, error: true }));
+      .catch((e) => !ac.signal.aborted && setRes({ id, error: true, gone: /HTTP 404$/.test(String(e?.message)) }));
     return () => ac.abort();
   }, [id, initial, retry]);
 
   const data = res.id === id ? res.data : undefined;
   const failed = res.id === id && !!res.error;
-  useBackOnline(failed, () => setRetry((n) => n + 1));
+  useBackOnline(failed && !res.gone, () => setRetry((n) => n + 1));
+  // an old alert or link: the bet has left the list. It said to check the connection and try again, which could never help (Dec 25)
+  if (failed && res.gone)
+    return (
+      <Frame onClose={onClose}>
+        <div role="alert" className="flex flex-col items-start gap-3">
+          <p className="font-semibold">This bet is no longer on Kismet.</p>
+          <p className="text-sm text-muted">It has most likely closed. If you logged it, you&apos;ll find it in My bets.</p>
+          <div className="flex gap-2">
+            <Link href="/" className="flex min-h-11 items-center rounded-input bg-accent px-4 font-semibold text-on-accent">See today&apos;s bets</Link>
+            <Link href="/bets" className="flex min-h-11 items-center rounded-input border border-border px-4">My bets</Link>
+          </div>
+        </div>
+      </Frame>
+    );
   if (failed)
     return (
       <Frame onClose={onClose}>
         <div role="alert" className="flex flex-col items-start gap-3">
           <p className="font-semibold">{isOffline() ? "You're offline." : <>Couldn&apos;t load this bet.</>}</p>
-          <p className="text-sm text-muted">{isOffline() ? "It will load as soon as you're connected again." : "It may have closed. Check your connection and try again."}</p>
+          <p className="text-sm text-muted">{isOffline() ? "It will load as soon as you're connected again." : "Check your connection and try again."}</p>
           <div className="flex gap-2">
             <button type="button" onClick={() => setRetry((n) => n + 1)} className="min-h-11 rounded-input bg-accent px-4 font-semibold text-on-accent">Try again</button>
             <Link href="/status" className="flex min-h-11 items-center rounded-input border border-border px-4">Data status</Link>
