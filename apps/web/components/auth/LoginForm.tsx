@@ -282,7 +282,8 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
       {GOOGLE && <>
       {inApp && !googleAnyway ? (
         <div data-testid="in-app-note" className="rounded-input border border-border bg-surface px-3 py-2 text-[13px] leading-snug text-soft md:p-4 md:text-sm">
-          {/* Short: it stands where a 44 px button stood, and the main button must still clear the bottom bar on a small phone (375x667).
+          {/* Short: it stands where a 44 px button stood, and the main button must still clear the bottom bar on a small phone (375x667),
+              also on a day the site banner (app/layout.tsx, 41 px) is on: the first, taller note put the button under the bar then.
               The how-to line shows only on a taller screen. "Try Google anyway" sits in the text; its padding makes the tap area taller
               than the line without moving anything. */}
           <p>
