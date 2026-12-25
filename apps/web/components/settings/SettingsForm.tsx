@@ -5,6 +5,7 @@ import { NumberInput, Segmented, Switch, btn, btnDanger, card, input } from "@/c
 import { TopicsPicker } from "@/components/settings/TopicsPicker";
 import { TAXONOMY } from "@/lib/taxonomy";
 import { timeZoneOptions } from "@/lib/timezones";
+import { markZoneChosen } from "@/lib/repo/homeZone";
 import { askPermission, browserAlertsOn, notifyState, setBrowserAlerts, type NotifyState } from "@/lib/notify";
 import { PAYOUT_PREFS, type PayoutPref } from "@/lib/payout-pref";
 import { ODDS_CHOICES, ODDS_LABEL, formatOdds } from "@/lib/odds";
@@ -87,8 +88,8 @@ export function SettingsForm() {
           <Segmented label="Spacing" value={profile.density} onChange={(v) => patch({ density: v })}
             options={[{ value: "comfortable", label: "Comfortable" }, { value: "compact", label: "Compact" }]} />
         </Row>
-        <Row title="Time zone" sub="Used for closing times and the dates in My bets.">
-          <select aria-label="Time zone" value={profile.timezone} onChange={(e) => patch({ timezone: e.target.value })} className={`${input} md:w-72 md:text-sm`}>
+        <Row title="Time zone" sub="Used for alerts, the morning email and the dates in My bets.">
+          <select aria-label="Time zone" value={profile.timezone} onChange={(e) => { markZoneChosen(); patch({ timezone: e.target.value }); }} className={`${input} md:w-72 md:text-sm`}>
             {zones.map((z) => <option key={z} value={z}>{z.replaceAll("_", " ")}</option>)}
           </select>
         </Row>

@@ -48,6 +48,12 @@ describe("digestEmail", () => {
     expect(e.text).toContain(UNSUB);
     expect(e.html).not.toContain("<b>");
   });
+  it("times are the member's own, with the zone named, never a countdown", () => {
+    const at = (timeZone?: string) => digestEmail({ to: "a@example.test", bets: [{ ...bet(1), closes_at: NOW / 1000 + 3 * 3600, starts: true }], unsubscribeUrl: UNSUB, now: NOW, timeZone });
+    expect(at("Asia/Beirut").text).toContain("starts Mon 5:07 PM GMT+2");
+    expect(at("Asia/Beirut").html).toContain("starts Mon 5:07 PM GMT+2");
+    expect(at("not/a zone").text).toContain("starts Mon 10:07 AM EST");
+  });
   it("never says bet this / guarantees", () => {
     expect(e.html + e.text).not.toMatch(/guarantee|sure thing|can'?t lose|risk[- ]free|bet this|\bpick\b/i);
   });
