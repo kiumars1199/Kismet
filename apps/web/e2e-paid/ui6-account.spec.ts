@@ -63,7 +63,8 @@ test("account rows and invite, signed in (a member, then an admin)", async ({ pa
 
   const guest = await browser.newPage();
   await guest.goto("/invite");
-  await expect(guest.getByTestId("invite-signed-out").getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login?next=/invite");
+  await expect(guest.getByTestId("invite-signed-out").getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login?next=/invite");
+  await expect(guest.getByTestId("invite-sign-up")).toHaveAttribute("href", "/signup?next=/invite");   // someone with no account yet
   await guest.close();
 
   const admin = await browser.newPage();
