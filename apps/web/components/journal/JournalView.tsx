@@ -55,7 +55,7 @@ function useSettlement(rows: JournalEntry[]) {
 const net = (n: number) => `${n < 0 ? "−" : n > 0 ? "+" : ""}$${numberText(Math.abs(n), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const SHOWN = 20;   // cards shown per list before "Show all"
 
-export function JournalView({ more }: { more?: ReactNode }) {
+export function JournalView({ more, foot }: { more?: ReactNode; /** the page's last line: with More, it waits for the bets */ foot?: ReactNode }) {
   const rows = useCollection("journal");
   const store = useStoreState();
   const [moreOpen, setMoreOpen] = useState(false);   // the charts load once More has been opened
@@ -181,6 +181,7 @@ export function JournalView({ more }: { more?: ReactNode }) {
           {more}
         </div>
       </details>
+      {foot}
       </>}
       {adding && <AddBet onClose={() => setAdding(false)} stake={profile.default_stake_usd} />}
       <EditDialog row={editing} onClose={() => setEditing(null)} />

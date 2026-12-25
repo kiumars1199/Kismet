@@ -225,7 +225,8 @@ export function MyList() {
   };
 
   return (
-    <section className="mx-auto flex max-w-4xl flex-col gap-6">
+    // a screen of its own, before and after the list loads: the foot of the page was in view and jumped when it landed (Dec 25)
+    <section className="mx-auto flex min-h-[85svh] max-w-4xl flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight md:text-4xl">My list</h1>
