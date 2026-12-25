@@ -35,28 +35,27 @@ test("an account that accepted at sign-up logs in with its password and no tick"
   await phone.close();
 });
 
-test("an account that never accepted is sent back and must tick; Google and the email link always ask", async ({ page, browser }) => {
+test("an account that never accepted is sent back and must tick; Google and the email link always ask", async ({ page, context, browser }) => {
   await page.setViewportSize({ width: 440, height: 956 });
   const email = `never-ticked-${Date.now()}@example.com`;
   const link = await signUp(page, email);
 
-  // the confirmation link opened in another browser: the email is confirmed, nobody is signed in, nothing is stored as accepted
-  const phone = await browser.newContext({ viewport: { width: 440, height: 956 } });
-  const other = await phone.newPage();
-  await other.goto(link);
-  await expect(other).toHaveURL(/\/login\?error=link/);
+  // The tick from the sign-up form waits in a short-lived cookie until the first sign-in stores it. Without it (the cookie ran out, or
+  // was cleared) the email gets confirmed and the account has accepted nothing.
+  await context.clearCookies({ name: "me_terms" });
+  await page.goto(link);
+  await expect(page).toHaveURL(/\/login\?error=terms/);
 
-  await other.goto("/login");
-  await logIn(other, email);
-  await expect(other).toHaveURL(/\/login\?error=terms/, { timeout: 20_000 });
-  await expect(other.getByRole("alert").filter({ hasText: "Tick the box to confirm" })).toBeVisible();
-  await logIn(other, email);   // again without the tick: stopped on the page now
-  await expect(other.getByText("Tick this box to continue.")).toBeVisible();
-  await expect(other).toHaveURL(/\/login\?error=terms/);
-  await other.getByRole("checkbox").check();
-  await other.getByRole("button", { name: "Log in", exact: true }).click();
-  await expect(other).toHaveURL(/\/onboarding/, { timeout: 20_000 });
-  await phone.close();
+  await page.goto("/login");   // the plain page: no tick asked up front
+  await logIn(page, email);
+  await expect(page).toHaveURL(/\/login\?error=terms/, { timeout: 20_000 });   // the server's own refusal
+  await expect(page.getByRole("alert").filter({ hasText: "Tick the box to confirm" })).toBeVisible();
+  await logIn(page, email);   // again without the tick: stopped on the page now
+  await expect(page.getByText("Tick this box to continue.")).toBeVisible();
+  await expect(page).toHaveURL(/\/login\?error=terms/);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 20_000 });
 
   // what can make a new account keeps the tick: the email link, and Google
   const fresh = await browser.newContext({ viewport: { width: 440, height: 956 } });
