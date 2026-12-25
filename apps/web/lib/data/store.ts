@@ -761,7 +761,7 @@ export function getKalshiFair(): Promise<KalshiFairFile> {
 const pmIx: { at?: number; data?: PolymarketIndex; sig?: string; inflight?: Promise<PolymarketIndex | undefined> } = {};
 export function getPolymarketIndex(): Promise<PolymarketIndex | undefined> {
   if (pmIx.at && Date.now() - pmIx.at < TTL_MS) return Promise.resolve(pmIx.data);
-  return (pmIx.inflight ??= (async () => {
+  const load = (pmIx.inflight ??= (async () => {
     // The ~2 MB gzipped / 35 MB file is rebuilt hourly: read its few-byte meta first and download only when fetched_at moved.
     // No meta (an older publisher) = the signature check below, as before.
     const metaText = await readSource("polymarket_index_meta.json").catch(() => undefined);
@@ -779,4 +779,7 @@ export function getPolymarketIndex(): Promise<PolymarketIndex | undefined> {
     .then((ix) => (pmIx.data = ix))
     .catch((e) => { console.warn(`[store] polymarket index failed: ${(e as Error).message}`); return pmIx.data; })
     .finally(() => { pmIx.at = Date.now(); pmIx.inflight = undefined; }));
+  // Dec 25: this was the one big file whose refresh a visitor still waited for (35 MB downloaded and parsed, once an hour on every server)
+  if (pmIx.data) { keepAlive(load); return Promise.resolve(pmIx.data); }   // stale-while-revalidate, as getKalshiIndex
+  return load;
 }
