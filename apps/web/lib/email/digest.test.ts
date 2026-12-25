@@ -77,6 +77,8 @@ function deps(over: Partial<DigestDeps> = {}) {
   const betsFor = vi.fn(async (topics: string[], _u: DigestUser) => (topics[0] === "crypto.bitcoin" ? [] : [bet(1), bet(2)]));
   const d: DigestDeps = {
     users: async () => users,
+    who: async (p) => { const u = p as DigestUser; return { email: u.email, tier: u.tier }; },
+    wait: async () => {},
     betsFor,
     claim: async (u, day) => (claimed.has(`${u}|${day}`) ? false : (claimed.add(`${u}|${day}`), true)),
     release: async (u, day) => void claimed.delete(`${u}|${day}`),
@@ -93,10 +95,10 @@ describe("runDigest", () => {
     const { d, sent, betsFor } = deps();
     const r = await runDigest(d, NOW);
     expect(betsFor).toHaveBeenCalledTimes(3);   // nfl, bitcoin, (none)
-    expect(sent.map((s) => s.to)).toEqual(["one@example.test", "two@example.test", "four@example.test"]);
+    expect(sent.map((s) => s.to).sort()).toEqual(["four@example.test", "one@example.test", "two@example.test"]);   // a few at once: the order is not fixed
     const body = (t: string) => t.split("\n").filter((l) => !l.includes("api/unsubscribe")).join("\n");
     expect(body(sent[0]!.text)).toBe(body(sent[1]!.text));   // same bets; only the personal unsubscribe link differs
-    expect(r).toEqual({ users: 4, sent: 3, skipped_no_bets: 1, skipped_paused: 0, failed: 0 });
+    expect(r).toEqual({ users: 4, sent: 3, skipped_no_bets: 1, skipped_paused: 0, failed: 0, left: 0 });
   });
   it("sends a user at most once a day, and retries after a failed send", async () => {
     const { d, sent } = deps();
@@ -122,15 +124,56 @@ describe("runDigest", () => {
     ];
     const { d, sent } = deps({ users: async () => paused });
     const r = await runDigest(d, NOW);
-    expect(sent.map((s) => s.to)).toEqual(["two@example.test", "four@example.test"]);
+    expect(sent.map((s) => s.to).sort()).toEqual(["four@example.test", "two@example.test"]);
     expect(r).toMatchObject({ users: 3, sent: 2, skipped_paused: 1 });
   });
   it("Free users get their own list (asked per user); paid users share one per topic set", async () => {
     const two = [{ ...users[0]!, user_id: "f1", tier: "free" as const }, { ...users[0]!, user_id: "f2", email: "f2@example.test", tier: "free" as const }, users[1]!, { ...users[0]! }];
     const { d, betsFor } = deps({ users: async () => two });
     await runDigest(d, NOW);
-    expect(betsFor.mock.calls.filter(([, u]) => u.tier === "free").map(([, u]) => u.user_id)).toEqual(["f1", "f2"]);
+    expect(betsFor.mock.calls.filter(([, u]) => u.tier === "free").map(([, u]) => u.user_id).sort()).toEqual(["f1", "f2"]);
     expect(betsFor.mock.calls.filter(([, u]) => u.tier !== "free")).toHaveLength(1);   // pro + premium + pro, same topics: built once
+  });
+  describe("many people, 60 seconds", () => {
+    const crowd = (n: number): DigestUser[] => Array.from({ length: n }, (_, i) => ({ user_id: `p${i}`, email: `p${i}@example.test`, topics: ["sports.nfl"], tier: "pro" }));
+    /** A clock that only moves when something is waited for: each lookup takes lookupMs, each send waits its turn. */
+    const slow = (n: number, lookupMs: number) => {
+      vi.useFakeTimers();
+      const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+      const at: number[] = [];
+      const made = deps({
+        users: async () => crowd(n), wait: sleep,
+        who: async (p) => { await sleep(lookupMs); return { email: (p as DigestUser).email, tier: "pro" }; },
+        send: async (m) => { at.push(Date.now()); made.sent.push({ to: m.to, text: m.text }); return { sent: true }; },
+      });
+      const run = async (now: number) => { const r = runDigest(made.d, now); await vi.advanceTimersByTimeAsync(60_000); return r; };
+      return { ...made, at, run };
+    };
+    afterEach(() => { vi.useRealTimers(); });
+
+    it("emails go out from the first second, each person once, and never faster than Resend takes them", async () => {
+      const { run, sent, at } = slow(100, 200);
+      const t0 = Date.now();
+      expect(await run(NOW)).toMatchObject({ users: 100, sent: 100, failed: 0, left: 0 });
+      expect(new Set(sent.map((s) => s.to)).size).toBe(100);
+      expect(at[0]! - t0).toBeLessThan(1_000);   // was: after all 100 lookups
+      for (const t of at) expect(at.filter((x) => x >= t && x < t + 1_000).length).toBeLessThanOrEqual(7);
+    });
+    it("out of time: says how many are left, stops in time, and everyone is reached within a few days", async () => {
+      const { run, sent, at } = slow(500, 1_000);
+      const t0 = Date.now();
+      const first = await run(NOW);
+      expect(first.left).toBeGreaterThan(0);
+      expect(first.sent + first.left).toBe(500);
+      expect(at.at(-1)! - t0).toBeLessThan(50_000);
+      for (let d = 1; d < 7; d++) await run(NOW + d * 86_400_000);
+      expect(new Set(sent.map((s) => s.to)).size).toBe(500);
+    });
+    it("one person's failed lookup is counted, and the others still get theirs", async () => {
+      const { d, sent } = deps({ who: async (p) => { if (p.user_id === "u1") throw new Error("read failed"); const u = p as DigestUser; return { email: u.email, tier: u.tier }; } });
+      expect(await runDigest(d, NOW)).toMatchObject({ failed: 1, sent: 2 });
+      expect(sent.map((s) => s.to).sort()).toEqual(["four@example.test", "two@example.test"]);
+    });
   });
   it("topicsKey ignores order and duplicates", () => {
     expect(topicsKey(["b", "a", "a"])).toBe(topicsKey(["a", "b"]));

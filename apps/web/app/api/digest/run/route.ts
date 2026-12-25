@@ -6,7 +6,8 @@ import { DEMO_MODE } from "@/lib/config";
 import { cronAuthorized, unauthorized } from "@/lib/cron";
 import { getStore, getStoreFor } from "@/lib/data/store";
 import { digestBets } from "@/lib/email/digest-bets";
-import { defaultSend, defaultUnsubscribe, runDigest, supabaseDigestClaims, type DigestUser } from "@/lib/email/digest";
+import { defaultSend, defaultUnsubscribe, runDigest, supabaseDigestClaims } from "@/lib/email/digest";
+import { readPages } from "@/lib/pages";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,18 +22,15 @@ async function run(req: Request): Promise<Response> {
     const live = await getStore();
     const free = getStoreFor("free").catch(() => null);   // Free's delayed copy may not exist yet: its users get no email this run
     const result = await runDigest({
-      users: async () => {
-        const { data, error } = await db.from("profiles").select("user_id, favorite_topics, paused_until, timezone").eq("digest_opt_in", true);
-        if (error) throw new Error(error.message);
-        const out: DigestUser[] = [];
-        for (const p of (data ?? []) as { user_id: string; favorite_topics: string[] | null; paused_until?: string | null; timezone?: string | null }[]) {
-          const u = (await db.auth.admin.getUserById(p.user_id)).data.user;
-          const email = u?.email;
-          if (!email) continue;
-          const sub = await db.from("subscriptions").select("*").eq("user_id", p.user_id).maybeSingle();
-          out.push({ user_id: p.user_id, email, topics: p.favorite_topics ?? [], tier: meOf({ id: p.user_id, email, verified: !!u.email_confirmed_at }, sub.error ? null : sub.data).tier, paused_until: p.paused_until ?? null, timezone: p.timezone });
-        }
-        return out;
+      // page by page: the database returns at most 1,000 rows a read
+      users: async () => (await readPages<{ user_id: string; favorite_topics: string[] | null; paused_until?: string | null; timezone?: string | null }>((from, to) =>
+        db.from("profiles").select("user_id, favorite_topics, paused_until, timezone").eq("digest_opt_in", true).order("user_id").range(from, to), "profiles", Infinity))
+        .map((p) => ({ user_id: p.user_id, topics: p.favorite_topics ?? [], paused_until: p.paused_until ?? null, timezone: p.timezone })),
+      who: async ({ user_id }) => {
+        const [found, sub] = await Promise.all([db.auth.admin.getUserById(user_id), db.from("subscriptions").select("*").eq("user_id", user_id).maybeSingle()]);
+        if (found.error) throw new Error(`account read: ${found.error.message}`);   // counted as failed, not as someone without an address
+        const u = found.data.user, email = u?.email;
+        return email ? { email, tier: meOf({ id: user_id, email, verified: !!u.email_confirmed_at }, sub.error ? null : sub.data).tier } : null;
       },
       betsFor: async (topics, u) => {
         const freeStore = await free;
