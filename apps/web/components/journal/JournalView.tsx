@@ -12,6 +12,7 @@ import { KALSHI_ID_PREFIX, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
 import { chancePct } from "@/lib/chance";
 import { useEntitlements } from "@/lib/entitlements";
 import { dollars } from "@/lib/card";
+import { fetchEnds } from "@/lib/fetchEnds";
 import { DASH, edge, formatCount, money, pct, ret } from "@/lib/format";
 import { beatClose, betPays, breakdown, clv, day, fromCsv, hasPage, idsToSettle, OWN_BET_PREFIX, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { getRepo, storeReady } from "@/lib/repo";
@@ -39,7 +40,7 @@ function useSettlement(rows: JournalEntry[]) {
     ran.current = true;
     if (!ids.length) return;
     setState("checking");
-    fetch("/api/settle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids }) })
+    fetchEnds("/api/settle", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids }) })
       .then((r) => (r.ok ? (r.json() as Promise<Record<string, Settlement>>) : Promise.reject()))
       .then(async (res) => {
         await together(rows.filter((r) => res[r.market_id]), 50, async ({ id }) => {
