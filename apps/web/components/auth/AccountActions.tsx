@@ -14,9 +14,19 @@ async function goTo(path: string, setError: (s: string) => void) {
   else setError(body?.error ?? "Something went wrong. Try again.");
 }
 
+/** Opens Stripe's billing page. Also on the pause screen: a break must not keep anyone from cancelling a plan that renews (Dec 25). */
+export function ManageBilling({ onError }: { onError: (s: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button type="button" className={btn} disabled={busy} data-testid="manage-billing"
+      onClick={async () => { onError(""); setBusy(true); await goTo("/api/stripe/portal", onError); setBusy(false); }}>
+      {busy ? "Opening…" : "Manage billing or cancel"}
+    </button>
+  );
+}
+
 export function AccountActions({ kind, tier, billing, hasCustomer }: { kind: "billing" | "signout"; tier: Tier; billing: boolean; hasCustomer: boolean }) {
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
   if (kind === "signout") {
     return (
       <div className="flex flex-wrap gap-2">
@@ -31,12 +41,7 @@ export function AccountActions({ kind, tier, billing, hasCustomer }: { kind: "bi
   return (
     <div className="flex flex-col items-start gap-2 sm:items-end">
       <div className="flex flex-wrap gap-2">
-        {hasCustomer && (
-          <button type="button" className={btn} disabled={busy} data-testid="manage-billing"
-            onClick={async () => { setBusy(true); await goTo("/api/stripe/portal", setError); setBusy(false); }}>
-            {busy ? "Opening…" : "Manage billing or cancel"}
-          </button>
-        )}
+        {hasCustomer && <ManageBilling onError={setError} />}
         {tier !== "premium" && (billing
           ? <Link href="/pricing" className={btnPrimary}>{tier === "free" ? "Upgrade" : "Get Premium"}</Link>
           : <span className="text-sm text-muted">Paid plans: coming soon</span>)}

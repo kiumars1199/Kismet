@@ -29,7 +29,10 @@ test("a Free account gets a checkout; once on a plan, a second one is refused an
 
   // a second tab opened while still Free: it keeps showing "Start trial" after the first tab has paid
   const stale = await context.newPage();
+  // it must have heard "Free" before the plan is bought: heard after, it knows the plan and opens the portal, as it should (CI, Dec 25)
+  const heard = stale.waitForResponse((r) => new URL(r.url()).pathname === "/api/me");
   await stale.goto("/pricing");
+  expect(((await (await heard).json()) as { tier: string }).tier).toBe("free");
   await expect(stale.getByTestId("checkout-premium")).toBeVisible();
 
   await page.getByTestId("checkout-pro").click();
@@ -54,4 +57,13 @@ test("a Free account gets a checkout; once on a plan, a second one is refused an
   expect(((await (await page.request.get("/api/me")).json()) as { tier: string }).tier).toBe("pro");
   await page.goto("/account");
   await expect(page.getByRole("button", { name: /Manage billing/ })).toBeVisible();
+
+  // on a break the site is only the pause screen; the plan renews all the same, so billing stays one tap away (Dec 25)
+  await page.getByTestId("pause-30d").click();
+  await page.getByTestId("pause-confirm").click();
+  await expect(page.getByTestId("pause-screen")).toContainText("Your plan keeps renewing, unless you cancel it.", { timeout: 30_000 });
+  const portal = page.waitForResponse((r) => r.url().endsWith("/api/stripe/portal"));
+  await page.getByRole("button", { name: "Manage billing or cancel" }).click();
+  expect((await portal).status()).toBe(200);
+  await expect(page.getByTestId("pause-screen")).toBeVisible();
 });

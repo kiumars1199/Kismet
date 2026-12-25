@@ -108,7 +108,7 @@ Accept: create/rename/delete dashboards; drag-resize persists; works on mobile a
 Rule kinds:
 | Kind | Fires when | Params |
 |---|---|---|
-| `preset_match` | a market newly matches a preset/FilterState | query, min edge, max per run |
+| `preset_match` | a market newly matches a preset/FilterState (each bet told once per rule) | query, min edge, max per run |
 | `market_price` | a watched side's ask ≤ target | market_id, side, threshold |
 | `edge_change` | a watched side's edge crosses a threshold up or down | market_id, side, threshold |
 | `closing_soon` | a watched market closes within N hours | hours |
