@@ -41,7 +41,7 @@ async function post(db: object, body: object) {
 }
 const revalidated: string[] = [];
 let order: string[] = [];   // the shared timeline of audit inserts and revalidations
-vi.mock("next/cache", () => ({ revalidatePath: (p: string) => void (revalidated.push(p), order.push("revalidate")) }));
+vi.mock("next/cache", () => ({ revalidatePath: (p: string, type?: string) => void (revalidated.push(type ? `${p} ${type}` : p), order.push("revalidate")) }));
 afterEach(() => { revalidated.length = 0; order = []; vi.resetModules(); vi.doUnmock("@/lib/admin/server"); vi.doUnmock("@/lib/settings"); vi.doUnmock("@/lib/abuse"); });
 
 describe("admin: audit first", () => {
@@ -71,7 +71,7 @@ describe("admin: audit first", () => {
     const { SIGNED_OUT_PREFIX, SIGNED_OUT_TWINS, STATIC_PAGES } = await import("@/lib/static-routes");
     const { db } = fakeDb({ settings: [{ key: "banner_on", value: false }] });
     expect((await post(db, { action: "settings", patch: { banner_on: true } })).status).toBe(200);
-    expect(revalidated.sort()).toEqual([...STATIC_PAGES, ...SIGNED_OUT_TWINS.map((t) => SIGNED_OUT_PREFIX + t)].sort());
+    expect(revalidated.sort()).toEqual([...STATIC_PAGES, ...SIGNED_OUT_TWINS.map((t) => `${SIGNED_OUT_PREFIX}${t} page`)].sort());
   });
 
   it("settings: the pages are regenerated after the .done audit row, not before", async () => {
