@@ -55,7 +55,7 @@ export function GET(req: Request): Response {
   const c = claims(req);
   if (!c) return invalid();
   if (c.k === "digest") {
-    return page(`<h1>Stop the morning digest?</h1><p>You will no longer get the daily bets email. Alert emails and in-app alerts are not affected.</p>
+    return page(`<h1>Stop the morning email?</h1><p>You will no longer get it. Your alerts are not affected.</p>
 <form method="post"><button type="submit" style="background:#8CCBFF;color:#06121D;border:0;border-radius:12px;padding:10px 16px;font-weight:600;cursor:pointer">Unsubscribe</button></form>`);
   }
   const what = c.r ? "this alert" : "all alert emails";
@@ -72,6 +72,6 @@ export async function POST(req: Request): Promise<Response> {
     console.error("[unsubscribe] failed:", (e as Error).message);
     return page(`<h1>Something went wrong</h1><p>Please try the link again in a minute.</p>`, 500);
   }
-  if (c.k === "digest") return page(`<h1>You're unsubscribed</h1><p>The morning digest will no longer be emailed to you.</p>`);
+  if (c.k === "digest") return page(`<h1>You're unsubscribed</h1><p>You won't get the morning email any more.</p>`);
   return page(`<h1>You're unsubscribed</h1><p>${c.r ? "This alert" : "Alert emails"} will no longer be emailed to you.</p>`);
 }

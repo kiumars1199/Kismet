@@ -9,7 +9,7 @@ import type { Tier } from "@/lib/entitlements";
 import { digestEmail, MAX_DIGEST_BETS, type DigestBet } from "./digest-templates";
 import { digestUnsubscribeUrl, sendEmail, type Email } from "./index";
 
-export interface DigestUser { user_id: string; email: string; topics: string[]; tier: Tier; paused_until?: string | null }
+export interface DigestUser { user_id: string; email: string; topics: string[]; tier: Tier; paused_until?: string | null; timezone?: string | null }
 export interface DigestDeps {
   users: () => Promise<DigestUser[]>;
   /** Top flags for a topic set (empty = no topic filter), already limited to MAX_DIGEST_BETS. Paid users share one list per
@@ -43,7 +43,7 @@ export async function runDigest(deps: DigestDeps, now = Date.now()): Promise<{ u
       if (!bets.length) { skipped++; continue; }   // nothing to say today: no empty email
       if (!(await deps.claim(u.user_id, day))) continue;
       try {
-        if ((await deps.send(digestEmail({ to: u.email, bets, unsubscribeUrl: deps.unsubscribe(u.user_id), now, timeZone: deps.timeZone }))).sent) { sent++; continue; }
+        if ((await deps.send(digestEmail({ to: u.email, bets, unsubscribeUrl: deps.unsubscribe(u.user_id), now, timeZone: u.timezone ?? deps.timeZone }))).sent) { sent++; continue; }
       } catch (e) {
         await deps.release(u.user_id, day).catch(() => {});
         throw e;
