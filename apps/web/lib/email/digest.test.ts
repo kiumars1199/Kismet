@@ -96,7 +96,7 @@ describe("runDigest", () => {
     expect(sent.map((s) => s.to)).toEqual(["one@example.test", "two@example.test", "four@example.test"]);
     const body = (t: string) => t.split("\n").filter((l) => !l.includes("api/unsubscribe")).join("\n");
     expect(body(sent[0]!.text)).toBe(body(sent[1]!.text));   // same bets; only the personal unsubscribe link differs
-    expect(r).toEqual({ users: 4, sent: 3, skipped_no_bets: 1, skipped_paused: 0, failed: 0 });
+    expect(r).toEqual({ users: 4, sent: 3, skipped_no_bets: 1, skipped_paused: 0, failed: 0, left: 0 });
   });
   it("sends a user at most once a day, and retries after a failed send", async () => {
     const { d, sent } = deps();

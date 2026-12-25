@@ -10,6 +10,6 @@
     { "path": "/api/warm", "schedule": "*/2 * * * *" },
     { "path": "/api/settle/run", "schedule": "30 7 * * *" },
     { "path": "/api/lifecycle/run", "schedule": "41 15 * * *" },
-    { "path": "/api/digest/run", "schedule": "17 12 * * *" }
+    { "path": "/api/digest/run", "schedule": "17,32,47 12 * * *" }
   ]
 }
