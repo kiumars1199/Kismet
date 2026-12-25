@@ -369,7 +369,7 @@ function Combobox() {
                         onMouseMove={() => setActive(i)}
                         className={`mx-1.5 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[10px] px-2.5 py-2 text-sm ${i === active ? "bg-accent-bg" : ""} ${it.kind === "all" ? "mt-1 border-t border-border text-accent-hover" : "text-text"}`}
                       >
-                        <span className="min-w-0 truncate">
+                        <span className="line-clamp-2 min-w-0 break-words">
                           {it.kind === "all" ? <>Search {view === "flags" && here ? "bets" : "all bets"} for “{it.label}”</> : <Highlight label={it.label} q={typed} />}
                         </span>
                         {"meta" in it && it.meta && <span className="shrink-0 text-xs tabular-nums text-muted">{it.meta}</span>}
