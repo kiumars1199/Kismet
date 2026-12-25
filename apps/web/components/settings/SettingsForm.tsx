@@ -66,7 +66,7 @@ export function SettingsForm() {
         </Row>
         <Row title="How much you usually bet" sub="Filled in for you when you save a bet you placed.">
           <div className="md:w-48">
-            <NumberInput ariaLabel="How much you usually bet, in dollars" prefix="$" min={1} step="1" value={profile.default_stake_usd}
+            <NumberInput required ariaLabel="How much you usually bet, in dollars" prefix="$" min={1} step="1" value={profile.default_stake_usd}
               onChange={(v) => v !== null && v > 0 && patch({ default_stake_usd: v })} />
           </div>
         </Row>
