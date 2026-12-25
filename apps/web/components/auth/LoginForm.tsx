@@ -23,6 +23,8 @@ const TABS: readonly { value: Tab; label: string }[] = [
 ];
 /** /signup with no answer from the server (offline, a dropped request): it said "Couldn't sign you in" to someone creating an account. */
 export const SIGNUP_FAILED = "Couldn't create your account. Check your connection and try again.";
+/** Shown on Sign up and Log in when the browser reports cookies are off. */
+export const COOKIES_OFF = "Your browser is blocking cookies, so Kismet can't keep you signed in. Turn cookies on for this site, then reload this page.";
 export const RESET_SENT = "If that email has an account, we sent a reset link. Open it in this browser within 15 minutes.";
 
 const post = (url: string, body: unknown) =>
@@ -74,6 +76,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
     if (p) setPassword((v) => v || p);
     if (box(ids.terms)?.checked) setAccept(true);
     setInApp(inAppBrowser(navigator.userAgent));
+    setNoCookies(navigator.cookieEnabled === false);
     setReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -81,6 +84,9 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
   // page. There the form says so and points to the email form and the phone's real browser. Known only once the scripts run (the page is
   // made ahead of time, the same for everyone); "Try Google anyway" brings the button back, should we ever read a browser wrongly.
   const [inApp, setInApp] = useState<string | null>(null);
+  // Cookies turned off (Safari's "Block All Cookies", a browser set to refuse them): signing in looked like it worked and the next page
+  // was signed out again, with no reason given. The browser says so itself; the form still works for anyone it is wrong about.
+  const [noCookies, setNoCookies] = useState(false);
   const [googleAnyway, setGoogleAnyway] = useState(false);
   // The same gap, for the button: tapped before the scripts were ready, the browser sent the form itself, which loads the page again with
   // every box empty and the tick gone (Dec 25). Until then the button is a plain one: an early tap does nothing, and the form stays as
@@ -276,6 +282,7 @@ export function LoginForm({ next, error: initialError, mode = "login" }: { next:
   );
   return (
     <div className="flex flex-col gap-2.5 md:gap-6">{/* tight on a phone: with Google on, the submit button must clear the tab bar at 375x667 (e2e-paid/launch-wt1c-auth) */}
+      {noCookies && <p data-testid="cookies-off" role="status" className="rounded-input border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-text">{COOKIES_OFF}</p>}
       {error && <p id={ids.err} role="alert" className="rounded-input border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-text">{error}</p>}
 
       {/* P9: with Google on, the box gates that button too, so it sits above everything; without it, the box sits
