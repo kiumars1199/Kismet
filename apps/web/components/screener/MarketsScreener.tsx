@@ -107,6 +107,8 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
               </ul>
   );
 
+  // no search and no topic: every bet is on the list, and "812 Kalshi bets match · 812 open on Kalshi" said it twice (Dec 25)
+  const kalshiAll = !state.q?.trim() && !state.topics?.length && !state.categories?.length;
   return (
     <div className="mx-auto flex w-full max-w-[1600px] gap-6">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -116,10 +118,10 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
             {/* one line, also after /api/meta lands (CLS). It read "477 bets match · 527 open (502 priced) · scanned …": three counts, and nothing said why they differ (Dec 24) */}
             <p data-testid="markets-count-line" className="mt-1 min-h-5 text-sm text-muted">
               {kalshiView
-                ? (data?.kalshi ? `${formatCount(data.kalshi.total)} ${data.kalshi.total === 1 ? "Kalshi bet matches" : "Kalshi bets match"}` : "Loading bets…")
+                ? (data?.kalshi ? kalshiAll ? `${formatCount(data.kalshi.total)} ${data.kalshi.total === 1 ? "bet" : "bets"} open on Kalshi` : `${formatCount(data.kalshi.total)} ${data.kalshi.total === 1 ? "Kalshi bet matches" : "Kalshi bets match"}` : "Loading bets…")
                 : data ? `${formatCount(found)} ${found === 1 ? "bet matches" : "bets match"}` : "Loading bets…"}
               {meta && (kalshiView
-                ? <> · {formatCount(meta.counts.kalshi)} open on Kalshi</>
+                ? !kalshiAll && <> · {formatCount(meta.counts.kalshi)} open on Kalshi</>
                 : <> · prices from <Ago at={scanned} /></>)}
             </p>
           </div>
