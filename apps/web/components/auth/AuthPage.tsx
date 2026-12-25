@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { accountsOffNote, authEnabled, getUser, safeNext } from "@/lib/auth/server";
+import { calmDestination } from "@/lib/auth/calm-destination";
 import { BetLine, KALSHI_BET_LEDE } from "@/components/auth/BetLine";
 import { signupBetTitle } from "@/lib/teaser";
 import { FREE_BETS_LINE } from "@/lib/entitlements";
@@ -62,7 +63,9 @@ export async function AuthPage({ mode, searchParams }: {
 }) {
   const sp = await searchParams;
   const next = safeNext(sp.next);
-  if (await getUser()) redirect(next);
+  // Already signed in: nobody arrives here by signing in (that goes straight to `next`), only by Back or an old link. So this forward
+  // never opens a plan's checkout by itself (Dec 25: Back, twice, from the payment page came through here and opened another one).
+  if (await getUser()) redirect(calmDestination(next));
   const c = COPY[mode];
   const betTitle = mode === "signup" ? await signupBetTitle(next) : null;   // from the store by id, never from the URL
   const plan = mode === "signup" ? trialPlan(next) : null;
