@@ -105,16 +105,21 @@ function Frame({ onClose, children, title }: { onClose?: () => void; children: R
 }
 
 type Live = { book?: BookResponse; error?: boolean };
-function useLiveBook(m: StoreMarket, s: Side, stake?: number): Live {
+export function useLiveBook(m: StoreMarket, s: Side, stake?: number, on = true): Live {
   const [live, setLive] = useState<Live>({});
   useEffect(() => {
     setLive({});
-    let stop = false;
+    if (!on) return;
+    let stop = false, busy = false;   // one at a time: on a slow line five were on their way at once, and an older price could land on a newer one (Dec 25)
     const ac = new AbortController();
-    const load = () =>
-      fetchBook({ token: m.tokens[s.side_index], q: s.win_prob, cat: m.category, stake }, { signal: ac.signal })
+    const load = () => {
+      if (busy) return;
+      busy = true;
+      return fetchBook({ token: m.tokens[s.side_index], q: s.win_prob, cat: m.category, stake }, { signal: ac.signal })
         .then((book) => !stop && setLive({ book }))
-        .catch(() => !stop && !ac.signal.aborted && setLive((l) => ({ book: l.book, error: true })));
+        .catch(() => !stop && !ac.signal.aborted && setLive((l) => ({ book: l.book, error: true })))
+        .finally(() => { busy = false; });
+    };
     void load();
     const t = setInterval(() => document.visibilityState === "visible" && void load(), 5000);
     return () => {
@@ -122,7 +127,7 @@ function useLiveBook(m: StoreMarket, s: Side, stake?: number): Live {
       ac.abort();
       clearInterval(t);
     };
-  }, [m.tokens, m.category, s.side_index, s.win_prob, stake]);
+  }, [m.tokens, m.category, s.side_index, s.win_prob, stake, on]);
   return live;
 }
 
@@ -169,7 +174,10 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
   const pathname = usePathname();
   const params = useSearchParams();
   const [stake, setStake] = useState<number | undefined>();
-  const live = useLiveBook(m, s, stake);
+  // Everything the live price feeds sits inside "More numbers". It was asked for every 5 s all the same, opened or not, also for a game that
+  // was over (Dec 25): on a phone that is data and battery for nothing. Its words are on the page from the start; the live price, the chart and the bet size come when it is opened.
+  const [opened, setOpened] = useState(false), [moreOpen, setMoreOpen] = useState(false);
+  const live = useLiveBook(m, s, stake, moreOpen && !over);
 
   // live check; scan-time fallback only for the side it was computed for
   const scanX = s.side_index === m.best.side_index ? m.execution : undefined;
@@ -209,14 +217,14 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
       <LogBetButton market={m} side={s} className="w-full" />
 
       {/* Every number's basis one tap away (CLAUDE.md rule 3): the pro sections of the old drawer live here */}
-      <details data-testid="more-numbers" className="group flex flex-col gap-4">
+      <details data-testid="more-numbers" className="group flex flex-col gap-4" onToggle={(e) => { if (e.target !== e.currentTarget) return; setMoreOpen(e.currentTarget.open); if (e.currentTarget.open) setOpened(true); }}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-[14px] border border-border px-4 text-[15px] font-semibold text-text hover:bg-raised">
           More numbers
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
         </summary>
         <div className="mt-4 flex flex-col gap-4">
       <TrackRecord data={data} />
-      <DrawerHistory market={m} />
+      {opened && <DrawerHistory market={m} />}
       <DrawerVenues market={m} />
 
       {/* Gate 2: a bet that isn't a pick (a closest game) gets no value, edge or return headline; only its chance and price, above */}
@@ -314,7 +322,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
         <p className="mt-2 text-xs text-muted">{basis(m, s)}</p>
       </details>
 
-      <DrawerExtras market={m} side={s.side_index} />
+      {opened && <DrawerExtras market={m} side={s.side_index} />}
 
       {data.event_markets.length > 0 && (
         <section aria-labelledby="others">
