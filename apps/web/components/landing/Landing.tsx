@@ -95,6 +95,7 @@ export async function kalshiSampleRows(store: Store, n = LANDING_BETS): Promise<
   let found: ApiRow[] = [];
   const all: ApiRow[] = [];   // a second line of a game waits until every step has been asked for another game
   for (const step of SAMPLE_STEPS) {
+    if (!step.win_prob_min && found.length >= n) break;   // three likely bets, even two of one game: never a long shot under "most likely to win"
     const kb = await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi", ...step }), "free", LANDING_SAMPLE, undefined, undefined, false).catch(() => undefined);
     if (!kb) break;
     all.push(...landingBets(kb.rows as ApiRow[], kb.rows.length, nowS));
@@ -107,12 +108,15 @@ export async function kalshiSampleRows(store: Store, n = LANDING_BETS): Promise<
 
 /** The samples to ask for, in order, until the page has its bets (audit, Dec 22: the page said "Today's bets most likely to win" over one 32%
  *  bet closing in 3 days). The likeliest bets are often games about to end, so bets closing soon are left out BEFORE Free's top 3 of each range
- *  are taken, not after. First: whole games that close within a day and are more likely than not to win; then any day; then parts of a game (Dec 23: the
- *  likeliest quarters and halves took every place, so two of the three bets were one game's); then whatever is open.
+ *  are taken, not after. First: whole games that close within a day and are more likely than not to win; then any day; then a little less likely (Dec 24: the likeliest
+ *  bets sit on their payout range's edge, 90% pays 1.10x, so a point of live movement drops them, and a 32% bet was shown); then parts of a game (Dec 23: the
+ *  likeliest quarters and halves took every place, so two of the three bets were one game's); then, only without three likely bets, whatever is open.
  *  3 h, not LANDING_MIN_OPEN_S's 2: hours_to_close is as old as the scan. */
 export const SAMPLE_STEPS: Partial<FilterState>[] = [
   { closes_after_h: 3, closes_within_h: 24, win_prob_min: 0.5, periods: ["full"] },
   { closes_after_h: 3, win_prob_min: 0.5, periods: ["full"] },
+  { closes_after_h: 3, win_prob_min: 0.5, win_prob_max: 0.8, periods: ["full"] },
+  { closes_after_h: 3, win_prob_min: 0.5, win_prob_max: 0.6, periods: ["full"] },
   { closes_after_h: 3, win_prob_min: 0.5 },
   { closes_after_h: 3 },
 ];
