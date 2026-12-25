@@ -16,12 +16,12 @@ export const LIVE_WINDOW_S = 12 * 3600;
 export const LIVE_MAX_GAMES = 12;
 export const LIVE_MAX_LINES = 8;   // per game; 12 x 8 = 96 tickers, under the quote batch limit (100)
 
-export interface LiveLine { ticker: string; title: string; ask: number; url: string }   // ask: Kalshi's Yes buy price, dollars (0-1)
+export interface LiveLine { ticker: string; title: string; ask: number; url: string; fee_mult?: number }   // ask: Kalshi's Yes buy price, dollars (0-1)
 export interface LiveGame { key: string; title: string; startedAt: number; lines: LiveLine[] }
 export interface LiveBody { games: LiveGame[]; at: number; unavailable?: boolean }
 
 type Tuple = KalshiIndexFile["rows"][number];
-export interface LiveCandidate { ticker: string; question: string; label: string; url: string; key: string; startedAt: number }
+export interface LiveCandidate { ticker: string; question: string; label: string; url: string; key: string; startedAt: number; fee_mult?: number }
 
 const KALSHI_URL_RE = /^https:\/\/kalshi\.com\/markets\/[^\s]+$/;
 const rankOf = (c: LiveCandidate) => kalshiGameRank({ kalshi_ticker: c.ticker, niche: "" });
@@ -30,7 +30,7 @@ const byTicker = (a: LiveCandidate, b: LiveCandidate) => (a.ticker < b.ticker ? 
 const neutral = (a: LiveCandidate, b: LiveCandidate) => rankOf(a) - rankOf(b) || byTicker(a, b);
 
 /** The open full-game markets (winner, spread, total) of games that have started and are not settled, at `nowS` (unix s). */
-export function liveCandidates(rows: readonly Tuple[], nowS: number): LiveCandidate[] {
+export function liveCandidates(rows: readonly Tuple[], nowS: number, feeMult?: Record<string, number>): LiveCandidate[] {
   const out: LiveCandidate[] = [];
   for (const t of rows) {
     const [ticker, title, subtitle, topic, series, , , , , close] = t;
@@ -41,7 +41,7 @@ export function liveCandidates(rows: readonly Tuple[], nowS: number): LiveCandid
     if (!isKalshiGame(m) || isPartOfGame({ ...m, question: title })) continue;
     const key = kalshiGameKey(m);
     if (!key) continue;
-    out.push({ ticker, question: title, label: subtitle, url: kalshiPageUrl(series, ticker), key, startedAt: start });
+    out.push({ ticker, question: title, label: subtitle, url: kalshiPageUrl(series, ticker), key, startedAt: start, ...(feeMult?.[series] === undefined ? {} : { fee_mult: feeMult[series] }) });
   }
   return out;
 }
@@ -69,7 +69,7 @@ export function groupLive(cands: readonly LiveCandidate[], quotes: ReadonlyMap<s
       key, title: sorted[0]!.question, startedAt: Math.max(...list.map((c) => c.startedAt)),
       lines: sorted.map((c) => ({
         ticker: c.ticker, title: kalshiTitle(c.question, c.label.trim() || "Yes"), ask: quotes.get(c.ticker)!,
-        url: KALSHI_URL_RE.test(c.url) ? c.url : "https://kalshi.com",
+        url: KALSHI_URL_RE.test(c.url) ? c.url : "https://kalshi.com", ...(c.fee_mult === undefined ? {} : { fee_mult: c.fee_mult }),
       })),
     };
   });
@@ -78,4 +78,4 @@ export function groupLive(cands: readonly LiveCandidate[], quotes: ReadonlyMap<s
 }
 
 /** What one line prints: Kalshi's price as a percent and the payout after Kalshi's fee (the fee helper the Kalshi card uses). No cents. */
-export const liveFigures = (ask: number): { price: string; pays: string } => ({ price: `Kalshi price ${kalshiPct(ask)}`, pays: `pays ${kalshiPaysText(ask)}` });
+export const liveFigures = (ask: number, mult?: number): { price: string; pays: string } => ({ price: `Kalshi price ${kalshiPct(ask)}`, pays: `pays ${kalshiPaysText(ask, mult)}` });

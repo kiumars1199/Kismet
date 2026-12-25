@@ -13,7 +13,7 @@ export const _resetLive = () => { held = undefined; inflight = undefined; };
 
 async function build(nowS: number): Promise<LiveBody> {
   const ix = await getKalshiIndex();
-  const cands = ix ? liveAsk(liveCandidates(ix.rows, nowS)) : [];
+  const cands = ix ? liveAsk(liveCandidates(ix.rows, nowS, ix.feeMult)) : [];
   if (!cands.length) return { games: [], at: nowS };
   if (!liveQuotesOn()) return { games: [], at: nowS, unavailable: true };
   const q = await liveQuotes(cands.map((c) => c.ticker));

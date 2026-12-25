@@ -527,7 +527,7 @@ async function kalshiPage(f: FilterState, store: Store): Promise<MarketsResponse
   if (!kalshiDataEnabled()) return page;
   // which of these rows open on Kismet: the same rule as the bet's page (kalshiBetMarket), asked for this page's rows only
   const want = new Set(page.rows.map((r) => r.ticker)), scanned = Math.floor(ix.fetchedAt), open = new Set<string>();
-  for (const t of ix.rows) if (want.has(t[0]) && kalshiBetMarket(t, new Map(), scanned)) open.add(t[0]);
+  for (const t of ix.rows) if (want.has(t[0]) && kalshiBetMarket(t, new Map(), scanned, undefined, false, ix.feeMult?.[t[4]])) open.add(t[0]);
   return { ...page, rows: page.rows.map((r) => (open.has(r.ticker) ? { ...r, has_page: true as const } : r)) };
 }
 

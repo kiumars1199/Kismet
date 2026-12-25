@@ -379,7 +379,8 @@ export interface KalshiSettled {
 // F3, output/kalshi_index.json (side file, same permission): EVERY open market, one array per row in `meta.columns`
 // order. kalshi.json keeps only the top 2,000; this one feeds search and topic filters (/api/markets?venue=kalshi).
 export interface KalshiIndexFile {
-  meta: { source: "Kalshi"; attribution: string; fetched_at: number; n: number; columns: string[] };
+  meta: { source: "Kalshi"; attribution: string; fetched_at: number; n: number; columns: string[];
+          fee_mult?: Record<string, number> };   // Dec 26: series ticker -> Kalshi's fee multiplier, only where it is not 1 (0 = no fee)
   rows: [ticker: string, title: string, subtitle: string, topic: string, series: string, yes_bid_cents: number | null,
          yes_ask_cents: number | null, last_price_cents: number | null, volume: number, close_epoch: number | null,
          start_ts?: number | null][];   // Dec 7: appended; files with 10 elements still parse and read as null
@@ -444,7 +445,8 @@ pagination and Free sample apply. Switch off: no Kalshi row, no Kalshi wording, 
   ticker, one request in flight per batch, 3 s timeout, rate limit `book` like `/api/combos/kalshi`). On any failure the crawled price
   stays and the row says "Kalshi price N min old" (`side.xvenue.at` is the quote time).
 - **Payout = after Kalshi's fee** (Dec 6, owner-verified against Kalshi's app): `1 / (ask + fee)`, fee per contract `0.07 x P x (1-P)`
-  unrounded (`kalshiFee` / `kalshiPays` in `lib/kalshiHome.ts`, the one helper). 66c is 1.48x, 91c with $10 pays $10.92; two decimals. Details
+  unrounded (`kalshiFee` / `kalshiPays` in `lib/kalshiHome.ts`, the one helper), times the series' own multiplier (`Market.fee_mult?: number`,
+  from `kalshi_index.json` `meta.fee_mult`; absent = 1, 0 = Kalshi charges no fee). 66c is 1.48x, 91c with $10 pays $10.92; two decimals. Details
   says "Kalshi fee: about 2¢ a contract, already in the payout above." `side.fee` on these rows is that fee, so every list, range, sort,
   combo leg and parlay (product of after-fee leg payouts) reads the after-fee payout; `side.edge` stays the chance gap against the ask
   alone. The fee and after-fee multiplier also ride in `side.xvenue`. Some Kalshi series charge a different fee.

@@ -86,7 +86,7 @@ function MarketRows({ rows, pro }: { rows: ApiRow[]; pro: boolean }) {
         <li key={`${m.id}:${s.side_index}`}>
           <Link href={betHref(m.id, s.side_index, pathname)} className="block py-2.5 hover:text-accent-hover">
             <span className="block truncate text-sm font-medium">{kalshiTitle(m.question, s.outcome)}</span>
-            <span className="text-xs text-muted">{kalshiChancePct(s)} chance · pays {s.ask === null ? DASH : kalshiPaysText(s.ask)} · <ClosesLine at={m.closes_at} /></span>
+            <span className="text-xs text-muted">{kalshiChancePct(s)} chance · pays {s.ask === null ? DASH : kalshiPaysText(s.ask, m.fee_mult)} · <ClosesLine at={m.closes_at} /></span>
           </Link>
         </li>
       ) : (

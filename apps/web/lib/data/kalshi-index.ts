@@ -15,12 +15,13 @@ export interface KalshiRow {
   starts_at: number | null;   // the game's start (unix s), when the crawl knows it
   has_page?: true;            // Kismet has a page for this bet (/m/kalshi:<ticker>); set by respond.ts
   url: string;
+  fee_mult?: number;          // this bet's own Kalshi fee multiplier, when it is not the standard 1
   venue: "kalshi";
 }
 export interface KalshiPage { total: number; page: number; page_size: number; pages: number; rows: KalshiRow[] }
 
 type Tuple = KalshiIndexFile["rows"][number];
-export interface KalshiIndex { fetchedAt: number; rows: Tuple[]; hay: string[]; nick: string[][] }
+export interface KalshiIndex { fetchedAt: number; rows: Tuple[]; hay: string[]; nick: string[][]; feeMult?: Record<string, number> }
 
 const hayOf = (t: Tuple) => `${t[1]} ${t[2]} ${t[0]}`.toLowerCase();
 /** Team nicknames, matched from the start of the word: "nets" must not find the Hornets. */
@@ -34,8 +35,11 @@ const byVolume = (a: Tuple, b: Tuple) => b[8] - a[8];
 /** From kalshi_index.json (every open market). */
 export function indexFromFile(f: KalshiIndexFile): KalshiIndex {
   const rows = f.rows.map(plain).sort(byVolume);
-  return { fetchedAt: f.meta.fetched_at, rows, hay: rows.map(hayOf), nick: rows.map(nickOf) };
+  return { fetchedAt: f.meta.fetched_at, rows, hay: rows.map(hayOf), nick: rows.map(nickOf), feeMult: f.meta.fee_mult };
 }
+
+/** Kalshi's fee multiplier for a row's series; undefined = the standard fee. */
+export const feeMultOf = (ix: Pick<KalshiIndex, "feeMult">, t: Tuple): number | undefined => ix.feeMult?.[t[4]];
 
 /** Fallback when the scan wrote no kalshi_index.json (older scans, fixtures): the top markets in kalshi.json. */
 export function indexFromKalshi(f: KalshiFile): KalshiIndex {
@@ -46,9 +50,9 @@ export function indexFromKalshi(f: KalshiFile): KalshiIndex {
   return { fetchedAt: f.meta.fetched_at, rows, hay: rows.map(hayOf), nick: rows.map(nickOf) };
 }
 
-const rowOf = (t: Tuple): KalshiRow => ({
+const rowOf = (t: Tuple, mult?: number): KalshiRow => ({
   ticker: t[0], title: t[1], subtitle: t[2], topic: t[3],
-  price_cents: t[6] ?? t[7] ?? null, yes_bid_cents: t[5], volume: t[8], ask_cents: t[6], closes_at: t[9], starts_at: t[10] ?? null, url: kalshiPageUrl(t[4], t[0]), venue: "kalshi",
+  price_cents: t[6] ?? t[7] ?? null, yes_bid_cents: t[5], volume: t[8], ask_cents: t[6], closes_at: t[9], starts_at: t[10] ?? null, url: kalshiPageUrl(t[4], t[0]), venue: "kalshi", ...(mult === undefined ? {} : { fee_mult: mult }),
 });
 
 /** A row is in topic `id` when its topic is `id` or a child of it ("sports.nfl" is in "sports" and in "sports.nfl"). */
@@ -78,5 +82,5 @@ export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now
   const size = Math.min(Math.max(1, query.page_size), KALSHI_PAGE_MAX);
   const pages = Math.max(1, Math.ceil(hits.length / size));
   const page = Math.min(Math.max(1, query.page), pages);
-  return { total: hits.length, page, page_size: size, pages, rows: hits.slice((page - 1) * size, page * size).map((i) => rowOf(ix.rows[i]!)) };
+  return { total: hits.length, page, page_size: size, pages, rows: hits.slice((page - 1) * size, page * size).map((i) => rowOf(ix.rows[i]!, feeMultOf(ix, ix.rows[i]!))) };
 }

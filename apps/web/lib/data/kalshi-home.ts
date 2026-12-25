@@ -13,7 +13,7 @@ import { KALSHI_ID_PREFIX, kalshiFee, kalshiPays, kalshiTickerOf } from "@/lib/k
 import type { KalshiFairFile, Market, Side, SideFair, ScanMeta, StoreMarket } from "@/lib/types";
 import { kalshiPageUrl } from "@/lib/trade/urls";
 import { buildStore, buildStoreAsync, getKalshiFair, getKalshiIndex, keepAlive, type Store } from "./store";
-import type { KalshiIndex } from "./kalshi-index";
+import { feeMultOf, type KalshiIndex } from "./kalshi-index";
 
 type Tuple = KalshiIndex["rows"][number];
 const CATEGORIES = new Set(["sports", "crypto", "politics", "finance", "culture", "weather", "tech", "geopolitics"]);
@@ -27,15 +27,15 @@ const round4 = (x: number) => Math.round(x * 10_000) / 10_000;
 /** One side of a Kalshi bet at Kalshi's ask (dollars; null = no live ask, a price of 1 that pays nothing so no range or sort picks it).
  *  side.fee is Kalshi's per-contract fee, so every payout the list code reads (betQuote: 1 / (ask + fee)) is the after-fee payout Kalshi
  *  shows; the fee, that payout and the quote time also ride in side.xvenue. side.edge stays the chance gap against the ask alone. */
-export function kalshiSide(i: 0 | 1, outcome: string, ask: number | null, fair: SideFair | undefined, ticker: string, url: string, at: number): Side {
+export function kalshiSide(i: 0 | 1, outcome: string, ask: number | null, fair: SideFair | undefined, ticker: string, url: string, at: number, feeMult?: number): Side {
   const a = ask === null ? 1 : ask;
   const p = ask === null ? 0 : fair?.prob ?? a;
-  const fee = ask === null ? 0 : kalshiFee(a);
+  const fee = ask === null ? 0 : kalshiFee(a, feeMult);
   return {
     side_index: i, outcome, ask: a, mid: a, fee, win_prob: p, win_prob_low: p, edge: ask === null ? 0 : p - a, edge_low: ask === null ? 0 : p - a,
     roi_pct: ask === null ? 0 : ((p - a) / a) * 100, model_level: "all", model_neff: 0, model_events: 0,
     ...(fair ? { fair } : {}),
-    ...(ask === null ? {} : { xvenue: { venue: "kalshi" as const, ticker, ask: a, fee, mult: round4(kalshiPays(a) ?? 0), url, at } }),
+    ...(ask === null ? {} : { xvenue: { venue: "kalshi" as const, ticker, ask: a, fee, mult: round4(kalshiPays(a, feeMult) ?? 0), url, at } }),
   };
 }
 
@@ -43,7 +43,7 @@ export function kalshiSide(i: 0 | 1, outcome: string, ask: number | null, fair: 
  *  side has no price (never the crawled one, which no longer exists on Kalshi; audit, Dec 12). `at` = unix s of the live read. */
 export function withLiveAsks<T extends Market>(m: T, yes: number | null, no: number | null, at: number): T {
   const ticker = m.kalshi_ticker ?? m.id;
-  const sides = m.sides.map((s, i) => kalshiSide(s.side_index, s.outcome, i === 0 ? yes : no, s.fair, ticker, m.url, at)) as [Side, Side];
+  const sides = m.sides.map((s, i) => kalshiSide(s.side_index, s.outcome, i === 0 ? yes : no, s.fair, ticker, m.url, at, m.fee_mult)) as [Side, Side];
   const best = sides[1].win_prob > sides[0].win_prob ? sides[1] : sides[0];
   return { ...m, sides, best };
 }
@@ -110,7 +110,7 @@ const horizonOf = (h: number): Market["horizon_h"] => (h <= 1 ? 1 : h <= 6 ? 6 :
 
 /** One Kalshi market as a two-sided Market row, or null when neither side has a live ask in 1 to 99 cents that pays at least 1.1x or the
  *  market is closed or its game has started (at `scanned`, unix s; `keepStarted` is for the detail page, which says so). Side 0 = Yes (bought at Kalshi's Yes ask), side 1 = No (bought at 1 - Kalshi's Yes bid). */
-export function kalshiBetMarket(t: Tuple, fairs: Map<string, FairHit[]>, scanned: number, direct?: KalshiFairFile, keepStarted = false): Market | null {
+export function kalshiBetMarket(t: Tuple, fairs: Map<string, FairHit[]>, scanned: number, direct?: KalshiFairFile, keepStarted = false, feeMult?: number): Market | null {
   const [ticker, title, subtitle, topic, series, yesBid, yesAsk, , volume, closeEpoch] = t;
   const start = t[10] ?? null;   // estimated game start (unix s); old index files have no 11th element
   if (closeEpoch === null || closeEpoch <= scanned || !title.trim()) return null;
@@ -118,14 +118,14 @@ export function kalshiBetMarket(t: Tuple, fairs: Map<string, FairHit[]>, scanned
   // the crawl: cents, tenths where Kalshi quotes sub-cent prices (4.5 = 0.045, Dec 12); No ask = 1 - the Yes bid
   const yes = yesAsk !== null && yesAsk > 0 && yesAsk < 100 ? Math.round(yesAsk * 10) / 1000 : null;
   const no = yesBid !== null && yesBid > 0 && yesBid < 100 ? Math.round((100 - yesBid) * 10) / 1000 : null;
-  if (!((kalshiPays(yes) ?? 0) >= 1.1 || (kalshiPays(no) ?? 0) >= 1.1)) return null;
+  if (!((kalshiPays(yes, feeMult) ?? 0) >= 1.1 || (kalshiPays(no, feeMult) ?? 0) >= 1.1)) return null;
   // The ticker's own sharp-book chance first; with none, the matched Polymarket side's (nearest price).
   const d = directFair(direct, ticker, scanned);
   const [yesFair, noFair] = d[0] || d[1] ? d : fairFor(fairs.get(ticker), yes, no);
   const label = subtitle.trim();
   const url = kalshiPageUrl(series, ticker);   // the game's own page when the ticker names one, else the series page
   const sides: [Side, Side] = [
-    kalshiSide(0, label || "Yes", yes, yesFair, ticker, url, scanned), kalshiSide(1, label ? `Not ${label}` : "No", no, noFair, ticker, url, scanned),
+    kalshiSide(0, label || "Yes", yes, yesFair, ticker, url, scanned, feeMult), kalshiSide(1, label ? `Not ${label}` : "No", no, noFair, ticker, url, scanned, feeMult),
   ];
   const best = sides[1].win_prob > sides[0].win_prob ? sides[1] : sides[0];
   const { category, niche, tags } = topicParts(topic);
@@ -141,6 +141,7 @@ export function kalshiBetMarket(t: Tuple, fairs: Map<string, FairHit[]>, scanned
     volume, liquidity: 0, spread: yesBid !== null && yesAsk !== null ? Math.max(0, (yesAsk - yesBid) / 100) : 0,
     validated: false, backtest: null, sides, best, kalshi_ticker: ticker,
     ...(start !== null ? { starts_at: start } : {}),
+    ...(feeMult === undefined ? {} : { fee_mult: feeMult }),
   };
 }
 
@@ -170,7 +171,7 @@ export function buildKalshiHomeStore(ix: KalshiIndex, base: Pick<Store, "markets
   const scanned = Math.floor(ix.fetchedAt);
   const markets: Market[] = [];
   for (const t of ix.rows) {
-    const m = kalshiBetMarket(t, fairs, scanned, direct);
+    const m = kalshiBetMarket(t, fairs, scanned, direct, false, feeMultOf(ix, t));
     if (m) markets.push(m);
   }
   markTwins(markets);
@@ -197,7 +198,7 @@ export async function buildKalshiHomeStoreAsync(ix: KalshiIndex, base: Pick<Stor
   const markets: Market[] = [];
   const rows = ix.rows;
   for (let i = 0; i < rows.length; i++) {
-    const m = kalshiBetMarket(rows[i]!, fairs, scanned, direct);
+    const m = kalshiBetMarket(rows[i]!, fairs, scanned, direct, false, feeMultOf(ix, rows[i]!));
     if (m) markets.push(m);
     if ((i + 1) % BUILD_CHUNK === 0) await pause();
   }

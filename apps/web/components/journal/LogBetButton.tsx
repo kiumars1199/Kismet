@@ -18,7 +18,7 @@ import { useCollection, useProfile } from "@/lib/repo/hooks";
 import type { Market, Side } from "@/lib/types";
 
 /** What a journal row needs from a bet when the caller has no full Market (the /check result). */
-export interface LogTarget { id: string; question: string; category: string | null; niche: string | null; side_index: 0 | 1; outcome: string | null; win_prob: number | null }
+export interface LogTarget { id: string; question: string; category: string | null; niche: string | null; side_index: 0 | 1; outcome: string | null; win_prob: number | null; fee_mult?: number }
 interface Props { market?: Market; side?: Side | 0 | 1; target?: LogTarget; price?: number; stakeUsd?: number; className?: string }
 
 /** The one Free upsell, shown once per list (not on every card). Renders nothing for paid plans and until the plan is known. */
@@ -33,7 +33,7 @@ export function LogUpsell() {
 
 /** What My bets keeps of a Kalshi bet: the chance only when a sportsbook gave one (Kalshi's own price is not a prediction). */
 export const kalshiLogTarget = (m: Market, s: Side): LogTarget =>
-  ({ id: m.id, question: m.question, category: m.category, niche: m.niche, side_index: s.side_index, outcome: s.outcome, win_prob: s.fair?.prob ?? null });
+  ({ id: m.id, question: m.question, category: m.category, niche: m.niche, side_index: s.side_index, outcome: s.outcome, win_prob: s.fair?.prob ?? null, fee_mult: m.fee_mult });
 
 export function LogBetButton({ market, side = 0, target, price, stakeUsd, className = "" }: Props) {
   const { can, known } = useEntitlements();
@@ -99,7 +99,7 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
     e.stopPropagation();
     if (!valid || busy) return;
     setBusy(true); setErr(false);
-    const fee = t.id.startsWith(KALSHI_ID_PREFIX) ? kalshiFee(p) : feePerShare(p, feeRate(t.category));   // each venue charges its own fee
+    const fee = t.id.startsWith(KALSHI_ID_PREFIX) ? kalshiFee(p, t.fee_mult) : feePerShare(p, feeRate(t.category));   // each venue charges its own fee
     try {
       await storeReady();   // tapped before the account loaded: the stake is then the user's own, not the $100 default
       const stake = stakeUsd ?? getRepo().profileSnapshot().default_stake_usd;

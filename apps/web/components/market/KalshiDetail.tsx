@@ -54,7 +54,7 @@ export function KalshiDetail({ m, sideIndex, nowS, openS, zone }: { m: Market; s
         <div className="flex flex-col"><span data-slot="price" className="text-[34px] font-extrabold leading-none text-text">{f.price}</span><span data-slot="price-label" className="mt-1 text-xs text-faint">{f.priced && !f.sharp ? "chance (Kalshi price)" : "Kalshi price"}</span></div>
       </div>
       {/* the card that opened this page says "82% chance" and "$10 → $12.04": the same words and line here (Dec 23) */}
-      {f.priced && !over && <p data-slot="stake" className="text-[15px] font-semibold tabular-nums text-text">${STAKE} → {kalshiStakePays(s.ask, STAKE)}</p>}
+      {f.priced && !over && <p data-slot="stake" className="text-[15px] font-semibold tabular-nums text-text">${STAKE} → {kalshiStakePays(s.ask, STAKE, m.fee_mult)}</p>}
       {started && <p data-testid="kalshi-started" className="rounded-xl border border-border px-3 py-2 text-sm text-text">This game has started. Kismet lists bets before the game only.</p>}
       {over && !started && <p data-testid="kalshi-closed" className="rounded-xl border border-border px-3 py-2 text-sm text-text">This bet has closed.</p>}
       {/* with no sportsbook chance the line would only repeat the "Kalshi price" figure above it (iPhone walkthrough, Dec 12) */}
@@ -64,7 +64,7 @@ export function KalshiDetail({ m, sideIndex, nowS, openS, zone }: { m: Market; s
       <details data-testid="kalshi-basis" className="text-[13px] text-muted">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-soft">Why this bet?</summary>
         <ul className="mt-1 flex flex-col gap-1">
-          <li data-testid="kalshi-payout-basis">Price: Kalshi&apos;s own buy price for this side, read from Kalshi{s.xvenue?.at ? ` at ${gameTime(s.xvenue.at, nowS * 1000, zone, true)}` : ""}. Payout: after Kalshi&apos;s fee, the way Kalshi shows it (price {kalshiPct(s.ask)} plus the fee).</li>
+          <li data-testid="kalshi-payout-basis">Price: Kalshi&apos;s own buy price for this side, read from Kalshi{s.xvenue?.at ? ` at ${gameTime(s.xvenue.at, nowS * 1000, zone, true)}` : ""}. {m.fee_mult === 0 ? <>Payout: that price, with no fee from Kalshi.</> : <>Payout: after Kalshi&apos;s fee, the way Kalshi shows it (price {kalshiPct(s.ask)} plus the fee).</>}</li>
           <li>{s.fair ? `Chance: what sharp sportsbooks give the same bet (${s.fair.books} ${s.fair.books === 1 ? "book" : "books"}), after taking out their margin.` : "Chance: Kalshi's own price for this bet. No sportsbook line was matched to it."}</li>
           <li>Based on past results. A price can move before you place the bet; Kalshi shows the final one.</li>
         </ul>
@@ -78,7 +78,7 @@ export function KalshiDetail({ m, sideIndex, nowS, openS, zone }: { m: Market; s
           </a>
         </WhileLeft>)}
         <RiskNote />
-        {url && <WhileLeft s={openS}><LogBetButton key={s.side_index} target={{ id: m.id, question: m.question, category: m.category, niche: m.niche, side_index: s.side_index, outcome: s.outcome, win_prob: s.fair?.prob ?? null }} price={s.ask} className="w-full" /></WhileLeft>}
+        {url && <WhileLeft s={openS}><LogBetButton key={s.side_index} target={{ id: m.id, question: m.question, category: m.category, niche: m.niche, side_index: s.side_index, outcome: s.outcome, win_prob: s.fair?.prob ?? null, fee_mult: m.fee_mult }} price={s.ask} className="w-full" /></WhileLeft>}
         {/* Dec 24: the page of the main venue's bets had no way into a parlay and nothing to send a friend */}
         <div className="flex gap-3">
           {url && <WhileLeft s={openS}><Link href={`/check/combo?m=${encodeURIComponent(m.id)}&side=${s.side_index}`} data-testid="add-combo-checker" className={quiet}>Add to parlay</Link></WhileLeft>}

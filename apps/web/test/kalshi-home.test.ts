@@ -2,9 +2,10 @@
 // /api/flags?ven=kalshi). The price is Kalshi's own BUY price (yes_ask / no_ask, exact), the payout is after Kalshi's fee (1 / (ask + 0.07 x ask x (1 - ask)), as Kalshi's app shows it),
 // the chance is the sharp-sportsbook fair chance of a matched Polymarket side else Kalshi's price, and with KALSHI_DATA_PERMISSION off
 // there is no Kalshi row anywhere.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MarketsResponse } from "@/lib/api";
-import { indexFromKalshi } from "@/lib/data/kalshi-index";
+import { indexFromFile, indexFromKalshi, searchKalshi } from "@/lib/data/kalshi-index";
+import { liveCandidates, liveFigures } from "@/lib/live";
 import { buildKalshiHomeStore, fairByTicker, kalshiBetMarket, withLiveAsks } from "@/lib/data/kalshi-home";
 import { LIVE_TTL_MS, _setKalshiFetch, askDollars, liveQuotes } from "@/lib/data/kalshi-live";
 import { isKalshiBet, kalshiAgeNote, kalshiFee, kalshiFeeLine, kalshiPays, kalshiPaysText, kalshiPct, kalshiStakePays } from "@/lib/kalshiHome";
@@ -60,6 +61,55 @@ describe("Kalshi's buy price and the payout Kalshi shows", () => {
     const m = kalshiBetMarket(row({ 5: 51, 6: 52 }), new Map(), SCAN)!;
     expect(kalshiFeeLine(m.sides[0]!)).toMatch(/^Kalshi fee: about \d+¢ a contract, already in the payout above\.$/);
     expect(betQuote(m, m.sides[0]!).pays).toBeCloseTo(kalshiPays(0.52)!, 9);   // every list read of the payout is the after-fee one
+  });
+});
+
+// Dec 26: Kalshi charges no fee on 14 series ("BTC price range EOY") and half on one; Kismet took the standard fee off all of them.
+describe("a series with its own Kalshi fee", () => {
+  const at = SCAN + 86_400;
+  const file = (fee_mult?: Record<string, number>) => ({
+    meta: { source: "Kalshi" as const, attribution: "", fetched_at: SCAN, n: 3, columns: [], ...(fee_mult ? { fee_mult } : {}) },
+    rows: [
+      ["KXBTCY-27JAN0100-B95000", "Bitcoin price on Jan 1, 2027?", "$90,000 to 99,999", "crypto.bitcoin", "KXBTCY", 48, 50, 49, 900, at],
+      ["KXMLBEXTRAS-27APR01-X", "Extra innings?", "Yes", "sports.mlb", "KXMLBEXTRAS", 48, 50, 49, 800, at],
+      ["KXNFLGAME-26DEC00-X", "Colts at Texans", "Houston", "sports.nfl", "KXNFLGAME", 48, 50, 49, 700, at],
+    ] as Tuple[],
+  });
+  const base = { markets: [], meta: { rule: {} }, model: {}, backtest: {} } as unknown as Parameters<typeof buildKalshiHomeStore>[1];
+  const build = (f: ReturnType<typeof file>) => buildKalshiHomeStore(indexFromFile(f), base);
+  const [free, half, standard] = ["kalshi:KXBTCY-27JAN0100-B95000", "kalshi:KXMLBEXTRAS-27APR01-X", "kalshi:KXNFLGAME-26DEC00-X"];
+
+  beforeEach(() => { vi.stubEnv("KALSHI_DATA_PERMISSION", "true"); });
+  afterEach(() => { vi.unstubAllEnvs(); });
+  it("no fee: 50% pays 2.00x and $10 pays $20.00; half the fee: 1.97x; the standard fee: 1.93x", () => {
+    const ks = build(file({ KXBTCY: 0, KXMLBEXTRAS: 0.5 }));
+    const pays = (id: string) => { const m = ks.byId.get(id)!; return kalshiPaysText(m.sides[0]!.ask, m.fee_mult); };
+    expect(pays(free!)).toBe("2.00x");
+    expect(pays(half!)).toBe("1.97x");
+    expect(pays(standard!)).toBe("1.93x");
+    const m = ks.byId.get(free!)!;
+    expect(kalshiStakePays(m.sides[0]!.ask, 10, m.fee_mult)).toBe("$20.00");
+    expect(m.sides[0]!.fee).toBe(0);
+    expect(betQuote(m, m.sides[0]!).pays).toBeCloseTo(2, 9);   // ranges, sort and parlays read this one
+    expect(kalshiFeeLine(m.sides[0]!)).toBe("Kalshi fee: none on this bet.");
+    expect(ks.byId.get(standard!)!.fee_mult).toBeUndefined();
+  });
+  it("Kalshi's live price keeps the bet's own fee", () => {
+    const m = withLiveAsks(build(file({ KXBTCY: 0 })).byId.get(free!)!, 0.4, 0.62, SCAN);
+    expect(m.sides[0]!.fee).toBe(0);
+    expect(m.sides[0]!.xvenue!.mult).toBe(2.5);
+  });
+  it("the search rows and the Live lines carry it too", () => {
+    const ix = indexFromFile(file({ KXBTCY: 0 }));
+    expect(searchKalshi(ix, { page: 1, page_size: 10 }, SCAN).rows.map((r) => r.fee_mult)).toEqual([0, undefined, undefined]);
+    const started = Object.assign([...file().rows[2]!], { 10: SCAN - 60 }) as Tuple;
+    expect(liveCandidates([started], SCAN, { KXNFLGAME: 0 })[0]!.fee_mult).toBe(0);
+    expect(liveFigures(0.5, 0).pays).toBe("pays 2.00x");
+    expect(liveFigures(0.5).pays).toBe("pays 1.93x");
+  });
+  it("a file from before the list existed: the standard fee everywhere", () => {
+    const ks = build(file());
+    for (const id of [free!, half!, standard!]) expect(ks.byId.get(id)!.sides[0]!.fee, id).toBeCloseTo(0.0175, 9);
   });
 });
 

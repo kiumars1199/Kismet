@@ -269,7 +269,7 @@ export async function myList(args: z.infer<typeof ListInput>, me: Me, store: Sto
       const k = ks?.byId.get(w.market_id);
       if (k) {   // a saved Kalshi bet: Kalshi's own price and payout, no model claim
         const ksd = k.sides[w.side_index === 1 ? 1 : w.side_index === 0 ? 0 : k.best.side_index]!;
-        return [`${n}. ${kalshiTitle(k.question, ksd.outcome)}`, `   ${kalshiChanceLine(k, ksd)} · pays ${kalshiPaysText(ksd.ask)} · ${closesLine(k.closes_at, t * 1000, false, timeIsStart(k))}`, `   ${siteUrl()}/m/${encodeURIComponent(k.id)}?side=${ksd.side_index}`, ""];
+        return [`${n}. ${kalshiTitle(k.question, ksd.outcome)}`, `   ${kalshiChanceLine(k, ksd)} · pays ${kalshiPaysText(ksd.ask, k.fee_mult)} · ${closesLine(k.closes_at, t * 1000, false, timeIsStart(k))}`, `   ${siteUrl()}/m/${encodeURIComponent(k.id)}?side=${ksd.side_index}`, ""];
       }
       if (!m) return [`${n}. Market ${w.market_id}: no longer in the scan (closed or removed).`, ""];
       const s = m.sides.find((x) => x.side_index === w.side_index) ?? m.best;

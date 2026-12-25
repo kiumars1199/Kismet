@@ -62,6 +62,7 @@ SETTLED_KEEP_S = 7 * 86_400      # settlements kept in kalshi.json
 SETTLED_MAX = 500
 RECORD_BUDGET_S = 30        # extra seconds, after everything is written, to ask how the recorded games ended
 KEEP_FULL_S = 1800      # a partial crawl keeps the last complete crawl's other markets for up to 30 min
+FEES_TTL_S = 3600       # how long the list of series with their own fee is reused (GET /series is ~24 MB)
 TRIES = 5
 
 
@@ -329,6 +330,26 @@ def sport_tags(client):
         return {}
 
 
+def own_fees(client, path, now, deadline=None):
+    """{series ticker: fee multiplier} for the series Kalshi charges something else than its standard fee: 0 (no fee, "BTC price range EOY")
+    or 0.5 (MLB extra innings) on Dec 26. Kept in `path` for FEES_TTL_S; when Kalshi doesn't answer, the last list stays."""
+    held = _read(path, {})
+    if held.get("at") is not None and now - held["at"] < FEES_TTL_S:
+        return held.get("mult") or {}
+    client.deadline = deadline
+    rows = client.get("/series").get("series") or []
+    if not rows:
+        return held.get("mult") or {}
+    mult = {}
+    for r in rows:
+        x = r.get("fee_multiplier")
+        if (r.get("ticker") and str(r.get("fee_type") or "").startswith("quadratic") and isinstance(x, (int, float))
+                and not isinstance(x, bool) and 0 <= x <= 10 and x != 1):
+            mult[r["ticker"]] = x
+    _write(path, {"at": int(now), "mult": mult})
+    return mult
+
+
 def crawl(client, deadline=None):
     """Every open event, page by page. Returns (markets, by_ticker, info). Stops cleanly at the deadline, at
     MAX_PAGES or on a repeated cursor (`complete` False); raises only if not even the first page came back."""
@@ -441,14 +462,14 @@ def state_paths(cache_dir):
     """Kept next to the cache, not in it (the cache prune only touches <sha1>.json, but keep them apart anyway)."""
     base = os.path.dirname(os.path.abspath(cache_dir))
     return {"known": os.path.join(base, "kalshi_known.json"), "history": os.path.join(base, "kalshi_settled.jsonl"),
-            "dump": os.path.join(base, "kalshi_markets.json")}
+            "dump": os.path.join(base, "kalshi_markets.json"), "fees": os.path.join(base, "kalshi_fees.json")}
 
 
 INDEX_COLUMNS = ("ticker", "title", "subtitle", "topic", "series", "yes_bid_cents", "yes_ask_cents", "last_price_cents",
                  "volume", "close_epoch", "start_ts")
 
 
-def index_of(markets, fetched_at):
+def index_of(markets, fetched_at, fees=None):
     """F3: every open market, one array per row (column order = INDEX_COLUMNS), for search on /markets. kalshi.json keeps
     only the top KEEP_MARKETS; this file carries the rest (~100 bytes a row, 5 MB gzipped for ~200K rows). Same
     Kalshi data and credit; the web reads it server-side only."""
@@ -456,7 +477,7 @@ def index_of(markets, fetched_at):
              m.get("yes_bid_cents"), m.get("yes_ask_cents"), m.get("last_price_cents"), m.get("volume") or 0,
              epoch(m.get("close_time")), m.get("start_ts")] for m in markets]
     return {"meta": {"source": "Kalshi", "attribution": "Market data from Kalshi (kalshi.com)", "fetched_at": fetched_at,
-                     "n": len(rows), "columns": list(INDEX_COLUMNS)}, "rows": rows}
+                     "n": len(rows), "columns": list(INDEX_COLUMNS), "fee_mult": fees or {}}, "rows": rows}
 
 
 def build(client, state=None, prev=None, now=None, budget=BUDGET_S, all_out=None, rows_out=None):
@@ -478,8 +499,13 @@ def build(client, state=None, prev=None, now=None, budget=BUDGET_S, all_out=None
         notes.append(f"combos skipped: {type(e).__name__}: {e}")
     del by_ticker
 
-    new_settled = []
+    new_settled, fees = [], {}
     if state is not None:
+        try:
+            fees = own_fees(client, state["fees"], t0, deadline)
+        except Exception as e:  # noqa: BLE001 — the last list we have, else the standard fee for all
+            fees = _read(state["fees"], {}).get("mult") or {}
+            notes.append(f"fees not refreshed: {type(e).__name__}: {e}")
         known = _read(state["known"], {})
         for m in markets:
             known[m["ticker"]] = {k: m[k] for k in ("event_ticker", "series_ticker", "title", "subtitle", "close_time")}
@@ -517,7 +543,7 @@ def build(client, state=None, prev=None, now=None, budget=BUDGET_S, all_out=None
     markets.sort(key=lambda m: m["volume"], reverse=True)
     kept_rows = markets[:KEEP_MARKETS]
     if all_out is not None:
-        all_out.append(index_of(markets, fetched_at))
+        all_out.append(index_of(markets, fetched_at, fees))
     if rows_out is not None:
         rows_out.extend(markets)
     return {

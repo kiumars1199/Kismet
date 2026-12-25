@@ -21,7 +21,7 @@ export function mergeHits(kalshi: CheckHit[], poly: CheckHit[], lead: "kalshi" |
 }
 
 /** The title already names the side; the right-hand word names the site. */
-const hit = (m: Market, s: Side): CheckHit => ({ id: m.id, question: kalshiTitle(m.question, s.outcome), side_index: s.side_index, outcome: "Kalshi", pays: kalshiPays(s.ask) });
+const hit = (m: Market, s: Side): CheckHit => ({ id: m.id, question: kalshiTitle(m.question, s.outcome), side_index: s.side_index, outcome: "Kalshi", pays: kalshiPays(s.ask, m.fee_mult) });
 const unique = (hits: CheckHit[]) => { const seen = new Set<string>(); return hits.filter((h) => h.pays !== null && !seen.has(h.question) && !!seen.add(h.question)).slice(0, MAX_HITS); };
 
 /** A Kalshi link's bets: the one its ticker names, else the event's own bets (each team's "to win"), most likely first. */

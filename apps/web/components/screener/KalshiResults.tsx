@@ -16,7 +16,7 @@ export const kalshiRowTitle = (r: Pick<KalshiRow, "title" | "subtitle">): string
 
 function Row({ r }: { r: KalshiRow }) {
   const ask = r.ask_cents === null ? null : r.ask_cents / 100;
-  const pays = kalshiPays(ask);
+  const pays = kalshiPays(ask, r.fee_mult);
   const title = kalshiRowTitle(r);
   // a game's market closes days after the game: its start is the time that matters (as on Today's cards)
   const start = r.starts_at !== null && (r.closes_at === null || r.starts_at < r.closes_at) && r.topic.startsWith("sports");
@@ -32,7 +32,7 @@ function Row({ r }: { r: KalshiRow }) {
       </div>
       <span className="flex flex-none flex-col items-end gap-0.5">
         <KalshiNum>{r.price_cents === null ? <span className="text-muted" data-testid="kalshi-no-price">No price yet</span> : <span className="font-semibold">{kalshiPct(r.price_cents / 100)}</span>}</KalshiNum>
-        {ask !== null && pays !== null && <span data-testid="kalshi-row-pays" className="whitespace-nowrap text-xs text-soft">pays <span className="font-semibold text-accent">{kalshiPaysText(ask)}</span></span>}
+        {ask !== null && pays !== null && <span data-testid="kalshi-row-pays" className="whitespace-nowrap text-xs text-soft">pays <span className="font-semibold text-accent">{kalshiPaysText(ask, r.fee_mult)}</span></span>}
       </span>
     </li>
   );
