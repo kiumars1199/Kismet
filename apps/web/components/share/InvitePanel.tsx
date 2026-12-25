@@ -2,6 +2,7 @@
 // F13: your invite link, its QR code and the live "n of 5" counter. Used on /account (full) and in the share sheet
 // (compact). The counter refreshes on focus and every 30 s while the tab is visible. Space is reserved while loading.
 import { useCallback, useEffect, useState } from "react";
+import { fetchEnds } from "@/lib/fetchEnds";
 
 export interface InviteInfo { code: string; url: string; verified: number; target: number; rewarded: boolean; comp_until: string | null }
 
@@ -11,7 +12,7 @@ export function useInvite(active = true) {
   const [off, setOff] = useState(false);   // signed out, or accounts are off (demo): there is no invite link
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/invite", { credentials: "same-origin", cache: "no-store" });
+      const res = await fetchEnds("/api/invite", { credentials: "same-origin", cache: "no-store" });
       if ([401, 404, 503].includes(res.status)) { setOff(true); return; }
       if (!res.ok) throw new Error(String(res.status));
       setInfo((await res.json()) as InviteInfo);
