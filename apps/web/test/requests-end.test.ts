@@ -2,6 +2,7 @@
 // answer wins, and after 25 s the page is told.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AGAIN_MS, get, GIVE_UP_MS } from "@/lib/api-core";
+import { RETRY_MS } from "@/lib/ask";
 
 type Call = { url: string; signal: AbortSignal; answer: (body: unknown, status?: number) => void; fail: (e: Error) => void };
 let calls: Call[];
@@ -61,11 +62,42 @@ describe("a request for data ends", () => {
     await vi.advanceTimersByTimeAsync(GIVE_UP_MS);
     expect(((await r) as { e: Error }).e.message).toBe("/api/markets/1: no answer");
   });
-  it("no connection: an error at once, as before", async () => {
+  // Dec 25: an iPhone back from another app sends the first request down a connection that died meanwhile: it fails at once, the next one works
+  it("fails at once while online: asked once more, and that answer counts", async () => {
+    const r = settled(get("/api/markets/1"));
+    calls[0]!.fail(new TypeError("Load failed"));
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    expect(calls).toHaveLength(2);
+    calls[1]!.answer({ ok: 1 });
+    expect(await r).toEqual({ v: { ok: 1 } });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it("fails twice: an error, with no third request", async () => {
+    const r = settled(get("/api/markets/1"));
+    calls[0]!.fail(new TypeError("Load failed"));
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    calls[1]!.fail(new TypeError("Load failed again"));
+    expect(((await r) as { e: Error }).e.message).toBe("Load failed again");
+    await vi.advanceTimersByTimeAsync(GIVE_UP_MS);
+    expect(calls).toHaveLength(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it("the phone knows it is offline: an error at once, as before", async () => {
+    vi.stubGlobal("navigator", { onLine: false });
     const r = settled(get("/api/markets/1"));
     calls[0]!.fail(new TypeError("Load failed"));
     expect(((await r) as { e: Error }).e.message).toBe("Load failed");
+    expect(calls).toHaveLength(1);
     expect(vi.getTimerCount()).toBe(0);
+  });
+  it("left behind before the second one goes out: it ends too", async () => {
+    const ac = new AbortController();
+    const r = settled(get("/api/markets/1", { signal: ac.signal }));
+    calls[0]!.fail(new TypeError("Load failed"));
+    await vi.advanceTimersByTimeAsync(10);
+    ac.abort();
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    expect(((await r) as { e: Error }).e.name).toBe("AbortError");
   });
   it("left behind (another bet opened): both requests are dropped", async () => {
     const ac = new AbortController();

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // T-279: a failed save used to be swallowed (the star just stayed "Save"); now it says so and stays retryable.
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { setRepo } from "@/lib/repo";
 import { SupabaseRepo } from "@/lib/repo/supabase";
@@ -45,6 +45,6 @@ describe("WatchStar", () => {
     await act(async () => { answer(json(200, row)); });
     const saved = screen.getByRole("button", { name: "Saved" });
     expect(saved.getAttribute("aria-pressed")).toBe("true");
-    expect(saved.getAttribute("aria-busy")).toBeNull();
+    await waitFor(() => expect(saved.getAttribute("aria-busy")).toBeNull());
   });
 });

@@ -3,7 +3,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push() {}, refresh() {} }), useSearchParams: () => new URLSearchParams() }));
-import { AGAIN_MS } from "@/lib/ask";
+import { AGAIN_MS, RETRY_MS } from "@/lib/ask";
 import type { Leg } from "@/lib/combos";
 import type { FilterState } from "@/lib/filters/state";
 
@@ -26,7 +26,7 @@ it("the parlay's Kalshi price: no answer is not a no, the next parlay opened ask
   vi.stubGlobal("fetch", vi.fn((u: string) => (u !== "/api/combos/kalshi" ? Promise.resolve(new Response("{}", { status: 404 })) : dead ? Promise.reject(new TypeError("Load failed")) : Promise.resolve(Response.json({ enabled: true })))));
   const tray = <Body id="t" legs={[leg(1), leg(2)]} onRemove={() => {}} onClear={() => {}} />;
   const first = render(tray);
-  await pass(100);
+  await pass(RETRY_MS + 100);
   expect(screen.queryByRole("button", { name: "Check Kalshi parlay price" })).toBeNull();
   first.unmount(); dead = false;
   render(tray);
