@@ -4,7 +4,7 @@
 // Free check for that set); the numbers, and the weakest-leg suggestion, are computed here from what it returns.
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useEarlyText } from "@/lib/earlyText";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { checkCombo, comboLegsFor, legLimitText, legLine, MAX_COMBO_LEGS, MIN_COMBO_LEGS, sameEvents, sameEventAdvice, type ComboLeg } from "@/lib/check/combo";
@@ -261,7 +261,8 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   }
 
   // The legs are kept in this tab and in the URL (a reload or a shared link brings them back; check=1 scores them again).
-  useEffect(() => { if (loaded) writeStored(legs); }, [legs, loaded]);
+  // in the same step as they are drawn: a page left right after they appeared lost them (Dec 25)
+  useLayoutEffect(() => { if (loaded) writeStored(legs); }, [legs, loaded]);
   useEffect(() => {
     if (!loaded) return;
     const m = new URLSearchParams(window.location.search).get("m");
