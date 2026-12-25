@@ -13,6 +13,7 @@ import { fullTitle, loggedTitle, sideLabel } from "@/lib/card";
 import { DEMO_MODE } from "@/lib/config";
 import { getRepo, type WatchlistItem } from "@/lib/repo";
 import { together } from "@/lib/together";
+import { useCameBack } from "@/lib/online";
 import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiSideText, kalshiTitle } from "@/lib/kalshiHome";
 import { useCollection, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
@@ -192,10 +193,11 @@ export function MyList() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const ids = [...new Set(items.map((i) => i.market_id))].sort().join(",");
 
-  const load = (id: string, signal?: AbortSignal) =>
+  /** `keep`: asked again behind what is on screen, so a failure leaves that there */
+  const load = (id: string, signal?: AbortSignal, keep = false) =>
     fetchMarket(id, { signal }).then(
       (r) => setLive((l) => ({ ...l, [id]: r.market })),
-      (e) => !signal?.aborted && setLive((l) => ({ ...l, [id]: failureKind(e) })),
+      (e) => !signal?.aborted && setLive((l) => ({ ...l, [id]: keep && l[id] && failureKind(e) !== "gone" ? l[id] : failureKind(e) })),
     );
   const retry = (id: string) => {
     setLive((l) => ({ ...l, [id]: undefined }));
@@ -208,6 +210,8 @@ export function MyList() {
     for (const id of ids.split(",")) load(id, ac.signal);
     return () => ac.abort();
   }, [ids]);
+
+  useCameBack(() => { if (ids) for (const id of ids.split(",")) void load(id, undefined, true); });
 
   // Bets that are over pile up, and each had to be ticked to go (Dec 24). Only those whose time is known and past; "no longer listed" stays the person's call.
   const over = sorted.filter((i) => isClosed(live[i.market_id], i.snapshot as WatchSnapshot | null));
