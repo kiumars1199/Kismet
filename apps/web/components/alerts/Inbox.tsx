@@ -2,7 +2,7 @@
 // Alert inbox list (F-23): used by the header bell and the Inbox tab on /alerts.
 import { usePathname, useRouter } from "next/navigation";
 import { softNav } from "@/lib/softNav";
-import { betHref } from "@/components/market/drawer";
+import { eventHref } from "@/components/alerts/eventHref";
 import { ago } from "@/lib/format";
 import { getRepo } from "@/lib/repo";
 import { together } from "@/lib/together";
@@ -27,8 +27,7 @@ export function InboxList({ events, onOpen, compact }: { events: AlertEvent[]; o
   const open = (e: AlertEvent) => {
     if (!e.read_at) void getRepo().alert_events.update(e.id, { read_at: new Date().toISOString() });
     onOpen?.();
-    // "Your week" is about My bets: it asked for a bet called "weekly", which doesn't exist (Dec 25)
-    const href = e.market_id === "weekly" ? "/bets" : betHref(e.market_id, e.side_index ?? undefined, pathname, window.location.search);
+    const href = eventHref(e, pathname, window.location.search);
     // softNav is for this same page (the drawer). A Kalshi bet has a page of its own: the address changed and nothing opened (Dec 25)
     if (href.split("?")[0] === pathname) softNav(href); else router.push(href);
   };
