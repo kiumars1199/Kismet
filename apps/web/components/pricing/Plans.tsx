@@ -10,6 +10,7 @@ import dynamic from "next/dynamic";
 const PlansSticky = dynamic(() => import("./PlansSticky").then((m) => m.PlansSticky), { ssr: false });
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Tier } from "@/lib/entitlements";
+import { noSubscription, otherPlanAction } from "@/lib/billing/plan-action";
 import { useMe } from "@/lib/me";
 import { yearlySavings } from "@/lib/billing/plans";
 import { track } from "@/lib/telemetry";
@@ -32,11 +33,14 @@ const savePct = (id: string) => (id === "pro" ? SAVE.pro : id === "premium" ? SA
 /** What the plan buttons need to know; the server's answer first, then /api/me's. */
 export interface PlanCtx { demo: boolean; auth: boolean; billing: boolean; signedIn: boolean; tier: Tier;
   /** the account already had its free trial: checkout charges at once, so no button or line offers a trial */
-  trialed?: boolean }
+  trialed?: boolean;
+  /** on a paid plan with no Stripe subscription behind it: a gifted plan (the invite reward, a comp) or an admin account. There is no
+   *  billing account for "Switch to …" to open (Dec 25: it answered "No billing account yet"). Same sign the Account page goes by. */
+  noSub?: boolean }
 
 function useCtx(initial: PlanCtx): PlanCtx {
   const me = useMe();
-  return me ? { demo: me.demo, auth: me.auth, billing: me.billing, signedIn: !!me.user, tier: me.tier, trialed: !!me.trialed } : initial;
+  return me ? { demo: me.demo, auth: me.auth, billing: me.billing, signedIn: !!me.user, tier: me.tier, trialed: !!me.trialed, noSub: noSubscription(me) } : initial;
 }
 
 /** `delay`: the Free plan delay in minutes, from site settings (free_delay_min). `ctx`: lib/billing/planCtx.ts. */
@@ -182,13 +186,16 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
   }
   if (ctx.tier === id) return <Link href="/account" className={cls}>Your plan</Link>;
   const tier = ctx.tier;
+  const act = tier === "free" ? "checkout" : otherPlanAction(id, tier, !!ctx.noSub);
+  if (act === "included") return <Link href="/account" className={cls} data-testid={tid(`included-${id}`)}>Included in your plan</Link>;
+  const name = id === "pro" ? "Pro" : "Premium";
 
   async function start() {
     setBusy(true);
     setError("");
     if (tier === "free") track("checkout_started");
     // Already paying: plan changes go through the Stripe portal, never a second subscription.
-    const res = await (tier === "free"
+    const res = await (act === "checkout"
       ? fetchEnds("/api/stripe/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ price: `${id}_${annual ? "yearly" : "monthly"}` }),
@@ -203,7 +210,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
     <div className="flex flex-col gap-1.5">
       <button type="button" className={cls} disabled={busy} onClick={start} data-testid={tid(`checkout-${id}`)}>
         {/* a used trial (Dec 23): the button said "Start trial" and checkout charged at once. It names the plan instead. */}
-        {busy ? "Opening checkout…" : tier === "free" ? (label ?? (ctx.trialed ? `Get ${id === "pro" ? "Pro" : "Premium"}` : "Start trial")) : `Switch to ${id === "pro" ? "Pro" : "Premium"}`}
+        {busy ? "Opening checkout…" : tier === "free" ? (label ?? (ctx.trialed ? `Get ${name}` : "Start trial")) : act === "checkout" ? `Get ${name}` : `Switch to ${name}`}
       </button>
       {error && <p role="alert" className="text-xs text-warning">{error}</p>}
     </div>
