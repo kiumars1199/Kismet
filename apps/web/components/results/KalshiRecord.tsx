@@ -1,5 +1,6 @@
 // Results: how Today's Kalshi bets did (Dec 24). One bet per game by a fixed rule (the most likely winner, pipeline/kalshi_record.py), its
 // price written down before the start and never changed, graded by Kalshi's own result. Nothing here is a pick, and a loss shows like a win.
+import { plainTeams } from "@/lib/kalshiTeams";
 import { formatCount, pct, ret } from "@/lib/format";
 import { dayText } from "@/lib/intl";
 import { kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
@@ -64,7 +65,7 @@ export function KalshiRecord({ file }: { file: KalshiRecordFile }) {
             <ul className="divide-y divide-border">
               {recent.map((r) => (
                 <li key={r.ticker} data-testid="kr-game" className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                  <span className="min-w-0">{kalshiTitle(r.title, r.pick || "Yes")}<span className="block text-xs text-muted">{kalshiPct(r.ask)} chance</span></span>
+                  <span className="min-w-0">{kalshiTitle(plainTeams(r.title, r.ticker), plainTeams(r.pick, r.ticker) || "Yes")}<span className="block text-xs text-muted">{kalshiPct(r.ask)} chance</span></span>
                   <span className={`flex-none font-semibold ${r.won ? "text-accent" : "text-muted"}`}>{r.won ? "Won" : "Lost"}</span>
                 </li>
               ))}

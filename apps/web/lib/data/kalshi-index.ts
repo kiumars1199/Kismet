@@ -1,6 +1,6 @@
 // F3: every open Kalshi market, searchable by words and topic. Pure functions (no I/O): store.ts loads the file and
 // caches the built index for 120 s. Kalshi rows have no model chance, so they never become flags or Best bets.
-import { kalshiNicknames, spursToo } from "@/lib/kalshiTeams";
+import { kalshiNicknames, plainTeams, spursToo } from "@/lib/kalshiTeams";
 import { kalshiPageUrl } from "@/lib/trade/urls";
 import type { KalshiFile, KalshiIndexFile } from "@/lib/types";
 
@@ -25,11 +25,15 @@ export interface KalshiIndex { fetchedAt: number; rows: Tuple[]; hay: string[]; 
 const hayOf = (t: Tuple) => `${t[1]} ${t[2]} ${t[0]}`.toLowerCase();
 /** Team nicknames, matched from the start of the word: "nets" must not find the Hornets. */
 const nickOf = (t: Tuple) => [...kalshiNicknames(t[0]), ...spursToo(t[1])];
+const plain = (t: Tuple): Tuple => {
+  const title = plainTeams(t[1], t[0]), subtitle = plainTeams(t[2], t[0]);
+  return title === t[1] && subtitle === t[2] ? t : ([t[0], title, subtitle, ...t.slice(3)] as unknown as Tuple);
+};
 const byVolume = (a: Tuple, b: Tuple) => b[8] - a[8];
 
 /** From kalshi_index.json (every open market). */
 export function indexFromFile(f: KalshiIndexFile): KalshiIndex {
-  const rows = f.rows.slice().sort(byVolume);
+  const rows = f.rows.map(plain).sort(byVolume);
   return { fetchedAt: f.meta.fetched_at, rows, hay: rows.map(hayOf), nick: rows.map(nickOf) };
 }
 
@@ -38,7 +42,7 @@ export function indexFromKalshi(f: KalshiFile): KalshiIndex {
   const rows = f.markets.map((m): Tuple => [
     m.ticker, m.title, m.subtitle, m.topic ?? "other", m.series_ticker, m.yes_bid_cents, m.yes_ask_cents,
     m.last_price_cents ?? null, m.volume, m.close_time ? Date.parse(m.close_time) / 1000 : null, m.start_ts ?? null,
-  ]).sort(byVolume);
+  ]).map(plain).sort(byVolume);
   return { fetchedAt: f.meta.fetched_at, rows, hay: rows.map(hayOf), nick: rows.map(nickOf) };
 }
 
