@@ -14,7 +14,7 @@ import { useEntitlements } from "@/lib/entitlements";
 import { dollars } from "@/lib/card";
 import { fetchEnds } from "@/lib/fetchEnds";
 import { DASH, edge, formatCount, money, pct, ret } from "@/lib/format";
-import { beatClose, betPays, breakdown, clv, day, fromCsv, hasPage, idsToSettle, OWN_BET_PREFIX, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
+import { beatClose, betPays, breakdown, byHand, clv, day, fromCsv, hasPage, idsToSettle, KALSHI_PARLAY_PREFIX, OWN_BET_PREFIX, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { getRepo, storeReady } from "@/lib/repo";
 import { together } from "@/lib/together";
 import { useOnce } from "@/lib/useOnce";
@@ -229,8 +229,8 @@ const rowTitle = (r: JournalEntry) => (!r.question ? r.market_id
     // a bet from a file that doesn't name its side: the bet's own name (Dec 24: "Lakers to beat Celtics: Side 1")
     : r.outcome ? kalshiTitle(r.question, r.outcome) : r.side_index === 0 ? r.question : `${r.question} (the other side)`);
 
-/** A typed bet is marked by its own Yes / No, so this button only edits it. */
-const editName = (r: JournalEntry) => (r.result === null && !r.market_id.startsWith(OWN_BET_PREFIX) ? "Mark result" : "Edit");
+/** A bet no site grades is marked by its own Yes / No, so this button only edits it. */
+const editName = (r: JournalEntry) => (r.result === null && !byHand(r.market_id) ? "Mark result" : "Edit");
 
 function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdit: (r: JournalEntry) => void }) {
   const remove = (r: JournalEntry) => { if (confirm(`Remove this bet on “${rowTitle(r)}”?`)) void getRepo().journal.remove(r.id); };
@@ -254,14 +254,14 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
               <span data-testid="bet-status" className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${PILL[state]}`}>{RESULT_TEXT[state]}</span>
             </div>
             <p className="text-[15px] text-soft">
-              {/* a typed bet has no chance of ours, and its price is only what it pays */}{hasPage(r.market_id) && <><span className="font-semibold text-text">{chance} chance</span> · </>}{pays !== null && <>pays <span className="font-bold text-accent">{(Math.round(pays * 100) / 100).toFixed(2)}x</span></>}
+              {/* a typed bet has no chance of ours, and its price is only what it pays */}{(hasPage(r.market_id) || r.market_id.startsWith(KALSHI_PARLAY_PREFIX)) && <><span className="font-semibold text-text">{chance} chance</span> · </>}{pays !== null && <>pays <span className="font-bold text-accent">{(Math.round(pays * 100) / 100).toFixed(2)}x</span></>}
             </p>
             <p className="text-[15px] font-semibold tabular-nums text-text">
               {money(stake(r))} → {dollars(r.shares)}
               {r.pnl_usd !== null && r.result !== null && <span className={`ml-2 font-bold ${r.pnl_usd > 0 ? "text-positive" : r.pnl_usd < 0 ? "text-negative" : "text-muted"}`}>{net(r.pnl_usd)}</span>}
             </p>
             {r.note && <p data-testid="bet-note" className="line-clamp-3 whitespace-pre-line break-words text-[13px] text-muted">{r.note}</p>}
-            {r.result === null && r.market_id.startsWith(OWN_BET_PREFIX) && (
+            {r.result === null && byHand(r.market_id) && (
               <div data-testid="did-it-win" className="flex items-center gap-2 pt-1 text-[15px] text-soft">
                 <span className="mr-auto">Did it win?</span>
                 <button type="button" className={`${btn} min-w-20 justify-center`} onClick={() => mark(r, "won")} aria-label={`It won: ${title}`}>Yes</button>
