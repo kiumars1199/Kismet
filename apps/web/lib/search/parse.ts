@@ -79,7 +79,8 @@ type Rule = [RegExp, (m: RegExpExecArray, p: ParsedQuery, ctx: Required<ParseCtx
 export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "market", "markets", "the", "a", "an", "on", "for", "show", "me", "find",
   "any", "all", "games", "game", "match", "matches", "with", "and", "to", "of", "at", "vs", "vs.", "v", "versus", "against", "odds", "pays", "pay", "paying", "payout", "around", "about", "~",
   // how people ask (Dec 23: "will texans win", "texans to win!!" and "who wins colts texans" found nothing)
-  "will", "win", "wins", "winning", "beat", "beats", "who", "is", "are", "does", "do", "can", "should", "i", "my", "in", "tonights", "tonight's", "please"]);
+  "will", "win", "wins", "winning", "beat", "beats", "who", "is", "are", "does", "do", "can", "should", "i", "my", "in", "tonights", "tonight's", "please",
+  "scorer", "scorers"]);
 
 const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   "coin flip": (p) => ((p.chance = [0.4, 0.55]), { kind: "chance", label: "Coin flip (40–55%)" }),
@@ -120,7 +121,7 @@ const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   ...Object.fromEntries(["underdog", "underdogs", "dog", "dogs"].map((w) => [w, (p: ParsedQuery) => ((p.side = "underdog"), { kind: "side" as const, label: "Underdogs" })])),
   ...Object.fromEntries(([
     [["moneyline", "moneylines", "money line", "ml", "m/l", "to win", "winner", "winners"], "moneyline", "Moneyline"],
-    [["spread", "spreads", "handicap"], "spreads", "Spreads"],
+    [["spread", "spreads", "handicap", "covers", "to cover", "cover the spread", "to cover the spread"], "spreads", "Spreads"],
     [["total", "totals", "o/u", "over/under"], "totals", "Totals"],
     [["prop", "props", "player props"], "props", "Props"],
   ] as [string[], MarketType, string][]).flatMap(([ws, t, label]) => ws.map((w) => [w, (p: ParsedQuery) => ((p.marketTypes = [...new Set([...(p.marketTypes ?? []), t])]), { kind: "type" as const, label })]))),
@@ -134,6 +135,8 @@ const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
 const TIME_WORDS: Record<string, [string, string]> = {
   today: ["today", "Closes today"], tonight: ["tonight", "Closes tonight"], tomorrow: ["tomorrow", "Closes tomorrow"],
   "this week": ["week", "Closes this week"], "this weekend": ["weekend", "Closes this weekend"], weekend: ["weekend", "Closes this weekend"],
+  // Dec 26: "tonight's games" found nothing
+  ...Object.fromEntries(["today", "tonight", "tomorrow"].flatMap((d) => [`${d}s`, `${d}'s`, `${d}’s`].map((w) => [w, [d, `Closes ${d}`]]))),
   // Dec 26: "eagles sunday" looked for the word Sunday in a bet's title and found nothing
   ...Object.fromEntries(WEEKDAYS.flatMap((d) => [d, `this ${d}`].map((w) => [w, [d, `Closes ${title(d)}`]]))),
 };

@@ -5,12 +5,23 @@ import "server-only";
 import { after } from "next/server";
 import { adminEnabled, supabaseAdmin } from "@/lib/auth/server";
 
+/** Accounts this server instance has already asked the database to stamp. The stamp is written once per account (`first_bets_at is
+ *  null`), but it was *asked for* on every render of Best bets, and the bottom tabs load that page behind every other page: one database
+ *  write for every page a signed-in visitor opened, for ever, to change nothing (Dec 26). Now once per account per instance. */
+const asked = new Set<string>();
+const ASKED_MAX = 5_000;
+/** Test hook. */
+export const _forgetAsked = () => asked.clear();
+
 export function markFirstBetsVisit(userId: string, now = new Date()): void {
-  if (!adminEnabled()) return;
+  if (!adminEnabled() || asked.has(userId)) return;
+  if (asked.size >= ASKED_MAX) asked.clear();   // a long-lived instance: start over rather than grow (each account is then asked once more)
+  asked.add(userId);
   after(async () => {
     try {
-      await supabaseAdmin().from("profiles").update({ first_bets_at: now.toISOString() }).eq("user_id", userId).is("first_bets_at", null);
-    } catch { /* counts only; never break the page */ }
+      const { error } = await supabaseAdmin().from("profiles").update({ first_bets_at: now.toISOString() }).eq("user_id", userId).is("first_bets_at", null);
+      if (error) asked.delete(userId);   // not written (or the column is not there yet): the next visit asks again, as before
+    } catch { asked.delete(userId); /* counts only; never break the page */ }
   });
 }
 

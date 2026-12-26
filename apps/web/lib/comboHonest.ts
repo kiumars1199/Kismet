@@ -3,7 +3,7 @@
 // best bet, top pick, worth it or stars: lib/data/edge.ts stays the only "is this a pick" rule.
 import { chancePct } from "@/lib/chance";
 import { comboX, type Leg } from "@/lib/combos";
-import { CHANCE_BASIS_LABEL } from "@/lib/ice-home";
+import { CHANCE_BASIS_LABEL } from "@/lib/chance-line";
 
 /** "About 18%": the combo's chance that every leg wins, as a whole percent. */
 export function aboutPct(p: number): string {

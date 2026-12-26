@@ -5,7 +5,7 @@ import type { Store } from "@/lib/data/store";
 import { paysOf } from "@/lib/filters/apply";
 import { honestList } from "@/lib/data/honest";
 import { betQuote } from "@/lib/betFigures";
-import { chanceOf } from "@/lib/ice-home";
+import { chanceOf } from "@/lib/chance-line";
 import { fullTitle } from "@/lib/card";
 import type { Side, StoreMarket } from "@/lib/types";
 import { allRows } from "@/lib/topBets";

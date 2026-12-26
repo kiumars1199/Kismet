@@ -25,7 +25,7 @@ describe("RT-07 rate-limit key comes from the platform, not X-Forwarded-For", ()
 });
 
 describe("RT-02 rate limits never fail open in production", () => {
-  it("production without Upstash: per-instance limits (auth 5/min per IP)", async () => {
+  it("production without Upstash: per-instance limits (auth 15/min per IP)", async () => {
     vi.resetModules();
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("DEMO_MODE", "false");
@@ -35,8 +35,8 @@ describe("RT-02 rate limits never fail open in production", () => {
     const abuse = await import("@/lib/abuse");
     abuse.setLimiter(undefined);
     const codes = [];
-    for (let i = 0; i < 6; i++) codes.push((await abuse.rateLimit("auth_ip", "ip:prod-test"))?.status ?? 200);
-    expect(codes).toEqual([200, 200, 200, 200, 200, 429]);
+    for (let i = 0; i < 16; i++) codes.push((await abuse.rateLimit("auth_ip", "ip:prod-test"))?.status ?? 200);
+    expect(codes).toEqual([...Array(15).fill(200), 429]);
     warn.mockRestore();
   });
 
@@ -45,7 +45,7 @@ describe("RT-02 rate limits never fail open in production", () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     abuse.setLimiter({ limit: async () => { throw new Error("upstash down"); }, rows: async () => 0 } as never);
     const codes = [];
-    for (let i = 0; i < 6; i++) codes.push((await abuse.rateLimit("auth_ip", "ip:outage-test"))?.status ?? 200);
+    for (let i = 0; i < 16; i++) codes.push((await abuse.rateLimit("auth_ip", "ip:outage-test"))?.status ?? 200);
     expect(codes.at(-1)).toBe(429);
     abuse.setLimiter(undefined);
     err.mockRestore();

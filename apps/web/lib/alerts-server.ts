@@ -14,7 +14,8 @@ import { DEMO_MODE } from "@/lib/config";
 import { alertEmail, DISCLAIMER, weeklyResultsEmail } from "@/lib/email/templates";
 import { isPaused } from "@/lib/account/pause";
 import { can, effectiveTier, type Tier } from "@/lib/entitlements";
-import { UniqueViolation, type AlertEvent, type AlertKind, type AlertRule, type OddsFormat, type Repo, type WatchlistItem } from "@/lib/repo/types";
+import { opensMyBets } from "@/lib/alertPath";
+import { UniqueViolation, type AlertEvent, type AlertKind, type AlertRule, type JournalEntry, type OddsFormat, type Repo, type WatchlistItem } from "@/lib/repo/types";
 
 type Row = AlertRule & { user_id: string };
 export type Source = Pick<Deps, "fetchMarkets" | "fetchMarket" | "fetchBook" | "fetchSettlement" | "fetchBigTrades">;
@@ -93,6 +94,9 @@ async function deliver(db: SupabaseClient, src: Pick<Source, "fetchMarket">, to:
   const { uid, tier, timeZone } = to;
   const m = await src.fetchMarket(ev.market_id);
   const s = m && (m.sides[ev.side_index ?? m.best.side_index] ?? m.best);
+  // Dec 26: a decided Kalshi bet has nearly always left the list, and without the bet no email and no webhook went out, only the phone's
+  const words = ev.payload as { title?: string; message?: string } | null, over = rule.kind === "settled" && !m;
+  const path = opensMyBets(ev.market_id) ? "/bets" : `/m/${encodeURIComponent(ev.market_id)}${ev.side_index === null ? "" : `?side=${ev.side_index}`}`;
   const sent = ["in_app"];
   try {
     if (rule.kind === "weekly_results" && rule.channels.includes("email")) {
@@ -102,19 +106,19 @@ async function deliver(db: SupabaseClient, src: Pick<Source, "fetchMarket">, to:
         const r = await sendEmail(weeklyResultsEmail({ to: to.email, message: p?.message ?? "", unsubscribeUrl: unsubscribeUrl(uid, rule.id) }));
         if (r.sent) { sent.push("email"); counts.emails++; }
       }
-    } else if (m && s && rule.channels.includes("email")) {
+    } else if (((m && s) || over) && rule.channels.includes("email")) {
       if (to.email === undefined) to.email = (await db.auth.admin.getUserById(uid)).data.user?.email ?? null;
       if (to.email) {
         const unsub = unsubscribeUrl(uid, rule.id);
-        const r = await sendEmail(alertEmail({ to: to.email, ruleName: rule.name, market: m, side: s, timeZone,
-          live: live.get(m.tokens[s.side_index] ?? ""), unsubscribeUrl: unsub,
+        const r = await sendEmail(alertEmail({ to: to.email, ruleName: rule.name, market: m, side: s, timeZone, ...(over ? { heading: words?.title, path } : {}),
+          live: m && s ? live.get(m.tokens[s.side_index] ?? "") : null, unsubscribeUrl: unsub,
           text: (ev.payload as { message?: string } | null)?.message }));
         if (r.sent) { sent.push("email"); counts.emails++; }
       }
     }
-    if (m && can(tier, "webhooks")) {
+    if ((m || over) && can(tier, "webhooks")) {
       const p = ev.payload as { title?: string; message?: string } | null;
-      const text = [p?.title, p?.message, `${siteUrl()}/m/${encodeURIComponent(m.id)}`, DISCLAIMER].filter(Boolean).join("\n");
+      const text = [p?.title, p?.message, `${siteUrl()}${path}`, DISCLAIMER].filter(Boolean).join("\n");
       for (const ch of ["discord", "telegram"] as const) {
         const url = rule.channels.includes(ch) ? webhookUrl(ch, rule.webhook_url) : null;
         if (url && (await postHook(ch, url, text))) { sent.push(ch); counts.webhooks++; }
@@ -122,7 +126,7 @@ async function deliver(db: SupabaseClient, src: Pick<Source, "fetchMarket">, to:
     }
     if (to.devices.length && rule.channels.includes("push")) {
       const p = ev.payload as { title?: string; message?: string } | null;
-      const body = { title: p?.title ?? rule.name, body: p?.message ?? "", url: rule.kind === "weekly_results" ? "/bets" : `/m/${encodeURIComponent(ev.market_id)}` };
+      const body = { title: p?.title ?? rule.name, body: p?.message ?? "", url: path };   // with the side: without it a tap opened the better side of the bet, not the one the alert is about
       let ok = false;
       for (const dev of [...to.devices]) {
         const res = await sendPush({ endpoint: dev.endpoint, keys: dev.keys }, body);
@@ -226,8 +230,8 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
         },
       },
       journal: {
-        list: async () => readPages<{ result: string | null; settled_at: string | null }>((a, b) =>
-          db.from("journal").select("result, settled_at").eq("user_id", uid).order("id").range(a, b), "journal"),
+        list: async () => readPages<Pick<JournalEntry, "market_id" | "side_index" | "question" | "outcome" | "result" | "settled_at">>((a, b) =>
+          db.from("journal").select("market_id, side_index, question, outcome, result, settled_at").eq("user_id", uid).order("id").range(a, b), "journal"),
       },
       watchlist: {
         list: async () => readPages<Pick<WatchlistItem, "market_id" | "side_index" | "snapshot">>((a, b) =>   // snapshot: when the bet closes

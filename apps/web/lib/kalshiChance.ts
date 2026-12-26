@@ -1,6 +1,6 @@
 // K1: the chance line of a Kalshi row, in its own module so neither lib/ice-home.ts (loaded by every bet card) nor lib/kalshiHome.ts
 // pulls in the other: the landing's first-load JS stays inside its budget.
-import { chanceLine } from "@/lib/ice-home";
+import { chanceLine } from "@/lib/chance-line";
 import { kalshiAgeNote, kalshiFeeLine, kalshiPays, kalshiPaysText, kalshiPct } from "@/lib/kalshiHome";
 import type { Market, Side } from "@/lib/types";
 

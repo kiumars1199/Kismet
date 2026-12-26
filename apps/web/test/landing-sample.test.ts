@@ -59,6 +59,47 @@ describe("kalshiSampleRows", () => {
     for (const b of three) expect(b.chance).toBeGreaterThanOrEqual(0.5);
     expect((await sample([game("ONE", 80, 8), game("LONGSHOT", 5, 48)])).map((b) => b.h)).toEqual([8, 48]);
   });
+  // Dec 26: the three samples were Chinese, Korean and Japanese basketball, on a day with NFL, NBA and college games.
+  describe("leagues people know come first", () => {
+    const of = (topic: string, series: string, id: string, ask: number, hours: number) =>
+      [`${series}-26DEC22${id}-A`, `${id} to win`, id, topic, series, ask - 1, ask, ask, 1000, SCAN + hours * 3600] as unknown as Tuple;
+    const abroad = [of("sports.other", "KXCBAGAME", "CHINA", 89, 6), of("sports.other", "KXKBLGAME", "KOREA", 88, 6), of("sports.other", "KXBLEAGUEGAME", "JAPAN", 87, 6), of("sports.other", "KXBBLGAME", "GERMANY", 64, 6)];
+    const names = async (rows: Tuple[]) => (await sample(rows)).map((b) => b.q).sort();
+    it.each([
+      ["sports.nfl", "KXNFLGAME"], ["sports.nba", "KXNBAGAME"], ["sports.nhl", "KXNHLGAME"], ["sports.cfb", "KXNCAAFGAME"], ["sports.ncaab", "KXNCAAMBGAME"],
+    ])("%s before likelier games from little-known leagues", async (topic, series) => {
+      expect(await names([...abroad, of(topic, series, "AA", 70, 8), of(topic, series, "BB", 60, 9), of(topic, series, "CC", 55, 10)])).toEqual(["AA to win", "BB to win", "CC to win"]);
+    });
+    it("one today: the next days' games come before little-known ones today", async () => {
+      expect(await names([...abroad, game("NOW", 60, 8), game("TOMORROW", 70, 30), game("AFTER", 58, 60)])).toEqual(["AFTER to win", "NOW to win", "TOMORROW to win"]);
+    });
+    it("too few of them: other leagues fill the page, and a season-long bet does not jump ahead", async () => {
+      const out = await sample([...abroad, game("NOW", 60, 8), game("SEASON", 85, 24 * 60)]);
+      expect(out.map((b) => b.q)).toEqual(["NOW to win", "CHINA to win", "KOREA to win"]);
+    });
+    it("the likeliest bets are all one game's totals: other familiar games are still found", async () => {
+      const totals = [90, 89, 88, 66, 65, 64].map((ask, i) => [`KXNBATOTAL-26DEC22AABB-${i}`, "Aa at Bb: Total Points", `Over ${120 + i}.5 points`, "sports.nba", "KXNBATOTAL", ask - 1, ask, ask, 1000, SCAN + 8 * 3600] as unknown as Tuple);
+      const out = await names([...abroad, ...totals, game("DDD", 78, 9), game("EEE", 58, 10)]);
+      expect(out).toEqual(expect.arrayContaining(["DDD to win", "EEE to win"]));
+      expect(out.filter((q) => /CHINA|KOREA|JAPAN|GERMANY/.test(q))).toEqual([]);
+    });
+  });
+  // Dec 26, live after the change above: two familiar bets and a soccer one. An early game's winner, spread, totals and team totals all sat at 80% and
+  // 60%, and equal chances go to the earlier start, so that one game took every place in every step.
+  describe("one early game's bets take every place", () => {
+    const bet = (topic: string, series: string, tail: string, ask: number, hours: number) =>
+      [`${series}-26DEC22${tail}-X`, `${tail} ${series}`, "Yes", topic, series, ask - 1, ask, ask, 1000, SCAN + hours * 3600] as unknown as Tuple;
+    const crowd = [80, 60].flatMap((ask) => ["GAME", "SPREAD", "TOTAL", "TEAMTOTAL"].map((k, i) => bet("sports.nba", `KXNBA${k}`, "EARLY", ask, 5 + i / 1000)))
+      .map((t, i) => { const c = [...(t as unknown as unknown[])]; c[0] = `${c[0]}${i}`; return c as unknown as Tuple; });
+    const soccer = [bet("sports.soccer", "KXEPLTOTAL", "SOCCERA", 89, 4), bet("sports.soccer", "KXEPLTOTAL", "SOCCERB", 88, 4)];
+    const tails = async (rows: Tuple[]) => (await sample(rows)).map((b) => b.q.split(" ")[0]).sort();
+    it("today's games in other familiar leagues are found", async () => {
+      expect(await tails([...crowd, ...soccer, bet("sports.cfb", "KXNCAAFGAME", "BOWL", 80, 9), bet("sports.nhl", "KXNHLGAME", "ICE", 60, 9)])).toEqual(["BOWL", "EARLY", "ICE"]);
+    });
+    it("tomorrow's are found when today has no other", async () => {
+      expect(await tails([...crowd, ...soccer, bet("sports.nfl", "KXNFLGAME", "SUNDAY", 80, 26), bet("sports.nba", "KXNBAGAME", "NEXT", 60, 30)])).toEqual(["EARLY", "NEXT", "SUNDAY"]);
+    });
+  });
   it("no Kalshi rows: no sample (the page falls back to Polymarket)", async () => {
     expect(await sample([])).toEqual([]);
   });

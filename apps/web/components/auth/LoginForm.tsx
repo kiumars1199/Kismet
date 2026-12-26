@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { btn, btnPrimary, input } from "@/components/kit";
 import { suggestEmail } from "@/lib/auth/email-typo";
-import { IN_APP_CONFIRM, IN_APP_HOW, IN_APP_LINK, IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
+import { IN_APP_HOW, IN_APP_LINK, IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
 import { inboxLink } from "@/lib/auth/inbox-link";
 import { calmDestination, useSignedInElsewhere } from "@/components/auth/useSignedInElsewhere";
 import { currentMe, loadMe, useMe } from "@/lib/me";
@@ -26,7 +26,7 @@ const TABS: readonly { value: Tab; label: string }[] = [
 export const SIGNUP_FAILED = "Couldn't create your account. Check your connection and try again.";
 /** Shown on Sign up and Log in when the browser reports cookies are off. */
 export const COOKIES_OFF = "Your browser is blocking cookies, so Kismet can't keep you signed in. Turn cookies on for this site, then reload this page.";
-export const RESET_SENT = "If that email has an account, we sent a reset link. Open it in this browser within 15 minutes.";
+export const RESET_SENT = "If that email has an account, we sent a reset link. Open it within 15 minutes, on any device.";
 
 const post = (url: string, body: unknown) =>
   fetchEnds(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
@@ -232,15 +232,16 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
       <div role="status" className="flex flex-col gap-3 rounded-card border border-accent-border bg-accent-bg p-5">
         <h2 className="text-lg font-semibold text-accent-soft">Check your email</h2>
         <p className="text-sm leading-relaxed text-accent-softer">
-          {/* inside TikTok's or Instagram's browser (lib/auth/in-app.ts) "in this browser" can't be done: the link opens in the phone's own */}
+          {/* Dec 26: the emailed links finish in any browser (supabase/templates), so none of these ask for this one. Inside TikTok's or
+              Instagram's browser (lib/auth/in-app.ts) it says where the link opens: not back here. */}
           {state === "sent" ? (
             inApp ? <>We sent a sign-in link to <span className="font-medium text-accent-soft">{email}</span>. {IN_APP_LINK}</>
-              : <>We sent a sign-in link to <span className="font-medium text-accent-soft">{email}</span>. Open it in this browser.
+              : <>We sent a sign-in link to <span className="font-medium text-accent-soft">{email}</span>. Open it on any device.
               It works once and expires in 15 minutes.</>
           ) : (
-            inApp ? <>To finish, confirm your email: open the link we sent to <span className="font-medium text-accent-soft">{email}</span>. {IN_APP_CONFIRM}</>
-              : <>To finish, confirm your email: open the link we sent to <span className="font-medium text-accent-soft">{email}</span> in
-              this browser and you&apos;re signed in.</>
+            inApp ? <>To finish, confirm your email: open the link we sent to <span className="font-medium text-accent-soft">{email}</span>. {IN_APP_LINK}</>
+              : <>To finish, confirm your email: open the link we sent to <span className="font-medium text-accent-soft">{email}</span>, on
+              any device, and you&apos;re signed in there.</>
           )}
         </p>
         {/* one tap to the inbox, for the web mail we can tell from the address. A new tab: this page, and "Send it again", stay here.

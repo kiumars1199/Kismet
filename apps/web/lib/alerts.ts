@@ -7,11 +7,11 @@ import { formatOdds } from "@/lib/odds";
 import { FilterState } from "@/lib/filters/state";
 import { fullTitle } from "@/lib/card";
 import { hasEdge } from "@/lib/data/edge";
-import { chanceLine } from "@/lib/ice-home";
+import { chanceLine } from "@/lib/chance-line";
 import { betQuote } from "@/lib/betFigures";
 import { KALSHI_ID_PREFIX, KALSHI_STALE_S, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
 import { kalshiChanceLine } from "@/lib/kalshiChance";
-import type { AlertEvent, AlertKind, AlertRule, OddsFormat, Repo, WatchlistItem } from "@/lib/repo/types";
+import type { AlertEvent, AlertKind, AlertRule, JournalEntry, OddsFormat, Repo, WatchlistItem } from "@/lib/repo/types";
 import { UniqueViolation } from "@/lib/repo/types";
 import type { BigTrade } from "@/lib/bigtrade";
 import type { Settlement } from "@/lib/journal";
@@ -116,6 +116,12 @@ const kalshiLiveAsk = (s: Side, now: Date): number | null => (s.xvenue?.at && no
  *  is the one it was saved with, so one that passed under two days ago is still looked at, last: the game may have been put off. */
 type Saved = Pick<WatchlistItem, "market_id" | "side_index" | "snapshot">;
 const closesOf = (w: Saved): number | null => { const c = (w.snapshot as { closes_at?: unknown } | null)?.closes_at; return typeof c === "number" ? c : null; };
+/** The side they saved: My list reads it the same way. null: only the bet is known. Dec 26: "closes soon" used the better side of the bet instead, so
+ *  someone who saved Denver could be told about Sacramento, with Sacramento's payout. */
+const savedSide = (w: Saved): 0 | 1 | null => {
+  const s = w.side_index ?? (w.snapshot as { saved_side?: unknown } | null)?.saved_side;
+  return s === 0 || s === 1 ? s : null;
+};
 const oncePerBet = (list: Saved[]) => [...new Map([...list].reverse().map((w) => [w.market_id, w])).values()].reverse();
 export function savedOpen(list: Saved[], now: Date, withinH = Infinity): string[] {
   const at = now.getTime() / 1000;
@@ -151,7 +157,8 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
   }
   if (rule.kind === "closing_soon") {
     const hours = rule.threshold ?? 6;
-    const ids = rule.market_id ? [rule.market_id] : savedOpen(await d.repo.watchlist.list(), d.now ?? new Date(), hours + 48).slice(0, 20);   // 48: a game can be moved forward after it was saved
+    const listed = rule.market_id ? [] : await d.repo.watchlist.list(), sideOf = new Map(listed.map((w) => [w.market_id, savedSide(w)]));
+    const ids = rule.market_id ? [rule.market_id] : savedOpen(listed, d.now ?? new Date(), hours + 48).slice(0, 20);   // 48: a game can be moved forward after it was saved
     const now = (d.now ?? new Date()).getTime() / 1000;
     const hits: Hit[] = [];
     const rows = d.together ? await Promise.all(ids.map((id) => d.fetchMarket(id))) : null;
@@ -159,14 +166,14 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
       const m = rows ? rows[i] : await d.fetchMarket(id);
       if (!m || !m.closes_at) continue;
       const left = m.closes_at - now;
-      if (left > 0 && left <= hours * 3600) hits.push({ market: m, side: m.sides[rule.side_index ?? m.best.side_index] ?? m.best });
+      if (left > 0 && left <= hours * 3600) hits.push({ market: m, side: m.sides[rule.side_index ?? sideOf.get(id) ?? m.best.side_index] ?? m.best });
     }
     return hits;
   }
   // edge_change on My list (no market named): each saved market's live return against the level; fires when it crosses it
   if (rule.kind === "edge_change" && !rule.market_id && rule.threshold != null) {
     const listed = await d.repo.watchlist.list(), ids = savedOpen(listed, d.now ?? new Date()).slice(0, 10);
-    const sideOf = new Map(listed.map((w) => [w.market_id, w.side_index]));
+    const sideOf = new Map(listed.map((w) => [w.market_id, savedSide(w)]));
     const hits: Hit[] = [];
     const state: Record<string, boolean> = {};
     const was = (rule.query as { _prices?: Record<string, number> } | null)?._prices ?? {}, prices: Record<string, number> = {};
@@ -174,15 +181,15 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
     for (const [i, id] of ids.entries()) {
       const m = rows ? rows[i] : await d.fetchMarket(id);
       if (!m || m.closes_at * 1000 <= (d.now ?? new Date()).getTime()) continue;
+      const s = m.sides[sideOf.get(id) ?? m.best.side_index] ?? m.best;
       if (isKalshi(m)) {
-        const s = m.sides[sideOf.get(id) ?? m.best.side_index] ?? m.best, ask = kalshiLiveAsk(s, d.now ?? new Date()), from = was[id];
+        const ask = kalshiLiveAsk(s, d.now ?? new Date()), from = was[id];
         if (ask === null) { if (from !== undefined) prices[id] = from; continue; }
         const moved = from !== undefined && Math.abs(ask - from) >= KALSHI_MOVE - 1e-9;
         prices[id] = from === undefined || moved ? ask : from;   // a slow drift adds up from the last alert, not from the last look
         if (moved) hits.push({ market: m, side: s, from });
         continue;
       }
-      const s = m.best;
       const token = m.tokens[s.side_index];
       const x = token ? await d.fetchBook(token, s.win_prob, m.category) : null;
       if (!x) continue;
@@ -232,10 +239,27 @@ function settledIds(rule: AlertRule, all: AlertRule[], listed: string[], told: (
   return [...new Set([...own, ...listed])].filter((id) => !told(id)).slice(0, 20);
 }
 
+/** The bets logged with "I placed this" that "a bet is decided" asks about too (Dec 26: the ones with money on them were the only ones it skipped). The
+ *  ones My bets settled in the last day come first: the daily job, or the page itself, can be earlier than this alert. Of the open ones PLACED_AT_ONCE
+ *  a run, others the next run: nothing says when a logged bet closes, so a season-long bet must not hold a place for good. */
+type Placed = Pick<JournalEntry, "market_id" | "side_index" | "question" | "outcome" | "result" | "settled_at">;
+const PLACED_AT_ONCE = 10;
+export function placedIds(rows: Placed[], now: Date, told: (id: string) => boolean = () => false): string[] {
+  const asked = rows.filter((r) => !/^(own|combo)-/.test(r.market_id) && !told(r.market_id));   // typed in by hand: no site has its result
+  const ids = (list: Placed[]) => [...new Set(list.map((r) => r.market_id))];
+  const fresh = ids(asked.filter((r) => r.result !== null && !!r.settled_at && now.getTime() - Date.parse(r.settled_at) < 86_400_000));
+  const open = ids(asked.filter((r) => r.result === null));
+  const at = open.length > PLACED_AT_ONCE ? (Math.floor(now.getTime() / 600_000) * PLACED_AT_ONCE) % open.length : 0;
+  return [...fresh.slice(0, PLACED_AT_ONCE), ...[...open.slice(at), ...open.slice(0, at)].slice(0, PLACED_AT_ONCE)];
+}
+
 /** Settled payload: what happened, in plain words (no "bet this", no cents). */
 /** The bet in words when Kismet no longer lists it, and which side it was: as it was saved, else as another alert on it is named. Dec 26: a decided
  *  Kalshi bet has nearly always left the list by then, so the alert said only "Settled · Yes won" under the alert's own name, never which bet. */
-function betAsKept(id: string, rule: AlertRule, all: AlertRule[], saved: Saved[]): { name: string; side: 0 | 1 } | null {
+function betAsKept(id: string, rule: AlertRule, all: AlertRule[], saved: Saved[], placed: Placed[]): { name: string; side: 0 | 1; placed?: true } | null {
+  const mine = placed.filter((p) => p.market_id === id), p = mine[0];
+  if (p?.question && mine.every((x) => x.side_index === p.side_index))   // both sides placed: neither "won" nor "lost" is the whole story
+    return { name: !p.outcome || id.startsWith("kalshi-") ? p.question : id.startsWith(KALSHI_ID_PREFIX) ? kalshiTitle(p.question, p.outcome) : `${p.question}: ${p.outcome}`, side: p.side_index, placed: true };
   for (const w of saved) {
     const s = w.market_id === id ? w.snapshot as { question?: unknown; outcome?: unknown } | null : null;
     if (w.side_index === null || typeof s?.question !== "string" || typeof s.outcome !== "string") continue;
@@ -246,7 +270,7 @@ function betAsKept(id: string, rule: AlertRule, all: AlertRule[], saved: Saved[]
 }
 
 function settledPayload(rule: AlertRule, m: Market | null, winner: 0 | 1 | null, kept: ReturnType<typeof betAsKept>) {
-  if (!m && kept && winner !== null) return { title: kept.name, message: kept.side === winner ? "Settled · this bet won" : "Settled · this bet lost", rule_name: rule.name, kind: rule.kind };
+  if (kept && (!m || kept.placed) && winner !== null) return { title: kept.name, message: `Settled · ${kept.placed ? "your" : "this"} bet ${kept.side === winner ? "won" : "lost"}`, rule_name: rule.name, kind: rule.kind };
   const won = winner === null ? null : (m?.sides[winner]?.outcome ?? (winner === 0 ? "Yes" : "No"));
   const message = won ? `Settled · ${won} won` : "Settled · no winner, so each side got part of the money";
   return { title: m ? title(m) : kept?.name ?? rule.name, message, rule_name: rule.name, kind: rule.kind };
@@ -347,17 +371,18 @@ export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[
       try {
         if (!d.fetchSettlement && !d.fetchSettlements) continue;
         const saved = await d.repo.watchlist.list();
-        const ids = settledIds(rule, rules, rule.market_id ? [] : savedOver(saved, now), (id) => d.told?.has(`${rule.id}|${id}`) ?? false);
+        const placed: Placed[] = await d.repo.journal.list(), told = (id: string) => d.told?.has(`${rule.id}|${id}`) ?? false;
+        const ids = [...new Set([...(rule.market_id ? [] : placedIds(placed, now, told)), ...settledIds(rule, rules, rule.market_id ? [] : savedOver(saved, now), told)])];
         const known = d.fetchSettlements && ids.length ? await d.fetchSettlements(ids) : null;
         for (const id of ids) {
           const st = known ? known[id] : await d.fetchSettlement!(id).catch(() => null);
           if (!st?.resolved) continue;
-          const m = await d.fetchMarket(id).catch(() => null);
+          const m = await d.fetchMarket(id).catch(() => null), kept = betAsKept(id, rule, rules, saved, placed);
           if (!room()) break;
           try {
             out.push(await d.repo.alert_events.insert({
-              rule_id: rule.id, market_id: id, side_index: st.winner_side_index,
-              payload: settledPayload(rule, m, st.winner_side_index, betAsKept(id, rule, rules, saved)),
+              rule_id: rule.id, market_id: id, side_index: kept?.side ?? st.winner_side_index,   // the side they have: the page it opens says whether that one won
+              payload: settledPayload(rule, m, st.winner_side_index, kept),
               sent_channels: ["in_app", ...(rule.channels.includes("push") ? ["push"] : [])],
               read_at: null, dedupe_key: `${rule.id}|${id}|settled`,
             }));
