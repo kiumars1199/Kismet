@@ -13,6 +13,8 @@ type Fetch = typeof fetch;
 
 export const LIVE_TTL_MS = 10_000;
 export const LIVE_TIMEOUT_MS = 3_000;
+/** How long a search or the /markets list waits for Kalshi before it shows the crawl's price. Kalshi's answer still lands in the 10 s cache for the next look. */
+export const LIST_WAIT_MS = 700;
 export const LIVE_BATCH_MAX = 100;
 export const LIVE_CHUNK = 20;
 
@@ -40,8 +42,8 @@ export function askDollars(m: Record<string, unknown>, side: "yes" | "no"): numb
 
 /** Quotes for `tickers` (deduped, at most LIVE_BATCH_MAX): fresh ones from the 10 s cache, the rest in one request. Tickers Kalshi did not
  *  answer for, and everything on a timeout or error, are simply absent from the result. `allow` runs only before a real Kalshi request (the
- *  caller's rate limit); false skips the request. */
-export async function liveQuotes(tickers: string[], opts: { fetch?: Fetch; now?: () => number; allow?: () => Promise<boolean> } = {}): Promise<Map<string, LiveQuote>> {
+ *  caller's rate limit); false skips the request. `waitMs`: answer with what is there by then (Dec 26: a slow Kalshi held a search for 3 s). */
+export async function liveQuotes(tickers: string[], opts: { fetch?: Fetch; now?: () => number; allow?: () => Promise<boolean>; waitMs?: number } = {}): Promise<Map<string, LiveQuote>> {
   const now = opts.now ?? Date.now;
   const f = opts.fetch ?? forced ?? fetch;
   const want = [...new Set(tickers)].slice(0, LIVE_BATCH_MAX);
@@ -76,7 +78,12 @@ export async function liveQuotes(tickers: string[], opts: { fetch?: Fetch; now?:
       })().finally(() => inflight.delete(key));
       inflight.set(key, p);
     }
-    await p;
+    if (opts.waitMs === undefined) await p;
+    else {
+      let t: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([p, new Promise<void>((r) => { t = setTimeout(r, opts.waitMs); })]);
+      clearTimeout(t);
+    }
   }
   const out = new Map<string, LiveQuote>();
   for (const t of want) { const c = cache.get(t); if (c && c.until > now()) out.set(t, c.q); }
