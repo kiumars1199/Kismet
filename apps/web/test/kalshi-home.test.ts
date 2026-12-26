@@ -465,6 +465,20 @@ describe("the Kalshi bets list", () => {
     expect(await server("premium")).toEqual(paid);
     await server("free", { favorites_only: true, topics: ["nothing-here"] } as Partial<typeof q>);
     expect([...shared.keys()].filter((k) => k.endsWith("lane:free-spares-topics"))).toHaveLength(1);   // "Your topics" may fall back to other bets: its own page
+    // Dec 26: the list was made ready, then a game on it started. It leaves the list (and the count), though nothing is loaded or built
+    const first = Math.min(...paid.rows.map((r) => r.market.closes_at)), gone = paid.rows.filter((r) => r.market.closes_at === first).length;
+    vi.stubEnv("DATA_CLOCK", "");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(first * 1000 + 1000);
+    const asMade = new Map(shared);
+    for (const [k, v] of shared) shared.set(k, v.replace(/"made":\d+/, `"made":${Date.now() - 60_000}`));
+    const later = await server("premium");
+    expect(loads).not.toHaveBeenCalled();
+    expect(later.rows.map((r) => r.market.id)).toEqual(paid.rows.filter((r) => r.market.closes_at > first).map((r) => r.market.id));
+    expect(later.total).toBe(paid.total - gone);
+    expect((await server("free")).rows.every((r) => r.market.closes_at > first)).toBe(true);
+    clock.mockRestore();
+    vi.stubEnv("DATA_CLOCK", "scan");
+    for (const [k, v] of asMade) shared.set(k, v);
     // a quiet night: the cache still holds the list, made too long ago to show
     for (const [k, v] of shared) shared.set(k, v.replace(/"made":\d+/, `"made":${Date.now() - 31 * 60_000}`));
     expect(await server("free")).toEqual(own);
