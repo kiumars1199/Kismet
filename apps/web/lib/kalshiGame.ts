@@ -33,6 +33,13 @@ export function kalshiGameRank(m: Pick<Market, "kalshi_ticker" | "niche">): 0 | 
   return seriesOf(m).endsWith("GAME") ? 0 : 1;
 }
 
+/** Where a bet stands among the bets on its game in a search: 2 = who wins, 1 = the whole game's spread or total, 0 = the rest (players, one team's
+ *  points, halves and quarters). */
+export function kalshiSearchRank(m: Tick & { question?: string }): 0 | 1 | 2 {
+  const kind = /(?:(GAME|MATCH|FIGHT)|(?<!TEAM)(?:SPREAD|TOTAL))$/.exec(seriesOf(m));
+  return !kind || isPartOfGame(m) ? 0 : kind[1] ? 2 : 1;
+}
+
 /** The kinds of bet people name in a search ("chiefs to win", "lakers spread"). Every Kalshi bet's market_type is "yes/no", so those words found
  *  no Kalshi bet at all (Dec 26): its series and title say which it is. */
 const WIN_TITLE = /\b(?:wins?|winner|champions?)\b(?!\s+by\b)/i;
