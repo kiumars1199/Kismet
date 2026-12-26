@@ -18,6 +18,7 @@ export const TEXT_ALIASES: Record<string, string> = {
   ...Object.fromEntries(["giants", "jets", "knicks", "rangers", "islanders", "mets", "yankees"].map((t) => [`ny ${t}`, `new york ${t}`])),
   "kc chiefs": "kansas city chiefs", "kc royals": "kansas city royals",
   philly: "philadelphia", okc: "oklahoma city", superbowl: "super bowl",
+  "super bowl": "super bowl", "pro bowl": "pro bowl",   // kept whole: "bowl game" is college football below, "super bowl game" isn't
   goalscorer: "goal", goalscorers: "goal",   // Kalshi: "Edmonton at Dallas: Goals"
   pts: "points", yds: "yards",   // "lebron pts", "mahomes pass yds" (Dec 26): titles write them out
 };
@@ -31,6 +32,8 @@ export const CONTEXT_ALIASES: Record<string, { default: string; byTopic: Record<
 export const TOPIC_ALIASES: Record<string, string> = {
   epl: "sports.soccer.premier-league", prem: "sports.soccer.premier-league",
   ucl: "sports.soccer.ucl", champions: "sports.soccer.ucl",
+  // December's college games (Dec 26): "bowl games" listed cities that may host a Super Bowl (also lib/search/spelling.ts BOWLS)
+  ...Object.fromEntries(["bowl game", "bowl games", "bowl season", "bowls", "college bowl", "college bowls", "college bowl game", "college bowl games"].map((w) => [w, "sports.cfb"])),
   ncaaf: "sports.cfb", "college basketball": "sports.ncaab", "march madness": "sports.ncaab",
   football: "sports.nfl", basketball: "sports.nba", hockey: "sports.nhl", baseball: "sports.mlb",
   goals: "sports.soccer",
