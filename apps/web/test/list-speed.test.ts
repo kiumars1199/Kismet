@@ -9,6 +9,8 @@ import { indexFromFile } from "@/lib/data/kalshi-index";
 import { buildKalshiHomeStore } from "@/lib/data/kalshi-home";
 import { marketsPage } from "@/lib/data/respond";
 import { buildStore } from "@/lib/data/store";
+import { apply } from "@/lib/filters/apply";
+import { FilterState } from "@/lib/filters/state";
 import { parse } from "@/lib/filters/url";
 import type { KalshiIndexFile, Market, Side } from "@/lib/types";
 
@@ -162,6 +164,17 @@ describe("the faster Kalshi build gives the same store", () => {
     const want = collapseLadders([...all].sort(cmp));
     expect(want.length).toBeLessThan(all.length);
     expect(collapseNumbered(all, all.map((r) => r.no), cmp).sort(cmp)).toEqual(want);
+  });
+
+  it("what a tap leaves behind for the next one never changes an answer: any order of filters reads as on a new list", () => {
+    const filters = [{}, { pays_min: 1.5, pays_max: 3 }, { sort: { key: "pays", dir: "desc" } }, { side: "no" }, { topics: ["sports.soccer"] }, { pays_max: 1.5 }, {}].map((f) =>
+      FilterState.parse({ view: "flags", strict_tier: true, group_by_event: false, page_size: 50, ...f }));
+    const used = buildKalshiHomeStore(ixOf(rows), base);
+    for (const f of [...filters, ...[...filters].reverse()]) {
+      const want = apply(buildKalshiHomeStore(ixOf(rows), base), f);
+      expect(want.total).toBeGreaterThan(0);
+      expect(apply(used, f)).toEqual(want);
+    }
   });
 
   it("every market has its derived fields and no edge; by-slug finds each market", () => {
