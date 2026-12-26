@@ -13,6 +13,10 @@ const INITIALS = /\b[a-z](?:\.[a-z])+\b\.?/g;
 /** "c.j. stroud" → "cj stroud". Lower case in, lower case out. */
 export const joinInitials = (s: string): string => (s.includes(".") ? s.replace(INITIALS, (x) => x.replace(/\./g, "")) : s);
 
+const SLIP = /(^|\s)(?:(o)\s?(?=\d)|u\s?(?=\d+\.\d))/g;
+/** A search as titles write it: initials joined, and a bet slip's "o47.5", "u 47.5" as "over 47.5", "under 47.5" ("England U21" is a team). Lower case in and out. */
+export const asSearched = (q: string): string => joinInitials(q).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
+
 const SAINTS = "louis|john|joseph|mary|peter|paul|francis|thomas|bonaventure|cloud|kitts|lucia|gallen|pauli|etienne|patrick|gilloise|helens";
 const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\bsaint[ -](?=(?:${SAINTS})\\b)`);
 /** "Ohio St.", "Jackson St": State, after a team's name. Not a saint: "at St. Olaf" follows no name, "Mount St. Mary" is in the list above. */
@@ -38,7 +42,10 @@ function numbers(s: string): string[] {
   for (const [, n] of s.matchAll(K)) out.push(`${n}000`);
   return out;
 }
-const MAYBE = /['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b/i;   // most titles have none of these: one quick look for them
+/** Kalshi writes a player's line as "25+ points", where a sportsbook says over 24.5. The other side of either kind of line is the under. */
+const LINE = /\b(\d{1,4})\+/g, TOTAL = /(?<!\bby )\bover \d/;
+const THREES = /\bthrees\b|\bthree[ -]pointers?\b|\b3[ -]?pointers?\b|\b3pt\b/;
+const MAYBE = /['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b/i;   // most titles have none of these: one quick look for them
 /** The words of a title as people may type them instead, for the index to hold beside the title's own. */
 export function alsoTyped(title: string): string[] {
   const short = title.match(SHORTS);
@@ -52,6 +59,11 @@ export function alsoTyped(title: string): string[] {
   if (/\btouchdowns?\b/.test(s)) out.push("td", "tds");
   else if (/\btds?\b/.test(s)) out.push("touchdown", "touchdowns");
   if (/\bbitcoin\b/.test(s)) out.push("btc");
+  const lines = [...s.matchAll(LINE)].filter(([, n]) => +n! > 0).map(([, n]) => `${+n! - 1}.5`);
+  if (lines.length) out.push("over", "under", ...lines);
+  else if (TOTAL.test(s)) out.push("under");
+  if (THREES.test(s)) out.push("threes", "three", "3s", "3pt", "3", "pointers");
+  if (/\bassists\b/.test(s)) out.push("ast");
   out.push(...numbers(s), ...(short ?? NONE).flatMap((w) => SHORT[w]!));
   return out.length ? [...new Set(out)] : NONE;
 }

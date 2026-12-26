@@ -2,7 +2,7 @@
 // caches the built index for 120 s. Kalshi rows have no model chance, so they never become flags or Best bets.
 import { kalshiNicknames, plainTeams, spursToo } from "@/lib/kalshiTeams";
 import { TEXT_ALIASES } from "@/lib/search/aliases";
-import { alsoTyped, fold, joinInitials } from "@/lib/search/spelling";
+import { alsoTyped, asSearched, fold } from "@/lib/search/spelling";
 import { STOP } from "@/lib/search/parse";
 import { kalshiPageUrl } from "@/lib/trade/urls";
 import type { KalshiFile, KalshiIndexFile } from "@/lib/types";
@@ -71,15 +71,18 @@ export const inTopic = (topic: string, id: string) => topic === id || topic.star
 
 export interface KalshiQuery { q?: string; topics?: string[]; categories?: string[]; page: number; page_size: number }
 
-export const tokens = (q: string) => joinInitials(fold(q)).split(/[^a-z0-9]+/).filter(Boolean);
+export const tokens = (q: string) => asSearched(fold(q)).split(/[^a-z0-9]+/).filter(Boolean);
 
 const ALIAS = new RegExp(`\\b(${Object.keys(TEXT_ALIASES).sort((a, b) => b.length - a.length).join("|")})\\b`, "g");
+
+/** "chiefs ml": the bet on who wins is a game market, which only its ticker says (KXNFLGAME). */
+const WINNER = /^(?:ml|moneylines?)$/;
 
 /** The search on All bets looks for every word typed. When nothing has them all, it looks again for what was meant, as the other searches do: the
  *  words that name no bet are left out ("will the chiefs win" found no Kalshi bet, Dec 26) and short names are written out ("philly").
  *  undefined = nothing to change, or nothing left to look for. */
 export function asMeant(q: string): string[] | undefined {
-  const typed = tokens(q), meant = tokens(q.toLowerCase().replace(ALIAS, (w) => TEXT_ALIASES[w]!)).filter((w) => !STOP.has(w));
+  const typed = tokens(q), meant = tokens(q.toLowerCase().replace(ALIAS, (w) => TEXT_ALIASES[w]!)).filter((w) => !STOP.has(w)).map((w) => (WINNER.test(w) ? "game" : w));
   return meant.length && meant.join(" ") !== typed.join(" ") ? meant : undefined;
 }
 

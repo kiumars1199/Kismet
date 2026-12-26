@@ -7,7 +7,7 @@ import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
 import { kalshiNicknames, spursToo } from "@/lib/kalshiTeams";
 import type { StoreMarket } from "@/lib/types";
 import { SLUG_URL } from "./parse";
-import { alsoTyped, fold, joinInitials } from "./spelling";
+import { alsoTyped, asSearched, fold } from "./spelling";
 import { WordIndex, type Fuzzy } from "./wordIndex";
 
 export const tokenize = (s: string) => fold(s).split(/[^a-z0-9.]+/).map((t) => t.replace(/^\.+|\.+$/g, "")).filter(Boolean);
@@ -104,7 +104,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
     slug,
     cities,
     find(typed) {
-      const q = joinInitials(typed.toLowerCase());
+      const q = asSearched(typed.toLowerCase());
       if (!q.trim()) return null;
       const direct = slug(typed);
       if (direct) return direct;
@@ -117,7 +117,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       return new Map(res.map((r) => [markets[r.doc]!.id, r.score]));
     },
     entities(typed, limit) {
-      const q = joinInitials(typed.toLowerCase());
+      const q = asSearched(typed.toLowerCase());
       if (!tokenize(q).length) return [];
       let res = named.search(q);
       if (!res.length) res = named.search(q, typo);
