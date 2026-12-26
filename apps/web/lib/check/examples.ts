@@ -15,7 +15,7 @@ export function sportsByOpenBets(markets: readonly Market[]): string[] {
   return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([id]) => TAXONOMY[id]?.label).filter((l): l is string => !!l && l.length <= 18);
 }
 
-const finds = (s: Store, q: string) => apply(s, FilterState.parse({ q, view: "markets", group_by_event: false, page_size: 1 })).rows.length > 0;
+const finds = (s: Store, q: string) => apply(s, FilterState.parse({ q, view: "markets", group_by_event: false, page_size: 1 }), undefined, undefined, { quick: true }).rows.length > 0;
 
 /** Up to three words, each of which the checker's search answers with at least one bet. `ks`: the Kalshi list, when the visitor gets it. */
 export function exampleWords(store: Store, ks?: Store): string[] {
