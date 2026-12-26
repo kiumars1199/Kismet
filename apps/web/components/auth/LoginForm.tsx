@@ -255,7 +255,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
         {state === "confirm" && (
           <p data-testid="have-account" className="text-sm leading-relaxed text-accent-softer">
             {HAVE_ACCOUNT}{" "}
-            <Link href={next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`} className="inline-flex min-h-11 items-center font-semibold text-accent-hover underline underline-offset-4">{HAVE_ACCOUNT_LINK}</Link>
+            <Link href={next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`} className="py-3.5 font-semibold text-accent-hover underline underline-offset-4">{HAVE_ACCOUNT_LINK}</Link>{/* a link in a sentence: its 44px to tap comes from padding, which (unlike a box 44px tall) leaves the line where it was. The box pushed this paragraph's second line down, away from its first (Dec 26). */}
           </p>
         )}
         {/* Dec 24: the only way to get another email was "Use a different email" and typing the same address again. Sending is held for a
