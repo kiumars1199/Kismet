@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
-import { LIVE_DOWN, LIVE_EMPTY, LIVE_REFRESH_MS, liveFigures, type LiveBody, type LiveGame } from "@/lib/live";
+import { LIVE_DOWN, LIVE_EMPTY, LIVE_MORE, LIVE_REFRESH_MS, liveFigures, type LiveBody, type LiveGame } from "@/lib/live";
 import { fetchEnds } from "@/lib/fetchEnds";
 
 /** One request at a time, so one that never answers must end: it froze the prices for good (Dec 24). */
@@ -52,6 +52,7 @@ export function LiveBoard({ initial }: { initial?: LiveBody }) {
     <div data-testid="live-games" className="grid grid-cols-1 gap-4">
       {late && <p role="status" data-testid="live-late" className="text-[15px] text-warning">These prices may be out of date. Trying to get new ones.</p>}
       {body.games.map((g) => <Game key={g.key} g={g} />)}
+      {body.more && <p data-testid="live-more" className="text-[13px] text-muted">{LIVE_MORE}</p>}
     </div>
   );
 }
