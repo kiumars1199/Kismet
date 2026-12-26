@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
   updated: [] as string[],
   resets: [] as string[],
   jar: new Map<string, string>(),
+  outage: null as null | { status?: number; message: string },   // the account service itself failing: unreachable (no status) or 5xx
 }));
 
 vi.mock("next/headers", () => ({
@@ -33,14 +34,16 @@ vi.mock("@/lib/auth/server", () => ({
   supabaseServer: async () => ({
     auth: {
       signUp: async ({ email }: { email: string }): Promise<Sb> => {
+        if (h.outage) return { data: { user: null, session: null }, error: h.outage };
         const user = { id: `new-${email}`, email };
         return h.autoConfirm ? { data: { user, session: { access_token: "x" } }, error: null } : { data: { user, session: null }, error: null };
       },
       signInWithPassword: async ({ email, password }: { email: string; password: string }): Promise<Sb> =>
-        h.accounts.get(email) === password
+        h.outage ? { data: { user: null, session: null }, error: h.outage } : h.accounts.get(email) === password
           ? { data: { user: { id: `id-${email}`, email }, session: {} }, error: null }
           : { data: { user: null, session: null }, error: { status: 400, code: "invalid_credentials", message: "Invalid login credentials" } },
       resetPasswordForEmail: async (email: string): Promise<Sb> => {
+        if (h.outage) return { error: h.outage };
         if (!h.accounts.has(email)) return { error: { status: 404, message: "User not found" } };
         h.resets.push(email);
         return { error: null };
@@ -74,7 +77,7 @@ const signup = (email: string, p = "correct horse") => password(post("/api/auth/
 
 beforeEach(() => {
   abuse.setLimiter(abuse.memoryLimiter());
-  h.user = null; h.autoConfirm = false; h.deleted = []; h.updated = []; h.resets = []; h.jar.clear();
+  h.user = null; h.outage = null; h.autoConfirm = false; h.deleted = []; h.updated = []; h.resets = []; h.jar.clear();
   h.accounts = new Map([["known@x.test", "correct horse"]]);
 });
 afterAll(() => { abuse.setLimiter(undefined); vi.unstubAllEnvs(); });
@@ -193,5 +196,47 @@ describe("set a new password needs the reset marker", () => {
     expect((await set()).status).toBe(200);
     expect(h.updated).toEqual(["new password 1"]);
     expect((await set()).status).toBe(401);
+  });
+});
+
+// Dec 26: with the account service down, Log in said "Wrong email or password." (people reset a password that was right), and Sign up and
+// "Forgot password?" said to check for an email that was never sent.
+describe("the account service itself fails", () => {
+  const OUTAGES = [{ message: "fetch failed" }, { status: 0, message: "fetch failed" }, { status: 500, message: "Error sending confirmation email" }, { status: 503, message: "unavailable" }];
+  it("log in: says it's us, never 'Wrong email or password', for a right or a wrong password", async () => {
+    for (const outage of OUTAGES) for (const p of ["correct horse", "not the password"]) {
+      h.outage = outage;
+      const res = await signin("known@x.test", p);
+      expect(res.status, JSON.stringify(outage)).toBe(503);
+      const { error } = await res.json();
+      expect(error).toMatch(/It's us, not your password/);
+      expect(error).not.toMatch(/Wrong email/);
+      abuse.setLimiter(abuse.memoryLimiter());
+    }
+  });
+  it("sign up: says the account wasn't created, never 'check your email'", async () => {
+    for (const outage of OUTAGES) {
+      h.outage = outage;
+      const res = await signup(`new-${OUTAGES.indexOf(outage)}@x.test`);
+      expect(res.status, JSON.stringify(outage)).toBe(503);
+      const body = await res.json();
+      expect(body.confirm).toBeUndefined();
+      expect(body.error).toMatch(/Couldn't create your account just now/);
+    }
+  });
+  it("forgot password: says the email wasn't sent", async () => {
+    for (const outage of OUTAGES) {
+      h.outage = outage;
+      const res = await reset(post("/api/auth/reset", { email: `known${OUTAGES.indexOf(outage)}@x.test` }));
+      expect(res.status, JSON.stringify(outage)).toBe(503);
+      expect((await res.json()).error).toMatch(/Couldn't send the reset email just now/);
+    }
+  });
+  it("an ordinary refusal still gives the same answer as before: nothing about accounts leaks", async () => {
+    h.outage = { status: 422, message: "Email address is invalid" };
+    expect(await (await signup("odd@x.test")).json()).toEqual({ ok: true, confirm: true });
+    h.outage = null;
+    expect((await signin("known@x.test", "not the password")).status).toBe(401);
+    expect(await (await reset(post("/api/auth/reset", { email: "nobody@x.test" }))).json()).toEqual({ ok: true });   // 404 from the service: still "sent"
   });
 });

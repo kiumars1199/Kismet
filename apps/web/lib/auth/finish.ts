@@ -15,8 +15,17 @@ import { afterSignIn } from "./after-signin";
 export async function finishSignIn(supabase: SupabaseClient, user: User, next: string, termsAt: () => Promise<string | null>): Promise<string> {
   const back = (error: string) => `/login?error=${error}&next=${encodeURIComponent(next)}`;
   const out = async (error: string) => { await supabase.auth.signOut({ scope: "local" }).catch(() => {}); return back(error); };
-  const { data: profile } = await supabase
-    .from("profiles").select("accepted_terms_at, onboarded_at").eq("user_id", user.id).maybeSingle();
+  const readProfile = () => supabase.from("profiles").select("accepted_terms_at, onboarded_at").eq("user_id", user.id).maybeSingle();
+  let read = await readProfile();
+  if (read.error) read = await readProfile();
+  // The profile could not be read, twice (the database had a bad moment). Going on meant "a brand-new account": someone coming back was
+  // sent through setup again, counted as a new sign-up, welcomed by email again, and the day they accepted the Terms was overwritten with
+  // today, or they were told to tick a box they ticked long ago (Dec 26). No answer is not "new here": try again in a minute.
+  if (read.error) {
+    console.error("[auth] profile not read at sign-in", read.error.message);
+    return out("unavailable");
+  }
+  const profile = read.data;
   // Sign-ups closed (T-142): an account just created (Google, or a password sign-up confirmed later) is removed
   // again. Magic links can't create one (shouldCreateUser: false). Admin emails are always let in.
   const created = Date.parse(user.created_at ?? "") || 0;

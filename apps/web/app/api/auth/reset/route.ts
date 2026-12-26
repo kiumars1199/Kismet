@@ -27,6 +27,9 @@ export async function POST(req: Request) {
   const { error } = await (await supabaseServer()).auth.resetPasswordForEmail(email, {
     redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(RESET_PATH)}`,
   });
-  if (error) console.error("[auth/reset]", error.status, error.message);   // never shown: same answer either way
+  if (error) console.error("[auth/reset]", error.status, error.message);
+  // The account service itself failed (unreachable, or 5xx): no email went out, so "check your email" would leave someone waiting for nothing (Dec 26).
+  if (error && (!error.status || error.status >= 500)) return Response.json({ error: "Couldn't send the reset email just now. It's us, not you. Try again in a minute." }, { status: 503 });
+  // any other refusal (no such account) is never shown: same answer either way
   return Response.json({ ok: true });
 }

@@ -8,7 +8,13 @@ export type DeleteResult = { ok: true } | { ok: false; status: number; error: st
 
 export async function deleteAccount(userId: string, self = true): Promise<DeleteResult> {
   const db = supabaseAdmin();
-  const { data: sub } = await db.from("subscriptions").select("stripe_subscription_id, status").eq("user_id", userId).maybeSingle();
+  const { data: sub, error: unread } = await db.from("subscriptions").select("stripe_subscription_id, status").eq("user_id", userId).maybeSingle();
+  // The plan could not be read (the database had a bad moment). Going on meant "no plan": the account was deleted and its subscription
+  // never canceled, so a card kept being charged for an account that no longer exists (Dec 26). No answer is not "no plan".
+  if (unread) {
+    console.error("[account] plan not read before delete", unread.message);
+    return { ok: false, status: 502, error: `Couldn't check ${self ? "your" : "the"} plan. Nothing was deleted. Try again.` };
+  }
   const stripe = stripeClient();
   if (sub?.stripe_subscription_id && sub.status !== "canceled") {
     if (!stripe) {

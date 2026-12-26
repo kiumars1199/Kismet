@@ -72,3 +72,30 @@ describe("a link from the email templates: where it goes afterwards", () => {
     expect(verifyOtp).not.toHaveBeenCalled();
   });
 });
+
+// Dec 26: with the account service down, a good link got "That link didn't work... your email is confirmed: log in with your password".
+// Nothing is wrong with the link then, and the address may not be confirmed.
+describe("the account service itself fails while a link is opened", () => {
+  const open = async () => {
+    const body = new URLSearchParams({ token_hash: "abc", type: "magiclink", next: "/bets" });
+    const res = await POST(new Request("https://kismetodds.com/auth/callback", { method: "POST", body, headers: { origin: "https://kismetodds.com", "content-type": "application/x-www-form-urlencoded" } }));
+    return res.headers.get("location")!;
+  };
+  it.each([
+    { name: "AuthRetryableFetchError", status: 0, message: "fetch failed" },
+    { name: "AuthRetryableFetchError", status: 503, message: "HTTP 503" },
+    { name: "AuthApiError", status: 500, message: "Database error" },
+  ])("$name $status: says sign-in isn't available right now, and keeps the page to go to", async (error) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    verifyOtp.mockResolvedValueOnce({ data: { user: null }, error });
+    expect(await open()).toContain("/login?error=unavailable&next=%2Fbets");
+  });
+  it.each([
+    { name: "AuthApiError", status: 403, message: "Email link is invalid or has expired" },
+    { name: "AuthPKCEGrantCodeExchangeError", status: 500, message: "opened in another browser" },
+    { message: "bad" },
+  ])("a link that is really used up or wrong still says so ($name $status)", async (error) => {
+    verifyOtp.mockResolvedValueOnce({ data: { user: null }, error });
+    expect(await open()).toContain("/login?error=link&next=%2Fbets");
+  });
+});
