@@ -42,6 +42,9 @@ export const HAVE_ACCOUNT = "Already have an account with this email? Then no ne
 export const HAVE_ACCOUNT_LINK = "Log in instead";
 /** Where a tap on the button goes before this page's scripts have arrived: a mark in the address, nothing else. See `EarlyTap` below. */
 export const EARLY_MARK = "sending";
+/** The same, for the two other things on Log in that need no typing first, so they are the likeliest to be tapped at once (Dec 26):
+ *  "Forgot password?" and the "Email link" tab. */
+export const EARLY_FORGOT = "forgot", EARLY_LINK = "email-link";
 /** "Check your email": the button that sends another link, how long it waits first, and what it says once sent. */
 export const RESEND = "Send it again";
 export const RESEND_AFTER_MS = 60_000;
@@ -83,9 +86,10 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     setNoCookies(navigator.cookieEnabled === false);
     // The button was tapped before these scripts arrived (see the button, below): the tap is in the address. It is taken out of it, and the
     // form is sent once the button is a real one. Only with an email in the box: never a "fill this in" on a page opened with the mark.
-    if (window.location.hash === `#${EARLY_MARK}`) {
+    const mark = window.location.hash.slice(1);
+    if (mark === EARLY_MARK || mark === EARLY_FORGOT || mark === EARLY_LINK) {
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-      tappedEarly.current = !!e;
+      tappedEarly.current = mark === EARLY_MARK ? (e ? "send" : null) : mark === EARLY_FORGOT ? "forgot" : "link";
     }
     setReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -106,12 +110,16 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
   // the page is on screen about five seconds before its scripts, and a password manager fills both boxes in one tap (Dec 26). The tap is
   // kept now. Until the scripts arrive the button is a link to a mark in the address (#sending: no page load, nothing sent, the boxes as
   // they are), which shows "One moment…" by itself; when they arrive the form is sent, once, as if tapped then.
-  const tappedEarly = useRef(false);
+  const tappedEarly = useRef<"send" | "forgot" | "link" | null>(null);
   const pwForm = useRef<HTMLFormElement | null>(null);
   useEffect(() => {
-    if (!ready || !tappedEarly.current) return;
-    tappedEarly.current = false;
-    pwForm.current?.requestSubmit();   // the same checks and the same handler as a tap
+    const early = tappedEarly.current;
+    if (!ready || !early) return;
+    tappedEarly.current = null;
+    if (early === "send") pwForm.current?.requestSubmit();   // the same checks and the same handler as a tap
+    else if (early === "forgot") void forgot();   // with no email typed yet it asks for one, as a tap does
+    else pick("link");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
   // A slip in the address (gmial.com, gmail.con) sends the email nowhere. Asked once per address, when they press the button: tapping the
@@ -375,8 +383,17 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
 
       <div className="flex flex-col gap-2 md:gap-4">
         <div role="tablist" aria-label="Sign-in method" className="flex gap-1 border-b border-border">
+          {/* what the address points at once "Email link" is tapped before the scripts (hidden: nothing to see, read out or scroll to) */}
+          {!ready && <span id={EARLY_LINK} hidden className="peer/link" />}
           {TABS.map((t) => {
             const on = t.value === tab;
+            // before the scripts a tab cannot switch: the one not shown is a link to its mark, dimmed once tapped, and opens when they arrive
+            if (!ready && !on) return (
+              <a key={t.value} id={ids.tab(t.value)} role="tab" aria-selected={false} aria-controls={ids.panel} href={`#${EARLY_LINK}`} data-testid="early-tab"
+                className="-mb-px flex min-h-11 items-center whitespace-nowrap border-b-2 border-transparent px-4 text-sm text-muted hover:text-text peer-target/link:cursor-progress peer-target/link:opacity-60">
+                {t.label}
+              </a>
+            );
             return (
               <button
                 key={t.value} id={ids.tab(t.value)} ref={(el) => { tabRefs.current[t.value] = el; }}
@@ -424,13 +441,23 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
                   <a role="button" href={`#${EARLY_MARK}`} data-testid="early-send" className={`${btnPrimary} min-h-12 text-[15px] peer-target:opacity-70`}>
                     {mode === "signup" ? "Create account" : "Log in"}
                   </a>
-                  <p className="hidden text-sm text-soft peer-target:block">One moment…</p>
+                  <p data-testid="early-send-wait" className="hidden text-sm text-soft peer-target:block">One moment…</p>
                 </>
               )}
               {/* only where there is a password to forget: on /signup it sat under "Create account" (Dec 23) */}
-              {mode === "login" && <button type="button" onClick={forgot} disabled={busy} className="min-h-11 w-fit text-sm text-accent-hover underline-offset-4 hover:underline">
-                Forgot password?
-              </button>}
+              {mode === "login" && (ready ? (
+                <button type="button" onClick={forgot} disabled={busy} className="min-h-11 w-fit text-sm text-accent-hover underline-offset-4 hover:underline">
+                  Forgot password?
+                </button>
+              ) : (
+                <>
+                  <span id={EARLY_FORGOT} hidden className="peer/forgot" />
+                  <a role="button" href={`#${EARLY_FORGOT}`} data-testid="early-forgot" className="flex min-h-11 w-fit items-center text-sm text-accent-hover underline-offset-4 hover:underline peer-target/forgot:cursor-progress peer-target/forgot:opacity-60">
+                    Forgot password?
+                  </a>
+                  <p data-testid="early-forgot-wait" className="hidden text-sm text-soft peer-target/forgot:block">One moment…</p>
+                </>
+              ))}
               {note && <p role="status" className="text-sm leading-relaxed text-soft">{note}</p>}
               {/* the reset link is in their inbox too: the same one tap there as on "Check your email". For the address it was sent to,
                   whether or not it has an account (the note above doesn't say either). */}

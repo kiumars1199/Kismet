@@ -14,7 +14,7 @@ vi.mock("@/lib/me", () => ({ currentMe: () => null, useMe: () => null, loadMe: v
 vi.mock("@/components/journal/LogBetButton", () => ({ LogBetButton: () => null }));
 vi.mock("@/components/check/HowToBet", () => ({ HowToBet: () => null }));
 
-import { EARLY_MARK, LoginForm } from "@/components/auth/LoginForm";
+import { EARLY_FORGOT, EARLY_LINK, EARLY_MARK, LoginForm } from "@/components/auth/LoginForm";
 import { CheckClient } from "@/components/check/CheckClient";
 import { ResetForm } from "@/components/auth/ResetForm";
 
@@ -191,6 +191,61 @@ it("sign-up tapped early without the 18+ tick: it is asked for, as a tap would, 
   await arriveThen(<LoginForm mode="signup" next="/" />, (root) => { fillIn(root, false); window.history.replaceState(null, "", `/signup#${EARLY_MARK}`); });
   await act(async () => { await new Promise((ok) => setTimeout(ok, 50)); });
   expect(calls.filter((c) => c.url === "/api/auth/password")).toEqual([]);
+});
+
+// The two things on Log in that need no typing first, so they are the likeliest to be tapped at once: "Forgot password?" and the
+// "Email link" tab. Their early taps did nothing either (Dec 26).
+it("before the scripts: 'Forgot password?' and the 'Email link' tab are links to their own marks", () => {
+  const html = document.createElement("div");
+  html.innerHTML = renderToString(<LoginForm mode="login" next="/" />);
+  const forgot = html.querySelector("[data-testid='early-forgot']")!;
+  expect([forgot.tagName, forgot.getAttribute("role"), forgot.getAttribute("href"), forgot.textContent?.trim()]).toEqual(["A", "button", `#${EARLY_FORGOT}`, "Forgot password?"]);
+  const tab = html.querySelector("[data-testid='early-tab']")!;
+  expect([tab.tagName, tab.getAttribute("role"), tab.getAttribute("href"), tab.textContent?.trim(), tab.getAttribute("aria-selected")]).toEqual(["A", "tab", `#${EARLY_LINK}`, "Email link", "false"]);
+  for (const id of [EARLY_FORGOT, EARLY_LINK]) expect(html.querySelector(`#${id}`)!.hasAttribute("hidden")).toBe(true);
+  // the tab that is showing stays what it was, and Sign up has no "Forgot password?"
+  expect(html.querySelector("button[role='tab'][aria-selected='true']")!.textContent?.trim()).toBe("Password");
+  html.innerHTML = renderToString(<LoginForm mode="signup" next="/" />);
+  expect(html.querySelector("[data-testid='early-forgot']")).toBeNull();
+});
+
+it("'Forgot password?' tapped before the scripts: the reset email is asked for once when they arrive", async () => {
+  const calls = sent();
+  await arriveThen(<LoginForm mode="login" next="/" />, (root) => {
+    (root.querySelector("input[type='email']") as HTMLInputElement).value = "pat@example.com";
+    window.history.replaceState(null, "", `/login#${EARLY_FORGOT}`);
+  });
+  await waitFor(() => expect(calls.filter((c) => c.url === "/api/auth/reset")).toHaveLength(1));
+  expect(calls.find((c) => c.url === "/api/auth/reset")!.body).toEqual({ email: "pat@example.com" });
+  expect(calls.filter((c) => c.url === "/api/auth/password")).toEqual([]);   // never the log-in itself
+  expect(window.location.hash).toBe("");
+  expect(screen.getByRole("button", { name: "Forgot password?" })).toBeTruthy();   // a real button again
+});
+
+it("'Forgot password?' tapped early with no email typed: it asks for the email, as a tap does, and sends nothing", async () => {
+  const calls = sent();
+  await arriveThen(<LoginForm mode="login" next="/" />, () => { window.history.replaceState(null, "", `/login#${EARLY_FORGOT}`); });
+  await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Enter your email above"));
+  expect(calls).toEqual([]);
+});
+
+it("the 'Email link' tab tapped before the scripts: it is open when they arrive, and nothing is sent", async () => {
+  const calls = sent();
+  await arriveThen(<LoginForm mode="login" next="/" />, () => { window.history.replaceState(null, "", `/login#${EARLY_LINK}`); });
+  await waitFor(() => expect(screen.getByRole("tab", { name: "Email link" }).getAttribute("aria-selected")).toBe("true"));
+  expect(screen.getByRole("button", { name: "Email me a sign-in link" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "Email link" }).tagName).toBe("BUTTON");
+  expect(window.location.hash).toBe("");
+  expect(calls).toEqual([]);
+});
+
+it("an address with some other mark is left alone", async () => {
+  const calls = sent();
+  await arriveThen(<LoginForm mode="login" next="/" />, () => { window.history.replaceState(null, "", "/login#main"); });
+  await act(async () => { await new Promise((ok) => setTimeout(ok, 50)); });
+  expect(window.location.hash).toBe("#main");
+  expect(calls).toEqual([]);
+  expect(screen.getByRole("tab", { name: "Password" }).getAttribute("aria-selected")).toBe("true");
 });
 
 it("Continue with Google stays a real form post: it works before the scripts too", () => {
