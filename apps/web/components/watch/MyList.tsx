@@ -111,6 +111,10 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
   const st = status(live, snap);
   const closed = isClosed(live, snap);   // over: no live numbers, and no alert that could never go off (Dec 23)
   const label = s && !kalshi ? sideChance(s) : null;
+  // Kalshi's title often ends with the side itself ("Gold price: Above 3000"): not written a second time under it (Dec 26)
+  const side = kalshi && plain && outcome ? kalshiSideText(plain, outcome) : null;
+  const twice = side !== null && question.toLowerCase().endsWith(`: ${side.toLowerCase()}`);
+  const closes = m && !closed ? <ClosesLine at={m.closes_at} start={timeIsStart(m)} /> : null;
   const [draft, setDraft] = useState<string | null>(null);   // null: the box shows the note as it is, also one written on another device since
   const note = draft ?? item.note ?? "";
   const saveNote = () => {
@@ -145,11 +149,11 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
               <Link href={betHref(item.market_id, item.side_index ?? undefined, "", params)} scroll={false} className="font-semibold leading-snug hover:text-accent-hover">
                 {question}
               </Link>
-              <p className="mt-1 text-sm text-muted">
-                {kalshi ? (plain && outcome ? kalshiSideText(plain, outcome) : outcome ?? DASH) : closed ? sideLabel(s ?? { outcome: outcome ?? DASH }) : s ? betLine(s) : snap?.outcome ? `Saved: ${snap.outcome}` : DASH}
+              {(!twice || closes) && <p className="mt-1 text-sm text-muted">
+                {twice ? null : kalshi ? side ?? outcome ?? DASH : closed ? sideLabel(s ?? { outcome: outcome ?? DASH }) : s ? betLine(s) : snap?.outcome ? `Saved: ${snap.outcome}` : DASH}
                 {label && !closed && <> · {label}</>}
-                {m && !closed && <> · <ClosesLine at={m.closes_at} start={timeIsStart(m)} /></>}
-              </p>
+                {closes && <>{!twice && " · "}{closes}</>}
+              </p>}
             </div>
             <div className="flex items-center gap-3">
               <span className={`rounded-full px-2.5 py-1 text-xs ${st.tone}`}>{st.label}</span>
@@ -163,7 +167,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
           </div>
 
           {closed ? (
-            <p data-testid="closed-row" className="text-sm text-soft">The game has started, or the bet has closed.{snap && <> The price was {kalshi ? kalshiPct(snap.ask) : price(snap.ask)} when you saved it.</>}</p>
+            <p data-testid="closed-row" className="text-sm text-soft">This bet has closed, or its game has started.{snap && <> The price was {kalshi ? kalshiPct(snap.ask) : price(snap.ask)} when you saved it.</>}</p>
           ) : (
           <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
             <div>
