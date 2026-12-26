@@ -15,6 +15,7 @@ import { DELETED_COOKIE, ENDED_COOKIE } from "@/lib/auth/ended-cookie";
 import { authDown, holdsSession } from "@/lib/auth/service-down";
 import { hasProductQuery, isTwinPath, routeFor } from "@/lib/static-routes";
 import { lowerCased } from "@/lib/typed-address";
+import { keep, recall, sessionKey } from "@/lib/auth/who-memo";
 
 const COOKIE_OPTIONS = { httpOnly: true, secure: secureCookies(), sameSite: "lax" as const, path: "/" };   // production: always (lib/e2e-mock.ts)
 // Reachable during maintenance (T-142): sign-in (so an admin can always get back in), session, uptime check.
@@ -113,19 +114,26 @@ export async function middleware(req: NextRequest) {
   if (DEMO_MODE || !url || !anon) return adminApi ? hidden() : page(false, next(), false);
 
   const had = hadSession(req.cookies.getAll().map((c) => c.name));   // read now: the refresh below clears a session that has ended
+  const sessionSent = sessionKey(req.cookies.getAll());   // read now too: the cookies as the browser sent them
+  let renewed = false;
   let res = next();
   const supabase = createServerClient(url, anon, {
     cookieOptions: COOKIE_OPTIONS,
     cookies: {
       getAll: () => req.cookies.getAll(),
       setAll: (list) => {
+        renewed = true;   // the session's cookies changed on this request (a renewed token, or an ended session cleared)
         for (const { name, value } of list) req.cookies.set(name, value);
         res = next();
         for (const { name, value, options } of list) res.cookies.set(name, value, { ...options, ...COOKIE_OPTIONS });
       },
     },
   });
-  let { data: got, error: unchecked } = await supabase.auth.getUser();   // refreshes an expired access token; revoked session → null
+  // Verified for this session a moment ago: not asked again (lib/auth/who-memo.ts). One page load is about sixteen requests.
+  type Got = Awaited<ReturnType<typeof supabase.auth.getUser>>;
+  const before = recall<NonNullable<Got["data"]["user"]>>(sessionSent);
+  let { data: got, error: unchecked }: { data: { user: Got["data"]["user"] }; error: Got["error"] } =
+    before ? { data: { user: before }, error: null } : await supabase.auth.getUser();   // refreshes an expired access token; revoked session → null
   // The account service gave no answer (unreachable, or 5xx) to a browser that holds a session. That is not "signed out": it said so
   // anyway, so one bad moment there sent everyone who was signed in to Log in under "You were signed out", and marked their browser as
   // one whose session had ended (Dec 26). Asked once more; still no answer: nothing is concluded (accountWall's `unsure`).
@@ -133,7 +141,9 @@ export async function middleware(req: NextRequest) {
   const unsure = !got.user && had && authDown(unchecked);
   if (unsure) console.error("[middleware] account service gave no answer", unchecked?.status, unchecked?.message);
   // T-280: an OAuth app's token in a cookie is signed out here (lib/auth/app-token.ts): those tokens are /api/mcp only.
-  const data = got.user && isAppToken((await supabase.auth.getSession()).data.session?.access_token) ? { user: null } : got;
+  const session = got.user && !before ? (await supabase.auth.getSession()).data.session : null;   // remembered: it was not an app token then
+  const data = got.user && isAppToken(session?.access_token) ? { user: null } : got;
+  if (data.user && !before && !renewed) keep(sessionSent, data.user, session?.expires_at);
 
   const admin = isAdminEmail(data.user && { email: data.user.email, verified: !!data.user.email_confirmed_at }, process.env.ADMIN_EMAILS, DEMO_MODE) &&
     (!mfaRequired(process.env.ADMIN_REQUIRE_MFA) || (await supabase.auth.mfa.getAuthenticatorAssuranceLevel()).data?.currentLevel === "aal2");   // RT3-06
