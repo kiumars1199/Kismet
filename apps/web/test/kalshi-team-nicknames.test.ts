@@ -24,7 +24,7 @@ describe("team nicknames on Kalshi", () => {
     expect(kalshiNicknames("KXNFLSPREAD-26DEC27KCLV-KC3")).toEqual(["chiefs", "raiders"]);
     expect(kalshiNicknames("KXNFLGAME-26DEC27JACNE-NE")).toEqual(["jaguars", "jags", "patriots", "pats"]);
     expect(kalshiNicknames("KXMLBGAME-26APR011905NYYBOS-BOS")).toEqual(["yankees", "red", "sox"]);
-    expect(kalshiNicknames("KXSB-27-KC")).toEqual(["chiefs"]);
+    expect(kalshiNicknames("KXSB-27-KC")).toEqual(["super", "bowl", "chiefs"]);
   });
   it("same code, other league: the right team", () => {
     expect(kalshiNicknames("KXNFLGAME-26DEC27DENLAC-DEN")).toContain("broncos");

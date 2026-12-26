@@ -4,6 +4,8 @@
 import { edgeAtShownPrice, ladder, ladderOn } from "@/lib/data/edge";
 import type { Store } from "@/lib/data/store";
 import { parse, toFilterState, type Chip, type ParsedQuery } from "@/lib/search/parse";
+import { kalshiBetTypes } from "@/lib/kalshiGame";
+import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
 import type { Execution, Side, StoreMarket } from "@/lib/types";
 import { tierOf, type FilterState, type SortKey } from "./state";
@@ -62,6 +64,9 @@ export const nowFor = (store: Pick<Store, "meta">): number =>
 /** Markets still open at `now`: one whose closes_at has passed is never listed or offered as a bet. */
 export const openOnly = <T extends { closes_at: number }>(list: T[], now: number): T[] => list.filter((m) => m.closes_at > now);
 
+/** "tonight" and "sunday" for a search that sends no time zone (Check a bet): US games run past midnight UTC, so a UTC day missed Sunday night's. */
+const US_EAST = "America/New_York";
+
 interface SearchPlan { f: FilterState; hits: Map<string, number> | null; parsed: ParsedQuery | null; relevance: boolean }
 
 /**
@@ -73,7 +78,7 @@ function planSearch(store: Store, f: FilterState, parsed?: ParsedQuery): SearchP
   const q = f.q ?? "";
   const direct = parsed ? null : store.search.slug(q);
   if (direct) return { f, hits: direct, parsed: null, relevance: false };
-  const p = parsed ?? parse(q, { cities: store.search.cities, tz: f.tz, now: Date.now() });
+  const p = parsed ?? parse(q, { cities: store.search.cities, tz: f.tz ?? US_EAST, now: Date.now() });
   const hits = p.text.length ? store.search.find(p.text.join(" ")) : null;
   const defaultSort = f.sort.key === "roi" && f.sort.dir === "desc";
   return { f: toFilterState(p, f, store.meta.scanned_at * 1000), hits, parsed: p, relevance: !!hits && !p.sort && defaultSort };
@@ -252,7 +257,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (!inSet(m.category, f.categories)) mask |= CAT;
     const topics = topicsOf(m);
     if (f.topics && !f.topics.some((id) => topics.has(id))) mask |= TOPIC;
-    if (!inSet(m.market_type, f.market_types)) mask |= MT;
+    if (!(m.id.startsWith(KALSHI_ID_PREFIX) && f.market_types ? kalshiBetTypes(m).some((k) => f.market_types!.includes(k)) : inSet(m.market_type, f.market_types))) mask |= MT;
     if (!inSet(m.derived.period, f.periods)) mask |= PER;
     if (!honest && f.verdicts && !(m.execution && f.verdicts.includes(m.execution.verdict))) mask |= VD;
     // tier best = the one has-an-edge rule's tier and its shown-price check (lib/data/edge.ts edgeAtShownPrice): a US card with no US edge is no Best bet anywhere

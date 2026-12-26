@@ -2,7 +2,7 @@
 // words and topic. Pure functions (no I/O): store.ts loads output/polymarket_index.json (engine/pm_index.py) and caches
 // the built index. These rows carry no price and no model chance, so they are never flags or Best bets and never leak a
 // live price past the Free delay: the page says "Not priced yet" and links to polymarket.com.
-import { tokens, withoutFiller } from "@/lib/data/kalshi-index";
+import { asMeant, tokens } from "@/lib/data/kalshi-index";
 import { spursToo } from "@/lib/kalshiTeams";
 import { topicsOf } from "@/lib/taxonomy";
 import type { Market, PolymarketIndexFile } from "@/lib/types";
@@ -55,7 +55,7 @@ export interface UnpricedQuery { q?: string; topics?: string[]; categories?: str
 export function searchUnpriced(ix: PolymarketIndex, priced: { has(id: string): boolean }, query: UnpricedQuery, now = Date.now() / 1000): UnpricedPage {
   const words = query.q ? tokens(query.q) : [];
   const page = matches(ix, priced, query, words, now);
-  const fewer = page.total ? undefined : withoutFiller(words);
+  const fewer = page.total ? undefined : asMeant(query.q ?? "");
   return fewer ? matches(ix, priced, query, fewer, now) : page;
 }
 

@@ -13,6 +13,10 @@ export const TEXT_ALIASES: Record<string, string> = {
   la: "los angeles",
   sf: "san francisco",
   btts: "both teams to score",
+  // Dec 26: how fans write a team; each found nothing. "ny" and "kc" alone are left as typed (a state, KC Concepcion).
+  ...Object.fromEntries(["giants", "jets", "knicks", "rangers", "islanders", "mets", "yankees"].map((t) => [`ny ${t}`, `new york ${t}`])),
+  "kc chiefs": "kansas city chiefs", "kc royals": "kansas city royals",
+  philly: "philadelphia", okc: "oklahoma city", superbowl: "super bowl",
 };
 
 /** "spurs" is San Antonio when the search is about the NBA. On its own it stays "spurs", which finds both teams (lib/kalshiTeams.ts). */

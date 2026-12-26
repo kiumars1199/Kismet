@@ -45,6 +45,7 @@ function offset(t: number, tz: string): number {
     return 0;   // unknown zone → UTC
   }
 }
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 // ponytail: one offset for the whole window; a DST switch inside the window shifts its edge by an hour.
 export function timeWindow(kind: string, now: number, tz = "UTC", hours = 0): { from: number; to: number } {
   const off = offset(now, tz);
@@ -60,6 +61,10 @@ export function timeWindow(kind: string, now: number, tz = "UTC", hours = 0): { 
       if (dow === 0) return { from: now, to: sod + D };
       const sat = sod + (6 - dow) * D;
       return { from: sat, to: sat + 2 * D };
+    }
+    case "sunday": case "monday": case "tuesday": case "wednesday": case "thursday": case "friday": case "saturday": {
+      const day = sod + ((WEEKDAYS.indexOf(kind) - dow + 7) % 7) * D;   // the next one; today, when it is that day
+      return { from: Math.max(now, day), to: day + D };
     }
     case "hours": return { from: now, to: now + hours * H };
     default: return { from: now, to: now + 7 * D };               // "this week": the next 7 days
@@ -128,6 +133,12 @@ const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
 const TIME_WORDS: Record<string, [string, string]> = {
   today: ["today", "Closes today"], tonight: ["tonight", "Closes tonight"], tomorrow: ["tomorrow", "Closes tomorrow"],
   "this week": ["week", "Closes this week"], "this weekend": ["weekend", "Closes this weekend"], weekend: ["weekend", "Closes this weekend"],
+  // Dec 26: "eagles sunday" looked for the word Sunday in a bet's title and found nothing
+  ...Object.fromEntries(WEEKDAYS.flatMap((d) => [d, `this ${d}`].map((w) => [w, [d, `Closes ${title(d)}`]]))),
+};
+/** The NFL's evening games by their TV names: that league, that day. */
+const NFL_NIGHTS: Record<string, string> = {
+  "monday night football": "monday", mnf: "monday", "sunday night football": "sunday", snf: "sunday", "thursday night football": "thursday", tnf: "thursday",
 };
 
 const pays = (p: ParsedQuery, r: [number, number], label: string) => ((p.pays = r), { kind: "pays" as const, label });
@@ -173,6 +184,12 @@ const addTopic = (p: ParsedQuery, id: string) => {
 };
 
 const WORD_RULES: Rule[] = [
+  phraseRule(Object.keys(NFL_NIGHTS), (w, p, c) => {
+    const day = NFL_NIGHTS[w]!;
+    addTopic(p, "sports.nfl");
+    p.closes = timeWindow(day, c.now, c.tz);
+    return { kind: "time", label: `NFL, ${title(day)}` };
+  }),
   phraseRule(Object.keys(TIME_WORDS), (w, p, c) => {
     const [kind, label] = TIME_WORDS[w]!;
     p.closes = timeWindow(kind, c.now, c.tz);

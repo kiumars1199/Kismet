@@ -56,6 +56,9 @@ export function plainTeams(text: string, ticker: string): string {
   });
 }
 
+/** What fans call a league's title, which Kalshi's own wording may leave out ("Pro Football Champion"). */
+const TITLES: Record<string, string[]> = { KXSB: ["super", "bowl"], KXNBA: ["finals"], KXNHL: ["stanley", "cup"], KXMLB: ["world", "series"] };
+
 /** Search words for the teams of a Kalshi bet: both teams of a game, spread or total, or the one team a season bet is on. */
 export function kalshiNicknames(ticker: string | null | undefined): string[] {
   if (!ticker) return NONE;
@@ -63,6 +66,8 @@ export function kalshiNicknames(ticker: string | null | undefined): string[] {
   const league = LEAGUE.exec(series)?.[1] ?? (series === "KXSB" ? "NFL" : undefined);
   if (!league) return NONE;
   const teams = TEAMS[league]!;
+  const title = TITLES[series];
+  if (title) return [...title, ...(teams[side]?.split(" ") ?? NONE)];
   const codes = /(GAME|SPREAD|TOTAL)$/.test(series) ? GAME_TAIL.exec(tail)?.[1] : undefined;
   if (codes) {
     for (let i = 2; i <= 3; i++) {
