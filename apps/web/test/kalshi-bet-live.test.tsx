@@ -10,7 +10,8 @@ vi.mock("@/components/market/KalshiDetail", () => ({ KalshiBetView: ({ m, sideIn
   const s = m.sides[sideIndex]!;
   return <p data-testid="v">{s.xvenue ? `${s.ask} age ${nowS - s.xvenue.at}` : "no price"} open {openS}</p>;
 } }));
-const { KalshiBetLive, LOOK_MS, IDLE_MS } = await import("@/components/market/KalshiBetLive");
+const { KalshiBetLive, LOOK_MS } = await import("@/components/market/KalshiBetLive");
+const { IDLE_MS } = await import("@/lib/online");
 
 const NOW = 1_798_243_200;
 const bet = (ask: number | null, at: number, id = "kalshi:A") => ({ id, sides: [0, 1].map((i) => ({ side_index: i, ask: ask ?? 1, ...(ask === null ? {} : { xvenue: { at } }) })) }) as unknown as Market;

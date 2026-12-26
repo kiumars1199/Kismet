@@ -55,3 +55,30 @@ test("Kalshi bet page: back after 3 minutes shows Kalshi's price now, and nothin
   expect(await page.getByTestId("venue-button").boundingBox()).toEqual(before);
   expect(asked).toBe(1);
 });
+
+test("Today: back after 3 minutes the cards show Kalshi's price now, each card where it was", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 440, height: 956 });
+  await signIn(page, `kalshi-list-live-${Date.now()}@example.com`);
+  let asked = 0;
+  await page.route("**/api/markets/some?**", async (r) => {
+    asked++;
+    const res = await r.fetch(), body = await res.json();
+    for (const m of Object.values(body.markets) as { sides: { ask: number; xvenue?: { ask: number; at: number } }[] }[])
+      for (const s of m?.sides ?? []) if (s.xvenue) { s.ask = s.xvenue.ask = 0.8; s.xvenue.at += 180; }
+    await r.fulfill({ response: res, json: body });
+  });
+  await page.goto("/?ven=kalshi&view=flags");
+  const cards = page.locator('[data-testid="bet-card"][data-kalshi]');
+  await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForLoadState("networkidle");
+  const look = () => cards.evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return [e.getAttribute("data-market-id"), b.top, b.height]; }));
+  const before = await look();
+  expect(before.length).toBeGreaterThan(1);
+  expect(asked).toBe(0);   // opening the list asks for nothing more
+  await away(page, 3);
+  await expect(cards.first().locator('[data-slot="pays"]')).toHaveText("1.23x");   // 1 / (0.80 + 0.07 x 0.80 x 0.20)
+  await expect(cards.first().locator('[data-slot="stake"]')).toHaveText("$10 → $12.33");
+  expect(await look()).toEqual(before);
+  expect(asked).toBe(1);
+});
