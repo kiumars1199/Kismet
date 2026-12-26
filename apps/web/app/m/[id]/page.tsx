@@ -29,7 +29,7 @@ import { freeView } from "@/lib/data/gate";
 import { can } from "@/lib/entitlements";
 import { plainTitle } from "@/lib/card";
 import { kalshiTitle } from "@/lib/kalshiHome";
-import { KalshiBetView } from "@/components/market/KalshiDetail";
+import { KalshiBetLive } from "@/components/market/KalshiBetLive";
 import { clientKey, rateLimit } from "@/lib/abuse";
 
 /** M7: the share description in chance language: "70% chance to win, pays 1.47x". No return claim. */
@@ -130,7 +130,7 @@ export default async function Page({ params, searchParams }: Props) {
     }
     if (!km) notFound();
     const sideIndex = kalshiSide(km.m, side);
-    return <KalshiBetView m={km.m} openS={km.openS} sideIndex={sideIndex} nowS={Math.floor(Date.now() / 1000)} zone={(await requestZone()) ?? undefined} />;
+    return <KalshiBetLive m={km.m} openS={km.openS} sideIndex={sideIndex} nowS={Math.floor(Date.now() / 1000)} zone={(await requestZone()) ?? undefined} />;
   }
   if (await teaser()) {
     let t: Awaited<ReturnType<typeof marketTeaser>>;
