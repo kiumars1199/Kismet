@@ -93,3 +93,20 @@ it("All bets: a short word counts from the start of a word in a title, anywhere 
   const poly = indexFromPmFile({ meta: { fetched_at: NOW }, rows: [["1", "Will Spain win?", "World Cup", "a", "sports", "", [], 9, NOW + 9e5], ["2", "Will AI win a Nobel?", "Science", "b", "tech", "", [], 9, NOW + 9e5]] } as never);
   expect(searchUnpriced(poly, new Set<string>(), { q: "ai", limit: 50 }, NOW).rows.map((r) => r.id)).toEqual(["2"]);
 });
+
+it("\"s&p\" is one word, not everything with an s and a p", () => {
+  const titles = ["S&P 500 above 7,000 on Dec 28?", "S&P500 hourly", "Will the S&P hit an all time high?", "Texas A&M at Miami (FL)", "Best R&B Album", "Speaker: Ayanna Pressley", "Seahawks at Panthers", "Texas at Alabama: Manning", "Randy Moss at Brandon Park"];
+  const markets = titles.map((t, i) => ({ id: String(i), question: t, event: t, slug: `s-${i}`, sides: [{ outcome: "Yes" }, { outcome: "No" }], tags: [], niche: "", category: "finance", market_type: "props", derived: {} }));
+  const main = buildSearch(markets as never, new Map());
+  const kalshi = indexFromFile({ meta: { fetched_at: NOW }, rows: titles.map((t, i) => [`KXTEST-${i}`, t, "", "finance", "KXTEST", 40, 42, 41, 9, NOW + 9e5, null]) } as never);
+  const poly = indexFromPmFile({ meta: { fetched_at: NOW }, rows: titles.map((t, i) => [String(i), t, t, `s-${i}`, "finance", "", [], 9, NOW + 9e5]) } as never);
+  for (const [q, want] of [
+    ["s&p", [0, 1, 2]], ["S & P", [0, 1, 2]], ["s and p", [0, 1, 2]], ["s&p 500", [0, 1]], ["S&P500", [0, 1]], ["sp500", [0, 1]], ["sp 500", [0, 1]], ["spx", [0, 1]], ["snp 500", [0, 1]],
+    ["texas a&m", [3]], ["texas a and m", [3]], ["texas am", [3]], ["tamu", [3]], ["r&b", [4]],
+  ] as [string, number[]][]) {
+    const text = parse(q, { cities: [], now: NOW * 1000 }).text.join(" "), names = want.map((i) => titles[i]!).sort();
+    expect([...main.find(text)!.keys()].map((id) => titles[+id]!).sort(), `main: ${q}`).toEqual(names);
+    expect(searchKalshi(kalshi, { q, page: 1, page_size: 50 }, NOW).rows.map((r) => r.title).sort(), `kalshi: ${q}`).toEqual(names);
+    expect(searchUnpriced(poly, new Set<string>(), { q, limit: 50 }, NOW).rows.map((r) => r.question).sort(), `polymarket: ${q}`).toEqual(names);
+  }
+});
