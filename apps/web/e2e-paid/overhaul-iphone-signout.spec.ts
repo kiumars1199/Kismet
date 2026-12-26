@@ -71,6 +71,8 @@ test("iPhone: after deleting an account, its pages open Sign up, never Log in", 
   await newPhone(page, "iphone-delete");
   const email = `iphone-delete-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`;
   await signUpFromAccount(page, email);
+  // Setup can still be loading Account when its address shows. Finishing after the deletion, that load opened Sign up over "Account deleted".
+  await page.goto("/account");
 
   await page.getByRole("button", { name: "Delete account…" }).tap();
   await page.getByLabel(`Type ${email} to confirm`).fill(email);
