@@ -14,7 +14,7 @@ export const GET = (req: Request) =>
       exported_at: new Date().toISOString(),
       account: { id: ctx.userId, email: user.user?.email, created_at: user.user?.created_at, accepted_terms_at: profile?.accepted_terms_at },
       subscription,
-      ...(await readAll(ctx)),
+      ...(await readAll(ctx, { allAlerts: true })),
     };
     return new Response(JSON.stringify(body, null, 2), {
       headers: {
