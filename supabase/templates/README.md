@@ -25,8 +25,10 @@ They now link to `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=
 Our own page ("Finish signing in") shows one button, and the 18+ box when that browser has not seen it, then signs
 in whichever browser opened the link. Change Email Address keeps `{{ .ConfirmationURL }}`.
 
-**Nothing changes for visitors until the three files are pasted into the dashboard.** The site handles both kinds
-of link, so the old templates keep working until then. After pasting, test once before telling anyone:
+**Live since Dec 26 2026.** The three files are in the production dashboard, Site URL is `https://kismetodds.com`, and sign-up,
+email link and password reset were each tried on the live site with the link opened in a different browser.
+
+After pasting a changed template, test once:
 
 1. Site URL (Authentication → URL Configuration) must be `https://kismetodds.com`: the links start with it.
 2. In a private window, sign up with an address you can read. Open the email in a **different** browser or on
@@ -35,5 +37,4 @@ of link, so the old templates keep working until then. After pasting, test once 
    the new-password page.
 4. Log out, ask for an "Email link" on Log in, open it: it should sign you in.
 
-If step 2, 3 or 4 fails, paste the old template back (git history of this folder has it) and tell us which step.
-The one thing that could not be tried here is Supabase itself: these were tested against our stand-in for it.
+If step 2, 3 or 4 fails, paste the previous template back (git history of this folder has it).

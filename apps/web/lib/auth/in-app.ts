@@ -29,7 +29,6 @@ export const IN_APP_WAY_OUT = "Use your email below, or open this page in your p
 /** How, on a screen with room for it (LoginForm hides it on a short one). In words: no "⋯" sign to look for. */
 export const IN_APP_HOW = "Tap the menu (three dots), then “Open in browser”.";
 
-/** "Check your email", inside such an app: the link in the email opens in the phone's real browser, not back here, so "open it in this
- *  browser" could not be done. These say what happens there instead (the Log in page it lands on says the same). */
-export const IN_APP_CONFIRM = "It opens in your phone's browser, not here. Your email is confirmed there: log in with your password.";
-export const IN_APP_LINK = "It opens in your phone's browser, not here, and can't sign you in there. If that happens, tap “Email link” on that page to get a new one.";
+/** "Check your email", inside such an app: the link in the email opens in the phone's real browser, not back here. It signs them in
+ *  there (the emailed links work in any browser since Dec 26), so this only says where to look. */
+export const IN_APP_LINK = "It opens in your phone's browser, not here, and signs you in there.";

@@ -91,7 +91,7 @@ describe("the form, with Google on", () => {
     expect(screen.queryByTestId("in-app-note")).toBeNull();
   });
 
-  // "Check your email": inside the app the link opens in the phone's real browser, so "open it in this browser" can't be done
+  // "Check your email": inside the app the link opens in the phone's real browser, not back in the app; it signs them in there (Dec 26)
   const signUp = async (ua: string, tabName?: string) => {
     as(ua);
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json({ ok: true, confirm: true }))));
@@ -103,22 +103,25 @@ describe("the form, with Google on", () => {
     await act(async () => { fireEvent.submit(screen.getByLabelText("Email").closest("form")!); });
     return (await screen.findByRole("status")).textContent ?? "";
   };
-  it("inside TikTok, after Create account: the link opens in the phone's browser, log in there with the password", async () => {
+  it("inside TikTok, after Create account: the link opens in the phone's browser and signs them in there", async () => {
     const said = await signUp(UA.tiktokIos);
-    expect(said).toContain("It opens in your phone's browser, not here. Your email is confirmed there: log in with your password.");
-    expect(said).not.toContain("this browser and you're signed in");
+    expect(said).toContain("It opens in your phone's browser, not here, and signs you in there.");
+    expect(said).not.toMatch(/this browser|any device/);
     vi.unstubAllGlobals();
   });
-  it("inside TikTok, after asking for an email link: it can't sign in there, and how to get one that can", async () => {
+  it("inside TikTok, after asking for an email link: the same", async () => {
     const said = await signUp(UA.tiktokIos, "Email link");
-    expect(said).toContain("can't sign you in there");
-    expect(said).not.toContain("Open it in this browser");
+    expect(said).toContain("It opens in your phone's browser, not here, and signs you in there.");
+    expect(said).not.toMatch(/this browser|any device/);
     vi.unstubAllGlobals();
   });
-  it("in Safari both read as before", async () => {
-    expect(await signUp(UA.safari)).toContain("this browser and you're signed in");
+  it("in Safari: open it on any device, never in this browser only", async () => {
+    const confirm = await signUp(UA.safari);
+    expect(confirm).toContain("on any device, and you're signed in there");
     cleanup();
-    expect(await signUp(UA.safari, "Email link")).toContain("Open it in this browser.");
+    const link = await signUp(UA.safari, "Email link");
+    expect(link).toContain("Open it on any device.");
+    expect(confirm + link).not.toContain("this browser");
     vi.unstubAllGlobals();
   });
 
