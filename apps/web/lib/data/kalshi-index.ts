@@ -1,6 +1,7 @@
 // F3: every open Kalshi market, searchable by words and topic. Pure functions (no I/O): store.ts loads the file and
 // caches the built index for 120 s. Kalshi rows have no model chance, so they never become flags or Best bets.
 import { kalshiNicknames, plainTeams, spursToo } from "@/lib/kalshiTeams";
+import { STOP } from "@/lib/search/parse";
 import { kalshiPageUrl } from "@/lib/trade/urls";
 import type { KalshiFile, KalshiIndexFile } from "@/lib/types";
 
@@ -67,12 +68,29 @@ export const inTopic = (topic: string, id: string) => topic === id || topic.star
 
 export interface KalshiQuery { q?: string; topics?: string[]; categories?: string[]; page: number; page_size: number }
 
-const tokens = (q: string) => q.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+export const tokens = (q: string) => q.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+
+/** The search on All bets looks for every word typed. When nothing has them all, the words that name no bet are left out, as the other searches do:
+ *  "will the chiefs win" found no Kalshi bet (Dec 26). undefined = nothing to leave out, or nothing left to look for. */
+export function withoutFiller(words: string[]): string[] | undefined {
+  const rest = words.filter((w) => !STOP.has(w));
+  return rest.length && rest.length < words.length ? rest : undefined;
+}
 
 /** Rows whose title, label or ticker contain every word of q, in the topics asked for (OR within topics and
  *  categories, AND between them and with q), biggest volume first. `now` (unix s) hides markets that already closed or whose game started. */
 export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now() / 1000): KalshiPage {
   const words = query.q ? tokens(query.q) : [];
+  const hits = matches(ix, query, words, now);
+  const fewer = hits.length ? undefined : withoutFiller(words);
+  if (fewer) hits.push(...matches(ix, query, fewer, now));
+  const size = Math.min(Math.max(1, query.page_size), KALSHI_PAGE_MAX);
+  const pages = Math.max(1, Math.ceil(hits.length / size));
+  const page = Math.min(Math.max(1, query.page), pages);
+  return { total: hits.length, page, page_size: size, pages, rows: hits.slice((page - 1) * size, page * size).map((i) => rowOf(ix.rows[i]!, feeMultOf(ix, ix.rows[i]!))) };
+}
+
+function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: number): number[] {
   const topics = query.topics?.length ? query.topics : undefined;
   const cats = query.categories?.length ? query.categories : undefined;
   const hits: number[] = [];
@@ -86,8 +104,5 @@ export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now
     if (words.length && !words.every((w) => h.includes(w) || ix.nick[i]!.some((n) => n.startsWith(w)))) continue;
     hits.push(i);
   }
-  const size = Math.min(Math.max(1, query.page_size), KALSHI_PAGE_MAX);
-  const pages = Math.max(1, Math.ceil(hits.length / size));
-  const page = Math.min(Math.max(1, query.page), pages);
-  return { total: hits.length, page, page_size: size, pages, rows: hits.slice((page - 1) * size, page * size).map((i) => rowOf(ix.rows[i]!, feeMultOf(ix, ix.rows[i]!))) };
+  return hits;
 }

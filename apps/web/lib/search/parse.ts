@@ -74,7 +74,8 @@ export function timeWindow(kind: string, now: number, tz = "UTC", hours = 0): { 
 // ---- rules ----------------------------------------------------------------------------------------------------
 type Rule = [RegExp, (m: RegExpExecArray, p: ParsedQuery, ctx: Required<ParseCtx>) => Omit<Chip, "raw"> | null];
 
-const STOP = new Set(["bet", "bets", "betting", "market", "markets", "the", "a", "an", "on", "for", "show", "me", "find",
+/** Words that say nothing about which bet is meant. */
+export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "market", "markets", "the", "a", "an", "on", "for", "show", "me", "find",
   "any", "all", "games", "game", "match", "matches", "with", "and", "to", "of", "at", "vs", "vs.", "v", "odds", "pays", "pay", "paying", "payout", "around", "about", "~",
   // how people ask (Dec 23: "will texans win", "texans to win!!" and "who wins colts texans" found nothing)
   "will", "win", "wins", "winning", "beat", "beats", "who", "is", "are", "does", "do", "can", "should", "i", "my", "in", "tonights", "tonight's", "please"]);

@@ -27,6 +27,7 @@ describe("searchUnpriced (pure)", () => {
   });
   it("words, topics and categories narrow; priced ids are left out; a market past its close time stays, last", () => {
     expect(searchUnpriced(ix, none, { q: "zorbland" }).rows.map((r) => r.id)).toEqual(["9000001"]);
+    expect(searchUnpriced(ix, none, { q: "will the zorbland win" }).rows.map((r) => r.id)).toEqual(["9000001"]);   // words that name no bet (Dec 26)
     expect(searchUnpriced(ix, none, { topics: ["sports.nba"] }).total).toBe(3);   // the past-dated NBA row still accepts orders: counted, listed last
     expect(searchUnpriced(ix, none, { topics: ["sports.nba"] }).rows.map((r) => r.id)).toEqual(["9000002", "9000003", "9000025"]);
     const nba = searchUnpriced(ix, none, { topics: ["sports.nba"] }, 1794873437);
