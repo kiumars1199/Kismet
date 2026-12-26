@@ -1,0 +1,1139 @@
+{
+ "nba|moneyline": {
+  "n": 1255,
+  "median": 0.045,
+  "p75": 0.155
+ },
+ "nba|spreads": {
+  "n": 594,
+  "median": 0.03,
+  "p75": 0.05
+ },
+ "nba|totals": {
+  "n": 922,
+  "median": 0.03,
+  "p75": 0.04
+ },
+ "nba|props": {
+  "n": 1581,
+  "median": 0.3,
+  "p75": 0.58
+ },
+ "nba|spreads|1": {
+  "n": 68,
+  "median": 0.03,
+  "p75": 0.05,
+  "mean": 0.0366,
+  "p90": 0.06
+ },
+ "nba|totals|1": {
+  "n": 117,
+  "median": 0.04,
+  "p75": 0.05,
+  "mean": 0.0698,
+  "p90": 0.078
+ },
+ "nba|props|1": {
+  "n": 184,
+  "median": 0.365,
+  "p75": 0.665,
+  "mean": 0.412,
+  "p90": 0.817
+ },
+ "nba|moneyline|6": {
+  "n": 6,
+  "median": 0.01,
+  "p75": 0.01,
+  "mean": 0.01,
+  "p90": 0.01
+ },
+ "nba|spreads|6": {
+  "n": 409,
+  "median": 0.03,
+  "p75": 0.06,
+  "mean": 0.0644,
+  "p90": 0.2
+ },
+ "nba|totals|6": {
+  "n": 679,
+  "median": 0.03,
+  "p75": 0.04,
+  "mean": 0.0572,
+  "p90": 0.1
+ },
+ "nba|props|6": {
+  "n": 1149,
+  "median": 0.35,
+  "p75": 0.62,
+  "mean": 0.4068,
+  "p90": 0.81
+ },
+ "nba|moneyline|24": {
+  "n": 12,
+  "median": 0.01,
+  "p75": 0.01,
+  "mean": 0.01,
+  "p90": 0.01
+ },
+ "nba|moneyline|72": {
+  "n": 19,
+  "median": 0.02,
+  "p75": 0.03,
+  "mean": 0.0284,
+  "p90": 0.052
+ },
+ "nba|moneyline|168": {
+  "n": 39,
+  "median": 0.24,
+  "p75": 0.28,
+  "mean": 0.1885,
+  "p90": 0.302
+ },
+ "nfl|moneyline": {
+  "n": 2504,
+  "median": 0.048,
+  "p75": 0.1852
+ },
+ "nfl|moneyline|168": {
+  "n": 23,
+  "median": 0.03,
+  "p75": 0.04,
+  "mean": 0.0709,
+  "p90": 0.05
+ },
+ "nfl|props": {
+  "n": 1354,
+  "median": 0.24,
+  "p75": 0.64
+ },
+ "nfl|props|6": {
+  "n": 308,
+  "median": 0.29,
+  "p75": 0.58,
+  "mean": 0.3537,
+  "p90": 0.8
+ },
+ "nfl|spreads": {
+  "n": 2432,
+  "median": 0.11,
+  "p75": 0.33
+ },
+ "nfl|spreads|6": {
+  "n": 244,
+  "median": 0.03,
+  "p75": 0.04,
+  "mean": 0.0592,
+  "p90": 0.187
+ },
+ "nfl|totals": {
+  "n": 2134,
+  "median": 0.16,
+  "p75": 0.31
+ },
+ "nfl|totals|6": {
+  "n": 202,
+  "median": 0.03,
+  "p75": 0.09,
+  "mean": 0.0697,
+  "p90": 0.168
+ },
+ "nfl|spreads|24": {
+  "n": 1095,
+  "median": 0.03,
+  "p75": 0.09,
+  "mean": 0.0838,
+  "p90": 0.23
+ },
+ "nfl|totals|24": {
+  "n": 926,
+  "median": 0.05,
+  "p75": 0.11,
+  "mean": 0.0925,
+  "p90": 0.24
+ },
+ "nfl|props|24": {
+  "n": 808,
+  "median": 0.17,
+  "p75": 0.67,
+  "mean": 0.3699,
+  "p90": 0.84
+ },
+ "nfl|moneyline|24": {
+  "n": 7,
+  "median": 0.01,
+  "p75": 0.01,
+  "mean": 0.01,
+  "p90": 0.01
+ },
+ "nfl|props|72": {
+  "n": 92,
+  "median": 0.42,
+  "p75": 0.78,
+  "mean": 0.4519,
+  "p90": 0.909
+ },
+ "nfl|spreads|72": {
+  "n": 121,
+  "median": 0.07,
+  "p75": 0.24,
+  "mean": 0.1487,
+  "p90": 0.37
+ },
+ "nfl|totals|72": {
+  "n": 106,
+  "median": 0.075,
+  "p75": 0.21,
+  "mean": 0.1335,
+  "p90": 0.345
+ },
+ "nfl|props|168": {
+  "n": 79,
+  "median": 0.45,
+  "p75": 0.495,
+  "mean": 0.5094,
+  "p90": 0.84
+ },
+ "nfl|spreads|168": {
+  "n": 920,
+  "median": 0.35,
+  "p75": 0.42,
+  "mean": 0.3332,
+  "p90": 0.47
+ },
+ "nfl|totals|168": {
+  "n": 878,
+  "median": 0.31,
+  "p75": 0.4,
+  "mean": 0.3195,
+  "p90": 0.47
+ },
+ "mlb|moneyline": {
+  "n": 53,
+  "median": 0.151,
+  "p75": 0.449
+ },
+ "nhl|moneyline": {
+  "n": 1376,
+  "median": 0.082,
+  "p75": 0.512
+ },
+ "nhl|moneyline|6": {
+  "n": 11,
+  "median": 0.01,
+  "p75": 0.01,
+  "mean": 0.01,
+  "p90": 0.01
+ },
+ "nhl|totals": {
+  "n": 220,
+  "median": 0.05,
+  "p75": 0.09
+ },
+ "nhl|totals|6": {
+  "n": 209,
+  "median": 0.06,
+  "p75": 0.09,
+  "mean": 0.0975,
+  "p90": 0.34
+ },
+ "nhl|spreads": {
+  "n": 66,
+  "median": 0.015,
+  "p75": 0.0238
+ },
+ "nhl|spreads|6": {
+  "n": 62,
+  "median": 0.01,
+  "p75": 0.02,
+  "mean": 0.017,
+  "p90": 0.03
+ },
+ "cfb|moneyline": {
+  "n": 37,
+  "median": 0.01,
+  "p75": 0.03
+ },
+ "cfb|spreads": {
+  "n": 677,
+  "median": 0.08,
+  "p75": 0.16
+ },
+ "cfb|totals": {
+  "n": 483,
+  "median": 0.14,
+  "p75": 0.26
+ },
+ "cfb|props": {
+  "n": 54,
+  "median": 0.79,
+  "p75": 0.94
+ },
+ "cfb|spreads|1": {
+  "n": 59,
+  "median": 0.02,
+  "p75": 0.03,
+  "mean": 0.0312,
+  "p90": 0.08
+ },
+ "cfb|totals|1": {
+  "n": 42,
+  "median": 0.045,
+  "p75": 0.09,
+  "mean": 0.0595,
+  "p90": 0.12
+ },
+ "cfb|props|1": {
+  "n": 8,
+  "median": 0.38,
+  "p75": 0.7625,
+  "mean": 0.4287,
+  "p90": 0.923
+ },
+ "cfb|spreads|6": {
+  "n": 60,
+  "median": 0.02,
+  "p75": 0.03,
+  "mean": 0.0295,
+  "p90": 0.071
+ },
+ "cfb|totals|6": {
+  "n": 42,
+  "median": 0.03,
+  "p75": 0.08,
+  "mean": 0.0476,
+  "p90": 0.09
+ },
+ "cfb|props|6": {
+  "n": 12,
+  "median": 0.29,
+  "p75": 0.4675,
+  "mean": 0.3067,
+  "p90": 0.535
+ },
+ "cfb|moneyline|72": {
+  "n": 7,
+  "median": 0.01,
+  "p75": 0.01,
+  "mean": 0.0114,
+  "p90": 0.014
+ },
+ "cfb|spreads|72": {
+  "n": 207,
+  "median": 0.07,
+  "p75": 0.11,
+  "mean": 0.0907,
+  "p90": 0.2
+ },
+ "cfb|totals|72": {
+  "n": 147,
+  "median": 0.14,
+  "p75": 0.23,
+  "mean": 0.1595,
+  "p90": 0.314
+ },
+ "cfb|props|72": {
+  "n": 11,
+  "median": 0.94,
+  "p75": 0.94,
+  "mean": 0.8118,
+  "p90": 0.94
+ },
+ "cfb|moneyline|168": {
+  "n": 11,
+  "median": 0.03,
+  "p75": 0.04,
+  "mean": 0.0291,
+  "p90": 0.05
+ },
+ "cfb|props|168": {
+  "n": 18,
+  "median": 0.94,
+  "p75": 0.94,
+  "mean": 0.8211,
+  "p90": 0.94
+ },
+ "cfb|spreads|168": {
+  "n": 320,
+  "median": 0.13,
+  "p75": 0.25,
+  "mean": 0.1741,
+  "p90": 0.37
+ },
+ "cfb|totals|168": {
+  "n": 230,
+  "median": 0.21,
+  "p75": 0.36,
+  "mean": 0.2483,
+  "p90": 0.46
+ },
+ "soccer|moneyline": {
+  "n": 3030,
+  "median": 0.069,
+  "p75": 0.29
+ },
+ "soccer|spreads": {
+  "n": 154,
+  "median": 0.02,
+  "p75": 0.03
+ },
+ "soccer|totals": {
+  "n": 773,
+  "median": 0.03,
+  "p75": 0.13
+ },
+ "soccer|props": {
+  "n": 1002,
+  "median": 0.011,
+  "p75": 0.0497
+ },
+ "soccer|moneyline|1": {
+  "n": 12,
+  "median": 0.01,
+  "p75": 0.01,
+  "mean": 0.01,
+  "p90": 0.01
+ },
+ "soccer|props|72": {
+  "n": 152,
+  "median": 0.02,
+  "p75": 0.03,
+  "mean": 0.0464,
+  "p90": 0.06
+ },
+ "soccer|props|1": {
+  "n": 21,
+  "median": 0.01,
+  "p75": 0.01,
+  "mean": 0.0129,
+  "p90": 0.02
+ },
+ "soccer|props|24": {
+  "n": 135,
+  "median": 0.01,
+  "p75": 0.02,
+  "mean": 0.0125,
+  "p90": 0.02
+ },
+ "soccer|spreads|1": {
+  "n": 14,
+  "median": 0.01,
+  "p75": 0.0175,
+  "mean": 0.0132,
+  "p90": 0.02
+ },
+ "soccer|totals|1": {
+  "n": 89,
+  "median": 0.02,
+  "p75": 0.04,
+  "mean": 0.0413,
+  "p90": 0.0544
+ },
+ "soccer|moneyline|24": {
+  "n": 36,
+  "median": 0.01,
+  "p75": 0.01,
+  "mean": 0.0117,
+  "p90": 0.02
+ },
+ "soccer|props|168": {
+  "n": 66,
+  "median": 0.02,
+  "p75": 0.4367,
+  "mean": 0.1763,
+  "p90": 0.489
+ },
+ "soccer|totals|168": {
+  "n": 20,
+  "median": 0.395,
+  "p75": 0.475,
+  "mean": 0.3452,
+  "p90": 0.51
+ },
+ "soccer|spreads|24": {
+  "n": 44,
+  "median": 0.02,
+  "p75": 0.03,
+  "mean": 0.0305,
+  "p90": 0.03
+ },
+ "soccer|totals|24": {
+  "n": 234,
+  "median": 0.03,
+  "p75": 0.04,
+  "mean": 0.0649,
+  "p90": 0.147
+ },
+ "soccer|spreads|72": {
+  "n": 35,
+  "median": 0.02,
+  "p75": 0.05,
+  "mean": 0.0817,
+  "p90": 0.06
+ },
+ "soccer|totals|72": {
+  "n": 207,
+  "median": 0.05,
+  "p75": 0.39,
+  "mean": 0.2684,
+  "p90": 0.94
+ },
+ "soccer|moneyline|168": {
+  "n": 29,
+  "median": 0.482,
+  "p75": 0.93,
+  "mean": 0.4947,
+  "p90": 0.98
+ },
+ "soccer|moneyline|72": {
+  "n": 35,
+  "median": 0.01,
+  "p75": 0.01,
+  "mean": 0.0123,
+  "p90": 0.02
+ },
+ "tennis|moneyline": {
+  "n": 298,
+  "median": 0.86,
+  "p75": 0.88
+ },
+ "tennis|moneyline|6": {
+  "n": 31,
+  "median": 0.14,
+  "p75": 0.18,
+  "mean": 0.2373,
+  "p90": 0.59
+ },
+ "tennis|moneyline|24": {
+  "n": 47,
+  "median": 0.46,
+  "p75": 0.86,
+  "mean": 0.5062,
+  "p90": 0.882
+ },
+ "tennis|moneyline|72": {
+  "n": 137,
+  "median": 0.88,
+  "p75": 0.9,
+  "mean": 0.8643,
+  "p90": 0.9
+ },
+ "esports|moneyline": {
+  "n": 498,
+  "median": 0.0655,
+  "p75": 0.5425
+ },
+ "esports|props": {
+  "n": 72,
+  "median": 0.18,
+  "p75": 0.5725
+ },
+ "esports|totals": {
+  "n": 33,
+  "median": 0.5,
+  "p75": 0.88
+ },
+ "esports|moneyline|168": {
+  "n": 36,
+  "median": 0.8055,
+  "p75": 0.9425,
+  "mean": 0.6581,
+  "p90": 0.965
+ },
+ "esports|props|6": {
+  "n": 15,
+  "median": 0.26,
+  "p75": 0.275,
+  "mean": 0.3227,
+  "p90": 0.84
+ },
+ "esports|moneyline|6": {
+  "n": 5,
+  "median": 0.04,
+  "p75": 0.08,
+  "mean": 0.21,
+  "p90": 0.56
+ },
+ "esports|totals|6": {
+  "n": 8,
+  "median": 0.36,
+  "p75": 0.595,
+  "mean": 0.4425,
+  "p90": 0.883
+ },
+ "esports|props|24": {
+  "n": 47,
+  "median": 0.2,
+  "p75": 0.725,
+  "mean": 0.3657,
+  "p90": 0.844
+ },
+ "esports|moneyline|24": {
+  "n": 12,
+  "median": 0.065,
+  "p75": 0.27,
+  "mean": 0.2325,
+  "p90": 0.714
+ },
+ "esports|totals|24": {
+  "n": 17,
+  "median": 0.67,
+  "p75": 0.73,
+  "mean": 0.4788,
+  "p90": 0.88
+ },
+ "ufc|moneyline": {
+  "n": 151,
+  "median": 0.02,
+  "p75": 0.059
+ },
+ "sports|moneyline": {
+  "n": 262,
+  "median": 0.0635,
+  "p75": 0.229
+ },
+ "sports|moneyline|168": {
+  "n": 64,
+  "median": 0.1015,
+  "p75": 0.141,
+  "mean": 0.1148,
+  "p90": 0.174
+ },
+ "ncaab|moneyline": {
+  "n": 549,
+  "median": 0.5,
+  "p75": 0.62
+ },
+ "golf|moneyline": {
+  "n": 11,
+  "median": 0.28,
+  "p75": 0.66
+ },
+ "cricket|moneyline": {
+  "n": 24,
+  "median": 0.05,
+  "p75": 0.8975
+ },
+ "cricket|props": {
+  "n": 22,
+  "median": 0.98,
+  "p75": 0.9898
+ },
+ "ncaab|moneyline|72": {
+  "n": 5,
+  "median": 0.1,
+  "p75": 0.15,
+  "mean": 0.1578,
+  "p90": 0.3654
+ },
+ "ncaab|moneyline|168": {
+  "n": 96,
+  "median": 0.33,
+  "p75": 0.33,
+  "mean": 0.3783,
+  "p90": 0.56
+ },
+ "elections|multi-outcome": {
+  "n": 3251,
+  "median": 0.024,
+  "p75": 0.07
+ },
+ "geopolitics|multi-outcome": {
+  "n": 207,
+  "median": 0.007,
+  "p75": 0.03
+ },
+ "geopolitics|yes/no": {
+  "n": 1080,
+  "median": 0.018,
+  "p75": 0.04
+ },
+ "culture|yes/no": {
+  "n": 775,
+  "median": 0.047,
+  "p75": 0.12
+ },
+ "politics|yes/no": {
+  "n": 288,
+  "median": 0.01,
+  "p75": 0.03
+ },
+ "crypto|yes/no": {
+  "n": 1263,
+  "median": 0.034,
+  "p75": 0.21
+ },
+ "elections|yes/no": {
+  "n": 493,
+  "median": 0.022,
+  "p75": 0.048
+ },
+ "economy|yes/no": {
+  "n": 529,
+  "median": 0.035,
+  "p75": 0.07
+ },
+ "tech|yes/no": {
+  "n": 1751,
+  "median": 0.017,
+  "p75": 0.09
+ },
+ "geopolitics|yes/no|168": {
+  "n": 82,
+  "median": 0.0755,
+  "p75": 0.1475,
+  "mean": 0.1234,
+  "p90": 0.2756
+ },
+ "bitcoin|yes/no": {
+  "n": 242,
+  "median": 0.01,
+  "p75": 0.02
+ },
+ "fed|yes/no": {
+  "n": 50,
+  "median": 0.003,
+  "p75": 0.02
+ },
+ "politics|yes/no|168": {
+  "n": 5,
+  "median": 0.092,
+  "p75": 0.097,
+  "mean": 0.066,
+  "p90": 0.1102
+ },
+ "culture|multi-outcome": {
+  "n": 1286,
+  "median": 0.0345,
+  "p75": 0.08
+ },
+ "culture|multi-outcome|72": {
+  "n": 27,
+  "median": 0.024,
+  "p75": 0.04,
+  "mean": 0.034,
+  "p90": 0.0744
+ },
+ "economy|multi-outcome": {
+  "n": 868,
+  "median": 0.02,
+  "p75": 0.0413
+ },
+ "elections|yes/no|72": {
+  "n": 22,
+  "median": 0.04,
+  "p75": 0.0775,
+  "mean": 0.0951,
+  "p90": 0.178
+ },
+ "politics|multi-outcome": {
+  "n": 62,
+  "median": 0.0175,
+  "p75": 0.0755
+ },
+ "geopolitics|multi-outcome|168": {
+  "n": 5,
+  "median": 0.03,
+  "p75": 0.04,
+  "mean": 0.0374,
+  "p90": 0.0652
+ },
+ "culture|multi-outcome|168": {
+  "n": 51,
+  "median": 0.03,
+  "p75": 0.1135,
+  "mean": 0.1064,
+  "p90": 0.25
+ },
+ "elections|multi-outcome|24": {
+  "n": 14,
+  "median": 0.0245,
+  "p75": 0.03,
+  "mean": 0.0285,
+  "p90": 0.0473
+ },
+ "elections|yes/no|168": {
+  "n": 11,
+  "median": 0.07,
+  "p75": 0.081,
+  "mean": 0.086,
+  "p90": 0.093
+ },
+ "finance|yes/no": {
+  "n": 1717,
+  "median": 0.1,
+  "p75": 0.51
+ },
+ "geopolitics|yes/no|72": {
+  "n": 15,
+  "median": 0.55,
+  "p75": 0.715,
+  "mean": 0.4867,
+  "p90": 0.776
+ },
+ "economy|yes/no|168": {
+  "n": 39,
+  "median": 0.087,
+  "p75": 0.255,
+  "mean": 0.226,
+  "p90": 0.7064
+ },
+ "economy|yes/no|24": {
+  "n": 31,
+  "median": 0.05,
+  "p75": 0.07,
+  "mean": 0.0765,
+  "p90": 0.1
+ },
+ "weather|yes/no": {
+  "n": 162,
+  "median": 0.04,
+  "p75": 0.1275
+ },
+ "bitcoin|yes/no|168": {
+  "n": 35,
+  "median": 0.02,
+  "p75": 0.04,
+  "mean": 0.1153,
+  "p90": 0.274
+ },
+ "ethereum|yes/no": {
+  "n": 180,
+  "median": 0.012,
+  "p75": 0.0243
+ },
+ "ethereum|yes/no|168": {
+  "n": 25,
+  "median": 0.04,
+  "p75": 0.12,
+  "mean": 0.1461,
+  "p90": 0.5036
+ },
+ "solana|yes/no": {
+  "n": 129,
+  "median": 0.017,
+  "p75": 0.034
+ },
+ "solana|yes/no|168": {
+  "n": 11,
+  "median": 0.04,
+  "p75": 0.05,
+  "mean": 0.0394,
+  "p90": 0.05
+ },
+ "bitcoin|yes/no|24": {
+  "n": 12,
+  "median": 0.02,
+  "p75": 0.97,
+  "mean": 0.4117,
+  "p90": 0.97
+ },
+ "xrp|yes/no": {
+  "n": 534,
+  "median": 0.02,
+  "p75": 0.02
+ },
+ "xrp|yes/no|168": {
+  "n": 10,
+  "median": 0.0515,
+  "p75": 0.075,
+  "mean": 0.0603,
+  "p90": 0.084
+ },
+ "bitcoin|multi-outcome": {
+  "n": 102,
+  "median": 0.039,
+  "p75": 0.46
+ },
+ "ethereum|yes/no|24": {
+  "n": 6,
+  "median": 0.0165,
+  "p75": 0.02,
+  "mean": 0.0405,
+  "p90": 0.095
+ },
+ "crypto|yes/no|168": {
+  "n": 50,
+  "median": 0.176,
+  "p75": 0.725,
+  "mean": 0.3696,
+  "p90": 0.9002
+ },
+ "bitcoin|yes/no|72": {
+  "n": 13,
+  "median": 0.02,
+  "p75": 0.02,
+  "mean": 0.0184,
+  "p90": 0.0282
+ },
+ "crypto|multi-outcome": {
+  "n": 5,
+  "median": 0.22,
+  "p75": 0.368
+ },
+ "bitcoin|multi-outcome|24": {
+  "n": 11,
+  "median": 0.11,
+  "p75": 0.875,
+  "mean": 0.4303,
+  "p90": 0.88
+ },
+ "solana|yes/no|24": {
+  "n": 5,
+  "median": 0.03,
+  "p75": 0.04,
+  "mean": 0.142,
+  "p90": 0.376
+ },
+ "ethereum|yes/no|72": {
+  "n": 8,
+  "median": 0.03,
+  "p75": 0.03,
+  "mean": 0.0263,
+  "p90": 0.03
+ },
+ "xrp|yes/no|24": {
+  "n": 214,
+  "median": 0.02,
+  "p75": 0.02,
+  "mean": 0.0225,
+  "p90": 0.02
+ },
+ "ethereum|multi-outcome": {
+  "n": 58,
+  "median": 0.0315,
+  "p75": 0.05
+ },
+ "bitcoin|multi-outcome|72": {
+  "n": 15,
+  "median": 0.026,
+  "p75": 0.043,
+  "mean": 0.0315,
+  "p90": 0.066
+ },
+ "ethereum|multi-outcome|72": {
+  "n": 11,
+  "median": 0.053,
+  "p75": 0.065,
+  "mean": 0.0503,
+  "p90": 0.07
+ },
+ "solana|multi-outcome": {
+  "n": 38,
+  "median": 0.0265,
+  "p75": 0.0325
+ },
+ "xrp|multi-outcome": {
+  "n": 76,
+  "median": 0.027,
+  "p75": 0.05
+ },
+ "solana|yes/no|72": {
+  "n": 8,
+  "median": 0.04,
+  "p75": 0.04,
+  "mean": 0.04,
+  "p90": 0.046
+ },
+ "xrp|multi-outcome|72": {
+  "n": 6,
+  "median": 0.055,
+  "p75": 0.0675,
+  "mean": 0.0583,
+  "p90": 0.07
+ },
+ "solana|multi-outcome|72": {
+  "n": 6,
+  "median": 0.06,
+  "p75": 0.0675,
+  "mean": 0.0633,
+  "p90": 0.075
+ },
+ "bitcoin|multi-outcome|168": {
+  "n": 20,
+  "median": 0.07,
+  "p75": 0.91,
+  "mean": 0.3861,
+  "p90": 0.91
+ },
+ "bitcoin|yes/no|1": {
+  "n": 11,
+  "median": 0.048,
+  "p75": 0.242,
+  "mean": 0.1915,
+  "p90": 0.61
+ },
+ "xrp|yes/no|6": {
+  "n": 165,
+  "median": 0.02,
+  "p75": 0.02,
+  "mean": 0.0207,
+  "p90": 0.02
+ },
+ "ethereum|yes/no|1": {
+  "n": 6,
+  "median": 0.128,
+  "p75": 0.5883,
+  "mean": 0.3293,
+  "p90": 0.8445
+ },
+ "xrp|yes/no|72": {
+  "n": 5,
+  "median": 0.05,
+  "p75": 0.053,
+  "mean": 0.0486,
+  "p90": 0.0572
+ },
+ "xrp|multi-outcome|168": {
+  "n": 11,
+  "median": 0.07,
+  "p75": 0.08,
+  "mean": 0.0736,
+  "p90": 0.08
+ },
+ "ethereum|multi-outcome|168": {
+  "n": 8,
+  "median": 0.06,
+  "p75": 0.07,
+  "mean": 0.0625,
+  "p90": 0.07
+ },
+ "crypto|yes/no|24": {
+  "n": 7,
+  "median": 0.02,
+  "p75": 0.02,
+  "mean": 0.02,
+  "p90": 0.02
+ },
+ "xrp|yes/no|1": {
+  "n": 33,
+  "median": 0.02,
+  "p75": 0.02,
+  "mean": 0.0212,
+  "p90": 0.02
+ },
+ "fed|multi-outcome": {
+  "n": 44,
+  "median": 0.0045,
+  "p75": 0.01
+ },
+ "tech|yes/no|168": {
+  "n": 78,
+  "median": 0.0935,
+  "p75": 0.1545,
+  "mean": 0.1491,
+  "p90": 0.3746
+ },
+ "finance|multi-outcome": {
+  "n": 219,
+  "median": 0.11,
+  "p75": 0.23
+ },
+ "finance|multi-outcome|72": {
+  "n": 5,
+  "median": 0.219,
+  "p75": 0.22,
+  "mean": 0.2718,
+  "p90": 0.382
+ },
+ "finance|yes/no|72": {
+  "n": 96,
+  "median": 0.7855,
+  "p75": 0.9325,
+  "mean": 0.6537,
+  "p90": 0.98
+ },
+ "tech|multi-outcome": {
+  "n": 1158,
+  "median": 0.016,
+  "p75": 0.06
+ },
+ "tech|multi-outcome|168": {
+  "n": 94,
+  "median": 0.0625,
+  "p75": 0.1098,
+  "mean": 0.0927,
+  "p90": 0.1982
+ },
+ "economy|multi-outcome|168": {
+  "n": 39,
+  "median": 0.067,
+  "p75": 0.1805,
+  "mean": 0.1596,
+  "p90": 0.4492
+ },
+ "finance|yes/no|168": {
+  "n": 551,
+  "median": 0.15,
+  "p75": 0.31,
+  "mean": 0.283,
+  "p90": 0.82
+ },
+ "finance|multi-outcome|168": {
+  "n": 104,
+  "median": 0.17,
+  "p75": 0.25,
+  "mean": 0.2153,
+  "p90": 0.471
+ },
+ "weather|multi-outcome": {
+  "n": 1500,
+  "median": 0.027,
+  "p75": 0.06
+ },
+ "culture|yes/no|24": {
+  "n": 8,
+  "median": 0.205,
+  "p75": 0.3028,
+  "mean": 0.1875,
+  "p90": 0.335
+ },
+ "culture|yes/no|168": {
+  "n": 56,
+  "median": 0.184,
+  "p75": 0.5902,
+  "mean": 0.3507,
+  "p90": 0.8
+ },
+ "culture|multi-outcome|24": {
+  "n": 11,
+  "median": 0.023,
+  "p75": 0.0535,
+  "mean": 0.0435,
+  "p90": 0.058
+ },
+ "culture|yes/no|72": {
+  "n": 6,
+  "median": 0.075,
+  "p75": 0.0972,
+  "mean": 0.0805,
+  "p90": 0.1065
+ },
+ "weather|yes/no|168": {
+  "n": 32,
+  "median": 0.32,
+  "p75": 0.6225,
+  "mean": 0.3586,
+  "p90": 0.808
+ },
+ "weather|multi-outcome|168": {
+  "n": 22,
+  "median": 0.03,
+  "p75": 0.1325,
+  "mean": 0.0836,
+  "p90": 0.208
+ },
+ "weather|multi-outcome|24": {
+  "n": 516,
+  "median": 0.04,
+  "p75": 0.15,
+  "mean": 0.1266,
+  "p90": 0.41
+ },
+ "weather|yes/no|72": {
+  "n": 6,
+  "median": 0.04,
+  "p75": 0.0475,
+  "mean": 0.0417,
+  "p90": 0.055
+ }
+}
