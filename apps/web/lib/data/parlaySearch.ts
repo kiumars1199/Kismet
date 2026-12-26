@@ -6,6 +6,7 @@ import { betQuote } from "@/lib/betFigures";
 import { legOf, pastDated } from "@/lib/combos";
 import { apply, nowFor } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
+import { spreadSides } from "@/lib/check/kalshi-find";
 import { sportLabel } from "@/lib/ice-home";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import type { Side, StoreMarket } from "@/lib/types";
@@ -30,14 +31,16 @@ export function searchParlayBets(base: Store, q: string, ks?: Store, site: "kals
 function find(store: Store, q: string, kalshi: boolean): ParlayBet[] {
   const now = nowFor(store);
   const page = apply(store, FilterState.parse({ q, view: "markets", group_by_event: false, page_size: 200, sort: { key: "closes", dir: "asc" } }), undefined, undefined, { quick: true });
+  // "jmu +6.5": that spread and the nearest ones, on the side typed, a "not to win by" included (Dec 26: it listed the opposite bets)
+  const spread = kalshi ? spreadSides(store, q) : undefined;
   const games = new Map<string, (ParlayBet & { winner: boolean })[]>();
   const seen = new Set<string>();
-  for (const { market: m } of page.rows) {
+  for (const { market: m, side } of spread ?? page.rows.map((x) => ({ market: x.market, side: undefined }))) {
     if (seen.has(m.id) || !(kalshi ? m.category === "sports" : isGameMarket(m)) || !honestBetOk(m, now)) continue;
     seen.add(m.id);
     if ((m.starts_at ?? Infinity) <= now || pastDated(`${m.question} ${m.event}`, now, m.closes_at)) continue;
     const game = kalshi ? kalshiGameKey(m) : gameId(m).key;
-    for (const s of sidesOf(m, kalshi)) {
+    for (const s of side ? [side] : sidesOf(m, kalshi)) {
       const pay = betQuote(m, s);
       if (pay.pays === null || !Number.isFinite(pay.pays) || pay.pays < 1.05 || pay.ask === null || !(pay.ask > 0 && pay.ask < 1) || !(s.win_prob_low > 0)) continue;
       const bet = {
@@ -50,7 +53,7 @@ function find(store: Store, q: string, kalshi: boolean): ParlayBet[] {
     }
   }
   return [...games.values()].slice(0, SEARCH_GAMES).flatMap((bets) => bets
-    .sort((a, b) => Number(b.winner) - Number(a.winner) || b.leg.q_low - a.leg.q_low)
+    .sort((a, b) => (spread ? 0 : Number(b.winner) - Number(a.winner) || b.leg.q_low - a.leg.q_low))
     .slice(0, SEARCH_PER_GAME)
     .map(({ winner: _w, ...b }) => b));
 }
