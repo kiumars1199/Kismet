@@ -94,10 +94,10 @@ DELAYED = ("markets.json", "flags.json")
 # A bucket from before T-295 has no top.json / counts.json yet: their copies may 404.
 PRECOMPUTED = ("top.json", "counts.json", "teasers.json")
 # At a fast scan cadence (ops/scheduler.py, SCAN_EVERY_SEC=120) two copies taken every scan would be only 2 and 4
-# minutes old, and Free would get nothing. So the scheduler sets ROTATE_MIN_SEC (15 min minus the cadence): the live
-# scan only becomes *-prev.json once it is that much newer than the current *-prev.json, which keeps *-prev2.json at
-# least 15 min old. 0 (the default) rotates on every upload, as before.
-ROTATE_MIN_SEC = int(os.environ.get("ROTATE_MIN_SEC") or 0)
+# minutes old, and Free would get nothing. So the live scan only becomes *-prev.json once it is ROTATE_MIN_SEC (15 min) newer
+# than the current *-prev.json, which keeps *-prev2.json at least 15 min old whatever the cadence: scans also bunch up after
+# deploys, and when refresh.yml publishes beside Railway (Dec 26). 0 rotates on every upload.
+ROTATE_MIN_SEC = int(os.environ.get("ROTATE_MIN_SEC") or 900)
 # Dec 23: the track record only grows. Railway and refresh.yml's runner each keep a ledger of their own, and the runner's is
 # shorter: every time it published, Results fell from 7,797 settled picks to 6,108 until Railway's next scan, under the
 # words "Nothing removed". A publisher whose record has fewer settled picks leaves the bucket's record files alone.
