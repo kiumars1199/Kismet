@@ -14,7 +14,7 @@ vi.mock("@/lib/me", () => ({ currentMe: () => null, useMe: () => null, loadMe: v
 vi.mock("@/components/journal/LogBetButton", () => ({ LogBetButton: () => null }));
 vi.mock("@/components/check/HowToBet", () => ({ HowToBet: () => null }));
 
-import { LoginForm } from "@/components/auth/LoginForm";
+import { EARLY_MARK, LoginForm } from "@/components/auth/LoginForm";
 import { CheckClient } from "@/components/check/CheckClient";
 import { ResetForm } from "@/components/auth/ResetForm";
 
@@ -108,18 +108,89 @@ it("New password: one typed before the scripts is kept, and saved", async () => 
   await waitFor(() => expect(screen.getByRole("heading", { name: "Password changed" })).toBeTruthy());
 });
 
-// The button itself, tapped early: the browser sent the form, which loads the page again with every box empty. In the server's HTML the
-// button is a plain one (a tap does nothing); once the scripts are ready it sends the form.
+// The button itself, tapped early: the browser sent the form, which loads the page again with every box empty. In the server's HTML
+// nothing with that name sends the form (Sign up and Log in: a link to a mark in the address, below; set a new password: a plain button);
+// once the scripts are ready it is a button that does.
 it("the buttons do not send the form by themselves before the scripts are ready, and do afterwards", async () => {
   for (const [ui, name] of [[<LoginForm key="s" mode="signup" next="/" />, "Create account"], [<LoginForm key="l" mode="login" next="/" />, "Log in"], [<ResetForm key="r" />, "Save new password"]] as const) {
     const html = document.createElement("div");
     html.innerHTML = renderToString(ui);
-    const early = [...html.querySelectorAll("button")].find((b) => b.textContent?.trim() === name)!;
-    expect(early.getAttribute("type"), `${name}, server HTML`).toBe("button");
+    const early = [...html.querySelectorAll("button, a[role='button']")].find((b) => b.textContent?.trim() === name)!;
+    expect(early, `${name}, server HTML`).toBeTruthy();
+    expect(early.getAttribute("type") === "submit", `${name}, server HTML`).toBe(false);
+    expect([...html.querySelectorAll("button[type='submit'], button:not([type]), input[type='submit']")].filter((b) => b.textContent?.trim() === name), `${name}, server HTML`).toEqual([]);
     await arriveThen(ui, () => undefined);
     expect(screen.getByRole("button", { name }).getAttribute("type"), `${name}, ready`).toBe("submit");
     cleanup(); document.body.innerHTML = "";
   }
+});
+
+// Dec 26: that early tap did nothing at all, and when the scripts arrived the form sat there as if never pressed. On a weak signal the page
+// is on screen about five seconds before its scripts, and a password manager fills both boxes in one tap. The tap is kept: until the scripts
+// arrive the button is a link to a mark in the address (no page load, nothing sent), and when they arrive the form is sent, once.
+const sent = () => {
+  const calls: { url: string; body: Record<string, unknown> }[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method === "POST") calls.push({ url, body: JSON.parse(String(init.body)) });
+    return new Response(JSON.stringify({ sent: true, next: "/" }), { status: 200 });
+  }));
+  return calls;
+};
+const fillIn = (root: HTMLElement, tick: boolean) => {
+  (root.querySelector("input[type='email']") as HTMLInputElement).value = "pat@example.com";
+  (root.querySelector("input[type='password']") as HTMLInputElement).value = "walk password 1";
+  if (tick) (root.querySelector("input[type='checkbox']") as HTMLInputElement).checked = true;
+};
+
+it("before the scripts: the button is a link to a mark in the address, which sends nothing and loads nothing", () => {
+  for (const [mode, name] of [["signup", "Create account"], ["login", "Log in"]] as const) {
+    const html = document.createElement("div");
+    html.innerHTML = renderToString(<LoginForm mode={mode} next="/" />);
+    const early = html.querySelector("[data-testid='early-send']")!;
+    expect(early.tagName).toBe("A");
+    expect(early.getAttribute("role")).toBe("button");
+    expect(early.textContent?.trim()).toBe(name);
+    expect(early.getAttribute("href")).toBe(`#${EARLY_MARK}`);   // the same page: the boxes stay as they are
+    const mark = html.querySelector(`#${EARLY_MARK}`)!;
+    expect(mark.hasAttribute("hidden")).toBe(true);   // nothing to scroll to
+    expect(html.textContent).toContain("One moment…");   // shown by the mark alone (CSS), before any script
+  }
+});
+
+it.each([["signup", "Create account", true], ["login", "Log in", false]] as const)("%s: tapped before the scripts, the form is sent once when they arrive, with what was filled in", async (mode, name, tick) => {
+  const calls = sent();
+  await arriveThen(<LoginForm mode={mode} next="/" />, (root) => { fillIn(root, tick); window.history.replaceState(null, "", `/${mode}#${EARLY_MARK}`); });
+  await waitFor(() => expect(calls.filter((c) => c.url === "/api/auth/password")).toHaveLength(1));
+  expect(calls.find((c) => c.url === "/api/auth/password")!.body).toMatchObject({ action: mode === "signup" ? "signup" : "signin", email: "pat@example.com", password: "walk password 1" });
+  expect(window.location.hash).toBe("");   // the mark is taken out: a reload, or Back, does not send it again
+  expect(window.location.pathname).toBe(`/${mode}`);
+  await act(async () => { await new Promise((ok) => setTimeout(ok, 50)); });
+  expect(calls.filter((c) => c.url === "/api/auth/password")).toHaveLength(1);
+  void name;
+});
+
+it("not tapped: nothing is sent when the scripts arrive", async () => {
+  const calls = sent();
+  await arriveThen(<LoginForm mode="signup" next="/" />, (root) => fillIn(root, true));
+  await act(async () => { await new Promise((ok) => setTimeout(ok, 50)); });
+  expect(calls.filter((c) => c.url === "/api/auth/password")).toEqual([]);
+  expect(screen.getByRole("button", { name: "Create account" }).getAttribute("type")).toBe("submit");
+});
+
+it("a page opened with the mark and empty boxes: nothing is sent, no 'fill this in', and the mark is removed", async () => {
+  const calls = sent();
+  await arriveThen(<LoginForm mode="login" next="/" />, () => { window.history.replaceState(null, "", `/login#${EARLY_MARK}`); });
+  await act(async () => { await new Promise((ok) => setTimeout(ok, 50)); });
+  expect(calls.filter((c) => c.url === "/api/auth/password")).toEqual([]);
+  expect(screen.queryAllByRole("alert").map((a) => a.textContent).filter(Boolean)).toEqual([]);
+  expect(window.location.hash).toBe("");
+});
+
+it("sign-up tapped early without the 18+ tick: it is asked for, as a tap would, and nothing is sent", async () => {
+  const calls = sent();
+  await arriveThen(<LoginForm mode="signup" next="/" />, (root) => { fillIn(root, false); window.history.replaceState(null, "", `/signup#${EARLY_MARK}`); });
+  await act(async () => { await new Promise((ok) => setTimeout(ok, 50)); });
+  expect(calls.filter((c) => c.url === "/api/auth/password")).toEqual([]);
 });
 
 it("Continue with Google stays a real form post: it works before the scripts too", () => {

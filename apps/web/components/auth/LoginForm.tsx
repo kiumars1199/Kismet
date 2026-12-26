@@ -40,6 +40,8 @@ export const RESET_NOT_SENT = "Couldn't send the reset link. Check your connecti
  *  shown to everyone, so it says nothing about this address. */
 export const HAVE_ACCOUNT = "Already have an account with this email? Then no new email is coming.";
 export const HAVE_ACCOUNT_LINK = "Log in instead";
+/** Where a tap on the button goes before this page's scripts have arrived: a mark in the address, nothing else. See `EarlyTap` below. */
+export const EARLY_MARK = "sending";
 /** "Check your email": the button that sends another link, how long it waits first, and what it says once sent. */
 export const RESEND = "Send it again";
 export const RESEND_AFTER_MS = 60_000;
@@ -79,6 +81,12 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     if (box(ids.terms)?.checked) setAccept(true);
     setInApp(inAppBrowser(navigator.userAgent));
     setNoCookies(navigator.cookieEnabled === false);
+    // The button was tapped before these scripts arrived (see the button, below): the tap is in the address. It is taken out of it, and the
+    // form is sent once the button is a real one. Only with an email in the box: never a "fill this in" on a page opened with the mark.
+    if (window.location.hash === `#${EARLY_MARK}`) {
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      tappedEarly.current = !!e;
+    }
     setReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -94,7 +102,17 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
   // every box empty and the tick gone (Dec 25). Until then the button is a plain one: an early tap does nothing, and the form stays as
   // filled. (Google's button is a real form post and works either way.)
   const [ready, setReady] = useState(false);
-  const send = ready ? "submit" : "button";
+  // That early tap did nothing at all: no sign of it, and when the scripts arrived the form sat there as if never pressed. On a weak signal
+  // the page is on screen about five seconds before its scripts, and a password manager fills both boxes in one tap (Dec 26). The tap is
+  // kept now. Until the scripts arrive the button is a link to a mark in the address (#sending: no page load, nothing sent, the boxes as
+  // they are), which shows "One moment…" by itself; when they arrive the form is sent, once, as if tapped then.
+  const tappedEarly = useRef(false);
+  const pwForm = useRef<HTMLFormElement | null>(null);
+  useEffect(() => {
+    if (!ready || !tappedEarly.current) return;
+    tappedEarly.current = false;
+    pwForm.current?.requestSubmit();   // the same checks and the same handler as a tap
+  }, [ready]);
 
   // A slip in the address (gmial.com, gmail.con) sends the email nowhere. Asked once per address, when they press the button: tapping the
   // suggestion fixes it, pressing the button again sends what they typed.
@@ -375,7 +393,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
           {tab === "password" ? (
             /* key (and on the other form): the two forms are different things. Without it React turned one into the other line by line,
                which a page the browser translated cannot survive (components/shell/translateGuard.ts). What was typed is kept in state. */
-            <form key="password" method="post" onSubmit={withPassword} className="flex flex-col gap-1.5 md:gap-3">{/* post: never put credentials in the URL */}
+            <form key="password" ref={pwForm} method="post" onSubmit={withPassword} className="flex flex-col gap-1.5 md:gap-3">{/* post: never put credentials in the URL */}
               {emailField}
               <label htmlFor={ids.pw} className="mt-1 text-xs font-medium text-muted md:mt-0">Password</label>
               <div className="relative">
@@ -394,9 +412,20 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
               {/* the visible hint under the field (it was a placeholder only); signing up is where the rule matters */}
               {mode === "signup" && <p id={ids.hint} className="-mt-1 text-xs leading-4 text-muted">At least {PASSWORD_MIN} characters</p>}
               {!GOOGLE && terms}
-              <button type={send} className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
-                {busy ? "One moment…" : mode === "signup" ? "Create account" : "Log in"}
-              </button>
+              {ready ? (
+                <button type="submit" className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
+                  {busy ? "One moment…" : mode === "signup" ? "Create account" : "Log in"}
+                </button>
+              ) : (
+                <>
+                  {/* nothing to see or scroll to: only what the address points at once the button below is tapped */}
+                  <span id={EARLY_MARK} hidden className="peer" />
+                  <a role="button" href={`#${EARLY_MARK}`} data-testid="early-send" className={`${btnPrimary} min-h-12 text-[15px] peer-target:opacity-70`}>
+                    {mode === "signup" ? "Create account" : "Log in"}
+                  </a>
+                  <p className="hidden text-sm text-soft peer-target:block">One moment…</p>
+                </>
+              )}
               {/* only where there is a password to forget: on /signup it sat under "Create account" (Dec 23) */}
               {mode === "login" && <button type="button" onClick={forgot} disabled={busy} className="min-h-11 w-fit text-sm text-accent-hover underline-offset-4 hover:underline">
                 Forgot password?
@@ -414,7 +443,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
             <form key="link" method="post" onSubmit={sendLink} className="flex flex-col gap-3">{/* post: never put the email in the URL */}
               {emailField}
               {!GOOGLE && terms}
-              <button type={send} className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
+              <button type="submit" className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>{/* this tab opens only once the scripts run */}
                 {busy ? "Sending…" : "Email me a sign-in link"}
               </button>
               <p className="text-xs text-muted">We email you a link that signs you in. Nothing to remember.</p>
