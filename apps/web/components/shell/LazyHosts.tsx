@@ -7,7 +7,7 @@ import dynamic from "next/dynamic";
 const DrawerHost = dynamic(() => import("@/components/market/DrawerGate").then((m) => m.DrawerHost), { ssr: false });
 const Shortcuts = dynamic(() => import("@/components/keyboard/Shortcuts").then((m) => m.Shortcuts), { ssr: false });
 const TicketHost = dynamic(() => import("@/components/shell/TicketGate").then((m) => m.TicketHost), { ssr: false });
-const ComboTray = dynamic(() => import("@/components/combo/ComboTray").then((m) => m.ComboTray), { ssr: false });
+const TrayGate = dynamic(() => import("@/components/combo/TrayGate").then((m) => m.TrayGate), { ssr: false });
 const AlertGate = dynamic(() => import("@/components/alerts/AlertGate").then((m) => m.AlertGate), { ssr: false });
 const AuthBoot = dynamic(() => import("@/components/auth/AuthBoot").then((m) => m.AuthBoot), { ssr: false });
 const DisplayEffects = dynamic(() => import("@/components/settings/DisplayEffects").then((m) => m.DisplayEffects), { ssr: false });
@@ -17,6 +17,8 @@ const KeptPages = dynamic(() => import("@/components/shell/KeptPages").then((m) 
 // so the bet itself was asked for only after two more round trips (Dec 25).
 if (typeof window !== "undefined" && !window.location.pathname.startsWith("/check") && new URLSearchParams(window.location.search).has("m"))
   void import("@/components/market/DrawerHost").catch(() => {});
+// Signed in, the parlay tray's code too: its gate loads first, and the parlay saved in this browser is read only once the tray is there.
+if (typeof window !== "undefined" && document.body?.dataset.session !== "out") void import("@/components/combo/ComboTray").catch(() => {});
 
 export function LazyHosts() {
   return (
@@ -24,7 +26,7 @@ export function LazyHosts() {
       <DrawerHost />
       <Shortcuts />
       <TicketHost />
-      <ComboTray />
+      <TrayGate />
       <AlertGate />
       <AuthBoot />
       <DisplayEffects />

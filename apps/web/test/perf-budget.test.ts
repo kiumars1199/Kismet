@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const src = (p: string) => readFileSync(path.resolve(import.meta.dirname, "..", p), "utf8");
-const HOSTS = ["DrawerHost", "Shortcuts", "TicketHost", "ComboTray", "AlertGate", "AuthBoot", "DisplayEffects"];
+const HOSTS = ["DrawerHost", "Shortcuts", "TicketHost", "TrayGate", "AlertGate", "AuthBoot", "DisplayEffects"];
 
 describe("first-load JS budget", () => {
   it("the root layout mounts the site-wide hosts only through LazyHosts", () => {
