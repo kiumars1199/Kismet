@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Dialog, NumberInput, btn, btnPrimary, input } from "@/components/kit";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { fetchMarket } from "@/lib/api";
+import { betQuote } from "@/lib/betFigures";
 import { feePerShare } from "@/lib/calc";
 import { feeRate } from "@/lib/execution";
 import { OWN_BET_PREFIX, priceFrom } from "@/lib/journal";
@@ -48,9 +49,10 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
     const m = await fetchMarket(h.id).then((r) => r.market, () => null);
     const s = m?.sides[h.side_index];
     if (!m || !s) return setNote("Couldn't open that bet. Try again, or type it yourself.");
-    setPicked({ market_id: m.id, side_index: h.side_index, outcome: s.outcome, question: m.question, category: m.category, niche: m.niche, title: h.question, side: h.outcome, pays: h.pays, fee_mult: m.fee_mult });
+    const pays = betQuote(m, s).pays ?? h.pays;   // the price just read for this bet: the search's was the last scan's (Dec 26)
+    setPicked({ market_id: m.id, side_index: h.side_index, outcome: s.outcome, question: m.question, category: m.category, niche: m.niche, title: h.question, side: h.outcome, pays, fee_mult: m.fee_mult });
     ownBack.current = false;
-    setBack(h.pays && bet ? cents2(bet * h.pays) : null);
+    setBack(pays && bet ? cents2(bet * pays) : null);
   });
   const isOwn = !!picked?.market_id.startsWith(OWN_BET_PREFIX);
   const title = isOwn ? name.trim() : picked?.title ?? "";
