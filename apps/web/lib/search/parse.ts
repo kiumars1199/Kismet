@@ -29,7 +29,7 @@ const xs = (n: number) => `${r2(n)}x`;
 const title = (s: string) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 const NUM = String.raw`(\d+(?:\.\d+)?)`;
-const END = String.raw`(?=\s|$|[,;])`;
+const END = String.raw`(?=\s|$|[,;]|[?!.]+(?:\s|$))`;   // "chiefs tonight?" looked for the word tonight (Dec 26)
 const re = (src: string) => new RegExp(`^(?:${src})${END}`, "i");
 
 /** "≈ N" → [0.87N, 1.15N] (docs/13 Grammar). */
@@ -98,7 +98,8 @@ export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "mar
   "any", "all", "games", "game", "match", "matches", "with", "and", "to", "of", "at", "vs", "vs.", "v", "versus", "against", "odds", "pays", "pay", "paying", "payout", "around", "about", "~",
   // how people ask (Dec 23: "will texans win", "texans to win!!" and "who wins colts texans" found nothing)
   "will", "win", "wins", "winning", "beat", "beats", "who", "is", "are", "does", "do", "can", "should", "i", "my", "in", "tonights", "tonight's", "please",
-  "scorer", "scorers", "score", "scores", "lose", "loses", "won't", "won’t", "wont", "upset", "upsets", "outright"]);   // "chase to score", "colts lose" (Dec 26): which side is lib/check/kalshi-find.ts
+  "scorer", "scorers", "score", "scores", "lose", "loses", "won't", "won’t", "wont", "upset", "upsets", "outright",
+  "hit", "reach", "there", "be", "happen", "happening"]);   // "chase to score", "colts lose" (Dec 26): which side is lib/check/kalshi-find.ts
 
 const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   "coin flip": (p) => ((p.chance = [0.4, 0.55]), { kind: "chance", label: "Coin flip (40–55%)" }),
@@ -205,7 +206,25 @@ const addTopic = (p: ParsedQuery, id: string) => {
   return { kind: "topic" as const, label: topicLabel(id) };
 };
 
+/** "over $100k", "above 100,000": the title says "$100,000 or above", so the word would have to be in it for nothing. */
+export const MONEY_WAY = /\b(?:over|above|under|below|past)\s+(?=\$|\d[\d,.]*k\b|\d{1,3}(?:,\d{3})+)/gi;
+/** What people say for a bet whose title has other words (Dec 26: each found nothing, "snow" listed rain, "next president" the European Commission's). */
+const said = (p: ParsedQuery, words: string, topic?: string) => (p.text.push(...words.split(" ")), topic && addTopic(p, topic), { kind: "text" as const, label: title(words) });
+const SAID: Rule[] = [
+  [re(String.raw`(?:interest )?rate (cut|hike)s?|(cut|lower|raise|hike)s? (?:interest )?rates?`), (m, p) =>
+    said(p, /cut|lower/i.test(m[1] ?? m[2]!) ? "cut" : "hike", p.text.length ? undefined : "finance.fed")],   // "ecb rate cut" is not the Fed's
+  [re("(?:interest rates?|fed (?:meeting|decision|rates?))(?! (?:cut|hike))"), (_, p) => addTopic(p, "finance.fed")],
+  [re("jobs? (?:report|numbers)"), (_, p) => addTopic(p, "finance.jobs")],
+  [re("shut(?:s|ting)? down"), (_, p) => said(p, "shutdown")],
+  [re("nfl champions?"), (_, p) => said(p, "super bowl")],
+  [re("(?:it )?snow(?:s|ing|fall)?"), (_, p) => said(p, "snow", "weather.precipitation")],
+  [re("(?:it )?rain(?:s|ing)?"), (_, p) => addTopic(p, "weather.precipitation")],
+  [/^next president(?=[?!.\s]*$)/i, (_, p) => said(p, "next presidential election")],
+  [new RegExp(`^(?:${MONEY_WAY.source.slice(2)})`, "i"), () => null],
+];
+
 const WORD_RULES: Rule[] = [
+  ...SAID,
   phraseRule(Object.keys(NFL_NIGHTS), (w, p, c) => {
     const day = NFL_NIGHTS[w]!;
     addTopic(p, "sports.nfl");

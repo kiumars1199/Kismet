@@ -83,11 +83,12 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
     if (key && !games.has(key)) games.set(key, games.size + 1);
     game.push(key ? games.get(key)! : 0);
     rank.push(key ? kalshiSearchRank(m) : 0);
+    // "Rain & snow" is that topic's name: with it, a rain bet was found for "snow" (Dec 26)
     bets.add([
       m.question, m.event,
       m.sides.map((s) => s.outcome).join(" "),
       [...names, ...kalshiNicknames(m.kalshi_ticker), ...(m.kalshi_ticker ? collegeWords(m.kalshi_ticker, m.question, m.sides[0]?.outcome) : []), ...spursToo(`${m.question} ${m.event}`)].join(" "),
-      [...m.tags, m.niche, ...[...topicsOf(m)].map((id) => TAXONOMY[id]?.label ?? "")].join(" "),
+      [...m.tags, m.niche, ...[...topicsOf(m)].map((id) => (id === "weather.precipitation" ? "Precipitation" : TAXONOMY[id]?.label ?? ""))].join(" "),
     ]);
   }
   bets.done();
@@ -138,7 +139,8 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
         const m = markets[doc]!, top = best[game[doc]!]!;
         if (rank[doc] === 2) return [m.id, top * 1.2 + score / 100];
         if (rank[doc] === 1) return [m.id, top * (1.1 + (score > line[game[doc]!]! * 0.85 ? 0.05 : 0) + 0.08 * Math.min(0.5, 1 - m.best.win_prob))];
-        return [m.id, score];
+        // no game: of bets that fit about as well, the one people trade ("2028 election" began with Ukraine's, Dec 26)
+        return [m.id, game[doc] ? score : score * (1 + 0.05 * Math.log10(1 + Math.max(0, m.volume || 0)))];
       }));
     },
     entities(typed, limit) {
