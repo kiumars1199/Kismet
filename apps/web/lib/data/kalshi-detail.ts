@@ -4,6 +4,7 @@
 // Switch off (KALSHI_DATA_PERMISSION != true) or no such bet: null, and the route is a 404. Nothing here touches Polymarket.
 import { KALSHI_ID_PREFIX, kalshiTickerOf } from "@/lib/kalshiHome";
 import type { Market } from "@/lib/types";
+import { feeMultOf } from "./kalshi-index";
 import { getKalshiBet, kalshiBetMarket, withLiveAsks } from "./kalshi-home";
 import { liveQuotes, liveQuotesOn } from "./kalshi-live";
 import { getKalshiIndex, type Store } from "./store";
@@ -32,6 +33,6 @@ async function startedBet(scanned: number, id: string): Promise<Market | null> {
   const ix = await getKalshiIndex();
   const ticker = kalshiTickerOf({ id });
   const t = ix?.rows.find((r) => r[0] === ticker);
-  const m = t && kalshiBetMarket(t, new Map(), scanned, undefined, true);
+  const m = ix && t && kalshiBetMarket(t, new Map(), scanned, undefined, true, feeMultOf(ix, t));
   return m && gameStarted(m, scanned) ? m : null;
 }

@@ -62,7 +62,7 @@ function Game({ g }: { g: LiveGame }) {
       <h2 id={`g-${g.key}`} className="break-words text-[17px] font-semibold leading-snug text-text">{g.title}</h2>
       <ul className="grid grid-cols-1 gap-3">
         {g.lines.map((l) => {
-          const f = liveFigures(l.ask);
+          const f = liveFigures(l.ask, l.fee_mult);
           return (
             <li key={l.ticker} data-testid="live-line" data-ticker={l.ticker} className="flex min-w-0 flex-col gap-1.5 border-t border-border pt-3 first:border-t-0 first:pt-0">
               <p data-slot="title" className="break-words text-[15px] font-semibold text-text">{l.title}</p>

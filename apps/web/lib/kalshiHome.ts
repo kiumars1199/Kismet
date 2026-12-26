@@ -210,25 +210,26 @@ function overUnder(ou: RegExpExecArray, unit: string, neg: boolean): string {
 }
 
 /** THE Kalshi fee and payout rule (owner, Dec 6, checked against Kalshi's app): Kalshi shows the payout AFTER its taker fee.
- *  Fee per contract = 0.07 x P x (1 - P), unrounded (the general schedule; some series differ). Payout = 1 / (ask + fee):
+ *  Fee per contract = 0.07 x P x (1 - P), unrounded, times the series' own multiplier (`mult`, Market.fee_mult; nearly always 1, 0 where Kalshi charges no fee). Payout = 1 / (ask + fee):
  *  66c -> 1.48x, 91c -> $10 pays $10.92. Every Kalshi payout Kismet shows (card, detail, sort, ranges, combo legs) comes from here. */
 export { kalshiFee };
 /** Payout multiplier after the fee, 1 / (ask + fee). null without a usable price (ask in dollars, 0-1 exclusive). */
-export function kalshiPays(ask: number | null | undefined): number | null {
-  return ask == null || !(ask > 0 && ask < 1) ? null : 1 / (ask + kalshiFee(ask));
+export function kalshiPays(ask: number | null | undefined, mult?: number): number | null {
+  return ask == null || !(ask > 0 && ask < 1) ? null : 1 / (ask + kalshiFee(ask, mult));
 }
 /** The payout Kalshi shows, after the fee, two decimals ("1.48x"). */
-export const kalshiPaysText = (ask: number): string => kalshiMultText(kalshiPays(ask) ?? 0);
+export const kalshiPaysText = (ask: number, mult?: number): string => kalshiMultText(kalshiPays(ask, mult) ?? 0);
 export { kalshiMultText };
 /** What `stake` dollars pays if the bet wins, after the fee, as dollars ("$10.92" for $10 at 91c). */
-export function kalshiStakePays(ask: number, stake: number): string {
-  return `$${numberText(Math.round(stake * (kalshiPays(ask) ?? 0) * 100) / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export function kalshiStakePays(ask: number, stake: number, mult?: number): string {
+  return `$${numberText(Math.round(stake * (kalshiPays(ask, mult) ?? 0) * 100) / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /** Details line: Kalshi's fee per contract (the payout shown already includes it). Cents are the owner's wording for this one line. */
 export function kalshiFeeLine(s: Pick<Side, "ask" | "xvenue">): string | null {
   const x = s.xvenue;
   if (!x || !(x.fee >= 0)) return null;
+  if (x.fee === 0) return "Kalshi fee: none on this bet.";
   const c = x.fee * 100;
   return `Kalshi fee: ${c < 0.5 ? "under 1" : `about ${Math.round(c)}`}¢ a contract, already in the payout above.`;
 }

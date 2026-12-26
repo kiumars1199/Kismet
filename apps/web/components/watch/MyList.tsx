@@ -173,7 +173,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
             <dl className="flex gap-6 text-sm tabular-nums">
               {kalshi ? <>
                 <div><dt className="text-xs text-muted">Kalshi price</dt><dd>{quoted ? kalshiPct(s!.ask) : DASH}</dd></div>
-                <div><dt className="text-xs text-muted">Pays</dt><dd className="text-accent">{quoted ? kalshiPaysText(s!.ask) : DASH}</dd></div>
+                <div><dt className="text-xs text-muted">Pays</dt><dd className="text-accent">{quoted ? kalshiPaysText(s!.ask, m?.fee_mult) : DASH}</dd></div>
               </> : <>
                 <div><dt className="text-xs text-muted">Price</dt><dd>{pct(s?.ask)}</dd></div>
               </>}

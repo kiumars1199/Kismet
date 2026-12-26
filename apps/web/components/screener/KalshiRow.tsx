@@ -40,9 +40,9 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClos
       <div className="flex items-center justify-between gap-x-2">
       <div className="flex min-w-0 flex-col gap-0.5">
       <p data-slot="chance-line" className="text-[15px] text-soft">
-        <span className="font-semibold text-text"><span data-slot="chance">{kalshiChancePct(s)}</span> chance</span> · <span className="whitespace-nowrap">pays <span data-slot="pays" className="font-bold text-accent">{kalshiPaysText(s.ask)}</span></span>
+        <span className="font-semibold text-text"><span data-slot="chance">{kalshiChancePct(s)}</span> chance</span> · <span className="whitespace-nowrap">pays <span data-slot="pays" className="font-bold text-accent">{kalshiPaysText(s.ask, m.fee_mult)}</span></span>
       </p>
-        <span data-slot="stake" className="text-[15px] font-semibold tabular-nums text-text">${STAKE} → {kalshiStakePays(s.ask, STAKE)}</span>
+        <span data-slot="stake" className="text-[15px] font-semibold tabular-nums text-text">${STAKE} → {kalshiStakePays(s.ask, STAKE, m.fee_mult)}</span>
       </div>
         {url && (<WhileOpen at={hideWhenClosed ? m.closes_at : null}>
           <a data-venue="kalshi" data-testid="venue-button" href={url} target="_blank" rel="noopener noreferrer"
@@ -62,8 +62,8 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClos
         </summary>
         <ul className="mb-1 flex flex-col gap-1.5 pb-1">
           <li>{s.fair ? `Chance: what sharp sportsbooks give the same bet (${s.fair.books} ${s.fair.books === 1 ? "book" : "books"}), after taking out their margin.` : `Chance: Kalshi's own price for this bet (${kalshiPct(s.ask)}). No sportsbook line was matched to it.`}</li>
-          <li data-testid="kalshi-payout-basis">Payout: after Kalshi&apos;s fee, the way Kalshi shows it (price {kalshiPct(s.ask)} plus the fee).</li>
-          {feeLine && <li data-testid="kalshi-fee-line">{feeLine} Some Kalshi markets charge a different fee.</li>}
+          <li data-testid="kalshi-payout-basis">{m.fee_mult === 0 ? <>Payout: Kalshi&apos;s price ({kalshiPct(s.ask)}), with no fee.</> : <>Payout: after Kalshi&apos;s fee, the way Kalshi shows it (price {kalshiPct(s.ask)} plus the fee).</>}</li>
+          {feeLine && <li data-testid="kalshi-fee-line">{feeLine}</li>}
           {old && <li data-testid="kalshi-age">{old}</li>}
           {more > 0 && <li>+{more} more in this event</li>}
           <li><VenueAvailability venue="kalshi" className="!text-left" /></li>
