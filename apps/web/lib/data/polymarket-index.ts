@@ -24,7 +24,7 @@ export interface UnpricedRow {
 export interface UnpricedPage { total: number; rows: UnpricedRow[] }
 
 const EMPTY_TAGS: string[] = [];
-const hayOf = (t: Tuple) => fold([t[1], t[2], ...spursToo(`${t[1]} ${t[2]}`), ...alsoTyped(`${t[1]} ${t[2]}`)].join(" "));
+const hayOf = (t: Tuple) => fold([t[1], t[2], t[4], ...spursToo(`${t[1]} ${t[2]}`), ...alsoTyped(`${t[1]} ${t[2]}`)].join(" "));
 
 /** From polymarket_index.json. Topic ids come from the same taxonomy the priced rows use (taxonomy.ts), computed once. */
 export function indexFromPmFile(f: PolymarketIndexFile): PolymarketIndex {

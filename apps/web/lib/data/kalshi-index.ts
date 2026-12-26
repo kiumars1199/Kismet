@@ -26,7 +26,8 @@ export interface KalshiPage { total: number; page: number; page_size: number; pa
 type Tuple = KalshiIndexFile["rows"][number];
 export interface KalshiIndex { fetchedAt: number; rows: Tuple[]; hay: string[]; nick: string[][]; feeMult?: Record<string, number> }
 
-const hayOf = (t: Tuple) => [fold(`${t[1]} ${t[2]} ${t[0]}`), ...alsoTyped(`${t[1]} ${t[2]}`)].join(" ");
+/** What a search looks in: the title, the label, the ticker, the topic ("weather.other": "new york weather" names no title), and names as typed. */
+const hayOf = (t: Tuple) => [fold(`${t[1]} ${t[2]} ${t[0]} ${t[3]}`), ...alsoTyped(`${t[1]} ${t[2]}`)].join(" ");
 /** Team nicknames, matched from the start of the word: "nets" must not find the Hornets. */
 const nickOf = (t: Tuple) => [...kalshiNicknames(t[0]), ...spursToo(t[1])];
 const plain = (t: Tuple): Tuple => {
