@@ -70,6 +70,7 @@ export interface LadderNumbers { count: number; of: (i: number, side: number) =>
 type LadderMarket = Parameters<typeof ladderKey>[0] & { sides: readonly Pick<Side, "outcome" | "twin">[] };
 const ladderMemo = new WeakMap<readonly object[], LadderNumbers>();
 const LADDER_SLICE = 4000;
+const WORDINGS = 2 ** 21;   // more wordings than a list can have (two a market): kind, question and outcome fit one exact number
 /** ladderNumbers, stopping every LADDER_SLICE markets so the Kalshi build can let other requests run. */
 export function* ladderSteps(markets: readonly LadderMarket[]): Generator<void, LadderNumbers> {
   const kept = ladderMemo.get(markets);
@@ -85,30 +86,33 @@ export function* ladderSteps(markets: readonly LadderMarket[]): Generator<void, 
     sides += m.sides.length;
     if (i % LADDER_SLICE === LADDER_SLICE - 1) yield;
   }
-  const no = new Int32Array(sides);
+  const no = new Int32Array(sides), keys = new Float64Array(sides);
+  // Each wording (without its numbers) and each kind of bet as a number: joining them into one text for 330,000 sides was most of this work (Dec 26)
+  const wordings = new Map<string, number>(), kinds = new Map<string, number>();
+  const numberIn = (map: Map<string, number>, s: string): number => { let n = map.get(s); if (n === undefined) map.set(s, (n = map.size)); return n; };
+  const wordingOf = (s: string) => numberIn(wordings, stripNumbers(s));
+  const headOf = (m: LadderMarket) => numberIn(kinds, `${m.market_type ?? ""}|${m.derived?.period ?? ""}`) * WORDINGS + wordingOf(m.question);
   let count = 0, done = 0;
   for (const e of events.values()) {
     if (e.length > 1) {
-      const first = new Map<string, { i: number; at: number }>();   // the first side seen of each ladder in this event
+      const first = new Map<number, number>();   // the first side seen of each ladder in this event, by its place
       for (const i of e) {
-        const m = markets[i]!, head = ladderHead(m);
+        const m = markets[i]!, head = headOf(m), a = from[i]!;
         for (let k = 0; k < m.sides.length; k++) {
-          const s = m.sides[k]!, key = head + stripNumbers(s.twin ?? s.outcome), at = from[i]! + k;
+          const s = m.sides[k]!, key = head * WORDINGS + wordingOf(s.twin ?? s.outcome), at = a + k;
           const o = first.get(key);
-          if (!o) first.set(key, { i, at });
+          keys[at] = key;
+          if (o === undefined) first.set(key, at);
           else {
-            if (o.i !== i && !no[o.at]) no[o.at] = ++count;
-            no[at] = no[o.at]!;
+            if (o < a && !no[o]) no[o] = ++count;   // another market's side: one of this market's own comes later than `a`
+            no[at] = no[o]!;
           }
         }
       }
       // two sides of one market with one key, met before another market joined them
       for (const i of e) {
         const m = markets[i]!, a = from[i]!;
-        if (m.sides.length > 1 && !(no[a] && no[a + 1])) for (let k = 0; k < m.sides.length; k++) {
-          const s = m.sides[k]!;
-          no[a + k] = no[first.get(ladderHead(m) + stripNumbers(s.twin ?? s.outcome))!.at]!;
-        }
+        if (m.sides.length > 1 && !(no[a] && no[a + 1])) for (let k = 0; k < m.sides.length; k++) no[a + k] = no[first.get(keys[a + k]!)!]!;
       }
     }
     done += e.length;
@@ -122,8 +126,6 @@ export function ladderNumbers(markets: readonly LadderMarket[]): LadderNumbers {
   const steps = ladderSteps(markets);
   for (;;) { const r = steps.next(); if (r.done) return r.value; }
 }
-/** ladderKey without the event and the outcome. */
-const ladderHead = (m: Parameters<typeof ladderKey>[0]): string => `${m.market_type ?? ""}|${m.derived?.period ?? ""}|${stripNumbers(m.question)}|`;
 
 type LadderRow = { market: StoreMarket; side: Side };
 /** collapseLadders for rows in any order, their ladders given as numbers (0 = alone): what it keeps of the rows sorted by `cmp`, in no order. */

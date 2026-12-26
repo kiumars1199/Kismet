@@ -199,7 +199,12 @@ function* buildSteps(raw: RawData, loadedAt: number): Generator<void, Store> {
   yield;
 
   const byId = new Map<string, StoreMarket>();
-  const byEvent = new Map<string, StoreMarket[]>();
+  // Dec 26: built on first use too (an event's page or a card with more bets of its game): a list never reads it.
+  let byEventMap: Map<string, StoreMarket[]> | undefined;
+  const byEventOf = () => {
+    if (!byEventMap) { byEventMap = new Map(); for (const m of markets) push(byEventMap, m.event_id, m); }
+    return byEventMap;
+  };
   // Dec 11: built on first use (an event or link lookup). A Kalshi build made 160k one-market lists for it on every fresh server.
   let bySlugMap: Map<string, StoreMarket[]> | undefined;
   const bySlugOf = () => {
@@ -209,7 +214,6 @@ function* buildSteps(raw: RawData, loadedAt: number): Generator<void, Store> {
   const facets: Store["facets"] = { categories: {}, niches: {}, market_types: {}, periods: {}, frequency: {} };
   for (const m of markets) {
     byId.set(m.id, m);
-    push(byEvent, m.event_id, m);
     inc(facets.categories, m.category);
     inc(facets.niches, m.niche);
     inc(facets.market_types, m.market_type);
@@ -232,7 +236,7 @@ function* buildSteps(raw: RawData, loadedAt: number): Generator<void, Store> {
     markets,
     flags,
     byId,
-    byEvent,
+    get byEvent() { return byEventOf(); },
     get bySlug() { return bySlugOf(); },
     flagsById,
     facets,
