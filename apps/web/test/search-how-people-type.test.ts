@@ -32,6 +32,34 @@ async function finder() {
     .map((r) => r.market.id.replace("kalshi:KX", "").split("-")[0]).sort();
 }
 
+// Dec 26: "super bowl mvp" and "afc champion" found nothing: Kalshi writes "Pro Football Championship MVP" and "American Football Conference Champion"
+it("titles by the name fans use, in both searches", async () => {
+  const { indexFromFile, searchKalshi } = await import("@/lib/data/kalshi-index");
+  const { buildKalshiHomeStore } = await import("@/lib/data/kalshi-home");
+  const { apply } = await import("@/lib/filters/apply");
+  const { FilterState } = await import("@/lib/filters/state");
+  const ix = indexFromFile({ meta: { fetched_at: NOW }, rows: [
+    row("KXNFLSBMVP-27-PMAH", "Pro Football Championship MVP", "Patrick Mahomes", null),
+    row("KXNFLAFCCHAMP-26-KC", "American Football Conference Champion", "Kansas City", null),
+    row("KXNFLNFCCHAMP-26-PHI", "National Football Conference Champion", "Philadelphia", null),
+    row("KXNFLNFCEAST-26-DAL", "National Football Conference East Winner", "Dallas", null),
+    row("KXMLBWSMVP-27-SOHT", "Pro Baseball Championship MVP", "Shohei Ohtani", null, "sports.mlb"),
+    row("KXNCAAF-27-OSU", "NCAAF Championship", "Ohio St.", null, "sports.cfb"),
+    row("KXSB-27-KC", "2027 Pro Football Champion", "Kansas City", null),
+  ] } as unknown as KalshiIndexFile);
+  const base = { markets: [], meta: { scanned_at: NOW, rule: {} }, model: { nodes: [] }, backtest: {} } as unknown as Store;
+  const ks = buildKalshiHomeStore(ix, base);
+  for (const [q, want] of [
+    ["super bowl mvp", ["NFLSBMVP"]], ["mahomes super bowl mvp", ["NFLSBMVP"]], ["afc champion", ["NFLAFCCHAMP"]], ["chiefs afc", ["NFLAFCCHAMP"]], ["nfc champion", ["NFLNFCCHAMP"]], ["eagles nfc", ["NFLNFCCHAMP"]], ["nfc east", ["NFLNFCEAST"]],
+    ["national championship", ["NCAAF"]], ["college football playoff", ["NCAAF"]], ["chiefs super bowl", ["SB"]],
+  ] as [string, string[]][]) {
+    const name = (id: string) => id.replace(/^(?:kalshi:)?KX/, "").split("-")[0];
+    expect(apply(ks, FilterState.parse({ q, view: "markets", group_by_event: false, page_size: 20 })).rows.map((r) => name(r.market.id)), `main: ${q}`).toEqual(want);
+    expect(searchKalshi(ix, { q, page: 1, page_size: 20 }, NOW).rows.map((r) => name(r.ticker)), `All bets: ${q}`).toEqual(want);
+  }
+  expect(searchKalshi(ix, { q: "world series mvp", page: 1, page_size: 20 }, NOW).rows.map((r) => r.ticker)).toEqual(["KXMLBWSMVP-27-SOHT"]);
+});
+
 describe("the main search finds Kalshi's bets by the words fans use", () => {
   it("kinds of bet: the winner, the spread, the total", async () => {
     const find = await finder();
