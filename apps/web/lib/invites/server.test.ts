@@ -30,6 +30,30 @@ describe("invite codes", () => {
   });
 });
 
+describe("the owner's own device", () => {
+  // Dec 26: the Account page asks for the invite link on every view, and every view wrote the same list back to the database.
+  const counting = (t: ReturnType<typeof fakeSupabase>) => {
+    let writes = 0;
+    const db = { from: (name: string) => { const q = t.from(name) as { update: (...a: unknown[]) => unknown }; const update = q.update.bind(q); q.update = (...a: unknown[]) => { writes++; return update(...a); }; return q; } };
+    return { db: db as never, writes: () => writes };
+  };
+  it("the same device again: nothing is written", async () => {
+    const t = fakeSupabase({ invite_codes: [{ user_id: "u1", code: "abcd2345", ip_hashes: ["1", "2"] }] });
+    const c = counting(t);
+    for (let i = 0; i < 5; i++) await recordInviterIp(c.db, "u1", "2");
+    expect(c.writes()).toBe(0);
+    expect(t.tables.invite_codes![0]!.ip_hashes).toEqual(["1", "2"]);
+  });
+  it("a new device, or an older one coming back, is written once and becomes the newest", async () => {
+    const t = fakeSupabase({ invite_codes: [{ user_id: "u1", code: "abcd2345", ip_hashes: ["1", "2"] }] });
+    const c = counting(t);
+    await recordInviterIp(c.db, "u1", "3"); await recordInviterIp(c.db, "u1", "3");
+    await recordInviterIp(c.db, "u1", "1"); await recordInviterIp(c.db, "u1", "1");
+    expect(c.writes()).toBe(2);
+    expect(t.tables.invite_codes![0]!.ip_hashes).toEqual(["2", "3", "1"]);
+  });
+});
+
 describe("recordSignup", () => {
   it("counts verified sign-ups and asks for the reward each time one lands", async () => {
     const { db, t, rpc } = setup();
