@@ -5,6 +5,7 @@ import { kalshiNicknames, plainTeams, spursToo } from "@/lib/kalshiTeams";
 import { TEXT_ALIASES } from "@/lib/search/aliases";
 import { alsoTyped, asSearched, fold } from "@/lib/search/spelling";
 import { STOP, parse } from "@/lib/search/parse";
+import { collegeWords } from "@/lib/collegeTeams";
 import { kalshiBetTypes } from "@/lib/kalshiGame";
 import { kalshiPageUrl } from "@/lib/trade/urls";
 import { whenAsked } from "@/lib/data/when-asked";
@@ -61,7 +62,7 @@ export function singular(words: readonly string[]): string[] | undefined {
 }
 /** Team nicknames, and the topic's words ("weather.other": no title says weather, so "new york weather" found nothing). Matched from the start of
  *  the word: "nets" must not find the Hornets, nor "port" every bet in sports. */
-const nickOf = (t: Tuple) => [...kalshiNicknames(t[0]), ...spursToo(t[1]), ...topicWords(t[3])];
+const nickOf = (t: Tuple) => [...kalshiNicknames(t[0]), ...collegeWords(t[0], t[1], t[2]), ...spursToo(t[1]), ...topicWords(t[3])];
 /** "other" is no word people mean: it is left out. */
 const topicWords = (topic: string) => {
   let w = topicSeen.get(topic);
