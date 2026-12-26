@@ -17,13 +17,14 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const me = await getMe();
   const { tier } = me;
-  const [kIx, pmIx] = await Promise.all([
+  const [kIx] = await Promise.all([
     canBeta(me, "kalshi") ? getKalshiIndex() : undefined,   // F3: open Kalshi markets
-    // F3 fix: every open Polymarket market, priced or not. A fresh server has to download and parse 35 MB for it, and only counts.polymarket needs
-    // it (no page shows it): past a moment the answer goes out with the priced ones, and the file finishes loading for the first search (Dec 25).
-    soon(getPolymarketIndex()),
-    getStoreFor(tier).catch(() => undefined),   // started here so a fresh server loads all three at once; withStore below reads (and reports) it
+    getStoreFor(tier).catch(() => undefined),   // started here so a fresh server loads both at once; withStore below reads (and reports) it
   ]);
+  // F3 fix: every open Polymarket market, priced or not. A fresh server has to download and parse 35 MB for it, and only counts.polymarket needs
+  // it (no page shows it): past a moment the answer goes out with the priced ones, and the file finishes loading for the first search (Dec 25).
+  // Only after the two above (Dec 26): started with them, unpacking it held up the very bets the visitor waits for (one processor does it all).
+  const pmIx = await soon(getPolymarketIndex());
   const kalshi = kIx?.rows.length ?? 0;
   return withStore((store) => {
     const topics: Record<string, number> = {};
