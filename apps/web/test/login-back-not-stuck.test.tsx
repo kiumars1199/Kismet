@@ -127,4 +127,15 @@ describe("already signed in, on a kept copy of the page", () => {
     await act(async () => { render(<LoginForm mode="login" next="/account" />); });
     expect(replace).toHaveBeenCalledWith("/account");
   });
+  it("“Check your email”, and the account becomes known as the link opens: stays out of its way", async () => {
+    net({ ok: true, status: 200, json: async () => ({ ok: true, confirm: true }) });
+    const view = render(<LoginForm mode="signup" next="/" />);
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "sam@example.com" } });
+    fireEvent.change(document.querySelector('input[type="password"]')!, { target: { value: "a long password 1" } });
+    fireEvent.click(screen.getByRole("checkbox"));
+    await act(async () => { fireEvent.submit(screen.getByRole("button", { name: "Create account" }).closest("form")!); });
+    user = { id: "u1" };
+    await act(async () => { view.rerender(<LoginForm mode="signup" next="/" />); });
+    expect(replace).not.toHaveBeenCalled();
+  });
 });

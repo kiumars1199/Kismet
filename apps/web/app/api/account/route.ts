@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { deleteAccount } from "@/lib/auth/delete";
-import { DELETED_COOKIE } from "@/lib/auth/ended";
+import { DELETED_COOKIE } from "@/lib/auth/ended-cookie";
 import { COOKIE_OPTIONS } from "@/lib/auth/server";
 import { readBody, withUser } from "@/lib/repo/server";
 import { TOO_LARGE, tooLarge } from "@/lib/body";

@@ -9,9 +9,9 @@ import { maintenanceOn } from "@/lib/maintenance";
 import { agentAllowed } from "@/lib/bots";
 import { TOPICS_COOKIE, defaultTopicsHref, parseTopicsCookie } from "@/lib/filters/default-topics";
 import { isAppToken } from "@/lib/auth/app-token";
-import { DELETED_COOKIE, ENDED_COOKIE } from "@/lib/auth/ended";
 import { DEMO_MODE } from "@/lib/config";
 import { betPageFor, signedOutAccess } from "@/lib/auth/public-paths";
+import { DELETED_COOKIE, ENDED_COOKIE } from "@/lib/auth/ended-cookie";
 import { hasProductQuery, isTwinPath, routeFor } from "@/lib/static-routes";
 
 const COOKIE_OPTIONS = { httpOnly: true, secure: secureCookies(), sameSite: "lax" as const, path: "/" };   // production: always (lib/e2e-mock.ts)
@@ -198,7 +198,9 @@ export function accountWall(req: NextRequest, known = false): NextResponse | nul
   to.pathname = access === "login" || known ? "/login" : "/signup";
   // ended=1: Log in says why they are there ("You were signed out"); without it the page they tapped just turned into a login form
   to.search = `?next=${encodeURIComponent(path + req.nextUrl.search)}${known ? "&ended=1" : ""}`;
-  return NextResponse.redirect(to);
+  // no-store: the answer depends on who is asking. Back replays a kept redirect without asking the server, so a wall met as a new visitor
+  // was shown again after signing up and out: "Create your free account" for someone who has one (Dec 26).
+  return NextResponse.redirect(to, { status: 307, headers: { "Cache-Control": "private, no-store" } });
 }
 
 export const config = {
