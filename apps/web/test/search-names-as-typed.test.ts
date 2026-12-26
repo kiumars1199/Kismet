@@ -10,7 +10,7 @@ const NOW = 1_800_000_000;
 const TITLES = ["Ja'Marr Chase: 80+ receiving yards", "C.J. Stroud: 250+ passing yards", "AJ Brown: Anytime touchdown", "St. Louis Blues at Utah Mammoth", "Saint Mary's at Gonzaga", "Ohio St. at Michigan",
   "Nikola Jokić: 25+ points", "Atlético Madrid vs Real Betis", "Bodø/Glimt vs Molde", "De’Aaron Fox: 20+ points", "Houston at Boston", "St. John's at Marquette",
   "Highest temperature in NYC on Dec 27?", "Bitcoin price on Dec 27: $100,000 or above", "Ethereum price on Dec 27: $3,000 or above", "Travis Kelce: Anytime touchdown", "Will Solana reach 1k?", "LA Clippers at Denver", "PSG vs Lens", "Man City vs Everton", "Company worth $1,000,000 or more",
-  "LeBron James: 25+ points", "Stephen Curry: 4+ threes", "Klay Thompson: 2+ three pointers", "Luka Doncic: 9+ assists", "Patrick Mahomes: 250+ passing yards", "Dallas at Buffalo: Over 47.5 points scored", "Buffalo wins by over 3.5 points"];
+  "LeBron James: 25+ points", "Stephen Curry: 4+ threes", "Klay Thompson: 2+ three pointers", "Luka Doncic: 9+ assists", "Patrick Mahomes: 250+ passing yards", "Dallas at Buffalo: Over 47.5 points scored", "Buffalo wins by over 3.5 points", "Cincinnati vs Indianapolis: 1st Touchdown"];
 const WANT: [string, string][] = [
   ["jamarr chase", "Ja'Marr"], ["ja'marr chase", "Ja'Marr"], ["ja’marr", "Ja'Marr"], ["Chase", "Ja'Marr"], ["cj stroud", "C.J."], ["c.j. stroud", "C.J."], ["C.J. Stroud", "C.J."], ["a.j. brown", "AJ Brown"], ["aj brown", "AJ Brown"],
   ["st louis", "St. Louis"], ["st. louis", "St. Louis"], ["saint louis", "St. Louis"], ["saint marys", "Saint Mary's"], ["st marys", "Saint Mary's"], ["st. mary's", "Saint Mary's"], ["st johns", "St. John's"], ["saint john's", "St. John's"],
@@ -21,6 +21,7 @@ const WANT: [string, string][] = [
   ["lebron over 24.5", "LeBron"], ["lebron o24.5", "LeBron"], ["lebron under 24.5", "LeBron"], ["lebron u 24.5", "LeBron"], ["lebron over 25", "LeBron"], ["lebron pts", "LeBron"], ["lebron 25+", "LeBron"],
   ["curry 3s", "Curry"], ["curry 3pt", "Curry"], ["curry 3 pointers", "Curry"], ["curry over 3.5", "Curry"], ["klay 3s", "Klay"], ["klay threes", "Klay"], ["doncic ast", "Doncic"], ["mahomes pass yds", "Mahomes"], ["mahomes o249.5", "Mahomes"],
   ["buffalo o47.5", "Dallas at Buffalo"], ["buffalo u47.5", "Dallas at Buffalo"], ["dallas under 47.5", "Dallas at Buffalo"],
+  ["first touchdown", "1st Touchdown"], ["first td", "1st Touchdown"], ["1st td", "1st Touchdown"],
 ];
 const first = (q: string, found: string[], name: string) => expect(found.some((t) => t.includes(name)), `"${q}" found ${JSON.stringify(found)}`).toBe(true);
 
@@ -77,4 +78,18 @@ it("All bets: \"chiefs ml\" finds the game's winner bet", () => {
   const row = (k: string, sub: string, i: number) => [k, "Kansas City at Denver", sub, "sports.nfl", k.split("-")[0], 40, 42, 41, i, NOW + 9e5, null];
   const ix = indexFromFile({ meta: { fetched_at: NOW }, rows: [row("KXNFLGAME-26DEC27KCDEN-KC", "Kansas City", 1), row("KXNFLTOTAL-26DEC27KCDEN-48", "Over 47.5 points scored", 2)] } as never);
   for (const q of ["chiefs ml", "chiefs moneyline"]) expect(searchKalshi(ix, { q, page: 1, page_size: 5 }, NOW).rows.map((r) => r.ticker), q).toEqual(["KXNFLGAME-26DEC27KCDEN-KC"]);
+});
+
+it("All bets: a short word counts from the start of a word in a title, anywhere in a ticker", () => {
+  const row = (k: string, title: string, sub: string, topic: string) => [k, title, sub, topic, k.split("-")[0], 40, 42, 41, 9, NOW + 9e5, null];
+  const kalshi = indexFromFile({ meta: { fetched_at: NOW }, rows: [row("KXWC-30-ESP", "2030 World Cup Champion", "Spain", "sports.soccer"), row("KXAGI-27", "When will OpenAI achieve AGI?", "Before 2027", "tech"),
+    row("KXLLM-30", "Best AI at the end of 2030?", "Google", "tech"), row("KXNFLTOTAL-26DEC27KCDEN-48", "Kansas City vs Denver: Total Points", "Over 47.5 points", "sports.nfl")] } as never);
+  const find = (q: string) => searchKalshi(kalshi, { q, page: 1, page_size: 50 }, NOW).rows.map((r) => r.ticker.split("-")[0]);
+  expect(find("ai")).toEqual(["KXLLM"]);
+  expect(find("agi")).toEqual(["KXAGI"]);
+  expect(find("spa")).toEqual(["KXWC"]);
+  expect(find("kc")).toEqual(["KXNFLTOTAL"]);
+  expect(find("nfl over 47.5")).toEqual(["KXNFLTOTAL"]);
+  const poly = indexFromPmFile({ meta: { fetched_at: NOW }, rows: [["1", "Will Spain win?", "World Cup", "a", "sports", "", [], 9, NOW + 9e5], ["2", "Will AI win a Nobel?", "Science", "b", "tech", "", [], 9, NOW + 9e5]] } as never);
+  expect(searchUnpriced(poly, new Set<string>(), { q: "ai", limit: 50 }, NOW).rows.map((r) => r.id)).toEqual(["2"]);
 });

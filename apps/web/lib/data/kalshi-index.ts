@@ -28,7 +28,19 @@ type Tuple = KalshiIndexFile["rows"][number];
 export interface KalshiIndex { fetchedAt: number; rows: Tuple[]; hay: string[]; nick: string[][]; feeMult?: Record<string, number> }
 
 /** What a search looks in: the title, the label, the ticker, and names as typed. */
-const hayOf = (t: Tuple) => [fold(`${t[1]} ${t[2]} ${t[0]}`), ...alsoTyped(`${t[1]} ${t[2]}`)].join(" ");
+const hayOf = (t: Tuple) => {
+  const ticker = t[0].toLowerCase(), code = t[3].startsWith("sports") ? ticker : "";
+  return `${fold(`${t[1]} ${t[2]}`)}\n${code}\n${[...alsoTyped(`${t[1]} ${t[2]}`), ...(code ? [] : [ticker, ticker.replace(/^kx/, "")])].join(" ")}`;
+};
+/** Is word `w` in `hay`? Up to three letters only from the start of a word: "ai" listed every bet on Spain (Dec 26). A game's ticker (between
+ *  the line breaks above) runs its codes together, so there they count anywhere: "kc" in KXNFLGAME-26DEC27KCDEN. */
+export function wordIn(hay: string, w: string): boolean {
+  let i = hay.indexOf(w);
+  if (i < 0 || w.length > 3 || /\d/.test(w)) return i >= 0;
+  const from = hay.indexOf("\n"), to = hay.lastIndexOf("\n");
+  for (; i >= 0; i = hay.indexOf(w, i + 1)) if (i === 0 || (i > from && i < to) || !/[a-z0-9]/.test(hay[i - 1]!)) return true;
+  return false;
+}
 /** Team nicknames, and the topic's words ("weather.other": no title says weather, so "new york weather" found nothing). Matched from the start of
  *  the word: "nets" must not find the Hornets, nor "port" every bet in sports. */
 const nickOf = (t: Tuple) => [...kalshiNicknames(t[0]), ...spursToo(t[1]), ...topicWords(t[3])];
@@ -114,7 +126,7 @@ const fits = (t: Tuple, r: Read): boolean => {
 /** Rows whose title, label or ticker contain every word of q, in the topics asked for (OR within topics and
  *  categories, AND between them and with q), biggest volume first. `now` (unix s) hides markets that already closed or whose game started. */
 export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now() / 1000): KalshiPage {
-  const words = query.q ? tokens(query.q) : [];
+  const words = query.q ? [...new Set(tokens(query.q))] : [];
   const hits = matches(ix, query, words, now);
   const fewer = hits.length ? undefined : asMeant(query.q ?? "");
   if (fewer) hits.push(...matches(ix, query, fewer, now));
@@ -138,7 +150,7 @@ function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: numb
     if (cats && !cats.some((id) => inTopic(t[3], id))) continue;
     if (read && !fits(t, read)) continue;
     const h = ix.hay[i]!;
-    if (words.length && !words.every((w) => h.includes(w) || ix.nick[i]!.some((n) => n.startsWith(w)))) continue;
+    if (words.length && !words.every((w) => wordIn(h, w) || ix.nick[i]!.some((n) => n.startsWith(w)))) continue;
     hits.push(i);
   }
   return hits;
