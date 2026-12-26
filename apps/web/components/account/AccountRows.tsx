@@ -36,7 +36,7 @@ export function AccountRows({ admin, supportEmail }: { admin: boolean; supportEm
           sub={topics.length ? topics.slice(0, 3).join(", ") + (topics.length > 3 ? ` +${topics.length - 3}` : "") : "Choose the sports you bet on"} />
         <Row href="/alerts" testId="row-alerts" title="Alerts" sub={on ? `${on} on` : store === "ready" ? "None on yet" : store === "loading" ? "Loading…" : "Turn alerts on or off"} />
         <Row href="/results" testId="row-results" title="Track record" sub="How our picks have done" />
-        <Row href="#limits" testId="row-limits" title="Limits and breaks" sub="Take a break from Kismet for a day or more" />
+        <Row href="#limits" testId="row-limits" title="Limits and breaks" sub="Take a break for a day or more" />
         <Row href="/contact" testId="row-help" title="Help and contact" sub={supportEmail} />
         {admin && <Row href="/admin/share" testId="row-admin" title="Admin · Share Kismet" sub="QR code and sign-up links (admins only)" />}
       </ul>
