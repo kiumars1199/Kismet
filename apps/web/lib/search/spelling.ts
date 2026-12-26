@@ -21,8 +21,10 @@ const pairWord = (a: string, b: string): string => `${a}0and0${b}`;
 const PLAIN_PAIR = /\b(?:sp ?500|snp(?: ?500)?|spx)\b|\b(?:texas a ?m|tamu)\b/g;
 
 const SLIP = /(^|\s)(?:(o)\s?(?=\d)|u\s?(?=\d+\.\d))/g;
+/** "pitt panthers", "duke blue devils": the school's name is enough, and its nickname is a pro team's too, so no college bet has it (lib/collegeTeams.ts). */
+const COLLEGE = /\b(pitt(?:sburgh)?|duke|baylor|auburn|lsu|clemson|memphis|missouri|mizzou|louisville|oregon|boston college|penn state|ucla|miami|cal|texas tech|georgia tech|virginia|usf) (?:panthers|(?:blue )?devils|(?:golden )?bears|tigers|cardinals|ducks|eagles|(?:nittany )?lions|bruins|(?:hurri)?canes|(?:red )?raiders|(?:yellow )?jackets|cavaliers|cavs|bulls)\b/g;
 /** A search as titles write it: initials joined, "s&p" as one word, and a bet slip's "o47.5", "u 47.5" as "over 47.5", "under 47.5" ("England U21" is a team). Lower case in and out. */
-export const asSearched = (q: string): string => joinInitials(q).replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
+export const asSearched = (q: string): string => joinInitials(q).replace(COLLEGE, "$1").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
 
 const SAINTS = "louis|john|joseph|mary|peter|paul|francis|thomas|bonaventure|cloud|kitts|lucia|gallen|pauli|etienne|patrick|gilloise|helens";
 const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\bsaint[ -](?=(?:${SAINTS})\\b)`);
