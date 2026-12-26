@@ -12,6 +12,7 @@ import { isAppToken } from "@/lib/auth/app-token";
 import { DEMO_MODE } from "@/lib/config";
 import { betPageFor, signedOutAccess } from "@/lib/auth/public-paths";
 import { DELETED_COOKIE, ENDED_COOKIE } from "@/lib/auth/ended-cookie";
+import { authDown, holdsSession } from "@/lib/auth/service-down";
 import { hasProductQuery, isTwinPath, routeFor } from "@/lib/static-routes";
 import { lowerCased } from "@/lib/typed-address";
 
@@ -190,12 +191,7 @@ export async function middleware(req: NextRequest) {
 /** This browser arrived with a sign-in session cookie (Supabase's `sb-<project>-auth-token`, whole or in numbered parts). When the session
  *  behind it has ended (signed out everywhere, a 4th device, a new password), the person has an account: they are sent to Log in, not to
  *  "Create your free account" (Dec 25). The sign-in-in-progress cookie (`…-code-verifier`) is not one: that visitor may have no account. */
-export const hadSession = (cookieNames: readonly string[]): boolean => cookieNames.some((n) => /^sb-.+-auth-token(\.\d+)?$/.test(n));
-
-/** The account service itself failed: no answer at all, a 502/503/504 ("retryable"), or its own 5xx. By name: the client gives some of
- *  its own refusals a 5xx status too, and a session that really ended answers 4xx. */
-export const authDown = (e: { name?: string; status?: number } | null | undefined): boolean =>
-  !!e && (e.name === "AuthRetryableFetchError" || (e.name === "AuthApiError" && (e.status ?? 0) >= 500));
+export const hadSession = holdsSession;   // one rule, shared with /api/me (lib/auth/service-down.ts)
 
 /** The signed-out answer for a request outside the public list (T-276), or null to let it through.
  *  `known`: this browser had a session that ended (hadSession(), or ENDED_COOKIE from an earlier request).

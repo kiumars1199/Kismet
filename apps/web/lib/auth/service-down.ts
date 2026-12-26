@@ -5,6 +5,6 @@
 export const authDown = (e: { name?: string; status?: number } | null | undefined): boolean =>
   !!e && (e.name === "AuthRetryableFetchError" || (e.name === "AuthApiError" && (e.status ?? 0) >= 500));
 
-/** This browser sent a sign-in session cookie (Supabase's `sb-<project>-auth-token`, whole or in numbered parts). The same rule as
- *  middleware.ts hadSession(); kept in step by test/me-blip-not-signed-out.test.ts. */
+/** This browser sent a sign-in session cookie (Supabase's `sb-<project>-auth-token`, whole or in numbered parts). The sign-in-in-progress
+ *  cookie (`…-code-verifier`) is not one: that visitor may have no account. middleware.ts hadSession() is this same function. */
 export const holdsSession = (cookieNames: readonly string[]): boolean => cookieNames.some((n) => /^sb-.+-auth-token(\.\d+)?$/.test(n));
