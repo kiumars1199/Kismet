@@ -486,6 +486,13 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
   const { scanned_at: scannedAt } = shared;
   t?.mark("list");
   if (live && q.page > Math.max(1, page.pages)) return null;
+  // A shared page is up to SHARED_PAGE_MAX_AGE_S old and was right when it was made: a game that has started since is no bet any more (Dec 26)
+  const stillOpen = (p: MarketsResponse): MarketsResponse => {
+    const rows = p.rows.filter((r) => openOnly([r.market], nowFor({ meta: { scanned_at: scannedAt } as Store["meta"] })).length > 0);
+    return rows.length === p.rows.length ? p : { ...p, rows, total: Math.max(rows.length, p.total - (p.rows.length - rows.length)) };
+  };
+  const held = page.rows.length;
+  page = stillOpen(page);
   // Kalshi's live BUY prices for the rows on this page (one batched call, 10 s cache); a failure keeps the crawled price (xvenue.at says how old)
   const atLivePrices = async (from: MarketsResponse["rows"]) => {
     const quotes = await liveQuotes(from.map((r) => kalshiTickerOf(r.market)), { allow });
@@ -511,15 +518,15 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
     return live ? [...rows].sort(withSportsFirst(comparator(q.sort, false, true), sportsFirstOn(q))) : rows;
   };
   let rows = page.rows;
-  if (rows.length && liveQuotesOn()) {
-    rows = await atLivePrices(rows);
+  if (held && liveQuotesOn()) {
+    if (rows.length) rows = await atLivePrices(rows);
     // A paid page can lose every bet that way (likeliest first is the edge of the range): it said "2 bets" over nothing (Dec 25). The next page
     // that still has bets is served instead, under its own number, so "Show more" goes on from there.
     for (let n = 0; live && !rows.length && page.page < page.pages && n < NEXT_PAGES; n++) {
       const want = { ...q, page: page.page + 1 };
       const next = share ? await sharedKalshiPage(want, () => work(want), "") : await work(want);
       if (!next || next.scanned_at !== scannedAt || !next.page.rows.length) break;   // another scan's page 2 is not this list's
-      page = next.page;
+      page = stillOpen(next.page);
       rows = await atLivePrices(page.rows);
     }
     if (live && page.pages <= 1) page = { ...page, total: rows.length };   // the whole list is here, so it is counted as it is
