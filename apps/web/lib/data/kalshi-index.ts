@@ -5,7 +5,7 @@ import { feeMultIn } from "@/lib/kalshiId";
 import { kalshiNicknames, plainTeams, spursToo } from "@/lib/kalshiTeams";
 import { TEXT_ALIASES } from "@/lib/search/aliases";
 import { alsoTyped, asSearched, fold } from "@/lib/search/spelling";
-import { STOP, parse } from "@/lib/search/parse";
+import { MONEY_WAY, STOP, parse } from "@/lib/search/parse";
 import { collegeWords } from "@/lib/collegeTeams";
 import { kalshiBetTypes } from "@/lib/kalshiGame";
 import { kalshiPageUrl } from "@/lib/trade/urls";
@@ -125,7 +125,7 @@ const WINNER = /^(?:ml|moneylines?)$/;
  *  words that name no bet are left out ("will the chiefs win" found no Kalshi bet, Dec 26) and short names are written out ("philly").
  *  undefined = nothing to change, or nothing left to look for. */
 export function asMeant(q: string): string[] | undefined {
-  const typed = tokens(q), meant = tokens(q.toLowerCase().replace(ALIAS, (w) => TEXT_ALIASES[w]!)).filter((w) => !STOP.has(w)).map((w) => (WINNER.test(w) ? "game" : w));
+  const typed = tokens(q), meant = tokens(q.toLowerCase().replace(MONEY_WAY, "").replace(ALIAS, (w) => TEXT_ALIASES[w]!)).filter((w) => !STOP.has(w)).map((w) => (WINNER.test(w) ? "game" : w));
   return meant.length && meant.join(" ") !== typed.join(" ") ? meant : undefined;
 }
 
@@ -178,6 +178,11 @@ export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now
   if (read) hits = as(read.words, read);
   // "nba mvp winner": a prize is no game, so "winner" asked for nothing there is
   if (read && !hits.length && !read.odds && read.types?.join() === "moneyline" && read.words.length) hits = as(read.words, { ...read, types: undefined });
+  // only other words for the same thing: "will the government shut down", "nfl champion"
+  if (!hits.length && !said && query.q) {
+    const p = parse(query.q, { now: now * 1000, tz: query.tz });
+    if (p.text.length && p.chips.every((c) => c.kind === "text")) hits = as(tokens(p.text.join(" ")));
+  }
   if (!hits.length) hits = as(singular(words));
   if (!hits.length) hits = typed.inside;
   const size = Math.min(Math.max(1, query.page_size), KALSHI_PAGE_MAX);
