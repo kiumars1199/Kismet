@@ -15,7 +15,7 @@ import { betQuote, quoteStars, RETURN_HELP_ONE } from "@/lib/betFigures";
 import { checkHref } from "@/lib/check/href";
 import { cardVenue, chanceLine, INTL_ONLY, plainTitle, sideLabel, starsHelp, US_SMALL_PRINT } from "@/lib/card";
 import { useEntitlements } from "@/lib/entitlements";
-import { chanceLine as basisLine } from "@/lib/ice-home";
+import { chanceLine as basisLine } from "@/lib/chance-line";
 import { LogBetButton } from "@/components/journal/LogBetButton";
 import { VenueButton } from "@/components/trade/VenueButton";
 import { HowToBet } from "@/components/check/HowToBet";

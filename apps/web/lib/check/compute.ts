@@ -3,7 +3,7 @@
 import { betQuote, type BetQuote } from "@/lib/betFigures";
 import { feePerShare } from "@/lib/calc";
 import { feeRate } from "@/lib/execution";
-import { chanceOf } from "@/lib/ice-home";
+import { chanceOf } from "@/lib/chance-line";
 import { score } from "./score";
 import type { Market, Side } from "@/lib/types";
 

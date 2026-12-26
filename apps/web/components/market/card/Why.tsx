@@ -8,7 +8,7 @@ import { RiskNote } from "@/components/trade/RiskNote";
 import { useState, type ReactNode } from "react";
 import type { ApiRow } from "@/lib/api";
 import { betQuote, quoteStars } from "@/lib/betFigures";
-import { chanceLine } from "@/lib/ice-home";
+import { chanceLine } from "@/lib/chance-line";
 import { backLine, cardVenue, STAKE, INTL_ONLY, NOT_FOR_US } from "@/lib/card";
 import { costPct, ESTIMATE_HELP, money, pct, ret } from "@/lib/format";
 import type { Proof } from "@/lib/proof";

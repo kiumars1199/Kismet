@@ -24,7 +24,7 @@ import { effectivePrice, fillText } from "@/lib/check/price";
 import { INTL_ONLY, US_SMALL_PRINT, stars } from "@/lib/card";
 import { paysAfterFee } from "@/lib/check/pays";
 import { gapPts, NOT_A_PICK } from "@/lib/betFigures";
-import { chanceLineText } from "@/lib/ice-home";
+import { chanceLineText } from "@/lib/chance-line";
 import { LogBetButton } from "@/components/journal/LogBetButton";
 import type { BiggerResponse } from "@/app/api/check/bigger/route";
 import { useMe, type MeResponse } from "@/lib/me";
