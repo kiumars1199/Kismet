@@ -13,6 +13,7 @@ import { DEMO_MODE } from "@/lib/config";
 import { betPageFor, signedOutAccess } from "@/lib/auth/public-paths";
 import { DELETED_COOKIE, ENDED_COOKIE } from "@/lib/auth/ended-cookie";
 import { hasProductQuery, isTwinPath, routeFor } from "@/lib/static-routes";
+import { lowerCased } from "@/lib/typed-address";
 
 const COOKIE_OPTIONS = { httpOnly: true, secure: secureCookies(), sameSite: "lax" as const, path: "/" };   // production: always (lib/e2e-mock.ts)
 // Reachable during maintenance (T-142): sign-in (so an admin can always get back in), session, uptime check.
@@ -56,6 +57,12 @@ export async function middleware(req: NextRequest) {
   if (!agentAllowed(req.headers.get("user-agent"), req.nextUrl.pathname)) return new NextResponse("Automated access is not allowed.", { status: 403 });
   const path = req.nextUrl.pathname;
   if (isTwinPath(path)) return new NextResponse("Not found", { status: 404 });   // reached only through a rewrite (T-295)
+  const typed = lowerCased(path);   // "/Pricing": a phone capitalises the first letter typed (lib/typed-address.ts)
+  if (typed) {
+    const to = req.nextUrl.clone();
+    to.pathname = typed;
+    return NextResponse.redirect(to, 307);
+  }
   // UI v2: /bets is My bets. An old Best bets link (/bets?m=…, /bets?t=…, emails, push, bookmarks) carries its query: it goes to
   // Best bets at / with the same query. A bare /bets, or one with only campaign tags (/journal?utm_source=x → /bets?utm_source=x),
   // stays here (My bets).

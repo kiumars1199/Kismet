@@ -25,7 +25,7 @@ const config: NextConfig = {
     // what people type: the menu's own names, and the usual guesses (Dec 24: "This page doesn't exist"). Not permanent, so each can become a page.
     ...Object.entries({
       "/": ["today", "home"], "/combos": ["parlay", "parlays", "combo"], "/bets": ["my-bets"], "/watchlist": ["my-list"], "/markets": ["all-bets"],
-      "/about": ["how-it-works", "help", "faq", "learn"], "/contact": ["support"], "/account": ["billing"], "/login": ["sign-in", "signin", "log-in"], "/signup": ["sign-up", "register"],
+      "/about": ["how-it-works", "help", "faq", "learn"], "/contact": ["support"], "/account": ["billing"], "/login": ["sign-in", "signin", "log-in"], "/signup": ["sign-up", "register", "join"],
       // Dec 25: the page that sells had no guess at all (/plans, /prices, /upgrade said "This page doesn't exist"), nor did the checker under its menu name
       "/pricing": ["plans", "prices", "price", "upgrade"], "/check": ["check-a-bet"],
     }).flatMap(([destination, names]) => names.map((n) => ({ source: `/${n}`, destination, permanent: false }))),
