@@ -14,7 +14,7 @@ export { PAYS_BANDS, paysBand };   // T-295: moved to ./bands (light, for the be
 import { onUs, usActive, usRoi } from "./us";
 import { quotePays, rangePays } from "@/lib/betFigures";
 import { chanceP } from "@/lib/ice-home";
-import { collapseLadders, honestBetOk, honestList, honestSide, ladderKeyOf, sharedLadderKeys } from "@/lib/data/honest";
+import { collapseNumbered, honestBetOk, honestList, honestSide, ladderKey, ladderNumbers } from "@/lib/data/honest";
 
 export const GROUP_ROWS = 4;
 export interface UserCtx { watchlist: Set<string>; favoriteTopics: string[] }
@@ -256,25 +256,37 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
   const fSide: FilterState = { ...f, pays_min: undefined, pays_max: undefined, win_prob_min: 0, win_prob_max: undefined, roi_min: undefined };
   const floor = f.win_prob_min ?? (honest || liftsFloor(f) ? 0 : f.win_prob_floor_default);   // honest: no model floor, the chance is the shown one
   const anyFloor = liftsFloor({ ...f, win_prob_min: undefined, win_prob_max: undefined }) ? 0 : f.win_prob_floor_default;   // chance "Any"
-  // Honest list: a strike ladder is one bet in the list (collapseLadders), so a facet bucket counts it once too
-  const seenLadder = new Map<string, Set<string>>();
-  let ladder1 = "";
-  // a ladder only one market can be in is counted once anyway: skip the bookkeeping for it (Marc, Dec 10: it was most of a 1-2 s list)
-  const shared = honest ? sharedLadderKeys(source) : null;
-  let tracked = false;
-  const once = (bucket: string): boolean => {
-    if (!tracked) return true;
-    let set = seenLadder.get(bucket);
-    if (!set) seenLadder.set(bucket, (set = new Set()));
-    if (set.has(ladder1)) return false;
-    set.add(ladder1);
+  // Honest list: a strike ladder is one bet in the list (collapseNumbered), so a facet bucket counts it once too. `ladder1` is the row's ladder
+  // as a number, 0 when no other market is on it; each bucket keeps a mark per ladder.
+  const list = searched(source, source === store.flags ? store.flagsById : store.byId, hits);
+  const numbers = honest && list === source ? ladderNumbers(source) : null;
+  const byKey = new Map<string, number>();   // a search reads a few bets, not in the store's order: their ladders are numbered as they come
+  const ladderOf = (i: number, m: StoreMarket, s: Side): number => {
+    if (numbers) return numbers.of(i, m.sides.indexOf(s));
+    const k = ladderKey(m, s);
+    let n = byKey.get(k);
+    if (!n) byKey.set(k, (n = byKey.size + 1));
+    return n;
+  };
+  const marks = (numbers ? numbers.count : list.length) + 1;
+  let ladder1 = 0;
+  type Seen = Map<string | number, Uint8Array>;
+  const seen = { cat: new Map() as Seen, topic: new Map() as Seen, mt: new Map() as Seen, per: new Map() as Seen, vd: new Map() as Seen, pays: new Map() as Seen, chance: new Map() as Seen, roi: new Map() as Seen, closes: new Map() as Seen };
+  const once = (facet: Seen, bucket: string | number): boolean => {
+    if (!ladder1) return true;
+    let set = facet.get(bucket);
+    if (!set) facet.set(bucket, (set = new Uint8Array(marks)));
+    if (set[ladder1]) return false;
+    set[ladder1] = 1;
     return true;
   };
-  const bump = (c: Counts, k: string, name = "") => { if (once(`${name}:${k}`)) c[k] = (c[k] ?? 0) + 1; };
+  const bump = (c: Counts, k: string, facet: Seen) => { if (once(facet, k)) c[k] = (c[k] ?? 0) + 1; };
 
+  const nos: number[] = [];   // each row's ladder1
   const rows: Row[] = [];
   const now = nowFor(store);
-  for (const m of searched(source, source === store.flags ? store.flagsById : store.byId, hits)) {
+  for (let i = 0; i < list.length; i++) {
+    const m = list[i]!;
     if (m.closes_at <= now) continue;   // closed since the scan: not a bet any more, counts nowhere
     if (honest && !honestBetOk(m, now)) continue;   // started games and wide-spread quotes are never listed as bets (#172)
     let mask = 0;
@@ -312,29 +324,29 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
       (us && !(honest ? m.us?.ask != null : onUs(m, minEdge))) ||   // honest: listed on Polymarket US with a live price (no edge test)
       !executionOk(m.execution, fNoVerdicts);
     if (other) continue;   // fails a non-facet filter: counts nowhere
-    if (quick) { if (mask === 0) rows.push({ market: m, side: s }); continue; }
-    if (honest) { ladder1 = ladderKeyOf(m, s); tracked = shared!.has(ladder1); }
+    if (honest) ladder1 = ladderOf(i, m, s);
+    if (mask === 0) { rows.push({ market: m, side: s }); nos.push(ladder1); }
+    if (quick) continue;
 
-    if (!(mask & ~CAT)) bump(facets.categories, m.category, "cat");
-    if (!(mask & ~TOPIC)) for (const id of topics) bump(facets.topics, id, "topic");
-    if (!(mask & ~MT)) bump(facets.market_types, m.market_type, "mt");
-    if (!(mask & ~PER)) bump(facets.periods, m.derived.period, "per");
-    if (!(mask & ~VD) && m.execution) bump(facets.verdicts, m.execution.verdict, "vd");
+    if (!(mask & ~CAT)) bump(facets.categories, m.category, seen.cat);
+    if (!(mask & ~TOPIC)) for (const id of topics) bump(facets.topics, id, seen.topic);
+    if (!(mask & ~MT)) bump(facets.market_types, m.market_type, seen.mt);
+    if (!(mask & ~PER)) bump(facets.periods, m.derived.period, seen.per);
+    if (!(mask & ~VD) && m.execution) bump(facets.verdicts, m.execution.verdict, seen.vd);
     // Picking a 2x+ band lifts the long-shot floor, so those bands are counted the way they would show.
     if (!(mask & ~(PAYS | CHANCE | (f.tier === "best" ? TIER : 0))) && pays !== null) {
       const b = band(PAYS_BANDS, pays);
       const lifted = gte(wp, f.win_prob_min ?? 0) && lte(wp, f.win_prob_max);
-      if (!(mask & (CHANCE | TIER)) && once("pays:any")) facets.pays.any!++;
-      if (b && (PAYS_BANDS.find(([k]) => k === b)![2] >= 2 ? lifted : !(mask & CHANCE)) && once(`pays:${b}`)) facets.pays[b]!++;
+      if (!(mask & (CHANCE | TIER)) && once(seen.pays, "any")) facets.pays.any!++;
+      if (b && (PAYS_BANDS.find(([k]) => k === b)![2] >= 2 ? lifted : !(mask & CHANCE)) && once(seen.pays, b)) facets.pays[b]!++;
     }
     if (!(mask & ~CHANCE)) {
-      if (gte(wp, anyFloor) && once("chance:any")) facets.chance.any!++;
+      if (gte(wp, anyFloor) && once(seen.chance, "any")) facets.chance.any!++;
       // chance filters are inclusive at both ends (win_prob_max uses <=), so a boundary row counts in both bands
-      for (const [k, , lo, hi] of CHANCE_BANDS) if (wp >= lo && wp <= hi && once(`chance:${k}`)) facets.chance[k]!++;
+      for (const [k, , lo, hi] of CHANCE_BANDS) if (wp >= lo && wp <= hi && once(seen.chance, k)) facets.chance[k]!++;
     }
-    if (!(mask & ~ROI)) for (const k of ["any", "5", "10", "20"]) if ((k === "any" || s.roi_pct >= +k) && once(`roi:${k}`)) facets.roi[k]!++;
-    if (!(mask & ~CLOSES)) { const h = Math.min(169, Math.max(0, Math.ceil(m.hours_to_close))); if (once(`closes:${h}`)) facets.closes_h[h]!++; }
-    if (mask === 0) rows.push({ market: m, side: s });
+    if (!(mask & ~ROI)) for (const k of ["any", "5", "10", "20"]) if ((k === "any" || s.roi_pct >= +k) && once(seen.roi, k)) facets.roi[k]!++;
+    if (!(mask & ~CLOSES)) { const h = Math.min(169, Math.max(0, Math.ceil(m.hours_to_close))); if (once(seen.closes, h)) facets.closes_h[h]!++; }
   }
 
   let cmp = withSportsFirst(comparator(f.sort, us, honest), sportsFirstOn(f));
@@ -342,29 +354,29 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     // text score × (1 + 0.5 × estimated return, 0–50% scaled to 0–1) + 10% if it closes within 24 h
     const score = new Map(rows.map((r) => {
       const s = hits.get(r.market.id) ?? 0;
-      return [r, s * (1 + 0.5 * Math.min(1, Math.max(0, r.side.roi_pct / 50))) + (r.market.hours_to_close <= 24 ? 0.1 * s : 0)];
+      return [r.market, s * (1 + 0.5 * Math.min(1, Math.max(0, r.side.roi_pct / 50))) + (r.market.hours_to_close <= 24 ? 0.1 * s : 0)];
     }));
     const by = cmp;
-    cmp = (a, b) => score.get(b)! - score.get(a)! || by(a, b);
+    cmp = (a, b) => score.get(b.market)! - score.get(a.market)! || by(a, b);
   }
-  if (quick && !honest && !f.group_by_event && !f.ladder) {
+  const extra = plan?.parsed ? { parsed: plan.parsed, search: { chips: plan.parsed.chips } } : {};
+  // T-cov3, ladder on (ld=1 AND the server flag KISMET_LADDER=1, lib/data/edge.ts ladderOn): Best bets keeps one bet per
+  // event (its top by rank) and counts the rest (moreInEvent); the event view keeps all. ld=1 alone does nothing.
+  const oneAnEvent = !honest && f.view === "flags" && f.ladder && ladderOn();
+  if (honest || (!f.group_by_event && !oneAnEvent)) {
+    // M2b, honest list: a strike ladder is one bet, the rung with the highest chance (lib/data/honest.ts)
+    const listed: Row[] = honest ? collapseNumbered(rows, nos, cmp) : rows;
     const start = (f.page - 1) * f.page_size;
     return {
-      total: rows.length, page: f.page, page_size: f.page_size, facets, pages: Math.max(1, Math.ceil(rows.length / f.page_size)),
-      rows: firstOf(rows, start + f.page_size, cmp).slice(start),
-      ...(plan?.parsed ? { parsed: plan.parsed, search: { chips: plan.parsed.chips } } : {}),
+      total: listed.length, page: f.page, page_size: f.page_size, facets, pages: Math.max(1, Math.ceil(listed.length / f.page_size)),
+      rows: firstOf(listed, start + f.page_size, cmp).slice(start, start + f.page_size),   // Dec 26: sorting 108,000 rows for the first 50 was a fifth of a tap
+      ...extra,
     };
   }
   rows.sort(cmp);
-  // T-cov3, ladder on (ld=1 AND the server flag KISMET_LADDER=1, lib/data/edge.ts ladderOn): Best bets keeps one bet per
-  // event (its top by rank) and counts the rest (moreInEvent); the event view keeps all. ld=1 alone does nothing.
-  // M2b, honest list: a strike ladder is one bet, the rung with the highest chance (lib/data/honest.ts)
-  const listed = honest ? collapseLadders(rows) : f.view === "flags" && f.ladder && ladderOn() ? ladder(rows) : rows;
-  const base = {
-    total: listed.length, page: f.page, page_size: f.page_size, facets,
-    ...(plan?.parsed ? { parsed: plan.parsed, search: { chips: plan.parsed.chips } } : {}),
-  };
-  if (!f.group_by_event || honest) {
+  const listed = oneAnEvent ? ladder(rows) : rows;
+  const base = { total: listed.length, page: f.page, page_size: f.page_size, facets, ...extra };
+  if (!f.group_by_event) {
     const start = (f.page - 1) * f.page_size;
     return { ...base, pages: Math.max(1, Math.ceil(listed.length / f.page_size)), rows: listed.slice(start, start + f.page_size) };
   }

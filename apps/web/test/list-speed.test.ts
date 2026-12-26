@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { betQuote, quotePays } from "@/lib/betFigures";
 import { chanceOf, chanceP } from "@/lib/ice-home";
-import { ladderKey, sharedLadderKeys } from "@/lib/data/honest";
+import { collapseLadders, collapseNumbered, ladderKey, ladderNumbers } from "@/lib/data/honest";
 import { indexFromFile } from "@/lib/data/kalshi-index";
 import { buildKalshiHomeStore } from "@/lib/data/kalshi-home";
 import { marketsPage } from "@/lib/data/respond";
@@ -53,9 +53,12 @@ describe("ladder bookkeeping", () => {
   it("tracks only keys more than one market has", () => {
     const m = (id: string, q: string) => ({ id, event_id: "e1", market_type: "spreads" as const, question: q, derived: { period: "full" }, sides: [{ outcome: "Heat" }, { outcome: "Not Heat" }] });
     const a = m("a", "Spread: Heat (-9.5)"), b = m("b", "Spread: Heat (-10.5)"), c = m("c", "Heat to win");
-    const shared = sharedLadderKeys([a, b, c] as never);
-    expect(shared.has(ladderKey(a, a.sides[0]!))).toBe(true);   // two rungs of one ladder
-    expect(shared.has(ladderKey(c, c.sides[0]!))).toBe(false);   // a ladder of one
+    const n = ladderNumbers([a, b, c] as never);
+    expect(n.of(0, 0)).toBeGreaterThan(0);
+    expect(n.of(1, 0)).toBe(n.of(0, 0));   // two rungs of one ladder
+    expect(n.of(0, 1)).not.toBe(n.of(0, 0));
+    expect(n.of(2, 0)).toBe(0);            // a ladder of one
+    expect(n.count).toBe(2);
   });
 });
 
@@ -100,6 +103,7 @@ describe("the search index is built on the first search", () => {
   });
 });
 
+const numbersOf = (markets: Parameters<typeof ladderNumbers>[0]) => { const n = ladderNumbers(markets); return markets.map((m, i) => m.sides.map((_, k) => n.of(i, k))); };
 // Marc, Dec 10 (a fresh server: "Kalshi build 4.02 s", then a filter tap waited 5.7 s on "limits" behind it)
 describe("the Kalshi build pauses between slices", () => {
   const ixOf = (rows: Tuple[]) => indexFromFile({ meta: { source: "Kalshi", attribution: "", fetched_at: SCAN, n: rows.length, columns: [] }, rows } as KalshiIndexFile);
@@ -109,7 +113,7 @@ describe("the Kalshi build pauses between slices", () => {
     const { buildKalshiHomeStoreAsync } = await import("@/lib/data/kalshi-home");
     const one = buildKalshiHomeStore(ixOf(rows), base), sliced = await buildKalshiHomeStoreAsync(ixOf(rows), base);
     expect(sliced.markets.map((m) => [m.id, m.sides.map((s) => [s.outcome, s.ask, s.win_prob])])).toEqual(one.markets.map((m) => [m.id, m.sides.map((s) => [s.outcome, s.ask, s.win_prob])]));
-    expect([...sharedLadderKeys(sliced.markets)].sort()).toEqual([...sharedLadderKeys(one.markets)].sort());
+    expect(numbersOf(sliced.markets)).toEqual(numbersOf(one.markets));
     const q = home("t=sports.soccer&x0=1.1&x1=1.5&s=win_prob.desc&bt=1");
     expect(marketsPage(sliced, q).rows.map((r) => r.market.id)).toEqual(marketsPage(one, q).rows.map((r) => r.market.id));
   });
@@ -132,13 +136,32 @@ describe("the faster Kalshi build gives the same store", () => {
     [`KXTOT-26DEC${ev}-T${i}`, `Team ${ev} vs Team ${ev + 1}: Total Points`, `Over ${140 + i}.5 points`, "sports.nba", "KXTOT", 30 + i, 32 + i, 32 + i, 100, SCAN + 5 * 86_400, null] as Tuple;
   const rows = [...Array.from({ length: 30 }, (_, i) => row(i, 20 + i)), ...Array.from({ length: 12 }, (_, i) => ladder(1, i)), ...Array.from({ length: 5 }, (_, i) => ladder(2, i))];
 
-  it("shared ladder keys are ladderKey's keys", () => {
-    const ks = buildKalshiHomeStore(ixOf(rows), base);
-    const all = new Map<string, Set<string>>();
-    for (const m of ks.markets) for (const s of m.sides) { const k = ladderKey(m, s); if (!all.has(k)) all.set(k, new Set()); all.get(k)!.add(m.id); }
-    const expected = [...all].filter(([, ids]) => ids.size > 1).map(([k]) => k).sort();
-    expect([...sharedLadderKeys(ks.markets)].sort()).toEqual(expected);
-    expect(expected.length).toBeGreaterThan(0);
+  it("two sides have the same ladder number exactly when ladderKey is the same, and 0 when no other market has it", () => {
+    const { markets } = buildKalshiHomeStore(ixOf(rows), base);
+    // one market with the same key on both sides, before and after another market joins it
+    const both = (id: string) => ({ id, event_id: "both", market_type: "props", question: "Goals", derived: { period: "full" }, sides: [{ outcome: "Over 1" }, { outcome: "Over 2" }] });
+    for (const list of [markets, [both("a"), both("b")], [both("a")]] as (typeof markets)[]) {
+      const n = ladderNumbers(list), ids = new Map<string, Set<string>>(), nos = new Map<string, Set<number>>();
+      list.forEach((m, i) => m.sides.forEach((s, k) => {
+        const key = ladderKey(m, s);
+        ids.set(key, (ids.get(key) ?? new Set()).add(m.id));
+        nos.set(key, (nos.get(key) ?? new Set()).add(n.of(i, k)));
+      }));
+      const shared = [...ids].filter(([, x]) => x.size > 1).map(([k]) => k);
+      for (const [k, x] of nos) expect([k, x.size, x.has(0)]).toEqual([k, 1, !shared.includes(k)]);
+      expect(new Set(shared.map((k) => [...nos.get(k)!][0])).size).toBe(shared.length);
+      expect(n.count).toBe(shared.length);
+    }
+  });
+
+  it("keeps the rows collapseLadders keeps of the sorted list, twins and equal chances included", () => {
+    const markets = [...buildKalshiHomeStore(ixOf([...rows, ladder(1, 3)].map((r, i) => (i % 4 ? r : (r.with(5, 40).with(6, 41) as Tuple)))), base).markets];   // a new list: the build already numbered its own, before the twin below
+    markets[33]!.sides[1].twin = markets[34]!.sides[0].outcome;
+    const n = ladderNumbers(markets), all = markets.map((market, i) => ({ market, side: market.sides[i % 3 ? 0 : 1]!, no: n.of(i, i % 3 ? 0 : 1) }));   // a list has one side of each bet
+    const cmp = (a: (typeof all)[0], b: (typeof all)[0]) => b.side.ask - a.side.ask || (a.market.id < b.market.id ? -1 : a.market.id > b.market.id ? 1 : a.side.side_index - b.side.side_index);
+    const want = collapseLadders([...all].sort(cmp));
+    expect(want.length).toBeLessThan(all.length);
+    expect(collapseNumbered(all, all.map((r) => r.no), cmp).sort(cmp)).toEqual(want);
   });
 
   it("every market has its derived fields and no edge; by-slug finds each market", () => {
