@@ -6,11 +6,13 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 let user: { id: string } | null = null;   // what /api/me says about this browser
-vi.mock("@/lib/me", () => ({ useMe: () => ({ user }) }));
+let before: { user: unknown } | null = null;   // what the app already believed when the form opened (a tap inside the app)
+const askAgain = vi.fn(async (): Promise<{ user: unknown } | null> => ({ user: null }));
+vi.mock("@/lib/me", () => ({ useMe: () => ({ user }), currentMe: () => before, loadMe: () => askAgain() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), usePathname: () => "/login", useSearchParams: () => new URLSearchParams() }));
 const { LoginForm } = await import("@/components/auth/LoginForm");
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); user = null; });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); user = null; before = null; askAgain.mockClear(); });
 
 const assign = vi.fn(), reload = vi.fn(), replace = vi.fn();
 /** The server's answer to the log-in: `to` when it worked. */
@@ -107,5 +109,22 @@ describe("already signed in, on a kept copy of the page", () => {
     user = { id: "u1" };   // the account becomes known a moment later, with this page still up
     await act(async () => { view.rerender(<LoginForm mode="login" next="/pricing?start=pro_monthly" />); });
     expect(replace).not.toHaveBeenCalled();
+  });
+  it("opened by a tap inside the app after the session ended elsewhere: asks again, and stays", async () => {
+    net(idle); user = { id: "u1" }; before = { user };
+    await act(async () => { render(<LoginForm mode="login" next="/account" />); });
+    expect(askAgain).toHaveBeenCalledTimes(1);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Log in" })).toBeTruthy();
+  });
+  it("the same, no answer: stays, rather than act on the old belief", async () => {
+    net(idle); user = { id: "u1" }; before = { user }; askAgain.mockResolvedValueOnce(null);
+    await act(async () => { render(<LoginForm mode="login" next="/account" />); });
+    expect(replace).not.toHaveBeenCalled();
+  });
+  it("the same, but still signed in: sent on", async () => {
+    net(idle); user = { id: "u1" }; before = { user }; askAgain.mockResolvedValueOnce({ user });
+    await act(async () => { render(<LoginForm mode="login" next="/account" />); });
+    expect(replace).toHaveBeenCalledWith("/account");
   });
 });

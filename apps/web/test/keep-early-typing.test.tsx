@@ -10,7 +10,7 @@ import type { ReactElement } from "react";
 
 const params = vi.hoisted(() => ({ value: "" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(params.value) }));
-vi.mock("@/lib/me", () => ({ useMe: () => null, loadMe: vi.fn() }));
+vi.mock("@/lib/me", () => ({ currentMe: () => null, loadMe: async () => null, useMe: () => null, loadMe: vi.fn() }));
 vi.mock("@/components/journal/LogBetButton", () => ({ LogBetButton: () => null }));
 vi.mock("@/components/check/HowToBet", () => ({ HowToBet: () => null }));
 

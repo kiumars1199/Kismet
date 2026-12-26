@@ -16,6 +16,8 @@ import { hasProductQuery, isTwinPath, routeFor } from "@/lib/static-routes";
 const COOKIE_OPTIONS = { httpOnly: true, secure: secureCookies(), sameSite: "lax" as const, path: "/" };   // production: always (lib/e2e-mock.ts)
 // Reachable during maintenance (T-142): sign-in (so an admin can always get back in), session, uptime check.
 const MAINTENANCE_OPEN = ["/login", "/reset-password", "/auth", "/api/auth", "/api/me", "/api/health", "/maintenance"];
+/** Set when a session is found ended, for as long as nobody signs in here: `known` below. Holds no personal data. */
+export const ENDED_COOKIE = "me_ended";
 const under = (path: string, list: string[]) => list.some((p) => path === p || path.startsWith(p + "/"));
 const hidden = () => Response.json({ error: "Not found" }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
 
@@ -103,7 +105,7 @@ export async function middleware(req: NextRequest) {
   const adminApi = under(req.nextUrl.pathname, ["/api/admin"]);
   if (DEMO_MODE || !url || !anon) return adminApi ? hidden() : page(false, next(), false);
 
-  const known = hadSession(req.cookies.getAll().map((c) => c.name));   // read now: the refresh below clears a session that has ended
+  const had = hadSession(req.cookies.getAll().map((c) => c.name));   // read now: the refresh below clears a session that has ended
   let res = next();
   const supabase = createServerClient(url, anon, {
     cookieOptions: COOKIE_OPTIONS,
@@ -139,6 +141,11 @@ export async function middleware(req: NextRequest) {
       return r;
     }
   }
+  // With the app open, a request behind the page clears the ended session's cookie, and the next tap looked like a new visitor's: "Create your
+  // free account" (Dec 26). So that a session ended here is remembered until someone signs in.
+  const known = had || req.cookies.has(ENDED_COOKIE);
+  if (!data.user && had) res.cookies.set(ENDED_COOKIE, "1", { ...COOKIE_OPTIONS, maxAge: 30 * 86_400 });
+  else if (data.user && req.cookies.has(ENDED_COOKIE)) res.cookies.delete(ENDED_COOKIE);
   if (!data.user && req.cookies.has(TOPICS_COOKIE)) res.cookies.delete(TOPICS_COOKIE);   // F5: the topics hint belongs to a signed-in user
   if (!data.user) {
     const wall = accountWall(req, known);
@@ -170,7 +177,7 @@ export async function middleware(req: NextRequest) {
 export const hadSession = (cookieNames: readonly string[]): boolean => cookieNames.some((n) => /^sb-.+-auth-token(\.\d+)?$/.test(n));
 
 /** The signed-out answer for a request outside the public list (T-276), or null to let it through.
- *  `known`: hadSession() for this request. */
+ *  `known`: this browser had a session that ended (hadSession(), or ENDED_COOKIE from an earlier request). */
 export function accountWall(req: NextRequest, known = false): NextResponse | null {
   const path = req.nextUrl.pathname;
   if (req.method === "OPTIONS") return null;   // CORS preflights carry no cookies

@@ -9,7 +9,7 @@ import { suggestEmail } from "@/lib/auth/email-typo";
 import { IN_APP_CONFIRM, IN_APP_HOW, IN_APP_LINK, IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
 import { inboxLink } from "@/lib/auth/inbox-link";
 import { calmDestination, useSignedInElsewhere } from "@/components/auth/useSignedInElsewhere";
-import { useMe } from "@/lib/me";
+import { currentMe, loadMe, useMe } from "@/lib/me";
 import { fetchEnds } from "@/lib/fetchEnds";
 
 /** Google sign-in shows only once the owner has configured the provider in Supabase (else it 400s). */
@@ -172,10 +172,18 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
   // 2. A phone keeps the page exactly as it was left: the button still said "One moment…", dimmed for good, over the email and password
   //    they had typed. That copy is loaded afresh, and the server sends them on. Only after a log-in that worked: nothing typed is lost.
   const left = useRef(false);
+  // Opened by a tap inside the app, the page brings along who it thinks is signed in, and Log in is often where they were sent because that
+  // session has just ended elsewhere. So an answer older than this form is asked for again; one that came since is new.
+  const [knownBefore] = useState(() => !!currentMe());
   const signedIn = !!useMe()?.user;
   useEffect(() => {
-    if (signedIn && !left.current) window.location.replace(calmDestination(next));   // `left`: this form's own log-in is already on its way
-  }, [signedIn, next]);
+    if (!signedIn || left.current) return;   // `left`: this form's own log-in is already on its way
+    let off = false;
+    const go = (user: unknown) => { if (user && !off && !left.current) window.location.replace(calmDestination(next)); };
+    if (knownBefore) void loadMe(true).then((now) => go(now?.user));
+    else go(true);
+    return () => { off = true; };
+  }, [signedIn, next, knownBefore]);
   useEffect(() => {
     const back = (e: PageTransitionEvent) => { if (e.persisted && left.current) window.location.reload(); };
     window.addEventListener("pageshow", back);
