@@ -4,6 +4,7 @@
 // live price past the Free delay: the page says "Not priced yet" and links to polymarket.com.
 import { asMeant, tokens } from "@/lib/data/kalshi-index";
 import { spursToo } from "@/lib/kalshiTeams";
+import { alsoTyped, fold } from "@/lib/search/spelling";
 import { topicsOf } from "@/lib/taxonomy";
 import type { Market, PolymarketIndexFile } from "@/lib/types";
 
@@ -23,7 +24,7 @@ export interface UnpricedRow {
 export interface UnpricedPage { total: number; rows: UnpricedRow[] }
 
 const EMPTY_TAGS: string[] = [];
-const hayOf = (t: Tuple) => [t[1], t[2], ...spursToo(`${t[1]} ${t[2]}`)].join(" ").toLowerCase();
+const hayOf = (t: Tuple) => fold([t[1], t[2], ...spursToo(`${t[1]} ${t[2]}`), ...alsoTyped(`${t[1]} ${t[2]}`)].join(" "));
 
 /** From polymarket_index.json. Topic ids come from the same taxonomy the priced rows use (taxonomy.ts), computed once. */
 export function indexFromPmFile(f: PolymarketIndexFile): PolymarketIndex {

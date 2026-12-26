@@ -1,0 +1,45 @@
+// Dec 26: "jamarr chase", "cj stroud", "saint louis" and (on All bets) "jokic" found nothing, because the titles say Ja'Marr, C.J., St. and Jokić.
+import { expect, it } from "vitest";
+import { indexFromFile, searchKalshi } from "@/lib/data/kalshi-index";
+import { indexFromPmFile, searchUnpriced } from "@/lib/data/polymarket-index";
+import { buildSearch } from "@/lib/search";
+import { parse } from "@/lib/search/parse";
+import { alsoTyped, fold, joinInitials } from "@/lib/search/spelling";
+
+const NOW = 1_800_000_000;
+const TITLES = ["Ja'Marr Chase: 80+ receiving yards", "C.J. Stroud: 250+ passing yards", "AJ Brown: Anytime touchdown", "St. Louis Blues at Utah Mammoth", "Saint Mary's at Gonzaga", "Ohio St. at Michigan",
+  "Nikola Jokić: 25+ points", "Atlético Madrid vs Real Betis", "Bodø/Glimt vs Molde", "De’Aaron Fox: 20+ points", "Houston at Boston", "St. John's at Marquette"];
+const WANT: [string, string][] = [
+  ["jamarr chase", "Ja'Marr"], ["ja'marr chase", "Ja'Marr"], ["ja’marr", "Ja'Marr"], ["Chase", "Ja'Marr"], ["cj stroud", "C.J."], ["c.j. stroud", "C.J."], ["C.J. Stroud", "C.J."], ["a.j. brown", "AJ Brown"], ["aj brown", "AJ Brown"],
+  ["st louis", "St. Louis"], ["st. louis", "St. Louis"], ["saint louis", "St. Louis"], ["saint marys", "Saint Mary's"], ["st marys", "Saint Mary's"], ["st. mary's", "Saint Mary's"], ["st johns", "St. John's"], ["saint john's", "St. John's"],
+  ["ohio st", "Ohio St."], ["jokic", "Jokić"], ["Jokić", "Jokić"], ["atletico madrid", "Atlético"], ["bodo", "Bodø"], ["deaaron fox", "De’Aaron"], ["de'aaron fox", "De’Aaron"],
+];
+const first = (q: string, found: string[], name: string) => expect(found.some((t) => t.includes(name)), `"${q}" found ${JSON.stringify(found)}`).toBe(true);
+
+it("the main search (Today, suggestions, Check a bet)", () => {
+  const markets = TITLES.map((t, i) => ({ id: String(i), question: t, event: t, slug: `s-${i}`, sides: [{ outcome: "Yes" }, { outcome: "No" }], tags: [], niche: "", category: "sports", market_type: "props", derived: {} }));
+  const ix = buildSearch(markets as never, new Map());
+  for (const [q, name] of WANT) {
+    const text = parse(q, { cities: [], now: NOW * 1000 }).text.join(" ");
+    const found = [...ix.find(text)!.keys()].map((id) => TITLES[+id]!);
+    first(q, found, name);
+    expect(found.length, q).toBeLessThanOrEqual(3);
+  }
+  expect(ix.entities("jamarr", 3).map((e) => e.name)).toEqual(["Ja'Marr Chase"]);
+});
+
+it("All bets: Kalshi's rows, and Polymarket's unpriced ones", () => {
+  const kalshi = indexFromFile({ meta: { fetched_at: NOW }, rows: TITLES.map((t, i) => [`KXTEST-${i}`, t, "", "sports", "KXTEST", 40, 42, 41, 9, NOW + 9e5, null]) } as never);
+  const poly = indexFromPmFile({ meta: { fetched_at: NOW }, rows: TITLES.map((t, i) => [String(i), t, t, `s-${i}`, "sports", "", [], 9, NOW + 9e5]) } as never);
+  for (const [q, name] of WANT) {
+    first(q, searchKalshi(kalshi, { q, page: 1, page_size: 50 }, NOW).rows.map((r) => r.title), name);
+    first(q, searchUnpriced(poly, new Set<string>(), { q, limit: 50 }, NOW).rows.map((r) => r.question), name);
+  }
+});
+
+it("adds words only where a name is written another way", () => {
+  for (const t of ["Will the Chiefs win?", "Over 2.5 goals", "Ohio St. at Michigan", "Boston vs Houston", "Bitcoin above $95,000.50"]) expect(alsoTyped(t), t).toEqual([]);
+  expect(alsoTyped("St. John's vs D.J. Moore")).toEqual(["johns", "dj", "saint"]);
+  expect(fold("Đoković ŁÓDŹ straße")).toBe("dokovic lodz strasse");
+  expect(joinInitials("p.j. washington 2.5 vs. t.j. watt")).toBe("pj washington 2.5 vs. tj watt");
+});

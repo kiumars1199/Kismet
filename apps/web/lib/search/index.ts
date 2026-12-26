@@ -7,12 +7,10 @@ import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
 import { kalshiNicknames, spursToo } from "@/lib/kalshiTeams";
 import type { StoreMarket } from "@/lib/types";
 import { SLUG_URL } from "./parse";
+import { alsoTyped, fold, joinInitials } from "./spelling";
 import { WordIndex, type Fuzzy } from "./wordIndex";
 
-/** QA-A #47: letters NFKD leaves whole, spelled out, so "Bodø" is "bodo" (not "bod", which prefix-matched "The Body"). */
-const FOLD: Record<string, string> = { "ø": "o", "æ": "ae", "œ": "oe", "ß": "ss", "đ": "d", "ð": "d", "ł": "l", "þ": "th", "ı": "i" };
-export const tokenize = (s: string) =>
-  s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[øæœßđðłþı]/g, (c) => FOLD[c]!).split(/[^a-z0-9.]+/).map((t) => t.replace(/^\.+|\.+$/g, "")).filter(Boolean);
+export const tokenize = (s: string) => fold(s).split(/[^a-z0-9.]+/).map((t) => t.replace(/^\.+|\.+$/g, "")).filter(Boolean);
 
 const typo: Fuzzy = (term) => (/\d/.test(term) ? 0 : term.length >= 9 ? 2 : term.length >= 5 ? 1 : 0);
 /** `w` with two neighbouring letters the other way round: "cheifs", "eagels" (Dec 26). Two letters off for `typo`, one slip on a phone. */
@@ -67,7 +65,7 @@ const SEARCH_SLICE = 4000;
 /** buildSearch, stopping every SEARCH_SLICE bets so a caller can let other requests run (lib/data/store.ts prepareSearch). */
 export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string, StoreMarket[]>): Generator<void, SearchIndex> {
   const ents = new Map<string, Entity>();
-  const bets = new WordIndex(BOOSTS, tokenize);
+  const bets = new WordIndex(BOOSTS, tokenize, alsoTyped);
   for (const [i, m] of markets.entries()) {
     if (i && i % SEARCH_SLICE === 0) yield;
     const names = entitiesOf(m);
@@ -87,7 +85,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
   yield;
 
   const entityList = [...ents.values()];
-  const named = new WordIndex([1], tokenize);
+  const named = new WordIndex([1], tokenize, alsoTyped);
   for (const e of entityList) named.add([e.name]);
   named.done();
   yield;
@@ -105,9 +103,10 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
   return {
     slug,
     cities,
-    find(q) {
+    find(typed) {
+      const q = joinInitials(typed.toLowerCase());
       if (!q.trim()) return null;
-      const direct = slug(q);
+      const direct = slug(typed);
       if (direct) return direct;
       // text with no letter or digit (an emoji, "%") matches nothing; null would mean "no search" and list every market (audit, Dec 12)
       if (!tokenize(q).length) return new Map();
@@ -117,7 +116,8 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       if (put) res = bets.search(put, typo);
       return new Map(res.map((r) => [markets[r.doc]!.id, r.score]));
     },
-    entities(q, limit) {
+    entities(typed, limit) {
+      const q = joinInitials(typed.toLowerCase());
       if (!tokenize(q).length) return [];
       let res = named.search(q);
       if (!res.length) res = named.search(q, typo);
