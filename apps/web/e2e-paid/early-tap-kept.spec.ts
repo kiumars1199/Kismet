@@ -26,7 +26,7 @@ test("sign up, tapped before the scripts: it says 'One moment…' at once, nothi
   await button.click();
 
   // at once, with no scripts on the page yet
-  await expect(page.getByText("One moment…")).toBeVisible({ timeout: 1_000 });
+  await expect(page.getByTestId("early-send-wait")).toBeVisible({ timeout: 1_000 });
   expect(await page.evaluate(() => window.scrollY)).toBe(y);   // the page did not jump
   await expect(page.getByLabel("Email", { exact: true })).toHaveValue(email);
   expect(sent).toEqual([]);
@@ -50,7 +50,8 @@ test("log in, tapped before the scripts: the answer comes when they arrive, and 
   await page.getByLabel("Email", { exact: true }).fill(`nobody${Date.now()}@example.com`);
   await page.locator("input[type=password]").fill("not the password");
   await page.getByTestId("early-send").click();
-  await expect(page.getByText("One moment…")).toBeVisible({ timeout: 1_000 });
+  await expect(page.getByTestId("early-send-wait")).toBeVisible({ timeout: 1_000 });
+  await expect(page.getByTestId("early-forgot-wait")).toBeHidden();   // only the one that was tapped
   await expect(page.getByRole("alert").filter({ hasText: "Wrong email or password." })).toBeVisible({ timeout: 30_000 });
   expect(sent).toEqual(["/api/auth/password"]);
   await expect(page).toHaveURL(/\/login$/);
@@ -74,4 +75,40 @@ test("not tapped: the form waits, and the button works as before once the script
   await button.click();
   await expect(page.getByRole("alert").filter({ hasText: "Wrong email or password." })).toBeVisible();
   expect(sent).toEqual(["/api/auth/password"]);
+});
+
+// The two things on Log in that need no typing first, so they are the likeliest to be tapped at once. Their early taps did nothing either.
+test("log in, 'Email link' tapped before the scripts: it dims at once, and the tab is open when they arrive", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 440, height: 956 });
+  await scriptsArriveLate(page);
+  await page.goto("/login", { waitUntil: "commit" });
+  const early = page.getByTestId("early-tab");
+  expect((await early.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const y = await page.evaluate(() => window.scrollY);
+  await early.click();
+  await expect(early).toHaveCSS("opacity", "0.6", { timeout: 1_000 });   // at once, with no scripts on the page yet
+  expect(await page.evaluate(() => window.scrollY)).toBe(y);
+  await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("tab", { name: "Email link" })).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("log in, 'Forgot password?' tapped before the scripts: 'One moment…' at once, and the reset email is sent once when they arrive", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 440, height: 956 });
+  const email = `forgot${Date.now()}@example.com`;
+  const sent: string[] = [];
+  page.on("request", (r) => { const u = new URL(r.url()); if (r.method() === "POST" && u.pathname.startsWith("/api/auth/")) sent.push(u.pathname); });
+  await scriptsArriveLate(page);
+  await page.goto("/login", { waitUntil: "commit" });
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByTestId("early-forgot").click();
+  await expect(page.getByTestId("early-forgot-wait")).toBeVisible({ timeout: 1_000 });
+  await expect(page.getByTestId("early-send-wait")).toBeHidden();   // only the one that was tapped
+  expect(sent).toEqual([]);
+  await expect(page.getByRole("status").filter({ hasText: /reset link/i })).toBeVisible({ timeout: 30_000 });
+  expect(sent).toEqual(["/api/auth/reset"]);
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue(email);
+  await expect(page).toHaveURL(/\/login$/);
 });
