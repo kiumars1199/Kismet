@@ -9,8 +9,10 @@
 import { useEffect, useState } from "react";
 import { fetchFlags, type ApiRow } from "@/lib/api";
 import type { FilterState } from "@/lib/filters/state";
+import { useCameBack } from "@/lib/online";
 import { IceRow } from "./IceHome";
 import { NearestFailed } from "./NearestFailed";
+import { useLiveKalshi } from "./useLiveKalshi";
 import { queryFor } from "./useScreener";
 
 type Step = { kind: "payout" | "later" | "sports" | "any"; state: FilterState };
@@ -42,15 +44,19 @@ export function KalshiNearest({ state }: { state: FilterState }) {
   const key = queryFor(state, "flags");
   const [res, setRes] = useState<{ key: string; kind: Step["kind"] | "failed" | null; rows: ApiRow[] } | null>(null);
   const [again, setAgain] = useState(0);
+  // Dec 26: it was asked for once, so a page left open showed last night's prices and games that had started. Like the list: Kalshi's price in place,
+  // and after a while away the bets are looked for again behind the ones on screen, which stay if that can't be had.
+  useCameBack(() => setAgain((n) => n + 1));
+  const { rows = [] } = useLiveKalshi(res?.key === key ? res.rows : undefined, undefined);
   useEffect(() => {
     let live = true;
     (async () => {
       for (const step of nearestPlan(state)) {
-        const rows = (await fetchFlags(step.state)).rows ?? [];
+        const rows = (await fetchFlags(step.state, again ? { cache: "no-store" } : undefined)).rows ?? [];
         if (rows.length) return { kind: step.kind, rows };
       }
       return { kind: null, rows: [] };
-    })().then((a) => { if (live) setRes({ key, ...a }); }, () => { if (live) setRes({ key, kind: "failed", rows: [] }); });
+    })().then((a) => { if (live) setRes({ key, ...a }); }, () => { if (live) setRes((had) => (had?.key === key && had.rows.length ? had : { key, kind: "failed", rows: [] })); });
     return () => void (live = false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key is the state's query; refetch only when it changes
   }, [key, again]);
@@ -61,7 +67,7 @@ export function KalshiNearest({ state }: { state: FilterState }) {
       <h2 id="nearest-h" className="px-1 pt-2 text-[17px] font-bold text-text">{HEADING[res.kind]}</h2>
       <p className="px-1 text-[14px] text-muted">Nothing fits everything you picked right now. These are the closest open bets.</p>
       <ul aria-label={HEADING[res.kind]} className="flex flex-col gap-2.5">
-        {res.rows.map((r) => <li key={`${r.market.id}:${r.side.side_index}`} className="flex flex-col gap-1"><IceRow r={r} plain /></li>)}
+        {rows.map((r) => <li key={`${r.market.id}:${r.side.side_index}`} className="flex flex-col gap-1"><IceRow r={r} plain /></li>)}
       </ul>
     </section>
   );
