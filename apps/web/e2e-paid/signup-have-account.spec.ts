@@ -26,6 +26,16 @@ test("signing up again with an address that has an account: the screen says no e
   await expect(line).toContainText("Already have an account with this email? Then no new email is coming.");
   const link = line.getByRole("link", { name: "Log in instead" });
   expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // Dec 26: that 44px was a box in the sentence, which pushed the paragraph's second line down, away from its first. The lines are evenly
+  // spaced now: the paragraph is exactly as tall as its lines of text.
+  const { height, lineHeight, lines } = await line.evaluate((p) => {
+    const lh = parseFloat(getComputedStyle(p).lineHeight);
+    const range = document.createRange(); range.selectNodeContents(p);
+    const tops = new Set([...range.getClientRects()].filter((r) => r.width > 1 && r.height < lh * 1.5).map((r) => Math.round(r.bottom)));
+    return { height: p.getBoundingClientRect().height, lineHeight: lh, lines: tops.size };
+  });
+  expect(lines).toBeGreaterThanOrEqual(2);
+  expect(Math.abs(height - lines * lineHeight)).toBeLessThanOrEqual(1);
   await expect(page.getByTestId("resend-email")).toBeInViewport();   // the card still fits above the bottom bar
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(440);
 
