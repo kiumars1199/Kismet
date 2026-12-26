@@ -61,15 +61,26 @@ const sideAsked = (m: Market, s: Side, q: string, p: ParsedQuery): Side => {
 
 /** "jmu +6.5", "bengals -7.5 1st half": a point spread as every sportsbook writes it. American odds have three digits or more. */
 const LINE = /(?:^|\s)([+\-−])\s?(\d{1,2}(?:\.\d)?)(?=\s|$)/;
+/** "bengals to win by 10", "colts by 7+": 10 or more is Kalshi's "wins by over 9.5". "by more than 7" is over 7.5. */
+const BY = /(?:^|\s)(?:to )?(?:(win|wins|winning|beat|lose|loses|losing) )?by (over |more than |at least )?(\d{1,2}(?:\.\d)?)\+?(?: or more)?(?=\s|$)/i;
+/** The spread typed, as a line: the team gives it (it must win by more), or takes it. */
+function lineOf(q: string): { at: number; end: number; gives: boolean; n: number } | undefined {
+  const m = LINE.exec(q);
+  if (m) return { at: m.index, end: m.index + m[0].length, gives: m[1] !== "+", n: Number(m[2]) };
+  const b = BY.exec(q);
+  if (!b || /^los/i.test(b[1] ?? "") || /\b(?:not|won'?t|under|less|fewer)\b/i.test(q)) return undefined;   // to lose by 3 is the other team's bet: left to the words
+  const n = Number(b[3]), whole = Number.isInteger(n);
+  return { at: b.index, end: b.index + b[0].length, gives: true, n: whole ? (/over|more than/i.test(b[2] ?? "") ? n + 0.5 : n - 0.5) : n };
+}
 /** "Michigan St." is typed "michigan state". */
 const wordsOf = (s: string) => fold(s).split(/[^a-z0-9]+/).filter((w) => w.length > 1).map((w) => (w === "state" ? "st" : w));
 /** Kalshi sells a spread as "James Madison wins by over 6.5". So a team's −6.5 is Yes on its own bet, and its +6.5 (it wins, or loses by less) is No on
  *  the other team's: "jmu +6.5" offered "James Madison to win by 7 or more", the opposite kind of bet (Dec 26). The line typed comes first, then the
  *  nearest ones. undefined = no spread was typed, or not clear on which team. */
 export function spreadSides(ks: Store, q: string, tz?: string): { market: StoreMarket; side: Side }[] | undefined {
-  const m = LINE.exec(q);
-  if (!m) return undefined;
-  const before = q.slice(0, m.index), after = q.slice(m.index + m[0].length), gives = m[1] !== "+", n = Number(m[2]);
+  const line = lineOf(q);
+  if (!line) return undefined;
+  const { gives, n } = line, before = q.slice(0, line.at), after = q.slice(line.end);
   const rest = `${before} ${after}`.replace(/\b(?:spread|points?|pts)\b/gi, " ").trim();
   if (!rest) return undefined;
   const names = (s: string) => wordsOf(parse(s, { cities: ks.search.cities, tz }).text.join(" "));   // short names written out, "spread" and "1st half" left out

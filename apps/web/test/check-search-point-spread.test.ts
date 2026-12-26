@@ -53,6 +53,13 @@ it("two teams of one city go by their names; the city alone picks neither", () =
   expect(find("jets +3.5")).toEqual(["New York Giants vs New York Jets: New York Giants not to win by 4 or more points"]);
   expect(find("giants -3.5")).toEqual(["New York Giants vs New York Jets: New York Giants to win by 4 or more points"]);
 });
+it("in words: \"to win by 8\" is 8 or more", () => {
+  for (const q of ["bengals to win by 8", "bengals by 8", "bengals win by 8 or more", "cincinnati by 8+", "bengals to win by more than 7", "bengals by at least 8 points", "colts bengals by 8"])
+    expect(find(q)[0], q).toBe(`${N}: Cincinnati to win by 8 or more points`);
+  expect(find("bengals by 4")[0]).toBe(`${N}: Cincinnati to win by 4 or more points`);
+  // the losing side, or a "not": no line is read, so the side is never turned round
+  for (const q of ["colts to lose by 8", "bengals not to win by 8"]) expect(find(q).some((t) => t.includes("Indianapolis to win by")), q).toBe(false);
+});
 it("the parlay builder's search too", () => {
   const legs = (q: string) => searchParlayBets(store, q, ks).map((b) => b.title);
   expect(legs("jmu +6.5")).toEqual([`${C}: Pittsburgh not to win by 7 or more points`]);
