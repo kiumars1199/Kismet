@@ -56,6 +56,18 @@ describe("Kalshi cards in an open list", () => {
     expect(result.current.more).toBe(more);
   });
 
+  it("one look without an answer, or with an older or empty one, keeps the newer price already on the card", async () => {
+    answer = async (id) => market(id, 0.55, 160);
+    const { result } = renderHook(() => useLiveKalshi(rows, more));
+    await pass(LIST_LOOK_MS);
+    answer = async (id) => { if (id === "kalshi:A") throw new Error("HTTP 503"); return id === "kalshi:B" ? market(id, 0.9, 120) : market(id, 1); };
+    await pass(LIST_LOOK_MS);
+    expect([asks(result.current.rows), asks(result.current.more)]).toEqual([[0.55, 0.5, 0.55], [0.55]]);
+    answer = async (id) => market(id, 0.45, 280);
+    await pass(LIST_LOOK_MS);
+    expect(asks(result.current.rows)).toEqual([0.45, 0.5, 0.45]);
+  });
+
   it("a list asked for again with a newer price wins over what was read before", async () => {
     answer = async (id) => market(id, 0.55, 160);
     const { result, rerender } = renderHook(({ r }) => useLiveKalshi(r, undefined), { initialProps: { r: rows } });
