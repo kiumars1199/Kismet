@@ -72,7 +72,7 @@ each removable, so the user sees how they were understood and can fix it. Clicki
 matching filter dropdown.
 
 ### Matching and ranking (`lib/search/index.ts`, server)
-- Replace the AND-substring index with **MiniSearch** (prefix + fuzzy: edit distance 1 for words ≥ 5
+- (Dec 26: `lib/search/wordIndex.ts`, the same matching and scores, built about 6 times faster.) Replace the AND-substring index with **MiniSearch** (prefix + fuzzy: edit distance 1 for words ≥ 5
   letters, 2 for ≥ 9) over: question (boost 3), event (2), outcomes (2), team/player/city entities (3),
   tags + niche + topic labels (1), aliases expanded at index time.
 - Score = text score × (1 + 0.5 × normalized expected return) + small bonus if closing within 24 h.
