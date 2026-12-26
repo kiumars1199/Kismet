@@ -137,6 +137,8 @@ export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now
   if (fewer) hits.push(...matches(ix, query, fewer, now));
   const read = hits.length || !query.q ? undefined : asRead(query.q, now, query.tz);
   if (read) hits.push(...matches(ix, query, read.words, now, read));
+  // "nba mvp winner": a prize is no game, so "winner" asked for nothing there is
+  if (read && !hits.length && read.types?.join() === "moneyline" && read.words.length) hits.push(...matches(ix, query, read.words, now, { ...read, types: undefined }));
   const size = Math.min(Math.max(1, query.page_size), KALSHI_PAGE_MAX);
   const pages = Math.max(1, Math.ceil(hits.length / size));
   const page = Math.min(Math.max(1, query.page), pages);
