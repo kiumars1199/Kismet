@@ -86,12 +86,19 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     setNoCookies(navigator.cookieEnabled === false);
     // The button was tapped before these scripts arrived (see the button, below): the tap is in the address. It is taken out of it, and the
     // form is sent once the button is a real one. Only with an email in the box: never a "fill this in" on a page opened with the mark.
-    const mark = window.location.hash.slice(1);
-    if (mark === EARLY_MARK || mark === EARLY_FORGOT || mark === EARLY_LINK) {
+    const take = () => {
+      const mark = window.location.hash.slice(1);
+      if (mark !== EARLY_MARK && mark !== EARLY_FORGOT && mark !== EARLY_LINK) return;
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-      tappedEarly.current = mark === EARLY_MARK ? (e ? "send" : null) : mark === EARLY_FORGOT ? "forgot" : "link";
-    }
+      const kind = mark === EARLY_MARK ? (box(ids.email)?.value ? "send" : null) : mark === EARLY_FORGOT ? "forgot" : "link";
+      if (kind) setEarly((was) => ({ kind, n: (was?.n ?? 0) + 1 }));
+    };
+    take();
     setReady(true);
+    // And one that lands a moment later: these scripts have started, but the page still shows the links for an instant, until it is drawn
+    // again with real buttons. A tap in that instant put the mark in the address after it had been looked for, and stayed there (Dec 26).
+    window.addEventListener("hashchange", take);
+    return () => window.removeEventListener("hashchange", take);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Inside TikTok's or Instagram's own browser Google refuses to sign anyone in (lib/auth/in-app.ts): its button ended on a Google error
@@ -110,17 +117,15 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
   // the page is on screen about five seconds before its scripts, and a password manager fills both boxes in one tap (Dec 26). The tap is
   // kept now. Until the scripts arrive the button is a link to a mark in the address (#sending: no page load, nothing sent, the boxes as
   // they are), which shows "One moment…" by itself; when they arrive the form is sent, once, as if tapped then.
-  const tappedEarly = useRef<"send" | "forgot" | "link" | null>(null);
+  const [early, setEarly] = useState<{ kind: "send" | "forgot" | "link"; n: number } | null>(null);
   const pwForm = useRef<HTMLFormElement | null>(null);
   useEffect(() => {
-    const early = tappedEarly.current;
     if (!ready || !early) return;
-    tappedEarly.current = null;
-    if (early === "send") pwForm.current?.requestSubmit();   // the same checks and the same handler as a tap
-    else if (early === "forgot") void forgot();   // with no email typed yet it asks for one, as a tap does
+    if (early.kind === "send") pwForm.current?.requestSubmit();   // the same checks and the same handler as a tap
+    else if (early.kind === "forgot") void forgot();   // with no email typed yet it asks for one, as a tap does
     else pick("link");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready]);
+  }, [ready, early]);
 
   // A slip in the address (gmial.com, gmail.con) sends the email nowhere. Asked once per address, when they press the button: tapping the
   // suggestion fixes it, pressing the button again sends what they typed.

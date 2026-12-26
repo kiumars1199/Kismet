@@ -239,6 +239,45 @@ it("the 'Email link' tab tapped before the scripts: it is open when they arrive,
   expect(calls).toEqual([]);
 });
 
+// Dec 26: the scripts have started, but for an instant the page still shows the links, until it is drawn again with real buttons. A tap in
+// that instant put the mark in the address after it had been looked for: nothing happened, and the mark stayed. It is acted on whenever it
+// appears.
+it.each([
+  [EARLY_FORGOT, async (calls: { url: string }[]) => { await waitFor(() => expect(calls.filter((c) => c.url === "/api/auth/reset")).toHaveLength(1)); }],
+  [EARLY_LINK, async () => { await waitFor(() => expect(screen.getByRole("tab", { name: "Email link" }).getAttribute("aria-selected")).toBe("true")); }],
+  [EARLY_MARK, async (calls: { url: string }[]) => { await waitFor(() => expect(calls.filter((c) => c.url === "/api/auth/password")).toHaveLength(1)); }],
+] as const)("the mark #%s arriving after the scripts have started is acted on too, once, and taken out", async (mark, done) => {
+  const calls = sent();
+  await arriveThen(<LoginForm mode="login" next="/" />, (root) => fillIn(root, false));
+  expect(calls).toEqual([]);
+  await act(async () => { window.location.hash = `#${mark}`; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+  await done(calls);
+  expect(window.location.hash).toBe("");
+  await act(async () => { await new Promise((ok) => setTimeout(ok, 50)); });
+  expect(calls.length).toBeLessThanOrEqual(1);
+});
+
+it("the same control tapped again later is done again: each tap counts once", async () => {
+  sent();
+  await arriveThen(<LoginForm mode="login" next="/" />, () => undefined);
+  const tap = async (mark: string) => { await act(async () => { window.location.hash = `#${mark}`; window.dispatchEvent(new HashChangeEvent("hashchange")); }); };
+  await tap(EARLY_LINK);
+  await waitFor(() => expect(screen.getByRole("tab", { name: "Email link" }).getAttribute("aria-selected")).toBe("true"));
+  fireEvent.click(screen.getByRole("tab", { name: "Password" }));
+  expect(screen.getByRole("tab", { name: "Password" }).getAttribute("aria-selected")).toBe("true");
+  await tap(EARLY_LINK);
+  await waitFor(() => expect(screen.getByRole("tab", { name: "Email link" }).getAttribute("aria-selected")).toBe("true"));
+});
+
+it("after the form is gone from the page it no longer listens", async () => {
+  const calls = sent();
+  await arriveThen(<LoginForm mode="login" next="/" />, (root) => fillIn(root, false));
+  cleanup();
+  await act(async () => { window.location.hash = `#${EARLY_MARK}`; window.dispatchEvent(new HashChangeEvent("hashchange")); await new Promise((ok) => setTimeout(ok, 30)); });
+  expect(calls).toEqual([]);
+  expect(window.location.hash).toBe(`#${EARLY_MARK}`);
+});
+
 it("an address with some other mark is left alone", async () => {
   const calls = sent();
   await arriveThen(<LoginForm mode="login" next="/" />, () => { window.history.replaceState(null, "", "/login#main"); });
