@@ -210,9 +210,6 @@ importers:
       botid:
         specifier: 1.5.13
         version: 1.5.13(next@15.5.29(@opentelemetry/api@1.10.0)(@playwright/test@1.65.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
-      minisearch:
-        specifier: 7.2.0
-        version: 7.2.0
       next:
         specifier: ^15.5.29
         version: 15.5.29(@opentelemetry/api@1.10.0)(@playwright/test@1.65.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -295,6 +292,9 @@ importers:
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1
+      minisearch:
+        specifier: 7.2.0
+        version: 7.2.0
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5

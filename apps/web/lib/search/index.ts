@@ -1,23 +1,21 @@
-// Search index (docs/13 § Matching and ranking), server only. MiniSearch over question (boost 3), event (2),
+// Search index (docs/13 § Matching and ranking), server only. Words (./wordIndex.ts) of the question (boost 3), event (2),
 // outcomes (2), teams/players/cities (3), tags + niche + topic labels (1). Words are AND-ed with prefix matching;
 // when that finds nothing, a second pass allows typos (1 edit for words of 5+ letters, 2 for 9+), so
 // "barcelna" finds Barcelona while exact searches ("texans") never pick up look-alikes ("texas").
 // A pasted Polymarket URL or event slug matches `slug`. Aliases are expanded by the parser (lib/search/parse.ts).
-import MiniSearch, { type SearchOptions } from "minisearch";
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
 import { kalshiNicknames, spursToo } from "@/lib/kalshiTeams";
 import type { StoreMarket } from "@/lib/types";
 import { SLUG_URL } from "./parse";
+import { WordIndex, type Fuzzy } from "./wordIndex";
 
 /** QA-A #47: letters NFKD leaves whole, spelled out, so "Bodø" is "bodo" (not "bod", which prefix-matched "The Body"). */
 const FOLD: Record<string, string> = { "ø": "o", "æ": "ae", "œ": "oe", "ß": "ss", "đ": "d", "ð": "d", "ł": "l", "þ": "th", "ı": "i" };
 export const tokenize = (s: string) =>
   s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[øæœßđðłþı]/g, (c) => FOLD[c]!).split(/[^a-z0-9.]+/).map((t) => t.replace(/^\.+|\.+$/g, "")).filter(Boolean);
 
-const fuzzy = (term: string) => (/\d/.test(term) ? false : term.length >= 9 ? 2 : term.length >= 5 ? 1 : false);
-const EXACT: SearchOptions = { combineWith: "AND", prefix: true };
-const TYPO: SearchOptions = { ...EXACT, fuzzy };
-/** `w` with two neighbouring letters the other way round: "cheifs", "eagels" (Dec 26). Two letters off for TYPO, one slip on a phone. */
+const typo: Fuzzy = (term) => (/\d/.test(term) ? 0 : term.length >= 9 ? 2 : term.length >= 5 ? 1 : 0);
+/** `w` with two neighbouring letters the other way round: "cheifs", "eagels" (Dec 26). Two letters off for `typo`, one slip on a phone. */
 const swaps = (w: string): string[] => (w.length < 5 || /\d/.test(w) ? [] : [...w.slice(1)].flatMap((c, k) => (c === w[k] ? [] : [w.slice(0, k) + c + w[k] + w.slice(k + 2)])));
 /** `q` with each word that finds nothing by itself put right, or null when one can't be. Word by word, so a long search of common words costs a few
  *  small lookups; trying every swap in the whole search kept a server busy for 2 s. */
@@ -30,7 +28,7 @@ function unswapped(q: string, finds: (word: string) => boolean): string | null {
   }
   return words.join(" ");
 }
-const BOOST = { question: 3, event: 2, outcomes: 2, entities: 3, tags: 1 };
+const BOOSTS = [3, 2, 2, 3, 1];   // question, event, outcomes, entities, tags
 
 interface Entity { name: string; ids: string[] }   // a team, player or city and the markets that mention it
 export interface SearchIndex {
@@ -62,26 +60,27 @@ function entitiesOf(m: StoreMarket): string[] {
 
 export function buildSearch(markets: StoreMarket[], bySlug: Map<string, StoreMarket[]>): SearchIndex {
   const ents = new Map<string, Entity>();
-  const docs = markets.map((m) => {
+  const bets = new WordIndex(BOOSTS, tokenize);
+  for (const m of markets) {
     const names = entitiesOf(m);
     for (const n of names) {
       const k = n.toLowerCase();
       const e = ents.get(k) ?? ents.set(k, { name: n, ids: [] }).get(k)!;
       e.ids.push(m.id);
     }
-    return {
-      id: m.id, question: m.question, event: m.event,
-      outcomes: m.sides.map((s) => s.outcome).join(" "),
-      entities: [...names, ...kalshiNicknames(m.kalshi_ticker), ...spursToo(`${m.question} ${m.event}`)].join(" "),
-      tags: [...m.tags, m.niche, ...[...topicsOf(m)].map((id) => TAXONOMY[id]?.label ?? "")].join(" "),
-    };
-  });
-  const ms = new MiniSearch({ fields: Object.keys(BOOST), tokenize, searchOptions: { ...EXACT, boost: BOOST } });
-  ms.addAll(docs);
+    bets.add([
+      m.question, m.event,
+      m.sides.map((s) => s.outcome).join(" "),
+      [...names, ...kalshiNicknames(m.kalshi_ticker), ...spursToo(`${m.question} ${m.event}`)].join(" "),
+      [...m.tags, m.niche, ...[...topicsOf(m)].map((id) => TAXONOMY[id]?.label ?? "")].join(" "),
+    ]);
+  }
+  bets.done();
 
   const entityList = [...ents.values()];
-  const es = new MiniSearch({ fields: ["name"], tokenize, idField: "i" });
-  es.addAll(entityList.map((e, i) => ({ i, name: e.name })));
+  const named = new WordIndex([1], tokenize);
+  for (const e of entityList) named.add([e.name]);
+  named.done();
 
   const cities = [...new Set(markets.flatMap((m) => (m.derived.city ? [m.derived.city] : [])))];
 
@@ -101,18 +100,18 @@ export function buildSearch(markets: StoreMarket[], bySlug: Map<string, StoreMar
       if (direct) return direct;
       // text with no letter or digit (an emoji, "%") matches nothing; null would mean "no search" and list every market (audit, Dec 12)
       if (!tokenize(q).length) return new Map();
-      let res = ms.search(q, EXACT);
-      if (!res.length) res = ms.search(q, TYPO);
-      const put = res.length ? null : unswapped(q, (w) => ms.search(w, TYPO).length > 0);
-      if (put) res = ms.search(put, TYPO);
-      return new Map(res.map((r) => [String(r.id), r.score]));
+      let res = bets.search(q);
+      if (!res.length) res = bets.search(q, typo);
+      const put = res.length ? null : unswapped(q, (w) => bets.knows(w, typo));
+      if (put) res = bets.search(put, typo);
+      return new Map(res.map((r) => [markets[r.doc]!.id, r.score]));
     },
     entities(q, limit) {
       if (!tokenize(q).length) return [];
-      let res = es.search(q, EXACT);
-      if (!res.length) res = es.search(q, TYPO);
+      let res = named.search(q);
+      if (!res.length) res = named.search(q, typo);
       return res
-        .map((r) => ({ e: entityList[r.id as number]!, score: r.score }))
+        .map((r) => ({ e: entityList[r.doc]!, score: r.score }))
         .sort((a, b) => b.score - a.score || b.e.ids.length - a.e.ids.length)
         .slice(0, limit)
         .map((x) => x.e);
