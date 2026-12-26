@@ -7,6 +7,7 @@ import { COOKIE_OPTIONS, adminEnabled, authEnabled, getTier, sameOrigin, supabas
 import { TOPICS_COOKIE, TOPICS_COOKIE_MAX_AGE, topicsCookieValue } from "@/lib/filters/default-topics";
 import { readJson } from "@/lib/body";
 import { isAppToken } from "@/lib/auth/app-token";
+import { authDown } from "@/lib/auth/service-down";
 import { readPages } from "@/lib/pages";
 import { can, quota, type QuotaKey, type Tier } from "@/lib/entitlements";
 import { PROFILE_PATCH, ROW, isCollection } from "./schemas";
@@ -18,16 +19,21 @@ const QUOTA: Partial<Record<CollectionName, QuotaKey>> = {
   presets: "presets", dashboards: "dashboards", watchlist: "watchlist", alert_rules: "alert_rules",
 };
 
-type Ctx = { db: SupabaseClient; userId: string };
+type Ctx = { db: SupabaseClient; userId: string; /** The verified account's email ("" when it has none). */ email?: string };
 
 /** Signed-in + same-origin (for writes) guard. */
 export async function withUser(req: Request, fn: (ctx: Ctx) => Promise<Response>): Promise<Response> {
   if (!authEnabled()) return err(404, "Accounts are off");
   if (req.method !== "GET" && !sameOrigin(req)) return err(403, "Bad origin");
   const db = await supabaseServer();
-  const { data } = await db.auth.getUser();
+  let { data, error } = await db.auth.getUser();
+  // No answer from the account service is not "signed out" (Dec 26): asked once more, as middleware.ts and /api/me do. "Sign in first"
+  // (401) makes the page say "You're signed out, so that wasn't saved" or open Log in, to someone who is signed in. Still no answer:
+  // "try again" (503), which the page shows as a save that did not go through.
+  if (!data.user && authDown(error)) ({ data, error } = await db.auth.getUser());
+  if (!data.user && authDown(error)) return Response.json({ error: "Couldn't check your sign-in just now. Try again in a moment." }, { status: 503, headers: { "Retry-After": "5" } });
   if (!data.user || isAppToken((await db.auth.getSession()).data.session?.access_token)) return err(401, "Sign in first");   // T-280
-  try { return await fn({ db, userId: data.user.id }); } catch (e) {
+  try { return await fn({ db, userId: data.user.id, email: data.user.email ?? "" }); } catch (e) {
     if (!(e instanceof ReadFailed)) throw e;
     console.error("[api/data]", e.message);
     return err(503, "Couldn't load your account. Try again.");
