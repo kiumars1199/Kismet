@@ -10,3 +10,11 @@ export function e2eMockOn(env: NodeJS.ProcessEnv = process.env): boolean {
   if (env.E2E_MOCK !== "1" || env.VERCEL || env.VERCEL_ENV) return false;
   return env.NODE_ENV !== "production" || env.E2E_PROD_BUILD === "1";
 }
+
+/** Whether the session cookies carry `Secure`: always in production. The one exception is the e2e production build, which is served on
+ *  plain http://localhost: Chrome accepts a Secure cookie there and Safari's engine (WebKit) refuses it, so no signed-in step could be
+ *  tested in WebKit at all (Dec 26: the email link ended on "/login?error=link", its sign-up cookie never stored). There the sign-in is
+ *  the mock's anyway. Never on Vercel, by the gate above. */
+export function secureCookies(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.NODE_ENV === "production" && !e2eMockOn(env);
+}

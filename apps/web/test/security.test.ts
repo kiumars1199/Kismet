@@ -149,7 +149,15 @@ describe("cookie flags (docs/15 § Auth)", () => {
   it("HttpOnly, SameSite=Lax, Secure in production, path /", async () => {
     const { COOKIE_OPTIONS } = await import("@/lib/auth/server");
     expect(COOKIE_OPTIONS).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/" });
-    for (const f of ["lib/auth/server.ts", "middleware.ts"]) expect(read(f), f).toMatch(/secure: process\.env\.NODE_ENV === "production"/);
+    // Secure comes from one rule, secureCookies() (lib/e2e-mock.ts): true in every production. Its one exception is the e2e build on plain
+    // http://localhost, where Safari's engine refuses Secure cookies (Dec 26); never on Vercel. Each case: test/e2e-mock-gate.test.ts.
+    for (const f of ["lib/auth/server.ts", "middleware.ts"]) expect(read(f), f).toMatch(/secure: secureCookies\(\)/);
+    const { secureCookies } = await import("@/lib/e2e-mock");
+    const prod = (o: Record<string, string>) => ({ NODE_ENV: "production", ...o }) as unknown as NodeJS.ProcessEnv;
+    expect(secureCookies(prod({}))).toBe(true);
+    const strays: Record<string, string>[] = [{ E2E_MOCK: "1" }, { E2E_PROD_BUILD: "1" }, { E2E_MOCK: "1", E2E_PROD_BUILD: "1", VERCEL: "1" }, { E2E_MOCK: "1", E2E_PROD_BUILD: "1", VERCEL_ENV: "production" }];
+    for (const stray of strays)
+      expect(secureCookies(prod(stray)), JSON.stringify(stray)).toBe(true);
     expect(read("middleware.ts")).toMatch(/COOKIE_OPTIONS = \{ httpOnly: true, secure: [^}]+, sameSite: "lax" as const, path: "\/" \}/);
   });
 
