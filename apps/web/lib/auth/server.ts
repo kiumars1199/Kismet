@@ -14,6 +14,7 @@ import { delayMin } from "@/lib/settings-core";
 import { behindWords } from "@/lib/format";
 import { isAppToken } from "./app-token";
 import { clientRetried } from "@/lib/db-retried";
+import { authDown } from "./service-down";
 
 const env = () => ({
   url: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
@@ -71,7 +72,11 @@ export const getUser = cache(async function getUser(): Promise<SessionUser | nul
   if (!authEnabled()) return null;
   try {
     const sb = await supabaseServer();
-    const { data } = await sb.auth.getUser();
+    let { data, error } = await sb.auth.getUser();
+    // No answer from the account service is not "signed out": asked once more, as middleware.ts and /api/me do (Dec 26). One hiccup here
+    // drew a paying customer's page as Free, or sent Account to "Create your free account". A browser with no session never gets here:
+    // that is answered without a request.
+    if (!data.user && authDown(error)) ({ data, error } = await sb.auth.getUser());
     const token = (await sb.auth.getSession()).data.session?.access_token;
     if (!data.user || isAppToken(token)) return null;   // T-280: app tokens are /api/mcp only
     return { id: data.user.id, email: data.user.email ?? "", verified: !!data.user.email_confirmed_at, method: signInMethod(token, data.user.app_metadata?.provider) };
