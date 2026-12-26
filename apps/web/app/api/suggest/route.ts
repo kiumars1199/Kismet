@@ -12,7 +12,8 @@ import { rangeSide } from "@/lib/data/gate";
 import { withTier } from "@/lib/data/respond";
 import { entityOf } from "@/lib/data/suggest";
 import { can } from "@/lib/entitlements";
-import { apply, paysOf } from "@/lib/filters/apply";
+import { betQuote } from "@/lib/betFigures";
+import { apply } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
 import { TOPIC_ALIASES } from "@/lib/search/aliases";
 import { describe, parse } from "@/lib/search/parse";
@@ -82,7 +83,7 @@ export async function GET(req: Request): Promise<Response> {
       return {
         id: r.market.id, question: fullTitle(r.market, r.side),   // as its card names it, side included
          side_index: r.side.side_index,
-        outcome: r.side.outcome, pays: paysOf(r.side), roi_pct: s.roi_pct, ...(s.ranges ? { ranges: s.ranges } : {}),
+        outcome: r.side.outcome, pays: betQuote(r.market, r.side).pays, roi_pct: s.roi_pct, ...(s.ranges ? { ranges: s.ranges } : {}),
       };
     })].slice(0, 4);
 
