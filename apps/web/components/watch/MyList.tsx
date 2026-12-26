@@ -13,7 +13,7 @@ import { fullTitle, loggedTitle, sideLabel } from "@/lib/card";
 import { DEMO_MODE } from "@/lib/config";
 import { getRepo, type AlertRule, type WatchlistItem } from "@/lib/repo";
 import { together } from "@/lib/together";
-import { useCameBack } from "@/lib/online";
+import { useWhileWatched } from "@/lib/online";
 import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiSideText, kalshiTitle } from "@/lib/kalshiHome";
 import { useCollection, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
@@ -220,6 +220,13 @@ const keptFor = (id: string, ms: number) => { const k = kept.get(id); return k &
 const LONG_OVER_MS = 48 * 3600e3;
 const longOver = (snap: Pick<WatchSnapshot, "closes_at"> | null) => isClosed(undefined, snap, Date.now() - LONG_OVER_MS);
 
+/** Between two looks at the saved bets' prices while the page is on screen. */
+export const LIST_LOOK_MS = 60_000;
+const kalshiAt = (m: Live) => (m && typeof m === "object" ? Math.max(0, ...m.sides.map((s) => s.xvenue?.at ?? 0)) : 0);
+/** The answer to show: when Kalshi didn't answer our server it sends the last crawl's price, which can be older than the one on screen. The newer one stays. */
+export const newerOf = (had: Live, m: StoreMarket): StoreMarket =>
+  had && typeof had === "object" && m.id.startsWith(KALSHI_ID_PREFIX) && kalshiAt(m) > 0 && kalshiAt(m) < kalshiAt(had) ? had : m;
+
 export function MyList() {
   const items = useCollection("watchlist");
   const store = useStoreState();
@@ -231,7 +238,11 @@ export function MyList() {
   /** `keep`: asked again behind what is on screen, so a failure leaves that there */
   const load = (id: string, signal?: AbortSignal, keep = false) =>
     fetchRow(id).then(
-      (m) => { kept.set(id, { at: Date.now(), m }); if (!signal?.aborted) setLive((l) => ({ ...l, [id]: m })); },
+      (got) => {
+        const m = newerOf(kept.get(id)?.m, got);
+        kept.set(id, { at: Date.now(), m });
+        if (!signal?.aborted) setLive((l) => ({ ...l, [id]: m }));
+      },
       (e) => !signal?.aborted && setLive((l) => ({ ...l, [id]: keep && l[id] && failureKind(e) !== "gone" ? l[id] : failureKind(e) })),
     );
   const retry = (id: string) => {
@@ -252,7 +263,8 @@ export function MyList() {
     return () => ac.abort();
   }, [ids]);
 
-  useCameBack(() => { if (ids) for (const id of ids.split(",")) void load(id, undefined, true); });
+  // Dec 26: the prices stayed as they were when the page opened, until 10 minutes away from it. "Bet on Kalshi" and back a moment later still showed the old one.
+  useWhileWatched(() => Promise.all(ids.split(",").map((id) => load(id, undefined, true))), LIST_LOOK_MS, { on: !!ids });
 
   // Bets that are over pile up, and each had to be ticked to go (Dec 24). Only those whose time is known and past; "no longer listed" stays the person's call.
   const over = sorted.filter((i) => isClosed(live[i.market_id], i.snapshot as WatchSnapshot | null));
