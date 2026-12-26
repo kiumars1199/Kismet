@@ -14,7 +14,7 @@ import { useEntitlements } from "@/lib/entitlements";
 import { dollars } from "@/lib/card";
 import { fetchEnds } from "@/lib/fetchEnds";
 import { DASH, edge, formatCount, money, pct, ret } from "@/lib/format";
-import { beatClose, betPays, breakdown, byHand, clv, day, fromCsv, hasPage, idsToSettle, KALSHI_PARLAY_PREFIX, OWN_BET_PREFIX, pnl, settledLine, settlePatch, splitBets, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
+import { beatClose, betPays, breakdown, byHand, clv, day, fromCsv, hasPage, idsToSettle, KALSHI_PARLAY_PREFIX, OWN_BET_PREFIX, pnl, settledLine, settlePatch, splitBets, splitWorth, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { getRepo, storeReady } from "@/lib/repo";
 import { together } from "@/lib/together";
 import { useOnce } from "@/lib/useOnce";
@@ -133,7 +133,7 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
             <section aria-labelledby="mybets-settled-h" data-testid="mybets-settled" className="grid grid-cols-1 gap-3">
               <h2 id="mybets-settled-h" className="text-lg font-semibold">Settled bets</h2>
               <p data-testid="settled-summary" className="text-[15px] text-soft">
-                <span className="font-semibold text-text">{formatCount(line.won)} won · {formatCount(line.lost)} lost{line.other ? ` · ${formatCount(line.other)} void` : ""}</span>
+                <span className="font-semibold text-text">{formatCount(line.won)} won · {formatCount(line.lost)} lost{line.other ? ` · ${formatCount(line.other)} with no winner` : ""}</span>
                 {" · "}<span data-testid="settled-net" className={`font-bold tabular-nums ${line.net > 0 ? "text-positive" : line.net < 0 ? "text-negative" : "text-text"}`}>{net(line.net)}</span>
               </p>
               <BetList rows={all.settled ? settled : settled.slice(0, SHOWN)} tz={profile.timezone} onEdit={setEditing} />
@@ -216,7 +216,7 @@ function PnlSplit({ rows, total }: { rows: JournalEntry[]; total: number }) {
   return <div className="grid gap-4 md:grid-cols-2">{table("Profit by sport", "pnl-sport", sports)}{table("Topic totals", "pnl-topic", topics)}</div>;
 }
 
-const RESULT_TEXT: Record<Result | "open", string> = { won: "Won", lost: "Lost", void: "Void", split: "Split", open: "Open" };
+const RESULT_TEXT: Record<Result | "open", string> = { won: "Won", lost: "Lost", void: "Void", split: "Part paid", open: "Open" };
 const PILL: Record<Result | "open", string> = {
   open: "border-accent-border text-accent", won: "border-positive/40 text-positive", lost: "border-negative/40 text-negative",
   void: "border-border text-muted", split: "border-border text-muted",
@@ -316,7 +316,7 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
     setSaving(true);
     try {
       await getRepo().journal.update(row.id, {
-        ...base, note: note.trim() || null, result: r, pnl_usd: r ? pnl(base, r) : null,
+        ...base, note: note.trim() || null, result: r, pnl_usd: r ? pnl(base, r, splitWorth(row)) : null,
         settled_at: r ? (row.settled_at ?? new Date().toISOString()) : null,
         model_edge: row.model_win_prob === null ? row.model_edge : row.model_win_prob - base.price - base.fee,
       });
@@ -341,7 +341,7 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-muted">Result</span>
             <Segmented label="Result" value={result} onChange={setResult}
-              options={[{ value: "open", label: "Open" }, { value: "won", label: "Won" }, { value: "lost", label: "Lost" }, { value: "void", label: "Void" }, { value: "split", label: "Split 50/50" }]} />
+              options={[{ value: "open", label: "Open" }, { value: "won", label: "Won" }, { value: "lost", label: "Lost" }, { value: "void", label: "Void" }, { value: "split", label: row.result === "split" ? "Part paid" : "Split 50/50" }]} />
           </div>
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Note<textarea value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} rows={2} className={input} /></label>
           <div className="flex justify-between gap-2">

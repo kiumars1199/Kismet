@@ -120,6 +120,15 @@ export function WhileOpen({ at, children }: { at: number | null | undefined; chi
   return typeof at === "number" && Number.isFinite(at) && at * 1000 <= now ? null : <>{children}</>;
 }
 
+/** True once `at` (unix seconds) goes by while this is on screen. False for a time that had passed when it appeared: the server lists only open
+ *  bets, so that is the phone's clock being ahead (or the demo's old data), and nothing is hidden for it. */
+export function usePassedHere(at: number | null | undefined): boolean {
+  const now = useNow(15_000);
+  const [from, setFrom] = useState<number | null>(null);
+  useEffect(() => setFrom(Date.now()), [at]);
+  return from !== null && typeof at === "number" && at * 1000 > from && at * 1000 <= now;
+}
+
 /** The same by a count of seconds left when the page was made, so a wrong clock on the phone hides nothing. No `s`: always shown. */
 export function WhileLeft({ s, children }: { s: number | undefined; children: ReactNode }) {
   const [passed, setPassed] = useState(false);

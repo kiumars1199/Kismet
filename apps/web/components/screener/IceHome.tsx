@@ -7,7 +7,7 @@ import { KalshiBetView } from "@/components/market/KalshiDetail";
 import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Ago, useNow } from "@/components/clock";
+import { Ago, useNow, usePassedHere } from "@/components/clock";
 import { useOpenDrawer } from "@/components/market/drawer";
 import { TapLink } from "./TapLink";
 import { fetchFlagsAhead, type ApiRow } from "@/lib/api";
@@ -16,6 +16,7 @@ import { TAXONOMY } from "@/lib/taxonomy";
 import { GROUPS, multiLabel } from "./FilterBar";
 import { hasEdge } from "@/lib/data/edge";
 import { isKalshiBet, kalshiAgeNote } from "@/lib/kalshiHome";
+import { timeIsStart } from "@/lib/format";
 import { KalshiRowView } from "./KalshiRow";
 import { WatchStar } from "@/components/watch/WatchStar";
 import { LogBetButton, kalshiLogTarget } from "@/components/journal/LogBetButton";
@@ -144,7 +145,8 @@ export function IceRow(p: { r: ApiRow; top?: boolean; payoutFirst?: boolean; mor
 function KalshiRow({ r, more = 0 }: { r: ApiRow; more?: number }) {
   const day = useDay(r.market.closes_at);
   const nowS = Math.floor(useNow(60_000) / 1000);
-  return <KalshiRowView r={r} more={more} sport={sportLabel(r.market)} day={day} old={kalshiAgeNote(r.side, nowS)}
+  const over = usePassedHere(r.market.closes_at);   // Dec 26: a list left open kept "Today" and "Bet on Kalshi" on a game already being played
+  return <KalshiRowView r={r} more={more} sport={sportLabel(r.market)} over={over} day={over ? (timeIsStart(r.market) ? "Started" : "Closed") : day} old={kalshiAgeNote(r.side, nowS)}
     href={`/m/${encodeURIComponent(r.market.id)}?side=${r.side.side_index}`}
     pending={<LinkPending preview={() => <KalshiBetView m={r.market} sideIndex={r.side.side_index === 1 ? 1 : 0} nowS={nowS} />} />}
     star={<WatchStar marketId={r.market.id} side={r.side.side_index} market={r.market} />}

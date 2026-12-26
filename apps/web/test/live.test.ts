@@ -67,6 +67,19 @@ describe("grouping and order", () => {
     expect(ask.length).toBeLessThanOrEqual(100);
     expect(new Set(ask.map((c) => c.key)).size).toBe(LIVE_MAX_GAMES);
   });
+  it("more games than fit: the ones traded most stay, however many small games started after them; the newest still comes first", () => {
+    const traded = (r: Tuple, volume: number): Tuple => { const t = [...r] as Tuple; t[8] = volume; return t; };
+    const small = Array.from({ length: 40 }, (_, i) => traded(row(`KXNCAAMBGAME-26DEC08S${String(i).padStart(2, "0")}-A`, "C at D", "C", NOW - 60 - i, undefined, "sports.ncaab"), 100 + i));
+    const big = [traded(row("KXNFLGAME-26DEC08KCDEN-KC", "Kansas City at Denver", "Kansas City", NOW - 9_000, undefined, "sports.nfl"), 900_000), traded(row("KXNFLGAME-26DEC08KCDEN-DEN", "Kansas City at Denver", "Denver", NOW - 9_000, undefined, "sports.nfl"), 5)];
+    const ask = liveAsk(liveCandidates([...small, ...big], NOW));
+    const games = groupLive(ask, new Map(ask.map((c) => [c.ticker, 0.5])), NOW).games;
+    expect(games).toHaveLength(LIVE_MAX_GAMES);
+    expect(games.at(-1)!.title).toBe("Kansas City at Denver");
+    expect(games.map((g) => g.startedAt)).toEqual(games.map((g) => g.startedAt).sort((a, b) => b - a));
+    // begun 6 h ago, so most likely over and waiting for its result: it gives its place up
+    const over = traded(row("KXNBAGAME-26DEC08OLDOLD-A", "Old at Older", "Old", NOW - 6 * 3600), 5_000_000);
+    expect(liveAsk(liveCandidates([over, ...small, ...big], NOW), NOW).map((c) => c.key)).not.toContain("26DEC08OLDOLD");
+  });
 });
 
 describe("the figures on a line", () => {

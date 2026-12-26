@@ -20,8 +20,9 @@ const STAKE = 10;
  *  neither, so their code stays off that page. */
 /** `pending`: shown inside the title link while the bet page loads (LinkPending; the landing passes none). */
 /** `hideWhenClosed`: the button goes once the card's own clock passes the close (the landing, a cached page that can outlive a bet). Live lists
- *  leave it off: the server lists only open bets, on the data's own clock. */
-export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClosed = false, action, star, pending }: { r: ApiRow; more?: number; sport: string; day: ReactNode; old: string | null; href?: string; hideWhenClosed?: boolean; pending?: ReactNode; action?: ReactNode; star?: ReactNode }) {
+ *  leave it off: the server lists only open bets, on the data's own clock.
+ *  `over`: the game started (or the bet closed) while the card was on screen: no button, as on the bet's own page. */
+export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClosed = false, over = false, action, star, pending }: { r: ApiRow; more?: number; sport: string; day: ReactNode; old: string | null; href?: string; hideWhenClosed?: boolean; over?: boolean; pending?: ReactNode; action?: ReactNode; star?: ReactNode }) {
   const { market: m, side: s } = r;
   const feeLine = kalshiFeeLine(s);
   const url = KALSHI_URL_RE.test(m.url) ? m.url : null;
@@ -44,7 +45,7 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClos
       </p>
         <span data-slot="stake" className="text-[15px] font-semibold tabular-nums text-text">${STAKE} → {kalshiStakePays(s.ask, STAKE, m.fee_mult)}</span>
       </div>
-        {url && (<WhileOpen at={hideWhenClosed ? m.closes_at : null}>
+        {url && !over && (<WhileOpen at={hideWhenClosed ? m.closes_at : null}>
           <a data-venue="kalshi" data-testid="venue-button" href={url} target="_blank" rel="noopener noreferrer"
             className="relative z-10 inline-flex min-h-11 flex-none items-center justify-center whitespace-nowrap rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
             Bet on Kalshi
