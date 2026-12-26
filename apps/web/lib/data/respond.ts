@@ -20,7 +20,7 @@ import { FREE_PER_RANGE, can, type Tier } from "@/lib/entitlements";
 import { freeUsOn } from "./counts";
 import { honestList } from "./honest";
 import { RANGES, chanceP } from "@/lib/ice-home";
-import { isKalshiGame } from "@/lib/kalshiGame";
+import { gameOf, isKalshiGame } from "@/lib/kalshiGame";
 import { rangePays } from "@/lib/betFigures";
 import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
@@ -330,7 +330,8 @@ const bandedReadsAbove = (r: Row): boolean => {
   return readsAbovePrice(g, g.sides.find((s) => s.side_index === r.side.side_index) ?? r.side);
 };
 
-export function freeTopRows(rows: Row[], honest: boolean, sportsFirst = false, n = FREE_PER_RANGE): Set<string> {
+// `oneAGame` (the front page): each game holds one place, its first by the same order, so an early game's winner, spread and totals can't take all three.
+export function freeTopRows(rows: Row[], honest: boolean, sportsFirst = false, n = FREE_PER_RANGE, oneAGame = false): Set<string> {
   const chance = (r: Row) => (honest ? chanceP(r.market, r.side) : r.side.win_prob);
   const buckets: Row[][] = RANGES.map(() => []);
   for (const r of rows) {
@@ -345,8 +346,14 @@ export function freeTopRows(rows: Row[], honest: boolean, sportsFirst = false, n
     // Polymarket rows (no kalshi_ticker) are untouched; the chance order holds inside each group.
     const games = new Set(b.filter((r) => isKalshiGame(r.market)));
     const later = (r: Row) => (games.size && r.market.kalshi_ticker && !games.has(r) ? 1 : 0);
-    firstOf(b, n, (x, y) => later(x) - later(y) || (sportsFirst ? Number(isSports(y)) - Number(isSports(x)) : 0) || chance(y) - chance(x) || x.market.closes_at - y.market.closes_at || (x.market.id < y.market.id ? -1 : 1))
-      .forEach((r) => ids.add(r.market.id));
+    const cmp = (x: Row, y: Row) => later(x) - later(y) || (sportsFirst ? Number(isSports(y)) - Number(isSports(x)) : 0) || chance(y) - chance(x) || x.market.closes_at - y.market.closes_at || (x.market.id < y.market.id ? -1 : 1);
+    let from = b;
+    if (oneAGame) {
+      const best = new Map<string, Row>();
+      for (const r of b) { const k = gameOf(r.market), had = best.get(k); if (!had || cmp(r, had) < 0) best.set(k, r); }
+      from = [...best.values()];
+    }
+    firstOf(from, n, cmp).forEach((r) => ids.add(r.market.id));
   }
   return ids;
 }
@@ -388,35 +395,35 @@ export const freeSample = (store: Store, _key?: string, _now?: number, us = defa
 /** Kalshi's live prices can move a bet out of the range it was picked for, and the likeliest sit right on the edge (90% pays 1.10x), so a Free list
  *  could lose all three of a range (Dec 25). Its page carries this many of each range; freeTrim keeps the 3 once the live prices are on. */
 const FREE_SPARES = FREE_PER_RANGE * 3;
-function freeCandidates(store: Store, f: FilterState): Row[] {
+function freeCandidates(store: Store, f: FilterState, oneAGame = false): Row[] {
   const named = f.pays_min !== undefined || f.pays_max !== undefined;   // one range: the list its page has already made
   const runs = named ? [f] : RANGES.map((r) => ({ ...f, pays_min: r.min, pays_max: r.max }));
-  return runs.flatMap((q) => { const rows = named ? marketsPage(store, q).rows : listRows(store, q), keep = freeTopRows(rows, true, sportsFirstOn(f, true), FREE_SPARES); return rows.filter((r) => keep.has(r.market.id)); });
+  return runs.flatMap((q) => { const rows = named ? marketsPage(store, q).rows : listRows(store, q), keep = freeTopRows(rows, true, sportsFirstOn(f, true), FREE_SPARES, oneAGame); return rows.filter((r) => keep.has(r.market.id)); });
 }
 /** Free's allowance, at the prices the rows show now: the top 3 of each range, a market in one range only (its first), in the list's order. */
-export function freeTrim(rows: Row[], f: FilterState): Row[] {
+export function freeTrim(rows: Row[], f: FilterState, oneAGame = false): Row[] {
   const seen = new Set<string>(), out: Row[] = [];
   for (const g of RANGES) {
     const here = rows.filter((r) => { const p = rangePays(r.market, r.side); return p !== null && p >= g.min && (g.max === undefined || p < g.max) && !seen.has(r.market.id); });
-    const keep = freeTopRows(here, true, sportsFirstOn(f, true));
+    const keep = freeTopRows(here, true, sportsFirstOn(f, true), FREE_PER_RANGE, oneAGame);
     for (const r of here) if (keep.has(r.market.id) && !seen.has(r.market.id)) { seen.add(r.market.id); out.push(r); }
   }
   return out.sort(withSportsFirst(comparator(f.sort, f.us, true), sportsFirstOn(f)));
 }
 
-function freeFlagsPage(store: Store, f: FilterState, key: string, fallback = false, spares = false): MarketsResponse {
+function freeFlagsPage(store: Store, f: FilterState, key: string, fallback = false, spares = false, oneAGame = false): MarketsResponse {
   const us = f.us && (honestList(store.meta) || freeUsOn(store));   // the sample comes from the set the list shows: US only when the user turned it on
   const q = { ...f, us, page: 1, page_size: Number.MAX_SAFE_INTEGER, group_by_event: false };
   const honest = honestList(store.meta), byRange = honest && f.view === "flags" && !!f.strict_tier;
   const page = marketsPage(store, byRange && f.pays_min === undefined && f.pays_max === undefined ? { ...q, page_size: 1 } : q);   // all ranges: only its counts are read, the rows come from each range's list
   const keep = byRange ? null : freeTopRows(page.rows, honest, sportsFirstOn(q, true));
-  const rows = keep ? page.rows.filter((r) => keep.has(r.market.id)) : spares ? freeCandidates(store, q) : honestFreeRows(store, q);
+  const rows = keep ? page.rows.filter((r) => keep.has(r.market.id)) : spares ? freeCandidates(store, q, oneAGame) : honestFreeRows(store, q);
   // First screen after onboarding (fav=1, "Your topics"): when none of the day's sample is in the chosen topics, answer with
   // that user's own unfiltered sample instead (same freeSample, nothing from positions or history), marked so the page says so.
   // T-wt2b: also when the topics have no best bets at all today (page.total 0): the first screen is never empty. The answer says
   // how many the topics have (free_fallback_topic_total), so the page can tell "none today" from "none in your sample".
   if (!rows.length && fallback) {
-    const all = freeFlagsPage(store, { ...f, topics: undefined }, key, false, spares);
+    const all = freeFlagsPage(store, { ...f, topics: undefined }, key, false, spares, oneAGame);
     if (all.rows.length) return { ...all, free_fallback: true, free_fallback_topic_total: page.total };
   }
   return { ...page, pages: 1, page_size: f.page_size, total_groups: undefined, groups: undefined, rows, free_daily: FREE_PER_RANGE };
@@ -461,9 +468,10 @@ async function listBodyOf(store: Store, f: FilterState, tier: Tier, sampleKey: s
 /** K1: the home list as Kalshi bets (lib/data/kalshi-home.ts), same filters, sort, pagination and Free sample as the Polymarket list, over
  *  the Kalshi bets store. Prices are Kalshi's own, so no live re-pricing runs (that reads Polymarket's order books). null = a paid page
  *  past the last one; undefined = no Kalshi data (switch off or nothing crawled): the caller serves the Polymarket list. Callers check
- *  canBeta(me, "kalshi") first. `share: false`: always from this server's own bets (the prerendered front page, rebuilt behind the visitor). */
+ *  canBeta(me, "kalshi") first. `share: false`: always from this server's own bets (the prerendered front page, rebuilt behind the visitor).
+ *  `oneAGame`: Free's places go to different games (freeTopRows). */
 const NEXT_PAGES = 3;   // pages looked at past one that live prices emptied
-export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>), f: FilterState, tier: Tier, sampleKey: string, allow?: () => Promise<boolean>, t?: StepTimer, share = true): Promise<MarketsResponse | null | undefined> {
+export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>), f: FilterState, tier: Tier, sampleKey: string, allow?: () => Promise<boolean>, t?: StepTimer, share = true, oneAGame = false): Promise<MarketsResponse | null | undefined> {
   const fallback = !!f.favorites_only && !!f.topics?.length;
   // Without the filters this list ignores: the browser's requests carry one (vd=, its Best bets default) that the page's own first list and the lists
   // made ready after each scan (lib/data/warm.ts) don't, so no sport tap or tab count ever found a ready one in the shared cache (Dec 26).
@@ -477,9 +485,9 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
   const work = async (f = q) => {
     const s = await store();
     const ks = await getKalshiHomeStore(live || isFreeView(s) ? s : freeView(s));
-    return ks ? { page: live ? marketsPage(ks, f) : freeFlagsPage(ks, q, sampleKey, fallback, true), scanned_at: ks.meta.scanned_at } : null;
+    return ks ? { page: live ? marketsPage(ks, f) : freeFlagsPage(ks, q, sampleKey, fallback, true, oneAGame), scanned_at: ks.meta.scanned_at } : null;
   };
-  const shared = share ? await sharedKalshiPage(q, () => work(), live ? "" : fallback ? "free-spares-topics" : "free-spares") : await work();
+  const shared = share ? await sharedKalshiPage(q, () => work(), live ? "" : `${fallback ? "free-spares-topics" : "free-spares"}${oneAGame ? "-games" : ""}`) : await work();
   t?.mark("kalshi");   // Kalshi's numbers are the same for every plan: no Free banding, no Free delay (docs/03 Kalshi bets)
   if (!shared) return undefined;
   let { page } = shared;
@@ -532,7 +540,7 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
     if (live && page.pages <= 1) page = { ...page, total: rows.length };   // the whole list is here, so it is counted as it is
     t?.mark("prices");
   }
-  if (!live) rows = freeTrim(rows, q);   // always, live prices or not: the page carries spares that Free must not get
+  if (!live) rows = freeTrim(rows, q, oneAGame);   // always, live prices or not: the page carries spares that Free must not get
   return { ...page, rows, scanned_at: scannedAt, honest: true };
 }
 

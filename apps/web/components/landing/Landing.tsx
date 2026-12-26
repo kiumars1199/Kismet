@@ -9,7 +9,7 @@ import Link from "next/link";
 import { PolyCard } from "@/components/landing/PolyCard";
 import { KalshiRowView } from "@/components/screener/KalshiRow";
 import { ClosesLine } from "@/components/clock";
-import { isKalshiGame, isPartOfGame, kalshiGameKey, kalshiGameRank } from "@/lib/kalshiGame";
+import { gameOf as gameOfMarket, isKalshiGame, isPartOfGame, kalshiGameRank } from "@/lib/kalshiGame";
 import { kalshiListBody } from "@/lib/data/respond";
 import { venueCopy } from "@/lib/venueCopy";
 import { Faq } from "@/components/pricing/Faq";
@@ -57,7 +57,7 @@ const LINK = "inline-flex min-h-11 items-center font-medium text-accent-hover un
 
 export { isKalshiGame };
 
-const gameOf = (r: ApiRow) => kalshiGameKey(r.market) ?? r.market.event_id ?? r.market.id;
+const gameOf = (r: ApiRow) => gameOfMarket(r.market);
 
 /** Which of the Free sample's rows the landing shows, in order (owner, Dec 7). The sample arrives in Best bets order. Kept in that order within
  *  each group:
@@ -96,7 +96,7 @@ export async function kalshiSampleRows(store: Store, n = LANDING_BETS): Promise<
   const all: ApiRow[] = [];   // a second line of a game waits until every step has been asked for another game
   for (const step of SAMPLE_STEPS) {
     if (!step.win_prob_min && found.length >= n) break;   // three likely bets, even two of one game: never a long shot under "most likely to win"
-    const kb = await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi", ...step }), "free", LANDING_SAMPLE, undefined, undefined, false).catch(() => undefined);
+    const kb = await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi", ...step }), "free", LANDING_SAMPLE, undefined, undefined, false, true).catch(() => undefined);
     if (!kb) break;
     all.push(...landingBets(kb.rows as ApiRow[], kb.rows.length, nowS));
     found = fillSample([], all, n);
@@ -109,7 +109,6 @@ export async function kalshiSampleRows(store: Store, n = LANDING_BETS): Promise<
 /** The leagues a casual US bettor knows (Marc, Dec 26: the three samples were Chinese, Korean and Japanese basketball): NFL, NBA, NHL and college
  *  football and basketball, as taxonomy ids. */
 export const FAMILIAR_LEAGUES = ["sports.nfl", "sports.nba", "sports.nhl", "sports.cfb", "sports.ncaab"];
-const FAMILIAR = { topics: FAMILIAR_LEAGUES, closes_after_h: 3, win_prob_min: 0.5, periods: ["full"] } satisfies Partial<FilterState>;
 
 /** The samples to ask for, in order, until the page has its bets (audit, Dec 22: the page said "Today's bets most likely to win" over one 32%
  *  bet closing in 3 days). The likeliest bets are often games about to end, so bets closing soon are left out BEFORE Free's top 3 of each range
@@ -117,14 +116,11 @@ const FAMILIAR = { topics: FAMILIAR_LEAGUES, closes_after_h: 3, win_prob_min: 0.
  *  bets sit on their payout range's edge, 90% pays 1.10x, so a point of live movement drops them, and a 32% bet was shown); then parts of a game (Dec 23: the
  *  likeliest quarters and halves took every place, so two of the three bets were one game's); then, only without three likely bets, whatever is open.
  *  3 h, not LANDING_MIN_OPEN_S's 2: hours_to_close is as old as the scan.
- *  Before all of those, the same for FAMILIAR_LEAGUES: today's games, then the next three days' (never a season-long bet). The narrower chance
- *  windows are there because the likeliest bets can all be one game's totals. Other leagues only fill the places these leave. */
+ *  Before all of those, FAMILIAR_LEAGUES: today's games, then the two days after (never a season-long bet), asked for apart from today's so today's
+ *  can't take their places. Other leagues only fill the places these leave. Each step costs a pass over every Kalshi bet: keep them few. */
 export const SAMPLE_STEPS: Partial<FilterState>[] = [
-  { ...FAMILIAR, closes_within_h: 24 },
-  { ...FAMILIAR, closes_within_h: 24, win_prob_max: 0.8 },
-  { ...FAMILIAR, closes_within_h: 24, win_prob_max: 0.6 },
-  { ...FAMILIAR, closes_within_h: 72 },
-  { ...FAMILIAR, closes_within_h: 72, win_prob_max: 0.8 },
+  { topics: FAMILIAR_LEAGUES, closes_after_h: 3, closes_within_h: 24, win_prob_min: 0.5, periods: ["full"] },
+  { topics: FAMILIAR_LEAGUES, closes_after_h: 24, closes_within_h: 72, win_prob_min: 0.5, periods: ["full"] },
   { closes_after_h: 3, closes_within_h: 24, win_prob_min: 0.5, periods: ["full"] },
   { closes_after_h: 3, win_prob_min: 0.5, periods: ["full"] },
   { closes_after_h: 3, win_prob_min: 0.5, win_prob_max: 0.8, periods: ["full"] },

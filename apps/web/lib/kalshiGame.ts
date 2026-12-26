@@ -19,6 +19,9 @@ export function kalshiGameKey(m: Tick): string | undefined {
   return tail ? tail.toUpperCase() : undefined;
 }
 
+/** The game (or other event) a bet is on: the key for "one bet per game" lists. */
+export const gameOf = (m: Pick<Market, "kalshi_ticker" | "event_id" | "id">): string => kalshiGameKey(m) ?? m.event_id ?? m.id;
+
 /** Part of a game, not the whole game: quarter, half, period, inning, map, set. Read from the series (KXNBA1QTOTAL, KXNBA1HTOTAL,
  *  KXNHL2PSPREAD...) and from the title text, so either one is enough. */
 const PART_SERIES = /[A-Z]\d(?:Q|H|P|INN|MAP|SET)(?=[A-Z])|QTR|QUARTER|HALF|PERIOD|INNING|F5/;
