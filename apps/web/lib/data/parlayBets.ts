@@ -12,6 +12,8 @@ import { honestLegs } from "./honestCombos";
 import { honestBetOk } from "./honest";
 import { betQuote } from "@/lib/betFigures";
 import { closesWithinDay, legOf, MIN_LEGS } from "@/lib/combos";
+import { kalshiFee } from "@/lib/kalshiHome";
+import { LIST_WAIT_MS, liveQuotes, liveQuotesOn } from "./kalshi-live";
 
 /** `title`: the bet in plain words, from the full market here (its sport decides "goals" or "points"; a saved leg alone cannot tell). */
 export interface ParlayBet { leg: Leg; title: string; game: string; sport: string; closes_at: number; kalshi: boolean; undated?: boolean }
@@ -65,4 +67,26 @@ export function parlayBets(store: Store, max = PARLAY_LIST_MAX, ks?: Store): Par
   return [...best.values()]
     .sort((a, b) => Number(b.kalshi) - Number(a.kalshi) || b.leg.q_low - a.leg.q_low)
     .slice(0, max);
+}
+
+/** The Kalshi bets at Kalshi's price right now, as their own cards show them (Dec 26: the Parlay page showed the crawl's, minutes old). One batched call,
+ *  waited for as briefly as a search does; no answer keeps the crawled price. A bet nobody sells now, or that pays next to nothing, leaves the list.
+ *  `sorted`: likeliest first again, as the list is (search keeps its own order). */
+export async function parlayAtLivePrices(bets: ParlayBet[], { allow, sorted = false }: { allow?: () => Promise<boolean>; sorted?: boolean } = {}): Promise<ParlayBet[]> {
+  const ticker = (b: ParlayBet) => b.leg.market_id.replace(/^kalshi:/, "");
+  const ask = bets.filter((b) => b.leg.market_id.startsWith("kalshi:"));
+  if (!ask.length || !liveQuotesOn()) return bets;
+  const quotes = await liveQuotes(ask.map(ticker), { allow, waitMs: LIST_WAIT_MS });
+  if (!quotes.size) return bets;
+  const out = bets.flatMap((b) => {
+    const q = quotes.get(ticker(b)), l = b.leg;
+    if (!q || !l.market_id.startsWith("kalshi:")) return [b];
+    const price = l.side_index === 0 ? q.yes : q.no;
+    if (price === null) return [];
+    const fee = kalshiFee(price, l.fee / kalshiFee(l.ask));   // the bet's own fee, as a share of the standard one
+    if (1 / (price + fee) < KALSHI_MIN_PAYS) return [];
+    // no sportsbook chance: the chance is Kalshi's own price (lib/data/kalshi-home.ts kalshiSide), so it moves with it
+    return [{ ...b, leg: { ...l, ask: price, fee, ...(l.q === l.ask ? { q: price } : {}), ...(l.q_low === l.ask ? { q_low: price } : {}) } }];
+  });
+  return sorted ? out.sort((a, b) => Number(b.kalshi) - Number(a.kalshi) || b.leg.q_low - a.leg.q_low) : out;
 }
