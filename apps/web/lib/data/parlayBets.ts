@@ -7,7 +7,7 @@ import { sportLabel } from "@/lib/ice-home";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import type { Leg } from "@/lib/combos";
 import type { Store } from "./store";
-import type { StoreMarket } from "@/lib/types";
+import type { Side, StoreMarket } from "@/lib/types";
 import { honestLegs } from "./honestCombos";
 import { honestBetOk } from "./honest";
 import { betQuote } from "@/lib/betFigures";
@@ -33,22 +33,21 @@ export function kalshiGameKey(m: Pick<StoreMarket, "event_id" | "niche">): strin
 /** Today's Kalshi game bets (Marc, Dec 8: Kalshi is the main platform): sports, open, not started, starting within a day, priced, one per
  *  game (its likeliest side). Same prices and chances as the Today cards (lib/data/kalshi-home.ts). */
 export function kalshiParlayBets(ks: Store, now = nowFor(ks)): ParlayBet[] {
-  const best = new Map<string, ParlayBet>();
+  const best = new Map<string, { m: StoreMarket; s: Side }>();   // what the page shows is worked out for each game's one bet only, at the end
   for (const m of ks.markets) {
-    if (m.category !== "sports" || !honestBetOk(m, now) || !closesWithinDay(m.closes_at, now)) continue;
+    if (m.category !== "sports" || !closesWithinDay(m.closes_at, now) || !honestBetOk(m, now)) continue;
     if (m.starts_at !== undefined && m.starts_at !== null && m.starts_at <= now) continue;
     const game = kalshiGameKey(m);
     for (const s of m.sides) {
-      const q = betQuote(m, s);
-      if (q.pays === null || !Number.isFinite(q.pays) || q.pays < KALSHI_MIN_PAYS || q.ask === null || !(q.ask > 0 && q.ask < 1)) continue;
       if (!Number.isFinite(s.win_prob_low) || s.win_prob_low < KALSHI_MIN_CHANCE) continue;
       const cur = best.get(game);
-      if (cur && cur.leg.q_low >= s.win_prob_low) continue;
-      const leg = legOf(m, s);
-      best.set(game, { leg, title: kalshiTitle(m.question, s.outcome), game, sport: sportLabel(m), closes_at: m.closes_at, kalshi: true });
+      if (cur && cur.s.win_prob_low >= s.win_prob_low) continue;
+      const q = betQuote(m, s);
+      if (q.pays === null || !Number.isFinite(q.pays) || q.pays < KALSHI_MIN_PAYS || q.ask === null || !(q.ask > 0 && q.ask < 1)) continue;
+      best.set(game, { m, s });
     }
   }
-  return [...best.values()];
+  return [...best].map(([game, { m, s }]) => ({ leg: legOf(m, s), title: kalshiTitle(m.question, s.outcome), game, sport: sportLabel(m), closes_at: m.closes_at, kalshi: true }));
 }
 
 /** The Parlay list: Kalshi games when there are enough for a parlay (`ks`, the Today tab's Kalshi bets), else Polymarket's. Never both:
