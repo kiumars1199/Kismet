@@ -84,6 +84,22 @@ describe("kalshiSampleRows", () => {
       expect(out.filter((q) => /CHINA|KOREA|JAPAN|GERMANY/.test(q))).toEqual([]);
     });
   });
+  // Dec 26, live after the change above: two familiar bets and a soccer one. An early game's winner, spread, totals and team totals all sat at 80% and
+  // 60%, and equal chances go to the earlier start, so that one game took every place in every step.
+  describe("one early game's bets take every place", () => {
+    const bet = (topic: string, series: string, tail: string, ask: number, hours: number) =>
+      [`${series}-26DEC22${tail}-X`, `${tail} ${series}`, "Yes", topic, series, ask - 1, ask, ask, 1000, SCAN + hours * 3600] as unknown as Tuple;
+    const crowd = [80, 60].flatMap((ask) => ["GAME", "SPREAD", "TOTAL", "TEAMTOTAL"].map((k, i) => bet("sports.nba", `KXNBA${k}`, "EARLY", ask, 5 + i / 1000)))
+      .map((t, i) => { const c = [...(t as unknown as unknown[])]; c[0] = `${c[0]}${i}`; return c as unknown as Tuple; });
+    const soccer = [bet("sports.soccer", "KXEPLTOTAL", "SOCCERA", 89, 4), bet("sports.soccer", "KXEPLTOTAL", "SOCCERB", 88, 4)];
+    const tails = async (rows: Tuple[]) => (await sample(rows)).map((b) => b.q.split(" ")[0]).sort();
+    it("today's games in other familiar leagues are found", async () => {
+      expect(await tails([...crowd, ...soccer, bet("sports.cfb", "KXNCAAFGAME", "BOWL", 80, 9), bet("sports.nhl", "KXNHLGAME", "ICE", 60, 9)])).toEqual(["BOWL", "EARLY", "ICE"]);
+    });
+    it("tomorrow's are found when today has no other", async () => {
+      expect(await tails([...crowd, ...soccer, bet("sports.nfl", "KXNFLGAME", "SUNDAY", 80, 26), bet("sports.nba", "KXNBAGAME", "NEXT", 60, 30)])).toEqual(["EARLY", "NEXT", "SUNDAY"]);
+    });
+  });
   it("no Kalshi rows: no sample (the page falls back to Polymarket)", async () => {
     expect(await sample([])).toEqual([]);
   });
