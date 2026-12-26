@@ -59,6 +59,31 @@ describe("kalshiSampleRows", () => {
     for (const b of three) expect(b.chance).toBeGreaterThanOrEqual(0.5);
     expect((await sample([game("ONE", 80, 8), game("LONGSHOT", 5, 48)])).map((b) => b.h)).toEqual([8, 48]);
   });
+  // Dec 26: the three samples were Chinese, Korean and Japanese basketball, on a day with NFL, NBA and college games.
+  describe("leagues people know come first", () => {
+    const of = (topic: string, series: string, id: string, ask: number, hours: number) =>
+      [`${series}-26DEC22${id}-A`, `${id} to win`, id, topic, series, ask - 1, ask, ask, 1000, SCAN + hours * 3600] as unknown as Tuple;
+    const abroad = [of("sports.other", "KXCBAGAME", "CHINA", 89, 6), of("sports.other", "KXKBLGAME", "KOREA", 88, 6), of("sports.other", "KXBLEAGUEGAME", "JAPAN", 87, 6), of("sports.other", "KXBBLGAME", "GERMANY", 64, 6)];
+    const names = async (rows: Tuple[]) => (await sample(rows)).map((b) => b.q).sort();
+    it.each([
+      ["sports.nfl", "KXNFLGAME"], ["sports.nba", "KXNBAGAME"], ["sports.nhl", "KXNHLGAME"], ["sports.cfb", "KXNCAAFGAME"], ["sports.ncaab", "KXNCAAMBGAME"],
+    ])("%s before likelier games from little-known leagues", async (topic, series) => {
+      expect(await names([...abroad, of(topic, series, "AA", 70, 8), of(topic, series, "BB", 60, 9), of(topic, series, "CC", 55, 10)])).toEqual(["AA to win", "BB to win", "CC to win"]);
+    });
+    it("one today: the next days' games come before little-known ones today", async () => {
+      expect(await names([...abroad, game("NOW", 60, 8), game("TOMORROW", 70, 30), game("AFTER", 58, 60)])).toEqual(["AFTER to win", "NOW to win", "TOMORROW to win"]);
+    });
+    it("too few of them: other leagues fill the page, and a season-long bet does not jump ahead", async () => {
+      const out = await sample([...abroad, game("NOW", 60, 8), game("SEASON", 85, 24 * 60)]);
+      expect(out.map((b) => b.q)).toEqual(["NOW to win", "CHINA to win", "KOREA to win"]);
+    });
+    it("the likeliest bets are all one game's totals: other familiar games are still found", async () => {
+      const totals = [90, 89, 88, 66, 65, 64].map((ask, i) => [`KXNBATOTAL-26DEC22AABB-${i}`, "Aa at Bb: Total Points", `Over ${120 + i}.5 points`, "sports.nba", "KXNBATOTAL", ask - 1, ask, ask, 1000, SCAN + 8 * 3600] as unknown as Tuple);
+      const out = await names([...abroad, ...totals, game("DDD", 78, 9), game("EEE", 58, 10)]);
+      expect(out).toEqual(expect.arrayContaining(["DDD to win", "EEE to win"]));
+      expect(out.filter((q) => /CHINA|KOREA|JAPAN|GERMANY/.test(q))).toEqual([]);
+    });
+  });
   it("no Kalshi rows: no sample (the page falls back to Polymarket)", async () => {
     expect(await sample([])).toEqual([]);
   });
