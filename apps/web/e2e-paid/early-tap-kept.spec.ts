@@ -142,3 +142,45 @@ test("'Forgot password?' and 'Email link' tapped the instant they show, ten time
     await ctx.close();
   }
 });
+
+test("sign up, 'Show' tapped before the scripts: it dims at once, and the password is shown, still typed, when they arrive", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 440, height: 956 });
+  const pages: string[] = [];
+  page.on("request", (r) => { if (r.isNavigationRequest()) pages.push(new URL(r.url()).pathname); });
+  await page.route("**/_next/static/chunks/**", async (route) => { await new Promise((ok) => setTimeout(ok, 4_000)); await route.continue().catch(() => {}); });
+  await page.goto("/signup", { waitUntil: "commit" });
+  const box = page.locator("input[autocomplete='new-password']");
+  await box.fill("walk password 1");
+  const show = page.getByRole("button", { name: "Show password" });
+  const where = (await show.boundingBox())!;
+  const y = await page.evaluate(() => window.scrollY);
+  await show.click();
+  await expect(show).toHaveCSS("opacity", "0.6", { timeout: 1_000 });   // at once, with no scripts on the page yet
+  expect(await page.evaluate(() => window.scrollY)).toBe(y);
+  await expect(box).toHaveAttribute("type", "password");
+
+  await expect(box).toHaveAttribute("type", "text", { timeout: 30_000 });
+  await expect(box).toHaveValue("walk password 1");
+  await expect(show).toHaveText("Hide");
+  await expect(show).toHaveCSS("opacity", "1");   // never left dimmed
+  const after = (await show.boundingBox())!;
+  expect(Math.abs(after.x - where.x) + Math.abs(after.y - where.y) + Math.abs(after.width - where.width) + Math.abs(after.height - where.height)).toBeLessThanOrEqual(2);
+  await expect(page).toHaveURL(/\/signup$/);
+  expect(pages).toEqual(["/signup"]);
+  await show.click();   // and it goes on working as before
+  await expect(box).toHaveAttribute("type", "password");
+});
+
+test("'Show' tapped the instant the page shows, ten times: never lost", async ({ browser }) => {
+  test.setTimeout(180_000);
+  for (let i = 0; i < 10; i++) {
+    const ctx = await browser.newContext({ viewport: { width: 440, height: 956 } });
+    const page = await ctx.newPage();
+    await page.goto(i % 2 ? "/login" : "/signup", { waitUntil: (["commit", "domcontentloaded", "load"] as const)[i % 3] });
+    await page.getByRole("button", { name: "Show password" }).click();
+    await expect(page.locator("input[autocomplete$='-password']"), `run ${i}`).toHaveAttribute("type", "text", { timeout: 15_000 });
+    await expect(page, `run ${i}`).toHaveURL(/\/(login|signup)$/);
+    await ctx.close();
+  }
+});
