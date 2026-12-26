@@ -51,7 +51,7 @@ test("S5 a saved bet that has closed shows no live numbers and no price alert", 
   await page.clock.setFixedTime(new Date("2027-06-01T12:00:00Z"));
   await page.goto("/watchlist");
   const row = page.locator("[data-row]");
-  await expect(row.getByTestId("closed-row")).toHaveText("The game has started, or the bet has closed. The price was 50% when you saved it.");
+  await expect(row.getByTestId("closed-row")).toHaveText("This bet has closed, or its game has started. The price was 50% when you saved it.");
   await expect(row).not.toContainText("Chance to win");
   await expect(row).not.toContainText("Alert me at");
 });
