@@ -3,29 +3,29 @@
 // site stay Kalshi's own, but for a city with two teams (plainTeams below). A code that isn't here adds nothing.
 const TEAMS: Record<string, Record<string, string>> = {
   NBA: {
-    ATL: "hawks", BKN: "nets", BOS: "celtics", CHA: "hornets", CHI: "bulls", CLE: "cavaliers cavs", DAL: "mavericks mavs", DEN: "nuggets",
-    DET: "pistons", GSW: "warriors", HOU: "rockets", IND: "pacers", LAC: "clippers", LAL: "lakers", MEM: "grizzlies", MIA: "heat", MIL: "bucks",
-    MIN: "timberwolves wolves", NOP: "pelicans", NYK: "knicks", OKC: "thunder", ORL: "magic", PHI: "76ers sixers", PHX: "suns",
+    ATL: "hawks", BKN: "nets", BOS: "celtics", CHA: "hornets", CHI: "bulls", CLE: "cavaliers cavs", DAL: "mavericks mavs", DEN: "nuggets nugs",
+    DET: "pistons", GSW: "warriors dubs", HOU: "rockets", IND: "pacers", LAC: "clippers clips", LAL: "lakers", MEM: "grizzlies", MIA: "heat", MIL: "bucks",
+    MIN: "timberwolves wolves twolves", NOP: "pelicans pels", NYK: "knicks", OKC: "thunder", ORL: "magic", PHI: "76ers sixers", PHX: "suns",
     POR: "trail blazers", SAC: "kings", SAS: "spurs", TOR: "raptors", UTA: "jazz", WAS: "wizards",
   },
   NFL: {
-    ARI: "cardinals", ATL: "falcons", BAL: "ravens", BUF: "bills", CAR: "panthers", CHI: "bears", CIN: "bengals", CLE: "browns", DAL: "cowboys",
-    DEN: "broncos", DET: "lions", GB: "packers", HOU: "texans", IND: "colts", JAC: "jaguars jags", KC: "chiefs", LAC: "chargers", LAR: "rams",
-    LV: "raiders", MIA: "dolphins", MIN: "vikings", NE: "patriots pats", NO: "saints", NYG: "giants", NYJ: "jets", PHI: "eagles",
-    PIT: "steelers", SEA: "seahawks", SF: "49ers niners", TB: "buccaneers bucs", TEN: "titans", WAS: "commanders",
+    ARI: "cardinals cards", ATL: "falcons", BAL: "ravens", BUF: "bills", CAR: "panthers", CHI: "bears", CIN: "bengals", CLE: "browns", DAL: "cowboys",
+    DEN: "broncos", DET: "lions", GB: "packers", HOU: "texans", IND: "colts", JAC: "jaguars jags", KC: "chiefs", LAC: "chargers bolts", LA: "rams", LAR: "rams",
+    LV: "raiders", MIA: "dolphins phins", MIN: "vikings vikes", NE: "patriots pats", NO: "saints", NYG: "giants", NYJ: "jets", PHI: "eagles",
+    PIT: "steelers", SEA: "seahawks", SF: "49ers niners", TB: "buccaneers bucs", TEN: "titans", WAS: "commanders commies",
   },
   NHL: {
     ANA: "ducks", BOS: "bruins", BUF: "sabres", CAR: "hurricanes canes", CBJ: "blue jackets", CGY: "flames", CHI: "blackhawks", COL: "avalanche avs",
     DAL: "stars", DET: "red wings", EDM: "oilers", FLA: "panthers", LA: "kings", MIN: "wild", MTL: "canadiens habs", NJ: "devils",
-    NSH: "predators preds", NYI: "islanders", NYR: "rangers", OTT: "senators sens", PHI: "flyers", PIT: "penguins pens", SEA: "kraken",
-    SJ: "sharks", STL: "blues", TB: "lightning", TOR: "maple leafs", UTA: "mammoth", VAN: "canucks", VGK: "golden knights", WPG: "jets",
+    NSH: "predators preds", NYI: "islanders isles", NYR: "rangers", OTT: "senators sens", PHI: "flyers", PIT: "penguins pens", SEA: "kraken",
+    SJ: "sharks", STL: "blues", TB: "lightning bolts", TOR: "maple leafs", UTA: "mammoth", VAN: "canucks nucks", VGK: "golden knights", WPG: "jets",
     WSH: "capitals caps",
   },
   MLB: {
     ARI: "diamondbacks dbacks", AZ: "diamondbacks dbacks", ATH: "athletics", ATL: "braves", BAL: "orioles", BOS: "red sox", CHC: "cubs", CIN: "reds", CLE: "guardians",
     COL: "rockies", CWS: "white sox", DET: "tigers", HOU: "astros", KC: "royals", LAA: "angels", LAD: "dodgers", MIA: "marlins", MIL: "brewers",
-    MIN: "twins", NYM: "mets", NYY: "yankees", PHI: "phillies", PIT: "pirates", SD: "padres", SEA: "mariners", SF: "giants",
-    STL: "cardinals", TB: "rays", TEX: "rangers", TOR: "blue jays", WSH: "nationals nats",
+    MIN: "twins", NYM: "mets", NYY: "yankees yanks", PHI: "phillies", PIT: "pirates", SD: "padres", SEA: "mariners", SF: "giants",
+    STL: "cardinals cards", TB: "rays", TEX: "rangers", TOR: "blue jays", WSH: "nationals nats",
   },
 };
 export const KALSHI_TEAMS: Readonly<typeof TEAMS> = TEAMS;
@@ -59,7 +59,8 @@ export function plainTeams(text: string, ticker: string): string {
 /** What fans call a league's title, which Kalshi's own wording may leave out ("Pro Football Champion"). */
 const TITLES: Record<string, string[]> = { KXSB: ["super", "bowl"], KXNBA: ["finals"], KXNHL: ["stanley", "cup"], KXMLB: ["world", "series"] };
 
-/** Search words for the teams of a Kalshi bet: both teams of a game, spread or total, or the one team a season bet is on. */
+/** Search words for the teams of a Kalshi bet: both teams of any bet on a game (the winner, a half, a player's points: "chiefs passing yards" found
+ *  none until Dec 26, "kansas city passing yards" did), or the one team a season bet is on. */
 export function kalshiNicknames(ticker: string | null | undefined): string[] {
   if (!ticker) return NONE;
   const [series = "", tail = "", side = ""] = ticker.toUpperCase().split("-");
@@ -68,7 +69,7 @@ export function kalshiNicknames(ticker: string | null | undefined): string[] {
   const teams = TEAMS[league]!;
   const title = TITLES[series];
   if (title) return [...title, ...(teams[side]?.split(" ") ?? NONE)];
-  const codes = /(GAME|SPREAD|TOTAL)$/.test(series) ? GAME_TAIL.exec(tail)?.[1] : undefined;
+  const codes = GAME_TAIL.exec(tail)?.[1];
   if (codes) {
     for (let i = 2; i <= 3; i++) {
       const a = teams[codes.slice(0, i)], b = teams[codes.slice(i)];
@@ -76,5 +77,5 @@ export function kalshiNicknames(ticker: string | null | undefined): string[] {
     }
     return NONE;
   }
-  return teams[side]?.split(" ") ?? NONE;
+  return (teams[side] ?? teams[tail])?.split(" ") ?? NONE;   // "KXNFLWINS-KC-..." names its team first
 }

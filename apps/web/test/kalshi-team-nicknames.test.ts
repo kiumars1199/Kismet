@@ -20,18 +20,28 @@ const find = (q: string) => searchKalshi(ix, { q, page: 1, page_size: 50 }, NOW)
 
 describe("team nicknames on Kalshi", () => {
   it("both teams of a game, whatever the length of their codes, and the one team of a season bet", () => {
-    expect(kalshiNicknames("KXNBAGAME-26DEC25DENGSW-DEN")).toEqual(["nuggets", "warriors"]);
+    expect(kalshiNicknames("KXNBAGAME-26DEC25DENGSW-DEN")).toEqual(["nuggets", "nugs", "warriors", "dubs"]);
     expect(kalshiNicknames("KXNFLSPREAD-26DEC27KCLV-KC3")).toEqual(["chiefs", "raiders"]);
     expect(kalshiNicknames("KXNFLGAME-26DEC27JACNE-NE")).toEqual(["jaguars", "jags", "patriots", "pats"]);
-    expect(kalshiNicknames("KXMLBGAME-26APR011905NYYBOS-BOS")).toEqual(["yankees", "red", "sox"]);
+    expect(kalshiNicknames("KXMLBGAME-26APR011905NYYBOS-BOS")).toEqual(["yankees", "yanks", "red", "sox"]);
     expect(kalshiNicknames("KXSB-27-KC")).toEqual(["super", "bowl", "chiefs"]);
+  });
+  it("a player's bet, a half and a season's wins have their teams too", () => {
+    expect(kalshiNicknames("KXNBAPTS-26DEC25DENGSW-DENNJOKIC15-30")).toEqual(["nuggets", "nugs", "warriors", "dubs"]);
+    expect(kalshiNicknames("KXNFL1HWINNER-26DEC27KCDEN-KC")).toEqual(["chiefs", "broncos"]);
+    expect(kalshiNicknames("KXNFLWINS-KC-27JAN-T10")).toEqual(["chiefs"]);
+    const props = indexFromFile({ meta: { fetched_at: NOW }, rows: [
+      row("KXNFLPASSYDS-26DEC27KCDEN-KCPMAHOMES15-250", "Kansas City at Denver: Passing Yards", "Patrick Mahomes: 250+", "sports.nfl"),
+      row("KXNFLPASSYDS-26DEC27BUFNE-BUFJALLEN17-250", "Buffalo at New England: Passing Yards", "Josh Allen: 250+", "sports.nfl"),
+    ] } as KalshiIndexFile);
+    for (const q of ["chiefs passing yards", "mahomes broncos"]) expect(searchKalshi(props, { q, page: 1, page_size: 50 }, NOW).rows.map((r) => r.subtitle), q).toEqual(["Patrick Mahomes: 250+"]);
   });
   it("same code, other league: the right team", () => {
     expect(kalshiNicknames("KXNFLGAME-26DEC27DENLAC-DEN")).toContain("broncos");
     expect(kalshiNicknames("KXNHLGAME-26DEC27TORDET-TOR")).toEqual(["maple", "leafs", "red", "wings"]);
   });
   it("adds nothing to other bets", () => {
-    for (const t of ["KXWNBAGAME-26JUN01NYLLVA-NYL", "KXBTCD-26DEC2217-T95000.99", "KXNBAPTS-26DEC25DENGSW-DENNJOKIC15-30", "KXNBAGAME-26DEC25XXXYYY-XXX", "", null]) expect(kalshiNicknames(t), String(t)).toEqual([]);
+    for (const t of ["KXWNBAGAME-26JUN01NYLLVA-NYL", "KXBTCD-26DEC2217-T95000.99", "KXNBAGAME-26DEC25XXXYYY-XXX", "", null]) expect(kalshiNicknames(t), String(t)).toEqual([]);
   });
   it("the full Kalshi list finds them, and only them", () => {
     expect(find("warriors")).toEqual(["26DEC25DENGSW"]);
@@ -48,6 +58,19 @@ describe("team nicknames on Kalshi", () => {
     expect(ids("nuggets")).toEqual(["26DEC25DENGSW"]);
     expect(ids("la lakers")).toEqual(["26DEC26SASLAL"]);
     expect(ids("spurs")).toEqual(["26DEC26SASLAL"]);
+  });
+  it("a team's name alone still puts the game before its players' bets", () => {
+    const m = (kalshi_ticker: string, question: string, yes: string, market_type: string) => ({ id: kalshi_ticker, kalshi_ticker, event: "Kansas City at Denver", question, category: "sports", market_type, niche: "nfl", tags: [], derived: {},
+      sides: [{ outcome: yes }, { outcome: `Not ${yes}` }] }) as unknown as StoreMarket;
+    const search = buildSearch([m("KXNFLPASSYDS-26DEC27KCDEN-KCPMAHOMES15-250", "Kansas City at Denver: Passing Yards", "Patrick Mahomes: 250+", "props"), m("KXNFLGAME-26DEC27KCDEN-KC", "Kansas City at Denver", "Kansas City", "moneyline")], new Map());
+    const ids = (q: string) => [...search.find(parse(q).text.join(" "))!].sort((a, b) => b[1] - a[1]).map(([id]) => id.split("-")[0]);
+    expect(ids("chiefs")).toEqual(["KXNFLGAME", "KXNFLPASSYDS"]);
+    expect(ids("chiefs passing yards")).toEqual(["KXNFLPASSYDS"]);
+  });
+  it("Carolina Hurricanes is the hockey team, hurricanes the weather", () => {
+    expect(parse("carolina hurricanes")).toMatchObject({ text: ["carolina", "hurricanes"] });
+    expect(parse("carolina hurricanes").topics).toBeUndefined();
+    expect(parse("hurricanes").topics).toEqual(["weather.hurricanes"]);
   });
   it("the search box reads every nickname as a name (hurricanes stay weather)", () => {
     const misread = Object.values(KALSHI_TEAMS).flatMap((t) => Object.values(t)).filter((n) => parse(n).text.join(" ") !== n);
