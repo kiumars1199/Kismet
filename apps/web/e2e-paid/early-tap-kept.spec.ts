@@ -112,3 +112,33 @@ test("log in, 'Forgot password?' tapped before the scripts: 'One moment…' at o
   await expect(page.getByLabel("Email", { exact: true })).toHaveValue(email);
   await expect(page).toHaveURL(/\/login$/);
 });
+
+// The scripts have started, but for an instant the page still shows the links, until it is drawn again with real buttons. A tap in that
+// instant put the mark in the address after it had been looked for: nothing happened, and it stayed there. Acted on whenever it appears.
+test("a mark that lands just after the scripts have started is acted on, and taken out of the address", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 956 });
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Log in", exact: true })).toHaveAttribute("type", "submit", { timeout: 30_000 });   // the scripts are there
+  await page.evaluate(() => { window.location.hash = "#email-link"; });
+  await expect(page.getByRole("tab", { name: "Email link" })).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByRole("tab", { name: "Password" }).click();
+  await page.evaluate(() => { window.location.hash = "#forgot"; });
+  await expect(page.getByRole("status").filter({ hasText: "Enter your email above" })).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("'Forgot password?' and 'Email link' tapped the instant they show, ten times each: never lost", async ({ browser }) => {
+  test.setTimeout(180_000);
+  for (let i = 0; i < 10; i++) for (const what of ["forgot", "tab"] as const) {
+    const ctx = await browser.newContext({ viewport: { width: 440, height: 956 } });
+    const page = await ctx.newPage();
+    await page.goto("/login", { waitUntil: (["commit", "domcontentloaded", "load"] as const)[i % 3] });
+    const el = what === "forgot" ? page.getByText("Forgot password?", { exact: true }) : page.getByRole("tab", { name: "Email link" });
+    await el.click();
+    if (what === "forgot") await expect(page.getByRole("status").filter({ hasText: "Enter your email above" }), `run ${i}`).toBeVisible({ timeout: 15_000 });
+    else await expect(page.getByRole("tab", { name: "Email link" }), `run ${i}`).toHaveAttribute("aria-selected", "true", { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/login$/);
+    await ctx.close();
+  }
+});
