@@ -40,12 +40,15 @@ async function closingPrice(token: string | undefined, endSec: number): Promise<
 }
 
 /** A Kalshi bet or parlay (side 0 = Yes, 1 = No), graded by Kalshi's own published result. Only once it is final: "determined" can
- *  still be amended or disputed. A market settled at a fair price (called-off game) has no Yes/No result and stays open for the user to edit. No
+ *  still be amended or disputed. A market with no winner (a called-off game, a player who didn't play) pays each side part of the dollar: result
+ *  "scalar" and what Yes got in settlement_value_dollars (9 of 2,000 settled bets on Dec 26). Such a bet stayed "Open" in My bets for good. No
  *  closing price: Kalshi's last trade can be from mid-game, which is not the price before the start that CLV compares with. */
 async function settleKalshi(ticker: string): Promise<Settlement> {
-  const { market } = await json<{ market?: { status?: string; result?: string } }>(`${KALSHI}/markets/${encodeURIComponent(ticker)}`);
+  const { market } = await json<{ market?: { status?: string; result?: string; settlement_value_dollars?: string } }>(`${KALSHI}/markets/${encodeURIComponent(ticker)}`);
   const final = market?.status === "finalized" || market?.status === "settled";
   const win = market?.result === "yes" ? 0 : market?.result === "no" ? 1 : null;
+  const paid = Number.parseFloat(market?.settlement_value_dollars ?? "");
+  if (final && market?.result === "scalar" && paid >= 0 && paid <= 1) return { resolved: true, winner_side_index: null, closing_prices: [null, null], yes_paid: paid };
   return final && win !== null ? { resolved: true, winner_side_index: win, closing_prices: [null, null] } : OPEN;
 }
 

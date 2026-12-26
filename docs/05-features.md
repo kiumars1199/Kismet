@@ -137,6 +137,8 @@ Manual log of bets the user placed (no wallet connection in v1).
   user enters shares or $ and can edit price.
 - Settlement job (daily, server): for each open journal row whose market resolved, fetch result from
   Gamma (`/markets/{id}` outcomePrices) → set result, pnl = shares × (1 − price − fee) or −shares × (price + fee).
+- A Kalshi bet with no winner (a called-off game) is settled at what Kalshi paid each side (`settlement_value_dollars`): result `split`,
+  shown as "Part paid", pnl = shares × (paid − price − fee).
 - **Closing line value (CLV)**: closing_price = the side's last price before close (prices-history);
   CLV = closing_price − entry price. Positive CLV over many bets is the best early sign of skill.
 - Journal page: table + summary tiles (bets, staked, P&L, ROI, win rate, avg CLV, avg Kismet edge at

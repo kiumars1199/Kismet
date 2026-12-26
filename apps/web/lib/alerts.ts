@@ -235,7 +235,7 @@ function settledIds(rule: AlertRule, all: AlertRule[], listed: string[], told: (
 /** Settled payload: what happened, in plain words (no "bet this", no cents). */
 function settledPayload(rule: AlertRule, m: Market | null, winner: 0 | 1 | null) {
   const won = winner === null ? null : (m?.sides[winner]?.outcome ?? (winner === 0 ? "Yes" : "No"));
-  const message = won ? `Settled · ${won} won` : "Settled · no winner (the market was voided)";
+  const message = won ? `Settled · ${won} won` : "Settled · no winner, so each side got part of the money";
   return { title: m ? title(m) : rule.name, message, rule_name: rule.name, kind: rule.kind };
 }
 
