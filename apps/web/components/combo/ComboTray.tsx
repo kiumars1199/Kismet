@@ -9,8 +9,8 @@ import { ExternalLink } from "@/components/kit/icons";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { btn, btnGhost, btnPrimary } from "@/components/kit";
-import { combo, droppedNote, kalshiComboEdge, LEG_V, MIN_LEGS, multiplyLine, requoteLeg, type Leg } from "@/lib/combos";
-import type { MarketResponse } from "@/lib/api";
+import { combo, droppedNote, kalshiComboEdge, MIN_LEGS, multiplyLine, requoteLeg, type Leg } from "@/lib/combos";
+import { fetchRow } from "@/lib/api";
 import { kalshiPaysText } from "@/lib/kalshiHome";
 import { winsPhrase, LONG_SHOT_LINE, winsAbout } from "@/lib/format";
 import { legName } from "@/lib/legName";
@@ -24,7 +24,7 @@ import { BetaBadge } from "@/components/beta/BetaBadge";
 import { useEntitlements } from "@/lib/entitlements";
 import { fetchEnds } from "@/lib/fetchEnds";
 import { fetchTwice } from "@/lib/ask";
-import { useCameBack } from "@/lib/online";
+import { useCameBack, useWhileWatched } from "@/lib/online";
 
 type Quote = { ok: true; ticker: string; ask: number; ask_cents: number } | { ok: false; error: string; code?: string };
 
@@ -44,34 +44,38 @@ function useKalshiCheck(): boolean {
   return on;
 }
 
-/** Legs saved before the deploy keep the international ask and fee: price them again where their card prices them (betQuote), so the tray
- *  and the checker agree for them too. A leg that cannot be fetched keeps its saved numbers. */
+/** Every picked bet at its price now, priced where its card prices it (betQuote). They kept the price of the day they were added, so a parlay opened
+ *  again two days later paid what it used to (Dec 26). A bet that can't be had, or that nobody sells right now, keeps its numbers. */
 async function requoteSaved() {
-  const stale = useCombo.getState().legs.filter((l) => l.v !== LEG_V);
-  await Promise.all(stale.map(async (l) => {
-    try {
-      const r = await fetchTwice(`/api/markets/${encodeURIComponent(l.market_id)}`);
-      if (!r.ok) return;
-      const m = ((await r.json()) as MarketResponse).market;
-      const s = m.sides.find((x) => x.side_index === l.side_index);
-      if (s) useCombo.getState().replaceLeg(requoteLeg(l, m, s));
-    } catch { /* offline: keep what was saved */ }
+  await Promise.all(useCombo.getState().legs.map(async (l) => {
+    const m = await fetchRow(l.market_id).catch(() => null), s = m?.sides.find((x) => x.side_index === l.side_index);
+    if (!m || !s) return;
+    const next = requoteLeg(l, m, s);
+    if (sellable(next) && (next.at ?? Infinity) >= (l.at ?? 0) && CHANGES.some((k) => next[k] !== l[k])) useCombo.getState().replaceLeg(next);
   }));
 }
+const CHANGES = ["ask", "fee", "q", "q_low", "at", "v"] as const;
+const sellable = (l: Leg) => l.ask > 0 && l.ask < 1 && [l.fee, l.q, l.q_low].every(Number.isFinite);
+/** Between two looks at the picked bets' prices while someone is there. */
+export const LEGS_LOOK_MS = 60_000;
 
 export function ComboTray() {
   const { legs, open, remove, clear, setOpen } = useCombo();
   const allowed = useEntitlements().canBeta("combos");   // Premium (lib/beta.ts): a saved combo stays hidden without it
   const [dropped, setDropped] = useState(0);
+  const [saved, setSaved] = useState(false);   // the bets kept in this browser are in hand
   const onParlay = usePathname() === "/combos";   // the Parlay page has its own "Your parlay" box: no second tray over it
   useEffect(() => {
     // A dev build runs this twice (StrictMode): the second prune finds nothing, so only a real count is kept, never reset to 0.
     void Promise.resolve(useCombo.persist?.rehydrate()).then(async () => {   // ?. : never the reason a whole page fails (useCombo.ts, comboStorage)
       const n = useCombo.getState().prune();
       if (n > 0) setDropped((d) => d + n);
-      await requoteSaved();
+      setSaved(true);
     });
   }, []);
+  const quoting = allowed && saved && legs.length > 0;
+  useEffect(() => { if (quoting) void requoteSaved(); }, [quoting]);
+  useWhileWatched(requoteSaved, LEGS_LOOK_MS, { on: quoting });
   useCameBack(() => { const n = useCombo.getState().prune(); if (n > 0) setDropped((d) => d + n); });   // a bet that closed while the page sat in the background
   useEffect(() => {
     if (!open) return;
@@ -189,7 +193,7 @@ export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[];
               <p className="text-xs text-muted">Bet {l.outcome} · Pays {legPaysText(l)} after fee · {chancePct(l.q_low)} chance to win (cautious)</p>
             </div>
             <a href={l.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 flex-none items-center px-2 text-[13px] text-accent-hover hover:text-accent-soft">
-              Open<span className="sr-only"> {legName(l)} on Polymarket</span> <ExternalLink size={13} className="inline-block align-[-2px]" />
+              Open<span className="sr-only"> {legName(l)} on {l.kalshi_ticker ? "Kalshi" : "Polymarket"}</span> <ExternalLink size={13} className="inline-block align-[-2px]" />
             </a>
             <button type="button" onClick={() => onRemove(l.market_id)} aria-label={`Remove ${legName(l)}`} className="flex size-11 flex-none items-center justify-center rounded-input text-muted hover:bg-raised hover:text-negative">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -210,7 +214,7 @@ export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[];
           </dl>
           <p className="text-xs leading-relaxed text-muted">
             {multiplyLine(legs)} Chances are our cautious ones (our central estimate is {chancePct(c.q)}). Payouts include each
-            bet&apos;s fee: every bet bought and the winnings rolled into the next. Prices are from when you added each bet.
+            bet&apos;s fee: every bet bought and the winnings rolled into the next. Prices are looked up again every minute while you&apos;re here.
             {c.q_low < 0.25 && <> {LONG_SHOT_LINE}</>} Small errors in each bet multiply in a parlay.
             {/* no backtest figure or return in the tray (Gate 2): only that there is no live record yet */}
             {" "}{noLiveRecord("parlays")}

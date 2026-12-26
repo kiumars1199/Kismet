@@ -6,7 +6,7 @@
 import { winsPhrase } from "@/lib/format";
 import { chancePct } from "@/lib/chance";
 import { betQuote } from "@/lib/betFigures";
-import { kalshiFee } from "@/lib/kalshiHome";
+import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiHome";
 import type { Side, StoreMarket } from "@/lib/types";
 
 export interface Leg {
@@ -21,8 +21,9 @@ export interface Leg {
   p?: number;           // honest combos (M4): the chance the honest list shows for this leg (sharp fair chance, else the market's own after fees)
   basis?: "sharp" | "market";   // where `p` comes from (lib/ice-home chanceOf)
   v?: number;           // price version: LEG_V = priced through betQuote (T-wt3c); older saved legs keep the international ask and fee until re-quoted
+  at?: number;          // when Kalshi was read for this price, unix s
 }
-/** Legs written by legOf carry this; a saved leg without it is re-quoted on load (requoteLeg). */
+/** Legs written by legOf carry this. */
 export const LEG_V = 2;
 export const MIN_LEGS = 2;
 /** Payout floors on the Combos page (docs/19 P5): 2x+, 3x+, 5x+, 10x+. */
@@ -39,15 +40,15 @@ export const legOf = (m: Pick<StoreMarket, "id" | "question" | "event_id" | "eve
     url: m.url, kalshi_ticker: m.kalshi_ticker ?? null, ask: q.ask ?? s.ask, fee: q.fee ?? s.fee, q: s.win_prob, q_low: s.win_prob_low,
     ...(m.closes_at ? { closes_at: m.closes_at } : {}),
     ...(m.niche ? { niche: m.niche } : {}),
+    ...(s.xvenue && m.id.startsWith(KALSHI_ID_PREFIX) ? { at: s.xvenue.at } : {}),
     v: LEG_V,
   };
 };
 
-/** A leg saved before the deploy, priced again where its card prices it (betQuote), with the chances of today's scan. Closing time,
- *  event and the rest stay as saved. */
+/** A saved leg priced again where its card prices it (betQuote), with the chances of now. Closing time, event and the rest stay as saved. */
 export const requoteLeg = (old: Leg, m: Parameters<typeof legOf>[0], s: Side): Leg => {
   const fresh = legOf(m, s);
-  return { ...old, ask: fresh.ask, fee: fresh.fee, q: fresh.q, q_low: fresh.q_low, v: LEG_V };
+  return { ...old, ask: fresh.ask, fee: fresh.fee, q: fresh.q, q_low: fresh.q_low, ...(fresh.at === undefined ? {} : { at: fresh.at }), v: LEG_V };
 };
 
 /** The note after saved legs that closed (or whose date passed) left the tray. */

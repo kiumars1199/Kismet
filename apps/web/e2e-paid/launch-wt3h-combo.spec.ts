@@ -49,11 +49,11 @@ for (const { w, h } of [{ w: 375, h: 667 }, { w: 390, h: 844 }]) {
   test(`the tray with five long shots: the multiply line says <1% (not ≈ 0%) and the return never reads a bare −100% at ${w}x${h}`, async ({ page }) => {
     test.setTimeout(300_000);
     const at = await setup(page, w, h, "tray");
-    // five long shots from five events, saved in the tray the way the app saves them (current price version, so they are not re-quoted): 5% each, so the product is far below 1%
+    // five long shots from five events, saved in the tray the way the app saves them, under ids no longer listed so their prices stay as saved (a listed bet is priced again): 5% each, so the product is far below 1%
     const rows = ((await (await page.request.get("/api/markets?limit=60&sort=edge")).json()).rows as { market: { id: string; question: string; event: string; event_id: string; url: string }; side: { side_index: number; outcome: string } }[]);
     const five = rows.filter((r, i) => rows.findIndex((x) => x.market.event_id === r.market.event_id) === i).slice(0, 5);
     expect(five).toHaveLength(5);
-    const legs = five.map((r) => ({ market_id: r.market.id, side_index: r.side.side_index, question: r.market.question, outcome: r.side.outcome, event_id: r.market.event_id, event: r.market.event, url: r.market.url, kalshi_ticker: null, ask: 0.5, fee: 0.01, q: 0.06, q_low: 0.05, closes_at: at + 86_400, v: 2 }));
+    const legs = five.map((r) => ({ market_id: `gone-${r.market.id}`, side_index: r.side.side_index, question: r.market.question, outcome: r.side.outcome, event_id: r.market.event_id, event: r.market.event, url: r.market.url, kalshi_ticker: null, ask: 0.5, fee: 0.01, q: 0.06, q_low: 0.05, closes_at: at + 86_400, v: 2 }));
     await page.addInitScript((l) => localStorage.setItem("me-combo-v1", JSON.stringify({ state: { legs: l }, version: 0 })), legs);
     await page.goto("/");
     const tray = page.getByTestId("combo-tray");
