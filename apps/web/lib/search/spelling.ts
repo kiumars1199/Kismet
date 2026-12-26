@@ -15,6 +15,8 @@ export const joinInitials = (s: string): string => (s.includes(".") ? s.replace(
 
 const SAINTS = "louis|john|joseph|mary|peter|paul|francis|thomas|bonaventure|cloud|kitts|lucia|gallen|pauli|etienne|patrick|gilloise|helens";
 const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\bsaint[ -](?=(?:${SAINTS})\\b)`);
+/** "Ohio St.", "Jackson St": State, after a team's name. Not a saint: "at St. Olaf" follows no name, "Mount St. Mary" is in the list above. */
+const STATE = new RegExp(`(?:^|[^a-z0-9])(?!(?:at|vs?|the|and|or|to|will|beat|beats|over|mount|not)\\b)[a-z]+[.)]? st\\b(?!\\.? (?:${SAINTS})\\b)`);
 const NONE: string[] = [];
 const MAYBE = /['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b/i;   // most titles have none of these: one quick look for them
 /** The words of a title as people may type them instead, for the index to hold beside the title's own. */
@@ -25,5 +27,6 @@ export function alsoTyped(title: string): string[] {
   for (const w of s.match(INITIALS) ?? NONE) out.push(joinInitials(w));
   if (ST.test(s)) out.push("saint");
   if (SAINT.test(s)) out.push("st");
+  if (STATE.test(s)) out.push("state");
   return out.length ? [...new Set(out)] : NONE;
 }
