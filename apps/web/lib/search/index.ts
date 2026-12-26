@@ -4,6 +4,8 @@
 // "barcelna" finds Barcelona while exact searches ("texans") never pick up look-alikes ("texas").
 // A pasted Polymarket URL or event slug matches `slug`. Aliases are expanded by the parser (lib/search/parse.ts).
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
+import { kalshiGameKey, kalshiSearchRank } from "@/lib/kalshiGame";
+import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { kalshiNicknames, spursToo } from "@/lib/kalshiTeams";
 import type { StoreMarket } from "@/lib/types";
 import { SLUG_URL } from "./parse";
@@ -66,6 +68,8 @@ const SEARCH_SLICE = 4000;
 export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string, StoreMarket[]>): Generator<void, SearchIndex> {
   const ents = new Map<string, Entity>();
   const bets = new WordIndex(BOOSTS, tokenize, alsoTyped);
+  // the game each Kalshi bet is on (0 = none) and its place among that game's bets
+  const games = new Map<string, number>(), game: number[] = [], rank: number[] = [];
   for (const [i, m] of markets.entries()) {
     if (i && i % SEARCH_SLICE === 0) yield;
     const names = entitiesOf(m);
@@ -74,6 +78,10 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       const e = ents.get(k) ?? ents.set(k, { name: n, ids: [] }).get(k)!;
       e.ids.push(m.id);
     }
+    const key = m.category === "sports" && m.id.startsWith(KALSHI_ID_PREFIX) ? kalshiGameKey(m) : undefined;
+    if (key && !games.has(key)) games.set(key, games.size + 1);
+    game.push(key ? games.get(key)! : 0);
+    rank.push(key ? kalshiSearchRank(m) : 0);
     bets.add([
       m.question, m.event,
       m.sides.map((s) => s.outcome).join(" "),
@@ -114,7 +122,11 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       if (!res.length) res = bets.search(q, typo);
       const put = res.length ? null : unswapped(q, (w) => bets.knows(w, typo));
       if (put) res = bets.search(put, typo);
-      return new Map(res.map((r) => [markets[r.doc]!.id, r.score]));
+      // "colts" listed 36 first-touchdown bets before the game itself (Dec 26: short titles score higher). Of one game's bets who wins comes first,
+      // then the spread and the total; the game as a whole keeps the place its best match earned.
+      const best: number[] = [];
+      for (const { doc, score } of res) if (game[doc] && score > (best[game[doc]!] ?? 0)) best[game[doc]!] = score;
+      return new Map(res.map(({ doc, score }) => [markets[doc]!.id, rank[doc] ? best[game[doc]!]! * (1 + rank[doc]! / 10) + score / 100 : score]));
     },
     entities(typed, limit) {
       const q = asSearched(typed.toLowerCase());

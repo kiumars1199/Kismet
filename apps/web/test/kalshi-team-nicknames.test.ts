@@ -67,6 +67,16 @@ describe("team nicknames on Kalshi", () => {
     expect(ids("chiefs")).toEqual(["KXNFLGAME", "KXNFLPASSYDS"]);
     expect(ids("chiefs passing yards")).toEqual(["KXNFLPASSYDS"]);
   });
+  it("the game comes first, then its spread, then halves and players (Kalshi's own titles, Dec 26)", () => {
+    const m = (kalshi_ticker: string, question: string, yes: string) => ({ id: `kalshi:${kalshi_ticker}`, kalshi_ticker, event: question, question, category: "sports", market_type: "yes/no", niche: "nfl", tags: [], derived: {},
+      sides: [{ outcome: yes }, { outcome: `Not ${yes}` }] }) as unknown as StoreMarket;
+    const G = "Cincinnati vs Indianapolis", T = "26DEC26CININD";
+    const search = buildSearch([m(`KXNFLFIRSTTD-${T}-INDDST`, `${G}: 1st Touchdown`, "IND Colts D/ST"), m(`KXNFLFIRSTTD-${T}-CINAIOSIVAS80`, `${G}: 1st Touchdown`, "Andrei Iosivas"), m(`KXNFL1HSPREAD-${T}-IND7`, `${G}: 1st Half Spread`, "Indianapolis wins by over 6.5 points"),
+      m(`KXNFLSPREAD-${T}-IND7`, `${G}: Spread`, "Indianapolis wins by over 6.5 points"), m(`KXNFLGAME-${T}-IND`, G, "Indianapolis"), m(`KXNFLGAME-${T}-CIN`, G, "Cincinnati")], new Map());
+    const ids = (q: string) => [...search.find(parse(q).text.join(" "))!].sort((a, b) => b[1] - a[1]).map(([id]) => id.slice(9).split("-")[0]);
+    for (const q of ["colts", "indianapolis", "bengals colts"]) expect(ids(q).slice(0, 3), q).toEqual(["NFLGAME", "NFLGAME", "NFLSPREAD"]);
+    expect(ids("colts touchdown")[0]).toBe("NFLFIRSTTD");
+  });
   it("Carolina Hurricanes is the hockey team, hurricanes the weather", () => {
     expect(parse("carolina hurricanes")).toMatchObject({ text: ["carolina", "hurricanes"] });
     expect(parse("carolina hurricanes").topics).toBeUndefined();
