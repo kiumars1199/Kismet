@@ -26,6 +26,6 @@ describe("teams of a shared city", () => {
     const ix = indexFromFile({ meta: { fetched_at: 1 }, rows: [row] } as unknown as KalshiIndexFile);
     expect(kalshiTitle(ix.rows[0]![1], ix.rows[0]![2])).toBe("Los Angeles Lakers to beat Philadelphia");
     expect(ix.rows[0]!.slice(3)).toEqual(row.slice(3));   // nothing else moved
-    expect(ix.nick[0]).toContain("lakers");
+    expect(ix.words(0).nick).toContain("lakers");
   });
 });
