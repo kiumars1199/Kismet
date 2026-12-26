@@ -233,10 +233,23 @@ function settledIds(rule: AlertRule, all: AlertRule[], listed: string[], told: (
 }
 
 /** Settled payload: what happened, in plain words (no "bet this", no cents). */
-function settledPayload(rule: AlertRule, m: Market | null, winner: 0 | 1 | null) {
+/** The bet in words when Kismet no longer lists it, and which side it was: as it was saved, else as another alert on it is named. Dec 26: a decided
+ *  Kalshi bet has nearly always left the list by then, so the alert said only "Settled · Yes won" under the alert's own name, never which bet. */
+function betAsKept(id: string, rule: AlertRule, all: AlertRule[], saved: Saved[]): { name: string; side: 0 | 1 } | null {
+  for (const w of saved) {
+    const s = w.market_id === id ? w.snapshot as { question?: unknown; outcome?: unknown } | null : null;
+    if (w.side_index === null || typeof s?.question !== "string" || typeof s.outcome !== "string") continue;
+    return { name: id.startsWith(KALSHI_ID_PREFIX) ? kalshiTitle(s.question, s.outcome) : `${s.question}: ${s.outcome}`, side: w.side_index };
+  }
+  const r = [rule, ...all].find((x) => x.market_id === id && x.side_index !== null && x.name);
+  return r ? { name: r.name, side: r.side_index! } : null;
+}
+
+function settledPayload(rule: AlertRule, m: Market | null, winner: 0 | 1 | null, kept: ReturnType<typeof betAsKept>) {
+  if (!m && kept && winner !== null) return { title: kept.name, message: kept.side === winner ? "Settled · this bet won" : "Settled · this bet lost", rule_name: rule.name, kind: rule.kind };
   const won = winner === null ? null : (m?.sides[winner]?.outcome ?? (winner === 0 ? "Yes" : "No"));
-  const message = won ? `Settled · ${won} won` : "Settled · no winner (the market was voided)";
-  return { title: m ? title(m) : rule.name, message, rule_name: rule.name, kind: rule.kind };
+  const message = won ? `Settled · ${won} won` : "Settled · no winner, so each side got part of the money";
+  return { title: m ? title(m) : kept?.name ?? rule.name, message, rule_name: rule.name, kind: rule.kind };
 }
 
 /** F16 threshold: one trade worth this much or more (source and detail: lib/bigtrade.ts). Here, not there, so the browser
@@ -333,7 +346,8 @@ export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[
       // once per rule and market, ever: a resolved market never reopens, so no cooldown bucket in the key
       try {
         if (!d.fetchSettlement && !d.fetchSettlements) continue;
-        const ids = settledIds(rule, rules, rule.market_id ? [] : savedOver(await d.repo.watchlist.list(), now), (id) => d.told?.has(`${rule.id}|${id}`) ?? false);
+        const saved = await d.repo.watchlist.list();
+        const ids = settledIds(rule, rules, rule.market_id ? [] : savedOver(saved, now), (id) => d.told?.has(`${rule.id}|${id}`) ?? false);
         const known = d.fetchSettlements && ids.length ? await d.fetchSettlements(ids) : null;
         for (const id of ids) {
           const st = known ? known[id] : await d.fetchSettlement!(id).catch(() => null);
@@ -343,7 +357,7 @@ export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[
           try {
             out.push(await d.repo.alert_events.insert({
               rule_id: rule.id, market_id: id, side_index: st.winner_side_index,
-              payload: settledPayload(rule, m, st.winner_side_index),
+              payload: settledPayload(rule, m, st.winner_side_index, betAsKept(id, rule, rules, saved)),
               sent_channels: ["in_app", ...(rule.channels.includes("push") ? ["push"] : [])],
               read_at: null, dedupe_key: `${rule.id}|${id}|settled`,
             }));

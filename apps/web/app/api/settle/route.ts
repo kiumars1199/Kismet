@@ -1,5 +1,5 @@
 // POST /api/settle  body { ids: string[] } (market ids from the local My bets journal; Kalshi ones are "kalshi:<ticker>")
-// → { [id]: { resolved, winner_side_index: 0|1|null, closing_prices: [p0|null, p1|null] } }
+// → { [id]: { resolved, winner_side_index: 0|1|null, closing_prices: [p0|null, p1|null], yes_paid? } }
 // Demo-mode settlement (docs/05 F-12, docs/10 demo deltas). winner null + resolved = void (50/50).
 // closing price = each side's last trade price before the market's end (CLOB prices-history), for CLV.
 import { z } from "zod";
