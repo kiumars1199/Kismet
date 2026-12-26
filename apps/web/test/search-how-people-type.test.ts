@@ -58,6 +58,15 @@ describe("the main search finds Kalshi's bets by the words fans use", () => {
   });
 });
 
+it("All bets reads short names too, and still wants every word that names something", async () => {
+  const { indexFromFile, searchKalshi } = await import("@/lib/data/kalshi-index");
+  const ix = indexFromFile({ meta: { fetched_at: NOW }, rows } as unknown as KalshiIndexFile);
+  const find = (q: string) => searchKalshi(ix, { q, page: 1, page_size: 50 }, NOW).rows.map((r) => r.ticker.split("-")[0]).sort();
+  for (const q of ["philly", "will philly win"]) expect(find(q), q).toEqual(["KXNFLGAME"]);
+  for (const q of ["superbowl", "super bowl"]) expect(find(q), q).toEqual(["KXSB"]);
+  expect(find("philly zzyzx")).toEqual([]);
+});
+
 describe("a day's window", () => {
   const tz = "America/New_York", now = NOW * 1000, noon = 17 * 3_600_000;
   it("is the next such day in the visitor's own zone; today, from now, on the day itself", () => {
