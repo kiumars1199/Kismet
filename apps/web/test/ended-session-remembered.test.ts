@@ -35,3 +35,7 @@ it("a new visitor gets no such cookie, and Sign up as before", async () => {
   expect(set(r)).toBeUndefined();
   expect(r.headers.get("location")).toContain("/signup?next=%2Faccount");
 });
+it("an account just deleted: nothing to log in to, so nothing is remembered and the next page is Sign up", async () => {
+  expect(set(await ask("/?deleted=1", "me_ended=1"))).toMatch(/^me_ended=;/);
+  expect(set(await ask("/?deleted=1", "sb-abc-auth-token=x"))).toBeUndefined();
+});

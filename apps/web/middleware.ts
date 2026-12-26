@@ -143,9 +143,11 @@ export async function middleware(req: NextRequest) {
   }
   // With the app open, a request behind the page clears the ended session's cookie, and the next tap looked like a new visitor's: "Create your
   // free account" (Dec 26). So that a session ended here is remembered until someone signs in.
+  // An account just deleted (AccountActions opens /?deleted=1) has nothing left to log in to: nothing is remembered.
+  const gone = path === "/" && req.nextUrl.searchParams.has("deleted");
   const known = had || req.cookies.has(ENDED_COOKIE);
-  if (!data.user && had) res.cookies.set(ENDED_COOKIE, "1", { ...COOKIE_OPTIONS, maxAge: 30 * 86_400 });
-  else if (data.user && req.cookies.has(ENDED_COOKIE)) res.cookies.delete(ENDED_COOKIE);
+  if (!data.user && had && !gone) res.cookies.set(ENDED_COOKIE, "1", { ...COOKIE_OPTIONS, maxAge: 30 * 86_400 });
+  else if ((data.user || gone) && req.cookies.has(ENDED_COOKIE)) res.cookies.delete(ENDED_COOKIE);
   if (!data.user && req.cookies.has(TOPICS_COOKIE)) res.cookies.delete(TOPICS_COOKIE);   // F5: the topics hint belongs to a signed-in user
   if (!data.user) {
     const wall = accountWall(req, known);
