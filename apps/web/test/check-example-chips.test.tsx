@@ -66,3 +66,12 @@ it("a bet opened by its link: no chips are asked for or shown", async () => {
   expect(calls).not.toContain("/api/check/examples");
   expect(screen.queryByTestId("check-examples")).toBeNull();
 });
+
+// Dec 26: the line above the box says "Paste a Kalshi or Polymarket link", and the box under it said "Kalshi link, team or topic":
+// read together, a Polymarket link looked like it would not work there. It does. The box names no site.
+it("the box's hint names no single site: both kinds of link work in it", () => {
+  render(<CheckClient />);
+  const hint = (screen.getByRole("textbox") as HTMLInputElement).placeholder;
+  expect(hint).toBe("Team, topic or a link");
+  expect(hint).not.toMatch(/Kalshi|Polymarket/);
+});
