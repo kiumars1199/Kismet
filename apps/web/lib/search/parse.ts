@@ -199,6 +199,8 @@ const WORD_RULES: Rule[] = [
   phraseRule(Object.keys(TOPIC_ALIASES), (w, p) => addTopic(p, TOPIC_ALIASES[w]!)),
 ];
 
+const LETTER_PAIR = /^([a-z])\s?(?:&|\band\b)\s?([a-z])(?!\S)/i;
+
 export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
   const c: Required<ParseCtx> = { cities: ctx.cities ?? [], now: ctx.now ?? Date.now(), tz: ctx.tz ?? "UTC" };
   const p: ParsedQuery = { text: [], chips: [], liftsLongShotFloor: false };
@@ -244,6 +246,12 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
       if (cities.some((x) => x === words || x.startsWith(words + " "))) city = words;   // nyc → "new york" ⊂ "new york city"
       pushText(words, t[0]);
       rest = rest.slice(t[0].length).trimStart();
+      continue;
+    }
+    const pair = LETTER_PAIR.exec(rest);   // "s & p": "&" and "and" are dropped below, which left any s and any p
+    if (pair) {
+      pushText(`${pair[1]}&${pair[2]}`, pair[0]);
+      rest = rest.slice(pair[0].length).trimStart();
       continue;
     }
     const word = /^\S+/.exec(rest)![0];

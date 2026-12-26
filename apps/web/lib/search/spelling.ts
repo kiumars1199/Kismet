@@ -13,9 +13,16 @@ const INITIALS = /\b[a-z](?:\.[a-z])+\b\.?/g;
 /** "c.j. stroud" → "cj stroud". Lower case in, lower case out. */
 export const joinInitials = (s: string): string => (s.includes(".") ? s.replace(INITIALS, (x) => x.replace(/\./g, "")) : s);
 
+/** "S&P", "A&M", "R&B" as one word, so a search isn't for anything with an s and a p: "s&p" listed James Madison and Ayanna Pressley (Dec 26).
+ *  The noughts keep it a word no title has, which a typo can't reach either ("r&b" is not Randy). */
+const PAIR = /\b([a-z])\s?(?:&|\band\b)\s?([a-z])(?=\b|\d)(\d*)/g;
+const pairWord = (a: string, b: string): string => `${a}0and0${b}`;
+/** Pairs typed without the "&". */
+const PLAIN_PAIR = /\b(?:sp ?500|snp(?: ?500)?|spx)\b|\b(?:texas a ?m|tamu)\b/g;
+
 const SLIP = /(^|\s)(?:(o)\s?(?=\d)|u\s?(?=\d+\.\d))/g;
-/** A search as titles write it: initials joined, and a bet slip's "o47.5", "u 47.5" as "over 47.5", "under 47.5" ("England U21" is a team). Lower case in and out. */
-export const asSearched = (q: string): string => joinInitials(q).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
+/** A search as titles write it: initials joined, "s&p" as one word, and a bet slip's "o47.5", "u 47.5" as "over 47.5", "under 47.5" ("England U21" is a team). Lower case in and out. */
+export const asSearched = (q: string): string => joinInitials(q).replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
 
 const SAINTS = "louis|john|joseph|mary|peter|paul|francis|thomas|bonaventure|cloud|kitts|lucia|gallen|pauli|etienne|patrick|gilloise|helens";
 const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\bsaint[ -](?=(?:${SAINTS})\\b)`);
@@ -48,7 +55,7 @@ const THREES = /\bthrees\b|\bthree[ -]pointers?\b|\b3[ -]?pointers?\b|\b3pt\b/;
 /** "Cincinnati vs Indianapolis: 1st Touchdown", typed "first touchdown". */
 const NTH: Record<string, string> = { "1st": "first", "2nd": "second", "3rd": "third", "4th": "fourth", first: "1st", second: "2nd", third: "3rd", fourth: "4th" };
 const NTHS = /\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/g;
-const MAYBE = /['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
+const MAYBE = /[a-z]&[a-z]|['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
 /** The words of a title as people may type them instead, for the index to hold beside the title's own. */
 export function alsoTyped(title: string): string[] {
   const short = title.match(SHORTS);
@@ -56,6 +63,7 @@ export function alsoTyped(title: string): string[] {
   const s = fold(title);
   const out = (s.match(/[a-z0-9]+(?:['’ʼ][a-z0-9]+)+/g) ?? NONE).map((w) => w.replace(/['’ʼ]/g, ""));
   for (const w of s.match(INITIALS) ?? NONE) out.push(joinInitials(w));
+  for (const [, a, b, n] of s.matchAll(PAIR)) out.push(pairWord(a!, b!), ...(n ? [n] : NONE));
   if (ST.test(s)) out.push("saint");
   if (SAINT.test(s)) out.push("st");
   if (STATE.test(s)) out.push("state");
