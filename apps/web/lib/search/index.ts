@@ -59,9 +59,17 @@ function entitiesOf(m: StoreMarket): string[] {
 }
 
 export function buildSearch(markets: StoreMarket[], bySlug: Map<string, StoreMarket[]>): SearchIndex {
+  const steps = searchSteps(markets, () => bySlug);
+  for (;;) { const r = steps.next(); if (r.done) return r.value; }
+}
+
+const SEARCH_SLICE = 4000;
+/** buildSearch, stopping every SEARCH_SLICE bets so a caller can let other requests run (lib/data/store.ts prepareSearch). */
+export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string, StoreMarket[]>): Generator<void, SearchIndex> {
   const ents = new Map<string, Entity>();
   const bets = new WordIndex(BOOSTS, tokenize);
-  for (const m of markets) {
+  for (const [i, m] of markets.entries()) {
+    if (i && i % SEARCH_SLICE === 0) yield;
     const names = entitiesOf(m);
     for (const n of names) {
       const k = n.toLowerCase();
@@ -76,11 +84,14 @@ export function buildSearch(markets: StoreMarket[], bySlug: Map<string, StoreMar
     ]);
   }
   bets.done();
+  yield;
 
   const entityList = [...ents.values()];
   const named = new WordIndex([1], tokenize);
   for (const e of entityList) named.add([e.name]);
   named.done();
+  yield;
+  const bySlug = bySlugOf();
 
   const cities = [...new Set(markets.flatMap((m) => (m.derived.city ? [m.derived.city] : [])))];
 
