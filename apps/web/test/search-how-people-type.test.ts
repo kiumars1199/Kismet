@@ -1,0 +1,73 @@
+// Dec 26: words fans type that found no Kalshi bet: "chiefs to win", "chiefs ml", "chiefs spread" (every Kalshi bet's type is "yes/no"), "eagles
+// sunday", "monday night football" (the day was looked for in the title), "ny giants", "philly", "superbowl".
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Store } from "@/lib/data/store";
+import type { KalshiIndexFile } from "@/lib/types";
+import { parse, timeWindow } from "@/lib/search/parse";
+
+const NOW = Date.UTC(2026, 11, 25, 17) / 1000;   // Friday noon in New York
+const DAY = 86_400, CLOSE = NOW + 20 * DAY, SUN = NOW + 2 * DAY + 3600, MON = NOW + 3 * DAY + 8 * 3600;   // Sunday 1 PM, Monday 8 PM
+type Row = KalshiIndexFile["rows"][number];
+const row = (ticker: string, title: string, sub: string, start: number | null, topic = "sports.nfl"): Row =>
+  [ticker, title, sub, topic, ticker.split("-")[0]!, 50, 52, 51, 100, CLOSE, start];
+const rows = [
+  row("KXNFLGAME-26DEC27KCDEN-KC", "Kansas City at Denver Winner?", "Kansas City", SUN),
+  row("KXNFLSPREAD-26DEC27KCDEN-KC3", "Kansas City wins by over 3.5 points?", "Kansas City wins by over 3.5 points", SUN),
+  row("KXNFLTOTAL-26DEC27KCDEN-44", "Kansas City at Denver: Total Points", "Over 44.5 points scored", SUN),
+  row("KXNFLGAME-26DEC28PHINYG-PHI", "Philadelphia at New York G Winner?", "Philadelphia", MON),
+  row("KXSB-27-KC", "Will Kansas City win the 2027 Pro Football Championship?", "Kansas City", null),
+];
+
+beforeEach(() => { vi.useFakeTimers({ now: NOW * 1000, toFake: ["Date"] }); });
+afterEach(() => { vi.useRealTimers(); });
+
+async function finder() {
+  const { indexFromFile } = await import("@/lib/data/kalshi-index");
+  const { buildKalshiHomeStore } = await import("@/lib/data/kalshi-home");
+  const { apply } = await import("@/lib/filters/apply");
+  const { FilterState } = await import("@/lib/filters/state");
+  const base = { markets: [], meta: { scanned_at: NOW, rule: {} }, model: { nodes: [] }, backtest: {} } as unknown as Store;
+  const ks = buildKalshiHomeStore(indexFromFile({ meta: { fetched_at: NOW }, rows } as unknown as KalshiIndexFile), base);
+  return (q: string, tz: string | null = "America/New_York") => apply(ks, FilterState.parse({ q, tz: tz ?? undefined, view: "markets", group_by_event: false, page_size: 20 })).rows
+    .map((r) => r.market.id.replace("kalshi:KX", "").split("-")[0]).sort();
+}
+
+describe("the main search finds Kalshi's bets by the words fans use", () => {
+  it("kinds of bet: the winner, the spread, the total", async () => {
+    const find = await finder();
+    expect(find("chiefs")).toEqual(["NFLGAME", "NFLSPREAD", "NFLTOTAL", "SB"]);
+    for (const q of ["chiefs ml", "chiefs moneyline", "chiefs to win"]) expect(find(q), q).toEqual(["NFLGAME", "SB"]);
+    expect(find("chiefs spread")).toEqual(["NFLSPREAD"]);
+    expect(find("chiefs total")).toEqual(["NFLTOTAL"]);
+  });
+  it("the Super Bowl, which Kalshi's title may not name", async () => {
+    const find = await finder();
+    for (const q of ["super bowl", "superbowl", "super bowl winner", "chiefs super bowl"]) expect(find(q), q).toEqual(["SB"]);
+  });
+  it("days, and the NFL's nights by their TV names", async () => {
+    const find = await finder();
+    expect(find("chiefs sunday")).toEqual(["NFLGAME", "NFLSPREAD", "NFLTOTAL"]);
+    expect(find("chiefs this monday")).toEqual([]);
+    for (const q of ["mnf", "monday night football", "eagles monday"]) expect(find(q), q).toEqual(["NFLGAME"]);
+    expect(find("mnf", null)).toEqual(["NFLGAME"]);   // no time zone sent (Check a bet): US Eastern; that game is on Tuesday in UTC
+  });
+  it("teams as fans write them", async () => {
+    const find = await finder();
+    for (const q of ["ny giants", "philly", "eagles"]) expect(find(q), q).toEqual(["NFLGAME"]);
+    expect(find("kc chiefs")).toEqual(find("chiefs"));
+  });
+});
+
+describe("a day's window", () => {
+  const tz = "America/New_York", now = NOW * 1000, noon = 17 * 3_600_000;
+  it("is the next such day in the visitor's own zone; today, from now, on the day itself", () => {
+    const midnight = now - noon + 5 * 3_600_000;
+    expect(timeWindow("sunday", now, tz)).toEqual({ from: midnight + 2 * DAY * 1000, to: midnight + 3 * DAY * 1000 });
+    expect(timeWindow("thursday", now, tz)).toEqual({ from: midnight + 6 * DAY * 1000, to: midnight + 7 * DAY * 1000 });
+    expect(timeWindow("friday", now, tz)).toEqual({ from: now, to: midnight + DAY * 1000 });
+  });
+  it("says what it did", () => {
+    expect(parse("eagles this sunday").chips.map((c) => c.label)).toEqual(["Eagles", "Closes Sunday"]);
+    expect(parse("tnf")).toMatchObject({ topics: ["sports.nfl"], chips: [{ label: "NFL, Thursday", raw: "tnf" }] });
+  });
+});

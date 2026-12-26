@@ -43,7 +43,7 @@ Tokens are pulled out left to right; whatever is left is free text.
 | Price | `40c`, `40¢`, `under 40c`, `below 40 cents` | ask range |
 | Chance | `60%`, `60% chance`, `likely` (≥80), `safe` (≥80), `coin flip` (40–55), `long shot(s)` (< 40) | win_prob range |
 | Return / quality | `good`, `good edge`, `good value` (≥10%), `great`/`best` (≥20%, sort return), `+15%`, `15% return` | roi min |
-| Time | `today`, `tonight` (closes before 4 AM local), `tomorrow`, `this week`, `this weekend`, `in 6 hours` | closes window (user's timezone). `live`, `live now`, `in play` sort by closing soon first (no scan lists a game in play) |
+| Time | `today`, `tonight` (closes before 4 AM local), `tomorrow`, `this week`, `this weekend`, `sunday` or `this sunday` (any day: the next one), `mnf` / `monday night football` (also Sunday, Thursday: NFL that day), `in 6 hours` | closes window (user's timezone). `live`, `live now`, `in play` sort by closing soon first (no scan lists a game in play) |
 | Side | `yes`, `no`, `favorite(s)`, `underdog(s)`, `over`, `under` (when followed by a number, keep as text: `under 2.5`) | side filter or text |
 | Market type | `moneyline`/`ml`/`to win`, `spread`, `total`/`o/u`, `btts`/`both teams to score`, `prop(s)`, `1h`/`first half`, `1q` | market_type / period |
 | Topic | taxonomy labels + aliases (below) | topic ids |
