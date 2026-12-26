@@ -22,6 +22,9 @@ const rows = [
   row("KXNFLSPREAD-26DEC27NYGNYJ-NYG3", `${Y}: Spread`, "New York G wins by over 3.5 points", "sports.nfl", 45),
   row("KXNFLSPREAD-26DEC27NYGNYJ-NYJ3", `${Y}: Spread`, "New York J wins by over 3.5 points", "sports.nfl", 25),
   row("KXNCAAFSPREAD-26DEC26MSUPUR-MSU3", "Michigan St. vs Purdue: Spread", "Michigan St. wins by over 3.5 points", "sports.cfb", 45),
+  row("KXNFLGAME-26DEC28ARINO-ARI", "Arizona vs New Orleans", "Arizona", "sports.nfl", 28), row("KXNFLGAME-26DEC28ARINO-NO", "Arizona vs New Orleans", "New Orleans", "sports.nfl", 73),
+  row("KXNFLTEAMTOTAL-26DEC28ARINO-ARI36", "Arizona vs New Orleans: Team Total", "Arizona over 35.5 points", "sports.nfl", 3),
+  row("KXNFLRSHYDS-26DEC28ARINO-AK30", "Arizona vs New Orleans: Rushing Yards", "Alvin Kamara: 30+", "sports.nfl", 40),
   row("KXNBASPREAD-26DEC26OKCDEN-OKC5", "Oklahoma City vs Denver: Spread", "Oklahoma City wins by over 5.5 points", "sports.nba", 45),
 ];
 const store = buildStore({ markets: { meta: { scanned_at: NOW, rule: {} }, markets: [] }, flags: { meta: {}, flags: [] }, model: {}, backtest: {}, ledgerSince: null } as never);
@@ -72,6 +75,16 @@ it("the parlay builder's search too", () => {
   expect(legs("jmu +6.5")).toEqual([`${C}: Pittsburgh not to win by 7 or more points`]);
   expect(legs("bengals -7.5")[0]).toBe(`${N}: Cincinnati to win by 8 or more points`);
   expect(legs("bengals")[0]).toBe("Cincinnati to beat Indianapolis");
+});
+it("no spread on that game: who wins it, not a bet with a 3 in it", () => {
+  for (const q of ["saints -3", "cardinals +3"]) {
+    expect(find(q).slice(0, 2).sort(), q).toEqual(["Arizona to beat New Orleans", "New Orleans to beat Arizona"]);
+    expect(searchParlayBets(store, q, ks).slice(0, 2).map((b) => b.title).sort(), q).toEqual(["Arizona to beat New Orleans", "New Orleans to beat Arizona"]);
+  }
+});
+it("a search as long as the box allows, with a spread in it, still answers", () => {
+  expect(find(`${"abcdefg ".repeat(14)}+6.5`)).toEqual([]);
+  expect(find(`${"abcdefg ".repeat(14)}o44.5`)).toEqual([]);
 });
 it("odds and plain searches are as before", () => {
   expect(find("colts")[0]).toBe("Cincinnati to beat Indianapolis");

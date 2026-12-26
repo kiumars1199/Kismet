@@ -13,6 +13,8 @@ import type { Market, Side, StoreMarket } from "@/lib/types";
 
 export interface CheckHit { id: string; question: string; side_index: 0 | 1; outcome: string; pays: number | null }
 export const MAX_HITS = 4;
+/** A search written again with a word added must still fit the filter's 120 characters: a long one with "+6.5" in it was an error (Dec 26). */
+const fitted = (q: string, more = ""): string => `${q.replace(/\s+/g, " ").trim().slice(0, 120 - more.length)}${more}`;
 
 /** The checker's word search, both sites in one short list.
  *  - "kalshi": a visitor who can open a Kalshi bet's page (signed in, or accounts off): Kalshi first, Polymarket fills the rest.
@@ -97,7 +99,7 @@ export function winSides(ks: Store, q: string, tz?: string): { bets: { market: S
   const read = (s: string) => parse(s, { cities: ks.search.cities, tz }), { not, beat, lose, cover } = m.groups!, after = read(m[7] ?? "");
   const named = wordsOf(read(m[1]!).text.join(" ")), near = named.at(-1);
   if (!near || after.periods || (after.text.length > 0) !== !!beat && !(lose || not)) return undefined;
-  const f = FilterState.parse({ q: `${m[1]} ${m[7] ?? ""} ${cover ? "spread" : "moneyline"}`, tz, view: "markets", group_by_event: false, page_size: 200 });
+  const f = FilterState.parse({ q: fitted(`${m[1]} ${m[7] ?? ""}`, cover ? " spread" : " moneyline"), tz, view: "markets", group_by_event: false, page_size: 200 });
   const bets: { market: StoreMarket; side: Side }[] = [];
   for (const { market } of apply(ks, f, undefined, undefined, { quick: true }).rows) {
     const team = cover ? /^(.+?) wins? by /i.exec(market.sides[0]!.outcome)?.[1] : market.sides[0]!.outcome;
@@ -127,7 +129,7 @@ export function nearSides(ks: Store, q: string, tz?: string): { market: StoreMar
   const rest = `${q.slice(0, m.index)} ${way === "o" ? "over" : way === "u" ? "under" : ""} ${q.slice(m.index + m[0].length)}`.replace(/\b(over|under)\b(?=.*\b\1\b)/gi, " ");
   const p = parse(rest, { cities: ks.search.cities, tz }), typed = wordsOf(p.text.join(" ")).filter((w) => w !== "over" && w !== "under");
   if (!typed.length) return [];
-  const f = FilterState.parse({ q: rest, tz, view: "markets", group_by_event: false, page_size: 200 });
+  const f = FilterState.parse({ q: fitted(rest), tz, view: "markets", group_by_event: false, page_size: 200 });
   const near: { market: StoreMarket; side: Side; off: number; total: boolean }[] = [];
   for (const { market, side } of apply(ks, f, undefined, undefined, { quick: true }).rows) {
     const label = market.sides[0]!.outcome, line = /^(.*?)\b(?:over (\d+(?:\.\d+)?)|(\d+)\+)/i.exec(label);
@@ -154,7 +156,7 @@ export function spreadSides(ks: Store, q: string, tz?: string): { market: StoreM
   if (!rest) return undefined;
   const names = (s: string) => wordsOf(parse(s, { cities: ks.search.cities, tz }).text.join(" "));   // short names written out, "spread" and "1st half" left out
   const near = names(winner).at(-1) ?? names(after)[0], part = !!parse(rest, { cities: ks.search.cities, tz }).periods;
-  const f = FilterState.parse({ q: `${rest} spread`, tz, view: "markets", group_by_event: false, page_size: 200 });
+  const f = FilterState.parse({ q: fitted(rest, " spread"), tz, view: "markets", group_by_event: false, page_size: 200 });
   const found: { market: StoreMarket; side: Side; off: number }[] = [];
   for (const { market } of apply(ks, f, undefined, undefined, { quick: true }).rows) {
     const label = /^(.+?) wins? by (?:over|more than) (\d+(?:\.\d+)?)/i.exec(market.sides[0]!.outcome);
@@ -171,11 +173,16 @@ export function spreadSides(ks: Store, q: string, tz?: string): { market: StoreM
   return found.length ? found.sort((a, b) => a.off - b.off) : undefined;
 }
 
+/** "saints -3" when Kalshi has no spread on that game: the game itself. The 3 was looked for in every bet, and offered "Arizona to score 35 or fewer
+ *  points" (Dec 26). The search as typed when it has no spread in it. */
+export const withoutLine = (q: string): string => q.replace(LINE, " ").trim() || q;
+
 /** The Kalshi bets these words find, on the side they ask for. Words that name no bet ("nfl today", "tonights games") list who wins each game first,
  *  the most traded ones: they came in ticker order, so first-touchdown bets on players nobody typed filled the list (Dec 26). */
-export function kalshiWordHits(ks: Store, q: string, { tz }: { tz?: string } = {}): CheckHit[] {
-  const spread = unique((spreadSides(ks, q, tz) ?? []).map((x) => hit(x.market, x.side)));
+export function kalshiWordHits(ks: Store, typed: string, { tz }: { tz?: string } = {}): CheckHit[] {
+  const spread = unique((spreadSides(ks, typed, tz) ?? []).map((x) => hit(x.market, x.side)));
   if (spread.length) return spread;
+  const q = withoutLine(typed);
   const who = winSides(ks, q, tz), asked = (who?.bets ?? []).map((x) => hit(x.market, x.side));
   if (who?.only) return unique(asked);
   const p = parse(q, { cities: ks.search.cities, tz });
