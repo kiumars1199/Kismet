@@ -34,23 +34,56 @@ if (typeof window !== "undefined") window.addEventListener("beforeunload", () =>
 export const reloadWaitMs = (now = Date.now()): number => (now - leftAt < 10_000 ? 10_000 : 1_200);
 export const UPDATED_TITLE = "Kismet was just updated";
 export const UPDATED_TEXT = "This page was open while we updated the site. Reload to get the new version.";
+export const CUT_TITLE = "This page didn't finish loading";
+export const CUT_TEXT = "The connection dropped while it was loading. Reload to try again.";
+
+/** The file the error names, else one of this page's own script files: after a deploy both are gone from the server. */
+const fileToCheck = (error: unknown): string | null => {
+  const e = error as { request?: unknown; message?: unknown } | null;
+  const named = typeof e?.request === "string" && e.request ? e.request : /https?:\/\/[^\s)]+/.exec(String(e?.message ?? ""))?.[0];
+  if (named) return named;
+  return typeof document === "undefined" ? null : document.querySelector<HTMLScriptElement>('script[src*="/_next/static/chunks/"]')?.src || null;
+};
+const CHECK_MS = 4_000;
+/** True only when the server itself says the file is gone. Dec 25: a file fails to load for another reason too. Safari stops a page's
+ *  unfinished loads the moment the person taps a link or a button that leaves it, and that looked the same as a deploy: the page reloaded
+ *  itself, and the reload cancelled where they were going (seen in e2e/overhaul-iphone on WebKit). A file that is still on the server
+ *  was cut off, not replaced: no reload by itself then. */
+export async function reallyGone(error: unknown): Promise<boolean> {
+  const url = fileToCheck(error);
+  if (!url) return false;
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), CHECK_MS);
+  try {
+    const res = await fetch(url, { method: "HEAD", cache: "no-store", signal: stop.signal });
+    return res.status === 404 || res.status === 410;
+  } catch { return false; } finally { clearTimeout(timer); }
+}
 
 /** Dec 25: with the old file gone the visitor landed on "Something went wrong on our side", and "Try again" could not help: the failed
- *  file is remembered, so it failed again. Only reloading the page gets the new files. So that is done for them, once; if it does not
- *  help (or there is no connection: a reload would swap this page for the browser's own), the screen says what happened and its button reloads. */
-function Updated() {
-  const [reloading, setReloading] = useState(false);
+ *  file is remembered, so it failed again. Only reloading the page gets the new files. So that is done for them, once, when the server
+ *  confirms the file is gone; if it does not help (or there is no connection: a reload would swap this page for the browser's own), the
+ *  screen says what happened and its button reloads. */
+function Updated({ error }: { error: unknown }) {
+  const [phase, setPhase] = useState<"checking" | "reloading" | "updated" | "cut">("checking");
   useEffect(() => {
-    if (navigator.onLine === false || !mayReloadNow()) return;
-    setReloading(true);
-    const t = setTimeout(() => window.location.reload(), reloadWaitMs());
-    return () => clearTimeout(t);
-  }, []);
-  if (reloading) return <section className="mx-auto max-w-xl py-16 md:py-24"><p role="status" className="text-[15px] text-muted">Getting the latest version…</p></section>;
+    if (navigator.onLine === false) { setPhase("cut"); return; }
+    let here = true, timer: ReturnType<typeof setTimeout> | undefined;
+    void reallyGone(error).then((gone) => {
+      if (!here) return;
+      if (!gone) return setPhase("cut");
+      if (!mayReloadNow()) return setPhase("updated");
+      setPhase("reloading");
+      timer = setTimeout(() => window.location.reload(), reloadWaitMs());
+    });
+    return () => { here = false; clearTimeout(timer); };
+  }, [error]);
+  if (phase === "checking") return <section className="mx-auto max-w-xl py-16 md:py-24" aria-busy="true" />;   // a moment: no screen to flash
+  if (phase === "reloading") return <section className="mx-auto max-w-xl py-16 md:py-24"><p role="status" className="text-[15px] text-muted">Getting the latest version…</p></section>;
   return (
     <section className="mx-auto flex max-w-xl flex-col items-start gap-4 py-16 md:py-24">
-      <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{UPDATED_TITLE}</h1>
-      <p className="text-[15px] leading-relaxed text-muted">{UPDATED_TEXT}</p>
+      <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{phase === "updated" ? UPDATED_TITLE : CUT_TITLE}</h1>
+      <p className="text-[15px] leading-relaxed text-muted">{phase === "updated" ? UPDATED_TEXT : CUT_TEXT}</p>
       <button type="button" onClick={() => window.location.reload()} className={`${btnPrimary} mt-2 min-h-12`} data-testid="reload-for-update">Reload</button>
     </section>
   );
@@ -58,7 +91,7 @@ function Updated() {
 
 function Screen({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => { console.error(error); }, [error]);
-  if (staleBuild(error)) return <Updated />;
+  if (staleBuild(error)) return <Updated error={error} />;
   return (
     <section className="mx-auto flex max-w-xl flex-col items-start gap-4 py-16 md:py-24">
       <p className="font-heading text-sm font-semibold tabular-nums text-negative">500</p>

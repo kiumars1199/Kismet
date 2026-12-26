@@ -69,3 +69,76 @@ test("script files that fail while another page is on its way: the visitor gets 
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/Terms/);
   await ctx.close();
 });
+
+// Dec 25: a file fails to load for another reason too. Safari stops a page's unfinished loads the moment the person taps something that
+// leaves it; that looked like a deploy, and the reload cancelled where they were going. Here the files are cut off in transit while the
+// server still has them: the page asks the server, hears they are there, and does not reload by itself.
+test("a file cut off in transit, still on the server: no reload by itself, and Reload gets the page", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, hasTouch: true, extraHTTPHeaders: { "x-e2e-device": `cut-${Date.now()}` } });
+  const page = await ctx.newPage();
+  let cut = false, dropped = 0, asked = 0, documents = 0;
+  await ctx.route("**/*", (route) => {
+    const req = route.request();
+    if (req.resourceType() === "document") documents++;
+    if (cut && req.url().includes("/_next/static/chunks/")) {
+      if (req.method() === "HEAD") { asked++; return route.continue(); }   // the question to the server gets its real answer: 200
+      dropped++;
+      return route.abort("connectionreset");
+    }
+    return route.continue();
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Today's bets");
+  await page.waitForLoadState("networkidle");
+  const before = documents;
+  cut = true;
+  const link = page.getByRole("contentinfo").getByRole("link", { name: "Refunds" });
+  await link.scrollIntoViewIfNeeded();
+  await link.tap();
+  await expect(page.getByRole("heading", { name: "This page didn't finish loading" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Kismet was just updated")).toHaveCount(0);
+  await expect(page.getByText("Something went wrong")).toHaveCount(0);
+  expect(dropped, "the tap asked for files that were cut off").toBeGreaterThan(0);
+  expect(asked, "the server was asked whether the file is still there").toBe(1);
+  await page.waitForTimeout(1500);
+  expect(documents, "the page did not reload by itself").toBe(before);
+  expect(await page.evaluate(() => sessionStorage.getItem("me:reloaded-for-build")), "the once-a-minute reload is not used up").toBeNull();
+  cut = false;   // the connection is back
+  await page.getByTestId("reload-for-update").tap();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/Refund/, { timeout: 20_000 });
+  await ctx.close();
+});
+
+// The case itself, as close as Chromium gets to it: a file is still loading when the person leaves for another page, the new page is
+// slow to answer (3 s: longer than the short wait before a reload), and the unfinished load is dropped meanwhile. The browser does not
+// say the page is being left, as phones often don't (the longer wait depends on that). They must arrive where they were going.
+test("leaving the page while a file is still loading, on a slow connection: you arrive where you were going", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, hasTouch: true, extraHTTPHeaders: { "x-e2e-device": `leave-${Date.now()}` } });
+  const page = await ctx.newPage();
+  await ctx.addInitScript(() => { window.addEventListener("beforeunload", (e) => e.stopImmediatePropagation(), true); });   // leaving is not announced
+  let hold = false, homeLoads = 0;
+  const held: Array<() => void> = [];
+  await ctx.route("**/*", async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.resourceType() === "document" && path === "/") homeLoads++;
+    if (req.resourceType() === "document" && path === "/about") { await new Promise((ok) => setTimeout(ok, 3000)); return route.continue(); }   // a slow page
+    if (hold && req.method() !== "HEAD" && path.startsWith("/_next/static/chunks/")) { held.push(() => void route.abort("aborted").catch(() => {})); return; }
+    return route.continue();
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Today's bets");
+  await page.waitForLoadState("networkidle");
+  hold = true;
+  const link = page.getByRole("contentinfo").getByRole("link", { name: "Refunds" });
+  await link.scrollIntoViewIfNeeded();
+  await link.tap();   // starts loading a file that will not finish
+  await expect.poll(() => held.length, { timeout: 10_000 }).toBeGreaterThan(0);
+  await page.evaluate(() => { window.location.assign("/about"); });   // the person leaves for another page
+  await page.waitForTimeout(300);
+  for (const drop of held) drop();   // the browser drops the unfinished load
+  await expect(page).toHaveURL(/\/about$/, { timeout: 20_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("How it works");
+  expect(homeLoads, "the page they left was not loaded again").toBe(1);
+  await ctx.close();
+});
