@@ -17,6 +17,7 @@ const ix = indexFromFile({ meta: { fetched_at: NOW }, rows: [
   row("KXNFLSPREAD-26DEC26CININD-CIN7", "Cincinnati vs Indianapolis: Spread", "Cincinnati wins by over 7.5 points", "sports.nfl", 52, TONIGHT),
   row("KXRIEMANN-28", "When will the Riemann hypothesis win the Millennium Prize?", "Before 2028", "other", 9, null),
   row("KXNOASK-28", "Will it snow in July?", "Before 2028", "other", null, null),
+  row("KXAI-30-SSI", "Best AI company at the end of the decade?", "Safe Superintelligence", "other", 5, null),
 ] } as never);
 const find = (q: string) => searchKalshi(ix, { q, page: 1, page_size: 20 } as never, NOW).rows.map((r) => r.subtitle);
 
@@ -33,8 +34,13 @@ describe("searches about the price", () => {
   it("a chance or a payout goes by the price to buy; a bet nobody is selling has neither", () => {
     expect(find("long shots tonight")).toEqual(["Indianapolis", "Leeds", "Tie"]);
     expect(find("long shots")).toContain("Before 2028");
-    expect(find("long shots")).toHaveLength(5);
+    expect(find("long shots")).toHaveLength(6);
     expect(find("nfl pays 3x")).toEqual(["Arizona"]);
+  });
+  it("\"safe bets\" is about the price, not a name with Safe in it; the name is still found by itself", () => {
+    expect(find("safe bets")).toEqual(["Cincinnati"]);
+    expect(find("safe")).toEqual(["Safe Superintelligence"]);
+    expect(find("safe superintelligence")).toEqual(["Safe Superintelligence"]);
   });
   it("what the list can't tell still finds nothing", () => {
     expect(find("underdogs spread")).toEqual([]);
