@@ -234,6 +234,16 @@ export function kalshiFeeLine(s: Pick<Side, "ask" | "xvenue">): string | null {
   return `Kalshi fee: ${c < 0.5 ? "under 1" : `about ${Math.round(c)}`}¢ a contract, already in the payout above.`;
 }
 
+/** When less than `stake` dollars of this side is on sale at its price, the rest of the bet fills at a worse one and pays less than "$10 -> $X"
+ *  says (Dec 26: 10 of 68 sides of later NFL games). null when there is enough, or when Kalshi didn't say. */
+export function kalshiThinLine(s: Pick<Side, "xvenue">, stake: number): string | null {
+  const x = s.xvenue;
+  if (!x || x.size === undefined) return null;
+  const usd = x.size * (x.ask + x.fee);
+  if (usd >= stake) return null;
+  return `${usd < 1 ? "Less than $1" : `Only about $${Math.floor(usd)}`} of this bet is on sale at this price right now. The rest may cost more and pay less.`;
+}
+
 /** A quote's age in the words the rest of the app uses ("12 min", "5 h", "23 days": lib/format.ts ago()), never "544 h". */
 export const ageWords = (ageS: number): string => {
   const min = Math.floor(ageS / 60);

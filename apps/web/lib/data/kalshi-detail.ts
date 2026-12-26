@@ -3,7 +3,7 @@
 // caller's rate limit). On any failure the crawled price stays and the side's xvenue.at says how old it is ("Kalshi price N min old").
 // Switch off (KALSHI_DATA_PERMISSION != true) or no such bet: null, and the route is a 404. Nothing here touches Polymarket.
 import { KALSHI_ID_PREFIX, kalshiTickerOf } from "@/lib/kalshiHome";
-import type { Market } from "@/lib/types";
+import type { Market, Side } from "@/lib/types";
 import { feeMultOf } from "./kalshi-index";
 import { getKalshiBet, kalshiBetMarket, withLiveAsks } from "./kalshi-home";
 import { liveQuotes, liveQuotesOn } from "./kalshi-live";
@@ -22,7 +22,13 @@ export async function kalshiDetail(store: Store, id: string, allow?: () => Promi
   if (!liveQuotesOn()) return m;
   const t = kalshiTickerOf(m);
   const lq = (await liveQuotes([t], { allow })).get(t);
-  return lq ? withLiveAsks(m, lq.yes, lq.no, lq.at) : m;
+  if (!lq) return m;
+  const live = withLiveAsks(m, lq.yes, lq.no, lq.at);
+  const sized = (s: Side): Side => {
+    const size = s.side_index === 0 ? lq.yesSize : lq.noSize;
+    return s.xvenue && size !== undefined ? { ...s, xvenue: { ...s.xvenue, size } } : s;
+  };
+  return { ...live, sides: [sized(live.sides[0]), sized(live.sides[1])], best: sized(live.best) };
 }
 
 /** The bet's game has started (its start estimate is at or before `nowS`, unix s). Such a bet is not listed anywhere; its page says so and has no bet button. */

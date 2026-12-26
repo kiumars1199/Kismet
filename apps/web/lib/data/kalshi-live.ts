@@ -8,7 +8,8 @@ import { e2eMockOn } from "@/lib/e2e-mock";
 
 /** dollars (0-1), exactly as Kalshi sends them; null = Kalshi answered and nobody is selling that side right now; at = unix s.
  *  A ticker Kalshi did not answer for is absent from liveQuotes' result instead (the caller keeps the crawled price with its age). */
-export interface LiveQuote { yes: number | null; no: number | null; at: number }
+/** yesSize / noSize: contracts on sale at that price, when Kalshi says. */
+export interface LiveQuote { yes: number | null; no: number | null; at: number; yesSize?: number; noSize?: number }
 type Fetch = typeof fetch;
 
 export const LIVE_TTL_MS = 10_000;
@@ -38,6 +39,17 @@ export function askDollars(m: Record<string, unknown>, side: "yes" | "no"): numb
   if (typeof d === "string" && d.trim() !== "") return ok(Number(d));
   const c = m[`${side}_ask`];
   return typeof c === "number" ? ok(c / 100) : null;
+}
+
+/** How many contracts are on sale at each side's own ask. Buying No fills against the resting Yes bids, so its size is the Yes bid's. */
+function askSizes(m: Record<string, unknown>): Pick<LiveQuote, "yesSize" | "noSize"> {
+  const n = (k: string) => {
+    const v = m[k];
+    const x = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+    return typeof x === "number" && Number.isFinite(x) && x >= 0 ? x : undefined;
+  };
+  const yes = n("yes_ask_size_fp"), no = n("yes_bid_size_fp");
+  return { ...(yes !== undefined ? { yesSize: yes } : {}), ...(no !== undefined ? { noSize: no } : {}) };
 }
 
 /** Quotes for `tickers` (deduped, at most LIVE_BATCH_MAX): fresh ones from the 10 s cache, the rest in one request. Tickers Kalshi did not
@@ -70,7 +82,7 @@ export async function liveQuotes(tickers: string[], opts: { fetch?: Fetch; now?:
           const at = Math.floor(now() / 1000);
           for (const m of bodies.flatMap((b) => b.markets ?? [])) {
             if (typeof m.ticker !== "string") continue;
-            cache.set(m.ticker, { q: { yes: askDollars(m, "yes"), no: askDollars(m, "no"), at }, until: now() + LIVE_TTL_MS });
+            cache.set(m.ticker, { q: { yes: askDollars(m, "yes"), no: askDollars(m, "no"), at, ...askSizes(m) }, until: now() + LIVE_TTL_MS });
           }
         } catch (e) {
           console.warn("[kalshi live]", (e as Error).message);   // the crawled price stays, with its age

@@ -1,6 +1,6 @@
 // K2: "Why this bet?" for a Kalshi bet (the /m/kalshi:<ticker> page). Server component: every number is Kalshi's own quote, read on the server.
 import Link from "next/link";
-import { KALSHI_CREDIT_URL, kalshiPct, kalshiSideText, kalshiStakePays, kalshiTitle } from "@/lib/kalshiHome";
+import { KALSHI_CREDIT_URL, kalshiPct, kalshiSideText, kalshiStakePays, kalshiThinLine, kalshiTitle } from "@/lib/kalshiHome";
 import { kalshiDetailFigures } from "@/lib/kalshiChance";
 import { KALSHI_URL_RE } from "@/lib/betFigures";
 import { gameTime, timeIsStart } from "@/lib/format";
@@ -32,6 +32,7 @@ export function KalshiDetail({ m, sideIndex, nowS, openS, zone }: { m: Market; s
   // `openS`: seconds until it starts or closes, by the server's clock (the list's preview, a bet that is open, passes none)
   const over = started || (openS !== undefined && openS <= 0);
   const url = !over && f.priced && KALSHI_URL_RE.test(m.url) ? m.url : null;   // no price on this side: nothing to bet at
+  const thin = f.priced && !over ? kalshiThinLine(s, STAKE) : null;
   const chip = (i: 0 | 1) => `inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${i === sideIndex ? "border-accent bg-accent text-on-accent" : "border-border text-soft"}`;
   const quiet = "flex min-h-11 flex-1 items-center justify-center rounded-input text-[13px] font-medium text-accent-hover underline-offset-4 hover:underline";
   return (
@@ -55,6 +56,7 @@ export function KalshiDetail({ m, sideIndex, nowS, openS, zone }: { m: Market; s
       </div>
       {/* the card that opened this page says "82% chance" and "$10 → $12.04": the same words and line here (Dec 23) */}
       {f.priced && !over && <p data-slot="stake" className="text-[15px] font-semibold tabular-nums text-text">${STAKE} → {kalshiStakePays(s.ask, STAKE, m.fee_mult)}</p>}
+      {thin && <p data-testid="kalshi-thin" className="text-sm text-soft">{thin}</p>}
       {started && <p data-testid="kalshi-started" className="rounded-xl border border-border px-3 py-2 text-sm text-text">This game has started. Kismet lists bets before the game only.</p>}
       {over && !started && <p data-testid="kalshi-closed" className="rounded-xl border border-border px-3 py-2 text-sm text-text">This bet has closed.</p>}
       {/* with no sportsbook chance the line would only repeat the "Kalshi price" figure above it (iPhone walkthrough, Dec 12) */}
