@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { eventHref } from "@/components/alerts/eventHref";
 import { recall, runRules } from "@/lib/alerts";
 import { ALERTS_PER_DAY } from "@/lib/alerts-presets";
-import { fetchFlags, fetchMarket, fetchMarkets } from "@/lib/api";
+import { fetchFlags, fetchMarkets, fetchRow } from "@/lib/api";
 import { fetchEnds } from "@/lib/fetchEnds";
 import type { Settlement } from "@/lib/journal";
 import { hasPhoneAlerts, showNotification } from "@/lib/notify";
@@ -30,7 +30,7 @@ export function runAlertsNow(): Promise<number> {
       const events = await runRules(rules, {
         repo, dailyCap: { max: ALERTS_PER_DAY, used }, timeZone: timezone, favoriteTopics: favorite_topics, odds: odds_format, memory, told: new Set(told.map((e) => `${e.rule_id}|${e.market_id}`)), resting: (r) => wait.has(r.id),
         fetchMarkets: (q) => (q.view === "flags" ? fetchFlags(q) : fetchMarkets(q))   /* flags: Today's list, Kalshi included */,
-        fetchMarket: (id) => fetchMarket(id).then((r) => r.market, () => null),
+        fetchMarket: (id) => fetchRow(id).catch(() => null), together: true,
         fetchSettlements: async (ids) => {   // only called by "settled" rules
           const res = await fetchEnds("/api/settle", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
           return res.ok ? ((await res.json()) as Record<string, Settlement>) : {};

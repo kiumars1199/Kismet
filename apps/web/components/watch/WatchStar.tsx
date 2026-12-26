@@ -3,7 +3,7 @@
 // show "since saved". Without `market` it fetches the market first so the snapshot is real data.
 // The star changes once the server has the row; a failed write says so under the star (never a silent no-op).
 import { useEffect, useId, useState } from "react";
-import { fetchMarket } from "@/lib/api";
+import { fetchRow } from "@/lib/api";
 import { useEntitlements } from "@/lib/entitlements";
 import { UniqueViolation, getRepo } from "@/lib/repo";
 import { QuotaExceeded, SignedOut } from "@/lib/repo/supabase";
@@ -61,7 +61,7 @@ export function WatchStar({ marketId, side, market, tipAlign = "right" }: { mark
       });
       setSavedNote(true);
       if (!market) {
-        const m = await fetchMarket(marketId).then((r) => r.market, () => null);
+        const m = await fetchRow(marketId).catch(() => null);
         if (m) await repo.watchlist.update(row.id, { snapshot: snapshotOf(m, side) }).catch(() => null);   // the row is saved either way
       }
     } catch (err) {
