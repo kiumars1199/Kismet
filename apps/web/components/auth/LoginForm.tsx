@@ -177,13 +177,15 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
   const [knownBefore] = useState(() => !!currentMe());
   const signedIn = !!useMe()?.user;
   useEffect(() => {
-    if (!signedIn || left.current) return;   // `left`: this form's own log-in is already on its way
+    // `left`: this form's own log-in is already on its way. `waiting` ("Check your email"): the link they open signs them in and takes them to
+    // setup; going to Today from here at that moment cut it short (Dec 26). useSignedInElsewhere looks after that screen.
+    if (!signedIn || left.current || waiting) return;
     let off = false;
     const go = (user: unknown) => { if (user && !off && !left.current) window.location.replace(calmDestination(next)); };
     if (knownBefore) void loadMe(true).then((now) => go(now?.user));
     else go(true);
     return () => { off = true; };
-  }, [signedIn, next, knownBefore]);
+  }, [signedIn, next, knownBefore, waiting]);
   useEffect(() => {
     const back = (e: PageTransitionEvent) => { if (e.persisted && left.current) window.location.reload(); };
     window.addEventListener("pageshow", back);

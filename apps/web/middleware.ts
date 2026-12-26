@@ -11,13 +11,12 @@ import { TOPICS_COOKIE, defaultTopicsHref, parseTopicsCookie } from "@/lib/filte
 import { isAppToken } from "@/lib/auth/app-token";
 import { DEMO_MODE } from "@/lib/config";
 import { betPageFor, signedOutAccess } from "@/lib/auth/public-paths";
+import { DELETED_COOKIE, ENDED_COOKIE } from "@/lib/auth/ended-cookie";
 import { hasProductQuery, isTwinPath, routeFor } from "@/lib/static-routes";
 
 const COOKIE_OPTIONS = { httpOnly: true, secure: secureCookies(), sameSite: "lax" as const, path: "/" };   // production: always (lib/e2e-mock.ts)
 // Reachable during maintenance (T-142): sign-in (so an admin can always get back in), session, uptime check.
 const MAINTENANCE_OPEN = ["/login", "/reset-password", "/auth", "/api/auth", "/api/me", "/api/health", "/maintenance"];
-/** Set when a session is found ended, for as long as nobody signs in here: `known` below. Holds no personal data. */
-export const ENDED_COOKIE = "me_ended";
 const under = (path: string, list: string[]) => list.some((p) => path === p || path.startsWith(p + "/"));
 const hidden = () => Response.json({ error: "Not found" }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
 
@@ -143,11 +142,13 @@ export async function middleware(req: NextRequest) {
   }
   // With the app open, a request behind the page clears the ended session's cookie, and the next tap looked like a new visitor's: "Create your
   // free account" (Dec 26). So that a session ended here is remembered until someone signs in.
-  // An account just deleted (AccountActions opens /?deleted=1) has nothing left to log in to: nothing is remembered.
-  const gone = path === "/" && req.nextUrl.searchParams.has("deleted");
-  const known = had || req.cookies.has(ENDED_COOKIE);
+  // An account deleted here (app/api/account sets DELETED_COOKIE) has nothing left to log in to. A cookie of its own: a request still on its way
+  // when the account went can answer last and set ENDED_COOKIE again (Dec 26), and would undo anything written to that one.
+  const gone = req.cookies.has(DELETED_COOKIE);
+  const known = !gone && (had || req.cookies.has(ENDED_COOKIE));
   if (!data.user && had && !gone) res.cookies.set(ENDED_COOKIE, "1", { ...COOKIE_OPTIONS, maxAge: 30 * 86_400 });
   else if ((data.user || gone) && req.cookies.has(ENDED_COOKIE)) res.cookies.delete(ENDED_COOKIE);
+  if (data.user && gone) res.cookies.delete(DELETED_COOKIE);
   if (!data.user && req.cookies.has(TOPICS_COOKIE)) res.cookies.delete(TOPICS_COOKIE);   // F5: the topics hint belongs to a signed-in user
   if (!data.user) {
     const wall = accountWall(req, known);
@@ -197,7 +198,9 @@ export function accountWall(req: NextRequest, known = false): NextResponse | nul
   to.pathname = access === "login" || known ? "/login" : "/signup";
   // ended=1: Log in says why they are there ("You were signed out"); without it the page they tapped just turned into a login form
   to.search = `?next=${encodeURIComponent(path + req.nextUrl.search)}${known ? "&ended=1" : ""}`;
-  return NextResponse.redirect(to);
+  // no-store: the answer depends on who is asking. Back replays a kept redirect without asking the server, so a wall met as a new visitor
+  // was shown again after signing up and out: "Create your free account" for someone who has one (Dec 26).
+  return NextResponse.redirect(to, { status: 307, headers: { "Cache-Control": "private, no-store" } });
 }
 
 export const config = {
