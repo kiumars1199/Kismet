@@ -55,7 +55,7 @@ const THREES = /\bthrees\b|\bthree[ -]pointers?\b|\b3[ -]?pointers?\b|\b3pt\b/;
 /** "Cincinnati vs Indianapolis: 1st Touchdown", typed "first touchdown". */
 const NTH: Record<string, string> = { "1st": "first", "2nd": "second", "3rd": "third", "4th": "fourth", first: "1st", second: "2nd", third: "3rd", fourth: "4th" };
 const NTHS = /\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/g;
-const MAYBE = /[a-z]&[a-z]|['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
+const MAYBE = /mrbeast|[a-z]&[a-z]|['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
 /** The words of a title as people may type them instead, for the index to hold beside the title's own. */
 export function alsoTyped(title: string): string[] {
   const short = title.match(SHORTS);
@@ -75,6 +75,7 @@ export function alsoTyped(title: string): string[] {
   else if (TOTAL.test(s)) out.push("under");
   if (THREES.test(s)) out.push("threes", "three", "3s", "3pt", "3", "pointers");
   if (/\bassists\b/.test(s)) out.push("ast");
+  if (/\bmrbeast\b/.test(s)) out.push("mr", "beast");
   for (const w of s.match(NTHS) ?? NONE) out.push(NTH[w]!);
   out.push(...numbers(s), ...(short ?? NONE).flatMap((w) => SHORT[w]!));
   return out.length ? [...new Set(out)] : NONE;

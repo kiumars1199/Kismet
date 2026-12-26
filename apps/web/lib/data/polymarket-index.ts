@@ -3,7 +3,7 @@
 // the built index. These rows carry no price and no model chance, so they are never flags or Best bets and never leak a
 // live price past the Free delay: the page says "Not priced yet" and links to polymarket.com.
 import { whenAsked } from "@/lib/data/when-asked";
-import { asMeant, tokens, wordIn } from "@/lib/data/kalshi-index";
+import { asMeant, singular, tokens, wordIn } from "@/lib/data/kalshi-index";
 import { spursToo } from "@/lib/kalshiTeams";
 import { alsoTyped, fold } from "@/lib/search/spelling";
 import { topicsOf } from "@/lib/taxonomy";
@@ -57,28 +57,39 @@ export interface UnpricedQuery { q?: string; topics?: string[]; categories?: str
  *  rows the first `limit`. */
 export function searchUnpriced(ix: PolymarketIndex, priced: { has(id: string): boolean }, query: UnpricedQuery, now = Date.now() / 1000): UnpricedPage {
   const words = query.q ? tokens(query.q) : [];
-  const page = matches(ix, priced, query, words, now);
-  const fewer = page.total ? undefined : asMeant(query.q ?? "");
-  return fewer ? matches(ix, priced, query, fewer, now) : page;
+  // as in kalshi-index.ts searchKalshi: a word found only inside another one is the last thing meant
+  const { page, inside } = matches(ix, priced, query, words, now);
+  if (page.total) return page;
+  for (const w of [asMeant(query.q ?? ""), singular(words)]) {
+    const other = w && matches(ix, priced, query, w, now).page;
+    if (other?.total) return other;
+  }
+  return inside;
 }
 
-function matches(ix: PolymarketIndex, priced: { has(id: string): boolean }, query: UnpricedQuery, words: string[], now: number): UnpricedPage {
+function matches(ix: PolymarketIndex, priced: { has(id: string): boolean }, query: UnpricedQuery, words: string[], now: number): { page: UnpricedPage; inside: UnpricedPage } {
   const topics = query.topics?.length ? query.topics : undefined;
   const cats = query.categories?.length ? query.categories : undefined;
   const limit = Math.min(query.limit ?? PM_MORE_MAX, PM_MORE_MAX);
-  let total = 0;
-  const rows: UnpricedRow[] = [];
+  const page: UnpricedPage = { total: 0, rows: [] }, inside: UnpricedPage = { total: 0, rows: [] };
   for (let i = 0; i < ix.rows.length; i++) {
     const t = ix.rows[i]!;
     if (priced.has(t[0])) continue;
     if (topics && !topics.some((id) => ix.topics[i]!.includes(id))) continue;
     if (cats && !cats.includes(t[4])) continue;
     if (query.excludeCategories?.includes(t[4])) continue;
-    if (words.length && !words.every((w) => wordIn(ix.hay(i), w) || t[4].startsWith(w))) continue;
-    total++;
-    if (rows.length < limit) rows.push(rowOf(t, now));
+    let least = 2;
+    for (const w of words) {
+      const has = wordIn(ix.hay(i), w);
+      if (has < least && !t[4].startsWith(w)) least = has;
+      if (!least) break;
+    }
+    if (!least) continue;
+    const to = least === 1 ? inside : page;
+    to.total++;
+    if (to.rows.length < limit) to.rows.push(rowOf(t, now));
   }
-  return { total, rows };
+  return { page, inside };
 }
 
 const counted = new WeakMap<PolymarketIndex, WeakMap<object, number>>();

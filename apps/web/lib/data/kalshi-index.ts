@@ -36,14 +36,28 @@ const hayOf = (t: Tuple) => {
   const ticker = t[0].toLowerCase(), code = t[3].startsWith("sports") ? ticker : "";
   return `${fold(`${t[1]} ${t[2]}`)}\n${code}\n${[...alsoTyped(`${t[1]} ${t[2]}`), ...(code ? [] : [ticker, ticker.replace(/^kx/, "")])].join(" ")}`;
 };
-/** Is word `w` in `hay`? Up to three letters only from the start of a word: "ai" listed every bet on Spain (Dec 26). A game's ticker (between
- *  the line breaks above) runs its codes together, so there they count anywhere: "kc" in KXNFLGAME-26DEC27KCDEN. */
-export function wordIn(hay: string, w: string): boolean {
+/** Names of two letters, meant whole: "uk election" listed Ukraine's (Dec 26). */
+const WHOLE = new Set(["uk", "us", "eu", "un", "ai"]);
+const LETTER = /[a-z0-9]/;
+/** How well `hay` has the word `w`: 2 = a word of it starts with `w`, 1 = `w` is only in the middle of one ("nato" in "gubernatorial"; not counted
+ *  for up to three letters: "ai" listed every bet on Spain, Dec 26), 0 = not at all. A game's ticker (between the line breaks above) runs its
+ *  codes together, so after its series they count anywhere: "kc" in KXNFLGAME-26DEC27KCDEN,
+ *  "1h" in KXNFL1HWINNER, but not "pga" in KXCUPGAME. */
+export function wordIn(hay: string, w: string): 0 | 1 | 2 {
   let i = hay.indexOf(w);
-  if (i < 0 || w.length > 3 || /\d/.test(w)) return i >= 0;
-  const from = hay.indexOf("\n"), to = hay.lastIndexOf("\n");
-  for (; i >= 0; i = hay.indexOf(w, i + 1)) if (i === 0 || (i > from && i < to) || !/[a-z0-9]/.test(hay[i - 1]!)) return true;
-  return false;
+  if (i < 0) return 0;
+  const whole = WHOLE.has(w), digit = /\d/.test(w), from = hay.indexOf("\n"), to = hay.lastIndexOf("\n");
+  const codes = from < to ? hay.indexOf("-", from) : -1;
+  for (; i >= 0; i = hay.indexOf(w, i + 1)) {
+    if (i > from && i < to) { if (i === from + 3 || (codes > 0 && i > codes) || digit) return 2; }
+    else if ((i === 0 || !LETTER.test(hay[i - 1]!)) && !(whole && LETTER.test(hay[i + w.length] ?? ""))) return 2;
+  }
+  return w.length > 3 || digit ? 1 : 0;
+}
+/** "mortgage rates" for a title that says Mortgage Rate. undefined = no word to change. */
+export function singular(words: readonly string[]): string[] | undefined {
+  const one = words.map((w) => (w.length >= 5 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w));
+  return one.some((w, k) => w !== words[k]) ? one : undefined;
 }
 /** Team nicknames, and the topic's words ("weather.other": no title says weather, so "new york weather" found nothing). Matched from the start of
  *  the word: "nets" must not find the Hornets, nor "port" every bet in sports. */
@@ -133,23 +147,27 @@ const fits = (t: Tuple, r: Read): boolean => {
  *  categories, AND between them and with q), biggest volume first. `now` (unix s) hides markets that already closed or whose game started. */
 export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now() / 1000): KalshiPage {
   const words = query.q ? [...new Set(tokens(query.q))] : [];
-  const hits = matches(ix, query, words, now);
-  const fewer = hits.length ? undefined : asMeant(query.q ?? "");
-  if (fewer) hits.push(...matches(ix, query, fewer, now));
+  // the first way of reading the search that finds something; a word found only inside another one is the last
+  const as = (w: string[] | undefined, r?: Read) => (w ? matches(ix, query, w, now, r).hits : []);
+  const typed = matches(ix, query, words, now);
+  let hits = typed.hits;
+  if (!hits.length) hits = as(asMeant(query.q ?? ""));
   const read = hits.length || !query.q ? undefined : asRead(query.q, now, query.tz);
-  if (read) hits.push(...matches(ix, query, read.words, now, read));
+  if (read) hits = as(read.words, read);
   // "nba mvp winner": a prize is no game, so "winner" asked for nothing there is
-  if (read && !hits.length && read.types?.join() === "moneyline" && read.words.length) hits.push(...matches(ix, query, read.words, now, { ...read, types: undefined }));
+  if (read && !hits.length && read.types?.join() === "moneyline" && read.words.length) hits = as(read.words, { ...read, types: undefined });
+  if (!hits.length) hits = as(singular(words));
+  if (!hits.length) hits = typed.inside;
   const size = Math.min(Math.max(1, query.page_size), KALSHI_PAGE_MAX);
   const pages = Math.max(1, Math.ceil(hits.length / size));
   const page = Math.min(Math.max(1, query.page), pages);
   return { total: hits.length, page, page_size: size, pages, rows: hits.slice((page - 1) * size, page * size).map((i) => rowOf(ix.rows[i]!, feeMultOf(ix, ix.rows[i]!))) };
 }
 
-function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: number, read?: Read): number[] {
+function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: number, read?: Read): { hits: number[]; inside: number[] } {
   const topics = query.topics?.length ? query.topics : undefined;
   const cats = query.categories?.length ? query.categories : undefined;
-  const hits: number[] = [];
+  const hits: number[] = [], inside: number[] = [];   // inside: some word is only in the middle of another
   for (let i = 0; i < ix.rows.length; i++) {
     const t = ix.rows[i]!;
     if (t[9] !== null && t[9] <= now) continue;
@@ -159,9 +177,16 @@ function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: numb
     if (read && !fits(t, read)) continue;
     if (words.length) {
       const { hay, nick } = ix.words(i);
-      if (!words.every((w) => wordIn(hay, w) || nick.some((n) => n.startsWith(w)))) continue;
+      let least = 2;
+      for (const w of words) {
+        const has = wordIn(hay, w);
+        if (has < least && !nick.some((n) => n.startsWith(w))) least = has;
+        if (!least) break;
+      }
+      if (!least) continue;
+      if (least === 1) { inside.push(i); continue; }
     }
     hits.push(i);
   }
-  return hits;
+  return { hits, inside };
 }
