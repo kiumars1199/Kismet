@@ -62,16 +62,27 @@ async function land(url: URL, params: URLSearchParams) {
   const otpType = type === "recovery" || type === "signup" || type === "email" ? type : "magiclink";
   let recovery = false;
   let user = null;
+  // The account service itself failed (unreachable: no status, or 5xx): nothing is wrong with the link, and it can be opened again.
+  // It said "That link didn't work... your email is confirmed: log in with your password", which may not be true then (Dec 26).
+  let down = false;
+  // By name: the client gives some of its own refusals status 500 too (a code opened in a browser that never asked for it), and those
+  // are the link's fault. "Retryable" is no answer, or a 502/503/504; an API answer of 5xx is the service's own failure.
+  const failed = (error: { name?: string; status?: number; message: string }) => {
+    if (!(error.name === "AuthRetryableFetchError" || (error.name === "AuthApiError" && (error.status ?? 0) >= 500))) return;
+    down = true;
+    console.error("[auth/callback] account service failed", error.status, error.message);
+  };
   if (code) {
     const flowId = params.get("sb_flow_id") ?? undefined;
     const { data, error } = await supabase.auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined);
     // auth-js marks the PKCE verifier it stored for resetPasswordForEmail ("…/recovery"): only a reset requested
     // in this same browser and opened from the email reads as a recovery. Google or a plain email link never does.
-    if (!error) { user = data.user; recovery = (data as { redirectType?: string | null }).redirectType === "recovery"; }
+    if (!error) { user = data.user; recovery = (data as { redirectType?: string | null }).redirectType === "recovery"; } else failed(error);
   } else {
     const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash!, type: otpType });
-    if (!error) { user = data.user; recovery = otpType === "recovery"; }
+    if (!error) { user = data.user; recovery = otpType === "recovery"; } else failed(error);
   }
+  if (!user && down) return go(`/login?error=unavailable&next=${encodeURIComponent(next)}`);
   // A sign-up confirmation opened in another browser still confirms the address (Supabase does that before it
   // redirects here); only this browser's session is missing. The "link" message says to log in with the password.
   if (!user) return go(`/login?error=link&next=${encodeURIComponent(next)}`);
