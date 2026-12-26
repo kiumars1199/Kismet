@@ -6,7 +6,7 @@ import { betQuote } from "@/lib/betFigures";
 import { legOf, pastDated } from "@/lib/combos";
 import { apply, nowFor } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
-import { spreadSides } from "@/lib/check/kalshi-find";
+import { nearSides, spreadSides } from "@/lib/check/kalshi-find";
 import { sportLabel } from "@/lib/ice-home";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import type { Side, StoreMarket } from "@/lib/types";
@@ -32,7 +32,8 @@ function find(store: Store, q: string, kalshi: boolean): ParlayBet[] {
   const now = nowFor(store);
   const page = apply(store, FilterState.parse({ q, view: "markets", group_by_event: false, page_size: 200, sort: { key: "closes", dir: "asc" } }), undefined, undefined, { quick: true });
   // "jmu +6.5": that spread and the nearest ones, on the side typed, a "not to win by" included (Dec 26: it listed the opposite bets)
-  const spread = kalshi ? spreadSides(store, q) : undefined;
+  // "blazers wizards over 224.5": no such bet, so the nearest totals
+  const spread = kalshi ? spreadSides(store, q) ?? (page.rows.length ? undefined : nearSides(store, q)) : undefined;
   const games = new Map<string, (ParlayBet & { winner: boolean })[]>();
   const seen = new Set<string>();
   for (const { market: m, side } of spread ?? page.rows.map((x) => ({ market: x.market, side: undefined }))) {
