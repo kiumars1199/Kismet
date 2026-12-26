@@ -1,0 +1,156 @@
+// Search index (docs/13 § Matching and ranking), server only. Words (./wordIndex.ts) of the question (boost 3), event (2),
+// outcomes (2), teams/players/cities (3), tags + niche + topic labels (1). Words are AND-ed with prefix matching;
+// when that finds nothing, a second pass allows typos (1 edit for words of 5+ letters, 2 for 9+), so
+// "barcelna" finds Barcelona while exact searches ("texans") never pick up look-alikes ("texas").
+// A pasted Polymarket URL or event slug matches `slug`. Aliases are expanded by the parser (lib/search/parse.ts).
+import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
+import { collegeWords } from "@/lib/collegeTeams";
+import { kalshiGameKey, kalshiSearchRank } from "@/lib/kalshiGame";
+import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
+import { kalshiNicknames, spursToo } from "@/lib/kalshiTeams";
+import type { StoreMarket } from "@/lib/types";
+import { SLUG_URL } from "./parse";
+import { alsoTyped, asSearched, fold } from "./spelling";
+import { WordIndex, type Fuzzy } from "./wordIndex";
+
+export const tokenize = (s: string) => fold(s).split(/[^a-z0-9.]+/).map((t) => t.replace(/^\.+|\.+$/g, "")).filter(Boolean);
+
+const typo: Fuzzy = (term) => (/\d/.test(term) ? 0 : term.length >= 9 ? 2 : term.length >= 5 ? 1 : 0);
+/** `w` with two neighbouring letters the other way round: "cheifs", "eagels" (Dec 26). Two letters off for `typo`, one slip on a phone. */
+const swaps = (w: string): string[] => (w.length < 5 || /\d/.test(w) ? [] : [...w.slice(1)].flatMap((c, k) => (c === w[k] ? [] : [w.slice(0, k) + c + w[k] + w.slice(k + 2)])));
+/** `q` with each word that finds nothing by itself put right, or null when one can't be. Word by word, so a long search of common words costs a few
+ *  small lookups; trying every swap in the whole search kept a server busy for 2 s. */
+function unswapped(q: string, finds: (word: string) => boolean): string | null {
+  const words: string[] = [];
+  for (const w of tokenize(q)) {
+    const right = finds(w) ? w : swaps(w).find(finds);
+    if (!right) return null;
+    words.push(right);
+  }
+  return words.join(" ");
+}
+const BOOSTS = [3, 2, 2, 3, 1];   // question, event, outcomes, entities, tags
+
+interface Entity { name: string; ids: string[] }   // a team, player or city and the markets that mention it
+export interface SearchIndex {
+  /** Matching market ids → score (higher = better). Empty query → null (no filter). */
+  find(q: string): Map<string, number> | null;
+  /** Markets of a pasted Polymarket URL or event slug, else null. */
+  slug(q: string): Map<string, number> | null;
+  /** Teams, players and cities whose name matches q (prefix + typo), best first. */
+  entities(q: string, limit: number): Entity[];
+  cities: string[];
+}
+
+const GENERIC = new Set(["yes", "no", "over", "under", "up", "down", "draw", "tie", "other"]);
+
+/** Teams from "A vs. B" event titles and outcomes, players from props ("Name: …"), cities from weather questions. */
+function entitiesOf(m: StoreMarket): string[] {
+  const out: string[] = [];
+  if (m.category === "sports") {
+    const ev = m.event.replace(/\s+-\s+.*$/, "").replace(/^[^:]*:\s*/, "");
+    const vs = ev.split(/\s+vs\.?\s+/i);
+    if (vs.length === 2) out.push(...vs);
+    for (const s of m.sides) if (!GENERIC.has(s.outcome.toLowerCase()) && s.outcome.length > 2) out.push(s.outcome);
+    const who = /^([^:]+):/.exec(m.question)?.[1];
+    if (m.market_type === "props" && who && !/\svs\.?\s/i.test(who) && !/^(exact score|set handicap)/i.test(who)) out.push(who);
+  }
+  if (m.derived.city) out.push(m.derived.city);
+  return [...new Set(out.map((x) => x.trim()).filter((x) => x.length > 1))];
+}
+
+export function buildSearch(markets: StoreMarket[], bySlug: Map<string, StoreMarket[]>): SearchIndex {
+  const steps = searchSteps(markets, () => bySlug);
+  for (;;) { const r = steps.next(); if (r.done) return r.value; }
+}
+
+const SEARCH_SLICE = 4000;
+/** buildSearch, stopping every SEARCH_SLICE bets so a caller can let other requests run (lib/data/store.ts prepareSearch). */
+export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string, StoreMarket[]>): Generator<void, SearchIndex> {
+  const ents = new Map<string, Entity>();
+  const bets = new WordIndex(BOOSTS, tokenize, alsoTyped);
+  // the game each Kalshi bet is on (0 = none) and its place among that game's bets
+  const games = new Map<string, number>(), game: number[] = [], rank: number[] = [];
+  for (const [i, m] of markets.entries()) {
+    if (i && i % SEARCH_SLICE === 0) yield;
+    const names = entitiesOf(m);
+    for (const n of names) {
+      const k = n.toLowerCase();
+      const e = ents.get(k) ?? ents.set(k, { name: n, ids: [] }).get(k)!;
+      e.ids.push(m.id);
+    }
+    const key = m.category === "sports" && m.id.startsWith(KALSHI_ID_PREFIX) ? kalshiGameKey(m) : undefined;
+    if (key && !games.has(key)) games.set(key, games.size + 1);
+    game.push(key ? games.get(key)! : 0);
+    rank.push(key ? kalshiSearchRank(m) : 0);
+    bets.add([
+      m.question, m.event,
+      m.sides.map((s) => s.outcome).join(" "),
+      [...names, ...kalshiNicknames(m.kalshi_ticker), ...(m.kalshi_ticker ? collegeWords(m.kalshi_ticker, m.question, m.sides[0]?.outcome) : []), ...spursToo(`${m.question} ${m.event}`)].join(" "),
+      [...m.tags, m.niche, ...[...topicsOf(m)].map((id) => TAXONOMY[id]?.label ?? "")].join(" "),
+    ]);
+  }
+  bets.done();
+  yield;
+
+  const entityList = [...ents.values()];
+  const named = new WordIndex([1], tokenize, alsoTyped);
+  for (const e of entityList) named.add([e.name]);
+  named.done();
+  yield;
+  const bySlug = bySlugOf();
+
+  const cities = [...new Set(markets.flatMap((m) => (m.derived.city ? [m.derived.city] : [])))];
+
+  const slug = (q: string) => {
+    const raw = q.trim();
+    const s = SLUG_URL.exec(raw)?.[1] ?? (/^[a-z0-9-]+$/i.test(raw) ? raw.toLowerCase() : null);
+    const hits = s ? bySlug.get(s.toLowerCase()) : undefined;
+    return hits ? new Map(hits.map((m) => [m.id, 1])) : null;
+  };
+
+  return {
+    slug,
+    cities,
+    find(typed) {
+      const q = asSearched(typed.toLowerCase());
+      if (!q.trim()) return null;
+      const direct = slug(typed);
+      if (direct) return direct;
+      // text with no letter or digit (an emoji, "%") matches nothing; null would mean "no search" and list every market (audit, Dec 12)
+      if (!tokenize(q).length) return new Map();
+      let res = bets.search(q);
+      if (!res.length) res = bets.search(q, typo);
+      const put = res.length ? null : unswapped(q, (w) => bets.knows(w, typo));
+      if (put) res = bets.search(put, typo);
+      // "colts" listed 36 first-touchdown bets before the game itself (Dec 26: short titles score higher). Of one game's bets who wins comes first,
+      // then the spread and the total; the game as a whole keeps the place its best match earned.
+      // A game has up to 33 spreads and 29 totals: the ones nearest to even lead ("blazers wizards" began with over 195.5 at 95%), the named team's
+      // before the other's ("washington spread"). A title a little longer or shorter moves a score by less than 15%, a name by more.
+      const best: number[] = [], line: number[] = [];
+      for (const { doc, score } of res) {
+        const g = game[doc]!;
+        if (!g) continue;
+        if (score > (best[g] ?? 0)) best[g] = score;
+        if (rank[doc] === 1 && score > (line[g] ?? 0)) line[g] = score;
+      }
+      return new Map(res.map(({ doc, score }) => {
+        const m = markets[doc]!, top = best[game[doc]!]!;
+        if (rank[doc] === 2) return [m.id, top * 1.2 + score / 100];
+        if (rank[doc] === 1) return [m.id, top * (1.1 + (score > line[game[doc]!]! * 0.85 ? 0.05 : 0) + 0.08 * Math.min(0.5, 1 - m.best.win_prob))];
+        return [m.id, score];
+      }));
+    },
+    entities(typed, limit) {
+      const q = asSearched(typed.toLowerCase());
+      if (!tokenize(q).length) return [];
+      let res = named.search(q);
+      if (!res.length) res = named.search(q, typo);
+      return res
+        .map((r) => ({ e: entityList[r.doc]!, score: r.score }))
+        .sort((a, b) => b.score - a.score || b.e.ids.length - a.e.ids.length)
+        .slice(0, limit)
+        .map((x) => x.e);
+    },
+  };
+}

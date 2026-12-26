@@ -1,0 +1,471 @@
+"use client";
+// /check (SPEC F1): paste a link or search by words, pick a side, edit price and stake; every number updates as you type.
+// Only the first lookup calls /api/check (it counts toward Free's daily check); edits recompute here with the same
+// pure function the server used (lib/check/compute.ts), so nothing waits on the network.
+import { SHORT_WORDS } from "@/lib/check/copy";
+import { eventLineOver } from "@/lib/format";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useEarlyText } from "@/lib/earlyText";
+import type { CheckSearchResponse } from "@/app/api/check/search/route";
+import type { CheckExamplesResponse } from "@/app/api/check/examples/route";
+import { compute, ERROR_TEXT } from "@/lib/check/compute";
+import { kismetBet, kismetParlay, linkToSend, LONG_LINK, parseLink, unreadLinkText } from "@/lib/check/parse-link";
+import { LONG_WORDS, MAX_WORDS, searchable } from "@/lib/check/words";
+import { nextCheckText } from "@/lib/check/next-check";
+import type { CheckHit } from "@/lib/check/kalshi-find";
+import { KALSHI_ID_PREFIX, kalshiPct } from "@/lib/kalshiHome";
+import type { CheckResponse } from "@/lib/check/response";
+import { SCORE_FORMULA, SCORE_LABEL, SCORE_MEANS } from "@/lib/check/score";
+import { cash, payoutMoney } from "@/lib/format";
+import { chancePct, pricePct } from "@/lib/chance";
+import { effectivePrice, fillText } from "@/lib/check/price";
+import { INTL_ONLY, US_SMALL_PRINT, stars } from "@/lib/card";
+import { paysAfterFee } from "@/lib/check/pays";
+import { gapPts, NOT_A_PICK } from "@/lib/betFigures";
+import { chanceLineText } from "@/lib/chance-line";
+import { LogBetButton } from "@/components/journal/LogBetButton";
+import type { BiggerResponse } from "@/app/api/check/bigger/route";
+import { useMe, type MeResponse } from "@/lib/me";
+import { HowToBet } from "./HowToBet";
+import { fetchTwice } from "@/lib/ask";
+import { fetchEnds } from "@/lib/fetchEnds";
+
+const openHref = (h: CheckHit) => `/m/${encodeURIComponent(h.id)}?side=${h.side_index}`;
+type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit" } | { kind: "missing" } | { kind: "error"; text: string } | null;
+const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
+
+/** No answer came back at all: the phone's connection, nearly always. */
+export const NO_CONNECTION = "Couldn't reach Kismet. Check your connection and try again.";
+/** A search that failed. With the connection down it said "Search is unavailable right now", which blames the site and names nothing to do
+ *  (Dec 24), while a pasted link said to check the connection. fetch() throws a TypeError when no answer arrives; anything else is ours. */
+export const searchFailedText = (e: unknown): string => (e instanceof TypeError ? NO_CONNECTION : "Search is unavailable right now. Try again in a moment.");
+
+/** Audit, Dec 12: a refused request said "Something went wrong" / "Search is unavailable". Say what to do instead.
+ *  401: the session ended; 403: the bot check or the origin check refused this browser (a reload gets a fresh check). */
+export function refusedText(status: number): string | null {
+  if (status === 401) return "Your sign-in ended. Log in again to check this bet.";
+  if (status === 403) return "Your browser didn't pass our automated-traffic check. Reload the page and try again.";
+  return null;
+}
+
+/** Check tapped with an empty box. */
+/** Words that found nothing. "Bets", like the rest of the page ("markets" is our word, not a bettor's: Dec 24), and what to type instead. */
+/** Under the limit card's "See plans": the same words as under a plan card's "Start trial" (components/pricing/Plans TRIAL_NOTE; a test holds them equal). */
+export const LIMIT_TRIAL_NOTE = "New here? Your first 7 days are free. Cancel anytime.";
+/** Who can still start a trial, as far as the browser knows (Plans' trialOffered; checkout decides again): a visitor or a Free account that has not had one. */
+export const trialOpen = (me: Pick<MeResponse, "user" | "tier" | "trialed" | "demo" | "billing"> | null): boolean =>
+  !!me && !me.demo && me.billing && me.tier === "free" && !(me.user && me.trialed);
+export const NO_MATCH_TEXT = "No open bets match those words. Try a team or a topic.";
+/** Under a signed-out visitor's result (Dec 24): they have just seen what Kismet does, and the only way on was the small "Sign up" in the
+ *  header. The front page's own button and line (components/landing/Landing.tsx CTA_TEXT, NO_RISK; kept equal by test/check-signup-card.test.tsx:
+ *  importing that file here would put the landing in this page's JS). */
+export const SIGNUP_CARD = { title: "Today's bets most likely to win", body: "Kismet lists them every day, each with its chance and what $10 pays.", cta: "See today's bets, free", note: "Free. No card needed." } as const;
+/** The stake a result opens with. It was $100 ("A $100 bet brings back $124"); every card and the front page say what $10 pays (Dec 24). */
+export const DEFAULT_STAKE = 10;
+export const EXAMPLES_LABEL = "Try:";
+export const EMPTY_TEXT = "Type a team or topic, or paste a Kalshi or Polymarket link.";
+/** The address parameter that holds the searched words: /check?find=lakers. */
+export const FIND = "find";
+/** What a screen reader hears when rows arrive. */
+export const foundText = (n: number) => (n === 1 ? "1 bet found" : `${n} bets found`);
+/** How long after the last letter the rows are asked for. Long enough that a word typed at speed asks once. */
+export const TYPING_WAIT_MS = 250;
+
+export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {}) {
+  const sp = useSearchParams();
+  const router = useRouter();
+  const [text, setText] = useState("");
+  const early = useRef<HTMLInputElement>(null);
+  useEarlyText(early, setText);
+  const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState<Found>(limitedNow ? { kind: "limit" } : null);   // T-wt2i: the server page read the day's limit state (no check consumed); /api/check still answers and replaces this if it disagrees
+  const [hits, setHits] = useState<CheckSearchResponse["markets"]>([]);
+  const [side, setSide] = useState<0 | 1>(0);
+  const [priceText, setPriceText] = useState("");
+  const [filled, setFilled] = useState<number | null>(null);   // the exact market price the field was filled with (T-wt3i): the numbers use it while the text is unchanged
+  const fill = (ask: number) => { setFilled(ask); setPriceText(fillText(ask)); };
+  const [stakeText, setStakeText] = useState(String(DEFAULT_STAKE));
+  const started = useRef("");
+  const lastHits = useRef<CheckSearchResponse["markets"]>([]);   // the rows a result was opened from, for Back
+  const asked = useRef(0);       // the newest search or check: an answer to an older one is dropped
+  const searched = useRef("");   // the words the rows on screen (or on their way) are for
+  const me = useMe();
+  const [left, setLeft] = useState<number | null>(null);   // Free checks left today, from the last answer (X-Checks-Left)
+  const [bigger, setBigger] = useState<BiggerResponse["bigger"]>(null);
+  const freeKnown = !!me && me.tier === "free";
+
+  /** Fills the result; gives back the one bet a Kalshi link names, to open. */
+  async function run(body: { m?: string; link?: string; side?: 0 | 1 }): Promise<CheckHit | void> {
+    asked.current++;   // a search still on its way must not put its rows over this answer
+    setBusy(true); setHits([]);
+    try {
+      const r = await fetchEnds("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: DEFAULT_STAKE }) });
+      // An answer whose body is never read stays open in the browser (seen Dec 24: the daily-limit answer held its request for as long as the
+      // page lived). These three don't need the body: let it go.
+      if (!r.ok) void r.body?.cancel().catch(() => undefined);
+      if (r.status === 429) { setLeft(0); return setFound({ kind: "limit" }); }
+      if (r.status === 404) return setFound({ kind: "missing" });
+      if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment." });
+      const data = (await r.json()) as CheckResponse | { hits: CheckHit[] };
+      if ("hits" in data) {   // a Kalshi link: its bet's own page, or the event's bets to pick from
+        setFound(null);
+        if (data.hits.length === 1) return data.hits[0];
+        return setHits(data.hits);
+      }
+      const hdr = r.headers.get("x-checks-left");
+      setLeft(hdr === null ? null : Number(hdr));
+      setFound({ kind: "ok", data });
+      setSide(data.side);
+      setFilled(data.result.price); setPriceText(fillText(data.result.price));
+    } catch {
+      setFound({ kind: "error", text: NO_CONNECTION });
+    } finally { setBusy(false); }
+  }
+
+  // /check?m=<id>&side=<0|1> (the "Check" link on a bet card)
+  useEffect(() => {
+    const m = sp.get("m");
+    const key = `${m}|${sp.get("side")}`;
+    // Back from a result that was opened from the search rows (Dec 24): the rows come back, with the words still in the box. Before, a tap
+    // on a row replaced the page's address, so Back left Check a bet altogether and a wrong tap meant finding the page and searching again.
+    if (!m && started.current && lastHits.current.length) { started.current = ""; setFound(null); setHits(lastHits.current); return; }
+    if (!m || started.current === key) return;
+    started.current = key;
+    void run({ m, side: sp.get("side") === "1" ? 1 : 0 });
+  }, [sp]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const q = text.trim();
+    if (!q) { setHits([]); return setFound({ kind: "error", text: EMPTY_TEXT }); }   // a tap on Check with nothing typed did nothing at all
+    const own = kismetBet(q);   // a link to a bet on Kismet, as the Share button copies it
+    if (own) return own.m.startsWith(KALSHI_ID_PREFIX) ? router.push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`) : void (await run(own));
+    const parlay = kismetParlay(q);   // a shared parlay: the Parlay checker opens it
+    if (parlay) return router.push(`/check/combo?${new URLSearchParams({ legs: parlay })}`);
+    if (parseLink(q)) {
+      const link = linkToSend(q);   // without a long tail of tracking; null: the address itself is longer than the route takes
+      if (!link) { setHits([]); return setFound({ kind: "error", text: LONG_LINK }); }
+      const one = await run({ link });
+      if (one) router.push(openHref(one));
+      return;
+    }
+    const unread = unreadLinkText(q);
+    if (unread) { setHits([]); return setFound({ kind: "error", text: unread }); }
+    // nothing to look for, or more than the search takes: say so here (the route would refuse both, and its refusal read "at least 2 letters")
+    const cant = q.length > MAX_WORDS ? LONG_WORDS : searchable(q) ? null : SHORT_WORDS;
+    if (cant) { setHits([]); return setFound({ kind: "error", text: cant }); }
+    await search(q);
+  }
+
+  async function search(q: string) {
+    const mine = ++asked.current;
+    searched.current = q;
+    setBusy(true); setFound(null);
+    try {
+      const r = await fetchEnds(`/api/check/search?${new URLSearchParams({ q, kalshi: "1" })}`);
+      if (!r.ok) void r.body?.cancel().catch(() => undefined);   // not read below: let it go (see run())
+      if (mine !== asked.current) return;   // newer words were typed, or a bet was opened
+      if (r.status === 400) { setHits([]); return setFound({ kind: "error", text: SHORT_WORDS }); }   // the rows of the search before are not this one's
+      if (!r.ok) { const t = refusedText(r.status); if (t) return setFound({ kind: "error", text: t }); throw new Error(String(r.status)); }
+      const list = ((await r.json()) as CheckSearchResponse).markets;
+      if (mine !== asked.current) return;
+      setHits(list);
+      if (list.length) remember(q);
+      if (!list.length) setFound({ kind: "error", text: NO_MATCH_TEXT });
+    } catch (e) { if (mine === asked.current) setFound({ kind: "error", text: searchFailedText(e) }); }
+    finally { if (mine === asked.current) setBusy(false); }
+  }
+
+  // The words searched for are kept in the address (/check?find=lakers). A signed-out visitor who tapped a Kalshi row was sent to sign up,
+  // and Back returned to an empty page: the words and the rows were gone (Dec 24). Now Back, or a refresh, finds them again. Not "q":
+  // the header's search box reads that one. A page with a bet open (?m=) keeps its own address.
+  const remember = (q: string) => {
+    if (typeof window === "undefined" || window.location.pathname !== "/check") return;
+    const now = new URLSearchParams(window.location.search);
+    if (now.get("m") || (now.get(FIND) ?? "") === q) return;
+    window.history.replaceState(null, "", q ? `/check?${new URLSearchParams({ [FIND]: q })}` : "/check");
+  };
+  useEffect(() => {
+    const now = new URLSearchParams(window.location.search);
+    const q = (now.get(FIND) ?? "").trim().slice(0, MAX_WORDS);
+    if (q && !now.get("m")) setText((t) => t || q);   // the typing search below then asks for them
+  }, []);
+
+  // Results while typing (Dec 24), as the parlay checker beside it already does: the rows waited for a tap on Check. Only for words: a
+  // link is checked with Check, which counts toward Free's daily check. And only while no answer is on screen: a stray letter must not
+  // take away the result someone is reading. Quiet: no "Looking it up…", no "No bets match" halfway through a word; Check still says those.
+  const words = text.trim();
+  const showing = found?.kind === "ok" || found?.kind === "limit";
+  useEffect(() => {
+    // busy: Check asked for something and its answer is on the way. Asking again made that answer "older", so nothing ended the wait: Check stayed off
+    // and "Looking it up…" stayed on. When it lands, this runs again for the words in the box.
+    if (showing || busy || words === searched.current) return;
+    if (words.length > MAX_WORDS || parseLink(words) || kismetBet(words) || kismetParlay(words) || unreadLinkText(words)) return;   // Check's to answer
+    // cleared, or down to one letter: the rows were for other words, so they go
+    if (!searchable(words)) { if (searched.current) { searched.current = ""; asked.current++; setHits([]); remember(""); } return; }
+    const t = setTimeout(() => {
+      if (words === searched.current) return;   // Check, or an example, already asked for these words
+      const mine = ++asked.current;
+      searched.current = words;
+      fetchEnds(`/api/check/search?${new URLSearchParams({ q: words, kalshi: "1" })}`)
+        .then(async (r) => {
+          if (!r.ok) { void r.body?.cancel().catch(() => undefined); if (mine === asked.current) searched.current = ""; return; }
+          const list = ((await r.json()) as CheckSearchResponse).markets;
+          if (mine === asked.current) { setHits(list); if (list.length) remember(words); }
+        })
+        .catch(() => { if (mine === asked.current) searched.current = ""; });   // offline or refused: nothing to show, and Check will say why
+    }, TYPING_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [words, showing, busy]);
+
+  // the empty page's one-tap searches: asked for once, after the page is up, and only when nothing was linked to
+  const [examples, setExamples] = useState<string[]>([]);
+  const deepLinked = !!sp.get("m");
+  useEffect(() => {
+    if (deepLinked || limitedNow) return;
+    let live = true;
+    fetchTwice("/api/check/examples").then((r) => (r.ok ? (r.json() as Promise<CheckExamplesResponse>) : null)).then((j) => { if (live && j?.words?.length) setExamples(j.words.slice(0, 3)); }).catch(() => { /* no chips: the box still works */ });
+    return () => { live = false; };
+  }, [deepLinked, limitedNow]);
+  const blank = !deepLinked && !found && hits.length === 0;
+
+  const limited = found?.kind === "limit";
+  const [nextCheck, setNextCheck] = useState("");
+  useEffect(() => { if (limited) setNextCheck(nextCheckText(Date.now())); }, [limited]);
+
+  const data = found?.kind === "ok" ? found.data : null;
+  const biggerFor = data ? `${data.market.id}:${side}` : null;
+  useEffect(() => {
+    setBigger(null);
+    if (!biggerFor) return;
+    const [m, sd] = biggerFor.split(":");
+    let live = true;
+    fetchTwice(`/api/check/bigger?${new URLSearchParams({ m: m!, side: sd! })}`).then((r) => (r.ok ? (r.json() as Promise<BiggerResponse>) : null)).then((j) => { if (live && j) setBigger(j.bigger); }).catch(() => {});
+    return () => { live = false; };
+  }, [biggerFor]);
+  const deepLink = !!sp.get("m");
+  const loading = busy || (deepLink && found === null);
+  const cur = data?.sides.find((s) => s.index === side) ?? null;
+  const { price, fromMarket } = effectivePrice(priceText, filled);
+  const stake = stakeText.trim() === "" ? NaN : Number(stakeText);
+  const r = useMemo(() => (cur ? compute(cur.base, Number.isNaN(price) ? 0 : price, Number.isNaN(stake) ? 0 : stake, fromMarket) : null), [cur, price, stake, fromMarket]);
+
+  // Verdict from the same value rating the cards use (lib/card.ts stars): no value after fees = Overpriced.
+  // Gate 2: rated only at the price the card shows (the US quote on a US card) and only for a bet on today's Best bets there.
+  // Anything else gets our chance and the price, no edge, score or return: the same answer the bet's card gives.
+  const buyable = cur?.base.buyable !== false;
+  const rated = !!cur && buyable && side === data?.side && !!data?.has_edge;
+  const verdict = useMemo(() => {
+    if (!r || !cur || r.error || r.chance === null || r.multiplier === null) return null;
+    if (!buyable) return { label: "NOT RATED", good: false, line: "No Polymarket US price right now, so there is nothing to buy at the listed price. We don't rate it." };
+    if (!rated) return { label: "NOT RATED", good: false, line: `${NOT_A_PICK}.${data?.honest ? ` The chance below is what ${cur.base.shown?.basis === "sharp" ? "sharp sportsbooks say" : "the market's price says"}, not a promise.` : ""}` };
+    const st = stars({ roi_pct: (r.chance * r.multiplier - 1) * 100, model_neff: cur.base.n });
+    const gp = r.gap === null ? null : Math.round(Math.abs(r.gap) * 100);
+    const pl = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
+    const gapLine = gp === null ? "" : r.gap! >= 0 ? `Our chance is ${pl(gp)} above the price.` : `Our chance is ${pl(gp)} below the price.`;
+    if (!st) return { label: "OVERPRICED", good: false, line: `Priced above our chance. ${gapLine}` };
+    if (st.n === 1) return { label: "FAIR", good: false, line: `Fair. ${gapLine}` };
+    return { label: "PRICED BELOW OUR CHANCE", good: true, line: `Priced below our chance. ${gapLine}` };
+  }, [r, cur, buyable, rated, data?.honest]);
+  // M2b: a bet that isn't rated shows the one plain chance line (sharp sportsbooks, else the market's own after fees), never our estimate.
+  // A typed price moves the market's chance with it (price + fee); sharp sportsbooks' chance doesn't depend on the price.
+  const shown = !rated && data?.honest ? cur?.base.shown : undefined;
+  const plain = shown && r ? { basis: shown.basis, p: shown.basis === "sharp" || r.error ? shown.p : Math.min(0.99, r.price + cur!.base.feeRate * r.price * (1 - r.price)) } : null;
+
+  // A deep link keeps one screen of height (so the footer stays below the fold whether the answer is the tall result, the missing note or the short limit card, and nothing moves when it arrives); the limit card itself is only as tall as its text (T-wt2g), and once it shows the screenful is released (T-wt2i: it left ~550 px of empty space under a 158 px card; the footer rises into view, which the reviewer's 0.02 budget has to absorb, see launch-wt2i).
+  return (
+    <div className={`flex flex-col gap-5 [--check-h:1000px] md:[--check-h:700px] [--miss-h:640px] ${deepLink && !(limitedNow && found?.kind === "limit") ? "min-h-[100svh]" : ""}`} data-testid="check-page">
+      <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
+        <label className="sr-only" htmlFor="check-q">Bet link or words</label>
+        <input ref={early} id="check-q" name={FIND} /* Check pressed before the code starts: the page itself opens /check?find=… */ value={text} onChange={(e) => { setText(e.target.value); setFound((f) => (f?.kind === "error" || f?.kind === "missing" ? null : f)); /* the note was about the old words */ }} placeholder="Team, topic or a link"
+          /* a phone's keyboard: the big key says Search (as in the header search), and it leaves a team name, a ticker or a pasted link as typed */
+          enterKeyHint="search" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          className="min-h-[52px] min-w-0 flex-1 rounded-button border border-border bg-surface px-3.5 text-base text-text placeholder:text-muted" />
+        <button type="submit" disabled={busy} className="min-h-[52px] rounded-button bg-accent px-5 text-[15px] font-bold text-on-accent hover:bg-accent-hover disabled:opacity-60">Check</button>
+      </form>
+
+      <p data-testid="check-free-line" className="-mt-1 min-h-5 text-[13px] text-faint">{/* the row is always there, so the plan arriving moves nothing */}
+        {freeKnown && <>Free plan: {left === null ? "1 check a day" : left === 1 ? "1 check left today" : `${left} checks left today`} · <Link href="/pricing" className="-my-3 inline-block py-3 font-semibold text-text">Unlimited with Pro</Link></>}
+      </p>
+
+      {/* Dec 24: the page opened as a blank box. One-tap searches for sports with open bets today; the row keeps its height, so the words
+          arriving move nothing, and it goes once there is something on screen. */}
+      {blank && (
+        <div data-testid="check-examples" className="-mt-2 flex min-h-11 flex-wrap items-center gap-2">
+          {examples.length > 0 && <>
+            <span className="text-[13px] text-muted">{EXAMPLES_LABEL}</span>
+            {examples.map((w) => (
+              <button key={w} type="button" disabled={busy} onClick={() => { setText(w); void search(w); }}
+                className="min-h-11 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-text hover:border-accent-border disabled:opacity-60">{w}</button>
+            ))}
+          </>}
+        </div>
+      )}
+
+      {/* one fixed-height status row so loading never shifts the page */}
+      {/* rows that arrive while typing came from no tap: a screen reader hears how many there are (not shown: the rows are the sighted answer) */}
+      <div className="min-h-6 text-[13px] text-muted" role="status" aria-live="polite">{busy ? "Looking it up…" : hits.length > 0 && !showing ? <span className="sr-only">{foundText(hits.length)}</span> : ""}</div>
+
+      {hits.length > 0 && (
+        <ul data-testid="check-hits" className="flex flex-col gap-2">
+          {hits.map((h) => (
+            <li key={`${h.id}-${h.side_index}`}>
+              <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) router.push(openHref(h)); else { lastHits.current = hits; window.history.pushState(null, "", `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`); } /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page). A step in the history, so Back returns to these rows. */ }}
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border">
+                <span className="line-clamp-2 min-w-0 break-words">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!busy && hits.length === 0 && text && found === null && null}
+
+      {found?.kind === "missing" && (
+        <p data-testid="check-missing" role="alert" style={deepLink ? { minHeight: "var(--miss-h)" } : undefined} className="rounded-card border border-border bg-surface p-4 text-sm text-soft">We couldn&apos;t find an open bet at that link. Try searching by words above.</p>
+      )}
+      {/* announced (Dec 25): these two answers were plain text, so a screen reader heard nothing after a tap on Check that failed */}
+      {found?.kind === "error" && <p role="alert" data-testid="check-problem" className="rounded-card border border-border bg-surface p-4 text-sm text-soft">{found.text}</p>}
+      {found?.kind === "limit" && (
+        <div data-testid="check-upgrade" className="flex flex-col items-start gap-3 rounded-card border border-accent-border bg-surface p-5">
+          <p className="text-sm text-soft">Free includes 1 bet check a day, and you&apos;ve used it. Pro and Premium check as many bets as you like.</p>
+          {/* when the next one comes: worked out in the browser (the card can be in the server's HTML), in a line that is always there, so it moves nothing */}
+          <p data-testid="check-next" className="-mt-1 min-h-5 text-[13px] text-muted">{nextCheck}</p>
+          <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See plans</Link>
+          {/* Dec 24: the card never said the paid plans start free. The plan cards' own line, for those who can still have the trial.
+              The line's room is always there (who is asking is known a moment after the card), so nothing moves when it fills in. */}
+          <p data-testid="check-trial" className="-mt-1 min-h-4 text-xs text-muted">{trialOpen(me) ? LIMIT_TRIAL_NOTE : ""}</p>
+        </div>
+      )}
+
+      {!data && deepLink && loading && found?.kind !== "limit" && <div data-testid="check-skeleton" aria-hidden="true" className="min-h-[var(--check-h)] animate-pulse rounded-card border border-border bg-surface" />}
+
+      {data && cur && r && (
+        <div aria-label="Check result" role="region" style={{ minHeight: "var(--check-h)" }} className="flex flex-col gap-3">
+          <section data-testid="check-verdict-card" className={`flex flex-col gap-3.5 rounded-hero border bg-surface p-[18px] ${verdict?.good ? "border-accent" : "border-border"}`}>
+            <div className="flex items-center justify-between gap-3">
+              {/* the event's name, unless the title already says it: "Colts vs. Texans" sat right above "Colts vs. Texans" (lib/format eventLineOver) */}
+              <span data-testid="check-event" className="text-[13px] text-faint">{eventLineOver(data.market.event, cur.title)}</span>
+              {verdict && <span data-testid="check-verdict" className={`rounded-full px-2.5 py-1 text-xs font-extrabold tracking-[0.06em] ${verdict.good ? "bg-accent text-on-accent" : "bg-surface-2 text-text"}`}>{verdict.label}</span>}
+            </div>
+            <div>
+              <h2 className="font-heading text-[20px] font-bold leading-tight">{cur.title}</h2>
+              <p className="text-[15px] text-muted">Your bet: {cur.outcome}</p>
+            </div>
+
+            <div role="group" aria-label="Side" className="flex flex-wrap gap-2">
+              {data.sides.map((s) => (
+                <button key={s.index} type="button" aria-pressed={s.index === side}
+                  onClick={() => { setSide(s.index); fill(s.base.ask); }}
+                  className={`min-h-11 rounded-input border px-4 text-sm font-semibold ${s.index === side ? "border-accent bg-accent-bg text-accent" : "border-border text-soft"}`}>
+                  {s.outcome}
+                </button>
+              ))}
+            </div>
+
+            {r.error === "no_model" ? (
+              <p data-testid="check-nomodel" className="text-sm text-soft">{ERROR_TEXT.no_model}</p>
+            ) : (
+              <>
+                <dl className="grid grid-cols-3 gap-2">
+                  {plain
+                    ? <Stat id="chance" label="Chance" value={chancePct(plain.p)} accent />
+                    : <Stat id="chance" label="We say" value={chancePct(r.chance)} accent />}
+                  <Stat id="market" label="Price" value={r.error || (!buyable && fromMarket) ? "—" : pricePct(r.marketPct)} />
+                  <Stat id="mult" label="Pays" value={r.multiplier === null ? "—" : paysAfterFee(r.multiplier)} />
+                </dl>
+                {plain && <p data-testid="check-chance-line" className="text-[15px] font-semibold text-text">{chanceLineText(plain)}</p>}
+                {verdict && <p data-testid="check-verdict-line" className="text-[15px] leading-normal text-muted">{verdict.line}</p>}
+              </>
+            )}
+          </section>
+
+          <section aria-label="Change the numbers" className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
+            <h3 className="text-[15px] font-bold">Try a different price or stake</h3>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1 text-[13px] text-muted">Price (%)
+                <input data-testid="check-price" inputMode="decimal" value={priceText} onChange={(e) => setPriceText(e.target.value.replace(/[^\d.]/g, ""))}
+                  className="min-h-11 rounded-input border border-border bg-input px-3 text-base text-text" />
+              </label>
+              <label className="flex flex-col gap-1 text-[13px] text-muted">Stake ($)
+                <input data-testid="check-stake" inputMode="numeric" value={stakeText} onChange={(e) => setStakeText(e.target.value.replace(/[^\d.]/g, ""))}
+                  className="min-h-11 rounded-input border border-border bg-input px-3 text-base text-text" />
+              </label>
+            </div>
+
+            {data.kalshi?.prices[side] != null && (
+              <p data-testid="check-kalshi" className="text-[13px] text-soft">
+                Kalshi&apos;s own price for {cur.outcome} is {kalshiPct(data.kalshi.prices[side]!)}.{" "}
+                <button type="button" className="min-h-11 text-accent underline" onClick={() => fill(data.kalshi!.prices[side]!)}>Use it</button>
+              </p>
+            )}
+            <div data-testid="check-error" className="min-h-[1.5rem] text-[13px] text-negative" role="alert">{r.error && r.error !== "no_model" ? ERROR_TEXT[r.error] : ""}</div>
+
+            {r.error !== "no_model" && (
+              <>
+                {!plain && <dl className="grid grid-cols-2 gap-2">
+                  <Stat id="edge" label="Gap (points)" value={!rated || r.gap === null || r.chance === null ? "—" : gapPts({ ask: r.price, win_prob: r.chance, fee: 0, edge: 0 })} />
+                  <Stat id="win-chance" label="Chance to win" value={r.chance === null || r.error || !rated ? "—" : chancePct(r.chance)} />
+                </dl>}
+                <div className="rounded-inner border border-border bg-surface-2 p-4">
+                  {!plain && <div className="flex items-baseline gap-3">
+                    <span data-testid="chk-score" className="font-heading text-[40px] font-bold leading-none text-accent">{r.score === null || !rated ? "—" : r.score}</span>
+                    <span data-testid="chk-score-label" className="text-sm text-muted">{SCORE_LABEL}</span>
+                  </div>}
+                  {!plain && rated && r.score !== null && <p data-testid="chk-score-means" className="mt-1 text-[13px] text-muted">{SCORE_MEANS}</p>}
+                  {rated && r.edge !== null && !r.error && <p data-testid="chk-netedge" className="mt-1 text-[13px] text-soft">After the fee: {pts(r.edge)} of win chance over the price.</p>}
+                  {/* T-cov2: the same has-an-edge answer as the bet's card (lib/data/edge.ts), for the side the server checked */}
+                  {rated && <p data-testid="chk-pick" className="mt-1 text-[13px] text-soft">Passes our checks at the listed price.</p>}
+                  {r.payout !== null && !r.error && (
+                    <p className="mt-2 text-[13px] text-soft">A {payoutMoney(r.stake)} bet brings back {cash(r.payout)} if it wins. Any single bet can lose.</p>
+                  )}
+                </div>
+              </>
+            )}
+
+            <details className="text-[13px] text-muted">
+              <summary className="min-h-11 cursor-pointer py-2">Why this number?</summary>
+              <p data-testid="check-basis" className="pb-2">{cur.basis}</p>
+              {/* the score's formula is the basis one tap away (CLAUDE.md rule 3), not part of the plain default view */}
+              {!plain && r.error !== "no_model" && <p data-testid="check-formula" className="pb-2 leading-relaxed">{SCORE_FORMULA}</p>}
+            </details>
+            {cur.base.venue !== "intl" && (
+              <p data-testid="check-venue" className="text-xs text-muted">{cur.base.venue === "us" ? US_SMALL_PRINT : INTL_ONLY}</p>
+            )}
+            {cur.base.venue !== "intl-only" && (
+              <LogBetButton key={`${data.market.id}:${side}`} className="w-full sm:w-auto" price={Number.isNaN(price) ? undefined : price} stakeUsd={Number.isNaN(stake) ? undefined : stake}
+                target={{ id: data.market.id, question: data.market.question, category: data.market.category, niche: data.market.niche, side_index: side, outcome: cur.outcome, win_prob: cur.base.winProb }} />
+            )}
+          </section>
+          {bigger && (
+            <section data-testid="check-bigger" className="flex flex-col gap-2 rounded-card border border-border bg-surface p-4">
+              <h3 className="text-[15px] font-bold">Want a bigger payout?</h3>
+              <p className="text-sm leading-normal text-muted">{bigger.question} pays {paysAfterFee(bigger.pays)}. {bigger.basis ? `${chanceLineText({ p: bigger.chance, basis: bigger.basis })}.` : `We give it ${chancePct(bigger.chance)}, the price says ${pricePct(bigger.price)}.`}</p>
+              <Link href={`/check?m=${encodeURIComponent(bigger.id)}&side=${bigger.side_index}`} className="flex min-h-11 items-center text-[15px] font-semibold text-accent">Check this instead</Link>
+            </section>
+          )}
+          <HowToBet links={data.market.links} />
+          {/* last on the page, so its arrival (once /api/me answers) moves nothing above it */}
+          {me && me.auth && !me.demo && !me.user && (
+            <section data-testid="check-signup" className="flex flex-col gap-2 rounded-card border border-accent-border bg-surface p-4">
+              <h3 className="text-[15px] font-bold">{SIGNUP_CARD.title}</h3>
+              <p className="text-sm leading-normal text-muted">{SIGNUP_CARD.body}</p>
+              <Link href="/signup" className="mt-1 flex min-h-12 items-center justify-center rounded-button bg-accent px-4 text-[15px] font-bold text-on-accent hover:bg-accent-hover">{SIGNUP_CARD.cta}</Link>
+              <p className="text-center text-xs text-faint">{SIGNUP_CARD.note}</p>
+            </section>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Stat({ id, label, value, accent = false }: { id: string; label: string; value: string; accent?: boolean }) {
+  return (
+    <div className="rounded-[12px] bg-surface-2 p-2.5">
+      <dt className="text-xs font-bold uppercase tracking-[0.08em] text-faint">{label}</dt>
+      <dd data-testid={`chk-${id}`} className={`font-heading text-2xl font-extrabold leading-tight ${accent ? "text-accent" : ""}`}>{value}</dd>
+    </div>
+  );
+}

@@ -1,0 +1,70 @@
+// Start an upgrade (docs/08): Stripe Checkout session, or a Payment Link with the user attached.
+// Never grants access itself; the tier changes only when the webhook arrives.
+import { createHash, randomUUID } from "node:crypto";
+import { z } from "zod";
+import { guard } from "@/lib/abuse";
+import { getUser, sameOrigin, supabaseServer } from "@/lib/auth/server";
+import { ALREADY_PAYING, PRICE_KEYS, alreadyPaying, billingMode, clientRef, paymentLinkUrl, priceId, stripeClient } from "@/lib/billing/stripe";
+import { readJson, TOO_LARGE, tooLarge } from "@/lib/body";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const Body = z.object({ price: z.enum(PRICE_KEYS) }).strict();
+
+export async function POST(req: Request) {
+  if (!sameOrigin(req)) return Response.json({ error: "Bad origin" }, { status: 403 });
+  const raw = await readJson(req, 4_096);   // RT-12: bounded
+  if (raw === TOO_LARGE) return tooLarge();
+  const parsed = Body.safeParse(raw);
+  if (!parsed.success) return Response.json({ error: "Unknown plan" }, { status: 400 });
+  const mode = billingMode();
+  if (!mode) return Response.json({ error: "Billing is not set up yet" }, { status: 503 });
+  const user = await getUser();
+  if (!user) return Response.json({ error: "Sign in first", login: "/login?next=/pricing" }, { status: 401 });
+  const refused = await guard(req, "checkout", user.id);   // BotID + 10/hour per account
+  if (refused) return refused;
+
+  const { price } = parsed.data;
+  const { data: sub, error: unread } = await (await supabaseServer())
+    .from("subscriptions").select("stripe_customer_id, trialed_at, status, stripe_subscription_id").eq("user_id", user.id).maybeSingle();
+  // The plan could not be read (the database had a bad moment). Going on treated the account as brand new: a paying account got a second
+  // subscription's payment page, and one that had used its trial got another 7 free days (Dec 26). No answer is not "no plan".
+  if (unread) {
+    console.error("[stripe] checkout: plan not read", unread.message);
+    return Response.json({ error: "Couldn't start checkout. Try again." }, { status: 503 });
+  }
+  // One subscription per account (Dec 25). The pricing page already sends a paying account to the billing portal, but only the page
+  // knew: a second tab that still showed Free, or a request made by hand, got a second subscription's payment page. Before the payment
+  // link too: that is a checkout as well.
+  if (alreadyPaying(sub)) return Response.json({ error: ALREADY_PAYING, account: "/account" }, { status: 409 });
+  if (mode === "links") return Response.json({ url: paymentLinkUrl(price, user) });
+
+  const origin = new URL(req.url).origin;
+  try {
+    // The same plan opened in two tabs is one payment page, not two that can both be paid: Stripe answers a repeated key with the first
+    // session. The key is the request itself, so a new plan, a used trial or a new hour (the signed reference) gets a page of its own.
+    const hour = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+    const params = {
+      mode: "subscription" as const,
+      line_items: [{ price: priceId(price), quantity: 1 }],
+      client_reference_id: clientRef(user.id, hour) ?? undefined,   // signed (RT-05), one verification path with Links
+      ...(sub?.stripe_customer_id ? { customer: sub.stripe_customer_id } : { customer_email: user.email || undefined }),
+      subscription_data: { metadata: { user_id: user.id }, ...(sub?.trialed_at ? {} : { trial_period_days: 7 }) },
+      success_url: `${origin}/account?checkout=success`,
+      cancel_url: `${origin}/pricing`,
+    };
+    const idempotencyKey = `checkout-${createHash("sha256").update(JSON.stringify([user.id, sub?.stripe_subscription_id ?? null, params])).digest("hex")}`;
+    const create = (key: string) => stripeClient()!.checkout.sessions.create(params, { idempotencyKey: key });
+    // Stripe repeats a failed answer (5xx) for a repeated key too, so one bad moment there would keep this plan shut until the hour ends.
+    // Once more with a key of its own: whatever the failed try made, nobody was given its address.
+    const session = await create(idempotencyKey).catch((e: unknown) => {
+      if (((e as { statusCode?: number } | null)?.statusCode ?? 0) >= 500) return create(randomUUID());
+      throw e;
+    });
+    return Response.json({ url: session.url });
+  } catch (e) {
+    console.error("[stripe] checkout failed", e instanceof Error ? e.message : e);
+    return Response.json({ error: "Couldn't start checkout. Try again." }, { status: 502 });
+  }
+}

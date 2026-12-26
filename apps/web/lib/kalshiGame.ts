@@ -1,0 +1,58 @@
+import type { Market } from "@/lib/types";
+
+/** A Kalshi bet on a real game: its series is a game, spread or total market (KXNBAGAME, KXSERIEAGAME, KXNFLSPREAD...), not fantasy
+ *  (KXNFLFFWEEK...), not esports (KXCS2GAME, KXLOLGAME...). Polymarket rows have no kalshi_ticker and are never "games" here. */
+const ESPORTS = /CS2|CSGO|LOL|DOTA|VALORANT|ESPORT/;
+export function isKalshiGame(m: Pick<Market, "kalshi_ticker" | "niche">): boolean {
+  const series = (m.kalshi_ticker ?? "").split("-")[0]!.toUpperCase();
+  return /^KX[A-Z0-9]+(GAME|SPREAD|TOTAL)$/.test(series) && !ESPORTS.test(series) && !/esport/i.test(m.niche ?? "");
+}
+
+type Tick = Pick<Market, "kalshi_ticker">;
+const seriesOf = (m: Tick) => (m.kalshi_ticker ?? "").split("-")[0]!.toUpperCase();
+
+/** One game, whatever event the bet sits in: the ticker tail ("26DEC06SACDEN" of "KXNBA1QTOTAL-26DEC06SACDEN-210"). A game's winner,
+ *  spread, total and quarter/half events share it (engine match/kalshi.py share_kickoff and pipeline event_kickoffs use the same rule),
+ *  while their event ids differ. undefined: not a Kalshi bet, or a ticker with no tail. */
+export function kalshiGameKey(m: Tick): string | undefined {
+  const tail = (m.kalshi_ticker ?? "").split("-")[1];
+  return tail ? tail.toUpperCase() : undefined;
+}
+
+/** The game (or other event) a bet is on: the key for "one bet per game" lists. */
+export const gameOf = (m: Pick<Market, "kalshi_ticker" | "event_id" | "id">): string => kalshiGameKey(m) ?? m.event_id ?? m.id;
+
+/** Part of a game, not the whole game: quarter, half, period, inning, map, set. Read from the series (KXNBA1QTOTAL, KXNBA1HTOTAL,
+ *  KXNHL2PSPREAD...) and from the title text, so either one is enough. */
+const PART_SERIES = /[A-Z]\d(?:Q|H|P|INN|MAP|SET)(?=[A-Z])|QTR|QUARTER|HALF|PERIOD|INNING|F5/;
+const PART_TITLE = /\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\s+(?:quarter|half|period|inning|set|map)s?\b|\b(?:quarter|half|period|inning|set|map)\s*#?[1-9]\b|\b[1-4]Q\b|\b[12]H\b|\b(?:quarters?|half|halves|halftime|periods?|innings?|regulation)\b/i;
+export function isPartOfGame(m: Tick & { question?: string }): boolean {
+  return PART_SERIES.test(seriesOf(m)) || PART_TITLE.test(m.question ?? "");
+}
+
+/** 0 = a game winner, 1 = a full-game spread or total, 2 = anything else (fantasy, esports, props, Polymarket). */
+export function kalshiGameRank(m: Pick<Market, "kalshi_ticker" | "niche">): 0 | 1 | 2 {
+  if (!isKalshiGame(m)) return 2;
+  return seriesOf(m).endsWith("GAME") ? 0 : 1;
+}
+
+/** Where a bet stands among the bets on its game in a search: 2 = who wins, 1 = the whole game's spread or total, 0 = the rest (players, one team's
+ *  points, halves and quarters). */
+export function kalshiSearchRank(m: Tick & { question?: string }): 0 | 1 | 2 {
+  const kind = /(?:(GAME|MATCH|FIGHT)|(?<!TEAM)(?:SPREAD|TOTAL))$/.exec(seriesOf(m));
+  return !kind || isPartOfGame(m) ? 0 : kind[1] ? 2 : 1;
+}
+
+/** The kinds of bet people name in a search ("chiefs to win", "lakers spread"). Every Kalshi bet's market_type is "yes/no", so those words found
+ *  no Kalshi bet at all (Dec 26): its series and title say which it is. */
+/** A ticker tail with a day and teams: "26DEC26CININD", "26DEC261630CININD". "26DEC26" alone is a day, not a game. */
+const GAME_TAIL = /^\d{2}[A-Z]{3}\d{2}(?:\d{4})?[A-Z][A-Z0-9]{3,}$/;
+const WIN_TITLE = /\b(?:wins?|winner|champions?)\b(?!\s+by\b)/i;
+export function kalshiBetTypes(m: Pick<Market, "kalshi_ticker" | "question">): Market["market_type"][] {
+  const series = seriesOf(m);
+  if (/SPREAD$/.test(series)) return ["yes/no", "spreads"];
+  if (/TOTAL$/.test(series)) return ["yes/no", "totals"];
+  if (/(?:GAME|MATCH|FIGHT)$/.test(series) || /^KX(?:SB|NBA|NHL|MLB)$/.test(series) || WIN_TITLE.test(m.question)) return ["yes/no", "moneyline"];
+  // Dec 26: everything else counted as a prop, so "player props" listed "Will the Onion Futures Act be repealed?" first. A prop is a bet on a game.
+  return GAME_TAIL.test(kalshiGameKey(m) ?? "") ? ["yes/no", "props"] : ["yes/no"];
+}

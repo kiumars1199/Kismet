@@ -1,0 +1,224 @@
+"use client";
+// Onboarding (docs/05 F-19): 3 skippable steps. Topics → favorites; how you bet → default stake; a short tour.
+// Ends on the safe `next` page when sign-in brought one, else Best bets filtered to the chosen topics.
+// Finishing or skipping sets profile.onboarded_at; a failed or slow save shows an error and still navigates.
+import { fetchTwice } from "@/lib/ask";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { TopicsPicker } from "@/components/settings/TopicsPicker";
+import { pendingTopics, settleTopicSaves } from "@/lib/topics/active";
+import { toQuery } from "@/lib/filters/url";
+import { FilterState } from "@/lib/filters/state";
+import { money } from "@/lib/format";
+import { DEMO_MODE, getRepo, repoReady } from "@/lib/repo";
+import { useProfile } from "@/lib/repo/hooks";
+import { PAYOUT_PREFS } from "@/lib/payout-pref";
+import { TOUR_KEY } from "./Tour";
+import { rememberDone } from "./OnboardingNudge";
+
+const STAKES = [10, 25, 50, 100, 250];
+
+const STEPS = [
+  { title: "What do you bet on?", line: "Your list opens on these." },
+  { title: "How do you bet?", line: "Two quick answers. You can change both anytime in Settings." },
+  { title: "How Kismet works", line: "Three things, then your bets." },
+];
+
+/** Marc, Dec 23: "they need to understand what we do". What Kismet is, how to read a card, that bets lose; nothing about features. */
+const explain = (venue: string) => [
+  { title: "We check the bets, you place them", body: `${venue} is ${venue === "Kalshi" ? "a US site" : "a site"} where you bet on sports and events. Kismet checks its open bets and lists the most likely winners first. Like one? You place it yourself on ${venue}.` },
+  { title: "How to read a bet", body: "“80% chance” is how likely the bet is to win. “Pays 1.20x” means $10 comes back as $12 if it wins. Likelier bets pay less." },
+  { title: "Any bet can lose", body: "Even an 80% bet loses about 1 time in 5. Tap “Why this bet?” to see where the chance comes from." },
+];
+
+const within = <T,>(p: Promise<T>, ms: number) =>
+  Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timed out")), ms))]);
+
+/** The last button while setup saves and Today loads (1 to 2 s on a slow phone, and the button only dimmed: Dec 24). */
+export const OPENING = "Opening your list…";
+/** Finishing or skipping with no connection: nothing can be saved or opened, so setup stays on screen. */
+export const OFFLINE_TEXT = "You're offline. Check your connection, then tap again.";
+/** The step the address names: #step-2 → 1, #step-3 → 2, anything else the first. */
+export function stepInUrl(): number {
+  const m = /^#step-([23])$/.exec(typeof location === "undefined" ? "" : location.hash);
+  return m ? Number(m[1]) - 1 : 0;
+}
+/** How many of setup's own history entries lie under this one (0 after a refresh, or on the first step). */
+const depthHere = (): number => { try { const d = (history.state as { obDepth?: unknown } | null)?.obDepth; return typeof d === "number" && d > 0 ? d : 0; } catch { return 0; } };
+
+/** `next`: a same-origin path already checked by the page (safeNext); "/" counts as none. */
+export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: "Kalshi" | "Polymarket" }) {
+  const router = useRouter();
+  const profile = useProfile();
+  const [step, setStep] = useState(0);
+  // Skip is disabled until hydrated (a click on the server HTML did nothing) and while finishing (one save, one navigation).
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const started = useRef(false);
+  const leaving = useRef(false);
+  // The phone's own Back (Dec 24): each step is a history entry (#step-2, #step-3), so Back goes to the step before instead of out of setup
+  // with it half done, and a refresh stays on the step. finish() folds those entries away, so Back from Today never reopens setup.
+  useEffect(() => {
+    setReady(true);
+    setStep(stepInUrl());
+    const onPop = () => { if (!leaving.current) setStep(stepInUrl()); };
+    addEventListener("popstate", onPop);
+    return () => removeEventListener("popstate", onPop);
+  }, []);
+  function goTo(n: number) {
+    if (n > step) {
+      try { history.pushState({ obDepth: depthHere() + 1 }, "", `${location.pathname}${location.search}#step-${n + 1}`); } catch { /* history off: the step still changes */ }
+      setStep(n);
+    } else if (depthHere() > 0) history.back();   // our own entry: popstate sets the step
+    else {   // arrived on this step by a refresh or a link: nothing of ours underneath
+      try { history.replaceState(history.state, "", `${location.pathname}${location.search}${n > 0 ? `#step-${n + 1}` : ""}`); } catch { /* as above */ }
+      setStep(n);
+    }
+  }
+  const [digest, setDigest] = useState(false);   // F12: morning email, explicit opt-in, off unless ticked
+  const [custom, setCustom] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  async function finish(skipped: boolean) {
+    if (started.current) return;
+    // No connection (Dec 24): the save failed and the page still moved on, onto the browser's own "no internet" page, with setup not
+    // saved. Stay here and say so; the same button works again once the connection is back. (onLine false is certain; true is not, so
+    // a save that fails while it reads true goes on as before.)
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return setError(OFFLINE_TEXT);
+    started.current = true;
+    setBusy(true);
+    // TOUR_KEY: the spotlight tour starts when setup was skipped and lands on Best bets. Finished setup, the last step just said the same things:
+    // five more pop-ups stood between a new user and the first bet (Dec 23). Everyone can replay it from Account.
+    try {
+      if (skipped && (!next || next === "/")) localStorage.setItem(TOUR_KEY, "1");
+    } catch { /* storage off */ }
+    rememberDone(false);   // P9: setup done in this browser, so no "Choose your topics" banner after it
+    setError(null);
+    let topics: string[] | undefined;
+    // The morning email they ticked. keepalive and a second try: the page moves on right below, which dropped a request still on its way, and
+    // nothing said the email was off (Dec 25). It gets 2 s of its own before that; failing to save it never blocks setup.
+    const email = digest && !DEMO_MODE
+      ? fetchTwice("/api/digest/optin", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: true }) }).catch(() => null)
+      : null;
+    try {
+      // Signed in: wait until AuthBoot has switched to the account store, or the flag would land only in this browser.
+      if (!DEMO_MODE) await within(repoReady, 8_000).catch(() => {});
+      // Topic taps may still be saving (80-400 ms each, in order). The landing filter is the list on the tiles, never the answer of
+      // whichever save happened to come back first: wait for the saves (2 s at most, then send the list once more with keepalive).
+      await settleTopicSaves(2_000);
+      const p = await within(getRepo().profile.patch({ onboarded_at: new Date().toISOString() }), 8_000);
+      rememberDone(true);
+      const list = pendingTopics() ?? p.favorite_topics;   // still pending after the cap: the chosen list; else the confirmed one
+      if (list.length) topics = list;
+    } catch (e) {
+      console.error("[onboarding] could not save:", e);
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {   // the connection went while saving: same as above
+        started.current = false;
+        setBusy(false);
+        return setError(OFFLINE_TEXT);
+      }
+      setError("Couldn't save your setup. You can change it any time in Settings.");
+    }
+    if (email) await within(email, 2_000).catch(() => {});
+    const to = next && next !== "/" ? next : `/${toQuery(FilterState.parse({ view: "flags", favorites_only: topics ? true : undefined, topics }))}`;
+    // F5: to land on the filtered Best bets, load the page fresh. A client navigation shows the route's loading
+    // skeleton first and then swaps in the cards (layout shift); a full load arrives with the cards and the pill.
+    // Replace, never push: setup is done, so Back from the list must not open it again. First step back over our own step entries.
+    leaving.current = true;
+    const depth = depthHere();
+    if (depth > 0) await new Promise<void>((done) => { addEventListener("popstate", () => done(), { once: true }); setTimeout(done, 600); history.go(-depth); });
+    if (topics && !(next && next !== "/")) { location.replace(to); return; }
+    router.replace(to);
+    // A client navigation can stall (e.g. a route still compiling); fall back to a full page load.
+    setTimeout(() => { if (location.pathname === "/onboarding") location.replace(to); }, 10_000);
+  }
+
+  const setStake = (usd: number) => usd > 0 && getRepo().profile.patch({ default_stake_usd: usd });
+  const choice = (on: boolean) =>
+    `flex min-h-12 items-center rounded-button border px-4 py-3 text-left text-sm ${on ? "border-accent bg-accent-bg text-accent" : "border-border bg-input text-soft hover:border-accent-border hover:text-text"}`;
+
+  return (
+    <section className="mx-auto flex max-w-3xl flex-col gap-8 py-4 md:py-8">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-1 items-center gap-2" role="progressbar" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step + 1} aria-label={`Step ${step + 1} of 3`}>
+          {STEPS.map((_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-accent" : "bg-track"}`} />)}
+        </div>
+        <button type="button" onClick={() => finish(true)} disabled={!ready || busy} className="min-h-11 rounded-button px-3 py-2 text-sm text-muted hover:text-text disabled:opacity-60">Skip setup</button>
+      </div>
+
+      {error && <p role="alert" className="rounded-button border border-border bg-muted-bg px-4 py-3 text-sm text-soft">{error}</p>}
+
+      <header>
+        {/* key: on a page the browser translated, React cannot change the number in place, and every step said "Step 1 of 3" (Dec 25) */}
+        <p key={step} className="text-sm text-muted">Step {step + 1} of 3</p>
+        <h1 className="mt-1 font-heading text-[28px] font-extrabold tracking-tight text-balance md:text-4xl">{STEPS[step].title}</h1>
+        <p className="mt-2 text-muted">{STEPS[step].line}</p>
+      </header>
+
+      {step === 0 && (
+        <>
+          <TopicsPicker />
+          {!DEMO_MODE && (
+            <label className="flex min-h-12 items-start gap-3 rounded-button border border-border bg-input px-4 py-3 text-sm text-soft">
+              <input type="checkbox" checked={digest} onChange={(e) => setDigest(e.target.checked)} className="mt-1 size-4 accent-accent" />
+              <span><span className="block font-medium text-text">Email me a short morning list</span><span className="text-muted">Up to 5 bets in your topics, once a day. Turn it off any time from the email or on Alerts.</span></span>
+            </label>
+          )}
+        </>
+      )}
+
+      {step === 1 && (
+        <div className="flex flex-col gap-8">
+          <fieldset className="flex flex-col gap-2.5" data-testid="payout-pref">
+            <legend className="mb-2.5 font-heading text-sm font-semibold text-soft">What kind of bets do you like?</legend>
+            <div className="flex flex-wrap gap-2">
+              {PAYOUT_PREFS.map((o) => (
+                <button key={o.id} type="button" aria-pressed={profile.payout_pref === o.id} onClick={() => void getRepo().profile.patch({ payout_pref: profile.payout_pref === o.id ? null : o.id })}
+                  className={`${choice(profile.payout_pref === o.id)} min-w-24 justify-center font-semibold`}>{o.label}</button>
+              ))}
+            </div>
+            <p className="text-sm text-muted">Safer bets win more often and pay less. Your list opens on the one you pick.</p>
+          </fieldset>
+          <fieldset className="flex flex-col gap-2.5">
+            <legend className="mb-2.5 font-heading text-sm font-semibold text-soft">How much do you usually bet?</legend>
+            <div className="flex flex-wrap gap-2">
+              {STAKES.map((usd) => {
+                const on = profile.default_stake_usd === usd;
+                return <button key={usd} type="button" aria-pressed={on} onClick={() => { setCustom(""); setStake(usd); }} className={`${choice(on)} min-w-20 justify-center tabular-nums`}>{money(usd)}</button>;
+              })}
+              <label className="flex items-center gap-2 rounded-button border border-border bg-input px-4 text-sm text-muted focus-within:border-accent">
+                Other $
+                <input inputMode="numeric" value={custom} placeholder={STAKES.includes(profile.default_stake_usd) ? "—" : String(profile.default_stake_usd)}
+                  onChange={(e) => { const v = e.target.value.replace(/[^\d]/g, "").slice(0, 6); setCustom(v); setStake(Number(v)); }}
+                  aria-label="Other stake in dollars" className="w-20 bg-transparent py-3 text-base text-text tabular-nums placeholder:text-muted focus:outline-none" />
+              </label>
+            </div>
+            <p className="text-sm text-muted">Filled in for you when you save a bet you placed.</p>
+          </fieldset>
+        </div>
+      )}
+
+      {step === 2 && (
+        <ol className="flex flex-col divide-y divide-border border-y border-border">
+          {explain(venue).map((t) => (
+            <li key={t.title} className="grid gap-1.5 py-5 md:grid-cols-[220px_1fr] md:gap-8">
+              <h2 className="font-heading text-lg font-semibold">{t.title}</h2>
+              <p className="max-w-prose leading-relaxed text-muted">{t.body}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-border bg-background px-4 pb-[calc(1rem+49px+max(env(safe-area-inset-bottom),8px))] pt-4 md:mx-0 md:px-0 md:pb-4">
+        {step > 0
+          ? <button type="button" onClick={() => goTo(step - 1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-button px-4 text-sm text-muted hover:text-text">Back</button>
+          : <span />}
+        {/* not ready until hydration, like the topic tiles and "Skip setup" (a tap on the server HTML is dropped): dimmed and cursor-wait */}
+        <button type="button" onClick={() => (step < 2 ? goTo(step + 1) : finish(false))} disabled={!ready || busy}
+          className="rounded-button bg-accent px-5 py-3 text-sm font-semibold text-on-accent enabled:hover:bg-accent-hover disabled:cursor-wait disabled:opacity-60">
+          {step < 2 ? "Next" : busy ? OPENING : "Show my list"}
+        </button>
+      </div>
+    </section>
+  );
+}

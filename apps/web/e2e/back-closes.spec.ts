@@ -1,0 +1,162 @@
+// Dec 25: with a window open ("Add a bet"), Back (the edge swipe on an iPhone) left the whole page. It closes the window now, and a window closed
+// with its X leaves nothing behind: the next Back goes to the page before, as it always did.
+import { expect, test, type Page } from "@playwright/test";
+
+test.use({ viewport: { width: 440, height: 956 }, hasTouch: true, isMobile: true });
+const add = (page: Page) => page.getByRole("button", { name: /add a bet/i }).first();
+const win = (page: Page) => page.getByRole("dialog", { name: "Add a bet" });
+const start = async (page: Page) => {
+  await page.goto("/results");
+  await page.goto("/bets");
+  await page.waitForLoadState("networkidle");
+  await add(page).tap();
+  await expect(win(page)).toBeVisible();
+};
+
+test("Back closes the window and stays on the page; the next Back leaves", async ({ page }) => {
+  await start(page);
+  await page.goBack();
+  await expect(win(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/bets$/);
+  await expect(add(page)).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/results$/);
+});
+
+test("closed with its X, opened and closed again: one Back leaves the page", async ({ page }) => {
+  await start(page);
+  for (let i = 0; i < 2; i++) {
+    await win(page).getByRole("button", { name: "Close" }).tap();
+    await expect(win(page)).toBeHidden();
+    if (i === 0) { await add(page).tap(); await expect(win(page)).toBeVisible(); }
+  }
+  await page.goBack();
+  await expect(page).toHaveURL(/\/results$/);
+});
+
+test("a tab tapped after the window was closed: Back, Back ends on the page before", async ({ page }) => {
+  await start(page);
+  await win(page).getByRole("button", { name: "Close" }).tap();
+  await page.getByRole("navigation", { name: "Main" }).last().getByRole("link", { name: "Parlay" }).tap();
+  await expect(page).toHaveURL(/\/combos$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/bets$/);
+  await expect(win(page)).toBeHidden();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/results$/);
+});
+
+test("Share on a bet: Back closes the share window, not the bet", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.locator("[data-row] a").first().tap();
+  const share = page.getByTestId("share-bet").first();
+  await share.tap();
+  const sheet = page.getByRole("dialog", { name: /share/i });
+  await expect(sheet).toBeVisible();
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(/[?&]m=/);
+  await expect(share).toBeVisible();
+  await page.goBack();
+  await expect(page).not.toHaveURL(/[?&]m=/);
+});
+
+for (const [name, button, panel] of [["Menu", /^Menu$/, "[data-testid=account-menu]"], ["bell", /^Alerts/, "[aria-label='Alerts inbox']"]] as const) {
+  test(`the ${name}: Back closes it and stays on the page`, async ({ page }) => {
+    await page.goto("/results");
+    await page.goto("/bets");
+    await page.waitForLoadState("networkidle");
+    await page.locator("header").getByRole("button", { name: button }).tap();
+    await expect(page.locator(panel)).toBeVisible();
+    await page.goBack();
+    await expect(page.locator(panel)).toBeHidden();
+    await expect(page).toHaveURL(/\/bets$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/results$/);
+  });
+}
+
+test("a page opened from the Menu: one Back returns to the page, menu shut", async ({ page }) => {
+  await page.goto("/bets");
+  await page.waitForLoadState("networkidle");
+  await page.locator("header").getByRole("button", { name: "Menu" }).tap();
+  await page.getByTestId("account-menu").getByRole("link", { name: /^Results/ }).tap();
+  await expect(page).toHaveURL(/\/results$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/bets$/);
+  await expect(page.getByTestId("account-menu")).toBeHidden();
+});
+
+test("More filters: Back closes the sheet and keeps what was picked", async ({ page }) => {
+  await page.goto("/markets");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: /more filters/i }).first().tap();
+  const sheet = page.getByRole("dialog", { name: "Filters" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByText("Group by event").tap();
+  await expect(page).toHaveURL(/\?/);
+  await sheet.getByLabel(/per page/i).selectOption({ index: 0 });
+  await page.waitForTimeout(500);
+  const picked = page.url();
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(picked);
+  await page.waitForTimeout(500);
+  expect(page.url()).toBe(picked);
+});
+
+const step2 = async (page: Page) => {
+  await win(page).getByRole("button", { name: /I can't find it/ }).tap();
+  await expect(win(page).getByLabel("What did you bet on?")).toBeVisible();
+};
+const step1 = (page: Page) => expect(win(page).getByLabel("Find the bet you placed")).toBeVisible();
+
+test("Add a bet, second step: Back goes to the first, then closes, then leaves", async ({ page }) => {
+  await start(page);
+  await step2(page);
+  await page.goBack();
+  await step1(page);
+  await page.goBack();
+  await expect(win(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/bets$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/results$/);
+});
+
+test("Add a bet, second step, its own Back button: one Back closes, the next leaves", async ({ page }) => {
+  await start(page);
+  await step2(page);
+  await win(page).getByRole("button", { name: "Back", exact: true }).tap();
+  await step1(page);
+  await page.goBack();
+  await expect(win(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/bets$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/results$/);
+});
+
+for (const way of ["X on the second step", "Back button, then X"]) {
+  test(`Add a bet closed (${way}): one Back leaves the page`, async ({ page }) => {
+    await start(page);
+    await step2(page);
+    if (way.startsWith("Back")) { await win(page).getByRole("button", { name: "Back", exact: true }).tap(); await step1(page); }
+    await win(page).getByRole("button", { name: "Close" }).tap();
+    await expect(win(page)).toBeHidden();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/results$/);
+  });
+}
+
+test("a sport tapped twice is one step: Back undoes it at once", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const chip = page.getByText("Soccer", { exact: true }).first();
+  await chip.tap();
+  await expect(page).toHaveURL(/t=sports\.soccer/);
+  await chip.tap();
+  await page.waitForTimeout(400);
+  await expect(page).toHaveURL(/t=sports\.soccer/);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/t=sports\.soccer/);
+});

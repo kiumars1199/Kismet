@@ -1,0 +1,214 @@
+// F3: every open Kalshi market, searchable by words and topic. Pure functions (no I/O): store.ts loads the file and
+// caches the built index for 120 s. Kalshi rows have no model chance, so they never become flags or Best bets.
+import { kalshiPays } from "@/lib/kalshiHome";
+import { feeMultIn } from "@/lib/kalshiId";
+import { kalshiNicknames, plainTeams, spursToo } from "@/lib/kalshiTeams";
+import { TEXT_ALIASES } from "@/lib/search/aliases";
+import { alsoTyped, asSearched, fold } from "@/lib/search/spelling";
+import { STOP, parse } from "@/lib/search/parse";
+import { collegeWords } from "@/lib/collegeTeams";
+import { kalshiBetTypes } from "@/lib/kalshiGame";
+import { kalshiPageUrl } from "@/lib/trade/urls";
+import { whenAsked } from "@/lib/data/when-asked";
+import type { KalshiFile, KalshiIndexFile, MarketType } from "@/lib/types";
+
+export const KALSHI_PAGE_MAX = 50;
+
+/** One Kalshi row as /api/markets serves it. `price_cents` = what a Yes costs now (ask, else last trade); null = "No price yet". */
+export interface KalshiRow {
+  ticker: string; title: string; subtitle: string; topic: string;
+  price_cents: number | null; yes_bid_cents: number | null; volume: number;
+  ask_cents: number | null;   // what a Yes costs right now; null = nobody is selling (price_cents is then the last trade)
+  closes_at: number | null;   // unix s
+  starts_at: number | null;   // the game's start (unix s), when the crawl knows it
+  has_page?: true;            // Kismet has a page for this bet (/m/kalshi:<ticker>); set by respond.ts
+  url: string;
+  fee_mult?: number;          // this bet's own Kalshi fee multiplier, when it is not the standard 1
+  venue: "kalshi";
+}
+export interface KalshiPage { total: number; page: number; page_size: number; pages: number; rows: KalshiRow[] }
+
+type Tuple = KalshiIndexFile["rows"][number];
+/** `words(i)`: what a search looks in for row i, made when first asked for; `ready` makes them all ahead of the first search. */
+export interface KalshiIndex { fetchedAt: number; rows: Tuple[]; words: (i: number) => Words; ready: () => Promise<void>; feeMult?: Record<string, number> }
+interface Words { hay: string; nick: string[] }
+
+/** What a search looks in: the title, the label, the ticker, and names as typed. */
+const hayOf = (t: Tuple) => {
+  const ticker = t[0].toLowerCase(), code = t[3].startsWith("sports") ? ticker : "";
+  return `${fold(`${t[1]} ${t[2]}`)}\n${code}\n${[...alsoTyped(`${t[1]} ${t[2]}`), ...(code ? [] : [ticker, ticker.replace(/^kx/, "")])].join(" ")}`;
+};
+/** Names of two letters, meant whole: "uk election" listed Ukraine's (Dec 26). */
+const WHOLE = new Set(["uk", "us", "eu", "un", "ai"]);
+const LETTER = /[a-z0-9]/;
+/** How well `hay` has the word `w`: 2 = a word of it starts with `w`, 1 = `w` is only in the middle of one ("nato" in "gubernatorial"; not counted
+ *  for up to three letters: "ai" listed every bet on Spain, Dec 26), 0 = not at all. A game's ticker (between the line breaks above) runs its
+ *  codes together, so after its series they count anywhere: "kc" in KXNFLGAME-26DEC27KCDEN,
+ *  "1h" in KXNFL1HWINNER, but not "pga" in KXCUPGAME. */
+export function wordIn(hay: string, w: string): 0 | 1 | 2 {
+  let i = hay.indexOf(w);
+  if (i < 0) return 0;
+  const whole = WHOLE.has(w), digit = /\d/.test(w), from = hay.indexOf("\n"), to = hay.lastIndexOf("\n");
+  const codes = from < to ? hay.indexOf("-", from) : -1;
+  for (; i >= 0; i = hay.indexOf(w, i + 1)) {
+    if (i > from && i < to) { if (i === from + 3 || (codes > 0 && i > codes) || digit) return 2; }
+    else if ((i === 0 || !LETTER.test(hay[i - 1]!)) && !(whole && LETTER.test(hay[i + w.length] ?? ""))) return 2;
+  }
+  return w.length > 3 || digit ? 1 : 0;
+}
+/** "mortgage rates" for a title that says Mortgage Rate. undefined = no word to change. */
+export function singular(words: readonly string[]): string[] | undefined {
+  const one = words.map((w) => (w.length >= 5 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w));
+  return one.some((w, k) => w !== words[k]) ? one : undefined;
+}
+/** Team nicknames, and the topic's words ("weather.other": no title says weather, so "new york weather" found nothing). Matched from the start of
+ *  the word: "nets" must not find the Hornets, nor "port" every bet in sports. */
+const nickOf = (t: Tuple) => [...kalshiNicknames(t[0]), ...collegeWords(t[0], t[1], t[2]), ...spursToo(t[1]), ...topicWords(t[3])];
+/** "other" is no word people mean: it is left out. */
+const topicWords = (topic: string) => {
+  let w = topicSeen.get(topic);
+  if (!w) topicSeen.set(topic, (w = tokens(topic).filter((x) => x !== "other")));
+  return w;
+};
+const topicSeen = new Map<string, string[]>();   // a few dozen topics for 164,000 rows
+const plain = (t: Tuple): Tuple => {
+  const title = plainTeams(t[1], t[0]), subtitle = plainTeams(t[2], t[0]);
+  return title === t[1] && subtitle === t[2] ? t : ([t[0], title, subtitle, ...t.slice(3)] as unknown as Tuple);
+};
+const byVolume = (a: Tuple, b: Tuple) => b[8] - a[8];
+
+const indexOf = (fetchedAt: number, all: Tuple[], feeMult?: Record<string, number>): KalshiIndex => {
+  const rows = all.map(plain).sort(byVolume);
+  const { at: words, ready } = whenAsked(rows, (t): Words => ({ hay: hayOf(t), nick: nickOf(t) }));
+  return { fetchedAt, rows, words, ready, feeMult };
+};
+
+/** From kalshi_index.json (every open market). */
+export const indexFromFile = (f: KalshiIndexFile): KalshiIndex => indexOf(f.meta.fetched_at, f.rows, f.meta.fee_mult);
+
+/** Kalshi's fee multiplier for a row (lib/kalshiId.ts feeMultIn); undefined = the standard fee. */
+export const feeMultOf = (ix: Pick<KalshiIndex, "feeMult">, t: Tuple): number | undefined => feeMultIn(ix.feeMult, t);
+
+/** Fallback when the scan wrote no kalshi_index.json (older scans, fixtures): the top markets in kalshi.json. */
+export function indexFromKalshi(f: KalshiFile): KalshiIndex {
+  return indexOf(f.meta.fetched_at, f.markets.map((m): Tuple => [
+    m.ticker, m.title, m.subtitle, m.topic ?? "other", m.series_ticker, m.yes_bid_cents, m.yes_ask_cents,
+    m.last_price_cents ?? null, m.volume, m.close_time ? Date.parse(m.close_time) / 1000 : null, m.start_ts ?? null,
+  ]));
+}
+
+const rowOf = (t: Tuple, mult?: number): KalshiRow => ({
+  ticker: t[0], title: t[1], subtitle: t[2], topic: t[3],
+  price_cents: t[6] ?? t[7] ?? null, yes_bid_cents: t[5], volume: t[8], ask_cents: t[6], closes_at: t[9], starts_at: t[10] ?? null, url: kalshiPageUrl(t[4], t[0]), venue: "kalshi", ...(mult === undefined ? {} : { fee_mult: mult }),
+});
+
+/** A row at Kalshi's price right now (`yes` in dollars, null = nobody is selling: the last trade then, as in the file). The crawl is minutes old,
+ *  so a search said 62% and the bet's own page 64% (Dec 26). */
+export const rowAtAsk = (r: KalshiRow, t: Tuple, yes: number | null): KalshiRow => {
+  const ask = yes === null ? null : Math.round(yes * 1e6) / 1e4;   // cents, sub-cent kept, without 0.57 * 100 = 56.99999
+  return { ...r, ask_cents: ask, price_cents: ask ?? t[7] ?? null };
+};
+
+/** A row is in topic `id` when its topic is `id` or a child of it ("sports.nfl" is in "sports" and in "sports.nfl"). */
+export const inTopic = (topic: string, id: string) => topic === id || topic.startsWith(`${id}.`);
+
+export interface KalshiQuery { q?: string; topics?: string[]; categories?: string[]; page: number; page_size: number; tz?: string }
+
+export const tokens = (q: string) => asSearched(fold(q)).split(/[^a-z0-9]+/).filter(Boolean);
+
+const ALIAS = new RegExp(`\\b(${Object.keys(TEXT_ALIASES).sort((a, b) => b.length - a.length).join("|")})\\b`, "g");
+
+/** "chiefs ml": the bet on who wins is a game market, which only its ticker says (KXNFLGAME). */
+const WINNER = /^(?:ml|moneylines?)$/;
+
+/** The search on All bets looks for every word typed. When nothing has them all, it looks again for what was meant, as the other searches do: the
+ *  words that name no bet are left out ("will the chiefs win" found no Kalshi bet, Dec 26) and short names are written out ("philly").
+ *  undefined = nothing to change, or nothing left to look for. */
+export function asMeant(q: string): string[] | undefined {
+  const typed = tokens(q), meant = tokens(q.toLowerCase().replace(ALIAS, (w) => TEXT_ALIASES[w]!)).filter((w) => !STOP.has(w)).map((w) => (WINNER.test(w) ? "game" : w));
+  return meant.length && meant.join(" ") !== typed.join(" ") ? meant : undefined;
+}
+
+/** What else the search says beside names: a day, a sport, a kind of bet ("chiefs tonight", "nfl spreads", "football"). The other searches read these
+ *  words; here they were looked for in the titles and found nothing (Dec 26). So do a chance, price or payout ("long shots", "pays 3x") and
+ *  "favorites"/"underdogs", about the price this list shows: the one to buy Yes. undefined = none of them, or a return or a side, which it doesn't know. */
+interface Read { words: string[]; topics?: string[]; types?: MarketType[]; when?: { from: number; to: number }; chance?: [number, number]; pays?: [number, number]; odds?: "favorite" | "underdog" }
+function asRead(q: string, now: number, tz = "America/New_York"): Read | undefined {
+  const p = parse(q, { now: now * 1000, tz });
+  const odds = p.side === "favorite" || p.side === "underdog" ? p.side : undefined, chance = p.chance ?? p.price;
+  if (p.roiMin !== undefined || (p.side && !odds) || (odds && p.marketTypes?.some((x) => x !== "moneyline")) || !(p.closes || p.topics || p.marketTypes || p.periods || chance || p.pays || odds)) return undefined;
+  return { chance, pays: p.pays, odds, words: tokens([...p.text, ...(p.periods ?? [])].join(" ")), topics: p.topics, types: odds ? ["moneyline"] : p.marketTypes, when: p.closes };   // "1H" is in the ticker (KXNFL1HWINNER)
+}
+/** Is a row of that kind, on that day? A game's day is its start: Kalshi closes it days later. */
+const fits = (t: Tuple, r: Read, mult?: number): boolean => {
+  if (r.chance || r.pays) {
+    const ask = t[6] === null ? null : t[6] / 100, pays = kalshiPays(ask, mult);
+    if (ask === null || pays === null) return false;   // nobody is selling
+    if (r.chance && (ask < r.chance[0] || ask > r.chance[1])) return false;
+    if (r.pays && (pays < r.pays[0] || pays > r.pays[1])) return false;
+  }
+  const at = (t[10] ?? t[9] ?? Infinity) * 1000;
+  return (!r.when || (at >= r.when.from && at <= r.when.to)) && (!r.topics || r.topics.some((id) => inTopic(t[3], id)))
+    && (!r.types || kalshiBetTypes({ kalshi_ticker: t[0], question: t[1] }).some((k) => r.types!.includes(k)));
+};
+
+/** Of the bets on who wins, each game's favorite (the one that costs most) or the rest of its teams. A draw is neither, and only a game has them. */
+function byOdds(rows: readonly Tuple[], hits: number[], odds: "favorite" | "underdog"): number[] {
+  const game = (t: Tuple) => t[0].slice(0, t[0].lastIndexOf("-")), top = new Map<string, number>();
+  const teams = hits.filter((i) => rows[i]![6] !== null && rows[i]![10] != null && !/^(tie|draw)$/i.test(rows[i]![2]));
+  for (const i of teams) top.set(game(rows[i]!), Math.max(top.get(game(rows[i]!)) ?? 0, rows[i]![6]!));
+  return teams.filter((i) => (rows[i]![6] === top.get(game(rows[i]!))) === (odds === "favorite"));
+}
+
+/** Rows whose title, label or ticker contain every word of q, in the topics asked for (OR within topics and
+ *  categories, AND between them and with q), biggest volume first. `now` (unix s) hides markets that already closed or whose game started. */
+export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now() / 1000): KalshiPage {
+  const words = query.q ? [...new Set(tokens(query.q))] : [];
+  // the first way of reading the search that finds something; a word found only inside another one is the last
+  const as = (w: string[] | undefined, r?: Read) => (w ? matches(ix, query, w, now, r).hits : []);
+  const typed = matches(ix, query, words, now);
+  const said = query.q ? asRead(query.q, now, query.tz) : undefined;
+  // nothing but a day ("jan 1", "nfl 1/3") is that day's bets, not every title that says "before Jan 1"
+  let hits = said?.when && !said.words.length ? as([], said) : [];
+  if (!hits.length) hits = typed.hits;
+  // "safe bets", "likely winners": a price and no name. Without its "bets", "safe" was looked for as a name and found Safe Superintelligence (Dec 26).
+  const priceOnly = !!said && !said.words.length && !!(said.chance || said.pays || said.odds);
+  if (!hits.length && !priceOnly) hits = as(asMeant(query.q ?? ""));
+  const read = hits.length ? undefined : said;
+  if (read) hits = as(read.words, read);
+  // "nba mvp winner": a prize is no game, so "winner" asked for nothing there is
+  if (read && !hits.length && !read.odds && read.types?.join() === "moneyline" && read.words.length) hits = as(read.words, { ...read, types: undefined });
+  if (!hits.length) hits = as(singular(words));
+  if (!hits.length) hits = typed.inside;
+  const size = Math.min(Math.max(1, query.page_size), KALSHI_PAGE_MAX);
+  const pages = Math.max(1, Math.ceil(hits.length / size));
+  const page = Math.min(Math.max(1, query.page), pages);
+  return { total: hits.length, page, page_size: size, pages, rows: hits.slice((page - 1) * size, page * size).map((i) => rowOf(ix.rows[i]!, feeMultOf(ix, ix.rows[i]!))) };
+}
+
+function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: number, read?: Read): { hits: number[]; inside: number[] } {
+  const topics = query.topics?.length ? query.topics : undefined;
+  const cats = query.categories?.length ? query.categories : undefined;
+  const hits: number[] = [], inside: number[] = [];   // inside: some word is only in the middle of another
+  for (let i = 0; i < ix.rows.length; i++) {
+    const t = ix.rows[i]!;
+    if (t[9] !== null && t[9] <= now) continue;
+    if (t[10] != null && t[10] <= now) continue;   // the game has started: Kismet lists bets before the game only
+    if (topics && !topics.some((id) => inTopic(t[3], id))) continue;
+    if (cats && !cats.some((id) => inTopic(t[3], id))) continue;
+    if (read && !fits(t, read, feeMultOf(ix, t))) continue;
+    if (words.length) {
+      const { hay, nick } = ix.words(i);
+      let least = 2;
+      for (const w of words) {
+        const has = wordIn(hay, w);
+        if (has < least && !nick.some((n) => n.startsWith(w))) least = has;
+        if (!least) break;
+      }
+      if (!least) continue;
+      if (least === 1) { inside.push(i); continue; }
+    }
+    hits.push(i);
+  }
+  return { hits: read?.odds ? byOdds(ix.rows, hits, read.odds) : hits, inside };
+}

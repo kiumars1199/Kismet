@@ -1,0 +1,19 @@
+// Dec 25: an alert's name longer than the server takes (80) was refused as if the connection had dropped.
+import { expect, it } from "vitest";
+import { savedTitle, targetName } from "@/components/watch/MyList";
+import { ROW } from "@/lib/repo/schemas";
+
+it("a target price's alert name always fits, keeps the price, and a short one is whole", () => {
+  expect(targetName("Texans to beat Colts", 0.6)).toBe("Texans to beat Colts: price at 60% or lower");
+  const long = "RCD Mallorca vs Barcelona: at least one team not to score in the 1st half";
+  for (const t of [0.01, 0.6, 0.605, 0.99]) for (let n = 40; n <= long.length; n++) {
+    const name = targetName(long.slice(0, n), t);
+    expect(ROW.alert_rules.shape.name!.safeParse(name).success, name).toBe(true);
+    expect(name).toMatch(/: price at [\d.]+% or lower$/);
+  }
+  expect(targetName(long, 0.6)).toMatch(/^RCD Mallorca vs Barcelona: at least one team not.*…: price at 60% or lower$/);
+});
+
+it("a bet that is gone is still named from what was saved", () => {
+  expect(savedTitle(true, null, null, null, 0)).toBe("Bet no longer listed");
+});

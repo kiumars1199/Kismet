@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "rm -rf node_modules && pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm build",
+  "regions": ["iad1"],
+  "crons": [
+    { "path": "/api/alerts/run", "schedule": "0 13 * * *" },
+    { "path": "/api/alerts/run/soon", "schedule": "*/10 * * * *" },
+    { "path": "/api/warm", "schedule": "*/2 * * * *" },
+    { "path": "/api/settle/run", "schedule": "30 7 * * *" },
+    { "path": "/api/lifecycle/run", "schedule": "41 15,18,21 * * *" },
+    { "path": "/api/digest/run", "schedule": "17,32,47 12 * * *" }
+  ]
+}

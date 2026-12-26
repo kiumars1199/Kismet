@@ -1,0 +1,87 @@
+// Kalshi names US teams by city ("Denver", "Los Angeles L"), never by nickname, so a search for "lakers" or "chiefs" found no Kalshi bet
+// (Dec 24). The nickname comes from the league and the team code in the ticker, and is only added to the searchable text: names shown on the
+// site stay Kalshi's own, but for a city with two teams (plainTeams below). A code that isn't here adds nothing.
+const TEAMS: Record<string, Record<string, string>> = {
+  NBA: {
+    ATL: "hawks", BKN: "nets", BOS: "celtics", CHA: "hornets", CHI: "bulls", CLE: "cavaliers cavs", DAL: "mavericks mavs", DEN: "nuggets nugs",
+    DET: "pistons", GSW: "warriors dubs", HOU: "rockets", IND: "pacers", LAC: "clippers clips", LAL: "lakers", MEM: "grizzlies", MIA: "heat", MIL: "bucks",
+    MIN: "timberwolves wolves twolves", NOP: "pelicans pels", NYK: "knicks", OKC: "thunder", ORL: "magic", PHI: "76ers sixers", PHX: "suns",
+    POR: "trail blazers", SAC: "kings", SAS: "spurs", TOR: "raptors", UTA: "jazz", WAS: "wizards",
+  },
+  NFL: {
+    ARI: "cardinals cards", ATL: "falcons", BAL: "ravens", BUF: "bills", CAR: "panthers", CHI: "bears", CIN: "bengals", CLE: "browns", DAL: "cowboys",
+    DEN: "broncos", DET: "lions", GB: "packers", HOU: "texans", IND: "colts", JAC: "jaguars jags", KC: "chiefs", LAC: "chargers bolts", LA: "rams", LAR: "rams",
+    LV: "raiders", MIA: "dolphins phins", MIN: "vikings vikes", NE: "patriots pats", NO: "saints", NYG: "giants", NYJ: "jets", PHI: "eagles",
+    PIT: "steelers", SEA: "seahawks", SF: "49ers niners", TB: "buccaneers bucs", TEN: "titans", WAS: "commanders commies",
+  },
+  NHL: {
+    ANA: "ducks", BOS: "bruins", BUF: "sabres", CAR: "hurricanes canes", CBJ: "blue jackets", CGY: "flames", CHI: "blackhawks", COL: "avalanche avs",
+    DAL: "stars", DET: "red wings", EDM: "oilers", FLA: "panthers", LA: "kings", MIN: "wild", MTL: "canadiens habs", NJ: "devils",
+    NSH: "predators preds", NYI: "islanders isles", NYR: "rangers", OTT: "senators sens", PHI: "flyers", PIT: "penguins pens", SEA: "kraken",
+    SJ: "sharks", STL: "blues", TB: "lightning bolts", TOR: "maple leafs", UTA: "mammoth", VAN: "canucks nucks", VGK: "golden knights", WPG: "jets",
+    WSH: "capitals caps",
+  },
+  MLB: {
+    ARI: "diamondbacks dbacks", AZ: "diamondbacks dbacks", ATH: "athletics", ATL: "braves", BAL: "orioles", BOS: "red sox", CHC: "cubs", CIN: "reds", CLE: "guardians",
+    COL: "rockies", CWS: "white sox", DET: "tigers", HOU: "astros", KC: "royals", LAA: "angels", LAD: "dodgers", MIA: "marlins", MIL: "brewers",
+    MIN: "twins", NYM: "mets", NYY: "yankees yanks", PHI: "phillies", PIT: "pirates", SD: "padres", SEA: "mariners", SF: "giants",
+    STL: "cardinals cards", TB: "rays", TEX: "rangers", TOR: "blue jays", WSH: "nationals nats",
+  },
+};
+export const KALSHI_TEAMS: Readonly<typeof TEAMS> = TEAMS;
+
+const LEAGUE = /^KX(NBA|NFL|NHL|MLB)/;
+/** "26DEC25DENGSW" and, with a start time, "26APR011905NYYBOS": what is left is the two codes. */
+const GAME_TAIL = /^\d{2}[A-Z]{3}\d{2}(?:\d{4})?([A-Z]{4,6})$/;
+const NONE: string[] = [];
+
+/** Fans of two teams type "spurs": a bet that names Tottenham answers to it as well as San Antonio's. */
+export const spursToo = (text: string): string[] => (/\btottenham\b/i.test(text) ? ["spurs"] : NONE);
+
+/** A city with two teams: Kalshi tells them apart by a letter, "Los Angeles L". */
+const SHARED: Record<string, Record<string, string>> = {
+  NBA: { "Los Angeles L": "Lakers", "Los Angeles C": "Clippers" },
+  NFL: { "Los Angeles R": "Rams", "Los Angeles C": "Chargers", "New York G": "Giants", "New York J": "Jets" },
+  NHL: { "New York R": "Rangers", "New York I": "Islanders" },
+  MLB: { "Los Angeles D": "Dodgers", "Los Angeles A": "Angels", "New York Y": "Yankees", "New York M": "Mets", "Chicago C": "Cubs", "Chicago WS": "White Sox" },
+};
+/** "Philadelphia vs Los Angeles L" as people say it: "Philadelphia vs Los Angeles Lakers" (Dec 25: the front page showed the letter). The city stays,
+ *  so the bet is still easy to find on Kalshi. Every text of a bet goes through here (kalshi-index.ts), so its title and its sides keep matching. */
+export function plainTeams(text: string, ticker: string): string {
+  const league = LEAGUE.exec(ticker)?.[1];
+  if (!league || !text) return text;
+  return text.replace(/\b(Los Angeles|New York|Chicago) ([A-Z]{1,2})\b/g, (all, city: string) => {
+    const team = SHARED[league]![all];
+    return team ? `${city} ${team}` : all;
+  });
+}
+
+/** What fans call a league's title, which Kalshi's own wording may leave out ("Pro Football Champion"). */
+const TITLES: Record<string, string[]> = { KXSB: ["super", "bowl"], KXNBA: ["finals"], KXNHL: ["stanley", "cup"], KXMLB: ["world", "series"],
+  KXNFLSBMVP: ["super", "bowl"], KXNFLSBMVPPOS: ["super", "bowl"], KXNFLSBMVPQB: ["super", "bowl"], KXNFLSBMVPDEF: ["super", "bowl"], KXSBHOST: ["super", "bowl"], KXSUPERBOWLWHITEHOUSE: ["super", "bowl"],
+  // "National Football Conference Champion", "American Football Conference West Winner"
+  ...Object.fromEntries(["AFC", "NFC"].flatMap((c) => ["CHAMP", "EAST", "NORTH", "SOUTH", "WEST"].map((x) => [`KXNFL${c}${x}`, [c.toLowerCase()]]))),
+  KXMLBWSMVP: ["world", "series"], KXMLBAL: ["alcs"], KXMLBNL: ["nlcs"], KXMLBALCSMVP: ["alcs"], KXMLBNLCSMVP: ["nlcs"],
+  KXNCAAF: ["college", "football", "national", "championship", "playoff", "natty"],
+};
+
+/** Search words for the teams of a Kalshi bet: both teams of any bet on a game (the winner, a half, a player's points: "chiefs passing yards" found
+ *  none until Dec 26, "kansas city passing yards" did), or the one team a season bet is on. */
+export function kalshiNicknames(ticker: string | null | undefined): string[] {
+  if (!ticker) return NONE;
+  const [series = "", tail = "", side = ""] = ticker.toUpperCase().split("-");
+  const league = LEAGUE.exec(series)?.[1] ?? (series === "KXSB" ? "NFL" : undefined);
+  const title = TITLES[series];
+  if (!league) return title ?? NONE;
+  const teams = TEAMS[league]!;
+  if (title) return [...title, ...(teams[side]?.split(" ") ?? NONE)];
+  const codes = GAME_TAIL.exec(tail)?.[1];
+  if (codes) {
+    for (let i = 2; i <= 3; i++) {
+      const a = teams[codes.slice(0, i)], b = teams[codes.slice(i)];
+      if (a && b) return [...a.split(" "), ...b.split(" ")];
+    }
+    return NONE;
+  }
+  return (teams[side] ?? teams[tail])?.split(" ") ?? NONE;   // "KXNFLWINS-KC-..." names its team first
+}

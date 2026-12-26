@@ -1,0 +1,87 @@
+// How people type a name against how Kalshi and Polymarket write it (Dec 26): "jamarr chase" for Ja'Marr Chase, "cj stroud" for C.J. Stroud,
+// "saint louis" for St. Louis, "atletico" for Atlético. Pure and small: both search indexes read it (lib/search/index.ts, lib/data/kalshi-index.ts).
+
+/** QA-A #47: letters NFKD leaves whole, spelled out, so "Bodø" is "bodo" (not "bod", which prefix-matched "The Body"). */
+const FOLD: Record<string, string> = { "ø": "o", "æ": "ae", "œ": "oe", "ß": "ss", "đ": "d", "ð": "d", "ł": "l", "þ": "th", "ı": "i" };
+/** Lower case, without accents. */
+export const fold = (s: string): string => {
+  const l = s.toLowerCase();
+  return /[^\x00-\x7f]/.test(l) ? l.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[øæœßđðłþı]/g, (c) => FOLD[c]!) : l;
+};
+
+const INITIALS = /\b[a-z](?:\.[a-z])+\b\.?/g;
+/** "c.j. stroud" → "cj stroud". Lower case in, lower case out. */
+export const joinInitials = (s: string): string => (s.includes(".") ? s.replace(INITIALS, (x) => x.replace(/\./g, "")) : s);
+
+/** "S&P", "A&M", "R&B" as one word, so a search isn't for anything with an s and a p: "s&p" listed James Madison and Ayanna Pressley (Dec 26).
+ *  The noughts keep it a word no title has, which a typo can't reach either ("r&b" is not Randy). */
+const PAIR = /\b([a-z])\s?(?:&|\band\b)\s?([a-z])(?=\b|\d)(\d*)/g;
+const pairWord = (a: string, b: string): string => `${a}0and0${b}`;
+/** Pairs typed without the "&". */
+const PLAIN_PAIR = /\b(?:sp ?500|snp(?: ?500)?|spx)\b|\b(?:texas a ?m|tamu)\b/g;
+
+const SLIP = /(^|\s)(?:(o)\s?(?=\d)|u\s?(?=\d+\.\d))/g;
+/** "pitt panthers", "duke blue devils": the school's name is enough, and its nickname is a pro team's too, so no college bet has it (lib/collegeTeams.ts). */
+const COLLEGE = /\b(pitt(?:sburgh)?|duke|baylor|auburn|lsu|clemson|memphis|missouri|mizzou|louisville|oregon|boston college|penn state|ucla|miami|cal|texas tech|georgia tech|virginia|usf) (?:panthers|(?:blue )?devils|(?:golden )?bears|tigers|cardinals|ducks|eagles|(?:nittany )?lions|bruins|(?:hurri)?canes|(?:red )?raiders|(?:yellow )?jackets|cavaliers|cavs|bulls)\b/g;
+/** "bowl games", "college bowls", "unc bowl game": college football in December and January. No game's title says "bowl", so these listed cities that may
+ *  host a Super Bowl, or nothing. The Super Bowl and the Pro Bowl are their own. */
+const BOWLS = /(?<!\b(?:super|pro) ?)\b(?:(?:college )?bowl (?:games?|season)|college bowls?|bowls)\b/g;
+/** A search as titles write it: initials joined, "s&p" as one word, and a bet slip's "o47.5", "u 47.5" as "over 47.5", "under 47.5" ("England U21" is a team). Lower case in and out. */
+export const asSearched = (q: string): string => joinInitials(q).replace(COLLEGE, "$1").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
+
+const SAINTS = "louis|john|joseph|mary|peter|paul|francis|thomas|bonaventure|cloud|kitts|lucia|gallen|pauli|etienne|patrick|gilloise|helens";
+const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\bsaint[ -](?=(?:${SAINTS})\\b)`);
+/** "Ohio St.", "Jackson St": State, after a team's name. Not a saint: "at St. Olaf" follows no name, "Mount St. Mary" is in the list above. */
+const STATE = new RegExp(`(?:^|[^a-z0-9])(?!(?:at|vs?|the|and|or|to|will|beat|beats|over|mount|not)\\b)[a-z]+[.)]? st\\b(?!\\.? (?:${SAINTS})\\b)`);
+const NONE: string[] = [];
+/** A place or team a title writes short, in capitals. The search writes it out in the words typed (aliases.ts: "nyc" → "new york"), so without
+ *  this "nyc temperature" missed "Highest temperature in NYC". */
+const SHORT: Record<string, string[]> = {
+  NYC: ["new", "york"], NY: ["new", "york"], LA: ["los", "angeles"], SF: ["san", "francisco"], OKC: ["oklahoma", "city"], PSG: ["paris", "saint", "germain"],
+  "Man Utd": ["manchester", "united"], "Man United": ["manchester", "united"], "Man City": ["manchester", "city"],
+};
+const SHORTS = new RegExp(`\\b(?:${Object.keys(SHORT).join("|")})\\b`, "g");
+/** "100,000" as "100000" and "100k"; "100k" as "100000". */
+const THOUSANDS = /\d{1,3}(?:,\d{3})+(?:\.\d+)?/g, K = /\b(\d+)k\b/g;
+function numbers(s: string): string[] {
+  const out: string[] = [];
+  for (const x of s.match(THOUSANDS) ?? NONE) {
+    const n = x.replace(/,/g, "");
+    out.push(n);
+    if (n.endsWith("000")) out.push(`${n.slice(0, -3)}k`);
+    if (n.endsWith("000000")) out.push(`${n.slice(0, -6)}m`);
+  }
+  for (const [, n] of s.matchAll(K)) out.push(`${n}000`);
+  return out;
+}
+/** Kalshi writes a player's line as "25+ points", where a sportsbook says over 24.5. The other side of either kind of line is the under. */
+const LINE = /\b(\d{1,4})\+/g, TOTAL = /(?<!\bby )\bover \d/;
+const THREES = /\bthrees\b|\bthree[ -]pointers?\b|\b3[ -]?pointers?\b|\b3pt\b/;
+/** "Cincinnati vs Indianapolis: 1st Touchdown", typed "first touchdown". */
+const NTH: Record<string, string> = { "1st": "first", "2nd": "second", "3rd": "third", "4th": "fourth", first: "1st", second: "2nd", third: "3rd", fourth: "4th" };
+const NTHS = /\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/g;
+const MAYBE = /mrbeast|[a-z]&[a-z]|['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
+/** The words of a title as people may type them instead, for the index to hold beside the title's own. */
+export function alsoTyped(title: string): string[] {
+  const short = title.match(SHORTS);
+  if (!short && !MAYBE.test(title)) return NONE;
+  const s = fold(title);
+  const out = (s.match(/[a-z0-9]+(?:['’ʼ][a-z0-9]+)+/g) ?? NONE).map((w) => w.replace(/['’ʼ]/g, ""));
+  for (const w of s.match(INITIALS) ?? NONE) out.push(joinInitials(w));
+  for (const [, a, b, n] of s.matchAll(PAIR)) out.push(pairWord(a!, b!), ...(n ? [n] : NONE));
+  if (ST.test(s)) out.push("saint");
+  if (SAINT.test(s)) out.push("st");
+  if (STATE.test(s)) out.push("state");
+  if (/\btouchdowns?\b/.test(s)) out.push("td", "tds");
+  else if (/\btds?\b/.test(s)) out.push("touchdown", "touchdowns");
+  if (/\bbitcoin\b/.test(s)) out.push("btc");
+  const lines = [...s.matchAll(LINE)].filter(([, n]) => +n! > 0).map(([, n]) => `${+n! - 1}.5`);
+  if (lines.length) out.push("over", "under", ...lines);
+  else if (TOTAL.test(s)) out.push("under");
+  if (THREES.test(s)) out.push("threes", "three", "3s", "3pt", "3", "pointers");
+  if (/\bassists\b/.test(s)) out.push("ast");
+  if (/\bmrbeast\b/.test(s)) out.push("mr", "beast");
+  for (const w of s.match(NTHS) ?? NONE) out.push(NTH[w]!);
+  out.push(...numbers(s), ...(short ?? NONE).flatMap((w) => SHORT[w]!));
+  return out.length ? [...new Set(out)] : NONE;
+}

@@ -1,0 +1,101 @@
+import { describe, expect, it, vi } from "vitest";
+
+const verifyOtp = vi.fn(async () => ({ data: { user: null }, error: { message: "bad" } }));
+vi.mock("@/lib/auth/server", async (orig) => ({
+  ...(await orig<typeof import("@/lib/auth/server")>()),
+  authEnabled: () => true,
+  supabaseServer: async () => ({ auth: { verifyOtp, exchangeCodeForSession: vi.fn() } }),
+}));
+const { GET, POST } = await import("@/app/auth/callback/route");
+
+describe("emailed sign-in links need a tap on our own page (audit, Dec 12)", () => {
+  it("GET with a token_hash signs nobody in: it goes to /auth/confirm", async () => {
+    const res = await GET(new Request("https://kismetodds.com/auth/callback?token_hash=abc&type=magiclink&next=/bets"));
+    expect(res.status).toBe(303);
+    const to = new URL(res.headers.get("location")!);
+    expect(to.pathname).toBe("/auth/confirm");
+    expect(to.searchParams.get("token_hash")).toBe("abc");
+    expect(to.searchParams.get("next")).toBe("/bets");
+    expect(verifyOtp).not.toHaveBeenCalled();
+  });
+  it("a POST from another site is refused before the link is used", async () => {
+    const body = new URLSearchParams({ token_hash: "abc", type: "magiclink" });
+    const res = await POST(new Request("https://kismetodds.com/auth/callback", { method: "POST", body, headers: { origin: "https://evil.test", "content-type": "application/x-www-form-urlencoded" } }));
+    expect(res.headers.get("location")).toContain("/login?error=link");
+    const noOrigin = await POST(new Request("https://kismetodds.com/auth/callback", { method: "POST", body, headers: { "sec-fetch-site": "cross-site", "content-type": "application/x-www-form-urlencoded" } }));
+    expect(noOrigin.headers.get("location")).toContain("/login?error=link");
+    expect(verifyOtp).not.toHaveBeenCalled();
+  });
+  it("our own page's POST uses the link", async () => {
+    const body = new URLSearchParams({ token_hash: "abc", type: "magiclink", next: "/bets" });
+    const res = await POST(new Request("https://kismetodds.com/auth/callback", { method: "POST", body, headers: { origin: "https://kismetodds.com", "content-type": "application/x-www-form-urlencoded" } }));
+    expect(verifyOtp).toHaveBeenCalledWith({ token_hash: "abc", type: "magiclink" });
+    expect(res.headers.get("location")).toContain("/login?error=link&next=%2Fbets");   // the mock refuses the hash
+  });
+});
+
+// The email templates (lib/email/templates.ts) send {{ .SiteURL }}/auth/callback?token_hash=…&type=…&redirect_to={{ .RedirectTo }}:
+// the page to go to afterwards is inside redirect_to, the address we asked Supabase to come back to.
+describe("a link from the email templates: where it goes afterwards", () => {
+  const to = async (query: string) => new URL((await GET(new Request(`https://kismetodds.com/auth/callback?${query}`))).headers.get("location")!);
+  it("reads next from redirect_to, as Supabase fills it in", async () => {
+    const u = await to("token_hash=abc&type=email&redirect_to=https://kismetodds.com/auth/callback?next=%2Fm%2F123");
+    expect(u.pathname).toBe("/auth/confirm");
+    expect(u.searchParams.get("type")).toBe("email");
+    expect(u.searchParams.get("next")).toBe("/m/123");
+  });
+  it("also when the whole address arrives percent-encoded", async () => {
+    const u = await to(`token_hash=abc&type=email&redirect_to=${encodeURIComponent("https://kismetodds.com/auth/callback?next=%2Fpricing%3Fstart%3Dpro_yearly")}`);
+    expect(u.searchParams.get("next")).toBe("/pricing?start=pro_yearly");
+  });
+  it("another site's address, a broken one or none: the default page, never off the site", async () => {
+    for (const r of ["https://evil.test/auth/callback?next=%2Fbets", "https://kismetodds.com.evil.test/?next=/bets", "javascript:alert(1)", "not a url", ""]) {
+      const u = await to(`token_hash=abc&type=email&redirect_to=${encodeURIComponent(r)}`);
+      expect(u.origin).toBe("https://kismetodds.com");
+      expect(u.searchParams.get("next"), r).toBe("/");
+    }
+    expect((await to("token_hash=abc&type=email")).searchParams.get("next")).toBe("/");
+  });
+  it("a next inside redirect_to that points off the site is dropped", async () => {
+    for (const n of ["https://evil.test", "//evil.test", "/\\evil.test"]) {
+      const u = await to(`token_hash=abc&type=email&redirect_to=${encodeURIComponent(`https://kismetodds.com/auth/callback?next=${encodeURIComponent(n)}`)}`);
+      expect(u.searchParams.get("next"), n).toBe("/");
+    }
+  });
+  it("our own next still wins (the admin's sign-in link)", async () => {
+    const u = await to("token_hash=abc&type=magiclink&next=/bets&redirect_to=https://kismetodds.com/auth/callback?next=%2Fm%2F123");
+    expect(u.searchParams.get("next")).toBe("/bets");
+  });
+  it("opening the link alone still uses nothing up", async () => {
+    verifyOtp.mockClear();
+    await to("token_hash=abc&type=email&redirect_to=https://kismetodds.com/auth/callback?next=%2Fbets");
+    expect(verifyOtp).not.toHaveBeenCalled();
+  });
+});
+
+// Dec 26: with the account service down, a good link got "That link didn't work... your email is confirmed: log in with your password".
+// Nothing is wrong with the link then, and the address may not be confirmed.
+describe("the account service itself fails while a link is opened", () => {
+  const open = async () => {
+    const body = new URLSearchParams({ token_hash: "abc", type: "magiclink", next: "/bets" });
+    const res = await POST(new Request("https://kismetodds.com/auth/callback", { method: "POST", body, headers: { origin: "https://kismetodds.com", "content-type": "application/x-www-form-urlencoded" } }));
+    return res.headers.get("location")!;
+  };
+  it.each([
+    { name: "AuthRetryableFetchError", status: 0, message: "fetch failed" },
+    { name: "AuthRetryableFetchError", status: 503, message: "HTTP 503" },
+    { name: "AuthApiError", status: 500, message: "Database error" },
+  ])("$name $status: says sign-in isn't available right now, and keeps the page to go to", async (error) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    verifyOtp.mockResolvedValueOnce({ data: { user: null }, error });
+    expect(await open()).toContain("/login?error=unavailable&next=%2Fbets");
+  });
+  it.each([
+    { name: "AuthApiError", status: 403, message: "Email link is invalid or has expired" },
+    { name: "AuthPKCEGrantCodeExchangeError", status: 500, message: "opened in another browser" },
+    { message: "bad" },
+  ])("a link that is really used up or wrong still says so ($name $status)", async (error) => {
+    verifyOtp.mockResolvedValueOnce({ data: { user: null }, error });
+    expect(await open()).toContain("/login?error=link&next=%2Fbets");
+  });
+});

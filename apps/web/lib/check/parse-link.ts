@@ -1,0 +1,114 @@
+// F1: a pasted market link → which venue and which slug/ticker it names. Pure; resolveLink() finds the market.
+import type { StoreMarket } from "@/lib/types";
+
+export type ParsedLink = { venue: "polymarket" | "polymarket-us" | "kalshi"; parts: string[] };
+
+/** A phone's share sheet pastes the bet's title with its link ("Colts vs. Texans https://polymarket.com/event/…"), and that was searched
+ *  as words and found nothing (Dec 24). When the text holds exactly one Kalshi, Polymarket or Kismet address among other words, that address is
+ *  the link. Words with no such address, or with two, stay words.
+ *  One token alone that is an address loses what a sentence or a mail app left around it: the full stop after it, the <…>, (…) or quotes
+ *  around it. "…/kxnbagame-26nov19lacsas." was looked up with the full stop as part of the bet's name and never found, and
+ *  "<https://kalshi.com/…>" was searched as a word (Dec 25). One token that is not an address (a team's name) is returned as it is. */
+const ADDRESS = /^[<(\["'“‘]*(?:https?:\/\/|www\.|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|us|net|org|co|app|io)\/)/i;
+const AROUND = { before: /^[<(\["'“‘]+/, after: /[.,;:!?)\]>"'”’]+$/ };
+const VENUE_LINK = /(?:https?:\/\/)?(?:(?:www|app|trade)\.)?(?:polymarket\.(?:com|us)|kalshi\.com|kismetodds\.com)\/\S+/gi;
+export function linkIn(input: string): string {
+  const raw = input.trim();
+  if (!/\s/.test(raw)) return ADDRESS.test(raw) ? raw.replace(AROUND.before, "").replace(AROUND.after, "") : raw;
+  const found = raw.match(VENUE_LINK);
+  return found?.length === 1 ? found[0]!.replace(AROUND.after, "") : raw;
+}
+
+/** A Polymarket game page's address ends in the game's own slug: league, the two teams, the date ("nba-hou-mem-2026-12-18"). */
+const GAME_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+){2,}-\d{4}-\d{2}-\d{2}$/i;
+
+/** Accepts polymarket.com/event/<slug>[/<market-slug>] or /market/<market-slug>, polymarket.us/event/<slug> or /market/<slug>,
+ *  a Polymarket game page (polymarket.com/sports/nba/nba-hou-mem-2026-12-18, also …/games/week/3/<game>: the address in the browser
+ *  when a game is open, refused as "doesn't go to a bet" until Dec 24), and kalshi.com/markets/<series>[/<title>[/<ticker>]].
+ *  Anything else (or not a URL) → null. A sports list (/sports/nba/games, /sports/nba/hub) names no game and stays unread. */
+export function parseLink(input: string): ParsedLink | null {
+  const raw = linkIn(input);
+  if (!raw || /\s/.test(raw)) return null;
+  let url: URL;
+  try { url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `https://${raw}`); } catch { return null; }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  const host = url.hostname.toLowerCase().replace(/^(www|app|trade)\./, "");
+  let segs: string[];
+  try { segs = url.pathname.split("/").filter(Boolean).map((s) => decodeURIComponent(s)); } catch { return null; }
+  const [kind, ...rest] = segs;
+  if (host === "polymarket.com" && kind === "event" && rest.length) return { venue: "polymarket", parts: rest };
+  if (host === "polymarket.com" && kind === "market" && rest.length) return { venue: "polymarket", parts: rest };   // one bet's own address; resolveLink matches its market slug
+  if (host === "polymarket.us" && (kind === "event" || kind === "market") && rest.length) return { venue: "polymarket-us", parts: rest };
+  const game = kind === "sports" && rest.length >= 2 ? rest[rest.length - 1]! : "";   // the game is the event: its slug is the same in /event/<slug>
+  if (GAME_SLUG.test(game) && host === "polymarket.com") return { venue: "polymarket", parts: [game] };
+  if (GAME_SLUG.test(game) && host === "polymarket.us") return { venue: "polymarket-us", parts: [game] };
+  if (host === "kalshi.com" && kind === "markets" && rest.length) return { venue: "kalshi", parts: rest };
+  return null;
+}
+
+/** The longest link the check route takes. */
+export const MAX_LINK = 500;
+export const LONG_LINK = "That link is too long to read. Open the bet on Kalshi or Polymarket and copy its link.";
+
+/** What to send for a pasted link. Only the address names the bet; what follows "?" or "#" is tracking a share adds, and it can be long.
+ *  A link over the limit was refused by the route and the page said "Something went wrong. Try again in a moment.", which trying again
+ *  never fixed (Dec 25). Now the tracking is left off; null when the address alone is still too long. */
+export function linkToSend(input: string): string | null {
+  const q = input.trim();
+  if (q.length <= MAX_LINK) return q;
+  const bare = linkIn(q).replace(/[?#].*$/, "");
+  return bare.length <= MAX_LINK && parseLink(bare) ? bare : null;
+}
+
+/** Our own link to a bet, as the Share button copies it: /m/<id>?side=0, and any page of ours with a bet open on it (?m=<id>&side=0).
+ *  Pasted into a checker it was refused with "We can only read Kalshi and Polymarket links" (Dec 24). null = not one of ours, or not a bet. */
+export function kismetBet(input: string): { m: string; side: 0 | 1 } | null {
+  const raw = linkIn(input);
+  if (!raw || /\s/.test(raw)) return null;
+  let url: URL;
+  try { url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `https://${raw}`); } catch { return null; }
+  if (!/^https?:$/.test(url.protocol) || !/^(www\.)?kismetodds\.com$/i.test(url.hostname)) return null;
+  let m: string | null;
+  try { m = /^\/m\/([^/]+)\/?$/.test(url.pathname) ? decodeURIComponent(url.pathname.split("/")[2]!) : url.searchParams.get("m"); } catch { return null; }
+  return m && /^[\w:.-]{1,120}$/.test(m) ? { m, side: url.searchParams.get("side") === "1" ? 1 : 0 } : null;
+}
+
+/** The bets in our own link to a parlay, as the Parlay checker's Share button copies it (/check/combo?legs=<id>:<side>,...), as they stand in
+ *  the link; lib/check/comboLegs.ts reads them. Pasted back it said "That Kismet link doesn't go to a bet" (Dec 24). null = not one of ours. */
+export function kismetParlay(input: string): string | null {
+  const raw = linkIn(input);
+  if (!raw || /\s/.test(raw)) return null;
+  let url: URL;
+  try { url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `https://${raw}`); } catch { return null; }
+  if (!/^https?:$/.test(url.protocol) || !/^(www\.)?kismetodds\.com$/i.test(url.hostname) || !/^\/(check\/combo|combos)\/?$/.test(url.pathname)) return null;
+  const legs = url.searchParams.get("legs");
+  return legs && /^[\w:.,-]{1,4000}$/.test(legs) ? legs : null;
+}
+
+/** What to say about a pasted link that names no bet we can look up (another site, or a Kalshi/Polymarket page that isn't a bet),
+ *  or null for words and for links parseLink reads. Without it such a link was searched as words. */
+export function unreadLinkText(input: string): string | null {
+  const raw = linkIn(input);
+  if (!/^(https?:\/\/|www\.)\S+$/i.test(raw) && !/^[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|us|net|org|co|app|io)\/\S+$/i.test(raw)) return null;
+  if (parseLink(raw) || kismetBet(raw) || kismetParlay(raw)) return null;
+  let host = "";
+  try { host = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.toLowerCase(); } catch { /* not a real address: the general line */ }
+  const site = /(^|\.)kalshi\.com$/.test(host) ? "Kalshi" : /(^|\.)polymarket\.(com|us)$/.test(host) ? "Polymarket" : null;
+  if (/(^|\.)kismetodds\.com$/.test(host)) return "That Kismet link doesn't go to a bet. Open the bet and copy its link.";
+  return site ? `That ${site} link doesn't go to a bet. Open the bet on ${site} and copy its link.` : "We can only read Kalshi and Polymarket links. Try the team or topic instead.";
+}
+
+type Idx = { markets: StoreMarket[]; bySlug: Map<string, StoreMarket[]> };
+
+/** The market the cards use for this link, or null. Prefers the most specific segment (market slug / ticker). */
+export function resolveLink(p: ParsedLink, store: Idx): StoreMarket | null {
+  const low = p.parts.map((s) => s.toLowerCase());
+  const has = (v: string | null | undefined) => !!v && low.includes(v.toLowerCase());
+  if (p.venue === "kalshi") return store.markets.find((m) => has(m.kalshi_matched_ticker ?? m.kalshi_ticker)) ?? null;
+  if (p.venue === "polymarket") {
+    const specific = store.markets.find((m) => m.venue !== "us" && has(m.market_slug));
+    return specific ?? (store.bySlug.get(low[0]!) ?? []).find((m) => m.venue !== "us") ?? null;
+  }
+  // Polymarket US: a US-only market (id "us-…", slug = US event slug) or an international market with a US twin
+  return store.markets.find((m) => has(m.us?.slug)) ?? store.markets.find((m) => m.venue === "us" && (has(m.market_slug) || has(m.slug))) ?? null;
+}

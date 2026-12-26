@@ -1,0 +1,106 @@
+// /login and /signup (docs/19 P2, T-275): optional Google, then email + password or an email link, behind the 18+ and
+// Terms box. The password tab signs in on /login and creates an account on /signup; the email link does either.
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { LoginForm } from "@/components/auth/LoginForm";
+import { accountsOffNote, authEnabled, getUser, safeNext } from "@/lib/auth/server";
+import { calmDestination } from "@/lib/auth/calm-destination";
+import { BetLine, KALSHI_BET_LEDE } from "@/components/auth/BetLine";
+import { signupBetTitle } from "@/lib/teaser";
+import { FREE_BETS_LINE } from "@/lib/entitlements";
+
+const ERRORS: Record<string, string> = {
+  terms: "Tick the box to confirm you're 18 or older and agree to the Terms.",
+  link: "That link didn't work. It may have expired or been used already. Log in with your password, or tap “Email link” to get a new one.",
+  google: "Google sign-in didn't start. Try again, or use your email.",
+  rate: "Too many sign-in tries. Wait a minute and try again.",
+  unavailable: "Sign-in isn't available right now. Try again in a minute.",
+  closed: "New sign-ups are paused right now. Existing accounts can still log in.",
+  others: "You're signed out on this device, but we couldn't sign out your other devices just now. Log in and tap \"Sign out everywhere\" again.",
+};
+
+/** The second sentence under "Create your free account": what each of those bets shows. */
+export const SIGNUP_GETS = "Each with its chance to win and what $10 pays.";
+const COPY = {
+  login: {
+    title: "Log in",
+    lede: "Welcome back. Log in with your email and password, or get a sign-in link by email.",
+    other: { q: "New to Kismet?", label: "Create a free account", href: "/signup" },
+  },
+  signup: {
+    title: "Create your free account",
+    // what a new visitor gets, in the front page's words ("Save views and keep My list on every device" named two things they haven't met: Dec 24)
+    lede: `${FREE_BETS_LINE}, free, no card. ${SIGNUP_GETS}`,
+    other: { q: "Already have an account?", label: "Log in", href: "/login" },
+  },
+} as const;
+
+/** Audit, Dec 12: a sign-up wall names what the visitor tapped, not only the generic pitch. By the page `next` points at. */
+const WALL: [RegExp, string][] = [
+  [/^\/markets(?:[/?#]|$)/, "Sign up free to browse every bet."],
+  [/^\/combos(?:[/?#]|$)/, "Sign up free to build a parlay."],
+  [/^\/(?:watchlist|bets)(?:[/?#]|$)/, "Sign up free to keep My list on every device."],
+  [/^\/m\//, "Sign up free to see this bet: its chance, its price and what it pays."],
+  [/^\/alerts(?:[/?#]|$)/, "Sign up free to set alerts."],
+  [/^\/(?:dashboards|settings|account)(?:[/?#]|$)/, "Sign up free to save your settings."],
+];
+export const wallLine = (next: string): string | null => WALL.find(([re]) => re.test(next))?.[1] ?? null;
+
+/** "Start trial" on a plan sends a signed-out visitor here first (Plans.tsx: ?next=/pricing?start=pro_yearly). The page then said
+ *  "free, no card" and nothing about the plan they had just picked, one screen before a checkout that asks for a card (Dec 23).
+ *  The plan's name, or null when `next` is not a trial start. Same shape as Plans.tsx START. */
+export const trialPlan = (next: string): "Pro" | "Premium" | null => {
+  const m = /^\/pricing\?start=(pro|premium)_(?:monthly|yearly)$/.exec(next);
+  return m ? (m[1] === "pro" ? "Pro" : "Premium") : null;
+};
+/** Under the heading for someone who came from a friend's invite link (app/invite/[code]): that they were invited, and what Kismet is. */
+export const INVITED_LINE = "A friend invited you. Kismet shows today's bets most likely to win.";
+/** Under "Log in" for someone whose session ended (signed out from another device, or it ran out) and who then opened one of their pages:
+ *  middleware.ts sends them here with ended=1. Without it, the page they tapped had just turned into a login form with no reason given. */
+export const ENDED_LINE = "You were signed out. Log in to pick up where you left off.";
+export const trialWall = (plan: string) => `Create your account, then start your ${plan} trial.`;
+export const trialLede = (plan: string) => `Your account is free. Checkout for your ${plan} trial opens next: the first 7 days are free, and you can cancel anytime.`;
+
+export async function AuthPage({ mode, searchParams }: {
+  mode: keyof typeof COPY;
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
+  const sp = await searchParams;
+  const next = safeNext(sp.next);
+  // Already signed in: nobody arrives here by signing in (that goes straight to `next`), only by Back or an old link. So this forward
+  // never opens a plan's checkout by itself (Dec 25: Back, twice, from the payment page came through here and opened another one).
+  if (await getUser()) redirect(calmDestination(next));
+  const c = COPY[mode];
+  const betTitle = mode === "signup" ? await signupBetTitle(next) : null;   // from the store by id, never from the URL
+  const plan = mode === "signup" ? trialPlan(next) : null;
+  const wall = mode === "signup" && !betTitle ? (plan ? trialWall(plan) : wallLine(next) ?? (sp.invited === "1" ? INVITED_LINE : null)) : null;
+  const ended = mode === "login" && sp.ended === "1";
+  const other = next === "/" ? c.other.href : `${c.other.href}?next=${encodeURIComponent(next)}`;
+
+  return (
+    <section className="mx-auto flex w-full max-w-[420px] flex-col gap-2 py-0.5 md:gap-4 md:py-6">
+      <header className="flex flex-col gap-1 md:gap-2.5">
+        <h1 className="text-balance text-[24px] [@media(max-height:700px)]:text-[22px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{c.title}</h1>
+        {betTitle ? <BetLine title={betTitle} lede={/^\/m\/kalshi(?::|%3A)/i.test(next) ? KALSHI_BET_LEDE : undefined} /> : wall ? <p data-testid="signup-wall" className="text-[15px] font-medium text-soft">{wall}</p>
+          : ended ? <p data-testid="login-ended" className="text-[15px] font-medium text-soft">{ENDED_LINE}</p> : null}
+      </header>
+      {/* One element: under the heading on a desktop, last on a phone (above the form it pushed the submit button behind the tab bar).
+          Not shown at all on a phone when the page names a bet (that line is the lede). */}
+      <p className={`order-last text-[15px] leading-relaxed text-muted md:order-none md:-mt-2 ${betTitle ? "hidden md:block" : ""}`}>{plan ? trialLede(plan) : c.lede}</p>
+      {authEnabled() ? (
+        <>
+          <LoginForm mode={mode} next={next} error={sp.error ? ERRORS[sp.error] ?? ERRORS.unavailable : undefined} termsAsked={sp.error === "terms"} />
+          <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
+            {c.other.q}{" "}
+            <Link href={other} className="inline-flex min-h-11 min-w-11 items-center font-medium text-accent-hover underline-offset-4 hover:underline">{c.other.label}</Link>
+          </p>
+        </>
+      ) : (
+        <p className="rounded-card border border-border bg-surface p-5 text-sm leading-relaxed text-soft">
+          {accountsOffNote()}{" "}
+          <Link href="/" className="text-accent-hover underline-offset-4 hover:underline">Go to Today</Link>
+        </p>
+      )}
+    </section>
+  );
+}
