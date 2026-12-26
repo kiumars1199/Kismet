@@ -23,6 +23,7 @@ describe("parlay bets at Kalshi's price now", () => {
     expect(a!.leg).toMatchObject({ ask: 0.66, q: 0.66, q_low: 0.66 });
     expect(legPaysText(a!.leg)).toBe("1.48x");   // 66% pays 1.48x on Kalshi (owner-verified, docs/03)
     expect(b!.leg.ask).toBe(0.71);
+    expect(a!.leg.at).toBeGreaterThan(1_700_000_000);   // when it was read: a saved parlay never goes back to an older price
   });
   it("a sportsbook chance stays; the bet's own fee stays its own", async () => {
     answer({ A: ["0.6600", "0.3500"], FREE: ["0.5000", "0.5100"] });

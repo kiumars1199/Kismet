@@ -86,7 +86,7 @@ export async function parlayAtLivePrices(bets: ParlayBet[], { allow, sorted = fa
     const fee = kalshiFee(price, l.fee / kalshiFee(l.ask));   // the bet's own fee, as a share of the standard one
     if (1 / (price + fee) < KALSHI_MIN_PAYS) return [];
     // no sportsbook chance: the chance is Kalshi's own price (lib/data/kalshi-home.ts kalshiSide), so it moves with it
-    return [{ ...b, leg: { ...l, ask: price, fee, ...(l.q === l.ask ? { q: price } : {}), ...(l.q_low === l.ask ? { q_low: price } : {}) } }];
+    return [{ ...b, leg: { ...l, ask: price, fee, at: q.at, ...(l.q === l.ask ? { q: price } : {}), ...(l.q_low === l.ask ? { q_low: price } : {}) } }];
   });
   return sorted ? out.sort((a, b) => Number(b.kalshi) - Number(a.kalshi) || b.leg.q_low - a.leg.q_low) : out;
 }
