@@ -10,6 +10,7 @@ import type { FilterState } from "@/lib/filters/state";
 import { parse, serialize } from "@/lib/filters/url";
 import { useCollection, useProfile } from "@/lib/repo/hooks";
 import { useCameBack } from "@/lib/online";
+import { useLiveKalshi } from "./useLiveKalshi";
 
 export type Mode = "markets" | "flags";
 
@@ -163,13 +164,16 @@ export function useScreener(mode: Mode, initial?: MarketsResponse, defaults?: De
   }, [res, loadingMore, hasMore, lastPage, load, query, fetchKey]);
 
   const fresh = res.key === fetchKey;
+  const data = fresh && !res.error ? res.data : undefined;
+  const more = fresh ? res.more : undefined;
+  const live = useLiveKalshi(data?.rows, more);
   return {
     state, set, reset, mode,
     // T-291 #11: only this URL's own answer. While a filter change loads (or after it failed) the list shows its
     // skeleton or error, never the previous filter's rows. The facet counts keep the last answer so the pills don't jump.
-    data: fresh && !res.error ? res.data : undefined,
+    data: useMemo(() => (data && live.rows !== data.rows ? { ...data, rows: live.rows! } : data), [data, live.rows]),
     facets: res.data?.facets,
-    more: fresh ? (res.more ?? []) : [],
+    more: live.more ?? [],
     moreGroups: fresh ? (res.moreGroups ?? []) : [],
     loading: !fresh,
     error: fresh ? res.error : undefined,
