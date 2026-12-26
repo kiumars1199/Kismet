@@ -55,6 +55,13 @@ const rowOf = (t: Tuple, mult?: number): KalshiRow => ({
   price_cents: t[6] ?? t[7] ?? null, yes_bid_cents: t[5], volume: t[8], ask_cents: t[6], closes_at: t[9], starts_at: t[10] ?? null, url: kalshiPageUrl(t[4], t[0]), venue: "kalshi", ...(mult === undefined ? {} : { fee_mult: mult }),
 });
 
+/** A row at Kalshi's price right now (`yes` in dollars, null = nobody is selling: the last trade then, as in the file). The crawl is minutes old,
+ *  so a search said 62% and the bet's own page 64% (Dec 26). */
+export const rowAtAsk = (r: KalshiRow, t: Tuple, yes: number | null): KalshiRow => {
+  const ask = yes === null ? null : Math.round(yes * 1e6) / 1e4;   // cents, sub-cent kept, without 0.57 * 100 = 56.99999
+  return { ...r, ask_cents: ask, price_cents: ask ?? t[7] ?? null };
+};
+
 /** A row is in topic `id` when its topic is `id` or a child of it ("sports.nfl" is in "sports" and in "sports.nfl"). */
 export const inTopic = (topic: string, id: string) => topic === id || topic.startsWith(`${id}.`);
 
