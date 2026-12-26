@@ -18,6 +18,7 @@ export const TEXT_ALIASES: Record<string, string> = {
   ...Object.fromEntries(["giants", "jets", "knicks", "rangers", "islanders", "mets", "yankees"].map((t) => [`ny ${t}`, `new york ${t}`])),
   "kc chiefs": "kansas city chiefs", "kc royals": "kansas city royals",
   philly: "philadelphia", okc: "oklahoma city", superbowl: "super bowl",
+  goalscorer: "goal", goalscorers: "goal",   // Kalshi: "Edmonton at Dallas: Goals"
   pts: "points", yds: "yards",   // "lebron pts", "mahomes pass yds" (Dec 26): titles write them out
 };
 

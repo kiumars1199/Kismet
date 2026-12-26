@@ -42,11 +42,14 @@ export function kalshiSearchRank(m: Tick & { question?: string }): 0 | 1 | 2 {
 
 /** The kinds of bet people name in a search ("chiefs to win", "lakers spread"). Every Kalshi bet's market_type is "yes/no", so those words found
  *  no Kalshi bet at all (Dec 26): its series and title say which it is. */
+/** A ticker tail with a day and teams: "26DEC26CININD", "26DEC261630CININD". "26DEC26" alone is a day, not a game. */
+const GAME_TAIL = /^\d{2}[A-Z]{3}\d{2}(?:\d{4})?[A-Z][A-Z0-9]{3,}$/;
 const WIN_TITLE = /\b(?:wins?|winner|champions?)\b(?!\s+by\b)/i;
 export function kalshiBetTypes(m: Pick<Market, "kalshi_ticker" | "question">): Market["market_type"][] {
   const series = seriesOf(m);
   if (/SPREAD$/.test(series)) return ["yes/no", "spreads"];
   if (/TOTAL$/.test(series)) return ["yes/no", "totals"];
   if (/(?:GAME|MATCH|FIGHT)$/.test(series) || /^KX(?:SB|NBA|NHL|MLB)$/.test(series) || WIN_TITLE.test(m.question)) return ["yes/no", "moneyline"];
-  return ["yes/no", "props"];
+  // Dec 26: everything else counted as a prop, so "player props" listed "Will the Onion Futures Act be repealed?" first. A prop is a bet on a game.
+  return GAME_TAIL.test(kalshiGameKey(m) ?? "") ? ["yes/no", "props"] : ["yes/no"];
 }
