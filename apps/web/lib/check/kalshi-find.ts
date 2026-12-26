@@ -9,7 +9,7 @@ import { parse, type ParsedQuery } from "@/lib/search/parse";
 import { kalshiNicknames } from "@/lib/kalshiTeams";
 import { collegeWords } from "@/lib/collegeTeams";
 import { fold } from "@/lib/search/spelling";
-import type { Market, Side } from "@/lib/types";
+import type { Market, Side, StoreMarket } from "@/lib/types";
 
 export interface CheckHit { id: string; question: string; side_index: 0 | 1; outcome: string; pays: number | null }
 export const MAX_HITS = 4;
@@ -66,7 +66,7 @@ const wordsOf = (s: string) => fold(s).split(/[^a-z0-9]+/).filter((w) => w.lengt
 /** Kalshi sells a spread as "James Madison wins by over 6.5". So a team's −6.5 is Yes on its own bet, and its +6.5 (it wins, or loses by less) is No on
  *  the other team's: "jmu +6.5" offered "James Madison to win by 7 or more", the opposite kind of bet (Dec 26). The line typed comes first, then the
  *  nearest ones. undefined = no spread was typed, or not clear on which team. */
-function spreadHits(ks: Store, q: string, tz?: string): CheckHit[] | undefined {
+export function spreadSides(ks: Store, q: string, tz?: string): { market: StoreMarket; side: Side }[] | undefined {
   const m = LINE.exec(q);
   if (!m) return undefined;
   const before = q.slice(0, m.index), after = q.slice(m.index + m[0].length), gives = m[1] !== "+", n = Number(m[2]);
@@ -75,7 +75,7 @@ function spreadHits(ks: Store, q: string, tz?: string): CheckHit[] | undefined {
   const names = (s: string) => wordsOf(parse(s, { cities: ks.search.cities, tz }).text.join(" "));   // short names written out, "spread" and "1st half" left out
   const near = names(before).at(-1) ?? names(after)[0], part = !!parse(rest, { cities: ks.search.cities, tz }).periods;
   const f = FilterState.parse({ q: `${rest} spread`, tz, view: "markets", group_by_event: false, page_size: 200 });
-  const found: { h: CheckHit; off: number }[] = [];
+  const found: { market: StoreMarket; side: Side; off: number }[] = [];
   for (const { market } of apply(ks, f, undefined, undefined, { quick: true }).rows) {
     const label = /^(.+?) wins? by (?:over|more than) (\d+(?:\.\d+)?)/i.exec(market.sides[0]!.outcome), ticker = market.kalshi_ticker ?? "";
     if (!label || !kalshiBetTypes(market).includes("spreads") || (!part && kalshiSearchRank(market) !== 1)) continue;
@@ -87,16 +87,16 @@ function spreadHits(ks: Store, q: string, tz?: string): CheckHit[] | undefined {
     if (typed && wordsOf(game).filter((w) => w === near).length > 1) return undefined;
     if (!(gives ? typed : other)) continue;
     const side = market.sides[gives ? 0 : 1];
-    if (side) found.push({ h: hit(market, side), off: Math.abs(Number(label[2]) - n) });
+    if (side) found.push({ market, side, off: Math.abs(Number(label[2]) - n) });
   }
-  return found.length ? unique(found.sort((a, b) => a.off - b.off).map((x) => x.h)) : undefined;
+  return found.length ? found.sort((a, b) => a.off - b.off) : undefined;
 }
 
 /** The Kalshi bets these words find, on the side they ask for. Words that name no bet ("nfl today", "tonights games") list who wins each game first,
  *  the most traded ones: they came in ticker order, so first-touchdown bets on players nobody typed filled the list (Dec 26). */
 export function kalshiWordHits(ks: Store, q: string, { tz }: { tz?: string } = {}): CheckHit[] {
-  const spread = spreadHits(ks, q, tz);
-  if (spread?.length) return spread;
+  const spread = unique((spreadSides(ks, q, tz) ?? []).map((x) => hit(x.market, x.side)));
+  if (spread.length) return spread;
   const p = parse(q, { cities: ks.search.cities, tz });
   const open = !p.text.length && !p.sort;
   const f = FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: open ? 200 : 12, ...(open ? { sort: { key: "volume", dir: "desc" } } : {}) });

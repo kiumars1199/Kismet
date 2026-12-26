@@ -5,6 +5,7 @@ import { buildKalshiHomeStore } from "@/lib/data/kalshi-home";
 import { indexFromFile } from "@/lib/data/kalshi-index";
 import { buildStore } from "@/lib/data/store";
 import { kalshiWordHits } from "@/lib/check/kalshi-find";
+import { searchParlayBets } from "@/lib/data/parlaySearch";
 
 const NOW = Date.parse("2026-12-26T14:00:00Z") / 1000;
 vi.useFakeTimers({ now: NOW * 1000, toFake: ["Date"] });
@@ -51,6 +52,12 @@ it("a name written short, or longer than Kalshi's", () => {
 it("two teams of one city go by their names; the city alone picks neither", () => {
   expect(find("jets +3.5")).toEqual(["New York Giants vs New York Jets: New York Giants not to win by 4 or more points"]);
   expect(find("giants -3.5")).toEqual(["New York Giants vs New York Jets: New York Giants to win by 4 or more points"]);
+});
+it("the parlay builder's search too", () => {
+  const legs = (q: string) => searchParlayBets(store, q, ks).map((b) => b.title);
+  expect(legs("jmu +6.5")).toEqual([`${C}: Pittsburgh not to win by 7 or more points`]);
+  expect(legs("bengals -7.5")[0]).toBe(`${N}: Cincinnati to win by 8 or more points`);
+  expect(legs("bengals")[0]).toBe("Cincinnati to beat Indianapolis");
 });
 it("odds and plain searches are as before", () => {
   expect(find("colts")[0]).toBe("Cincinnati to beat Indianapolis");
