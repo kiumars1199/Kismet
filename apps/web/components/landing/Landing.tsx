@@ -58,6 +58,8 @@ const LINK = "inline-flex min-h-11 items-center font-medium text-accent-hover un
 export { isKalshiGame };
 
 const gameOf = (r: ApiRow) => gameOfMarket(r.market);
+/** A title with no banned word or big number ("Spread: …"): the only bets this page shows. */
+const showable = (m: { question: string }) => bannedHits(m.question, { counts: true }).length === 0;
 
 /** Which of the Free sample's rows the landing shows, in order (owner, Dec 7). The sample arrives in Best bets order. Kept in that order within
  *  each group:
@@ -71,7 +73,7 @@ const gameOf = (r: ApiRow) => gameOfMarket(r.market);
  *   5. never a bet that closes within LANDING_MIN_OPEN_S. */
 export function landingBets(rows: ApiRow[], n = LANDING_BETS, nowS = Math.floor(Date.now() / 1000)): ApiRow[] {
   const openLong = (r: ApiRow) => { const c = r.market.closes_at; return typeof c !== "number" || !Number.isFinite(c) || c - nowS >= LANDING_MIN_OPEN_S; };
-  const clean = rows.filter((r) => openLong(r) && bannedHits(r.market.question, { counts: true }).length === 0);
+  const clean = rows.filter((r) => openLong(r) && showable(r.market));
   const rank = (r: ApiRow) => kalshiGameRank(r.market);
   const whole = [...clean.filter((r) => !isPartOfGame(r.market))];
   const part = clean.filter((r) => isPartOfGame(r.market));
@@ -96,7 +98,7 @@ export async function kalshiSampleRows(store: Store, n = LANDING_BETS): Promise<
   const all: ApiRow[] = [];   // a second line of a game waits until every step has been asked for another game
   for (const step of SAMPLE_STEPS) {
     if (!step.win_prob_min && found.length >= n) break;   // three likely bets, even two of one game: never a long shot under "most likely to win"
-    const kb = await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi", ...step }), "free", LANDING_SAMPLE, undefined, undefined, false, true).catch(() => undefined);
+    const kb = await kalshiListBody(store, bestBetsQuery({ page_size: FREE_BEST_BETS_A_DAY, strict_tier: true, sort: BY_CHANCE, venue: "kalshi", ...step }), "free", LANDING_SAMPLE, undefined, undefined, false, showable).catch(() => undefined);
     if (!kb) break;
     all.push(...landingBets(kb.rows as ApiRow[], kb.rows.length, nowS));
     found = fillSample([], all, n);
