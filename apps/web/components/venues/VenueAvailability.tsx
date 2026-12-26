@@ -4,29 +4,40 @@
 import { fetchTwice } from "@/lib/ask";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { stateHref, stateNext } from "@/lib/state-next";
 import { availabilityLine, type AvailStatus, type VenueKey } from "@/lib/venues/availability-text";
 
 export interface Avail { state: string | null; stateName: string | null; statuses: Record<VenueKey, AvailStatus> | null }
-const Ctx = createContext<Avail>({ state: null, stateName: null, statuses: null });
+const NONE: Avail = { state: null, stateName: null, statuses: null };
+const Ctx = createContext<{ avail: Avail; ask: () => void }>({ avail: NONE, ask: () => {} });
 
 /** The layout's value comes from the cookie, but a static page ("/") renders with no cookies. Then the client asks
- *  GET /api/state once (the cookie is httpOnly, so the browser script can't read it). */
+ *  GET /api/state once (the cookie is httpOnly, so the browser script can't read it).
+ *  It asks only once something on the page shows availability (useAvailability below). Every page asked on load, so Pricing, Sign up,
+ *  Log in and How it works each made a request to the server for an answer nothing on them shows (Dec 26). */
 export function AvailabilityProvider({ value, children }: { value: Avail; children: ReactNode }) {
   const [fetched, setFetched] = useState<Avail | null>(null);
+  const [wanted, setWanted] = useState(false);
+  const ask = useCallback(() => setWanted(true), []);
   useEffect(() => {
-    if (value.state) return;
+    if (value.state || !wanted) return;
     let live = true;
     fetchTwice("/api/state", { cache: "no-store" })
       .then((r) => (r.ok ? (r.json() as Promise<Avail>) : null))
       .then((a) => { if (live && a?.state && a.statuses) setFetched(a); })
       .catch(() => {});
     return () => { live = false; };
-  }, [value.state]);
-  return <Ctx.Provider value={value.state ? value : (fetched ?? value)}>{children}</Ctx.Provider>;
+  }, [value.state, wanted]);
+  const avail = value.state ? value : (fetched ?? value);
+  return <Ctx.Provider value={useMemo(() => ({ avail, ask }), [avail, ask])}>{children}</Ctx.Provider>;
 }
-export const useAvailability = () => useContext(Ctx);
+/** The visitor's state and what each site allows there. Using it is what makes the page ask (once). */
+export function useAvailability(): Avail {
+  const { avail, ask } = useContext(Ctx);
+  useEffect(() => ask(), [ask]);
+  return avail;
+}
 
 /** "Check your state" goes to the public /state page (works signed out), coming back here after the pick. */
 export function useStateLink() {
