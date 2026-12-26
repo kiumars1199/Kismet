@@ -118,7 +118,7 @@ const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   ...Object.fromEntries(["favorite", "favorites", "favourite", "favourites", "fav", "favs"].map((w) => [w, (p: ParsedQuery) => ((p.side = "favorite"), { kind: "side" as const, label: "Favorites" })])),
   ...Object.fromEntries(["underdog", "underdogs", "dog", "dogs"].map((w) => [w, (p: ParsedQuery) => ((p.side = "underdog"), { kind: "side" as const, label: "Underdogs" })])),
   ...Object.fromEntries(([
-    [["moneyline", "moneylines", "ml", "to win", "winner"], "moneyline", "Moneyline"],
+    [["moneyline", "moneylines", "money line", "ml", "m/l", "to win", "winner", "winners"], "moneyline", "Moneyline"],
     [["spread", "spreads", "handicap"], "spreads", "Spreads"],
     [["total", "totals", "o/u", "over/under"], "totals", "Totals"],
     [["prop", "props", "player props"], "props", "Props"],

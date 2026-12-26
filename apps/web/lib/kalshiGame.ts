@@ -40,6 +40,6 @@ export function kalshiBetTypes(m: Pick<Market, "kalshi_ticker" | "question">): M
   const series = seriesOf(m);
   if (/SPREAD$/.test(series)) return ["yes/no", "spreads"];
   if (/TOTAL$/.test(series)) return ["yes/no", "totals"];
-  if (/(?:GAME|MATCH|FIGHT)$/.test(series) || WIN_TITLE.test(m.question)) return ["yes/no", "moneyline"];
+  if (/(?:GAME|MATCH|FIGHT)$/.test(series) || /^KX(?:SB|NBA|NHL|MLB)$/.test(series) || WIN_TITLE.test(m.question)) return ["yes/no", "moneyline"];
   return ["yes/no", "props"];
 }
