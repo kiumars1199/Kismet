@@ -19,7 +19,7 @@ describe("CheckSwitch", () => {
     expect(links[0]!.getAttribute("href")).toBe("/check/combo");
     expect(links[0]!.getAttribute("aria-label")).toBe("Check a parlay");
   });
-  it("on the parlay checker: Parlay is where you are, One bet is a link named Check a bet", () => {
+  it("on the parlay checker: Parlay is where you are, One bet is a link named Check one bet", () => {
     render(<CheckSwitch on="parlay" />);
     const nav = screen.getByRole("navigation", { name: "Check one bet or a parlay" });
     expect(nav.querySelector("[aria-current=page]")?.textContent).toBe("Parlay");
@@ -27,7 +27,16 @@ describe("CheckSwitch", () => {
     expect(links).toHaveLength(1);
     expect(links[0]!.textContent).toBe("One bet");
     expect(links[0]!.getAttribute("href")).toBe("/check");
-    expect(links[0]!.getAttribute("aria-label")).toBe("Check a bet");
+    expect(links[0]!.getAttribute("aria-label")).toBe("Check one bet");
+  });
+  // Dec 26: the link that reads "One bet" was named "Check a bet". Voice control goes by the words on screen ("tap One bet"), and a name
+  // without them finds nothing.
+  it("each link's spoken name holds the words on screen", () => {
+    for (const on of ["bet", "parlay"] as const) {
+      render(<CheckSwitch on={on} />);
+      for (const link of screen.getAllByRole("link")) expect(link.getAttribute("aria-label")!.toLowerCase()).toContain(link.textContent!.toLowerCase());
+      cleanup();
+    }
   });
   it("the two halves read in the same order on both pages", () => {
     const order = (on: "bet" | "parlay") => { const { container } = render(<CheckSwitch on={on} />); const t = [...container.querySelector("nav")!.children].map((c) => c.textContent); cleanup(); return t; };

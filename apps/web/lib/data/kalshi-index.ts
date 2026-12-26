@@ -167,9 +167,14 @@ export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now
   // the first way of reading the search that finds something; a word found only inside another one is the last
   const as = (w: string[] | undefined, r?: Read) => (w ? matches(ix, query, w, now, r).hits : []);
   const typed = matches(ix, query, words, now);
-  let hits = typed.hits;
-  if (!hits.length) hits = as(asMeant(query.q ?? ""));
-  const read = hits.length || !query.q ? undefined : asRead(query.q, now, query.tz);
+  const said = query.q ? asRead(query.q, now, query.tz) : undefined;
+  // nothing but a day ("jan 1", "nfl 1/3") is that day's bets, not every title that says "before Jan 1"
+  let hits = said?.when && !said.words.length ? as([], said) : [];
+  if (!hits.length) hits = typed.hits;
+  // "safe bets", "likely winners": a price and no name. Without its "bets", "safe" was looked for as a name and found Safe Superintelligence (Dec 26).
+  const priceOnly = !!said && !said.words.length && !!(said.chance || said.pays || said.odds);
+  if (!hits.length && !priceOnly) hits = as(asMeant(query.q ?? ""));
+  const read = hits.length ? undefined : said;
   if (read) hits = as(read.words, read);
   // "nba mvp winner": a prize is no game, so "winner" asked for nothing there is
   if (read && !hits.length && !read.odds && read.types?.join() === "moneyline" && read.words.length) hits = as(read.words, { ...read, types: undefined });
