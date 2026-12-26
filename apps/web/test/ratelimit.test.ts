@@ -65,7 +65,7 @@ describe("rate limits", () => {
   it("auth email window matches docs/15: 5 per 15 minutes per address", () => {
     expect(abuse.RULES.auth_email).toEqual({ limit: 5, window: "15 m" });
     expect(abuse.RULES.auth_password).toEqual({ limit: 5, window: "15 m" });
-    expect(abuse.RULES.auth_ip).toEqual({ limit: 5, window: "1 m" });
+    expect(abuse.RULES.auth_ip).toEqual({ limit: 15, window: "1 m" });
   });
 
   it("magic link: 5 a minute per IP and 5 per 15 minutes per email", async () => {

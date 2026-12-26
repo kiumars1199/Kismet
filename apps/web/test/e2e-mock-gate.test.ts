@@ -95,15 +95,15 @@ describe("every mock gate follows it", () => {
       setLimiter(undefined);
       n++;
       const out: (number | null)[] = [];
-      for (let i = 0; i < 8; i++) out.push((await rateLimit("auth_ip", `ip-${n}`))?.status ?? null);   // auth_ip: 5 a minute
+      for (let i = 0; i < 18; i++) out.push((await rateLimit("auth_ip", `ip-${n}`))?.status ?? null);   // auth_ip: 15 a minute
       return out;
     };
-    const limited = [null, null, null, null, null, 429, 429, 429];
+    const limited = [...Array(15).fill(null), 429, 429, 429];
     expect(await run({})).toEqual(limited);                                                       // real production
     expect(await run({ E2E_MOCK: "1" })).toEqual(limited);                                        // one flag is not enough
     expect(await run({ E2E_MOCK: "1", E2E_PROD_BUILD: "1", VERCEL: "1" })).toEqual(limited);      // both flags on Vercel: still limited
     expect(await run({ E2E_MOCK: "1", E2E_PROD_BUILD: "1", VERCEL_ENV: "production" })).toEqual(limited);
-    expect(await run({ E2E_MOCK: "1", E2E_PROD_BUILD: "1" })).toEqual(Array(8).fill(null));         // the e2e production build: as dev today
+    expect(await run({ E2E_MOCK: "1", E2E_PROD_BUILD: "1" })).toEqual(Array(18).fill(null));         // the e2e production build: as dev today
   });
   it("the signed-out device header counts only when the mock is on", async () => {
     const { deviceOf } = await import("@/lib/check/limit");
