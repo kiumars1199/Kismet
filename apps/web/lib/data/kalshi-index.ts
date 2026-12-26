@@ -1,5 +1,6 @@
 // F3: every open Kalshi market, searchable by words and topic. Pure functions (no I/O): store.ts loads the file and
 // caches the built index for 120 s. Kalshi rows have no model chance, so they never become flags or Best bets.
+import { kalshiPays } from "@/lib/kalshiHome";
 import { feeMultIn } from "@/lib/kalshiId";
 import { kalshiNicknames, plainTeams, spursToo } from "@/lib/kalshiTeams";
 import { TEXT_ALIASES } from "@/lib/search/aliases";
@@ -129,20 +130,35 @@ export function asMeant(q: string): string[] | undefined {
 }
 
 /** What else the search says beside names: a day, a sport, a kind of bet ("chiefs tonight", "nfl spreads", "football"). The other searches read these
- *  words; here they were looked for in the titles and found nothing (Dec 26). undefined = none of them, or also a payout, price, chance or side,
- *  which this list has no filter for. */
-interface Read { words: string[]; topics?: string[]; types?: MarketType[]; when?: { from: number; to: number } }
+ *  words; here they were looked for in the titles and found nothing (Dec 26). So do a chance, price or payout ("long shots", "pays 3x") and
+ *  "favorites"/"underdogs", about the price this list shows: the one to buy Yes. undefined = none of them, or a return or a side, which it doesn't know. */
+interface Read { words: string[]; topics?: string[]; types?: MarketType[]; when?: { from: number; to: number }; chance?: [number, number]; pays?: [number, number]; odds?: "favorite" | "underdog" }
 function asRead(q: string, now: number, tz = "America/New_York"): Read | undefined {
   const p = parse(q, { now: now * 1000, tz });
-  if (p.pays || p.price || p.chance || p.roiMin !== undefined || p.side || !(p.closes || p.topics || p.marketTypes || p.periods)) return undefined;
-  return { words: tokens([...p.text, ...(p.periods ?? [])].join(" ")), topics: p.topics, types: p.marketTypes, when: p.closes };   // "1H" is in the ticker (KXNFL1HWINNER)
+  const odds = p.side === "favorite" || p.side === "underdog" ? p.side : undefined, chance = p.chance ?? p.price;
+  if (p.roiMin !== undefined || (p.side && !odds) || (odds && p.marketTypes?.some((x) => x !== "moneyline")) || !(p.closes || p.topics || p.marketTypes || p.periods || chance || p.pays || odds)) return undefined;
+  return { chance, pays: p.pays, odds, words: tokens([...p.text, ...(p.periods ?? [])].join(" ")), topics: p.topics, types: odds ? ["moneyline"] : p.marketTypes, when: p.closes };   // "1H" is in the ticker (KXNFL1HWINNER)
 }
 /** Is a row of that kind, on that day? A game's day is its start: Kalshi closes it days later. */
-const fits = (t: Tuple, r: Read): boolean => {
+const fits = (t: Tuple, r: Read, mult?: number): boolean => {
+  if (r.chance || r.pays) {
+    const ask = t[6] === null ? null : t[6] / 100, pays = kalshiPays(ask, mult);
+    if (ask === null || pays === null) return false;   // nobody is selling
+    if (r.chance && (ask < r.chance[0] || ask > r.chance[1])) return false;
+    if (r.pays && (pays < r.pays[0] || pays > r.pays[1])) return false;
+  }
   const at = (t[10] ?? t[9] ?? Infinity) * 1000;
   return (!r.when || (at >= r.when.from && at <= r.when.to)) && (!r.topics || r.topics.some((id) => inTopic(t[3], id)))
     && (!r.types || kalshiBetTypes({ kalshi_ticker: t[0], question: t[1] }).some((k) => r.types!.includes(k)));
 };
+
+/** Of the bets on who wins, each game's favorite (the one that costs most) or the rest of its teams. A draw is neither, and only a game has them. */
+function byOdds(rows: readonly Tuple[], hits: number[], odds: "favorite" | "underdog"): number[] {
+  const game = (t: Tuple) => t[0].slice(0, t[0].lastIndexOf("-")), top = new Map<string, number>();
+  const teams = hits.filter((i) => rows[i]![6] !== null && rows[i]![10] != null && !/^(tie|draw)$/i.test(rows[i]![2]));
+  for (const i of teams) top.set(game(rows[i]!), Math.max(top.get(game(rows[i]!)) ?? 0, rows[i]![6]!));
+  return teams.filter((i) => (rows[i]![6] === top.get(game(rows[i]!))) === (odds === "favorite"));
+}
 
 /** Rows whose title, label or ticker contain every word of q, in the topics asked for (OR within topics and
  *  categories, AND between them and with q), biggest volume first. `now` (unix s) hides markets that already closed or whose game started. */
@@ -156,7 +172,7 @@ export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now
   const read = hits.length || !query.q ? undefined : asRead(query.q, now, query.tz);
   if (read) hits = as(read.words, read);
   // "nba mvp winner": a prize is no game, so "winner" asked for nothing there is
-  if (read && !hits.length && read.types?.join() === "moneyline" && read.words.length) hits = as(read.words, { ...read, types: undefined });
+  if (read && !hits.length && !read.odds && read.types?.join() === "moneyline" && read.words.length) hits = as(read.words, { ...read, types: undefined });
   if (!hits.length) hits = as(singular(words));
   if (!hits.length) hits = typed.inside;
   const size = Math.min(Math.max(1, query.page_size), KALSHI_PAGE_MAX);
@@ -175,7 +191,7 @@ function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: numb
     if (t[10] != null && t[10] <= now) continue;   // the game has started: Kismet lists bets before the game only
     if (topics && !topics.some((id) => inTopic(t[3], id))) continue;
     if (cats && !cats.some((id) => inTopic(t[3], id))) continue;
-    if (read && !fits(t, read)) continue;
+    if (read && !fits(t, read, feeMultOf(ix, t))) continue;
     if (words.length) {
       const { hay, nick } = ix.words(i);
       let least = 2;
@@ -189,5 +205,5 @@ function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: numb
     }
     hits.push(i);
   }
-  return { hits, inside };
+  return { hits: read?.odds ? byOdds(ix.rows, hits, read.odds) : hits, inside };
 }
