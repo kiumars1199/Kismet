@@ -57,7 +57,13 @@ export function plainTeams(text: string, ticker: string): string {
 }
 
 /** What fans call a league's title, which Kalshi's own wording may leave out ("Pro Football Champion"). */
-const TITLES: Record<string, string[]> = { KXSB: ["super", "bowl"], KXNBA: ["finals"], KXNHL: ["stanley", "cup"], KXMLB: ["world", "series"] };
+const TITLES: Record<string, string[]> = { KXSB: ["super", "bowl"], KXNBA: ["finals"], KXNHL: ["stanley", "cup"], KXMLB: ["world", "series"],
+  KXNFLSBMVP: ["super", "bowl"], KXNFLSBMVPPOS: ["super", "bowl"], KXNFLSBMVPQB: ["super", "bowl"], KXNFLSBMVPDEF: ["super", "bowl"], KXSBHOST: ["super", "bowl"], KXSUPERBOWLWHITEHOUSE: ["super", "bowl"],
+  // "National Football Conference Champion", "American Football Conference West Winner"
+  ...Object.fromEntries(["AFC", "NFC"].flatMap((c) => ["CHAMP", "EAST", "NORTH", "SOUTH", "WEST"].map((x) => [`KXNFL${c}${x}`, [c.toLowerCase()]]))),
+  KXMLBWSMVP: ["world", "series"], KXMLBAL: ["alcs"], KXMLBNL: ["nlcs"], KXMLBALCSMVP: ["alcs"], KXMLBNLCSMVP: ["nlcs"],
+  KXNCAAF: ["college", "football", "national", "championship", "playoff", "natty"],
+};
 
 /** Search words for the teams of a Kalshi bet: both teams of any bet on a game (the winner, a half, a player's points: "chiefs passing yards" found
  *  none until Dec 26, "kansas city passing yards" did), or the one team a season bet is on. */
@@ -65,9 +71,9 @@ export function kalshiNicknames(ticker: string | null | undefined): string[] {
   if (!ticker) return NONE;
   const [series = "", tail = "", side = ""] = ticker.toUpperCase().split("-");
   const league = LEAGUE.exec(series)?.[1] ?? (series === "KXSB" ? "NFL" : undefined);
-  if (!league) return NONE;
-  const teams = TEAMS[league]!;
   const title = TITLES[series];
+  if (!league) return title ?? NONE;
+  const teams = TEAMS[league]!;
   if (title) return [...title, ...(teams[side]?.split(" ") ?? NONE)];
   const codes = GAME_TAIL.exec(tail)?.[1];
   if (codes) {
