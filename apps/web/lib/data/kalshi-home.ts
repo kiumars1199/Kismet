@@ -256,7 +256,12 @@ export async function getKalshiHomeStore(store: Store): Promise<Store | undefine
         lane.rebuilding = true;
         const p = per;
         keepAlive(buildKalshiHomeStoreAsync(ix, store, direct)
-          .then((s) => { const next = { fair, store: s }; p.set(store, next); lane.lastBuilt = next; })
+          .then((s) => { const next = { fair, store: s }; p.set(store, next); lane.lastBuilt = next;
+            // Dec 26: the first search after each refresh waited for the new list's search index. Where people search, it is made ready here.
+            // Only once the new list is in place, so the old one and its index can go first.
+            lane.searchedAt = Math.max(lane.searchedAt ?? 0, answer.searchedAt);
+            if (Date.now() - lane.searchedAt < SEARCHED_MS) return s.prepareSearch();
+          })
           .catch((e) => console.warn(`[kalshi-home] rebuild failed: ${(e as Error).message}`))
           .finally(() => { lane.rebuilding = false; }));
       }
@@ -292,7 +297,9 @@ export async function getKalshiBet(store: Store, id: string): Promise<{ market: 
   return { market: one.byId.get(id), scanned };
 }
 
-type Lane = { lastBuilt?: { fair: KalshiFairFile; store: Store }; rebuilding: boolean; firstBuild?: Promise<{ fair: KalshiFairFile; store: Store }> };
+/** How long after its last search a server keeps the search index ready through refreshes. */
+const SEARCHED_MS = 30 * 60_000;
+type Lane = { lastBuilt?: { fair: KalshiFairFile; store: Store }; rebuilding: boolean; searchedAt?: number; firstBuild?: Promise<{ fair: KalshiFairFile; store: Store }> };
 const newLanes = (): Record<"live" | "free", Lane> => ({ live: { rebuilding: false }, free: { rebuilding: false } });
 let lanes = newLanes();
 /** Tests: forget the last build. */

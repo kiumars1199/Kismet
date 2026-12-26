@@ -18,7 +18,7 @@ import { derive } from "./derive";
 import { indexFromFile, indexFromKalshi, type KalshiIndex } from "./kalshi-index";
 import { indexFromPmFile, type PolymarketIndex } from "./polymarket-index";
 import { headlineBacktest } from "./model";
-import { buildSearch, type SearchIndex } from "@/lib/search/index";
+import { searchSteps, type SearchIndex } from "@/lib/search/index";
 import { DELAYED_PENDING } from "@/lib/api";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { KALSHI_URL_RE } from "@/lib/betFigures";
@@ -60,6 +60,10 @@ export interface Store {
   flagsById: Map<string, StoreMarket>;
   facets: { categories: Counts; niches: Counts; market_types: Counts; periods: Counts; frequency: Counts };
   search: SearchIndex;
+  /** When `search` was last read, or 0: whether people search on this server. */
+  readonly searchedAt: number;
+  /** Builds `search` ahead of the first search, in slices with a pause between them. A search meanwhile finishes the rest at once. */
+  prepareSearch(): Promise<void>;
   model: ModelFile;
   backtest: BacktestFile;
   events?: EventsFile;
@@ -217,7 +221,11 @@ function* buildSteps(raw: RawData, loadedAt: number): Generator<void, Store> {
 
   // Marc, Dec 10 (a refresh took 15-20 s): the search index was about half of building a store (2 s for the Kalshi bets), and a filter tap
   // never reads it. It is built on the first search instead.
-  let search: Store["search"] | undefined;
+  let search: Store["search"] | undefined, searching: Generator<void, SearchIndex> | undefined, searchedAt = 0;
+  const searchStep = () => {
+    const r = (searching ??= searchSteps(markets, bySlugOf)).next();
+    if (r.done) { search = r.value; searching = undefined; }
+  };
   const store: Store = {
     loadedAt,
     meta: raw.markets.meta,
@@ -228,7 +236,15 @@ function* buildSteps(raw: RawData, loadedAt: number): Generator<void, Store> {
     get bySlug() { return bySlugOf(); },
     flagsById,
     facets,
-    get search() { return (search ??= buildSearch(markets, bySlugOf())); },
+    get search() {
+      searchedAt = Date.now();
+      while (!search) searchStep();
+      return search;
+    },
+    get searchedAt() { return searchedAt; },
+    async prepareSearch() {
+      while (!search) { searchStep(); await new Promise<void>((resolve) => setImmediate(resolve)); }
+    },
     model: raw.model,
     backtest: headlineBacktest(raw.backtest),   // Nov 21: the even-weeks run when backtest.json has one
     events: raw.events,
