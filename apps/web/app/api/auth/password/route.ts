@@ -26,6 +26,13 @@ const Body = z.object({
 
 const WRONG = "Wrong email or password.";
 
+/** The account service itself failed: it could not be reached (no status) or answered 5xx. Not the visitor's doing, so it is said so.
+ *  Log in used to answer "Wrong email or password." (people reset a password that was right) and Sign up "Check your email" for an email
+ *  that was never sent (Dec 26). */
+const serviceFailed = (error: { status?: number } | null | undefined) => !!error && (!error.status || error.status >= 500);
+const DOWN_SIGNUP = "Couldn't create your account just now. It's us, not you. Try again in a minute.";
+const DOWN_SIGNIN = "Couldn't log you in just now. It's us, not your password. Try again in a minute.";
+
 // Logging in before the email is confirmed. It said only "open the link we sent you": a dead end when that email is lost (Dec 24).
 // The "Email link" tab on the same page sends a new one, which signs in and confirms the address.
 const UNCONFIRMED = "Confirm your email first: open the link we sent you. Can't find it? Tap \"Email link\" below to get a new one.";
@@ -65,7 +72,9 @@ export async function POST(req: Request) {
     }
     if (error && error.status === 429) return Response.json({ error: "Too many tries. Wait a minute and try again." }, { status: 429 });
     if (error && /password/i.test(error.message)) return Response.json({ error: "Choose a stronger password (at least 8 characters, not a common one)." }, { status: 400 });
-    if (error) console.error("[auth/password] sign-up", error.status, error.message);   // logged, never shown: same answer
+    if (error) console.error("[auth/password] sign-up", error.status, error.message);
+    if (serviceFailed(error)) return Response.json({ error: DOWN_SIGNUP }, { status: 503 });
+    // any other refusal is logged, never shown: same answer
     // An existing address gets the same answer (Supabase sends nothing new), so this can't probe for accounts.
     await rememberTerms();
     return Response.json({ ok: true, confirm: true });
@@ -77,6 +86,7 @@ export async function POST(req: Request) {
   if (error || !data.user) {
     if (error?.code === "email_not_confirmed") return Response.json({ error: UNCONFIRMED }, { status: 403 });
     if (error?.status === 429) return Response.json({ error: "Too many tries. Wait a minute and try again." }, { status: 429 });
+    if (serviceFailed(error)) { console.error("[auth/password] sign-in", error?.status, error?.message); return Response.json({ error: DOWN_SIGNIN }, { status: 503 }); }
     return Response.json({ error: WRONG }, { status: 401 });
   }
   const to = await finishSignIn(supabase, data.user, next, async () => (accept ? new Date().toISOString() : takeTerms()));
