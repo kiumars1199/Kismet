@@ -10,13 +10,17 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { softNav } from "@/lib/softNav";
 import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { fetchEventBySlug, fetchSuggest, type SuggestResponse } from "@/lib/api";
-import { formatCount, pays } from "@/lib/format";
+import { formatCount } from "@/lib/format";
+import { kalshiMultText, multX } from "@/lib/mult";
 import { useCollection } from "@/lib/repo/hooks";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { SLUG_URL } from "@/lib/search/parse";
 import { kismetBet, kismetParlay } from "@/lib/check/parse-link";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { viewById, viewHref } from "@/lib/views";
+
+/** What a bet in the list pays, to the same two decimals as its card: it said "1.2x" beside a card's 1.25x, and "1.0x" for 1.04x (Dec 26). */
+export const hitPays = (m: { id: string; pays: number | null }): string => (!m.pays ? "—" : m.id.startsWith(KALSHI_ID_PREFIX) ? kalshiMultText(m.pays) : multX(m.pays));
 
 const RECENT_KEY = "me:recent-searches";
 const POPULAR = [
@@ -146,7 +150,7 @@ function Combobox() {
       ...(r?.topics ?? []).map((t) => ({ kind: "topic" as const, label: t.label, id: t.id, meta: `${formatCount(t.count)} open` })),
       ...(r?.markets ?? []).map((m) => ({
         kind: "market" as const, label: m.question, id: m.id, side: m.side_index,
-        meta: `${m.outcome} · Pays ${pays(m.pays ? 1 / m.pays : null)}`,
+        meta: `${m.outcome} · Pays ${hitPays(m)}`,
       })),
       ...views,
       { kind: "all" as const, label: typed },
