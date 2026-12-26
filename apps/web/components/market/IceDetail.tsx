@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { bestPay, betQuote, edgeAbove0 } from "@/lib/betFigures";
 import { Ago, useNow } from "@/components/clock";
 import { primaryVenue } from "@/components/trade/VenueButton";
-import { CHANCE_BASIS_LABEL, chanceLineText, chanceOf, shownChance, wholePct } from "@/lib/ice-home";
+import { CHANCE_BASIS_LABEL, chanceLineText, chanceOf, shownChance, wholePct } from "@/lib/chance-line";
 import { HowToBet } from "@/components/check/HowToBet";
 import { useMeta } from "@/components/screener/useScreener";
 import { venueLinks } from "@/lib/venues/guides";

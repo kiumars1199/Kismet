@@ -7,7 +7,7 @@ import { formatOdds } from "@/lib/odds";
 import { FilterState } from "@/lib/filters/state";
 import { fullTitle } from "@/lib/card";
 import { hasEdge } from "@/lib/data/edge";
-import { chanceLine } from "@/lib/ice-home";
+import { chanceLine } from "@/lib/chance-line";
 import { betQuote } from "@/lib/betFigures";
 import { KALSHI_ID_PREFIX, KALSHI_STALE_S, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
 import { kalshiChanceLine } from "@/lib/kalshiChance";
