@@ -11,7 +11,7 @@ vi.mock("next/headers", () => ({ cookies: async () => ({
 vi.mock("@/lib/admin/core", () => ({ isAdminEmail: () => false }));
 vi.mock("@/lib/auth/server", () => ({
   adminEnabled: () => false, authEnabled: () => true, supabaseAdmin: () => ({}),
-  getMe: async () => (h.mes.length > 1 ? h.mes.shift()! : h.mes[0]!),
+  getMe: async () => h.mes[0]!, getUser: async () => (h.mes.length > 1 ? h.mes.shift()! : h.mes[0]!).user, meFor: async () => h.mes[0]!,
   supabaseServer: async () => ({ auth: { getUser: async () => { h.asked++; if (h.why === "throws") throw new Error("socket hang up"); return h.why!; } } }),
 }));
 vi.mock("@/lib/repo/server", () => ({ syncTopicsCookie: async () => {} }));

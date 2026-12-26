@@ -111,7 +111,11 @@ const NO_SUB = { status: null, current_period_end: null, cancel_at_period_end: f
  *  the page itself. Outside a server render (route handlers) cache() doesn't memoize, so each call reads fresh. */
 export const getMe = cache(async function getMe(): Promise<Me> {
   if (DEMO_MODE) return { user: null, tier: "premium", ...NO_SUB, beta: true, paused_until: null, trialed: false };   // demo has no customers
-  const user = await getUser();
+  return meFor(await getUser());
+});
+
+/** getMe() for a visitor already checked with getUser(), so a route can read something else about them at the same time (app/api/me). */
+export async function meFor(user: SessionUser | null): Promise<Me> {
   if (!user) return { user: null, tier: "free", ...NO_SUB, beta: false, paused_until: null, trialed: false };
   // "*" so a deploy that runs before the T-140 migration (comp columns) still reads the paid tier.
   // #40 (Nov 20): a failed read used to come back as "no subscription", so a paying user saw the Free view until the
@@ -125,7 +129,7 @@ export const getMe = cache(async function getMe(): Promise<Me> {
   if (res.error && !clientRetried(res.status)) res = await sb.from("subscriptions").select("*").eq("user_id", user.id).maybeSingle();
   if (res.error && !isAdminEmail(user, process.env.ADMIN_EMAILS, DEMO_MODE)) throw new Error(`subscriptions read failed: ${res.error.message}`);
   return { ...meOf(user, res.error ? null : res.data), paused_until: paused };
-});
+}
 
 /** profiles.paused_until (F8). A failed read (before the migration, or a hiccup) reads as not paused. */
 export async function pausedUntilOf(db: SupabaseClient, userId: string): Promise<string | null> {
