@@ -45,7 +45,9 @@ export const digestUnsubscribeUrl = (userId: string) =>
   `${siteUrl()}/api/unsubscribe?t=${unsubscribeToken(userId, undefined, process.env.UNSUBSCRIBE_SECRET, Date.now(), "digest")}`;
 
 /** unsubscribeUrl absent = a required transactional notice: no List-Unsubscribe header, no link. */
-export interface Email { to: string; subject: string; html: string; text: string; unsubscribeUrl?: string }
+export interface Email { to: string; subject: string; html: string; text: string; unsubscribeUrl?: string;
+  /** Sent again with the same key, the mail service does not deliver it twice: for a send that is tried again after no answer. */
+  onceKey?: string }
 
 /** Sends through Resend; disabled (sent: false) when RESEND_API_KEY or EMAIL_FROM is empty. */
 export async function sendEmail(e: Email): Promise<{ sent: boolean; id?: string }> {
@@ -54,7 +56,7 @@ export async function sendEmail(e: Email): Promise<{ sent: boolean; id?: string 
   if (!key || !from) return { sent: false };
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...(e.onceKey ? { "Idempotency-Key": e.onceKey } : {}) },
     body: JSON.stringify({
       from, to: [e.to], subject: e.subject, html: e.html, text: e.text,
       ...(site.support_email ? { reply_to: site.support_email } : {}),   // replies go to support (config/site.json)
