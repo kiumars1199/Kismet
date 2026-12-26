@@ -12,8 +12,13 @@ export async function POST(req: Request) {
   if (!user) return Response.json({ error: "Sign in first" }, { status: 401 });
   const fixed = process.env.STRIPE_PORTAL_URL || site.stripe.portal_url;
   const stripe = stripeClient();
-  const { data: sub } = await (await supabaseServer())
+  const { data: sub, error } = await (await supabaseServer())
     .from("subscriptions").select("stripe_customer_id").eq("user_id", user.id).maybeSingle();
+  // The read failed: that is not "no billing account". A paying customer who wanted to cancel was told they had nothing to manage (Dec 26).
+  if (error && !fixed) {
+    console.error("[stripe] portal: subscriptions read failed", error.message);
+    return Response.json({ error: "Couldn't open billing. Try again." }, { status: 503 });
+  }
   if (stripe && sub?.stripe_customer_id) {
     try {
       const s = await stripe.billingPortal.sessions.create({ customer: sub.stripe_customer_id, return_url: `${new URL(req.url).origin}/account` });
