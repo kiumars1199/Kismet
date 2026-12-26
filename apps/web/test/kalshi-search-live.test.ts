@@ -50,6 +50,18 @@ describe("Kalshi rows on /markets", () => {
     expect(down).toEqual(crawled);
   });
 
+  it("a slow Kalshi never holds the list up: the crawled price after a moment, Kalshi's on the next look", async () => {
+    const crawled = await (await load(null))("ven=kalshi&t=sports.nfl");
+    const quick = quotes(() => ({ yes_ask_dollars: "0.5700", no_ask_dollars: "0.4400" }));
+    const get = await load(vi.fn(async (u: string | URL | Request) => { await new Promise((r) => setTimeout(r, 1_500)); return quick(u); }) as unknown as typeof quick);
+    const t0 = Date.now();
+    expect(await get("ven=kalshi&t=sports.nfl")).toEqual(crawled);
+    expect(Date.now() - t0).toBeLessThan(1_400);
+    await new Promise((r) => setTimeout(r, 1_000));
+    expect((await get("ven=kalshi&t=sports.nfl")).every((r) => r.ask_cents === 57)).toBe(true);
+    expect(quick).toHaveBeenCalledTimes(1);
+  });
+
   it("nobody selling right now: no payout, and the last trade as its price", async () => {
     const { rowAtAsk } = await import("@/lib/data/kalshi-index");
     const row = { price_cents: 62, ask_cents: 62 } as KalshiRow, t = (last: number | null) => ["T", "", "", "", "S", 60, 62, last, 1, null, null] as unknown as Parameters<typeof rowAtAsk>[1];
