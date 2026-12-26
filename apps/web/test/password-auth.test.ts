@@ -102,6 +102,37 @@ describe("password length (8–72)", () => {
   });
 });
 
+// Dec 26: eight taps of the space bar passed "at least 8 characters" and made an account.
+describe("a new password can't be only spaces", () => {
+  const SAYS = "A password can't be only spaces. Use at least 8 characters.";
+  it.each([" ".repeat(8), " ".repeat(40), "\t \t \t \t ", "\u00a0".repeat(8)])("sign-up refuses %j, and says why", async (blank) => {
+    const r = await signup("new@x.test", blank);
+    expect(r.status).toBe(400);
+    expect(await r.json()).toEqual({ error: SAYS });
+  });
+  it("it is refused before an email is counted or sent", async () => {
+    for (let i = 0; i < 5; i++) expect((await signup("new@x.test", " ".repeat(8))).status).toBe(400);
+    expect((await signup("new@x.test")).status).toBe(200);   // the per-address email budget is untouched
+  });
+  it("spaces inside or around a real password are fine: a passphrase is a good password", async () => {
+    expect((await signup("a@x.test", "correct horse battery")).status).toBe(200);
+    expect((await signup("b@x.test", "  padded 1  ")).status).toBe(200);
+  });
+  it("set a new password refuses it too, and keeps the reset link usable", async () => {
+    h.user = { id: "u1", email: "known@x.test" };
+    await pw.markResetProof("u1");
+    const r = await update(post("/api/auth/password/update", { password: " ".repeat(8) }));
+    expect(r.status).toBe(400);
+    expect(await r.json()).toEqual({ error: SAYS });
+    expect(h.updated).toEqual([]);
+    expect((await update(post("/api/auth/password/update", { password: "new password 1" }))).status).toBe(200);
+  });
+  it("logging in never asks it: an account that already has such a password still gets in", async () => {
+    h.accounts.set("old@x.test", " ".repeat(8));
+    expect((await signin("old@x.test", " ".repeat(8))).status).toBe(200);
+  });
+});
+
 describe("rate limits", () => {
   it("sign-in: 5 tries per address per 15 min (auth_password), whatever the IP", async () => {
     for (let i = 0; i < 5; i++) expect((await signin("known@x.test", `wrong-pass-${i}`)).status).toBe(401);

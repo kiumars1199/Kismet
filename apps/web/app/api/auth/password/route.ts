@@ -6,7 +6,7 @@ import { z } from "zod";
 import { guard } from "@/lib/abuse";
 import { isAdminEmail } from "@/lib/admin/core";
 import { finishSignIn } from "@/lib/auth/finish";
-import { Password, perEmail } from "@/lib/auth/password";
+import { BLANK_PASSWORD, Password, blankPassword, perEmail } from "@/lib/auth/password";
 import { authEnabled, safeNext, sameOrigin, supabaseAdmin, supabaseServer } from "@/lib/auth/server";
 import { rememberTerms, takeTerms } from "@/lib/auth/terms";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/body";
@@ -55,6 +55,7 @@ export async function POST(req: Request) {
   const supabase = await supabaseServer();
 
   if (action === "signup") {
+    if (blankPassword(password)) return Response.json({ error: BLANK_PASSWORD }, { status: 400 });
     if (accept !== true) return Response.json({ error: "Tick the box to confirm you're 18 or older and agree to the Terms." }, { status: 400 });
     const limited = await perEmail("auth_email", email, "sign-up emails");   // sends an email, like a magic link
     if (limited) return limited;

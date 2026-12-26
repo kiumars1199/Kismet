@@ -10,6 +10,10 @@ import { COOKIE_OPTIONS } from "./server";
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 72;   // bcrypt reads only the first 72 bytes
 export const Password = z.string().min(PASSWORD_MIN).max(PASSWORD_MAX);
+/** A new password of nothing but spaces: eight taps of the space bar passed "at least 8 characters" (Dec 26). Asked of a *new* password
+ *  only (sign-up, set a new password); logging in never asks it, so whatever an account already has still works. */
+export const blankPassword = (p: string) => !/\S/.test(p);
+export const BLANK_PASSWORD = "A password can't be only spaces. Use at least 8 characters.";
 export const RESET_PATH = "/reset-password";
 
 export const RESET_COOKIE = "me_reset";
