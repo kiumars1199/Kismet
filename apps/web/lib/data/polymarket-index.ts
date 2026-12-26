@@ -2,6 +2,7 @@
 // words and topic. Pure functions (no I/O): store.ts loads output/polymarket_index.json (engine/pm_index.py) and caches
 // the built index. These rows carry no price and no model chance, so they are never flags or Best bets and never leak a
 // live price past the Free delay: the page says "Not priced yet" and links to polymarket.com.
+import { tokens, withoutFiller } from "@/lib/data/kalshi-index";
 import { spursToo } from "@/lib/kalshiTeams";
 import { topicsOf } from "@/lib/taxonomy";
 import type { Market, PolymarketIndexFile } from "@/lib/types";
@@ -46,8 +47,6 @@ const rowOf = (t: Tuple, now: number): UnpricedRow => ({
   id: t[0], question: t[1], event: t[2], volume: t[7], closes_at: t[8], waiting: t[8] !== null && t[8] <= now, url: `https://polymarket.com/event/${t[3]}`, venue: "polymarket",
 });
 
-const tokens = (q: string) => q.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-
 export interface UnpricedQuery { q?: string; topics?: string[]; categories?: string[]; excludeCategories?: string[]; limit?: number }
 
 /** Index rows not in `priced` (the store's market ids), matching every word of q and, when given, one of the topics and
@@ -55,6 +54,12 @@ export interface UnpricedQuery { q?: string; topics?: string[]; categories?: str
  *  rows the first `limit`. */
 export function searchUnpriced(ix: PolymarketIndex, priced: { has(id: string): boolean }, query: UnpricedQuery, now = Date.now() / 1000): UnpricedPage {
   const words = query.q ? tokens(query.q) : [];
+  const page = matches(ix, priced, query, words, now);
+  const fewer = page.total ? undefined : withoutFiller(words);
+  return fewer ? matches(ix, priced, query, fewer, now) : page;
+}
+
+function matches(ix: PolymarketIndex, priced: { has(id: string): boolean }, query: UnpricedQuery, words: string[], now: number): UnpricedPage {
   const topics = query.topics?.length ? query.topics : undefined;
   const cats = query.categories?.length ? query.categories : undefined;
   const limit = Math.min(query.limit ?? PM_MORE_MAX, PM_MORE_MAX);

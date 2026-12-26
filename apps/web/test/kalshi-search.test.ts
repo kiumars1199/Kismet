@@ -42,6 +42,16 @@ describe("searchKalshi (pure)", () => {
     expect(searchKalshi(ix, { q: "kxnflgame", page: 1, page_size: 50 }, SCAN).total).toBe(2);   // a ticker works too
   });
 
+  it("a question finds the bets it names; words that name no bet only count when they are in the title", () => {
+    const find = (q: string) => searchKalshi(ix, { q, page: 1, page_size: 50 }, SCAN);
+    const names = find("saquon barkley");
+    expect(names.total).toBeGreaterThan(0);
+    expect(find("will the saquon barkley win tonights game").rows).toEqual(names.rows);
+    expect(find("will zzyzx win").total).toBe(0);   // a word that names something still has to match
+    expect(find("who will win").total).toBe(0);     // nothing named: not the whole list
+    expect(find("bitcoin").rows).toEqual(find("bitcoin please").rows);
+  });
+
   it("pages, and clamps the page and page size", () => {
     const p = searchKalshi(ix, { page: 2, page_size: 10 }, SCAN);
     expect(p.rows.length).toBe(10);
