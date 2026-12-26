@@ -199,7 +199,31 @@ export const HONEST_IGNORES = {
   validated_only: undefined, retention_min: undefined, capacity_min_usd: undefined, verdicts: undefined,
 } satisfies Partial<FilterState>;
 
-export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: ParsedQuery): Page {
+/** The bets to go through: only the ones the words found, when a search has any (Dec 26: each letter typed went through all 164,000 Kalshi bets,
+ *  though a bet the words don't find counts nowhere). A list with an id twice is gone through whole, so both still show. */
+function searched(list: StoreMarket[], byId: Map<string, StoreMarket>, hits: Map<string, number> | null): StoreMarket[] {
+  if (!hits || hits.size >= list.length || byId.size !== list.length) return list;
+  const out: StoreMarket[] = [];
+  for (const id of hits.keys()) { const m = byId.get(id); if (m) out.push(m); }
+  return out;
+}
+
+/** The first `n` of `rows` in `cmp` order, without sorting the rest. */
+export function firstOf<T>(rows: T[], n: number, cmp: (a: T, b: T) => number): T[] {
+  if (n * 8 > rows.length) return [...rows].sort(cmp).slice(0, n);
+  const top: T[] = [];
+  for (const r of rows) {
+    if (top.length === n && cmp(r, top[n - 1]!) >= 0) continue;
+    let i = top.length;
+    while (i && cmp(r, top[i - 1]!) < 0) i--;
+    top.splice(i, 0, r);
+    if (top.length > n) top.pop();
+  }
+  return top;
+}
+
+/** `quick`: for a short ungrouped list as someone types (suggestions, Check a bet). The same rows and total, with every facet count left at 0. */
+export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: ParsedQuery, { quick = false }: { quick?: boolean } = {}): Page {
   const plan = f0.q ? planSearch(store, f0, parsed) : null;
   const fq = plan?.f ?? f0;
   const hits = plan?.hits ?? null;
@@ -250,7 +274,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
 
   const rows: Row[] = [];
   const now = nowFor(store);
-  for (const m of source) {
+  for (const m of searched(source, source === store.flags ? store.flagsById : store.byId, hits)) {
     if (m.closes_at <= now) continue;   // closed since the scan: not a bet any more, counts nowhere
     if (honest && !honestBetOk(m, now)) continue;   // started games and wide-spread quotes are never listed as bets (#172)
     let mask = 0;
@@ -288,6 +312,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
       (us && !(honest ? m.us?.ask != null : onUs(m, minEdge))) ||   // honest: listed on Polymarket US with a live price (no edge test)
       !executionOk(m.execution, fNoVerdicts);
     if (other) continue;   // fails a non-facet filter: counts nowhere
+    if (quick) { if (mask === 0) rows.push({ market: m, side: s }); continue; }
     if (honest) { ladder1 = ladderKeyOf(m, s); tracked = shared!.has(ladder1); }
 
     if (!(mask & ~CAT)) bump(facets.categories, m.category, "cat");
@@ -312,15 +337,25 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (mask === 0) rows.push({ market: m, side: s });
   }
 
-  const cmp = withSportsFirst(comparator(f.sort, us, honest), sportsFirstOn(f));
+  let cmp = withSportsFirst(comparator(f.sort, us, honest), sportsFirstOn(f));
   if (plan?.relevance && hits) {
     // text score × (1 + 0.5 × estimated return, 0–50% scaled to 0–1) + 10% if it closes within 24 h
     const score = new Map(rows.map((r) => {
       const s = hits.get(r.market.id) ?? 0;
       return [r, s * (1 + 0.5 * Math.min(1, Math.max(0, r.side.roi_pct / 50))) + (r.market.hours_to_close <= 24 ? 0.1 * s : 0)];
     }));
-    rows.sort((a, b) => score.get(b)! - score.get(a)! || cmp(a, b));
-  } else rows.sort(cmp);
+    const by = cmp;
+    cmp = (a, b) => score.get(b)! - score.get(a)! || by(a, b);
+  }
+  if (quick && !honest && !f.group_by_event && !f.ladder) {
+    const start = (f.page - 1) * f.page_size;
+    return {
+      total: rows.length, page: f.page, page_size: f.page_size, facets, pages: Math.max(1, Math.ceil(rows.length / f.page_size)),
+      rows: firstOf(rows, start + f.page_size, cmp).slice(start),
+      ...(plan?.parsed ? { parsed: plan.parsed, search: { chips: plan.parsed.chips } } : {}),
+    };
+  }
+  rows.sort(cmp);
   // T-cov3, ladder on (ld=1 AND the server flag KISMET_LADDER=1, lib/data/edge.ts ladderOn): Best bets keeps one bet per
   // event (its top by rank) and counts the rest (moreInEvent); the event view keeps all. ld=1 alone does nothing.
   // M2b, honest list: a strike ladder is one bet, the rung with the highest chance (lib/data/honest.ts)

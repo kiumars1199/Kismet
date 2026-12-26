@@ -76,7 +76,7 @@ export async function GET(req: Request): Promise<Response> {
       .sort((a, b) => b.count - a.count)
       .slice(0, 2);
 
-    const page = apply(store, FilterState.parse({ q, tz, view, group_by_event: false, page_size: 4, ...(view === "flags" ? { verdicts: ["worth it", "thin"] } : {}) }));
+    const page = apply(store, FilterState.parse({ q, tz, view, group_by_event: false, page_size: 4, ...(view === "flags" ? { verdicts: ["worth it", "thin"] } : {}) }), undefined, undefined, { quick: true });
     const kalshi = ks ? kalshiWordHits(ks, q, { tz }).slice(0, 3).map(({ id, question, side_index, outcome, pays }) => ({ id, question, side_index, outcome, pays, roi_pct: null })) : [];
     const markets: SuggestResponse["markets"] = [...kalshi, ...page.rows.map((r) => {
       const s = exact ? r.side : rangeSide(r.side);
