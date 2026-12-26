@@ -25,7 +25,7 @@ import { rangePays } from "@/lib/betFigures";
 import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
 import { delayMin, rowCap } from "@/lib/settings-core";
-import { apply, comparator, isSports, nowFor, openOnly, sportsFirstOn, withSportsFirst, type Row } from "@/lib/filters/apply";
+import { apply, comparator, firstOf, isSports, nowFor, openOnly, sportsFirstOn, withSportsFirst, type Row } from "@/lib/filters/apply";
 import { parse, serialize } from "@/lib/filters/url";
 import { RELAX_STEPS, relax, relaxedNote, type ParsedQuery } from "@/lib/search/parse";
 import { BEST_BETS_VERDICTS, CLOSING_SOON, defaultState, tierOf, type FilterState } from "@/lib/filters/state";
@@ -177,38 +177,45 @@ export const notFound =(what: string, headers?: HeadersInit) => Response.json({ 
 // Marc, Dec 10 ("a filter should take milliseconds"): the same filters on the same data give the same answer to everyone (nothing here is
 // per user), so an answer is kept PAGE_TTL_MS per store. Short, because "now" moves: a game that starts drops out of the list.
 const PAGE_TTL_MS = 30_000;
+const FIRST_ROWS = 200;
 const PAGE_MAX = 32;   // whole lists of row references: a few MB at most
 const pageCache = new WeakMap<Store, Map<string, { at: number; page: MarketsResponse }>>();
 /** A copy a caller may filter or sort (the rows themselves are the store's, as always: never changed). */
 const ownCopy = (p: MarketsResponse): MarketsResponse => ({ ...p, rows: p.rows.slice() });
 
 export function marketsPage(store: Store, f: FilterState): MarketsResponse {
-  // An ungrouped list is kept whole and paged here, so the list, its next page and the tab counts (one row each) share one answer.
+  // An ungrouped list's first FIRST_ROWS are kept (all of them for a page further on) and paged here, so the list, its next pages and the tab
+  // counts (one row each) share one answer. Dec 26: every tap put all 100,000 rows in order to show 20.
   // The honest home list is never grouped (apply ignores group_by_event on it); a search is left to apply as it is.
   if (!f.q && (!f.group_by_event || (f.view === "flags" && f.strict_tier && honestList(store.meta)))) {
-    const all = cachedPage(store, { ...f, page: 1, page_size: Number.MAX_SAFE_INTEGER });
     const start = (f.page - 1) * f.page_size;
+    const all = cachedPage(store, { ...f, page: 1, page_size: start + f.page_size <= FIRST_ROWS ? FIRST_ROWS : Number.MAX_SAFE_INTEGER });
     return { ...all, page: f.page, page_size: f.page_size, pages: Math.max(1, Math.ceil(all.total / f.page_size)), rows: all.rows.slice(start, start + f.page_size) };
   }
   return ownCopy(cachedPage(store, f));
 }
 
-function cachedPage(store: Store, f: FilterState): MarketsResponse {
-  const key = JSON.stringify(f);
+/** Every bet of an ungrouped list, for a caller that reads no counts (each of Free's three payout ranges): marketsPage's rows, not counted and in
+ *  no order, so the caller must put them in its own. */
+const listRows = (store: Store, f: FilterState): Row[] => cachedPage(store, f, true).rows.slice();
+
+function cachedPage(store: Store, f: FilterState, listOnly = false): MarketsResponse {
+  const key = (listOnly ? "rows " : "") + JSON.stringify(f);
   let per = pageCache.get(store);
   if (!per) pageCache.set(store, (per = new Map()));
   const now = Date.now();
   const hit = per.get(key);
   if (hit && now - hit.at >= 0 && now - hit.at < PAGE_TTL_MS) return hit.page;
-  const page = marketsPageUncached(store, f);
+  const page = marketsPageUncached(store, f, listOnly);
   per.delete(key);
   if (per.size >= PAGE_MAX) per.delete(per.keys().next().value!);   // the oldest answer
   per.set(key, { at: now, page });
   return page;
 }
 
-function marketsPageUncached(store: Store, f: FilterState): MarketsResponse {
-  let page = apply(store, f);
+function marketsPageUncached(store: Store, f: FilterState, listOnly = false): MarketsResponse {
+  const opts = { quick: listOnly, anyOrder: listOnly };
+  let page = apply(store, f, undefined, undefined, opts);
   const orig = page.parsed;
   if (page.total === 0 && orig) {
     let p: ParsedQuery = orig;
@@ -216,7 +223,7 @@ function marketsPageUncached(store: Store, f: FilterState): MarketsResponse {
       const next = relax(p, step);
       if (!next) continue;
       p = next;
-      const tried = apply(store, f, undefined, p);
+      const tried = apply(store, f, undefined, p, opts);
       if (tried.total > 0) {
         page = { ...tried, search: { chips: orig.chips, relaxed: relaxedNote(orig, p) } };
         break;
@@ -336,10 +343,10 @@ export function freeTopRows(rows: Row[], honest: boolean, sportsFirst = false, n
   for (const b of buckets) {
     // Owner, Dec 7: where a range has Kalshi bets on real games (game winners, spreads, totals), they come before Kalshi props, fantasy and esports.
     // Polymarket rows (no kalshi_ticker) are untouched; the chance order holds inside each group.
-    const hasGame = b.some((x) => isKalshiGame(x.market));
-    const later = (r: Row) => (hasGame && r.market.kalshi_ticker && !isKalshiGame(r.market) ? 1 : 0);
-    b.sort((x, y) => later(x) - later(y) || (sportsFirst ? Number(isSports(y)) - Number(isSports(x)) : 0) || chance(y) - chance(x) || x.market.closes_at - y.market.closes_at || (x.market.id < y.market.id ? -1 : 1));
-    b.slice(0, n).forEach((r) => ids.add(r.market.id));
+    const games = new Set(b.filter((r) => isKalshiGame(r.market)));
+    const later = (r: Row) => (games.size && r.market.kalshi_ticker && !games.has(r) ? 1 : 0);
+    firstOf(b, n, (x, y) => later(x) - later(y) || (sportsFirst ? Number(isSports(y)) - Number(isSports(x)) : 0) || chance(y) - chance(x) || x.market.closes_at - y.market.closes_at || (x.market.id < y.market.id ? -1 : 1))
+      .forEach((r) => ids.add(r.market.id));
   }
   return ids;
 }
@@ -364,7 +371,7 @@ function honestFreeRows(store: Store, f: FilterState): Row[] {
   const seen = new Set<string>();
   const out: Row[] = [];
   for (const q of runs) {
-    const rows = marketsPage(store, q).rows;
+    const rows = named ? marketsPage(store, q).rows : listRows(store, q);
     const keep = freeTopRows(rows.filter((r) => !seen.has(r.market.id)), true, sportsFirstOn(f, true));   // a market an earlier range took doesn't use up this range's places
     for (const r of rows) if (keep.has(r.market.id) && !seen.has(r.market.id)) { seen.add(r.market.id); out.push(r); }
   }
@@ -382,8 +389,9 @@ export const freeSample = (store: Store, _key?: string, _now?: number, us = defa
  *  could lose all three of a range (Dec 25). Its page carries this many of each range; freeTrim keeps the 3 once the live prices are on. */
 const FREE_SPARES = FREE_PER_RANGE * 3;
 function freeCandidates(store: Store, f: FilterState): Row[] {
-  const runs = f.pays_min !== undefined || f.pays_max !== undefined ? [f] : RANGES.map((r) => ({ ...f, pays_min: r.min, pays_max: r.max }));
-  return runs.flatMap((q) => { const rows = marketsPage(store, q).rows, keep = freeTopRows(rows, true, sportsFirstOn(f, true), FREE_SPARES); return rows.filter((r) => keep.has(r.market.id)); });
+  const named = f.pays_min !== undefined || f.pays_max !== undefined;   // one range: the list its page has already made
+  const runs = named ? [f] : RANGES.map((r) => ({ ...f, pays_min: r.min, pays_max: r.max }));
+  return runs.flatMap((q) => { const rows = named ? marketsPage(store, q).rows : listRows(store, q), keep = freeTopRows(rows, true, sportsFirstOn(f, true), FREE_SPARES); return rows.filter((r) => keep.has(r.market.id)); });
 }
 /** Free's allowance, at the prices the rows show now: the top 3 of each range, a market in one range only (its first), in the list's order. */
 export function freeTrim(rows: Row[], f: FilterState): Row[] {
@@ -399,9 +407,9 @@ export function freeTrim(rows: Row[], f: FilterState): Row[] {
 function freeFlagsPage(store: Store, f: FilterState, key: string, fallback = false, spares = false): MarketsResponse {
   const us = f.us && (honestList(store.meta) || freeUsOn(store));   // the sample comes from the set the list shows: US only when the user turned it on
   const q = { ...f, us, page: 1, page_size: Number.MAX_SAFE_INTEGER, group_by_event: false };
-  const page = marketsPage(store, q);
-  const honest = honestList(store.meta);
-  const keep = honest && f.view === "flags" && f.strict_tier ? null : freeTopRows(page.rows, honest, sportsFirstOn(q, true));
+  const honest = honestList(store.meta), byRange = honest && f.view === "flags" && !!f.strict_tier;
+  const page = marketsPage(store, byRange && f.pays_min === undefined && f.pays_max === undefined ? { ...q, page_size: 1 } : q);   // all ranges: only its counts are read, the rows come from each range's list
+  const keep = byRange ? null : freeTopRows(page.rows, honest, sportsFirstOn(q, true));
   const rows = keep ? page.rows.filter((r) => keep.has(r.market.id)) : spares ? freeCandidates(store, q) : honestFreeRows(store, q);
   // First screen after onboarding (fav=1, "Your topics"): when none of the day's sample is in the chosen topics, answer with
   // that user's own unfiltered sample instead (same freeSample, nothing from positions or history), marked so the page says so.
@@ -411,7 +419,7 @@ function freeFlagsPage(store: Store, f: FilterState, key: string, fallback = fal
     const all = freeFlagsPage(store, { ...f, topics: undefined }, key, false, spares);
     if (all.rows.length) return { ...all, free_fallback: true, free_fallback_topic_total: page.total };
   }
-  return { ...page, page_size: f.page_size, total_groups: undefined, groups: undefined, rows, free_daily: FREE_PER_RANGE };
+  return { ...page, pages: 1, page_size: f.page_size, total_groups: undefined, groups: undefined, rows, free_daily: FREE_PER_RANGE };
 }
 
 /** Live re-pricing (lib/reprice.ts) is off for a frozen snapshot (DATA_CLOCK=scan: tests, demo fixtures), under

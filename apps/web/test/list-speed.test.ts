@@ -7,7 +7,7 @@ import { chanceOf, chanceP } from "@/lib/ice-home";
 import { collapseLadders, collapseNumbered, ladderKey, ladderNumbers } from "@/lib/data/honest";
 import { indexFromFile } from "@/lib/data/kalshi-index";
 import { buildKalshiHomeStore } from "@/lib/data/kalshi-home";
-import { marketsPage } from "@/lib/data/respond";
+import { freeTop, marketsPage } from "@/lib/data/respond";
 import { buildStore } from "@/lib/data/store";
 import { apply } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
@@ -192,5 +192,41 @@ describe("the faster Kalshi build gives the same store", () => {
     const page = marketsPage(ks, home("x0=1.1&s=win_prob.desc&bt=1"));
     expect(page.rows.length).toBeGreaterThan(0);
     for (const r of page.rows) expect(Object.getOwnPropertySymbols(r.side)).toEqual([]);   // React rejects symbol keys in props (dev)
+  });
+});
+
+describe("Free's list goes through the three payout ranges without the work nobody reads (Dec 26)", () => {
+  const RANGE3 = [{ pays_min: 1.1, pays_max: 1.5 }, { pays_min: 1.5, pays_max: 3 }, { pays_min: 3 }];
+  const rows = Array.from({ length: 330 }, (_, i) => row(i, 3 + ((i * 37) % 93), null, i % 3 ? "sports.soccer" : "sports.nba"));
+
+  it("each range: the same bets, on the same side, in any order and with nothing counted", () => {
+    const ks = kalshiStore(rows);
+    for (const range of [...RANGE3, { pays_min: 2 }]) {
+      const f = { ...home(""), ...range, page_size: Number.MAX_SAFE_INTEGER };
+      for (let again = 0; again < 2; again++) {   // the second time the sides are the kept ones
+        const all = apply(ks, f), quick = apply(ks, f, undefined, undefined, { quick: true, anyOrder: true });
+        const ids = (p: typeof all) => p.rows.map((r) => `${r.market.id} ${r.side.side_index}`);
+        expect(all.total).toBeGreaterThan(0);
+        expect(quick.total).toBe(all.total);
+        expect(ids(quick).sort()).toEqual(ids(all).sort());
+      }
+    }
+  });
+
+  it("the 3 likeliest of each range, as picked from the whole list", () => {
+    const ks = kalshiStore(rows), want = new Set<string>();
+    for (const range of RANGE3) {
+      const list = apply(ks, { ...home(""), ...range, sort: { key: "win_prob", dir: "desc" }, page_size: Number.MAX_SAFE_INTEGER }).rows.filter((r) => !want.has(r.market.id));
+      list.slice(0, 3).forEach((r) => want.add(r.market.id));
+    }
+    expect(want.size).toBe(9);
+    expect([...freeTop(ks, home(""))].sort()).toEqual([...want].sort());
+  });
+
+  it("a page past the first 200 bets still follows on from the one before", () => {
+    const ks = kalshiStore(rows), page = (n: number) => marketsPage(ks, { ...home(""), page: n, page_size: 50 });
+    const first = page(1), whole = apply(ks, { ...home(""), page_size: Number.MAX_SAFE_INTEGER }).rows.map((r) => r.market.id);
+    expect(first.pages).toBeGreaterThan(4);
+    expect(Array.from({ length: first.pages }, (_, i) => page(i + 1).rows.map((r) => r.market.id)).flat()).toEqual(whole);
   });
 });
