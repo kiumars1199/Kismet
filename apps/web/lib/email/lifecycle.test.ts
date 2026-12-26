@@ -9,7 +9,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { sendEmail, unsubscribeUrl, type Email } from "./index";
 import { DISCLAIMER } from "./templates";
 import { amount, cancelEmail, receiptEmail, trialEndingEmail, welcomeEmail } from "./lifecycle-templates";
-import { afterBillingEvent, onFirstSignIn, ownerAlert, runTrialReminders, sendOnce, trialsDue, type ClaimStore, type LifecycleKind, type MailDeps, type TrialRow } from "./lifecycle";
+import { afterBillingEvent, onFirstSignIn, ownerAlert, runTrialReminders, sendOnce, trialsDue, trialsEnding, type ClaimStore, type LifecycleKind, type MailDeps, type TrialRow } from "./lifecycle";
+import { fakeSupabase } from "@/test/fakeSupabase";
 import { PROFIT_CLAIM } from "@/test/profit-claim";
 import { GET as lifecycleGet } from "@/app/api/lifecycle/run/route";
 import { handleWebhook, type BillingDb } from "@/lib/billing/stripe";
@@ -350,6 +351,34 @@ describe("trial-ending cron", () => {
     rows.push(row({ user_id: "u1", stripe_subscription_id: "sub_c" }));   // a later trial on another subscription
     expect((await runTrialReminders(source, mail, NOW)).sent).toBe(1);
     err.mockRestore();
+  });
+
+  it("reads the trials about to end, however many are running, the soonest first (Dec 25: 1,000 at most, in no order)", async () => {
+    const at = (ms: number) => new Date(NOW + ms).toISOString();
+    const many = Array.from({ length: 1500 }, (_, i) => row({ user_id: `later${i}`, stripe_subscription_id: `l${i}`, current_period_end: at(6 * DAY) }));
+    const soon = Array.from({ length: 1100 }, (_, i) => row({ user_id: `soon${String(i).padStart(4, "0")}`, stripe_subscription_id: `s${i}`, current_period_end: at(DAY + (1100 - i) * 60_000) }));
+    const d = fakeSupabase({ subscriptions: [...many, ...soon, row({ user_id: "past", current_period_end: at(-DAY) }), row({ user_id: "paid", status: "active", current_period_end: at(DAY) })] as never });
+    const got = await trialsEnding(d as never, NOW);
+    expect(got).toHaveLength(1100);
+    expect(got[0]!.user_id).toBe("soon1099");
+    expect(trialsDue(got, NOW)).toHaveLength(1100);
+  });
+  it("out of time: starts no new notice, and the next run sends the rest; each carries its own duplicate-guard key", async () => {
+    const { mail, sent } = fakeMail();
+    const rows = Array.from({ length: 5 }, (_, i) => row({ user_id: `u${i}`, stripe_subscription_id: `sub_${i}` }));
+    let t = 0;
+    const source = { trialing: async () => rows, emailFor: async (u: string) => { t += 20_000; return `${u}@x.test`; } };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await runTrialReminders(source, mail, NOW, () => t)).toEqual({ due: 5, sent: 3, failed: 0 });
+    for (let i = 0; i < 2; i++) await runTrialReminders({ ...source, emailFor: async (u: string) => `${u}@x.test` }, mail, NOW);
+    expect(sent.map((e) => e.to).sort()).toEqual(rows.map((r) => `${r.user_id}@x.test`));
+    expect(sent.map((e) => e.onceKey)).toEqual(rows.map((r) => `trial_ending/${r.user_id}/${r.stripe_subscription_id}`));
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+  it("tries three times a day", () => {
+    const v = JSON.parse(readFileSync("vercel.json", "utf8")) as { crons: { path: string; schedule: string }[] };
+    expect(v.crons.find((c) => c.path === "/api/lifecycle/run")!.schedule).toBe("41 15,18,21 * * *");
   });
 
   it("GET /api/lifecycle/run needs the cron secret; with it and no Supabase it answers ran:false", async () => {

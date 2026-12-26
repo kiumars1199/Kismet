@@ -278,3 +278,48 @@ describe("the 10-minute run", () => {
     expect((await soon(d, later(24 * 60), live)).events).toBe(1);
   });
 });
+
+describe("many people in one run (Dec 25: strictly one after another, always in the same order)", () => {
+  const people = (n: number) => {
+    const ids = Array.from({ length: n }, (_, i) => `p${String(i).padStart(3, "0")}`);
+    const d = db(ids.map((u, i) => rule({ id: `r${String(i).padStart(3, "0")}`, user_id: u, channels: [] })));
+    d.tables.subscriptions = ids.map((user_id) => ({ user_id, tier: "pro" }));
+    d.tables.profiles = ids.map((user_id) => ({ user_id, timezone: "UTC" }));
+    return d;
+  };
+  const got = (d: ReturnType<typeof db>) => new Set(d.tables.alert_events!.map((e) => e.user_id as string));
+
+  it("everyone is served once", async () => {
+    const d = people(23);
+    expect(await runServerAlerts(d as never, src(), NOON)).toMatchObject({ users: 23, events: 23, errors: 0 });
+    expect(got(d).size).toBe(23);
+  });
+  it("out of time: the ones left over come first soon after, not never", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const served = new Set<string>();
+    for (let run = 0; run < 12; run++) {
+      const d = people(40);
+      let t = 0;
+      const slow = { ...src(), fetchMarkets: async () => { t += 5_000; return page(["a"]); } };
+      const out = await runServerAlerts(d as never, slow, new Date(NOON.getTime() + run * 600_000), { clock: () => t });
+      expect(out.users).toBeLessThan(40);
+      got(d).forEach((u) => served.add(u));
+    }
+    expect(served.size).toBe(40);
+    expect(warn.mock.calls[0]![0]).toMatch(/out of time: \d+ of 40 people left/);
+    warn.mockRestore();
+  });
+  it("one person's failed read does not end it for the others", async () => {
+    const d = people(8), err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const from = d.from;
+    d.from = ((t: string) => {
+      const b = from(t);
+      const eq = b.eq;
+      if (t === "alert_events") b.eq = ((k: string, v: unknown) => { if (k === "user_id" && v === "p003") throw new Error("read failed"); return eq(k, v); }) as typeof eq;
+      return b;
+    }) as typeof from;
+    expect(await runServerAlerts(d as never, src(), NOON)).toMatchObject({ events: 7, errors: 1 });
+    expect(got(d).has("p003")).toBe(false);
+    err.mockRestore();
+  });
+});
