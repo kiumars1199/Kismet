@@ -24,7 +24,9 @@ import "./globals.css";
 
 const PauseScreen = dynamic(() => import("@/components/account/PauseScreen").then((m) => m.PauseScreen));   // only while paused
 
-const inter = localFont({ src: "./_fonts/Inter-latin.woff2", weight: "100 900", variable: "--font-inter", display: "swap" });
+// Dec 26: both files hold only the weights the site uses (Inter 400-800, Inter Tight 600-800; fontTools instancer): 67 KB, was 93 KB. A lighter or
+// heavier weight than these draws as the nearest one.
+const inter = localFont({ src: "./_fonts/Inter-latin.woff2", weight: "400 800", variable: "--font-inter", display: "swap" });
 // UI v2 (docs/design/ui-v2 § Type): Inter for body, Inter Tight 600–800 for headings and big numbers. self-hosted latin woff2 via next/font/local
 // (the CI build failed fetching Google Fonts; the CSP allows no third-party styles anyway).
 const interTight = localFont({ src: "./_fonts/InterTight-latin.woff2", weight: "600 800", variable: "--font-inter-tight", display: "swap" });

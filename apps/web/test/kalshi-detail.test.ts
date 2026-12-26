@@ -38,6 +38,24 @@ describe("Kalshi bet detail", () => {
     expect(no.pays).toBe("4.98x");
   });
 
+  it("little on sale: the page says how much there is at this price, for the side it is about; plenty, or no answer, says nothing", async () => {
+    const { store, kd, live } = await setup();
+    const { kalshiThinLine } = await import("@/lib/kalshiHome");
+    const sized = (sizes: object) => (async () => new Response(JSON.stringify({ markets: [{ ticker: TICKER, yes_ask_dollars: "0.8200", no_ask_dollars: "0.1900", ...sizes }] }), { status: 200 })) as unknown as typeof fetch;
+    const lines = async (sizes: object) => {
+      live._setKalshiFetch(sized(sizes));
+      const m = (await kd.kalshiDetail(store, `kalshi:${TICKER}`))!;
+      return m.sides.map((x) => kalshiThinLine(x, 10));
+    };
+    // Yes: 5 contracts x $0.83 = about $4. No fills against the Yes bids: 200 of them is plenty.
+    expect(await lines({ yes_ask_size_fp: "5.00", yes_bid_size_fp: "200.00" })).toEqual([
+      "Only about $4 of this bet is on sale at this price right now. The rest may cost more and pay less.", null]);
+    expect(await lines({ yes_ask_size_fp: "900.00", yes_bid_size_fp: "2.00" })).toEqual([
+      null, "Less than $1 of this bet is on sale at this price right now. The rest may cost more and pay less."]);
+    expect(await lines({})).toEqual([null, null]);
+    expect(await lines({ yes_ask_size_fp: "", yes_bid_size_fp: null })).toEqual([null, null]);
+  });
+
   it("sub-cent ask: one decimal, payout from the exact value", async () => {
     const { store, kd, live } = await setup();
     live._setKalshiFetch(quote("0.5250", "0.4800"));
