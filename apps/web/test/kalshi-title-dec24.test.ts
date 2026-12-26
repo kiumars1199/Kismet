@@ -14,6 +14,10 @@ describe("Kalshi names a person would say", () => {
     ["Top 10 on the Billboard Hot 100 chart for the Week of Jan 2, 2027?", "Olimpo", "“Olimpo” to be in the top 10 on the Billboard Hot 100 chart, week of Jan 2, 2027", "“Olimpo” not to be in the top 10 on the Billboard Hot 100 chart, week of Jan 2, 2027"],
     ["OpenRouter AI token usage in December", "Above 750T tokens", "OpenRouter AI token usage in December: Above 750T tokens", "OpenRouter AI token usage in December: 750T tokens or below"],
     ["Will humans colonize Mars before 2050?", "Before 2050", "Will humans colonize Mars before 2050? Yes", "Will humans colonize Mars before 2050? No"],
+    // the same without "Will", and an answer that says the question again (Dec 26)
+    ["Starship launches humans to Mars before 2030?", "Before 2030", "Starship launches humans to Mars before 2030? Yes", "Starship launches humans to Mars before 2030? No"],
+    ["Harry Kane to sign with a Pro Football team before 2030?", "Harry Kane to sign with a Pro Football team before 2030", "Harry Kane to sign with a Pro Football team before 2030? Yes", "Harry Kane to sign with a Pro Football team before 2030? No"],
+    ["Super Ballon d'Or awarded before 2030", "Super Ballon d'Or awarded", "Super Ballon d'Or awarded before 2030? Yes", "Super Ballon d'Or awarded before 2030? No"],
     ["Jose Altuve Career Regular Season Hits", "2,850+ Hits", "Jose Altuve Career Regular Season Hits: 2,850+ Hits", "Jose Altuve Career Regular Season Hits: fewer than 2,850 Hits"],
     ["Texas Sports", "1+ championships", "Texas Sports: 1+ championships", "Texas Sports: no championships"],
     ["Rain in New York", "Any rain", "Rain in New York", "No rain in New York"],
@@ -30,5 +34,7 @@ describe("Kalshi names a person would say", () => {
     expect(side("Jose Altuve Career Regular Season Hits", "2,850+ Hits")).toEqual(["2,850+ Hits", "Fewer than 2,850 Hits"]);
     expect(side("Where will it rain this weekend (Dec 26 - Dec 27)?", "Houston")).toEqual(["Houston", "Not Houston"]);
     expect(side("Will humans colonize Mars before 2050?", "Before 2050")).toEqual(["Yes", "No"]);
+    expect(side("Super Ballon d'Or awarded before 2030", "Super Ballon d'Or awarded")).toEqual(["Yes", "No"]);
+    expect(side("Will Deel or Rippling IPO first?", "Deel")).toEqual(["Deel", "Not Deel"]);
   });
 });
