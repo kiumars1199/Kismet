@@ -24,6 +24,7 @@ import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { KALSHI_URL_RE } from "@/lib/betFigures";
 import { bestBetsRows } from "./counts";
 import { sharedFlag } from "./shared-page";
+import { step } from "./firstLoad";
 
 /** Free can't be served yet: no older scan to show inside the delay window (docs/15). Pages render an honest
  *  "first update shortly" state and the API answers 503; Free never falls through to the live scan. */
@@ -383,8 +384,11 @@ export function getVersion(): Promise<Version | null> {
 async function fetchSupabase(file: string): Promise<Body | undefined> {
   const { url, key, bucket } = supabaseStorage();
   if (!url || !key) throw new Error("NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set");
+  const from = performance.now();
   // Storage answers 400 (not 404) for a missing object.
-  return fetchText(`${url}/storage/v1/object/authenticated/${bucket}/${file}`, { Authorization: `Bearer ${key}`, apikey: key }, [400, 404], noMemo(file));
+  const body = await fetchText(`${url}/storage/v1/object/authenticated/${bucket}/${file}`, { Authorization: `Bearer ${key}`, apikey: key }, [400, 404], noMemo(file));
+  step(`get-${file.replace(/\.json$/, "")}`, from);   // downloaded and unzipped
+  return body;
 }
 
 /** A Supabase file, from memory when version.json lists the hash this instance already holds. */
@@ -481,7 +485,9 @@ async function loadFrom(source: DataSource, copy: "" | "-prev" = ""): Promise<Ra
     if (body === undefined && required) throw new Error(`missing ${file} (DATA_SOURCE=${source}, dir=${dataDir()})`);
     if (body === undefined) return undefined;
     hashes[file] = body.hash;
-    return JSON.parse(body.text) as T;
+    const from = performance.now(), parsed = JSON.parse(body.text) as T;
+    step(`parse-${file.replace(/\.json$/, "")}`, from);
+    return parsed;
   };
   // Every file at once: a fresh server's first visitor waits for the slowest, not for one after the other
   const [markets, flags, model, backtest, events, ledgerSummary, since, venues] = await Promise.all([
@@ -761,7 +767,8 @@ export function getKalshiIndex(): Promise<KalshiIndex | undefined> {
       const same = kalshiIx.data && kalshiIx.held?.hash === body.hash;
       kalshiIx.held = { hash: body.hash, at: Date.now() };
       if (same) return kalshiIx.data;
-      const f = JSON.parse(text) as KalshiIndexFile;
+      const from = performance.now(), f = JSON.parse(text) as KalshiIndexFile;
+      step("parse-kalshi_index", from);
       // the same crawl: keep the object in hand, so the Kalshi bets store built from it (lib/data/kalshi-home.ts) is reused, not rebuilt
       return kalshiIx.data && kalshiIx.data.fetchedAt === f.meta.fetched_at ? kalshiIx.data : indexFromFile(f);
     }
