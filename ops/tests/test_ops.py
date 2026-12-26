@@ -109,9 +109,9 @@ def test_upload_all_files_flags_last(tmp_path):
 
 
 def test_upload_keeps_previous_scan_for_the_free_delay(tmp_path):
-    out = write(tmp_path, *good(scanned_at=200))
+    out = write(tmp_path, *good(scanned_at=5000))
     (tmp_path / "markets-prev.json").write_text("{}")  # a stray local copy is never uploaded
-    http = FakeHttp(prev={"meta": {"scanned_at": 100}})
+    http = GapHttp(live_at=3000, prev_at=1000)   # over 15 min apart
     assert upload.publish(out, upload.Storage("https://x.supabase.co", "svc", http), log=lambda *_: None)
     copies = [json.loads(c[3]) for c in http.calls if c[0] == "POST" and c[1].endswith("/object/copy")]
     # RT3-03: two older scans are kept (prev -> prev2 first, then live -> prev); the web store serves the newest
@@ -245,6 +245,26 @@ def test_upload_rotates_prev_only_when_far_enough_apart(tmp_path):
     assert len(_copies(far)) == 10
 
 
+def test_free_always_has_a_scan_old_enough_however_scans_bunch_up():
+    """Dec 26: a few deploys in a row (each scans at once) put all three copies inside 15 minutes: Free and signed-out visitors got no data."""
+    import itertools
+    import random
+    rng = random.Random(1)
+    at = {"live": 0, "prev": -1800, "prev2": -3600}   # a normal start: scans 30 min apart, in seconds
+    store = type("S", (), {"get_json": lambda self, name: {"meta": {"scanned_at": at["prev"]}}})()
+    t, oldest = 0, 0
+    for gap in itertools.chain([180, 240, 420, 500, 60, 300], (rng.choice([60, 120, 300, 600, 890, 900, 910, 1800]) for _ in range(3000))):
+        for now in range(t, t + gap, 60):   # what a free visitor finds, minute by minute until the next scan lands
+            ok = [x for x in at.values() if now - x >= 900]
+            assert ok, (now, at)
+            oldest = max(oldest, now - max(ok))
+        t += gap
+        if upload._rotate(store, at["live"], upload.ROTATE_MIN_SEC, lambda *_: None):
+            at["prev2"], at["prev"] = at["prev"], at["live"]
+        at["live"] = t
+    assert oldest <= 3600   # and never left on a very old one
+
+
 def test_scheduler_state_survives_restart(monkeypatch, tmp_path):
     """Nov 21: a restart reloads the last-run times, so a redeploy within the hour goes straight to the scan."""
     path = str(tmp_path / "data" / "scheduler_state.json")
@@ -266,10 +286,10 @@ def test_scheduler_cadence_from_env(monkeypatch):
     import importlib
     monkeypatch.setenv("SCAN_EVERY_SEC", "300")
     m = importlib.reload(scheduler)
-    assert (m.SCAN_EVERY, m.ROTATE_MIN_SEC) == (300, 600)
+    assert (m.SCAN_EVERY, m.ROTATE_MIN_SEC) == (300, 900)
     monkeypatch.delenv("SCAN_EVERY_SEC")
     m = importlib.reload(scheduler)
-    assert (m.SCAN_EVERY, m.ROTATE_MIN_SEC) == (120, 780)
+    assert (m.SCAN_EVERY, m.ROTATE_MIN_SEC) == (120, 900)
 
 
 def test_upload_never_sends_local_prev_copies_and_tolerates_no_top_yet(tmp_path):

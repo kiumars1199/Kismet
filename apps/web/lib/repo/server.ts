@@ -50,12 +50,18 @@ export const profileOut = (r: Record<string, unknown> | null): Profile =>
 
 /** Everything of the user's, oldest first. Read newest first and in pages: one read stops at 1,000 rows, so the newest bets and alerts were the ones
  *  left out. A read that failed is an error, never an empty list: "no bets yet" was said to someone who had bets (Dec 23). */
-export async function readAll({ db }: Ctx) {
+/** Alerts the site itself loads: the newest ones, over three months at the most a day can bring (5). Every visit used to download every alert ever
+ *  sent, so the site got slower the longer someone used it (Dec 26). The account export still has all of them. */
+export const ALERTS_LOADED = 500;
+export async function readAll({ db }: Ctx, opts: { allAlerts?: boolean } = {}) {
   const names = ["presets", "dashboards", "watchlist", "alert_rules", "alert_events", "journal"] as const;
   const failed = (e: Error): never => { throw new ReadFailed(e.message); };
   const [profile, ...lists] = await Promise.all([
     db.from("profiles").select("*").maybeSingle().then((r) => (r.error ? failed(new Error(`profiles read: ${r.error.message}`)) : r.data)),
-    ...names.map((t) => readPages<Record<string, unknown>>((from, to) => db.from(t).select("*")
+    ...names.map((t) => t === "alert_events" && !opts.allAlerts
+      ? Promise.resolve(db.from(t).select("*").order("fired_at", { ascending: false }).order("id", { ascending: false }).range(0, ALERTS_LOADED - 1))
+        .then((r) => (r.error ? failed(new Error(`${t} read: ${r.error.message}`)) : (r.data ?? []) as Record<string, unknown>[]))
+      : readPages<Record<string, unknown>>((from, to) => db.from(t).select("*")
       .order(t === "alert_events" ? "fired_at" : t === "journal" ? "placed_at" : "created_at", { ascending: false }).order("id", { ascending: false }).range(from, to), t).catch(failed)),
   ]);
   return {
@@ -136,7 +142,8 @@ export async function updateRow({ db }: Ctx, name: string, id: string, body: unk
 
 export async function deleteRow({ db }: Ctx, name: string, id: string): Promise<Response> {
   if (!isCollection(name)) return err(404, "Unknown collection");
-  await db.from(name).delete().eq("id", id);
+  const { error } = await db.from(name).delete().eq("id", id);
+  if (error) return err(400, "Couldn't remove");   // it was answered as removed whatever the database said, and came back on the next visit (Dec 26)
   return new Response(null, { status: 204 });
 }
 

@@ -27,13 +27,13 @@ vi.mock("@/lib/auth/server", async (orig) => ({ ...(await orig<object>()), authE
 const { GET } = await import("@/app/api/data/route");
 const load = () => GET(new Request("http://t/api/data"));
 
-it("loads every bet and alert, oldest first, with the newest there", async () => {
+it("loads every bet and the newest 500 alerts (Dec 26, test/account-load.test.ts), oldest first, with the newest there", async () => {
   tables.journal = Array.from({ length: 2300 }, (_, i) => ({ id: `j${i}`, user_id: "u1" }));
   tables.alert_events = Array.from({ length: 1000 }, (_, i) => ({ id: i, user_id: "u1" }));
   const all = await (await load()).json() as { journal: R[]; alert_events: R[] };
   expect(all.journal).toHaveLength(2300);
   expect([all.journal[0]!.id, all.journal.at(-1)!.id]).toEqual(["j0", "j2299"]);
-  expect([all.alert_events.length, all.alert_events.at(-1)!.id]).toEqual([1000, "999"]);
+  expect([all.alert_events.length, all.alert_events.at(-1)!.id]).toEqual([500, "999"]);
 });
 
 it("a list or profile that can't be read is an error, never an empty account", async () => {

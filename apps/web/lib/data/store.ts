@@ -553,7 +553,7 @@ export function keepAlive(p: Promise<unknown>) {
 
 // Kept on globalThis so dev hot reloads don't re-parse 20 MB each time.
 const g = globalThis as unknown as {
-  __meStore?: { cache?: Store; inflight?: Promise<Store>; failedAt?: number; prev?: Store; prev2?: Store; delayed?: { for: number; load: Promise<void> } };
+  __meStore?: { cache?: Store; inflight?: Promise<Store>; failedAt?: number; prev?: Store; prev2?: Store; delayed?: { for: number; load: Promise<(Store | undefined)[]> } };
 };
 const state = (g.__meStore ??= {});
 
@@ -649,8 +649,8 @@ const newestBy = (cutoff: number, ...stores: (Store | undefined)[]) =>
  *  often than the delay). Candidates: the newest scan itself, this instance's two previous copies, else the published
  *  `*-prev.json` / `*-prev2.json` (so a cold instance holds the delay too; prev2 is read only when prev is too young).
  *  None old enough = throw DelayedPending (routes answer 503, pages show the pending state): Free never gets a younger scan.
- *  ponytail: two copies cover a cadence down to half the delay (10 min for 15); a burst of back-to-back scans can leave
- *  a few minutes of pending state until one ages past the delay. Keep more copies if scans ever run that often. */
+ *  ponytail: the publishers keep *-prev2.json at least 15 min old however close the scans are (ops/upload.py ROTATE_MIN_SEC); a longer delay
+ *  in the site settings can still leave a pending state after a burst of scans. */
 export async function getStoreFor(tier: Tier): Promise<Store> {
   const [s] = await Promise.all([getStore(), getSettings()]);   // getSettings refreshes the Free rows/delay snapshot
   const delay = delayMin(tier);
@@ -671,13 +671,15 @@ export async function getStoreFor(tier: Tier): Promise<Store> {
         }
       };
       keep(prev);
-      if (!prev || prev.meta.scanned_at > cutoff) keep(await loadCopy(s, "prev2"));
+      const prev2 = !prev || prev.meta.scanned_at > cutoff ? await loadCopy(s, "prev2") : undefined;
+      keep(prev2);
+      return [prev, prev2];
     })();
     state.delayed = { for: at, load };
     load.catch(() => { if (state.delayed?.load === load) state.delayed = undefined; });   // retry on the next request
   }
-  await state.delayed!.load;
-  const late = pick();
+  // the published copies themselves too: after a burst of scans both copies in memory can be young, and the old enough one was read and dropped (Dec 26)
+  const late = newestBy(cutoff, s, state.prev, state.prev2, ...await state.delayed!.load);
   if (late) return late;
   throw new DelayedPending(`[store] no scan at least ${delay} min old yet: Free tier can't be served`);
 }
