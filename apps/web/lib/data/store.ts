@@ -473,7 +473,8 @@ export async function readSource(file: string, chain = sourceChain()): Promise<s
   return undefined;
 }
 
-async function loadFrom(source: DataSource): Promise<RawData> {
+/** `copy` "-prev": the scan before (markets-prev.json, flags-prev.json) with the newest of the other files, which carry no live prices. */
+async function loadFrom(source: DataSource, copy: "" | "-prev" = ""): Promise<RawData> {
   const hashes: Record<string, string> = {};
   const read = async <T>(file: string, required: boolean): Promise<T | undefined> => {
     const body = await readHashed(source, file);
@@ -484,8 +485,8 @@ async function loadFrom(source: DataSource): Promise<RawData> {
   };
   // Every file at once: a fresh server's first visitor waits for the slowest, not for one after the other
   const [markets, flags, model, backtest, events, ledgerSummary, since, venues] = await Promise.all([
-    read<MarketsFile>("markets.json", true),
-    read<FlagsFile>("flags.json", true),
+    read<MarketsFile>(`markets${copy}.json`, true),
+    read<FlagsFile>(`flags${copy}.json`, true),
     read<ModelFile>("model.json", true),
     read<BacktestFile>("backtest.json", true),
     read<EventsFile>("events.json", false),
@@ -496,7 +497,7 @@ async function loadFrom(source: DataSource): Promise<RawData> {
   // QA-A #46: the publisher uploads markets.json and flags.json about a second apart, so a load that lands between
   // them would pair one scan's markets with the other scan's flags. Refuse it; the caller keeps its copy and retries.
   if (markets!.meta.scanned_at !== flags!.meta.scanned_at) {
-    throw new Error(`torn load: markets.json scan ${markets!.meta.scanned_at} vs flags.json scan ${flags!.meta.scanned_at}`);
+    throw new Error(`torn load: markets${copy}.json scan ${markets!.meta.scanned_at} vs flags${copy}.json scan ${flags!.meta.scanned_at}`);
   }
   const ledgerSince = ledgerSummary ? since : null;
   return { markets: markets!, flags: flags!, model: model!, backtest: backtest!, events, ledgerSummary, ledgerSince, source, venues, hashes };
@@ -576,7 +577,7 @@ const READY_AFTER_MS = 2_000;
 
 // Kept on globalThis so dev hot reloads don't re-parse 20 MB each time.
 const g = globalThis as unknown as {
-  __meStore?: { cache?: Store; inflight?: Promise<Store>; failedAt?: number; prev?: Store; prev2?: Store; early?: Promise<EarlyCopy | undefined>; delayed?: { for: number; load: Promise<(Store | undefined)[]> } };
+  __meStore?: { cache?: Store; inflight?: Promise<Store>; failedAt?: number; prev?: Store; prev2?: Store; first?: Promise<Store | undefined>; delayed?: { for: number; load: Promise<(Store | undefined)[]> } };
 };
 const state = (g.__meStore ??= {});
 
@@ -646,23 +647,27 @@ export function getStore(): Promise<Store> {
   return age < SWR_MAX_MS ? Promise.resolve(state.cache) : waitOrCopy(state.inflight, state.cache);
 }
 
-/** Dec 26: a fresh server read the newest scan first and only then started on the older one it shows Free and signed-out visitors, one 3 MB download
- *  after the other. When version.json (2 KB) says the newest scan is still inside the delay, the older copy is asked for alongside it. */
-type EarlyCopy = { markets: Body | undefined; flags: Body | undefined };
-async function earlyPrev(cutoff: number): Promise<EarlyCopy | undefined> {
-  const at = (await getVersion())?.scanned_at;
-  if (typeof at !== "number" || at <= cutoff) return undefined;   // old enough to show, or not known: nothing extra is downloaded
-  const [markets, flags] = await Promise.all([readSupabase("markets-prev.json"), readSupabase("flags-prev.json")]);
-  return { markets, flags };
+/** Dec 26: a fresh server downloaded and built two whole scans before a signed-out visitor saw anything: the newest, and the older one they are shown.
+ *  When version.json (2 KB) says the newest is still inside the delay and the one before it is not, that one alone answers; the newest is loaded
+ *  behind it (getStoreFor). undefined = any other case, or a file missing or caught mid-upload: the usual way finds the right copy. */
+async function firstForFree(tier: Tier): Promise<Store | undefined> {
+  const [version] = await Promise.all([getVersion(), getSettings()]);   // getSettings: the delay set by an admin, before it is used
+  const newest = version?.scanned_at, cutoff = Date.now() / 1000 - delayMin(tier) * 60;
+  if (typeof newest !== "number" || newest <= cutoff) return undefined;
+  const { hashes: _, ...raw } = await loadFrom("supabase", "-prev");
+  const at = raw.markets.meta.scanned_at;
+  return at <= cutoff && newest - at <= FALLBACK_MAX_AGE_S ? buildStore(raw) : undefined;
 }
+/** How long it answers alone: by then the newest is in, or its load is failing and says so. */
+const FIRST_MS = 60_000;
 
 /** One delayed copy (`*-prev.json` or `*-prev2.json`, which the publishers keep: engine scan_keeping_prev,
  *  ops/upload.py, refresh.yml) on the same source as `s`. Model, backtest and events are the newest (they carry no live
  *  prices). undefined when the copy is missing or not older than `s`. */
-async function loadCopy(s: Store, suffix: "prev" | "prev2", early?: EarlyCopy): Promise<Store | undefined> {
+async function loadCopy(s: Store, suffix: "prev" | "prev2"): Promise<Store | undefined> {
   const chain = sourceChain(s.source ?? DATA_SOURCE);
   const read = async <T>(file: string) => {
-    const text = early ? (file.startsWith("markets") ? early.markets : early.flags)?.text : await readSource(file, chain);
+    const text = await readSource(file, chain);
     return text === undefined ? undefined : (JSON.parse(text) as T);
   };
   const [markets, flags] = await Promise.all([read<MarketsFile>(`markets-${suffix}.json`), read<FlagsFile>(`flags-${suffix}.json`)]);
@@ -685,24 +690,28 @@ const newestBy = (cutoff: number, ...stores: (Store | undefined)[]) =>
  *  ponytail: the publishers keep *-prev2.json at least 15 min old however close the scans are (ops/upload.py ROTATE_MIN_SEC); a longer delay
  *  in the site settings can still leave a pending state after a burst of scans. */
 export async function getStoreFor(tier: Tier): Promise<Store> {
-  if (!state.cache && !state.early && DATA_SOURCE === "supabase" && delayMin(tier) > 0) {
-    state.early = earlyPrev(Date.now() / 1000 - delayMin(tier) * 60).catch(() => undefined);   // it failed: read again below, as before
+  if (!state.cache && DATA_SOURCE === "supabase" && delayMin(tier) > 0) {
+    const first = await (state.first ??= firstForFree(tier).catch(() => undefined));
+    if (first && !state.cache && Date.now() - first.loadedAt < FIRST_MS && first.meta.scanned_at <= Date.now() / 1000 - delayMin(tier) * 60) {
+      state.prev ??= first;   // the usual way below finds it there once the newest is in
+      const newest = () => getStore().then(() => {}, () => {});
+      try { after(newest); } catch { void newest(); /* no request scope */ }
+      return first;
+    }
   }
-  const [s] = await Promise.all([getStore(), getSettings()]).catch((e) => { state.early = undefined; throw e; });   // getSettings refreshes the Free rows/delay snapshot
+  const [s] = await Promise.all([getStore(), getSettings()]).catch((e) => { state.first = undefined; throw e; });   // getSettings refreshes the Free rows/delay snapshot
+  state.first = undefined;
   const delay = delayMin(tier);
   const cutoff = Date.now() / 1000 - delay * 60;
   if (delay === 0) return s;
   const pick = () => newestBy(cutoff, s, state.prev, state.prev2);
   const hit = pick();
-  if (hit) { state.early = undefined; return hit; }
+  if (hit) return hit;
   const at = s.meta.scanned_at;
   if (state.delayed?.for !== at) {
     // Published copies, read once per newest scan: kept in memory as prev / prev2 so they age into eligibility.
     const load = (async () => {
-      const early = s.source === "supabase" ? await state.early : undefined;
-      state.early = undefined;   // the text is big: used once, never kept
-      // a copy that doesn't fit (caught in the middle of an upload) is read again
-      const prev = (early && await loadCopy(s, "prev", early)) ?? await loadCopy(s, "prev");
+      const prev = await loadCopy(s, "prev");
       const keep = (c: Store | undefined) => {
         if (c && !(state.prev?.meta.scanned_at === c.meta.scanned_at || state.prev2?.meta.scanned_at === c.meta.scanned_at)) {
           if (!state.prev || c.meta.scanned_at > state.prev.meta.scanned_at) [state.prev2, state.prev] = [state.prev, c];

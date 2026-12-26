@@ -1,5 +1,5 @@
 // Dec 26: on a fresh server, Free's older scan was downloaded only after the newest one had arrived and been built. Now both are asked for together,
-// only when version.json says the newest is still inside Free's delay.
+// only when version.json says the newest is still inside Free's delay. Later that day: the older one answers without waiting for the newest at all.
 import { gzipSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -35,16 +35,41 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 const count = (name: string) => asked.filter((x) => x === name).length;
 
-it("the newest scan is too young for Free: the older one is asked for before the newest has arrived, and once", async () => {
+it("the newest scan is too young for Free: the older one answers before the newest has arrived, and is asked for once", async () => {
   publish(NOW - 5 * 60, NOW - 20 * 60);
   const store = await import("@/lib/data/store");
   store._resetStore();
-  const free = [store.getStoreFor("free"), store.getStoreFor("free")];
-  await vi.waitFor(() => expect(asked).toContain("markets-prev.json"));   // markets.json is still on its way
+  const first = await Promise.all([store.getStoreFor("free"), store.getStoreFor("free")]);   // markets.json is still on its way
+  for (const s of first) expect(s.meta.scanned_at).toBe(NOW - 20 * 60);
+  const paid = store.getStoreFor("pro");
   open!();
-  for (const s of await Promise.all(free)) expect(s.meta.scanned_at).toBe(NOW - 20 * 60);
+  expect((await paid).meta.scanned_at).toBe(NOW - 5 * 60);   // a paid plan waits for the newest, as before
+  expect(await store.getStoreFor("free")).toBe(first[0]);     // the same copy, not another one built
   expect(count("markets-prev.json")).toBe(1);
   expect(count("markets.json")).toBe(1);
+  vi.setSystemTime((NOW + 11 * 60) * 1000);
+  expect((await store.getStoreFor("free")).meta.scanned_at).toBe(NOW - 5 * 60);   // old enough now
+});
+
+it("the older copy doesn't answer alone for more than a minute, nor when it is too young or too old itself", async () => {
+  publish(NOW - 5 * 60, NOW - 20 * 60);
+  const store = await import("@/lib/data/store");
+  store._resetStore();
+  await store.getStoreFor("free");
+  vi.setSystemTime((NOW + 61) * 1000);
+  const waits = store.getStoreFor("free");
+  let answered = false;
+  void waits.then(() => { answered = true; });
+  await new Promise((r) => setTimeout(r, 50));
+  expect(answered).toBe(false);
+  open!();
+  expect((await waits).meta.scanned_at).toBe(NOW - 20 * 60);
+  for (const prev of [NOW - 10 * 60, NOW - 3 * 3600]) {
+    publish(NOW - 5 * 60, prev);
+    vi.setSystemTime(NOW * 1000);
+    store._resetStore();
+    await expect(store.getStoreFor("free")).rejects.toThrow();   // never that copy
+  }
 });
 
 it("the newest scan is old enough: nothing extra is downloaded; nor for a paid plan", async () => {
