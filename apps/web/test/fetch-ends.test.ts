@@ -1,6 +1,7 @@
 // Dec 26: requests to the account service and the database had no time limit. One that never answered held the page for good.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { AUTH_WAIT_MS, GIVE_UP_FOR_MS, SERVICE_WAIT_MS, _forget, fetchThatEnds } from "@/lib/auth/fetch-ends";
+import { WAIT_MS } from "@/lib/fetchEnds";
+import { ACTION_WAIT_MS, AUTH_WAIT_MS, GIVE_UP_FOR_MS, SERVICE_WAIT_MS, _forget, fetchThatEnds } from "@/lib/auth/fetch-ends";
 
 /** A server that answers only when told to stop, as fetch does: it rejects with the signal's reason. */
 const never = () => { const f = vi.fn((_u: unknown, init?: RequestInit) => new Promise<Response>((_ok, fail) => {
@@ -32,6 +33,12 @@ it("the database never answers: stopped after 8 s, its own limit, as an abort", 
   expect(r?.ms).toBe(SERVICE_WAIT_MS);
   expect(r?.e.name).toBe("AbortError");
   expect(SERVICE_WAIT_MS).toBe(8_000);
+});
+it("what a person asked for gets 20 s: it waits for the email to be sent, and a code works once", async () => {
+  never();
+  for (const p of ["signup", "otp", "recover", "verify", "token?grant_type=password", "token?grant_type=pkce"])
+    expect((await fails(fetchThatEnds()(`https://x.supabase.co/auth/v1/${p}`, { method: "POST", ...me("anon") })))?.ms).toBe(ACTION_WAIT_MS);
+  expect(ACTION_WAIT_MS).toBeLessThan(WAIT_MS);   // the page is still there to hear about it
 });
 it("after 'who is this?' went unanswered, that visitor's next asks fail at once for 10 s, without a request; then it asks again", async () => {
   const f = never();
