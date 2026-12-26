@@ -149,7 +149,9 @@ export function kalshiTitle(question: string, outcome: string): string {
   if (chart && !/^(yes|no)$/i.test(o)) return `“${o}” ${neg ? "not to be" : "to be"} ${chart[1]![0] === "#" ? "" : "in the "}${chart[1]!.toLowerCase()} on the ${chart[2]}, week of ${chart[3]}`;
   const fuel = /\b(?:gas|diesel) prices?\b/i.test(q) ? /^(above|below) (\d+\.\d{2}\d*?)0*$/i.exec(o) : null;
   if (fuel) return again(q, `${fuel[1]} $${fuel[2]}`);
-  if (/^will .+\?$/i.test(q) && /^(before|by) \S/i.test(o) && q.toLowerCase().includes(` ${o.toLowerCase()}`)) return `${q} ${neg ? "No" : "Yes"}`;   // "… before 2050? Not before 2050"
+  // The answer repeats the question: "Harry Kane to sign with a Pro Football team before 2030?" + the same words, or "Super Ballon d'Or awarded before 2030" + "Super Ballon d'Or awarded"
+  if (saysAgain(q, o)) return `${q.replace(/\?$/, "")}? ${neg ? "No" : "Yes"}`;
+  if (/^(?!(?:who|which|what|when|where|how)\b).+\?$/i.test(q) && /^(before|by) \S/i.test(o) && q.toLowerCase().includes(` ${o.toLowerCase()}`)) return `${q} ${neg ? "No" : "Yes"}`;   // "… before 2050? Not before 2050"
   // Names read off 316 live series (Dec 24): who, which party, an election's winner, a question that already holds its answer, two things at once.
   const named2 = !/^(yes|no|none|no one|nobody|neither|tie|draw|other|another|someone else|anyone else|field)\b|^[\d$]|^(above|below|over|under|between|before|after|by|at least|at most|more than|less than)\b/i.test(o);
   if (named2) {
@@ -175,8 +177,20 @@ export function kalshiTitle(question: string, outcome: string): string {
 export function kalshiSideText(question: string, outcome: string): string {
   const q = question.replace(/\s+/g, " ").trim(), t = kalshiTitle(question, outcome);
   if (/^(yes|no)$/i.test(outcome.trim())) return outcome;
+  if (!q.endsWith("?") && t.startsWith(`${q}? `)) return t.slice(q.length + 2);   // the answer said the question again: "Yes" / "No"
   const rest = q.endsWith("?") ? (t.startsWith(q) ? t.slice(q.length + 1) : outcome) : / advances$|^(?:not )?(?:above|below) \S| or (?:above|below|higher|lower)$|^(?:not )?[\d,]+\+ \D/i.test(outcome) || q.includes(": ") ? t.replace(/^[^:]*: /, "") : outcome;
   return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
+/** The answer is the question said again: four words or more, starting alike, every one of them in the question in the same order. A question that
+ *  offers a choice ("Ramp or Brex") or names a game is never read this way. */
+function saysAgain(q: string, o: string): boolean {
+  const words = (t: string): string[] => t.toLowerCase().replace(/['’]/g, "").match(/[\p{L}\p{N}.]+/gu) ?? [];
+  const a = words(o), b = words(q);
+  if (a.length < 4 || a[0] !== b[0] || b.includes("or") || b.includes("vs") || /^(?:who|which|what|when|where|how)$/.test(b[0]!)) return false;
+  let i = 0;
+  for (const w of b) if (w === a[i]) i++;
+  return i === a.length;
 }
 
 /** The No side of a number or a date, said plainly: "Above $93.99" -> "$93.99 or below", "Before Jan 1" -> "not before Jan 1". */
