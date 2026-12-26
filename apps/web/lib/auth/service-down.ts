@@ -8,3 +8,8 @@ export const authDown = (e: { name?: string; status?: number } | null | undefine
 /** This browser sent a sign-in session cookie (Supabase's `sb-<project>-auth-token`, whole or in numbered parts). The sign-in-in-progress
  *  cookie (`…-code-verifier`) is not one: that visitor may have no account. middleware.ts hadSession() is this same function. */
 export const holdsSession = (cookieNames: readonly string[]): boolean => cookieNames.some((n) => /^sb-.+-auth-token(\.\d+)?$/.test(n));
+
+/** The names of this browser's sign-in session cookies (whole, or in numbered parts), from its Cookie header: what Sign out removes
+ *  itself when the account service could not be asked to (app/api/auth/signout/route.ts). */
+export const sessionCookies = (header: string | null): string[] =>
+  (header ?? "").split(";").map((c) => c.split("=")[0]!.trim()).filter((n) => holdsSession([n]));

@@ -197,7 +197,11 @@ async function gotrue(req: Request, url: URL, p: string[]) {
     if (u && req.method === "PUT" && typeof body.password === "string") u.password = body.password;   // updateUser({ password })
     return u ? json(gotrueUser(u)) : json({ code: 401, error_code: "bad_jwt", msg: "invalid JWT" }, 401);
   }
-  if (route === "logout") return new Response(null, { status: 204 });
+  if (route === "logout") {   // "…+logoutdown@…": everything works but sign-out, which gets the account service's 503 (e2e-paid/signout-always-signs-out.spec.ts)
+    const who = caller(req);
+    const u = who && who !== "admin" ? db().users.get(who) : undefined;
+    return u && /\+logoutdown@/.test(u.email) ? serviceDown() : new Response(null, { status: 204 });
+  }
   if (route === "admin/generate_link") {   // admin "email a sign-in link": hashed token, then /auth/callback?token_hash=
     if (caller(req) !== "admin") return json({ msg: "forbidden" }, 403);
     const u = [...db().users.values()].find((x) => x.email === body.email);

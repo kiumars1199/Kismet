@@ -16,6 +16,7 @@ const ERRORS: Record<string, string> = {
   rate: "Too many sign-in tries. Wait a minute and try again.",
   unavailable: "Sign-in isn't available right now. Try again in a minute.",
   closed: "New sign-ups are paused right now. Existing accounts can still log in.",
+  others: "You're signed out on this device, but we couldn't sign out your other devices just now. Log in and tap \"Sign out everywhere\" again.",
 };
 
 /** The second sentence under "Create your free account": what each of those bets shows. */
