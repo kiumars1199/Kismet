@@ -370,12 +370,12 @@ export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[
         for (const id of ids) {
           const st = known ? known[id] : await d.fetchSettlement!(id).catch(() => null);
           if (!st?.resolved) continue;
-          const m = await d.fetchMarket(id).catch(() => null);
+          const m = await d.fetchMarket(id).catch(() => null), kept = betAsKept(id, rule, rules, saved, placed);
           if (!room()) break;
           try {
             out.push(await d.repo.alert_events.insert({
-              rule_id: rule.id, market_id: id, side_index: st.winner_side_index,
-              payload: settledPayload(rule, m, st.winner_side_index, betAsKept(id, rule, rules, saved, placed)),
+              rule_id: rule.id, market_id: id, side_index: kept?.side ?? st.winner_side_index,   // the side they have: the page it opens says whether that one won
+              payload: settledPayload(rule, m, st.winner_side_index, kept),
               sent_channels: ["in_app", ...(rule.channels.includes("push") ? ["push"] : [])],
               read_at: null, dedupe_key: `${rule.id}|${id}|settled`,
             }));
