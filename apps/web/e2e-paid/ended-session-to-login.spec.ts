@@ -48,3 +48,40 @@ test("an ended session opens Log in for the page it wanted; a new visitor still 
   await expect(visitor).toHaveURL(/\/signup\?next=%2Faccount$/);
   await fresh.close();
 });
+
+// Dec 26: the same, for a tap inside the app: the page still believes the visitor is signed in when Log in opens over it. Log in sends a
+// signed-in visitor on (Back after logging in), and must not act on that old belief: the second trip lost the cookie that says "has an
+// account", and ended on "Create your free account".
+test("a session that ended elsewhere, then a tap inside the app: Log in, and it stays there", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.context().setExtraHTTPHeaders({ "x-e2e-device": `ended-tap-${Date.now()}` });
+  const email = `ended-tap-${Date.now()}@example.com`;
+  await page.goto("/login?next=/account");
+  await expect(async () => {
+    await page.getByRole("tab", { name: "Email link" }).click();
+    await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible({ timeout: 30_000 });
+  const { url } = await (await page.request.get(`/e2e-mock/supabase/_inbox?email=${encodeURIComponent(email)}`)).json();
+  await page.goto(url);
+  await expect(async () => {
+    if (new URL(page.url()).pathname === "/onboarding") await page.getByRole("button", { name: "Skip setup" }).click({ timeout: 10_000 });
+    await expect(page).toHaveURL(/\/account$/, { timeout: 10_000 });
+  }).toPass({ timeout: 90_000 });
+  await page.goto("/about");
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Today" })).toBeVisible({ timeout: 30_000 });
+  await page.waitForLoadState("networkidle");   // the page knows who is signed in
+
+  const session = (await page.context().cookies()).find((c) => /^sb-.+-auth-token(\.\d+)?$/.test(c.name))!;
+  const ended = { access_token: "ended", refresh_token: "ended", token_type: "bearer", expires_in: 3600, expires_at: 1, user: null };
+  await page.context().addCookies([{ ...session, value: `base64-${Buffer.from(JSON.stringify(ended)).toString("base64")}` }]);
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Account" }).click();
+  await expect(page).toHaveURL(/\/login\?next=%2Faccount/, { timeout: 30_000 });
+  await page.waitForTimeout(4_000);
+  await expect(page).toHaveURL(/\/login\?next=%2Faccount/);
+  await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
+});

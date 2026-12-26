@@ -8,7 +8,8 @@ import { btn, btnPrimary, input } from "@/components/kit";
 import { suggestEmail } from "@/lib/auth/email-typo";
 import { IN_APP_CONFIRM, IN_APP_HOW, IN_APP_LINK, IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
 import { inboxLink } from "@/lib/auth/inbox-link";
-import { useSignedInElsewhere } from "@/components/auth/useSignedInElsewhere";
+import { calmDestination, useSignedInElsewhere } from "@/components/auth/useSignedInElsewhere";
+import { currentMe, loadMe, useMe } from "@/lib/me";
 import { fetchEnds } from "@/lib/fetchEnds";
 
 /** Google sign-in shows only once the owner has configured the provider in Supabase (else it 400s). */
@@ -159,10 +160,35 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     const res = await post("/api/auth/password", { action, email: email.trim(), password, accept: tickOptional ? accept : true, next });
     if (res?.ok && action === "signup") { setPassword(""); setCanResend(false); return setState("confirm"); }
     const body = res?.ok ? ((await res.json().catch(() => null)) as { to?: string } | null) : null;
-    if (body?.to) return window.location.assign(body.to);   // full load: the server renders with the new session
+    if (body?.to) { left.current = true; return window.location.assign(body.to); }   // full load: the server renders with the new session
     setState("idle");
     setError(await errorOf(res, mode === "signup" ? SIGNUP_FAILED : "Couldn't sign you in. Check your connection and try again."));
   }
+
+  // Back to this page after logging in (Dec 26). The server sends a signed-in person on from here (AuthPage), but Back shows the copy
+  // of the page the browser kept, and the server is not asked. Two ways that went wrong:
+  // 1. The copy is the page as first sent: the Log in form again, inside the signed-in app (its header and tabs). The page now does what
+  //    the server would: once it knows the visitor is signed in, it sends them on. `replace`, so Back does not land here again.
+  // 2. A phone keeps the page exactly as it was left: the button still said "One moment…", dimmed for good, over the email and password
+  //    they had typed. That copy is loaded afresh, and the server sends them on. Only after a log-in that worked: nothing typed is lost.
+  const left = useRef(false);
+  // Opened by a tap inside the app, the page brings along who it thinks is signed in, and Log in is often where they were sent because that
+  // session has just ended elsewhere. So an answer older than this form is asked for again; one that came since is new.
+  const [knownBefore] = useState(() => !!currentMe());
+  const signedIn = !!useMe()?.user;
+  useEffect(() => {
+    if (!signedIn || left.current) return;   // `left`: this form's own log-in is already on its way
+    let off = false;
+    const go = (user: unknown) => { if (user && !off && !left.current) window.location.replace(calmDestination(next)); };
+    if (knownBefore) void loadMe(true).then((now) => go(now?.user));
+    else go(true);
+    return () => { off = true; };
+  }, [signedIn, next, knownBefore]);
+  useEffect(() => {
+    const back = (e: PageTransitionEvent) => { if (e.persisted && left.current) window.location.reload(); };
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
 
   const [resetTo, setResetTo] = useState("");   // the address the reset link went to (the box can be edited afterwards)
   const resetInbox = inboxLink(resetTo);

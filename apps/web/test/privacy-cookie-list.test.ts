@@ -29,6 +29,7 @@ const DISCLOSED: Record<string, string> = {
   me_reveals: "counts how many details you&apos;ve opened today",
   me_reset: "a password-reset link was opened in this browser",
   me_topics: "a cookie with the topics you saved",
+  me_ended: "if your sign-in ends (for example, you signed out on all devices)",
   us_state: "if you tell us your US state, a cookie with it",
   me_invite: "a friend&apos;s invite link",
   me_campaign: "one of our own links or QR codes",
