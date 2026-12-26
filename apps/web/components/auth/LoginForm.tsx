@@ -45,6 +45,8 @@ export const EARLY_MARK = "sending";
 /** The same, for the two other things on Log in that need no typing first, so they are the likeliest to be tapped at once (Dec 26):
  *  "Forgot password?" and the "Email link" tab. */
 export const EARLY_FORGOT = "forgot", EARLY_LINK = "email-link";
+/** And for "Show" in the password box. */
+export const EARLY_SHOW = "show-password";
 /** "Check your email": the button that sends another link, how long it waits first, and what it says once sent. */
 export const RESEND = "Send it again";
 export const RESEND_AFTER_MS = 60_000;
@@ -88,8 +90,9 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     // form is sent once the button is a real one. Only with an email in the box: never a "fill this in" on a page opened with the mark.
     const take = () => {
       const mark = window.location.hash.slice(1);
-      if (mark !== EARLY_MARK && mark !== EARLY_FORGOT && mark !== EARLY_LINK) return;
+      if (mark !== EARLY_MARK && mark !== EARLY_FORGOT && mark !== EARLY_LINK && mark !== EARLY_SHOW) return;
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      if (mark === EARLY_SHOW) return setShow(true);
       const kind = mark === EARLY_MARK ? (box(ids.email)?.value ? "send" : null) : mark === EARLY_FORGOT ? "forgot" : "link";
       if (kind) setEarly((was) => ({ kind, n: (was?.n ?? 0) + 1 }));
     };
@@ -425,12 +428,18 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
                   autoComplete={mode === "signup" ? "new-password" : "current-password"} 
                   value={password} onChange={(e) => setPassword(e.target.value)} className={`${input} w-full pr-20`}
                 />
-                <button
-                  type="button" aria-pressed={show} aria-label="Show password" onClick={() => setShow((v) => !v)}
-                  className="absolute inset-y-0 right-0 min-w-16 px-3 text-xs font-medium text-accent-hover"
+                {/* "Show" tapped before this page's scripts arrived did nothing, then or later (Dec 26). It is a link to a mark in the address
+                    (no page load): before the scripts it dims at once and the password shows when they arrive; after them the tap is
+                    answered here and the address is left alone. One and the same control throughout, so no tap falls between two. */}
+                {!ready && <span id={EARLY_SHOW} hidden className="peer/show" />}
+                <a
+                  role="button" aria-pressed={show} aria-label="Show password" href={`#${EARLY_SHOW}`}
+                  onClick={(e) => { e.preventDefault(); setShow((v) => !v); }}
+                  onKeyDown={(e) => { if (e.key === " ") { e.preventDefault(); setShow((v) => !v); } }}   // a button answers Space; a link does not by itself
+                  className="absolute inset-y-0 right-0 flex min-w-16 items-center justify-center px-3 text-xs font-medium text-accent-hover peer-target/show:cursor-progress peer-target/show:opacity-60"
                 >
                   {show ? "Hide" : "Show"}
-                </button>
+                </a>
               </div>
               {/* the visible hint under the field (it was a placeholder only); signing up is where the rule matters */}
               {mode === "signup" && <p id={ids.hint} className="-mt-1 text-xs leading-4 text-muted">At least {PASSWORD_MIN} characters</p>}
