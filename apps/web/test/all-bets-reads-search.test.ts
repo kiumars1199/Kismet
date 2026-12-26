@@ -10,16 +10,19 @@ const ix = indexFromFile({ meta: { fetched_at: NOW }, rows: [
   row("KXNFLGAME", "26DEC27KCDEN-KC", T, "Kansas City", "sports.nfl", 8, 90), row("KXNFLTOTAL", "26DEC27KCDEN-48", `${T}: Total Points`, "Over 47.5 points scored", "sports.nfl", 8, 80),
   row("KXNFLSPREAD", "26DEC27KCDEN-KC4", `${T}: Spread`, "Kansas City wins by over 3.5 points", "sports.nfl", 8, 70), row("KXNFL1HWINNER", "26DEC27KCDEN-KC", `${T}: First Half Winner`, "Kansas City", "sports.nfl", 8, 60),
   row("KXNFLPASSYDS", "26DEC27KCDEN-KCPM15-250", `${T}: Passing Yards`, "Patrick Mahomes: 250+", "sports.nfl", 8, 50), row("KXNBAGAME", "26DEC28LALBOS-LAL", U, "Los Angeles L", "sports.nba", 32, 40),
+  row("KXONION", "27", "Will the Onion Futures Act be repealed?", "Before 2027", "other", 300, 99), row("KXNFLFIRSTTD", "26DEC27KCDEN-KCTK87", `${T}: 1st Touchdown`, "Travis Kelce", "sports.nfl", 8, 20),
   row("KXHIGHNY", "26DEC27-B50", "Highest temperature in NYC on Dec 27", "50 or above", "weather.other", 9, 30),
 ] } as never);
 const find = (q: string, more: object = {}) => searchKalshi(ix, { q, page: 1, page_size: 50, tz: "America/New_York", ...more }, NOW).rows.map((r) => r.ticker.split("-")[0]!.slice(2));
-const NFL = ["NFLGAME", "NFLTOTAL", "NFLSPREAD", "NFL1HWINNER", "NFLPASSYDS"];
+const NFL = ["NFLGAME", "NFLTOTAL", "NFLSPREAD", "NFL1HWINNER", "NFLPASSYDS", "NFLFIRSTTD"];
 
 it("a day, a sport and a kind of bet are read, not looked for in the titles", () => {
   for (const [q, want] of [
     ["football", NFL], ["nfl tonight", NFL], ["football sunday", NFL], ["nba tomorrow", ["NBAGAME"]], ["lakers tomorrow", ["NBAGAME"]], ["nba tonight", []], ["nfl tomorrow", []],
-    ["nfl spreads", ["NFLSPREAD"]], ["nfl totals", ["NFLTOTAL"]], ["nfl props", ["NFLPASSYDS"]], ["chiefs spread tonight", ["NFLSPREAD"]], ["chiefs first half tonight", ["NFL1HWINNER"]],
+    ["nfl spreads", ["NFLSPREAD"]], ["nfl totals", ["NFLTOTAL"]], ["nfl props", ["NFLPASSYDS", "NFLFIRSTTD"]], ["chiefs spread tonight", ["NFLSPREAD"]], ["chiefs first half tonight", ["NFL1HWINNER"]],
     ["mahomes tonight", ["NFLPASSYDS"]], ["nyc weather today", ["HIGHNY"]],
+    // these found nothing, and "player props" listed the Onion Futures Act first
+    ["player props", ["NFLPASSYDS", "NFLFIRSTTD"]], ["tonights games", [...NFL.slice(0, 5), "HIGHNY", "NFLFIRSTTD"]], ["tonight’s nfl games", NFL], ["chiefs to cover", ["NFLSPREAD"]], ["first touchdown scorer", ["NFLFIRSTTD"]], ["td scorer", ["NFLFIRSTTD"]],
   ] as const) expect(find(q), q).toEqual(want);
 });
 it("words that are in the titles still work as before", () => {
