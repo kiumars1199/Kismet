@@ -35,7 +35,13 @@ it("a new visitor gets no such cookie, and Sign up as before", async () => {
   expect(set(r)).toBeUndefined();
   expect(r.headers.get("location")).toContain("/signup?next=%2Faccount");
 });
-it("an account just deleted: nothing to log in to, so nothing is remembered and the next page is Sign up", async () => {
-  expect(set(await ask("/?deleted=1", "me_ended=1"))).toMatch(/^me_ended=;/);
-  expect(set(await ask("/?deleted=1", "sb-abc-auth-token=x"))).toBeUndefined();
+it("an account deleted here: Sign up, whatever a late answer behind the page wrote, and that is cleared", async () => {
+  const r = await ask("/account", "me_deleted=1; me_ended=1");
+  expect(r.headers.get("location")).toContain("/signup?next=%2Faccount");
+  expect(set(r)).toMatch(/^me_ended=;/);
+  expect(set(await ask("/api/watchlist", "me_deleted=1; sb-abc-auth-token=x"))).toBeUndefined();
+});
+it("signed in again after deleting: that is forgotten too", async () => {
+  user = { id: "u2", email: "b@example.com", email_confirmed_at: "2026-01-01" };
+  expect((await ask("/account", "sb-abc-auth-token=x; me_deleted=1")).headers.getSetCookie().some((c) => c.startsWith("me_deleted=;"))).toBe(true);
 });
