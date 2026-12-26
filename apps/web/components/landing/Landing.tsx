@@ -106,13 +106,25 @@ export async function kalshiSampleRows(store: Store, n = LANDING_BETS): Promise<
   return found.map(({ market, side }) => { const m = gateMarket(market, "free"); return { market: m, side: m.sides.find((x) => x.side_index === side.side_index) ?? m.best }; });
 }
 
+/** The leagues a casual US bettor knows (Marc, Dec 26: the three samples were Chinese, Korean and Japanese basketball): NFL, NBA, NHL and college
+ *  football and basketball, as taxonomy ids. */
+export const FAMILIAR_LEAGUES = ["sports.nfl", "sports.nba", "sports.nhl", "sports.cfb", "sports.ncaab"];
+const FAMILIAR = { topics: FAMILIAR_LEAGUES, closes_after_h: 3, win_prob_min: 0.5, periods: ["full"] } satisfies Partial<FilterState>;
+
 /** The samples to ask for, in order, until the page has its bets (audit, Dec 22: the page said "Today's bets most likely to win" over one 32%
  *  bet closing in 3 days). The likeliest bets are often games about to end, so bets closing soon are left out BEFORE Free's top 3 of each range
  *  are taken, not after. First: whole games that close within a day and are more likely than not to win; then any day; then a little less likely (Dec 24: the likeliest
  *  bets sit on their payout range's edge, 90% pays 1.10x, so a point of live movement drops them, and a 32% bet was shown); then parts of a game (Dec 23: the
  *  likeliest quarters and halves took every place, so two of the three bets were one game's); then, only without three likely bets, whatever is open.
- *  3 h, not LANDING_MIN_OPEN_S's 2: hours_to_close is as old as the scan. */
+ *  3 h, not LANDING_MIN_OPEN_S's 2: hours_to_close is as old as the scan.
+ *  Before all of those, the same for FAMILIAR_LEAGUES: today's games, then the next three days' (never a season-long bet). The narrower chance
+ *  windows are there because the likeliest bets can all be one game's totals. Other leagues only fill the places these leave. */
 export const SAMPLE_STEPS: Partial<FilterState>[] = [
+  { ...FAMILIAR, closes_within_h: 24 },
+  { ...FAMILIAR, closes_within_h: 24, win_prob_max: 0.8 },
+  { ...FAMILIAR, closes_within_h: 24, win_prob_max: 0.6 },
+  { ...FAMILIAR, closes_within_h: 72 },
+  { ...FAMILIAR, closes_within_h: 72, win_prob_max: 0.8 },
   { closes_after_h: 3, closes_within_h: 24, win_prob_min: 0.5, periods: ["full"] },
   { closes_after_h: 3, win_prob_min: 0.5, periods: ["full"] },
   { closes_after_h: 3, win_prob_min: 0.5, win_prob_max: 0.8, periods: ["full"] },
