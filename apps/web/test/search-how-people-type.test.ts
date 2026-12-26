@@ -61,6 +61,7 @@ describe("the main search finds Kalshi's bets by the words fans use", () => {
     expect(find("cheifs")).toEqual(find("chiefs"));
     expect(find("eagels")).toEqual(find("eagles"));
     expect(find("cheifs zzyzx")).toEqual([]);
+    expect(find("cheifs broncso")).toEqual(find("chiefs broncos"));   // both words
   });
 });
 

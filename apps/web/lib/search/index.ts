@@ -17,15 +17,18 @@ export const tokenize = (s: string) =>
 const fuzzy = (term: string) => (/\d/.test(term) ? false : term.length >= 9 ? 2 : term.length >= 5 ? 1 : false);
 const EXACT: SearchOptions = { combineWith: "AND", prefix: true };
 const TYPO: SearchOptions = { ...EXACT, fuzzy };
-/** `q` with two neighbouring letters of one word the other way round: "cheifs", "eagels" (Dec 26). Two letters off for TYPO, one slip on a phone. */
-function* swaps(q: string): Generator<string> {
-  const words = tokenize(q);
-  for (const [i, w] of words.entries()) {
-    if (w.length < 5 || /\d/.test(w)) continue;
-    for (let k = 0; k < w.length - 1; k++) {
-      if (w[k] !== w[k + 1]) yield words.with(i, w.slice(0, k) + w[k + 1] + w[k] + w.slice(k + 2)).join(" ");
-    }
+/** `w` with two neighbouring letters the other way round: "cheifs", "eagels" (Dec 26). Two letters off for TYPO, one slip on a phone. */
+const swaps = (w: string): string[] => (w.length < 5 || /\d/.test(w) ? [] : [...w.slice(1)].flatMap((c, k) => (c === w[k] ? [] : [w.slice(0, k) + c + w[k] + w.slice(k + 2)])));
+/** `q` with each word that finds nothing by itself put right, or null when one can't be. Word by word, so a long search of common words costs a few
+ *  small lookups; trying every swap in the whole search kept a server busy for 2 s. */
+function unswapped(q: string, finds: (word: string) => boolean): string | null {
+  const words: string[] = [];
+  for (const w of tokenize(q)) {
+    const right = finds(w) ? w : swaps(w).find(finds);
+    if (!right) return null;
+    words.push(right);
   }
+  return words.join(" ");
 }
 const BOOST = { question: 3, event: 2, outcomes: 2, entities: 3, tags: 1 };
 
@@ -100,7 +103,8 @@ export function buildSearch(markets: StoreMarket[], bySlug: Map<string, StoreMar
       if (!tokenize(q).length) return new Map();
       let res = ms.search(q, EXACT);
       if (!res.length) res = ms.search(q, TYPO);
-      for (const s of res.length ? [] : swaps(q)) if ((res = ms.search(s, EXACT)).length) break;
+      const put = res.length ? null : unswapped(q, (w) => ms.search(w, TYPO).length > 0);
+      if (put) res = ms.search(put, TYPO);
       return new Map(res.map((r) => [String(r.id), r.score]));
     },
     entities(q, limit) {
