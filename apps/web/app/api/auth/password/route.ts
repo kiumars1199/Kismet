@@ -40,7 +40,7 @@ const UNCONFIRMED = "Confirm your email first: open the link we sent you. Can't 
 export async function POST(req: Request) {
   if (!authEnabled()) return Response.json({ error: "Accounts are not set up yet" }, { status: 503 });
   if (!sameOrigin(req)) return Response.json({ error: "Bad origin" }, { status: 403 });
-  const refused = await guard(req, "auth_ip");   // BotID + 5/min per IP
+  const refused = await guard(req, "auth_ip");   // BotID + 15/min per IP
   if (refused) return refused;
   const raw = await readJson(req, 4_096);
   if (raw === TOO_LARGE) return tooLarge();

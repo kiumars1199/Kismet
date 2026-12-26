@@ -17,7 +17,7 @@ export const RULES = {
   suggest: { limit: 120, window: "1 m" },
   curve: { limit: 60, window: "1 m" },       // /api/model/curve (RT3-01)
   book: { limit: 30, window: "1 m" },
-  auth_ip: { limit: 5, window: "1 m" },      // /api/auth/*, per IP
+  auth_ip: { limit: 15, window: "1 m" },     // /api/auth/*, per IP. 15, not 5 (owner, Dec 26): people on one mobile network share an address. Password guesses are stopped per email, below
   auth_email: { limit: 5, window: "15 m" },  // emails we send (magic links, password sign-up, reset), per address
   auth_password: { limit: 5, window: "15 m" },  // password sign-in tries, per address (own bucket: guesses can't block the email link)
   checkout: { limit: 10, window: "1 h" },
