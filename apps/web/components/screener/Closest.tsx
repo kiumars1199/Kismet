@@ -9,6 +9,7 @@ import type { ApiRow, MarketsResponse } from "@/lib/api";
 import type { FilterState } from "@/lib/filters/state";
 import { BetCard } from "@/components/market/BetCard";
 import { get } from "@/lib/api-core";
+import { useCameBack } from "@/lib/online";
 import { NearestFailed } from "./NearestFailed";
 import { queryFor } from "./useScreener";
 
@@ -35,23 +36,24 @@ export function closestPlan(s: FilterState): { kind: ClosestAnswer["kind"]; stat
   return plan;
 }
 
-async function rowsFor(s: FilterState): Promise<ApiRow[]> {
-  return (await get<MarketsResponse>(`/api/markets${queryFor(s, "markets")}`)).rows ?? [];
+async function rowsFor(s: FilterState, init?: RequestInit): Promise<ApiRow[]> {
+  return (await get<MarketsResponse>(`/api/markets${queryFor(s, "markets")}`, init)).rows ?? [];
 }
 
 export function Closest({ state }: { state: FilterState }) {
   const key = queryFor(state, "flags");
   const [res, setRes] = useState<{ key: string; answer: ClosestAnswer | null | "failed" } | null>(null);
   const [again, setAgain] = useState(0);
+  useCameBack(() => setAgain((n) => n + 1));   // back after a while: looked for again behind the games on screen, which stay if that can't be had (Dec 26)
   useEffect(() => {
     let live = true;
     (async () => {
       for (const step of closestPlan(state)) {
-        const rows = (await Promise.all(step.states.map(rowsFor))).flat();
+        const rows = (await Promise.all(step.states.map((s) => rowsFor(s, again ? { cache: "no-store" } : undefined)))).flat();
         if (rows.length) return { rows, kind: step.kind };
       }
       return null;
-    })().then((answer) => { if (live) setRes({ key, answer }); }).catch(() => { if (live) setRes({ key, answer: "failed" }); });
+    })().then((answer) => { if (live) setRes({ key, answer }); }).catch(() => { if (live) setRes((had) => (had?.key === key && had.answer && had.answer !== "failed" ? had : { key, answer: "failed" })); });
     return () => void (live = false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key is the state's query; refetch only when it changes
   }, [key, again]);
