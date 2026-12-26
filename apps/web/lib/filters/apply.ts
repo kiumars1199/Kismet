@@ -253,6 +253,15 @@ export function firstOf<T>(rows: T[], n: number, cmp: (a: T, b: T) => number): T
   return top;
 }
 
+/** What every tap worked out again for each bet of a whole list, kept once made: its topics, and the side the honest list shows with no payout
+ *  range picked. A store's list never changes (as lib/data/honest.ts ladderNumbers), so this goes when the list does. */
+const perBet = new WeakMap<StoreMarket[], { topics: Set<string>[]; side: (Side | null)[] }>();
+function keptFor(list: StoreMarket[]) {
+  let kept = perBet.get(list);
+  if (!kept) perBet.set(list, (kept = { topics: new Array(list.length), side: new Array(list.length) }));
+  return kept;
+}
+
 /** `quick`: for a short ungrouped list as someone types (suggestions, Check a bet). The same rows and total, with every facet count left at 0. */
 export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: ParsedQuery, { quick = false }: { quick?: boolean } = {}): Page {
   const plan = f0.q ? planSearch(store, f0, parsed) : null;
@@ -290,6 +299,8 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
   // Honest list: a strike ladder is one bet in the list (collapseNumbered), so a facet bucket counts it once too. `ladder1` is the row's ladder
   // as a number, 0 when no other market is on it; each bucket keeps a mark per ladder.
   const list = searched(source, source === store.flags ? store.flagsById : store.byId, hits);
+  const kept = list === source ? keptFor(source) : null;
+  const keptSide = honest && f.side === "best" && f.pays_min === undefined && f.pays_max === undefined && f.sort.key !== "pays" ? kept?.side : undefined;
   const numbers = honest && list === source ? ladderNumbers(source) : null;
   const byKey = new Map<string, number>();   // a search reads a few bets, not in the store's order: their ladders are numbered as they come
   const ladderOf = (i: number, m: StoreMarket, s: Side): number => {
@@ -322,7 +333,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (honest && !honestBetOk(m, now)) continue;   // started games and wide-spread quotes are never listed as bets (#172)
     let mask = 0;
     if (!inSet(m.category, f.categories)) mask |= CAT;
-    const topics = topicsOf(m);
+    const topics = kept ? (kept.topics[i] ??= topicsOf(m)) : topicsOf(m);
     if (f.topics && !f.topics.some((id) => topics.has(id))) mask |= TOPIC;
     if (!ofType(m, f.market_types)) mask |= MT;
     if (!inSet(m.derived.period, f.periods)) mask |= PER;
@@ -330,7 +341,8 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     // tier best = the one has-an-edge rule's tier and its shown-price check (lib/data/edge.ts edgeAtShownPrice): a US card with no US edge is no Best bet anywhere
     if (tier !== "all" && ((m.tier ?? "best") !== tier || (tier === "best" && !edgeAtShownPrice(m)))) mask |= TIER;
 
-    const s = honest && f.side === "best" ? honestSide(m, { min: f.pays_min, max: f.pays_max }, f.sort.key === "pays") : pickSide(m, f.side);
+    const s = keptSide ? (keptSide[i] === undefined ? (keptSide[i] = honestSide(m, {}) ?? null) : keptSide[i])
+      : honest && f.side === "best" ? honestSide(m, { min: f.pays_min, max: f.pays_max }, f.sort.key === "pays") : pickSide(m, f.side);
     if (!s) continue;
     const wp = honest ? chanceP(m, s) : s.win_prob;   // the chance the row shows (chance filters and facets read the same number)
     // UI v2 home (strict_tier): the row shows the price the user would pay on its venue (the Polymarket US quote on a US card)
