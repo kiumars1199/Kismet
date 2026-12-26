@@ -13,7 +13,7 @@ const TITLES = ["Ja'Marr Chase: 80+ receiving yards", "C.J. Stroud: 250+ passing
 const WANT: [string, string][] = [
   ["jamarr chase", "Ja'Marr"], ["ja'marr chase", "Ja'Marr"], ["ja’marr", "Ja'Marr"], ["Chase", "Ja'Marr"], ["cj stroud", "C.J."], ["c.j. stroud", "C.J."], ["C.J. Stroud", "C.J."], ["a.j. brown", "AJ Brown"], ["aj brown", "AJ Brown"],
   ["st louis", "St. Louis"], ["st. louis", "St. Louis"], ["saint louis", "St. Louis"], ["saint marys", "Saint Mary's"], ["st marys", "Saint Mary's"], ["st. mary's", "Saint Mary's"], ["st johns", "St. John's"], ["saint john's", "St. John's"],
-  ["ohio st", "Ohio St."], ["jokic", "Jokić"], ["Jokić", "Jokić"], ["atletico madrid", "Atlético"], ["bodo", "Bodø"], ["deaaron fox", "De’Aaron"], ["de'aaron fox", "De’Aaron"],
+  ["ohio st", "Ohio St."], ["ohio state", "Ohio St."], ["Ohio St.", "Ohio St."], ["jokic", "Jokić"], ["Jokić", "Jokić"], ["atletico madrid", "Atlético"], ["bodo", "Bodø"], ["deaaron fox", "De’Aaron"], ["de'aaron fox", "De’Aaron"],
   ["nyc temperature", "NYC"], ["new york weather", "NYC"], ["NYC", "NYC"], ["bitcoin 100k", "$100,000"], ["btc $100k", "$100,000"], ["bitcoin 100000", "$100,000"], ["bitcoin 100,000", "$100,000"], ["eth 3000", "$3,000"], ["ethereum 3k", "$3,000"],
   ["kelce td", "Kelce"], ["kelce touchdown", "Kelce"], ["solana 1000", "1k"], ["la clippers", "LA Clippers"], ["los angeles clippers", "LA Clippers"], ["psg", "PSG"], ["man city", "Man City"], ["man city everton", "Man City"], ["company 1m", "$1,000,000"],
 ];
@@ -42,9 +42,15 @@ it("All bets: Kalshi's rows, and Polymarket's unpriced ones", () => {
 });
 
 it("adds words only where a name is written another way", () => {
-  for (const t of ["Will the Chiefs win?", "Over 2.5 goals", "Ohio St. at Michigan", "Boston vs Houston", "Will he visit La Paz?", "Over 47.5 points"]) expect(alsoTyped(t), t).toEqual([]);
+  for (const t of ["Will the Chiefs win?", "Over 2.5 goals", "Boston vs Houston", "Will he visit La Paz?", "Over 47.5 points"]) expect(alsoTyped(t), t).toEqual([]);
   expect(alsoTyped("Bitcoin above $64,250")).toEqual(["btc", "64250"]);
   expect(alsoTyped("St. John's vs D.J. Moore")).toEqual(["johns", "dj", "saint"]);
   expect(fold("Đoković ŁÓDŹ straße")).toBe("dokovic lodz strasse");
   expect(joinInitials("p.j. washington 2.5 vs. t.j. watt")).toBe("pj washington 2.5 vs. tj watt");
+});
+
+it("Kalshi writes college teams as Ohio St.: State finds them, and a saint is not a State", () => {
+  for (const t of ["Ohio St. at Michigan", "Michigan vs Ohio St.", "Jackson St. vs Louisiana Tech", "Will San Diego St. win?", "Miami (OH) at Kent St", "Iowa St.: over 70.5 points"]) expect(alsoTyped(t), t).toEqual(["state"]);
+  for (const t of ["Boston at St. Olaf", "Duke vs St. Bonaventure", "Will St. Olaf win?", "Mount St. Mary at Yale", "Ohio State at Michigan", "St. Louis at Utah", "Kansas at St. Peter", "Highest temperature in north St. Louis"]) expect(alsoTyped(t), t).not.toContain("state");
+  expect(alsoTyped("St. John's at Michigan St.")).toEqual(["johns", "saint", "state"]);
 });

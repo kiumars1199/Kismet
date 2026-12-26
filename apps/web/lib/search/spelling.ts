@@ -15,6 +15,8 @@ export const joinInitials = (s: string): string => (s.includes(".") ? s.replace(
 
 const SAINTS = "louis|john|joseph|mary|peter|paul|francis|thomas|bonaventure|cloud|kitts|lucia|gallen|pauli|etienne|patrick|gilloise|helens";
 const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\bsaint[ -](?=(?:${SAINTS})\\b)`);
+/** "Ohio St.", "Jackson St": State, after a team's name. Not a saint: "at St. Olaf" follows no name, "Mount St. Mary" is in the list above. */
+const STATE = new RegExp(`(?:^|[^a-z0-9])(?!(?:at|vs?|the|and|or|to|will|beat|beats|over|mount|not)\\b)[a-z]+[.)]? st\\b(?!\\.? (?:${SAINTS})\\b)`);
 const NONE: string[] = [];
 /** A place or team a title writes short, in capitals. The search writes it out in the words typed (aliases.ts: "nyc" → "new york"), so without
  *  this "nyc temperature" missed "Highest temperature in NYC". */
@@ -46,6 +48,7 @@ export function alsoTyped(title: string): string[] {
   for (const w of s.match(INITIALS) ?? NONE) out.push(joinInitials(w));
   if (ST.test(s)) out.push("saint");
   if (SAINT.test(s)) out.push("st");
+  if (STATE.test(s)) out.push("state");
   if (/\btouchdowns?\b/.test(s)) out.push("td", "tds");
   else if (/\btds?\b/.test(s)) out.push("touchdown", "touchdowns");
   if (/\bbitcoin\b/.test(s)) out.push("btc");
