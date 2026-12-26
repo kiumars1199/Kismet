@@ -14,7 +14,7 @@ import { DEMO_MODE } from "@/lib/config";
 import { alertEmail, DISCLAIMER, weeklyResultsEmail } from "@/lib/email/templates";
 import { isPaused } from "@/lib/account/pause";
 import { can, effectiveTier, type Tier } from "@/lib/entitlements";
-import { UniqueViolation, type AlertEvent, type AlertKind, type AlertRule, type OddsFormat, type Repo, type WatchlistItem } from "@/lib/repo/types";
+import { UniqueViolation, type AlertEvent, type AlertKind, type AlertRule, type JournalEntry, type OddsFormat, type Repo, type WatchlistItem } from "@/lib/repo/types";
 
 type Row = AlertRule & { user_id: string };
 export type Source = Pick<Deps, "fetchMarkets" | "fetchMarket" | "fetchBook" | "fetchSettlement" | "fetchBigTrades">;
@@ -226,8 +226,8 @@ export async function runServerAlerts(db: SupabaseClient, src: Source, now = new
         },
       },
       journal: {
-        list: async () => readPages<{ result: string | null; settled_at: string | null }>((a, b) =>
-          db.from("journal").select("result, settled_at").eq("user_id", uid).order("id").range(a, b), "journal"),
+        list: async () => readPages<Pick<JournalEntry, "market_id" | "side_index" | "question" | "outcome" | "result" | "settled_at">>((a, b) =>
+          db.from("journal").select("market_id, side_index, question, outcome, result, settled_at").eq("user_id", uid).order("id").range(a, b), "journal"),
       },
       watchlist: {
         list: async () => readPages<Pick<WatchlistItem, "market_id" | "side_index" | "snapshot">>((a, b) =>   // snapshot: when the bet closes
