@@ -4,18 +4,23 @@ import { indexFromFile, searchKalshi } from "@/lib/data/kalshi-index";
 import { indexFromPmFile, searchUnpriced } from "@/lib/data/polymarket-index";
 import { buildSearch } from "@/lib/search";
 import { parse } from "@/lib/search/parse";
-import { alsoTyped, fold, joinInitials } from "@/lib/search/spelling";
+import { alsoTyped, asSearched, fold, joinInitials } from "@/lib/search/spelling";
 
 const NOW = 1_800_000_000;
 const TITLES = ["Ja'Marr Chase: 80+ receiving yards", "C.J. Stroud: 250+ passing yards", "AJ Brown: Anytime touchdown", "St. Louis Blues at Utah Mammoth", "Saint Mary's at Gonzaga", "Ohio St. at Michigan",
   "Nikola Jokić: 25+ points", "Atlético Madrid vs Real Betis", "Bodø/Glimt vs Molde", "De’Aaron Fox: 20+ points", "Houston at Boston", "St. John's at Marquette",
-  "Highest temperature in NYC on Dec 27?", "Bitcoin price on Dec 27: $100,000 or above", "Ethereum price on Dec 27: $3,000 or above", "Travis Kelce: Anytime touchdown", "Will Solana reach 1k?", "LA Clippers at Denver", "PSG vs Lens", "Man City vs Everton", "Company worth $1,000,000 or more"];
+  "Highest temperature in NYC on Dec 27?", "Bitcoin price on Dec 27: $100,000 or above", "Ethereum price on Dec 27: $3,000 or above", "Travis Kelce: Anytime touchdown", "Will Solana reach 1k?", "LA Clippers at Denver", "PSG vs Lens", "Man City vs Everton", "Company worth $1,000,000 or more",
+  "LeBron James: 25+ points", "Stephen Curry: 4+ threes", "Klay Thompson: 2+ three pointers", "Luka Doncic: 9+ assists", "Patrick Mahomes: 250+ passing yards", "Dallas at Buffalo: Over 47.5 points scored", "Buffalo wins by over 3.5 points"];
 const WANT: [string, string][] = [
   ["jamarr chase", "Ja'Marr"], ["ja'marr chase", "Ja'Marr"], ["ja’marr", "Ja'Marr"], ["Chase", "Ja'Marr"], ["cj stroud", "C.J."], ["c.j. stroud", "C.J."], ["C.J. Stroud", "C.J."], ["a.j. brown", "AJ Brown"], ["aj brown", "AJ Brown"],
   ["st louis", "St. Louis"], ["st. louis", "St. Louis"], ["saint louis", "St. Louis"], ["saint marys", "Saint Mary's"], ["st marys", "Saint Mary's"], ["st. mary's", "Saint Mary's"], ["st johns", "St. John's"], ["saint john's", "St. John's"],
   ["ohio st", "Ohio St."], ["ohio state", "Ohio St."], ["Ohio St.", "Ohio St."], ["jokic", "Jokić"], ["Jokić", "Jokić"], ["atletico madrid", "Atlético"], ["bodo", "Bodø"], ["deaaron fox", "De’Aaron"], ["de'aaron fox", "De’Aaron"],
   ["nyc temperature", "NYC"], ["new york weather", "NYC"], ["NYC", "NYC"], ["bitcoin 100k", "$100,000"], ["btc $100k", "$100,000"], ["bitcoin 100000", "$100,000"], ["bitcoin 100,000", "$100,000"], ["eth 3000", "$3,000"], ["ethereum 3k", "$3,000"],
   ["kelce td", "Kelce"], ["kelce touchdown", "Kelce"], ["solana 1000", "1k"], ["la clippers", "LA Clippers"], ["los angeles clippers", "LA Clippers"], ["psg", "PSG"], ["man city", "Man City"], ["man city everton", "Man City"], ["company 1m", "$1,000,000"],
+  // Dec 26: a sportsbook's line for Kalshi's "25+", a slip's "o47.5", and stats written short
+  ["lebron over 24.5", "LeBron"], ["lebron o24.5", "LeBron"], ["lebron under 24.5", "LeBron"], ["lebron u 24.5", "LeBron"], ["lebron over 25", "LeBron"], ["lebron pts", "LeBron"], ["lebron 25+", "LeBron"],
+  ["curry 3s", "Curry"], ["curry 3pt", "Curry"], ["curry 3 pointers", "Curry"], ["curry over 3.5", "Curry"], ["klay 3s", "Klay"], ["klay threes", "Klay"], ["doncic ast", "Doncic"], ["mahomes pass yds", "Mahomes"], ["mahomes o249.5", "Mahomes"],
+  ["buffalo o47.5", "Dallas at Buffalo"], ["buffalo u47.5", "Dallas at Buffalo"], ["dallas under 47.5", "Dallas at Buffalo"],
 ];
 const first = (q: string, found: string[], name: string) => expect(found.some((t) => t.includes(name)), `"${q}" found ${JSON.stringify(found)}`).toBe(true);
 
@@ -47,7 +52,7 @@ it("All bets: Kalshi's rows, and Polymarket's unpriced ones", () => {
 });
 
 it("adds words only where a name is written another way", () => {
-  for (const t of ["Will the Chiefs win?", "Over 2.5 goals", "Boston vs Houston", "Will he visit La Paz?", "Over 47.5 points"]) expect(alsoTyped(t), t).toEqual([]);
+  for (const t of ["Will the Chiefs win?", "Buffalo wins by over 3.5 points", "Boston vs Houston", "Will he visit La Paz?", "Under 47.5 points"]) expect(alsoTyped(t), t).toEqual([]);
   expect(alsoTyped("Bitcoin above $64,250")).toEqual(["btc", "64250"]);
   expect(alsoTyped("St. John's vs D.J. Moore")).toEqual(["johns", "dj", "saint"]);
   expect(fold("Đoković ŁÓDŹ straße")).toBe("dokovic lodz strasse");
@@ -55,7 +60,21 @@ it("adds words only where a name is written another way", () => {
 });
 
 it("Kalshi writes college teams as Ohio St.: State finds them, and a saint is not a State", () => {
-  for (const t of ["Ohio St. at Michigan", "Michigan vs Ohio St.", "Jackson St. vs Louisiana Tech", "Will San Diego St. win?", "Miami (OH) at Kent St", "Iowa St.: over 70.5 points"]) expect(alsoTyped(t), t).toEqual(["state"]);
+  for (const t of ["Ohio St. at Michigan", "Michigan vs Ohio St.", "Jackson St. vs Louisiana Tech", "Will San Diego St. win?", "Miami (OH) at Kent St", "Iowa St.: 70 points"]) expect(alsoTyped(t), t).toEqual(["state"]);
   for (const t of ["Boston at St. Olaf", "Duke vs St. Bonaventure", "Will St. Olaf win?", "Mount St. Mary at Yale", "Ohio State at Michigan", "St. Louis at Utah", "Kansas at St. Peter", "Highest temperature in north St. Louis"]) expect(alsoTyped(t), t).not.toContain("state");
   expect(alsoTyped("St. John's at Michigan St.")).toEqual(["johns", "saint", "state"]);
+});
+
+it("a line also answers to the way a sportsbook writes it", () => {
+  expect(alsoTyped("LeBron James: 25+ points")).toEqual(["over", "under", "24.5"]);
+  expect(alsoTyped("Over 47.5 points scored")).toEqual(["under"]);
+  expect(asSearched("chiefs o47.5")).toBe("chiefs over 47.5");
+  expect(asSearched("u 2.5 goals")).toBe("under 2.5 goals");
+  for (const q of ["o'neale 25", "england u21", "u2 concert", "mou 2.5", "to 5"]) expect(asSearched(q)).toBe(q);
+});
+
+it("All bets: \"chiefs ml\" finds the game's winner bet", () => {
+  const row = (k: string, sub: string, i: number) => [k, "Kansas City at Denver", sub, "sports.nfl", k.split("-")[0], 40, 42, 41, i, NOW + 9e5, null];
+  const ix = indexFromFile({ meta: { fetched_at: NOW }, rows: [row("KXNFLGAME-26DEC27KCDEN-KC", "Kansas City", 1), row("KXNFLTOTAL-26DEC27KCDEN-48", "Over 47.5 points scored", 2)] } as never);
+  for (const q of ["chiefs ml", "chiefs moneyline"]) expect(searchKalshi(ix, { q, page: 1, page_size: 5 }, NOW).rows.map((r) => r.ticker), q).toEqual(["KXNFLGAME-26DEC27KCDEN-KC"]);
 });
