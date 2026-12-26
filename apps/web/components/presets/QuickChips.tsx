@@ -2,6 +2,7 @@
 // Quick filter chips (docs/04 § Quick filter chips): the user's favorite topics pinned first, then the standard
 // chips, then "+ Save this view". Each chip toggles a FilterState patch. Screener pages render <QuickChips state onChange />.
 import { useEffect, useRef, useState } from "react";
+import { withinHours } from "@/lib/filters/closes";
 import type { FilterState } from "@/lib/filters/state";
 import { PresetQuotaError, savePresetFromState } from "@/lib/presets";
 import { useProfile } from "@/lib/repo/hooks";
@@ -29,7 +30,7 @@ const STANDARD: Chip[] = [
   // Dec 24: plain questions that find bets. "Ranked bets only", "Confident" and "Validated" stood here (the old model's checks,
   // which pass nothing today) and "Live" (games in progress, which every scan leaves out): each one emptied the page.
   flag("x2", "Pays 2x or more", "pays_min", 2),
-  flag("cw", "Closes in 24 hours", "closes_within_h", 24),
+  { key: "cw", label: "Closes in 24 hours", on: (s) => s.closes_within_h === 24, toggle: (s) => withinHours(s.closes_within_h === 24 ? undefined : 24) },
   topicChip("weather", "Weather"), topicChip("sports.nfl"), topicChip("sports.soccer"),
   { key: "c:crypto", label: "Crypto", on: (s) => !!s.categories?.includes("crypto"), toggle: (s) => ({ categories: toggleIn(s.categories, "crypto") }) },
   { key: "xc:sports", label: "Hide sports", on: (s) => !!s.exclude_categories?.includes("sports"), toggle: (s) => ({ exclude_categories: toggleIn(s.exclude_categories, "sports") }) },
