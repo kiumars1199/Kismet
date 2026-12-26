@@ -26,8 +26,14 @@ export async function POST(req: Request) {
   if (refused) return refused;
 
   const { price } = parsed.data;
-  const { data: sub } = await (await supabaseServer())
+  const { data: sub, error: unread } = await (await supabaseServer())
     .from("subscriptions").select("stripe_customer_id, trialed_at, status, stripe_subscription_id").eq("user_id", user.id).maybeSingle();
+  // The plan could not be read (the database had a bad moment). Going on treated the account as brand new: a paying account got a second
+  // subscription's payment page, and one that had used its trial got another 7 free days (Dec 26). No answer is not "no plan".
+  if (unread) {
+    console.error("[stripe] checkout: plan not read", unread.message);
+    return Response.json({ error: "Couldn't start checkout. Try again." }, { status: 503 });
+  }
   // One subscription per account (Dec 25). The pricing page already sends a paying account to the billing portal, but only the page
   // knew: a second tab that still showed Free, or a request made by hand, got a second subscription's payment page. Before the payment
   // link too: that is a checkout as well.
