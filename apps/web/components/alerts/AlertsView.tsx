@@ -88,7 +88,7 @@ export function describe(r: AlertRule): string {
     case "closing_soon": return `When ${r.market_id ? "this bet" : "any bet in My list"} closes in ${r.threshold ?? 6} hours or less`;
     case "big_trade": return `When someone bets $10,000 or more on ${r.market_id ? "this bet" : "a bet you saved or have an alert on"} · checked about every 30 minutes`;
     case "weekly_results": return "Your record from the bets you logged, every Monday";
-    case "settled": return r.market_id ? "When this bet is decided" : "When a bet you saved or have an alert on is decided";
+    case "settled": return r.market_id ? "When this bet is decided" : "When a bet you placed, saved or have an alert on is decided";
   }
 }
 
@@ -360,7 +360,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
 
         {d.kind !== "preset_match" && (
           <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted">{d.kind === "closing_soon" || d.kind === "settled" || d.kind === "big_trade" ? "Which bet (leave empty for every bet you saved or have alerts on)" : "Which bet"}</span>
+            <span className="text-xs font-medium text-muted">{d.kind === "closing_soon" || d.kind === "settled" || d.kind === "big_trade" ? `Which bet (leave empty for every bet you ${d.kind === "settled" ? "placed, " : ""}saved or have alerts on)` : "Which bet"}</span>
             <MarketPicker current={current} side={d.side_index} kalshi={takesKalshi(d.kind)} onPick={(h) => { const n = h.question.slice(0, 80); set({ market_id: h.id, side_index: h.side_index, ...(d.kind === "market_price" && h.id !== d.market_id ? { threshold: null } : {}), name: ours ? n : d.name }); setAuto(n); }} />
             {lost === d.market_id && d.market_id && <p role="alert" className="text-sm text-muted">{d.name || "That bet"} didn&apos;t load. <button type="button" onClick={() => setAgain((n) => n + 1)} className="-my-3 min-h-11 font-semibold text-accent-hover underline">Try again</button></p>}
             {d.market_id && (

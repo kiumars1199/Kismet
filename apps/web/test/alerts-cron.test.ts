@@ -238,6 +238,25 @@ describe("alerts cron (T-45)", () => {
       expect(p.message).toMatch(/no winner/i);
     });
 
+    // Dec 26: a decided Kalshi bet has nearly always left the list, and then no email went out at all
+    it("a placed bet no longer listed: the email and the phone name it, say it lost, and open its page on their side", async () => {
+      const d = withSubs([settledRule({ channels: ["push", "email"] })]);
+      d.tables.journal = [{ id: "j", user_id: "u1", market_id: "kalshi:KXG-1-DEN", side_index: 0, question: "Sacramento at Denver", outcome: "Denver", result: null, settled_at: null }];
+      const s = { ...src(), ...closed, fetchSettlement: settle(true, 1) };
+      expect(await runServerAlerts(d as never, s, NOON)).toMatchObject({ events: 1, emails: 1, pushes: 1, errors: 0 });
+      const mail = sendEmail.mock.calls[0]![0] as { subject?: string; text: string };
+      expect(mail.subject).toBe("Alert: Denver to beat Sacramento");
+      expect(mail.text).toContain("Settled · your bet lost");
+      expect(mail.text).toContain("/m/kalshi%3AKXG-1-DEN?side=0");
+      expect(sendPush.mock.calls[0]![1]).toMatchObject({ title: "Denver to beat Sacramento", body: "Settled · your bet lost", url: "/m/kalshi%3AKXG-1-DEN?side=0" });
+    });
+    it("a parlay kept in My bets has no page of its own: it opens My bets", async () => {
+      const d = withSubs([settledRule()]);
+      d.tables.journal = [{ id: "j", user_id: "u1", market_id: "kalshi-KXMVE-1", side_index: 0, question: "Parlay · 2 bets", outcome: "All win", result: null, settled_at: null }];
+      await runServerAlerts(d as never, { ...src(), ...closed, fetchSettlement: settle(true, 0) }, NOON);
+      expect(sendPush.mock.calls[0]![1]).toMatchObject({ title: "Parlay · 2 bets", url: "/bets" });
+    });
+
     it("Free never gets it", async () => {
       const d = withSubs([priced, settledRule()], "free");
       expect((await runServerAlerts(d as never, { ...src(), fetchSettlement: settle(true) }, NOON)).events).toBe(0);

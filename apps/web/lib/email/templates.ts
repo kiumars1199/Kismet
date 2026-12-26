@@ -28,8 +28,11 @@ ${lines.map((l) => `<p style="margin:0 0 8px">${esc(l)}</p>`).join("\n")}
 export interface AlertEmailInput {
   to: string;
   ruleName: string;
-  market: Market;
-  side: Side;
+  /** null: a decided bet Kismet no longer lists. Then `heading` and `text` are the alert's own words. */
+  market: Market | null;
+  side: Side | null;
+  heading?: string;
+  path?: string;
   timeZone: string;
   live?: { ask: number; roi: number } | null;
   unsubscribeUrl: string;
@@ -38,11 +41,12 @@ export interface AlertEmailInput {
 }
 
 export function alertEmail(i: AlertEmailInput): Email {
-  const heading = title(i.market, i.side);
+  const bet = i.market && i.side ? { m: i.market, s: i.side } : null;
+  const heading = bet ? title(bet.m, bet.s) : i.heading ?? i.ruleName;
   const { html, text } = layout(
     heading,
-    [i.text ?? message(i.market, i.side, i.timeZone, i.live)],
-    { href: `${siteUrl()}/m/${encodeURIComponent(i.market.id)}?side=${i.side.side_index}`, label: "Open in Kismet" },
+    [i.text ?? (bet ? message(bet.m, bet.s, i.timeZone, i.live) : "")],
+    { href: `${siteUrl()}${i.path ?? (bet ? `/m/${encodeURIComponent(bet.m.id)}?side=${bet.s.side_index}` : "/alerts")}`, label: "Open in Kismet" },
     i.unsubscribeUrl,
     `You get this because you set the alert "${i.ruleName}".`,
   );

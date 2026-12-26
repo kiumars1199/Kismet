@@ -8,7 +8,7 @@ const rule = (o: Partial<AlertRule>): AlertRule => ({ id: "r", enabled: true, ki
 const saved = (side_index: 0 | 1, outcome: string) => ({ market_id: ID, side_index, snapshot: { question: "Sacramento at Denver", outcome, closes_at: NOW.getTime() / 1000 - 7_200 } });
 const run = async (rules: AlertRule[], list: object[], winner: 0 | 1 | null) => {
   const insert = vi.fn(async (e: object) => ({ id: "e", ...e }));
-  await runRules(rules, { repo: { watchlist: { list: async () => list }, alert_events: { insert }, alert_rules: { update: async () => null } }, kinds: ["settled"], now: NOW, timeZone: "UTC", memory: new Map(),
+  await runRules(rules, { repo: { journal: { list: async () => [] }, watchlist: { list: async () => list }, alert_events: { insert }, alert_rules: { update: async () => null } }, kinds: ["settled"], now: NOW, timeZone: "UTC", memory: new Map(),
     fetchMarket: async () => null, fetchSettlement: async () => ({ resolved: true, winner_side_index: winner, closing_prices: [null, null] }) } as unknown as Deps);
   const { title, message } = (insert.mock.calls[0]![0] as { payload: { title: string; message: string } }).payload;
   return [title, message];
