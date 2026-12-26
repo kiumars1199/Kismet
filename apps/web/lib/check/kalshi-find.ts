@@ -50,12 +50,14 @@ export const kalshiSoon = async (load: Promise<Store | undefined>, ms = 600): Pr
  *  "taylor over 80 yards" gave "79 or fewer", and "Utah" gave "Utah not to win", the favourite's bet a second time in worse words (Dec 24, Dec 26).
  *  Kalshi's Yes is the thing happening, which is what people type; "under", "not" and the like ask for No. A game's total has no such side: without
  *  "over" or "under" it stays the likelier one. A search for a payout, a chance or a side keeps the side that has it. */
-const ASKS_NO = /\b(?:under|below|not|no(?!\.? ?\d)|fewer|less|lose|loses|won'?t|doesn'?t)\b|\bu ?\d/i, ASKS_YES = /\b(?:over|above|more|at least)\b|\bo ?\d|\d\+/i;
+const ASKS_NO = /\b(?:under|below|not|no(?!\.? ?\d)|fewer|less|lose|loses|won[’']?t|doesn[’']?t)\b|\bu ?\d/i, ASKS_YES = /\b(?:over|above|more|at least)\b|\bo ?\d|\d\+/i;
+/** 1 = No, 0 = Yes, undefined = the words don't say. */
+export const askedIndex = (q: string): 0 | 1 | undefined => (ASKS_NO.test(q) ? 1 : ASKS_YES.test(q) ? 0 : undefined);
 const sideAsked = (m: Market, s: Side, q: string, p: ParsedQuery): Side => {
   if (p.side || p.pays || p.chance || p.price) return s;
-  const no = ASKS_NO.test(q);
-  if (!no && !ASKS_YES.test(q) && kalshiBetTypes(m).includes("totals")) return s;
-  const want = m.sides[no ? 1 : 0];
+  const asked = askedIndex(q);
+  if (asked === undefined && kalshiBetTypes(m).includes("totals")) return s;
+  const want = m.sides[asked ?? 0];
   return want && kalshiPays(want.ask) !== null ? want : s;
 };
 
@@ -76,6 +78,43 @@ function lineOf(q: string): { at: number; end: number; gives: boolean; n: number
 }
 /** "Michigan St." is typed "michigan state". */
 const wordsOf = (s: string) => fold(s).split(/[^a-z0-9]+/).filter((w) => w.length > 1).map((w) => (w === "state" ? "st" : w));
+/** The words that mean the team a bet is on (its city, nickname, short name), and those of its whole game. */
+function teamWords(m: StoreMarket, team: string): { own: Set<string>; game: string[]; all: Set<string> } {
+  const ticker = m.kalshi_ticker ?? "", [series, , end = ""] = ticker.split("-"), title = m.question.split(":")[0]!, game = wordsOf(title);
+  return {
+    own: new Set([...wordsOf(team), ...kalshiNicknames(`${series}-X-${end.replace(/\d+$/, "")}`), ...collegeWords(ticker, team)]),
+    game, all: new Set([...game, ...kalshiNicknames(ticker), ...collegeWords(ticker, title)]),
+  };
+}
+
+/** "will the colts win", "colts beat bengals", "colts lose to bengals", "colts won't win", "colts to cover": who wins, said about one team. The likelier
+ *  team's bet came first whoever was named, and "lose" or "upset" found nothing (Dec 26). `only`: nothing else fits ("lose", "won't").
+ *  undefined = no such words, more than one team before them ("bengals colts ml"), or something else after ("colts win super bowl"). */
+const WHO = new RegExp(String.raw`^(.+?)\s+(?:(?<not>(?:will not|won[’']?t|not|doesn[’']?t|don[’']?t)\s+(?:to\s+)?(?:win|beat))|(?<beat>(?:to\s+)?(?:beats?|beating|defeats?|defeating|upsets?|upsetting|wins?\s+(?:over|against))|over)|(?<lose>(?:to\s+)?(?:loses?|losing)(?:\s+(?:to|against))?)|(?<cover>(?:to\s+)?covers?(?:\s+the\s+spread)?)|(?<win>(?:to\s+)?(?:wins?|winning)(?:\s+outright)?|outright|ml|m/l|money\s?line))(?:\s+(.*))?$`, "i");
+export function winSides(ks: Store, q: string, tz?: string): { bets: { market: StoreMarket; side: Side }[]; only: boolean } | undefined {
+  const m = WHO.exec(q.replace(/[?!.]+$/, "").trim());
+  if (!m) return undefined;
+  const read = (s: string) => parse(s, { cities: ks.search.cities, tz }), { not, beat, lose, cover } = m.groups!, after = read(m[7] ?? "");
+  const named = wordsOf(read(m[1]!).text.join(" ")), near = named.at(-1);
+  if (!near || after.periods || (after.text.length > 0) !== !!beat && !(lose || not)) return undefined;
+  const f = FilterState.parse({ q: `${m[1]} ${m[7] ?? ""} ${cover ? "spread" : "moneyline"}`, tz, view: "markets", group_by_event: false, page_size: 200 });
+  const bets: { market: StoreMarket; side: Side }[] = [];
+  for (const { market } of apply(ks, f, undefined, undefined, { quick: true }).rows) {
+    const team = cover ? /^(.+?) wins? by /i.exec(market.sides[0]!.outcome)?.[1] : market.sides[0]!.outcome;
+    if (!team || kalshiSearchRank(market) !== (cover ? 1 : 2) || /^(?:tie|draw)$/i.test(team)) continue;
+    const { own, game, all } = teamWords(market, team), on = own.has(near);
+    if (!on && !all.has(near)) continue;
+    const both = (w: string) => game.filter((x) => x === w).length > 1;
+    if (both(near)) return undefined;   // "new york win": both are
+    if (named.some((w) => own.has(w) && !both(w)) && named.some((w) => all.has(w) && !own.has(w) && !both(w))) return undefined;   // "bengals colts ml": two teams
+    if (on === !!lose) continue;
+    const side = market.sides[not ? 1 : 0];
+    if (side && kalshiPays(side.ask) !== null) bets.push({ market, side });
+  }
+  if (cover) bets.sort((a, b) => Math.abs((a.side.ask ?? 0) - 0.5) - Math.abs((b.side.ask ?? 0) - 0.5));   // the game's main line is the one near even
+  return bets.length ? { bets, only: !!(lose || not) } : undefined;
+}
+
 /** Kalshi sells a spread as "James Madison wins by over 6.5". So a team's −6.5 is Yes on its own bet, and its +6.5 (it wins, or loses by less) is No on
  *  the other team's: "jmu +6.5" offered "James Madison to win by 7 or more", the opposite kind of bet (Dec 26). The line typed comes first, then the
  *  nearest ones. undefined = no spread was typed, or not clear on which team. */
@@ -92,14 +131,13 @@ export function spreadSides(ks: Store, q: string, tz?: string): { market: StoreM
   const f = FilterState.parse({ q: `${rest} spread`, tz, view: "markets", group_by_event: false, page_size: 200 });
   const found: { market: StoreMarket; side: Side; off: number }[] = [];
   for (const { market } of apply(ks, f, undefined, undefined, { quick: true }).rows) {
-    const label = /^(.+?) wins? by (?:over|more than) (\d+(?:\.\d+)?)/i.exec(market.sides[0]!.outcome), ticker = market.kalshi_ticker ?? "";
+    const label = /^(.+?) wins? by (?:over|more than) (\d+(?:\.\d+)?)/i.exec(market.sides[0]!.outcome);
     if (!label || !kalshiBetTypes(market).includes("spreads") || (!part && kalshiSearchRank(market) !== 1)) continue;
-    const [series, , end = ""] = ticker.split("-"), game = market.question.split(":")[0]!;
-    const own = new Set([...wordsOf(label[1]!), ...kalshiNicknames(`${series}-X-${end.replace(/\d+$/, "")}`), ...collegeWords(ticker, label[1]!)]);
+    const { own, game, all } = teamWords(market, label[1]!);
     const typed = near !== undefined && own.has(near);
     // the other team's words are the game's that aren't this one's; a word both have ("new york") says neither
-    const other = !typed && near !== undefined && [...wordsOf(game), ...kalshiNicknames(ticker), ...collegeWords(ticker, game)].includes(near);
-    if (typed && wordsOf(game).filter((w) => w === near).length > 1) return undefined;
+    const other = !typed && near !== undefined && all.has(near);
+    if (typed && game.filter((w) => w === near).length > 1) return undefined;
     if (!(gives ? typed : other)) continue;
     const side = market.sides[gives ? 0 : 1];
     if (side) found.push({ market, side, off: Math.abs(Number(label[2]) - n) });
@@ -112,6 +150,8 @@ export function spreadSides(ks: Store, q: string, tz?: string): { market: StoreM
 export function kalshiWordHits(ks: Store, q: string, { tz }: { tz?: string } = {}): CheckHit[] {
   const spread = unique((spreadSides(ks, q, tz) ?? []).map((x) => hit(x.market, x.side)));
   if (spread.length) return spread;
+  const who = winSides(ks, q, tz), asked = (who?.bets ?? []).map((x) => hit(x.market, x.side));
+  if (who?.only) return unique(asked);
   const p = parse(q, { cities: ks.search.cities, tz });
   const open = !p.text.length && !p.sort;
   const f = FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: open ? 200 : 12, ...(open ? { sort: { key: "volume", dir: "desc" } } : {}) });
@@ -119,5 +159,5 @@ export function kalshiWordHits(ks: Store, q: string, { tz }: { tz?: string } = {
   if (open) rows.sort((a, b) => kalshiSearchRank(b.market) - kalshiSearchRank(a.market));
   const hits = rows.map((r) => hit(r.market, sideAsked(r.market, r.side, q, p)));
   const twice = (h: CheckHit) => Number(/ not to win$/.test(h.question));   // "favorites tonight": the other team's own bet says the same, in better words
-  return unique(hits.sort((a, b) => twice(a) - twice(b)));
+  return unique([...asked, ...hits.sort((a, b) => twice(a) - twice(b))]);
 }

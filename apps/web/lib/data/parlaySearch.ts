@@ -6,7 +6,7 @@ import { betQuote } from "@/lib/betFigures";
 import { legOf, pastDated } from "@/lib/combos";
 import { apply, nowFor } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
-import { spreadSides } from "@/lib/check/kalshi-find";
+import { askedIndex, spreadSides, winSides } from "@/lib/check/kalshi-find";
 import { sportLabel } from "@/lib/ice-home";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import type { Side, StoreMarket } from "@/lib/types";
@@ -33,9 +33,11 @@ function find(store: Store, q: string, kalshi: boolean): ParlayBet[] {
   const page = apply(store, FilterState.parse({ q, view: "markets", group_by_event: false, page_size: 200, sort: { key: "closes", dir: "asc" } }), undefined, undefined, { quick: true });
   // "jmu +6.5": that spread and the nearest ones, on the side typed, a "not to win by" included (Dec 26: it listed the opposite bets)
   const spread = kalshi ? spreadSides(store, q) : undefined;
-  const games = new Map<string, (ParlayBet & { winner: boolean })[]>();
+  // "will the colts win", "colts lose": that team's bet first (it was the likelier team's); "taylor over 80": the over first (Dec 26)
+  const who = kalshi && !spread ? winSides(store, q) : undefined, named = new Set(who?.bets.map((b) => b.market.id)), way = kalshi ? askedIndex(q) : undefined;
+  const games = new Map<string, (ParlayBet & { winner: boolean; asked: number })[]>();
   const seen = new Set<string>();
-  for (const { market: m, side } of spread ?? page.rows.map((x) => ({ market: x.market, side: undefined }))) {
+  for (const { market: m, side } of spread ?? [...(who?.bets ?? []), ...(who?.only ? [] : page.rows.map((x) => ({ market: x.market, side: undefined })))]) {
     if (seen.has(m.id) || !(kalshi ? m.category === "sports" : isGameMarket(m)) || !honestBetOk(m, now)) continue;
     seen.add(m.id);
     if ((m.starts_at ?? Infinity) <= now || pastDated(`${m.question} ${m.event}`, now, m.closes_at)) continue;
@@ -46,6 +48,7 @@ function find(store: Store, q: string, kalshi: boolean): ParlayBet[] {
       const bet = {
         leg: legOf(m, s), title: kalshi ? kalshiTitle(m.question, s.outcome) : plainTitle(m, s), game, sport: sportLabel(m), closes_at: m.closes_at, kalshi,
         ...(kalshi && !m.starts_at ? { undated: true } : {}),   // no start time known: closes_at is Kalshi's settlement deadline, weeks after the game
+        asked: named.has(m.id) ? 2 : Number(s.side_index === way),
         winner: kalshi ? WINNER.test(m.event_id) : m.market_type === "moneyline",
       };
       const list = games.get(game);
@@ -53,7 +56,7 @@ function find(store: Store, q: string, kalshi: boolean): ParlayBet[] {
     }
   }
   return [...games.values()].slice(0, SEARCH_GAMES).flatMap((bets) => bets
-    .sort((a, b) => (spread ? 0 : Number(b.winner) - Number(a.winner) || b.leg.q_low - a.leg.q_low))
+    .sort((a, b) => (spread ? 0 : Number(b.asked === 2) - Number(a.asked === 2) || Number(b.winner) - Number(a.winner) || b.asked - a.asked || b.leg.q_low - a.leg.q_low))
     .slice(0, SEARCH_PER_GAME)
-    .map(({ winner: _w, ...b }) => b));
+    .map(({ winner: _w, asked: _a, ...b }) => b));
 }
