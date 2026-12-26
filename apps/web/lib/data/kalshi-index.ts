@@ -26,9 +26,18 @@ export interface KalshiPage { total: number; page: number; page_size: number; pa
 type Tuple = KalshiIndexFile["rows"][number];
 export interface KalshiIndex { fetchedAt: number; rows: Tuple[]; hay: string[]; nick: string[][]; feeMult?: Record<string, number> }
 
+/** What a search looks in: the title, the label, the ticker, and names as typed. */
 const hayOf = (t: Tuple) => [fold(`${t[1]} ${t[2]} ${t[0]}`), ...alsoTyped(`${t[1]} ${t[2]}`)].join(" ");
-/** Team nicknames, matched from the start of the word: "nets" must not find the Hornets. */
-const nickOf = (t: Tuple) => [...kalshiNicknames(t[0]), ...spursToo(t[1])];
+/** Team nicknames, and the topic's words ("weather.other": no title says weather, so "new york weather" found nothing). Matched from the start of
+ *  the word: "nets" must not find the Hornets, nor "port" every bet in sports. */
+const nickOf = (t: Tuple) => [...kalshiNicknames(t[0]), ...spursToo(t[1]), ...topicWords(t[3])];
+/** "other" is no word people mean: it is left out. */
+const topicWords = (topic: string) => {
+  let w = topicSeen.get(topic);
+  if (!w) topicSeen.set(topic, (w = tokens(topic).filter((x) => x !== "other")));
+  return w;
+};
+const topicSeen = new Map<string, string[]>();   // a few dozen topics for 164,000 rows
 const plain = (t: Tuple): Tuple => {
   const title = plainTeams(t[1], t[0]), subtitle = plainTeams(t[2], t[0]);
   return title === t[1] && subtitle === t[2] ? t : ([t[0], title, subtitle, ...t.slice(3)] as unknown as Tuple);

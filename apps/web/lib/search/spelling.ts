@@ -18,15 +18,40 @@ const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\b
 /** "Ohio St.", "Jackson St": State, after a team's name. Not a saint: "at St. Olaf" follows no name, "Mount St. Mary" is in the list above. */
 const STATE = new RegExp(`(?:^|[^a-z0-9])(?!(?:at|vs?|the|and|or|to|will|beat|beats|over|mount|not)\\b)[a-z]+[.)]? st\\b(?!\\.? (?:${SAINTS})\\b)`);
 const NONE: string[] = [];
-const MAYBE = /['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b/i;   // most titles have none of these: one quick look for them
+/** A place or team a title writes short, in capitals. The search writes it out in the words typed (aliases.ts: "nyc" → "new york"), so without
+ *  this "nyc temperature" missed "Highest temperature in NYC". */
+const SHORT: Record<string, string[]> = {
+  NYC: ["new", "york"], NY: ["new", "york"], LA: ["los", "angeles"], SF: ["san", "francisco"], OKC: ["oklahoma", "city"], PSG: ["paris", "saint", "germain"],
+  "Man Utd": ["manchester", "united"], "Man United": ["manchester", "united"], "Man City": ["manchester", "city"],
+};
+const SHORTS = new RegExp(`\\b(?:${Object.keys(SHORT).join("|")})\\b`, "g");
+/** "100,000" as "100000" and "100k"; "100k" as "100000". */
+const THOUSANDS = /\d{1,3}(?:,\d{3})+(?:\.\d+)?/g, K = /\b(\d+)k\b/g;
+function numbers(s: string): string[] {
+  const out: string[] = [];
+  for (const x of s.match(THOUSANDS) ?? NONE) {
+    const n = x.replace(/,/g, "");
+    out.push(n);
+    if (n.endsWith("000")) out.push(`${n.slice(0, -3)}k`);
+    if (n.endsWith("000000")) out.push(`${n.slice(0, -6)}m`);
+  }
+  for (const [, n] of s.matchAll(K)) out.push(`${n}000`);
+  return out;
+}
+const MAYBE = /['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b/i;   // most titles have none of these: one quick look for them
 /** The words of a title as people may type them instead, for the index to hold beside the title's own. */
 export function alsoTyped(title: string): string[] {
-  if (!MAYBE.test(title)) return NONE;
+  const short = title.match(SHORTS);
+  if (!short && !MAYBE.test(title)) return NONE;
   const s = fold(title);
   const out = (s.match(/[a-z0-9]+(?:['’ʼ][a-z0-9]+)+/g) ?? NONE).map((w) => w.replace(/['’ʼ]/g, ""));
   for (const w of s.match(INITIALS) ?? NONE) out.push(joinInitials(w));
   if (ST.test(s)) out.push("saint");
   if (SAINT.test(s)) out.push("st");
   if (STATE.test(s)) out.push("state");
+  if (/\btouchdowns?\b/.test(s)) out.push("td", "tds");
+  else if (/\btds?\b/.test(s)) out.push("touchdown", "touchdowns");
+  if (/\bbitcoin\b/.test(s)) out.push("btc");
+  out.push(...numbers(s), ...(short ?? NONE).flatMap((w) => SHORT[w]!));
   return out.length ? [...new Set(out)] : NONE;
 }

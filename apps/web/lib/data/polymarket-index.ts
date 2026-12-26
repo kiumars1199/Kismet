@@ -72,7 +72,7 @@ function matches(ix: PolymarketIndex, priced: { has(id: string): boolean }, quer
     if (topics && !topics.some((id) => ix.topics[i]!.includes(id))) continue;
     if (cats && !cats.includes(t[4])) continue;
     if (query.excludeCategories?.includes(t[4])) continue;
-    if (words.length && !words.every((w) => ix.hay[i]!.includes(w))) continue;
+    if (words.length && !words.every((w) => ix.hay[i]!.includes(w) || t[4].startsWith(w))) continue;
     total++;
     if (rows.length < limit) rows.push(rowOf(t, now));
   }
