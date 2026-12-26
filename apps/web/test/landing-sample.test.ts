@@ -100,6 +100,13 @@ describe("kalshiSampleRows", () => {
       expect(await tails([...crowd, ...soccer, bet("sports.nfl", "KXNFLGAME", "SUNDAY", 80, 26), bet("sports.nba", "KXNBAGAME", "NEXT", 60, 30)])).toEqual(["EARLY", "NEXT", "SUNDAY"]);
     });
   });
+  // Dec 26, live: two of the three were one game's, on a night with eight NBA games. The page never shows a "Spread" title, but a game's spread took the
+  // game's one place (equal chance, earlier id) and was only then thrown out, so the game was lost.
+  it("a game's spread, which the page never shows, does not use up the game's place", async () => {
+    const line = (kind: string, tail: string, ask: number) => [`KXNBA${kind}-26DEC22${tail}-X${ask}`, `${tail}: ${kind === "SPREAD" ? "Spread" : "Total Points"}`, "Over 220.5 points", "sports.nba", `KXNBA${kind}`, ask - 1, ask, ask, 1000, SCAN + 8 * 3600] as unknown as Tuple;
+    const out = await sample([...["AABB", "CCDD", "EEFF"].flatMap((g) => [line("SPREAD", g, 85), line("TOTAL", g, 85), line("SPREAD", g, 60), line("TOTAL", g, 60)]), game("ZZZ", 55, 60)]);
+    expect(out.map((b) => b.q).sort()).toEqual(["AABB: Total Points", "CCDD: Total Points", "EEFF: Total Points"]);
+  });
   it("no Kalshi rows: no sample (the page falls back to Polymarket)", async () => {
     expect(await sample([])).toEqual([]);
   });
