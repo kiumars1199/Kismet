@@ -23,6 +23,18 @@ const browserZone = () => {
   try { zoneNow = validZone(Intl.DateTimeFormat().resolvedOptions().timeZone) ?? undefined; } catch { zoneNow = undefined; }
   return zoneNow;
 };
+const SENT_KEY = "tz-sent";
+const SENT_FOR_MS = 7 * 86_400_000;
+/** The zone this browser last sent to /api/tz, if that was within the week. Storage off: null, and it is sent as before. */
+function zoneSent(): string | null {
+  try {
+    const [zone, at] = (localStorage.getItem(SENT_KEY) ?? "").split("|");
+    return zone && Date.now() - Number(at) < SENT_FOR_MS ? zone : null;
+  } catch { return null; }
+}
+function rememberZoneSent(zone: string) {
+  try { localStorage.setItem(SENT_KEY, `${zone}|${Date.now()}`); } catch { /* storage off */ }
+}
 /** Tests: each case is a new page load. */
 export const forgetBrowserZone = () => { zoneAt = -Infinity; };
 /** Root layout: `zone` from the tz cookie or the Vercel header (null if neither), `saved` = the cookie's zone (null
@@ -31,8 +43,13 @@ export function ClockProvider({ zone, saved, now, children }: { zone: string | n
   useEffect(() => {
     // Remember the browser's zone for the next server render. The server sets the cookie (httpOnly, like every
     // cookie here: the browser sets none, test/security.test.ts); asked once, and again only when the zone changes.
+    // A signed-out page is the same stored page for everyone, so it never knows the cookie (`saved` is null) and sent the zone again on
+    // every page a visitor opened (Dec 26). What was last sent is remembered in this browser, for a week at most: the cookie itself
+    // cannot be read here, and one that was cleared is set again within that week.
     const z = browserZone();
-    if (z && z !== saved) void fetch("/api/tz", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tz: z }) }).catch(() => {});
+    if (!z || z === saved) return;
+    if (saved === null && zoneSent() === z) return;   // a page that knows the cookie holds another zone always sends
+    void fetch("/api/tz", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tz: z }) }).then((r) => { if (r.ok) rememberZoneSent(z); }, () => {});
   }, [saved]);
   return <Ctx.Provider value={{ zone, now }}>{children}</Ctx.Provider>;
 }

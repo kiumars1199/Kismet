@@ -8,10 +8,13 @@ import { cleanup, render, screen } from "@testing-library/react";
 
 let cfg: { enabled: boolean } | null = null;
 const loaded = vi.fn();
-vi.mock("@/lib/trade/ext", () => ({ useTradeConfig: () => cfg }));
+const asked = vi.fn();
+let me: { user: { id: string; email: string } | null } | null = null;
+vi.mock("@/lib/trade/ext", () => ({ useTradeConfig: () => { asked(); return cfg; } }));
+vi.mock("@/lib/me", () => ({ useMe: () => me }));
 vi.mock("next/dynamic", () => ({ default: (load: () => Promise<unknown>) => function Lazy() { loaded(); void load; return <div data-testid="ticket-host" />; } }));
 vi.mock("@/components/trade/TradeTicket", () => ({ TicketHost: () => null }));
-afterEach(() => { cleanup(); loaded.mockClear(); cfg = null; });
+afterEach(() => { cleanup(); loaded.mockClear(); asked.mockClear(); cfg = null; me = null; delete document.body.dataset.session; });
 
 it("trading off for this visitor (signed out, or not allowed): the ticket's code is not asked for", async () => {
   const { TicketHost } = await import("@/components/shell/TicketGate");
@@ -38,4 +41,35 @@ it("only the gate loads the ticket, and the shell loads the gate", () => {
   for (const d of ["app", "components", "lib"]) walk(path.join(root, d));
   expect(users).toEqual(["components/shell/TicketGate.tsx"]);
   expect(readFileSync(path.join(root, "components/shell/LazyHosts.tsx"), "utf8")).toContain('import("@/components/shell/TicketGate")');
+});
+
+// Dec 26: signed out, this gate was the only thing asking /api/trade/config: one request on every page a visitor opened, to hear "no".
+it("a page that arrives signed out does not ask the site whether trading is on", async () => {
+  document.body.dataset.session = "out";
+  cfg = { enabled: true };   // even if the answer would be yes: it is never asked
+  const { TicketHost } = await import("@/components/shell/TicketGate");
+  render(<TicketHost />);
+  expect(asked).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("ticket-host")).toBeNull();
+});
+it("the page said signed out but the account loads after all: it asks then", async () => {
+  document.body.dataset.session = "out";
+  cfg = { enabled: true };
+  const { TicketHost } = await import("@/components/shell/TicketGate");
+  const view = render(<TicketHost />);
+  expect(asked).not.toHaveBeenCalled();
+  me = { user: { id: "u1", email: "a@example.com" } };
+  view.rerender(<TicketHost />);
+  expect(asked).toHaveBeenCalled();
+  expect(screen.getByTestId("ticket-host")).toBeTruthy();
+});
+it("signed in, or accounts off (the demo): asked as before", async () => {
+  for (const session of ["in", undefined]) {
+    if (session) document.body.dataset.session = session; else delete document.body.dataset.session;
+    asked.mockClear();
+    const { TicketHost } = await import("@/components/shell/TicketGate");
+    render(<TicketHost />);
+    expect(asked, String(session)).toHaveBeenCalled();
+    cleanup();
+  }
 });
