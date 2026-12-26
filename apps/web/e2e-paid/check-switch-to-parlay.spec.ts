@@ -27,7 +27,7 @@ for (const [width, height] of [[440, 956], [320, 640]] as const) {
     // The parlay checker has the same switch (it was gone there, and nothing in the page led back): it shows Parlay, and One bet returns.
     const there = page.getByTestId("check-switch");
     await expect(there.locator("[aria-current=page]")).toHaveText("Parlay");
-    const back = there.getByRole("link", { name: "Check a bet" });
+    const back = there.getByRole("link", { name: "Check one bet" });   // the name holds the words on screen
     await expect(back).toHaveText("One bet");
     const b = (await back.boundingBox())!;
     expect(b.height).toBeGreaterThanOrEqual(44);
