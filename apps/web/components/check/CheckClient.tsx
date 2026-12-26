@@ -279,7 +279,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     <div className={`flex flex-col gap-5 [--check-h:1000px] md:[--check-h:700px] [--miss-h:640px] ${deepLink && !(limitedNow && found?.kind === "limit") ? "min-h-[100svh]" : ""}`} data-testid="check-page">
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="check-q">Bet link or words</label>
-        <input ref={early} id="check-q" name={FIND} /* Check pressed before the code starts: the page itself opens /check?find=… */ value={text} onChange={(e) => { setText(e.target.value); setFound((f) => (f?.kind === "error" || f?.kind === "missing" ? null : f)); /* the note was about the old words */ }} placeholder="Kalshi link, team or topic"
+        <input ref={early} id="check-q" name={FIND} /* Check pressed before the code starts: the page itself opens /check?find=… */ value={text} onChange={(e) => { setText(e.target.value); setFound((f) => (f?.kind === "error" || f?.kind === "missing" ? null : f)); /* the note was about the old words */ }} placeholder="Team, topic or a link"
           /* a phone's keyboard: the big key says Search (as in the header search), and it leaves a team name, a ticker or a pasted link as typed */
           enterKeyHint="search" autoCapitalize="none" autoCorrect="off" spellCheck={false}
           className="min-h-[52px] min-w-0 flex-1 rounded-button border border-border bg-surface px-3.5 text-base text-text placeholder:text-muted" />
