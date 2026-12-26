@@ -36,7 +36,7 @@ export async function GET(req: Request): Promise<Response> {
     if (parsed.data.q.length > 120) return Response.json({ error: "Type at most 120 characters" }, { status: 400 });
     const kalshi = ks ? kalshiWordHits(ks, parsed.data.q, { own: true }) : [];
     // more than the 4 shown, so a title holding the words as typed ("ohio state") can lead the ones that only hold each word somewhere
-    const found = apply(store, FilterState.parse({ q: parsed.data.q, view: "markets", group_by_event: false, page_size: PHRASE_POOL }));
+    const found = apply(store, FilterState.parse({ q: parsed.data.q, view: "markets", group_by_event: false, page_size: PHRASE_POOL }), undefined, undefined, { quick: true });
     const page = { rows: phraseFirst(found.rows, parsed.data.q, (r) => `${r.market.question} | ${r.market.event ?? ""} | ${fullTitle(r.market, r.side)}`).slice(0, 4) };
     // the title names the side ("Singapore vs Brazil: 5 or more goals", as its card says it), the right-hand word the site: as Kalshi's rows
     const poly = page.rows.map((r) => ({

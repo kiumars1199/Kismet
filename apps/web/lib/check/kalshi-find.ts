@@ -52,6 +52,6 @@ const teamToWin = (m: Market, s: Side): Side => {
 /** The Kalshi bets these words find, the likelier side of each. `own`: the checker's search, where a team's bet is the team to win
  *  (as a pasted link to the game already lists them). */
 export function kalshiWordHits(ks: Store, q: string, { own = false, tz }: { own?: boolean; tz?: string } = {}): CheckHit[] {
-  const page = apply(ks, FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: 12 }));
+  const page = apply(ks, FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: 12 }), undefined, undefined, { quick: true });
   return unique(page.rows.map((r) => hit(r.market, own ? teamToWin(r.market, r.side) : r.side)));
 }
