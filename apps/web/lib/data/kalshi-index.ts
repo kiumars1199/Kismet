@@ -1,5 +1,6 @@
 // F3: every open Kalshi market, searchable by words and topic. Pure functions (no I/O): store.ts loads the file and
 // caches the built index for 120 s. Kalshi rows have no model chance, so they never become flags or Best bets.
+import { feeMultIn } from "@/lib/kalshiId";
 import { kalshiNicknames, plainTeams, spursToo } from "@/lib/kalshiTeams";
 import { TEXT_ALIASES } from "@/lib/search/aliases";
 import { alsoTyped, asSearched, fold } from "@/lib/search/spelling";
@@ -69,8 +70,8 @@ const indexOf = (fetchedAt: number, all: Tuple[], feeMult?: Record<string, numbe
 /** From kalshi_index.json (every open market). */
 export const indexFromFile = (f: KalshiIndexFile): KalshiIndex => indexOf(f.meta.fetched_at, f.rows, f.meta.fee_mult);
 
-/** Kalshi's fee multiplier for a row's series; undefined = the standard fee. */
-export const feeMultOf = (ix: Pick<KalshiIndex, "feeMult">, t: Tuple): number | undefined => ix.feeMult?.[t[4]];
+/** Kalshi's fee multiplier for a row (lib/kalshiId.ts feeMultIn); undefined = the standard fee. */
+export const feeMultOf = (ix: Pick<KalshiIndex, "feeMult">, t: Tuple): number | undefined => feeMultIn(ix.feeMult, t);
 
 /** Fallback when the scan wrote no kalshi_index.json (older scans, fixtures): the top markets in kalshi.json. */
 export function indexFromKalshi(f: KalshiFile): KalshiIndex {

@@ -1,7 +1,7 @@
 // Server helpers shared by the API routes.
 import { ctxOf, livePrices, repriceMarkets, repricePage, type QuoteSource } from "@/lib/reprice";
 import { DelayedPending, getKalshiIndex, getPolymarketIndex, getStore, getStoreFor, type Store } from "./store";
-import { rowAtAsk, searchKalshi } from "./kalshi-index";
+import { feeMultOf, rowAtAsk, searchKalshi } from "./kalshi-index";
 import { getKalshiHomeStore, kalshiBetMarket, withLiveAsks } from "./kalshi-home";
 import { sharedKalshiPage } from "./shared-page";
 import { LIST_WAIT_MS, liveQuotes, liveQuotesOn } from "./kalshi-live";
@@ -539,7 +539,7 @@ async function kalshiPage(f: FilterState, store: Store, allow: () => Promise<boo
   const quotes = page.rows.length && liveQuotesOn() ? await liveQuotes([...want], { allow, waitMs: LIST_WAIT_MS }) : null;
   return { ...page, rows: page.rows.map((r) => {
     const t = tuples.get(r.ticker)!, q = quotes?.get(r.ticker), row = q ? rowAtAsk(r, t, q.yes) : r;
-    return kalshiBetMarket(t, new Map(), scanned, undefined, false, ix.feeMult?.[t[4]]) ? { ...row, has_page: true as const } : row;
+    return kalshiBetMarket(t, new Map(), scanned, undefined, false, feeMultOf(ix, t)) ? { ...row, has_page: true as const } : row;
   }) };
 }
 

@@ -330,6 +330,23 @@ def sport_tags(client):
         return {}
 
 
+def fee_mult_of(fee_type, x):
+    """Kalshi's fee multiplier when it is one we can work out (its usual formula times a number from 0 to 10), else None."""
+    ok = str(fee_type or "").startswith("quadratic") and isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= 10
+    return x if ok else None
+
+
+def bet_fees(special, fees, now):
+    """`fees` (own_fees) plus {market ticker: multiplier} for the bets Kalshi charges something else than their series: an event's own fee
+    ("takes precedence over the series-level fee"), or none while a market's fee waiver runs. `special` = crawl()'s info["special_fees"]."""
+    out = dict(fees)
+    for ticker, series, mult, waived_until in special:
+        x = 0 if waived_until and waived_until > now else mult
+        if x is not None and x != fees.get(series, 1):
+            out[ticker] = x
+    return out
+
+
 def own_fees(client, path, now, deadline=None):
     """{series ticker: fee multiplier} for the series Kalshi charges something else than its standard fee: 0 (no fee, "BTC price range EOY")
     or 0.5 (MLB extra innings) on Dec 26. Kept in `path` for FEES_TTL_S; when Kalshi doesn't answer, the last list stays."""
@@ -342,9 +359,8 @@ def own_fees(client, path, now, deadline=None):
         return held.get("mult") or {}
     mult = {}
     for r in rows:
-        x = r.get("fee_multiplier")
-        if (r.get("ticker") and str(r.get("fee_type") or "").startswith("quadratic") and isinstance(x, (int, float))
-                and not isinstance(x, bool) and 0 <= x <= 10 and x != 1):
+        x = fee_mult_of(r.get("fee_type"), r.get("fee_multiplier"))
+        if r.get("ticker") and x is not None and x != 1:
             mult[r["ticker"]] = x
     _write(path, {"at": int(now), "mult": mult})
     return mult
@@ -355,7 +371,7 @@ def crawl(client, deadline=None):
     MAX_PAGES or on a repeated cursor (`complete` False); raises only if not even the first page came back."""
     client.deadline = deadline
     markets, by_ticker, events, owner = [], {}, [], []
-    info = {"pages": 0, "events": 0, "complete": False, "stopped": None}
+    info = {"pages": 0, "events": 0, "complete": False, "stopped": None, "special_fees": []}
     cursor, seen = None, set()
     while info["pages"] < MAX_PAGES:
         params = {"status": "open", "with_nested_markets": "true", "limit": PAGE}
@@ -374,7 +390,11 @@ def crawl(client, deadline=None):
             events.append({"event_ticker": ev.get("event_ticker", ""), "markets": [
                 {k: m.get(k) for k in ("occurrence_datetime", "expected_expiration_time")} for m in ev.get("markets") or []]})
             series = ev.get("series_ticker") or series_of(ev.get("event_ticker", ""))
+            event_mult = fee_mult_of(ev.get("fee_type_override"), ev.get("fee_multiplier_override"))
             for m in ev.get("markets") or []:
+                waived_until = epoch(m.get("fee_waiver_expiration_time"))
+                if event_mult is not None or waived_until:
+                    info["special_fees"].append((m["ticker"], series, event_mult, waived_until))
                 by_ticker[m["ticker"]] = slim(m, ev.get("title"))
                 markets.append(market_row(m, ev.get("title"), series))
                 owner.append((ev.get("event_ticker", ""), ev.get("title") or m.get("title") or "", ev.get("category")))
@@ -543,7 +563,7 @@ def build(client, state=None, prev=None, now=None, budget=BUDGET_S, all_out=None
     markets.sort(key=lambda m: m["volume"], reverse=True)
     kept_rows = markets[:KEEP_MARKETS]
     if all_out is not None:
-        all_out.append(index_of(markets, fetched_at, fees))
+        all_out.append(index_of(markets, fetched_at, bet_fees(info["special_fees"], fees, t0)))
     if rows_out is not None:
         rows_out.extend(markets)
     return {
