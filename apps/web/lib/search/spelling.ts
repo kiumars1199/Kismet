@@ -60,7 +60,7 @@ const THREES = /\bthrees\b|\bthree[ -]pointers?\b|\b3[ -]?pointers?\b|\b3pt\b/;
 /** "Cincinnati vs Indianapolis: 1st Touchdown", typed "first touchdown". */
 const NTH: Record<string, string> = { "1st": "first", "2nd": "second", "3rd": "third", "4th": "fourth", first: "1st", second: "2nd", third: "3rd", fourth: "4th" };
 const NTHS = /\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/g;
-const MAYBE = /mrbeast|\btie$|\breceptions?\b|\brebounds?\b|\bko\b|\bcfp\b|college football playoff|[a-z]&[a-z]|['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
+const MAYBE = /mrbeast|\dbps\b|\d\+? bps\b|maintains? rate|\bno change\b|\btie$|\breceptions?\b|\brebounds?\b|\bko\b|\bcfp\b|college football playoff|[a-z]&[a-z]|['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
 /** The words of a title as people may type them instead, for the index to hold beside the title's own. */
 export function alsoTyped(title: string): string[] {
   const short = title.match(SHORTS);
@@ -87,6 +87,9 @@ export function alsoTyped(title: string): string[] {
   if (/\bko\b/.test(s)) out.push("knockout");
   if (/\bcfp\b/.test(s)) out.push("college", "football", "playoff"); else if (/college football playoff/.test(s)) out.push("cfp");
   if (/\bpassing touchdowns\b/.test(s)) out.push("passes"); else if (/\bpassing yards\b/.test(s)) out.push("pass");
+  // Dec 26: "fed cut 25 bps", and a half-point cut is Kalshi's "Cut >25bps"
+  for (const [, more, n] of s.matchAll(/(>?) ?(\d+)\+? ?bps\b/g)) out.push(...(more ? ["50bps", "75bps", "100bps"] : [`${n}bps`]));
+  if (/\bmaintains? rate|\bno change\b/.test(s)) out.push("hold", "holds", "pause", "pauses", "maintain", "keep", "keeps", "steady", "rates");
   if (/\bmrbeast\b/.test(s)) out.push("mr", "beast");
   for (const w of s.match(NTHS) ?? NONE) out.push(NTH[w]!);
   out.push(...numbers(s), ...(short ?? NONE).flatMap((w) => SHORT[w]!));

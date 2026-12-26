@@ -212,8 +212,8 @@ export const MONEY_WAY = /\b(?:over|above|under|below|past)\s+(?=\$|\d[\d,.]*k\b
 /** What people say for a bet whose title has other words (Dec 26: each found nothing, "snow" listed rain, "next president" the European Commission's). */
 const said = (p: ParsedQuery, words: string, topic?: string) => (p.text.push(...words.split(" ")), topic && addTopic(p, topic), { kind: "text" as const, label: title(words) });
 const SAID: Rule[] = [
-  [re(String.raw`(?:interest )?rate (cut|hike)s?|(cut|lower|raise|hike)s? (?:interest )?rates?`), (m, p) =>
-    said(p, /cut|lower/i.test(m[1] ?? m[2]!) ? "cut" : "hike", p.text.length ? undefined : "finance.fed")],   // "ecb rate cut" is not the Fed's
+  [re(String.raw`(?:interest )?rate (cut|hike)s?|(?:interest )?rates? (?:(?:be|get|getting|go|going) )(cut|lower(?:ed)?|down|hiked|raised|higher|up)|(cut|lower|raise|hike)s? (?:interest )?rates?`), (m, p) =>
+    said(p, /cut|lower|down/i.test(m[1] ?? m[2] ?? m[3]!) ? "cut" : "hike", p.text.length ? undefined : "finance.fed")],   // "ecb rate cut" is not the Fed's
   [re("(?:interest rates?|fed (?:meeting|decision|rates?))(?! (?:cut|hike))"), (_, p) => addTopic(p, "finance.fed")],
   [re("jobs? (?:report|numbers)"), (_, p) => addTopic(p, "finance.jobs")],
   [re("shut(?:s|ting)? down"), (_, p) => said(p, "shutdown")],
@@ -223,6 +223,24 @@ const SAID: Rule[] = [
   [/^next president(?=[?!.\s]*$)/i, (_, p) => said(p, "next presidential election")],
   [new RegExp(`^(?:${MONEY_WAY.source.slice(2)})`, "i"), () => null],
 ];
+
+/** Dec 26: a number in a search about the economy is part of the bet, not a win chance: "fed cut 0.25%" read as "chance 0%+" and listed only
+ *  "Not Cut", "unemployment above 4.5%" as "chance 4%+". Kalshi writes a rate move as "Cut 25bps". A number too big to be a rate stays a chance. */
+const FED = /\b(?:fed|fomc|rates?|cuts?|hikes?|bps|basis points?)\b|\dbps\b/i, STAT = /\b(?:cpi|inflation|unemployment|jobless|gdp|mortgages?|yields?|fed|fomc|rates?|growth)\b/i;
+const SHARE = /\b(?:approval|vote|votes|tariffs?|participation)\b/i;
+const FED_MOVE = /^(?:by )?(?:(\d{1,3})\+?\s?(?:bps?|basis points?)|(quarter|half)(?:[ -]| of a )(?:a )?(?:percentage )?point|0?(\.\d{1,2})\s?(?:%|percent)?)(?=\s|$|[,;?!.])/i;
+const FED_HOLD = /^(?:no (?:rate )?(?:change|move)s?|unchanged|(?:the )?same)(?=\s|$|[,;?!.])/i;
+const AMOUNT = /^(?:(?:over|above|under|below|more than|less than|at least|at most)\s+)?(\d+(?:\.\d+)?)\s?(?:%|percent)(?:\s*\+|\s+or (?:more|above|less|below|higher|lower))?(?!\s*(?:chance|likely|return|roi|profit|to win))(?=\s|$|[,;?!.])/i;
+function economy(rest: string, raw: string): { word: string; raw: string } | undefined {
+  if (FED.test(raw)) {
+    const m = FED_MOVE.exec(rest);
+    if (m) return { word: `${m[1] ?? (m[2] ? (/^q/i.test(m[2]) ? 25 : 50) : Math.round(+m[3]! * 100))}bps`, raw: m[0] };
+    const hold = /\b(?:fed|fomc|rates?)\b/i.test(raw) && FED_HOLD.exec(rest);
+    if (hold) return { word: "hold", raw: hold[0] };
+  }
+  const n = AMOUNT.exec(rest);
+  return n && (SHARE.test(raw) || (STAT.test(raw) && +n[1]! < 20)) ? { word: n[1]!, raw: n[0] } : undefined;
+}
 
 const WORD_RULES: Rule[] = [
   ...SAID,
@@ -284,6 +302,12 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
       p.chips.push({ kind: "time", label: on.label, raw: date![0] });
       textChip = null;
       rest = rest.slice(date![0].length).trimStart();
+      continue;
+    }
+    const amount = economy(rest, raw);
+    if (amount) {
+      pushText(amount.word, amount.raw);
+      rest = rest.slice(amount.raw.length).trimStart();
       continue;
     }
     for (const [rx, fn] of rules) {
