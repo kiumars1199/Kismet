@@ -177,9 +177,16 @@ export function clientKey(req: Request, userId?: string | null): string {
   return `ip:${clientIp(req)}${ja4 ? `:${ja4}` : ""}`;
 }
 
+/** How long to wait, in words. It said "try again shortly" whatever the wait, and the sign-up and email-link limits run for 15 minutes:
+ *  someone who asked for a few links kept trying "shortly" and kept being refused (Dec 26). */
+export function waitWords(secs: number): string {
+  if (secs <= 90) return "Wait a minute and try again.";
+  if (secs < 5_400) return `Try again in about ${Math.ceil(secs / 60)} minutes.`;
+  return `Try again in about ${Math.ceil(secs / 3_600)} hours.`;
+}
 export const tooMany = (reset: number) => {
   const secs = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
-  return Response.json({ error: "Too many requests. Slow down and try again shortly." }, { status: 429, headers: { "Retry-After": String(secs) } });
+  return Response.json({ error: `Too many tries. ${waitWords(secs)}` }, { status: 429, headers: { "Retry-After": String(secs) } });
 };
 
 /** 429 Response when `key` is over `rule`, else null. */
