@@ -13,7 +13,7 @@ import { PAYS_BANDS, band, paysBand } from "./bands";
 export { PAYS_BANDS, paysBand };   // T-295: moved to ./bands (light, for the bet cards)
 import { onUs, usActive, usRoi } from "./us";
 import { quotePays, rangePays } from "@/lib/betFigures";
-import { chanceP } from "@/lib/ice-home";
+import { RANGES, chanceP } from "@/lib/ice-home";
 import { collapseNumbered, honestBetOk, honestList, honestSide, ladderKey, ladderNumbers } from "@/lib/data/honest";
 
 export const GROUP_ROWS = 4;
@@ -245,25 +245,34 @@ export function firstOf<T>(rows: T[], n: number, cmp: (a: T, b: T) => number): T
   const top: T[] = [];
   for (const r of rows) {
     if (top.length === n && cmp(r, top[n - 1]!) >= 0) continue;
-    let i = top.length;
-    while (i && cmp(r, top[i - 1]!) < 0) i--;
-    top.splice(i, 0, r);
+    let lo = 0, hi = top.length;   // halving: rows that come worst first would otherwise be compared with every kept one
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (cmp(r, top[mid]!) < 0) hi = mid; else lo = mid + 1; }
+    top.splice(lo, 0, r);
     if (top.length > n) top.pop();
   }
   return top;
 }
 
-/** What every tap worked out again for each bet of a whole list, kept once made: its topics, and the side the honest list shows with no payout
- *  range picked. A store's list never changes (as lib/data/honest.ts ladderNumbers), so this goes when the list does. */
-const perBet = new WeakMap<StoreMarket[], { topics: Set<string>[]; side: (Side | null)[] }>();
+/** What every tap worked out again for each bet of a whole list, kept once made: its topics, and the side the honest list shows, with no payout
+ *  range picked and in each of the home's three ranges (Dec 26: Free's list goes through all three on every tap). A store's list never changes (as lib/data/honest.ts ladderNumbers), so this goes when the list does. */
+const perBet = new WeakMap<StoreMarket[], { topics: Set<string>[]; side: Map<string, (Side | null)[]> }>();
 function keptFor(list: StoreMarket[]) {
   let kept = perBet.get(list);
-  if (!kept) perBet.set(list, (kept = { topics: new Array(list.length), side: new Array(list.length) }));
+  if (!kept) perBet.set(list, (kept = { topics: new Array(list.length), side: new Map() }));
   return kept;
 }
+/** The kept sides for this payout range; undefined for a range the visitor made up (there is no end of those, so none are kept). */
+function sidesFor(kept: ReturnType<typeof keptFor>, min: number | undefined, max: number | undefined): (Side | null)[] | undefined {
+  if (!(min === undefined && max === undefined) && !RANGES.some((r) => r.min === min && r.max === max)) return undefined;
+  const key = `${min}-${max}`;
+  let side = kept.side.get(key);
+  if (!side) kept.side.set(key, (side = new Array(kept.topics.length)));
+  return side;
+}
 
-/** `quick`: for a short ungrouped list as someone types (suggestions, Check a bet). The same rows and total, with every facet count left at 0. */
-export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: ParsedQuery, { quick = false }: { quick?: boolean } = {}): Page {
+/** `quick`: for an ungrouped list whose counts nobody reads (as someone types, Check a bet, each payout range of Free's list). The same rows and total, with every facet count left at 0.
+ *  `anyOrder`: the caller takes every row and puts them in its own order, so they aren't sorted first. */
+export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: ParsedQuery, { quick = false, anyOrder = false }: { quick?: boolean; anyOrder?: boolean } = {}): Page {
   const plan = f0.q ? planSearch(store, f0, parsed) : null;
   const fq = plan?.f ?? f0;
   const hits = plan?.hits ?? null;
@@ -300,7 +309,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
   // as a number, 0 when no other market is on it; each bucket keeps a mark per ladder.
   const list = searched(source, source === store.flags ? store.flagsById : store.byId, hits);
   const kept = list === source ? keptFor(source) : null;
-  const keptSide = honest && f.side === "best" && f.pays_min === undefined && f.pays_max === undefined && f.sort.key !== "pays" ? kept?.side : undefined;
+  const keptSide = kept && honest && f.side === "best" && f.sort.key !== "pays" ? sidesFor(kept, f.pays_min, f.pays_max) : undefined;
   const numbers = honest && list === source ? ladderNumbers(source) : null;
   const byKey = new Map<string, number>();   // a search reads a few bets, not in the store's order: their ladders are numbered as they come
   const ladderOf = (i: number, m: StoreMarket, s: Side): number => {
@@ -340,8 +349,9 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (!honest && f.verdicts && !(m.execution && f.verdicts.includes(m.execution.verdict))) mask |= VD;
     // tier best = the one has-an-edge rule's tier and its shown-price check (lib/data/edge.ts edgeAtShownPrice): a US card with no US edge is no Best bet anywhere
     if (tier !== "all" && ((m.tier ?? "best") !== tier || (tier === "best" && !edgeAtShownPrice(m)))) mask |= TIER;
+    if (quick && mask) continue;   // not listed, and nothing is counted
 
-    const s = keptSide ? (keptSide[i] === undefined ? (keptSide[i] = honestSide(m, {}) ?? null) : keptSide[i])
+    const s = keptSide ? (keptSide[i] === undefined ? (keptSide[i] = honestSide(m, { min: f.pays_min, max: f.pays_max }) ?? null) : keptSide[i])
       : honest && f.side === "best" ? honestSide(m, { min: f.pays_min, max: f.pays_max }, f.sort.key === "pays") : pickSide(m, f.side);
     if (!s) continue;
     const wp = honest ? chanceP(m, s) : s.win_prob;   // the chance the row shows (chance filters and facets read the same number)
@@ -353,6 +363,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (!gte(s.roi_pct, f.roi_min)) mask |= ROI;
     if (!gte(m.hours_to_close, f.closes_after_h) || !lte(m.hours_to_close, f.closes_within_h) ||
         !gte(m.closes_at, f.closes_from) || !lte(m.closes_at, f.closes_to)) mask |= CLOSES;
+    if (quick && mask) continue;
     const other =
       !sideOk(s, fSide) ||
       (f.exclude_categories?.includes(m.category) ?? false) ||
@@ -412,7 +423,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     const start = (f.page - 1) * f.page_size;
     return {
       total: listed.length, page: f.page, page_size: f.page_size, facets, pages: Math.max(1, Math.ceil(listed.length / f.page_size)),
-      rows: firstOf(listed, start + f.page_size, cmp).slice(start, start + f.page_size),   // Dec 26: sorting 108,000 rows for the first 50 was a fifth of a tap
+      rows: (anyOrder ? listed : firstOf(listed, start + f.page_size, cmp)).slice(start, start + f.page_size),   // Dec 26: sorting 108,000 rows for the first 50 was a fifth of a tap
       ...extra,
     };
   }
