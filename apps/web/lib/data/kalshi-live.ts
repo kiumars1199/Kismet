@@ -20,7 +20,7 @@ export const LIVE_BATCH_MAX = 100;
 export const LIVE_CHUNK = 20;
 
 /** Same host as lib/kalshiCombo.ts. The e2e run points it at its in-app Kalshi stand-in (never on a real deployment: e2eMockOn). */
-const base = () => (e2eMockOn() && process.env.KALSHI_API_BASE) || "https://api.elections.kalshi.com/trade-api/v2";
+export const kalshiBase = () => (e2eMockOn() && process.env.KALSHI_API_BASE) || "https://api.elections.kalshi.com/trade-api/v2";
 
 /** Live quotes are on unless KALSHI_LIVE=0; off under Vitest and DATA_CLOCK=scan (frozen fixtures) unless a stand-in host is set or a test forces them. */
 let forced: Fetch | null = null;
@@ -72,7 +72,7 @@ export async function liveQuotes(tickers: string[], opts: { fetch?: Fetch; now?:
           for (let i = 0; i < missing.length; i += LIVE_CHUNK) chunks.push(missing.slice(i, i + LIVE_CHUNK));
           const bodies = await Promise.all(chunks.map(async (c) => {
             try {
-              const res = await f(`${base()}/markets?tickers=${encodeURIComponent(c.join(","))}&limit=${LIVE_CHUNK}`, {
+              const res = await f(`${kalshiBase()}/markets?tickers=${encodeURIComponent(c.join(","))}&limit=${LIVE_CHUNK}`, {
                 cache: "no-store", signal: AbortSignal.timeout(LIVE_TIMEOUT_MS), headers: { accept: "application/json" },
               });
               if (!res.ok) throw new Error(`Kalshi ${res.status}`);
