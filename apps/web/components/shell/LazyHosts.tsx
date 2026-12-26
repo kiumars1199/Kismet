@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 
 const DrawerHost = dynamic(() => import("@/components/market/DrawerGate").then((m) => m.DrawerHost), { ssr: false });
 const Shortcuts = dynamic(() => import("@/components/keyboard/Shortcuts").then((m) => m.Shortcuts), { ssr: false });
-const TicketHost = dynamic(() => import("@/components/trade/TradeTicket").then((m) => m.TicketHost), { ssr: false });
+const TicketHost = dynamic(() => import("@/components/shell/TicketGate").then((m) => m.TicketHost), { ssr: false });
 const ComboTray = dynamic(() => import("@/components/combo/ComboTray").then((m) => m.ComboTray), { ssr: false });
 const AlertRunner = dynamic(() => import("@/components/alerts/AlertRunner").then((m) => m.AlertRunner), { ssr: false });
 const AuthBoot = dynamic(() => import("@/components/auth/AuthBoot").then((m) => m.AuthBoot), { ssr: false });

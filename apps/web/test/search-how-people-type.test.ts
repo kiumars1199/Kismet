@@ -36,7 +36,7 @@ describe("the main search finds Kalshi's bets by the words fans use", () => {
   it("kinds of bet: the winner, the spread, the total", async () => {
     const find = await finder();
     expect(find("chiefs")).toEqual(["NFLGAME", "NFLSPREAD", "NFLTOTAL", "SB"]);
-    for (const q of ["chiefs ml", "chiefs moneyline", "chiefs to win"]) expect(find(q), q).toEqual(["NFLGAME", "SB"]);
+    for (const q of ["chiefs ml", "chiefs m/l", "chiefs moneyline", "chiefs money line", "chiefs to win", "chiefs winners"]) expect(find(q), q).toEqual(["NFLGAME", "SB"]);
     expect(find("chiefs spread")).toEqual(["NFLSPREAD"]);
     expect(find("chiefs total")).toEqual(["NFLTOTAL"]);
   });
@@ -55,6 +55,13 @@ describe("the main search finds Kalshi's bets by the words fans use", () => {
     const find = await finder();
     for (const q of ["ny giants", "philly", "eagles"]) expect(find(q), q).toEqual(["NFLGAME"]);
     expect(find("kc chiefs")).toEqual(find("chiefs"));
+  });
+  it("two letters typed the wrong way round", async () => {
+    const find = await finder();
+    expect(find("cheifs")).toEqual(find("chiefs"));
+    expect(find("eagels")).toEqual(find("eagles"));
+    expect(find("cheifs zzyzx")).toEqual([]);
+    expect(find("cheifs broncso")).toEqual(find("chiefs broncos"));   // both words
   });
 });
 

@@ -44,8 +44,11 @@ test("iPhone: Back after signing out opens Log in, and logging in returns to the
   const email = `iphone-signout-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`;
   await signUpFromAccount(page, email);
 
-  await page.getByRole("button", { name: "Sign out", exact: true }).tap();
-  await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toBeVisible({ timeout: 30_000 });
+  const loggedOut = page.getByRole("banner").getByRole("link", { name: "Log in" });
+  await expect(async () => {   // setup can still be loading Account when its address shows, and that load cancels a tap made in the same moment
+    if (!(await loggedOut.isVisible())) await page.getByRole("button", { name: "Sign out", exact: true }).tap({ timeout: 2_000 });
+    await expect(loggedOut).toBeVisible({ timeout: 10_000 });
+  }).toPass({ timeout: 60_000 });
   await page.goBack();
   await expect(page).toHaveURL(/\/login\?next=%2Faccount&ended=1$/, { timeout: 30_000 });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Log in");
