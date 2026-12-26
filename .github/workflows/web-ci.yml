@@ -98,7 +98,11 @@ jobs:
       - run: |   # runner RAM and Node's default heap limit, to size the paid e2e server's heap against
           free -m
           node -p 'Math.round(require("v8").getHeapStatistics().heap_size_limit / 2 ** 20) + " MB default heap limit"'
+      # Shares by time, not by number of tests: with equal shares, shards 2 and 3 took 18 min and the others 11 (Dec 26). The four still run every
+      # test once; if Playwright ever ignores this, the shares are equal again.
       - run: pnpm e2e:paid --project=chromium --shard=${{ matrix.shard }}/4
+        env:
+          PWTEST_SHARD_WEIGHTS: "30:19:19:32"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
