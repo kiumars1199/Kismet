@@ -10,7 +10,7 @@
   password or unknown email both read "Wrong email or password".
 - Sign-up requires **Supabase Auth → "Confirm email" ON**. If Supabase ever returns a session from sign-up (confirm
   off), the route deletes that user and answers 503, so nobody can claim an address they can't read.
-- Reset: the email link lands on `/auth/callback`, which (only for a recovery flow requested in the same browser)
+- Reset: the email link lands on `/auth/callback`, which (only for a recovery link, opened in any browser)
   sets a signed, account-bound, 15-minute `me_reset` cookie, then `/reset-password`. `POST /api/auth/password/update`
   needs a session and that cookie.
 - Session length: the `sb-*` cookies last 400 days (`@supabase/ssr` default); how long a session stays valid is the
