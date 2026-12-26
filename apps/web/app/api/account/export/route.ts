@@ -7,9 +7,15 @@ export const dynamic = "force-dynamic";
 export const GET = (req: Request) =>
   withUser(req, async (ctx) => {
     const { data: user } = await ctx.db.auth.getUser();
-    const { data: profile } = await ctx.db.from("profiles").select("*").maybeSingle();
-    const { data: subscription } = await ctx.db.from("subscriptions")
+    const { data: profile, error: noProfile } = await ctx.db.from("profiles").select("*").maybeSingle();
+    const { data: subscription, error: noPlan } = await ctx.db.from("subscriptions")
       .select("tier, status, current_period_end, cancel_at_period_end, trialed_at").maybeSingle();
+    // "Everything we hold", or no file: a plan that could not be read was written as `"subscription": null`, which says a paying customer
+    // has no plan on record (Dec 26). The lists below already refuse a failed read the same way (readAll).
+    if (noProfile || noPlan) {
+      console.error("[export] read failed:", (noProfile ?? noPlan)!.message);
+      return Response.json({ error: "Couldn't prepare your export. Try again." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    }
     const body = {
       exported_at: new Date().toISOString(),
       account: { id: ctx.userId, email: user.user?.email, created_at: user.user?.created_at, accepted_terms_at: profile?.accepted_terms_at },
