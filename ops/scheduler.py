@@ -18,7 +18,9 @@ import time
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SCAN_EVERY = int(os.environ.get("SCAN_EVERY_SEC") or 120)
 # Free stays at least 15 min behind: upload.py rotates its *-prev copies only this far apart (see ROTATE_MIN_SEC there).
-ROTATE_MIN_SEC = max(0, 900 - SCAN_EVERY)
+# Dec 26: this was 900 - SCAN_EVERY, so 0 at a 15-minute cadence. Every deploy restarts this process, which scans at once: a few merges in a row put
+# all three copies inside 15 minutes, and Free and signed-out visitors got no data at all.
+ROTATE_MIN_SEC = 900
 BACKTEST_HOUR_UTC = int(os.environ.get("BACKTEST_HOUR_UTC", "6"))
 # Nov 21 (Q on #6): the site leads with the walk-forward test on an evenly sampled year (data/even). Its fetch and
 # test take a long while, so they run in a background thread beside the scans, at most once a week (EVEN_EVERY_DAYS).

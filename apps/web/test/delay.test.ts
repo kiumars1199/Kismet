@@ -167,6 +167,16 @@ describe("RT3-03: the Free copy is at least the delay old", () => {
     expect((await getStoreFor("pro")).meta.scanned_at).toBe(NEW);
   });
 
+  it("a server that only holds young scans still serves the published old one (Dec 26: a burst of scans left Free with nothing)", async () => {
+    await getStoreFor("pro");
+    const held = (globalThis as { __meStore?: { cache: { meta: object }; prev?: unknown; prev2?: unknown } }).__meStore!;
+    const young = (ago: number) => ({ ...held.cache, meta: { ...held.cache.meta, scanned_at: now - ago } });
+    [held.prev, held.prev2] = [young(300), young(600)];   // two scans it saw go by in the last minutes
+    for (const f of ["markets", "flags"]) { withScan(`${f}.json`, now - 300, `${f}-prev.json`); withScan(`${f}.json`, now - 1800, `${f}-prev2.json`); }
+    expect((await getStoreFor("free")).meta.scanned_at).toBe(now - 1800);
+    expect((await getStoreFor("free")).meta.scanned_at).toBe(now - 1800);   // and the next visitor too
+  });
+
   it("prefers the newer copy once it is old enough", async () => {
     const SIXTEEN = now - 16 * 60;
     withScan("markets.json", SIXTEEN, "markets-prev.json");
