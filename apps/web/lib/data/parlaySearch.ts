@@ -6,7 +6,7 @@ import { betQuote } from "@/lib/betFigures";
 import { legOf, pastDated } from "@/lib/combos";
 import { apply, nowFor } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
-import { askedIndex, spreadSides, winSides } from "@/lib/check/kalshi-find";
+import { askedIndex, nearSides, spreadSides, winSides } from "@/lib/check/kalshi-find";
 import { sportLabel } from "@/lib/ice-home";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import type { Side, StoreMarket } from "@/lib/types";
@@ -32,9 +32,11 @@ function find(store: Store, q: string, kalshi: boolean): ParlayBet[] {
   const now = nowFor(store);
   const page = apply(store, FilterState.parse({ q, view: "markets", group_by_event: false, page_size: 200, sort: { key: "closes", dir: "asc" } }), undefined, undefined, { quick: true });
   // "jmu +6.5": that spread and the nearest ones, on the side typed, a "not to win by" included (Dec 26: it listed the opposite bets)
-  const spread = kalshi ? spreadSides(store, q) : undefined;
+  const line = kalshi ? spreadSides(store, q) : undefined;
   // "will the colts win", "colts lose": that team's bet first (it was the likelier team's); "taylor over 80": the over first (Dec 26)
-  const who = kalshi && !spread ? winSides(store, q) : undefined, named = new Set(who?.bets.map((b) => b.market.id)), way = kalshi ? askedIndex(q) : undefined;
+  const who = kalshi && !line ? winSides(store, q) : undefined, named = new Set(who?.bets.map((b) => b.market.id)), way = kalshi ? askedIndex(q) : undefined;
+  // "blazers wizards over 224.5": no such bet, so the nearest totals
+  const spread = line ?? (kalshi && !who && !page.rows.length ? nearSides(store, q) : undefined);
   const games = new Map<string, (ParlayBet & { winner: boolean; asked: number })[]>();
   const seen = new Set<string>();
   for (const { market: m, side } of spread ?? [...(who?.bets ?? []), ...(who?.only ? [] : page.rows.map((x) => ({ market: x.market, side: undefined })))]) {

@@ -115,6 +115,32 @@ export function winSides(ks: Store, q: string, tz?: string): { bets: { market: S
   return bets.length ? { bets, only: !!(lose || not) } : undefined;
 }
 
+const NUMBER = /(?:^|\s)(?:(over|under|o|u)\s?)?(\d{1,3}(?:\.\d)?)(\+| or more)?(?=\s|$)/gi;
+/** Kalshi sells totals and players' numbers in steps (223.5, 225.5; 20+, 25+), a sportsbook at any number: "blazers wizards over 224.5" found
+ *  nothing (Dec 26). When the number typed has no bet, the nearest ones do, on the side typed. A game's own total comes before its players'. */
+export function nearSides(ks: Store, q: string, tz?: string): { market: StoreMarket; side: Side }[] {
+  const found = [...q.matchAll(NUMBER)], m = found[0];
+  if (!m || found.length > 1) return [];
+  const way = m[1]?.toLowerCase()[0] ?? (/\bunder\b/i.test(q) ? "u" : /\bover\b/i.test(q) ? "o" : ""), x = Number(m[2]);
+  // "over 225" is 226 and up, "25 points" and "25+" are 25 and up, "under 225" is 224 and down
+  const n = Number.isInteger(x) ? (way === "o" && !m[3] ? x + 0.5 : x - 0.5) : x;
+  const rest = `${q.slice(0, m.index)} ${way === "o" ? "over" : way === "u" ? "under" : ""} ${q.slice(m.index + m[0].length)}`.replace(/\b(over|under)\b(?=.*\b\1\b)/gi, " ");
+  const p = parse(rest, { cities: ks.search.cities, tz }), typed = wordsOf(p.text.join(" ")).filter((w) => w !== "over" && w !== "under");
+  if (!typed.length) return [];
+  const f = FilterState.parse({ q: rest, tz, view: "markets", group_by_event: false, page_size: 200 });
+  const near: { market: StoreMarket; side: Side; off: number; total: boolean }[] = [];
+  for (const { market, side } of apply(ks, f, undefined, undefined, { quick: true }).rows) {
+    const label = market.sides[0]!.outcome, line = /^(.*?)\b(?:over (\d+(?:\.\d+)?)|(\d+)\+)/i.exec(label);
+    if (!line || /\bwins? by\b/i.test(label) || !market.starts_at) continue;
+    const at = line[2] ? Number(line[2]) : Number(line[3]) - 0.5, off = Math.abs(at - n);
+    if (off > Math.max(3, n * 0.15)) continue;
+    // one team's total is only for that team: "colts over 23.5" is not the Bengals' 24.5
+    if (/: team total$/i.test(market.question)) { const { own } = teamWords(market, line[1]!); if (!typed.some((w) => own.has(w))) continue; }
+    near.push({ market, side: sideAsked(market, side, `${rest} ${way === "u" ? "under" : ""}`, p), off, total: kalshiSearchRank(market) === 1 });
+  }
+  return near.sort((a, b) => Number(b.total) - Number(a.total) || a.off - b.off);
+}
+
 /** Kalshi sells a spread as "James Madison wins by over 6.5". So a team's −6.5 is Yes on its own bet, and its +6.5 (it wins, or loses by less) is No on
  *  the other team's: "jmu +6.5" offered "James Madison to win by 7 or more", the opposite kind of bet (Dec 26). The line typed comes first, then the
  *  nearest ones. undefined = no spread was typed, or not clear on which team. */
@@ -159,5 +185,6 @@ export function kalshiWordHits(ks: Store, q: string, { tz }: { tz?: string } = {
   if (open) rows.sort((a, b) => kalshiSearchRank(b.market) - kalshiSearchRank(a.market));
   const hits = rows.map((r) => hit(r.market, sideAsked(r.market, r.side, q, p)));
   const twice = (h: CheckHit) => Number(/ not to win$/.test(h.question));   // "favorites tonight": the other team's own bet says the same, in better words
-  return unique([...asked, ...hits.sort((a, b) => twice(a) - twice(b))]);
+  const list = unique([...asked, ...hits.sort((a, b) => twice(a) - twice(b))]);
+  return list.length ? list : unique(nearSides(ks, q, tz).map((x) => hit(x.market, x.side)));
 }
