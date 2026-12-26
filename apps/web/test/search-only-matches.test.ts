@@ -30,7 +30,7 @@ it("a search that looks only at its matches gives the page, counts and order of 
 });
 
 it("the short list as someone types has the same bets, order and total", () => {
-  for (const [name, store] of stores) for (const q of QUERIES) for (const f of [{ page_size: 4 }, { page_size: 12 }, { page_size: 3, page: 2 }, { page_size: 4, view: "flags" }, { page_size: 4, view: "flags", strict_tier: true }] as const) {
+  for (const [name, store] of stores) for (const q of QUERIES) for (const f of [{ page_size: 4 }, { page_size: 12 }, { page_size: 3, page: 2 }, { page_size: 200, sort: { key: "closes", dir: "asc" } }, { page_size: 4, view: "flags" }, { page_size: 4, view: "flags", strict_tier: true }] as const) {
     const state = FilterState.parse({ q, group_by_event: false, ...f });
     const { facets: _a, ...want } = apply(store, state), { facets: _b, ...got } = apply(store, state, undefined, undefined, { quick: true });
     expect(got, `${name} "${q}" ${JSON.stringify(f)}`).toEqual(want);

@@ -29,7 +29,7 @@ export function searchParlayBets(base: Store, q: string, ks?: Store, site: "kals
 
 function find(store: Store, q: string, kalshi: boolean): ParlayBet[] {
   const now = nowFor(store);
-  const page = apply(store, FilterState.parse({ q, view: "markets", group_by_event: false, page_size: 200, sort: { key: "closes", dir: "asc" } }));
+  const page = apply(store, FilterState.parse({ q, view: "markets", group_by_event: false, page_size: 200, sort: { key: "closes", dir: "asc" } }), undefined, undefined, { quick: true });
   const games = new Map<string, (ParlayBet & { winner: boolean })[]>();
   const seen = new Set<string>();
   for (const { market: m } of page.rows) {
