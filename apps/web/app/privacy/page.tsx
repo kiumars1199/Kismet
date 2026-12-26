@@ -86,7 +86,7 @@ export default function Page() {
           <li>sign-in session cookies (secure, not readable by scripts);</li>
           <li>a short-lived cookie that carries your terms acceptance through sign-in;</li>
           <li data-cookie="me_reset">a 15-minute cookie that shows a password-reset link was opened in this browser, so only that browser can set the new password;</li>
-          <li data-cookie="me_ended">if your sign-in ends (for example, you signed out on all devices), a cookie that remembers that for up to 30 days, so we show you Log in instead of Sign up;</li>
+          <li data-cookie="me_ended">if you sign out or your sign-in ends, a cookie that remembers that for up to 30 days, so we show you Log in instead of Sign up;</li>
           <li>on the Free plan, a cookie that counts how many details you&apos;ve opened today;</li>
           <li>a cookie with your time zone (for example America/New_York), so times show in your zone from the first load;</li>
           <li data-cookie="me_topics">a cookie with the topics you saved, so your list opens on them from the first load;</li>

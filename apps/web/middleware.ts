@@ -11,13 +11,13 @@ import { TOPICS_COOKIE, defaultTopicsHref, parseTopicsCookie } from "@/lib/filte
 import { isAppToken } from "@/lib/auth/app-token";
 import { DEMO_MODE } from "@/lib/config";
 import { betPageFor, signedOutAccess } from "@/lib/auth/public-paths";
+import { ENDED_COOKIE } from "@/lib/auth/ended-cookie";
 import { hasProductQuery, isTwinPath, routeFor } from "@/lib/static-routes";
 
 const COOKIE_OPTIONS = { httpOnly: true, secure: secureCookies(), sameSite: "lax" as const, path: "/" };   // production: always (lib/e2e-mock.ts)
 // Reachable during maintenance (T-142): sign-in (so an admin can always get back in), session, uptime check.
 const MAINTENANCE_OPEN = ["/login", "/reset-password", "/auth", "/api/auth", "/api/me", "/api/health", "/maintenance"];
-/** Set when a session is found ended, for as long as nobody signs in here: `known` below. Holds no personal data. */
-export const ENDED_COOKIE = "me_ended";
+export { ENDED_COOKIE };
 const under = (path: string, list: string[]) => list.some((p) => path === p || path.startsWith(p + "/"));
 const hidden = () => Response.json({ error: "Not found" }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
 
@@ -197,7 +197,9 @@ export function accountWall(req: NextRequest, known = false): NextResponse | nul
   to.pathname = access === "login" || known ? "/login" : "/signup";
   // ended=1: Log in says why they are there ("You were signed out"); without it the page they tapped just turned into a login form
   to.search = `?next=${encodeURIComponent(path + req.nextUrl.search)}${known ? "&ended=1" : ""}`;
-  return NextResponse.redirect(to);
+  // no-store: the answer depends on who is asking. Back replays a kept redirect without asking the server, so a wall met as a new visitor
+  // was shown again after signing up and out: "Create your free account" for someone who has one (Dec 26).
+  return NextResponse.redirect(to, { status: 307, headers: { "Cache-Control": "private, no-store" } });
 }
 
 export const config = {
