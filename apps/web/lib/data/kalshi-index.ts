@@ -6,6 +6,7 @@ import { alsoTyped, asSearched, fold } from "@/lib/search/spelling";
 import { STOP, parse } from "@/lib/search/parse";
 import { kalshiBetTypes } from "@/lib/kalshiGame";
 import { kalshiPageUrl } from "@/lib/trade/urls";
+import { whenAsked } from "@/lib/data/when-asked";
 import type { KalshiFile, KalshiIndexFile, MarketType } from "@/lib/types";
 
 export const KALSHI_PAGE_MAX = 50;
@@ -25,7 +26,9 @@ export interface KalshiRow {
 export interface KalshiPage { total: number; page: number; page_size: number; pages: number; rows: KalshiRow[] }
 
 type Tuple = KalshiIndexFile["rows"][number];
-export interface KalshiIndex { fetchedAt: number; rows: Tuple[]; hay: string[]; nick: string[][]; feeMult?: Record<string, number> }
+/** `words(i)`: what a search looks in for row i, made when first asked for; `ready` makes them all ahead of the first search. */
+export interface KalshiIndex { fetchedAt: number; rows: Tuple[]; words: (i: number) => Words; ready: () => Promise<void>; feeMult?: Record<string, number> }
+interface Words { hay: string; nick: string[] }
 
 /** What a search looks in: the title, the label, the ticker, and names as typed. */
 const hayOf = (t: Tuple) => {
@@ -57,22 +60,24 @@ const plain = (t: Tuple): Tuple => {
 };
 const byVolume = (a: Tuple, b: Tuple) => b[8] - a[8];
 
+const indexOf = (fetchedAt: number, all: Tuple[], feeMult?: Record<string, number>): KalshiIndex => {
+  const rows = all.map(plain).sort(byVolume);
+  const { at: words, ready } = whenAsked(rows, (t): Words => ({ hay: hayOf(t), nick: nickOf(t) }));
+  return { fetchedAt, rows, words, ready, feeMult };
+};
+
 /** From kalshi_index.json (every open market). */
-export function indexFromFile(f: KalshiIndexFile): KalshiIndex {
-  const rows = f.rows.map(plain).sort(byVolume);
-  return { fetchedAt: f.meta.fetched_at, rows, hay: rows.map(hayOf), nick: rows.map(nickOf), feeMult: f.meta.fee_mult };
-}
+export const indexFromFile = (f: KalshiIndexFile): KalshiIndex => indexOf(f.meta.fetched_at, f.rows, f.meta.fee_mult);
 
 /** Kalshi's fee multiplier for a row's series; undefined = the standard fee. */
 export const feeMultOf = (ix: Pick<KalshiIndex, "feeMult">, t: Tuple): number | undefined => ix.feeMult?.[t[4]];
 
 /** Fallback when the scan wrote no kalshi_index.json (older scans, fixtures): the top markets in kalshi.json. */
 export function indexFromKalshi(f: KalshiFile): KalshiIndex {
-  const rows = f.markets.map((m): Tuple => [
+  return indexOf(f.meta.fetched_at, f.markets.map((m): Tuple => [
     m.ticker, m.title, m.subtitle, m.topic ?? "other", m.series_ticker, m.yes_bid_cents, m.yes_ask_cents,
     m.last_price_cents ?? null, m.volume, m.close_time ? Date.parse(m.close_time) / 1000 : null, m.start_ts ?? null,
-  ]).map(plain).sort(byVolume);
-  return { fetchedAt: f.meta.fetched_at, rows, hay: rows.map(hayOf), nick: rows.map(nickOf) };
+  ]));
 }
 
 const rowOf = (t: Tuple, mult?: number): KalshiRow => ({
@@ -149,8 +154,10 @@ function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: numb
     if (topics && !topics.some((id) => inTopic(t[3], id))) continue;
     if (cats && !cats.some((id) => inTopic(t[3], id))) continue;
     if (read && !fits(t, read)) continue;
-    const h = ix.hay[i]!;
-    if (words.length && !words.every((w) => wordIn(h, w) || ix.nick[i]!.some((n) => n.startsWith(w)))) continue;
+    if (words.length) {
+      const { hay, nick } = ix.words(i);
+      if (!words.every((w) => wordIn(hay, w) || nick.some((n) => n.startsWith(w)))) continue;
+    }
     hits.push(i);
   }
   return hits;

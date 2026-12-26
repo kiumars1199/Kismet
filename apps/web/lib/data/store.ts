@@ -567,6 +567,13 @@ export function keepAlive(p: Promise<unknown>) {
   try { after(() => p.then(() => {}, () => {})); } catch { /* no request scope */ }
 }
 
+/** Makes a new list's search words ready once the visitor who loaded it has their answer, and the requests beside theirs had time to finish. */
+function readyLater(ix: { ready: () => Promise<void> } | undefined, held: unknown) {
+  if (!ix || ix === held) return;
+  try { after(async () => { await new Promise((r) => setTimeout(r, READY_AFTER_MS)); await ix.ready(); }); } catch { /* no request scope: the first search makes them */ }
+}
+const READY_AFTER_MS = 2_000;
+
 // Kept on globalThis so dev hot reloads don't re-parse 20 MB each time.
 const g = globalThis as unknown as {
   __meStore?: { cache?: Store; inflight?: Promise<Store>; failedAt?: number; prev?: Store; prev2?: Store; early?: Promise<EarlyCopy | undefined>; delayed?: { for: number; load: Promise<(Store | undefined)[]> } };
@@ -755,7 +762,7 @@ export function getKalshiIndex(): Promise<KalshiIndex | undefined> {
     // 2000 in kalshi.json: keep the last good one (F3 fix; /api/meta counts.kalshi read 2000 after such a crawl).
     return kalshiIx.data && kalshiIx.data.rows.length > (top?.rows.length ?? 0) ? kalshiIx.data : top;
   })()
-    .then((ix) => (kalshiIx.data = ix))
+    .then((ix) => { readyLater(ix, kalshiIx.data); return (kalshiIx.data = ix); })
     .catch((e) => { console.warn(`[store] kalshi index failed: ${(e as Error).message}`); return kalshiIx.data; })
     .finally(() => { kalshiIx.at = Date.now(); kalshiIx.inflight = undefined; }));
   // Marc, Dec 8 (a payout range took 15-20 s): with an index in hand, answer with it now and let the refresh (every open Kalshi market,
@@ -810,7 +817,7 @@ export function getPolymarketIndex(): Promise<PolymarketIndex | undefined> {
     pmIx.sig = sig;
     return ix;
   })()
-    .then((ix) => (pmIx.data = ix))
+    .then((ix) => { readyLater(ix, pmIx.data); return (pmIx.data = ix); })
     .catch((e) => { console.warn(`[store] polymarket index failed: ${(e as Error).message}`); return pmIx.data; })
     .finally(() => { pmIx.at = Date.now(); pmIx.inflight = undefined; }));
   // Dec 25: this was the one big file whose refresh a visitor still waited for (35 MB downloaded and parsed, once an hour on every server)

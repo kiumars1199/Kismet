@@ -2,6 +2,7 @@
 // words and topic. Pure functions (no I/O): store.ts loads output/polymarket_index.json (engine/pm_index.py) and caches
 // the built index. These rows carry no price and no model chance, so they are never flags or Best bets and never leak a
 // live price past the Free delay: the page says "Not priced yet" and links to polymarket.com.
+import { whenAsked } from "@/lib/data/when-asked";
 import { asMeant, tokens, wordIn } from "@/lib/data/kalshi-index";
 import { spursToo } from "@/lib/kalshiTeams";
 import { alsoTyped, fold } from "@/lib/search/spelling";
@@ -11,7 +12,7 @@ import type { Market, PolymarketIndexFile } from "@/lib/types";
 export const PM_MORE_MAX = 10;
 
 type Tuple = PolymarketIndexFile["rows"][number];   // id, question, event, slug, category, niche, tags, volume, close_epoch
-export interface PolymarketIndex { fetchedAt: number; rows: Tuple[]; hay: string[]; topics: string[][] }
+export interface PolymarketIndex { fetchedAt: number; rows: Tuple[]; hay: (i: number) => string; ready: () => Promise<void>; topics: string[][] }
 
 export interface UnpricedRow {
   id: string; question: string; event: string; volume: number;
@@ -41,7 +42,8 @@ export function indexFromPmFile(f: PolymarketIndexFile): PolymarketIndex {
     t[6] = EMPTY_TAGS;   // tags were only needed for the topic ids
     return a;
   });
-  return { fetchedAt: f.meta.fetched_at, rows, hay: rows.map(hayOf), topics };
+  const { at: hay, ready } = whenAsked(rows, hayOf);
+  return { fetchedAt: f.meta.fetched_at, rows, hay, ready, topics };
 }
 
 const rowOf = (t: Tuple, now: number): UnpricedRow => ({
@@ -72,7 +74,7 @@ function matches(ix: PolymarketIndex, priced: { has(id: string): boolean }, quer
     if (topics && !topics.some((id) => ix.topics[i]!.includes(id))) continue;
     if (cats && !cats.includes(t[4])) continue;
     if (query.excludeCategories?.includes(t[4])) continue;
-    if (words.length && !words.every((w) => wordIn(ix.hay[i]!, w) || t[4].startsWith(w))) continue;
+    if (words.length && !words.every((w) => wordIn(ix.hay(i), w) || t[4].startsWith(w))) continue;
     total++;
     if (rows.length < limit) rows.push(rowOf(t, now));
   }
