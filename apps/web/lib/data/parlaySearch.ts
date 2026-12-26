@@ -13,6 +13,7 @@ import type { Side, StoreMarket } from "@/lib/types";
 import { gameId } from "./gameId";
 import { isGameMarket } from "./honestCombos";
 import { honestBetOk } from "./honest";
+import { kalshiBetTypes } from "@/lib/kalshiGame";
 import { kalshiGameKey, type ParlayBet } from "./parlayBets";
 import type { Store } from "./store";
 
@@ -50,7 +51,8 @@ function find(store: Store, typed: string, kalshi: boolean): ParlayBet[] {
       const bet = {
         leg: legOf(m, s), title: kalshi ? kalshiTitle(m.question, s.outcome) : plainTitle(m, s), game, sport: sportLabel(m), closes_at: m.closes_at, kalshi,
         ...(kalshi && !m.starts_at ? { undated: true } : {}),   // no start time known: closes_at is Kalshi's settlement deadline, weeks after the game
-        asked: named.has(m.id) ? 2 : Number(s.side_index === way),
+        // "kelce td" began with "not Travis Kelce" (Dec 26): unless a No was typed, the bet itself. A total has no such side.
+        asked: named.has(m.id) ? 2 : Number(way === undefined && (!kalshi || kalshiBetTypes(m).includes("totals")) || s.side_index === (way ?? 0)),
         winner: kalshi ? WINNER.test(m.event_id) : m.market_type === "moneyline",
       };
       const list = games.get(game);

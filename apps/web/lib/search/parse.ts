@@ -99,7 +99,8 @@ export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "mar
   // how people ask (Dec 23: "will texans win", "texans to win!!" and "who wins colts texans" found nothing)
   "will", "win", "wins", "winning", "beat", "beats", "who", "is", "are", "does", "do", "can", "should", "i", "my", "in", "tonights", "tonight's", "please",
   "scorer", "scorers", "score", "scores", "lose", "loses", "won't", "won’t", "wont", "upset", "upsets", "outright",
-  "hit", "reach", "there", "be", "happen", "happening"]);   // "chase to score", "colts lose" (Dec 26): which side is lib/check/kalshi-find.ts
+  "hit", "reach", "there", "be", "happen", "happening",
+  "playing", "plays", "what", "by"]);   // "chase to score", "colts lose" (Dec 26): which side is lib/check/kalshi-find.ts
 
 const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   "coin flip": (p) => ((p.chance = [0.4, 0.55]), { kind: "chance", label: "Coin flip (40–55%)" }),
