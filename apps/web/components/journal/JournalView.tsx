@@ -249,7 +249,7 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
           <li key={r.id} data-testid="my-bet" data-state={state} className="relative flex min-w-0 flex-col gap-1.5 rounded-[18px] border border-border bg-surface px-4 pb-1.5 pt-3.5">
             <div className="flex items-start justify-between gap-3">
               <h3 className="line-clamp-2 min-w-0 break-words text-[17px] font-semibold leading-snug text-text">
-                {hasPage(r.market_id) ? <Link href={`/m/${encodeURIComponent(r.market_id)}`} className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{title}<LinkPending /></Link> : title}
+                {hasPage(r.market_id) ? <Link href={`/m/${encodeURIComponent(r.market_id)}?side=${r.side_index}`} className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{title}<LinkPending /></Link> : title}
               </h3>
               <span data-testid="bet-status" className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${PILL[state]}`}>{RESULT_TEXT[state]}</span>
             </div>

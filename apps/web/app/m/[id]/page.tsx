@@ -23,13 +23,16 @@ import { TEASER_DESCRIPTION, marketTeaser } from "@/lib/teaser";
 import { shareableFacts } from "@/lib/share/card-data";
 import { canBeta } from "@/lib/beta";
 import { kalshiDetail, isKalshiId } from "@/lib/data/kalshi-detail";
+import { overBet } from "@/lib/data/kalshi-over";
 import { getKalshiHomeStore, preloadKalshi } from "@/lib/data/kalshi-home";
 import { nowFor } from "@/lib/filters/apply";
 import { freeView } from "@/lib/data/gate";
 import { can } from "@/lib/entitlements";
 import { plainTitle } from "@/lib/card";
 import { kalshiTitle } from "@/lib/kalshiHome";
+import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { KalshiBetLive } from "@/components/market/KalshiBetLive";
+import { KalshiOver } from "@/components/market/KalshiOver";
 import { clientKey, rateLimit } from "@/lib/abuse";
 
 /** M7: the share description in chance language: "70% chance to win, pays 1.47x". No return claim. */
@@ -88,6 +91,12 @@ const loadKalshi = cache(async (id: string) => {
   return { m, openS: Math.min(m.starts_at ?? Infinity, m.closes_at) - nowFor(ctx.store) };
 });
 
+/** A Kalshi bet Kismet no longer lists (Dec 26: a 404): what Kalshi says about it, or null. */
+const loadOver = cache(async (id: string) => {
+  const ctx = await pageStore();
+  return canBeta(ctx.me, "kalshi") && kalshiDataEnabled() ? overBet(id, async () => !(await rateLimit("book", clientKey(ctx.req, ctx.me.user?.id)))) : null;
+});
+
 const kalshiSide = (m: Market, side?: string): 0 | 1 => (side === "0" ? 0 : side === "1" ? 1 : m.best.side_index === 1 ? 1 : 0);
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
@@ -128,7 +137,11 @@ export default async function Page({ params, searchParams }: Props) {
       if (e instanceof SlowDown) return <div className="mx-auto w-full max-w-[720px]"><SlowDownState /></div>;
       return <div className="mx-auto w-full max-w-[720px]"><PendingState line={pendingLine(e)} /></div>;
     }
-    if (!km) notFound();
+    if (!km) {
+      const over = await loadOver(id).catch(() => null);
+      if (!over) notFound();
+      return <KalshiOver bet={over} side={side === "0" ? 0 : side === "1" ? 1 : null} />;
+    }
     const sideIndex = kalshiSide(km.m, side);
     return <KalshiBetLive m={km.m} openS={km.openS} sideIndex={sideIndex} nowS={Math.floor(Date.now() / 1000)} zone={(await requestZone()) ?? undefined} />;
   }
