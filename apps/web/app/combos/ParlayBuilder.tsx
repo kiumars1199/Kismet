@@ -6,8 +6,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "re
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { fetchMeta } from "@/lib/api-core";
-import { useCameBack } from "@/lib/online";
+import { useCameBack, useWhileWatched } from "@/lib/online";
 import { useDay } from "@/components/screener/KalshiDay";
+import { LEGS_LOOK_MS, legNow } from "@/components/combo/legNow";
 import { useCombo } from "@/components/combo/useCombo";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
 import { chancePct } from "@/lib/chance";
@@ -153,7 +154,21 @@ export function sportsOf(bets: Pick<ParlayBet, "sport">[]): { label: string; n: 
   return [...n].map(([label, k]) => ({ label, n: k })).sort((a, b) => b.n - a.n);
 }
 
-export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
+const keyOf = (b: ParlayBet) => b.leg.market_id + b.leg.side_index;
+
+/** The bets on screen at their prices now, in place: none moves, comes or goes. The picked ones above them were followed every minute and these were
+ *  not, so one bet showed two payouts (Dec 26). A newer price that came with the page or a search wins. */
+function useLiveBets(shown: ParlayBet[]): (b: ParlayBet) => ParlayBet {
+  const [got, setGot] = useState<ReadonlyMap<string, Leg>>(new Map());
+  const now = (b: ParlayBet): ParlayBet => { const l = got.get(keyOf(b)); return l && (l.at ?? 0) >= (b.leg.at ?? 0) ? { ...b, leg: l } : b; };
+  useWhileWatched(async () => {
+    const next = await Promise.all(shown.map(async (b) => [keyOf(b), await legNow(now(b).leg)] as const));
+    if (next.some(([, l]) => l)) setGot((had) => new Map([...had, ...next.filter((x): x is [string, Leg] => !!x[1])]));
+  }, LEGS_LOOK_MS, { on: shown.length > 0 });
+  return now;
+}
+
+export function ParlayBuilder({ bets: listed }: { bets: ParlayBet[] }) {
   const legs = useCombo((s) => s.legs);
   const add = useCombo((s) => s.add);
   const remove = useCombo((s) => s.remove);
@@ -163,9 +178,12 @@ export function ParlayBuilder({ bets }: { bets: ParlayBet[] }) {
   useCameBack(() => void fetchMeta().then(() => router.refresh(), () => {}));
   const [notice, setNotice] = useState<{ id: string; side: number; text: string } | null>(null);
   const [sport, setSport] = useState<string | null>(null);
+  const found = useParlaySearch(legs.length && !legs.some((l) => l.kalshi_ticker || l.market_id.startsWith("kalshi:")) ? "polymarket" : "kalshi");
+  const now = useLiveBets(found.on ? (found.res && "bets" in found.res ? found.res.bets : []) : listed);
+  const search = found.res && "bets" in found.res ? { ...found, res: { ...found.res, bets: found.res.bets.map(now) } } : found;
+  const bets = listed.map(now);
   const sports = sportsOf(bets);
   const shown = sport && sports.some((x) => x.label === sport) ? bets.filter((b) => b.sport === sport) : bets;
-  const search = useParlaySearch(legs.length && !legs.some((l) => l.kalshi_ticker || l.market_id.startsWith("kalshi:")) ? "polymarket" : "kalshi");
   const known = [...search.seen, ...bets];   // a side's own title: both sides of a game can be found
   const gameOf = new Map(known.map((b) => [b.leg.market_id, b.game]));
   const titles = new Map(known.map((b) => [b.leg.market_id + b.leg.side_index, b.title]));

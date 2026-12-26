@@ -9,8 +9,7 @@ import { ExternalLink } from "@/components/kit/icons";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { btn, btnGhost, btnPrimary } from "@/components/kit";
-import { combo, droppedNote, kalshiComboEdge, MIN_LEGS, multiplyLine, requoteLeg, type Leg } from "@/lib/combos";
-import { fetchRow } from "@/lib/api";
+import { combo, droppedNote, kalshiComboEdge, MIN_LEGS, multiplyLine, type Leg } from "@/lib/combos";
 import { kalshiPaysText } from "@/lib/kalshiHome";
 import { winsPhrase, LONG_SHOT_LINE, winsAbout } from "@/lib/format";
 import { legName } from "@/lib/legName";
@@ -19,6 +18,7 @@ import { chancePct } from "@/lib/chance";
 import { noLiveRecord } from "@/lib/proof";
 import { openTicket, useTradeConfig } from "@/lib/trade/ext";
 import { InfoTip } from "@/components/market/bits";
+import { LEGS_LOOK_MS, legNow } from "./legNow";
 import { useCombo } from "./useCombo";
 import { BetaBadge } from "@/components/beta/BetaBadge";
 import { useEntitlements } from "@/lib/entitlements";
@@ -48,16 +48,10 @@ function useKalshiCheck(): boolean {
  *  again two days later paid what it used to (Dec 26). A bet that can't be had, or that nobody sells right now, keeps its numbers. */
 async function requoteSaved() {
   await Promise.all(useCombo.getState().legs.map(async (l) => {
-    const m = await fetchRow(l.market_id).catch(() => null), s = m?.sides.find((x) => x.side_index === l.side_index);
-    if (!m || !s) return;
-    const next = requoteLeg(l, m, s);
-    if (sellable(next) && (next.at ?? Infinity) >= (l.at ?? 0) && CHANGES.some((k) => next[k] !== l[k])) useCombo.getState().replaceLeg(next);
+    const next = await legNow(l);
+    if (next) useCombo.getState().replaceLeg(next);
   }));
 }
-const CHANGES = ["ask", "fee", "q", "q_low", "at", "v"] as const;
-const sellable = (l: Leg) => l.ask > 0 && l.ask < 1 && [l.fee, l.q, l.q_low].every(Number.isFinite);
-/** Between two looks at the picked bets' prices while someone is there. */
-export const LEGS_LOOK_MS = 60_000;
 
 export function ComboTray() {
   const { legs, open, remove, clear, setOpen } = useCombo();

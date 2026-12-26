@@ -11,7 +11,8 @@ let allowed = true;
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 vi.mock("@/lib/entitlements", () => ({ useEntitlements: () => ({ canBeta: () => allowed, known: true }) }));
 vi.mock("@/lib/api", () => ({ fetchRow: (id: string) => { asked.push(id); return answer(id); } }));
-const { ComboTray, LEGS_LOOK_MS } = await import("@/components/combo/ComboTray");
+const { ComboTray } = await import("@/components/combo/ComboTray");
+const { LEGS_LOOK_MS } = await import("@/components/combo/legNow");
 const { useCombo } = await import("@/components/combo/useCombo");
 
 const T = 1_798_000_000;
