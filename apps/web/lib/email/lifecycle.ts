@@ -2,7 +2,7 @@
 // once a day for trials about to end.
 // T-299: the server funnel steps (signup_done, trial_start, paid).
 // T-300: lifecycle emails: welcome (first sign-in), receipt (first charge), cancel confirmation (subscription set to
-//        cancel, or ended), trial ending (daily cron, /api/lifecycle/run). Templates: ./lifecycle-templates.ts.
+//        cancel, or ended), trial ending (cron, three times a day, /api/lifecycle/run). Templates: ./lifecycle-templates.ts.
 // Each email goes out once: the server claims (user, kind, ref) in lifecycle_emails before sending and releases the claim
 // when the send fails, so a later trigger (Stripe retry, next day's cron) can try again; a duplicate is never sent.
 // Never throws: a hook failing must not fail a sign-in or make Stripe retry a billing event that was applied.
@@ -10,6 +10,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type Stripe from "stripe";
 import type { BillingDb } from "@/lib/billing/stripe";
+import { readPages } from "@/lib/pages";
 import { adminEmails } from "@/lib/admin/core";
 import { adminEnabled, supabaseAdmin } from "@/lib/auth/server";
 import { recordFunnel, type FunnelDeps } from "@/lib/funnel-server";
@@ -113,7 +114,7 @@ const mailOf = (deps: LifecycleDeps) => (deps.mail === undefined ? defaultMail()
 export async function sendOnce(mail: MailDeps, userId: string, kind: LifecycleKind, ref: string, build: () => Email | Promise<Email>): Promise<boolean> {
   if (!(await mail.claims.claim(userId, kind, ref))) return false;
   try {
-    if ((await mail.send(await build())).sent) return true;
+    if ((await mail.send({ ...(await build()), onceKey: `${kind}/${userId}/${ref}` })).sent) return true;   // tried again after no answer: not delivered twice
   } catch (e) {
     await mail.claims.release(userId, kind, ref).catch(() => {});
     throw e;
@@ -238,14 +239,26 @@ export function trialsDue(rows: TrialRow[], now: number): TrialRow[] {
   });
 }
 
-/** Daily (vercel.json → /api/lifecycle/run): "your trial ends in 2 days, here's how to cancel". */
+/** The trials that end soon, the soonest first. Dec 25: every running trial was read, and the database returns 1,000 rows at most, in no order: past
+ *  that, someone could have been charged without the notice. */
+export const trialsEnding = (db: SupabaseClient, now = Date.now()): Promise<TrialRow[]> =>
+  readPages<TrialRow>((a, b) => db.from("subscriptions").select("user_id, stripe_subscription_id, tier, status, current_period_end, cancel_at_period_end")
+    .eq("status", "trialing").gt("current_period_end", new Date(now).toISOString()).lte("current_period_end", new Date(now + TRIAL_NOTICE_MS).toISOString())
+    .order("current_period_end").order("user_id").range(a, b), "subscriptions");
+
+/** The job may run 60 s; no new notice is started late in it. Those left over, and those that failed, are the next run's. */
+const RUN_MS = 45_000;
+
+/** Three times a day (vercel.json → /api/lifecycle/run): "your trial ends in 2 days, here's how to cancel". */
 export async function runTrialReminders(
   source: { trialing: () => Promise<TrialRow[]>; emailFor: (userId: string) => Promise<string | null> },
-  mail: MailDeps, now = Date.now(),
+  mail: MailDeps, now = Date.now(), clock: () => number = Date.now,
 ): Promise<{ due: number; sent: number; failed: number }> {
+  const t0 = clock();
   const due = trialsDue(await source.trialing(), now);
   let sent = 0, failed = 0;
-  for (const r of due) {
+  for (const [i, r] of due.entries()) {
+    if (clock() - t0 >= RUN_MS) { console.warn(`[lifecycle] out of time: ${due.length - i} trial notices left for the next run`); break; }
     try {
       const to = await source.emailFor(r.user_id);
       if (!to) continue;

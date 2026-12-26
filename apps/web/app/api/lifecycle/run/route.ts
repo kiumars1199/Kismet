@@ -1,9 +1,9 @@
-// /api/lifecycle/run: daily trial-ending reminder (docs/OVERHAUL.md §F4, T-300), Vercel Cron (apps/web/vercel.json).
+// /api/lifecycle/run: trial-ending reminder, three tries a day (docs/OVERHAUL.md §F4, T-300), Vercel Cron (apps/web/vercel.json).
 // GET only (Vercel Cron sends GET; nothing mutating is reachable by POST). Needs the cron secret. Sends "your trial ends in 2 days, here's how to cancel" once per trial (lib/email/lifecycle.ts).
 import { adminEnabled, supabaseAdmin } from "@/lib/auth/server";
 import { DEMO_MODE } from "@/lib/config";
 import { cronAuthorized, unauthorized } from "@/lib/cron";
-import { defaultMail, runTrialReminders, type TrialRow } from "@/lib/email/lifecycle";
+import { defaultMail, runTrialReminders, trialsEnding } from "@/lib/email/lifecycle";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,12 +17,7 @@ async function run(req: Request): Promise<Response> {
   const db = supabaseAdmin();
   try {
     const result = await runTrialReminders({
-      trialing: async () => {
-        const { data, error } = await db.from("subscriptions")
-          .select("user_id, stripe_subscription_id, tier, status, current_period_end, cancel_at_period_end").eq("status", "trialing");
-        if (error) throw new Error(error.message);
-        return (data ?? []) as TrialRow[];
-      },
+      trialing: () => trialsEnding(db),
       emailFor: async (userId) => (await db.auth.admin.getUserById(userId)).data.user?.email ?? null,
     }, mail);
     return Response.json({ ran: true, ...result });
