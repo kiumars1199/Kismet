@@ -25,6 +25,11 @@ it("a player's bet is the player doing it; over and under are the side typed", (
   expect(find("colts total points over")).toEqual(["48 or more points"]);
   expect(find("colts total points")).toEqual(["47 or fewer points"]);   // neither typed: the likelier one, as before
 });
+it("\"against\" and \"versus\" are between two teams, not a no", () => {
+  for (const q of ["cincinnati against indianapolis", "bengals versus colts", "bengals against colts"]) expect(find(q).slice(0, 2), q).toEqual(find("bengals vs colts").slice(0, 2));
+  expect(find("bengals against colts")).toContain("Cincinnati to beat Indianapolis");
+  expect(find("colts not to win")).toContain("Indianapolis not to win");
+});
 it("words that name no bet list who wins each game first, the most traded first", () => {
   for (const q of ["nfl today", "nfl tonight", "nfl"]) expect(find(q).slice(0, 2), q).toEqual(["Cincinnati to beat Indianapolis", "Indianapolis to beat Cincinnati"]);
 });
