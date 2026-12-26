@@ -15,6 +15,7 @@ const g = globalThis as unknown as { __e2eMock?: ReturnType<typeof fresh> };
 const fresh = () => ({
   users: new Map<string, User>(),                 // id → user
   codes: new Map<string, Code>(),                 // auth code (or "hash:" + token hash) → email + link kind
+  dbDown: new Set<string>(),                      // emails whose own database reads and writes get 503 (/_dbdown), as when the database is down
   inbox: new Map<string, string>(),               // email → last link emailed (sign-in, sign-up confirmation, reset)
   templateInbox: new Map<string, string>(),       // the same email with the link our Supabase templates send (token_hash, any browser)
   refresh: new Map<string, string>(),             // refresh token → user id
@@ -116,6 +117,8 @@ async function supabase(req: Request, path: string[]) {
   const [area, ...p] = path;
   if (area === "_inbox") return json({ url: (url.searchParams.get("as") === "template" ? db().templateInbox : db().inbox).get(url.searchParams.get("email") ?? "") ?? null });
   if (area === "_reset") { g.__e2eMock = fresh(); return json({}); }
+  // The database goes down for one signed-in account (by address, so specs running side by side never feel each other's): e2e-paid/db-down-says-so.spec.ts
+  if (area === "_dbdown") { db().dbDown[url.searchParams.has("up") ? "delete" : "add"](url.searchParams.get("email") ?? ""); return json({}); }   // &up: it is back
   if (area === "auth") return gotrue(req, url, p.slice(1));   // auth/v1/...
   if (area === "rest") return p[1] === "rpc" ? rpc(req, p[2] ?? "") : rest(req, url, p[1]);   // rest/v1/<table> | rest/v1/rpc/<fn>
   return json({ error: "unknown" }, 404);
@@ -230,6 +233,7 @@ async function gotrue(req: Request, url: URL, p: string[]) {
 /** The PostgREST subset this app uses: eq / is.null filters, order, insert, update, upsert, delete, single. RLS = own rows. */
 async function rest(req: Request, url: URL, name: string) {
   const who = caller(req);
+  if (who && who !== "admin" && db().dbDown.has(db().users.get(who)?.email ?? "")) return json({ message: "mock: the database is down" }, 503);
   if (!who || (name === "stripe_events" && who !== "admin")) return json([], 200);
   const filters = [...url.searchParams].filter(([k]) => !["select", "order", "on_conflict", "limit", "offset", "columns"].includes(k));
   const match = (r: Row) =>
