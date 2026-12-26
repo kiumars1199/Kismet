@@ -3,9 +3,10 @@
 import { kalshiNicknames, plainTeams, spursToo } from "@/lib/kalshiTeams";
 import { TEXT_ALIASES } from "@/lib/search/aliases";
 import { alsoTyped, asSearched, fold } from "@/lib/search/spelling";
-import { STOP } from "@/lib/search/parse";
+import { STOP, parse } from "@/lib/search/parse";
+import { kalshiBetTypes } from "@/lib/kalshiGame";
 import { kalshiPageUrl } from "@/lib/trade/urls";
-import type { KalshiFile, KalshiIndexFile } from "@/lib/types";
+import type { KalshiFile, KalshiIndexFile, MarketType } from "@/lib/types";
 
 export const KALSHI_PAGE_MAX = 50;
 
@@ -77,7 +78,7 @@ export const rowAtAsk = (r: KalshiRow, t: Tuple, yes: number | null): KalshiRow 
 /** A row is in topic `id` when its topic is `id` or a child of it ("sports.nfl" is in "sports" and in "sports.nfl"). */
 export const inTopic = (topic: string, id: string) => topic === id || topic.startsWith(`${id}.`);
 
-export interface KalshiQuery { q?: string; topics?: string[]; categories?: string[]; page: number; page_size: number }
+export interface KalshiQuery { q?: string; topics?: string[]; categories?: string[]; page: number; page_size: number; tz?: string }
 
 export const tokens = (q: string) => asSearched(fold(q)).split(/[^a-z0-9]+/).filter(Boolean);
 
@@ -94,6 +95,22 @@ export function asMeant(q: string): string[] | undefined {
   return meant.length && meant.join(" ") !== typed.join(" ") ? meant : undefined;
 }
 
+/** What else the search says beside names: a day, a sport, a kind of bet ("chiefs tonight", "nfl spreads", "football"). The other searches read these
+ *  words; here they were looked for in the titles and found nothing (Dec 26). undefined = none of them, or also a payout, price, chance or side,
+ *  which this list has no filter for. */
+interface Read { words: string[]; topics?: string[]; types?: MarketType[]; when?: { from: number; to: number } }
+function asRead(q: string, now: number, tz = "America/New_York"): Read | undefined {
+  const p = parse(q, { now: now * 1000, tz });
+  if (p.pays || p.price || p.chance || p.roiMin !== undefined || p.side || !(p.closes || p.topics || p.marketTypes || p.periods)) return undefined;
+  return { words: tokens([...p.text, ...(p.periods ?? [])].join(" ")), topics: p.topics, types: p.marketTypes, when: p.closes };   // "1H" is in the ticker (KXNFL1HWINNER)
+}
+/** Is a row of that kind, on that day? A game's day is its start: Kalshi closes it days later. */
+const fits = (t: Tuple, r: Read): boolean => {
+  const at = (t[10] ?? t[9] ?? Infinity) * 1000;
+  return (!r.when || (at >= r.when.from && at <= r.when.to)) && (!r.topics || r.topics.some((id) => inTopic(t[3], id)))
+    && (!r.types || kalshiBetTypes({ kalshi_ticker: t[0], question: t[1] }).some((k) => r.types!.includes(k)));
+};
+
 /** Rows whose title, label or ticker contain every word of q, in the topics asked for (OR within topics and
  *  categories, AND between them and with q), biggest volume first. `now` (unix s) hides markets that already closed or whose game started. */
 export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now() / 1000): KalshiPage {
@@ -101,13 +118,15 @@ export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now
   const hits = matches(ix, query, words, now);
   const fewer = hits.length ? undefined : asMeant(query.q ?? "");
   if (fewer) hits.push(...matches(ix, query, fewer, now));
+  const read = hits.length || !query.q ? undefined : asRead(query.q, now, query.tz);
+  if (read) hits.push(...matches(ix, query, read.words, now, read));
   const size = Math.min(Math.max(1, query.page_size), KALSHI_PAGE_MAX);
   const pages = Math.max(1, Math.ceil(hits.length / size));
   const page = Math.min(Math.max(1, query.page), pages);
   return { total: hits.length, page, page_size: size, pages, rows: hits.slice((page - 1) * size, page * size).map((i) => rowOf(ix.rows[i]!, feeMultOf(ix, ix.rows[i]!))) };
 }
 
-function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: number): number[] {
+function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: number, read?: Read): number[] {
   const topics = query.topics?.length ? query.topics : undefined;
   const cats = query.categories?.length ? query.categories : undefined;
   const hits: number[] = [];
@@ -117,6 +136,7 @@ function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: numb
     if (t[10] != null && t[10] <= now) continue;   // the game has started: Kismet lists bets before the game only
     if (topics && !topics.some((id) => inTopic(t[3], id))) continue;
     if (cats && !cats.some((id) => inTopic(t[3], id))) continue;
+    if (read && !fits(t, read)) continue;
     const h = ix.hay[i]!;
     if (words.length && !words.every((w) => h.includes(w) || ix.nick[i]!.some((n) => n.startsWith(w)))) continue;
     hits.push(i);
