@@ -7,6 +7,7 @@ export const TEXT_ALIASES: Record<string, string> = {
   barca: "barcelona",
   "man u": "manchester united", "man utd": "manchester united", "man united": "manchester united",
   "man city": "manchester city",
+  "carolina hurricanes": "carolina hurricanes",   // the team: "hurricanes" on its own is the weather (Dec 26)
   psg: "paris saint-germain",
   real: "real madrid", "real madrid": "real madrid",
   nyc: "new york", "new york city": "new york",
