@@ -194,6 +194,8 @@ async function gotrue(req: Request, url: URL, p: string[]) {
     const who = caller(req);
     const u = who && who !== "admin" ? db().users.get(who) : undefined;
     if (u && req.method === "GET" && goesDown(u.email)) return serviceDown();
+    // "…+hangs@…": signs in, and then "who is this?" is taken and never answered (until the caller gives up, or 60 s): e2e-paid/sign-in-check-ends.spec.ts
+    if (u && req.method === "GET" && /\+hangs@/.test(u.email)) await new Promise<void>((r) => { req.signal.addEventListener("abort", () => r()); setTimeout(r, 60_000); });
     if (u && req.method === "PUT" && typeof body.password === "string") u.password = body.password;   // updateUser({ password })
     return u ? json(gotrueUser(u)) : json({ code: 401, error_code: "bad_jwt", msg: "invalid JWT" }, 401);
   }

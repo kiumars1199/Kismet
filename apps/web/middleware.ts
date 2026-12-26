@@ -13,6 +13,7 @@ import { DEMO_MODE } from "@/lib/config";
 import { betPageFor, signedOutAccess } from "@/lib/auth/public-paths";
 import { DELETED_COOKIE, ENDED_COOKIE } from "@/lib/auth/ended-cookie";
 import { authDown, holdsSession } from "@/lib/auth/service-down";
+import { fetchThatEnds } from "@/lib/auth/fetch-ends";
 import { hasProductQuery, isTwinPath, routeFor } from "@/lib/static-routes";
 import { lowerCased } from "@/lib/typed-address";
 
@@ -116,6 +117,7 @@ export async function middleware(req: NextRequest) {
   let res = next();
   const supabase = createServerClient(url, anon, {
     cookieOptions: COOKIE_OPTIONS,
+    global: { fetch: fetchThatEnds() },   // the check ends: an account service that never answered held every signed-in request (lib/auth/fetch-ends.ts)
     cookies: {
       getAll: () => req.cookies.getAll(),
       setAll: (list) => {
