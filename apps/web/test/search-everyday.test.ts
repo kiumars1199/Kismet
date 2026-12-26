@@ -27,7 +27,7 @@ const check = (q: string) => kalshiWordHits(ks, q).map((h) => h.question), all =
 
 it.each([["Check a bet", check], ["All bets", all]] as const)("%s finds what was asked about, first", (_, find) => {
   for (const [q, first] of [
-    ["will the fed cut rates", /Cut 25bps/], ["will the fed cut interest rates?", /Cut 25bps/], ["rate cut", /Cut 25bps/], ["fed rate hike", /Hike 25bps/], ["interest rates", /Fed decision/], ["fed meeting", /Fed decision/],
+    ["will the fed cut rates", /Cut 0\.25% \(25 bps\)/], ["will the fed cut interest rates?", /Cut 0\.25% \(25 bps\)/], ["rate cut", /Cut 0\.25% \(25 bps\)/], ["fed rate hike", /Hike 0\.25% \(25 bps\)/], ["interest rates", /Fed decision/], ["fed meeting", /Fed decision/],
     ["will bitcoin hit 100k", /\$100,000 or above/], ["bitcoin over 100k", /\$100,000 or above/], ["bitcoin above $100,000", /\$100,000 or above/], ["btc over $100k", /\$100,000 or above/],
     ["will there be a recession", /Recession/], ["will the government shut down", /shutdown/], ["government shutdown", /shutdown/],
     ["next president", /presidential election/], ["who will be the next president?", /president/], ["nfl champion", /Pro Football Champion/], ["jobs report", /Unemployment/],
