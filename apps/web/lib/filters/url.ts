@@ -53,6 +53,8 @@ export function parse(input: URLSearchParams | string | Record<string, string | 
     if (v === undefined || (Array.isArray(v) && v.length === 0)) continue;
     if (shape[field].safeParse(v).success) obj[field] = v;
   }
+  // Yesterday's "Closes today" (a tab left open, an old link): nothing can match it any more, so it is no filter. Picked days have a first day too and stay.
+  if (typeof obj.closes_to === "number" && obj.closes_from === undefined && obj.closes_to * 1000 < Date.now()) delete obj.closes_to;
   return FilterState.parse(obj);
 }
 

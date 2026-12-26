@@ -3,6 +3,7 @@ import { clientTier, quota, type Tier } from "@/lib/entitlements";
 import { FilterState, defaultState, type FilterInput } from "@/lib/filters/state";
 import { serialize } from "@/lib/filters/url";
 import { BY_CHANCE } from "@/lib/ice-home";
+import { rolling } from "@/lib/presets-name";
 import { getRepo, type Preset } from "@/lib/repo";
 import { TAXONOMY } from "@/lib/taxonomy";
 import { track } from "@/lib/telemetry";
@@ -58,7 +59,7 @@ export async function savePresetFromState(state: FilterState, name?: string, emo
   if (all.length >= limit) throw new PresetQuotaError(limit);
   const saved = await repo.presets.insert({
     name: name?.trim() || `My view ${all.length + 1}`, emoji,
-    query: toQuery(state), columns: null, sort: state.sort,
+    query: toQuery(rolling(state)), columns: null, sort: state.sort,
     is_default: false, position: Math.max(-1, ...all.map((p) => p.position)) + 1,
   });
   track("preset_saved", { count: all.length + 1 }); // never the name or the filter values

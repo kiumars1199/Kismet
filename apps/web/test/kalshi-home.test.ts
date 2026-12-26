@@ -465,6 +465,20 @@ describe("the Kalshi bets list", () => {
     expect(await server("premium")).toEqual(paid);
     await server("free", { favorites_only: true, topics: ["nothing-here"] } as Partial<typeof q>);
     expect([...shared.keys()].filter((k) => k.endsWith("lane:free-spares-topics"))).toHaveLength(1);   // "Your topics" may fall back to other bets: its own page
+    // Dec 26: the list was made ready, then a game on it started. It leaves the list (and the count), though nothing is loaded or built
+    const first = Math.min(...paid.rows.map((r) => r.market.closes_at)), gone = paid.rows.filter((r) => r.market.closes_at === first).length;
+    vi.stubEnv("DATA_CLOCK", "");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(first * 1000 + 1000);
+    const asMade = new Map(shared);
+    for (const [k, v] of shared) shared.set(k, v.replace(/"made":\d+/, `"made":${Date.now() - 60_000}`));
+    const later = await server("premium");
+    expect(loads).not.toHaveBeenCalled();
+    expect(later.rows.map((r) => r.market.id)).toEqual(paid.rows.filter((r) => r.market.closes_at > first).map((r) => r.market.id));
+    expect(later.total).toBe(paid.total - gone);
+    expect((await server("free")).rows.every((r) => r.market.closes_at > first)).toBe(true);
+    clock.mockRestore();
+    vi.stubEnv("DATA_CLOCK", "scan");
+    for (const [k, v] of asMade) shared.set(k, v);
     // a quiet night: the cache still holds the list, made too long ago to show
     for (const [k, v] of shared) shared.set(k, v.replace(/"made":\d+/, `"made":${Date.now() - 31 * 60_000}`));
     expect(await server("free")).toEqual(own);
@@ -484,16 +498,30 @@ describe("the Kalshi bets list", () => {
       },
     }));
     vi.resetModules();
-    expect(await (await import("@/lib/data/warm")).warmLists()).toBe(6);
+    const { warmLists } = await import("@/lib/data/warm");
+    expect(await warmLists(-1)).toBe(6);   // out of time after the home's own lists: no sport is started
     expect(shared.size).toBe(6);
+    const ready = await warmLists();
+    expect(ready).toBeGreaterThan(6);
+    expect(shared.size).toBe(ready);
     vi.resetModules();
     const { kalshiListBody } = await import("@/lib/data/respond");
-    const { homeParams, RANGES } = await import("@/lib/ice-home");
-    const { parse } = await import("@/lib/filters/url");
+    const { homeParams, RANGES, sportChips } = await import("@/lib/ice-home");
+    const { parse, serialize } = await import("@/lib/filters/url");
+    const { BEST_BETS_VERDICTS } = await import("@/lib/filters/state");
     const loads = vi.fn(async () => { throw new Error("nothing should load"); });
     for (const tier of ["free", "pro", "premium"] as const) for (const r of RANGES) {
       const f = parse(homeParams(r));   // what app/signed-in/best/page.tsx asks for
-      expect((await kalshiListBody(loads, { ...f, view: "flags", venue: "kalshi", page: 1 }, tier, "u:someone"))!.rows).toBeDefined();
+      const body = (await kalshiListBody(loads, { ...f, view: "flags", venue: "kalshi", page: 1 }, tier, "u:someone"))!;
+      expect(body.rows).toBeDefined();
+      // Dec 26: the browser's own requests, for the tabs' counts and a tap on a sport chip, find them too. They carry its Best bets default (vd=).
+      const chips = sportChips(body.facets);
+      if (r === RANGES[0]) expect(chips.length).toBeGreaterThan(0);
+      for (const patch of [{}, ...(r === RANGES[0] ? chips : []).map((c) => (c.cat ? { categories: [c.id] } : { topics: [c.id] }))]) for (const range of RANGES) {
+        const asked = serialize({ ...f, ...patch, view: "flags", venue: "kalshi", verdicts: BEST_BETS_VERDICTS, pays_min: range.min, pays_max: "max" in range ? range.max : undefined } as typeof f);
+        expect(asked.get("vd")).toBeTruthy();
+        expect((await kalshiListBody(loads, parse(asked), tier, "u:someone"))!.rows).toBeDefined();
+      }
     }
     expect(loads).not.toHaveBeenCalled();
     vi.doUnmock("next/cache");

@@ -14,12 +14,11 @@ export const dynamic = "force-dynamic";
 const Body = z.object({ email: z.string().max(254) }).strict();
 
 export const DELETE = (req: Request) =>
-  withUser(req, async ({ db, userId }) => {
+  withUser(req, async ({ db, userId, email = "" }) => {
     const raw = await readBody(req);
     if (raw === TOO_LARGE) return tooLarge();
     const parsed = Body.safeParse(raw);
-    const { data: u } = await db.auth.getUser();
-    const email = u.user?.email ?? "";
+    // the email the guard just verified: asking the account service again could fail, and then the right email was "not exact" (Dec 26)
     if (!parsed.success || parsed.data.email.trim().toLowerCase() !== email.toLowerCase()) {
       return Response.json({ error: "Type your account email exactly to confirm." }, { status: 400 });
     }
