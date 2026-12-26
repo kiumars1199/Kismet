@@ -12,8 +12,9 @@ export const GET = (req: Request) =>
       .select("tier, status, current_period_end, cancel_at_period_end, trialed_at").maybeSingle();
     // "Everything we hold", or no file: a plan that could not be read was written as `"subscription": null`, which says a paying customer
     // has no plan on record (Dec 26). The lists below already refuse a failed read the same way (readAll).
-    if (noProfile || noPlan) {
-      console.error("[export] read failed:", (noProfile ?? noPlan)!.message);
+    // the same for the account itself: asked a second time here (the guard asked first), and no answer left the email and the sign-up date out
+    if (noProfile || noPlan || !user.user) {
+      console.error("[export] read failed:", (noProfile ?? noPlan)?.message ?? "the account was not read");
       return Response.json({ error: "Couldn't prepare your export. Try again." }, { status: 503, headers: { "Cache-Control": "no-store" } });
     }
     const body = {
