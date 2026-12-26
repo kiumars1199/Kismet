@@ -83,6 +83,8 @@ export const trialOffered = (ctx: PlanCtx) => !ctx.demo && ctx.billing && (!ctx.
 /** Cards in the mockup's order: Pro first (highlighted), then Premium, then Free. */
 const ORDER = ["pro", "premium", "free"] as const;
 /** "2 months free": whole months the yearly price saves against 12 monthly payments, from config/site.json (Pro, the plan we lead with). */
+/** Where a tap on "Monthly" goes before this page's scripts have arrived: a mark in the address, nothing else. */
+export const EARLY_MONTHLY = "monthly";
 export const MONTHS_FREE = Math.round((SITE.prices.pro_monthly * 12 - SITE.prices.pro_yearly) / SITE.prices.pro_monthly);
 export const DISCLAIMER_LINE = "Market analytics, not financial advice. Based on past results. 18+.";
 export const money2 = (x: number) => usd(Math.round(x * 100) / 100);
@@ -96,7 +98,25 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
     const st = startParam();
     if (st) { setAnnual(st.annual); setResume(st.id); if (st.id === "pro" || st.id === "premium") setChosen(st.id); }
     else { const kept = keptPeriod(); if (kept !== null) setAnnual(kept); }
+    // "Monthly" tapped before these scripts arrived (see the switch, below): the tap is in the address. It is taken out of it and done.
+    // Also whenever the mark appears later: a tap can land in the instant after this has run and before the switch answers taps itself.
+    const take = () => {
+      if (window.location.hash !== `#${EARLY_MONTHLY}`) return;
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      setAnnual(false); keepPeriod(false);
+    };
+    take();
+    setStarted(true);
+    window.addEventListener("hashchange", take);
+    return () => window.removeEventListener("hashchange", take);
   }, []);
+  // Only what makes "Monthly" look tapped before the scripts (the mark the address points at) goes once they are here: a browser keeps an
+  // address's mark as "pointed at" after the address is tidied, and the switch would stay dimmed. The control itself is never replaced.
+  const [started, setStarted] = useState(false);
+  // On a weak signal this page is on screen about five seconds before its scripts, and the switch is the first thing on it. A tap on
+  // "Monthly" in that gap did nothing, then or later: the prices stayed yearly, with nothing to say the tap was lost (Dec 26). "Monthly" is
+  // a link to a mark in the address (no page load): before the scripts it dims at once and the prices switch when they arrive; after them
+  // the tap is answered here and the address is left alone. One and the same control throughout, so no tap falls between two.
   const pickPeriod = (a: boolean) => { setAnnual(a); keepPeriod(a); };
   const ctx = useCtx(initial);
   const demo = ctx.demo;
@@ -106,7 +126,15 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
   return (
     <div className="flex flex-col gap-3.5">
       <div role="radiogroup" aria-label="Billing period" className="grid max-w-md grid-cols-2 rounded-button border border-border bg-surface p-1 text-sm">
-        {[false, true].map((a) => (
+        {!started && <span id={EARLY_MONTHLY} hidden className="peer" />}{/* hidden: nothing to see, read out or scroll to */}
+        {[false, true].map((a) => !a ? (
+          <a key={String(a)} role="radio" aria-checked={!annual} href={`#${EARLY_MONTHLY}`} data-testid="period-monthly"
+            onClick={(e) => { e.preventDefault(); pickPeriod(false); }}
+            onKeyDown={(e) => { if (e.key === " ") { e.preventDefault(); pickPeriod(false); } }}   // a button answers Space; a link does not by itself
+            className={`flex min-h-11 items-center justify-center rounded-[10px] peer-target:cursor-progress peer-target:opacity-60 ${!annual ? "bg-accent font-bold text-on-accent" : "font-semibold text-muted hover:text-text"}`}>
+            Monthly
+          </a>
+        ) : (
           <button key={String(a)} type="button" role="radio" aria-checked={annual === a} onClick={() => pickPeriod(a)}
             className={`min-h-11 rounded-[10px] ${annual === a ? "bg-accent font-bold text-on-accent" : "font-semibold text-muted hover:text-text"}`}>
             {a ? <>Yearly{MONTHS_FREE > 0 && <> · {MONTHS_FREE} months free</>}</> : "Monthly"}

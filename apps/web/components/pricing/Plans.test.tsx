@@ -2,7 +2,7 @@
 // T-291 #12, #14, #15: plan buttons are right in the server HTML (no "Coming soon" flash), "Start free" signs up,
 // and the yearly "save N%" labels follow the prices in config/site.json.
 import { readFileSync } from "node:fs";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { yearlySavingPct, yearlySavings } from "@/lib/billing/plans";
@@ -12,7 +12,7 @@ import type { PlanCtx } from "./Plans";
 
 vi.mock("@/lib/telemetry", () => ({ track: vi.fn() }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...p }: { href: string; children: React.ReactNode }) => <a href={href} {...p}>{children}</a> }));
-const { Plans, MONTHS_FREE, TRIAL_NOTE } = await import("./Plans");
+const { Plans, MONTHS_FREE, TRIAL_NOTE, EARLY_MONTHLY } = await import("./Plans");
 const { planBodies } = await import("./plan-copy");
 
 const ctx: PlanCtx = { demo: false, auth: true, billing: true, signedIn: false, tier: "free" };
@@ -115,6 +115,89 @@ describe("yearly savings follow the prices", () => {
   it("changing a price moves the label", () => {
     expect(yearlySavings({ ...SITE.prices, pro_yearly: SITE.prices.pro_monthly * 6 }).pro).toBe(50);
     expect(yearlySavings({ ...SITE.prices, premium_monthly: 20, premium_yearly: 180 }).premium).toBe(25);
+  });
+});
+
+// Dec 26: on a weak signal Pricing is on screen about five seconds before its scripts, and the Monthly/Yearly switch is the first thing on
+// it. "Monthly" tapped in that gap did nothing, then or later. Until the scripts arrive it is a link to a mark in the address; the tap is
+// done when they arrive.
+describe("Monthly tapped before the scripts arrive", () => {
+  const server = () => { const el = document.createElement("div"); document.body.appendChild(el); el.innerHTML = renderToString(<Plans bodies={planBodies(15)} ctx={ctx} />); return el; };
+  const arrive = async (el: HTMLElement) => { await act(async () => { render(<Plans bodies={planBodies(15)} ctx={ctx} />, { container: el, hydrate: true }); }); };
+  const reset = () => { cleanup(); document.body.innerHTML = ""; sessionStorage.clear(); window.history.replaceState(null, "", "/pricing"); };
+  const monthly = () => screen.getByRole("radio", { name: "Monthly" });
+
+  it("in the server's HTML, Monthly is a link to its mark; Yearly is the chosen one", () => {
+    const el = server();
+    const early = el.querySelector("[data-testid='period-monthly']")!;
+    expect([early.tagName, early.getAttribute("role"), early.getAttribute("aria-checked"), early.getAttribute("href"), early.textContent?.trim()]).toEqual(["A", "radio", "false", `#${EARLY_MONTHLY}`, "Monthly"]);
+    expect(el.querySelector(`#${EARLY_MONTHLY}`)!.hasAttribute("hidden")).toBe(true);
+    expect(el.querySelector("button[role='radio'][aria-checked='true']")!.textContent).toContain("Yearly");
+    reset();
+  });
+  it("tapped early: when the scripts arrive the prices are monthly, the mark is out of the address, and the choice is kept for later", async () => {
+    const el = server();
+    window.history.replaceState(null, "", `/pricing#${EARLY_MONTHLY}`);
+    await arrive(el);
+    expect(monthly().getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByTestId("price-period-pro").textContent).toBe(`$${SITE.prices.pro_monthly}`);
+    expect(window.location.hash).toBe("");
+    expect(window.location.pathname).toBe("/pricing");
+    expect(sessionStorage.length).toBe(1);   // the same memory a tap on Monthly leaves
+    reset();
+  });
+  it("it is one and the same control before and after the scripts: no tap can fall between two", async () => {
+    const el = server();
+    const before = el.querySelector("[data-testid='period-monthly']");
+    await arrive(el);
+    expect(monthly()).toBe(before);
+    reset();
+  });
+  it("the mark arriving a moment after the scripts have started is acted on too", async () => {
+    const el = server();
+    await arrive(el);
+    expect(monthly().getAttribute("aria-checked")).toBe("false");
+    await act(async () => { window.location.hash = `#${EARLY_MONTHLY}`; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+    expect(monthly().getAttribute("aria-checked")).toBe("true");
+    expect(window.location.hash).toBe("");
+    reset();
+  });
+  it("once the scripts are there, what made it look tapped is gone: the switch is never left dimmed", async () => {
+    const el = server();
+    window.history.replaceState(null, "", `/pricing#${EARLY_MONTHLY}`);
+    await arrive(el);
+    expect(document.getElementById(EARLY_MONTHLY)).toBeNull();
+    reset();
+  });
+  it("after the scripts a tap is answered in place, and the address is left alone", async () => {
+    const el = server();
+    await arrive(el);
+    const tap = new MouseEvent("click", { bubbles: true, cancelable: true });
+    await act(async () => { monthly().dispatchEvent(tap); });
+    expect(tap.defaultPrevented).toBe(true);   // the link is not followed
+    expect(window.location.hash).toBe("");
+    expect(monthly().getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: /Yearly/ }));
+    expect(monthly().getAttribute("aria-checked")).toBe("false");
+    fireEvent.keyDown(monthly(), { key: " " });   // Space, as on the button it replaced
+    expect(monthly().getAttribute("aria-checked")).toBe("true");
+    reset();
+  });
+  it("not tapped: the page opens on Yearly as before", async () => {
+    const el = server();
+    await arrive(el);
+    expect(screen.getByRole("radio", { name: /Yearly/ }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByTestId("price-period-pro").textContent).toBe(`$${SITE.prices.pro_yearly}`);
+    expect(sessionStorage.length).toBe(0);
+    reset();
+  });
+  it("some other mark in the address is left alone", async () => {
+    const el = server();
+    window.history.replaceState(null, "", "/pricing#compare");
+    await arrive(el);
+    expect(window.location.hash).toBe("#compare");
+    expect(screen.getByRole("radio", { name: /Yearly/ }).getAttribute("aria-checked")).toBe("true");
+    reset();
   });
 });
 
