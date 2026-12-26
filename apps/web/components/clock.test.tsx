@@ -21,6 +21,7 @@ const tree = (zone: string | null, saved: string | null = zone) => (
 afterEach(() => { forgetBrowserZone(); vi.useRealTimers(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
 async function hydrate(zone: string | null, browserZone: string, laterMs: number) {
+  localStorage.clear();   // each case is a browser that has sent nothing yet (the zone last sent is remembered: test/tz-sent-once.test.tsx)
   const html = renderToString(tree(zone));
   const root = document.createElement("div");
   root.innerHTML = html;
