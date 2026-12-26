@@ -133,7 +133,7 @@ describe("alerts cron (T-45)", () => {
       expect(sendPush).toHaveBeenCalledTimes(2);   // one event, two devices
       const body = sendPush.mock.calls[0]![1];
       expect(body.title).toBeTruthy();
-      expect(body.url).toBe("/m/a");
+      expect(body.url).toBe("/m/a?side=0");
       expect(`${body.title} ${body.body}`).not.toMatch(/\d¢|cents|bet this/i);
       expect(d.tables.alert_events![0]!.sent_channels).toEqual(["in_app", "push"]);
       sendPush.mockClear();
