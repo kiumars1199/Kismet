@@ -32,6 +32,8 @@ describe("e2eMockOn", () => {
 // do the session cookies go without Secure.
 describe("secureCookies", () => {
   it("a real production deploy: always Secure, whatever flags are set", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(secureCookies({} as NodeJS.ProcessEnv)).toBe(true);   // a runtime that doesn't know NODE_ENV (the middleware's): still Secure
     expect(secureCookies(env({}))).toBe(true);
     expect(secureCookies(env({ E2E_MOCK: "1" }))).toBe(true);                                             // one flag alone is not the e2e build
     expect(secureCookies(env({ E2E_PROD_BUILD: "1" }))).toBe(true);
@@ -43,8 +45,7 @@ describe("secureCookies", () => {
     expect(secureCookies(env({ E2E_MOCK: "1", E2E_PROD_BUILD: "1" }))).toBe(false);
   });
   it("dev and test: not Secure, as before", () => {
-    expect(secureCookies(env({ NODE_ENV: "development" }))).toBe(false);
-    expect(secureCookies(env({ NODE_ENV: "test" }))).toBe(false);
+    for (const mode of ["development", "test"]) { vi.stubEnv("NODE_ENV", mode); expect(secureCookies(), mode).toBe(false); }
   });
   it("the sign-in cookies use it", async () => {
     vi.stubEnv("NODE_ENV", "production");

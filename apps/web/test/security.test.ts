@@ -1,7 +1,7 @@
 // docs/15 controls that are plain logic or a grep over the source (Lane X). Evidence map: docs/SECURITY_EVIDENCE.md.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { demoFlag } from "@/lib/config";
 
 describe("DEMO_MODE fails safe", () => {
@@ -154,10 +154,13 @@ describe("cookie flags (docs/15 § Auth)", () => {
     for (const f of ["lib/auth/server.ts", "middleware.ts"]) expect(read(f), f).toMatch(/secure: secureCookies\(\)/);
     const { secureCookies } = await import("@/lib/e2e-mock");
     const prod = (o: Record<string, string>) => ({ NODE_ENV: "production", ...o }) as unknown as NodeJS.ProcessEnv;
+    vi.stubEnv("NODE_ENV", "production");
     expect(secureCookies(prod({}))).toBe(true);
+    expect(read("lib/e2e-mock.ts")).toMatch(/return process\.env\.NODE_ENV === "production";/);   // written out, so the build fixes it in the middleware
     const strays: Record<string, string>[] = [{ E2E_MOCK: "1" }, { E2E_PROD_BUILD: "1" }, { E2E_MOCK: "1", E2E_PROD_BUILD: "1", VERCEL: "1" }, { E2E_MOCK: "1", E2E_PROD_BUILD: "1", VERCEL_ENV: "production" }];
     for (const stray of strays)
       expect(secureCookies(prod(stray)), JSON.stringify(stray)).toBe(true);
+    vi.unstubAllEnvs();
     expect(read("middleware.ts")).toMatch(/COOKIE_OPTIONS = \{ httpOnly: true, secure: [^}]+, sameSite: "lax" as const, path: "\/" \}/);
   });
 
