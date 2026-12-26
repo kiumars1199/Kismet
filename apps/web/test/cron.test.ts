@@ -43,7 +43,7 @@ describe("cron auth", () => {
 
 describe("/api/warm keeps the front page's prices fresh", () => {
   afterEach(() => vi.unstubAllGlobals());
-  it("opens the front page and a shared link; without the secret it opens nothing; one failing doesn't stop the other", async () => {
+  it("opens the front page, a shared link and the bets; without the secret it opens nothing; one failing doesn't stop the others", async () => {
     vi.stubEnv("CRON_SECRET", "s3cret");
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://kismet.test");
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -52,8 +52,8 @@ describe("/api/warm keeps the front page's prices fresh", () => {
     expect((await warmGet(req())).status).toBe(401);
     expect(get).not.toHaveBeenCalled();
     const { opened } = await (await warmGet(req("Bearer s3cret"))).json();
-    expect(get.mock.calls.map((c) => c[0])).toEqual(["https://kismet.test/", "https://kismet.test/event/0"]);
-    expect(opened).toMatchObject([{ path: "/", status: 200, cache: "STALE" }, { path: "/event/0", status: null }]);
+    expect(get.mock.calls.map((c) => c[0])).toEqual(["https://kismet.test/", "https://kismet.test/event/0", "https://kismet.test/api/meta"]);
+    expect(opened).toMatchObject([{ path: "/", status: 200, cache: "STALE" }, { path: "/event/0", status: null }, { path: "/api/meta", status: 200 }]);
     vi.restoreAllMocks();
   });
   it("runs every 2 minutes", () => {
