@@ -1,0 +1,10 @@
+// "No answer" from the account service is not "signed out" (Dec 26). Shared by the places that ask it who is there.
+
+/** The account service itself failed: no answer at all, a 502/503/504 ("retryable"), or its own 5xx. By name: the client gives some of
+ *  its own refusals a 5xx status too, and a session that really ended answers 4xx. */
+export const authDown = (e: { name?: string; status?: number } | null | undefined): boolean =>
+  !!e && (e.name === "AuthRetryableFetchError" || (e.name === "AuthApiError" && (e.status ?? 0) >= 500));
+
+/** This browser sent a sign-in session cookie (Supabase's `sb-<project>-auth-token`, whole or in numbered parts). The same rule as
+ *  middleware.ts hadSession(); kept in step by test/me-blip-not-signed-out.test.ts. */
+export const holdsSession = (cookieNames: readonly string[]): boolean => cookieNames.some((n) => /^sb-.+-auth-token(\.\d+)?$/.test(n));
