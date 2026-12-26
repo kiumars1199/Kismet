@@ -20,7 +20,8 @@ export interface ParsedQuery {
   chips: Chip[];
   liftsLongShotFloor: boolean;          // pays >= 2.5x, price <= 40¢, chance < 40%, or "long shot"
 }
-export interface ParseCtx { cities?: string[]; now?: number; tz?: string }
+/** `asNames`: a word that picks a topic ("goals", "league") is looked for in the titles instead. */
+export interface ParseCtx { cities?: string[]; now?: number; tz?: string; asNames?: boolean }
 
 const H = 3_600_000, D = 24 * H;
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -198,11 +199,13 @@ const WORD_RULES: Rule[] = [
   phraseRule(Object.keys(PHRASES), (w, p) => PHRASES[w]!(p)),
   phraseRule(Object.keys(TOPIC_ALIASES), (w, p) => addTopic(p, TOPIC_ALIASES[w]!)),
 ];
+/** "world cup", "world series": a name, not the World topic, which "world" on its own still is. */
+const WORLD = /^world(?=\s+\S)/i;
 
 const LETTER_PAIR = /^([a-z])\s?(?:&|\band\b)\s?([a-z])(?!\S)/i;
 
 export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
-  const c: Required<ParseCtx> = { cities: ctx.cities ?? [], now: ctx.now ?? Date.now(), tz: ctx.tz ?? "UTC" };
+  const c: Required<ParseCtx> = { cities: ctx.cities ?? [], now: ctx.now ?? Date.now(), tz: ctx.tz ?? "UTC", asNames: !!ctx.asNames };
   const p: ParsedQuery = { text: [], chips: [], liftsLongShotFloor: false };
   const raw = q.replace(/\s+/g, " ").trim();
   if (!raw) return p;
@@ -215,7 +218,7 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
   // Text aliases and cities: whole-word phrases, longest first. Cities come from the data (weather questions).
   const cities = c.cities.map((x) => x.toLowerCase()).filter((x) => x.length > 2);
   const textRule = phraseRule([...Object.keys(TEXT_ALIASES), ...Object.keys(CONTEXT_ALIASES), ...cities], () => null);
-  const rules = [...RULES, ...WORD_RULES];
+  const rules = [...RULES, ...(c.asNames ? WORD_RULES.slice(0, -1) : WORD_RULES)];   // the last rule is the topics
   let rest = raw;
   let city: string | null = null;
   let textChip: Chip | null = null;
@@ -228,6 +231,12 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
   };
 
   outer: while (rest) {
+    const world = WORLD.exec(rest);
+    if (world) {
+      pushText("world", world[0]);
+      rest = rest.slice(world[0].length).trimStart();
+      continue;
+    }
     for (const [rx, fn] of rules) {
       const m = rx.exec(rest);
       if (!m) continue;

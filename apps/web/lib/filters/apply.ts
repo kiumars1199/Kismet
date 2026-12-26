@@ -78,11 +78,42 @@ function planSearch(store: Store, f: FilterState, parsed?: ParsedQuery): SearchP
   const q = f.q ?? "";
   const direct = parsed ? null : store.search.slug(q);
   if (direct) return { f, hits: direct, parsed: null, relevance: false };
-  const p = parsed ?? parse(q, { cities: store.search.cities, tz: f.tz ?? US_EAST, now: Date.now() });
-  const hits = p.text.length ? store.search.find(p.text.join(" ")) : null;
+  const ctx = { cities: store.search.cities, tz: f.tz ?? US_EAST, now: Date.now() };
+  let p = parsed ?? parse(q, ctx);
+  let hits = p.text.length ? store.search.find(p.text.join(" ")) : null;
+  // "mcdavid goals" asked for soccer bets on McDavid, "europa league winner" for League of Legends ones, "nba mvp winner" for games (Dec 26).
+  // When no bet the words find is of the topic or the kind asked for, the topic's word is taken as part of the name, then "winner" is let go.
+  if (hits && !anyAsked(store, hits, p)) {
+    const names = p.topics ? parse(q, { ...ctx, asNames: true }) : p, typed = p.text.join(" "), named = names.text.join(" ");
+    const byName = named === typed ? hits : store.search.find(named);
+    for (const x of new Set([names, anyKind(p), anyKind(names)])) {
+      const found = x.text.join(" ") === typed ? hits : byName;
+      if (!found?.size || !anyAsked(store, found, x)) continue;
+      [p, hits] = [x, found];
+      break;
+    }
+  }
   const defaultSort = f.sort.key === "roi" && f.sort.dir === "desc";
   return { f: toFilterState(p, f, store.meta.scanned_at * 1000), hits, parsed: p, relevance: !!hits && !p.sort && defaultSort };
 }
+
+/** Is a bet the words found also of the topic and the kind of bet the search names? */
+function anyAsked(store: Store, hits: Map<string, number>, { topics, marketTypes }: ParsedQuery): boolean {
+  if (!topics && !marketTypes) return hits.size > 0;
+  for (const id of hits.keys()) {
+    const m = store.byId.get(id);
+    if (!m) continue;
+    const on = topics && topicsOf(m);
+    if ((!on || topics.some((t) => on.has(t))) && ofType(m, marketTypes)) return true;
+  }
+  return false;
+}
+/** The same search without "winner", "to win", "moneyline": a prize has no such bet. A spread or a total stays asked for. */
+const anyKind = (p: ParsedQuery): ParsedQuery =>
+  p.marketTypes?.join() === "moneyline" ? { ...p, marketTypes: undefined, chips: p.chips.filter((c) => c.kind !== "type") } : p;
+/** Is `m` one of these kinds of bet? Every Kalshi bet's market_type is "yes/no": its series and title say more (lib/kalshiGame.ts). */
+const ofType = (m: StoreMarket, types: FilterState["market_types"]): boolean =>
+  m.id.startsWith(KALSHI_ID_PREFIX) && types ? kalshiBetTypes(m).some((k) => types.includes(k)) : inSet(m.market_type, types);
 
 const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const gte = (x: number | null | undefined, min?: number) => min === undefined || (num(x) && x >= min);
@@ -293,7 +324,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (!inSet(m.category, f.categories)) mask |= CAT;
     const topics = topicsOf(m);
     if (f.topics && !f.topics.some((id) => topics.has(id))) mask |= TOPIC;
-    if (!(m.id.startsWith(KALSHI_ID_PREFIX) && f.market_types ? kalshiBetTypes(m).some((k) => f.market_types!.includes(k)) : inSet(m.market_type, f.market_types))) mask |= MT;
+    if (!ofType(m, f.market_types)) mask |= MT;
     if (!inSet(m.derived.period, f.periods)) mask |= PER;
     if (!honest && f.verdicts && !(m.execution && f.verdicts.includes(m.execution.verdict))) mask |= VD;
     // tier best = the one has-an-edge rule's tier and its shown-price check (lib/data/edge.ts edgeAtShownPrice): a US card with no US edge is no Best bet anywhere
