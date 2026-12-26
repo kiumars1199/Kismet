@@ -273,7 +273,13 @@ const checkOnce = (page: Page, m: string) => page.request.post("/api/check", { d
 
 for (const { w, h } of [{ w: 390, h: 844 }, { w: 1440, h: 900 }]) {
   test.describe(`/check limit state at ${w}px`, () => {
-    test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: w, height: h }); });
+    test.beforeEach(async ({ page }) => {
+      test.setTimeout(300_000);
+      // The Free check resets at 00:00 UTC (lib/check/limit.ts): a test that spans it finds an unused check, not the limit card (Dec 26, #632).
+      const left = 86_400_000 - (Date.now() % 86_400_000);
+      if (left < 90_000) await page.waitForTimeout(left + 1_000);
+      await page.setViewportSize({ width: w, height: h });
+    });
 
     test("a second browser (no cookies from the first) opens straight on the limit card: CLS <= 0.02", async ({ page, browser }) => {
       test.setTimeout(300_000);
