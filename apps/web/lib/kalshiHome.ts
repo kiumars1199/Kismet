@@ -39,10 +39,14 @@ export function kalshiChancePct(s: Pick<Side, "ask" | "fair">): string {
   return s.fair && Number.isFinite(s.fair.prob) ? chancePct(s.fair.prob) : kalshiPct(s.ask);   // never "100%" / "0%" (chancePct: ">99%")
 }
 
+/** "Cut 25bps" -> "Cut 0.25% (25 bps)": bps is a trader's word, kept because Kalshi's own page lists the choice by it (Dec 26). */
+const plainBps = (s: string): string => s.replace(/(^|\s)([<>]?) ?(\d{1,3})(\+?) ?bps\b/gi, (_, before: string, way: string, n: string, plus: string) =>
+  `${before}${way === ">" ? "more than " : way ? "less than " : ""}${Number(n) / 100}%${plus && " or more"} (${way}${n}${plus} bps)`);
+
 /** The plain title: "Juventus to beat Udinese" when the question is "A vs B" / "A at B" and the side is exactly A or B; else "Question: Outcome" as before
  *  (ties, totals, and sides whose name is not one of the two written in the question, e.g. a city for a team). */
 export function kalshiTitle(question: string, outcome: string): string {
-  const q = question.replace(/\s+/g, " ").trim(), o0 = outcome.replace(/\s+/g, " ").trim();
+  const q = plainBps(question.replace(/\s+/g, " ").trim()), o0 = plainBps(outcome.replace(/\s+/g, " ").trim());
   // The No side of a Kalshi market is "Not <Yes label>" (kalshi-home.ts kalshiSide): read it as the opposite of the Yes label.
   const neg = /^not /i.test(o0), o = neg ? o0.slice(4) : o0;
   const again = (q2: string, o2: string) => kalshiTitle(q2, neg ? `Not ${o2}` : o2);
