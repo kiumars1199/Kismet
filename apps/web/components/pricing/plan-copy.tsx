@@ -26,7 +26,7 @@ export const SHORT: Record<string, readonly string[]> = {
   free: [FREE_BETS_LINE, FREE_CHECK_LIMIT_LINE, "Results and win-chance charts", KALSHI_POINT],
 };
 
-/** Each card's lists, for <Plans bodies={...}>: the short list, then "Everything in <plan>" (the Compare plans table has it too). */
+/** Each card's lists, for <Plans bodies={...}>: the short list, then "See everything in <plan>" (the Compare plans table has it too). */
 export function planBodies(delay: number) {
   const words = (x: string) => x.replace("{delay}", behindWords(delay));
   return Object.fromEntries(PLANS.map((p) => [p.id, (
@@ -40,7 +40,12 @@ export function planBodies(delay: number) {
         ))}
       </ul>
       <details className="text-sm">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center font-semibold text-accent [&::-webkit-details-marker]:hidden">Everything in {p.name}</summary>
+        {/* It read "Everything in Pro" with nothing to say it opens: a stray label on the Pro card, and on Premium's the line right under a
+            bullet of nearly the same words (Dec 26). It now asks to be tapped, and its arrow turns when open. */}
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-semibold text-accent [&::-webkit-details-marker]:hidden">
+          See everything in {p.name}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" className="shrink-0 transition-transform [details[open]_&]:rotate-180" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </summary>
         <div className="flex flex-col gap-1.5 pb-1 text-soft">
           {p.points.map((x) => <p key={x}>{words(x)}</p>)}
         </div>

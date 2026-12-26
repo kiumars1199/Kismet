@@ -118,6 +118,25 @@ describe("yearly savings follow the prices", () => {
   });
 });
 
+// Dec 26: each card's full list opens from a line that read "Everything in Pro", with nothing to say it opens: a stray label on the Pro
+// card, and on Premium's the line right under a bullet of nearly the same words.
+describe("plan cards: the full list says it opens", () => {
+  it("each card's line asks to be tapped, names its own plan, and carries an arrow", () => {
+    const { container } = render(<Plans bodies={planBodies(15)} ctx={ctx} />);
+    const lines = [...container.querySelectorAll("details > summary")];
+    expect(lines.map((x) => x.textContent).sort()).toEqual(["See everything in Free", "See everything in Premium", "See everything in Pro"]);   // Pro's card comes first
+    for (const x of lines) expect(x.querySelector("svg[aria-hidden='true']")).toBeTruthy();
+    cleanup();
+  });
+  it("Premium's bullet and its line no longer read alike", () => {
+    const { container } = render(<Plans bodies={planBodies(15)} ctx={ctx} />);
+    const card = container.querySelector(`section[aria-labelledby="plan-premium"]`)!;
+    expect([...card.querySelectorAll("li")].map((li) => li.textContent)).toContain("Everything in Pro");
+    expect(card.querySelector("summary")!.textContent).toBe("See everything in Premium");
+    cleanup();
+  });
+});
+
 // QA-D (Nov 21): Combos and Kalshi are live; each plan card lists them where lib/entitlements and lib/beta grant them
 // (Combos: Premium; Kalshi markets: every signed-in plan). Neither says "coming soon".
 describe("plan cards: Combos and Kalshi follow the entitlements", () => {
