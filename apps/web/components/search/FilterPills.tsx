@@ -11,7 +11,7 @@ import type { Facets, MetaResponse } from "@/lib/api";
 import { CHANCE_BANDS, PAYS_BANDS, liftsFloor } from "@/lib/filters/apply";
 import type { FilterState } from "@/lib/filters/state";
 import { useProfile } from "@/lib/repo/hooks";
-import { timeWindow } from "@/lib/search/parse";
+import { closeWindows, inWindow } from "@/lib/filters/closes";
 import { useNow, useZone } from "@/components/clock";
 import { TAXONOMY, TAXONOMY_TREE } from "@/lib/taxonomy";
 import { FilterPanel } from "@/components/screener/FilterPanel";
@@ -24,8 +24,6 @@ type Change = (p: Partial<FilterState>) => void;
 type Opt = { key: string; label: string; n?: number; patch: Partial<FilterState>; on: boolean };
 
 const nf = formatCount;   // docs/18 §4
-const H = 3_600_000;
-const r2 = (x: number) => Math.round(x * 100) / 100;
 const CATEGORIES = new Set(TAXONOMY_TREE.map((n) => n.id));
 
 const SIMPLE_SORTS: { label: string; sort: FilterState["sort"] }[] = [
@@ -212,25 +210,22 @@ export function FilterPills({ state: s, mode, facets, meta, onChange, onReset, c
   ];
   const retValue = s.roi_min === undefined ? undefined : `${s.roi_min}%+`;
 
-  // Closes: windows in the viewer's timezone, stored as hours from the scan (what the data measures from)
-  const scan = meta?.meta.scanned_at ? meta.meta.scanned_at * 1000 : null;
-  const win = (kind: string, hours = 0) => {
-    if (!scan) return { after: undefined, within: kind === "hours" ? hours : 168 };
-    const w = timeWindow(kind, Math.max(scan, now), tz, hours);
-    const after = (w.from - scan) / H;
-    return { after: after > 0.05 ? r2(after) : undefined, within: r2((w.to - scan) / H) };
-  };
+  // Closes: days in the viewer's timezone (lib/filters/closes.ts). The counts are by hours from the scan, which is what the server counts in.
+  const scan = meta?.meta.scanned_at;
+  const hoursTo = (t: number | undefined) => (scan === undefined || t === undefined ? undefined : (t - scan) / 3600);
   const between = (after: number | undefined, within: number) =>
     facets?.closes_h.reduce((sum, n, i) => (i >= Math.ceil(after ?? 0) && i <= Math.floor(within) ? sum + n : sum), 0);
+  const noCloses = { closes_from: undefined, closes_to: undefined, closes_within_h: undefined, closes_after_h: undefined };
+  const byHours = s.closes_within_h !== undefined || s.closes_after_h !== undefined;
+  const w = closeWindows(Math.floor(now / 60_000) * 60_000, tz);
   const closes: Opt[] = [
-    { key: "any", label: "Any time", n: facets?.closes_h.reduce((a, b) => a + b, 0), on: s.closes_within_h === undefined && s.closes_after_h === undefined, patch: { closes_within_h: undefined, closes_after_h: undefined } },
-    ...([["6h", "Next 6 hours", win("hours", 6)], ["today", "Today", win("today")], ["tomorrow", "Tomorrow", win("tomorrow")], ["week", "This week", win("week")]] as const).map(([k, label, w]) => ({
-      key: k, label, n: between(w.after, w.within),
-      on: s.closes_after_h === w.after && s.closes_within_h === w.within,
-      patch: { closes_after_h: w.after, closes_within_h: w.within },
+    { key: "any", label: "Any time", n: facets?.closes_h.reduce((a, b) => a + b, 0), on: !byHours && s.closes_from === undefined && s.closes_to === undefined, patch: noCloses },
+    { key: "6h", label: "Next 6 hours", n: between(undefined, 6), on: s.closes_within_h === 6 && s.closes_after_h === undefined, patch: { ...noCloses, closes_within_h: 6 } },
+    ...([["today", "Today"], ["tomorrow", "Tomorrow"], ["week", "This week"]] as const).map(([k, label]) => ({
+      key: k, label, n: between(hoursTo(w[k].closes_from), hoursTo(w[k].closes_to) ?? 168), on: !byHours && inWindow(s, w[k]), patch: { ...noCloses, ...w[k] },
     })),
   ];
-  const closesValue = closes.find((o) => o.on && o.key !== "any")?.label ?? (s.closes_within_h !== undefined || s.closes_after_h !== undefined ? "Custom" : undefined);
+  const closesValue = closes.find((o) => o.on && o.key !== "any")?.label ?? (closes[0]!.on ? undefined : "Custom");
 
   const sorts: Opt[] = SIMPLE_SORTS.map((o) => ({ key: o.label, label: o.label, on: s.sort.key === o.sort.key && s.sort.dir === o.sort.dir, patch: { sort: o.sort } }));
   const sortLabel = sorts.find((o) => o.on)?.label ?? "Custom";

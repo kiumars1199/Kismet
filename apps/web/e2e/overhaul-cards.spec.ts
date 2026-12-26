@@ -143,7 +143,7 @@ test("filter bar: sport chip, multiplier and date land in the URL, and stay afte
   await expect(page).toHaveURL(/x0=1\.5/);
   await expect(page).toHaveURL(/x1=2/);
   await bar.getByTestId("bar-date").selectOption("week");
-  await expect(page).toHaveURL(/cw=/);
+  await expect(page).toHaveURL(/ct=\d+/);
   await expect(page).toHaveURL(/t=sports\.soccer/);   // the sheet leaves the chosen sport alone
   await expect(bar.getByTestId("us-chip")).toHaveAttribute("aria-pressed", "false");   // owner, Dec 1: it never turns "On Polymarket US" on
   await page.keyboard.press("Escape");
@@ -260,4 +260,27 @@ test("390x844: with one sort and one sport place, the first bet row sits higher 
   await expect(page.getByTestId("bar-sort")).toHaveCount(0);   // Today: the sort is inside the Filters sheet
   await expect(page.getByTestId("ice-sort")).toHaveCount(0);
   await expect(page.getByTestId("bar-sport")).toHaveCount(0);
+});
+
+test("Closes today is still on, and still says so, after the page has been open a while (Dec 26)", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const bar = await openFilters(page);
+  await bar.getByTestId("bar-date").selectOption("today");
+  await expect(page).toHaveURL(/ct=\d+/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("filters-button")).toHaveText("Filters (1)");
+  // half an hour later: it used to be hours from the last scan, so it no longer matched and the count and Clear went away with the list still cut
+  await page.clock.install({ time: Date.now() + Math.min(30 * 60_000, Math.max(0, new Date().setHours(23, 59, 0, 0) - Date.now())) });
+  await page.reload();
+  await expect(page.getByTestId("filters-button")).toHaveText("Filters (1)");
+  await expect((await openFilters(page)).getByTestId("bar-date")).toHaveValue("today");
+  await page.keyboard.press("Escape");
+  await page.getByTestId("filters-clear").click();
+  await expect(page).not.toHaveURL(/ct=/);
+  await expect(page.getByTestId("filters-button")).toHaveText("Filters");
+  // a saved view in hours is on the Date control too
+  await page.goto("/?cw=6&x0=1.1&x1=1.5&s=win_prob.desc&bt=1");
+  await expect(page.getByTestId("filters-button")).toHaveText("Filters (1)");
+  await expect((await openFilters(page)).getByTestId("bar-date").locator("option:checked")).toHaveText("Next 6 hours");
 });

@@ -3,7 +3,7 @@ import { MULTI, barPatch, barValues, dayOf, multiLabel } from "./FilterBar";
 import { todayHeading } from "@/lib/format";
 import type { FilterState } from "@/lib/filters/state";
 
-const win = { today: { closes_after_h: undefined, closes_within_h: 24 }, week: { closes_after_h: undefined, closes_within_h: 168 } };
+const win = { today: { closes_from: undefined, closes_to: 100 }, week: { closes_from: undefined, closes_to: 700 } };
 const st = (topics?: string[]) => ({ topics, sort: { key: "roi", dir: "desc" } }) as unknown as FilterState;
 
 describe("filter bar with saved topics", () => {
