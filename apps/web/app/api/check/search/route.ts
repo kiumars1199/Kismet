@@ -34,7 +34,7 @@ export async function GET(req: Request): Promise<Response> {
     // only filler words ("the", "who will win"): the search drops them, and with nothing left it listed the top of both lists as if they matched
     if (asksNothing(parsed.data.q, store.search.cities)) return Response.json({ markets: [] } satisfies CheckSearchResponse);
     if (parsed.data.q.length > 120) return Response.json({ error: "Type at most 120 characters" }, { status: 400 });
-    const kalshi = ks ? kalshiWordHits(ks, parsed.data.q, { own: true }) : [];
+    const kalshi = ks ? kalshiWordHits(ks, parsed.data.q) : [];
     // more than the 4 shown, so a title holding the words as typed ("ohio state") can lead the ones that only hold each word somewhere
     const found = apply(store, FilterState.parse({ q: parsed.data.q, view: "markets", group_by_event: false, page_size: PHRASE_POOL }), undefined, undefined, { quick: true });
     const page = { rows: phraseFirst(found.rows, parsed.data.q, (r) => `${r.market.question} | ${r.market.event ?? ""} | ${fullTitle(r.market, r.side)}`).slice(0, 4) };

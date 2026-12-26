@@ -42,8 +42,8 @@ describe("Check a bet: a team typed into the search", () => {
   });
 });
 
-it("the header's search is left as it was: the likelier side of each bet", async () => {
+it("the header's search too (Dec 26): each team's own bet to win", async () => {
   const { markets } = await (await suggest(new Request("http://localhost/api/suggest?q=Utah&view=flags"))).json();
   const k = (markets as Hit[]).filter((m) => m.id.startsWith("kalshi:"));
-  expect(k.every((m) => m.pays < 1.3)).toBe(true);
+  expect(k.map((h) => h.question)).toEqual(["Utah to beat Denver", "Denver to beat Utah"]);
 });
