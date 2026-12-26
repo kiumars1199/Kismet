@@ -484,16 +484,30 @@ describe("the Kalshi bets list", () => {
       },
     }));
     vi.resetModules();
-    expect(await (await import("@/lib/data/warm")).warmLists()).toBe(6);
+    const { warmLists } = await import("@/lib/data/warm");
+    expect(await warmLists(-1)).toBe(6);   // out of time after the home's own lists: no sport is started
     expect(shared.size).toBe(6);
+    const ready = await warmLists();
+    expect(ready).toBeGreaterThan(6);
+    expect(shared.size).toBe(ready);
     vi.resetModules();
     const { kalshiListBody } = await import("@/lib/data/respond");
-    const { homeParams, RANGES } = await import("@/lib/ice-home");
-    const { parse } = await import("@/lib/filters/url");
+    const { homeParams, RANGES, sportChips } = await import("@/lib/ice-home");
+    const { parse, serialize } = await import("@/lib/filters/url");
+    const { BEST_BETS_VERDICTS } = await import("@/lib/filters/state");
     const loads = vi.fn(async () => { throw new Error("nothing should load"); });
     for (const tier of ["free", "pro", "premium"] as const) for (const r of RANGES) {
       const f = parse(homeParams(r));   // what app/signed-in/best/page.tsx asks for
-      expect((await kalshiListBody(loads, { ...f, view: "flags", venue: "kalshi", page: 1 }, tier, "u:someone"))!.rows).toBeDefined();
+      const body = (await kalshiListBody(loads, { ...f, view: "flags", venue: "kalshi", page: 1 }, tier, "u:someone"))!;
+      expect(body.rows).toBeDefined();
+      // Dec 26: the browser's own requests, for the tabs' counts and a tap on a sport chip, find them too. They carry its Best bets default (vd=).
+      const chips = sportChips(body.facets);
+      if (r === RANGES[0]) expect(chips.length).toBeGreaterThan(0);
+      for (const patch of [{}, ...(r === RANGES[0] ? chips : []).map((c) => (c.cat ? { categories: [c.id] } : { topics: [c.id] }))]) for (const range of RANGES) {
+        const asked = serialize({ ...f, ...patch, view: "flags", venue: "kalshi", verdicts: BEST_BETS_VERDICTS, pays_min: range.min, pays_max: "max" in range ? range.max : undefined } as typeof f);
+        expect(asked.get("vd")).toBeTruthy();
+        expect((await kalshiListBody(loads, parse(asked), tier, "u:someone"))!.rows).toBeDefined();
+      }
     }
     expect(loads).not.toHaveBeenCalled();
     vi.doUnmock("next/cache");
