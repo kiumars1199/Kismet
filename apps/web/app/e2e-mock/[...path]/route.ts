@@ -121,9 +121,16 @@ async function supabase(req: Request, path: string[]) {
   return json({ error: "unknown" }, 404);
 }
 
+/** A stand-in outage, by address, so specs running side by side never feel each other's: "…+outage@…" gets the account service's 503
+ *  wherever an email or a password is sent to it; "…+goesdown@…" signs in, and then every "who is this?" (auth/v1/user) gets 503. */
+const outage = (email: unknown) => /\+outage@/.test(String(email ?? ""));
+const goesDown = (email: unknown) => /\+goesdown@/.test(String(email ?? ""));
+const serviceDown = () => json({ code: 503, msg: "Service Unavailable" }, 503);
+
 async function gotrue(req: Request, url: URL, p: string[]) {
   const route = p.join("/");
   const body = req.method === "GET" || req.method === "DELETE" ? {} : await req.json().catch(() => ({}));
+  if (outage(body.email) && (route === "otp" || route === "signup" || route === "recover" || route === "token")) return serviceDown();
   // Emails a PKCE link (GoTrue verifies it, then redirects to redirect_to?code=…).
   const mail = (email: string, kind: Code["kind"]) => {
     const code = randomUUID();
@@ -183,6 +190,7 @@ async function gotrue(req: Request, url: URL, p: string[]) {
   if (route === "user") {
     const who = caller(req);
     const u = who && who !== "admin" ? db().users.get(who) : undefined;
+    if (u && req.method === "GET" && goesDown(u.email)) return serviceDown();
     if (u && req.method === "PUT" && typeof body.password === "string") u.password = body.password;   // updateUser({ password })
     return u ? json(gotrueUser(u)) : json({ code: 401, error_code: "bad_jwt", msg: "invalid JWT" }, 401);
   }
