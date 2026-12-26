@@ -15,12 +15,17 @@ type Bet = Pick<JournalEntry, "price" | "shares" | "fee">;
 
 export const stake = (b: Bet) => b.shares * (b.price + b.fee);
 
-export function pnl(b: Bet, result: Result): number {
+/** `worth`: what each share paid back when nobody won ("split"): half on Polymarket, Kalshi's own figure on Kalshi. */
+export function pnl(b: Bet, result: Result, worth = 0.5): number {
   if (result === "won") return b.shares * (1 - b.price - b.fee);
   if (result === "lost") return -b.shares * (b.price + b.fee);
-  if (result === "split") return b.shares * (0.5 - b.price - b.fee);
+  if (result === "split") return b.shares * (worth - b.price - b.fee);
   return 0;
 }
+
+/** What a settled "split" bet paid back per share, read from its saved profit, so an edit keeps it. */
+export const splitWorth = (r: Bet & Pick<JournalEntry, "result" | "pnl_usd">): number =>
+  r.result === "split" && r.pnl_usd !== null && r.shares > 0 ? r.pnl_usd / r.shares + r.price + r.fee : 0.5;
 
 export const clv = (b: Pick<JournalEntry, "price" | "closing_price">): number | null =>
   b.closing_price == null ? null : b.closing_price - b.price;
@@ -29,7 +34,8 @@ export const clv = (b: Pick<JournalEntry, "price" | "closing_price">): number | 
 export const entryReturn = (b: Pick<JournalEntry, "price" | "fee" | "model_edge">): number | null =>
   b.model_edge == null || b.price + b.fee <= 0 ? null : (b.model_edge / (b.price + b.fee)) * 100;
 
-export interface Settlement { resolved: boolean; winner_side_index: 0 | 1 | null; closing_prices: [number | null, number | null] }
+/** `yes_paid`: no winner, and what one share of side 0 paid (0-1; side 1 got the rest). Absent: half each. */
+export interface Settlement { resolved: boolean; winner_side_index: 0 | 1 | null; closing_prices: [number | null, number | null]; yes_paid?: number }
 
 /** A bet the person typed in (components/journal/AddBet.tsx: a parlay, or one Kismet doesn't list): no page, no market to ask, its result is marked by hand. */
 export const OWN_BET_PREFIX = "own-";
@@ -68,7 +74,7 @@ export function settlePatch(e: JournalEntry, s: Settlement | undefined, now = ne
   if (closing !== null && e.closing_price !== closing) p.closing_price = closing;
   if (s.resolved && e.result === null) {
     const result: Result = s.winner_side_index === null ? "split" : s.winner_side_index === e.side_index ? "won" : "lost";
-    Object.assign(p, { result, pnl_usd: pnl(e, result), settled_at: now.toISOString() });
+    Object.assign(p, { result, pnl_usd: pnl(e, result, s.yes_paid === undefined ? 0.5 : e.side_index === 0 ? s.yes_paid : 1 - s.yes_paid), settled_at: now.toISOString() });
   }
   return Object.keys(p).length ? p : null;
 }
