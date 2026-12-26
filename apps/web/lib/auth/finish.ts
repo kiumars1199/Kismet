@@ -11,14 +11,15 @@ import { DEMO_MODE } from "@/lib/config";
 import { syncTopicsCookie } from "@/lib/repo/server";
 import { getSettings } from "@/lib/settings";
 import { afterSignIn } from "./after-signin";
+import { clientRetried } from "@/lib/db-retried";
 
 export async function finishSignIn(supabase: SupabaseClient, user: User, next: string, termsAt: () => Promise<string | null>): Promise<string> {
   const back = (error: string) => `/login?error=${error}&next=${encodeURIComponent(next)}`;
   const out = async (error: string) => { await supabase.auth.signOut({ scope: "local" }).catch(() => {}); return back(error); };
   const readProfile = () => supabase.from("profiles").select("accepted_terms_at, onboarded_at").eq("user_id", user.id).maybeSingle();
   let read = await readProfile();
-  if (read.error) read = await readProfile();
-  // The profile could not be read, twice (the database had a bad moment). Going on meant "a brand-new account": someone coming back was
+  if (read.error && !clientRetried(read.status)) read = await readProfile();
+  // The profile could not be read, after another try by us or by the database client itself (the database had a bad moment). Going on meant "a brand-new account": someone coming back was
   // sent through setup again, counted as a new sign-up, welcomed by email again, and the day they accepted the Terms was overwritten with
   // today, or they were told to tick a box they ticked long ago (Dec 26). No answer is not "new here": try again in a minute.
   if (read.error) {

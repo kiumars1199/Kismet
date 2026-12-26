@@ -13,6 +13,7 @@ import { isAdminEmail } from "@/lib/admin/core";
 import { delayMin } from "@/lib/settings-core";
 import { behindWords } from "@/lib/format";
 import { isAppToken } from "./app-token";
+import { clientRetried } from "@/lib/db-retried";
 
 const env = () => ({
   url: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
@@ -114,7 +115,7 @@ export const getMe = cache(async function getMe(): Promise<Me> {
     pausedUntilOf(sb, user.id),
   ]);
   let res = first;
-  if (res.error) res = await sb.from("subscriptions").select("*").eq("user_id", user.id).maybeSingle();
+  if (res.error && !clientRetried(res.status)) res = await sb.from("subscriptions").select("*").eq("user_id", user.id).maybeSingle();
   if (res.error && !isAdminEmail(user, process.env.ADMIN_EMAILS, DEMO_MODE)) throw new Error(`subscriptions read failed: ${res.error.message}`);
   return { ...meOf(user, res.error ? null : res.data), paused_until: paused };
 });
