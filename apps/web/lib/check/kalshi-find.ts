@@ -4,6 +4,8 @@ import type { Store } from "@/lib/data/store";
 import { FilterState } from "@/lib/filters/state";
 import { apply } from "@/lib/filters/apply";
 import { KALSHI_ID_PREFIX, kalshiPays, kalshiTitle } from "@/lib/kalshiHome";
+import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
+import { parse, type ParsedQuery } from "@/lib/search/parse";
 import type { Market, Side } from "@/lib/types";
 
 export interface CheckHit { id: string; question: string; side_index: 0 | 1; outcome: string; pays: number | null }
@@ -41,17 +43,28 @@ export const kalshiSoon = async (load: Promise<Store | undefined>, ms = 600): Pr
   return Promise.race([load.catch(() => undefined), new Promise<undefined>((r) => { t = setTimeout(() => r(undefined), ms); })]).finally(() => clearTimeout(t));
 };
 
-/** A team's own bet. In a game each team has its own Kalshi bet, and the likelier side of the underdog's is "Utah not to win": the
- *  favourite's bet a second time, in worse words, while "Utah to beat Denver" was never offered to someone who typed "Utah" (Dec 24).
- *  Yes on a team's bet is that team to win; it is kept only when it can be bought. Anything that is not a team's win keeps its side. */
-const teamToWin = (m: Market, s: Side): Side => {
-  const yes = m.sides[0];
-  return yes && yes !== s && kalshiPays(yes.ask) !== null && / to beat /.test(kalshiTitle(m.question, yes.outcome)) ? yes : s;
+/** The side of a bet the words ask for. The likelier side was offered, so "joe burrow" gave "Joe Burrow not to score the first touchdown, 1.04x",
+ *  "taylor over 80 yards" gave "79 or fewer", and "Utah" gave "Utah not to win", the favourite's bet a second time in worse words (Dec 24, Dec 26).
+ *  Kalshi's Yes is the thing happening, which is what people type; "under", "not" and the like ask for No. A game's total has no such side: without
+ *  "over" or "under" it stays the likelier one. A search for a payout, a chance or a side keeps the side that has it. */
+const ASKS_NO = /\b(?:under|below|not|no|fewer|less|lose|loses|won'?t|doesn'?t|against)\b|\bu ?\d/i, ASKS_YES = /\b(?:over|above|more|at least)\b|\bo ?\d|\d\+/i;
+const sideAsked = (m: Market, s: Side, q: string, p: ParsedQuery): Side => {
+  if (p.side || p.pays || p.chance || p.price) return s;
+  const no = ASKS_NO.test(q);
+  if (!no && !ASKS_YES.test(q) && kalshiBetTypes(m).includes("totals")) return s;
+  const want = m.sides[no ? 1 : 0];
+  return want && kalshiPays(want.ask) !== null ? want : s;
 };
 
-/** The Kalshi bets these words find, the likelier side of each. `own`: the checker's search, where a team's bet is the team to win
- *  (as a pasted link to the game already lists them). */
-export function kalshiWordHits(ks: Store, q: string, { own = false, tz }: { own?: boolean; tz?: string } = {}): CheckHit[] {
-  const page = apply(ks, FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: 12 }), undefined, undefined, { quick: true });
-  return unique(page.rows.map((r) => hit(r.market, own ? teamToWin(r.market, r.side) : r.side)));
+/** The Kalshi bets these words find, on the side they ask for. Words that name no bet ("nfl today", "tonights games") list who wins each game first,
+ *  the most traded ones: they came in ticker order, so first-touchdown bets on players nobody typed filled the list (Dec 26). */
+export function kalshiWordHits(ks: Store, q: string, { tz }: { tz?: string } = {}): CheckHit[] {
+  const p = parse(q, { cities: ks.search.cities, tz });
+  const open = !p.text.length && !p.sort;
+  const f = FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: open ? 200 : 12, ...(open ? { sort: { key: "volume", dir: "desc" } } : {}) });
+  const { rows } = apply(ks, f, undefined, undefined, { quick: true });
+  if (open) rows.sort((a, b) => kalshiSearchRank(b.market) - kalshiSearchRank(a.market));
+  const hits = rows.map((r) => hit(r.market, sideAsked(r.market, r.side, q, p)));
+  const twice = (h: CheckHit) => Number(/ not to win$/.test(h.question));   // "favorites tonight": the other team's own bet says the same, in better words
+  return unique(hits.sort((a, b) => twice(a) - twice(b)));
 }
