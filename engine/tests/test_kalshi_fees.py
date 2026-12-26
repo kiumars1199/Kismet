@@ -64,3 +64,26 @@ def test_the_index_carries_it_and_a_failed_read_never_costs_the_crawl(tmp_path):
     assert out[0]["meta"]["fee_mult"] == {"KXBTCY": 0, "KXMLBEXTRAS": 0.5}     # the last list
     assert data["markets"] and any("fees not refreshed" in n for n in data["meta"]["notes"])
     json.dumps(out[0])
+
+
+class Special(Crawl):
+    """One game with its own fee, one whose fee is written as its series', one bet with the fee waived until 2000 (unix)."""
+    def get(self, path, **params):
+        if path != "/events":
+            return super().get(path, **params)
+        m = lambda t, **k: {"ticker": t, "yes_ask_dollars": "0.5000", "yes_bid_dollars": "0.4800", "close_time": "2027-01-01T05:00:00Z", **k}
+        return {"cursor": "", "events": [
+            {"event_ticker": "KXBTCY-27", "series_ticker": "KXBTCY", "fee_type_override": "quadratic", "fee_multiplier_override": 1, "markets": [m("KXBTCY-27-A")]},
+            {"event_ticker": "KXBTCY-28", "series_ticker": "KXBTCY", "fee_type_override": "quadratic", "fee_multiplier_override": 0, "markets": [m("KXBTCY-28-A")]},
+            {"event_ticker": "KXNFLGAME-1", "series_ticker": "KXNFLGAME", "fee_type_override": "flat", "fee_multiplier_override": 0, "markets": [
+                m("KXNFLGAME-1-A"), m("KXNFLGAME-1-B", fee_waiver_expiration_time="1970-01-01T00:33:20Z")]},
+            {"event_ticker": "KXNFLGAME-2", "series_ticker": "KXNFLGAME", "fee_type_override": None, "fee_multiplier_override": None, "markets": [m("KXNFLGAME-2-A")]}]}
+
+
+def test_a_fee_for_one_game_or_a_waived_bet_is_kept_by_ticker(tmp_path):
+    state = k.state_paths(str(tmp_path / "data" / "cache"))
+    series = {"KXBTCY": 0, "KXMLBEXTRAS": 0.5}
+    for now, own in ((1999, {"KXBTCY-27-A": 1, "KXNFLGAME-1-B": 0}), (2000, {"KXBTCY-27-A": 1})):
+        out = []
+        k.build(Special(SERIES), state, now=now, all_out=out)
+        assert out[0]["meta"]["fee_mult"] == {**series, **own}

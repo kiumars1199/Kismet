@@ -85,7 +85,7 @@ export interface Market {
   // docs/16 §3 market matching (engine job kalshi_match, not built yet). Set only when confidence >= 0.9.
   kalshi_ticker?: string | null;
   starts_at?: number | null;   // Kalshi bets: estimated game start, unix s (docs/03); null/absent = unknown. A bet whose start has passed is never listed.
-  fee_mult?: number;           // Kalshi bets: this series' own fee multiplier when it is not the standard 1 (0 = Kalshi charges no fee)
+  fee_mult?: number;           // Kalshi bets: this bet's own fee multiplier (Kalshi sets it for a series, a game or a bet) when it is not the standard 1 (0 = Kalshi charges no fee)
   kalshi_unavailable?: true;   // F4: Kalshi lists this market but its snapshot is filtered out by age or delay for this store: the block says "Not available right now"
   kalshi_matched_ticker?: string;   // F4 (#52): the matcher's Kalshi ticker, kept apart from kalshi_ticker so the bet venue doesn't flip to Kalshi
   kalshi_match_conf?: number;
@@ -329,7 +329,7 @@ export interface KalshiSettled {
  *  ("ticker", "title", "subtitle", "topic", "series", "yes_bid_cents", "yes_ask_cents", "last_price_cents", "volume",
  *  "close_epoch"). Server only: the browser gets filtered pages from /api/markets?venue=kalshi. */
 export interface KalshiIndexFile {
-  meta: { source: "Kalshi"; attribution: string; fetched_at: number; n: number; columns: string[]; fee_mult?: Record<string, number> };   // fee_mult: series with their own fee (Dec 26)
+  meta: { source: "Kalshi"; attribution: string; fetched_at: number; n: number; columns: string[]; fee_mult?: Record<string, number> };   // fee_mult: series, and single bets by ticker, with their own fee (Dec 26)
   /** The 11th element (start_ts: estimated game start, unix s, null = unknown) was appended Dec 7: older files have 10 and read as unknown. */
   rows: [string, string, string, string, string, number | null, number | null, number | null, number, number | null, (number | null)?][];
 }

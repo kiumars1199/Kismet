@@ -380,7 +380,7 @@ export interface KalshiSettled {
 // order. kalshi.json keeps only the top 2,000; this one feeds search and topic filters (/api/markets?venue=kalshi).
 export interface KalshiIndexFile {
   meta: { source: "Kalshi"; attribution: string; fetched_at: number; n: number; columns: string[];
-          fee_mult?: Record<string, number> };   // Dec 26: series ticker -> Kalshi's fee multiplier, only where it is not 1 (0 = no fee)
+          fee_mult?: Record<string, number> };   // Dec 26: series ticker -> Kalshi's fee multiplier, only where it is not 1 (0 = no fee); market ticker -> the same where one game or bet differs from its series (read first)
   rows: [ticker: string, title: string, subtitle: string, topic: string, series: string, yes_bid_cents: number | null,
          yes_ask_cents: number | null, last_price_cents: number | null, volume: number, close_epoch: number | null,
          start_ts?: number | null][];   // Dec 7: appended; files with 10 elements still parse and read as null

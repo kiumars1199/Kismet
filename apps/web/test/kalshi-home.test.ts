@@ -107,6 +107,16 @@ describe("a series with its own Kalshi fee", () => {
     expect(liveFigures(0.5, 0).pays).toBe("pays 2.00x");
     expect(liveFigures(0.5).pays).toBe("pays 1.93x");
   });
+  it("a fee Kalshi sets for one bet wins over its series', in the list, the search rows and the Live lines", () => {
+    const own = { KXBTCY: 0, "KXBTCY-27JAN0100-B95000": 1, "KXNFLGAME-26DEC00-X": 0.5 };
+    const ks = build(file(own));
+    const pays = (id: string) => { const m = ks.byId.get(id)!; return kalshiPaysText(m.sides[0]!.ask, m.fee_mult); };
+    expect(pays(free!)).toBe("1.93x");
+    expect(pays(standard!)).toBe("1.97x");
+    expect(searchKalshi(indexFromFile(file(own)), { page: 1, page_size: 10 }, SCAN).rows.map((r) => r.fee_mult)).toEqual([1, undefined, 0.5]);
+    const started = Object.assign([...file().rows[2]!], { 10: SCAN - 60 }) as Tuple;
+    expect(liveCandidates([started], SCAN, own)[0]!.fee_mult).toBe(0.5);
+  });
   it("a file from before the list existed: the standard fee everywhere", () => {
     const ks = build(file());
     for (const id of [free!, half!, standard!]) expect(ks.byId.get(id)!.sides[0]!.fee, id).toBeCloseTo(0.0175, 9);

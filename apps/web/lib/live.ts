@@ -5,6 +5,7 @@
 import { kalshiPageUrl } from "@/lib/trade/urls";
 import type { KalshiIndexFile } from "@/lib/types";
 import { isKalshiGame, isPartOfGame, kalshiGameKey, kalshiGameRank } from "@/lib/kalshiGame";
+import { feeMultIn } from "@/lib/kalshiId";
 import { kalshiPaysText, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
 
 export const LIVE_LABEL = "Live: Kalshi's price right now. No sportsbook chance during the game.";
@@ -41,7 +42,8 @@ export function liveCandidates(rows: readonly Tuple[], nowS: number, feeMult?: R
     if (!isKalshiGame(m) || isPartOfGame({ ...m, question: title })) continue;
     const key = kalshiGameKey(m);
     if (!key) continue;
-    out.push({ ticker, question: title, label: subtitle, url: kalshiPageUrl(series, ticker), key, startedAt: start, ...(feeMult?.[series] === undefined ? {} : { fee_mult: feeMult[series] }) });
+    const mult = feeMultIn(feeMult, t);
+    out.push({ ticker, question: title, label: subtitle, url: kalshiPageUrl(series, ticker), key, startedAt: start, ...(mult === undefined ? {} : { fee_mult: mult }) });
   }
   return out;
 }
