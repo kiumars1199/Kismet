@@ -1,7 +1,10 @@
 // Delete account (docs/14 §1): confirm by typing the email → cancel Stripe subscription → delete the
 // Supabase user (every row cascades) → sign out. Stripe first: a failed cancel must not leave a paying ghost.
+import { cookies } from "next/headers";
 import { z } from "zod";
 import { deleteAccount } from "@/lib/auth/delete";
+import { DELETED_COOKIE } from "@/lib/auth/ended-cookie";
+import { COOKIE_OPTIONS } from "@/lib/auth/server";
 import { readBody, withUser } from "@/lib/repo/server";
 import { TOO_LARGE, tooLarge } from "@/lib/body";
 
@@ -23,5 +26,6 @@ export const DELETE = (req: Request) =>
     const r = await deleteAccount(userId);
     if (!r.ok) return Response.json({ error: r.error }, { status: r.status });
     await db.auth.signOut({ scope: "local" }).catch(() => {});
+    (await cookies()).set(DELETED_COOKIE, "1", { ...COOKIE_OPTIONS, maxAge: 86_400 });   // middleware.ts: Sign up next, not "You were signed out"
     return Response.json({ deleted: true });
   });

@@ -84,7 +84,7 @@ test("S7 sign up → upgrade with Stripe → Pro unlocks live data and exact num
 });
 
 test("account delete: type the email, everything goes, signed out", async ({ page }) => {
-  const email = `del-${Date.now()}@example.com`;
+  const email = `del-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`;
   await signIn(page, email);
   await page.goto("/account");
   await page.getByRole("button", { name: "Delete account…" }).click();
