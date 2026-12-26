@@ -43,7 +43,8 @@ export class WordIndex {
   private texts = new Map<string, { words: number[]; unique: number }>();
   private count = 0;
 
-  constructor(private readonly boosts: readonly number[], private readonly tokenize: (s: string) => string[]) {
+  /** `also`: more words a text is found by, beside its own (lib/search/spelling.ts). */
+  constructor(private readonly boosts: readonly number[], private readonly tokenize: (s: string) => string[], private readonly also: (s: string) => string[] = () => []) {
     this.lengths = boosts.map(() => []);
     this.totals = boosts.map(() => 0);
   }
@@ -64,7 +65,7 @@ export class WordIndex {
   private split(text: string) {
     let hit = this.texts.get(text);
     if (!hit) {
-      const words = this.tokenize(text).map((w) => {
+      const words = [...this.tokenize(text), ...this.also(text)].map((w) => {
         let id = this.ids.get(w);
         if (id === undefined) {
           this.ids.set(w, (id = this.words.length));

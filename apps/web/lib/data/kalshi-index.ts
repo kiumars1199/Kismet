@@ -2,6 +2,7 @@
 // caches the built index for 120 s. Kalshi rows have no model chance, so they never become flags or Best bets.
 import { kalshiNicknames, plainTeams, spursToo } from "@/lib/kalshiTeams";
 import { TEXT_ALIASES } from "@/lib/search/aliases";
+import { alsoTyped, fold, joinInitials } from "@/lib/search/spelling";
 import { STOP } from "@/lib/search/parse";
 import { kalshiPageUrl } from "@/lib/trade/urls";
 import type { KalshiFile, KalshiIndexFile } from "@/lib/types";
@@ -25,7 +26,7 @@ export interface KalshiPage { total: number; page: number; page_size: number; pa
 type Tuple = KalshiIndexFile["rows"][number];
 export interface KalshiIndex { fetchedAt: number; rows: Tuple[]; hay: string[]; nick: string[][]; feeMult?: Record<string, number> }
 
-const hayOf = (t: Tuple) => `${t[1]} ${t[2]} ${t[0]}`.toLowerCase();
+const hayOf = (t: Tuple) => [fold(`${t[1]} ${t[2]} ${t[0]}`), ...alsoTyped(`${t[1]} ${t[2]}`)].join(" ");
 /** Team nicknames, matched from the start of the word: "nets" must not find the Hornets. */
 const nickOf = (t: Tuple) => [...kalshiNicknames(t[0]), ...spursToo(t[1])];
 const plain = (t: Tuple): Tuple => {
@@ -69,7 +70,7 @@ export const inTopic = (topic: string, id: string) => topic === id || topic.star
 
 export interface KalshiQuery { q?: string; topics?: string[]; categories?: string[]; page: number; page_size: number }
 
-export const tokens = (q: string) => q.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+export const tokens = (q: string) => joinInitials(fold(q)).split(/[^a-z0-9]+/).filter(Boolean);
 
 const ALIAS = new RegExp(`\\b(${Object.keys(TEXT_ALIASES).sort((a, b) => b.length - a.length).join("|")})\\b`, "g");
 
