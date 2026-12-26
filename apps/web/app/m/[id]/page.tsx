@@ -1,5 +1,6 @@
 // Shareable market page (T-25): the drawer's content as a page, server-rendered from the store.
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
 import { cache } from "react";
@@ -24,6 +25,7 @@ import { shareableFacts } from "@/lib/share/card-data";
 import { canBeta } from "@/lib/beta";
 import { kalshiDetail, isKalshiId } from "@/lib/data/kalshi-detail";
 import { overBet } from "@/lib/data/kalshi-over";
+import { polyOver } from "@/lib/data/poly-over";
 import { getKalshiHomeStore, preloadKalshi } from "@/lib/data/kalshi-home";
 import { nowFor } from "@/lib/filters/apply";
 import { freeView } from "@/lib/data/gate";
@@ -32,7 +34,7 @@ import { plainTitle } from "@/lib/card";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { KalshiBetLive } from "@/components/market/KalshiBetLive";
-import { KalshiOver } from "@/components/market/KalshiOver";
+import { KalshiOver, PolymarketOver } from "@/components/market/KalshiOver";
 import { clientKey, rateLimit } from "@/lib/abuse";
 
 /** M7: the share description in chance language: "70% chance to win, pays 1.47x". No return claim. */
@@ -97,6 +99,14 @@ const loadOver = cache(async (id: string) => {
   return canBeta(ctx.me, "kalshi") && kalshiDataEnabled() ? overBet(id, async () => !(await rateLimit("book", clientKey(ctx.req, ctx.me.user?.id)))) : null;
 });
 
+/** The same for a Polymarket bet, signed out too: how a bet ended is public, and a link a friend shared is opened signed out. */
+const loadPolyOver = cache(async (id: string) => polyOver(id, async () => {
+  const [me, h] = await Promise.all([getMe(), headers()]);
+  return !(await rateLimit("book", clientKey(new Request("http://page/", { headers: h }), me.user?.id)));
+}).catch(() => null));
+const sideOf = (s?: string): 0 | 1 | null => (s === "0" ? 0 : s === "1" ? 1 : null);
+const overMeta = async (id: string): Promise<Metadata> => ({ title: (await loadPolyOver(id))?.name ?? "Market", robots: { index: false } });
+
 const kalshiSide = (m: Market, side?: string): 0 | 1 => (side === "0" ? 0 : side === "1" ? 1 : m.best.side_index === 1 ? 1 : 0);
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
@@ -111,8 +121,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   }
   if (await teaser()) {
     const id = (await params).id;
-    const t = await marketTeaser(id).catch(() => null);
-    return t ? preview(id, t.title, TEASER_DESCRIPTION, sp) : { title: "Market" };
+    const t = await marketTeaser(id).catch(() => undefined);   // undefined: no data yet, which is not a bet that is gone
+    if (t === undefined) return { title: "Market" };
+    return t ? preview(id, t.title, TEASER_DESCRIPTION, sp) : overMeta(id);
   }
   let data: MarketResponse | null;
   try {
@@ -120,7 +131,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   } catch (e) {
     return e instanceof SlowDown ? { title: "Market", robots: { index: false } } : { title: "Market" };   // RT3-02: never index the slow-down state
   }
-  if (!data) return { title: "Market" };
+  if (!data) return overMeta((await params).id);
   const m = data.market;
   return preview(m.id, m.question, `${chanceToWin(m)}, based on past results. Market analytics, not financial advice.`, sp);
 }
@@ -140,7 +151,7 @@ export default async function Page({ params, searchParams }: Props) {
     if (!km) {
       const over = await loadOver(id).catch(() => null);
       if (!over) notFound();
-      return <KalshiOver bet={over} side={side === "0" ? 0 : side === "1" ? 1 : null} />;
+      return <KalshiOver bet={over} side={sideOf(side)} />;
     }
     const sideIndex = kalshiSide(km.m, side);
     return <KalshiBetLive m={km.m} openS={km.openS} sideIndex={sideIndex} nowS={Math.floor(Date.now() / 1000)} zone={(await requestZone()) ?? undefined} />;
@@ -152,7 +163,11 @@ export default async function Page({ params, searchParams }: Props) {
     } catch (e) {
       return <div className="mx-auto w-full max-w-[720px]"><PendingState line={pendingLine(e)} /></div>;   // no store yet is not a missing page
     }
-    if (!t) notFound();
+    if (!t) {
+      const over = await loadPolyOver(id);
+      if (!over) notFound();
+      return <PolymarketOver bet={over} side={sideOf(side)} />;
+    }
     return <><InviteRef /><TeaserView t={t} path={`/m/${encodeURIComponent(id)}`} zone={await requestZone()} /></>;   // F13: ?ref=<code> remembers the sharer
   }
   let data: MarketResponse | null;
@@ -162,7 +177,11 @@ export default async function Page({ params, searchParams }: Props) {
     if (e instanceof SlowDown) return <div className="mx-auto w-full max-w-[720px]"><SlowDownState /></div>;
     return <div className="mx-auto w-full max-w-[720px]"><PendingState line={pendingLine(e)} /></div>;   // a missing store is not a missing market
   }
-  if (!data) notFound();
+  if (!data) {
+    const over = await loadPolyOver(id);
+    if (!over) notFound();
+    return <PolymarketOver bet={over} side={sideOf(side)} />;
+  }
   const m = data.market;
   return (
     <div className="mx-auto w-full max-w-[720px]">

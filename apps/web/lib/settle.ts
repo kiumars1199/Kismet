@@ -16,7 +16,7 @@ const TTL_MS = 10 * 60_000;
 const cache = new Map<string, { at: number; v: Settlement }>();
 const OPEN: Settlement = { resolved: false, winner_side_index: null, closing_prices: [null, null] };
 
-const arr = (x: unknown): string[] => {
+export const arr = (x: unknown): string[] => {
   if (Array.isArray(x)) return x.map(String);
   try { const v = JSON.parse(String(x)); return Array.isArray(v) ? v.map(String) : []; } catch { return []; }
 };
@@ -52,6 +52,15 @@ async function settleKalshi(ticker: string): Promise<Settlement> {
   return final && win !== null ? { resolved: true, winner_side_index: win, closing_prices: [null, null] } : OPEN;
 }
 
+/** How Polymarket says a market ended. `win` null when resolved: no winner (50/50). */
+export function gammaResult(m: Record<string, unknown>): { resolved: boolean; win: 0 | 1 | null } {
+  const prices = arr(m.outcomePrices).map(Number), uma = String(m.umaResolutionStatus ?? "");
+  const resolved = m.closed === true && prices.length === 2 && (uma === "" || uma === "resolved") &&
+    (prices.some((p) => p >= 0.99) || prices.every((p) => Math.abs(p - 0.5) < 0.01));
+  const win = resolved ? prices.findIndex((p) => p >= 0.99) : -1;
+  return { resolved, win: win === 0 || win === 1 ? win : null };
+}
+
 export async function settleOne(id: string): Promise<Settlement> {
   const hit = cache.get(id);
   if (hit && (hit.v.resolved || Date.now() - hit.at < TTL_MS)) return hit.v;
@@ -63,20 +72,15 @@ export async function settleOne(id: string): Promise<Settlement> {
       return v;
     }
     const m = await json<Record<string, unknown>>(`${GAMMA}/markets/${encodeURIComponent(id)}`);
-    const prices = arr(m.outcomePrices).map(Number);
-    const closed = m.closed === true;
-    const uma = String(m.umaResolutionStatus ?? "");
-    const resolved = closed && prices.length === 2 && (uma === "" || uma === "resolved") &&
-      (prices.some((p) => p >= 0.99) || prices.every((p) => Math.abs(p - 0.5) < 0.01));
+    const { resolved, win } = gammaResult(m);
     let v: Settlement = OPEN;
     if (resolved) {
-      const win = prices.findIndex((p) => p >= 0.99);
       const end = Date.parse(String(m.endDate ?? m.closedTime ?? "")) / 1000;
       const closedAt = Date.parse(String(m.closedTime ?? "").replace(" ", "T").replace(/\+00$/, "Z")) / 1000;
       const cutoff = Math.min(...[end, closedAt].filter(Number.isFinite), Date.now() / 1000);
       const tokens = arr(m.clobTokenIds);
       const [c0, c1] = await Promise.all([closingPrice(tokens[0], cutoff), closingPrice(tokens[1], cutoff)]);
-      v = { resolved: true, winner_side_index: win === 0 || win === 1 ? win : null, closing_prices: [c0, c1] };
+      v = { resolved: true, winner_side_index: win, closing_prices: [c0, c1] };
     }
     cache.set(id, { at: Date.now(), v });
     return v;
