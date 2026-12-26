@@ -63,42 +63,88 @@ const stripNumbersRaw = (s: string) => {
 };
 export const ladderKey = (m: Pick<Market, "event_id" | "market_type" | "question"> & { derived?: { period?: string } }, s: Pick<Side, "outcome" | "twin">): string =>
   [m.event_id, m.market_type, m.derived?.period ?? "", stripNumbers(m.question), stripNumbers(s.twin ?? s.outcome)].join("|");
-// Marc, Dec 10 (a filter took 1-2 s): the key runs three regexes, and the list asked for it for every open bet on every request.
-// A store's markets and sides never change once built, so the key is kept per side object (a market's sides are its own). Only the rows a
-// list reads are kept (Dec 11: the build no longer fills it for all 320k Kalshi sides, a third of a fresh server's Kalshi build).
-const ladderMemo = new WeakMap<object, { m: object; k: string }>();
-/** Ladder keys that more than one market of `markets` can have: the only ones the list's per-ladder counting has to track. A key
- *  no other market shares is a ladder of one, counted once whatever happens. Kept per market list (a store's never changes). */
-const sharedMemo = new WeakMap<readonly object[], Set<string>>();
-export function sharedLadderKeys(markets: readonly (Parameters<typeof ladderKey>[0] & { sides: readonly Pick<Side, "outcome" | "twin">[] })[]): Set<string> {
-  let shared = sharedMemo.get(markets);
-  if (shared) return shared;
-  const owner = new Map<string, object>();
-  shared = new Set();
-  for (const m of markets) {
-    let head: string | undefined;   // ladderKey's market part, worked out once for both sides
-    for (const s of m.sides) {
-      // not kept here: the list keeps the keys of the rows it reads (ladderKeyOf), a small part of a store's 320k Kalshi sides
-      const memo = ladderMemo.get(s);
-      const k = memo && memo.m === m ? memo.k : (head ??= ladderHead(m)) + stripNumbers(s.twin ?? s.outcome);
-      const o = owner.get(k);
-      if (o === undefined) owner.set(k, m);
-      else if (o !== m) shared.add(k);
-    }
+/** The ladder of each side of `markets`, as a number: `of(i, side)` for market i's side at that place. 0 = a ladder no other market shares (counted
+ *  once whatever happens); the others run from 1 to `count`. Kept per market list (a store's never changes).
+ *  Dec 26: a list of 165,000 Kalshi bets looked up ladderKey's long text for every bet on every filter tap, about half of the tap's work. */
+export interface LadderNumbers { count: number; of: (i: number, side: number) => number }
+type LadderMarket = Parameters<typeof ladderKey>[0] & { sides: readonly Pick<Side, "outcome" | "twin">[] };
+const ladderMemo = new WeakMap<readonly object[], LadderNumbers>();
+const LADDER_SLICE = 4000;
+/** ladderNumbers, stopping every LADDER_SLICE markets so the Kalshi build can let other requests run. */
+export function* ladderSteps(markets: readonly LadderMarket[]): Generator<void, LadderNumbers> {
+  const kept = ladderMemo.get(markets);
+  if (kept) return kept;
+  // A ladder never leaves its event, so an event with one market has none to share
+  const events = new Map<string, number[]>();
+  let sides = 0;
+  const from = new Int32Array(markets.length);
+  for (const [i, m] of markets.entries()) {
+    const e = events.get(m.event_id);
+    if (e) e.push(i); else events.set(m.event_id, [i]);
+    from[i] = sides;
+    sides += m.sides.length;
+    if (i % LADDER_SLICE === LADDER_SLICE - 1) yield;
   }
-  sharedMemo.set(markets, shared);
-  return shared;
+  const no = new Int32Array(sides);
+  let count = 0, done = 0;
+  for (const e of events.values()) {
+    if (e.length > 1) {
+      const first = new Map<string, { i: number; at: number }>();   // the first side seen of each ladder in this event
+      for (const i of e) {
+        const m = markets[i]!, head = ladderHead(m);
+        for (let k = 0; k < m.sides.length; k++) {
+          const s = m.sides[k]!, key = head + stripNumbers(s.twin ?? s.outcome), at = from[i]! + k;
+          const o = first.get(key);
+          if (!o) first.set(key, { i, at });
+          else {
+            if (o.i !== i && !no[o.at]) no[o.at] = ++count;
+            no[at] = no[o.at]!;
+          }
+        }
+      }
+      // two sides of one market with one key, met before another market joined them
+      for (const i of e) {
+        const m = markets[i]!, a = from[i]!;
+        if (m.sides.length > 1 && !(no[a] && no[a + 1])) for (let k = 0; k < m.sides.length; k++) {
+          const s = m.sides[k]!;
+          no[a + k] = no[first.get(ladderHead(m) + stripNumbers(s.twin ?? s.outcome))!.at]!;
+        }
+      }
+    }
+    done += e.length;
+    if (done >= LADDER_SLICE) { done = 0; yield; }
+  }
+  const out: LadderNumbers = { count, of: (i, side) => no[from[i]! + side]! };
+  ladderMemo.set(markets, out);
+  return out;
 }
-/** ladderKey without the outcome: "event|type|period|question|". */
-const ladderHead = (m: Parameters<typeof ladderKey>[0]): string =>
-  `${m.event_id ?? ""}|${m.market_type ?? ""}|${m.derived?.period ?? ""}|${stripNumbers(m.question)}|`;
-/** ladderKey(m, s), worked out once per (market, side) pair of objects. */
-export function ladderKeyOf(m: Parameters<typeof ladderKey>[0], s: Pick<Side, "outcome" | "twin">): string {
-  const hit = ladderMemo.get(s);
-  if (hit && hit.m === m) return hit.k;
-  const k = ladderKey(m, s);
-  ladderMemo.set(s, { m, k });
-  return k;
+export function ladderNumbers(markets: readonly LadderMarket[]): LadderNumbers {
+  const steps = ladderSteps(markets);
+  for (;;) { const r = steps.next(); if (r.done) return r.value; }
+}
+/** ladderKey without the event and the outcome. */
+const ladderHead = (m: Parameters<typeof ladderKey>[0]): string => `${m.market_type ?? ""}|${m.derived?.period ?? ""}|${stripNumbers(m.question)}|`;
+
+type LadderRow = { market: StoreMarket; side: Side };
+/** collapseLadders for rows in any order, their ladders given as numbers (0 = alone): what it keeps of the rows sorted by `cmp`, in no order. */
+export function collapseNumbered<R extends LadderRow>(rows: R[], no: readonly number[], cmp: (a: R, b: R) => number): (R & { moreInEvent: number })[] {
+  const out: (R & { moreInEvent: number })[] = [], shared = new Map<number, R[]>();
+  for (const [i, r] of rows.entries()) {
+    const n = no[i]!;
+    if (!n) { out.push({ ...r, moreInEvent: 0 }); continue; }
+    const g = shared.get(n);
+    if (g) g.push(r); else shared.set(n, [r]);
+  }
+  for (const g of shared.values()) {
+    if (g.some((r) => r.side.twin)) { out.push(...collapseLadders(g.sort(cmp))); continue; }   // rare: which of two twins stays has rules of its own
+    let top = g[0]!, p = chanceP(top.market, top.side);
+    for (let k = 1; k < g.length; k++) {
+      const r = g[k]!, q = chanceP(r.market, r.side);
+      if (q > p || (q === p && cmp(r, top) < 0)) { top = r; p = q; }
+    }
+    out.push({ ...top, moreInEvent: g.length - 1 });
+  }
+  return out;
 }
 
 /** One row per ladder: the rung with the highest chance (the first on a tie), standing where the list's own sort put that rung.
@@ -107,8 +153,9 @@ export function ladderKeyOf(m: Parameters<typeof ladderKey>[0], s: Pick<Side, "o
  *  on a tie, and it isn't counted as "more". */
 export function collapseLadders<R extends { market: StoreMarket; side: Side }>(rows: R[]): (R & { moreInEvent: number })[] {
   const top = new Map<string, { row: R; p: number; n: number }>();
-  for (const r of rows) {
-    const k = ladderKeyOf(r.market, r.side);
+  const keys = rows.map((r) => ladderKey(r.market, r.side));
+  for (const [i, r] of rows.entries()) {
+    const k = keys[i]!;
     const p = chanceP(r.market, r.side);
     const t = top.get(k);
     if (!t) top.set(k, { row: r, p, n: 1 });
@@ -121,8 +168,8 @@ export function collapseLadders<R extends { market: StoreMarket; side: Side }>(r
   // Each kept row stays where the list's own sort put IT (audit, Dec 12): placing it at its ladder's first rung broke a "pays most"
   // order (the top rung pays most, the kept one is the likeliest and pays less).
   const out: (R & { moreInEvent: number })[] = [];
-  for (const r of rows) {
-    const t = top.get(ladderKeyOf(r.market, r.side))!;
+  for (const [i, r] of rows.entries()) {
+    const t = top.get(keys[i]!)!;
     if (t.row === r) out.push({ ...r, moreInEvent: t.n - 1 });
   }
   return out;

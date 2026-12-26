@@ -4,7 +4,7 @@
 // topic, Multiplier, Date, highest chance first. Nothing is a second loader: the rows come from getKalshiIndex (the same 120 s cache
 // as /api/markets?venue=kalshi), the fee is lib/kalshiHome.ts kalshiFee, the link is the index's own kalshi.com URL.
 // Behind KALSHI_DATA_PERMISSION=true only (Kalshi's Developer Agreement): with it off nothing here runs and no Kalshi row exists.
-import { ladderKeyOf, sharedLadderKeys } from "./honest";
+import { ladderNumbers, ladderSteps } from "./honest";
 import { sharedFlag } from "./shared-page";
 import { isFreeView, wholeFairProb } from "./gate";
 import { canBeta } from "@/lib/beta";
@@ -176,7 +176,7 @@ export function buildKalshiHomeStore(ix: KalshiIndex, base: Pick<Store, "markets
   }
   markTwins(markets);
   const store = kalshiStoreOf(markets, scanned, base);
-  sharedLadderKeys(store.markets);   // the list's ladder bookkeeping, worked out with the build (in the background) rather than on a tap
+  ladderNumbers(store.markets);   // the list's ladder bookkeeping, worked out with the build (in the background) rather than on a tap
   return store;
 }
 
@@ -186,7 +186,7 @@ function kalshiRaw(markets: Market[], scanned: number, base: Pick<Store, "meta" 
 }
 const kalshiStoreOf = (markets: Market[], scanned: number, base: Pick<Store, "meta" | "model" | "backtest">): Store => buildStore(kalshiRaw(markets, scanned, base));
 
-/** Rows (or ladder keys) worked out between two pauses of the build below. */
+/** Rows worked out between two pauses of the build below. */
 const BUILD_CHUNK = 4000;
 const pause = () => new Promise<void>((resolve) => setImmediate(resolve));
 
@@ -206,12 +206,7 @@ export async function buildKalshiHomeStoreAsync(ix: KalshiIndex, base: Pick<Stor
   await pause();
   const store = await buildStoreAsync(kalshiRaw(markets, scanned, base));
   await pause();
-  let n = 0;
-  for (const m of store.markets) {
-    for (const s of m.sides) ladderKeyOf(m, s);   // memoized per side, so sharedLadderKeys below only counts
-    if (++n % BUILD_CHUNK === 0) await pause();
-  }
-  sharedLadderKeys(store.markets);
+  for (const steps = ladderSteps(store.markets); !steps.next().done;) await pause();
   return store;
 }
 
