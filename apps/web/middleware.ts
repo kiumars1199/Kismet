@@ -124,7 +124,13 @@ export async function middleware(req: NextRequest) {
       },
     },
   });
-  const { data: got } = await supabase.auth.getUser();   // refreshes an expired access token; revoked session → null
+  let { data: got, error: unchecked } = await supabase.auth.getUser();   // refreshes an expired access token; revoked session → null
+  // The account service gave no answer (unreachable, or 5xx) to a browser that holds a session. That is not "signed out": it said so
+  // anyway, so one bad moment there sent everyone who was signed in to Log in under "You were signed out", and marked their browser as
+  // one whose session had ended (Dec 26). Asked once more; still no answer: nothing is concluded (accountWall's `unsure`).
+  if (!got.user && had && authDown(unchecked)) ({ data: got, error: unchecked } = await supabase.auth.getUser());
+  const unsure = !got.user && had && authDown(unchecked);
+  if (unsure) console.error("[middleware] account service gave no answer", unchecked?.status, unchecked?.message);
   // T-280: an OAuth app's token in a cookie is signed out here (lib/auth/app-token.ts): those tokens are /api/mcp only.
   const data = got.user && isAppToken((await supabase.auth.getSession()).data.session?.access_token) ? { user: null } : got;
 
@@ -153,12 +159,12 @@ export async function middleware(req: NextRequest) {
   // when the account went can answer last and set ENDED_COOKIE again (Dec 26), and would undo anything written to that one.
   const gone = req.cookies.has(DELETED_COOKIE);
   const known = !gone && (had || req.cookies.has(ENDED_COOKIE));
-  if (!data.user && had && !gone) res.cookies.set(ENDED_COOKIE, "1", { ...COOKIE_OPTIONS, maxAge: 30 * 86_400 });
+  if (!data.user && had && !gone && !unsure) res.cookies.set(ENDED_COOKIE, "1", { ...COOKIE_OPTIONS, maxAge: 30 * 86_400 });
   else if ((data.user || gone) && req.cookies.has(ENDED_COOKIE)) res.cookies.delete(ENDED_COOKIE);
   if (data.user && gone) res.cookies.delete(DELETED_COOKIE);
-  if (!data.user && req.cookies.has(TOPICS_COOKIE)) res.cookies.delete(TOPICS_COOKIE);   // F5: the topics hint belongs to a signed-in user
+  if (!data.user && !unsure && req.cookies.has(TOPICS_COOKIE)) res.cookies.delete(TOPICS_COOKIE);   // F5: the topics hint belongs to a signed-in user
   if (!data.user) {
-    const wall = accountWall(req, known);
+    const wall = accountWall(req, known, unsure);
     if (wall) {
       for (const c of res.cookies.getAll()) wall.cookies.set(c);   // keep any cookie the refresh just cleared
       return wall;
@@ -186,15 +192,26 @@ export async function middleware(req: NextRequest) {
  *  "Create your free account" (Dec 25). The sign-in-in-progress cookie (`…-code-verifier`) is not one: that visitor may have no account. */
 export const hadSession = (cookieNames: readonly string[]): boolean => cookieNames.some((n) => /^sb-.+-auth-token(\.\d+)?$/.test(n));
 
+/** The account service itself failed: no answer at all, a 502/503/504 ("retryable"), or its own 5xx. By name: the client gives some of
+ *  its own refusals a 5xx status too, and a session that really ended answers 4xx. */
+export const authDown = (e: { name?: string; status?: number } | null | undefined): boolean =>
+  !!e && (e.name === "AuthRetryableFetchError" || (e.name === "AuthApiError" && (e.status ?? 0) >= 500));
+
 /** The signed-out answer for a request outside the public list (T-276), or null to let it through.
- *  `known`: this browser had a session that ended (hadSession(), or ENDED_COOKIE from an earlier request). */
-export function accountWall(req: NextRequest, known = false): NextResponse | null {
+ *  `known`: this browser had a session that ended (hadSession(), or ENDED_COOKIE from an earlier request).
+ *  `unsure`: the browser holds a session and the account service could not say whether it is good (authDown). Still nobody gets in, but
+ *  nothing says "signed out": a request behind the page is told to try again, and a page opens Log in under "Sign-in isn't available
+ *  right now" (reloading it once the service answers goes on to the page that was asked for). */
+export function accountWall(req: NextRequest, known = false, unsure = false): NextResponse | null {
   const path = req.nextUrl.pathname;
   if (req.method === "OPTIONS") return null;   // CORS preflights carry no cookies
   // The e2e Stripe mock (next.config rewrite /v1/* → /e2e-mock/stripe, only where e2eMockOn() is true: lib/e2e-mock.ts): server-to-server, no cookies.
   if (e2eMockOn() && path.startsWith("/v1/")) return null;
   const access = signedOutAccess(path, req.nextUrl.searchParams);
   if (access === "public") return null;
+  if (access === "api401" && unsure) {
+    return NextResponse.json({ error: "Couldn't check your sign-in just now. Try again in a moment." }, { status: 503, headers: { "Cache-Control": "private, no-store", "Retry-After": "5" } });
+  }
   if (access === "api401") {
     return NextResponse.json({ error: "Sign in to use this.", signin: "/login" }, { status: 401, headers: { "Cache-Control": "private, no-store" } });
   }
@@ -202,9 +219,9 @@ export function accountWall(req: NextRequest, known = false): NextResponse | nul
     return NextResponse.redirect(new URL(betPageFor(req.nextUrl.searchParams)!, req.nextUrl), 307);
   }
   const to = req.nextUrl.clone();
-  to.pathname = access === "login" || known ? "/login" : "/signup";
+  to.pathname = access === "login" || known || unsure ? "/login" : "/signup";
   // ended=1: Log in says why they are there ("You were signed out"); without it the page they tapped just turned into a login form
-  to.search = `?next=${encodeURIComponent(path + req.nextUrl.search)}${known ? "&ended=1" : ""}`;
+  to.search = `?next=${encodeURIComponent(path + req.nextUrl.search)}${unsure ? "&error=unavailable" : known ? "&ended=1" : ""}`;
   // no-store: the answer depends on who is asking. Back replays a kept redirect without asking the server, so a wall met as a new visitor
   // was shown again after signing up and out: "Create your free account" for someone who has one (Dec 26).
   return NextResponse.redirect(to, { status: 307, headers: { "Cache-Control": "private, no-store" } });
