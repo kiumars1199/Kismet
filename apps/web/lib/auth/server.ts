@@ -7,6 +7,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { DEMO_MODE } from "@/lib/config";
+import { secureCookies } from "@/lib/e2e-mock";
 import { FREE_BETS_PHRASE, compLive, effectiveTier, type Tier, giftEnds } from "@/lib/entitlements";
 import { isAdminEmail } from "@/lib/admin/core";
 import { delayMin } from "@/lib/settings-core";
@@ -32,7 +33,7 @@ export const adminEnabled = () => !!env().url && !!env().service;
 
 export const COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
+  secure: secureCookies(),   // production: always (lib/e2e-mock.ts)
   sameSite: "lax" as const,
   path: "/",
 };

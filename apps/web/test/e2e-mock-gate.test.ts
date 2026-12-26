@@ -2,7 +2,7 @@
 // may run in a PRODUCTION BUILD (`next build && next start`) only when the e2e run asks twice (E2E_MOCK=1 and E2E_PROD_BUILD=1)
 // and it is not a Vercel deployment. A real production deploy sets neither, so none of it is reachable there.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { e2eMockOn } from "@/lib/e2e-mock";
+import { e2eMockOn, secureCookies } from "@/lib/e2e-mock";
 
 afterEach(() => vi.unstubAllEnvs());
 const env = (o: Record<string, string>) => ({ NODE_ENV: "production", ...o }) as unknown as NodeJS.ProcessEnv;
@@ -25,6 +25,39 @@ describe("e2eMockOn", () => {
     expect(e2eMockOn(env({ E2E_MOCK: "1", E2E_PROD_BUILD: "1", VERCEL: "1" }))).toBe(false);
     expect(e2eMockOn(env({ E2E_MOCK: "1", E2E_PROD_BUILD: "1", VERCEL_ENV: "production" }))).toBe(false);
     expect(e2eMockOn(env({ E2E_MOCK: "1", E2E_PROD_BUILD: "0" }))).toBe(false);
+  });
+});
+
+// Dec 26: Safari's engine refuses Secure cookies on plain http://localhost, so nothing signed-in could be tested in it. Only there
+// do the session cookies go without Secure.
+describe("secureCookies", () => {
+  it("a real production deploy: always Secure, whatever flags are set", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(secureCookies({} as NodeJS.ProcessEnv)).toBe(true);   // a runtime that doesn't know NODE_ENV (the middleware's): still Secure
+    expect(secureCookies(env({}))).toBe(true);
+    expect(secureCookies(env({ E2E_MOCK: "1" }))).toBe(true);                                             // one flag alone is not the e2e build
+    expect(secureCookies(env({ E2E_PROD_BUILD: "1" }))).toBe(true);
+    expect(secureCookies(env({ E2E_MOCK: "1", E2E_PROD_BUILD: "1", VERCEL: "1" }))).toBe(true);           // never on Vercel
+    expect(secureCookies(env({ E2E_MOCK: "1", E2E_PROD_BUILD: "1", VERCEL_ENV: "production" }))).toBe(true);
+    expect(secureCookies(env({ E2E_MOCK: "1", E2E_PROD_BUILD: "1", VERCEL_ENV: "preview" }))).toBe(true);
+  });
+  it("the e2e production build on localhost (both flags, off Vercel): not Secure, so WebKit keeps them", () => {
+    expect(secureCookies(env({ E2E_MOCK: "1", E2E_PROD_BUILD: "1" }))).toBe(false);
+  });
+  it("dev and test: not Secure, as before", () => {
+    for (const mode of ["development", "test"]) { vi.stubEnv("NODE_ENV", mode); expect(secureCookies(), mode).toBe(false); }
+  });
+  it("the sign-in cookies use it", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.resetModules();
+    expect((await import("@/lib/auth/server")).COOKIE_OPTIONS.secure).toBe(true);
+    vi.stubEnv("E2E_MOCK", "1"); vi.stubEnv("E2E_PROD_BUILD", "1");
+    vi.resetModules();
+    expect((await import("@/lib/auth/server")).COOKIE_OPTIONS.secure).toBe(false);
+    vi.stubEnv("VERCEL", "1");
+    vi.resetModules();
+    expect((await import("@/lib/auth/server")).COOKIE_OPTIONS.secure).toBe(true);
+    vi.resetModules();
   });
 });
 

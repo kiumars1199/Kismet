@@ -1,7 +1,7 @@
 // Session refresh (docs/08, docs/15 § Auth) and the account wall (T-276): signed out, only lib/auth/public-paths.ts
 // is reachable; other pages redirect to /signup?next=<page>, other API routes answer 401.
 // Refuses AI crawlers always (docs/15); the session part does nothing in demo mode or before Supabase is configured.
-import { e2eMockOn } from "@/lib/e2e-mock";
+import { e2eMockOn, secureCookies } from "@/lib/e2e-mock";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isAdminEmail, mfaRequired } from "@/lib/admin/core";
@@ -13,7 +13,7 @@ import { DEMO_MODE } from "@/lib/config";
 import { betPageFor, signedOutAccess } from "@/lib/auth/public-paths";
 import { hasProductQuery, isTwinPath, routeFor } from "@/lib/static-routes";
 
-const COOKIE_OPTIONS = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/" };
+const COOKIE_OPTIONS = { httpOnly: true, secure: secureCookies(), sameSite: "lax" as const, path: "/" };   // production: always (lib/e2e-mock.ts)
 // Reachable during maintenance (T-142): sign-in (so an admin can always get back in), session, uptime check.
 const MAINTENANCE_OPEN = ["/login", "/reset-password", "/auth", "/api/auth", "/api/me", "/api/health", "/maintenance"];
 const under = (path: string, list: string[]) => list.some((p) => path === p || path.startsWith(p + "/"));
