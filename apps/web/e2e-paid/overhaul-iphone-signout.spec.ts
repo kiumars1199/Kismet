@@ -44,8 +44,11 @@ test("iPhone: Back after signing out opens Log in, and logging in returns to the
   const email = `iphone-signout-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`;
   await signUpFromAccount(page, email);
 
+  // Setup can still be loading Account when its address shows. A tap in that moment signed out, then that load finished: Account asked for a log in,
+  // where there is no "Log in" link at the top and no "Sign out", and this test waited a minute for either. Account is loaded first, as below.
+  await page.goto("/account");
   const loggedOut = page.getByRole("banner").getByRole("link", { name: "Log in" });
-  await expect(async () => {   // setup can still be loading Account when its address shows, and that load cancels a tap made in the same moment
+  await expect(async () => {   // a tap before the scripts are ready can be lost
     if (!(await loggedOut.isVisible())) await page.getByRole("button", { name: "Sign out", exact: true }).tap({ timeout: 2_000 });
     await expect(loggedOut).toBeVisible({ timeout: 10_000 });
   }).toPass({ timeout: 60_000 });
