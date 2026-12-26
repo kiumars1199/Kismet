@@ -3,7 +3,7 @@
 // can't change it.
 import { z } from "zod";
 import { guard } from "@/lib/abuse";
-import { Password, clearResetProof, hasResetProof } from "@/lib/auth/password";
+import { BLANK_PASSWORD, Password, blankPassword, clearResetProof, hasResetProof } from "@/lib/auth/password";
 import { authEnabled, getUser, sameOrigin, supabaseServer } from "@/lib/auth/server";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/body";
 
@@ -23,6 +23,7 @@ export async function POST(req: Request) {
   if (raw === TOO_LARGE) return tooLarge();
   const parsed = Body.safeParse(raw);
   if (!parsed.success) return Response.json({ error: "Use 8 to 72 characters." }, { status: 400 });
+  if (blankPassword(parsed.data.password)) return Response.json({ error: BLANK_PASSWORD }, { status: 400 });
   const { error } = await (await supabaseServer()).auth.updateUser({ password: parsed.data.password });
   if (error) return Response.json({ error: /password/i.test(error.message) ? "Choose a stronger password." : "Couldn't save it. Try again." }, { status: 400 });
   await clearResetProof();
