@@ -9,7 +9,7 @@ import { fetchFlags, fetchMarkets, fetchRow } from "@/lib/api";
 import { fetchEnds } from "@/lib/fetchEnds";
 import type { Settlement } from "@/lib/journal";
 import { hasPhoneAlerts, showNotification } from "@/lib/notify";
-import { getRepo } from "@/lib/repo";
+import { getRepo, storeReady } from "@/lib/repo";
 import type { Execution } from "@/lib/types";
 
 const EVERY_MS = 120_000;
@@ -20,6 +20,7 @@ let running: Promise<number> | null = null;   // so every request in a run must 
 export function runAlertsNow(): Promise<number> {
   running ??= (async () => {
     try {
+      await storeReady();   // the page opens before the account has loaded: read then, there were no alerts yet, and the next look was 2 minutes away (Dec 26)
       const repo = getRepo();
       const rules = (await repo.alert_rules.list()).filter((r) => r.enabled);
       if (!rules.length) return 0;

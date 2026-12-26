@@ -8,7 +8,7 @@ const DrawerHost = dynamic(() => import("@/components/market/DrawerGate").then((
 const Shortcuts = dynamic(() => import("@/components/keyboard/Shortcuts").then((m) => m.Shortcuts), { ssr: false });
 const TicketHost = dynamic(() => import("@/components/shell/TicketGate").then((m) => m.TicketHost), { ssr: false });
 const ComboTray = dynamic(() => import("@/components/combo/ComboTray").then((m) => m.ComboTray), { ssr: false });
-const AlertRunner = dynamic(() => import("@/components/alerts/AlertRunner").then((m) => m.AlertRunner), { ssr: false });
+const AlertGate = dynamic(() => import("@/components/alerts/AlertGate").then((m) => m.AlertGate), { ssr: false });
 const AuthBoot = dynamic(() => import("@/components/auth/AuthBoot").then((m) => m.AuthBoot), { ssr: false });
 const DisplayEffects = dynamic(() => import("@/components/settings/DisplayEffects").then((m) => m.DisplayEffects), { ssr: false });
 const KeptPages = dynamic(() => import("@/components/shell/KeptPages").then((m) => m.KeptPages), { ssr: false });
@@ -25,7 +25,7 @@ export function LazyHosts() {
       <Shortcuts />
       <TicketHost />
       <ComboTray />
-      <AlertRunner />
+      <AlertGate />
       <AuthBoot />
       <DisplayEffects />
       <KeptPages />
