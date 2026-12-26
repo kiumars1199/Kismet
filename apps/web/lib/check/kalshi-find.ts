@@ -63,14 +63,16 @@ const sideAsked = (m: Market, s: Side, q: string, p: ParsedQuery): Side => {
 const LINE = /(?:^|\s)([+\-−])\s?(\d{1,2}(?:\.\d)?)(?=\s|$)/;
 /** "bengals to win by 10", "colts by 7+": 10 or more is Kalshi's "wins by over 9.5". "by more than 7" is over 7.5. */
 const BY = /(?:^|\s)(?:to )?(?:(win|wins|winning|beat|lose|loses|losing) )?by (over |more than |at least )?(\d{1,2}(?:\.\d)?)\+?(?: or more)?(?=\s|$)/i;
+/** "bengals beat colts by 8", "bengals over colts by 8": the team before the word wins, not the one next to the number. "vs" says neither. */
+const BEATS = /\s(?:(?:to |will )?(?:beats?|beating|defeats?|defeating)|(?:to )?(?:wins?|winning) (?:over|against|vs\.?)|over|against)\s/i, VERSUS = /\s(?:vs?\.?|versus|@|at)\s/i;
 /** The spread typed, as a line: the team gives it (it must win by more), or takes it. */
-function lineOf(q: string): { at: number; end: number; gives: boolean; n: number } | undefined {
+function lineOf(q: string): { at: number; end: number; gives: boolean; n: number; words?: true } | undefined {
   const m = LINE.exec(q);
   if (m) return { at: m.index, end: m.index + m[0].length, gives: m[1] !== "+", n: Number(m[2]) };
   const b = BY.exec(q);
   if (!b || /^los/i.test(b[1] ?? "") || /\b(?:not|won'?t|under|less|fewer)\b/i.test(q)) return undefined;   // to lose by 3 is the other team's bet: left to the words
   const n = Number(b[3]), whole = Number.isInteger(n);
-  return { at: b.index, end: b.index + b[0].length, gives: true, n: whole ? (/over|more than/i.test(b[2] ?? "") ? n + 0.5 : n - 0.5) : n };
+  return { at: b.index, end: b.index + b[0].length, gives: true, words: true, n: whole ? (/over|more than/i.test(b[2] ?? "") ? n + 0.5 : n - 0.5) : n };
 }
 /** "Michigan St." is typed "michigan state". */
 const wordsOf = (s: string) => fold(s).split(/[^a-z0-9]+/).filter((w) => w.length > 1).map((w) => (w === "state" ? "st" : w));
@@ -80,11 +82,13 @@ const wordsOf = (s: string) => fold(s).split(/[^a-z0-9]+/).filter((w) => w.lengt
 export function spreadSides(ks: Store, q: string, tz?: string): { market: StoreMarket; side: Side }[] | undefined {
   const line = lineOf(q);
   if (!line) return undefined;
-  const { gives, n } = line, before = q.slice(0, line.at), after = q.slice(line.end);
+  const { gives, n } = line, typedBefore = q.slice(0, line.at), after = q.slice(line.end), beats = gives ? BEATS.exec(typedBefore) : null;
+  if (!beats && line.words && VERSUS.test(typedBefore)) return undefined;   // "bengals vs colts by 8": by whom?
+  const before = beats ? `${typedBefore.slice(0, beats.index)} ${typedBefore.slice(beats.index + beats[0].length)}` : typedBefore, winner = beats ? typedBefore.slice(0, beats.index) : before;
   const rest = `${before} ${after}`.replace(/\b(?:spread|points?|pts)\b/gi, " ").trim();
   if (!rest) return undefined;
   const names = (s: string) => wordsOf(parse(s, { cities: ks.search.cities, tz }).text.join(" "));   // short names written out, "spread" and "1st half" left out
-  const near = names(before).at(-1) ?? names(after)[0], part = !!parse(rest, { cities: ks.search.cities, tz }).periods;
+  const near = names(winner).at(-1) ?? names(after)[0], part = !!parse(rest, { cities: ks.search.cities, tz }).periods;
   const f = FilterState.parse({ q: `${rest} spread`, tz, view: "markets", group_by_event: false, page_size: 200 });
   const found: { market: StoreMarket; side: Side; off: number }[] = [];
   for (const { market } of apply(ks, f, undefined, undefined, { quick: true }).rows) {

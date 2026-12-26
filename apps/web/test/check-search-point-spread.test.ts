@@ -60,6 +60,13 @@ it("in words: \"to win by 8\" is 8 or more", () => {
   // the losing side, or a "not": no line is read, so the side is never turned round
   for (const q of ["colts to lose by 8", "bengals not to win by 8"]) expect(find(q).some((t) => t.includes("Indianapolis to win by")), q).toBe(false);
 });
+it("who beats whom: the team named first wins, not the one next to the number", () => {
+  for (const q of ["bengals beat colts by 8", "bengals over colts by 8", "bengals to beat the colts by 8", "will bengals beat colts by 8", "bengals beating colts by 8", "bengals defeat colts by 8", "bengals win against colts by 8", "bengals beat indianapolis -7.5"])
+    expect(find(q)[0], q).toBe(`${N}: Cincinnati to win by 8 or more points`);
+  expect(find("colts beat bengals by 4")[0]).toBe(`${N}: Indianapolis to win by 4 or more points`);
+  expect(find("bengals vs colts by 8").join()).not.toContain("to win by");   // by whom? The game itself, as "bengals vs colts" lists it
+  expect(find("bengals vs colts -7.5").join()).not.toContain("not to win by");
+});
 it("the parlay builder's search too", () => {
   const legs = (q: string) => searchParlayBets(store, q, ks).map((b) => b.title);
   expect(legs("jmu +6.5")).toEqual([`${C}: Pittsburgh not to win by 7 or more points`]);
