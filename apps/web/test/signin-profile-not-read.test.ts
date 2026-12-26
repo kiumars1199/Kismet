@@ -3,7 +3,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
-const h = vi.hoisted(() => ({ reads: [] as { data: unknown; error: null | { message: string } }[], asked: 0, signedOut: 0, termsSaved: [] as string[], firstSignIns: 0, invites: 0, campaigns: 0 }));
+const h = vi.hoisted(() => ({ reads: [] as { data: unknown; error: null | { message: string }; status?: number }[], asked: 0, signedOut: 0, termsSaved: [] as string[], firstSignIns: 0, invites: 0, campaigns: 0 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/admin/core", () => ({ isAdminEmail: () => false }));
 vi.mock("@/lib/auth/server", () => ({
@@ -21,6 +21,7 @@ vi.mock("@/lib/repo/server", () => ({ syncTopicsCookie: async () => {} }));
 vi.mock("@/lib/settings", () => ({ getSettings: async () => ({ signups_open: true }) }));
 const { finishSignIn } = await import("@/lib/auth/finish");
 
+type Read = { data: unknown; error: null | { message: string }; status?: number };
 const supabase = {
   from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => { h.asked++; return h.reads.length > 1 ? h.reads.shift()! : h.reads[0]!; } }) }) }),
   auth: { signOut: async () => { h.signedOut++; return { error: null }; } },
@@ -55,4 +56,17 @@ it("a really new account (the read works, nothing accepted yet) is still set up 
   expect(await finishSignIn(supabase, user, "/", tickedNow)).toBe("/onboarding?next=%2F");
   expect(h.termsSaved).toEqual(["2026-12-26T00:00:00Z"]);
   expect([h.firstSignIns, h.invites, h.campaigns]).toEqual([1, 1, 1]);
+});
+
+// The database client repeats a read by itself (3 more times over 7 s) when it got no answer or "not ready": lib/db-retried.ts.
+it.each([0, 503, 520])("a failure the database client already repeated (status %i) is not asked again: half the wait, same answer", async (status) => {
+  h.reads = [{ ...FAILED, status } as Read, BACK];
+  expect(await finishSignIn(supabase, user, "/bets", tickedNow)).toBe("/login?error=unavailable&next=%2Fbets");
+  expect(h.asked).toBe(1);
+  expect(h.termsSaved).toEqual([]);
+});
+it.each([500, 502, 504])("a failure it did not repeat (status %i) is asked once more, as before", async (status) => {
+  h.reads = [{ ...FAILED, status } as Read, BACK];
+  expect(await finishSignIn(supabase, user, "/bets", tickedNow)).toBe("/bets");
+  expect(h.asked).toBe(2);
 });
