@@ -27,7 +27,7 @@ describe("an alert saved by an open tab", () => {
     const db = setup();
     expect(await send(db)).toMatchObject({ pushes: 1, errors: 0 });
     expect(push).toHaveBeenCalledTimes(1);
-    expect(push.mock.calls[0]).toEqual([{ endpoint: "https://web.push.apple.com/abc", keys: {} }, { title: "Bulls win", body: "Closes in 1 hour", url: "/m/m1" }]);
+    expect(push.mock.calls[0]).toEqual([{ endpoint: "https://web.push.apple.com/abc", keys: {} }, { title: "Bulls win", body: "Closes in 1 hour", url: "/m/m1?side=0" }]);
     expect(db.tables.alert_events![0]!.sent_channels).toEqual(["in_app", "push"]);
   });
   it("sends nothing on Free, for someone else's alert, for one switched off, or without the phone channel", async () => {

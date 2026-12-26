@@ -37,6 +37,14 @@ it("a bet closing within the hour is told, however many finished or far-off bets
   expect(looked).toEqual(["now"]);   // and nothing is asked about the other sixty
 });
 
+it("\"closes soon\" is about the side they saved, also when only the bet was saved and the side is in what was kept with it (Dec 26)", async () => {
+  const sides: number[] = [];
+  const insert = vi.fn(async (e: object) => { sides.push((e as { side_index: number }).side_index); return { id: "e", ...e }; });
+  const list = [{ ...w("a", at + H / 2), side_index: 1 as const }, { ...w("b", at + H / 2), side_index: null, snapshot: { closes_at: at + H / 2, saved_side: 1 } }, w("c", at + H / 2)];
+  await run(rule({}), list as never, { repo: { journal: { list: async () => [] }, watchlist: { list: async () => list }, alert_events: { insert }, alert_rules: { update: async () => null } } as never });
+  expect(sides).toEqual([1, 1, 0]);   // the better side is 0
+});
+
 it("a decided bet is told once, then never asked about again; the next ones get their turn", async () => {
   const list = many(30, "over", (i) => at - (i + 1) * H);
   const fetchSettlement = vi.fn(async (_id: string) => ({ resolved: true, winner_side_index: 0 as const, closing_prices: [null, null] as [null, null] }));

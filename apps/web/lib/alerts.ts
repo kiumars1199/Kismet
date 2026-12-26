@@ -116,6 +116,12 @@ const kalshiLiveAsk = (s: Side, now: Date): number | null => (s.xvenue?.at && no
  *  is the one it was saved with, so one that passed under two days ago is still looked at, last: the game may have been put off. */
 type Saved = Pick<WatchlistItem, "market_id" | "side_index" | "snapshot">;
 const closesOf = (w: Saved): number | null => { const c = (w.snapshot as { closes_at?: unknown } | null)?.closes_at; return typeof c === "number" ? c : null; };
+/** The side they saved: My list reads it the same way. null: only the bet is known. Dec 26: "closes soon" used the better side of the bet instead, so
+ *  someone who saved Denver could be told about Sacramento, with Sacramento's payout. */
+const savedSide = (w: Saved): 0 | 1 | null => {
+  const s = w.side_index ?? (w.snapshot as { saved_side?: unknown } | null)?.saved_side;
+  return s === 0 || s === 1 ? s : null;
+};
 const oncePerBet = (list: Saved[]) => [...new Map([...list].reverse().map((w) => [w.market_id, w])).values()].reverse();
 export function savedOpen(list: Saved[], now: Date, withinH = Infinity): string[] {
   const at = now.getTime() / 1000;
@@ -151,7 +157,8 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
   }
   if (rule.kind === "closing_soon") {
     const hours = rule.threshold ?? 6;
-    const ids = rule.market_id ? [rule.market_id] : savedOpen(await d.repo.watchlist.list(), d.now ?? new Date(), hours + 48).slice(0, 20);   // 48: a game can be moved forward after it was saved
+    const listed = rule.market_id ? [] : await d.repo.watchlist.list(), sideOf = new Map(listed.map((w) => [w.market_id, savedSide(w)]));
+    const ids = rule.market_id ? [rule.market_id] : savedOpen(listed, d.now ?? new Date(), hours + 48).slice(0, 20);   // 48: a game can be moved forward after it was saved
     const now = (d.now ?? new Date()).getTime() / 1000;
     const hits: Hit[] = [];
     const rows = d.together ? await Promise.all(ids.map((id) => d.fetchMarket(id))) : null;
@@ -159,14 +166,14 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
       const m = rows ? rows[i] : await d.fetchMarket(id);
       if (!m || !m.closes_at) continue;
       const left = m.closes_at - now;
-      if (left > 0 && left <= hours * 3600) hits.push({ market: m, side: m.sides[rule.side_index ?? m.best.side_index] ?? m.best });
+      if (left > 0 && left <= hours * 3600) hits.push({ market: m, side: m.sides[rule.side_index ?? sideOf.get(id) ?? m.best.side_index] ?? m.best });
     }
     return hits;
   }
   // edge_change on My list (no market named): each saved market's live return against the level; fires when it crosses it
   if (rule.kind === "edge_change" && !rule.market_id && rule.threshold != null) {
     const listed = await d.repo.watchlist.list(), ids = savedOpen(listed, d.now ?? new Date()).slice(0, 10);
-    const sideOf = new Map(listed.map((w) => [w.market_id, w.side_index]));
+    const sideOf = new Map(listed.map((w) => [w.market_id, savedSide(w)]));
     const hits: Hit[] = [];
     const state: Record<string, boolean> = {};
     const was = (rule.query as { _prices?: Record<string, number> } | null)?._prices ?? {}, prices: Record<string, number> = {};
@@ -174,15 +181,15 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
     for (const [i, id] of ids.entries()) {
       const m = rows ? rows[i] : await d.fetchMarket(id);
       if (!m || m.closes_at * 1000 <= (d.now ?? new Date()).getTime()) continue;
+      const s = m.sides[sideOf.get(id) ?? m.best.side_index] ?? m.best;
       if (isKalshi(m)) {
-        const s = m.sides[sideOf.get(id) ?? m.best.side_index] ?? m.best, ask = kalshiLiveAsk(s, d.now ?? new Date()), from = was[id];
+        const ask = kalshiLiveAsk(s, d.now ?? new Date()), from = was[id];
         if (ask === null) { if (from !== undefined) prices[id] = from; continue; }
         const moved = from !== undefined && Math.abs(ask - from) >= KALSHI_MOVE - 1e-9;
         prices[id] = from === undefined || moved ? ask : from;   // a slow drift adds up from the last alert, not from the last look
         if (moved) hits.push({ market: m, side: s, from });
         continue;
       }
-      const s = m.best;
       const token = m.tokens[s.side_index];
       const x = token ? await d.fetchBook(token, s.win_prob, m.category) : null;
       if (!x) continue;

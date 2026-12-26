@@ -118,7 +118,7 @@ async function deliver(db: SupabaseClient, src: Pick<Source, "fetchMarket">, to:
     }
     if ((m || over) && can(tier, "webhooks")) {
       const p = ev.payload as { title?: string; message?: string } | null;
-      const text = [p?.title, p?.message, `${siteUrl()}${m ? `/m/${encodeURIComponent(m.id)}` : path}`, DISCLAIMER].filter(Boolean).join("\n");
+      const text = [p?.title, p?.message, `${siteUrl()}${path}`, DISCLAIMER].filter(Boolean).join("\n");
       for (const ch of ["discord", "telegram"] as const) {
         const url = rule.channels.includes(ch) ? webhookUrl(ch, rule.webhook_url) : null;
         if (url && (await postHook(ch, url, text))) { sent.push(ch); counts.webhooks++; }
@@ -126,7 +126,7 @@ async function deliver(db: SupabaseClient, src: Pick<Source, "fetchMarket">, to:
     }
     if (to.devices.length && rule.channels.includes("push")) {
       const p = ev.payload as { title?: string; message?: string } | null;
-      const body = { title: p?.title ?? rule.name, body: p?.message ?? "", url: rule.kind === "weekly_results" ? "/bets" : rule.kind === "settled" ? path : `/m/${encodeURIComponent(ev.market_id)}` };
+      const body = { title: p?.title ?? rule.name, body: p?.message ?? "", url: path };   // with the side: without it a tap opened the better side of the bet, not the one the alert is about
       let ok = false;
       for (const dev of [...to.devices]) {
         const res = await sendPush({ endpoint: dev.endpoint, keys: dev.keys }, body);
