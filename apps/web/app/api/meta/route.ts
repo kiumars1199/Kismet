@@ -2,6 +2,7 @@ import type { MetaResponse } from "@/lib/api";
 import { getMe } from "@/lib/auth/server";
 import { canBeta } from "@/lib/beta";
 import { getKalshiIndex, getPolymarketIndex, getStoreFor, keepAlive } from "@/lib/data/store";
+import { firstLoadHeader, step } from "@/lib/data/firstLoad";
 import { countUnpriced } from "@/lib/data/polymarket-index";
 import { withStore } from "@/lib/data/respond";
 import { settledCount } from "@/lib/data/counts";
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
 // Tier-aware (AUDIT run 3 fail 1): Free and anon get the delayed scan's meta, matching the rows they are served.
 // withStore marks the body private, no-store, Vary: Cookie, so no shared cache mixes tiers.
 export async function GET() {
+  const asked = performance.now();
   const me = await getMe();
   const { tier } = me;
   const [kIx] = await Promise.all([
@@ -38,7 +40,8 @@ export async function GET() {
       // QA-A #49/#63: each bet once (lib/data/counts.ts settledCount), the same base as /status and /results
       results: resultsOf(store.ledgerSummary),
     };
-    return Response.json(body);
+    step("first-answer", asked);
+    return Response.json(body, { headers: { "Server-Timing": firstLoadHeader() } });   // how this server's first load went
   }, undefined, tier);
 }
 
