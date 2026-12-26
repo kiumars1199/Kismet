@@ -5,6 +5,7 @@
 // T-302: the body renders only while the sheet is open (its words were in the page's HTML, unseen, before), labels
 // are plain (no "spread", lib/banned.ts), every control is at least 44px tall, and on Best bets the sheet also holds
 // Sort and "On Polymarket US" (the chip row on the page keeps only the everyday choices).
+import { withinHours } from "@/lib/filters/closes";
 import { softNav, went } from "@/lib/softNav";
 import { useBackCloses } from "@/lib/backCloses";
 import Link from "next/link";
@@ -211,11 +212,11 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, to
           <p className="text-xs text-muted">Closes within</p>
           <div className="flex flex-wrap gap-1.5">
             {([1, 6, 24, 72, 168] as const).map((h) => (
-              <Chip key={h} label={h < 48 ? `${h}h` : `${h / 24} days`} on={s.closes_within_h === h} onClick={() => onChange({ closes_within_h: s.closes_within_h === h ? undefined : h })} />
+              <Chip key={h} label={h < 48 ? `${h}h` : `${h / 24} days`} on={s.closes_within_h === h} onClick={() => onChange(withinHours(s.closes_within_h === h ? undefined : h))} />
             ))}
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Num label="Within (custom)" unit="h" value={s.closes_within_h} min={0} onCommit={(v) => onChange({ closes_within_h: v })} />
+            <Num label="Within (custom)" unit="h" value={s.closes_within_h} min={0} onCommit={(v) => onChange(withinHours(v))} />
             <Num label="Closes after" unit="h" value={s.closes_after_h} min={0} onCommit={(v) => onChange({ closes_after_h: v })} />
           </div>
           {/* games in progress are left out of every scan: only a link or a saved view that already asks for them shows the box, to turn it off */}

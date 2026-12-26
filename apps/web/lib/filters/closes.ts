@@ -19,4 +19,7 @@ export function closeWindows(now: number, tz?: string): CloseWindows {
   };
 }
 
+/** "Closes within 6h": instead of a day picked before it. Both at once cut the list twice, and the page named only the day. */
+export const withinHours = (h: number | undefined): Partial<FilterState> => (h === undefined ? { closes_within_h: undefined } : { closes_within_h: h, closes_from: undefined, closes_to: undefined });
+
 export const inWindow = (s: CloseWindow, w: CloseWindow): boolean => s.closes_to !== undefined && s.closes_from === w.closes_from && s.closes_to === w.closes_to;

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { GROUPS, SORTS, barPatch, barValues, dayEnd, dayOf, dayStart, sortPatch } from "@/components/screener/FilterBar";
 import { parse } from "@/lib/filters/url";
-import { closeWindows } from "@/lib/filters/closes";
+import { closeWindows, withinHours } from "@/lib/filters/closes";
 import { filterCount, hoursText } from "@/components/screener/TodayFilters";
 import { rolling, suggestViewName } from "@/lib/presets-name";
 import { toQuery } from "@/lib/filters/url";
@@ -109,6 +109,11 @@ describe("Closes today stays on, and stays visible (Dec 26: gone from the page 1
     vi.useFakeTimers({ now: NOW });
     expect(suggestViewName(today)).toBe("Closes in 24h");
     vi.useRealTimers();
+  });
+  it("choosing a number of hours takes the place of a chosen day, and taking it off leaves other dates alone", () => {
+    const six = { ...today, ...withinHours(6) };
+    expect([six.closes_within_h, six.closes_to, barValues(six, win).date]).toEqual([6, undefined, "hours"]);
+    expect({ ...today, ...withinHours(undefined) }.closes_to).toBe(win.today.closes_to);
   });
   it("tomorrow is the next calendar day", () => {
     expect(win.tomorrow).toEqual({ closes_from: Date.UTC(2026, 11, 27, 5) / 1000, closes_to: Date.UTC(2026, 11, 28, 5) / 1000 - 1 });
