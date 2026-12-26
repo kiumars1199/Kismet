@@ -8,6 +8,7 @@ import { PageTitle } from "@/components/kit";
 import { InviteCard } from "@/components/share/InviteScreen";
 import { AccountRows } from "@/components/account/AccountRows";
 import { SITE } from "@/lib/site";
+import { DownloadData } from "@/components/account/DownloadData";
 import { McpSetup } from "@/components/account/McpSetup";
 import { PauseCard } from "@/components/account/PauseCard";
 import { planRenews } from "@/lib/account/pause";
@@ -108,9 +109,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         </summary>
         <div className="mt-4 flex flex-col gap-4">
           <p className="text-sm text-soft">Everything saved to your account: settings, saved views, My list, My bets, alerts and plan status.</p>
-          <a href="/api/account/export" download className="inline-flex min-h-11 w-fit items-center rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">
-            Download (JSON file)
-          </a>
+          <DownloadData />
         </div>
       </details>
 
