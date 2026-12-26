@@ -14,7 +14,7 @@ vi.mock("@/lib/me", () => ({ currentMe: () => null, useMe: () => null, loadMe: v
 vi.mock("@/components/journal/LogBetButton", () => ({ LogBetButton: () => null }));
 vi.mock("@/components/check/HowToBet", () => ({ HowToBet: () => null }));
 
-import { EARLY_FORGOT, EARLY_LINK, EARLY_MARK, LoginForm } from "@/components/auth/LoginForm";
+import { EARLY_FORGOT, EARLY_LINK, EARLY_MARK, EARLY_SHOW, LoginForm } from "@/components/auth/LoginForm";
 import { CheckClient } from "@/components/check/CheckClient";
 import { ResetForm } from "@/components/auth/ResetForm";
 
@@ -276,6 +276,52 @@ it("after the form is gone from the page it no longer listens", async () => {
   await act(async () => { window.location.hash = `#${EARLY_MARK}`; window.dispatchEvent(new HashChangeEvent("hashchange")); await new Promise((ok) => setTimeout(ok, 30)); });
   expect(calls).toEqual([]);
   expect(window.location.hash).toBe(`#${EARLY_MARK}`);
+});
+
+// Dec 26: "Show" in the password box did nothing when tapped before the scripts arrived, then or later. It is a link to a mark in the
+// address until they do, and the same control after, so no tap can fall between an early control and a ready one.
+it.each(["signup", "login"] as const)("%s: 'Show' tapped before the scripts shows the password when they arrive, and keeps what was typed", async (mode) => {
+  sent();
+  await arriveThen(<LoginForm mode={mode} next="/" />, (root) => {
+    const show = root.querySelector("[aria-label='Show password']")!;
+    expect([show.tagName, show.getAttribute("role"), show.getAttribute("href"), show.getAttribute("aria-pressed")]).toEqual(["A", "button", `#${EARLY_SHOW}`, "false"]);
+    expect(root.querySelector(`#${EARLY_SHOW}`)!.hasAttribute("hidden")).toBe(true);
+    fillIn(root, false);
+    window.history.replaceState(null, "", `/${mode}#${EARLY_SHOW}`);
+  });
+  const box = document.querySelector("input[autocomplete$='-password']") as HTMLInputElement;
+  await waitFor(() => expect(box.type).toBe("text"));
+  expect(box.value).not.toBe("");
+  expect(screen.getByRole("button", { name: "Show password" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("button", { name: "Show password" }).textContent).toBe("Hide");
+  expect(window.location.hash).toBe("");
+  expect(document.getElementById(EARLY_SHOW)).toBeNull();   // what dimmed it is gone: it is never left dimmed
+});
+
+it("'Show' is one and the same control before and after the scripts, and after them a tap is answered in place", async () => {
+  sent();
+  let before: Element | null = null;
+  await arriveThen(<LoginForm mode="login" next="/" />, (root) => { before = root.querySelector("[aria-label='Show password']"); });
+  const show = screen.getByRole("button", { name: "Show password" });
+  expect(show).toBe(before);
+  const box = document.querySelector("input[autocomplete='current-password']") as HTMLInputElement;
+  const tap = new MouseEvent("click", { bubbles: true, cancelable: true });
+  await act(async () => { show.dispatchEvent(tap); });
+  expect(tap.defaultPrevented).toBe(true);   // the link is not followed
+  expect(window.location.hash).toBe("");
+  expect(box.type).toBe("text");
+  fireEvent.keyDown(show, { key: " " });   // Space, as on the button it replaced
+  expect(box.type).toBe("password");
+});
+
+it("the 'Show' mark arriving a moment after the scripts have started is acted on too", async () => {
+  sent();
+  await arriveThen(<LoginForm mode="login" next="/" />, () => undefined);
+  const box = document.querySelector("input[autocomplete='current-password']") as HTMLInputElement;
+  expect(box.type).toBe("password");
+  await act(async () => { window.location.hash = `#${EARLY_SHOW}`; window.dispatchEvent(new HashChangeEvent("hashchange")); });
+  expect(box.type).toBe("text");
+  expect(window.location.hash).toBe("");
 });
 
 it("an address with some other mark is left alone", async () => {
