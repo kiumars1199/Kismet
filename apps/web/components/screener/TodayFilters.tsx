@@ -5,6 +5,8 @@
 import { useState } from "react";
 import { SavedViews } from "@/components/presets/SavedViews";
 import type { ApiRow } from "@/lib/api";
+import type { CloseWindows } from "@/lib/filters/closes";
+import { plural } from "@/lib/format";
 import { defaultState, type FilterState } from "@/lib/filters/state";
 import { BY_CHANCE, rangeOf, sportLabel } from "@/lib/ice-home";
 import { MULTIPLIERS, SORTS, barPatch, barValues, sortPatch } from "./FilterBar";
@@ -13,8 +15,7 @@ import { useZone } from "@/components/clock";
 import { VenueSwitch } from "./IceHome";
 
 type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
-type Win = { closes_after_h: number | undefined; closes_within_h: number };
-export type TodayWin = { today: Win; week: Win };
+export type TodayWin = Pick<CloseWindows, "today" | "week">;
 
 // What the sport chips, the payout range and the page itself own: not counted as "filters" (the button counts what is inside the sheet).
 const OWN = new Set(["q", "tz", "v", "view", "sort", "page", "page_size", "win_prob_floor_default", "group_by_event", "ladder", "us", "verdicts", "venue",
@@ -58,6 +59,13 @@ export function groupBySport<T extends { rows: ApiRow[] }>(slots: T[]): { sport:
   }
   return [...by.entries()].map(([sport, list]) => ({ sport, slots: list })).sort((a, b) => b.slots.length - a.slots.length);   // stable: ties keep first appearance
 }
+
+/** A window in hours, as the Date control names it: "Next 24 hours", "Next 4 days". */
+export const hoursText = (s: Pick<FilterState, "closes_within_h" | "closes_after_h">): string => {
+  const h = s.closes_within_h;
+  if (h === undefined || s.closes_after_h !== undefined) return "Custom";
+  return h < 48 ? `Next ${plural(Math.round(h), "hour")}` : `Next ${Math.round(h / 24)} days`;
+};
 
 const field = "flex flex-col gap-1";
 const selectCls = "min-h-11 w-full rounded-[10px] border border-border bg-input px-2.5 text-base text-text focus:border-accent";
@@ -103,6 +111,7 @@ export function TodayControls({ state, win, kalshi, honest, usOn, set, onSave, c
             <option value="today">Closes today</option>
             <option value="week">Closes this week</option>
             <option value="custom">Pick dates…</option>
+            {dateValue === "hours" && <option value="hours">{hoursText(state)}</option>}
           </select>
         </label>
       </div>

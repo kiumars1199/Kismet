@@ -15,7 +15,7 @@ import { useSearchParams } from "next/navigation";
 import { cameFromTab, tabTapDone } from "@/lib/tabTap";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNow, useZone } from "@/components/clock";
-import { timeWindow } from "@/lib/search/parse";
+import { closeWindows } from "@/lib/filters/closes";
 import type { ApiGroup, ApiRow, MarketsResponse } from "@/lib/api";
 import { formatCount, plural } from "@/lib/format";
 import { savePresetFromState } from "@/lib/presets";
@@ -44,8 +44,6 @@ import { TodayControls, clearPatch, filterCount, groupBySport } from "./TodayFil
 import { sportLabel } from "@/lib/ice-home";
 import { ownsHome, RANGES, byPayout, homeDefaults, rangeJumpTarget, rangeOf, rangePatch } from "@/lib/ice-home";
 
-const H = 3_600_000;
-const r2 = (x: number) => Math.round(x * 100) / 100;
 const nf = formatCount;   // docs/18 §4: counts short, rounded down
 
 /** One slot per game: the best bet in it plus the others (when grouped), or one slot per bet (flat). */
@@ -55,16 +53,6 @@ function slotsOf(rows: ApiRow[], groups: ApiGroup[] | undefined): Slot[] {
   return groups.map((g) => ({ rows: rows.slice(g.start, g.start + g.count), size: g.size })).filter((s) => s.rows.length);
 }
 
-
-/** Closing windows in the viewer's timezone, stored as hours from the scan (what the data measures from); the same
- *  arithmetic as the Closes pill on All markets (components/search/FilterPills.tsx). */
-function windowFor(kind: "today" | "week", scannedAt: number | undefined, now: number, timeZone: string) {
-  if (!scannedAt) return { closes_after_h: undefined, closes_within_h: kind === "today" ? 24 : 168 };
-  const scan = scannedAt * 1000;
-  const w = timeWindow(kind, Math.max(scan, now), timeZone);
-  const after = (w.from - scan) / H;
-  return { closes_after_h: after > 0.05 ? r2(after) : undefined, closes_within_h: r2((w.to - scan) / H) };
-}
 
 /** initial: the server's /api/flags page 1 for this URL, so the cards and the headline count are final on first
  *  paint (no client fetch, no LCP change). */
@@ -178,7 +166,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   const minute = Math.floor(useNow() / 60_000) * 60_000;
   const { zone } = useZone();
   const tz = zone ?? "UTC";
-  const win = useMemo(() => ({ today: windowFor("today", scanned, minute, tz), week: windowFor("week", scanned, minute, tz) }), [scanned, minute, tz]);
+  const win = useMemo(() => closeWindows(minute, tz), [minute, tz]);
   const fCount = filterCount(state, win, kalshi);
   const explicitRange = sp.has("x0") || sp.has("x1");   // the opening range is not a chosen one: parlays load only for a range the user picked (they land late and would push the list)
   const pay = byPayout(state);

@@ -5,7 +5,7 @@ import { RANGES, rangeOf } from "@/lib/ice-home";
 import { defaultState, type FilterState } from "@/lib/filters/state";
 import type { ApiRow } from "@/lib/api";
 
-const win = { today: { closes_after_h: undefined, closes_within_h: 24 }, week: { closes_after_h: undefined, closes_within_h: 168 } };
+const win = { today: { closes_from: undefined, closes_to: 24 }, week: { closes_from: undefined, closes_to: 168 } };
 const home = (o: Partial<FilterState> = {}): FilterState => ({ ...defaultState(), view: "flags", venue: "kalshi", pays_min: 1.1, pays_max: 1.5, sort: { key: "win_prob", dir: "desc" }, strict_tier: true, ...o });
 const row = (category: string, topics: string[] = []) => ({ market: { category, tags: topics.map((t) => t.split(".")[1]), niche: "", id: `${category}${topics}` } }) as unknown as ApiRow;
 

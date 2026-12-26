@@ -12,9 +12,10 @@ import { BY_PAYOUT, RANGES, rangePatch } from "@/lib/ice-home";
 import { formatCount, plural } from "@/lib/format";
 import { useProfile } from "@/lib/repo/hooks";
 import { useZone } from "@/components/clock";
+import { inWindow, type CloseWindows } from "@/lib/filters/closes";
 
 type Change = (p: Partial<FilterState>, opts?: { replace?: boolean }) => void;
-type Win = { closes_after_h: number | undefined; closes_within_h: number };
+type Win = Pick<CloseWindows, "today" | "week">;   // lib/filters/closes.ts
 
 /** Every category and its topics, always listed (Marc, Nov 22: tennis, cricket, politics, stocks, culture must be
  *  pickable even when they have no best bets right now). "Other" buckets are left out. They are reached from the "More" sport chip
@@ -62,33 +63,33 @@ export const MULTI = "multi";
 export const multiLabel = (s: Pick<FilterState, "topics" | "favorites_only">) => { const n = s.topics?.length ?? 0; return s.favorites_only ? `Your topics (${n})` : `${n} topics`; };
 type Bar = { sport: string; mult: string; date: string; from: string; to: string };
 
-/** The bar's values read from a FilterState ("" = any). date "custom" = the From/To days below. */
-export function barValues(s: FilterState, win: { today: Win; week: Win }, timeZone?: string): Bar {
+/** The bar's values read from a FilterState ("" = any). date "custom" = the From/To days below, "hours" = a number of hours. */
+export function barValues(s: FilterState, win: Win, timeZone?: string): Bar {
   const sport = s.topics?.length === 1 ? `t:${s.topics[0]}` : (s.topics?.length ?? 0) > 1 ? MULTI : s.categories?.length === 1 && !s.topics?.length ? `c:${s.categories[0]}` : "";
   const mult = MULTIPLIERS.find((m) => m.min === s.pays_min && m.max === s.pays_max)?.key ?? "";
-  const near = (w: Win) => s.closes_within_h !== undefined && Math.abs(s.closes_within_h - w.closes_within_h) <= 0.25;
   const custom = s.closes_from !== undefined || s.closes_to !== undefined;
-  const date = custom ? "custom" : near(win.today) ? "today" : near(win.week) ? "week" : "";
-  const from = s.closes_from !== undefined ? dayOf(s.closes_from, timeZone) : "";
-  const to = s.closes_to !== undefined ? dayOf(s.closes_to, timeZone) : "";
+  // "hours": a saved view, a link or the sheet's own "Closes within 6h". It is a filter too, so it counts and "Clear" takes it off
+  const date = inWindow(s, win.today) ? "today" : inWindow(s, win.week) ? "week" : custom ? "custom" : s.closes_within_h !== undefined || s.closes_after_h !== undefined ? "hours" : "";
+  const from = date === "custom" && s.closes_from !== undefined ? dayOf(s.closes_from, timeZone) : "";
+  const to = date === "custom" && s.closes_to !== undefined ? dayOf(s.closes_to, timeZone) : "";
   return { sport, mult, date, from, to };
 }
 
 /** The FilterState patch for three bar values. */
-export function barPatch(v: Bar, win: { today: Win; week: Win }): Partial<FilterState> {
+export function barPatch(v: Bar, win: Win): Partial<FilterState> {
   const m = MULTIPLIERS.find((x) => x.key === v.mult);
   const w = v.date === "today" ? win.today : v.date === "week" ? win.week : null;
   // Airline-style range: one day picked = that day only; To before From is swapped.
   const [a, b] = [v.from, v.to || v.from].sort();
   const custom = v.date === "custom" && !!a;
   return {
-    closes_from: custom ? dayStart(a!) : undefined, closes_to: custom ? dayEnd(b!) : undefined,
+    closes_from: custom ? dayStart(a!) : undefined, closes_to: custom ? dayEnd(b!) : w?.closes_to,
     ...(v.sport === MULTI ? {} : {
       topics: v.sport.startsWith("t:") ? [v.sport.slice(2)] : undefined,
       categories: v.sport.startsWith("c:") ? [v.sport.slice(2) as never] : undefined,
     }),
     pays_min: m?.min, pays_max: m?.max,
-    closes_after_h: w?.closes_after_h, closes_within_h: w?.closes_within_h,
+    closes_after_h: undefined, closes_within_h: undefined,
   };
 }
 
@@ -116,7 +117,7 @@ const ICON = {
 };
 
 export function FilterBar({ state, win, total, shown, fallback = false, honest = false, tools, onChange }: {
-  state: FilterState; facets?: MarketsResponse["facets"]; win: { today: Win; week: Win }; total?: number; shown?: number; fallback?: boolean; honest?: boolean; tools?: React.ReactNode; onChange: Change;
+  state: FilterState; facets?: MarketsResponse["facets"]; win: Win; total?: number; shown?: number; fallback?: boolean; honest?: boolean; tools?: React.ReactNode; onChange: Change;
 }) {
   // T-wt2b: on the first-screen fallback the cards are NOT in the saved topics, so the bar must not name them: Sport or topic reads
   // Everything, and the count is the one for the cards shown (the "Your topics" pill carries the topics).

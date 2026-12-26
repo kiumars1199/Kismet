@@ -1,10 +1,14 @@
 // Mark's filter bar (Nov 20, date range Nov 22): bar values ↔ FilterState, round trip.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { GROUPS, SORTS, barPatch, barValues, dayEnd, dayOf, dayStart, sortPatch } from "@/components/screener/FilterBar";
 import { parse } from "@/lib/filters/url";
+import { closeWindows } from "@/lib/filters/closes";
+import { filterCount, hoursText } from "@/components/screener/TodayFilters";
+import { rolling, suggestViewName } from "@/lib/presets-name";
+import { toQuery } from "@/lib/filters/url";
 import { defaultState } from "@/lib/filters/state";
 
-const win = { today: { closes_after_h: undefined, closes_within_h: 8.5 }, week: { closes_after_h: undefined, closes_within_h: 100 } };
+const NOW = Date.UTC(2026, 11, 26, 15, 0), win = closeWindows(NOW, "America/New_York");   // Saturday, 10 AM in New York
 const none = { from: "", to: "" };
 
 describe("filter bar", () => {
@@ -13,7 +17,7 @@ describe("filter bar", () => {
     const s = { ...defaultState(), ...barPatch(v, win) };
     expect(s.topics).toEqual(["sports.soccer"]);
     expect([s.pays_min, s.pays_max]).toEqual([2, 3]);
-    expect(s.closes_within_h).toBe(100);
+    expect(s.closes_to).toBe(Date.UTC(2027, 0, 2, 5) / 1000 - 1);   // to the end of Friday, New York time
     expect(barValues(s, win)).toEqual(v);
   });
   it("any topic in the tree, not only sports with bets (tennis, stocks)", () => {
@@ -68,5 +72,45 @@ describe("one sort control, one sport place (owner, Dec 5)", () => {
   it("a topic link still reads into the state (t= and c=)", () => {
     expect(parse(new URLSearchParams("t=sports.tennis")).topics).toEqual(["sports.tennis"]);
     expect(parse(new URLSearchParams("c=weather")).categories).toEqual(["weather"]);
+  });
+});
+
+describe("Closes today stays on, and stays visible (Dec 26: gone from the page 15 minutes later, the list still cut to today)", () => {
+  const today = { ...defaultState(), view: "flags" as const, sort: { key: "win_prob" as const, dir: "desc" as const }, ...barPatch({ sport: "", mult: "", date: "today", ...none }, win) };
+  const at = (h: number) => closeWindows(NOW + h * 3_600_000, "America/New_York");
+
+  it("hours later, after any number of scans, it still reads Closes today and counts as a filter", () => {
+    for (const h of [0, 0.3, 5, 13.9]) {
+      expect(barValues(today, at(h)).date).toBe("today");
+      expect(filterCount(today, at(h), false)).toBe(1);
+    }
+    expect(at(13.9).today.closes_to).toBe(Date.UTC(2026, 11, 27, 5) / 1000 - 1);   // 11:59:59 PM, never past midnight
+  });
+  it("a window in hours (a saved view, an old link) is a filter too: counted, and named", () => {
+    const six = { ...today, closes_to: undefined, closes_within_h: 6 };
+    expect([barValues(six, win).date, filterCount(six, win, false), hoursText(six)]).toEqual(["hours", 1, "Next 6 hours"]);
+    expect(hoursText({ closes_within_h: 96 })).toBe("Next 4 days");
+    expect(hoursText({ closes_within_h: 1 })).toBe("Next 1 hour");
+    expect(hoursText({ closes_within_h: 30, closes_after_h: 6 })).toBe("Custom");
+  });
+  it("yesterday's Closes today is no filter; picked days that are over stay", () => {
+    vi.useFakeTimers({ now: NOW });
+    expect(parse(toQuery(today)).closes_to).toBe(win.today.closes_to);
+    vi.setSystemTime(NOW + 15 * 3_600_000);
+    expect(parse(toQuery(today)).closes_to).toBeUndefined();
+    expect(parse(toQuery({ ...today, closes_from: 1000, closes_to: 2000 })).closes_to).toBe(2000);
+    vi.useRealTimers();
+  });
+  it("saved as the next 24 hours or 7 days, so the view works tomorrow", () => {
+    expect(rolling(today, NOW)).toMatchObject({ closes_to: undefined, closes_within_h: 24 });
+    expect(rolling({ ...today, ...win.week }, NOW)).toMatchObject({ closes_to: undefined, closes_within_h: 168 });
+    const days = { ...today, closes_from: 1, closes_to: 2 };
+    expect(rolling(days, NOW)).toEqual(days);
+    vi.useFakeTimers({ now: NOW });
+    expect(suggestViewName(today)).toBe("Closes in 24h");
+    vi.useRealTimers();
+  });
+  it("tomorrow is the next calendar day", () => {
+    expect(win.tomorrow).toEqual({ closes_from: Date.UTC(2026, 11, 27, 5) / 1000, closes_to: Date.UTC(2026, 11, 28, 5) / 1000 - 1 });
   });
 });
