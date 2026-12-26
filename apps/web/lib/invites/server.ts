@@ -28,6 +28,8 @@ export async function recordInviterIp(db: Pick<SupabaseClient, "from">, userId: 
   if (!hash) return;
   const row = await first<{ ip_hashes: string[] }>(db.from("invite_codes").select("ip_hashes").eq("user_id", userId).limit(1));
   if (!row) return;
+  // Already the newest one: the list would be written back unchanged. It was, on every view of the Account page (Dec 26).
+  if (row.ip_hashes.at(-1) === hash) return;
   const next = [...row.ip_hashes.filter((h) => h !== hash), hash].slice(-5);
   await db.from("invite_codes").update({ ip_hashes: next }).eq("user_id", userId);
 }
