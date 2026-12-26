@@ -1,7 +1,7 @@
 // Who am I + plan (docs/08 useEntitlements). Polled by the checkout success page, so never cached.
 import { cookies } from "next/headers";
 import { isAdminEmail } from "@/lib/admin/core";
-import { adminEnabled, authEnabled, getMe, supabaseAdmin, supabaseServer } from "@/lib/auth/server";
+import { adminEnabled, authEnabled, getMe, getUser, supabaseAdmin, supabaseServer } from "@/lib/auth/server";
 import { authDown, holdsSession } from "@/lib/auth/service-down";
 import { TOPICS_COOKIE } from "@/lib/filters/default-topics";
 import { syncTopicsCookie } from "@/lib/repo/server";
@@ -33,9 +33,11 @@ export async function GET() {
       const full = await supabaseAdmin().from("profiles").select("favorite_topics, topics_off").eq("user_id", me.user.id).maybeSingle();
       // before the topics_off migration the column is missing: fall back to the topics alone
       const row = full.error ? (await supabaseAdmin().from("profiles").select("favorite_topics").eq("user_id", me.user.id).maybeSingle()).data : full.data;
-      // the session may have ended while the profile was read (sign-out in another tab): never write the hint then
-      const still = await getMe();
-      if (still.user?.id === me.user.id) await syncTopicsCookie(me.user.id, row);
+      // the session may have ended while the profile was read (sign-out in another tab): never write the hint then.
+      // Who is there, asked again; not their plan too. It was getMe(): the plan and the break were read a second time on every page
+      // load of every signed-in visitor, and thrown away (Dec 26: two database reads and a round trip less for each "who am I?").
+      const still = await getUser();
+      if (still?.id === me.user.id) await syncTopicsCookie(me.user.id, row);
       else (await cookies()).delete(TOPICS_COOKIE);
     } catch { /* best effort */ }
   }
