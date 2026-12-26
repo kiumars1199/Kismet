@@ -45,7 +45,10 @@ function numbers(s: string): string[] {
 /** Kalshi writes a player's line as "25+ points", where a sportsbook says over 24.5. The other side of either kind of line is the under. */
 const LINE = /\b(\d{1,4})\+/g, TOTAL = /(?<!\bby )\bover \d/;
 const THREES = /\bthrees\b|\bthree[ -]pointers?\b|\b3[ -]?pointers?\b|\b3pt\b/;
-const MAYBE = /['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b/i;   // most titles have none of these: one quick look for them
+/** "Cincinnati vs Indianapolis: 1st Touchdown", typed "first touchdown". */
+const NTH: Record<string, string> = { "1st": "first", "2nd": "second", "3rd": "third", "4th": "fourth", first: "1st", second: "2nd", third: "3rd", fourth: "4th" };
+const NTHS = /\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/g;
+const MAYBE = /['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
 /** The words of a title as people may type them instead, for the index to hold beside the title's own. */
 export function alsoTyped(title: string): string[] {
   const short = title.match(SHORTS);
@@ -64,6 +67,7 @@ export function alsoTyped(title: string): string[] {
   else if (TOTAL.test(s)) out.push("under");
   if (THREES.test(s)) out.push("threes", "three", "3s", "3pt", "3", "pointers");
   if (/\bassists\b/.test(s)) out.push("ast");
+  for (const w of s.match(NTHS) ?? NONE) out.push(NTH[w]!);
   out.push(...numbers(s), ...(short ?? NONE).flatMap((w) => SHORT[w]!));
   return out.length ? [...new Set(out)] : NONE;
 }
