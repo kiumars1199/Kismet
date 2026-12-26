@@ -81,6 +81,11 @@ function planSearch(store: Store, f: FilterState, parsed?: ParsedQuery): SearchP
   const ctx = { cities: store.search.cities, tz: f.tz ?? US_EAST, now: Date.now() };
   let p = parsed ?? parse(q, ctx);
   let hits = p.text.length ? store.search.find(p.text.join(" ")) : null;
+  // "temperature dec 27": a bet with the date in its title is about that day, whenever it closes. "chiefs jan 4": no title says it, so it is the day.
+  if (!parsed && p.closes && (p.text.length || p.topics)) {
+    const w = parse(q, { ...ctx, asWords: true }), found = w.text.length > p.text.length ? store.search.find(w.text.join(" ")) : null;
+    if (found?.size && anyAsked(store, found, w)) [p, hits] = [w, found];
+  }
   // "mcdavid goals" asked for soccer bets on McDavid, "europa league winner" for League of Legends ones, "nba mvp winner" for games (Dec 26).
   // When no bet the words find is of the topic or the kind asked for, the topic's word is taken as part of the name, then "winner" is let go.
   if (hits && !anyAsked(store, hits, p)) {

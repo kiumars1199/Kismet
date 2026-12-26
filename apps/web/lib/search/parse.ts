@@ -20,8 +20,8 @@ export interface ParsedQuery {
   chips: Chip[];
   liftsLongShotFloor: boolean;          // pays >= 2.5x, price <= 40¢, chance < 40%, or "long shot"
 }
-/** `asNames`: a word that picks a topic ("goals", "league") is looked for in the titles instead. */
-export interface ParseCtx { cities?: string[]; now?: number; tz?: string; asNames?: boolean }
+/** `asNames`: a word that picks a topic ("goals", "league") is looked for in the titles instead. `asWords`: so is a date ("jan 1"). */
+export interface ParseCtx { cities?: string[]; now?: number; tz?: string; asNames?: boolean; asWords?: boolean }
 
 const H = 3_600_000, D = 24 * H;
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -70,6 +70,24 @@ export function timeWindow(kind: string, now: number, tz = "UTC", hours = 0): { 
     case "hours": return { from: now, to: now + hours * H };
     default: return { from: now, to: now + 7 * D };               // "this week": the next 7 days
   }
+}
+
+// Dec 26: "jan 1", "nfl 1/3", "new year's day" looked for "jan" and "1" in a bet's title. The next such day, up to DATE_AHEAD days on: further away it
+// is a deadline in a title ("June 30"), not a day of games, and so is one after "by" or "before".
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const DATE_AHEAD = 45;
+const DATE = new RegExp(String.raw`^(?:on\s+)?(?:(?<mon>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s*(?<day>\d{1,2})(?:st|nd|rd|th)?|(?<m>\d{1,2})/(?<d>\d{1,2})|(?<name>new year[’']?s'? eve|nye|new year[’']?s'? day|christmas eve|christmas day))(?!\s*,?\s*\d)(?!/)(?=\s|$|[,;?!.])`, "i");
+const DEADLINE = /\b(?:by|before|after|until|till|through|since|than|above|below|over|under)$/i;
+const NAMED: Record<string, [number, number]> = { "new years eve": [11, 31], nye: [11, 31], "new years day": [0, 1], "christmas eve": [11, 24], "christmas day": [11, 25] };
+function dateWindow(m: RegExpExecArray, now: number, tz: string): { from: number; to: number; label: string } | null {
+  const g = m.groups!, [mo, d] = g.name ? NAMED[g.name.toLowerCase().replace(/[’']/g, "")]! : g.mon ? [MONTHS.indexOf(g.mon.slice(0, 3).toLowerCase()), +g.day!] : [+g.m! - 1, +g.d!];
+  const off = offset(now, tz), local = new Date(now + off), today = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
+  for (const y of [local.getUTCFullYear(), local.getUTCFullYear() + 1]) {   // "jan 1" in December is next year's
+    const at = Date.UTC(y, mo, d), day = new Date(at);
+    if (day.getUTCMonth() !== mo || day.getUTCDate() !== d) continue;   // "feb 30"
+    if (at >= today && at - today <= DATE_AHEAD * D) return { from: Math.max(now, at - off), to: at - off + D, label: `Closes ${title(MONTHS[mo]!)} ${d}` };
+  }
+  return null;
 }
 
 // ---- rules ----------------------------------------------------------------------------------------------------
@@ -208,7 +226,7 @@ const WORLD = /^world(?=\s+\S)/i;
 const LETTER_PAIR = /^([a-z])\s?(?:&|\band\b)\s?([a-z])(?!\S)/i;
 
 export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
-  const c: Required<ParseCtx> = { cities: ctx.cities ?? [], now: ctx.now ?? Date.now(), tz: ctx.tz ?? "UTC", asNames: !!ctx.asNames };
+  const c: Required<ParseCtx> = { cities: ctx.cities ?? [], now: ctx.now ?? Date.now(), tz: ctx.tz ?? "UTC", asNames: !!ctx.asNames, asWords: !!ctx.asWords };
   const p: ParsedQuery = { text: [], chips: [], liftsLongShotFloor: false };
   const raw = q.replace(/\s+/g, " ").trim();
   if (!raw) return p;
@@ -238,6 +256,14 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
     if (world) {
       pushText("world", world[0]);
       rest = rest.slice(world[0].length).trimStart();
+      continue;
+    }
+    const date = c.asWords || DEADLINE.test(raw.slice(0, raw.length - rest.length).trimEnd()) ? null : DATE.exec(rest), on = date && dateWindow(date, c.now, c.tz);
+    if (on) {
+      p.closes = { from: on.from, to: on.to };
+      p.chips.push({ kind: "time", label: on.label, raw: date![0] });
+      textChip = null;
+      rest = rest.slice(date![0].length).trimStart();
       continue;
     }
     for (const [rx, fn] of rules) {

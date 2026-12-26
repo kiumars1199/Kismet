@@ -167,9 +167,12 @@ export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now
   // the first way of reading the search that finds something; a word found only inside another one is the last
   const as = (w: string[] | undefined, r?: Read) => (w ? matches(ix, query, w, now, r).hits : []);
   const typed = matches(ix, query, words, now);
-  let hits = typed.hits;
+  // nothing but a day ("jan 1", "nfl 1/3") is that day's bets, not every title that says "before Jan 1"
+  const said = query.q ? asRead(query.q, now, query.tz) : undefined;
+  let hits = said?.when && !said.words.length ? as([], said) : [];
+  if (!hits.length) hits = typed.hits;
   if (!hits.length) hits = as(asMeant(query.q ?? ""));
-  const read = hits.length || !query.q ? undefined : asRead(query.q, now, query.tz);
+  const read = hits.length ? undefined : said;
   if (read) hits = as(read.words, read);
   // "nba mvp winner": a prize is no game, so "winner" asked for nothing there is
   if (read && !hits.length && !read.odds && read.types?.join() === "moneyline" && read.words.length) hits = as(read.words, { ...read, types: undefined });
