@@ -44,8 +44,27 @@ test("iPhone: Back after signing out opens Log in, and logging in returns to the
   const email = `iphone-signout-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`;
   await signUpFromAccount(page, email);
 
-  await page.getByRole("button", { name: "Sign out", exact: true }).tap();
-  await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toBeVisible({ timeout: 30_000 });
+  // The tap comes right after setup moved to Account without a page load. In WebKit that tap sometimes started a navigation that never
+  // finished (3 of about 10 CI runs, always the first project, Dec 26). Not yet known whether the browser drops the form or the server
+  // does not answer, so: what the sign-out request did is printed when the first tap does not take, and the next try loads Account afresh,
+  // as overhaul-iphone-journey.spec.ts does before its own Sign out.
+  const signOutLog: string[] = [];
+  const t0 = Date.now();
+  const note = (what: string) => signOutLog.push(`${Date.now() - t0}ms ${what}`);
+  page.on("request", (r) => { if (r.isNavigationRequest()) note(`asked ${r.method()} ${new URL(r.url()).pathname}`); });
+  page.on("requestfailed", (r) => { if (r.isNavigationRequest()) note(`failed ${r.method()} ${new URL(r.url()).pathname}: ${r.failure()?.errorText ?? "?"}`); });
+  page.on("response", (r) => { if (r.request().isNavigationRequest()) note(`answered ${r.status()} ${new URL(r.url()).pathname}`); });
+  let tries = 0;
+  await expect(async () => {
+    if (tries++) {
+      console.log(`[iphone-signout] sign out did not take on try ${tries - 1}, at ${page.url()}: ${signOutLog.join(" | ") || "no navigation request seen"}`);
+      await page.goto("/account");
+    }
+    note(`tap ${tries}`);
+    if (/\/account$/.test(page.url())) await page.getByRole("button", { name: "Sign out", exact: true }).tap({ timeout: 5_000 });
+    else await page.goto("/");   // the earlier tap had signed out after all, only slowly: Account sent us to Log in
+    await expect(page.getByRole("banner").getByRole("link", { name: "Log in" })).toBeVisible({ timeout: 15_000 });
+  }).toPass({ timeout: 90_000 });
   await page.goBack();
   await expect(page).toHaveURL(/\/login\?next=%2Faccount&ended=1$/, { timeout: 30_000 });
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Log in");
