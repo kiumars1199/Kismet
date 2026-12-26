@@ -8,7 +8,9 @@ const PASSWORD = "an iphone password 1";
 /** Nothing a visitor would see as broken: no script error, and never the error screens. */
 function watch(page: Page) {
   const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(String(e).slice(0, 300)));
+  // WebKit logs every request that leaving a page cuts short ("Fetch API cannot load … due to access control checks": the links fetched
+  // ahead, /api/me) and Playwright reports those lines as page errors. That is a page being left, not a fault on it.
+  page.on("pageerror", (e) => { const m = String(e).slice(0, 300); if (!/^(Error: )?Fetch API cannot load \S+ ?\S* due to access control checks/.test(m)) errors.push(m); });
   return async () => {
     expect(errors, "script errors on the way").toEqual([]);
     await expect(page.getByText("Something went wrong")).toHaveCount(0);
