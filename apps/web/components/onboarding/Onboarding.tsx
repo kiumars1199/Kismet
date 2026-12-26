@@ -14,7 +14,7 @@ import { DEMO_MODE, getRepo, repoReady } from "@/lib/repo";
 import { useProfile } from "@/lib/repo/hooks";
 import { PAYOUT_PREFS } from "@/lib/payout-pref";
 import { TOUR_KEY } from "./Tour";
-import { NUDGE_KEY } from "./OnboardingNudge";
+import { rememberDone } from "./OnboardingNudge";
 
 const STAKES = [10, 25, 50, 100, 250];
 
@@ -91,8 +91,8 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
     // five more pop-ups stood between a new user and the first bet (Dec 23). Everyone can replay it from Account.
     try {
       if (skipped && (!next || next === "/")) localStorage.setItem(TOUR_KEY, "1");
-      localStorage.setItem(NUDGE_KEY, "1");   // P9: setup done in this browser, so no "Choose your topics" banner after it
     } catch { /* storage off */ }
+    rememberDone(false);   // P9: setup done in this browser, so no "Choose your topics" banner after it
     setError(null);
     let topics: string[] | undefined;
     // The morning email they ticked. keepalive and a second try: the page moves on right below, which dropped a request still on its way, and
@@ -107,6 +107,7 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
       // whichever save happened to come back first: wait for the saves (2 s at most, then send the list once more with keepalive).
       await settleTopicSaves(2_000);
       const p = await within(getRepo().profile.patch({ onboarded_at: new Date().toISOString() }), 8_000);
+      rememberDone(true);
       const list = pendingTopics() ?? p.favorite_topics;   // still pending after the cap: the chosen list; else the confirmed one
       if (list.length) topics = list;
     } catch (e) {
