@@ -103,7 +103,11 @@ export class WordIndex {
   search(q: string, fuzzy?: Fuzzy): { doc: number; score: number }[] {
     const terms = this.tokenize(q), n = this.boosts.length;
     let found: Map<number, number> | undefined;
-    for (const term of terms) {
+    // A word typed again finds the same bets, and counts again: worked out once, or "over under over under..." took 4.7 s for 160,000 bets (Dec 27).
+    // In the order of each word's last place, which decides bets that score the same.
+    const repeats = new Map<string, number>();
+    for (const term of terms) { const n = repeats.get(term) ?? 0; repeats.delete(term); repeats.set(term, n + 1); }
+    for (const [term, typed] of repeats) {
       const score = new Map<number, number>();
       for (const [word, weight] of this.meant(term, fuzzy?.(term) ?? 0)) {
         for (let f = 0; f < n; f++) {
@@ -111,7 +115,7 @@ export class WordIndex {
           if (!list) continue;
           let docs = 0;
           for (let i = 0; i < list.length; i++) if (list[i] !== list[i - 1]) docs++;
-          const rare = Math.log(1 + (this.count - docs + 0.5) / (docs + 0.5)) * weight * this.boosts[f]!;
+          const rare = Math.log(1 + (this.count - docs + 0.5) / (docs + 0.5)) * weight * this.boosts[f]! * typed;
           const lengths = this.lengths[f]!, average = this.totals[f]! / this.count;
           for (let i = 0; i < list.length;) {
             const doc = list[i]!;
@@ -127,7 +131,7 @@ export class WordIndex {
       found = score;
       if (!found.size) return [];
     }
-    const quality = new Set(terms).size;
+    const quality = repeats.size;
     return [...(found ?? [])].map(([doc, s]) => ({ doc, score: s * quality })).sort((a, b) => b.score - a.score);
   }
 }

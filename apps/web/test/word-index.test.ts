@@ -52,3 +52,18 @@ it("an empty list, an empty search, and a word said twice", () => {
   expect(one.done().search("")).toEqual([]);
   expect(one.search("chiefs chiefs").map((r) => r.doc)).toEqual([0]);
 });
+
+it("a word typed over and over is looked up once, and scores as MiniSearch has it (Dec 27)", () => {
+  const mini = new MiniSearch({ fields: [...FIELDS], tokenize, searchOptions: { combineWith: "AND", prefix: true, boost: { question: 3, event: 2, outcomes: 2, tags: 1 } } });
+  mini.addAll(docs);
+  const own = new WordIndex(BOOSTS, tokenize);
+  for (const d of docs) own.add(FIELDS.map((f) => d[f]));
+  own.done();
+  for (const q of ["will will", "will the will the will", "the will will"]) {
+    const asked: string[] = [], got = own.search(q, (t) => { asked.push(t); return 0; }), want = new Map(mini.search(q).map((r) => [r.id as number, r.score]));
+    expect(got.length, q).toBe(want.size);
+    expect(got.length, q).toBeGreaterThan(0);
+    for (const r of got) expect(r.score, q).toBeCloseTo(want.get(r.doc)!, 6);
+    expect(asked.length, q).toBe(new Set(tokenize(q)).size);
+  }
+});
