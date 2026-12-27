@@ -5,14 +5,14 @@ import { effectivePrice, fillText } from "./price";
 const base = (ask: number, fee: number, winProb = 0.9995): CheckBase => ({ winProb, n: 500, ask, fee, edge: null, feeRate: 0.02, venue: "intl" });
 
 describe("T-wt3i: the Price field is filled with the market's exact price", () => {
-  it("fillText: a whole percent inside 1–99%, decimals at the extremes (never 100 or 1 for 0.999 or 0.008)", () => {
-    expect([0.68, 0.6823, 0.5, 0.01, 0.99].map(fillText)).toEqual(["68", "68", "50", "1", "99"]);
+  it("fillText: to a tenth inside 1–99%, two decimals at the extremes (never 100 or 1 for 0.999 or 0.008)", () => {
+    expect([0.68, 0.6823, 0.965, 0.044, 0.5, 0.01, 0.99].map(fillText)).toEqual(["68", "68.2", "96.5", "4.4", "50", "1", "99"]);
     expect([0.999, 0.9996, 0.008, 0.0004, 0.995].map(fillText)).toEqual(["99.9", "99.96", "0.8", "0.04", "99.5"]);
   });
 
   it("effectivePrice: the exact price while the text is unchanged, the typed value (guarded) once it is edited", () => {
     expect(effectivePrice("99.9", 0.999)).toEqual({ price: 0.999, fromMarket: true });
-    expect(effectivePrice("68", 0.6823)).toEqual({ price: 0.6823, fromMarket: true });
+    expect(effectivePrice("68.2", 0.6823)).toEqual({ price: 0.6823, fromMarket: true });
     expect(effectivePrice("70", 0.6823)).toEqual({ price: 0.7, fromMarket: false });
     expect(effectivePrice("99.9", null)).toEqual({ price: 99.9 / 100, fromMarket: false });
     expect(Number.isNaN(effectivePrice("", 0.5).price)).toBe(true);
