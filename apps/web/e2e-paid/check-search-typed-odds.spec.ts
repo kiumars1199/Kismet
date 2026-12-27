@@ -7,6 +7,8 @@ test.use({ viewport: { width: 440, height: 956 } });
 for (const [typed, title] of [
   ["lakers 60", "Lakers at Celtics: Boston to win"], ["spurs +150", "Clippers at Spurs: San Antonio to win"],
   ["lakers 0.61", "Lakers at Celtics: Boston to win"], ["celtics -110", "Lakers at Celtics: Boston to win"],
+  // a stake, a payout and the site's name beside the team
+  ["lakers $10", "Lakers at Celtics: Boston to win"], ["lakers 2x", "Lakers at Celtics: Boston to win"], ["kalshi lakers", "Lakers at Celtics: Boston to win"],
 ] as const) {
   test(`"${typed}" finds the bet`, async ({ page }) => {
     await page.goto("/check");

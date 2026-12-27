@@ -9,9 +9,13 @@ describe("withoutOdds", () => {
     ["lakers 60", "lakers"], ["lakers 60c", "lakers"], ["lakers 61¢", "lakers"], ["spurs +150", "spurs"], ["celtics -110", "celtics"],
     ["celtics −110", "celtics"], ["lakers 0.61", "lakers"], ["lakers .61", "lakers"], ["60 lakers", "lakers"], ["super bowl 60", "super bowl"],
     ["lakers  at   55", "lakers at"], ["chiefs +120 broncos", "chiefs broncos"],
+    // a stake, a payout, the site's name
+    ["lakers $10", "lakers"], ["$25 on the lakers", "on the lakers"], ["10 dollars on lakers", "on lakers"], ["lakers 20 bucks", "lakers"],
+    ["lakers 2x", "lakers"], ["lakers 1.5x", "lakers"], ["kalshi lakers", "lakers"], ["Lakers Kalshi", "Lakers"], ["polymarket election", "election"],
+    ["btc $95", "btc"],
   ])("%s → %s", (q, rest) => expect(withoutOdds(q)).toBe(rest));
   // not odds: part of a name, a line, a year, a price; and nothing to search for once they are gone
-  it.each(["lakers", "76ers", "49ers nfl", "lakers over 220.5", "president 2028", "bitcoin 92,000", "bitcoin 92000", "btc $95", "nba 55%", "60", "+150", "55 60", "a 60", "ufc 300"])(
+  it.each(["lakers", "76ers", "49ers nfl", "lakers over 220.5", "president 2028", "bitcoin 92,000", "bitcoin 92000", "bitcoin $92,000", "btc $92.5k", "nba 55%", "60", "+150", "55 60", "a 60", "ufc 300", "kalshi", "$10", "2x", "xbox"])(
     "%s: left as typed", (q) => expect(withoutOdds(q)).toBeUndefined());
 });
 
@@ -26,7 +30,7 @@ describe("GET /api/check/search with odds typed in", () => {
     const plain = await hits(name);
     expect(plain.length).toBeGreaterThan(0);
     // no title in the sample data holds these, and no bet about the team pays 100x: the search as typed finds nothing
-    for (const odds of ["97", "0.03", ".03", "+9900"]) expect((await hits(`${name} ${odds}`)).map((m) => m.id), `${name} ${odds}`).toEqual(plain.map((m) => m.id));
+    for (const odds of ["97", "0.03", ".03", "+9900", "$10", "99x", "kalshi"]) expect((await hits(`${name} ${odds}`)).map((m) => m.id), `${name} ${odds}`).toEqual(plain.map((m) => m.id));
   });
   it("a number the title does hold is matched as typed, not dropped", async () => {
     const typed = await hits("texans 34");   // "Texans to score 34 or fewer points"
