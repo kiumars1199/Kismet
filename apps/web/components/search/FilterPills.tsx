@@ -108,7 +108,7 @@ const toggle = <T,>(list: T[] | undefined, x: T): T[] | undefined => {
 };
 
 /** Topic: searchable; my topics pinned; categories and sports leagues by size; several at once. */
-function TopicPill({ s, facets, onChange }: { s: FilterState; facets?: Facets; onChange: Change }) {
+function TopicPill({ s, facets, onChange }: { s: FilterState; facets?: Pick<Facets, "categories" | "topics">; onChange: Change }) {
   const [q, setQ] = useState("");
   const favs = useProfile().favorite_topics.filter((id) => TAXONOMY[id]);
   const isCat = (id: string) => CATEGORIES.has(id);
@@ -161,7 +161,7 @@ function TopicPill({ s, facets, onChange }: { s: FilterState; facets?: Facets; o
             </>
           )}
           <ul className="flex flex-col">{list.map(row)}</ul>
-          {!list.length && <p className="px-3 py-2 text-sm text-muted">No topic called “{q}”.</p>}
+          {!list.length && <p className="px-3 py-2 text-sm text-muted">{needle ? <>No topic called “{q}”.</> : "No topics to show. Type a name above."}</p>}
           <div className="mt-1 flex justify-between border-t border-border px-1 pt-2">
             <button type="button" disabled={!chosen.length} onClick={() => onChange({ topics: undefined, categories: undefined })} className="min-h-11 px-2 text-[13px] text-muted hover:text-text disabled:opacity-40">Clear</button>
             <button type="button" onClick={close} className="min-h-11 rounded-input bg-accent px-4 text-[13px] font-semibold text-on-accent">Done</button>
@@ -172,9 +172,9 @@ function TopicPill({ s, facets, onChange }: { s: FilterState; facets?: Facets; o
   );
 }
 
-export function FilterPills({ state: s, mode, facets, meta, onChange, onReset, children, kalshiView }: {
+export function FilterPills({ state: s, mode, facets, meta, onChange, onReset, children, kalshiView, kalshiTopics }: {
   /** F3: the Kalshi list has no model numbers: Topic, Pays, Chance and Closes apply (lib/filters/kalshiList.ts); no Return, More filters, long-shot note or Sort. */
-  kalshiView?: boolean;
+  kalshiView?: boolean; kalshiTopics?: Pick<Facets, "categories" | "topics">;
   children?: ReactNode; state: FilterState; mode: Mode; facets?: Facets; meta?: MetaResponse | null; onChange: Change; onReset: () => void;
 }) {
   // the one clock (components/clock.tsx): the request's time and zone while hydrating, the browser's after, so the
@@ -233,7 +233,7 @@ export function FilterPills({ state: s, mode, facets, meta, onChange, onReset, c
 
   return (
     <div role="group" aria-label="Quick filters" className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 [&>*]:shrink-0">
-      <TopicPill s={s} facets={facets} onChange={onChange} />
+      <TopicPill s={s} facets={kalshiView ? kalshiTopics : facets} onChange={onChange} />
       {kalshiView ? <>
         <Pill name="Pays" value={paysValue}>{(close) => <Options opts={pays} onChange={onChange} close={close} />}</Pill>
         <Pill name="Chance" value={chanceValue}>{(close) => <Options opts={chance} onChange={onChange} close={close} />}</Pill>
