@@ -180,7 +180,7 @@ edge; header with event time and a summary "6 of 41 markets flagged". Weather ev
 bucket chart (temperature buckets with price vs win chance).
 
 ## F-17 Display settings [F]
-Odds format (¢, %, decimal, American), density (comfortable/compact), timezone, theme (dark/light),
+Payout in alerts (multiplier or American odds; pages always show the multiplier), density (comfortable/compact), timezone, theme (dark/light),
 default columns. Stored in profile (paid) or local.
 
 ## F-18 CSV export [P]
