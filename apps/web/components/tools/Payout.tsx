@@ -25,12 +25,13 @@ export function payout(p: number | null, stake: number | null, fee: string): { b
 export function PayoutTab() {
   const [mode, setMode] = useState<PayMode>("cents");
   const [v, setV] = useState<number | null>(START.cents);
+  const [minus, setMinus] = useState(false);   // American odds: an iPhone's number pad has no minus key, so "−200", any favorite, couldn't be typed (Dec 27)
   const [stake, setStake] = useState<number | null>(10);
   const [fee, setFee] = useState(KALSHI_FEE);
-  const p = v === null ? null : mode === "cents" ? (v > 0 && v < 100 ? v / 100 : null) : mode === "decimal" ? fromDecimal(v) : fromAmerican(v);
+  const p = v === null ? null : mode === "cents" ? (v > 0 && v < 100 ? v / 100 : null) : mode === "decimal" ? fromDecimal(v) : fromAmerican(minus ? -v : v);
   const r = payout(p, stake, fee);
   // a sportsbook's odds already hold its cut: no fee on top until a site is picked
-  const enterAs = (m: PayMode) => { setMode(m); setV(START[m]); setFee(m === "cents" ? KALSHI_FEE : NO_FEE); };
+  const enterAs = (m: PayMode) => { setMode(m); setV(START[m]); setMinus(false); setFee(m === "cents" ? KALSHI_FEE : NO_FEE); };
   return (
     <Layout
       inputs={<>
@@ -38,7 +39,13 @@ export function PayoutTab() {
         <Segmented label="Enter as" value={mode} onChange={enterAs}
           options={[{ value: "cents", label: "Price %" }, { value: "american", label: "+150 odds" }, { value: "decimal", label: "2.50 odds" }]} />
         <Field label={mode === "cents" ? "Price (%)" : mode === "decimal" ? "Decimal odds (e.g. 2.50)" : "American odds (e.g. +150 or −200)"}>
-          {(id) => <NumberInput id={id} value={v} onChange={setV} suffix={mode === "cents" ? "%" : undefined} />}
+          {(id) => mode !== "american" ? <NumberInput id={id} value={v} onChange={setV} suffix={mode === "cents" ? "%" : undefined} /> : (
+            <div className="flex items-center gap-2">
+              <Segmented label="Plus or minus" value={minus ? "-" : "+"} onChange={(x) => setMinus(x === "-")} options={[{ value: "+", label: "+" }, { value: "-", label: "−" }]} />
+              {/* a minus typed on a keyboard that has one moves the switch */}
+              <div className="min-w-0 flex-1"><NumberInput id={id} value={v} onChange={(n) => { if (n !== null && n < 0) setMinus(true); setV(n === null ? null : Math.abs(n)); }} /></div>
+            </div>
+          )}
         </Field>
         <Field label="Site and its fee">{(id) => <FeeSelect id={id} value={fee} onChange={setFee} allowNone />}</Field>
       </>}
