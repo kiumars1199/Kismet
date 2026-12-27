@@ -6,6 +6,9 @@ import { usePathname } from "next/navigation";
 import { pagePath } from "@/lib/pagePath";
 import { headerView, useMe, type HeaderHint } from "@/lib/me";
 import { AccountMenu } from "@/components/shell/AccountMenu";
+// Inside Log in and Sign up (Dec 27): on a slow connection a tap showed nothing until the page had loaded. With this the page's shape is
+// up 150 ms after the tap; a page that is already there never shows it.
+import { LinkPending } from "@/components/shell/LinkPending";
 
 // signedOutHint (T-295): accounts on and no session cookie, so the buttons render with the page instead of popping in
 // when /api/me answers (that moved the whole page down: CLS on every prerendered page).
@@ -23,8 +26,8 @@ export function AccountLink({ signedOutHint = false, hint = null }: { signedOutH
   }
   return (
     <>
-      {!onLogin && <Link href="/login" className="flex min-h-11 flex-none items-center whitespace-nowrap rounded-button px-2 text-sm font-medium text-muted hover:text-text sm:px-2.5">Log in</Link>}
-      {!onSignup && <Link href="/signup" className="flex min-h-11 flex-none items-center whitespace-nowrap rounded-button bg-accent px-3.5 text-sm font-bold text-on-accent hover:bg-accent-hover">Sign up</Link>}
+      {!onLogin && <Link href="/login" className="flex min-h-11 flex-none items-center whitespace-nowrap rounded-button px-2 text-sm font-medium text-muted hover:text-text sm:px-2.5">Log in<LinkPending late /></Link>}
+      {!onSignup && <Link href="/signup" className="flex min-h-11 flex-none items-center whitespace-nowrap rounded-button bg-accent px-3.5 text-sm font-bold text-on-accent hover:bg-accent-hover">Sign up<LinkPending late /></Link>}
     </>
   );
 }

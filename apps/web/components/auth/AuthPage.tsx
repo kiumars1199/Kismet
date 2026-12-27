@@ -6,6 +6,7 @@ import { LoginForm } from "@/components/auth/LoginForm";
 import { accountsOffNote, authEnabled, getUser, safeNext } from "@/lib/auth/server";
 import { calmDestination } from "@/lib/auth/calm-destination";
 import { BetLine, KALSHI_BET_LEDE } from "@/components/auth/BetLine";
+import { LinkPending } from "@/components/shell/LinkPending";   // "Log in" / "Sign up" under the form: the other page's shape while it loads (Dec 27)
 import { signupBetTitle } from "@/lib/teaser";
 import { FREE_BETS_LINE } from "@/lib/entitlements";
 
@@ -93,7 +94,7 @@ export async function AuthPage({ mode, searchParams }: {
           <LoginForm mode={mode} next={next} error={sp.error ? ERRORS[sp.error] ?? ERRORS.unavailable : undefined} termsAsked={sp.error === "terms"} />
           <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
             {c.other.q}{" "}
-            <Link href={other} className="inline-flex min-h-11 min-w-11 items-center font-medium text-accent-hover underline-offset-4 hover:underline">{c.other.label}</Link>
+            <Link href={other} className="inline-flex min-h-11 min-w-11 items-center font-medium text-accent-hover underline-offset-4 hover:underline">{c.other.label}<LinkPending late /></Link>
           </p>
         </>
       ) : (
