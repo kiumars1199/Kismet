@@ -26,8 +26,10 @@ const COLLEGE = /\b(pitt(?:sburgh)?|duke|baylor|auburn|lsu|clemson|memphis|misso
 /** "bowl games", "college bowls", "unc bowl game": college football in December and January. No game's title says "bowl", so these listed cities that may
  *  host a Super Bowl, or nothing. The Super Bowl and the Pro Bowl are their own. */
 const BOWLS = /(?<!\b(?:super|pro) ?)\b(?:(?:college )?bowl (?:games?|season)|college bowls?|bowls)\b/g;
+/** "nfc championship", "afc title game": Kalshi writes "National Football Conference Champion". */
+const CONFERENCE = /\b([an]fc) (?:championships?|title)(?: game)?\b/g;
 /** A search as titles write it: initials joined, "s&p" as one word, and a bet slip's "o47.5", "u 47.5" as "over 47.5", "under 47.5" ("England U21" is a team). Lower case in and out. */
-export const asSearched = (q: string): string => joinInitials(q).replace(COLLEGE, "$1").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
+export const asSearched = (q: string): string => joinInitials(q).replace(CONFERENCE, "$1 champion").replace(COLLEGE, "$1").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
 
 const SAINTS = "louis|john|joseph|mary|peter|paul|francis|thomas|bonaventure|cloud|kitts|lucia|gallen|pauli|etienne|patrick|gilloise|helens";
 const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\bsaint[ -](?=(?:${SAINTS})\\b)`);
@@ -38,9 +40,11 @@ const NONE: string[] = [];
  *  this "nyc temperature" missed "Highest temperature in NYC". */
 const SHORT: Record<string, string[]> = {
   NYC: ["new", "york"], NY: ["new", "york"], LA: ["los", "angeles"], SF: ["san", "francisco"], OKC: ["oklahoma", "city"], PSG: ["paris", "saint", "germain"],
+  Champion: ["championship", "title"],   // "lakers championship", "chiefs title": Kalshi writes "Pro Basketball Champion" (found nothing, Dec 27)
   "Man Utd": ["manchester", "united"], "Man United": ["manchester", "united"], "Man City": ["manchester", "city"],
 };
-const SHORTS = new RegExp(`\\b(?:${Object.keys(SHORT).join("|")})\\b`, "g");
+// not the "National Football Conference Champion": it would be a "national championship". ("nfc championship" is read in CONFERENCE above.)
+const SHORTS = new RegExp(`\\b(?:${Object.keys(SHORT).join("|").replace("Champion", "(?<!Football Conference )Champion")})\\b`, "g");
 /** "100,000" as "100000" and "100k"; "100k" as "100000". */
 const THOUSANDS = /\d{1,3}(?:,\d{3})+(?:\.\d+)?/g, K = /\b(\d+)k\b/g;
 function numbers(s: string): string[] {
