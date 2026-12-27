@@ -21,6 +21,7 @@ it("says what the bet was and whether the side of the link won", async () => {
 it("closed but not final, no winner, and one Kalshi still sells", async () => {
   expect(await words({ ...won, status: "determined" }, 0)).toContain("hasn&#x27;t posted the final result yet");
   expect(await words({ ...won, result: "scalar", settlement_value_dollars: "0.3300" }, 0)).toContain("no winner. Kalshi paid Yes 33% of the full payout and No 67%.");
+  expect(await words({ ...won, result: "scalar", settlement_value_dollars: "0.9650" }, 0)).toContain("Kalshi paid Yes 96.5% of the full payout and No 3.5%.");   // was 97% and 4%
   expect(await words({ ...won, status: "active", result: "" }, 0)).toContain("doesn&#x27;t list this bet right now");
 });
 it("a player's bet keeps the player's name", async () => {
