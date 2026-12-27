@@ -335,7 +335,8 @@ function totalHits(ix: KalshiIndex, query: KalshiQuery, q: string, hits: readonl
 }
 
 function wordHits(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
-  const words = query.q ? [...new Set(tokens(query.q))] : [];
+  let words = query.q ? [...new Set(tokens(query.q))] : [];
+  if (words.length > 2 && !words.includes("t")) words = words.filter((w) => w !== "at");   // "chiefs at broncos" led with a player's "ATD" (Dec 27); not AT&T
   // the first way of reading the search that finds something; a word found only inside another one is the last
   const as = (w: string[] | undefined, r?: Read) => (w ? matches(ix, query, w, now, r).hits : []);
   const typed = matches(ix, query, words, now);
