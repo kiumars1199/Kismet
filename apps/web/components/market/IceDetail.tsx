@@ -11,6 +11,7 @@ import { Ago, useNow } from "@/components/clock";
 import { primaryVenue } from "@/components/trade/VenueButton";
 import { CHANCE_BASIS_LABEL, chanceLineText, chanceOf, shownChance, wholePct } from "@/lib/chance-line";
 import { HowToBet } from "@/components/check/HowToBet";
+import { kalshiPct } from "@/lib/kalshiHome";
 import { useMeta } from "@/components/screener/useScreener";
 import { venueLinks } from "@/lib/venues/guides";
 import { loadHistory } from "@/lib/history/load";
@@ -211,7 +212,7 @@ export function BestPriceBlock({ m, s }: { m: Market; s: Side }) {
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-soft">Where these payouts come from</summary>
         <ul className="mt-1 flex flex-col gap-1">
           <li>Polymarket: its best price for this outcome, {wholePct(betQuote(m, s).ask)}, plus its fee.</li>
-          <li>Kalshi: its price for the same game, market and line, {wholePct(bp.kalshi.ask)}, plus Kalshi&apos;s standard fee, worked out for a $100 bet (some Kalshi markets charge a different fee) · as of <Ago at={bp.kalshi.at} />.</li>
+          <li>Kalshi: its price for the same game, market and line, {kalshiPct(bp.kalshi.ask)}, plus Kalshi&apos;s standard fee, worked out for a $100 bet (some Kalshi markets charge a different fee) · as of <Ago at={bp.kalshi.at} />.</li>
         </ul>
       </details>
     </section>

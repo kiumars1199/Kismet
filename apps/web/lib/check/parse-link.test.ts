@@ -147,3 +147,26 @@ describe("polymarket.com/market/<slug>", () => {
     expect(parseLink("https://polymarket.com/market/")).toBeNull();
   });
 });
+
+// Dec 27: Polymarket's pages in another language put it first in the address. Copied from there, the link was "doesn't go to a bet".
+describe("a Polymarket link from a page in another language", () => {
+  it("is the same bet as the plain link", () => {
+    for (const lang of ["es", "zh", "fr", "ko", "pt-BR", "zh-Hant"]) {
+      expect(parseLink(`https://polymarket.com/${lang}/event/nfl-ind-hou-2026-11-20`), lang).toEqual(parseLink("https://polymarket.com/event/nfl-ind-hou-2026-11-20"));
+      expect(parseLink(`polymarket.com/${lang}/event/some-event/some-market?tid=1`), lang).toEqual({ venue: "polymarket", parts: ["some-event", "some-market"] });
+      expect(parseLink(`https://polymarket.com/${lang}/market/some-market`), lang).toEqual({ venue: "polymarket", parts: ["some-market"] });
+      expect(parseLink(`https://polymarket.com/${lang}/sports/nba/nba-hou-mem-2026-12-18`), lang).toEqual({ venue: "polymarket", parts: ["nba-hou-mem-2026-12-18"] });
+      expect(unreadLinkText(`https://polymarket.com/${lang}/event/nfl-ind-hou-2026-11-20`), lang).toBeNull();
+    }
+  });
+  it("only in front of a page we read: a language's front page, a list, or a longer first part is still not a bet", () => {
+    for (const u of ["https://polymarket.com/es", "https://polymarket.com/es/", "https://polymarket.com/es/event", "https://polymarket.com/es/sports/nba/games", "https://polymarket.com/es/leaderboard/x",
+      "https://polymarket.com/esp/event/some-event", "https://polymarket.com/e/event/some-event", "https://polymarket.com/es/fr/event/some-event"]) {
+      expect(parseLink(u), u).toBeNull();
+    }
+  });
+  it("Kalshi has no such pages: its addresses are read as before", () => {
+    expect(parseLink("https://kalshi.com/es/markets/kxnbagame/x/KXNBAGAME-1")).toBeNull();
+    expect(parseLink("https://kalshi.com/markets/kxnbagame/x/KXNBAGAME-1")).toEqual({ venue: "kalshi", parts: ["kxnbagame", "x", "KXNBAGAME-1"] });
+  });
+});
