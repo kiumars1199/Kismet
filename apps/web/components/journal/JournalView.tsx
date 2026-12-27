@@ -86,7 +86,7 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
     return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
   }, [rows]);
 
-  const exportCsv = () => saveFile(new Blob([toCsv(rows)], { type: "text/csv" }), `my-bets-${new Date().toISOString().slice(0, 10)}.csv`);
+  const exportCsv = () => saveFile(new Blob(["\uFEFF" + toCsv(rows)], { type: "text/csv;charset=utf-8" }) /* the mark that tells Excel to read "Atlético" right, as All bets\' export has */, `my-bets-${new Date().toISOString().slice(0, 10)}.csv`);
   const importCsv = async (file: File) => {
     const text = await file.text();
     await storeReady();   // the bets already here are known only once the account has loaded
