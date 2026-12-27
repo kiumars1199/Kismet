@@ -445,7 +445,7 @@ pagination and Free sample apply. Switch off: no Kalshi row, no Kalshi wording, 
   ticker, one request in flight per batch, 3 s timeout, rate limit `book` like `/api/combos/kalshi`). On any failure the crawled price
   stays and the row says "Kalshi price N min old" (`side.xvenue.at` is the quote time).
 - **Search and `/markets` rows too** (Dec 26): `kalshi.rows[].ask_cents` and `price_cents` are Kalshi's live Yes ask, asked for the page's rows
-  the same way. Nobody selling: `ask_cents` null and `price_cents` the crawl's last trade. No answer within 0.7 s: the crawled numbers stay (a list never waits on a slow Kalshi).
+  the same way, `at` (unix s) says when, and an open page looks them up again every minute. Nobody selling: `ask_cents` null and `price_cents` the crawl's last trade. No answer within 0.7 s: the crawled numbers stay (a list never waits on a slow Kalshi).
 - **Little on sale** (Dec 26): a Kalshi bet's own page also carries `side.xvenue.size?: number`, the contracts on sale at `ask` (Kalshi's
   `yes_ask_size_fp`; for No the Yes bid's `yes_bid_size_fp`). Under $10 worth, the page says so: the rest of a $10 bet may pay less.
 - **The Parlay page's list and search too** (Dec 26, `lib/data/parlayBets.ts` `parlayAtLivePrices`): the same quotes and wait; a bet nobody sells now leaves the list.

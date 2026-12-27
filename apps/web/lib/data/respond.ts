@@ -574,7 +574,7 @@ async function kalshiPage(f: FilterState, store: Store, allow: () => Promise<boo
   for (const t of ix.rows) if (want.has(t[0])) tuples.set(t[0], t);
   const quotes = page.rows.length && liveQuotesOn() ? await liveQuotes([...want], { allow, waitMs: LIST_WAIT_MS }) : null;
   const rows = page.rows.map((r) => {
-    const t = tuples.get(r.ticker)!, q = quotes?.get(r.ticker), row = q ? rowAtAsk(r, t, q.yes) : r;
+    const t = tuples.get(r.ticker)!, q = quotes?.get(r.ticker), row = q ? rowAtAsk(r, t, q.yes, q.at) : r;
     return kalshiBetMarket(t, new Map(), scanned, undefined, false, feeMultOf(ix, t)) ? { ...row, has_page: true as const } : row;
   });
   if (!quotes || !kalshiFiltered(f)) return { ...page, rows };

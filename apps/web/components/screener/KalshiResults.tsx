@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { ClosesLine } from "@/components/clock";
 import { KalshiLink, KalshiNum } from "@/components/kalshi/KalshiBoard";
+import { useLiveKalshiRows } from "./useLiveKalshi";
 import { LinkPending } from "@/components/shell/LinkPending";
 import { kalshiWhen } from "@/lib/filters/kalshiList";
 import type { KalshiPage, KalshiRow } from "@/lib/data/kalshi-index";
@@ -40,6 +41,7 @@ function Row({ r }: { r: KalshiRow }) {
 
 /** `also`: the short "Also on Kalshi" strip under Polymarket results (top 5), else the full Kalshi list. */
 export function KalshiResults({ page, also = false }: { page: KalshiPage; also?: boolean }) {
+  const rows = useLiveKalshiRows(page.rows);
   if (also && page.total === 0) return null;
   return (
     // a wide screen: the price stays near the bet it belongs to (it was a screen away on a Mac)
@@ -49,7 +51,7 @@ export function KalshiResults({ page, also = false }: { page: KalshiPage; also?:
         {also ? `Also on Kalshi (${formatCount(page.total)})` : "Kalshi bets"}
       </h2>
       <p className="text-xs text-muted">Kalshi&apos;s own prices, most traded first. Tap a bet to see more about it.</p>
-      <ul className="overflow-hidden rounded-card border border-border bg-surface">{page.rows.map((r) => <Row key={r.ticker} r={r} />)}</ul>
+      <ul className="overflow-hidden rounded-card border border-border bg-surface">{rows.map((r) => <Row key={r.ticker} r={r} />)}</ul>
     </section>
   );
 }

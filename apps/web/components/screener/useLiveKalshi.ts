@@ -3,7 +3,8 @@
 // Kalshi's price in place: no card moves, comes or goes, and what is open stays open. The list itself is still asked for again after a while away (useCameBack).
 import { useMemo, useState } from "react";
 import { fetchRow, type ApiRow } from "@/lib/api";
-import { isKalshiBet } from "@/lib/kalshiHome";
+import type { KalshiRow } from "@/lib/data/kalshi-index";
+import { KALSHI_ID_PREFIX, isKalshiBet } from "@/lib/kalshiHome";
 import { useWhileWatched } from "@/lib/online";
 import type { Market } from "@/lib/types";
 
@@ -22,10 +23,9 @@ export function atNewerPrice(r: ApiRow, m: Market | undefined): ApiRow {
   return { ...r, market: { ...r.market, sides: m.sides, best: m.best }, side: { ...r.side, ...side } };
 }
 
-/** `rows` and the pages under them ("Show more"), with Kalshi's prices kept fresh while someone is looking. The same arrays when nothing is newer. */
-export function useLiveKalshi(rows: ApiRow[] | undefined, more: ApiRow[] | undefined): { rows?: ApiRow[]; more?: ApiRow[] } {
+/** What each of these bets costs now, looked up while someone is there: empty until the first look. `ids`: the same array while the list is. */
+function useMarketsNow(ids: string[]): ReadonlyMap<string, Market> {
   const [got, setGot] = useState<ReadonlyMap<string, Market>>(new Map());
-  const ids = useMemo(() => [...new Set([...(rows ?? []), ...(more ?? [])].filter((r) => isKalshiBet(r.market)).map((r) => r.market.id))].slice(0, LIST_MAX), [rows, more]);
   useWhileWatched(async () => {
     const answers = await Promise.allSettled(ids.map((id) => fetchRow(id)));
     // added to what was read before: one look without an answer put every card back to the price the list opened with
@@ -35,6 +35,28 @@ export function useLiveKalshi(rows: ApiRow[] | undefined, more: ApiRow[] | undef
       return next;
     });
   }, LIST_LOOK_MS, { on: ids.length > 0 });
+  return got;
+}
+
+/** A row of All bets at `m`'s Yes price, when that was read later than the row's own. */
+export function rowAtNewerPrice(r: KalshiRow, m: Market | undefined): KalshiRow {
+  const yes = m?.sides.find((s) => s.side_index === 0), at = yes?.xvenue?.at;
+  if (!yes || at === undefined || at <= (r.at ?? 0)) return r;
+  const cents = Math.round(yes.ask * 1e6) / 1e4;   // sub-cent kept, as rowAtAsk (lib/data/kalshi-index.ts)
+  return { ...r, ask_cents: cents, price_cents: cents, at };
+}
+
+/** All bets with Kalshi picked (Dec 27): its rows are not cards with a Market, so they were left at the price the page opened with. */
+export function useLiveKalshiRows(rows: KalshiRow[]): KalshiRow[] {
+  const ids = useMemo(() => rows.filter((r) => r.has_page).map((r) => KALSHI_ID_PREFIX + r.ticker).slice(0, LIST_MAX), [rows]);
+  const got = useMarketsNow(ids);
+  return useMemo(() => (got.size ? rows.map((r) => rowAtNewerPrice(r, got.get(KALSHI_ID_PREFIX + r.ticker))) : rows), [rows, got]);
+}
+
+/** `rows` and the pages under them ("Show more"), with Kalshi's prices kept fresh while someone is looking. The same arrays when nothing is newer. */
+export function useLiveKalshi(rows: ApiRow[] | undefined, more: ApiRow[] | undefined): { rows?: ApiRow[]; more?: ApiRow[] } {
+  const ids = useMemo(() => [...new Set([...(rows ?? []), ...(more ?? [])].filter((r) => isKalshiBet(r.market)).map((r) => r.market.id))].slice(0, LIST_MAX), [rows, more]);
+  const got = useMarketsNow(ids);
   const at = (list: ApiRow[] | undefined) => {
     if (!list || !got.size) return list;
     const next = list.map((r) => atNewerPrice(r, got.get(r.market.id)));

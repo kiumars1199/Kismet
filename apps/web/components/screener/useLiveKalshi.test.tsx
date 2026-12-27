@@ -8,7 +8,7 @@ import type { Market } from "@/lib/types";
 const asked: string[] = [];
 let answer: (id: string) => Promise<Market>;
 vi.mock("@/lib/api", () => ({ fetchRow: (id: string) => { asked.push(id); return answer(id); } }));
-const { LIST_LOOK_MS, useLiveKalshi } = await import("./useLiveKalshi");
+const { LIST_LOOK_MS, useLiveKalshi, useLiveKalshiRows } = await import("./useLiveKalshi");
 
 const side = (i: 0 | 1, ask: number, at?: number) => ({ side_index: i, outcome: i ? "No" : "Yes", ask, ...(at === undefined ? {} : { xvenue: { venue: "kalshi", ticker: "T", ask, at } }) });
 const market = (id: string, ask: number, at?: number) => ({ id, question: `Q ${id}`, sides: [side(0, ask, at), side(1, 1 - ask, at)], best: side(0, ask, at) }) as unknown as Market;
@@ -80,5 +80,25 @@ describe("Kalshi cards in an open list", () => {
     renderHook(() => useLiveKalshi([rows[1]!], undefined));
     await pass(3 * LIST_LOOK_MS);
     expect(asked).toEqual([]);
+  });
+});
+
+describe("the rows of All bets with Kalshi picked (Dec 27)", () => {
+  const krow = (ticker: string, cents: number | null, at?: number, has_page = true) => ({ ticker, title: ticker, subtitle: "", topic: "sports", price_cents: cents, ask_cents: cents, yes_bid_cents: null, volume: 1,
+    closes_at: null, starts_at: null, url: "https://kalshi.com", venue: "kalshi" as const, ...(at === undefined ? {} : { at }), ...(has_page ? { has_page: true as const } : {}) });
+  it("take Kalshi's price now, to its own digit; a bet we have no page for is not asked for", async () => {
+    answer = async (id) => market(id, 0.525, 160);
+    const list = [krow("A", 60, 100), krow("B", 70), krow("C", 80, 100, false)];
+    const { result } = renderHook(() => useLiveKalshiRows(list));
+    expect(result.current).toBe(list);
+    await pass(LIST_LOOK_MS);
+    expect(asked).toEqual(["kalshi:A", "kalshi:B"]);
+    expect(result.current.map((r) => [r.ask_cents, r.price_cents])).toEqual([[52.5, 52.5], [52.5, 52.5], [80, 80]]);
+  });
+  it("an answer older than the row, or nobody selling, changes nothing", async () => {
+    answer = async (id) => (id === "kalshi:A" ? market(id, 0.9, 50) : market(id, 1));
+    const { result } = renderHook(() => useLiveKalshiRows([krow("A", 60, 100), krow("B", 70, 100)]));
+    await pass(LIST_LOOK_MS);
+    expect(result.current.map((r) => r.ask_cents)).toEqual([60, 70]);
   });
 });
