@@ -9,6 +9,7 @@ import { parseLink } from "@/lib/check/parse-link";
 import { asksNothing } from "@/lib/check/asks-nothing";
 import { PHRASE_POOL, phraseFirst } from "@/lib/check/phrase-first";
 import { searchable } from "@/lib/check/words";
+import { withoutOdds } from "@/lib/check/typed-odds";
 import { fullTitle } from "@/lib/card";
 import { withTier } from "@/lib/data/respond";
 import { betQuote } from "@/lib/betFigures";
@@ -34,17 +35,27 @@ export async function GET(req: Request): Promise<Response> {
     // only filler words ("the", "who will win"): the search drops them, and with nothing left it listed the top of both lists as if they matched
     if (asksNothing(parsed.data.q, store.search.cities)) return Response.json({ markets: [] } satisfies CheckSearchResponse);
     if (parsed.data.q.length > 120) return Response.json({ error: "Type at most 120 characters" }, { status: 400 });
-    const kalshi = ks ? kalshiWordHits(ks, parsed.data.q) : [];
-    // more than the 4 shown, so a title holding the words as typed ("ohio state") can lead the ones that only hold each word somewhere
-    const found = apply(store, FilterState.parse({ q: parsed.data.q, view: "markets", group_by_event: false, page_size: PHRASE_POOL }), undefined, undefined, { quick: true });
-    const page = { rows: phraseFirst(found.rows, parsed.data.q, (r) => `${r.market.question} | ${r.market.event ?? ""} | ${fullTitle(r.market, r.side)}`).slice(0, 4) };
-    // the title names the side ("Singapore vs Brazil: 5 or more goals", as its card says it), the right-hand word the site: as Kalshi's rows
-    const poly = page.rows.map((r) => ({
-      id: r.market.id, question: fullTitle(r.market, r.side), side_index: r.side.side_index, outcome: "Polymarket", pays: betQuote(r.market, r.side).pays,   // after the fee, as Kalshi's beside it and as the bet's own page
-    }));
-    // a Kalshi bet's page needs an account: signed out, the bets that can be checked right here come first, with one place kept for Kalshi (mergeHits)
-    const markets = parsed.data.kalshi === "first" ? [...kalshi, ...poly]   // both sites' in full: a parlay's bets are all from one, so neither may push the other out
-      : mergeHits(kalshi, poly, me.user || !authEnabled() ? "kalshi" : "poly");
+    const find = (q: string): CheckHit[] => {
+      const kalshi = ks ? kalshiWordHits(ks, q) : [];
+      // more than the 4 shown, so a title holding the words as typed ("ohio state") can lead the ones that only hold each word somewhere
+      const found = apply(store, FilterState.parse({ q, view: "markets", group_by_event: false, page_size: PHRASE_POOL }), undefined, undefined, { quick: true });
+      const page = { rows: phraseFirst(found.rows, q, (r) => `${r.market.question} | ${r.market.event ?? ""} | ${fullTitle(r.market, r.side)}`).slice(0, 4) };
+      // the title names the side ("Singapore vs Brazil: 5 or more goals", as its card says it), the right-hand word the site: as Kalshi's rows
+      const poly = page.rows.map((r) => ({
+        id: r.market.id, question: fullTitle(r.market, r.side), side_index: r.side.side_index, outcome: "Polymarket", pays: betQuote(r.market, r.side).pays,   // after the fee, as Kalshi's beside it and as the bet's own page
+      }));
+      // a Kalshi bet's page needs an account: signed out, the bets that can be checked right here come first, with one place kept for Kalshi (mergeHits)
+      return parsed.data.kalshi === "first" ? [...kalshi, ...poly]   // both sites' in full: a parlay's bets are all from one, so neither may push the other out
+        : mergeHits(kalshi, poly, me.user || !authEnabled() ? "kalshi" : "poly");
+    };
+    let markets = find(parsed.data.q);
+    // "lakers 60", "spurs +150": odds typed after the name found nothing, each read as a word the title must hold (lib/check/typed-odds.ts).
+    // Only when the search as typed finds nothing, and never down to filler words alone. Not for the parlay checker ("first"): its search
+    // is its own (lib/data/parlaySearch.ts reads a number as a line).
+    if (!markets.length && parsed.data.kalshi !== "first") {
+      const plain = withoutOdds(parsed.data.q);
+      if (plain && !asksNothing(plain, store.search.cities)) markets = find(plain);
+    }
     return Response.json({ markets } satisfies CheckSearchResponse, { headers: { "Cache-Control": "private, max-age=30" } });
   });
 }
