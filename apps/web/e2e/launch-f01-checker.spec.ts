@@ -90,11 +90,16 @@ test("price 60% → 50% updates multiplier, edge and score in under 100 ms with 
   expect(calls).toBe(0);
 });
 
-test("0%, 100%, 0.5% and 99.5% are rejected, unknown links say so, the formula is on the page", async ({ page }) => {
+test("0%, 100%, 0.5% and 99.5% are rejected, unknown links say so, the formula is on the page with the score it explains", async ({ page }) => {
   const id = await firstId(page);
   await page.goto(`/check?m=${id}&side=0`);
   await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 20_000 });   // the result is in (a bet we do not rate has no score tile, Dec 27)
-  await expect(page.getByTestId("check-formula")).toContainText("50 + 250");
+  // the formula explains the score, so it is there exactly when the score is (a bet we do not rate has neither, Dec 27); where the
+  // chance comes from is there for every bet
+  const scored = await page.getByTestId("chk-score").count();
+  await expect(page.getByTestId("check-formula")).toHaveCount(scored);
+  if (scored) await expect(page.getByTestId("check-formula")).toContainText("50 + 250");
+  await expect(page.getByTestId("check-basis")).toHaveText(/\S/);
   for (const v of ["0", "100", "0.5", "99.5"]) {
     await page.getByTestId("check-price").fill(v);
     await expect(page.getByTestId("check-error")).toContainText("between 1% and 99%");
