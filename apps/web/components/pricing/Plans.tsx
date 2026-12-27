@@ -141,7 +141,9 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
           </button>
         ))}
       </div>
-      <div ref={cards} className="mt-1.5 grid gap-3.5 md:grid-cols-3">
+      {/* Three columns from 1024 px (Dec 27), where the phone layout ends. At 768 px each card was about 225 px wide: "Premium" and
+          "$199.99/yr" did not fit on one line and the "/yr" was cut off at the card's edge. */}
+      <div ref={cards} className="mt-1.5 grid gap-3.5 lg:grid-cols-3">
         {ORDER.map((id) => {
           const p = TIERS.find((x) => x.id === id)!;
           const featured = p.id === "pro";
