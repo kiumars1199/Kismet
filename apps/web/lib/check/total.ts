@@ -1,6 +1,6 @@
 // A total or a player's number as people type it ("blazers wizards over 224.5", "mahomes 260 yards"), and which Kalshi bet is nearest to it. Shared by
 // Check a bet and the Parlay search (lib/check/kalshi-find.ts) and All bets (lib/data/kalshi-index.ts). No data loading here.
-import { kalshiSearchRank } from "@/lib/kalshiGame";
+import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
 import type { ParsedQuery } from "@/lib/search/parse";
 import type { Market } from "@/lib/types";
 import { teamWords, wordsOf } from "./spread";
@@ -23,6 +23,16 @@ export function totalAsked(q: string, read: (s: string) => ParsedQuery): TotalAs
 /** The names in a search, without its "over" or "under". */
 export const namesIn = (p: ParsedQuery) => wordsOf(p.text.join(" ")).filter((w) => w !== "over" && w !== "under");
 
+/** "chiefs broncos over", "chiefs broncos o/u": the total, with no line named. */
+const JUST_TOTAL = /^(?:over\s*[/ -]?\s*under|o\s?\/\s?u)\s+|\s+(?:over\s*[/ -]?\s*under|o\s?\/\s?u|overs?|unders?)$/i;
+/** The names such a search has. undefined = it isn't one, or it names nobody or another kind of bet. */
+export function justTotal(q: string, read: (s: string) => ParsedQuery): string | undefined {
+  const plain = q.replace(/[?!.]+$/, "").trim(), rest = plain.replace(JUST_TOTAL, "").trim();
+  if (rest === plain) return undefined;
+  const p = read(rest);
+  return namesIn(p).length && !p.marketTypes ? rest : undefined;
+}
+
 /** How far this bet's line is from the one asked for. `label`: the bet's Yes. undefined = not a total or a player's number, or too far off. */
 export function totalOff(m: Pick<Market, "kalshi_ticker" | "question">, label: string, { n, typed }: Pick<TotalAsk, "n" | "typed">): number | undefined {
   const line = /^(.*?)\b(?:over (\d+(?:\.\d+)?)|(\d+)\+)/i.exec(label);
@@ -36,4 +46,4 @@ export function totalOff(m: Pick<Market, "kalshi_ticker" | "question">, label: s
 
 /** The game's own total before its players' and its parts', then the nearest line. */
 export const byTotal = (a: { off: number; total: boolean }, b: { off: number; total: boolean }) => Number(b.total) - Number(a.total) || a.off - b.off;
-export const isGameTotal = (m: Pick<Market, "kalshi_ticker" | "question">) => kalshiSearchRank(m) === 1;
+export const isGameTotal = (m: Pick<Market, "kalshi_ticker" | "question">) => kalshiSearchRank(m) === 1 && kalshiBetTypes(m).includes("totals");

@@ -12,7 +12,7 @@ import { collegeWords } from "@/lib/collegeTeams";
 import { priceAsked, priceOff } from "@/lib/check/typed-price";
 import { spreadAsked, spreadOff } from "@/lib/check/spread";
 import { winnerAsked, winnerIs } from "@/lib/check/winner";
-import { byTotal, isGameTotal, namesIn, totalAsked, totalOff } from "@/lib/check/total";
+import { byTotal, isGameTotal, justTotal, totalAsked, totalOff } from "@/lib/check/total";
 import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
 import { kalshiPageUrl } from "@/lib/trade/urls";
 import { kalshiFiltered, kalshiKeeps, type KalshiFilter } from "@/lib/filters/kalshiList";
@@ -311,8 +311,6 @@ function winnerHits(ix: KalshiIndex, query: KalshiQuery, q: string, hits: readon
   return ((had && !had.length ? from(wordHits(ix, { ...query, q: ask.rest.trim() }, now)) : had) ?? []).sort((a, b) => ix.rows[a]![10]! - ix.rows[b]![10]!);
 }
 
-/** "chiefs broncos over", "chiefs broncos o/u": the total, with no line named. */
-const JUST_TOTAL = /^(?:over\s*[/ -]?\s*under|o\s?\/\s?u)\s+|\s+(?:over\s*[/ -]?\s*under|o\s?\/\s?u|overs?|unders?)$/i;
 /** The totals a search means. "chiefs broncos over" led with players' yards and spreads ("wins by over 6.5"), "chiefs over 45" with who wins, and
  *  "mahomes 260 yards" found nothing, as Kalshi has 250 and 275 (Dec 27). With no line named: the next game's totals, the main one (nearest even) first. */
 function totalHits(ix: KalshiIndex, query: KalshiQuery, q: string, hits: readonly number[], now: number): number[] {
@@ -324,11 +322,9 @@ function totalHits(ix: KalshiIndex, query: KalshiQuery, q: string, hits: readonl
     const had = from(hits);
     return had.length ? had : from(wordHits(ix, { ...query, q: again }, now));
   };
-  const plain = q.replace(/[?!.]+$/, "").trim(), rest = plain.replace(JUST_TOTAL, "").trim();
-  if (rest !== plain) {
-    const p = read(rest);
-    if (!namesIn(p).length || p.marketTypes) return [];
-    return pick((i) => (isGameTotal(bet(i)) && kalshiBetTypes(bet(i)).includes("totals") ? { i, off: Math.abs((ix.rows[i]![6] ?? 100) - 50), total: true } : undefined), `${rest} total`)
+  const plain = q.replace(/[?!.]+$/, "").trim(), rest = justTotal(q, read);
+  if (rest) {
+    return pick((i) => (isGameTotal(bet(i)) ? { i, off: Math.abs((ix.rows[i]![6] ?? 100) - 50), total: true } : undefined), `${rest} total`)
       .sort((a, b) => ix.rows[a.i]![10]! - ix.rows[b.i]![10]! || a.off - b.off).map((x) => x.i);   // the team's next game first
   }
   const ask = totalAsked(plain, read);
