@@ -43,13 +43,55 @@ async function closingPrice(token: string | undefined, endSec: number): Promise<
  *  still be amended or disputed. A market with no winner (a called-off game, a player who didn't play) pays each side part of the dollar: result
  *  "scalar" and what Yes got in settlement_value_dollars (9 of 2,000 settled bets on Dec 26). Such a bet stayed "Open" in My bets for good. No
  *  closing price: Kalshi's last trade can be from mid-game, which is not the price before the start that CLV compares with. */
-async function settleKalshi(ticker: string): Promise<Settlement> {
-  const { market } = await json<{ market?: { status?: string; result?: string; settlement_value_dollars?: string } }>(`${KALSHI}/markets/${encodeURIComponent(ticker)}`);
+interface KalshiMarket { ticker?: string; status?: string; result?: string; settlement_value_dollars?: string }
+function kalshiSettlement(market: KalshiMarket | undefined): Settlement {
   const final = market?.status === "finalized" || market?.status === "settled";
   const win = market?.result === "yes" ? 0 : market?.result === "no" ? 1 : null;
   const paid = Number.parseFloat(market?.settlement_value_dollars ?? "");
   if (final && market?.result === "scalar" && paid >= 0 && paid <= 1) return { resolved: true, winner_side_index: null, closing_prices: [null, null], yes_paid: paid };
   return final && win !== null ? { resolved: true, winner_side_index: win, closing_prices: [null, null] } : OPEN;
+}
+const settleKalshi = async (ticker: string): Promise<Settlement> =>
+  kalshiSettlement((await json<{ market?: KalshiMarket }>(`${KALSHI}/markets/${encodeURIComponent(ticker)}`)).market);
+
+/** Tickers in one request, as the scanner asks (pipeline/fetch_kalshi.py TICKER_BATCH). */
+const TOGETHER = 20;
+/** Waits before asking again when Kalshi says it is too busy (429). */
+const AGAIN_MS = [1_000, 3_000];
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * Kalshi's answers for many bets, a few requests in a row, kept for settleOne. Dec 27: each bet was a request of its own, 8 at once; past Kalshi's
+ * limit the rest were refused, read as "no result yet", and waited a day for the next run. Gives back the ids Kalshi was too busy for (or that there
+ * was no time for): not to be asked one by one now. One missing from an answer, or a request that failed otherwise, is left to settleOne.
+ */
+export async function settleTogether(ids: readonly string[], forMs: number, wait = pause, clock = Date.now): Promise<Set<string>> {
+  const t0 = clock(), byTicker = new Map<string, string[]>();
+  for (const id of new Set(ids)) {
+    const ticker = kalshiGrades(id), hit = cache.get(id);
+    if (ticker === null || (hit && (hit.v.resolved || clock() - hit.at < TTL_MS))) continue;
+    byTicker.set(ticker, [...(byTicker.get(ticker) ?? []), id]);
+  }
+  const tickers = [...byTicker.keys()], refused = new Set<string>();
+  if (tickers.length < 2) return refused;
+  let busy = false;
+  for (let i = 0; i < tickers.length; i += TOGETHER) {
+    const part = tickers.slice(i, i + TOGETHER);
+    let ok = !busy && clock() - t0 < forMs;
+    for (let n = 0; ok; n++) {
+      const res = await fetch(`${KALSHI}/markets?${new URLSearchParams({ tickers: part.join(","), limit: String(TOGETHER) })}`, { cache: "no-store", signal: AbortSignal.timeout(8_000) }).catch(() => null);
+      if (res?.ok) {
+        const { markets = [] } = (await res.json().catch(() => ({}))) as { markets?: KalshiMarket[] };
+        for (const m of markets) for (const id of byTicker.get(m.ticker ?? "") ?? []) cache.set(id, { at: clock(), v: kalshiSettlement(m) });
+        break;
+      }
+      if (res?.status !== 429) break;
+      const ms = AGAIN_MS[n];
+      if (ms === undefined || clock() - t0 + ms >= forMs) { ok = false; busy = true; } else await wait(ms);
+    }
+    if (!ok) for (const t of part) for (const id of byTicker.get(t)!) refused.add(id);
+  }
+  return refused;
 }
 
 /** How Polymarket says a market ended. `win` null when resolved: no winner (50/50). */
@@ -91,8 +133,8 @@ export async function settleOne(id: string): Promise<Settlement> {
 
 type Row = JournalEntry & { user_id: string };
 
-/** The job may run 60 s (app/api/settle/run); it stops asking in time to finish what it has. */
-const ASK_MS = 40_000;
+/** The job may run 60 s (app/api/settle/run); it stops asking in time to finish what it has. Kalshi's bets are asked for first, all together. */
+const ASK_MS = 40_000, TOGETHER_MS = 15_000;
 
 /**
  * Settles every user's open journal rows (service role). Patches only what changed, so a second run is a no-op.
@@ -100,7 +142,7 @@ const ASK_MS = 40_000;
  * good, and once there were 1,000 of them no newer bet would have got its result. Now all are read; bets with no result go first, those only
  * missing a closing price after; and each day starts further along, so when time runs out it is not always the same bets left over.
  */
-export async function settleJournal(db: SupabaseClient, now = new Date(), settle = settleOne, clock = Date.now):
+export async function settleJournal(db: SupabaseClient, now = new Date(), settle = settleOne, clock = Date.now, together: (ids: string[], forMs: number) => Promise<Set<string>> = settle === settleOne ? settleTogether : async () => new Set()):
   Promise<{ rows: number; markets: number; updated: number; failed: number; left: number }> {
   const t0 = clock();
   const rows = await readPages<Row>((from, to) => db.from("journal").select("*")
@@ -114,7 +156,8 @@ export async function settleJournal(db: SupabaseClient, now = new Date(), settle
   const day = Math.floor(now.getTime() / 86_400_000);
   const fromToday = (l: string[]) => { const at = l.length ? (day * 500) % l.length : 0; return [...l.slice(at), ...l.slice(0, at)]; };
   const all = [...byMarket.keys()];
-  const ids = [...fromToday(all.filter(waiting)), ...fromToday(all.filter((id) => !waiting(id)))];
+  const every = [...fromToday(all.filter(waiting)), ...fromToday(all.filter((id) => !waiting(id)))];
+  const busy = await together(every, TOGETHER_MS), ids = every.filter((id) => !busy.has(id));
   let updated = 0, failed = 0, asked = 0;
   const save = async (r: Row, s: Settlement) => {
     const row = { ...r, price: Number(r.price), shares: Number(r.shares), fee: Number(r.fee ?? 0),
@@ -133,7 +176,7 @@ export async function settleJournal(db: SupabaseClient, now = new Date(), settle
       for (const r of byMarket.get(id)!) await save(r, s);
     }));
   }
-  const left = Math.max(0, ids.length - asked);
-  if (left) console.warn(`[settle] out of time: ${left} of ${ids.length} markets left for the next run`);
-  return { rows: rows.length, markets: ids.length, updated, failed, left };
+  const left = Math.max(0, ids.length - asked) + busy.size;
+  if (left) console.warn(`[settle] out of time, or Kalshi too busy (${busy.size}): ${left} of ${every.length} markets left for the next run`);
+  return { rows: rows.length, markets: every.length, updated, failed, left };
 }

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/settle/route";
 import { needsSettling, settlePatch, splitWorth } from "./journal";
 import type { JournalEntry } from "@/lib/repo/types";
-import { settleOne } from "./settle";
+import { settleJournal, settleOne, settleTogether } from "./settle";
 
 const kalshi = (market: Record<string, unknown> | null, status = 200) => {
   const f = vi.fn(async (_url: string) => new Response(JSON.stringify(market ? { market } : { error: "x" }), { status }));
@@ -69,4 +69,56 @@ it("a graded Kalshi bet is done: it never gets a closing price, so it isn't aske
   expect(needsSettling({ market_id: "kalshi-K", result: "won", closing_price: null })).toBe(false);
   expect(needsSettling({ market_id: "combo-1-2", result: null, closing_price: null })).toBe(false);   // never one market: nothing to ask
   expect(needsSettling({ market_id: "123", result: "won", closing_price: null })).toBe(true);
+});
+
+describe("many Kalshi bets (Dec 27: one request each, and past Kalshi's limit they waited a day)", () => {
+  /** Kalshi with these results; `busy` first requests are refused. */
+  const many = (result: (ticker: string) => string | null, busy = 0) => {
+    let n = 0;
+    const f = vi.fn(async (url: string) => {
+      if (n++ < busy) return new Response("{}", { status: 429 });
+      const u = new URL(url), list = u.searchParams.get("tickers")?.split(","), one = decodeURIComponent(u.pathname.split("/").pop()!);
+      const m = (t: string) => ({ ticker: t, status: "finalized", result: result(t) });
+      return Response.json(list ? { markets: list.filter((t) => result(t) !== null).map(m) } : { market: m(one) });
+    });
+    vi.stubGlobal("fetch", f);
+    return f;
+  };
+  const ids = (name: string, n: number) => Array.from({ length: n }, (_, i) => `kalshi:KX${name}-${i}`);
+
+  it("45 bets are 3 requests, and each has its own result", async () => {
+    const f = many((t) => (t.endsWith("7") ? "no" : "yes")), list = ids("A", 45);
+    expect((await settleTogether(list, 9_000)).size).toBe(0);
+    expect(f).toHaveBeenCalledTimes(3);
+    expect(await settleOne(list[7]!)).toMatchObject({ resolved: true, winner_side_index: 1 });
+    expect(await settleOne(list[44]!)).toMatchObject({ resolved: true, winner_side_index: 0 });
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+  it("too busy: asked again after a wait; still busy: the rest are left, and nobody asks one by one", async () => {
+    const waits: number[] = [], wait = async (ms: number) => { waits.push(ms); };
+    many(() => "yes", 2);
+    expect((await settleTogether(ids("B", 20), 9_000, wait)).size).toBe(0);
+    expect(waits).toEqual([1_000, 3_000]);
+    const f = many(() => "yes", 99), list = ids("C", 60);
+    expect([...await settleTogether(list, 9_000, wait)]).toEqual(list);
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+  it("one that is not in the answer is asked for by itself", async () => {
+    const f = many((t) => (t === "KXD-1" ? null : "yes")), list = ids("D", 3);
+    expect((await settleTogether(list, 9_000)).size).toBe(0);
+    await settleOne("kalshi:KXD-1");
+    expect(String(f.mock.calls.at(-1)![0])).toMatch(/\/markets\/KXD-1$/);
+  });
+  it("the daily job counts the ones Kalshi was too busy for as left, and grades the others", async () => {
+    const rows = ["kalshi:KXE-1", "kalshi:KXE-2"].map((market_id, i) => ({ id: String(i), user_id: "u", market_id, side_index: 0, price: 0.5, shares: 10, fee: 0.02, result: null, closing_price: null }));
+    const saved: unknown[] = [];
+    const q: Record<string, unknown> = {};
+    for (const k of ["select", "or", "order", "eq", "is"]) q[k] = () => q;
+    q.range = async (from: number) => ({ data: from ? [] : rows, error: null });
+    q.update = (p: unknown) => { saved.push(p); return q; };
+    many(() => "yes");
+    const r = await settleJournal({ from: () => q } as never, new Date(), settleOne, Date.now, async () => new Set(["kalshi:KXE-2"]));
+    expect(r).toMatchObject({ markets: 2, updated: 1, left: 1 });
+    expect(saved).toMatchObject([{ result: "won" }]);
+  });
 });

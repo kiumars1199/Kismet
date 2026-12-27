@@ -6,7 +6,7 @@ import { z } from "zod";
 import { clientKey, rateLimit } from "@/lib/abuse";
 import { sameOrigin } from "@/lib/auth/server";
 import type { Settlement } from "@/lib/journal";
-import { settleOne } from "@/lib/settle";
+import { settleOne, settleTogether } from "@/lib/settle";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/body";
 
 export const runtime = "nodejs";
@@ -27,7 +27,8 @@ export async function POST(req: Request): Promise<Response> {
   const body = Body.safeParse(raw);
   if (!body.success) return Response.json({ error: "body must be { ids: string[] }" }, { status: 400 });
   // an id no market can have (an imported file's typo) is left out: refusing the request left every other bet without its result (Dec 23)
-  const unique = [...new Set(body.data.ids)].filter((id) => ID.test(id)).slice(0, MAX_IDS);
+  const asked = [...new Set(body.data.ids)].filter((id) => ID.test(id)).slice(0, MAX_IDS);
+  const busy = await settleTogether(asked, 6_000), unique = asked.filter((id) => !busy.has(id));   // too busy for those now: no answer, so they stay open until the next look
   const out: Record<string, Settlement> = {};
   // ponytail: 8 concurrent Gamma calls; fine for a personal journal
   for (let i = 0; i < unique.length; i += 8) {
