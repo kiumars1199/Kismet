@@ -1,10 +1,10 @@
 "use client";
 // Dashboard panel kinds (docs/05 F-10). Each panel fetches its own data and links to its full view.
 import { ClosesLine } from "@/components/clock";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { beforeClose } from "@/components/market/labels";
 import { betHref, drawerHref } from "@/components/market/drawer";
 import { fetchCurve, fetchFlags, fetchMarkets, fetchRow, type ApiRow, type Curve, type StoreMarket } from "@/lib/api";
@@ -23,6 +23,9 @@ import { kalshiWhen } from "@/lib/filters/kalshiList";
 import { kalshiRowTitle } from "@/components/screener/KalshiResults";
 import type { KalshiPage } from "@/lib/data/kalshi-index";
 import { Count } from "@/components/kit";
+
+// The chart library is about 100 kB, for one box: it came down before the page showed anything (Dec 27). Its box keeps its height while it loads.
+const CurveLines = dynamic(() => import("./CurveLines").then((m) => m.CurveLines), { ssr: false });
 
 export const PANEL_KINDS = {
   preset_table: "List of bets",
@@ -223,16 +226,7 @@ function Calibration({ segment, h }: { segment: string; h: number }) {
     <div className="flex h-full min-h-48 flex-col gap-2">
       <p className="text-xs text-muted">Based on <Count n={c.events} /> past events, priced {beforeClose(c.horizon_h)} before closing. Many overlap, so we count them as about <Count n={c.neff} /> separate bets. Above the dashed line, bets won more often than the price said.</p>
       <div className="min-h-40 flex-1">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -12 }}>
-            <CartesianGrid stroke="var(--border)" vertical={false} />
-            <XAxis dataKey="price" stroke="var(--muted)" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
-            <YAxis stroke="var(--muted)" fontSize={12} tickLine={false} axisLine={false} domain={[0, 100]} tickFormatter={(v) => `${v}%`} />
-            <Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 12 }} labelFormatter={(v) => `Priced at ${v}%`} formatter={(v, k) => [`${v}%`, k === "won" ? "Won before" : "Market says"]} />
-            <Line dataKey="fair" stroke="var(--market-bar)" strokeDasharray="5 4" dot={false} isAnimationActive={false} />
-            <Line dataKey="won" stroke="var(--accent)" strokeWidth={2.5} dot={false} isAnimationActive={false} />
-          </LineChart>
-        </ResponsiveContainer>
+        <CurveLines data={data} />
       </div>
     </div>
   );
