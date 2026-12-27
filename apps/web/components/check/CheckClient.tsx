@@ -136,6 +136,22 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     void run({ m, side: sp.get("side") === "1" ? 1 : 0 });
   }, [sp]);
 
+  /** The other side of the bet on screen. The address follows it (Dec 27): it kept naming the side the page opened with, so pulling down to
+   *  refresh on "No" brought back "Yes", and a copied address opened the wrong side. Replaced, not pushed: Back still leaves the bet.
+   *  Only where checks are unlimited. Free's one check a day is counted per side (lib/check/limit.ts: the same side again is free, the other
+   *  is the next check), so on Free the address keeps the side that was checked and a refresh shows the result again, not the limit. */
+  function showSide(index: 0 | 1) {
+    setSide(index);
+    if (left !== null || freeKnown) return;
+    if (typeof window === "undefined" || window.location.pathname !== "/check") return;
+    const now = new URLSearchParams(window.location.search);
+    const m = now.get("m");
+    if (!m || now.get("side") === String(index)) return;   // a bet opened from a pasted link has no address of its own: left as it is
+    now.set("side", String(index));
+    started.current = `${m}|${index}`;   // this bet is already on screen: its address changing is not a new check
+    window.history.replaceState(null, "", `/check?${now}`);   // null, as the result rows push it: the router keeps its own state and reads the new address
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     await check(text.trim());
@@ -387,7 +403,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
             <div role="group" aria-label="Side" className="flex flex-wrap gap-2">
               {data.sides.map((s) => (
                 <button key={s.index} type="button" aria-pressed={s.index === side}
-                  onClick={() => { setSide(s.index); fill(s.base.ask); }}
+                  onClick={() => { showSide(s.index); fill(s.base.ask); }}
                   className={`min-h-11 rounded-input border px-4 text-sm font-semibold ${s.index === side ? "border-accent bg-accent-bg text-accent" : "border-border text-soft"}`}>
                   {s.outcome}
                 </button>
