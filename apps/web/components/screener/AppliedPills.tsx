@@ -7,7 +7,7 @@ import type { MouseEvent } from "react";
 import { usePathname } from "next/navigation";
 import type { FilterState } from "@/lib/filters/state";
 import { TAXONOMY } from "@/lib/taxonomy";
-import { money } from "@/lib/format";
+import { exactCount, money } from "@/lib/format";
 import { getRepo } from "@/lib/repo";
 import { VERDICT_LABEL } from "@/components/market/labels";
 import { useZone } from "@/components/clock";
@@ -27,7 +27,8 @@ function each<T extends string>(key: keyof FilterState, list: T[] | undefined, l
   });
 }
 
-function pillsFor(s: FilterState, mode: Mode, timeZone?: string): Pill[] {
+/** `kalshi`: the list is Kalshi's, which counts contracts traded, not dollars. */
+function pillsFor(s: FilterState, mode: Mode, timeZone?: string, kalshi?: boolean): Pill[] {
   const out: Pill[] = [];
   const one = (key: string, on: unknown, label: string, patch: Partial<FilterState>) => on !== undefined && on !== false && out.push({ key, label, patch });
   // the search itself shows as parsed chips (components/search/SearchChips.tsx)
@@ -62,7 +63,7 @@ function pillsFor(s: FilterState, mode: Mode, timeZone?: string): Pill[] {
   }
   one("live", s.live_only, "Live now", { live_only: undefined });
   out.push(...each("frequency", s.frequency, (x) => (x === "15M" ? "Every 15 min" : x)));
-  if (s.volume_min !== undefined) one("vol", true, `Volume ≥ ${money(s.volume_min)}`, { volume_min: undefined });
+  if (s.volume_min !== undefined) one("vol", true, kalshi ? `At least ${exactCount(s.volume_min)} traded` : `Volume ≥ ${money(s.volume_min)}`, { volume_min: undefined });
   if (s.volume_24h_min !== undefined) one("v24", true, `24h volume ≥ ${money(s.volume_24h_min)}`, { volume_24h_min: undefined });
   if (s.liquidity_min !== undefined) one("liq", true, `Liquidity ≥ ${money(s.liquidity_min)}`, { liquidity_min: undefined });
   if (s.spread_max !== undefined) one("sp", true, `Buy/sell gap ≤ ${c(s.spread_max)}`, { spread_max: undefined });
@@ -72,12 +73,12 @@ function pillsFor(s: FilterState, mode: Mode, timeZone?: string): Pill[] {
   return out;
 }
 
-export function AppliedPills({ state, mode, onChange, onReset, omit }: {
-  state: FilterState; mode: Mode; onChange: (p: Partial<FilterState>) => void; onReset: () => void; omit?: (key: string) => boolean;
+export function AppliedPills({ state, mode, onChange, onReset, omit, kalshi }: {
+  state: FilterState; mode: Mode; onChange: (p: Partial<FilterState>) => void; onReset: () => void; omit?: (key: string) => boolean; kalshi?: boolean;
 }) {
   const pathname = usePathname();
   const { zone } = useZone();
-  const pills = pillsFor(state, mode, zone ?? "UTC").filter((pl) => !omit?.(pl.key));
+  const pills = pillsFor(state, mode, zone ?? "UTC", kalshi).filter((pl) => !omit?.(pl.key));
   if (!pills.length) return null;
   // Each pill is a real link to the same view without that filter: a tap before hydration (a slow phone) still works.
   // Once hydrated the click is handled here instead (soft navigation, and the topics save first). Removing "Your topics"

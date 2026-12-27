@@ -2,6 +2,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, expect, it } from "vitest";
+import { AppliedPills } from "@/components/screener/AppliedPills";
 import { FilterPanel } from "@/components/screener/FilterPanel";
 import { indexFromFile } from "@/lib/data/kalshi-index";
 import { buildKalshiHomeStore } from "@/lib/data/kalshi-home";
@@ -31,7 +32,7 @@ it("the count beside a kind of bet is what choosing it finds", () => {
 it("a Kalshi list leaves out what Kalshi's bets never carry, unless it is already on", () => {
   open({ kalshi: true });
   for (const t of ["Repeats", "Min 24h volume", "Min liquidity", "multi-outcome", "40% (default)"]) expect(screen.queryByText(t), t).toBeNull();
-  expect(screen.getByText("Min volume")).toBeTruthy();
+  expect(screen.getByText("Min contracts traded")).toBeTruthy();   // Kalshi counts contracts: "Min volume $" asked for dollars
   cleanup();
   open({ kalshi: true }, { liquidity_min: 1000 });
   expect(screen.getByText("Min liquidity")).toBeTruthy();
@@ -39,4 +40,9 @@ it("a Kalshi list leaves out what Kalshi's bets never carry, unless it is alread
 it("the Polymarket list keeps them", () => {
   open({});
   for (const t of ["Repeats", "Min 24h volume", "Min liquidity"]) expect(screen.getByText(t), t).toBeTruthy();
+});
+it("the pill above the list says contracts on Kalshi's list, dollars on Polymarket's", () => {
+  const pill = (kalshi: boolean) => { render(<AppliedPills state={FilterState.parse({ view: "flags", volume_min: 5000 })} mode="flags" kalshi={kalshi} onChange={() => {}} onReset={() => {}} />); const t = screen.getAllByRole("listitem")[0]!.textContent; cleanup(); return t; };
+  expect(pill(true)).toBe("At least 5,000 traded");
+  expect(pill(false)).toContain("Volume ≥ $5,000");
 });
