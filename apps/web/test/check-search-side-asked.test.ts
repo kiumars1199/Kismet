@@ -35,5 +35,5 @@ it("words that name no bet list who wins each game first, the most traded first"
 });
 it("a search for a side or a chance keeps it, and a team is never listed twice before the rest", () => {
   expect(find("nfl favorites tonight")[0]).toBe("Cincinnati to beat Indianapolis");
-  expect(find("nfl favorites tonight")[1]).not.toMatch(/not to win/);
+  expect(find("nfl favorites tonight")).toHaveLength(1);   // the one game's favorite, no longer followed by other bets (Dec 27)
 });
