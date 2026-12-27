@@ -15,9 +15,9 @@ import { WordIndex, type Fuzzy } from "./wordIndex";
 
 export const tokenize = (s: string) => fold(s).split(/[^a-z0-9.]+/).map((t) => t.replace(/^\.+|\.+$/g, "")).filter(Boolean);
 
-const typo: Fuzzy = (term) => (/\d/.test(term) ? 0 : term.length >= 9 ? 2 : term.length >= 5 ? 1 : 0);
+export const typo: Fuzzy = (term) => (/\d/.test(term) ? 0 : term.length >= 9 ? 2 : term.length >= 5 ? 1 : 0);
 /** `w` with two neighbouring letters the other way round: "cheifs", "eagels" (Dec 26). Two letters off for `typo`, one slip on a phone. */
-const swaps = (w: string): string[] => (w.length < 5 || /\d/.test(w) ? [] : [...w.slice(1)].flatMap((c, k) => (c === w[k] ? [] : [w.slice(0, k) + c + w[k] + w.slice(k + 2)])));
+export const swaps = (w: string): string[] => (w.length < 5 || /\d/.test(w) ? [] : [...w.slice(1)].flatMap((c, k) => (c === w[k] ? [] : [w.slice(0, k) + c + w[k] + w.slice(k + 2)])));
 /** `q` with each word that finds nothing by itself put right, or null when one can't be. Word by word, so a long search of common words costs a few
  *  small lookups; trying every swap in the whole search kept a server busy for 2 s. */
 function unswapped(q: string, finds: (word: string) => boolean): string | null {

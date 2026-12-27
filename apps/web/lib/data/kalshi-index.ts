@@ -6,9 +6,11 @@ import { kalshiNicknames, plainTeams, spursToo } from "@/lib/kalshiTeams";
 import { TEXT_ALIASES } from "@/lib/search/aliases";
 import { alsoTyped, asSearched, fold } from "@/lib/search/spelling";
 import { MONEY_WAY, STOP, parse } from "@/lib/search/parse";
+import { swaps, typo } from "@/lib/search/index";
+import { distance } from "@/lib/search/wordIndex";
 import { collegeWords } from "@/lib/collegeTeams";
 import { spreadAsked, spreadOff } from "@/lib/check/spread";
-import { kalshiBetTypes } from "@/lib/kalshiGame";
+import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
 import { kalshiPageUrl } from "@/lib/trade/urls";
 import { kalshiFiltered, kalshiKeeps, type KalshiFilter } from "@/lib/filters/kalshiList";
 import { whenAsked } from "@/lib/data/when-asked";
@@ -140,7 +142,7 @@ const ALIAS = new RegExp(`\\b(${Object.keys(TEXT_ALIASES).sort((a, b) => b.lengt
 const ODDS = /(?:^|\s)[+\-−]\d{3,5}(?=\s|$)/;
 
 /** "chiefs ml": the bet on who wins is a game market, which only its ticker says (KXNFLGAME). */
-const WINNER = /^(?:ml|moneylines?)$/;
+const WINNER = /^(?:ml|moneylines?)$/, MONEYLINE = /\b(?:ml|moneylines?)\b/i;
 
 /** The search on All bets looks for every word typed. When nothing has them all, it looks again for what was meant, as the other searches do: the
  *  words that name no bet are left out ("will the chiefs win" found no Kalshi bet, Dec 26) and short names are written out ("philly").
@@ -210,19 +212,62 @@ function topicCounts(ix: KalshiIndex, hits: readonly number[]): TopicCounts {
  *  first: the most traded came first, so it led with New England's, and "jets -7" with who wins (Dec 27). */
 function hitsOf(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
   const hits = wordHits(ix, query, now), lead = query.q ? spreadHits(ix, query, query.q, now) : [];
-  if (!lead.length) return hits;
+  if (!lead.length) {
+    const right = !hits.length && query.q ? respelled(ix, query.q, now, query.tz) : undefined;
+    return right ? hitsOf(ix, { ...query, q: right }, now) : hits;
+  }
+  if (covered(query.q!)) return lead;   // one team's: the other's are not it
   const led = new Set(lead);
   return [...lead, ...hits.filter((i) => !led.has(i))];
 }
 
+/** "steelers cover", "will the steelers cover the spread" (found nothing, Dec 27). */
+const COVER = /^(.+?)\s+(?:(?:will|to)\s+)?covers?(?:\s+the\s+spread)?$/i;
+const covered = (q: string) => COVER.exec(q.replace(/[?!.]+$/, "").trim());
+
+/** The words of all titles, labels and nicknames, with how many bets have each. Made at the first search that finds nothing, kept with the index. */
+const vocabularies = new WeakMap<KalshiIndex, Map<string, number>>();
+function vocabulary(ix: KalshiIndex): Map<string, number> {
+  let all = vocabularies.get(ix);
+  if (all) return all;
+  const texts = new Map<string, number>(), add = (t: string) => { texts.set(t, (texts.get(t) ?? 0) + 1); };
+  for (const [i, t] of ix.rows.entries()) { add(t[1]); add(t[2].split(":")[0]!); for (const n of ix.words(i).nick) add(n); }   // "LeBron James: 25+": one name for all its lines
+  vocabularies.set(ix, (all = new Map()));
+  for (const [text, n] of texts) for (const w of fold(text).split(/[^a-z]+/)) if (w.length > 3) all.set(w, (all.get(w) ?? 0) + n);
+  return all;
+}
+
+/** `q` with the names that are in no bet put right, as the other searches do ("cheifs", "patroits": nothing with Kalshi picked, Dec 27): two letters
+ *  swapped, else a letter or two off, the commonest name first. undefined = nothing to put right, or a word that can't be. */
+function respelled(ix: KalshiIndex, q: string, now: number, tz?: string): string | undefined {
+  const words = [...new Set(tokens(parse(q, { now: now * 1000, tz }).text.join(" ")))].filter((w) => typo(w) > 0 && !/^covers?$/.test(w));
+  if (!words.length) return undefined;
+  const known = [...vocabulary(ix)];
+  let out = fold(q), changed = false;
+  for (const w of words.slice(0, 6)) {
+    if (known.some(([k]) => k.startsWith(w))) continue;
+    const swapped = new Set(swaps(w));
+    let best: { k: string; d: number; n: number } | undefined;
+    for (const [k, n] of known) {
+      const d = swapped.has(k) ? 0 : distance(w, k, typo(w));
+      if (d <= typo(w) && (!best || d < best.d || (d === best.d && n > best.n))) best = { k, d, n };
+    }
+    if (!best) return undefined;
+    out = out.replace(new RegExp(`\\b${w}\\b`, "g"), best.k);
+    changed = true;
+  }
+  return changed && out !== fold(q) ? out : undefined;
+}
+
 function spreadHits(ix: KalshiIndex, query: KalshiQuery, q: string, now: number): number[] {
-  const ask = spreadAsked(q, (s) => parse(s, { now: now * 1000, tz: query.tz }));
+  const cover = covered(q);   // no line named: the team's spreads, the main one (nearest even) first
+  const ask = spreadAsked(cover ? `${cover[1]} -1` : q, (s) => parse(s, { now: now * 1000, tz: query.tz }));
   if (ask?.near === undefined) return [];
   const found: { i: number; off: number }[] = [];
   for (const i of wordHits(ix, { ...query, q: `${ask.rest} spread` }, now)) {
     const t = ix.rows[i]!, off = spreadOff({ kalshi_ticker: t[0], question: t[1] }, t[2], ask);
     if (off === "either") return [];
-    if (off !== undefined) found.push({ i, off });
+    if (off !== undefined) found.push({ i, off: cover ? Math.abs((t[6] ?? 100) - 50) : off });
   }
   return found.sort((a, b) => a.off - b.off).map((x) => x.i);
 }
@@ -259,6 +304,11 @@ function wordHits(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
   if (lineless && lineless !== query.q?.trim() && tokens(lineless).some((w) => w.length > 1 && !STOP.has(w))) return wordHits(ix, { ...query, q: lineless }, now);
   const f = query.filter;
   if (f && kalshiFiltered(f)) hits = hits.filter((i) => { const t = ix.rows[i]!; return kalshiKeeps({ topic: t[3], ask_cents: t[6], closes_at: t[9], starts_at: t[10] ?? null, fee_mult: feeMultOf(ix, t) }, f, now); });
+  // "chiefs ml" is who wins the game: the Super Bowl's winner, more traded, came first (Dec 27)
+  if (MONEYLINE.test(query.q ?? "")) {
+    const games = hits.filter((i) => kalshiSearchRank({ kalshi_ticker: ix.rows[i]![0], question: ix.rows[i]![1] }) === 2);
+    if (games.length) hits = games;
+  }
   return wholeFirst(ix, hits, words);
 }
 
