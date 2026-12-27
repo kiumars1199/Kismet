@@ -1,5 +1,6 @@
 "use client";
 // "Export CSV" of the current view (docs/05 F-18): every page of /api/markets for `state`, flat, max 5,000 rows.
+import { saveFile } from "@/lib/saveFile";
 import Link from "next/link";
 import { useState } from "react";
 import { fetchMarkets } from "@/lib/api";
@@ -27,10 +28,7 @@ export function ExportCsv({ state }: { state: FilterState }) {
     try {
       const { state: s, keep } = resolveUserFilters(state, { favorites: favorite_topics, watchlistIds: new Set(watchlist.map((w) => w.market_id)) });
       const rows = (await collectRows((page) => fetchMarkets({ ...s, group_by_event: false, page_size: 200, page }))).filter((r) => keep(r.market.id));
-      const url = URL.createObjectURL(new Blob(["﻿" + toCsv(rows)], { type: "text/csv;charset=utf-8" }));
-      const a = Object.assign(document.createElement("a"), { href: url, download: `kismet-${new Date().toISOString().slice(0, 10)}.csv` });
-      a.click();
-      URL.revokeObjectURL(url);
+      saveFile(new Blob(["﻿" + toCsv(rows)], { type: "text/csv;charset=utf-8" }), `kismet-${new Date().toISOString().slice(0, 10)}.csv`);
       setMsg(rows.length >= MAX_ROWS ? `First ${formatCount(MAX_ROWS)} rows exported` : `${plural(rows.length, "row")} exported`);
     } catch {
       setMsg("Export failed. Try again.");

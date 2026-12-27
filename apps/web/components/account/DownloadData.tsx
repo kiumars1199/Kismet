@@ -1,6 +1,7 @@
 "use client";
 // Account → Download my data. It was a plain link: when the file could not be made (the database had a bad moment), a phone saved the
 // error itself as the "file", or the browser said only "Failed" (Dec 26). The button asks first and says what happened in words.
+import { saveFile } from "@/lib/saveFile";
 import { useState } from "react";
 import { fetchEnds } from "@/lib/fetchEnds";
 
@@ -24,10 +25,7 @@ export function DownloadData() {
       const res = await fetchEnds(HREF, { cache: "no-store" }, 60_000);
       if (res.status === 401) { window.location.assign("/login?next=%2Faccount"); return; }
       if (!res.ok) { setError(((await res.json().catch(() => null)) as { error?: string } | null)?.error || FAILED); return; }
-      const url = URL.createObjectURL(await res.blob());
-      const a = Object.assign(document.createElement("a"), { href: url, download: fileName(res.headers.get("Content-Disposition")) });
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      saveFile(await res.blob(), fileName(res.headers.get("Content-Disposition")));
     } catch {
       setError(FAILED);
     } finally {
