@@ -184,7 +184,9 @@ export async function Landing() {
       {rows.length > 0 && (
         <section aria-labelledby="bets-h" data-testid="landing-bets" className="flex flex-col gap-3">
           <h2 id="bets-h" className={H2}>A few of today&apos;s bets</h2>
-          <ul className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          {/* One column on every screen (Dec 27). On a wide screen these were three columns about 245 px each: the bet button took half a
+              card, and "63% chance · pays 1.55x / $10 → $15.47" broke into five short lines beside it. A row each, as on Today. */}
+          <ul className="grid grid-cols-1 gap-3">
             {rows.map((r) => <li key={key(r)} className="flex min-w-0 flex-col">{card(r)}</li>)}
           </ul>
         </section>
