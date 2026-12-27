@@ -78,8 +78,8 @@ export default async function Page() {
   const summary = proofSummary({ ledger: res?.ledgerSummary }) ?? proof?.live ?? null;
   const none = noPicks(res?.meta);
   return (
-    <article className="group/pricing mx-auto flex max-w-6xl flex-col gap-8 pb-8 md:gap-14">
-      <header className="-mt-3 flex max-w-2xl flex-col gap-3">
+    <article className="group/pricing relative mx-auto flex max-w-6xl flex-col gap-8 pb-8 md:gap-14">
+      <header className="-mt-3 flex max-w-2xl flex-col gap-3 md:mt-0">{/* -mt-3 lifts the X row on a phone; wide screens have no such row (the X is in the corner) */}
         <PricingClose href={ctx.signedIn ? "/account" : "/"} />
         <h1 className="font-heading text-[30px] font-extrabold leading-tight tracking-[-0.02em]">See every bet</h1>
         <p className="text-[15px] leading-relaxed text-muted">
