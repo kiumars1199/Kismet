@@ -57,7 +57,7 @@ test("Free: 1 check a day, the second is 429 check_limit; Pro: 20 checks all 200
     await page.goto("/check");
     await page.goto(`/check?m=${ids[1]}&side=0`);
     await expect(page.getByTestId("check-upgrade")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("chk-score")).toHaveCount(0);
+    await expect(page.getByTestId("chk-mult")).toHaveCount(0);
     await page.waitForTimeout(1500);
     expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls), `CLS at ${w}`).toBeLessThan(0.1);
   }
@@ -95,7 +95,7 @@ test("signed out: /api/check/search finds markets and leaks nothing else", async
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await expect(page.getByTestId("check-hits").locator("li").first()).toBeVisible({ timeout: 30_000 });
   await page.getByTestId("check-hits").locator("li button").first().click();
-  await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 30_000 });
 });
 
 // F2: a combo is ONE check, shared with F1's allowance; the leg lookup is not a check and carries no model numbers.

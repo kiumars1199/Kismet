@@ -109,7 +109,7 @@ test("iPhone, signed out: Check a bet finds a bet by words and shows its chance"
   }).toPass({ timeout: 60_000 });
   await fits(page);
   await rows.first().getByRole("button").first().tap();
-  await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 30_000 });
   await fits(page);
   await page.goBack();
   await expect(rows.first()).toBeVisible({ timeout: 15_000 });

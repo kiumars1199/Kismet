@@ -93,7 +93,7 @@ test("price 60% → 50% updates multiplier, edge and score in under 100 ms with 
 test("0%, 100%, 0.5% and 99.5% are rejected, unknown links say so, the formula is on the page", async ({ page }) => {
   const id = await firstId(page);
   await page.goto(`/check?m=${id}&side=0`);
-  await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 20_000 });   // the result is in (a bet we do not rate has no score tile, Dec 27)
   await expect(page.getByTestId("check-formula")).toContainText("50 + 250");
   for (const v of ["0", "100", "0.5", "99.5"]) {
     await page.getByTestId("check-price").fill(v);
@@ -127,7 +127,7 @@ for (const [w, h] of [[390, 844], [1440, 900]] as const) {
     const id = await firstId(page);
     await watchCls(page);
     await page.goto(`/check?m=${id}&side=0`);
-    await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 20_000 });   // the result is in (a bet we do not rate has no score tile, Dec 27)
     await page.waitForTimeout(1500);
     expect(await noHScroll(page)).toBe(true);
     expect(await cls(page)).toBeLessThan(0.1);
@@ -181,7 +181,7 @@ test("every bet on / and /markets has a Check link to /check?m=…&side=… (hom
 test("/check?m=<id>&side=0 opens no drawer and the page is not inert", async ({ page }) => {
   const id = await firstId(page);
   await page.goto(`/check?m=${id}&side=0`);
-  await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 20_000 });   // the result is in (a bet we do not rate has no score tile, Dec 27)
   await expect(page.getByRole("dialog", { name: "Market details" })).toHaveCount(0);
   expect(await page.locator("[inert]").count()).toBe(0);
   await page.getByTestId("check-price").fill("55");   // editable, so not inert
@@ -195,9 +195,12 @@ test("a US card with no US price or no US edge: NOT RATED, no edge numbers", asy
     await expect(page.getByTestId("check-verdict")).toHaveText("NOT RATED", { timeout: 20_000 });
     await expect(page.getByTestId("check-verdict-line")).toHaveText(line);
     await expect(page.getByTestId("check-verdict-line")).not.toContainText("point");
-    await expect(page.getByTestId("chk-edge")).toHaveText("—");
-    await expect(page.getByTestId("chk-score")).toHaveText("—");
-    await expect(page.getByTestId("chk-win-chance")).toHaveText("—");
+    // not three tiles holding a dash each ("Chance to win —" under "We say 91%" read as broken, Dec 27): the tiles are not there
+    await expect(page.getByTestId("chk-edge")).toHaveCount(0);
+    await expect(page.getByTestId("chk-score")).toHaveCount(0);
+    await expect(page.getByTestId("chk-win-chance")).toHaveCount(0);
+    await expect(page.getByText("Price score")).toHaveCount(0);
+    await expect(page.getByTestId("chk-mult")).not.toHaveText("—");   // what it pays is still shown
     await expect(page.getByTestId("chk-netedge")).toHaveCount(0);
     await expect(page.getByTestId("chk-pick")).toHaveCount(0);
   }

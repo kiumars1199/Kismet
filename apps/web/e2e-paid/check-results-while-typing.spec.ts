@@ -18,7 +18,7 @@ test("typing words shows the rows with no tap on Check, with one request", async
 
   // a row opens the bet; Back returns to the same rows
   await rows.filter({ hasText: "Polymarket" }).first().locator("button").click();
-  await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 30_000 });
   await page.goBack();
   await expect(rows.first()).toBeVisible();
   await expect(input).toHaveValue("colts");
@@ -38,7 +38,7 @@ test("typing never takes away a result, never checks a link, and clearing the bo
   await input.fill("https://polymarket.com/event/nfl-ind-hou-2026-11-20");
   await page.waitForTimeout(800);
   expect(asked).toEqual([]);
-  await expect(page.getByTestId("chk-score")).toHaveCount(0);
+  await expect(page.getByTestId("chk-mult")).toHaveCount(0);
 
   await input.fill("colts");
   await expect(rows.first()).toBeVisible({ timeout: 15_000 });
@@ -48,11 +48,11 @@ test("typing never takes away a result, never checks a link, and clearing the bo
 
   await input.fill("colts");
   await rows.filter({ hasText: "Polymarket" }).first().locator("button").click();
-  await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 30_000 });
   asked.length = 0;
   await input.fill("texans");
   await page.waitForTimeout(800);
-  await expect(page.getByTestId("chk-score"), "the result being read is still there").toBeVisible();
+  await expect(page.getByTestId("chk-mult"), "the result being read is still there").toBeVisible();
   expect(asked.filter((a) => a.includes("search"))).toEqual([]);
   await page.getByRole("button", { name: "Check", exact: true }).click();   // Check still searches
   await expect(rows.first()).toBeVisible({ timeout: 15_000 });

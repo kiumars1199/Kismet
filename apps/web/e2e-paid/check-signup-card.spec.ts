@@ -27,7 +27,7 @@ test("signed out at 440 px: the result ends with a sign-up card, and its button 
   await page.setViewportSize({ width: 440, height: 956 });
   await ownDevice(page);
   await page.goto(BET);
-  await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 30_000 });
   const card = page.getByTestId("check-signup");
   await expect(card).toBeVisible();
   await expect(card).toContainText("Today's bets most likely to win");
@@ -35,7 +35,7 @@ test("signed out at 440 px: the result ends with a sign-up card, and its button 
   const cta = card.getByRole("link", { name: "See today's bets, free" });
   expect((await cta.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   // last thing in the result: nothing of the result sits under it
-  const [cardBox, resultBox] = await Promise.all([card.boundingBox(), page.getByTestId("chk-score").boundingBox()]);
+  const [cardBox, resultBox] = await Promise.all([card.boundingBox(), page.getByTestId("chk-mult").boundingBox()]);
   expect(cardBox!.y).toBeGreaterThan(resultBox!.y + resultBox!.height);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(440);
   await cta.click();
@@ -53,7 +53,7 @@ test("signed in: no sign-up card under the result", async ({ page }) => {
   await ownDevice(page);
   await signIn(page, `chk-card-${Date.now()}@example.com`);
   await page.goto(BET);
-  await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 30_000 });
   await page.waitForLoadState("networkidle");
   await expect(page.getByTestId("check-signup")).toHaveCount(0);
 });
