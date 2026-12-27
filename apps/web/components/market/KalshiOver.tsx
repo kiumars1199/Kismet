@@ -1,16 +1,16 @@
 // The page of a bet that is over (lib/data/kalshi-over.ts, poly-over.ts): what it was and how it ended. No price, no button to bet.
 import Link from "next/link";
 import { btnGhost, btnPrimary } from "@/components/kit/classes";
+import { price } from "@/lib/format";
 import type { OverBet } from "@/lib/data/kalshi-over";
 import type { PolyOver } from "@/lib/data/poly-over";
 
-const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 /** `side`: the side the link was for; null when it names none. */
 export function overWords(b: OverBet, side: 0 | 1 | null): string {
   if (b.result === "open") return "Kismet doesn't list this bet right now.";
   if (b.result === null) return "This bet has closed. Kalshi hasn't posted the final result yet.";
-  if (b.result === "none") return `This bet ended with no winner.${b.yesPaid === undefined ? "" : ` Kalshi paid Yes ${pct(b.yesPaid)} of the full payout and No ${pct(1 - b.yesPaid)}.`}`;
+  if (b.result === "none") return `This bet ended with no winner.${b.yesPaid === undefined ? "" : ` Kalshi paid Yes ${price(b.yesPaid)} of the full payout and No ${price(1 - b.yesPaid)}.`}`;
   const how = side === null ? "is over" : (side === 0) === (b.result === "yes") ? "won" : "lost";
   return `This bet ${how}. The result was ${b.result === "yes" ? "Yes" : "No"}.`;
 }
