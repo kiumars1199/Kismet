@@ -5,7 +5,7 @@ import { SignedOutNote, isSignedOut } from "@/components/auth/SignedOutNote";
 import { useEarlyText } from "@/lib/earlyText";
 import { useDay } from "@/components/screener/KalshiDay";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
-import { chancePct } from "@/lib/chance";
+import { allOnKalshi, KALSHI_CHANCES, legChance } from "@/lib/combos";
 import type { ParlayBet } from "@/lib/data/parlayBets";
 import { isOffline, useBackOnline } from "@/lib/online";
 import { legPaysText } from "@/lib/parlay";
@@ -47,7 +47,7 @@ function Row({ b, title, added, onToggle, reason }: { b: ParlayBet; title: strin
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="break-words text-[16px] font-semibold leading-snug text-text">{title}</p>
-          <p className="text-[14px] text-soft">{chancePct(b.leg.q_low)} chance · pays <span className="font-bold text-accent">{legPaysText(b.leg)}</span></p>
+          <p className="text-[14px] text-soft">{legChance(b.leg)} chance · pays <span className="font-bold text-accent">{legPaysText(b.leg)}</span></p>
         </div>
         <button type="button" data-testid="parlay-add" aria-pressed={added} aria-label={`${added ? "Added" : "Add"}: ${b.title}`} onClick={onToggle}
           className={`inline-flex min-h-11 min-w-[96px] flex-none items-center justify-center rounded-xl px-4 text-sm font-semibold ${added ? "border border-accent bg-accent/12 text-accent" : "bg-accent text-on-accent hover:bg-accent-hover"}`}>
@@ -76,7 +76,7 @@ function Game({ bets, isAdded, onToggle, notice }: { bets: ParlayBet[] } & Pick<
       <p className="border-t border-border pt-2.5 text-xs text-muted">{RISK_NOTE}</p>
       <details className="text-[13px] text-muted">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-medium text-accent [&::-webkit-details-marker]:hidden">Where do these numbers come from?</summary>
-        <p className="pb-2">The chance is our cautious estimate for that bet, a little under its single-bet card, because small errors multiply in a parlay. The payout is after the fee. One bet per game, so the results don&apos;t move together.</p>
+        <p className="pb-2">{allOnKalshi(bets.map((b) => b.leg)) ? KALSHI_CHANCES : "The chance is our cautious estimate for that bet, a little under its single-bet card, because small errors multiply in a parlay."} The payout is after the fee. One bet per game, so the results don&apos;t move together.</p>
       </details>
     </li>
   );

@@ -9,7 +9,7 @@ import { ExternalLink } from "@/components/kit/icons";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { btn, btnGhost, btnPrimary } from "@/components/kit";
-import { combo, droppedNote, kalshiComboEdge, MIN_LEGS, multiplyLine, type Leg } from "@/lib/combos";
+import { allOnKalshi, combo, droppedNote, KALSHI_CHANCES, kalshiComboEdge, legChance, MIN_LEGS, multiplyLine, type Leg } from "@/lib/combos";
 import { kalshiPaysText } from "@/lib/kalshiHome";
 import { winsPhrase, LONG_SHOT_LINE, winsAbout } from "@/lib/format";
 import { legName } from "@/lib/legName";
@@ -189,7 +189,7 @@ export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[];
             <span className="flex size-6 flex-none items-center justify-center rounded-full bg-muted-bg text-xs tabular-nums text-muted">{i + 1}</span>
             <div className="min-w-0 flex-1">
               <p className="line-clamp-2 text-sm font-medium">{legName(l)}</p>
-              <p className="text-xs text-muted">Bet {l.outcome} · Pays {legPaysText(l)} after fee · {chancePct(l.q_low)} chance to win (cautious)</p>
+              <p className="text-xs text-muted">Bet {l.outcome} · Pays {legPaysText(l)} after fee · {legChance(l)} chance to win{allOnKalshi([l]) ? "" : " (cautious)"}</p>
             </div>
             <a href={l.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 flex-none items-center px-2 text-[13px] text-accent-hover hover:text-accent-soft">
               Open<span className="sr-only"> {legName(l)} on {l.kalshi_ticker ? "Kalshi" : "Polymarket"}</span> <ExternalLink size={13} className="inline-block align-[-2px]" />
@@ -212,7 +212,7 @@ export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[];
             </div>
           </dl>
           <p className="text-xs leading-relaxed text-muted">
-            {multiplyLine(legs)} Chances are our cautious ones (our central estimate is {chancePct(c.q)}). Payouts include each
+            {multiplyLine(legs)} {allOnKalshi(legs) ? KALSHI_CHANCES : `Chances are our cautious ones (our central estimate is ${chancePct(c.q)}).`} Payouts include each
             bet&apos;s fee: every bet bought and the winnings rolled into the next. Prices are looked up again every minute while you&apos;re here.
             {c.q_low < 0.25 && <> {LONG_SHOT_LINE}</>} Small errors in each bet multiply in a parlay.
             {/* no backtest figure or return in the tray (Gate 2): only that there is no live record yet */}
