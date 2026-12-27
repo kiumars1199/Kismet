@@ -1,5 +1,6 @@
 "use client";
 // /settings (T-34, docs/05 F-17, F-13, F-21): display, sizing, topics, notifications, data.
+import { saveFile } from "@/lib/saveFile";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { NumberInput, Segmented, Switch, btn, btnDanger, card, input } from "@/components/kit";
 import { TopicsPicker } from "@/components/settings/TopicsPicker";
@@ -156,10 +157,7 @@ function DataSection() {
     const repo = getRepo();
     const out: Record<string, unknown> = { exported_at: new Date().toISOString(), profile: await repo.profile.get() };
     for (const c of COLLECTIONS) out[c] = await repo[c].list();
-    const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: `kismet-data-${new Date().toISOString().slice(0, 10)}.json` });
-    a.click();
-    URL.revokeObjectURL(url);
+    saveFile(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }), `kismet-data-${new Date().toISOString().slice(0, 10)}.json`);
   };
   const clear = () => {
     if (!confirm("Delete everything Kismet saved on this device: settings, saved views, My list, My bets, alerts and dashboards? This can't be undone.")) return;
