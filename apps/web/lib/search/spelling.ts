@@ -28,8 +28,13 @@ const COLLEGE = /\b(pitt(?:sburgh)?|duke|baylor|auburn|lsu|clemson|memphis|misso
 const BOWLS = /(?<!\b(?:super|pro) ?)\b(?:(?:college )?bowl (?:games?|season)|college bowls?|bowls)\b/g;
 /** "nfc championship", "afc title game": Kalshi writes "National Football Conference Champion". */
 const CONFERENCE = /\b([an]fc) (?:championships?|title)(?: game)?\b/g;
+/** "chiefs win total", "chiefs season wins", "chiefs over 10.5 wins": the bets on a team's wins in a season, not its next game or that game's total (Dec 27). */
+const SEASON_WINS = /\b(?:season )?win totals?\b|\b(?:total|(?:regular )?season) wins\b|\bwins (?:this|in the) season\b/gi, SO_MANY_WINS = /\b((?:over|under|at least|o|u) ?\d{1,3}(?:\.\d)?|\d{1,3}(?:\.\d|\+))\s+wins\b/gi;
+/** Such a search with the one word all those bets have (lib/kalshiTeams.ts), and any other as it was. */
+export const seasonWins = (q: string): string => q.replace(SEASON_WINS, SEASON_WORD).replace(SO_MANY_WINS, `$1 ${SEASON_WORD}`);
+export const SEASON_WORD = "seasonwins";
 /** A search as titles write it: "gas prices" as "gas price", which finds both (it found only titles that say "prices", Dec 27); initials joined, "s&p" as one word, and a bet slip's "o47.5", "u 47.5" as "over 47.5", "under 47.5" ("England U21" is a team). Lower case in and out. */
-export const asSearched = (q: string): string => joinInitials(q).replace(/\bprices\b/g, "price").replace(CONFERENCE, "$1 champion").replace(COLLEGE, "$1").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
+export const asSearched = (q: string): string => joinInitials(seasonWins(q)).replace(/\bprices\b/g, "price").replace(CONFERENCE, "$1 champion").replace(COLLEGE, "$1").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
 
 const SAINTS = "louis|john|joseph|mary|peter|paul|francis|thomas|bonaventure|cloud|kitts|lucia|gallen|pauli|etienne|patrick|gilloise|helens";
 const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\bsaint[ -](?=(?:${SAINTS})\\b)`);

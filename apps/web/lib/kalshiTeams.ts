@@ -1,6 +1,8 @@
 // Kalshi names US teams by city ("Denver", "Los Angeles L"), never by nickname, so a search for "lakers" or "chiefs" found no Kalshi bet
 // (Dec 24). The nickname comes from the league and the team code in the ticker, and is only added to the searchable text: names shown on the
 // site stay Kalshi's own, but for a city with two teams (plainTeams below). A code that isn't here adds nothing.
+import { SEASON_WORD } from "@/lib/search/spelling";
+
 const TEAMS: Record<string, Record<string, string>> = {
   NBA: {
     ATL: "hawks", BKN: "nets", BOS: "celtics", CHA: "hornets", CHI: "bulls", CLE: "cavaliers cavs", DAL: "mavericks mavs", DEN: "nuggets nugs",
@@ -39,6 +41,9 @@ const namesOf = (league: string, code: string): string[] => {
   const names = TEAMS[league]![code]?.split(" ") ?? NONE;
   return names.length && LETTERS.has(code) ? [...names, code.toLowerCase()] : names;
 };
+
+/** The bets on a team's wins in a season: "KXNFLWINS-27KC-11", "Pro Football: Kansas City Total Wins", "11+ wins". The team's letters follow the year. */
+export const SEASON_WINS_SERIES = /^KX(?:NFL|NBA|NHL|MLB|NCAAF|NCAAMB|NCAAWB|WNBA)WINS$/;
 
 const LEAGUE = /^KX(NBA|NFL|NHL|MLB)/;
 /** "26DEC25DENGSW" and, with a start time, "26APR011905NYYBOS": what is left is the two codes. */
@@ -80,6 +85,7 @@ export function kalshiNicknames(ticker: string | null | undefined): string[] {
   if (!ticker) return NONE;
   const [series = "", tail = "", side = ""] = ticker.toUpperCase().split("-");
   const league = LEAGUE.exec(series)?.[1] ?? (series === "KXSB" ? "NFL" : undefined);
+  if (SEASON_WINS_SERIES.test(series)) return [SEASON_WORD, ...(league ? namesOf(league, tail.replace(/^\d{2}/, "")) : NONE)];
   const title = TITLES[series];
   if (!league) return title ?? NONE;
   const names = (code: string) => namesOf(league, code);

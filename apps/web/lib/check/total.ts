@@ -23,8 +23,8 @@ export function totalAsked(q: string, read: (s: string) => ParsedQuery): TotalAs
 /** The names in a search, without its "over" or "under". */
 export const namesIn = (p: ParsedQuery) => wordsOf(p.text.join(" ")).filter((w) => w !== "over" && w !== "under");
 
-/** "chiefs broncos over", "chiefs broncos o/u": the total, with no line named. */
-const JUST_TOTAL = /^(?:over\s*[/ -]?\s*under|o\s?\/\s?u)\s+|\s+(?:over\s*[/ -]?\s*under|o\s?\/\s?u|overs?|unders?)$/i;
+/** "chiefs broncos over", "chiefs broncos o/u", "chiefs total": the total, with no line named. */
+const JUST_TOTAL = /^(?:over\s*[/ -]?\s*under|o\s?\/\s?u)\s+|\s+(?:over\s*[/ -]?\s*under|o\s?\/\s?u|overs?|unders?|totals?)$/i;
 /** The names such a search has. undefined = it isn't one, or it names nobody or another kind of bet. */
 export function justTotal(q: string, read: (s: string) => ParsedQuery): string | undefined {
   const plain = q.replace(/[?!.]+$/, "").trim(), rest = plain.replace(JUST_TOTAL, "").trim();
