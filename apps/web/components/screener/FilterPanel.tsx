@@ -233,7 +233,7 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, ka
         </Section>
 
         <Section title="Activity">
-          <Num label="Min volume" unit="$" min={0} step={1000} value={s.volume_min} onCommit={(v) => onChange({ volume_min: v })} />
+          <Num label={kalshi ? "Min contracts traded" : "Min volume"} unit={kalshi ? undefined : "$"} min={0} step={1000} value={s.volume_min} onCommit={(v) => onChange({ volume_min: v })} />
           {(!kalshi || s.volume_24h_min !== undefined) && <Num label="Min 24h volume" unit="$" min={0} step={100} value={s.volume_24h_min} onCommit={(v) => onChange({ volume_24h_min: v })} />}
           {(!kalshi || s.liquidity_min !== undefined) && <Num label="Min liquidity" unit="$" min={0} step={1000} value={s.liquidity_min} onCommit={(v) => onChange({ liquidity_min: v })} />}
           <Num label="Max gap between buy and sell price" unit="pts" min={0} step={0.5} value={s.spread_max === undefined ? undefined : Math.round(s.spread_max * 1000) / 10} onCommit={(v) => onChange({ spread_max: v === undefined ? undefined : v / 100 })} />
