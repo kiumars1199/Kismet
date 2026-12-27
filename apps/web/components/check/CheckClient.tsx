@@ -20,7 +20,7 @@ import type { CheckResponse } from "@/lib/check/response";
 import { SCORE_FORMULA, SCORE_LABEL, SCORE_MEANS } from "@/lib/check/score";
 import { cash, payoutMoney } from "@/lib/format";
 import { chancePct, pricePct } from "@/lib/chance";
-import { effectivePrice, fillText } from "@/lib/check/price";
+import { effectivePrice, fillText, numberChars, typedNumber } from "@/lib/check/price";
 import { INTL_ONLY, US_SMALL_PRINT, stars } from "@/lib/card";
 import { paysAfterFee } from "@/lib/check/pays";
 import { gapPts, NOT_A_PICK } from "@/lib/betFigures";
@@ -249,7 +249,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const loading = busy || (deepLink && found === null);
   const cur = data?.sides.find((s) => s.index === side) ?? null;
   const { price, fromMarket } = effectivePrice(priceText, filled);
-  const stake = stakeText.trim() === "" ? NaN : Number(stakeText);
+  const stake = typedNumber(stakeText);
   const r = useMemo(() => (cur ? compute(cur.base, Number.isNaN(price) ? 0 : price, Number.isNaN(stake) ? 0 : stake, fromMarket) : null), [cur, price, stake, fromMarket]);
 
   // Verdict from the same value rating the cards use (lib/card.ts stars): no value after fees = Overpriced.
@@ -385,11 +385,11 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
             <h3 className="text-[15px] font-bold">Try a different price or stake</h3>
             <div className="grid grid-cols-2 gap-3">
               <label className="flex flex-col gap-1 text-[13px] text-muted">Price (%)
-                <input data-testid="check-price" inputMode="decimal" value={priceText} onChange={(e) => setPriceText(e.target.value.replace(/[^\d.]/g, ""))}
+                <input data-testid="check-price" inputMode="decimal" value={priceText} onChange={(e) => setPriceText(numberChars(e.target.value))}
                   className="min-h-11 rounded-input border border-border bg-input px-3 text-base text-text" />
               </label>
               <label className="flex flex-col gap-1 text-[13px] text-muted">Stake ($)
-                <input data-testid="check-stake" inputMode="numeric" value={stakeText} onChange={(e) => setStakeText(e.target.value.replace(/[^\d.]/g, ""))}
+                <input data-testid="check-stake" inputMode="decimal" value={stakeText} onChange={(e) => setStakeText(numberChars(e.target.value))}
                   className="min-h-11 rounded-input border border-border bg-input px-3 text-base text-text" />
               </label>
             </div>
