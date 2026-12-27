@@ -22,6 +22,9 @@ export function linkIn(input: string): string {
 /** A Polymarket game page's address ends in the game's own slug: league, the two teams, the date ("nba-hou-mem-2026-12-18"). */
 const GAME_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+){2,}-\d{4}-\d{2}-\d{2}$/i;
 
+/** A language at the front of a Polymarket address: "es", "zh", "pt-BR", "zh-Hant". */
+const LANGUAGE = /^[a-z]{2}(?:-[A-Za-z]{2,4})?$/;
+
 /** Accepts polymarket.com/event/<slug>[/<market-slug>] or /market/<market-slug>, polymarket.us/event/<slug> or /market/<slug>,
  *  a Polymarket game page (polymarket.com/sports/nba/nba-hou-mem-2026-12-18, also …/games/week/3/<game>: the address in the browser
  *  when a game is open, refused as "doesn't go to a bet" until Dec 24), and kalshi.com/markets/<series>[/<title>[/<ticker>]].
@@ -35,6 +38,10 @@ export function parseLink(input: string): ParsedLink | null {
   const host = url.hostname.toLowerCase().replace(/^(www|app|trade)\./, "");
   let segs: string[];
   try { segs = url.pathname.split("/").filter(Boolean).map((s) => decodeURIComponent(s)); } catch { return null; }
+  // Polymarket's pages in another language carry it first in the address (polymarket.com/zh/event/<slug>, /es/…, /pt-BR/…): the same bet.
+  // Copied from there the link was refused as "doesn't go to a bet" (Dec 27). Only before a kind of page we read, so /us/… or any other
+  // two-letter page of theirs is not taken for one.
+  if ((host === "polymarket.com" || host === "polymarket.us") && segs.length > 2 && LANGUAGE.test(segs[0]!) && ["event", "market", "sports"].includes(segs[1]!)) segs = segs.slice(1);
   const [kind, ...rest] = segs;
   if (host === "polymarket.com" && kind === "event" && rest.length) return { venue: "polymarket", parts: rest };
   if (host === "polymarket.com" && kind === "market" && rest.length) return { venue: "polymarket", parts: rest };   // one bet's own address; resolveLink matches its market slug
