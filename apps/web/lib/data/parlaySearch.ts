@@ -8,6 +8,7 @@ import { apply, nowFor } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
 import { askedIndex, nearSides, spreadSides, totalSides, winSides, withoutLine } from "@/lib/check/kalshi-find";
 import { oddsAsked, teamsBy } from "@/lib/check/odds";
+import { wordsOf } from "@/lib/check/spread";
 import { eachOf, severalAsked } from "@/lib/check/several";
 import { sportLabel } from "@/lib/ice-home";
 import { kalshiTitle } from "@/lib/kalshiHome";
@@ -39,6 +40,14 @@ export function searchParlayBets(base: Store, q: string, ks?: Store, site: "kals
   return each.flat().filter(({ leg }) => { const id = `${leg.market_id}/${leg.side_index}`; return !seen.has(id) && !!seen.add(id); });
 }
 
+/** "jon jones" also finds Chris JONes, whose game was sooner and came first (Dec 27): bets with every word typed as a word of their own go before those with
+ *  only the start of one. The order is kept otherwise. */
+function wholeFirst<T extends { market: StoreMarket }>(rows: readonly T[], words: readonly string[]): T[] {
+  if (!words.length) return [...rows];
+  const has = rows.map(({ market: m }) => { const own = new Set(wordsOf(`${m.question} ${m.event} ${m.sides[0]?.outcome ?? ""}`)); return words.every((w) => own.has(w)); });
+  return [...rows.filter((_, i) => has[i]), ...rows.filter((_, i) => !has[i])];
+}
+
 function find(store: Store, typed: string, kalshi: boolean): ParlayBet[] {
   const now = nowFor(store);
   // "jmu +6.5": that spread and the nearest ones, on the side typed, a "not to win by" included (Dec 26: it listed the opposite bets)
@@ -56,7 +65,7 @@ function find(store: Store, typed: string, kalshi: boolean): ParlayBet[] {
   const teams = odds && teamsBy(page.rows.map((x) => x.market), odds);
   const games = new Map<string, (ParlayBet & { winner: boolean; asked: number })[]>();
   const seen = new Set<string>();
-  for (const { market: m, side } of spread ?? [...(who?.bets ?? totals ?? []), ...(who?.only ? [] : page.rows.map((x) => ({ market: x.market, side: undefined })))]) {
+  for (const { market: m, side } of spread ?? [...(who?.bets ?? totals ?? []), ...(who?.only ? [] : wholeFirst(page.rows, p.text).map((x) => ({ market: x.market, side: undefined })))]) {
     if (seen.has(m.id) || (teams && !teams.has(m.id)) || !(kalshi ? m.category === "sports" : isGameMarket(m)) || !honestBetOk(m, now)) continue;
     seen.add(m.id);
     if ((m.starts_at ?? Infinity) <= now || pastDated(`${m.question} ${m.event}`, now, m.closes_at)) continue;
