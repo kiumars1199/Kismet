@@ -30,7 +30,8 @@ it("favorites and underdogs are teams to win and nothing else", () => {
 
 it("long shots and sportsbook odds find the less likely side", () => {
   expect(check("arsenal long shots").sort()).toEqual(["CHE/0", "TIE/0"]);
-  expect(check("broncos +130")[0]).toBe("DEN/0");
+  expect(check("nfl +130")[0]).toBe("DEN/0");
+  expect(check("chiefs +150")).not.toContain("DEN/0");   // never the other team at the odds typed
 });
 
 it("a search without either is as it was", () => {
