@@ -5,7 +5,7 @@
 // Plans, never downloads it (the `/` JS budget).
 import { useEffect, useState, type RefObject } from "react";
 import { usd } from "@/lib/format";
-import { DISCLAIMER_LINE, TIERS, PlanButton, money2, trialOffered, type PlanCtx } from "./Plans";
+import { DISCLAIMER_LINE, TIERS, PlanButton, alreadyHas, money2, trialOffered, type PlanCtx } from "./Plans";
 
 /** The bar's button and the line under it. A visitor who gets the free trial read "Get Pro · $119.99/yr" here while the cards above said
  *  "Start trial": it looked like a charge today (Dec 24). With the trial on offer the button says so and the price moves to the line under it,
@@ -31,7 +31,9 @@ export function PlansSticky({ cards, chosen, annual, ctx }: { cards: RefObject<H
     addEventListener("scroll", onScroll, { passive: true });
     return () => { removeEventListener("scroll", onScroll); if (raf) cancelAnimationFrame(raf); };
   }, [cards, chosen]);
-  if (!past) return null;
+  // Dec 27: for a member who already has the chosen plan (or a bigger one) the bar was a big bright "Your plan" button over the page, with
+  // "That's $10/mo. Cancel anytime." under it: a call to buy what they have. No bar then. Choosing the other paid card still brings its bar.
+  if (!past || alreadyHas(ctx, chosen)) return null;
   const sel = TIERS.find((p) => p.id === chosen)!;
   const price = `${usd(annual ? sel.yearly : sel.monthly)}/${annual ? "yr" : "mo"}`;
   const perMonth = annual ? money2(sel.yearly / 12) : null;

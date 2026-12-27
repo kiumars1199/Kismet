@@ -81,6 +81,17 @@ describe("Plans first paint", () => {
   it("a signed-in Free user sees Your plan instead of Start free", () => {
     expect(html({ ...ctx, signedIn: true })).not.toContain("Start free");
   });
+
+  // Dec 27: a paying member saw "Start free" on the Free card, a link to sign-up for someone signed in
+  it("a member on Pro or Premium: the Free card says it is included and goes to Account, never to sign-up", () => {
+    for (const tier of ["pro", "premium"] as const) {
+      const h = html({ ...ctx, signedIn: true, tier });
+      expect(h, tier).not.toContain("Start free");
+      expect(h, tier).not.toContain('href="/signup"');
+      expect(h, tier).toMatch(/<a[^>]*href="\/account"[^>]*data-testid="included-free"[^>]*>Included in your plan</);
+    }
+    expect(html({ ...ctx, demo: true, signedIn: true, tier: "premium" })).toContain("Start free");   // demo mode: as before
+  });
 });
 
 describe("yearly savings follow the prices", () => {

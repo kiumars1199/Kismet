@@ -23,3 +23,26 @@ describe("pricing: the sticky bar", () => {
     expect(TRIAL_NOTE).toContain("7 days");
   });
 });
+
+// Dec 27: for a member who already has the chosen plan the bar was a bright "Your plan" button over the page: a call to buy what they have.
+describe("the bar is for a plan the visitor can still get", () => {
+  const base = { demo: false, auth: true, billing: true, signedIn: true } as const;
+  it("already on the chosen plan, or on a bigger one: nothing to buy", async () => {
+    const { alreadyHas } = await import("@/components/pricing/Plans");
+    expect(alreadyHas({ ...base, tier: "pro" }, "pro")).toBe(true);
+    expect(alreadyHas({ ...base, tier: "premium" }, "premium")).toBe(true);
+    expect(alreadyHas({ ...base, tier: "premium" }, "pro")).toBe(true);
+  });
+  it("a visitor, a Free account, and a Pro member looking at Premium still get the bar", async () => {
+    const { alreadyHas } = await import("@/components/pricing/Plans");
+    expect(alreadyHas({ ...base, signedIn: false, tier: "free" }, "pro")).toBe(false);
+    expect(alreadyHas({ ...base, tier: "free" }, "pro")).toBe(false);
+    expect(alreadyHas({ ...base, tier: "free" }, "premium")).toBe(false);
+    expect(alreadyHas({ ...base, tier: "pro" }, "premium")).toBe(false);
+    expect(alreadyHas({ ...base, demo: true, tier: "premium" }, "pro")).toBe(false);   // demo mode: as before
+  });
+  it("the bar's file uses that rule", async () => {
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync("components/pricing/PlansSticky.tsx", "utf8")).toContain("if (!past || alreadyHas(ctx, chosen)) return null;");
+  });
+});

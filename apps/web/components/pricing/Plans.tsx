@@ -188,6 +188,11 @@ export const SIGN_IN_ENDED = "Your sign-in ended. Log in again, then choose your
 /** Where a plan button goes when the sign-in ended under it: Log in, then back to Pricing with the plan chosen (null: just Pricing). */
 export const signInAgainHref = (price: string | null): string => `/login?next=${encodeURIComponent(price ? `/pricing?start=${price}` : "/pricing")}`;
 
+/** Signed in on Pro or Premium (never in demo mode, where every button opens the list). */
+export const hasPaidPlan = (ctx: PlanCtx) => !ctx.demo && ctx.signedIn && ctx.tier !== "free";
+/** The member already has this plan, or a bigger one: its button buys nothing ("Your plan", "Included in your plan"). */
+export const alreadyHas = (ctx: PlanCtx, id: "pro" | "premium") => hasPaidPlan(ctx) && (ctx.tier === id || ctx.tier === "premium");
+
 export function PlanButton({ id, annual, ctx, featured, resume = false, bar = false, label }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean; bar?: boolean; label?: string }) {
   const [busy, setBusy] = useState(false);
   const resumed = useRef(false);
@@ -209,9 +214,13 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
   const cls = `flex ${bar ? "min-h-[52px] text-base font-bold" : "min-h-11 font-semibold"} w-full items-center justify-center rounded-button px-4 disabled:cursor-not-allowed disabled:opacity-60 ${featured ? "bg-accent text-on-accent hover:bg-accent-hover" : "border border-border bg-muted-bg hover:border-accent-border"}`;
   const tid = (t: string) => (bar ? undefined : t);   // the sticky copy carries no testids (one button per test id)
   // P9: a signed-in Free user saw "Start free" on the plan they already have. T-291 #14: everyone else signs up.
+  // Dec 27: a paying member saw "Start free" on the Free card: a link to sign-up, for someone signed in and on a bigger plan. What Free
+  // has is part of their plan, and the card says so, as the Pro card does for a Premium member.
   if (id === "free") return ctx.signedIn && ctx.tier === "free"
     ? <Link href="/account" className={cls}>Your plan</Link>
-    : <Link href="/signup" className={cls} data-testid="start-free">Start free</Link>;
+    : hasPaidPlan(ctx)
+      ? <Link href="/account" className={cls} data-testid={tid("included-free")}>Included in your plan</Link>
+      : <Link href="/signup" className={cls} data-testid="start-free">Start free</Link>;
   if (ctx.demo) return <Link href="/" className={cls}>{label ?? "Start trial"}</Link>;
   if (!ctx.billing) return <button type="button" disabled className={cls}>Coming soon</button>;
   if (!ctx.signedIn) {
