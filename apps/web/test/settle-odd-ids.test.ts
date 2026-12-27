@@ -1,7 +1,7 @@
 // Dec 23: one imported bet with an id no market can have made /api/settle refuse the whole list, so no bet on My bets got its result.
 import { expect, it, vi } from "vitest";
 const asked = vi.fn(async (_id: string) => ({ resolved: true, winner_side_index: 0, closing_prices: [null, null] }));
-vi.mock("@/lib/settle", () => ({ settleOne: asked }));
+vi.mock("@/lib/settle", () => ({ settleOne: asked, settleTogether: async () => new Set() }));
 const { POST } = await import("@/app/api/settle/route");
 const ask = (ids: unknown[]) => POST(new Request("http://t/api/settle", { method: "POST", headers: { origin: "http://t", host: "t", "content-type": "application/json" }, body: JSON.stringify({ ids }) }));
 
