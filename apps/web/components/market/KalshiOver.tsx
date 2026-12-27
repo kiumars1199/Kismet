@@ -5,7 +5,6 @@ import { price } from "@/lib/format";
 import type { OverBet } from "@/lib/data/kalshi-over";
 import type { PolyOver } from "@/lib/data/poly-over";
 
-const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 /** `side`: the side the link was for; null when it names none. */
 export function overWords(b: OverBet, side: 0 | 1 | null): string {
