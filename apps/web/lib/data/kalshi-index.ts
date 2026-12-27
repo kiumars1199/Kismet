@@ -135,6 +135,9 @@ function wholeFirst(ix: KalshiIndex, hits: number[], words: readonly string[]): 
 
 const ALIAS = new RegExp(`\\b(${Object.keys(TEXT_ALIASES).sort((a, b) => b.length - a.length).join("|")})\\b`, "g");
 
+/** American odds: "+200", "-150". */
+const ODDS = /(?:^|\s)[+\-−]\d{3,5}(?=\s|$)/;
+
 /** "chiefs ml": the bet on who wins is a game market, which only its ticker says (KXNFLGAME). */
 const WINNER = /^(?:ml|moneylines?)$/;
 
@@ -210,7 +213,8 @@ function hitsOf(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
   const typed = matches(ix, query, words, now);
   const said = query.q ? asRead(query.q, now, query.tz) : undefined;
   // nothing but a day ("jan 1", "nfl 1/3") is that day's bets, not every title that says "before Jan 1"
-  let hits = said?.when && !said.words.length ? as([], said) : [];
+  // and nothing but odds ("+200", "-150") is the bets that pay about that: 200 was looked for in the titles and led with "$200,000 or above" (Dec 27)
+  let hits = said && !said.words.length && (said.when || (said.pays && ODDS.test(query.q!))) ? as([], said) : [];
   if (!hits.length) hits = typed.hits;
   // "safe bets", "likely winners": a price and no name. Without its "bets", "safe" was looked for as a name and found Safe Superintelligence (Dec 26).
   const priceOnly = !!said && !said.words.length && !!(said.chance || said.pays || said.odds);
