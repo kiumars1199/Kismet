@@ -1,4 +1,5 @@
 // Dec 26: on All bets "chiefs tonight", "nfl spreads", "football" and "nba tomorrow" found no Kalshi bet: every word was looked for in the titles.
+import { parse } from "@/lib/search/parse";
 import { expect, it } from "vitest";
 import { indexFromFile, searchKalshi } from "@/lib/data/kalshi-index";
 
@@ -33,6 +34,12 @@ it("nothing is claimed that this list can't check, and the visitor's own topic s
   for (const q of ["nfl pays 3x", "nfl underdogs", "nfl over 60%"]) expect(find(q), q).toEqual([]);
   expect(find("tonight", { topics: ["weather"] })).toEqual(["HIGHNY"]);
   expect(find("football", { topics: ["sports.nba"] })).toEqual([]);
+});
+it("a chance over or under a number", () => {   // Dec 27: "under 40%" was 40% and up
+  expect(parse("nfl over 60%")).toMatchObject({ chance: [0.6, 1], text: [] });
+  expect(parse("nfl under 40%")).toMatchObject({ chance: [0, 0.4], text: [], liftsLongShotFloor: true });
+  expect(parse("nba 30% or less").chance).toEqual([0, 0.3]);
+  expect(find("nfl under 60%")).toContain("NFLGAME");
 });
 it("the day is the visitor's", () => {
   expect(find("nba monday")).toEqual(["NBAGAME"]);

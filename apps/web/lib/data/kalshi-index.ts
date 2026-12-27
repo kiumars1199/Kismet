@@ -114,7 +114,21 @@ export const inTopic = (topic: string, id: string) => topic === id || topic.star
 
 export interface KalshiQuery { q?: string; topics?: string[]; categories?: string[]; page: number; page_size: number; tz?: string }
 
-export const tokens = (q: string) => asSearched(fold(q)).split(/[^a-z0-9]+/).filter(Boolean);
+/** The words of a search. A decimal is one word: split at its point, "fed funds above 3.25%" led with "Above 1.25%" (Dec 27). "3.50" is written 3.5. */
+export const tokens = (q: string) => asSearched(fold(q)).replace(/\b(\d+\.\d*[1-9])0+(?!\d)/g, "$1").split(/(?:[^a-z0-9.]|(?<!\d)\.|\.(?!\d))+/).filter(Boolean);
+/** "over 224.5", "-7.5": the search without its line, for when Kalshi has no bet at that number. */
+const LINES = /(?:\b(?:over|under|above|below)\s+)?(?:[+\-−]\s?\d+(?:\.\d+)?|\b\d+\.\d+)(?=\s|$)|\b(?:over|under|above|below)\s+\d+(?=\s|$)/gi;
+/** A row that has the number typed ("inflation over 3%": Above 3.0%) goes before one with only its first digits ("Above 3.5%", "2036"). */
+function wholeFirst(ix: KalshiIndex, hits: number[], words: readonly string[]): number[] {
+  const nums = words.filter((w) => /^\d+(?:\.\d+)?$/.test(w));
+  if (!nums.length || hits.length < 2) return hits;
+  const has = nums.map((n) => new RegExp(`(?<![\\d.])${n.includes(".") ? `${n.replace(".", "\\.")}0*` : `${n}(?:\\.0+)?`}(?!\\.?\\d)`));
+  const exact = (i: number) => { const text = `${ix.rows[i]![1]} ${ix.rows[i]![2]}`.replace(/(\d),(?=\d{3})/g, "$1"); return has.every((r) => r.test(text)); };
+  const first = hits.filter(exact);
+  if (!first.length || first.length === hits.length) return hits;
+  const in1 = new Set(first);
+  return [...first, ...hits.filter((i) => !in1.has(i))];
+}
 
 const ALIAS = new RegExp(`\\b(${Object.keys(TEXT_ALIASES).sort((a, b) => b.length - a.length).join("|")})\\b`, "g");
 
@@ -185,6 +199,13 @@ export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now
   }
   if (!hits.length) hits = as(singular(words));
   if (!hits.length) hits = typed.inside;
+  // "ev share over 20%", "fed funds under 3.25": the title says "Above"
+  const wayless = words.filter((w) => !/^(?:over|under|above|below)$/.test(w));
+  if (!hits.length && wayless.length > 1 && wayless.length < words.length) hits = as(wayless);
+  // "blazers wizards over 224.5" with no bet at that number: that game's bets, not nothing
+  const lineless = !hits.length && query.q ? query.q.replace(LINES, " ").trim() : "";
+  if (lineless && lineless !== query.q?.trim() && tokens(lineless).some((w) => w.length > 1 && !STOP.has(w))) return searchKalshi(ix, { ...query, q: lineless }, now);
+  hits = wholeFirst(ix, hits, words);
   const size = Math.min(Math.max(1, query.page_size), KALSHI_PAGE_MAX);
   const pages = Math.max(1, Math.ceil(hits.length / size));
   const page = Math.min(Math.max(1, query.page), pages);

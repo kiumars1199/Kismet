@@ -174,7 +174,13 @@ const RULES: Rule[] = [
   // return before chance: "+15%", "15% return"
   [re(String.raw`\+?${NUM}%\s*(?:return|roi|expected(?: return)?|profit)`), (m, p) => ((p.roiMin = +m[1]), { kind: "return", label: `Return ${+m[1]}%+` })],
   [re(String.raw`\+${NUM}%`), (m, p) => ((p.roiMin = +m[1]), { kind: "return", label: `Return ${+m[1]}%+` })],
-  [re(String.raw`${NUM}%(?:\s*(?:chance|or more|or better|\+|likely|to win))?`), (m, p) => {
+  // "nfl under 40%" was read as 40% and up, with the word "under" to be in the title (Dec 27)
+  [re(String.raw`(?:(?:under|below|less than|at most|<)\s*${NUM}%|${NUM}%\s*or less)(?:\s*(?:chance|likely|to win))?`), (m, p) => {
+    const v = Math.min(100, +(m[1] ?? m[2])) / 100;
+    p.chance = [0, v];
+    return { kind: "chance", label: `Chance under ${Math.round(v * 100)}%` };
+  }],
+  [re(String.raw`(?:(?:over|above|more than|at least|>)\s*)?${NUM}%(?:\s*(?:chance|or more|or better|\+|likely|to win))?`), (m, p) => {
     const v = Math.min(100, +m[1]) / 100;
     p.chance = [v, 1];
     return { kind: "chance", label: `Chance ${Math.round(v * 100)}%+` };
