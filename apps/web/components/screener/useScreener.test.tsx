@@ -133,3 +133,34 @@ describe("useScreener Show more (QA-A #71)", () => {
     expect(result.current.hasMore).toBe(false);
   });
 });
+
+// Dec 28: a search or a filter doesn't ask the server for the page again, so Back from a bet draws it with the first list it ever had
+describe("Back to a page whose search or filter changed after it loaded", () => {
+  it("shows that search's list again, never the one the page first loaded with", async () => {
+    const server = page("everything");
+    const a = renderHook(() => useScreener("flags", server));
+    expect(a.result.current.data?.rows[0]!.market.id).toBe("everything");
+    search = new URLSearchParams("q=eth");
+    a.rerender();
+    await act(async () => pending[0]!.resolve(page("eth")));
+    a.unmount();   // a bet's page, then Back: the same page object, the new address
+    const b = renderHook(() => useScreener("flags", server));
+    expect(b.result.current.loading).toBe(false);   // at once, so the place on the page holds
+    expect(b.result.current.data?.rows[0]!.market.id).toBe("eth");
+    expect(pending).toHaveLength(1);
+    b.unmount();
+    search = new URLSearchParams("");   // Back once more, to the address the server's list was for
+    const c = renderHook(() => useScreener("flags", server));
+    expect(c.result.current.data?.rows[0]!.market.id).toBe("everything");
+  });
+  it("asks for the list when it is not in hand, and shows no other one meanwhile", async () => {
+    const server = page("everything");
+    renderHook(() => useScreener("flags", server)).unmount();
+    search = new URLSearchParams("q=other");
+    const { result } = renderHook(() => useScreener("flags", server));
+    expect(result.current.loading).toBe(true);
+    expect(result.current.data).toBeUndefined();
+    await act(async () => pending[0]!.resolve(page("other")));
+    expect(result.current.data?.rows[0]!.market.id).toBe("other");
+  });
+});

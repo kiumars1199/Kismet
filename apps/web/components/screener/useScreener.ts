@@ -60,8 +60,20 @@ export function useMeta() {
  *  live re-pricing can shrink below a full page). */
 type Result = { key: string; data?: MarketsResponse; more?: MarketsResponse["rows"]; moreGroups?: NonNullable<MarketsResponse["groups"]>; extra?: number; error?: string };
 
-/** `initial`: the server-rendered first page for the URL the page loaded with; used instead of the first fetch. */
-export function useScreener(mode: Mode, initial?: MarketsResponse, defaults?: Defaults) {
+/** The address each server-rendered first page was for. A search or a filter changes the address without asking the server for the page again
+ *  (lib/softNav.ts), so going to a bet and Back draws the page Next kept, with the list of the address it first loaded with: the box said "eth" and
+ *  the tab "1.5–3x" over the unfiltered list (Dec 28). The object is the same one on Back, and a new one whenever the server was asked. */
+const firstPageOf = new WeakMap<MarketsResponse, string>();
+/** The last list on screen in each view, for that Back: it is there at once, with the pages "Show more" had added, so the place on the page is too. */
+const lastShown: Partial<Record<Mode, { at: number; res: Result }>> = {};
+const SHOWN_MS = 10 * 60_000;
+const shownBefore = (mode: Mode, key: string): Result | undefined => {
+  const l = lastShown[mode];
+  return l && l.res.key === key && Date.now() - l.at < SHOWN_MS ? l.res : undefined;
+};
+
+/** `serverPage`: the server-rendered first page for the URL the page loaded with; used instead of the first fetch. */
+export function useScreener(mode: Mode, serverPage?: MarketsResponse, defaults?: Defaults) {
   const params = useSearchParams();
   const pathname = usePathname();
 
@@ -72,6 +84,11 @@ export function useScreener(mode: Mode, initial?: MarketsResponse, defaults?: De
     p.delete("side");
     return p.toString();
   }, [params]);
+  const [initial] = useState(() => {
+    if (!serverPage) return undefined;
+    if (!firstPageOf.has(serverPage)) firstPageOf.set(serverPage, key);
+    return firstPageOf.get(serverPage) === key ? serverPage : undefined;
+  });
   const state = useMemo(() => stateFrom(new URLSearchParams(key), mode, defaults), [key, mode, defaults]);
 
   const watchlist = useCollection("watchlist");
@@ -93,7 +110,7 @@ export function useScreener(mode: Mode, initial?: MarketsResponse, defaults?: De
     [mode, keep, state.watchlisted_only],
   );
 
-  const [held, setRes] = useState<Result>(() => (initial ? { key: fetchKey, data: initial } : { key: "" }));
+  const [held, setRes] = useState<Result>(() => (initial ? { key: fetchKey, data: initial } : (serverPage && shownBefore(mode, fetchKey)) || { key: "" }));
   const [retry, setRetry] = useState(0);
   // The list for this URL may be here already (the payout tabs' lists come with their counts): then it is drawn in the tap's own frame, with no
   // dimmed "Updating bets…" step before it. The effect below then holds the same answer.
@@ -103,9 +120,10 @@ export function useScreener(mode: Mode, initial?: MarketsResponse, defaults?: De
     return flagsInHand(s ? `?${s}` : "");
   }, [held.key, fetchKey, retry, mode, query, state.watchlisted_only]);
   const res = useMemo<Result>(() => (inHand ? { key: fetchKey, data: inHand } : held), [inHand, fetchKey, held]);
-  const first = useRef(!!initial);
+  useEffect(() => { if (res.data && !res.error) lastShown[mode] = { at: Date.now(), res }; }, [mode, res]);
+  const first = useRef(held.key === fetchKey);
   useEffect(() => {
-    if (first.current) {   // the server already sent this page
+    if (first.current) {   // the server already sent this page, or it was on screen before Back
       first.current = false;
       if (held.key === fetchKey) return;
     }
