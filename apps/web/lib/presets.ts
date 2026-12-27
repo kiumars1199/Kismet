@@ -49,6 +49,10 @@ export class PresetQuotaError extends Error {
   constructor(readonly limit: number) { super(`Preset limit reached (${limit})`); }
 }
 
+/** What a failed save says. At the plan's limit "Try again" can never work, so it says what will. */
+export const saveError = (e: unknown): string =>
+  e instanceof PresetQuotaError ? `You can keep ${e.limit} saved ${e.limit === 1 ? "view" : "views"} on your plan. Delete one or upgrade.` : "Couldn’t save. Try again.";
+
 const tier = (): Tier => clientTier();   // the server enforces the same quota on save
 
 /** Save the current view as a user preset (C1 "Save as preset", PresetBar, "+ Save this view"). */
