@@ -15,11 +15,17 @@ describe("the Other $ box", () => {
     expect(type(keys)).toBe(shown);
     expect(otherStakeUsd(type(keys))).toBe(usd);
   });
+  // a phone set to a region that writes 7,50: its number pad has a comma and no point
+  it.each([["7,50", "7,50", 7.5], ["7,5", "7,5", 7.5], ["12,", "12,", 12], [",50", ",50", 0.5], ["10,000", "10000", 10000], ["1,250,000", "125000", 125000]])(
+    "%j typed a key at a time shows %j and is $%d", (keys, shown, usd) => {
+      expect(type(keys)).toBe(shown);
+      expect(otherStakeUsd(type(keys))).toBe(usd);
+    });
   it("7.50 never passes through 75 or 750 on the way", () => {
     const seen = ["7", "7.", "7.5", "7.50"].map((k) => otherStakeUsd(type(k)));
     expect(seen).toEqual([7, 7, 7.5, 7.5]);
   });
-  it.each(["", ".", "abc", "0", "0.00"])("%j is no amount: nothing is saved", (keys) => expect(otherStakeUsd(type(keys))).toBe(0));
+  it.each(["", ".", ",", "abc", "0", "0.00"])("%j is no amount: nothing is saved", (keys) => expect(otherStakeUsd(type(keys))).toBe(0));
   it("a paste is read the same way", () => {
     expect(otherStakeText("$1,250.50")).toBe("1250.50");
     expect(otherStakeText(" 20 ")).toBe("20");
