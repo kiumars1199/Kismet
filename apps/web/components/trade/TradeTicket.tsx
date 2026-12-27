@@ -157,7 +157,7 @@ function OrderForm({ p, cfg, vault, onReview }: { p: TicketPrefill; cfg: TradeCo
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
           Limit price
-          <NumberInput ariaLabel="Limit price in percent" value={limit} onChange={setLimit} step="1" min={1} max={99} suffix="%" />
+          <NumberInput ariaLabel="Limit price in percent" value={limit} onChange={setLimit} min={1} suffix="%" />
           <span className="font-normal">You never pay more than this.</span>
         </label>
         <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
@@ -167,7 +167,7 @@ function OrderForm({ p, cfg, vault, onReview }: { p: TicketPrefill; cfg: TradeCo
               <option value="usd">in $</option><option value="contracts">in contracts</option>
             </select>
           </span>
-          <NumberInput ariaLabel={mode === "usd" ? "Amount in dollars" : "Number of contracts"} value={amount} onChange={setAmount} prefix={mode === "usd" ? "$" : undefined} min={1} step={mode === "usd" ? "any" : "1"} />
+          <NumberInput ariaLabel={mode === "usd" ? "Amount in dollars" : "Number of contracts"} value={amount} onChange={setAmount} prefix={mode === "usd" ? "$" : undefined} min={1} />
         </label>
       </div>
 

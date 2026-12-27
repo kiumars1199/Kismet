@@ -1,6 +1,7 @@
 "use client";
 
 // Market detail (F-04): drawer body and the shareable /m/[id] page. Live price check from /api/book every 5 s.
+import { numberChars, typedNumber } from "@/lib/check/price";
 import { SignedOutNote, isSignedOut } from "@/components/auth/SignedOutNote";
 import { checkHref } from "@/lib/check/href";
 import { isOffline, useBackOnline } from "@/lib/online";
@@ -462,7 +463,7 @@ function StakeSection({ x, live, fetchedAt, error, bookState, scanAt, stake, onS
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const n = Number(text);
+    const n = typedNumber(text);
     onStake(Number.isFinite(n) && n > 0 && n <= 1e6 ? Math.round(n * 100) / 100 : undefined);
   };
 
@@ -499,7 +500,7 @@ function StakeSection({ x, live, fetchedAt, error, bookState, scanAt, stake, onS
           Your own stake
           <span className="flex items-center rounded-[10px] border border-border bg-input focus-within:border-accent">
             <span className="pl-2.5 text-muted" aria-hidden="true">$</span>
-            <input ref={input} type="number" inputMode="decimal" min={1} step="any" value={text} onChange={(e) => setText(e.target.value)} placeholder="250"
+            <input ref={input} type="text" inputMode="decimal" autoComplete="off" value={text} onChange={(e) => setText(numberChars(e.target.value))} placeholder="250"
               className="min-h-10 w-full bg-transparent px-2 tabular-nums text-text placeholder:text-muted focus:outline-none" />
           </span>
         </label>

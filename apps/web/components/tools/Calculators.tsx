@@ -26,8 +26,8 @@ function ReturnTab() {
   return (
     <Layout
       inputs={<>
-        <Field label="Price (% per share, pays $1 if it hits)">{(id) => <NumberInput id={id} value={p} onChange={setP} min={1} max={99} suffix="%" />}</Field>
-        <Field label="Win chance (%)" hint="Your estimate, or Kismet's “Won before”.">{(id) => <NumberInput id={id} value={q} onChange={setQ} min={0} max={100} suffix="%" />}</Field>
+        <Field label="Price (% per share, pays $1 if it hits)">{(id) => <NumberInput id={id} value={p} onChange={setP} min={1} suffix="%" />}</Field>
+        <Field label="Win chance (%)" hint="Your estimate, or Kismet's “Won before”.">{(id) => <NumberInput id={id} value={q} onChange={setQ} min={0} suffix="%" />}</Field>
         <Field label="Fee">{(id) => <FeeSelect id={id} value={fee} onChange={setFee} allowNone />}</Field>
       </>}
       result={<>
@@ -55,8 +55,8 @@ function FeeTab() {
   return (
     <Layout
       inputs={<>
-        <Field label="Price (%)">{(id) => <NumberInput id={id} value={p} onChange={setP} min={1} max={99} suffix="%" />}</Field>
-        <Field label="Shares">{(id) => <NumberInput id={id} value={shares} onChange={setShares} min={0} step="1" />}</Field>
+        <Field label="Price (%)">{(id) => <NumberInput id={id} value={p} onChange={setP} min={1} suffix="%" />}</Field>
+        <Field label="Shares">{(id) => <NumberInput id={id} value={shares} onChange={setShares} min={0} />}</Field>
         <Field label="Topic" hint="Kalshi charges the same rate on nearly every bet. Polymarket's depends on the topic.">{(id) => <FeeSelect id={id} value={fee} onChange={setFee} />}</Field>
       </>}
       result={<>
@@ -88,10 +88,10 @@ function KellyTab() {
   return (
     <Layout
       inputs={<>
-        <Field label="Win chance (%)">{(id) => <NumberInput id={id} value={q} onChange={setQ} min={0} max={100} suffix="%" />}</Field>
-        <Field label="Price (%)">{(id) => <NumberInput id={id} value={p} onChange={setP} min={1} max={99} suffix="%" />}</Field>
+        <Field label="Win chance (%)">{(id) => <NumberInput id={id} value={q} onChange={setQ} min={0} suffix="%" />}</Field>
+        <Field label="Price (%)">{(id) => <NumberInput id={id} value={p} onChange={setP} min={1} suffix="%" />}</Field>
         <Field label="Fee">{(id) => <FeeSelect id={id} value={fee} onChange={setFee} allowNone />}</Field>
-        <Field label="Betting money">{(id) => <NumberInput id={id} value={bank} onChange={setBank} min={0} step="1" prefix="$" />}</Field>
+        <Field label="Betting money">{(id) => <NumberInput id={id} value={bank} onChange={setBank} min={0} prefix="$" />}</Field>
         <div className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-muted">How much of the size to use</span>
           <Segmented label="How much of the size to use" value={frac} onChange={setFrac}

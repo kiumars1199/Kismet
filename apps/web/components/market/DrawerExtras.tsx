@@ -160,7 +160,7 @@ function LogBet({ market, side }: { market: Market; side: 0 | 1 }) {
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
               Price you paid
-              <NumberInput ariaLabel="Price you paid, as a percent" value={cents} onChange={setCents} suffix="%" min={0.1} max={99.9} />
+              <NumberInput ariaLabel="Price you paid, as a percent" value={cents} onChange={setCents} suffix="%" min={0.1} />
             </label>
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
               Amount you bet

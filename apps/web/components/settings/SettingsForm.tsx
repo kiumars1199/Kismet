@@ -66,7 +66,7 @@ export function SettingsForm() {
         </Row>
         <Row title="How much you usually bet" sub="Filled in for you when you save a bet you placed.">
           <div className="md:w-48">
-            <NumberInput required ariaLabel="How much you usually bet, in dollars" prefix="$" min={1} step="1" value={profile.default_stake_usd}
+            <NumberInput required ariaLabel="How much you usually bet, in dollars" prefix="$" min={1} value={profile.default_stake_usd}
               onChange={(v) => v !== null && v > 0 && patch({ default_stake_usd: Math.min(1e6, v) }) /* the most a bet in My bets can be */} />
           </div>
         </Row>
@@ -97,7 +97,7 @@ export function SettingsForm() {
       <Section id="s-sizing" title="Bet size calculator" sub="Optional. Filled in for you under Calculators, Bet size, and in a Polymarket bet's full details. It is math on your own numbers, not advice.">
         <Row title="Betting money" sub={savedWhere().bankroll}>
           <div className="md:w-48">
-            <NumberInput ariaLabel="Betting money in dollars" prefix="$" min={0} step="1" value={profile.bankroll_usd}
+            <NumberInput ariaLabel="Betting money in dollars" prefix="$" min={0} value={profile.bankroll_usd}
               onChange={(v) => patch({ bankroll_usd: v !== null && v >= 0 ? Math.min(1e9, v) : null })} placeholder="e.g. 1000" />
           </div>
         </Row>

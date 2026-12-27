@@ -4,6 +4,7 @@
 //   <LogBetButton market={m} side={s} />   (side = a Side, or its index 0 | 1)
 // Optional: `price` (0-1, what the user pays per share; default = the card's price), `stakeUsd` (default = the
 // user's default stake from Settings), `className`. Never ranks or recommends: it only records what the user did.
+import { numberChars, typedNumber } from "@/lib/check/price";
 import Link from "next/link";
 import { useState } from "react";
 import { feePerShare } from "@/lib/calc";
@@ -58,7 +59,7 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
   if (!can("journal") || !t) return null;
   if (saved) {
     const act = "inline-flex min-h-11 min-w-11 items-center justify-center underline underline-offset-2 hover:text-text";
-    const next = Number(amount);
+    const next = typedNumber(amount ?? "");
     const okAmount = !!amount?.trim() && next > 0 && next <= 1e6;
     // My bets keeps shares: the same price and fee, a new amount
     const change = (e: React.FormEvent) => {
@@ -83,7 +84,7 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
           <form onSubmit={change} className="flex w-full items-center gap-2 py-1">
             <span className="relative flex flex-1 items-center">
               <span aria-hidden="true" className="pointer-events-none absolute left-3 text-base text-muted">$</span>
-              <input autoFocus type="number" inputMode="decimal" step="any" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} onFocus={(e) => e.target.select()} aria-label="Amount you bet, in dollars"
+              <input autoFocus type="text" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(numberChars(e.target.value))} onFocus={(e) => e.target.select()} aria-label="Amount you bet, in dollars"
                 className="min-h-11 w-full min-w-0 rounded-xl border border-border bg-bg pl-7 pr-3 text-base tabular-nums text-text focus-visible:border-accent focus-visible:outline-none" />
             </span>
             <button type="submit" disabled={!okAmount} className="min-h-11 rounded-xl bg-accent px-4 text-sm font-bold text-on-accent disabled:opacity-50">Save</button>

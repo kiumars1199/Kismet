@@ -3,6 +3,7 @@
 // words. First line is the payout with the stake added back (Polymarket's own sheet says "To win $X" meaning the total
 // payout; the card says "$10 wins $5.60" for the profit, so this line spells out both). No banned words (lib/banned.ts):
 // no "edge", "spread", "model", "pts"; counts stay under four digits.
+import { numberChars, typedNumber } from "@/lib/check/price";
 import { VenueAvailability } from "@/components/venues/VenueAvailability";
 import { RiskNote } from "@/components/trade/RiskNote";
 import { useState, type ReactNode } from "react";
@@ -83,12 +84,12 @@ function Line({ label, children, testid }: { label: string; children: ReactNode;
  *  stake, the way Kalshi's and Polymarket's bet slips do it). Starts at $10; not the Settings stake, because reading the
  *  profile store here pulls it into the landing bundle (over the 150 kB budget). */
 function StakeBack({ q }: { q: { ask: number | null; fee: number | null } }) {
-  const [n, setN] = useState(STAKE);
+  const [text, setText] = useState(String(STAKE));
+  const typed = typedNumber(text), n = typed > 0 ? typed : STAKE;
   return (
     <div data-testid="why-back" className="pb-2 font-medium text-text">
       <label className="flex min-h-11 items-center gap-1.5 text-xs text-muted">If you bet $
-        <input type="number" defaultValue={STAKE}
-          onChange={(e) => setN(+e.target.value > 0 ? +e.target.value : STAKE)}
+        <input type="text" inputMode="decimal" autoComplete="off" value={text} onChange={(e) => setText(numberChars(e.target.value))}
           className="h-11 w-20 rounded-input border border-border bg-raised px-2 text-text" />
       </label>
       <p className="mt-1.5">{backLine(q, n)}</p>

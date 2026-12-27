@@ -1,5 +1,6 @@
 "use client";
 // Small UI kit for Lane D2 pages (settings, dashboards, My bets, tools, alerts). Tokens only (docs/06).
+import { numberChars, typedNumber } from "@/lib/check/price";
 import { useBackCloses } from "@/lib/backCloses";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { exactCount, formatCount } from "@/lib/format";
@@ -145,8 +146,8 @@ export function Stat({ label: l, value, tone, info }: { label: string; value: Re
 /** Number input that reports a finite number or null. While someone types, the box shows what they typed, whatever its owner makes of it:
  *  an owner that ignored an empty box (or put its own number in) gave the last digit straight back, so $100 changed to 25 became $125
  *  (Dec 25). Left empty, a `required` box goes back to the number it had. */
-export function NumberInput({ id, value, onChange, step = "any", min, max, placeholder, prefix, suffix, ariaLabel, required = false }: {
-  id?: string; value: number | null; onChange: (v: number | null) => void; step?: string; min?: number; max?: number;
+export function NumberInput({ id, value, onChange, min, placeholder, prefix, suffix, ariaLabel, required = false }: {
+  id?: string; value: number | null; onChange: (v: number | null) => void; min?: number;
   placeholder?: string; prefix?: string; suffix?: string; ariaLabel?: string; required?: boolean;
 }) {
   const [typed, setTyped] = useState<string | null>(null);
@@ -164,9 +165,9 @@ export function NumberInput({ id, value, onChange, step = "any", min, max, place
     <div className="relative flex items-center">
       {prefix && <span className="pointer-events-none absolute left-3 text-muted">{prefix}</span>}
       <input
-        ref={box} id={id} type="number" inputMode="decimal" step={step} min={min} max={max} placeholder={placeholder} aria-label={ariaLabel}
+        ref={box} id={id} type="text" inputMode="decimal" autoComplete="off" placeholder={placeholder} aria-label={ariaLabel}
         value={typed ?? value ?? ""} onFocus={() => { had.current = value; }}
-        onChange={(e) => { const n = e.target.valueAsNumber; mine.current = true; setTyped(e.target.value); onChange(Number.isFinite(n) ? n : null); }}
+        onChange={(e) => { const kept = numberChars(e.target.value, !(min !== undefined && min >= 0)), n = typedNumber(kept); mine.current = true; setTyped(kept); onChange(Number.isFinite(n) ? n : null); }}
         onBlur={(e) => { if (required && e.target.value === "" && had.current !== null) onChange(had.current); setTyped(null); }}
         className={`${input} tabular-nums ${prefix ? "pl-7" : ""} ${suffix ? "pr-9" : ""}`}
       />

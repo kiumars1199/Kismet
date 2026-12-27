@@ -72,3 +72,25 @@ it("a price filled in while the empty box is in use is selected, so typing repla
   expect(box().value).toBe("7");
   expect(again).toHaveBeenCalledTimes(1);
 });
+
+// Dec 28: the browser's own number box dropped the comma, so $7,50 was saved as $750; an iPhone in English set to a country with a comma read nothing
+it("a comma is a decimal point, a thousands comma is not, and the box keeps what was typed", () => {
+  render(<Settings />);
+  fireEvent.focus(box());
+  expect(box().inputMode).toBe("decimal");
+  for (const [text, n] of [["7,50", 7.5], ["1,000", 1000], ["1,250.50", 1250.5], ["$12", 12]] as const) { type(text); expect(saved, text).toBe(n); }
+  type("7,5");
+  expect(box().value).toBe("7,5");
+  fireEvent.blur(box());
+  expect(box().value).toBe("7.5");
+});
+
+it("letters and, where a number can't be below 0, a minus are not taken", () => {
+  let got: number | null = 1;
+  const { rerender } = render(<NumberInput ariaLabel="n" min={0} value={1} onChange={(v) => { got = v; }} />);
+  type("-5e2");
+  expect([box().value, got]).toEqual(["52", 52]);
+  rerender(<NumberInput ariaLabel="n" value={1} onChange={(v) => { got = v; }} />);   // American odds: a keyboard's minus moves the switch
+  type("-200");
+  expect(got).toBe(-200);
+});

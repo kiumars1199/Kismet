@@ -15,8 +15,9 @@ export const typedNumber = (text: string): number => {
   const t = text.trim();
   return t === "" ? NaN : Number(t.replace(/,(?=\d{3}(?:[.,]|$))/g, "").replace(",", "."));
 };
-/** What a number box keeps of what is typed. */
-export const numberChars = (text: string): string => text.replace(/[^\d.,]/g, "");
+/** What a number box keeps of what is typed. Every number box is a text box with the number pad, read with typedNumber: the browser's own number box
+ *  read "7,50" as 750, or as nothing on an iPhone in English set to a country with a comma (Dec 28). */
+export const numberChars = (text: string, minus = false): string => text.replace(minus ? /[^\d.,-]/g : /[^\d.,]/g, "");
 
 /** The price the numbers use, as a fraction, and whether it is the market's own (not typed). NaN price = an empty or unreadable field. */
 export function effectivePrice(text: string, filled: number | null): { price: number; fromMarket: boolean } {
