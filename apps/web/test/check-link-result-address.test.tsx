@@ -51,6 +51,22 @@ it("a Kalshi link matched to the bet keeps the plain address: its answer carries
   expect(at()).toBe("/check");
 });
 
+it("a second link pasted over a result: the address names the bet on screen, not the one before", async () => {
+  for (const [link, kalshi] of [["https://polymarket.com/event/other-game", undefined], ["https://kalshi.com/markets/kxabc/abc/kxabc-1", { ticker: "KXABC-1", prices: { 0: 0.6, 1: 0.41 } }]] as const) {
+    const c = answer();
+    await paste(c);
+    await waitFor(() => expect(screen.getByTestId("check-verdict")).toBeTruthy());
+    const next = { ...c, market: { ...c.market, id: "other" }, ...(kalshi ? { kalshi } : {}) } as CheckResponse;
+    vi.stubGlobal("fetch", vi.fn((url: string) => { if (url === "/api/check") checks.push(url); return Promise.resolve(new Response(JSON.stringify(url === "/api/check" ? next : url.startsWith("/api/check/bigger") ? { bigger: null } : { words: [] }))); }));
+    await act(async () => { fireEvent.change(screen.getByLabelText("Bet link or words"), { target: { value: link } }); });
+    await act(async () => { fireEvent.submit(screen.getByLabelText("Bet link or words").closest("form")!); });
+    await waitFor(() => expect(at()).toBe(`/check?m=other&side=${c.side}`));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(checks).toHaveLength(2);   // each link once
+    cleanup(); window.history.replaceState(null, "", "/check");
+  }
+});
+
 it("a link we can't answer leaves the address alone", async () => {
   vi.stubGlobal("fetch", vi.fn((url: string) => Promise.resolve(url === "/api/check" ? new Response("{}", { status: 404 }) : new Response(JSON.stringify({ words: [] })))));
   await act(async () => { render(<CheckClient />); });

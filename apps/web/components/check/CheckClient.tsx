@@ -123,7 +123,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       // tab after a look at the betting app, came back to an empty page. It takes the address a result opened from search has; opening that
       // again is the same bet and side, which is free on every plan (lib/check/limit.ts). Replaced, not pushed: Back leaves as before.
       // Not for a Kalshi link matched to this bet: its answer carries Kalshi's own prices, which the address alone would not bring back.
-      if (body.link && !data.kalshi && window.location.pathname === "/check" && !new URLSearchParams(window.location.search).get("m")) {
+      // An address that names a bet already always moves on to this one: it kept the bet before, so a refresh showed that one instead.
+      if (body.link && window.location.pathname === "/check" && (!data.kalshi || new URLSearchParams(window.location.search).get("m"))) {
         started.current = `${data.market.id}|${data.side}`;   // already on screen: its address is not a new check
         window.history.replaceState(null, "", `/check?m=${encodeURIComponent(data.market.id)}&side=${data.side}`);
       }
