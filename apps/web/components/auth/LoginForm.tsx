@@ -425,7 +425,9 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
               <div className="relative">
                 <input
                   id={ids.pw} type={show ? "text" : "password"} required aria-describedby={mode === "signup" ? ids.hint : undefined} minLength={PASSWORD_MIN} maxLength={PASSWORD_MAX}
-                  autoComplete={mode === "signup" ? "new-password" : "current-password"} 
+                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                  // shown, it is a plain text box: an iPhone wrote its first letter as a capital and could "correct" the rest (Dec 27)
+                  autoCapitalize="none" autoCorrect="off" spellCheck={false}
                   value={password} onChange={(e) => setPassword(e.target.value)} className={`${input} w-full pr-20`}
                 />
                 {/* "Show" tapped before this page's scripts arrived did nothing, then or later (Dec 26). It is a link to a mark in the address

@@ -147,7 +147,7 @@ function TopicPill({ s, facets, onChange }: { s: FilterState; facets?: Facets; o
         <>
           <input
             data-autofocus
-            type="search"
+            type="search" autoComplete="off" autoCorrect="off" spellCheck={false}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Find a topic"

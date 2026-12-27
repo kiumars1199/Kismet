@@ -370,7 +370,7 @@ function TopicTree({ s, facets, onChange }: { s: FilterState; facets?: Facets; o
 
   return (
     <>
-      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a topic" aria-label="Find a topic"
+      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a topic" aria-label="Find a topic" autoComplete="off" autoCorrect="off" spellCheck={false}
         className="min-h-11 rounded-[10px] border border-border bg-input px-2.5 text-text placeholder:text-muted focus:border-accent focus:outline-none" />
       {favs.length > 0 && !needle && (
         <div className="border-b border-border pb-2">
