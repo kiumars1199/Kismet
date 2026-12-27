@@ -210,6 +210,10 @@ function opposite(o: string): string {
   if (least) return `${least[1]!.toLowerCase() === "least" ? "less" : "more"} than ${least[2]}`;
   const plus = /^([\d,]+)\+ (\D+)$/.exec(o);
   if (plus) return plus[1] === "1" ? `no ${plus[2]}` : `fewer than ${plus[1]} ${plus[2]}`;
+  // A rate decision: "Not Cut 25bps", "Not Fed maintains rate" (Dec 27)
+  const rate = /^(cut|hike) ((?:more than |less than )?\d.*\bbps\).*)$/i.exec(o), keeps = /^(.+?) maintains (?:the |its )?(?:interest )?rates?$/i.exec(o);
+  if (rate) return `no ${rate[1]!.toLowerCase()} of ${rate[2]}`;
+  if (keeps) return `${keeps[1]} changes its rate`;
   const ends = /^(fight|game|match) ends (.+)$/i.exec(o);
   if (ends) return `${ends[1]!.toLowerCase()} doesn't end ${ends[2]}`;
   const none = /^(?:no|neither) (.+)$/i.exec(o), to = /^(.+?) to ((?:win|be|end|score|finish|play|fight|make|reach|lose) .+)$/.exec(o);
