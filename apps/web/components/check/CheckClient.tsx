@@ -473,7 +473,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
                   {rated && r.score !== null && <p data-testid="chk-score-means" className="mt-1 text-[13px] text-muted">{SCORE_MEANS}</p>}
                   {rated && r.edge !== null && !r.error && <p data-testid="chk-netedge" className="mt-1 text-[13px] text-soft">After the fee: {pts(r.edge)} of win chance over the price.</p>}
                   {/* T-cov2: the same has-an-edge answer as the bet's card (lib/data/edge.ts), for the side the server checked */}
-                  {rated && <p data-testid="chk-pick" className="mt-1 text-[13px] text-soft">Passes our checks at the listed price.</p>}
+                  {/* only while the box holds the listed price (Dec 27): with a higher price typed it stood under "Overpriced … 14 points below
+                      the price", and under "Price must be between 1% and 99%" with the box emptied, and read as the opposite answer */}
+                  {rated && fromMarket && !r.error && <p data-testid="chk-pick" className="mt-1 text-[13px] text-soft">Passes our checks at the listed price.</p>}
                   {r.payout !== null && !r.error && (
                     <p className={`${rated ? "mt-2 " : ""}text-[13px] text-soft`}>A {cash(r.stake) /* to the cent, as typed: a $10.50 stake read "A $11 bet brings back $15.88", which $11 does not (Dec 27) */} bet brings back {cash(r.payout)} if it wins. Any single bet can lose.</p>
                   )}
