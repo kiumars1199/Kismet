@@ -2,6 +2,7 @@
 // sets the 15-minute reset marker (lib/auth/password.ts). Without both, explain and point back to "Forgot password?".
 import Link from "next/link";
 import { btnPrimary } from "@/components/kit/classes";   // the class names only: this page is rendered on the server
+import { ResetAgain } from "@/components/auth/ResetAgain";
 import { ResetForm } from "@/components/auth/ResetForm";
 import { getUser } from "@/lib/auth/server";
 import { hasResetProof } from "@/lib/auth/password";
@@ -28,8 +29,19 @@ export default async function Page() {
           </p>
           {/* Dec 24: the link read "Send a new reset link" but only opened the login page, where nothing is sent until the email is typed
               and "Forgot password?" is tapped. It now says what to do, and is a button a thumb can hit (it was a 20 px tall text link). */}
-          <p data-testid="reset-again">To get a new link: on the login page, type your email and tap “Forgot password?”.</p>
-          <Link href="/login" className={`${btnPrimary} w-fit`}>Go to log in</Link>
+          {user?.email ? (
+            /* signed in (a used reset link reopened, or a sign-in link followed from the failed one): the log-in page would only send
+               them back to Today, so the new link is asked for right here (Dec 27) */
+            <>
+              <p data-testid="reset-again">You&apos;re signed in as <span className="break-all font-semibold text-text">{user.email}</span>. We can email you a new reset link.</p>
+              <ResetAgain email={user.email} />
+            </>
+          ) : (
+            <>
+              <p data-testid="reset-again">To get a new link: on the login page, type your email and tap “Forgot password?”.</p>
+              <Link href="/login" className={`${btnPrimary} w-fit`}>Go to log in</Link>
+            </>
+          )}
         </div>
       )}
     </section>

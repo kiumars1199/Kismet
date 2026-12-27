@@ -85,7 +85,10 @@ async function land(url: URL, params: URLSearchParams) {
   if (!user && down) return go(`/login?error=unavailable&next=${encodeURIComponent(next)}`);
   // A sign-up confirmation opened in another browser still confirms the address (Supabase does that before it
   // redirects here); only this browser's session is missing. The "link" message says to log in with the password.
-  if (!user) return go(`/login?error=link&next=${encodeURIComponent(next)}`);
+  // A password-reset link that failed gets its own message and no `next` (Dec 27): the general one says "tap Email link to get a new
+  // one", and with next=/reset-password that sign-in landed on "this page works only right after you open a password-reset link",
+  // whose button led back here. Round and round, with no way to a new password.
+  if (!user) return go(next === RESET_PATH ? "/login?error=reset" : `/login?error=link&next=${encodeURIComponent(next)}`);
 
   // a password-reset link lands on the set-password page; the signed marker proves this browser just opened it
   if (recovery) {
