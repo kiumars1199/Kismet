@@ -404,23 +404,25 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
 
             {r.error !== "no_model" && (
               <>
-                {!plain && <dl className="grid grid-cols-2 gap-2">
-                  <Stat id="edge" label="Gap (points)" value={!rated || r.gap === null || r.chance === null ? "—" : gapPts({ ask: r.price, win_prob: r.chance, fee: 0, edge: 0 })} />
-                  <Stat id="win-chance" label="Chance to win" value={r.chance === null || r.error || !rated ? "—" : chancePct(r.chance)} />
+                {/* A bet we don't rate has no gap, win-chance tile or score to show (Gate 2, above). They were three tiles holding a dash each,
+                    one of them "Chance to win —" right under "We say 91%": it read as broken (Dec 27). Only a rated bet gets them now. */}
+                {rated && <dl className="grid grid-cols-2 gap-2">
+                  <Stat id="edge" label="Gap (points)" value={r.gap === null || r.chance === null ? "—" : gapPts({ ask: r.price, win_prob: r.chance, fee: 0, edge: 0 })} />
+                  <Stat id="win-chance" label="Chance to win" value={r.chance === null || r.error ? "—" : chancePct(r.chance)} />
                 </dl>}
-                <div className="rounded-inner border border-border bg-surface-2 p-4">
-                  {!plain && <div className="flex items-baseline gap-3">
-                    <span data-testid="chk-score" className="font-heading text-[40px] font-bold leading-none text-accent">{r.score === null || !rated ? "—" : r.score}</span>
+                {(rated || (r.payout !== null && !r.error)) && <div className="rounded-inner border border-border bg-surface-2 p-4">
+                  {rated && <div className="flex items-baseline gap-3">
+                    <span data-testid="chk-score" className="font-heading text-[40px] font-bold leading-none text-accent">{r.score === null ? "—" : r.score}</span>
                     <span data-testid="chk-score-label" className="text-sm text-muted">{SCORE_LABEL}</span>
                   </div>}
-                  {!plain && rated && r.score !== null && <p data-testid="chk-score-means" className="mt-1 text-[13px] text-muted">{SCORE_MEANS}</p>}
+                  {rated && r.score !== null && <p data-testid="chk-score-means" className="mt-1 text-[13px] text-muted">{SCORE_MEANS}</p>}
                   {rated && r.edge !== null && !r.error && <p data-testid="chk-netedge" className="mt-1 text-[13px] text-soft">After the fee: {pts(r.edge)} of win chance over the price.</p>}
                   {/* T-cov2: the same has-an-edge answer as the bet's card (lib/data/edge.ts), for the side the server checked */}
                   {rated && <p data-testid="chk-pick" className="mt-1 text-[13px] text-soft">Passes our checks at the listed price.</p>}
                   {r.payout !== null && !r.error && (
-                    <p className="mt-2 text-[13px] text-soft">A {payoutMoney(r.stake)} bet brings back {cash(r.payout)} if it wins. Any single bet can lose.</p>
+                    <p className={`${rated ? "mt-2 " : ""}text-[13px] text-soft`}>A {payoutMoney(r.stake)} bet brings back {cash(r.payout)} if it wins. Any single bet can lose.</p>
                   )}
-                </div>
+                </div>}
               </>
             )}
 

@@ -21,7 +21,7 @@ test("signed out at 440 px: Back from a result returns to the search rows, with 
   page.on("request", (r) => { if (r.isNavigationRequest()) asked.push(r.url()); });
   await rows.filter({ hasText: "Polymarket" }).first().getByRole("button").click();
   await expect(page).toHaveURL(/\/check\?m=\d+&side=[01]$/);
-  await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 30_000 });
   expect(asked).toEqual([]);
 
   await page.goBack();
@@ -29,7 +29,7 @@ test("signed out at 440 px: Back from a result returns to the search rows, with 
   await expect(rows).toHaveCount(count);
   expect((await rows.first().innerText()).trim()).toBe(first);
   await expect(box).toHaveValue("colts");
-  await expect(page.getByTestId("chk-score")).toHaveCount(0);
+  await expect(page.getByTestId("chk-mult")).toHaveCount(0);
 
   await page.goBack();                                         // and Back once more still leaves, to where they came from
   await expect(page).toHaveURL(/\/about$/);
@@ -39,7 +39,7 @@ test("a bet opened by its own link (from a card): Back goes to the page before, 
   await page.context().setExtraHTTPHeaders({ "x-e2e-device": `t-${Date.now()}-${Math.random().toString(36).slice(2)}` });
   await page.goto("/about");
   await page.goto("/check?m=6417673&side=0");
-  await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 30_000 });
   await page.goBack();
   await expect(page).toHaveURL(/\/about$/);
 });

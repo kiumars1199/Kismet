@@ -8,7 +8,7 @@ test("how to bet this at 390px: 3 steps, the venue link, close", async ({ page }
   await page.goto("/");
   const id = await page.locator("[data-row] h3 a").first().getAttribute("href").then((x) => new URL(x!, "http://x").searchParams.get("m")!);
   await page.goto(`/check?m=${id}&side=0`);
-  await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 20_000 });   // the result is in (a bet we do not rate has no score tile, Dec 27)
   await expect(page.getByTestId("howto")).toHaveCount(0);
   await page.getByRole("button", { name: "How to bet this" }).click();
   const guide = page.getByTestId("howto");
@@ -55,7 +55,7 @@ test("the guide's check-your-state line opens the signed-out state picker, then 
   await page.goto("/");
   const id = await page.locator("[data-row] h3 a").first().getAttribute("href").then((x) => new URL(x!, "http://x").searchParams.get("m")!);
   await page.goto(`/check?m=${id}&side=0`);
-  await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 20_000 });   // the result is in (a bet we do not rate has no score tile, Dec 27)
   await page.getByRole("button", { name: "How to bet this" }).click();
   const guide = page.getByTestId("howto");
   await guide.locator("[data-testid^=howto-venue-]").first().click();

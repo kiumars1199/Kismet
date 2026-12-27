@@ -5,7 +5,7 @@ test("signed out at 440 px: the limit card says the first 7 days are free, and n
   await page.setViewportSize({ width: 440, height: 956 });
   await page.context().setExtraHTTPHeaders({ "x-e2e-device": `t-${Date.now()}-${Math.random().toString(36).slice(2)}` });
   await page.goto("/check?m=6417673&side=1");                       // the day's one free check
-  await expect(page.getByTestId("chk-score")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 30_000 });
 
   await page.addInitScript(() => {
     (window as unknown as { __cls: number }).__cls = 0;

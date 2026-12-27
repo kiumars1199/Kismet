@@ -10,13 +10,13 @@ test("from a checked bet: Pricing, then X, is back on that bet with its result",
   await page.getByLabel("Bet link or words").fill("colts");
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await page.getByTestId("check-hits").locator("li").filter({ hasText: "Polymarket" }).first().locator("button").click();
-  await expect(page.getByTestId("chk-score")).toBeVisible();
+  await expect(page.getByTestId("chk-mult")).toBeVisible();
   const bet = page.url();
   await page.getByRole("link", { name: "Unlimited with Pro" }).click();
   await expect(page).toHaveURL(/\/pricing$/);
   await page.getByRole("link", { name: "Close" }).click();
   await expect(page).toHaveURL(bet);
-  await expect(page.getByTestId("chk-score")).toBeVisible();
+  await expect(page.getByTestId("chk-mult")).toBeVisible();
   // the X went back, it did not add a page: Forward is Pricing again
   await page.goForward();
   await expect(page).toHaveURL(/\/pricing$/);
