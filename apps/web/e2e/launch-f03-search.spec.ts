@@ -35,6 +35,21 @@ for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { wid
   });
 }
 
+test("the Kalshi list keeps to the payout picked, and says so (Dec 27: Pays 3x+ listed bets paying 1.25x)", async ({ page }) => {
+  await page.goto("/markets?ven=kalshi&x0=2&x1=3&roi=5");
+  const pays = page.getByTestId("kalshi-row-pays");
+  await expect(pays.first()).toBeVisible();
+  for (const t of await pays.allInnerTexts()) {
+    const x = Number(/([\d.]+)x/.exec(t)![1]);
+    expect(x, t).toBeGreaterThanOrEqual(2);
+    expect(x, t).toBeLessThan(3);
+  }
+  await expect(page.getByTestId("markets-count-line")).toContainText("match");
+  const applied = page.getByRole("list", { name: "Applied filters" });
+  await expect(applied).toContainText("Pays 2–3x");
+  await expect(applied).not.toContainText("Return");   // Kalshi's rows have no return: not named as if it were on
+});
+
 test("the venue chip switches to Kalshi and the URL round-trips", async ({ page }) => {
   await page.goto("/markets");
   await page.waitForLoadState("networkidle");
@@ -71,10 +86,10 @@ for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { wid
     await expect(header).toContainText("open on Kalshi");
     await expect(header).not.toContainText("0 bets match");
     await expect(header).not.toContainText("Export");
-    for (const label of ["Pays", "Chance", "Return", "Closes", "Sort", "Filters", "Pays 2x or more", "Hiding long shots"]) {
+    for (const label of ["Return", "Sort", "More filters", "Pays 2x or more", "Hiding long shots"]) {
       await expect(page.getByRole("button", { name: new RegExp(label) })).toHaveCount(0);
     }
-    await expect(page.getByRole("group", { name: "Quick filters" }).getByRole("button").first()).toBeVisible();
+    for (const label of ["Topic", "Pays", "Chance", "Closes"]) await expect(page.getByRole("group", { name: "Quick filters" }).getByRole("button", { name: new RegExp(`^${label}`) })).toBeVisible();
     // back to All: the Polymarket controls return
     await page.getByTestId("venue-chips").getByRole("button", { name: "All" }).click();
     await expect(page.getByRole("button", { name: /^Pays/ }).first()).toBeVisible();

@@ -9,6 +9,7 @@ import { MONEY_WAY, STOP, parse } from "@/lib/search/parse";
 import { collegeWords } from "@/lib/collegeTeams";
 import { kalshiBetTypes } from "@/lib/kalshiGame";
 import { kalshiPageUrl } from "@/lib/trade/urls";
+import { kalshiFiltered, kalshiKeeps, type KalshiFilter } from "@/lib/filters/kalshiList";
 import { whenAsked } from "@/lib/data/when-asked";
 import type { KalshiFile, KalshiIndexFile, MarketType } from "@/lib/types";
 
@@ -112,7 +113,7 @@ export const rowAtAsk = (r: KalshiRow, t: Tuple, yes: number | null): KalshiRow 
 /** A row is in topic `id` when its topic is `id` or a child of it ("sports.nfl" is in "sports" and in "sports.nfl"). */
 export const inTopic = (topic: string, id: string) => topic === id || topic.startsWith(`${id}.`);
 
-export interface KalshiQuery { q?: string; topics?: string[]; categories?: string[]; page: number; page_size: number; tz?: string }
+export interface KalshiQuery { q?: string; topics?: string[]; categories?: string[]; page: number; page_size: number; tz?: string; filter?: KalshiFilter }
 
 /** The words of a search. A decimal is one word: split at its point, "fed funds above 3.25%" led with "Above 1.25%" (Dec 27). "3.50" is written 3.5. */
 export const tokens = (q: string) => asSearched(fold(q)).replace(/\b(\d+\.\d*[1-9])0+(?!\d)/g, "$1").split(/(?:[^a-z0-9.]|(?<!\d)\.|\.(?!\d))+/).filter(Boolean);
@@ -205,6 +206,8 @@ export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now
   // "blazers wizards over 224.5" with no bet at that number: that game's bets, not nothing
   const lineless = !hits.length && query.q ? query.q.replace(LINES, " ").trim() : "";
   if (lineless && lineless !== query.q?.trim() && tokens(lineless).some((w) => w.length > 1 && !STOP.has(w))) return searchKalshi(ix, { ...query, q: lineless }, now);
+  const f = query.filter;
+  if (f && kalshiFiltered(f)) hits = hits.filter((i) => { const t = ix.rows[i]!; return kalshiKeeps({ topic: t[3], ask_cents: t[6], closes_at: t[9], starts_at: t[10] ?? null, fee_mult: feeMultOf(ix, t) }, f, now); });
   hits = wholeFirst(ix, hits, words);
   const size = Math.min(Math.max(1, query.page_size), KALSHI_PAGE_MAX);
   const pages = Math.max(1, Math.ceil(hits.length / size));

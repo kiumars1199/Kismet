@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { fetchEvent, groupRows, type ApiGroup, type ApiRow, type MarketsResponse } from "@/lib/api";
 import { pickSide, sideOk } from "@/lib/filters/apply";
 import { emptyList } from "@/lib/filters/empty";
+import { NO_KALSHI_FILTERS, kalshiFiltered, kalshiPill } from "@/lib/filters/kalshiList";
 import { defaultState } from "@/lib/filters/state";
 import { formatCount } from "@/lib/format";
 import { useProfile } from "@/lib/repo/hooks";
@@ -107,8 +108,8 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
               </ul>
   );
 
-  // no search and no topic: every bet is on the list, and "812 Kalshi bets match · 812 open on Kalshi" said it twice (Dec 25)
-  const kalshiAll = !state.q?.trim() && !state.topics?.length && !state.categories?.length;
+  // no search and no filter: every bet is on the list, and "812 Kalshi bets match · 812 open on Kalshi" said it twice (Dec 25)
+  const kalshiAll = !state.q?.trim() && !state.topics?.length && !state.categories?.length && !kalshiFiltered(state);
   return (
     <div className="mx-auto flex w-full max-w-[1600px] gap-6">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -152,7 +153,7 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
         )}
         {!kalshiView && <div className={wide}><PresetBar state={state} onChange={set} /><QuickChips state={state} onChange={set} /></div>}
         <SearchChips q={state.q} search={data?.search} onChange={set} />
-        <AppliedPills state={state} mode="markets" onChange={set} onReset={reset} />
+        <AppliedPills state={state} mode="markets" onChange={set} onReset={reset} omit={kalshiView ? (k) => !kalshiPill(k, state) : undefined} />
         {!kalshiView && <SortNote />}
         <StaleBanner scannedAt={scanned} />
 
@@ -160,7 +161,7 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
           <ErrorState onRetry={sc.retry} error={error} />
         ) : data?.kalshi && state.venue === "kalshi" ? (
           data.kalshi.total === 0 ? (
-            <EmptyState title="No Kalshi bets match" line="Try other words or clear the topic." onReset={() => set({ q: undefined, topics: undefined, categories: undefined })} resetLabel="Clear search and topics" />
+            <EmptyState title="No Kalshi bets match" line="Try other words or clear the filters." onReset={() => set({ q: undefined, topics: undefined, categories: undefined, ...NO_KALSHI_FILTERS })} resetLabel="Clear search and filters" />
           ) : (
             <>
               <KalshiResults page={data.kalshi} />

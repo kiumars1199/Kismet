@@ -26,6 +26,7 @@ import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
 import { delayMin, rowCap } from "@/lib/settings-core";
 import { HONEST_IGNORES, apply, comparator, firstOf, isSports, nowFor, openOnly, sportsFirstOn, withSportsFirst, type Row } from "@/lib/filters/apply";
+import { KALSHI_KEYS, kalshiFiltered, kalshiKeeps } from "@/lib/filters/kalshiList";
 import { parse, serialize } from "@/lib/filters/url";
 import { RELAX_STEPS, relax, relaxedNote, type ParsedQuery } from "@/lib/search/parse";
 import { BEST_BETS_VERDICTS, CLOSING_SOON, defaultState, tierOf, type FilterState } from "@/lib/filters/state";
@@ -550,24 +551,36 @@ const sampleKeyOf = (req: Request, me: Me) => (me.user?.id ? `u:${me.user.id}` :
 
 const emptyFacets = (): MarketsResponse["facets"] => ({ categories: {}, topics: {}, market_types: {}, periods: {}, verdicts: {}, pays: {}, chance: {}, roi: {}, closes_h: [] });
 
+/** Is a filter on that is not one of these (their names in a link)? */
+function otherFilters(f: FilterState, known: readonly string[]): boolean {
+  const extra = serialize(f);
+  for (const k of known) extra.delete(k);
+  return extra.size > 0;
+}
+
 /** The Kalshi part of a list response. DATA_CLOCK=scan pins "now" to the scan, like the Polymarket closed-market filter.
  *  Beside Polymarket rows (venue=all) it is the top 5 matches; alone (venue=kalshi) it is a full page. Prices are Kalshi's live ones, asked for
  *  in one go like the home list's; `allow` is the visitor's own limit on that. No answer keeps the crawled price. */
 async function kalshiPage(f: FilterState, store: Store, allow: () => Promise<boolean>): Promise<MarketsResponse["kalshi"]> {
+  const alone = f.venue === "kalshi";
+  if (!alone && otherFilters(f, KALSHI_KEYS)) return undefined;   // beside the Polymarket rows: a filter Kalshi's rows can't be checked against hides them
   const ix = await getKalshiIndex();
   if (!ix) return undefined;
-  const alone = f.venue === "kalshi";
   const now = process.env.DATA_CLOCK === "scan" ? store.meta.scanned_at : undefined;
-  const page = searchKalshi(ix, { q: f.q, topics: f.topics, categories: f.categories, page: alone ? f.page : 1, page_size: alone ? f.page_size : 5, tz: f.tz }, now);
+  const page = searchKalshi(ix, { q: f.q, topics: f.topics, categories: f.categories, page: alone ? f.page : 1, page_size: alone ? f.page_size : 5, tz: f.tz, filter: f }, now);
   if (!kalshiDataEnabled()) return page;
   // which of these rows open on Kismet: the same rule as the bet's page (kalshiBetMarket), asked for this page's rows only
   const scanned = Math.floor(ix.fetchedAt), tuples = new Map<string, (typeof ix.rows)[number]>(), want = new Set(page.rows.map((r) => r.ticker));
   for (const t of ix.rows) if (want.has(t[0])) tuples.set(t[0], t);
   const quotes = page.rows.length && liveQuotesOn() ? await liveQuotes([...want], { allow, waitMs: LIST_WAIT_MS }) : null;
-  return { ...page, rows: page.rows.map((r) => {
+  const rows = page.rows.map((r) => {
     const t = tuples.get(r.ticker)!, q = quotes?.get(r.ticker), row = q ? rowAtAsk(r, t, q.yes) : r;
     return kalshiBetMarket(t, new Map(), scanned, undefined, false, feeMultOf(ix, t)) ? { ...row, has_page: true as const } : row;
-  }) };
+  });
+  if (!quotes || !kalshiFiltered(f)) return { ...page, rows };
+  // a live price can move a bet out of the payout or chance asked for: it is shown only where its price now belongs, as on Today
+  const kept = rows.filter((r) => kalshiKeeps(r, f, now ?? Date.now() / 1000));
+  return { ...page, rows: kept, total: page.pages === 1 ? kept.length : page.total };
 }
 
 /** F3 fix: open Polymarket markets the model does not price, matching q or the topic filters (top 10 + the total), beside
@@ -576,9 +589,7 @@ async function unpricedPage(f: FilterState, store: Store): Promise<MarketsRespon
   if (f.venue === "kalshi" || f.page !== 1 || !(f.q?.trim() || f.topics?.length || f.categories?.length)) return undefined;
   // The index has no price, chance, payout or edge, so any filter on those (or on time, volume, spread, my lists...) can't
   // be applied to it: with one on, the strip is hidden rather than showing rows the user filtered out.
-  const extra = serialize(f);
-  for (const k of ["q", "t", "c", "ven", "pg", "ps", "s", "g", "view", "tz", "xc"]) extra.delete(k);
-  if (extra.size) return undefined;
+  if (otherFilters(f, ["q", "t", "c", "ven", "pg", "ps", "s", "g", "view", "tz", "xc"])) return undefined;
   const ix = await getPolymarketIndex();
   if (!ix) return undefined;
   const page = searchUnpriced(ix, store.byId, { q: f.q, topics: f.topics, categories: f.categories, excludeCategories: f.exclude_categories }, process.env.DATA_CLOCK === "scan" ? store.meta.scanned_at : undefined);
