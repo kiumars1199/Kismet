@@ -1,4 +1,4 @@
-import type { Market } from "@/lib/types";
+import type { Market, Period } from "@/lib/types";
 
 /** A Kalshi bet on a real game: its series is a game, spread or total market (KXNBAGAME, KXSERIEAGAME, KXNFLSPREAD...), not fantasy
  *  (KXNFLFFWEEK...), not esports (KXCS2GAME, KXLOLGAME...). Polymarket rows have no kalshi_ticker and are never "games" here. */
@@ -43,6 +43,11 @@ export function kalshiSearchRank(m: Tick & { question?: string }): 0 | 1 | 2 {
   return !kind || isPartOfGame(m) ? 0 : kind[1] ? 2 : 1;
 }
 
+/** The part of the game, which Kalshi names in the series code, often not in the title: KXNCAAF1QTOTAL, and at the end KXNFL1Q, the 1st quarter's winner
+ *  (Dec 27: that counted as the full game). "H2H" is head to head (KXNBAH2HPTS), not a 2nd half. */
+const PART = /(?<=[A-Z0-9])(?<!H)([1-4]Q(?!UAL)|[12]H(?!OME))(?=[A-Z]|$)/;
+export const kalshiPeriod = (m: Pick<Market, "kalshi_ticker">): Period | undefined => PART.exec(seriesOf(m))?.[1] as Period | undefined;
+
 /** The kinds of bet people name in a search ("chiefs to win", "lakers spread"). Every Kalshi bet's market_type is "yes/no", so those words found
  *  no Kalshi bet at all (Dec 26): its series and title say which it is. */
 /** A ticker tail with a day and teams: "26DEC26CININD", "26DEC261630CININD". "26DEC26" alone is a day, not a game. */
@@ -52,7 +57,7 @@ export function kalshiBetTypes(m: Pick<Market, "kalshi_ticker" | "question">): M
   const series = seriesOf(m);
   if (/SPREAD$/.test(series)) return ["yes/no", "spreads"];
   if (/TOTAL$/.test(series)) return ["yes/no", "totals"];
-  if (/(?:GAME|MATCH|FIGHT)$/.test(series) || /^KX(?:SB|NBA|NHL|MLB)$/.test(series) || WIN_TITLE.test(m.question)) return ["yes/no", "moneyline"];
+  if (/(?:GAME|MATCH|FIGHT)$/.test(series) || (/(?:[1-4]Q|[12]H)$/.test(series) && kalshiPeriod(m)) || /^KX(?:SB|NBA|NHL|MLB)$/.test(series) || WIN_TITLE.test(m.question)) return ["yes/no", "moneyline"];
   // Dec 26: everything else counted as a prop, so "player props" listed "Will the Onion Futures Act be repealed?" first. A prop is a bet on a game.
   return GAME_TAIL.test(kalshiGameKey(m) ?? "") ? ["yes/no", "props"] : ["yes/no"];
 }
