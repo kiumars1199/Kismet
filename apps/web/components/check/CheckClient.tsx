@@ -74,6 +74,8 @@ export const foundText = (n: number) => (n === 1 ? "1 bet found" : `${n} bets fo
 export const TYPING_WAIT_MS = 250;
 /** Under "Want a bigger payout?" when Free's check for today is the result on screen. */
 export const BIGGER_USED = "Today's free check is the one above.";
+/** The verdict's second sentence when our chance and the price round to the same point. */
+export const GAP_NONE = "Our chance and the price are less than a point apart.";
 
 export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {}) {
   const sp = useSearchParams();
@@ -318,7 +320,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     const st = stars({ roi_pct: (r.chance * r.multiplier - 1) * 100, model_neff: cur.base.n });
     const gp = r.gap === null ? null : Math.round(Math.abs(r.gap) * 100);
     const pl = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
-    const gapLine = gp === null ? "" : r.gap! >= 0 ? `Our chance is ${pl(gp)} above the price.` : `Our chance is ${pl(gp)} below the price.`;
+    // under half a point apart it read "Overpriced … Our chance is 0 points below the price" (Dec 27): said as what it is
+    const gapLine = gp === null ? "" : gp === 0 ? GAP_NONE : r.gap! >= 0 ? `Our chance is ${pl(gp)} above the price.` : `Our chance is ${pl(gp)} below the price.`;
     if (!st) return { label: "OVERPRICED", good: false, line: `Priced above our chance. ${gapLine}` };
     if (st.n === 1) return { label: "FAIR", good: false, line: `Fair. ${gapLine}` };
     return { label: "PRICED BELOW OUR CHANCE", good: true, line: `Priced below our chance. ${gapLine}` };
