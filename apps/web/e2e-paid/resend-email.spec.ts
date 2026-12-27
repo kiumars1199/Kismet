@@ -19,11 +19,13 @@ test("phone: Send it again is held for a minute, then sends a link that works", 
   const first = (await (await page.request.get(`/e2e-mock/supabase/_inbox?email=${encodeURIComponent(email)}`)).json()).url as string;
 
   const again = page.getByTestId("resend-email");
-  await expect(again).toHaveText("Send it again");
+  await expect(again).toHaveText("Send it again in a minute");   // Dec 27: held, and it says when
   await expect(again).toBeDisabled();
   expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(440);
   await page.clock.fastForward(61_000);
   await expect(again).toBeEnabled();
+  await expect(again).toHaveText("Send it again");
   await again.click();
   await expect(page.getByTestId("resend-note")).toHaveText("Sent again. Open the newest email.", { timeout: 30_000 });
   await expect(again).toBeDisabled();
