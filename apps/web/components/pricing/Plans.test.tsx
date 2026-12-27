@@ -280,3 +280,27 @@ describe("the period you picked is kept for the tab", () => {
   });
 });
 
+
+// Dec 27: the Compare plans table under the cards showed the monthly price whatever was chosen. The cards' wrapper now carries the choice
+// (data-period) and the page's table shows the matching price in CSS.
+describe("the chosen period is on the wrapper, for the Compare plans table", () => {
+  it("yearly as the page opens (and in the server's HTML), monthly after the tap, yearly again after Yearly", () => {
+    expect(html()).toContain('data-period="yearly"');
+    cleanup();
+    const { container } = render(<Plans bodies={planBodies(15)} ctx={ctx} />);
+    const period = () => container.querySelector("[data-period]")!.getAttribute("data-period");
+    expect(period()).toBe("yearly");
+    fireEvent.click(screen.getByTestId("period-monthly"));
+    expect(period()).toBe("monthly");
+    fireEvent.click(screen.getByRole("radio", { name: /Yearly/ }));
+    expect(period()).toBe("yearly");
+    cleanup();
+  });
+  it("the table's header has both prices and shows the one for the wrapper's period", () => {
+    const page = readFileSync("app/pricing/page.tsx", "utf8");
+    expect(page).toContain('className="group/pricing ');
+    expect(page).toContain('<span data-price="yearly" className="group-has-[[data-period=monthly]]/pricing:hidden">{usd(yearly)}/yr</span>');
+    expect(page).toContain('<span data-price="monthly" className="hidden group-has-[[data-period=monthly]]/pricing:inline">{usd(monthly)}/mo</span>');
+    expect(page).not.toMatch(/Pro · \{usd\(SITE\.prices\.pro_monthly\)\}\/mo/);
+  });
+});

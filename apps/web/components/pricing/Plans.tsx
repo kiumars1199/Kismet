@@ -124,7 +124,7 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
   // No bottom padding for the sticky bar (it was pb-40: a 160 px hole before "Compare plans" on a phone, Dec 24): the page goes on below
   // the cards, so the last card always scrolls clear of the bar.
   return (
-    <div className="flex flex-col gap-3.5">
+    <div data-period={annual ? "yearly" : "monthly"} className="flex flex-col gap-3.5">{/* data-period: the Compare plans table's prices follow it (app/pricing/page.tsx) */}
       <div role="radiogroup" aria-label="Billing period" className="grid max-w-md grid-cols-2 rounded-button border border-border bg-surface p-1 text-sm">
         {!started && <span id={EARLY_MONTHLY} hidden className="peer" />}{/* hidden: nothing to see, read out or scroll to */}
         {[false, true].map((a) => !a ? (
