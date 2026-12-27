@@ -20,7 +20,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const reset = one("type") === "recovery";
   return (
     <section className="mx-auto flex max-w-xl flex-col items-start gap-4 py-16 md:py-24">
-      <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">Finish signing in</h1>
+      <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{/* a reset link said "Finish signing in" over a button that sets a password (Dec 27) */}{reset ? "Reset your password" : "Finish signing in"}</h1>
       {tokenHash ? (
         <>
           <p className="text-[15px] leading-relaxed text-muted">
@@ -42,14 +42,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 </p>
               </div>
             )}
-            <button type="submit" className={`${btnPrimary} min-h-12`} data-testid="confirm-sign-in">{reset ? "Set a new password" : "Sign in"}</button>
+            {/* full width, as on Sign up and Log in: it was a small button at the left edge, on the one page whose only job is this tap (Dec 27) */}
+            <button type="submit" className={`${btnPrimary} min-h-12 w-full text-[15px]`} data-testid="confirm-sign-in">{reset ? "Set a new password" : "Sign in"}</button>
           </form>
         </>
       ) : (
         <>
           <p className="text-[15px] leading-relaxed text-muted">This link isn&apos;t complete. Ask for a new one from the log in page.</p>
           {/* the way there: the page named it and offered no button (Dec 25) */}
-          <Link href="/login" className={`${btnPrimary} min-h-12`} data-testid="confirm-to-login">Log in</Link>
+          <Link href="/login" className={`${btnPrimary} min-h-12 w-full text-[15px]`} data-testid="confirm-to-login">Log in</Link>
         </>
       )}
     </section>

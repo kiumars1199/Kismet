@@ -33,6 +33,10 @@ test("a sign-up confirmed in a different browser is signed in there, after the 1
   // this browser never saw the sign-up form: the 18+ box is asked for here, and the button waits for it
   const tick = b.getByRole("checkbox", { name: /18 or older/ });
   await expect(tick).toBeVisible();
+  // the page's one button is a full-width bar like Sign up's and Log in's, not a small button at the left edge (Dec 27)
+  const [btn, box] = [(await b.getByTestId("confirm-sign-in").boundingBox())!, (await b.locator("label[for=confirm-accept]").boundingBox())!];
+  expect(Math.abs(btn.width - box.width)).toBeLessThanOrEqual(1);
+  expect(btn.height).toBeGreaterThanOrEqual(48);
   await b.getByTestId("confirm-sign-in").click();
   await expect(b).toHaveURL(/\/auth\/confirm/);   // the browser's own "tick this box": nothing sent, the link not used up
   await tick.check();
@@ -99,6 +103,7 @@ test("a password reset opened in a different browser reaches the new-password pa
   await b.goto(link);
   await expect(b.getByText("Tap the button to set a new password.")).toBeVisible();
   await b.getByRole("checkbox", { name: /18 or older/ }).check();
+  await expect(b.getByRole("heading", { level: 1 })).toHaveText("Reset your password");   // not "Finish signing in": they asked for a reset
   await b.getByRole("button", { name: "Set a new password" }).click();
   await expect(b).toHaveURL(/\/reset-password/);
   await expect(b.locator('input[type="password"]').first()).toBeVisible();
