@@ -7,12 +7,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { beforeClose } from "@/components/market/labels";
 import { betHref, drawerHref } from "@/components/market/drawer";
-import { fetchCurve, fetchFlags, fetchMarkets, type ApiRow, type Curve } from "@/lib/api";
+import { fetchCurve, fetchFlags, fetchMarkets, fetchRow, type ApiRow, type Curve, type StoreMarket } from "@/lib/api";
 import { DASH, edge, money, pct, price, ret, sideEdge, formatCount } from "@/lib/format";
 import { betQuote } from "@/lib/betFigures";
 import type { FilterState } from "@/lib/filters/state";
 import { summarize } from "@/lib/journal";
 import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
+import type { WatchSnapshot } from "@/components/watch/WatchStar";
 import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { DashboardPanel } from "@/lib/repo/types";
 import { fullTitle, loggedTitle } from "@/lib/card";
@@ -172,22 +173,38 @@ function Kpi({ state }: { state: FilterState }) {
   );
 }
 
+/** A saved bet's price now, as My list has it; "was 68%" until that is here, or when it can't be had. It was the price of the day the bet was saved, with
+ *  nothing saying so (Dec 27). */
+function priceNow(id: string, side: 0 | 1 | undefined, snap: Partial<WatchSnapshot>, m: StoreMarket | undefined): string {
+  const kalshi = id.startsWith(KALSHI_ID_PREFIX), say = kalshi ? kalshiPct : price;
+  const closes = m?.closes_at ?? snap.closes_at;
+  if (closes !== undefined && closes * 1000 <= Date.now()) return "Closed";
+  if (!m) return snap.ask === undefined ? DASH : `was ${say(snap.ask)}`;
+  const s = m.sides[side ?? snap.saved_side ?? m.best.side_index] ?? m.best;
+  return kalshi && !s.xvenue ? DASH : say(s.ask);   // no xvenue: nobody sells that side on Kalshi right now
+}
+
 function Watchlist() {
   const store = useStoreState();
   const items = useCollection("watchlist");
   const pathname = usePathname();
+  const ids = [...new Set(items.slice(0, 8).map((w) => w.market_id))];
+  const now = useLoad(ids.join(",") || null, async () => {
+    const got = await Promise.allSettled(ids.map((id) => fetchRow(id)));
+    return new Map(got.flatMap((g, i) => (g.status === "fulfilled" ? [[ids[i]!, g.value] as const] : [])));
+  }).data;
   if (!items.length && store !== "ready") return <StoreNotice what="your list" />;
   if (!items.length) return <Muted>Nothing saved yet. Save any bet to see it here.</Muted>;
   return (
     <ul className="divide-y divide-border">
       {items.slice(0, 8).map((w) => {
-        const snap = (w.snapshot ?? {}) as { question?: string; outcome?: string | null; saved_side?: 0 | 1; ask?: number; win_prob?: number };
+        const snap = (w.snapshot ?? {}) as Partial<WatchSnapshot>;
         const name = !snap.question ? `Market ${w.market_id}` : !snap.outcome ? snap.question : w.market_id.startsWith(KALSHI_ID_PREFIX) ? kalshiTitle(snap.question, snap.outcome) : loggedTitle(snap.question, snap.outcome, w.side_index === 1 || snap.saved_side === 1 ? 1 : 0, null);
         return (
           <li key={w.id}>
             <Link href={betHref(w.market_id, w.side_index ?? undefined, pathname)} scroll={false} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-accent-hover">
               <span className="truncate">{name}</span>
-              <span className="flex-none text-muted tabular-nums">{price(snap.ask)}</span>
+              <span className="flex-none text-muted tabular-nums">{priceNow(w.market_id, w.side_index ?? undefined, snap, now?.get(w.market_id))}</span>
             </Link>
           </li>
         );
