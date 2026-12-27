@@ -50,9 +50,14 @@ test("the password hint doesn't wrap the Show button or shift when Show is toggl
   await page.goto("/signup");
   const show = page.getByRole("button", { name: "Show password" });
   await expect(show).toBeVisible({ timeout: 60_000 });
-  const before = (await page.getByRole("button", { name: "Create account", exact: true }).boundingBox())!.y;
+  // Until the page's code has started, "Create account" is a link, not yet a button (LoginForm: a tap before then is kept). Measuring
+  // it in that moment found no button at all (seen once in a full run, Dec 27): wait for the button before measuring.
+  const create = page.getByRole("button", { name: "Create account", exact: true });
+  await expect(create).toBeVisible({ timeout: 60_000 });
+  const before = (await create.boundingBox())!.y;
   await show.click();
-  expect((await page.getByRole("button", { name: "Create account", exact: true }).boundingBox())!.y).toBe(before);
+  await expect(page.locator("input[type=text][autocomplete=new-password]")).toBeVisible();   // the password is showing: the tap took
+  expect((await create.boundingBox())!.y).toBe(before);
 });
 
 // CLS: worst of 5 cold loads (a fresh context each), every page at 375, 390 and 1440
