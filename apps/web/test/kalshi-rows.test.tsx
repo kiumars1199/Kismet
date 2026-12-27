@@ -25,8 +25,11 @@ describe("a Kalshi row on All bets", () => {
     expect(h).toContain("No price yet");
     expect(h).not.toContain("pays ");
   });
-  it("a last trade with nobody selling is a price but not a payout", () => {
+  it("a last trade with nobody selling is a price but not a payout, and says so (Dec 27)", () => {
     const h = html({ ask_cents: null, has_page: true });
+    expect(h).toContain("last price, none for sale");
+    expect(html({ has_page: true })).not.toContain("none for sale");
+    expect(html({ price_cents: null, ask_cents: null })).not.toContain("none for sale");
     expect(h).toContain("63%");
     expect(h).not.toContain("pays <");
   });
