@@ -8,6 +8,7 @@ import { fetchEvent, groupRows, type ApiGroup, type ApiRow, type MarketsResponse
 import { pickSide, sideOk } from "@/lib/filters/apply";
 import { emptyList } from "@/lib/filters/empty";
 import { NO_KALSHI_FILTERS, kalshiFiltered, kalshiPill } from "@/lib/filters/kalshiList";
+import { useBackToCard } from "@/lib/backToCard";
 import { defaultState } from "@/lib/filters/state";
 import { formatCount } from "@/lib/format";
 import { useProfile } from "@/lib/repo/hooks";
@@ -90,9 +91,10 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
   // QA-A #46: the scan the rows on screen come from; the header pill names the same one
   const scanned = data?.scanned_at ?? scannedAt ?? meta?.meta.scanned_at;
   usePublishScan(scanned);
+  const cardList = useBackToCard<HTMLUListElement>();
   const table = <MarketTable items={items} sort={state.sort} onSort={(sort) => set({ sort })} onToggleGroup={toggle} pro={pro} loading={loading} />;
   const cards = (
-              <ul className={`flex flex-col gap-2.5 ${loading ? "opacity-60" : ""}`}>
+              <ul ref={cardList} className={`flex flex-col gap-2.5 ${loading ? "opacity-60" : ""}`}>
                 {items.map((it) =>
                   it.kind === "group" ? (
                     <li key={`g${it.g.event_id}`} className="px-1 pt-3 font-heading text-sm font-semibold text-soft">{cleanEventLine(it.g.event)}</li>
