@@ -183,17 +183,23 @@ def kalshi_price(pm, k):
 REFERENCE_STAKE = 100   # dollars: the one order every Kalshi multiplier is worked for (the same for everyone, nothing personalised)
 
 
+def _tenths(price):
+    """`price` (0-1) in tenths of a cent, Kalshi's smallest step (0.4c, 98.5c). Dec 27: whole cents made 0.5c and less a price of 0, and
+    dividing by it stopped the whole venues step."""
+    return max(1, round(price * 1000))
+
+
 def kalshi_contracts(price):
-    """Contracts a $100 order buys at `price` (0-1): floor(100 / P), in integer cents."""
-    return REFERENCE_STAKE * 100 // round(price * 100)
+    """Contracts a $100 order buys at `price` (0-1): floor(100 / P), in integer tenths of a cent."""
+    return REFERENCE_STAKE * 1000 // _tenths(price)
 
 
 def kalshi_fee_total(price):
     """Standard Kalshi taker fee in dollars for the $100 reference order: 0.07 * C * P * (1 - P) rounded UP to the cent
-    (integer cents, so float noise cannot add a cent). See the module doc for the source."""
-    p = round(price * 100)
+    (integers, so float noise cannot add a cent). See the module doc for the source."""
+    p = _tenths(price)
     c = kalshi_contracts(price)
-    return -(-7 * c * p * (100 - p) // 10000) / 100
+    return -(-7 * c * p * (1000 - p) // 1000000) / 100
 
 
 def kalshi_multiplier(price):

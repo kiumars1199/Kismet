@@ -20,8 +20,8 @@ def kalshi_fee_per_share(price, fee_type="quadratic", fee_multiplier=1.0):
     c = kalshi_contracts(price)
     if fee_multiplier == 1:
         return kalshi_fee_total(price) / c
-    p = round(price * 100)
-    cents = math.ceil(round(7 * fee_multiplier * c * p * (100 - p) / 10000, 6))   # cents, rounded up
+    p = round(price * 1000)   # tenths of a cent, as engine.venues
+    cents = math.ceil(round(7 * fee_multiplier * c * p * (1000 - p) / 1000000, 6))   # cents, rounded up
     return cents / 100 / c
 
 
