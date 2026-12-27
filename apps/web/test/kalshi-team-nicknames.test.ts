@@ -29,7 +29,7 @@ describe("team nicknames on Kalshi", () => {
   it("a player's bet, a half and a season's wins have their teams too", () => {
     expect(kalshiNicknames("KXNBAPTS-26DEC25DENGSW-DENNJOKIC15-30")).toEqual(["nuggets", "nugs", "warriors", "dubs", "gsw"]);
     expect(kalshiNicknames("KXNFL1HWINNER-26DEC27KCDEN-KC")).toEqual(["chiefs", "kc", "broncos"]);
-    expect(kalshiNicknames("KXNFLWINS-KC-27JAN-T10")).toEqual(["chiefs", "kc"]);
+    expect(kalshiNicknames("KXNFLWINS-27KC-11")).toEqual(["seasonwins", "chiefs", "kc"]);   // Kalshi's real ticker, checked Dec 27
     const props = indexFromFile({ meta: { fetched_at: NOW }, rows: [
       row("KXNFLPASSYDS-26DEC27KCDEN-KCPMAHOMES15-250", "Kansas City at Denver: Passing Yards", "Patrick Mahomes: 250+", "sports.nfl"),
       row("KXNFLPASSYDS-26DEC27BUFNE-BUFJALLEN17-250", "Buffalo at New England: Passing Yards", "Josh Allen: 250+", "sports.nfl"),

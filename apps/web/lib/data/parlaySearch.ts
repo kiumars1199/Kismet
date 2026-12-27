@@ -8,6 +8,7 @@ import { apply, nowFor } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
 import { askedIndex, nearSides, spreadSides, totalSides, winSides, withoutLine } from "@/lib/check/kalshi-find";
 import { oddsAsked, teamsBy } from "@/lib/check/odds";
+import { seasonWins } from "@/lib/search/spelling";
 import { sportLabel } from "@/lib/ice-home";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import type { Side, StoreMarket } from "@/lib/types";
@@ -33,6 +34,7 @@ export function searchParlayBets(base: Store, q: string, ks?: Store, site: "kals
 
 function find(store: Store, typed: string, kalshi: boolean): ParlayBet[] {
   const now = nowFor(store);
+  if (kalshi) typed = seasonWins(typed);
   // "jmu +6.5": that spread and the nearest ones, on the side typed, a "not to win by" included (Dec 26: it listed the opposite bets)
   const line = kalshi ? spreadSides(store, typed) : undefined, q = kalshi && !line ? withoutLine(typed) : typed;
   // "underdogs", "over 60%", "safe bets": both sides of each bet found were listed, so "underdogs" began with the favorite and "over 60%" had 42% bets. "long shots" and

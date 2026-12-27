@@ -8,6 +8,8 @@ import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
 import { parse, type ParsedQuery } from "@/lib/search/parse";
 import { oddsAsked, teamsBy } from "@/lib/check/odds";
 import { priceAsked, priceOff } from "@/lib/check/typed-price";
+import { SEASON_WINS_SERIES } from "@/lib/kalshiTeams";
+import { seasonWins } from "@/lib/search/spelling";
 import { LINE, spreadAsked, spreadOff } from "@/lib/check/spread";
 import { winnerAsked, winnerIs } from "@/lib/check/winner";
 import { byTotal, isGameTotal, justTotal, totalAsked, totalOff } from "@/lib/check/total";
@@ -83,6 +85,7 @@ export function winSides(ks: Store, q: string, tz?: string): { bets: { market: S
   return bets.length ? { bets, only: ask.lose || ask.not } : undefined;
 }
 
+const seasonBet = (m: StoreMarket) => SEASON_WINS_SERIES.test((m.kalshi_ticker ?? "").split("-")[0]!);
 /** Kalshi sells totals and players' numbers in steps (223.5, 225.5; 20+, 25+), a sportsbook at any number: "blazers wizards over 224.5" found
  *  nothing (Dec 26). When the number typed has no bet, the nearest ones do, on the side typed. A game's own total comes before its players'. */
 export function nearSides(ks: Store, q: string, tz?: string): { market: StoreMarket; side: Side }[] {
@@ -91,7 +94,7 @@ export function nearSides(ks: Store, q: string, tz?: string): { market: StoreMar
   const f = FilterState.parse({ q: fitted(ask.rest), tz, view: "markets", group_by_event: false, page_size: 200 });
   const near: { market: StoreMarket; side: Side; off: number; total: boolean }[] = [];
   for (const { market, side } of apply(ks, f, undefined, undefined, { quick: true }).rows) {
-    const off = market.starts_at ? totalOff(market, market.sides[0]!.outcome, ask) : undefined;
+    const off = market.starts_at || seasonBet(market) ? totalOff(market, market.sides[0]!.outcome, ask) : undefined;
     if (off !== undefined) near.push({ market, side: sideAsked(market, side, `${ask.rest} ${ask.way === "u" ? "under" : ""}`, ask.read), off, total: isGameTotal(market) });
   }
   return near.sort(byTotal);
@@ -151,6 +154,7 @@ export const withoutLine = (q: string): string => q.replace(LINE, " ").trim() ||
 /** The Kalshi bets these words find, on the side they ask for. Words that name no bet ("nfl today", "tonights games") list who wins each game first,
  *  the most traded ones: they came in ticker order, so first-touchdown bets on players nobody typed filled the list (Dec 26). */
 export function kalshiWordHits(ks: Store, typed: string, { tz }: { tz?: string } = {}): CheckHit[] {
+  typed = seasonWins(typed);
   const spread = unique((spreadSides(ks, typed, tz) ?? []).map((x) => hit(x.market, x.side)));
   if (spread.length) return spread;
   const q = withoutLine(typed);

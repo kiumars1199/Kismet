@@ -2,9 +2,9 @@
 // caches the built index for 120 s. Kalshi rows have no model chance, so they never become flags or Best bets.
 import { kalshiPays } from "@/lib/kalshiHome";
 import { feeMultIn } from "@/lib/kalshiId";
-import { kalshiNicknames, plainTeams, spursToo } from "@/lib/kalshiTeams";
+import { SEASON_WINS_SERIES, kalshiNicknames, plainTeams, spursToo } from "@/lib/kalshiTeams";
 import { TEXT_ALIASES } from "@/lib/search/aliases";
-import { alsoTyped, asSearched, fold } from "@/lib/search/spelling";
+import { alsoTyped, asSearched, fold, seasonWins } from "@/lib/search/spelling";
 import { MONEY_WAY, STOP, parse } from "@/lib/search/parse";
 import { swaps, typo } from "@/lib/search/index";
 import { distance } from "@/lib/search/wordIndex";
@@ -318,11 +318,11 @@ function totalHits(ix: KalshiIndex, query: KalshiQuery, q: string, hits: readonl
   type Found = { i: number; off: number; total: boolean };
   // the words often found them already, further down: a second search only when they didn't
   const pick = (of: (i: number) => Found | undefined, again: string): Found[] => {
-    const from = (list: readonly number[]) => list.flatMap((i) => (ix.rows[i]![10] != null && of(i)) || []);
+    const from = (list: readonly number[]) => list.flatMap((i) => ((ix.rows[i]![10] != null || SEASON_WINS_SERIES.test(ix.rows[i]![4])) && of(i)) || []);
     const had = from(hits);
     return had.length ? had : from(wordHits(ix, { ...query, q: again }, now));
   };
-  const plain = q.replace(/[?!.]+$/, "").trim(), rest = justTotal(q, read);
+  const plain = seasonWins(q.replace(/[?!.]+$/, "").trim()), rest = justTotal(q, read);
   if (rest) {
     return pick((i) => (isGameTotal(bet(i)) ? { i, off: Math.abs((ix.rows[i]![6] ?? 100) - 50), total: true } : undefined), `${rest} total`)
       .sort((a, b) => ix.rows[a.i]![10]! - ix.rows[b.i]![10]! || a.off - b.off).map((x) => x.i);   // the team's next game first
