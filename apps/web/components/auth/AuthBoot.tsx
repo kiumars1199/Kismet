@@ -8,7 +8,7 @@ import { loadMe, meChanged, useMe } from "@/lib/me";
 import { DEMO_MODE, getLocalRepo, setRepo, storeFailed, type CollectionName, type Repo } from "@/lib/repo";
 import { loadAccount, openAccount } from "@/lib/repo/boot";
 import { fetchEnds } from "@/lib/fetchEnds";
-import { useCameBack } from "@/lib/online";
+import { isOffline, useCameBack } from "@/lib/online";
 
 const NAMES: CollectionName[] = ["presets", "dashboards", "watchlist", "alert_rules", "alert_events", "journal"];
 const askedKey = (uid: string) => `me:v1:import_asked:${uid}`;
@@ -49,9 +49,22 @@ export function AuthBoot() {
   useEffect(() => {
     if (DEMO_MODE) { void loadMe(); return; }   // #17/#73: demo has no layout hint; the header's Combos/Kalshi links come from /api/me
     let live = true;
-    (async () => {
+    // The signal came back after the last try: My bets, My list and the plan stayed unloaded until someone tapped Try again (Dec 27).
+    const again = () => {
+      if (document.visibilityState === "hidden" || isOffline()) return;
+      stopWaiting();
+      void boot();
+    };
+    const stopWaiting = () => { window.removeEventListener("online", again); document.removeEventListener("visibilitychange", again); };
+    const boot = async () => {
       const got = await loadAccount(() => live);
-      if (!got) { if (live) storeFailed(); return; }
+      if (!live) return;
+      if (!got) {
+        storeFailed();
+        window.addEventListener("online", again);
+        document.addEventListener("visibilitychange", again);
+        return;
+      }
       if (!got.me.auth) { setRepo(getLocalRepo()); return; }   // no accounts in this build: this browser is the store
       if (!got.repo || !got.me.user) { setRepo(guestRepo(getLocalRepo())); return; }
       setRepo(account.current = got.repo);
@@ -61,8 +74,9 @@ export function AuthBoot() {
       let asked = true;
       try { asked = localStorage.getItem(askedKey(m.user.id)) === "1"; } catch { /* storage off */ }
       if (live && !asked && Object.keys(counts).length) setOffer({ uid: m.user.id, counts });
-    })();
-    return () => { live = false; };
+    };
+    void boot();
+    return () => { live = false; stopWaiting(); };
   }, []);
 
   async function importNow() {
