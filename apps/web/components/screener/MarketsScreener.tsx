@@ -34,7 +34,8 @@ import { VenueAvailabilityBar } from "@/components/venues/VenueAvailability";
 
 // The table for computers and its library, about 35 kB: a phone only ever shows cards and downloaded it too (Dec 27). A wide screen asks for it as soon as
 // this file runs, not when the table is first drawn.
-const loadTable = () => import("./MarketTable");
+let tableHere = false;
+const loadTable = () => import("./MarketTable").then((m) => { tableHere = true; return m; });
 const MarketTable = dynamic(() => loadTable().then((m) => m.MarketTable), { loading: () => null });   // `loading` also keeps the wait to the table: without it the whole page waited, and an early tap was lost
 if (typeof window !== "undefined" && window.matchMedia?.("(min-width: 768px)").matches) void loadTable().catch(() => {});
 
@@ -97,7 +98,18 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn, phone }: { initi
   // QA-A #46: the scan the rows on screen come from; the header pill names the same one
   const scanned = data?.scanned_at ?? scannedAt ?? meta?.meta.scanned_at;
   usePublishScan(scanned);
-  const table = <MarketTable items={items} sort={state.sort} onSort={(sort) => set({ sort })} onToggleGroup={toggle} pro={pro} loading={loading} />;
+  const tableNow = <MarketTable items={items} sort={state.sort} onSort={(sort) => set({ sort })} onToggleGroup={toggle} pro={pro} loading={loading} />;
+  // Until the table's code is here the server's own table stays as it is: any change to it in that moment made React take it off the page and put it
+  // back, and everything under it jumped.
+  const [firstTable] = useState(tableNow);
+  const [tableReady, setTableReady] = useState(() => tableHere);
+  useEffect(() => {
+    if (desktop === false || tableReady) return;
+    let on = true;
+    loadTable().then(() => { if (on) setTableReady(true); }, () => {});
+    return () => { on = false; };
+  }, [desktop, tableReady]);
+  const table = tableReady ? tableNow : firstTable;
   const cards = (
               <ul className={`flex flex-col gap-2.5 ${loading ? "opacity-60" : ""}`}>
                 {items.map((it) =>
