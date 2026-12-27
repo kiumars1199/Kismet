@@ -7,13 +7,14 @@ import { legOf, pastDated } from "@/lib/combos";
 import { apply, nowFor } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
 import { askedIndex, nearSides, spreadSides, totalSides, winSides, withoutLine } from "@/lib/check/kalshi-find";
+import { oddsAsked, teamsBy } from "@/lib/check/odds";
 import { sportLabel } from "@/lib/ice-home";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import type { Side, StoreMarket } from "@/lib/types";
 import { gameId } from "./gameId";
 import { isGameMarket } from "./honestCombos";
 import { honestBetOk } from "./honest";
-import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
+import { kalshiBetTypes } from "@/lib/kalshiGame";
 import { parse } from "@/lib/search/parse";
 import { kalshiGameKey, type ParlayBet } from "./parlayBets";
 import type { Store } from "./store";
@@ -30,14 +31,6 @@ export function searchParlayBets(base: Store, q: string, ks?: Store, site: "kals
   return first.length ? first : site === "kalshi" ? poly() : kal();
 }
 
-/** Each game's team to win that costs most (its favorite), or its others. A draw is neither. */
-function teamsBy(ms: readonly StoreMarket[], odds: "favorite" | "underdog"): Set<string> {
-  const ask = (m: StoreMarket) => m.sides[0]?.ask ?? 0, top = new Map<string, number>();
-  const teams = ms.filter((m) => kalshiSearchRank(m) === 2 && ask(m) > 0 && !/^(?:tie|draw)$/i.test(m.sides[0]!.outcome));
-  for (const m of teams) top.set(m.event_id, Math.max(top.get(m.event_id) ?? 0, ask(m)));
-  return new Set(teams.filter((m) => (ask(m) === top.get(m.event_id)) === (odds === "favorite")).map((m) => m.id));
-}
-
 function find(store: Store, typed: string, kalshi: boolean): ParlayBet[] {
   const now = nowFor(store);
   // "jmu +6.5": that spread and the nearest ones, on the side typed, a "not to win by" included (Dec 26: it listed the opposite bets)
@@ -46,9 +39,8 @@ function find(store: Store, typed: string, kalshi: boolean): ParlayBet[] {
   // "+150" found nothing: only a bet's likelier side was looked at (Dec 27)
   const p = parse(q, { cities: store.search.cities }), chance = p.chance ?? p.price;
   const within = (x: number, r: [number, number] | undefined) => !r || (x >= r[0] && x <= r[1]);
-  const odds = kalshi && (p.side === "favorite" || p.side === "underdog") && !p.marketTypes?.some((t) => t !== "moneyline") ? p.side : undefined;
-  const low = kalshi && (odds === "underdog" || (chance?.[1] ?? 1) <= 0.5 || (p.pays?.[0] ?? 0) >= 2);
-  const page = apply(store, FilterState.parse({ q, view: "markets", group_by_event: false, page_size: 200, ...(odds ? { market_types: ["moneyline"], win_prob_min: 0 } : {}), ...(low ? { side: "underdog", win_prob_min: 0 } : {}), sort: { key: "closes", dir: "asc" } }), undefined, undefined, { quick: true });
+  const { odds, filter } = kalshi ? oddsAsked(p) : { odds: undefined, filter: {} };
+  const page = apply(store, FilterState.parse({ q, view: "markets", group_by_event: false, page_size: 200, ...filter, sort: { key: "closes", dir: "asc" } }), undefined, undefined, { quick: true });
   // "will the colts win", "colts lose": that team's bet first (it was the likelier team's); "taylor over 80": the over first (Dec 26)
   const who = kalshi && !line ? winSides(store, q) : undefined, totals = kalshi && !line && !who ? totalSides(store, q) : undefined, named = new Set((who?.bets ?? totals)?.map((b) => b.market.id)), way = kalshi ? askedIndex(q) : undefined;
   // "blazers wizards over 224.5": no such bet, so the nearest totals

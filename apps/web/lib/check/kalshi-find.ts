@@ -6,6 +6,7 @@ import { apply } from "@/lib/filters/apply";
 import { KALSHI_ID_PREFIX, kalshiPays, kalshiTitle } from "@/lib/kalshiHome";
 import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
 import { parse, type ParsedQuery } from "@/lib/search/parse";
+import { oddsAsked, teamsBy } from "@/lib/check/odds";
 import { priceAsked, priceOff } from "@/lib/check/typed-price";
 import { LINE, spreadAsked, spreadOff } from "@/lib/check/spread";
 import { winnerAsked, winnerIs } from "@/lib/check/winner";
@@ -156,9 +157,13 @@ export function kalshiWordHits(ks: Store, typed: string, { tz }: { tz?: string }
   const who = winSides(ks, q, tz), asked = [...(who?.bets ?? []), ...(totalSides(ks, q, tz) ?? [])].flatMap((x) => (x.side ? [hit(x.market, x.side)] : []));
   if (who?.only) return unique(asked);
   const p = parse(q, { cities: ks.search.cities, tz });
-  const open = !p.text.length && !p.sort;
-  const f = FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: open ? 200 : 12, ...(open ? { sort: { key: "volume", dir: "desc" } } : {}) });
+  const { odds, filter } = oddsAsked(p);
+  const open = (!p.text.length || !!odds) && !p.sort;
+  const f = FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: open ? 200 : 12, ...filter, ...(open ? { sort: { key: "volume", dir: "desc" } } : {}) });
   const { rows } = apply(ks, f, undefined, undefined, { quick: true });
+  // "arsenal chelsea underdog" offered Arsenal, the favorite, and "nfl underdogs" went on with players' yards (Dec 27)
+  const teams = odds && teamsBy(rows.map((r) => r.market), odds);
+  if (teams?.size) return unique(rows.flatMap((r) => (teams.has(r.market.id) ? [hit(r.market, r.market.sides[0]!)] : [])));
   if (open) rows.sort((a, b) => kalshiSearchRank(b.market) - kalshiSearchRank(a.market));
   const hits = rows.map((r) => hit(r.market, sideAsked(r.market, r.side, q, p)));
   const twice = (h: CheckHit) => Number(/ not to win$/.test(h.question));   // "favorites tonight": the other team's own bet says the same, in better words
