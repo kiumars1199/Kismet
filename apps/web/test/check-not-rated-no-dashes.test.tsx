@@ -90,3 +90,26 @@ describe("a rated bet", () => {
     expect(there("chk-pick")).toBe(true);
   });
 });
+
+// Dec 27: "Passes our checks at the listed price." stayed on the card whatever was typed in the price box. With a higher price it stood
+// right under "Overpriced … Our chance is 14 points below the price", and with the box emptied under "Price must be between 1% and 99%".
+describe("\"Passes our checks at the listed price\"", () => {
+  it("is there while the box holds the listed price, gone once another price is typed, and back when the listed price is typed again", async () => {
+    const c = answer(true);
+    await show(c);
+    expect(there("chk-pick")).toBe(true);
+    const box = screen.getByTestId("check-price") as HTMLInputElement;
+    const listed = box.value;
+    fireEvent.change(box, { target: { value: "99" } });
+    expect(there("chk-pick")).toBe(false);
+    fireEvent.change(box, { target: { value: "" } });
+    expect(there("chk-pick")).toBe(false);
+    fireEvent.change(box, { target: { value: listed } });
+    expect(there("chk-pick")).toBe(true);
+  });
+  it("a different stake does not remove it: the price is still the listed one", async () => {
+    await show(answer(true));
+    fireEvent.change(screen.getByTestId("check-stake"), { target: { value: "25" } });
+    expect(there("chk-pick")).toBe(true);
+  });
+});
