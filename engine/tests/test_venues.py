@@ -113,6 +113,22 @@ def test_kalshi_multiplier_uses_the_per_contract_fee_of_the_100_dollar_order():
     assert v.kalshi_multiplier(0.97) == 1.0288
 
 
+def test_kalshi_prices_under_a_cent_have_a_payout():
+    # Dec 27: Kalshi quotes tenths of a cent near 0 and 1. 0.5c and less divided by zero; 98.5c was worked out as 98c.
+    for tenths in range(1, 1000):
+        p = tenths / 1000
+        want = 1 / (p + 0.07 * p * (1 - p))
+        assert abs(v.kalshi_multiplier(p) / want - 1) < 0.0002, p   # the fee is rounded up to a cent of the $100, the payout to 4 decimals
+    assert v.kalshi_contracts(0.004) == 25000 and v.kalshi_fee_total(0.004) == 6.98
+
+
+def test_whole_cent_prices_are_worked_out_as_before():
+    for c in range(1, 100):
+        n = 10000 // c
+        assert v.kalshi_contracts(c / 100) == n
+        assert v.kalshi_fee_total(c / 100) == -(-7 * n * c * (100 - c) // 10000) / 100
+
+
 def test_kalshi_longshots_are_not_inflated_by_one_contract_rounding():
     # The old one-contract maths (fee rounded up to a whole cent per contract) gave 50x at 1% and 16.67x at 5%.
     assert v.kalshi_multiplier(0.01) > 90 and v.kalshi_multiplier(0.05) > 18.5
