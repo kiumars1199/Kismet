@@ -105,7 +105,7 @@ test("/about: the plain explainer (Dec 7): no sample bets or counters, so nothin
   const errors = await open(page, "/about");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("How it works");
   await expect(page.getByTestId("bet-card")).toHaveCount(0);
-  await expect(page.locator("dl")).toHaveCount(0);
+  await expect(page.locator("main dl")).toHaveCount(0);   // the closed keyboard-shortcuts window has one too, and loads a moment after the page (Dec 27: failed when it came first)
   await expect(page.locator("main")).not.toContainText(CLAIMS);
   expect(errors).toEqual([]);
 });
