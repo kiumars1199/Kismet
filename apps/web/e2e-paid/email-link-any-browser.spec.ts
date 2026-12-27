@@ -33,6 +33,10 @@ test("a sign-up confirmed in a different browser is signed in there, after the 1
   // this browser never saw the sign-up form: the 18+ box is asked for here, and the button waits for it
   const tick = b.getByRole("checkbox", { name: /18 or older/ });
   await expect(tick).toBeVisible();
+  // the page's one button is a full-width bar like Sign up's and Log in's, not a small button at the left edge (Dec 27)
+  const [btn, box] = [(await b.getByTestId("confirm-sign-in").boundingBox())!, (await b.locator("label[for=confirm-accept]").boundingBox())!];
+  expect(Math.abs(btn.width - box.width)).toBeLessThanOrEqual(1);
+  expect(btn.height).toBeGreaterThanOrEqual(48);
   await b.getByTestId("confirm-sign-in").click();
   await expect(b).toHaveURL(/\/auth\/confirm/);   // the browser's own "tick this box": nothing sent, the link not used up
   await tick.check();
