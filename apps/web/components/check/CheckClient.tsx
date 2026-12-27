@@ -119,6 +119,14 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       setFound({ kind: "ok", data });
       setSide(data.side);
       setFilled(data.result.price); setPriceText(fillText(data.result.price));
+      // A result from a pasted link had no address of its own (Dec 27): the page stayed at /check, so a refresh, or the phone reloading the
+      // tab after a look at the betting app, came back to an empty page. It takes the address a result opened from search has; opening that
+      // again is the same bet and side, which is free on every plan (lib/check/limit.ts). Replaced, not pushed: Back leaves as before.
+      // Not for a Kalshi link matched to this bet: its answer carries Kalshi's own prices, which the address alone would not bring back.
+      if (body.link && !data.kalshi && window.location.pathname === "/check" && !new URLSearchParams(window.location.search).get("m")) {
+        started.current = `${data.market.id}|${data.side}`;   // already on screen: its address is not a new check
+        window.history.replaceState(null, "", `/check?m=${encodeURIComponent(data.market.id)}&side=${data.side}`);
+      }
     } catch {
       setFound({ kind: "error", text: NO_CONNECTION });
     } finally { setBusy(false); }

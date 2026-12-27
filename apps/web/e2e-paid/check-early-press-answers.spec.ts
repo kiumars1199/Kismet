@@ -20,8 +20,8 @@ test("a link pressed early is checked: the bet's figures are on screen", async (
   await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("check-problem")).toHaveCount(0);
   await expect(page.locator("#check-q")).toHaveValue(POLY);
-  // the link is not left in the address: a refresh would spend another of Free's daily checks on it
-  await expect(page).toHaveURL(/\/check$/);
+  // the link is not left in the address; the result has its own (check-link-result-keeps-address.spec.ts), which a refresh re-opens for free
+  await expect(page).toHaveURL(/\/check\?m=[^&]+&side=[01]$/);
 });
 
 for (const [what, find, says] of [
