@@ -33,6 +33,8 @@ function Row({ r }: { r: KalshiRow }) {
       </div>
       <span className="flex flex-none flex-col items-end gap-0.5">
         <KalshiNum>{r.price_cents === null ? <span className="text-muted" data-testid="kalshi-no-price">No price yet</span> : <span className="font-semibold">{kalshiPct(r.price_cents / 100)}</span>}</KalshiNum>
+        {/* Dec 27: with nobody selling, the last trade stood there like a price you can get */}
+        {ask === null && r.price_cents !== null && <span data-testid="kalshi-row-last" className="whitespace-nowrap text-xs text-muted">last price, none for sale</span>}
         {ask !== null && pays !== null && <span data-testid="kalshi-row-pays" className="whitespace-nowrap text-xs text-soft">pays <span className="font-semibold text-accent">{kalshiPaysText(ask, r.fee_mult)}</span></span>}
       </span>
     </li>
