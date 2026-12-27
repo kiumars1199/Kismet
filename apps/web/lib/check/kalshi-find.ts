@@ -6,6 +6,7 @@ import { apply } from "@/lib/filters/apply";
 import { KALSHI_ID_PREFIX, kalshiPays, kalshiTitle } from "@/lib/kalshiHome";
 import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
 import { parse, type ParsedQuery } from "@/lib/search/parse";
+import { priceAsked, priceOff } from "@/lib/check/typed-price";
 import { LINE, spreadAsked, spreadOff } from "@/lib/check/spread";
 import { winnerAsked, winnerIs } from "@/lib/check/winner";
 import { byTotal, isGameTotal, totalAsked, totalOff } from "@/lib/check/total";
@@ -95,6 +96,21 @@ export function nearSides(ks: Store, q: string, tz?: string): { market: StoreMar
   return near.sort(byTotal);
 }
 
+/** "bitcoin 92000", "sp500 6850" found nothing when Kalshi has no bet at that number (Dec 27): the nearest, the soonest to close first among those as near. */
+export function priceSides(ks: Store, q: string, tz?: string): { market: StoreMarket; side: Side }[] {
+  const ask = priceAsked(q);
+  if (!ask) return [];
+  const p = parse(ask.rest, { cities: ks.search.cities, tz });
+  if (!p.text.length && !p.topics) return [];
+  const f = FilterState.parse({ q: fitted(ask.rest), tz, view: "markets", group_by_event: false, page_size: 200 });
+  const near: { market: StoreMarket; side: Side; off: number }[] = [];
+  for (const { market, side } of apply(ks, f, undefined, undefined, { quick: true }).rows) {
+    const off = priceOff(market.sides[0]!.outcome, ask);
+    if (off !== undefined) near.push({ market, side: sideAsked(market, side, q, p), off });
+  }
+  return near.sort((a, b) => a.off - b.off || a.market.closes_at - b.market.closes_at);
+}
+
 /** Kalshi sells a spread as "James Madison wins by over 6.5". So a team's −6.5 is Yes on its own bet, and its +6.5 (it wins, or loses by less) is No on
  *  the other team's: "jmu +6.5" offered "James Madison to win by 7 or more", the opposite kind of bet (Dec 26). The line typed comes first, then the
  *  nearest ones. undefined = no spread was typed, or not clear on which team. */
@@ -133,5 +149,7 @@ export function kalshiWordHits(ks: Store, typed: string, { tz }: { tz?: string }
   const hits = rows.map((r) => hit(r.market, sideAsked(r.market, r.side, q, p)));
   const twice = (h: CheckHit) => Number(/ not to win$/.test(h.question));   // "favorites tonight": the other team's own bet says the same, in better words
   const list = unique([...asked, ...hits.sort((a, b) => twice(a) - twice(b))]);
-  return list.length ? list : unique(nearSides(ks, q, tz).map((x) => hit(x.market, x.side)));
+  if (list.length) return list;
+  const near = nearSides(ks, q, tz);
+  return unique((near.length ? near : priceSides(ks, q, tz)).map((x) => hit(x.market, x.side)));
 }

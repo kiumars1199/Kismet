@@ -9,6 +9,7 @@ import { MONEY_WAY, STOP, parse } from "@/lib/search/parse";
 import { swaps, typo } from "@/lib/search/index";
 import { distance } from "@/lib/search/wordIndex";
 import { collegeWords } from "@/lib/collegeTeams";
+import { priceAsked, priceOff } from "@/lib/check/typed-price";
 import { spreadAsked, spreadOff } from "@/lib/check/spread";
 import { winnerAsked, winnerIs } from "@/lib/check/winner";
 import { byTotal, isGameTotal, namesIn, totalAsked, totalOff } from "@/lib/check/total";
@@ -278,23 +279,16 @@ function spreadHits(ix: KalshiIndex, query: KalshiQuery, q: string, now: number)
   return found.sort((a, b) => a.off - b.off).map((x) => x.i);
 }
 
-/** "$92,000 or above", "Above 3,000": the number a bet's label turns on. */
-const PRICE = /\$?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{3,}(?:\.\d+)?)/;
-/** One typed: "92,500", "$6850", "92.5k". Not odds ("+200") nor a percent. */
-const TYPED_PRICE = /(?<![\w.,$+\-−])\$?(?:(\d{1,3}(?:,\d{3})+|\d{3,})(\.\d+)?(?![\w%])|(\d{2,3}(?:\.\d+)?)k\b)/gi;
 /** "bitcoin 92000", "sp500 6850" with no bet at that number found nothing, though Kalshi has one a step away (Dec 27): the nearest, within a tenth, the
  *  soonest to close first among those as near. */
 function nearPrice(ix: KalshiIndex, query: KalshiQuery, q: string, hits: readonly number[], now: number): number[] {
-  const way = /\b(?:over|under|above|below)\b/i.test(q), m = [...q.matchAll(TYPED_PRICE)].at(-1);   // the last: "s&p 500 6850"
-  if (!m || (hits.length && !way) || (!way && /^\s*(?:19|20)\d\d$/.test(m[0]))) return [];   // "president 2028" is a year
-  const asked = m[3] ? Number(m[3]) * 1000 : Number(m[1]!.replace(/,/g, "") + (m[2] ?? ""));
-  const rest = `${q.slice(0, m.index)} ${q.slice(m.index + m[0].length)}`.replace(/\b(?:over|under|above|below|at|hits?|reach(?:es)?)\b/gi, " ").trim();
-  if (!tokens(rest).some((w) => /[a-z]{2}/.test(w) && !STOP.has(w))) return [];
+  const ask = priceAsked(q);
+  if (!ask || (hits.length && !ask.way) || !tokens(ask.rest).some((w) => /[a-z]{2}/.test(w) && !STOP.has(w))) return [];
   const found: { i: number; off: number }[] = [];
-  for (const i of hits.length ? hits : wordHits(ix, { ...query, q: rest }, now)) {
-    const line = PRICE.exec(ix.rows[i]![2]), off = line ? Math.abs(Number(line[1]!.replace(/,/g, "")) - asked) : Infinity;
-    if (!off && hits.length) return [];   // Kalshi has that very number, and the words found it
-    if (off <= asked / 10) found.push({ i, off });
+  for (const i of hits.length ? hits : wordHits(ix, { ...query, q: ask.rest }, now)) {
+    const off = priceOff(ix.rows[i]![2], ask);
+    if (off === 0 && hits.length) return [];   // Kalshi has that very number, and the words found it
+    if (off !== undefined) found.push({ i, off });
   }
   return found.sort((a, b) => a.off - b.off || (ix.rows[a.i]![9] ?? Infinity) - (ix.rows[b.i]![9] ?? Infinity)).map((x) => x.i);
 }
