@@ -8,6 +8,7 @@ import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
 import { parse, type ParsedQuery } from "@/lib/search/parse";
 import { oddsAsked, teamsBy } from "@/lib/check/odds";
 import { priceAsked, priceOff } from "@/lib/check/typed-price";
+import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
 import { LINE, spreadAsked, spreadOff } from "@/lib/check/spread";
 import { winnerAsked, winnerIs } from "@/lib/check/winner";
 import { byTotal, isGameTotal, justTotal, totalAsked, totalOff } from "@/lib/check/total";
@@ -171,6 +172,11 @@ export function kalshiWordHits(ks: Store, typed: string, { tz }: { tz?: string }
   const twice = (h: CheckHit) => Number(/ not to win$/.test(h.question));   // "favorites tonight": the other team's own bet says the same, in better words
   const list = unique([...asked, ...hits.sort((a, b) => twice(a) - twice(b))]);
   if (list.length) return list;
-  const near = nearSides(ks, q, tz);
-  return unique((near.length ? near : priceSides(ks, q, tz)).map((x) => hit(x.market, x.side)));
+  const near = nearSides(ks, q, tz), close = unique((near.length ? near : priceSides(ks, q, tz)).map((x) => hit(x.market, x.side)));
+  if (close.length) return close;
+  const several = severalAsked(typed);
+  const each = several && eachOf(several.parts, (p) => { const team = teamHits(ks, p, tz); return team.length || several.teams ? team : kalshiWordHits(ks, p, { tz }); });
+  return each ? unique(inTurns(each)) : [];
 }
+/** When these words are a team and nothing else: that team to win. */
+const teamHits = (ks: Store, word: string, tz?: string): CheckHit[] => unique((winSides(ks, `${word} ml`, tz)?.bets ?? []).map((x) => hit(x.market, x.side)));

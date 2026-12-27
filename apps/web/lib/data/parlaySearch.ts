@@ -8,6 +8,7 @@ import { apply, nowFor } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
 import { askedIndex, nearSides, spreadSides, totalSides, winSides, withoutLine } from "@/lib/check/kalshi-find";
 import { oddsAsked, teamsBy } from "@/lib/check/odds";
+import { eachOf, severalAsked } from "@/lib/check/several";
 import { sportLabel } from "@/lib/ice-home";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import type { Side, StoreMarket } from "@/lib/types";
@@ -28,7 +29,14 @@ const sidesOf = (m: StoreMarket, kalshi: boolean): Side[] => kalshi ? m.sides.fi
 export function searchParlayBets(base: Store, q: string, ks?: Store, site: "kalshi" | "polymarket" = "kalshi"): ParlayBet[] {
   const poly = () => find(base, q, false), kal = () => (ks ? find(ks, q, true) : []);
   const first = site === "kalshi" ? kal() : poly();
-  return first.length ? first : site === "kalshi" ? poly() : kal();
+  const found = first.length ? first : site === "kalshi" ? poly() : kal();
+  if (found.length || !ks) return found;
+  // "chiefs cowboys", "chiefs and lakers": each one's bets, one after the other. Kalshi's only: a parlay is placed on one site
+  const several = severalAsked(q);
+  const each = several && eachOf(several.parts, (p) => (winSides(ks, `${p} ml`)?.bets.length ? find(ks, `${p} ml`, true) : several.teams ? [] : find(ks, p, true)));
+  if (!each) return [];
+  const seen = new Set<string>();
+  return each.flat().filter(({ leg }) => { const id = `${leg.market_id}/${leg.side_index}`; return !seen.has(id) && !!seen.add(id); });
 }
 
 function find(store: Store, typed: string, kalshi: boolean): ParlayBet[] {
