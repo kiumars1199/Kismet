@@ -16,6 +16,9 @@ test("My list shows the alert as it really is", async ({ page }) => {
   const type = async (v: string) => { await box.fill(v); await box.press("Enter"); };
   await type("55");
   await expect(page.getByText("Alert on", { exact: true })).toBeVisible();
+  await type("7.5");   // was kept as 75
+  await expect(box).toHaveValue("7.5");
+  await type("55");
 
   await page.goto("/alerts");
   await page.getByRole("switch", { name: /Rain in Oslo.* enabled/ }).click();
