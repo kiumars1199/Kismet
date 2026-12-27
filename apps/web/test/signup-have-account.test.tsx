@@ -10,7 +10,7 @@ import { HAVE_ACCOUNT, HAVE_ACCOUNT_LINK, LoginForm } from "@/components/auth/Lo
 beforeEach(() => { vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, confirm: true })))); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it("after Create account: the screen says no new email comes to an existing account, and links to login with the destination kept", async () => {
+it("after Create account: the screen says the link signs an existing account in, and links to login with the destination kept", async () => {
   render(<LoginForm next="/pricing?start=pro_yearly" mode="signup" />);
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "sam@example.com" } });
   fireEvent.change(screen.getByLabelText("Password", { selector: "input" }), { target: { value: "a long password 1" } });
@@ -34,6 +34,12 @@ it("after asking for a sign-in link: no such line (that email is sent to an exis
 
 it("the words say nothing about this address", () => {
   expect(HAVE_ACCOUNT).toMatch(/^Already have an account with this email\? /);
+});
+
+// Dec 27: an existing account is now sent a sign-in link, so the line no longer says that no email is coming.
+it("the line promises nothing untrue: an email does come, and it signs them in", () => {
+  expect(HAVE_ACCOUNT).not.toMatch(/no (new )?email/i);
+  expect(`${HAVE_ACCOUNT} ${HAVE_ACCOUNT_LINK}`).toBe("Already have an account with this email? The link we sent signs you in. Or log in with your password");
 });
 
 it("no destination to keep: the link is plain /login", async () => {
