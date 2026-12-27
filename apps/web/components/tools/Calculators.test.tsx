@@ -4,9 +4,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { DEFAULT_PROFILE } from "@/lib/repo/types";
 
-vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => DEFAULT_PROFILE }));
+let profile = DEFAULT_PROFILE;
+vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => profile }));
 const { Calculators } = await import("./Calculators");
-afterEach(cleanup);
+afterEach(() => { cleanup(); profile = DEFAULT_PROFILE; });
 const open = (tab: string) => { render(<Calculators />); fireEvent.click(screen.getByRole("tab", { name: tab })); };
 const pickNoFee = (label: string) => fireEvent.change(screen.getByLabelText(label), { target: { value: "0:none" } });
 
@@ -25,4 +26,19 @@ it("Bet size: the same", () => {
   expect(screen.getByTestId("full-kelly").textContent).toBe("17%");
   pickNoFee("Fee");
   expect(screen.getByTestId("full-kelly").textContent).toBe("20%");
+});
+
+it("Bet size: the betting money and part saved in Settings, also when the account loads after the tap; what is typed here stays", () => {
+  const { rerender } = render(<Calculators />);
+  fireEvent.click(screen.getByRole("tab", { name: "Bet size" }));
+  const money = () => (screen.getByLabelText("Betting money") as HTMLInputElement).value;
+  expect(money()).toBe("1000");
+  profile = { ...DEFAULT_PROFILE, bankroll_usd: 250, kelly_fraction: 0.1 };
+  rerender(<Calculators />);
+  expect(money()).toBe("250");
+  expect(screen.getByText(/^Using .*10%/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Betting money"), { target: { value: "300" } });
+  profile = { ...profile, bankroll_usd: 500 };
+  rerender(<Calculators />);
+  expect(money()).toBe("300");
 });
