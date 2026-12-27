@@ -10,6 +10,7 @@ import { pendingTopics, settleTopicSaves } from "@/lib/topics/active";
 import { toQuery } from "@/lib/filters/url";
 import { FilterState } from "@/lib/filters/state";
 import { money } from "@/lib/format";
+import { otherStakeText, otherStakeUsd } from "@/lib/onboarding/other-stake";
 import { DEMO_MODE, getRepo, repoReady } from "@/lib/repo";
 import { useProfile } from "@/lib/repo/hooks";
 import { PAYOUT_PREFS } from "@/lib/payout-pref";
@@ -188,8 +189,8 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
               })}
               <label className="flex items-center gap-2 rounded-button border border-border bg-input px-4 text-sm text-muted focus-within:border-accent">
                 Other $
-                <input inputMode="numeric" value={custom} placeholder={STAKES.includes(profile.default_stake_usd) ? "—" : String(profile.default_stake_usd)}
-                  onChange={(e) => { const v = e.target.value.replace(/[^\d]/g, "").slice(0, 6); setCustom(v); setStake(Number(v)); }}
+                <input inputMode="decimal" /* with the point: "7.50" typed on the digits-only pad lost it and saved $750 (Dec 27) */ value={custom} placeholder={STAKES.includes(profile.default_stake_usd) ? "—" : String(profile.default_stake_usd)}
+                  onChange={(e) => { const v = otherStakeText(e.target.value); setCustom(v); setStake(otherStakeUsd(v)); }}
                   aria-label="Other stake in dollars" className="w-20 bg-transparent py-3 text-base text-text tabular-nums placeholder:text-muted focus:outline-none" />
               </label>
             </div>
