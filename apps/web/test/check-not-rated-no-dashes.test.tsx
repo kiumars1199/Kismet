@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: 
 vi.mock("@/lib/me", () => ({ useMe: () => me }));
 vi.mock("@/components/journal/LogBetButton", () => ({ LogBetButton: () => null }));
 vi.mock("@/components/check/HowToBet", () => ({ HowToBet: () => null }));
-import { CheckClient } from "@/components/check/CheckClient";
+import { CheckClient, GAP_NONE } from "@/components/check/CheckClient";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const all = (JSON.parse(readFileSync("test/fixtures/markets.json", "utf8")) as { markets: StoreMarket[] }).markets;
@@ -88,5 +88,23 @@ describe("a rated bet", () => {
     expect(screen.getByTestId("check-verdict").textContent).not.toBe("NOT RATED");
     for (const id of ["chk-edge", "chk-win-chance", "chk-score"]) expect(screen.getByTestId(id).textContent, id).toMatch(/\d/);
     expect(there("chk-pick")).toBe(true);
+  });
+});
+
+// Dec 27: with the typed price within half a point of our chance the card read "Our chance is 0 points below the price".
+describe("the verdict when our chance and the price round to the same point", () => {
+  it("says they are less than a point apart, never \"0 points\"", async () => {
+    const c = answer(true);
+    await show(c);
+    const ours = c.sides[c.side]!.base.winProb!;   // answer() only returns a bet that has a chance
+    for (const typed of [(ours * 100 + 0.3).toFixed(1), (ours * 100 - 0.3).toFixed(1)]) {
+      fireEvent.change(screen.getByTestId("check-price"), { target: { value: typed } });
+      const card = screen.getByTestId("check-verdict-line").textContent ?? "";
+      expect(card, typed).not.toMatch(/\b0 points?\b/);
+      expect(card, typed).toContain(GAP_NONE);
+    }
+    // a real gap is still said in points
+    fireEvent.change(screen.getByTestId("check-price"), { target: { value: String(Math.round(ours * 100) + (ours > 0.5 ? -20 : 20)) } });
+    expect(screen.getByTestId("check-verdict-line").textContent).toMatch(/Our chance is \d+ points (above|below) the price\./);
   });
 });
