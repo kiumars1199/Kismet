@@ -25,7 +25,7 @@ const all = (q: string) => searchKalshi(ix, { q, page: 1, page_size: 20 }, NOW).
 const parlay = (q: string) => searchParlayBets(base, q, ks).map((b) => `${end(b.leg.market_id)}/${b.leg.side_index}`);
 
 it("finds each team when they play different games", () => {
-  for (const q of ["chiefs cowboys", "chiefs and cowboys", "chiefs, cowboys", "chiefs + cowboys", "Chiefs & Cowboys?"]) {
+  for (const q of ["chiefs cowboys", "chiefs and cowboys", "chiefs, cowboys", "chiefs + cowboys", "Chiefs & Cowboys?", "chiefs/cowboys", "chiefs with cowboys", "chiefs w/ cowboys", "chiefs or cowboys", "chiefs cowboys parlay", "kc cowboys"]) {
     expect(check(q), q).toEqual(["KC/0", "DAL/0"]);
     expect(all(q).slice(0, 2), q).toEqual(["KC", "DAL"]);
     expect(parlay(q), q).toEqual(expect.arrayContaining(["KC/0", "DAL/0"]));
@@ -46,6 +46,7 @@ it("still finds one game when both teams play in it, and nothing when a word is 
 it("reads at most three searches in one", () => {
   expect(severalAsked("a team, b team, c team, d team")).toBeUndefined();
   for (const q of ["chiefs", "chiefs, over", "points, rebounds", "chiefs points"]) expect(severalAsked(q), q).toBeUndefined();
+  expect(severalAsked("chiefs o/u")).toBeUndefined();
   expect(severalAsked("chiefs and lakers win")).toEqual({ parts: ["chiefs", "lakers win"], teams: false });
   expect(inTurns([[1, 2, 3], [4]])).toEqual([1, 4, 2, 3]);
   expect(eachOf(["ab", "c"], (p) => [p])).toEqual([["ab"], ["c"]]);
