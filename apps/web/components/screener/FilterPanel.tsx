@@ -188,8 +188,8 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, ka
         <Select label="Which side" value={s.side} onChange={(v) => onChange({ side: v as FilterState["side"] })}
           options={[["best", honest ? "Likelier side" : "Better-priced side"], ["yes", "Yes / first side"], ["no", "No / second side"], ["favorite", "Favorite"], ["underdog", "Underdog"]]} />
         <div className="grid grid-cols-2 gap-2">
-          <Num label="Price from" unit="%" value={s.price_min === undefined ? undefined : Math.round(s.price_min * 100)} min={0} max={100} onCommit={(v) => onChange({ price_min: v === undefined ? undefined : v / 100 })} />
-          <Num label="to" unit="%" value={s.price_max === undefined ? undefined : Math.round(s.price_max * 100)} min={0} max={100} onCommit={(v) => onChange({ price_max: v === undefined ? undefined : v / 100 })} />
+          <Num label="Price from" unit="%" value={s.price_min === undefined ? undefined : tenth(s.price_min * 100)} min={0} max={100} onCommit={(v) => onChange({ price_min: v === undefined ? undefined : v / 100 })} />
+          <Num label="to" unit="%" value={s.price_max === undefined ? undefined : tenth(s.price_max * 100)} min={0} max={100} onCommit={(v) => onChange({ price_max: v === undefined ? undefined : v / 100 })} />
         </div>
         <Select label="Min win chance" value={s.win_prob_min === undefined || (honest && s.win_prob_min === 0) ? "" : String(s.win_prob_min)} onChange={(v) => onChange({ win_prob_min: v === "" ? undefined : Number(v) })}
           options={[...(honest ? [["", "Any"], ["0.4", "40%"]] : [["0", "Any (show long shots)"], ["", "40% (default)"]]) as [string, string][], ["0.55", "55%"], ["0.7", "70%"], ["0.8", "80%"], ["0.9", "90%"]]} />
@@ -209,7 +209,7 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, ka
           {Verdict.options.map((v) => (
             <Check key={v} label={VERDICT_LABEL[v]} count={facets?.verdicts[v]} on={!!s.verdicts?.includes(v)} onChange={() => onChange({ verdicts: toggle(s.verdicts, v) })} />
           ))}
-          <Num label="Min value kept at the buy price" unit="%" min={0} max={100} value={s.retention_min === undefined ? undefined : Math.round(s.retention_min * 100)} onCommit={(v) => onChange({ retention_min: v === undefined ? undefined : v / 100 })} />
+          <Num label="Min value kept at the buy price" unit="%" min={0} max={100} value={s.retention_min === undefined ? undefined : tenth(s.retention_min * 100)} onCommit={(v) => onChange({ retention_min: v === undefined ? undefined : v / 100 })} />
           <Num label="Min room at this price" unit="$" value={s.capacity_min_usd} min={0} step={100} onCommit={(v) => onChange({ capacity_min_usd: v })} />
         </Section>}
 
@@ -302,7 +302,11 @@ function Select({ label, value, onChange, options }: { label: string; value: str
   );
 }
 
-/** Number field: commits on blur or Enter; empty = filter off. */
+/** A typed 96.5 stays 96.5: Kalshi has prices with a tenth, and the list filters on them. */
+const tenth = (x: number) => Math.round(x * 10) / 10;
+
+/** Number field: commits on blur or Enter; empty = filter off. A number past `min` or `max` becomes that limit: the filter
+ *  can't use it, so the box went on saying 150 with no filter on. */
 function Num({ label, unit, value, onCommit, min, max, step = 1 }: {
   label: string; unit?: string; value: number | undefined; onCommit: (v: number | undefined) => void; min?: number; max?: number; step?: number;
 }) {
@@ -313,7 +317,9 @@ function Num({ label, unit, value, onCommit, min, max, step = 1 }: {
     const t = text.trim();
     const v = t === "" ? undefined : Number(t);
     if (v !== undefined && !Number.isFinite(v)) return setText(fmt(value));
-    if (v !== value) onCommit(v);
+    const kept = v === undefined ? undefined : Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
+    if (kept !== v) setText(fmt(kept));
+    if (kept !== value) onCommit(kept);
   };
   return (
     <div className="flex flex-col gap-1">
