@@ -9,7 +9,7 @@ import { loadLiveBands } from "@/lib/liveBands";
 import { formatCount, pct, ret } from "@/lib/format";
 import { saidVsWon } from "@/lib/saidVsWon";
 
-export const metadata = { title: "Results", description: "Do Kismet's picks win? Our Polymarket picks, each graded when it closed, against the chance we said. Nothing removed.", alternates: { canonical: "/results" } };
+export const metadata = { title: "Results", description: "Do Kismet's picks win? How Today's Kalshi games did, and our Polymarket picks, each graded when it closed. Nothing removed.", alternates: { canonical: "/results" } };
 export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
 export const revalidate = 300;
 
@@ -26,14 +26,25 @@ export default async function Page() {
   // Audit, Dec 12: a win rate on short prices says nothing about money. The return on the same live record sits right under it, loss or not.
   const back = first && first.graded > 0 ? liveReturn(first) : null;
   const pickBands = (bands?.bands ?? []).map((b) => ({ name: b.key, n: b.bets, won: b.won, said: b.bets ? b.predicted : null }));
+  // Dec 27: with no Polymarket pick graded yet, the page opened on "No pick has settled yet, so there is nothing to compare" and a second
+  // empty section, and only then showed the record that has results (Today's Kalshi games). Pricing and How it works send visitors here
+  // to see how bets did. While that is so, the record with results comes first; once picks are graded the page is in its old order.
+  const kalshiFirst = !hero && !!games?.meta.since && games.all.n > 0 && games.all.won !== null;
   return (
     <article data-testid="picks-vs-predicted" aria-labelledby="pvp-h" className="mx-auto flex w-full max-w-[640px] flex-col gap-[18px] pb-8">
       <div>
         <h1 id="pvp-h" className="font-heading text-[28px] font-extrabold leading-tight">Do our picks win?</h1>
-        <p className="mt-1.5 text-[15px] leading-normal text-muted">Our Polymarket picks since launch, each graded when it closed. Nothing removed.</p>
+        {!kalshiFirst && <p className="mt-1.5 text-[15px] leading-normal text-muted">Our Polymarket picks since launch, each graded when it closed. Nothing removed.</p>}
         {/* Dec 24: "every pick we've shown" read as Today's Kalshi bets too: those have their own record below, or this line until it exists */}
         {!games?.meta.since && <p data-testid="results-scope" className="mt-1.5 text-[15px] leading-normal text-muted">Today&apos;s Kalshi bets are not in this record. They are listed by their chance to win, not picked by our model.</p>}
       </div>
+      {kalshiFirst && <KalshiRecord file={games} />}
+      {kalshiFirst && (
+        <div data-testid="polymarket-picks-head" className="mt-2">
+          <h2 className="font-heading text-lg font-bold">Our Polymarket picks</h2>
+          <p className="mt-1 text-[15px] leading-normal text-muted">Each one graded when it closed. Nothing removed.</p>
+        </div>
+      )}
       {hero ? (
         <div className="rounded-card border border-border bg-surface p-4">
           <dl className="grid grid-cols-2 gap-3">
@@ -90,7 +101,7 @@ export default async function Page() {
         )}
       </section>
       <Link href="/results/all" data-testid="see-every-pick" className="flex min-h-12 items-center justify-center rounded-button border border-border bg-surface px-4 text-[15px] font-bold hover:border-accent-border">See every graded pick</Link>
-      {games && <KalshiRecord file={games} />}
+      {games && !kalshiFirst && <KalshiRecord file={games} />}
     </article>
   );
 }
