@@ -12,7 +12,9 @@ test("from a checked bet: Pricing, then X, is back on that bet with its result",
   await page.getByTestId("check-hits").locator("li").filter({ hasText: "Polymarket" }).first().locator("button").click();
   await expect(page.getByTestId("chk-mult")).toBeVisible();
   const bet = page.url();
-  await page.getByRole("link", { name: "Unlimited with Pro" }).click();
+  // the one in the "Free plan: …" line under the box. The "Want a bigger payout?" card has a link of the same name once the day's
+  // check is used (#866), and it arrives a moment later, so the bare name matched one link or two depending on timing.
+  await page.getByTestId("check-free-line").getByRole("link", { name: "Unlimited with Pro" }).click();
   await expect(page).toHaveURL(/\/pricing$/);
   await page.getByRole("link", { name: "Close" }).click();
   await expect(page).toHaveURL(bet);
