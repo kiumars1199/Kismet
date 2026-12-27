@@ -27,6 +27,8 @@ type Change = (p: Partial<FilterState>) => void;
 type Props = { state: FilterState; mode: Mode; facets?: Facets; meta?: MetaResponse | null; onChange: Change; onReset: () => void;
   /** M2b: nothing validates, the list is the ranked open bets: the Value and Price check sections (edge, verdict and retention filters) have nothing to act on and are left out. */
   honest?: boolean;
+  /** The list is Kalshi's: what its bets never carry (24h volume, liquidity, how often it repeats) would empty it, so those are left out unless already on. */
+  kalshi?: boolean;
   /** Today: the sheet becomes the page's one "Filters": `top` is its first section (venue, multiplier, date, sort, saved views), `count` the number on
    *  the button, and the sheet's own Sort chips are left out (the top has the sort). */
   top?: (close: () => void) => ReactNode; count?: number; buttonClass?: string };
@@ -115,7 +117,7 @@ export function countActive(s: FilterState, mode: Mode): number {
   return choices(on.map(([k]) => k)) + (s.side !== "best" ? 1 : 0);
 }
 
-function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, top, close }: Props & { close: () => void }) {
+function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, kalshi, top, close }: Props & { close: () => void }) {
   const [saved, setSaved] = useState("");
   const save = async () => {
     try {
@@ -171,7 +173,7 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, to
       </Section>
 
       <Section title="Market type">
-        {MarketType.options.map((t) => (
+        {MarketType.options.filter((t) => !(kalshi && t === "multi-outcome" && !s.market_types?.includes(t))).map((t) => (
           <Check key={t} label={t} count={facets?.market_types[t]} on={!!s.market_types?.includes(t)} onChange={() => onChange({ market_types: toggle(s.market_types, t) })} />
         ))}
         <p className="mt-2 text-xs text-muted">Part of the game</p>
@@ -184,13 +186,13 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, to
 
       <Section title="Price & odds">
         <Select label="Which side" value={s.side} onChange={(v) => onChange({ side: v as FilterState["side"] })}
-          options={[["best", "Better-priced side"], ["yes", "Yes / first side"], ["no", "No / second side"], ["favorite", "Favorite"], ["underdog", "Underdog"]]} />
+          options={[["best", honest ? "Likelier side" : "Better-priced side"], ["yes", "Yes / first side"], ["no", "No / second side"], ["favorite", "Favorite"], ["underdog", "Underdog"]]} />
         <div className="grid grid-cols-2 gap-2">
           <Num label="Price from" unit="%" value={s.price_min === undefined ? undefined : Math.round(s.price_min * 100)} min={0} max={100} onCommit={(v) => onChange({ price_min: v === undefined ? undefined : v / 100 })} />
           <Num label="to" unit="%" value={s.price_max === undefined ? undefined : Math.round(s.price_max * 100)} min={0} max={100} onCommit={(v) => onChange({ price_max: v === undefined ? undefined : v / 100 })} />
         </div>
-        <Select label="Min win chance" value={s.win_prob_min === undefined ? "" : String(s.win_prob_min)} onChange={(v) => onChange({ win_prob_min: v === "" ? undefined : Number(v) })}
-          options={[["0", "Any (show long shots)"], ["", "40% (default)"], ["0.55", "55%"], ["0.7", "70%"], ["0.8", "80%"], ["0.9", "90%"]]} />
+        <Select label="Min win chance" value={s.win_prob_min === undefined || (honest && s.win_prob_min === 0) ? "" : String(s.win_prob_min)} onChange={(v) => onChange({ win_prob_min: v === "" ? undefined : Number(v) })}
+          options={[...(honest ? [["", "Any"], ["0.4", "40%"]] : [["0", "Any (show long shots)"], ["", "40% (default)"]]) as [string, string][], ["0.55", "55%"], ["0.7", "70%"], ["0.8", "80%"], ["0.9", "90%"]]} />
       </Section>
 
       <UpgradeGate feature="all_filters">
@@ -224,16 +226,16 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, to
           </div>
           {/* games in progress are left out of every scan: only a link or a saved view that already asks for them shows the box, to turn it off */}
           {s.live_only && <Check label="Live now" on={!!s.live_only} onChange={(on) => onChange({ live_only: on || undefined })} />}
-          <p className="mt-1 text-xs text-muted">Repeats</p>
-          {FrequencyEnum.options.map((f) => (
+          {(!kalshi || s.frequency) && <p className="mt-1 text-xs text-muted">Repeats</p>}
+          {(!kalshi || s.frequency) && FrequencyEnum.options.map((f) => (
             <Check key={f} label={{ recurring: "Recurring", "15M": "Every 15 min", hourly: "Hourly", daily: "Daily", weekly: "Weekly" }[f]} count={meta?.facets.frequency[f]} countTitle="open bets (all filters off)" on={!!s.frequency?.includes(f)} onChange={() => onChange({ frequency: toggle(s.frequency, f) })} />
           ))}
         </Section>
 
         <Section title="Activity">
           <Num label="Min volume" unit="$" min={0} step={1000} value={s.volume_min} onCommit={(v) => onChange({ volume_min: v })} />
-          <Num label="Min 24h volume" unit="$" min={0} step={100} value={s.volume_24h_min} onCommit={(v) => onChange({ volume_24h_min: v })} />
-          <Num label="Min liquidity" unit="$" min={0} step={1000} value={s.liquidity_min} onCommit={(v) => onChange({ liquidity_min: v })} />
+          {(!kalshi || s.volume_24h_min !== undefined) && <Num label="Min 24h volume" unit="$" min={0} step={100} value={s.volume_24h_min} onCommit={(v) => onChange({ volume_24h_min: v })} />}
+          {(!kalshi || s.liquidity_min !== undefined) && <Num label="Min liquidity" unit="$" min={0} step={1000} value={s.liquidity_min} onCommit={(v) => onChange({ liquidity_min: v })} />}
           <Num label="Max gap between buy and sell price" unit="pts" min={0} step={0.5} value={s.spread_max === undefined ? undefined : Math.round(s.spread_max * 1000) / 10} onCommit={(v) => onChange({ spread_max: v === undefined ? undefined : v / 100 })} />
         </Section>
 
