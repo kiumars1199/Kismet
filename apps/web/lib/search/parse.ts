@@ -90,6 +90,15 @@ function dateWindow(m: RegExpExecArray, now: number, tz: string): { from: number
   return null;
 }
 
+/** "nfl week 17", "chiefs wk 17" looked for the words "week" and "17" and found nothing (Dec 27). Week 1's Thursday is the first after Labor Day, and a
+ *  week's games run from Wednesday to Tuesday (a Tuesday game is a postponed one). A week that is over, or another league's, is left as words. */
+const NFL_WEEK = /^(?:week|wk)\s*(1[0-8]|[1-9])(?=\s|$|[,;?!.])/i, OTHER_LEAGUE = /\b(?:college|ncaa\w*|cfb|cfp|nba|nhl|mlb|mls|epl|premier league|fantasy)\b/i;
+function nflWeek(week: number, now: number, tz: string): { from: number; to: number } | null {
+  const local = new Date(now + offset(now, tz)), year = local.getUTCFullYear() - (local.getUTCMonth() < 2 ? 1 : 0);   // January's games are last year's season
+  const sep1 = Date.UTC(year, 8, 1), wednesday = sep1 + ((8 - new Date(sep1).getUTCDay()) % 7 + 2 + 7 * (week - 1)) * D, from = wednesday - offset(wednesday, tz);
+  return from + 7 * D > now ? { from: Math.max(now, from), to: from + 7 * D } : null;
+}
+
 // ---- rules ----------------------------------------------------------------------------------------------------
 type Rule = [RegExp, (m: RegExpExecArray, p: ParsedQuery, ctx: Required<ParseCtx>) => Omit<Chip, "raw"> | null];
 
@@ -100,6 +109,7 @@ export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "mar
   "will", "win", "wins", "winning", "beat", "beats", "who", "is", "are", "does", "do", "can", "should", "i", "my", "in", "tonights", "tonight's", "please",
   "scorer", "scorers", "score", "scores", "lose", "loses", "won't", "won’t", "wont", "upset", "upsets", "outright",
   "hit", "reach", "there", "be", "happen", "happening",
+  "parlay", "parlays", "sgp",   // "chiefs parlay" (Dec 27): no bet's title says it
   "playing", "plays", "what", "by"]);   // "chase to score", "colts lose" (Dec 26): which side is lib/check/kalshi-find.ts
 
 const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
@@ -308,6 +318,15 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
       p.chips.push({ kind: "time", label: on.label, raw: date![0] });
       textChip = null;
       rest = rest.slice(date![0].length).trimStart();
+      continue;
+    }
+    const wk = c.asWords || OTHER_LEAGUE.test(raw) ? null : NFL_WEEK.exec(rest), week = wk && nflWeek(+wk[1]!, c.now, c.tz);
+    if (week) {
+      addTopic(p, "sports.nfl");
+      p.closes = week;
+      p.chips.push({ kind: "time", label: `NFL, week ${wk![1]}`, raw: wk![0] });
+      textChip = null;
+      rest = rest.slice(wk![0].length).trimStart();
       continue;
     }
     const amount = economy(rest, raw);
