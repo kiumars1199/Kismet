@@ -18,7 +18,7 @@ import type { CheckHit } from "@/lib/check/kalshi-find";
 import { KALSHI_ID_PREFIX, kalshiPct } from "@/lib/kalshiHome";
 import type { CheckResponse } from "@/lib/check/response";
 import { SCORE_FORMULA, SCORE_LABEL, SCORE_MEANS } from "@/lib/check/score";
-import { cash, payoutMoney } from "@/lib/format";
+import { cash } from "@/lib/format";
 import { chancePct, pricePct } from "@/lib/chance";
 import { effectivePrice, fillText, numberChars, typedNumber } from "@/lib/check/price";
 import { INTL_ONLY, US_SMALL_PRINT, stars } from "@/lib/card";
@@ -450,7 +450,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
                   {/* T-cov2: the same has-an-edge answer as the bet's card (lib/data/edge.ts), for the side the server checked */}
                   {rated && <p data-testid="chk-pick" className="mt-1 text-[13px] text-soft">Passes our checks at the listed price.</p>}
                   {r.payout !== null && !r.error && (
-                    <p className={`${rated ? "mt-2 " : ""}text-[13px] text-soft`}>A {payoutMoney(r.stake)} bet brings back {cash(r.payout)} if it wins. Any single bet can lose.</p>
+                    <p className={`${rated ? "mt-2 " : ""}text-[13px] text-soft`}>A {cash(r.stake) /* to the cent, as typed: a $10.50 stake read "A $11 bet brings back $15.88", which $11 does not (Dec 27) */} bet brings back {cash(r.payout)} if it wins. Any single bet can lose.</p>
                   )}
                 </div>}
               </>
