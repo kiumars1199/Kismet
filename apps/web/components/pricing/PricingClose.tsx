@@ -20,7 +20,8 @@ export function PricingClose({ href }: { href: string }) {
     try { void Promise.resolve(nav.traverseTo(target.key)).catch(() => { window.location.assign(href); }); } catch { window.location.assign(href); }
   }
   return (
-    <Link href={href} prefetch={false} onClick={back} aria-label="Close" className="-mr-2 inline-flex h-11 w-11 items-center justify-center self-end rounded-full text-muted hover:text-text">
+    <Link href={href} prefetch={false} onClick={back} aria-label="Close" /* Dec 27, wide screens: the X sat at the right end of the header's text column, which is the middle of the page. There it goes to the page's own top right corner (the page's <article> is the positioned box). Phones: unchanged. */
+      className="-mr-2 inline-flex h-11 w-11 items-center justify-center self-end rounded-full text-muted hover:text-text md:absolute md:right-0 md:top-0 md:mr-0">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
     </Link>
   );
