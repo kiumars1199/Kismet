@@ -76,6 +76,13 @@ export function targetName(question: string, threshold: number): string {
   return (question.length > room ? `${question.slice(0, room - 1).trimEnd()}…` : question) + end;
 }
 
+/** What was typed in the alert box, as a percent with at most one decimal. The dot was dropped (Dec 27), so 7.5 was kept as 75 and the alert went
+ *  off at once; Kalshi has such prices. Many phones' number keys have a comma where others have a dot. */
+export function typedPercent(text: string): string {
+  const [whole = "", ...rest] = text.replace(/,/g, ".").replace(/[^\d.]/g, "").split(".");
+  return whole.slice(0, 2) + (rest.length ? `.${rest.join("").slice(0, 1)}` : "");
+}
+
 async function setTarget(item: WatchlistItem, percent: number | null, question: string, sideIndex: 0 | 1) {
   const repo = getRepo();
   const threshold = percent === null ? null : percent / 100;
@@ -126,6 +133,9 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
   const rule = targetRule(useCollection("alert_rules"), item.market_id, sideIndex);
   const [typed, setTyped] = useState<string | null>(null);   // null: the box shows the alert as it is
   const target = typed ?? (rule?.threshold == null ? "" : String(+(rule.threshold * 100).toFixed(1)));
+
+  // an alert goes off when the price drops to it: a number at or over today's price does so at once (the alert form says so too)
+  const already = !!s && quoted && Number(target) >= 1 && Number(target) / 100 >= s.ask && (typed !== null || (!!rule?.enabled && !rule.last_fired_at));
 
   const saveTarget = () => {
     if (typed === null) return;
@@ -196,14 +206,16 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
             {closed || (!live && !snap?.question) ? null /* no name yet to call its alert by */ : locked ? <Link href="/pricing" className="flex min-h-11 items-center text-sm text-accent hover:underline">Price alerts come with Pro</Link> : <label className="flex items-center gap-2 text-sm text-muted">
               Alert me at
               <span className="flex min-h-11 items-center rounded-input border border-border bg-input pr-3 focus-within:border-accent">
-                <input inputMode="numeric" value={target} onChange={(e) => setTyped(e.target.value.replace(/[^\d]/g, "").slice(0, 2))}
+                <input inputMode="decimal" value={target} onChange={(e) => setTyped(typedPercent(e.target.value))}
                   onBlur={saveTarget} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
                   placeholder="—" aria-describedby={`t-${item.id}`}
                   className="w-16 bg-transparent px-3 py-2 text-right text-text tabular-nums placeholder:text-muted focus:outline-none" />
                 <span aria-hidden="true">%</span>
               </span>
+              or lower
               <span id={`t-${item.id}`} className="sr-only">Target price as a percent, 1% to 99%. We alert you when the price drops to it.</span>
             </label>}
+            {!closed && !locked && already && <span data-testid="target-already" className="flex min-h-11 items-center text-xs text-muted">It&apos;s {kalshi ? kalshiPct(s!.ask) : price(s!.ask)} now, so this alerts you right away.</span>}
             {!closed && !locked && rule && (rule.enabled ? <span className="flex min-h-11 items-center text-xs text-accent-softer" aria-live="polite">Alert on</span>
               : <span className="flex min-h-11 items-center gap-2 text-xs text-muted">Alert off <button type="button" onClick={() => void getRepo().alert_rules.update(rule.id, { enabled: true })} aria-label={`Turn on the alert: ${question}`} className="min-h-11 px-1 text-sm font-semibold text-accent hover:underline">Turn on</button></span>)}
             {/* saved, then placed: My bets was only reachable from the bet's own page (Dec 24). Nothing on Free, as everywhere */}
