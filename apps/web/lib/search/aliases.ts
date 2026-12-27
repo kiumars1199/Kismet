@@ -20,6 +20,8 @@ export const TEXT_ALIASES: Record<string, string> = {
   philly: "philadelphia", okc: "oklahoma city", superbowl: "super bowl",
   "super bowl": "super bowl", "pro bowl": "pro bowl",   // kept whole: "bowl game" is college football below, "super bowl game" isn't
   goalscorer: "goal", goalscorers: "goal",   // Kalshi: "Edmonton at Dallas: Goals"
+  // Dec 27: each found nothing. The titles say the index, the company, and "GTA 6".
+  spy: "s&p 500", spx: "s&p 500", qqq: "nasdaq", ndx: "nasdaq", tsla: "tesla", nvda: "nvidia", aapl: "apple", "gta vi": "gta 6",
   pts: "points", yds: "yards",   // "lebron pts", "mahomes pass yds" (Dec 26): titles write them out
 };
 
