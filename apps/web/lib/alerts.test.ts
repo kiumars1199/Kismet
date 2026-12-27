@@ -1,6 +1,7 @@
 import { betFigures } from "@/lib/betFigures";
 import { describe, expect, it } from "vitest";
 import type { MarketsResponse } from "@/lib/api";
+import { kalshiFee, kalshiPaysText } from "@/lib/kalshiHome";
 import { LocalRepo } from "@/lib/repo/local";
 import type { AlertRule } from "@/lib/repo/types";
 import type { Market, Side } from "@/lib/types";
@@ -73,5 +74,12 @@ describe("alerts", () => {
     expect((msg + pick).toLowerCase()).not.toMatch(/bet this|pick|lock/);
     // audit, Dec 12: the alert's payout is the card's (after the fee), not 1 / price
     expect(msg).toContain(`Pays ${betFigures(side(0), { market: market("m") as never }).pays} ·`);
+  });
+  it("an alert's payout is the one on the bet's own card, in either odds format", () => {
+    const kalshi = (ask: number) => ({ ...side(0), ask, mid: ask, fee: kalshiFee(ask) });
+    for (const ask of [0.045, 0.4, 0.995]) {
+      expect(message(market("kalshi:KX-1"), kalshi(ask), "UTC")).toContain(`Pays ${kalshiPaysText(ask)} ·`);
+    }
+    expect(message(market("kalshi:KX-1"), kalshi(0.4), "UTC", null, "american")).toContain("Pays +140 ·");   // it said +150: the fee was left out
   });
 });

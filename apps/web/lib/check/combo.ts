@@ -9,7 +9,7 @@ import type { CheckBase } from "./compute";
 import { cleanEventLine } from "@/lib/format";
 import { score } from "./score";
 import { KALSHI_ID_PREFIX, kalshiPct } from "@/lib/kalshiHome";
-import { parlayX } from "@/lib/parlay";
+import { kalshiMultText } from "@/lib/mult";
 import { quota, type Tier } from "@/lib/entitlements";
 
 export const MIN_COMBO_LEGS = 2;
@@ -121,7 +121,7 @@ export function legLine(l: { outcome: string; price: number; marketId?: string }
   if (l.marketId?.startsWith(KALSHI_ID_PREFIX)) {   // its title names the side; the chance is that price, unless sportsbooks gave one
     const at = `Kalshi price ${kalshiPct(l.price)}`;
     if (!b) return at;
-    return `${b.winProb === null || b.winProb === b.ask ? `${kalshiPct(b.ask)} chance` : `${at} · ${chancePct(b.winProb)} chance`} · pays ${parlayX(1 / (b.ask + b.fee))}`;
+    return `${b.winProb === null || b.winProb === b.ask ? `${kalshiPct(b.ask)} chance` : `${at} · ${chancePct(b.winProb)} chance`} · pays ${kalshiMultText(1 / (b.ask + b.fee))}`;
   }
   const head = `Bet ${l.outcome} at ${pricePct(l.price)}`;
   if (!b) return head;

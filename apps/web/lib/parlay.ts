@@ -3,7 +3,7 @@
 // chance and payout on /check/combo (lib/check/combo.ts uses the same price rule and the same cautious chance).
 import { chancePct } from "@/lib/chance";
 import { combo, MIN_LEGS, type Leg } from "@/lib/combos";
-import { multX } from "@/lib/mult";
+import { kalshiMultText, multX } from "@/lib/mult";
 import { numberText } from "@/lib/intl";
 
 export const PARLAY_STAKE = 10;
@@ -15,7 +15,7 @@ export const parlayX = (x: number): string => `${(Math.round(x * 100) / 100).toF
 export const legPaysText = (l: Pick<Leg, "ask" | "fee" | "kalshi_ticker" | "market_id">): string => {
   const cost = l.ask + l.fee;
   if (!(cost > 0)) return "—";
-  return l.kalshi_ticker || l.market_id.startsWith("kalshi:") ? parlayX(1 / cost) : multX(1 / cost);
+  return l.kalshi_ticker || l.market_id.startsWith("kalshi:") ? kalshiMultText(1 / cost) : multX(1 / cost);
 };
 /** What `stake` dollars pays if every leg wins: "$41.20". */
 export const parlayStakePays = (pays: number, stake = PARLAY_STAKE): string =>

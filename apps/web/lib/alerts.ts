@@ -3,6 +3,7 @@
 // Pure over injected fetchers so it is unit-testable. Messages never say "bet this".
 import type { MarketsResponse } from "@/lib/api";
 import { closesIn, pct, timeIsStart } from "@/lib/format";
+import { hitPays } from "@/lib/mult";
 import { formatOdds } from "@/lib/odds";
 import { FilterState } from "@/lib/filters/state";
 import { fullTitle } from "@/lib/card";
@@ -57,7 +58,9 @@ export function message(m: Market, s: Side, timeZone: string, live?: { ask: numb
   const parts = hasEdge(m) ? [`${pct(s.win_prob)} chance to win`] : [kalshi ? kalshiChanceLine(m, s) : chanceLine(m, s)];
   if (from !== undefined) parts.unshift(`price ${kalshiPct(from).replace("%", "")}→${kalshiPct(ask)}`);
   // the card's payout, after the fee (betQuote: 1 / (price + fee)), never 1 / price (audit, Dec 12: the alert said 1.39x, the card 1.37x)
-  const paid = odds === "american" ? formatOdds(ask, odds) : betQuote(m, s, live ? { ask: live.ask } : {}).paysText ?? "—";
+  // American odds too (Dec 27: they left the fee out, so +150 was announced for a bet that pays +140)
+  const { pays } = betQuote(m, s, live ? { ask: live.ask } : {});
+  const paid = odds === "american" ? formatOdds(pays && 1 / pays, odds) : hitPays({ id: m.id, pays });
   return [`Pays ${paid}`, ...parts,   // the title already names the side
    
     m.closes_at ? `${timeIsStart(m) ? "starts" : "closes"} ${closesAt(m.closes_at, timeZone)} (${closesIn(m.closes_at)})` : null].filter(Boolean).join(" · ");
