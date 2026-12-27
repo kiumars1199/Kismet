@@ -21,3 +21,10 @@ it("the Check box: Search key, no autocorrect, no auto-capitals, no spell check"
   expect(box.getAttribute("autocorrect")).toBe("off");
   expect(box.getAttribute("spellcheck")).toBe("false");
 });
+
+// Dec 27: the browser's own list of things typed in this box before could open over Kismet's results, which show while typing. The Parlay
+// box already turned it off; this one now does too.
+it("the Check box: the browser keeps no list of past entries to drop over our results", () => {
+  const { container } = render(<CheckClient />);
+  expect(container.querySelector("#check-q")!.getAttribute("autocomplete")).toBe("off");
+});
