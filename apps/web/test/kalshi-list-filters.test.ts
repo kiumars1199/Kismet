@@ -40,3 +40,11 @@ it("names only the filters it answers to", () => {
   expect(["pays", "cf", "topics:sports.nfl"].every((k) => kalshiPill(k, FilterState.parse({})))).toBe(true);
   expect(["roi", "vol", "conf"].some((k) => kalshiPill(k, s)) || kalshiPill("wp", s)).toBe(false);
 });
+it("the Topic menu's counts: what each topic leaves, whichever topic is picked (Dec 27: it opened empty, \"No topic called “”.\")", () => {
+  const counts = (o: object) => searchKalshi(ix, { page: 1, page_size: 50, counts: true, ...o }, NOW).topic_counts;
+  const all = { categories: { sports: 2, crypto: 2 }, topics: { "sports.nfl": 2, "crypto.btc": 2 } };
+  expect(counts({})).toEqual(all);
+  expect(counts({ topics: ["sports.nfl"] })).toEqual(all);
+  expect(counts({ filter: { pays_min: 3 } })).toEqual({ categories: { crypto: 1 }, topics: { "crypto.btc": 1 } });
+  expect(counts({ q: "bitcoin" })).toEqual({ categories: { crypto: 1 }, topics: { "crypto.btc": 1 } });
+});

@@ -27,7 +27,9 @@ export interface KalshiRow {
   fee_mult?: number;          // this bet's own Kalshi fee multiplier, when it is not the standard 1
   venue: "kalshi";
 }
-export interface KalshiPage { total: number; page: number; page_size: number; pages: number; rows: KalshiRow[] }
+export interface KalshiPage { total: number; page: number; page_size: number; pages: number; rows: KalshiRow[]; topic_counts?: TopicCounts }
+/** Bets per category ("sports") and per topic under one ("sports.nfl"), as the Polymarket list's facets have them. */
+export interface TopicCounts { categories: Record<string, number>; topics: Record<string, number> }
 
 type Tuple = KalshiIndexFile["rows"][number];
 /** `words(i)`: what a search looks in for row i, made when first asked for; `ready` makes them all ahead of the first search. */
@@ -113,7 +115,7 @@ export const rowAtAsk = (r: KalshiRow, t: Tuple, yes: number | null): KalshiRow 
 /** A row is in topic `id` when its topic is `id` or a child of it ("sports.nfl" is in "sports" and in "sports.nfl"). */
 export const inTopic = (topic: string, id: string) => topic === id || topic.startsWith(`${id}.`);
 
-export interface KalshiQuery { q?: string; topics?: string[]; categories?: string[]; page: number; page_size: number; tz?: string; filter?: KalshiFilter }
+export interface KalshiQuery { q?: string; topics?: string[]; categories?: string[]; page: number; page_size: number; tz?: string; filter?: KalshiFilter; counts?: boolean }
 
 /** The words of a search. A decimal is one word: split at its point, "fed funds above 3.25%" led with "Above 1.25%" (Dec 27). "3.50" is written 3.5. */
 export const tokens = (q: string) => asSearched(fold(q)).replace(/\b(\d+\.\d*[1-9])0+(?!\d)/g, "$1").split(/(?:[^a-z0-9.]|(?<!\d)\.|\.(?!\d))+/).filter(Boolean);
@@ -178,6 +180,30 @@ function byOdds(rows: readonly Tuple[], hits: number[], odds: "favorite" | "unde
 /** Rows whose title, label or ticker contain every word of q, in the topics asked for (OR within topics and
  *  categories, AND between them and with q), biggest volume first. `now` (unix s) hides markets that already closed or whose game started. */
 export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now() / 1000): KalshiPage {
+  const hits = hitsOf(ix, query, now);
+  const size = Math.min(Math.max(1, query.page_size), KALSHI_PAGE_MAX);
+  const pages = Math.max(1, Math.ceil(hits.length / size));
+  const page = Math.min(Math.max(1, query.page), pages);
+  return { total: hits.length, page, page_size: size, pages, rows: hits.slice((page - 1) * size, page * size).map((i) => rowOf(ix.rows[i]!, feeMultOf(ix, ix.rows[i]!))),
+    ...(query.counts ? { topic_counts: topicCounts(ix, query.topics?.length || query.categories?.length ? hitsOf(ix, { ...query, topics: undefined, categories: undefined }, now) : hits) } : {}) };
+}
+
+/** What each topic would leave with the rest of the search as it is (a topic already picked doesn't cut the others' counts). */
+function topicCounts(ix: KalshiIndex, hits: readonly number[]): TopicCounts {
+  const by = new Map<string, number>(), out: TopicCounts = { categories: {}, topics: {} };
+  for (const i of hits) { const t = ix.rows[i]![3]; by.set(t, (by.get(t) ?? 0) + 1); }
+  for (const [topic, n] of by) {
+    const parts = topic.split(".");
+    for (let k = 1; k <= parts.length; k++) {
+      const id = parts.slice(0, k).join("."), into = k === 1 ? out.categories : out.topics;
+      into[id] = (into[id] ?? 0) + n;
+    }
+  }
+  return out;
+}
+
+/** The rows a search finds, in the order they are shown. */
+function hitsOf(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
   const words = query.q ? [...new Set(tokens(query.q))] : [];
   // the first way of reading the search that finds something; a word found only inside another one is the last
   const as = (w: string[] | undefined, r?: Read) => (w ? matches(ix, query, w, now, r).hits : []);
@@ -205,14 +231,10 @@ export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now
   if (!hits.length && wayless.length > 1 && wayless.length < words.length) hits = as(wayless);
   // "blazers wizards over 224.5" with no bet at that number: that game's bets, not nothing
   const lineless = !hits.length && query.q ? query.q.replace(LINES, " ").trim() : "";
-  if (lineless && lineless !== query.q?.trim() && tokens(lineless).some((w) => w.length > 1 && !STOP.has(w))) return searchKalshi(ix, { ...query, q: lineless }, now);
+  if (lineless && lineless !== query.q?.trim() && tokens(lineless).some((w) => w.length > 1 && !STOP.has(w))) return hitsOf(ix, { ...query, q: lineless }, now);
   const f = query.filter;
   if (f && kalshiFiltered(f)) hits = hits.filter((i) => { const t = ix.rows[i]!; return kalshiKeeps({ topic: t[3], ask_cents: t[6], closes_at: t[9], starts_at: t[10] ?? null, fee_mult: feeMultOf(ix, t) }, f, now); });
-  hits = wholeFirst(ix, hits, words);
-  const size = Math.min(Math.max(1, query.page_size), KALSHI_PAGE_MAX);
-  const pages = Math.max(1, Math.ceil(hits.length / size));
-  const page = Math.min(Math.max(1, query.page), pages);
-  return { total: hits.length, page, page_size: size, pages, rows: hits.slice((page - 1) * size, page * size).map((i) => rowOf(ix.rows[i]!, feeMultOf(ix, ix.rows[i]!))) };
+  return wholeFirst(ix, hits, words);
 }
 
 function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: number, read?: Read): { hits: number[]; inside: number[] } {

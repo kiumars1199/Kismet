@@ -50,6 +50,16 @@ test("the Kalshi list keeps to the payout picked, and says so (Dec 27: Pays 3x+ 
   await expect(applied).not.toContainText("Return");   // Kalshi's rows have no return: not named as if it were on
 });
 
+test("the Kalshi list's Topic menu lists its topics, and picking one keeps to it (Dec 27: it opened empty)", async ({ page }) => {
+  await page.goto("/markets?ven=kalshi");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("group", { name: "Quick filters" }).getByRole("button", { name: /^Topic/ }).click();
+  const nfl = page.getByRole("dialog", { name: "Topic" }).getByRole("listitem").filter({ hasText: "NFL" });
+  await expect(nfl).toContainText("4");
+  await nfl.getByRole("checkbox").check();
+  await expect(page.getByTestId("kalshi-row")).toHaveCount(4);
+});
+
 test("the venue chip switches to Kalshi and the URL round-trips", async ({ page }) => {
   await page.goto("/markets");
   await page.waitForLoadState("networkidle");

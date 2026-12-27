@@ -567,7 +567,7 @@ async function kalshiPage(f: FilterState, store: Store, allow: () => Promise<boo
   const ix = await getKalshiIndex();
   if (!ix) return undefined;
   const now = process.env.DATA_CLOCK === "scan" ? store.meta.scanned_at : undefined;
-  const page = searchKalshi(ix, { q: f.q, topics: f.topics, categories: f.categories, page: alone ? f.page : 1, page_size: alone ? f.page_size : 5, tz: f.tz, filter: f }, now);
+  const page = searchKalshi(ix, { q: f.q, topics: f.topics, categories: f.categories, page: alone ? f.page : 1, page_size: alone ? f.page_size : 5, tz: f.tz, filter: f, counts: alone }, now);   // counts: the Topic menu lists topics by their counts: without any it opened empty (Dec 27)
   if (!kalshiDataEnabled()) return page;
   // which of these rows open on Kismet: the same rule as the bet's page (kalshiBetMarket), asked for this page's rows only
   const scanned = Math.floor(ix.fetchedAt), tuples = new Map<string, (typeof ix.rows)[number]>(), want = new Set(page.rows.map((r) => r.ticker));
