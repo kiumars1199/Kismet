@@ -217,6 +217,7 @@ function hitsOf(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
   let lead = query.q ? spreadHits(ix, query, query.q, now) : [];
   if (!lead.length && query.q) lead = totalHits(ix, query, query.q, hits, now);
   if (!lead.length && query.q) lead = winnerHits(ix, query, query.q, hits, now);
+  if (!lead.length && query.q) lead = nearPrice(ix, query, query.q, hits, now);
   if (!lead.length) {
     const right = !hits.length && query.q ? respelled(ix, query.q, now, query.tz) : undefined;
     return right ? hitsOf(ix, { ...query, q: right }, now) : hits;
@@ -275,6 +276,27 @@ function spreadHits(ix: KalshiIndex, query: KalshiQuery, q: string, now: number)
     if (off !== undefined) found.push({ i, off: cover ? Math.abs((t[6] ?? 100) - 50) : off });
   }
   return found.sort((a, b) => a.off - b.off).map((x) => x.i);
+}
+
+/** "$92,000 or above", "Above 3,000": the number a bet's label turns on. */
+const PRICE = /\$?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{3,}(?:\.\d+)?)/;
+/** One typed: "92,500", "$6850", "92.5k". Not odds ("+200") nor a percent. */
+const TYPED_PRICE = /(?<![\w.,$+\-−])\$?(?:(\d{1,3}(?:,\d{3})+|\d{3,})(\.\d+)?(?![\w%])|(\d{2,3}(?:\.\d+)?)k\b)/gi;
+/** "bitcoin 92000", "sp500 6850" with no bet at that number found nothing, though Kalshi has one a step away (Dec 27): the nearest, within a tenth, the
+ *  soonest to close first among those as near. */
+function nearPrice(ix: KalshiIndex, query: KalshiQuery, q: string, hits: readonly number[], now: number): number[] {
+  const way = /\b(?:over|under|above|below)\b/i.test(q), m = [...q.matchAll(TYPED_PRICE)].at(-1);   // the last: "s&p 500 6850"
+  if (!m || (hits.length && !way) || (!way && /^\s*(?:19|20)\d\d$/.test(m[0]))) return [];   // "president 2028" is a year
+  const asked = m[3] ? Number(m[3]) * 1000 : Number(m[1]!.replace(/,/g, "") + (m[2] ?? ""));
+  const rest = `${q.slice(0, m.index)} ${q.slice(m.index + m[0].length)}`.replace(/\b(?:over|under|above|below|at|hits?|reach(?:es)?)\b/gi, " ").trim();
+  if (!tokens(rest).some((w) => /[a-z]{2}/.test(w) && !STOP.has(w))) return [];
+  const found: { i: number; off: number }[] = [];
+  for (const i of hits.length ? hits : wordHits(ix, { ...query, q: rest }, now)) {
+    const line = PRICE.exec(ix.rows[i]![2]), off = line ? Math.abs(Number(line[1]!.replace(/,/g, "")) - asked) : Infinity;
+    if (!off && hits.length) return [];   // Kalshi has that very number, and the words found it
+    if (off <= asked / 10) found.push({ i, off });
+  }
+  return found.sort((a, b) => a.off - b.off || (ix.rows[a.i]![9] ?? Infinity) - (ix.rows[b.i]![9] ?? Infinity)).map((x) => x.i);
 }
 
 /** The team to win a search names, its next game first. "lakers over celtics" led with players' points and "chelsea to win" with Arsenal (Dec 27). */
