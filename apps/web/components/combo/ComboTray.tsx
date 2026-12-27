@@ -145,20 +145,25 @@ export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[];
   // bets changed: the old price goes, and so does one still on its way (it showed up under the new parlay, Dec 24)
   useEffect(() => { asked.current++; setQuote(null); setChecking(false); }, [key]);
 
+  const askKalshi = async (): Promise<Quote | null> => {
+    const r = await fetchEnds("/api/combos/kalshi", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ legs: legs.map((l) => ({ ticker: l.kalshi_ticker, side: l.side_index === 0 ? "yes" : "no" })) }),
+    });
+    return r.ok ? r.json() : null;
+  };
   const check = async () => {
     const mine = ++asked.current;
     setChecking(true);
-    let q: Quote = { ok: false, error: "Couldn't check Kalshi right now." };
-    try {
-      const r = await fetchEnds("/api/combos/kalshi", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ legs: legs.map((l) => ({ ticker: l.kalshi_ticker, side: l.side_index === 0 ? "yes" : "no" })) }),
-      });
-      if (r.ok) q = await r.json();
-    } catch { /* no connection: q says so */ }
+    const q = await askKalshi().catch(() => null) ?? { ok: false as const, error: "Couldn't check Kalshi right now." };
     if (mine !== asked.current) return;
     setQuote(q); setChecking(false);
   };
+  // Kalshi's price stayed as first read for as long as the parlay was open, beside "looked up again every minute" (Dec 27)
+  useWhileWatched(async () => {
+    const mine = asked.current, q = await askKalshi();
+    if (q && mine === asked.current) setQuote(q);
+  }, LEGS_LOOK_MS, { on: !!quote?.ok });
   const k = quote?.ok ? kalshiComboEdge(c.q_low, quote.ask * 100) : null;
   const paper = () =>
     openTicket({

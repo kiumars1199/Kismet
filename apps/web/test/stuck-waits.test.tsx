@@ -56,6 +56,28 @@ describe("Kalshi's price for the parlay", () => {
   });
 });
 
+describe("Kalshi's price for the parlay, left open (Dec 27)", () => {
+  it("is looked up again every minute; nobody selling any more takes it off", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      let now: unknown = { ok: true, ticker: "T", ask: 0.5, ask_cents: 50 };
+      net(async () => json(now));
+      render(tray([leg(1), leg(2)]));
+      const b = await checkButton();
+      await act(async () => { fireEvent.click(b); });
+      const first = screen.getByTestId("kalshi-quote").textContent;
+      now = { ok: true, ticker: "T", ask: 0.4, ask_cents: 40 };
+      await act(async () => { vi.advanceTimersByTime(60_000); });
+      expect(screen.getByTestId("kalshi-quote").textContent).toContain("2.40x");
+      expect(first).not.toContain("2.40x");
+      now = { ok: false, error: "No one is selling this parlay on Kalshi right now." };
+      await act(async () => { vi.advanceTimersByTime(60_000); });
+      expect(screen.queryByTestId("kalshi-quote")).toBeNull();
+      expect(screen.queryByText("No one is selling this parlay on Kalshi right now.")).not.toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+});
+
 describe("Back from Stripe", () => {
   it("the plan button works again when the phone brings the page back", async () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));   // left for Stripe: no answer to this page any more

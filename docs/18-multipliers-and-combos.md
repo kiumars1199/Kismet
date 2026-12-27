@@ -55,7 +55,7 @@ How combos work at each venue:
   `POST /multivariate_event_collections/{collection}` with `{selected_markets:[{market_ticker,event_ticker,side}], with_market_payload:true}`
   (creates or returns the combo market; auth headers `KALSHI-ACCESS-KEY/TIMESTAMP/SIGNATURE`, `lib/kalshiAuth.ts`, env
   `KALSHI_API_KEY_ID` + `KALSHI_PRIVATE_KEY`). Price = the combo's `yes_ask_dollars` (exact; sub-cent ticks), payout `kalshiPays(ask)`
-  after the fee. Results cached 10 min by sorted legs (5000 new combo markets per user per 7 days). Without a key the tray says so and
+  after the fee. The combo market found is remembered 1 h by sorted legs (5000 new combo markets per user per 7 days); its price is read again after 10 s, and every minute while it is on screen. Without a key the tray says so and
   keeps the legs-multiplied estimate. Then a normal order on the combo market.
 - **Polymarket**: no single combo contract. A "combo" there is just the legs bought separately.
 

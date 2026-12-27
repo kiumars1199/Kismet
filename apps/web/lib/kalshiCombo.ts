@@ -49,8 +49,10 @@ const askDollars = (m: Record<string, unknown> | undefined): number | null => {
   return typeof m.yes_ask === "number" && m.yes_ask > 0 && m.yes_ask < 100 ? m.yes_ask / 100 : null;
 };
 
-const CACHE_MS = 10 * 60_000;   // Kalshi allows 5000 new combo markets per user per 7 days; repeats must not hit it again
-const cache = new Map<string, { at: number; q: Extract<ComboQuote, { ok: true }> }>();
+const KNOWN_MS = 60 * 60_000;   // Kalshi allows 5000 new combo markets per user per 7 days; repeats must not hit it again
+const PRICE_MS = 10_000;   // its price, as long as a single bet's (kalshi-live.ts LIVE_TTL_MS): it was kept 10 minutes with the market (Dec 27)
+/** The combo market Kalshi made for these legs, and its last ask (null: nobody was selling). */
+const cache = new Map<string, { made: number; ticker: string; at: number; ask: number | null }>();
 export const clearComboCache = () => cache.clear();
 
 const NO_KEY: ComboQuote = { ok: false, error: "Kalshi's own parlay price isn't connected yet.", code: "no_key" };
@@ -60,13 +62,28 @@ const CODE_MSG: Record<string, string> = {
   invalid_market_combination: "Kalshi doesn't offer a parlay with this mix of bets.",
 };
 
+const quoteOf = (ticker: string, ask: number | null): ComboQuote =>
+  ask === null ? { ok: false, error: "No one is selling this parlay on Kalshi right now.", code: "no_ask" } : { ok: true, ticker, ask, ask_cents: Math.round(ask * 100) };
+
 type Ev = { ticker?: string; is_yes_only?: boolean };
 export async function lookupCombo({ legs }: ComboCheckBody, f: Fetch = fetch, base = kalshiBase()): Promise<ComboQuote> {
   if (!kalshiAuthConfigured()) return NO_KEY;
   const ckey = legs.map((l) => `${l.ticker}:${l.side}`).sort().join("|");
   const hit = cache.get(ckey);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.q;
+  if (hit && Date.now() - hit.at < PRICE_MS) return quoteOf(hit.ticker, hit.ask);
   try {
+    if (hit && Date.now() - hit.made < KNOWN_MS) {
+      // the same market, its price now. One Kalshi no longer has is looked up from the start
+      const m = await json(f, `${base}/markets/${encodeURIComponent(hit.ticker)}`).catch((e: unknown) => {
+        if (e instanceof KalshiError && e.status === 404) return null;
+        throw e;
+      });
+      if (m) {
+        const ask = askDollars(m.market as Record<string, unknown> | undefined);
+        cache.set(ckey, { ...hit, at: Date.now(), ask });
+        return quoteOf(hit.ticker, ask);
+      }
+    }
     const events = await Promise.all(legs.map(async (l) => {
       const m = (await json(f, `${base}/markets/${encodeURIComponent(l.ticker)}`)).market as Record<string, unknown> | undefined;
       return typeof m?.event_ticker === "string" ? m.event_ticker : null;
@@ -97,10 +114,9 @@ export async function lookupCombo({ legs }: ComboCheckBody, f: Fetch = fetch, ba
     if (typeof ticker !== "string" || !Ticker.safeParse(ticker).success) return { ok: false, error: "Kalshi didn't send a price for this parlay." };
     let ask = askDollars(found.market as Record<string, unknown> | undefined);
     if (ask === null) ask = askDollars((await json(f, `${base}/markets/${encodeURIComponent(ticker)}`)).market as Record<string, unknown> | undefined);
-    if (ask === null) return { ok: false, error: "No one is selling this parlay on Kalshi right now.", code: "no_ask" };
-    const q = { ok: true as const, ticker, ask, ask_cents: Math.round(ask * 100) };
-    cache.set(ckey, { at: Date.now(), q });
-    return q;
+    const now = Date.now();
+    cache.set(ckey, { made: now, ticker, at: now, ask });
+    return quoteOf(ticker, ask);
   } catch (e) {
     if (e instanceof KalshiError) {
       console.warn("[kalshi combo]", e.message, e.kcode ?? "");
