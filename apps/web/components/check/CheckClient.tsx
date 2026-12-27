@@ -230,6 +230,13 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     return () => { live = false; };
   }, [deepLinked, limitedNow]);
   const blank = !deepLinked && !found && hits.length === 0;
+  const exampleChips = examples.length > 0 && <>
+    <span className="text-[13px] text-muted">{EXAMPLES_LABEL}</span>
+    {examples.map((w) => (
+      <button key={w} type="button" disabled={busy} onClick={() => { setText(w); void search(w); }}
+        className="min-h-11 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-text hover:border-accent-border disabled:opacity-60">{w}</button>
+    ))}
+  </>;
 
   const limited = found?.kind === "limit";
   const [nextCheck, setNextCheck] = useState("");
@@ -296,13 +303,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
           arriving move nothing, and it goes once there is something on screen. */}
       {blank && (
         <div data-testid="check-examples" className="-mt-2 flex min-h-11 flex-wrap items-center gap-2">
-          {examples.length > 0 && <>
-            <span className="text-[13px] text-muted">{EXAMPLES_LABEL}</span>
-            {examples.map((w) => (
-              <button key={w} type="button" disabled={busy} onClick={() => { setText(w); void search(w); }}
-                className="min-h-11 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-text hover:border-accent-border disabled:opacity-60">{w}</button>
-            ))}
-          </>}
+          {exampleChips}
         </div>
       )}
 
@@ -329,6 +330,13 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       )}
       {/* announced (Dec 25): these two answers were plain text, so a screen reader heard nothing after a tap on Check that failed */}
       {found?.kind === "error" && <p role="alert" data-testid="check-problem" className="rounded-card border border-border bg-surface p-4 text-sm text-soft">{found.text}</p>}
+      {/* Nothing matched (Dec 27): the card said "Try a team or a topic" and the one-tap examples had gone with the first search, so it was
+          a dead end. The same examples, under the message. */}
+      {found?.kind === "error" && found.text === NO_MATCH_TEXT && examples.length > 0 && (
+        <div data-testid="check-examples-again" className="-mt-1 flex min-h-11 flex-wrap items-center gap-2">
+          {exampleChips}
+        </div>
+      )}
       {found?.kind === "limit" && (
         <div data-testid="check-upgrade" className="flex flex-col items-start gap-3 rounded-card border border-accent-border bg-surface p-5">
           <p className="text-sm text-soft">Free includes 1 bet check a day, and you&apos;ve used it. Pro and Premium check as many bets as you like.</p>

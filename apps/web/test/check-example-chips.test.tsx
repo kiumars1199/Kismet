@@ -10,7 +10,7 @@ vi.mock("@/lib/me", () => ({ useMe: () => null }));
 vi.mock("@/components/journal/LogBetButton", () => ({ LogBetButton: () => null }));
 vi.mock("@/components/check/HowToBet", () => ({ HowToBet: () => null }));
 
-import { CheckClient, EXAMPLES_LABEL } from "@/components/check/CheckClient";
+import { CheckClient, EXAMPLES_LABEL, NO_MATCH_TEXT } from "@/components/check/CheckClient";
 
 let calls: string[] = [];
 beforeEach(() => {
@@ -74,4 +74,38 @@ it("the box's hint names no single site: both kinds of link work in it", () => {
   const hint = (screen.getByRole("textbox") as HTMLInputElement).placeholder;
   expect(hint).toBe("Team, topic or a link");
   expect(hint).not.toMatch(/Kalshi|Polymarket/);
+});
+
+// Dec 27: a search that matched nothing said "Try a team or a topic" with the examples gone: a dead end. They are under the message.
+it("nothing matched: the examples are offered again under the message, and a tap searches that word", async () => {
+  vi.stubGlobal("fetch", vi.fn((url: string) => {
+    calls.push(url);
+    if (url === "/api/check/examples") return Promise.resolve(new Response(JSON.stringify({ words: ["NBA", "NFL", "Hockey"] }), { status: 200 }));
+    if (url.startsWith("/api/check/search")) {
+      const hit = new URLSearchParams(url.split("?")[1]).get("q") === "NBA";
+      return Promise.resolve(new Response(JSON.stringify({ markets: hit ? [{ id: "1", question: "Lakers vs. Celtics", side_index: 0, outcome: "Lakers", pays: 1.4 }] : [] }), { status: 200 }));
+    }
+    return Promise.resolve(new Response("{}", { status: 404 }));
+  }));
+  render(<CheckClient />);
+  await waitFor(() => expect(screen.getByRole("button", { name: "NBA" })).toBeTruthy());
+  fireEvent.change(screen.getByLabelText("Bet link or words"), { target: { value: "zzqq" } });
+  await act(async () => { fireEvent.submit(screen.getByLabelText("Bet link or words").closest("form")!); });
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(NO_MATCH_TEXT));
+  expect(screen.queryByTestId("check-examples")).toBeNull();                       // the first screen's row is gone
+  const again = screen.getByTestId("check-examples-again");
+  expect(again.querySelectorAll("button")).toHaveLength(3);
+  expect(again.compareDocumentPosition(screen.getByRole("alert")) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();   // under the message
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "NBA" })); });
+  await waitFor(() => expect(screen.getByText("Lakers vs. Celtics")).toBeTruthy());
+  expect(screen.queryByTestId("check-examples-again")).toBeNull();                 // results are on screen: gone again
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("another problem (nothing typed) offers no examples under it", async () => {
+  render(<CheckClient />);
+  await waitFor(() => expect(screen.getByRole("button", { name: "NBA" })).toBeTruthy());
+  await act(async () => { fireEvent.submit(screen.getByLabelText("Bet link or words").closest("form")!); });
+  await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+  expect(screen.queryByTestId("check-examples-again")).toBeNull();
 });
