@@ -10,6 +10,7 @@ import { swaps, typo } from "@/lib/search/index";
 import { distance } from "@/lib/search/wordIndex";
 import { collegeWords } from "@/lib/collegeTeams";
 import { spreadAsked, spreadOff } from "@/lib/check/spread";
+import { byTotal, isGameTotal, namesIn, totalAsked, totalOff } from "@/lib/check/total";
 import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
 import { kalshiPageUrl } from "@/lib/trade/urls";
 import { kalshiFiltered, kalshiKeeps, type KalshiFilter } from "@/lib/filters/kalshiList";
@@ -211,7 +212,9 @@ function topicCounts(ix: KalshiIndex, hits: readonly number[]): TopicCounts {
 /** The rows a search finds, in the order they are shown. A spread typed ("jets -6.5", "jets by 7") starts with the bets it means, the nearest line
  *  first: the most traded came first, so it led with New England's, and "jets -7" with who wins (Dec 27). */
 function hitsOf(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
-  const hits = wordHits(ix, query, now), lead = query.q ? spreadHits(ix, query, query.q, now) : [];
+  const hits = wordHits(ix, query, now);
+  let lead = query.q ? spreadHits(ix, query, query.q, now) : [];
+  if (!lead.length && query.q) lead = totalHits(ix, query, query.q, hits, now);
   if (!lead.length) {
     const right = !hits.length && query.q ? respelled(ix, query.q, now, query.tz) : undefined;
     return right ? hitsOf(ix, { ...query, q: right }, now) : hits;
@@ -270,6 +273,33 @@ function spreadHits(ix: KalshiIndex, query: KalshiQuery, q: string, now: number)
     if (off !== undefined) found.push({ i, off: cover ? Math.abs((t[6] ?? 100) - 50) : off });
   }
   return found.sort((a, b) => a.off - b.off).map((x) => x.i);
+}
+
+/** "chiefs broncos over", "chiefs broncos o/u": the total, with no line named. */
+const JUST_TOTAL = /^(?:over\s*[/ -]?\s*under|o\s?\/\s?u)\s+|\s+(?:over\s*[/ -]?\s*under|o\s?\/\s?u|overs?|unders?)$/i;
+/** The totals a search means. "chiefs broncos over" led with players' yards and spreads ("wins by over 6.5"), "chiefs over 45" with who wins, and
+ *  "mahomes 260 yards" found nothing, as Kalshi has 250 and 275 (Dec 27). With no line named: the next game's totals, the main one (nearest even) first. */
+function totalHits(ix: KalshiIndex, query: KalshiQuery, q: string, hits: readonly number[], now: number): number[] {
+  const read = (s: string) => parse(s, { now: now * 1000, tz: query.tz }), bet = (i: number) => ({ kalshi_ticker: ix.rows[i]![0], question: ix.rows[i]![1] });
+  type Found = { i: number; off: number; total: boolean };
+  // the words often found them already, further down: a second search only when they didn't
+  const pick = (of: (i: number) => Found | undefined, again: string): Found[] => {
+    const from = (list: readonly number[]) => list.flatMap((i) => (ix.rows[i]![10] != null && of(i)) || []);
+    const had = from(hits);
+    return had.length ? had : from(wordHits(ix, { ...query, q: again }, now));
+  };
+  const plain = q.replace(/[?!.]+$/, "").trim(), rest = plain.replace(JUST_TOTAL, "").trim();
+  if (rest !== plain) {
+    const p = read(rest);
+    if (!namesIn(p).length || p.marketTypes) return [];
+    return pick((i) => (isGameTotal(bet(i)) && kalshiBetTypes(bet(i)).includes("totals") ? { i, off: Math.abs((ix.rows[i]![6] ?? 100) - 50), total: true } : undefined), `${rest} total`)
+      .sort((a, b) => ix.rows[a.i]![10]! - ix.rows[b.i]![10]! || a.off - b.off).map((x) => x.i);   // the team's next game first
+  }
+  const ask = totalAsked(plain, read);
+  if (!ask || (!ask.way && hits.length) || read(plain).closes) return [];   // a number alone may be anything ("jan 9"): only when the words found nothing
+  const near = pick((i) => { const off = totalOff(bet(i), ix.rows[i]![2], ask); return off === undefined ? undefined : { i, off, total: isGameTotal(bet(i)) }; }, ask.rest.replace(/\b(?:over|under)\b/gi, " ").trim());
+  const held = new Set(hits);
+  return near.some((x) => !x.off && held.has(x.i)) ? [] : near.sort(byTotal).map((x) => x.i);   // Kalshi has that very line, and the words found it
 }
 
 function wordHits(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {

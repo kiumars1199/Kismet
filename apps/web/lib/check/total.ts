@@ -1,0 +1,39 @@
+// A total or a player's number as people type it ("blazers wizards over 224.5", "mahomes 260 yards"), and which Kalshi bet is nearest to it. Shared by
+// Check a bet and the Parlay search (lib/check/kalshi-find.ts) and All bets (lib/data/kalshi-index.ts). No data loading here.
+import { kalshiSearchRank } from "@/lib/kalshiGame";
+import type { ParsedQuery } from "@/lib/search/parse";
+import type { Market } from "@/lib/types";
+import { teamWords, wordsOf } from "./spread";
+
+const NUMBER = /(?:^|\s)(?:(over|under|o|u)\s?)?(\d{1,3}(?:\.\d)?)(\+| or more)?(?=\s|$)/gi;
+
+/** What a typed number asks for. `n`: the line; `way`: over, under, or not said; `rest`: the search without the number; `typed`: the names in it. */
+export interface TotalAsk { n: number; way: "o" | "u" | ""; rest: string; typed: string[]; read: ParsedQuery }
+/** undefined = no number, more than one, or nobody named. */
+export function totalAsked(q: string, read: (s: string) => ParsedQuery): TotalAsk | undefined {
+  const found = [...q.matchAll(NUMBER)], m = found[0];
+  if (!m || found.length > 1) return undefined;
+  const way = (m[1]?.toLowerCase()[0] ?? (/\bunder\b/i.test(q) ? "u" : /\bover\b/i.test(q) ? "o" : "")) as TotalAsk["way"], x = Number(m[2]);
+  // "over 225" is 226 and up, "25 points" and "25+" are 25 and up, "under 225" is 224 and down
+  const n = Number.isInteger(x) ? (way === "o" && !m[3] ? x + 0.5 : x - 0.5) : x;
+  const rest = `${q.slice(0, m.index)} ${way === "o" ? "over" : way === "u" ? "under" : ""} ${q.slice(m.index + m[0].length)}`.replace(/\b(over|under)\b(?=.*\b\1\b)/gi, " ");
+  const p = read(rest), typed = namesIn(p);
+  return typed.length ? { n, way, rest, typed, read: p } : undefined;
+}
+/** The names in a search, without its "over" or "under". */
+export const namesIn = (p: ParsedQuery) => wordsOf(p.text.join(" ")).filter((w) => w !== "over" && w !== "under");
+
+/** How far this bet's line is from the one asked for. `label`: the bet's Yes. undefined = not a total or a player's number, or too far off. */
+export function totalOff(m: Pick<Market, "kalshi_ticker" | "question">, label: string, { n, typed }: Pick<TotalAsk, "n" | "typed">): number | undefined {
+  const line = /^(.*?)\b(?:over (\d+(?:\.\d+)?)|(\d+)\+)/i.exec(label);
+  if (!line || /\bwins? by\b/i.test(label)) return undefined;
+  const off = Math.abs((line[2] ? Number(line[2]) : Number(line[3]) - 0.5) - n);
+  if (off > Math.max(3, n * 0.15)) return undefined;
+  // one team's total is only for that team: "colts over 23.5" is not the Bengals' 24.5
+  if (/: team total$/i.test(m.question)) { const { own } = teamWords(m, line[1]!); if (!typed.some((w) => own.has(w))) return undefined; }
+  return off;
+}
+
+/** The game's own total before its players' and its parts', then the nearest line. */
+export const byTotal = (a: { off: number; total: boolean }, b: { off: number; total: boolean }) => Number(b.total) - Number(a.total) || a.off - b.off;
+export const isGameTotal = (m: Pick<Market, "kalshi_ticker" | "question">) => kalshiSearchRank(m) === 1;
