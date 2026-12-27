@@ -28,8 +28,8 @@ const COLLEGE = /\b(pitt(?:sburgh)?|duke|baylor|auburn|lsu|clemson|memphis|misso
 const BOWLS = /(?<!\b(?:super|pro) ?)\b(?:(?:college )?bowl (?:games?|season)|college bowls?|bowls)\b/g;
 /** "nfc championship", "afc title game": Kalshi writes "National Football Conference Champion". */
 const CONFERENCE = /\b([an]fc) (?:championships?|title)(?: game)?\b/g;
-/** A search as titles write it: initials joined, "s&p" as one word, and a bet slip's "o47.5", "u 47.5" as "over 47.5", "under 47.5" ("England U21" is a team). Lower case in and out. */
-export const asSearched = (q: string): string => joinInitials(q).replace(CONFERENCE, "$1 champion").replace(COLLEGE, "$1").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
+/** A search as titles write it: "gas prices" as "gas price", which finds both (it found only titles that say "prices", Dec 27); initials joined, "s&p" as one word, and a bet slip's "o47.5", "u 47.5" as "over 47.5", "under 47.5" ("England U21" is a team). Lower case in and out. */
+export const asSearched = (q: string): string => joinInitials(q).replace(/\bprices\b/g, "price").replace(CONFERENCE, "$1 champion").replace(COLLEGE, "$1").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
 
 const SAINTS = "louis|john|joseph|mary|peter|paul|francis|thomas|bonaventure|cloud|kitts|lucia|gallen|pauli|etienne|patrick|gilloise|helens";
 const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\bsaint[ -](?=(?:${SAINTS})\\b)`);
@@ -72,10 +72,13 @@ const STATS: Record<string, string[]> = {
 const STAT = /\b(?:assist|steal|block|(?:double|triple)[ -]double|interception|anytime touchdown|shots on goal|home run|strikeout)(?=s?\b)/g;
 const SUM = /\b(points\W+(?:and )?)?rebounds\b(\W+(?:and )?assists\b)?/;   // "Points + Rebounds + Assists"
 const MAYBE = /\b(?:steal|block|(?:double|triple)[ -]double|interception|shots on goal|home run|strikeout)s?\b|mrbeast|\dbps\b|\d\+? bps\b|maintains? rate|\bno change\b|\btie$|\breceptions?\b|\brebounds?\b|\bko\b|\bcfp\b|college football playoff|[a-z]&[a-z]|['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
+/** "fed decision january", "cpi december" found nothing (Dec 27): the titles say "in Jan 2027". On its own: many titles have a date, and need nothing else. */
+const MONTH = /\b(?:Jan|Feb|Mar|Apr|Ju[nl]|Aug|Sept?|Oct|Nov|Dec)\b/;
+const MONTHS: Record<string, string[]> = { Jan: ["january"], Feb: ["february"], Mar: ["march"], Apr: ["april"], Jun: ["june"], Jul: ["july"], Aug: ["august"], Sep: ["september"], Sept: ["september"], Oct: ["october"], Nov: ["november"], Dec: ["december"] };
 /** The words of a title as people may type them instead, for the index to hold beside the title's own. */
 export function alsoTyped(title: string): string[] {
-  const short = title.match(SHORTS);
-  if (!short && !MAYBE.test(title)) return NONE;
+  const short = title.match(SHORTS), month = MONTHS[MONTH.exec(title)?.[0] ?? ""] ?? NONE;
+  if (!short && !MAYBE.test(title)) return month;
   const s = fold(title);
   const out = (s.match(/[a-z0-9]+(?:['’ʼ][a-z0-9]+)+/g) ?? NONE).map((w) => w.replace(/['’ʼ]/g, ""));
   for (const w of s.match(INITIALS) ?? NONE) out.push(joinInitials(w));
@@ -106,6 +109,6 @@ export function alsoTyped(title: string): string[] {
   if (/\bmaintains? rate|\bno change\b/.test(s)) out.push("hold", "holds", "pause", "pauses", "maintain", "keep", "keeps", "steady", "rates");
   if (/\bmrbeast\b/.test(s)) out.push("mr", "beast");
   for (const w of s.match(NTHS) ?? NONE) out.push(NTH[w]!);
-  out.push(...numbers(s), ...(short ?? NONE).flatMap((w) => SHORT[w]!));
+  out.push(...month, ...numbers(s), ...(short ?? NONE).flatMap((w) => SHORT[w]!));
   return out.length ? [...new Set(out)] : NONE;
 }
