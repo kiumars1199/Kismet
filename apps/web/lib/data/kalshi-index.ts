@@ -7,6 +7,7 @@ import { TEXT_ALIASES } from "@/lib/search/aliases";
 import { alsoTyped, asSearched, fold } from "@/lib/search/spelling";
 import { MONEY_WAY, STOP, parse } from "@/lib/search/parse";
 import { collegeWords } from "@/lib/collegeTeams";
+import { spreadAsked, spreadOff } from "@/lib/check/spread";
 import { kalshiBetTypes } from "@/lib/kalshiGame";
 import { kalshiPageUrl } from "@/lib/trade/urls";
 import { kalshiFiltered, kalshiKeeps, type KalshiFilter } from "@/lib/filters/kalshiList";
@@ -202,8 +203,28 @@ function topicCounts(ix: KalshiIndex, hits: readonly number[]): TopicCounts {
   return out;
 }
 
-/** The rows a search finds, in the order they are shown. */
+/** The rows a search finds, in the order they are shown. A spread typed ("jets -6.5", "jets by 7") starts with the bets it means, the nearest line
+ *  first: the most traded came first, so it led with New England's, and "jets -7" with who wins (Dec 27). */
 function hitsOf(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
+  const hits = wordHits(ix, query, now), lead = query.q ? spreadHits(ix, query, query.q, now) : [];
+  if (!lead.length) return hits;
+  const led = new Set(lead);
+  return [...lead, ...hits.filter((i) => !led.has(i))];
+}
+
+function spreadHits(ix: KalshiIndex, query: KalshiQuery, q: string, now: number): number[] {
+  const ask = spreadAsked(q, (s) => parse(s, { now: now * 1000, tz: query.tz }));
+  if (ask?.near === undefined) return [];
+  const found: { i: number; off: number }[] = [];
+  for (const i of wordHits(ix, { ...query, q: `${ask.rest} spread` }, now)) {
+    const t = ix.rows[i]!, off = spreadOff({ kalshi_ticker: t[0], question: t[1] }, t[2], ask);
+    if (off === "either") return [];
+    if (off !== undefined) found.push({ i, off });
+  }
+  return found.sort((a, b) => a.off - b.off).map((x) => x.i);
+}
+
+function wordHits(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
   const words = query.q ? [...new Set(tokens(query.q))] : [];
   // the first way of reading the search that finds something; a word found only inside another one is the last
   const as = (w: string[] | undefined, r?: Read) => (w ? matches(ix, query, w, now, r).hits : []);
@@ -231,7 +252,7 @@ function hitsOf(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
   if (!hits.length && wayless.length > 1 && wayless.length < words.length) hits = as(wayless);
   // "blazers wizards over 224.5" with no bet at that number: that game's bets, not nothing
   const lineless = !hits.length && query.q ? query.q.replace(LINES, " ").trim() : "";
-  if (lineless && lineless !== query.q?.trim() && tokens(lineless).some((w) => w.length > 1 && !STOP.has(w))) return hitsOf(ix, { ...query, q: lineless }, now);
+  if (lineless && lineless !== query.q?.trim() && tokens(lineless).some((w) => w.length > 1 && !STOP.has(w))) return wordHits(ix, { ...query, q: lineless }, now);
   const f = query.filter;
   if (f && kalshiFiltered(f)) hits = hits.filter((i) => { const t = ix.rows[i]!; return kalshiKeeps({ topic: t[3], ask_cents: t[6], closes_at: t[9], starts_at: t[10] ?? null, fee_mult: feeMultOf(ix, t) }, f, now); });
   return wholeFirst(ix, hits, words);

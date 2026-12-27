@@ -6,9 +6,7 @@ import { apply } from "@/lib/filters/apply";
 import { KALSHI_ID_PREFIX, kalshiPays, kalshiTitle } from "@/lib/kalshiHome";
 import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
 import { parse, type ParsedQuery } from "@/lib/search/parse";
-import { kalshiNicknames } from "@/lib/kalshiTeams";
-import { collegeWords } from "@/lib/collegeTeams";
-import { fold } from "@/lib/search/spelling";
+import { LINE, spreadAsked, spreadOff, teamWords, wordsOf } from "@/lib/check/spread";
 import type { Market, Side, StoreMarket } from "@/lib/types";
 
 export interface CheckHit { id: string; question: string; side_index: 0 | 1; outcome: string; pays: number | null }
@@ -62,32 +60,6 @@ const sideAsked = (m: Market, s: Side, q: string, p: ParsedQuery): Side => {
   const want = m.sides[asked ?? 0];
   return want && kalshiPays(want.ask) !== null ? want : s;
 };
-
-/** "jmu +6.5", "bengals -7.5 1st half": a point spread as every sportsbook writes it. American odds have three digits or more. */
-const LINE = /(?:^|\s)([+\-−])\s?(\d{1,2}(?:\.\d)?)(?=\s|$)/;
-/** "bengals to win by 10", "colts by 7+": 10 or more is Kalshi's "wins by over 9.5". "by more than 7" is over 7.5. */
-const BY = /(?:^|\s)(?:to )?(?:(win|wins|winning|beat|lose|loses|losing) )?by (over |more than |at least )?(\d{1,2}(?:\.\d)?)\+?(?: or more)?(?=\s|$)/i;
-/** "bengals beat colts by 8", "bengals over colts by 8": the team before the word wins, not the one next to the number. "vs" says neither. */
-const BEATS = /\s(?:(?:to |will )?(?:beats?|beating|defeats?|defeating)|(?:to )?(?:wins?|winning) (?:over|against|vs\.?)|over|against)\s/i, VERSUS = /\s(?:vs?\.?|versus|@|at)\s/i;
-/** The spread typed, as a line: the team gives it (it must win by more), or takes it. */
-function lineOf(q: string): { at: number; end: number; gives: boolean; n: number; words?: true } | undefined {
-  const m = LINE.exec(q);
-  if (m) return { at: m.index, end: m.index + m[0].length, gives: m[1] !== "+", n: Number(m[2]) };
-  const b = BY.exec(q);
-  if (!b || /^los/i.test(b[1] ?? "") || /\b(?:not|won'?t|under|less|fewer)\b/i.test(q)) return undefined;   // to lose by 3 is the other team's bet: left to the words
-  const n = Number(b[3]), whole = Number.isInteger(n);
-  return { at: b.index, end: b.index + b[0].length, gives: true, words: true, n: whole ? (/over|more than/i.test(b[2] ?? "") ? n + 0.5 : n - 0.5) : n };
-}
-/** "Michigan St." is typed "michigan state". */
-const wordsOf = (s: string) => fold(s).split(/[^a-z0-9]+/).filter((w) => w.length > 1).map((w) => (w === "state" ? "st" : w));
-/** The words that mean the team a bet is on (its city, nickname, short name), and those of its whole game. */
-function teamWords(m: StoreMarket, team: string): { own: Set<string>; game: string[]; all: Set<string> } {
-  const ticker = m.kalshi_ticker ?? "", [series, , end = ""] = ticker.split("-"), title = m.question.split(":")[0]!, game = wordsOf(title);
-  return {
-    own: new Set([...wordsOf(team), ...kalshiNicknames(`${series}-X-${end.replace(/\d+$/, "")}`), ...collegeWords(ticker, team)]),
-    game, all: new Set([...game, ...kalshiNicknames(ticker), ...collegeWords(ticker, title)]),
-  };
-}
 
 /** "will the colts win", "colts beat bengals", "colts lose to bengals", "colts won't win", "colts to cover": who wins, said about one team. The likelier
  *  team's bet came first whoever was named, and "lose" or "upset" found nothing (Dec 26). `only`: nothing else fits ("lose", "won't").
@@ -147,28 +119,16 @@ export function nearSides(ks: Store, q: string, tz?: string): { market: StoreMar
  *  the other team's: "jmu +6.5" offered "James Madison to win by 7 or more", the opposite kind of bet (Dec 26). The line typed comes first, then the
  *  nearest ones. undefined = no spread was typed, or not clear on which team. */
 export function spreadSides(ks: Store, q: string, tz?: string): { market: StoreMarket; side: Side }[] | undefined {
-  const line = lineOf(q);
-  if (!line) return undefined;
-  const { gives, n } = line, typedBefore = q.slice(0, line.at), after = q.slice(line.end), beats = gives ? BEATS.exec(typedBefore) : null;
-  if (!beats && line.words && VERSUS.test(typedBefore)) return undefined;   // "bengals vs colts by 8": by whom?
-  const before = beats ? `${typedBefore.slice(0, beats.index)} ${typedBefore.slice(beats.index + beats[0].length)}` : typedBefore, winner = beats ? typedBefore.slice(0, beats.index) : before;
-  const rest = `${before} ${after}`.replace(/\b(?:spread|points?|pts)\b/gi, " ").trim();
-  if (!rest) return undefined;
-  const names = (s: string) => wordsOf(parse(s, { cities: ks.search.cities, tz }).text.join(" "));   // short names written out, "spread" and "1st half" left out
-  const near = names(winner).at(-1) ?? names(after)[0], part = !!parse(rest, { cities: ks.search.cities, tz }).periods;
-  const f = FilterState.parse({ q: fitted(rest, " spread"), tz, view: "markets", group_by_event: false, page_size: 200 });
+  const ask = spreadAsked(q, (x) => parse(x, { cities: ks.search.cities, tz }));
+  if (!ask) return undefined;
+  const f = FilterState.parse({ q: fitted(ask.rest, " spread"), tz, view: "markets", group_by_event: false, page_size: 200 });
   const found: { market: StoreMarket; side: Side; off: number }[] = [];
   for (const { market } of apply(ks, f, undefined, undefined, { quick: true }).rows) {
-    const label = /^(.+?) wins? by (?:over|more than) (\d+(?:\.\d+)?)/i.exec(market.sides[0]!.outcome);
-    if (!label || !kalshiBetTypes(market).includes("spreads") || (!part && kalshiSearchRank(market) !== 1)) continue;
-    const { own, game, all } = teamWords(market, label[1]!);
-    const typed = near !== undefined && own.has(near);
-    // the other team's words are the game's that aren't this one's; a word both have ("new york") says neither
-    const other = !typed && near !== undefined && all.has(near);
-    if (typed && game.filter((w) => w === near).length > 1) return undefined;
-    if (!(gives ? typed : other)) continue;
-    const side = market.sides[gives ? 0 : 1];
-    if (side) found.push({ market, side, off: Math.abs(Number(label[2]) - n) });
+    const off = spreadOff(market, market.sides[0]!.outcome, ask);
+    if (off === "either") return undefined;
+    if (off === undefined) continue;
+    const side = market.sides[ask.gives ? 0 : 1];
+    if (side) found.push({ market, side, off });
   }
   return found.length ? found.sort((a, b) => a.off - b.off) : undefined;
 }
