@@ -11,7 +11,7 @@ import { SITE } from "@/lib/site";
 import type { PlanCtx } from "./Plans";
 
 vi.mock("@/lib/telemetry", () => ({ track: vi.fn() }));
-vi.mock("next/link", () => ({ default: ({ href, children, ...p }: { href: string; children: React.ReactNode }) => <a href={href} {...p}>{children}</a> }));
+vi.mock("next/link", () => ({ default: ({ href, children, ...p }: { href: string; children: React.ReactNode }) => <a href={href} {...p}>{children}</a>, useLinkStatus: () => ({ pending: false }) }));
 const { Plans, MONTHS_FREE, TRIAL_NOTE, EARLY_MONTHLY } = await import("./Plans");
 const { planBodies } = await import("./plan-copy");
 

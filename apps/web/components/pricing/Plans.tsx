@@ -5,6 +5,9 @@
 // T-291 #12: the server passes what it knows (`ctx`: billing, accounts, signed in, plan), so the first HTML has the
 // right button; /api/me takes over once it answers. Before T-291 the buttons read "Coming soon" until /api/me came back.
 import Link from "next/link";
+// Inside each plan button (Dec 27): on a slow connection "Start trial" showed nothing for 5 s while the next page loaded. With this the
+// next page's shape is up 150 ms after the tap; a page that is already there never shows it.
+import { LinkPending } from "@/components/shell/LinkPending";
 import dynamic from "next/dynamic";
 
 const PlansSticky = dynamic(() => import("./PlansSticky").then((m) => m.PlansSticky), { ssr: false });
@@ -219,20 +222,20 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
   // Dec 27: a paying member saw "Start free" on the Free card: a link to sign-up, for someone signed in and on a bigger plan. What Free
   // has is part of their plan, and the card says so, as the Pro card does for a Premium member.
   if (id === "free") return ctx.signedIn && ctx.tier === "free"
-    ? <Link href="/account" className={cls}>Your plan</Link>
+    ? <Link href="/account" className={cls}>Your plan<LinkPending late /></Link>
     : hasPaidPlan(ctx)
-      ? <Link href="/account" className={cls} data-testid={tid("included-free")}>Included in your plan</Link>
-      : <Link href="/signup" className={cls} data-testid="start-free">Start free</Link>;
-  if (ctx.demo) return <Link href="/" className={cls}>{label ?? "Start trial"}</Link>;
+      ? <Link href="/account" className={cls} data-testid={tid("included-free")}>Included in your plan<LinkPending late /></Link>
+      : <Link href="/signup" className={cls} data-testid="start-free">Start free<LinkPending late /></Link>;
+  if (ctx.demo) return <Link href="/" className={cls}>{label ?? "Start trial"}<LinkPending late /></Link>;
   if (!ctx.billing) return <button type="button" disabled className={cls}>Coming soon</button>;
   if (!ctx.signedIn) {
     const back = `/pricing?start=${id}_${annual ? "yearly" : "monthly"}`;
-    return <Link href={`/signup?next=${encodeURIComponent(back)}`} className={cls} data-testid={tid(`start-trial-${id}`)}>{label ?? "Start trial"}</Link>;
+    return <Link href={`/signup?next=${encodeURIComponent(back)}`} className={cls} data-testid={tid(`start-trial-${id}`)}>{label ?? "Start trial"}<LinkPending late /></Link>;
   }
-  if (ctx.tier === id) return <Link href="/account" className={cls}>Your plan</Link>;
+  if (ctx.tier === id) return <Link href="/account" className={cls}>Your plan<LinkPending late /></Link>;
   const tier = ctx.tier;
   const act = tier === "free" ? "checkout" : otherPlanAction(id, tier, !!ctx.noSub);
-  if (act === "included") return <Link href="/account" className={cls} data-testid={tid(`included-${id}`)}>Included in your plan</Link>;
+  if (act === "included") return <Link href="/account" className={cls} data-testid={tid(`included-${id}`)}>Included in your plan<LinkPending late /></Link>;
   const name = id === "pro" ? "Pro" : "Premium";
 
   /** `resumed`: opened by the page itself on the way back from signing in, not by a tap. */
