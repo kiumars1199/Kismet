@@ -45,8 +45,12 @@ test("sticky bar: fixed to the screen once the cards scroll by, the chosen plan 
   await page.mouse.wheel(0, 2000);
   await expect(bar).toContainText("Get Pro · $11.99/mo");
   await page.locator('section[aria-labelledby="plan-premium"]').click({ position: { x: 20, y: 20 } });
-  await page.mouse.wheel(0, 2000);
+  await page.getByRole("heading", { name: "Compare plans" }).scrollIntoViewIfNeeded();   // past the cards, above the footer
   await expect(bar).toContainText("Get Premium · $19.99/mo");
+  // at the very bottom the bar steps aside: it sat over the footer's last links, which nothing could scroll clear (Dec 27)
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect(bar).toHaveCount(0);
+  await expect(page.locator("footer").getByRole("link", { name: "Terms", exact: true })).toBeInViewport();
 });
 
 test("the Free plan says how the daily bets are picked", async ({ page }) => {

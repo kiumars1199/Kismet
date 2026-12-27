@@ -24,12 +24,17 @@ export function PlansSticky({ cards, chosen, annual, ctx }: { cards: RefObject<H
     const check = () => {
       raf = 0;
       const el = cards.current?.querySelector(`[data-plan-button="${chosen}"]`);
-      setPast(!!el && el.getBoundingClientRect().bottom < 0);   // the card's own button is above the screen
+      // the card's own button is above the screen, and the page's footer is not on it yet. At the very bottom the bar sat over the
+      // footer's last rows (Terms, Privacy, Refunds, Contact; at 320 px Results and Status too) and no scrolling could bring them out
+      // from under it (Dec 27). Once the footer shows, the bar steps aside; scroll up and it is back.
+      const footer = document.querySelector("footer");
+      setPast(!!el && el.getBoundingClientRect().bottom < 0 && !(footer && footer.getBoundingClientRect().top < innerHeight));
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(check); };
     check();
     addEventListener("scroll", onScroll, { passive: true });
-    return () => { removeEventListener("scroll", onScroll); if (raf) cancelAnimationFrame(raf); };
+    addEventListener("resize", onScroll);   // a turned phone, or the address bar folding away, moves the footer too
+    return () => { removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); if (raf) cancelAnimationFrame(raf); };
   }, [cards, chosen]);
   // Dec 27: for a member who already has the chosen plan (or a bigger one) the bar was a big bright "Your plan" button over the page, with
   // "That's $10/mo. Cancel anytime." under it: a call to buy what they have. No bar then. Choosing the other paid card still brings its bar.
