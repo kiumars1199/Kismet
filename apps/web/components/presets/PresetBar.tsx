@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { defaultState, type FilterState } from "@/lib/filters/state";
 import { parse } from "@/lib/filters/url";
-import { BUILTIN_PRESETS, PresetQuotaError, SHARE_KEY, presetState, replacePatch, sameView, savePresetFromState, shareLink, toQuery } from "@/lib/presets";
+import { BUILTIN_PRESETS, SHARE_KEY, presetState, replacePatch, saveError, sameView, savePresetFromState, shareLink, toQuery } from "@/lib/presets";
 import { getRepo, type Preset } from "@/lib/repo";
 import { useCollection } from "@/lib/repo/hooks";
 import { suggestViewName } from "@/lib/presets-name";
@@ -46,7 +46,7 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
   const active = exact ?? items.find((i) => i.id === activeId);
   const dirty = !exact && !!active;
 
-  // mount: remember the active preset; a shared link offers "Save to my presets"
+  // mount: remember the active preset; a shared link offers "Save to my views"
   useEffect(() => {
     if (booted.current) return;
     booted.current = true;
@@ -92,7 +92,7 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
       const p = await savePresetFromState(from, name, emoji);
       setActiveId(p.id); session.set(p.id); setDialog(null); setError(null); flash(`Saved “${p.name}”`);
     } catch (e) {
-      setError(e instanceof PresetQuotaError ? `You can keep ${e.limit} saved ${e.limit === 1 ? "view" : "views"} on your plan. Delete one or upgrade.` : "Couldn’t save. Try again.");
+      setError(saveError(e));
     }
   }
 
@@ -204,8 +204,8 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
 
       <SaveViewDialog
         open={!!dialog}
-        title={dialog?.mode === "rename" ? "Rename view" : dialog?.mode === "shared" ? "Save shared view to my presets" : "Save this view"}
-        submitLabel={dialog?.mode === "rename" ? "Rename" : dialog?.mode === "shared" ? "Save to my presets" : "Save"}
+        title={dialog?.mode === "rename" ? "Rename view" : dialog?.mode === "shared" ? "Save this shared view" : "Save this view"}
+        submitLabel={dialog?.mode === "rename" ? "Rename" : dialog?.mode === "shared" ? "Save to my views" : "Save"}
         name={dialog?.name}
         emoji={dialog?.emoji}
         error={error}

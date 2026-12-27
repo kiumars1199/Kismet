@@ -27,7 +27,7 @@ test("S4 presets: save, switch, re-apply, share", async ({ page, browser, baseUR
   await page.reload();
   await expect(page.getByRole("button", { name: /^NFL edges/, pressed: true })).toBeVisible();
 
-  // share link → new context (no presets) → offered "Save to my presets", same rows
+  // share link → new context (no presets) → offered "Save to my views", same rows
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL! });
   await page.getByRole("button", { name: "More actions for NFL edges" }).click();
   await page.getByRole("menuitem", { name: "Copy share link" }).click();
@@ -37,7 +37,7 @@ test("S4 presets: save, switch, re-apply, share", async ({ page, browser, baseUR
   const other = await browser.newContext();
   const p2 = await other.newPage();
   await p2.goto(link);
-  await p2.getByRole("dialog").getByRole("button", { name: "Save to my presets" }).click();
+  await p2.getByRole("dialog").getByRole("button", { name: "Save to my views" }).click();
   await expect(p2.getByRole("button", { name: /^NFL edges/, pressed: true })).toBeVisible();
   await expect.poll(() => rowIds(p2)).toEqual(before);
   await other.close();
