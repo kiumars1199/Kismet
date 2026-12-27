@@ -99,6 +99,27 @@ describe("Kalshi combo check", () => {
     expect(calls.filter((c) => c.init?.method === "POST")).toHaveLength(1);
   });
 
+  it("a repeat after 10 seconds reads the same market's price now, without asking Kalshi for a new market", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const { f } = fake(base());
+      await lookupCombo({ legs }, f, BASE);
+      vi.setSystemTime(Date.now() + 11_000);
+      const later = fake({ "/markets/KXMVE-COMBO-1": { market: { yes_ask_dollars: "0.3010" } } });
+      expect(await lookupCombo({ legs }, later.f, BASE)).toEqual({ ok: true, ticker: "KXMVE-COMBO-1", ask: 0.301, ask_cents: 30 });
+      expect(later.calls).toHaveLength(1);
+      vi.setSystemTime(Date.now() + 11_000);
+      const nobody = fake({ "/markets/KXMVE-COMBO-1": { market: { yes_ask_dollars: "0.0000" } } });
+      expect(await lookupCombo({ legs }, nobody.f, BASE)).toMatchObject({ ok: false, code: "no_ask" });
+      vi.setSystemTime(Date.now() + 11_000);
+      const busy = fake({ "/markets/KXMVE-COMBO-1": new Response("{}", { status: 429 }) });
+      expect(await lookupCombo({ legs }, busy.f, BASE)).toMatchObject({ ok: false, error: expect.stringContaining("busy") });   // never the old price as if it were now's
+      const gone = fake(base());   // Kalshi no longer has that market (404): found again from the start
+      expect(await lookupCombo({ legs }, gone.f, BASE)).toMatchObject({ ok: true, ask: 0.2735 });
+      expect(gone.calls.filter((c) => c.init?.method === "POST")).toHaveLength(1);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("without a key it says so and never calls Kalshi", async () => {
     vi.stubEnv("KALSHI_PRIVATE_KEY", "");
     const { f, calls } = fake(base());
