@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { btn, btnPrimary, input } from "@/components/kit";
-import { suggestEmail } from "@/lib/auth/email-typo";
+import { emailProblem, suggestEmail } from "@/lib/auth/email-typo";
 import { recallEmailWait, rememberEmailWait } from "@/lib/auth/email-wait";
 import { IN_APP_HOW, IN_APP_LINK, IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
 import { inboxLink } from "@/lib/auth/inbox-link";
@@ -141,10 +141,18 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
   const heldForTypo = () => {
     const typed = email.trim();
     const fix = suggestEmail(typed);
-    if (!fix || askedTypo.current === typed) return false;
-    askedTypo.current = typed;
-    setTypo(fix);
-    setError(""); setNote("");
+    if (fix && askedTypo.current !== typed) {
+      askedTypo.current = typed;
+      setTypo(fix);
+      setError(""); setNote("");
+      return true;
+    }
+    // An address that can't be one ("sam@example", no ending): the server's answer is one line for the email and the password together,
+    // which did not say which to fix. Said here, about the email, and nothing is sent.
+    const wrong = emailProblem(typed);
+    if (!wrong) return false;
+    setTypo(null); setNote("");
+    setError(wrong);
     return true;
   };
 
