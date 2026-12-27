@@ -13,6 +13,7 @@ import { formatCount } from "@/lib/format";
 import { useProfile } from "@/lib/repo/hooks";
 import { PresetBar } from "@/components/presets/PresetBar";
 import { QuickChips } from "@/components/presets/QuickChips";
+import { KalshiViewLinks } from "@/components/presets/KalshiViewLinks";
 import { ExportCsv } from "@/components/presets/ExportCsv";
 import { MarketCard } from "@/components/market/MarketCard";
 import { Skeleton } from "@/components/market/bits";
@@ -152,6 +153,7 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
           </button>
         )}
         {!kalshiView && <div className={wide}><PresetBar state={state} onChange={set} /><QuickChips state={state} onChange={set} /></div>}
+        {kalshiView && <KalshiViewLinks state={state} canSave={!kalshiAll} onChange={set} />}
         <SearchChips q={state.q} search={data?.search} onChange={set} />
         <AppliedPills state={state} mode="markets" onChange={set} onReset={reset} omit={kalshiView ? (k) => !kalshiPill(k, state) : undefined} />
         {!kalshiView && <SortNote />}

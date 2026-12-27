@@ -16,8 +16,11 @@ import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { DashboardPanel } from "@/lib/repo/types";
 import { fullTitle, loggedTitle } from "@/lib/card";
-import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiTitle, isKalshiBet } from "@/lib/kalshiHome";
+import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiTitle, isKalshiBet } from "@/lib/kalshiHome";
 import { onHomeVenue, viewById, viewHref } from "@/lib/views";
+import { kalshiWhen } from "@/lib/filters/kalshiList";
+import { kalshiRowTitle } from "@/components/screener/KalshiResults";
+import type { KalshiPage } from "@/lib/data/kalshi-index";
 import { Count } from "@/components/kit";
 
 export const PANEL_KINDS = {
@@ -78,6 +81,32 @@ const Failed = () => <Muted>Couldn&apos;t load this box. It retries every 2 minu
 /** Today's list (Kalshi first) for a view built on it; All markets for the rest. */
 const fetchView = (q: FilterState) => (q.view === "flags" ? fetchFlags(onHomeVenue(q)) : fetchMarkets(q));
 
+/** A view saved from All bets with "Kalshi" picked. Its bets come beside the rows (`kalshi`), as on that page. Dec 27: read as rows there were none, so
+ *  its box always said "Nothing matches this view right now" and counted 0. */
+const kalshiList = (q: FilterState) => q.view !== "flags" && q.venue === "kalshi";
+
+function KalshiRows({ rows }: { rows: KalshiPage["rows"] }) {
+  const pathname = usePathname();
+  return (
+    <ul className="divide-y divide-border">
+      {rows.map((r) => {
+        const { at, start } = kalshiWhen(r);
+        const line = <>
+          <span className="block truncate text-sm font-medium">{kalshiRowTitle(r)}</span>
+          <span className="text-xs text-muted">{r.ask_cents === null ? "No price yet" : `${kalshiPct(r.ask_cents / 100)} chance · pays ${kalshiPaysText(r.ask_cents / 100, r.fee_mult)}`}{at !== null && <> · <ClosesLine at={at} start={start} /></>}</span>
+        </>;
+        return (
+          <li key={r.ticker}>
+            {r.has_page
+              ? <Link href={betHref(KALSHI_ID_PREFIX + r.ticker, 0, pathname)} className="block py-2.5 hover:text-accent-hover">{line}</Link>
+              : <a href={r.url} target="_blank" rel="noopener noreferrer" className="block py-2.5 hover:text-accent-hover">{line}</a>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function MarketRows({ rows, pro }: { rows: ApiRow[]; pro: boolean }) {
   const pathname = usePathname();
   return (
@@ -110,6 +139,8 @@ function PresetTable({ state }: { state: FilterState }) {
   const r = useLoad(JSON.stringify(q), () => fetchView(q));
   if (r.error) return <Failed />;
   if (!r.data) return <Loading />;
+  const kalshi = kalshiList(state) ? r.data.kalshi : undefined;
+  if (kalshi?.rows.length) return <><p className="text-xs text-muted"><Count n={kalshi.total} /> matching</p><KalshiRows rows={kalshi.rows} /></>;
   if (!r.data.rows.length) return <Muted>Nothing matches this view right now.</Muted>;
   return <><p className="text-xs text-muted"><Count n={r.data.total} /> matching</p><MarketRows rows={r.data.rows} pro={pro} /></>;
 }
@@ -130,6 +161,8 @@ function Kpi({ state }: { state: FilterState }) {
       <span className={`font-heading text-[32px] font-bold leading-none tracking-[-0.02em] tabular-nums ${accent ? "text-accent" : ""}`}>{value}</span>
     </div>
   );
+  // Kalshi's list is in order of money traded, so its highest chance isn't known here: the two counts
+  if (kalshiList(state)) return <div className="grid grid-cols-2 gap-4 py-2">{cell("Bets", formatCount(a.kalshi?.total ?? 0))}{cell("Closing in 6 h", formatCount(b.kalshi?.total ?? 0))}</div>;
   return (
     <div className="grid grid-cols-3 gap-4 py-2">
       {cell(home ? "Bets" : state.view === "flags" ? "Best bets" : "Markets", formatCount(a.total))}
