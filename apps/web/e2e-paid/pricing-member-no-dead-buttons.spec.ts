@@ -44,6 +44,7 @@ test("on Pro: the Free card says it is included, and no bar offers Pro again; ch
   await signIn(page, `member-pro-${Date.now()}@example.com`);
   await plan(page, "pro");
   const free = page.getByTestId("included-free");
+  await expect(free).toBeVisible();   // drawn: the text is in the page's HTML before its styles are
   await expect(free).toHaveText("Included in your plan");
   await expect(free).toHaveAttribute("href", "/account");
   await expect(page.getByRole("link", { name: "Start free" })).toHaveCount(0);
@@ -66,6 +67,7 @@ test("on Premium: nothing left to buy, so no bar at all, and Free and Pro both s
   test.setTimeout(180_000);
   await signIn(page, `member-prem-${Date.now()}@example.com`);
   await plan(page, "premium");
+  await expect(page.getByTestId("included-free")).toBeVisible();
   await expect(page.getByTestId("included-free")).toHaveText("Included in your plan");
   await expect(page.getByTestId("included-pro")).toHaveText("Included in your plan");
   await pastTheCards(page);
