@@ -6,7 +6,8 @@ import { apply } from "@/lib/filters/apply";
 import { KALSHI_ID_PREFIX, kalshiPays, kalshiTitle } from "@/lib/kalshiHome";
 import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
 import { parse, type ParsedQuery } from "@/lib/search/parse";
-import { LINE, spreadAsked, spreadOff, teamWords, wordsOf } from "@/lib/check/spread";
+import { LINE, spreadAsked, spreadOff } from "@/lib/check/spread";
+import { winnerAsked, winnerIs } from "@/lib/check/winner";
 import { byTotal, isGameTotal, totalAsked, totalOff } from "@/lib/check/total";
 import type { Market, Side, StoreMarket } from "@/lib/types";
 
@@ -65,29 +66,19 @@ const sideAsked = (m: Market, s: Side, q: string, p: ParsedQuery): Side => {
 /** "will the colts win", "colts beat bengals", "colts lose to bengals", "colts won't win", "colts to cover": who wins, said about one team. The likelier
  *  team's bet came first whoever was named, and "lose" or "upset" found nothing (Dec 26). `only`: nothing else fits ("lose", "won't").
  *  undefined = no such words, more than one team before them ("bengals colts ml"), or something else after ("colts win super bowl"). */
-const WHO = new RegExp(String.raw`^(.+?)\s+(?:(?<not>(?:will not|won[’']?t|not|doesn[’']?t|don[’']?t)\s+(?:to\s+)?(?:win|beat))|(?<beat>(?:to\s+)?(?:beats?|beating|defeats?|defeating|upsets?|upsetting|wins?\s+(?:over|against))|over)|(?<lose>(?:to\s+)?(?:loses?|losing)(?:\s+(?:to|against))?)|(?<cover>(?:to\s+)?covers?(?:\s+the\s+spread)?)|(?<win>(?:to\s+)?(?:wins?|winning)(?:\s+outright)?|outright|ml|m/l|money\s?line))(?:\s+(.*))?$`, "i");
 export function winSides(ks: Store, q: string, tz?: string): { bets: { market: StoreMarket; side: Side }[]; only: boolean } | undefined {
-  const m = WHO.exec(q.replace(/[?!.]+$/, "").trim());
-  if (!m) return undefined;
-  const read = (s: string) => parse(s, { cities: ks.search.cities, tz }), { not, beat, lose, cover } = m.groups!, after = read(m[7] ?? "");
-  const named = wordsOf(read(m[1]!).text.join(" ")), near = named.at(-1);
-  if (!near || after.periods || (after.text.length > 0) !== !!beat && !(lose || not)) return undefined;
-  const f = FilterState.parse({ q: fitted(`${m[1]} ${m[7] ?? ""}`, cover ? " spread" : " moneyline"), tz, view: "markets", group_by_event: false, page_size: 200 });
+  const ask = winnerAsked(q, (s) => parse(s, { cities: ks.search.cities, tz }));
+  if (!ask) return undefined;
+  const f = FilterState.parse({ q: fitted(ask.rest, ask.cover ? " spread" : " moneyline"), tz, view: "markets", group_by_event: false, page_size: 200 });
   const bets: { market: StoreMarket; side: Side }[] = [];
   for (const { market } of apply(ks, f, undefined, undefined, { quick: true }).rows) {
-    const team = cover ? /^(.+?) wins? by /i.exec(market.sides[0]!.outcome)?.[1] : market.sides[0]!.outcome;
-    if (!team || kalshiSearchRank(market) !== (cover ? 1 : 2) || /^(?:tie|draw)$/i.test(team)) continue;
-    const { own, game, all } = teamWords(market, team), on = own.has(near);
-    if (!on && !all.has(near)) continue;
-    const both = (w: string) => game.filter((x) => x === w).length > 1;
-    if (both(near)) return undefined;   // "new york win": both are
-    if (named.some((w) => own.has(w) && !both(w)) && named.some((w) => all.has(w) && !own.has(w) && !both(w))) return undefined;   // "bengals colts ml": two teams
-    if (on === !!lose) continue;
-    const side = market.sides[not ? 1 : 0];
+    const is = winnerIs(market, market.sides[0]!.outcome, ask);
+    if (is === "unclear") return undefined;
+    const side = is ? market.sides[ask.not ? 1 : 0] : undefined;
     if (side && kalshiPays(side.ask) !== null) bets.push({ market, side });
   }
-  if (cover) bets.sort((a, b) => Math.abs((a.side.ask ?? 0) - 0.5) - Math.abs((b.side.ask ?? 0) - 0.5));   // the game's main line is the one near even
-  return bets.length ? { bets, only: !!(lose || not) } : undefined;
+  if (ask.cover) bets.sort((a, b) => Math.abs((a.side.ask ?? 0) - 0.5) - Math.abs((b.side.ask ?? 0) - 0.5));   // the game's main line is the one near even
+  return bets.length ? { bets, only: ask.lose || ask.not } : undefined;
 }
 
 /** Kalshi sells totals and players' numbers in steps (223.5, 225.5; 20+, 25+), a sportsbook at any number: "blazers wizards over 224.5" found

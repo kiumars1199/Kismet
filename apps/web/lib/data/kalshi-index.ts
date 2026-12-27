@@ -10,6 +10,7 @@ import { swaps, typo } from "@/lib/search/index";
 import { distance } from "@/lib/search/wordIndex";
 import { collegeWords } from "@/lib/collegeTeams";
 import { spreadAsked, spreadOff } from "@/lib/check/spread";
+import { winnerAsked, winnerIs } from "@/lib/check/winner";
 import { byTotal, isGameTotal, namesIn, totalAsked, totalOff } from "@/lib/check/total";
 import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
 import { kalshiPageUrl } from "@/lib/trade/urls";
@@ -215,6 +216,7 @@ function hitsOf(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
   const hits = wordHits(ix, query, now);
   let lead = query.q ? spreadHits(ix, query, query.q, now) : [];
   if (!lead.length && query.q) lead = totalHits(ix, query, query.q, hits, now);
+  if (!lead.length && query.q) lead = winnerHits(ix, query, query.q, hits, now);
   if (!lead.length) {
     const right = !hits.length && query.q ? respelled(ix, query.q, now, query.tz) : undefined;
     return right ? hitsOf(ix, { ...query, q: right }, now) : hits;
@@ -273,6 +275,24 @@ function spreadHits(ix: KalshiIndex, query: KalshiQuery, q: string, now: number)
     if (off !== undefined) found.push({ i, off: cover ? Math.abs((t[6] ?? 100) - 50) : off });
   }
   return found.sort((a, b) => a.off - b.off).map((x) => x.i);
+}
+
+/** The team to win a search names, its next game first. "lakers over celtics" led with players' points and "chelsea to win" with Arsenal (Dec 27). */
+function winnerHits(ix: KalshiIndex, query: KalshiQuery, q: string, hits: readonly number[], now: number): number[] {
+  const ask = winnerAsked(q, (s) => parse(s, { now: now * 1000, tz: query.tz }));
+  if (!ask || ask.cover) return [];
+  const from = (list: readonly number[]): number[] | undefined => {
+    const out: number[] = [];
+    for (const i of list) {
+      if (ix.rows[i]![10] == null) continue;
+      const is = winnerIs({ kalshi_ticker: ix.rows[i]![0], question: ix.rows[i]![1] }, ix.rows[i]![2], ask);
+      if (is === "unclear") return undefined;
+      if (is) out.push(i);
+    }
+    return out;
+  };
+  const had = from(hits);
+  return ((had && !had.length ? from(wordHits(ix, { ...query, q: ask.rest.trim() }, now)) : had) ?? []).sort((a, b) => ix.rows[a]![10]! - ix.rows[b]![10]!);
 }
 
 /** "chiefs broncos over", "chiefs broncos o/u": the total, with no line named. */
