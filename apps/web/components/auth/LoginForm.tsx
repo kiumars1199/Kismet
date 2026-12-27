@@ -50,6 +50,8 @@ export const EARLY_FORGOT = "forgot", EARLY_LINK = "email-link";
 export const EARLY_SHOW = "show-password";
 /** "Check your email": the button that sends another link, how long it waits first, and what it says once sent. */
 export const RESEND = "Send it again";
+/** While it is held for the first minute (Dec 27): a greyed "Send it again" that did nothing when tapped looked broken. It says when. */
+export const RESEND_WAIT = "Send it again in a minute";
 export const RESEND_AFTER_MS = 60_000;
 export const RESENT = "Sent again. Open the newest email.";
 /** Under the email field, once, when the address looks like a slip (lib/auth/email-typo.ts). */
@@ -299,7 +301,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
         <div className="flex flex-wrap items-center gap-x-5">
           <button type="button" data-testid="resend-email" disabled={!canResend || resend === "busy"} onClick={sendAgain}
             className="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-accent-hover underline-offset-4 enabled:hover:underline disabled:cursor-not-allowed disabled:opacity-50">
-            {resend === "busy" ? "Sending…" : RESEND}
+            {resend === "busy" ? "Sending…" : canResend ? RESEND : RESEND_WAIT}
           </button>
           <button type="button" className="inline-flex min-h-11 w-fit items-center text-sm text-accent-hover underline-offset-4 hover:underline" onClick={() => { setState("idle"); setResend("idle"); setResendNote(""); }}>
             Use a different email
