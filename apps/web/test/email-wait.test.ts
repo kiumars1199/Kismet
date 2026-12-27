@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // "Check your email" kept across a reload of the tab (lib/auth/email-wait.ts): when it is brought back and when it is forgotten.
 import { beforeEach, describe, expect, it } from "vitest";
-import { EMAIL_WAIT_KEY, EMAIL_WAIT_MS, recallEmailWait, rememberEmailWait } from "@/lib/auth/email-wait";
+import { EMAIL_WAIT_KEY, EMAIL_WAIT_MS, firstFormSincePageLoad, forgetFormSeen, recallEmailWait, rememberEmailWait } from "@/lib/auth/email-wait";
 
 const T0 = 1_800_000_000_000;
 const wait = { state: "confirm", email: "sam@example.com", mode: "signup" } as const;
@@ -29,6 +29,27 @@ describe("the wait for an email, remembered by the tab", () => {
     expect(recallEmailWait("login", "reload", T0 + 1_000)).toBeNull();
     rememberEmailWait(wait, T0);
     expect(recallEmailWait("signup", "reload", T0 - 5_000)).toBeNull();   // a clock that went backwards
+  });
+  // Dec 27: a tap on Pricing and then Back swaps pages inside the site: no page load, so the browser still reports how the page first
+  // loaded ("navigate"), and the wait was thrown away. `inSite` is that case.
+  it("comes back when the form is returned to inside the site, whatever the first page load was", () => {
+    for (const kind of ["navigate", "", "reload"]) {
+      rememberEmailWait(wait, T0);
+      expect(recallEmailWait("signup", kind, T0 + 60_000, true), kind).toEqual(wait);
+    }
+    rememberEmailWait(wait, T0);
+    expect(recallEmailWait("signup", "navigate", T0 + EMAIL_WAIT_MS, true)).toBeNull();   // still only while the link works
+  });
+  it("the other form does not show it, and leaves it for the form it belongs to (Log in tapped, then Back to Sign up)", () => {
+    rememberEmailWait(wait, T0);
+    expect(recallEmailWait("login", "navigate", T0 + 1_000, true)).toBeNull();
+    expect(recallEmailWait("signup", "navigate", T0 + 2_000, true)).toEqual(wait);
+  });
+  it("the first form after a page load is the page load's; later ones are inside the site", () => {
+    forgetFormSeen();
+    expect([firstFormSincePageLoad(), firstFormSincePageLoad(), firstFormSincePageLoad()]).toEqual([true, false, false]);
+    forgetFormSeen();
+    expect(firstFormSincePageLoad()).toBe(true);
   });
   it("never holds a password, and null forgets", () => {
     rememberEmailWait({ ...wait, password: "hunter2hunter2" } as never, T0);
