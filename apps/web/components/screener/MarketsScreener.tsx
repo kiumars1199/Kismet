@@ -3,6 +3,7 @@
 // /markets "All markets" (F-01): grouped rows on desktop, compact cards on mobile, URL-driven.
 import { cleanEventLine } from "@/lib/format";
 import { Ago } from "@/components/clock";
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { fetchEvent, groupRows, type ApiGroup, type ApiRow, type MarketsResponse } from "@/lib/api";
 import { pickSide, sideOk } from "@/lib/filters/apply";
@@ -20,7 +21,7 @@ import { Skeleton } from "@/components/market/bits";
 import { FilterPills } from "@/components/search/FilterPills";
 import { SearchChips } from "@/components/search/SearchChips";
 import { AppliedPills } from "./AppliedPills";
-import { MarketTable, type Item } from "./MarketTable";
+import type { Item } from "./MarketTable";
 import { EmptyState, ErrorState, StaleBanner } from "./States";
 import { useDesktop } from "./useDesktop";
 import { useMeta, useScreener } from "./useScreener";
@@ -31,16 +32,22 @@ import { KalshiResults } from "./KalshiResults";
 import { UnpricedResults } from "./UnpricedResults";
 import { VenueAvailabilityBar } from "@/components/venues/VenueAvailability";
 
+// The table for computers and its library, about 35 kB: a phone only ever shows cards and downloaded it too (Dec 27). A wide screen asks for it as soon as
+// this file runs, not when the table is first drawn.
+const loadTable = () => import("./MarketTable");
+const MarketTable = dynamic(() => loadTable().then((m) => m.MarketTable), { loading: () => null });   // `loading` also keeps the wait to the table: without it the whole page waited, and an early tap was lost
+if (typeof window !== "undefined" && window.matchMedia?.("(min-width: 768px)").matches) void loadTable().catch(() => {});
+
 const VENUES = [["all", "All"], ["kalshi", "Kalshi"], ["polymarket", "Polymarket"]] as const;
 
 type Expanded = Record<string, { rows?: ApiRow[]; loading?: boolean }>;
 
-/** initial: the server's /api/markets page 1 for this URL (no first fetch). */
-export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: MarketsResponse; scannedAt?: number; kalshiOn?: boolean } = {}) {
+/** initial: the server's /api/markets page 1 for this URL (no first fetch). phone: the server knows it is one, so its page has no table. */
+export function MarketsScreener({ initial, scannedAt, kalshiOn, phone }: { initial?: MarketsResponse; scannedAt?: number; kalshiOn?: boolean; phone?: boolean } = {}) {
   const sc = useScreener("markets", initial);
   const { state, set, reset, data, loading, error } = sc;
   const meta = useMeta();
-  const desktop = useDesktop();
+  const desktop = useDesktop(phone);
   const pro = useProfile().numbers_mode === "pro";
   // F3: the venue chips are decided on the server (kalshiOn: permission on and a Kalshi index loaded), so the row is in the
   // first paint and nothing shifts when /api/meta lands; the meta count is only the fallback when the page gave no answer.

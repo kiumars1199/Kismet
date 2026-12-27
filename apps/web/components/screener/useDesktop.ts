@@ -10,4 +10,4 @@ const sub = (cb: () => void) => {
 
 /** md breakpoint and up: rows; below: cards. null on the server and during hydration: the caller renders both
  *  layouts and lets CSS pick (`hidden md:block` / `md:hidden`), so a phone gets cards from the first HTML. */
-export const useDesktop = (): boolean | null => useSyncExternalStore(sub, () => window.matchMedia(Q).matches, () => null);
+export const useDesktop = (phone = false): boolean | null => useSyncExternalStore(sub, () => window.matchMedia(Q).matches, () => (phone ? false : null));
