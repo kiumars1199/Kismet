@@ -12,7 +12,7 @@ import { cleanEventLine } from "@/lib/format";
 import { betQuote } from "@/lib/betFigures";
 import { chanceOf, wholePct } from "@/lib/ice-home";
 import type { Market, StoreMarket } from "@/lib/types";
-import { MarketDetail } from "@/components/market/MarketDetail";
+import { MarketDetailPage } from "@/components/market/MarketDetailPage";
 import { actionReserve } from "@/lib/trade/reserve";
 import { InviteRef } from "@/components/share/InviteRef";
 import { TeaserView } from "@/components/market/Teaser";
@@ -187,7 +187,7 @@ export default async function Page({ params, searchParams }: Props) {
     <div className="mx-auto w-full max-w-[720px]">
       <Breadcrumbs className="mb-3" items={[{ label: "Today", href: "/" }, topicCrumb(m), ...(m.event && m.event !== m.question ? [{ label: cleanEventLine(m.event), href: `/event/${encodeURIComponent(m.event_id)}` }] : []), { label: plainTitle(m, m.sides[side === "0" ? 0 : side === "1" ? 1 : m.best.side_index] ?? m.best) }]} />
       {/* no <Suspense>: see app/check/page.tsx */}
-      <MarketDetail id={id} side={side === "0" ? 0 : side === "1" ? 1 : undefined} initial={data} reserve={await actionReserve()} />
+      <MarketDetailPage id={id} side={side === "0" ? 0 : side === "1" ? 1 : undefined} initial={data} reserve={await actionReserve()} />
     </div>
   );
 }
