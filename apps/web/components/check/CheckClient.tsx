@@ -179,8 +179,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     if (parseLink(q)) {
       const link = linkToSend(q);   // without a long tail of tracking; null: the address itself is longer than the route takes
       if (!link) { setHits([]); return setFound({ kind: "error", text: LONG_LINK }); }
+      const from = window.location.pathname;
       const one = await run({ link });
-      if (one) router.push(openHref(one));
+      if (one && window.location.pathname === from) router.push(openHref(one));   // not once another page was opened: it pulled the person back here seconds later (Dec 28)
       return;
     }
     const unread = unreadLinkText(q);
