@@ -58,6 +58,16 @@ const PRICING_FAQ: { q: string; a: React.ReactNode }[] = [
   { q: "Who can use it?", a: "Adults 18 and over, where prediction markets are legal for them." },
 ];
 
+/** A plan's price for the period chosen in <Plans> above: yearly unless Monthly is on. Both are in the page; CSS shows one. */
+function PeriodPrice({ yearly, monthly }: { yearly: number; monthly: number }) {
+  return (
+    <>
+      <span data-price="yearly" className="group-has-[[data-period=monthly]]/pricing:hidden">{usd(yearly)}/yr</span>
+      <span data-price="monthly" className="hidden group-has-[[data-period=monthly]]/pricing:inline">{usd(monthly)}/mo</span>
+    </>
+  );
+}
+
 export default async function Page() {
   const [delay, ctx] = await Promise.all([getSettings().then((s) => s.free_delay_min), planCtx()]);   // Free delay from site settings, the one place it is set
   // T-290: the test result never stands alone; no engine output yet → no line (the page still sells the plans)
@@ -68,7 +78,7 @@ export default async function Page() {
   const summary = proofSummary({ ledger: res?.ledgerSummary }) ?? proof?.live ?? null;
   const none = noPicks(res?.meta);
   return (
-    <article className="mx-auto flex max-w-6xl flex-col gap-8 pb-8 md:gap-14">
+    <article className="group/pricing mx-auto flex max-w-6xl flex-col gap-8 pb-8 md:gap-14">
       <header className="-mt-3 flex max-w-2xl flex-col gap-3">
         <PricingClose href={ctx.signedIn ? "/account" : "/"} />
         <h1 className="font-heading text-[30px] font-extrabold leading-tight tracking-[-0.02em]">See every bet</h1>
@@ -108,8 +118,10 @@ export default async function Page() {
               <tr className="text-left text-xs text-muted">
                 <th scope="col" className="sticky left-0 bg-surface px-4 py-3 font-medium">Feature</th>
                 <th scope="col" className="px-4 py-3 font-medium">Free</th>
-                <th scope="col" className="px-4 py-3 font-medium text-accent-softer">Pro · {usd(SITE.prices.pro_monthly)}/mo</th>
-                <th scope="col" className="px-4 py-3 font-medium">Premium · {usd(SITE.prices.premium_monthly)}/mo</th>
+                {/* Dec 27: these read "$11.99/mo" whatever was chosen above, so with Yearly on (the default) the cards said "$119.99/yr · that's
+                    $10/mo" and this table "$11.99/mo". The price here now follows the Monthly / Yearly choice (Plans' data-period), in CSS. */}
+                <th scope="col" className="px-4 py-3 font-medium text-accent-softer">Pro · <PeriodPrice yearly={SITE.prices.pro_yearly} monthly={SITE.prices.pro_monthly} /></th>
+                <th scope="col" className="px-4 py-3 font-medium">Premium · <PeriodPrice yearly={SITE.prices.premium_yearly} monthly={SITE.prices.premium_monthly} /></th>
               </tr>
             </thead>
             <tbody>
