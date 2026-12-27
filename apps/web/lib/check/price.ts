@@ -9,9 +9,16 @@ export function fillText(ask: number): string {
   return String(ask >= 0.01 && ask <= 0.99 ? Math.round(p) : +p.toFixed(2));
 }
 
+/** A typed number. On phones set to many countries the number pad has a comma and no dot: "62,5" became 625 (Dec 27). "1,000" is a thousand. NaN = unreadable. */
+export const typedNumber = (text: string): number => {
+  const t = text.trim();
+  return t === "" ? NaN : Number(t.replace(/,(?=\d{3}(?:[.,]|$))/g, "").replace(",", "."));
+};
+/** What a number box keeps of what is typed. */
+export const numberChars = (text: string): string => text.replace(/[^\d.,]/g, "");
+
 /** The price the numbers use, as a fraction, and whether it is the market's own (not typed). NaN price = an empty or unreadable field. */
 export function effectivePrice(text: string, filled: number | null): { price: number; fromMarket: boolean } {
   if (filled !== null && text === fillText(filled)) return { price: filled, fromMarket: true };
-  const t = text.trim();
-  return { price: t === "" ? NaN : Number(t) / 100, fromMarket: false };
+  return { price: typedNumber(text) / 100, fromMarket: false };
 }
