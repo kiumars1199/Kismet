@@ -20,7 +20,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const reset = one("type") === "recovery";
   return (
     <section className="mx-auto flex max-w-xl flex-col items-start gap-4 py-16 md:py-24">
-      <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">Finish signing in</h1>
+      <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{/* a reset link said "Finish signing in" over a button that sets a password (Dec 27) */}{reset ? "Reset your password" : "Finish signing in"}</h1>
       {tokenHash ? (
         <>
           <p className="text-[15px] leading-relaxed text-muted">

@@ -103,6 +103,7 @@ test("a password reset opened in a different browser reaches the new-password pa
   await b.goto(link);
   await expect(b.getByText("Tap the button to set a new password.")).toBeVisible();
   await b.getByRole("checkbox", { name: /18 or older/ }).check();
+  await expect(b.getByRole("heading", { level: 1 })).toHaveText("Reset your password");   // not "Finish signing in": they asked for a reset
   await b.getByRole("button", { name: "Set a new password" }).click();
   await expect(b).toHaveURL(/\/reset-password/);
   await expect(b.locator('input[type="password"]').first()).toBeVisible();
