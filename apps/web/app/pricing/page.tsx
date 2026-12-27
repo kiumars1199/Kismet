@@ -70,6 +70,7 @@ function PeriodPrice({ yearly, monthly }: { yearly: number; monthly: number }) {
 
 export default async function Page() {
   const [delay, ctx] = await Promise.all([getSettings().then((s) => s.free_delay_min), planCtx()]);   // Free delay from site settings, the one place it is set
+  const member = !ctx.demo && ctx.signedIn && ctx.tier !== "free";   // the same rule as hasPaidPlan in Plans.tsx (a client file: not callable here)
   // T-290: the test result never stands alone; no engine output yet → no line (the page still sells the plans)
   const res = await getResults().catch(() => null);
   const proof = res ? siteProof({ backtest: res.backtest, ledger: res.ledgerSummary, since: res.ledgerSince }) : null;
@@ -83,7 +84,10 @@ export default async function Page() {
         <PricingClose href={ctx.signedIn ? "/account" : "/"} />
         <h1 className="font-heading text-[30px] font-extrabold leading-tight tracking-[-0.02em]">See every bet</h1>
         <p className="text-[15px] leading-relaxed text-muted">
-          Free shows {FREE_BETS_PHRASE}. Upgrade for every bet in each range. Results are free for everyone. <Link href="/results" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-4 hover:underline max-md:-my-3">See results</Link>
+          {/* A paying member was told to "Upgrade for every bet" they already see (Dec 27). The plan is known here, on the server. */}
+          Free shows {FREE_BETS_PHRASE}. {member
+            ? <span data-testid="pricing-on-plan">You&apos;re on {ctx.tier === "premium" ? "Premium" : "Pro"}, so you see every bet in each range.</span>
+            : "Upgrade for every bet in each range."} Results are free for everyone. <Link href="/results" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-4 hover:underline max-md:-my-3">See results</Link>
         </p>
         {/* Rule 3: plain by default. One plain proof line stays visible (it is also the Details' summary, with a chevron that says it opens);
             the full test numbers and their basis are one tap away, not above the plans */}
