@@ -157,7 +157,9 @@ export function kalshiWordHits(ks: Store, typed: string, { tz }: { tz?: string }
   const who = winSides(ks, q, tz), asked = [...(who?.bets ?? []), ...(totalSides(ks, q, tz) ?? [])].flatMap((x) => (x.side ? [hit(x.market, x.side)] : []));
   if (who?.only) return unique(asked);
   const p = parse(q, { cities: ks.search.cities, tz });
-  const { odds, filter } = oddsAsked(p);
+  const { odds, filter: more } = oddsAsked(p);
+  // "chiefs +150" when the Chiefs cost more now: their bet is what is meant, not the Broncos at +150. The route looks for the name alone when this finds nothing
+  const filter = p.pays && p.text.length ? {} : more;
   const open = (!p.text.length || !!odds) && !p.sort;
   const f = FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: open ? 200 : 12, ...filter, ...(open ? { sort: { key: "volume", dir: "desc" } } : {}) });
   const { rows } = apply(ks, f, undefined, undefined, { quick: true });
