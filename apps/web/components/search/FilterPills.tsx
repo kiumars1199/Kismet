@@ -173,7 +173,7 @@ function TopicPill({ s, facets, onChange }: { s: FilterState; facets?: Facets; o
 }
 
 export function FilterPills({ state: s, mode, facets, meta, onChange, onReset, children, kalshiView }: {
-  /** F3: the Kalshi list has no model numbers, so only Topic applies: no Pays, Chance, Return, Closes, Filters, long-shot note or Sort. */
+  /** F3: the Kalshi list has no model numbers: Topic, Pays, Chance and Closes apply (lib/filters/kalshiList.ts); no Return, More filters, long-shot note or Sort. */
   kalshiView?: boolean;
   children?: ReactNode; state: FilterState; mode: Mode; facets?: Facets; meta?: MetaResponse | null; onChange: Change; onReset: () => void;
 }) {
@@ -234,7 +234,12 @@ export function FilterPills({ state: s, mode, facets, meta, onChange, onReset, c
   return (
     <div role="group" aria-label="Quick filters" className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 [&>*]:shrink-0">
       <TopicPill s={s} facets={facets} onChange={onChange} />
-      {kalshiView ? children : <>
+      {kalshiView ? <>
+        <Pill name="Pays" value={paysValue}>{(close) => <Options opts={pays} onChange={onChange} close={close} />}</Pill>
+        <Pill name="Chance" value={chanceValue}>{(close) => <Options opts={chance} onChange={onChange} close={close} />}</Pill>
+        <Pill name="Closes" value={closesValue}>{(close) => <Options opts={closes} onChange={onChange} close={close} />}</Pill>
+        {children}
+      </> : <>
       <Pill name="Pays" value={paysValue}>{(close) => (
         <>
           <Options opts={pays} onChange={onChange} close={close} />

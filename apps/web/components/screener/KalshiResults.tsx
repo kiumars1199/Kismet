@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ClosesLine } from "@/components/clock";
 import { KalshiLink, KalshiNum } from "@/components/kalshi/KalshiBoard";
 import { LinkPending } from "@/components/shell/LinkPending";
+import { kalshiWhen } from "@/lib/filters/kalshiList";
 import type { KalshiPage, KalshiRow } from "@/lib/data/kalshi-index";
 import { formatCount } from "@/lib/format";
 import { KALSHI_ID_PREFIX, kalshiPays, kalshiPaysText, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
@@ -19,8 +20,7 @@ function Row({ r }: { r: KalshiRow }) {
   const pays = kalshiPays(ask, r.fee_mult);
   const title = kalshiRowTitle(r);
   // a game's market closes days after the game: its start is the time that matters (as on Today's cards)
-  const start = r.starts_at !== null && (r.closes_at === null || r.starts_at < r.closes_at) && r.topic.startsWith("sports");
-  const when = start ? r.starts_at : r.closes_at;
+  const { at: when, start } = kalshiWhen(r);
   return (
     <li className="relative flex items-start justify-between gap-4 border-t border-border px-4 py-3 first:border-t-0 hover:bg-raised" data-testid="kalshi-row">
       <div className="min-w-0">
