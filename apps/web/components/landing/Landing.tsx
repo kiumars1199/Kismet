@@ -7,6 +7,9 @@
 // fallback. Bets come through the Free gate, the same as a Free account's Best bets.
 import Link from "next/link";
 import { PolyCard } from "@/components/landing/PolyCard";
+// The page's three links (Dec 27): on a slow connection a tap on the one button showed nothing until the next page had loaded, 8 s in a
+// test at 4 s a request. With this inside the link, the next page's shape is up 150 ms after the tap; a page already fetched never shows it.
+import { LinkPending } from "@/components/shell/LinkPending";
 import { KalshiRowView } from "@/components/screener/KalshiRow";
 import { ClosesLine } from "@/components/clock";
 import { gameOf as gameOfMarket, isKalshiGame, isPartOfGame, kalshiGameRank } from "@/lib/kalshiGame";
@@ -175,7 +178,7 @@ export async function Landing() {
         <h1 id="hero-h" className="font-heading text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-balance sm:text-[44px]">{HEADLINE}</h1>
         <p className="max-w-[44ch] text-[17px] leading-snug text-soft md:text-[20px]">{sentence(kalshiOn)}</p>
         <div className="flex flex-col items-stretch gap-2 pt-1.5 sm:items-start">
-          <Link href={SIGNUP} prefetch={true} className={CTA} data-testid="landing-cta">{CTA_TEXT}</Link>
+          <Link href={SIGNUP} prefetch={true} className={CTA} data-testid="landing-cta">{CTA_TEXT}<LinkPending late /></Link>
           <p className="text-center text-[14px] text-muted sm:text-left" data-testid="landing-no-risk">{NO_RISK}</p>
         </div>
       </section>
@@ -194,7 +197,7 @@ export async function Landing() {
 
       {/* Dec 24: Check a bet works signed out, and nothing on this page led to it (only the footer did). One line, under the bets. */}
       <p data-testid="landing-check" className="-mt-3 flex flex-wrap items-center gap-x-1.5 text-[15px] text-muted">
-        {CHECK_LEAD} <Link href="/check" className={LINK}>{CHECK_LINK}</Link>
+        {CHECK_LEAD} <Link href="/check" className={LINK}>{CHECK_LINK}<LinkPending late /></Link>
       </p>
 
       {/* 3. How it works: three lines */}
@@ -214,7 +217,7 @@ export async function Landing() {
       <section aria-labelledby="price-h" data-testid="landing-price" className="flex flex-col gap-1 rounded-card border border-border bg-surface px-4 py-3.5">
         <h2 id="price-h" className="sr-only">Price</h2>
         <p className="text-[16px] leading-snug text-soft"><strong className="font-semibold text-text">Free:</strong> {FREE_BETS_PHRASE}. <strong className="font-semibold text-text">Pro:</strong> {proLine(kalshiOn)}</p>
-        <Link href="/pricing" className={`${LINK} w-fit`}>See plans</Link>
+        <Link href="/pricing" className={`${LINK} w-fit`}>See plans<LinkPending late /></Link>
       </section>
 
       {/* 5. Three short questions (no promise of winnings) */}
