@@ -307,6 +307,8 @@ function Combobox() {
             type="search"
             name="q"
             autoComplete="off"
+            autoCorrect="off"   // an iPhone "corrects" players' names
+            spellCheck={false}
             enterKeyHint="search"
             maxLength={500}
             value={text}

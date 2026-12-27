@@ -29,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
       <div className="flex flex-wrap items-end justify-between gap-3">
         <form method="get" action="/admin/users" role="search" className="flex flex-[1_1_320px] gap-2">
           <label htmlFor="q" className="sr-only">Search by email</label>
-          <input id="q" name="q" type="search" defaultValue={q} placeholder="Search by email" autoComplete="off" className={`${input} max-w-md`} />
+          <input id="q" name="q" type="search" defaultValue={q} placeholder="Search by email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" className={`${input} max-w-md`} />
           <button type="submit" className={btn}>Search</button>
         </form>
         <a href="/api/admin/export" className={btn} download>Export CSV</a>

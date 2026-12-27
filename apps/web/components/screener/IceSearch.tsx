@@ -27,7 +27,7 @@ export function SearchHead({ q, onSearch }: { q: string; onSearch: (q: string) =
       <h1 className="sr-only">Search results for {q}</h1>
       <label className="flex min-h-12 flex-1 items-center gap-2.5 rounded-[14px] border border-accent bg-surface px-3.5">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-none text-muted"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-        <input key={q} name="q" defaultValue={q} aria-label="Search bets" data-testid="search-input" enterKeyHint="search"
+        <input key={q} name="q" defaultValue={q} aria-label="Search bets" data-testid="search-input" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
           className="min-w-0 flex-1 bg-transparent text-base text-text outline-none" />
       </label>
       <Link href={pathname} data-testid="search-cancel" className="inline-flex min-h-11 flex-none items-center text-[15px] font-semibold text-accent">Cancel</Link>

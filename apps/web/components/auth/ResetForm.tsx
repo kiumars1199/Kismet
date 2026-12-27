@@ -50,7 +50,7 @@ export function ResetForm() {
       <label htmlFor={id} className="text-xs font-medium text-muted">New password</label>
       <div className="relative">
         <input
-          id={id} type={show ? "text" : "password"} required minLength={8} maxLength={72} autoComplete="new-password"
+          id={id} type={show ? "text" : "password"} required minLength={8} maxLength={72} autoComplete="new-password" autoCapitalize="none" autoCorrect="off" spellCheck={false}
           value={password} onChange={(e) => setPassword(e.target.value)} className={`${input} w-full pr-20`}
         />
         <button type="button" aria-pressed={show} aria-label="Show password" onClick={() => setShow((v) => !v)}
