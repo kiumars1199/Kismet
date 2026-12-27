@@ -72,6 +72,8 @@ export const FIND = "find";
 export const foundText = (n: number) => (n === 1 ? "1 bet found" : `${n} bets found`);
 /** How long after the last letter the rows are asked for. Long enough that a word typed at speed asks once. */
 export const TYPING_WAIT_MS = 250;
+/** Under "Want a bigger payout?" when Free's check for today is the result on screen. */
+export const BIGGER_USED = "Today's free check is the one above.";
 
 export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {}) {
   const sp = useSearchParams();
@@ -503,7 +505,11 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
             <section data-testid="check-bigger" className="flex flex-col gap-2 rounded-card border border-border bg-surface p-4">
               <h3 className="text-[15px] font-bold">Want a bigger payout?</h3>
               <p className="text-sm leading-normal text-muted">{bigger.question} pays {paysAfterFee(bigger.pays, bigger.id)}. {bigger.basis ? `${chanceLineText({ p: bigger.chance, basis: bigger.basis })}.` : `We give it ${chancePct(bigger.chance)}, the price says ${pricePct(bigger.price)}.`}</p>
-              <Link href={`/check?m=${encodeURIComponent(bigger.id)}&side=${bigger.side_index}`} className="flex min-h-11 items-center text-[15px] font-semibold text-accent">Check this instead</Link>
+              {/* Free's one check a day is the result above, so "Check this instead" could only ever open "you've used it" (Dec 27): it
+                  read as bait. With none left the card says so, and the way on is the plans. */}
+              {left === 0
+                ? <p data-testid="check-bigger-used" className="flex min-h-11 flex-wrap items-center gap-x-1.5 text-[13px] text-faint">{BIGGER_USED} <Link href="/pricing" className="-my-3.5 inline-block py-3.5 font-semibold text-text">Unlimited with Pro</Link></p>
+                : <Link href={`/check?m=${encodeURIComponent(bigger.id)}&side=${bigger.side_index}`} className="flex min-h-11 items-center text-[15px] font-semibold text-accent">Check this instead</Link>}
             </section>
           )}
           <HowToBet links={data.market.links} />
