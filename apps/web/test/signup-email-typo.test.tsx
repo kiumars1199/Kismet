@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("next/link", () => ({ default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a> }));
 import { LoginForm, TYPO_KEEP } from "@/components/auth/LoginForm";
+import { EMAIL_NO_ENDING } from "@/lib/auth/email-typo";
 
 let sent: { url: string; body: { email?: string } }[];
 beforeEach(() => {
@@ -59,4 +60,35 @@ it("typing in the field takes the question away", async () => {
   await screen.findByTestId("email-typo");
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "sam@gmail.com" } });
   expect(screen.queryByTestId("email-typo")).toBeNull();
+});
+
+// Dec 27: an address with no ending. The server's one line ("Enter a valid email and password.") did not say which of the two to fix.
+it("a big provider typed without its ending: .com is offered, and tapping it corrects the field", async () => {
+  fill("sam@gmail");
+  press();
+  expect((await screen.findByTestId("email-typo-fix")).textContent).toBe("sam@gmail.com");
+  expect(sent).toEqual([]);
+  fireEvent.click(screen.getByTestId("email-typo-fix"));
+  expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("sam@gmail.com");
+});
+
+it("any other address without an ending: the page says the email is missing its ending, and nothing is sent", async () => {
+  fill("sam@mycompany");
+  press();
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(EMAIL_NO_ENDING));
+  expect(sent).toEqual([]);
+  // fixed: it goes through
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "sam@mycompany.com" } });
+  press();
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]!.body.email).toBe("sam@mycompany.com");
+});
+
+it("the offered .com turned down: still not sent, and the page says why", async () => {
+  fill("sam@gmail");
+  press();
+  await screen.findByTestId("email-typo-fix");
+  press();   // kept as typed
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(EMAIL_NO_ENDING));
+  expect(sent).toEqual([]);
 });

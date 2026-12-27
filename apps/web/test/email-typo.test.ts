@@ -1,6 +1,6 @@
 // A slip in the email at sign-up sends the confirmation nowhere (Dec 24). suggestEmail offers the fix for the common ones and stays quiet otherwise.
 import { describe, expect, it } from "vitest";
-import { oneSlip, suggestEmail } from "@/lib/auth/email-typo";
+import { EMAIL_NO_ENDING, EMAIL_WRONG, emailProblem, oneSlip, suggestEmail } from "@/lib/auth/email-typo";
 
 describe("suggestEmail", () => {
   it.each([
@@ -27,8 +27,14 @@ describe("suggestEmail", () => {
     "sam@gmail.com", "sam@yahoo.com", "sam@yahoo.co.uk", "sam@hotmail.fr", "sam@outlook.com", "sam@icloud.com",
     "sam@mail.com", "sam@email.com", "sam@ymail.com", "sam@gmx.com", "sam@live.com", "sam@me.com", "sam@aol.com", "sam@proton.me", "sam@hey.com",
     "sam@mycompany.co", "sam@mycompany.com", "sam@school.edu", "sam@example.io", "sam@kismetodds.com", "sam@uni.ac.uk", "sam@yah.co",
-    "not an email", "sam@", "sam@gmail", "@gmail.con", "",
+    "not an email", "sam@", "@gmail.con", "", "sam@mail", "sam@example", "sam@mycompany", "sam@live", "@gmail", "sam@gmail@gmail",
   ])("%s is left alone", (typed) => expect(suggestEmail(typed)).toBeNull());
+
+  // Dec 27: no ending at all on a big provider (easy on a phone). It was left alone and the server answered "Enter a valid email and password."
+  it.each([
+    ["sam@gmail", "sam@gmail.com"], ["sam@Gmail", "sam@gmail.com"], [" sam.b+tag@yahoo ", "sam.b+tag@yahoo.com"], ["sam@hotmail", "sam@hotmail.com"],
+    ["sam@outlook", "sam@outlook.com"], ["sam@icloud", "sam@icloud.com"], ["sam@gmial", "sam@gmail.com"], ["sam@outlok", "sam@outlook.com"],
+  ])("%s -> %s", (typed, meant) => expect(suggestEmail(typed)).toBe(meant));
 
   it("what it suggests needs no further fix", () => {
     for (const t of ["sam@gmial.con", "sam@hotmial.co", "sam@yaho.cmo", "sam@outlok.comm"]) expect(suggestEmail(suggestEmail(t)!)).toBeNull();
@@ -49,4 +55,12 @@ describe("oneSlip", () => {
     expect(oneSlip("gamil", "gmail")).toBe(true);    // one swap
     expect(oneSlip("agmli", "gmail")).toBe(false);
   });
+});
+
+describe("emailProblem: an address the server would refuse, named", () => {
+  it.each(["sam@example", "sam@mycompany", "sam@gmail", "s@x"])("%s is missing its ending", (e) => expect(emailProblem(e)).toBe(EMAIL_NO_ENDING));
+  it.each(["sam", "sam@", "@example.com", "sam@@example.com", "sam @example.com", "sam@example.c", "sam@.com", "sam@example..com", "sam@example.", `${"a".repeat(250)}@example.com`])(
+    "%s doesn't look right", (e) => expect(emailProblem(e)).toBe(EMAIL_WRONG));
+  it.each(["sam@example.com", "  sam@example.com  ", "SAM@EXAMPLE.COM", "sam+tag@example.co.uk", "s@x.io", "sam@exämple.com", "sam.o'neil@example.com", "sam@sub.domain.example.museum", ""])(
+    "%s is not held back", (e) => expect(emailProblem(e)).toBeNull());
 });

@@ -22,6 +22,13 @@ export function oneSlip(a: string, b: string): boolean {
 
 /** The address we think was meant, or null when this one looks fine (or isn't an address we can read). */
 export function suggestEmail(email: string): string | null {
+  // No ending at all on a big provider ("sam@gmail", easy on a phone, Dec 27): the ending is .com.
+  const bare = /^([^\s@]+)@([a-z0-9-]+)$/i.exec(email.trim());
+  if (bare) {
+    const label = bare[2].toLowerCase();
+    const meant = PROVIDERS.includes(label) ? [label] : !REAL.has(label) && label.length >= 4 ? PROVIDERS.filter((p) => oneSlip(label, p)) : [];
+    return meant.length === 1 ? `${bare[1]}@${meant[0]}.com` : null;
+  }
   const m = /^([^\s@]+)@([a-z0-9-]+)\.([a-z0-9.-]+)$/i.exec(email.trim());
   if (!m) return null;
   const [, name, rawLabel, rawEnd] = m;
@@ -32,4 +39,17 @@ export function suggestEmail(email: string): string | null {
   }
   if (NOT_COM.has(end) || (PROVIDERS.includes(label) && NEAR_COM.has(end))) end = "com";
   return label === rawLabel.toLowerCase() && end === rawEnd.toLowerCase() ? null : `${name}@${label}.${end}`;
+}
+
+/** An address the server will refuse, said in a way that names the problem. The server's own answer covers the email and the password in
+ *  one line ("Enter a valid email and password."), which did not say which of the two to fix (Dec 27). null = nothing wrong we can see.
+ *  Never stricter than the server: it only catches what cannot be an address at all. */
+export const EMAIL_NO_ENDING = "That email address is missing its ending, like .com. Check it and try again.";
+export const EMAIL_WRONG = "That email address doesn't look right. Check it and try again.";
+export function emailProblem(email: string): string | null {
+  const e = email.trim();
+  if (!e) return null;   // an empty box is the browser's "fill this in"
+  const at = e.lastIndexOf("@");
+  if (at > 0 && at === e.indexOf("@") && !/\s/.test(e) && e.length > at + 1 && !e.slice(at + 1).includes(".")) return EMAIL_NO_ENDING;
+  return /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)*\.[^\s@.]{2,}$/.test(e) && e.length <= 254 ? null : EMAIL_WRONG;
 }
