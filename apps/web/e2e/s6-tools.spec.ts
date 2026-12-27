@@ -18,3 +18,23 @@ test("the first calculator: what a $20 bet pays on Kalshi after its fee, and wit
   await expect(page.getByText("No fee counted.")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(440);
 });
+
+test("minus odds on an iPhone, whose number pad has no minus key: a switch (Dec 27)", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/tools");
+  await page.getByText("+150 odds", { exact: true }).click();
+  const odds = page.getByLabel(/^American odds/), back = page.getByTestId("payout-back");
+  await odds.fill("200");
+  await expect(back).toHaveText("$30.00");
+  await page.getByRole("radio", { name: "−", exact: true }).click();
+  await expect(back).toHaveText("$15.00");
+  await expect(odds).toHaveValue("200");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.getByRole("radio", { name: "+", exact: true }).click();
+  await expect(back).toHaveText("$30.00");
+  await odds.fill("");
+  await odds.pressSequentially("-400");   // a computer's keyboard has one
+  await expect(back).toHaveText("$12.50");
+  await expect(page.getByRole("radio", { name: "−", exact: true })).toHaveAttribute("aria-checked", "true");
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+});
