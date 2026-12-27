@@ -46,8 +46,9 @@ it("All bets: Kalshi's rows, and Polymarket's unpriced ones", () => {
     first(q, searchUnpriced(poly, new Set<string>(), { q, limit: 50 }, NOW).rows.map((r) => r.question), name);
   }
   // the topic counts from the start of its word: "port" (Portland, as it is typed) is not every bet in sports
-  for (const [q, n] of [["port", 0], ["eather", 0], ["sports", TITLES.length - 1], ["weather", 1]] as const) {
-    expect(searchKalshi(kalshi, { q, page: 1, page_size: 50 }, NOW).total, q).toBe(n);
+  // ("eather" on Kalshi's list is weather with a letter missed since Dec 27: test/all-bets-typos.test.ts)
+  for (const [q, n, k = n] of [["port", 0], ["eather", 0, 1], ["sports", TITLES.length - 1], ["weather", 1]] as [string, number, number?][]) {
+    expect(searchKalshi(kalshi, { q, page: 1, page_size: 50 }, NOW).total, q).toBe(k);
     expect(searchUnpriced(poly, new Set<string>(), { q, limit: 50 }, NOW).total, q).toBe(n);
   }
 });
