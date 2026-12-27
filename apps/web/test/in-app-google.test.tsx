@@ -119,6 +119,7 @@ describe("the form, with Google on", () => {
     const confirm = await signUp(UA.safari);
     expect(confirm).toContain("on any device, and you're signed in there");
     cleanup();
+    window.sessionStorage.clear();   // a second visitor: the tab does not remember the first one's wait for an email (lib/auth/email-wait.ts)
     const link = await signUp(UA.safari, "Email link");
     expect(link).toContain("Open it on any device.");
     expect(confirm + link).not.toContain("this browser");

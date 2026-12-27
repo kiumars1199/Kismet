@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { btn, btnPrimary, input } from "@/components/kit";
 import { emailProblem, suggestEmail } from "@/lib/auth/email-typo";
-import { recallEmailWait, rememberEmailWait } from "@/lib/auth/email-wait";
+import { firstFormSincePageLoad, recallEmailWait, rememberEmailWait } from "@/lib/auth/email-wait";
 import { IN_APP_HOW, IN_APP_LINK, IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
 import { inboxLink } from "@/lib/auth/inbox-link";
 import { calmDestination, useSignedInElsewhere } from "@/components/auth/useSignedInElsewhere";
@@ -173,8 +173,9 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
   // "Check your email" comes back after a reload of the tab (lib/auth/email-wait.ts): it was an empty form again, with nothing saying an
   // email had been sent. Not when the page was opened with a message to show (a link that failed, the Terms): that is what they need to see.
   useEffect(() => {
+    const inSite = !firstFormSincePageLoad();
     if (initialError || termsAsked) return rememberEmailWait(null);
-    const w = recallEmailWait(mode);
+    const w = recallEmailWait(mode, undefined, undefined, inSite);
     if (!w) return;
     setEmail(w.email);
     setState(w.state);
