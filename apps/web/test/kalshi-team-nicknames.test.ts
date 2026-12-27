@@ -20,16 +20,16 @@ const find = (q: string) => searchKalshi(ix, { q, page: 1, page_size: 50 }, NOW)
 
 describe("team nicknames on Kalshi", () => {
   it("both teams of a game, whatever the length of their codes, and the one team of a season bet", () => {
-    expect(kalshiNicknames("KXNBAGAME-26DEC25DENGSW-DEN")).toEqual(["nuggets", "nugs", "warriors", "dubs"]);
-    expect(kalshiNicknames("KXNFLSPREAD-26DEC27KCLV-KC3")).toEqual(["chiefs", "raiders"]);
-    expect(kalshiNicknames("KXNFLGAME-26DEC27JACNE-NE")).toEqual(["jaguars", "jags", "patriots", "pats"]);
-    expect(kalshiNicknames("KXMLBGAME-26APR011905NYYBOS-BOS")).toEqual(["yankees", "yanks", "red", "sox"]);
-    expect(kalshiNicknames("KXSB-27-KC")).toEqual(["super", "bowl", "chiefs"]);
+    expect(kalshiNicknames("KXNBAGAME-26DEC25DENGSW-DEN")).toEqual(["nuggets", "nugs", "warriors", "dubs", "gsw"]);
+    expect(kalshiNicknames("KXNFLSPREAD-26DEC27KCLV-KC3")).toEqual(["chiefs", "kc", "raiders", "lv"]);
+    expect(kalshiNicknames("KXNFLGAME-26DEC27JACNE-NE")).toEqual(["jaguars", "jags", "jax", "patriots", "pats"]);
+    expect(kalshiNicknames("KXMLBGAME-26APR011905NYYBOS-BOS")).toEqual(["yankees", "yanks", "nyy", "red", "sox"]);
+    expect(kalshiNicknames("KXSB-27-KC")).toEqual(["super", "bowl", "chiefs", "kc"]);
   });
   it("a player's bet, a half and a season's wins have their teams too", () => {
-    expect(kalshiNicknames("KXNBAPTS-26DEC25DENGSW-DENNJOKIC15-30")).toEqual(["nuggets", "nugs", "warriors", "dubs"]);
-    expect(kalshiNicknames("KXNFL1HWINNER-26DEC27KCDEN-KC")).toEqual(["chiefs", "broncos"]);
-    expect(kalshiNicknames("KXNFLWINS-KC-27JAN-T10")).toEqual(["chiefs"]);
+    expect(kalshiNicknames("KXNBAPTS-26DEC25DENGSW-DENNJOKIC15-30")).toEqual(["nuggets", "nugs", "warriors", "dubs", "gsw"]);
+    expect(kalshiNicknames("KXNFL1HWINNER-26DEC27KCDEN-KC")).toEqual(["chiefs", "kc", "broncos"]);
+    expect(kalshiNicknames("KXNFLWINS-KC-27JAN-T10")).toEqual(["chiefs", "kc"]);
     const props = indexFromFile({ meta: { fetched_at: NOW }, rows: [
       row("KXNFLPASSYDS-26DEC27KCDEN-KCPMAHOMES15-250", "Kansas City at Denver: Passing Yards", "Patrick Mahomes: 250+", "sports.nfl"),
       row("KXNFLPASSYDS-26DEC27BUFNE-BUFJALLEN17-250", "Buffalo at New England: Passing Yards", "Josh Allen: 250+", "sports.nfl"),

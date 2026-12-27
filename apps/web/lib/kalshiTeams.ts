@@ -10,7 +10,7 @@ const TEAMS: Record<string, Record<string, string>> = {
   },
   NFL: {
     ARI: "cardinals cards", ATL: "falcons", BAL: "ravens", BUF: "bills", CAR: "panthers", CHI: "bears", CIN: "bengals", CLE: "browns", DAL: "cowboys",
-    DEN: "broncos", DET: "lions", GB: "packers", HOU: "texans", IND: "colts", JAC: "jaguars jags", KC: "chiefs", LAC: "chargers bolts", LA: "rams", LAR: "rams",
+    DEN: "broncos", DET: "lions", GB: "packers", HOU: "texans", IND: "colts", JAC: "jaguars jags jax", KC: "chiefs", LAC: "chargers bolts", LA: "rams", LAR: "rams",
     LV: "raiders", MIA: "dolphins phins", MIN: "vikings vikes", NE: "patriots pats", NO: "saints", NYG: "giants", NYJ: "jets", PHI: "eagles",
     PIT: "steelers", SEA: "seahawks", SF: "49ers niners", TB: "buccaneers bucs", TEN: "titans", WAS: "commanders commies",
   },
@@ -30,10 +30,19 @@ const TEAMS: Record<string, Record<string, string>> = {
 };
 export const KALSHI_TEAMS: Readonly<typeof TEAMS> = TEAMS;
 
+const NONE: string[] = [];
+
+/** Teams people type by their letters, as a scoreboard has them: "kc vs den", "gsw", "lal ml" found nothing in Check a bet and the Parlay search (Dec 27).
+ *  Not the ones that start the city's name ("den" finds Denver) or are a word ("no", "was"). */
+const LETTERS = new Set("BKN GSW LAC LAL NOP NYK OKC PHX SAS GB KC LAR LV NYG NYJ TB CBJ CGY MTL NJ NSH NYI NYR SJ STL VGK WPG WSH CHC CWS LAA LAD NYM NYY SD".split(" "));
+const namesOf = (league: string, code: string): string[] => {
+  const names = TEAMS[league]![code]?.split(" ") ?? NONE;
+  return names.length && LETTERS.has(code) ? [...names, code.toLowerCase()] : names;
+};
+
 const LEAGUE = /^KX(NBA|NFL|NHL|MLB)/;
 /** "26DEC25DENGSW" and, with a start time, "26APR011905NYYBOS": what is left is the two codes. */
 const GAME_TAIL = /^\d{2}[A-Z]{3}\d{2}(?:\d{4})?([A-Z]{4,6})$/;
-const NONE: string[] = [];
 
 /** Fans of two teams type "spurs": a bet that names Tottenham answers to it as well as San Antonio's. */
 export const spursToo = (text: string): string[] => (/\btottenham\b/i.test(text) ? ["spurs"] : NONE);
@@ -73,15 +82,15 @@ export function kalshiNicknames(ticker: string | null | undefined): string[] {
   const league = LEAGUE.exec(series)?.[1] ?? (series === "KXSB" ? "NFL" : undefined);
   const title = TITLES[series];
   if (!league) return title ?? NONE;
-  const teams = TEAMS[league]!;
-  if (title) return [...title, ...(teams[side]?.split(" ") ?? NONE)];
+  const names = (code: string) => namesOf(league, code);
+  if (title) return [...title, ...names(side)];
   const codes = GAME_TAIL.exec(tail)?.[1];
   if (codes) {
     for (let i = 2; i <= 3; i++) {
-      const a = teams[codes.slice(0, i)], b = teams[codes.slice(i)];
-      if (a && b) return [...a.split(" "), ...b.split(" ")];
+      const a = names(codes.slice(0, i)), b = names(codes.slice(i));
+      if (a.length && b.length) return [...a, ...b];
     }
     return NONE;
   }
-  return (teams[side] ?? teams[tail])?.split(" ") ?? NONE;   // "KXNFLWINS-KC-..." names its team first
+  return names(side).length ? names(side) : names(tail);   // "KXNFLWINS-KC-..." names its team first
 }
