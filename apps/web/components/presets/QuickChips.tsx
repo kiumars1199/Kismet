@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { withinHours } from "@/lib/filters/closes";
 import type { FilterState } from "@/lib/filters/state";
-import { PresetQuotaError, savePresetFromState } from "@/lib/presets";
+import { saveError, savePresetFromState } from "@/lib/presets";
 import { useProfile } from "@/lib/repo/hooks";
 import { TAXONOMY } from "@/lib/taxonomy";
 import { suggestViewName } from "@/lib/presets-name";
@@ -71,7 +71,7 @@ export function QuickChips({ state, onChange }: { state: FilterState; onChange: 
       await savePresetFromState(state, name, emoji);
       setSaving(false); setError(null); setNote(`Saved “${name}”`); setTimeout(() => setNote(null), 2500);
     } catch (e) {
-      setError(e instanceof PresetQuotaError ? `You can keep ${e.limit} saved ${e.limit === 1 ? "view" : "views"} on your plan. Delete one or upgrade.` : "Couldn’t save. Try again.");
+      setError(saveError(e));
     }
   }
 
