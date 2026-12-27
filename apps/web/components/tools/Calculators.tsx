@@ -78,7 +78,7 @@ function KellyTab() {
   const [p, setP] = useState<number | null>(50);
   const [bank, setBank] = useState<number | null>(profile.bankroll_usd ?? 1000);
   const [frac, setFrac] = useState(String(profile.kelly_fraction));
-  const [fee, setFee] = useState("0:none");
+  const [fee, setFee] = useState(KALSHI_FEE);   // no fee made every size too big (Dec 27)
   const pp = c2p(p);
   const cost = pp + feePerShare(pp, rateOf(fee));
   const k = kelly({ q: c2p(q), p: cost, bankroll: bank ?? NaN, fraction: Number(frac) });
@@ -111,9 +111,10 @@ function KellyTab() {
 
 const newBet = (): Bet & { key: number } => ({ key: Math.random(), stake: 100, price: 0.5, winProb: 0.55, rate: 0 });
 function MultiTab() {
+  const [fee, setFee] = useState(KALSHI_FEE);   // Dec 27: "Before fees" on every bet, so a list that loses money after the fee read as a profit
   const [bets, setBets] = useState(() => [newBet(), { ...newBet(), price: 0.3, winProb: 0.36 }]);
   const set = (i: number, patch: Partial<Bet>) => setBets((b) => b.map((x, j) => (j === i ? { ...x, ...patch } : x)));
-  const m = multiBet(bets);
+  const m = multiBet(bets.map((b) => ({ ...b, rate: rateOf(fee) })));
   return (
     <Layout
       inputs={<>
@@ -131,6 +132,7 @@ function MultiTab() {
           ))}
         </ol>
         <button type="button" className={`${btn} self-start`} onClick={() => setBets((b) => [...b, newBet()])} disabled={bets.length >= 12}>Add a bet</button>
+        <Field label="Site and its fee">{(id) => <FeeSelect id={id} value={fee} onChange={setFee} allowNone />}</Field>
       </>}
       result={<>
         <Headline label="Calculated profit, all bets" value={m ? money(m.expected_profit, true) : DASH} sub={m ? <>{ret(m.roi_pct)} calculated return on {money(m.stake)} staked, at the win chances you entered</> : "Add a bet with a stake, a price and a win chance."} />
@@ -139,7 +141,7 @@ function MultiTab() {
           ["Chance at least one hits", m ? pct(m.any_win) : DASH],
           ["Chance all of them lose", m ? pct(m.all_lose) : DASH],
         ]} />
-        <p className="text-xs text-muted">Before fees. Assumes the bets don&apos;t depend on each other.</p>
+        <p className="text-xs text-muted">{rateOf(fee) > 0 ? "After the site's fee." : "Before fees."} Assumes the bets don&apos;t depend on each other.</p>
       </>}
     />
   );

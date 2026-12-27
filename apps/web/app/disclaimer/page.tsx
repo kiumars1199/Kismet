@@ -23,7 +23,7 @@ export default function Page() {
       id: "estimates", title: "Estimates from past data",
       body: <p>
         Win chances and return figures are estimates built from how similar past markets settled. They can be wrong,
-        and past results don&apos;t promise future ones. Each estimate shows its sample size and track record one hover away;
+        and past results don&apos;t promise future ones. Each estimate shows its sample size and track record one tap away;
         see <Link href="/results">Results</Link> for how the method has done.
       </p>,
     },
