@@ -30,7 +30,9 @@ export function runAlertsNow(): Promise<number> {
       const used = told.filter((e) => Date.parse(e.fired_at) >= dayStart).length;
       const events = await runRules(rules, {
         repo, dailyCap: { max: ALERTS_PER_DAY, used }, timeZone: timezone, favoriteTopics: favorite_topics, odds: odds_format, memory, told: new Set(told.map((e) => `${e.rule_id}|${e.market_id}`)), resting: (r) => wait.has(r.id),
-        fetchMarkets: (q) => (q.view === "flags" ? fetchFlags(q) : fetchMarkets(q))   /* flags: Today's list, Kalshi included */,
+        // /api/flags: Today's list, and the only one with Kalshi's bets among its rows. An alert made from All bets with "Kalshi" picked asked
+        // /api/markets, which sends those beside the rows, so an open tab never found one (Dec 27). The daily run reads this same list.
+        fetchMarkets: (q) => (q.view === "flags" || q.venue === "kalshi" ? fetchFlags(q) : fetchMarkets(q)),
         fetchMarket: (id) => fetchRow(id).catch(() => null), together: true,
         fetchSettlements: async (ids) => {   // only called by "settled" rules
           const res = await fetchEnds("/api/settle", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
