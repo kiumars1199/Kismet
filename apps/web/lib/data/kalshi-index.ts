@@ -29,6 +29,7 @@ export interface KalshiRow {
   ask_cents: number | null;   // what a Yes costs right now; null = nobody is selling (price_cents is then the last trade)
   closes_at: number | null;   // unix s
   starts_at: number | null;   // the game's start (unix s), when the crawl knows it
+  at?: number;                // when Kalshi was asked for this price (unix s); absent = the crawl's price
   has_page?: true;            // Kismet has a page for this bet (/m/kalshi:<ticker>); set by respond.ts
   url: string;
   fee_mult?: number;          // this bet's own Kalshi fee multiplier, when it is not the standard 1
@@ -114,9 +115,9 @@ const rowOf = (t: Tuple, mult?: number): KalshiRow => ({
 
 /** A row at Kalshi's price right now (`yes` in dollars, null = nobody is selling: the last trade then, as in the file). The crawl is minutes old,
  *  so a search said 62% and the bet's own page 64% (Dec 26). */
-export const rowAtAsk = (r: KalshiRow, t: Tuple, yes: number | null): KalshiRow => {
+export const rowAtAsk = (r: KalshiRow, t: Tuple, yes: number | null, at?: number): KalshiRow => {
   const ask = yes === null ? null : Math.round(yes * 1e6) / 1e4;   // cents, sub-cent kept, without 0.57 * 100 = 56.99999
-  return { ...r, ask_cents: ask, price_cents: ask ?? t[7] ?? null };
+  return { ...r, ask_cents: ask, price_cents: ask ?? t[7] ?? null, ...(at === undefined ? {} : { at }) };
 };
 
 /** A row is in topic `id` when its topic is `id` or a child of it ("sports.nfl" is in "sports" and in "sports.nfl"). */

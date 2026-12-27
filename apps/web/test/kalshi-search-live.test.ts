@@ -44,7 +44,7 @@ describe("Kalshi rows on /markets", () => {
     const crawled = await (await load(null))("ven=kalshi&t=sports.nfl");
     const one = await (await load(quotes((_, i) => (i === 0 ? { yes_ask_dollars: "0.0300" } : null))))("ven=kalshi&t=sports.nfl");
     expect(one.map((r) => r.ticker)).toEqual(crawled.map((r) => r.ticker));
-    expect(one[0]).toEqual({ ...crawled[0]!, ask_cents: 3, price_cents: 3 });
+    expect(one[0]).toEqual({ ...crawled[0]!, ask_cents: 3, at: expect.any(Number), price_cents: 3 });
     expect(one.slice(1)).toEqual(crawled.slice(1));
     const down = await (await load(vi.fn(async () => new Response("no", { status: 500 }))))("ven=kalshi&t=sports.nfl");
     expect(down).toEqual(crawled);
