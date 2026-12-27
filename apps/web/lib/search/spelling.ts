@@ -64,7 +64,14 @@ const THREES = /\bthrees\b|\bthree[ -]pointers?\b|\b3[ -]?pointers?\b|\b3pt\b/;
 /** "Cincinnati vs Indianapolis: 1st Touchdown", typed "first touchdown". */
 const NTH: Record<string, string> = { "1st": "first", "2nd": "second", "3rd": "third", "4th": "fourth", first: "1st", second: "2nd", third: "3rd", fourth: "4th" };
 const NTHS = /\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/g;
-const MAYBE = /mrbeast|\dbps\b|\d\+? bps\b|maintains? rate|\bno change\b|\btie$|\breceptions?\b|\brebounds?\b|\bko\b|\bcfp\b|college football playoff|[a-z]&[a-z]|['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
+/** Box-score letters for a player's numbers: "lebron pra", "mahomes ints", "mcdavid sog", "judge hr" and "curry 3pm" found nothing (Dec 27). */
+const STATS: Record<string, string[]> = {
+  assist: ["dimes"], steal: ["stl"], block: ["blk"], "double double": ["dd"], "triple double": ["td3"], interception: ["ints", "picks"], "anytime touchdown": ["atd"],
+  "shots on goal": ["sog"], "home run": ["hr", "hrs"], strikeout: ["ks"],
+};
+const STAT = /\b(?:assist|steal|block|(?:double|triple)[ -]double|interception|anytime touchdown|shots on goal|home run|strikeout)(?=s?\b)/g;
+const SUM = /\b(points\W+(?:and )?)?rebounds\b(\W+(?:and )?assists\b)?/;   // "Points + Rebounds + Assists"
+const MAYBE = /\b(?:steal|block|(?:double|triple)[ -]double|interception|shots on goal|home run|strikeout)s?\b|mrbeast|\dbps\b|\d\+? bps\b|maintains? rate|\bno change\b|\btie$|\breceptions?\b|\brebounds?\b|\bko\b|\bcfp\b|college football playoff|[a-z]&[a-z]|['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
 /** The words of a title as people may type them instead, for the index to hold beside the title's own. */
 export function alsoTyped(title: string): string[] {
   const short = title.match(SHORTS);
@@ -82,8 +89,11 @@ export function alsoTyped(title: string): string[] {
   const lines = [...s.matchAll(LINE)].filter(([, n]) => +n! > 0).map(([, n]) => `${+n! - 1}.5`);
   if (lines.length) out.push("over", "under", ...lines);
   else if (TOTAL.test(s)) out.push("under");
-  if (THREES.test(s)) out.push("threes", "three", "3s", "3pt", "3", "pointers");
+  if (THREES.test(s)) out.push("threes", "three", "3s", "3pt", "3pm", "3", "pointers", "made");
   if (/\bassists\b/.test(s)) out.push("ast");
+  for (const w of s.match(STAT) ?? NONE) out.push(...STATS[w.replace("-", " ")]!);
+  const sum = s.includes("rebounds") ? SUM.exec(s) : null;
+  if (sum?.[1] || sum?.[2]) out.push(sum[1] && sum[2] ? "pra" : sum[1] ? "pr" : "ra");
   // Dec 26: a fan's word for each; "arsenal draw" found nothing, because Kalshi calls it a tie
   if (/\btie$/.test(s)) out.push("draw", "draws");
   if (/\breceptions?\b/.test(s)) out.push("catches", "rec");
