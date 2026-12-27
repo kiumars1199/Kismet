@@ -6,7 +6,7 @@
 import { winsPhrase } from "@/lib/format";
 import { chancePct } from "@/lib/chance";
 import { betQuote } from "@/lib/betFigures";
-import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiHome";
+import { KALSHI_ID_PREFIX, kalshiFee, kalshiPct } from "@/lib/kalshiHome";
 import type { Side, StoreMarket } from "@/lib/types";
 
 export interface Leg {
@@ -82,12 +82,27 @@ export function combo(legs: Pick<Leg, "ask" | "fee" | "q" | "q_low" | "event_id"
   return { legs: legs.length, q, q_low, price, pays: price > 0 ? 1 / price : 0, ret, has_edge: q_low > price, same_event };
 }
 
+type Chanced = Pick<Leg, "q_low"> & Partial<Pick<Leg, "ask" | "market_id">>;
+const onKalshi = (l: Chanced) => !!l.market_id?.startsWith(KALSHI_ID_PREFIX);
+/** A leg's chance as its own card says it. A Kalshi bet with no sportsbook line behind it has Kalshi's price, to the tenth: 96.5% on its card read
+ *  "97% chance" in a parlay (Dec 27). */
+export const legChance = (l: Chanced): string => (onKalshi(l) && l.ask !== undefined && l.q_low === l.ask ? kalshiPct(l.ask) : chancePct(l.q_low));
+/** Where that chance comes from. The parlay said "our cautious estimate, a little under its single-bet card" of every bet, and a Kalshi bet's is the
+ *  very chance on its card (Dec 27). */
+export const legChanceFrom = (l: Chanced): string =>
+  !onKalshi(l) ? "Chance: our cautious estimate for this bet, a little under its single-bet card, because small errors multiply in a parlay."
+  : l.q_low === l.ask ? "Chance: Kalshi's own price for this bet. No sportsbook line was matched to it."
+  : "Chance: what sharp sportsbooks give this bet, after taking out their margin.";
+export const KALSHI_CHANCES = "Each chance is what sharp sportsbooks give that bet, or Kalshi's own price when none was matched: the same as on its card.";
+/** Every bet is one of Kalshi's: none of the chances is our own estimate. */
+export const allOnKalshi = (legs: Chanced[]): boolean => legs.every(onKalshi);
+
 /** Nov 21 (Q on #8): the one line in a combo's Why that says how the legs' cautious chances make the combo's:
  *  "The combo wins only if every leg wins, so the legs' chances multiply: 80% × 70% ≈ 56%." */
-export function multiplyLine(legs: Pick<Leg, "q_low">[]): string | null {
+export function multiplyLine(legs: Chanced[]): string | null {
   if (legs.length < MIN_LEGS) return null;
   const total = prod(legs.map((l) => l.q_low));
-  return `The parlay wins only if every bet wins, so the bets' chances multiply: ${legs.map((l) => chancePct(l.q_low)).join(" × ")} ≈ ${chancePct(total)}.`;
+  return `The parlay wins only if every bet wins, so the bets' chances multiply: ${legs.map(legChance).join(" × ")} ≈ ${chancePct(total)}.`;
 }
 
 /** Kalshi combo (one contract that pays $1 if every leg wins): edge = Q − ask − fee(ask), fee per contract. */

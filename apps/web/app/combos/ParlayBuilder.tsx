@@ -11,8 +11,7 @@ import { useDay } from "@/components/screener/KalshiDay";
 import { LEGS_LOOK_MS, legNow } from "@/components/combo/legNow";
 import { useCombo } from "@/components/combo/useCombo";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
-import { chancePct } from "@/lib/chance";
-import { multiplyLine, type Leg } from "@/lib/combos";
+import { allOnKalshi, KALSHI_CHANCES, legChance, legChanceFrom, multiplyLine, type Leg } from "@/lib/combos";
 import type { ParlayBet } from "@/lib/data/parlayBets";
 import { noLiveRecord } from "@/lib/proof";
 import { legName } from "@/lib/legName";
@@ -37,7 +36,7 @@ function YourParlay({ legs, onRemove, onClear, titleOf }: { legs: Leg[]; onRemov
                 <p className="min-w-0 pt-2 text-[15px] leading-snug text-text">
                   <span className="line-clamp-2 break-words font-semibold">{titleOf(l)}</span>
                   <span className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted">
-                    <span>{chancePct(l.q_low)} chance</span>
+                    <span>{legChance(l)} chance</span>
                     <a href={l.url} target="_blank" rel="noopener noreferrer" data-testid="parlay-open" className="inline-flex min-h-11 items-center text-[13px] font-medium text-accent-hover underline underline-offset-2">{/* one text node: a flex link drops the space between separate items ("Openon Polymarket") */}<span>Open<span className="sr-only"> {titleOf(l)}</span> on {l.kalshi_ticker ? "Kalshi" : "Polymarket"}</span></a>
                   </span>
                 </p>
@@ -63,7 +62,7 @@ function YourParlay({ legs, onRemove, onClear, titleOf }: { legs: Leg[]; onRemov
             <summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-medium text-accent [&::-webkit-details-marker]:hidden">Details</summary>
             <ul className="mb-1 flex flex-col gap-1.5 pb-1">
               {t && <li>{multiplyLine(legs)}</li>}
-              <li>Chances are our cautious ones, a little under what a single bet shows, because small errors multiply across bets.</li>
+              <li>{allOnKalshi(legs) ? KALSHI_CHANCES : "Chances are our cautious ones, a little under what a single bet shows, because small errors multiply across bets."}</li>
               <li>The payout multiplies each bet&apos;s payout after fees: every bet is bought and the winnings roll into the next. Prices are looked up again every minute while you&apos;re here.</li>
               <li>{noLiveRecord("parlays")}</li>
               {legs.map((l) => (
@@ -91,7 +90,7 @@ function BetCard({ b, added, onToggle, reason }: { b: ParlayBet; added: boolean;
       {/* Dec 24: the figures beside the button, and the note beside "Why this bet?": each card was five rows, two of them nearly empty */}
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[15px] text-soft"><span className="font-semibold text-text">{chancePct(l.q_low)} chance</span> · pays <span className="font-bold text-accent">{legPays(l)}</span></p>
+          <p className="text-[15px] text-soft"><span className="font-semibold text-text">{legChance(l)} chance</span> · pays <span className="font-bold text-accent">{legPays(l)}</span></p>
           <p className="truncate text-xs text-muted">{b.sport} · {day}</p>
         </div>
         <button type="button" data-testid="parlay-add" aria-pressed={added} aria-label={`${added ? "Added" : "Add"}: ${title}`} onClick={(e) => onToggle(e.currentTarget.closest("article"))}
@@ -104,7 +103,7 @@ function BetCard({ b, added, onToggle, reason }: { b: ParlayBet; added: boolean;
       <details className="text-[13px] text-muted [&[open]]:basis-full">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-medium text-accent [&::-webkit-details-marker]:hidden">Why this bet?</summary>
         <ul className="mb-1 flex flex-col gap-1.5 pb-1">
-          <li>Chance: our cautious estimate for this bet, a little under its single-bet card, because small errors multiply in a parlay.</li>
+          <li>{legChanceFrom(l)}</li>
           <li>Payout: after the fee, {legPays(l)} for this bet on its own.</li>
           <li>One bet per game, so the results don&apos;t move together.</li>
         </ul>
