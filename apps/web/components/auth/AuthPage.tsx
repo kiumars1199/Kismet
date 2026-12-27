@@ -12,6 +12,7 @@ import { FREE_BETS_LINE } from "@/lib/entitlements";
 const ERRORS: Record<string, string> = {
   terms: "Tick the box to confirm you're 18 or older and agree to the Terms.",
   link: "That link didn't work. It may have expired or been used already. Log in with your password, or tap “Email link” to get a new one.",
+  reset: "That password-reset link didn't work. It may have expired or been used already. Type your email and tap “Forgot password?” to get a new one.",
   google: "Google sign-in didn't start. Try again, or use your email.",
   rate: "Too many sign-in tries. Wait a minute and try again.",
   unavailable: "Sign-in isn't available right now. Try again in a minute.",
