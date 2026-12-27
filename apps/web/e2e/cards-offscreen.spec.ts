@@ -42,3 +42,23 @@ test("440px: a card far down opens its bet, and scrolling back up from the middl
   await expect(page).toHaveURL(/m=/);
   await expect(page.getByRole("dialog")).toBeVisible();
 });
+
+// Dec 28: the browser puts back a distance from the top, and the cards not drawn yet have a guessed height, so Back landed about 350px further on.
+for (const width of [390, 440]) {
+  test(`${width}px: Back from Check a bet is at the card it was opened from`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/markets");
+    await expect(page.locator("li:visible > [data-row]").first()).toBeVisible();
+    await page.waitForTimeout(800);
+    for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, 500); await page.waitForTimeout(100); }   // as a thumb scrolls: the cards on the way are drawn
+    await page.waitForTimeout(400);
+    const links = page.locator('li:visible > [data-row] a[href*="/check?m="]');
+    const n = await links.evaluateAll((all) => all.findIndex((e) => e.getBoundingClientRect().top > 250));
+    const top = (await links.nth(n).boundingBox())!.y;
+    await links.nth(n).click();
+    await expect(page).toHaveURL(/\/check\?m=/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/markets/);
+    await expect.poll(async () => Math.abs((await links.nth(n).boundingBox())!.y - top)).toBeLessThan(5);
+  });
+}
