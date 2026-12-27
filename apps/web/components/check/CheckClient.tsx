@@ -427,7 +427,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
                   {plain
                     ? <Stat id="chance" label="Chance" value={chancePct(plain.p)} accent />
                     : <Stat id="chance" label="We say" value={chancePct(r.chance)} accent />}
-                  <Stat id="market" label="Price" value={r.error || (!buyable && fromMarket) ? "—" : kalshiPct(r.marketPct)} />
+                  <Stat id="market" label="Price" value={r.error || (!buyable && fromMarket) ? "—" : (data.market.id.startsWith(KALSHI_ID_PREFIX) ? kalshiPct : pricePct)(r.marketPct)} /* as its own card prints it */ />
                   <Stat id="mult" label="Pays" value={r.multiplier === null ? "—" : paysAfterFee(r.multiplier)} />
                 </dl>
                 {plain && <p data-testid="check-chance-line" className="text-[15px] font-semibold text-text">{chanceLineText(plain)}</p>}
