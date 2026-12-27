@@ -1,0 +1,28 @@
+// Two or more bets typed at once, as for a parlay (Dec 27): "chiefs and lakers", "mahomes, kelce", "chiefs cowboys". No one bet has them all, so every
+// search found nothing. Read only when the search as typed finds nothing: "Trinidad and Tobago" is one name. No data loading here.
+const BETWEEN = /\s*,\s*|\s+(?:and|plus|&|\+|\/)\s+/i, MOST = 3;
+/** Kinds of bet, not a bet by themselves: "chiefs, over" is not two searches, and a list of every "points" bet is slow to make. */
+const KIND = /^(?:over|under|totals?|points?|pts|rebounds?|assists?|yards|yds|goals?|runs?|spreads?|ml|win(?:s|ner)?|yes|no|to|the|vs?|game|games|today|tonight|tomorrow)$/i;
+
+/** The searches typed in one. `teams`: nothing stands between the words, so each must be a team by itself. undefined = just one search, or too many. */
+export function severalAsked(q: string): { parts: string[]; teams: boolean } | undefined {
+  const clean = q.replace(/[?!.]+$/, "").trim(), said = clean.split(BETWEEN).filter(Boolean), teams = said.length < 2;
+  const parts = [...new Set(teams ? clean.split(/\s+/) : said)];
+  return parts.length > 1 && parts.length <= MOST && !parts.some((p) => KIND.test(p)) && parts.every((p) => (teams ? /^[a-z\d]*[a-z]{3,}$/i.test(p) : p.length > 1)) ? { parts, teams } : undefined;
+}
+
+/** Each search's results, in the order typed. undefined when one finds nothing; the longest is tried first, as the likeliest to be unknown, so that ends soon. */
+export function eachOf<T>(parts: readonly string[], find: (part: string) => T[]): T[][] | undefined {
+  const found = new Map<string, T[]>();
+  for (const p of [...parts].sort((a, b) => b.length - a.length)) {
+    const list = find(p);
+    if (!list.length) return undefined;
+    found.set(p, list);
+  }
+  return parts.map((p) => found.get(p)!);
+}
+
+/** In turns: every one's first, then every one's second. */
+export function inTurns<T>(found: readonly (readonly T[])[]): T[] {
+  return Array.from({ length: Math.max(...found.map((f) => f.length)) }, (_, k) => found.flatMap((f) => (k < f.length ? [f[k]!] : []))).flat();
+}

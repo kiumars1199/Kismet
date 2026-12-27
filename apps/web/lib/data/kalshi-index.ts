@@ -10,6 +10,7 @@ import { swaps, typo } from "@/lib/search/index";
 import { distance } from "@/lib/search/wordIndex";
 import { collegeWords } from "@/lib/collegeTeams";
 import { priceAsked, priceOff } from "@/lib/check/typed-price";
+import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
 import { spreadAsked, spreadOff } from "@/lib/check/spread";
 import { winnerAsked, winnerIs } from "@/lib/check/winner";
 import { byTotal, isGameTotal, justTotal, totalAsked, totalOff } from "@/lib/check/total";
@@ -220,12 +221,25 @@ function hitsOf(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
   if (!lead.length && query.q) lead = winnerHits(ix, query, query.q, hits, now);
   if (!lead.length && query.q) lead = nearPrice(ix, query, query.q, hits, now);
   if (!lead.length) {
-    const right = !hits.length && query.q ? respelled(ix, query.q, now, query.tz) : undefined;
+    if (hits.length || !query.q) return hits;
+    const several = severalHits(ix, query, query.q, now);
+    if (several.length) return several;
+    const right = respelled(ix, query.q, now, query.tz);
     return right ? hitsOf(ix, { ...query, q: right }, now) : hits;
   }
   if (covered(query.q!)) return lead;   // one team's: the other's are not it
   const led = new Set(lead);
   return [...lead, ...hits.filter((i) => !led.has(i))];
+}
+
+/** "chiefs cowboys", "chiefs and lakers": no bet has both, so each one's, in turns (found nothing, Dec 27). */
+function severalHits(ix: KalshiIndex, query: KalshiQuery, q: string, now: number): number[] {
+  const several = severalAsked(q);
+  const each = several && eachOf(several.parts, (p) => {
+    const team = winnerHits(ix, query, `${p} ml`, wordHits(ix, { ...query, q: `${p} ml` }, now), now);
+    return several.teams && !team.length ? [] : [...new Set([...team, ...hitsOf(ix, { ...query, q: p }, now)])];
+  });
+  return each ? [...new Set(inTurns(each))] : [];
 }
 
 /** "steelers cover", "will the steelers cover the spread" (found nothing, Dec 27). */
