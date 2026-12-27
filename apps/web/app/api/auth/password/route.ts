@@ -77,6 +77,16 @@ export async function POST(req: Request) {
     if (serviceFailed(error)) return Response.json({ error: DOWN_SIGNUP }, { status: 503 });
     // any other refusal is logged, never shown: same answer
     // An existing address gets the same answer (Supabase sends nothing new), so this can't probe for accounts.
+    // But "Check your email, open the link we sent" then waited for an email that never came: someone who forgot they had an account was
+    // stuck (Dec 27). Supabase marks that case by a user with no identities. They are sent a sign-in link, the one the Email link tab
+    // sends: the answer on screen stays the same for everyone, and the link in their inbox signs them in. The password typed here is
+    // not set on the account. Counted in this address's email budget above (auth_email). A failure is logged, never shown: same answer.
+    if (!error && data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      const sent = await supabase.auth.signInWithOtp({
+        email, options: { shouldCreateUser: false, emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}` },
+      }).catch((e: unknown) => ({ error: { status: 0, message: String(e) } }));
+      if (sent.error) console.error("[auth/password] sign-up for an existing account: link not sent", sent.error.status, sent.error.message);
+    }
     await rememberTerms();
     return Response.json({ ok: true, confirm: true });
   }

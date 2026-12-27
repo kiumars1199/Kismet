@@ -36,10 +36,11 @@ const errorOf = async (res: Response | null, fallback: string) =>
 /** "Forgot password?" when the request never got an answer. */
 export const RESET_NOT_SENT = "Couldn't send the reset link. Check your connection and try again.";
 /** After "Create account", for someone who already has one (Dec 24): the server answers the same for every address, so nobody can test which
- *  emails have accounts, and for an existing account no new email is sent. That person waited on "Check your email" for nothing. The line is
- *  shown to everyone, so it says nothing about this address. */
-export const HAVE_ACCOUNT = "Already have an account with this email? Then no new email is coming.";
-export const HAVE_ACCOUNT_LINK = "Log in instead";
+ *  emails have accounts. For an existing account no email was sent, and this line said so. Since Dec 27 that account is sent a sign-in link
+ *  (app/api/auth/password/route.ts), so the email does come and it signs them in; the password is the quicker way if they know it. The
+ *  line is shown to everyone, so it says nothing about this address. */
+export const HAVE_ACCOUNT = "Already have an account with this email? The link we sent signs you in. Or";
+export const HAVE_ACCOUNT_LINK = "log in with your password";
 /** Where a tap on the button goes before this page's scripts have arrived: a mark in the address, nothing else. See `EarlyTap` below. */
 export const EARLY_MARK = "sending";
 /** The same, for the two other things on Log in that need no typing first, so they are the likeliest to be tapped at once (Dec 26):

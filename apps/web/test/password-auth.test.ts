@@ -12,6 +12,9 @@ const h = vi.hoisted(() => ({
   resets: [] as string[],
   jar: new Map<string, string>(),
   outage: null as null | { status?: number; message: string },   // the account service itself failing: unreachable (no status) or 5xx
+  confirms: [] as string[],                                          // "confirm your email" emails sent (new addresses only)
+  links: [] as { email: string; create: boolean; to: string }[],     // sign-in links sent
+  linkFails: false,
 }));
 
 vi.mock("next/headers", () => ({
@@ -35,8 +38,15 @@ vi.mock("@/lib/auth/server", () => ({
     auth: {
       signUp: async ({ email }: { email: string }): Promise<Sb> => {
         if (h.outage) return { data: { user: null, session: null }, error: h.outage };
-        const user = { id: `new-${email}`, email };
+        // as Supabase answers: an address with a confirmed account comes back looking new, but with no identities, and gets no email
+        const user = { id: `new-${email}`, email, identities: h.accounts.has(email) ? [] : [{ id: `new-${email}`, provider: "email" }] };
+        if (!h.accounts.has(email)) h.confirms.push(email);
         return h.autoConfirm ? { data: { user, session: { access_token: "x" } }, error: null } : { data: { user, session: null }, error: null };
+      },
+      signInWithOtp: async ({ email, options }: { email: string; options: { shouldCreateUser: boolean; emailRedirectTo: string } }): Promise<Sb> => {
+        if (h.linkFails) return { error: { status: 500, message: "smtp down" } };
+        h.links.push({ email, create: options.shouldCreateUser, to: options.emailRedirectTo });
+        return { error: null };
       },
       signInWithPassword: async ({ email, password }: { email: string; password: string }): Promise<Sb> =>
         h.outage ? { data: { user: null, session: null }, error: h.outage } : h.accounts.get(email) === password
@@ -78,6 +88,7 @@ const signup = (email: string, p = "correct horse") => password(post("/api/auth/
 beforeEach(() => {
   abuse.setLimiter(abuse.memoryLimiter());
   h.user = null; h.outage = null; h.autoConfirm = false; h.deleted = []; h.updated = []; h.resets = []; h.jar.clear();
+  h.confirms = []; h.links = []; h.linkFails = false;
   h.accounts = new Map([["known@x.test", "correct horse"]]);
 });
 afterAll(() => { abuse.setLimiter(undefined); vi.unstubAllEnvs(); });
@@ -166,6 +177,37 @@ describe("no account enumeration", () => {
     const b = await signup("fresh@x.test");
     expect([a.status, b.status]).toEqual([200, 200]);
     expect(await a.json()).toEqual(await b.json());
+  });
+  // Dec 27: "Check your email, open the link we sent" was shown to an address that already had an account, and no email was sent: someone
+  // who forgot they had an account waited for nothing. They get a sign-in link now. What the page answers is unchanged.
+  it("sign-up with an address that has an account: a sign-in link goes to it, and never makes an account", async () => {
+    const res = await password(post("/api/auth/password", { action: "signup", email: "Known@X.test", password: "some other pass", accept: true, next: "/pricing?start=pro_yearly" }));
+    expect([res.status, await res.json()]).toEqual([200, { ok: true, confirm: true }]);
+    expect(h.links).toEqual([{ email: "known@x.test", create: false, to: "http://t/auth/callback?next=%2Fpricing%3Fstart%3Dpro_yearly" }]);
+    expect(h.confirms).toEqual([]);
+    expect(h.accounts.get("known@x.test")).toBe("correct horse");   // the password typed here is not set on the account
+    expect(h.updated).toEqual([]);
+  });
+  it("a new address gets the confirmation email only, no sign-in link", async () => {
+    await signup("fresh@x.test");
+    expect(h.confirms).toEqual(["fresh@x.test"]);
+    expect(h.links).toEqual([]);
+  });
+  it("the link failing to send changes nothing in the answer", async () => {
+    h.linkFails = true;
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const a = await signup("known@x.test");
+    const b = await signup("fresh@x.test");
+    quiet.mockRestore();
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(await a.json()).toEqual(await b.json());
+  });
+  it("it counts in the address's email budget: the sixth sign-up in 15 minutes sends nothing", async () => {
+    for (let i = 0; i < 5; i++) await signup("known@x.test");
+    expect(h.links).toHaveLength(5);
+    const sixth = await signup("known@x.test");
+    expect(sixth.status).toBe(429);
+    expect(h.links).toHaveLength(5);
   });
   it("sign-in: wrong password and unknown address read the same", async () => {
     const a = await signin("known@x.test", "not the password");
