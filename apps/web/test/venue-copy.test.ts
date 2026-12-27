@@ -23,6 +23,13 @@ describe("venueCopy", () => {
     expect(venueCopy(true).placeAnswer).toContain("Kalshi (or Polymarket)");
     expect(venueCopy(true).aboutRead).not.toMatch(/Polymarket/);
   });
+  // Dec 27: Pricing's "Do you place bets for me?" answered in a trader's words ("never places orders. Each market links to..."), where the
+  // front page says "bets". The same words everywhere now.
+  it.each([false, true])("Pricing's answer (Kalshi %s) says bets, never orders or markets", (kalshiOn) => {
+    const a = venueCopy(kalshiOn).pricingPlace;
+    expect(a).not.toMatch(/\border|\bmarket/i);
+    expect(a).toMatch(/^No\. Kismet never places bets\. Each bet links to .+, where you decide and place it yourself\.$/);
+  });
   it("no banned wording on the Kalshi strings", () => {
     for (const t of strings(true)) expect(bannedHits(t, { counts: true })).toEqual([]);
   });

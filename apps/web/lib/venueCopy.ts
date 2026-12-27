@@ -25,7 +25,7 @@ const POLY: VenueCopy = {
   aboutRead: "We check every open Polymarket market",
   aboutIntro: "Kismet checks thousands of Polymarket bets",
   aboutCover: "Polymarket today. Kalshi later, once we have their permission to use the data.",
-  pricingPlace: "No. Kismet never places orders. Each market links to Polymarket, where you decide and bet yourself.",
+  pricingPlace: "No. Kismet never places bets. Each bet links to Polymarket, where you decide and place it yourself.",
   ogAlt: "Kismet: the Polymarket bets most likely to win at each payout, where each chance comes from, and what $10 pays",
   tagline: "The Polymarket bets most likely to win.",
 };
@@ -37,7 +37,7 @@ const KALSHI: VenueCopy = {
   aboutRead: "We check every open Kalshi market",
   aboutIntro: "Kismet checks the open Kalshi bets",
   aboutCover: "Kalshi, with Polymarket as a second venue.",
-  pricingPlace: "No. Kismet never places orders. Each market links to Kalshi (or Polymarket), where you decide and bet yourself.",
+  pricingPlace: "No. Kismet never places bets. Each bet links to Kalshi (or Polymarket), where you decide and place it yourself.",
   ogAlt: "Kismet: the Kalshi bets most likely to win at each payout, where each chance comes from, and what $10 pays",
   tagline: "The Kalshi bets most likely to win.",
 };
