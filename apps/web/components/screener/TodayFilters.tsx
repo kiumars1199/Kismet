@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { SavedViews } from "@/components/presets/SavedViews";
 import type { ApiRow } from "@/lib/api";
+import { choices } from "@/lib/filters/choices";
 import type { CloseWindows } from "@/lib/filters/closes";
 import { plural } from "@/lib/format";
 import { defaultState, type FilterState } from "@/lib/filters/state";
@@ -32,7 +33,7 @@ const usual = (s: FilterState) => [BY_CHANCE, ...(s.q?.trim() ? [defaultState().
 /** The number on "Filters (2)": venue other than Kalshi, a Multiplier, a Date, a sort other than most-likely-first, Polymarket US, and any advanced filter. */
 export function filterCount(s: FilterState, win: TodayWin, kalshi: boolean): number {
   const v = barValues(s, win);
-  return (kalshi && s.venue === "polymarket" ? 1 : 0) + (v.mult ? 1 : 0) + (v.date ? 1 : 0) + (usual(s) ? 0 : 1) + (s.us ? 1 : 0) + advancedOn(s).length;
+  return (kalshi && s.venue === "polymarket" ? 1 : 0) + (v.mult ? 1 : 0) + (v.date ? 1 : 0) + (usual(s) ? 0 : 1) + (s.us ? 1 : 0) + choices(advancedOn(s));
 }
 
 /** "Clear": everything in the sheet back to the opening view. The payout range tab and the sport the user picked stay. */

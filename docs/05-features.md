@@ -40,7 +40,7 @@ Left sidebar on desktop, bottom sheet on mobile. Sections in this order:
 7. **Time**: closes within (1 h / 6 h / 24 h / 3 d / 7 d / custom), closes after, live only, frequency
 8. **Activity**: min volume, min 24h volume, min liquidity, max spread
 9. **Mine**: watchlisted only, favorite topics only
-Footer: "Reset" · "Save as preset". Applied-filter pills above the table, each removable.
+Footer: "Reset" · "Save this view". Applied-filter pills above the table, each removable.
 Gate: Free sees sections 1–4 (5–9 locked with a Pro badge and a one-line upsell).
 
 ## F-04 Market drawer [F][D]

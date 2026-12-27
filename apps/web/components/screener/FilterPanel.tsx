@@ -5,6 +5,7 @@
 // T-302: the body renders only while the sheet is open (its words were in the page's HTML, unseen, before), labels
 // are plain (no "spread", lib/banned.ts), every control is at least 44px tall, and on Best bets the sheet also holds
 // Sort and "On Polymarket US" (the chip row on the page keeps only the everyday choices).
+import { choices } from "@/lib/filters/choices";
 import { withinHours } from "@/lib/filters/closes";
 import { softNav, went } from "@/lib/softNav";
 import { useBackCloses } from "@/lib/backCloses";
@@ -15,7 +16,7 @@ import { FrequencyEnum, PeriodEnum, type FilterState } from "@/lib/filters/state
 import { MarketType, Verdict } from "@/lib/enums";
 import { TAXONOMY, TAXONOMY_TREE, type TaxNode } from "@/lib/taxonomy";
 import { useProfile } from "@/lib/repo/hooks";
-import { savePresetFromState } from "@/lib/presets";
+import { saveError, savePresetFromState } from "@/lib/presets";
 import { suggestViewName } from "@/lib/presets-name";
 import { UpgradeGate } from "@/components/UpgradeGate";
 import { VERDICT_LABEL } from "@/components/market/labels";
@@ -106,23 +107,25 @@ export function FilterPanel(props: Props) {
   );
 }
 
-function countActive(s: FilterState, mode: Mode) {
+/** The number on "More filters (2)". Dec 27: an untouched All bets said (1), for the site switch on "All", and one Pays range made it (3). */
+export function countActive(s: FilterState, mode: Mode): number {
   // "us" is shown on its own (Best bets' chip row); tier "best" is the page's default, not a choice
   const skip = new Set(["q", "tz", "v", "view", "sort", "page", "page_size", "win_prob_floor_default", "group_by_event", "side", "us", ...(mode === "flags" ? ["verdicts"] : [])]);
-  return Object.entries(s).filter(([k, v]) => !skip.has(k) && v !== undefined && v !== false && !(k === "tier" && v === "best")).length + (s.side !== "best" ? 1 : 0);
+  const on = Object.entries(s).filter(([k, v]) => !skip.has(k) && v !== undefined && v !== false && !(k === "tier" && v === "best") && !(k === "venue" && v === "all"));
+  return choices(on.map(([k]) => k)) + (s.side !== "best" ? 1 : 0);
 }
 
 function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, top, close }: Props & { close: () => void }) {
-  const [saved, setSaved] = useState<"idle" | "saved" | "error">("idle");
+  const [saved, setSaved] = useState("");
   const save = async () => {
     try {
       await savePresetFromState(s, suggestViewName(s));   // #53: named after its filters, not "My view 3"
-      setSaved("saved");
-    } catch {
-      setSaved("error");
+      setSaved("Saved. Find it under “Saved views”.");
+    } catch (e) {
+      setSaved(saveError(e));
     }
   };
-  useEffect(() => setSaved("idle"), [s]);
+  useEffect(() => setSaved(""), [s]);
 
   return (
     <div className="flex flex-col text-sm">
@@ -133,7 +136,7 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, to
 
       {top?.(close)}
 
-      {/* Today: no "View" (All markets lives in the Menu as "All bets") and no "Save as preset" (the top has "+ Save this view"). */}
+      {/* Today: no "View" (All markets lives in the Menu as "All bets") and no "Save this view" (the top has "+ Save this view"). */}
       {!top && <Section title="View">
         <div className="grid grid-cols-2 gap-1 rounded-input bg-input p-1" role="group" aria-label="View">
           {(["markets", "flags"] as const).map((v) => {
@@ -242,9 +245,9 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, to
 
       {!top && <div className="sticky bottom-0 flex flex-col gap-2 border-t border-border bg-surface p-4">
         <button type="button" onClick={save} className="min-h-11 rounded-input border border-accent-border bg-accent-bg font-semibold text-accent-soft hover:border-accent">
-          Save as preset
+          Save this view
         </button>
-        <p aria-live="polite" className="text-center text-xs text-muted">{saved === "saved" ? "Saved to your presets." : saved === "error" ? "Couldn't save. Try again." : ""}</p>
+        <p aria-live="polite" className="text-center text-xs text-muted">{saved}</p>
       </div>}
     </div>
   );
