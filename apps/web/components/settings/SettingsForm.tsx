@@ -8,7 +8,6 @@ import { timeZoneOptions } from "@/lib/timezones";
 import { markZoneChosen } from "@/lib/repo/homeZone";
 import { askPermission, browserAlertsOn, notifyState, setBrowserAlerts, type NotifyState } from "@/lib/notify";
 import { PAYOUT_PREFS, type PayoutPref } from "@/lib/payout-pref";
-import { ODDS_CHOICES, ODDS_LABEL, formatOdds } from "@/lib/odds";
 import Link from "next/link";
 import { getRepo } from "@/lib/repo";
 import { accountsOn, savedWhere } from "@/lib/saved-where";
@@ -70,13 +69,12 @@ export function SettingsForm() {
               onChange={(v) => v !== null && v > 0 && patch({ default_stake_usd: Math.min(1e6, v) }) /* the most a bet in My bets can be */} />
           </div>
         </Row>
-        <Row title="Odds format" sub={`How a price is written. Now: ${formatOdds(0.68, profile.odds_format)}`}>
-          <Segmented
-            label="Odds format" value={profile.odds_format === "cents" ? "percent" : profile.odds_format} onChange={(v) => patch({ odds_format: v })}
-            options={ODDS_CHOICES.map((v) => ({ value: v, label: ODDS_LABEL[v] }))}
-          />
+        {/* Dec 27: it was "Odds format: how a price is written", with Percent, Multiplier and American, and changed nothing on any page. Only alerts read it */}
+        <Row title="Payout in alerts" sub="How an alert writes what a bet pays. The pages always show it as 1.47x.">
+          <Segmented label="Payout in alerts" value={profile.odds_format === "american" ? "american" : "decimal"} onChange={(v) => patch({ odds_format: v })}
+            options={[{ value: "decimal", label: "1.47x" }, { value: "american", label: "American · −213" }]} />
         </Row>
-        <Row title="Show numbers as" sub="Simple shows the chance to win and the payout. Pro also shows the gap between the chance and the price.">
+        <Row title="Show numbers as" sub="Simple shows the chance to win and the payout. On Polymarket bets and the calculators, Pro also shows the gap between the chance and the price.">
           <Segmented label="Show numbers as" value={profile.numbers_mode} onChange={(v) => patch({ numbers_mode: v })}
             options={[{ value: "simple", label: "Simple" }, { value: "pro", label: "Pro (gap in points)" }]} />
         </Row>
