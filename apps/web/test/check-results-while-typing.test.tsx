@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSea
 vi.mock("@/lib/me", () => ({ useMe: () => null }));
 vi.mock("@/components/journal/LogBetButton", () => ({ LogBetButton: () => null }));
 vi.mock("@/components/check/HowToBet", () => ({ HowToBet: () => null }));
-import { CheckClient, FIND, TYPING_WAIT_MS } from "@/components/check/CheckClient";
+import { CheckClient, FIND, NO_MATCH_TEXT, TYPING_WAIT_MS } from "@/components/check/CheckClient";
 
 const row = (id: string, question: string) => ({ id, question, side_index: 0, outcome: "Polymarket", pays: 1.4 });
 let searches: string[] = [];
@@ -178,5 +178,36 @@ describe("Check a bet: the search is in the address", () => {
     render(<CheckClient />);
     type("lakers"); await wait(TYPING_WAIT_MS + 10);
     expect(at()).toBe("/somewhere");
+  });
+});
+
+// Dec 27: Check pressed before the code started opens /check?find=…; the page answered only as if the words were being typed.
+describe("Check a bet: an address opened with something only Check answers", () => {
+  beforeEach(() => window.history.replaceState(null, "", "/check"));
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("words that match nothing say so, with one request", async () => {
+    answer = () => ({ markets: [] });
+    window.history.replaceState(null, "", `/check?${FIND}=zzzz`);
+    render(<CheckClient />);
+    await wait(TYPING_WAIT_MS + 10);
+    expect(screen.getByRole("alert").textContent).toBe(NO_MATCH_TEXT);
+    expect(searches).toEqual(["zzzz"]);
+  });
+  it("one letter, or an emoji, says what to type; nothing is asked for", async () => {
+    window.history.replaceState(null, "", `/check?${FIND}=a`);
+    render(<CheckClient />);
+    await wait(TYPING_WAIT_MS + 10);
+    expect(screen.getByRole("alert").textContent).toMatch(/at least 2 letters/);
+    expect(searches).toEqual([]);
+  });
+  it("another site's link gets the note about links, and is not cut short", async () => {
+    const link = `https://espn.com/nba/${"x".repeat(200)}`;
+    window.history.replaceState(null, "", `/check?${new URLSearchParams({ [FIND]: link })}`);
+    render(<CheckClient />);
+    await wait(TYPING_WAIT_MS + 10);
+    expect(screen.getByRole("alert").textContent).toMatch(/Kalshi and Polymarket links/);
+    expect((screen.getByLabelText("Bet link or words") as HTMLInputElement).value).toBe(link);
+    expect(searches).toEqual([]);
   });
 });

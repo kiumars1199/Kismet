@@ -138,7 +138,10 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const q = text.trim();
+    await check(text.trim());
+  }
+  /** What a press on Check does with these words. */
+  async function check(q: string) {
     if (!q) { setHits([]); return setFound({ kind: "error", text: EMPTY_TEXT }); }   // a tap on Check with nothing typed did nothing at all
     const own = kismetBet(q);   // a link to a bet on Kismet, as the Share button copies it
     if (own) return own.m.startsWith(KALSHI_ID_PREFIX) ? router.push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`) : void (await run(own));
@@ -189,9 +192,26 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   };
   useEffect(() => {
     const now = new URLSearchParams(window.location.search);
-    const q = (now.get(FIND) ?? "").trim().slice(0, MAX_WORDS);
-    if (q && !now.get("m")) setText((t) => t || q);   // the typing search below then asks for them
+    const raw = (now.get(FIND) ?? "").trim().slice(0, 2_000);
+    const q = parseLink(raw) || unreadLinkText(raw) ? raw : raw.slice(0, MAX_WORDS);   // words are cut to what the search takes; a link is kept whole
+    if (!q || now.get("m")) return;
+    setText((t) => t || q);
+    // Check pressed before the code had started: the form itself opened /check?find=… (Dec 27). The page then only searched as if the
+    // words were being typed, which is quiet and leaves links to Check: a pasted link sat in the box with nothing under it, and words that
+    // match nothing, or one letter, said nothing either. The address is answered as the press it was. (Back or a refresh onto words
+    // that had rows gets the same rows.) Asked for in the next pass, below: in this one the box is still empty, which the typing search
+    // reads as "cleared" and drops the answer.
+    setOpenedWith(q);
   }, []);
+  const [openedWith, setOpenedWith] = useState<string | null>(null);
+  useEffect(() => {
+    if (openedWith === null) return;
+    setOpenedWith(null);
+    // a link is not kept in the address (words are): a refresh would check it again, and each check counts toward Free's one a day
+    if (parseLink(openedWith)) window.history.replaceState(null, "", "/check");
+    void check(openedWith);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the address the page opened with
+  }, [openedWith]);
 
   // Results while typing (Dec 24), as the parlay checker beside it already does: the rows waited for a tap on Check. Only for words: a
   // link is checked with Check, which counts toward Free's daily check. And only while no answer is on screen: a stray letter must not
