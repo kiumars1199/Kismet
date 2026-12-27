@@ -60,6 +60,26 @@ test("the Kalshi list's Topic menu lists its topics, and picking one keeps to it
   await expect(page.getByTestId("kalshi-row")).toHaveCount(4);
 });
 
+test("the Kalshi list can be saved and opened again (Dec 27: with Kalshi picked there was no way to)", async ({ page }) => {
+  await page.goto("/markets?ven=kalshi");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("button", { name: "+ Save this view" })).toHaveCount(0);   // nothing picked: nothing to save
+  await page.goto("/markets?ven=kalshi&x0=3");
+  await page.waitForLoadState("networkidle");
+  const matching = await page.getByTestId("kalshi-row").count();
+  await page.getByRole("button", { name: "+ Save this view" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved “Pays 3x+”")).toBeVisible();
+  await page.goto("/markets");
+  await page.waitForLoadState("networkidle");
+  const tools = page.getByTestId("markets-tools");
+  if (await tools.isVisible()) await tools.click();
+  await page.getByTestId("saved-views").click();
+  await page.getByRole("button", { name: "Apply Pays 3x+" }).click();
+  await expect(page.getByTestId("kalshi-row")).toHaveCount(matching);
+  expect(new URL(page.url()).searchParams.get("ven")).toBe("kalshi");
+});
+
 test("the venue chip switches to Kalshi and the URL round-trips", async ({ page }) => {
   await page.goto("/markets");
   await page.waitForLoadState("networkidle");
