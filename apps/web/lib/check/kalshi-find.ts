@@ -9,7 +9,7 @@ import { parse, type ParsedQuery } from "@/lib/search/parse";
 import { priceAsked, priceOff } from "@/lib/check/typed-price";
 import { LINE, spreadAsked, spreadOff } from "@/lib/check/spread";
 import { winnerAsked, winnerIs } from "@/lib/check/winner";
-import { byTotal, isGameTotal, totalAsked, totalOff } from "@/lib/check/total";
+import { byTotal, isGameTotal, justTotal, totalAsked, totalOff } from "@/lib/check/total";
 import type { Market, Side, StoreMarket } from "@/lib/types";
 
 export interface CheckHit { id: string; question: string; side_index: 0 | 1; outcome: string; pays: number | null }
@@ -111,6 +111,20 @@ export function priceSides(ks: Store, q: string, tz?: string): { market: StoreMa
   return near.sort((a, b) => a.off - b.off || a.market.closes_at - b.market.closes_at);
 }
 
+/** "chiefs broncos over": the next game's totals on the side typed, the main one (nearest even) first. Players' yards and spreads say "over" too, and led
+ *  (Dec 27). `side`: not said ("o/u"). undefined = not such a search. */
+export function totalSides(ks: Store, q: string, tz?: string): { market: StoreMarket; side?: Side }[] | undefined {
+  const rest = justTotal(q, (s) => parse(s, { cities: ks.search.cities, tz }));
+  if (!rest) return undefined;
+  const no = /\bunders?\b/i.test(q), way = no !== /\bovers?\b/i.test(q) ? Number(no) : undefined;
+  const f = FilterState.parse({ q: fitted(rest, " total"), tz, view: "markets", group_by_event: false, page_size: 200 });
+  const even = (m: StoreMarket) => Math.abs((m.sides[0]!.ask ?? 0) - 0.5);
+  const bets = apply(ks, f, undefined, undefined, { quick: true }).rows.map((r) => r.market)
+    .filter((m) => m.starts_at && isGameTotal(m) && (way === undefined || kalshiPays(m.sides[way]?.ask ?? null) !== null))
+    .sort((a, b) => a.starts_at! - b.starts_at! || even(a) - even(b));
+  return bets.length ? bets.map((market) => ({ market, side: way === undefined ? undefined : market.sides[way] })) : undefined;
+}
+
 /** Kalshi sells a spread as "James Madison wins by over 6.5". So a team's −6.5 is Yes on its own bet, and its +6.5 (it wins, or loses by less) is No on
  *  the other team's: "jmu +6.5" offered "James Madison to win by 7 or more", the opposite kind of bet (Dec 26). The line typed comes first, then the
  *  nearest ones. undefined = no spread was typed, or not clear on which team. */
@@ -139,7 +153,7 @@ export function kalshiWordHits(ks: Store, typed: string, { tz }: { tz?: string }
   const spread = unique((spreadSides(ks, typed, tz) ?? []).map((x) => hit(x.market, x.side)));
   if (spread.length) return spread;
   const q = withoutLine(typed);
-  const who = winSides(ks, q, tz), asked = (who?.bets ?? []).map((x) => hit(x.market, x.side));
+  const who = winSides(ks, q, tz), asked = [...(who?.bets ?? []), ...(totalSides(ks, q, tz) ?? [])].flatMap((x) => (x.side ? [hit(x.market, x.side)] : []));
   if (who?.only) return unique(asked);
   const p = parse(q, { cities: ks.search.cities, tz });
   const open = !p.text.length && !p.sort;
