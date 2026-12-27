@@ -77,3 +77,39 @@ test("log in by email link, reload: still Check your email; Use a different emai
   await page.goto("/signup");
   await expect(page.getByRole("heading", { name: "Check your email" })).toHaveCount(0);
 });
+
+// Dec 27: a tap on Pricing (or Log in) and then Back. The site swaps those pages itself, with no page load, and the wait was thrown away:
+// Back showed the empty form, as if the sign-up had failed.
+test("on Check your email, tap Pricing and come Back, then Log in and Back: still Check your email each time", async ({ page }) => {
+  test.setTimeout(120_000);
+  const email = `inapp-back-${Date.now()}@example.com`;
+  await page.goto("/signup");
+  await expect(async () => {
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await page.locator("input[type=password]").first().fill("Sup3rSecret!pw");
+    await page.getByRole("checkbox").first().check();
+    await page.getByRole("button", { name: /^Create (free )?account$/ }).click();
+    await expect(waitingFor(page, email)).toBeVisible({ timeout: 8_000 });
+  }).toPass({ timeout: 60_000 });
+
+  await page.getByRole("navigation").getByRole("link", { name: "Pricing" }).last().click();
+  await expect(page.getByRole("heading", { name: "See every bet" })).toBeVisible({ timeout: 30_000 });
+  await page.goBack();
+  await expect(waitingFor(page, email)).toBeVisible({ timeout: 30_000 });
+
+  // Log in is the other form: it shows its own form, and does not forget the wait
+  await page.getByRole("banner").getByRole("link", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByRole("button", { name: "Log in", exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Check your email" })).toHaveCount(0);
+  await page.goBack();
+  await expect(waitingFor(page, email)).toBeVisible({ timeout: 30_000 });
+
+  // "Use a different email" still ends it, also across a Back
+  await page.getByRole("button", { name: "Use a different email" }).click();
+  await page.getByRole("navigation").getByRole("link", { name: "Pricing" }).last().click();
+  await expect(page.getByRole("heading", { name: "See every bet" })).toBeVisible({ timeout: 30_000 });
+  await page.goBack();
+  await expect(page.getByRole("button", { name: /^Create (free )?account$/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Check your email" })).toHaveCount(0);
+});
