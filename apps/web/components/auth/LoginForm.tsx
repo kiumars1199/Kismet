@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { btn, btnPrimary, input } from "@/components/kit";
 import { suggestEmail } from "@/lib/auth/email-typo";
+import { recallEmailWait, rememberEmailWait } from "@/lib/auth/email-wait";
 import { IN_APP_HOW, IN_APP_LINK, IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
 import { inboxLink } from "@/lib/auth/inbox-link";
 import { calmDestination, useSignedInElsewhere } from "@/components/auth/useSignedInElsewhere";
@@ -161,6 +162,16 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
   };
 
   // "Send it again" under "Check your email": a sign-in link to the same address (for a new password account it confirms the email too).
+  // "Check your email" comes back after a reload of the tab (lib/auth/email-wait.ts): it was an empty form again, with nothing saying an
+  // email had been sent. Not when the page was opened with a message to show (a link that failed, the Terms): that is what they need to see.
+  useEffect(() => {
+    if (initialError || termsAsked) return rememberEmailWait(null);
+    const w = recallEmailWait(mode);
+    if (!w) return;
+    setEmail(w.email);
+    setState(w.state);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the page as it opened
+  }, []);
   const waiting = state === "sent" || state === "confirm";
   useEffect(() => {
     if (!waiting || canResend) return;
@@ -181,7 +192,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     setState("busy");
     setError("");
     const res = await post("/api/auth/magic-link", { email: email.trim(), accept: true, next });
-    if (res?.ok) { setCanResend(false); return setState("sent"); }
+    if (res?.ok) { setCanResend(false); rememberEmailWait({ state: "sent", email: email.trim(), mode }); return setState("sent"); }
     setState("idle");
     setError(await errorOf(res, "Couldn't send the link. Check your connection and try again."));
   }
@@ -195,7 +206,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     const action = mode === "signup" ? "signup" : "signin";
     // `accept` is what the box says: never "ticked" for someone who logged in without ticking it
     const res = await post("/api/auth/password", { action, email: email.trim(), password, accept: tickOptional ? accept : true, next });
-    if (res?.ok && action === "signup") { setPassword(""); setCanResend(false); return setState("confirm"); }
+    if (res?.ok && action === "signup") { setPassword(""); setCanResend(false); rememberEmailWait({ state: "confirm", email: email.trim(), mode }); return setState("confirm"); }
     const body = res?.ok ? ((await res.json().catch(() => null)) as { to?: string } | null) : null;
     if (body?.to) { left.current = true; return window.location.assign(body.to); }   // full load: the server renders with the new session
     setState("idle");
@@ -303,7 +314,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
             className="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-accent-hover underline-offset-4 enabled:hover:underline disabled:cursor-not-allowed disabled:opacity-50">
             {resend === "busy" ? "Sending…" : canResend ? RESEND : RESEND_WAIT}
           </button>
-          <button type="button" className="inline-flex min-h-11 w-fit items-center text-sm text-accent-hover underline-offset-4 hover:underline" onClick={() => { setState("idle"); setResend("idle"); setResendNote(""); }}>
+          <button type="button" className="inline-flex min-h-11 w-fit items-center text-sm text-accent-hover underline-offset-4 hover:underline" onClick={() => { rememberEmailWait(null); setState("idle"); setResend("idle"); setResendNote(""); }}>
             Use a different email
           </button>
         </div>
