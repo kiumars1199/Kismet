@@ -108,7 +108,7 @@ export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "mar
   // how people ask (Dec 23: "will texans win", "texans to win!!" and "who wins colts texans" found nothing)
   "will", "win", "wins", "winning", "beat", "beats", "who", "is", "are", "does", "do", "can", "should", "i", "my", "in", "tonights", "tonight's", "please",
   "scorer", "scorers", "score", "scores", "lose", "loses", "won't", "won’t", "wont", "upset", "upsets", "outright",
-  "hit", "reach", "there", "be", "happen", "happening",
+  "hit", "reach", "make", "makes", "there", "be", "happen", "happening",   // "chiefs make the playoffs" (Dec 27): Kalshi writes "Playoff Qualifiers"
   "parlay", "parlays", "sgp",   // "chiefs parlay" (Dec 27): no bet's title says it
   "playing", "plays", "what", "by"]);   // "chase to score", "colts lose" (Dec 26): which side is lib/check/kalshi-find.ts
 
