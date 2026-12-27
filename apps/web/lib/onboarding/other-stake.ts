@@ -3,16 +3,21 @@
 // the amount "Add to My bets" starts from (Dec 27). Dollars and cents are now taken as typed, as the same setting in Settings takes them.
 
 /** What the box shows for what was typed: digits, one decimal point, at most 2 decimals and 6 whole digits ($999,999.99; Settings and
- *  My bets stop at $1,000,000). A "$" or a thousands comma is skipped. */
+ *  My bets stop at $1,000,000). A "$" is skipped. A comma is the decimal point where the phone's number pad has no point (much of the
+ *  world: "7,50" was still $750), and stays as typed; with three digits after it, it was a thousands comma and is skipped. */
 export function otherStakeText(typed: string): string {
-  const clean = typed.replace(/[^\d.]/g, "");
+  const text = typed.replace(/[^\d.,]/g, "");
+  const comma = text.lastIndexOf(",");
+  if (comma >= 0 && !text.includes(".") && text.length - comma <= 3)
+    return `${text.slice(0, comma).replace(/,/g, "").slice(0, 6)},${text.slice(comma + 1)}`;
+  const clean = text.replace(/,/g, "");
   const at = clean.indexOf(".");
   if (at < 0) return clean.slice(0, 6);
   return `${clean.slice(0, at).slice(0, 6)}.${clean.slice(at + 1).replace(/\./g, "").slice(0, 2)}`;
 }
 
-/** The dollars that text stands for; 0 when it isn't an amount yet ("", "."). */
+/** The dollars that text stands for; 0 when it isn't an amount yet ("", ".", ","). */
 export function otherStakeUsd(text: string): number {
-  const n = Number(text);
+  const n = Number(text.replace(",", "."));
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
