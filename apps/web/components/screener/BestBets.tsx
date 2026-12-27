@@ -242,7 +242,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
         </p>
         <div className="flex flex-none items-center gap-1">
           {fCount > 0 && <button type="button" data-testid="filters-clear" onClick={() => set(clearPatch(state, homeRange, kalshi))} className="inline-flex min-h-11 items-center px-2.5 text-[14px] font-semibold text-accent-hover hover:underline">Clear</button>}
-          <FilterPanel state={state} mode="flags" facets={sc.facets} meta={meta} onChange={set} onReset={reset} honest={honest} count={fCount}
+          <FilterPanel state={state} mode="flags" facets={sc.facets} meta={meta} onChange={set} onReset={reset} honest={honest} kalshi={kalshi && state.venue !== "polymarket"} count={fCount}
             buttonClass="font-semibold"
             top={(close) => <TodayControls state={state} win={win} kalshi={kalshi && !q} honest={honest} usOn={usOn} set={set} close={close} onSave={() => (setSaved(null), setSaving(true))} />} />
         </div>
