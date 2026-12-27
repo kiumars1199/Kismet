@@ -1,14 +1,15 @@
 // Two or more bets typed at once, as for a parlay (Dec 27): "chiefs and lakers", "mahomes, kelce", "chiefs cowboys". No one bet has them all, so every
 // search found nothing. Read only when the search as typed finds nothing: "Trinidad and Tobago" is one name. No data loading here.
-const BETWEEN = /\s*,\s*|\s+(?:and|plus|&|\+|\/)\s+/i, MOST = 3;
+// "chiefs/lakers", "chiefs with lakers", "chiefs lakers parlay" too; not the slash of "o/u" or "m/l"
+const BETWEEN = /\s*,\s*|\s+(?:and|plus|with|w\/|or|vs?\.?|&|\+|\/)\s+|(?<=[a-z]{3})\/(?=[a-z]{3})/i, PARLAY = /\b(?:same game )?(?:parlay|sgp)s?\b/gi, MOST = 3;
 /** Kinds of bet, not a bet by themselves: "chiefs, over" is not two searches, and a list of every "points" bet is slow to make. */
 const KIND = /^(?:over|under|totals?|points?|pts|rebounds?|assists?|yards|yds|goals?|runs?|spreads?|ml|win(?:s|ner)?|yes|no|to|the|vs?|game|games|today|tonight|tomorrow)$/i;
 
 /** The searches typed in one. `teams`: nothing stands between the words, so each must be a team by itself. undefined = just one search, or too many. */
 export function severalAsked(q: string): { parts: string[]; teams: boolean } | undefined {
-  const clean = q.replace(/[?!.]+$/, "").trim(), said = clean.split(BETWEEN).filter(Boolean), teams = said.length < 2;
+  const clean = q.replace(PARLAY, " ").replace(/[?!.]+$/, "").replace(/\s+/g, " ").trim(), said = clean.split(BETWEEN).filter(Boolean), teams = said.length < 2;
   const parts = [...new Set(teams ? clean.split(/\s+/) : said)];
-  return parts.length > 1 && parts.length <= MOST && !parts.some((p) => KIND.test(p)) && parts.every((p) => (teams ? /^[a-z\d]*[a-z]{3,}$/i.test(p) : p.length > 1)) ? { parts, teams } : undefined;
+  return parts.length > 1 && parts.length <= MOST && !parts.some((p) => KIND.test(p)) && parts.every((p) => (teams ? /^\d*[a-z]{2,}$/i.test(p) : p.length > 1)) ? { parts, teams } : undefined;
 }
 
 /** Each search's results, in the order typed. undefined when one finds nothing; the longest is tried first, as the likeliest to be unknown, so that ends soon. */
