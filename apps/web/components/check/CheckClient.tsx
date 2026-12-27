@@ -431,8 +431,10 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
             <details className="text-[13px] text-muted">
               <summary className="min-h-11 cursor-pointer py-2">Why this number?</summary>
               <p data-testid="check-basis" className="pb-2">{cur.basis}</p>
-              {/* the score's formula is the basis one tap away (CLAUDE.md rule 3), not part of the plain default view */}
-              {!plain && r.error !== "no_model" && <p data-testid="check-formula" className="pb-2 leading-relaxed">{SCORE_FORMULA}</p>}
+              {/* the score's formula is the basis one tap away (CLAUDE.md rule 3), not part of the plain default view. It explains the score, so
+                  it is here only when the score is: a bet we don't rate shows no score (Dec 27), and "Score = 50 + 250 × …" explained a number
+                  that wasn't on the page. Where the chance comes from, the line above, is always here. */}
+              {rated && r.error !== "no_model" && <p data-testid="check-formula" className="pb-2 leading-relaxed">{SCORE_FORMULA}</p>}
             </details>
             {cur.base.venue !== "intl" && (
               <p data-testid="check-venue" className="text-xs text-muted">{cur.base.venue === "us" ? US_SMALL_PRINT : INTL_ONLY}</p>

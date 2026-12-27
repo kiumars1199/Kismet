@@ -66,6 +66,22 @@ describe("a bet we don't rate", () => {
   });
 });
 
+// "Why this number?" held the score's formula for every bet. A bet we don't rate shows no score, so the formula explained a number that
+// wasn't on the page. It is there only with the score; where the chance comes from is there for every bet.
+describe("Why this number?", () => {
+  it("a bet we don't rate: where the chance comes from, and no score formula", async () => {
+    await show(answer(false));
+    expect(screen.getByTestId("check-basis").textContent).toMatch(/\S/);
+    expect(there("check-formula")).toBe(false);
+  });
+  it("a rated bet: both, the formula for the score that is on the page", async () => {
+    await show(answer(true));
+    expect(there("chk-score")).toBe(true);
+    expect(screen.getByTestId("check-basis").textContent).toMatch(/\S/);
+    expect(screen.getByTestId("check-formula").textContent).toContain("50 + 250");
+  });
+});
+
 describe("a rated bet", () => {
   it("keeps all three, with numbers in them", async () => {
     await show(answer(true));
