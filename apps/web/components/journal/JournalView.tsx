@@ -8,7 +8,7 @@ import { Dialog, NumberInput, Segmented, Stat, btn, btnDanger, btnGhost, btnPrim
 import { InfoTip } from "@/components/market/bits";
 import { LogUpsell } from "@/components/journal/LogBetButton";
 import { loggedTitle } from "@/lib/card";
-import { KALSHI_ID_PREFIX, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
+import { KALSHI_ID_PREFIX, kalshiMultText, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
 import { chancePct } from "@/lib/chance";
 import { useEntitlements } from "@/lib/entitlements";
 import { dollars } from "@/lib/card";
@@ -254,7 +254,7 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
               <span data-testid="bet-status" className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${PILL[state]}`}>{RESULT_TEXT[state]}</span>
             </div>
             <p className="text-[15px] text-soft">
-              {/* a typed bet has no chance of ours, and its price is only what it pays */}{(hasPage(r.market_id) || r.market_id.startsWith(KALSHI_PARLAY_PREFIX)) && <><span className="font-semibold text-text">{chance} chance</span> · </>}{pays !== null && <>pays <span className="font-bold text-accent">{(Math.round(pays * 100) / 100).toFixed(2)}x</span></>}
+              {/* a typed bet has no chance of ours, and its price is only what it pays */}{(hasPage(r.market_id) || r.market_id.startsWith(KALSHI_PARLAY_PREFIX)) && <><span className="font-semibold text-text">{chance} chance</span> · </>}{pays !== null && <>pays <span className="font-bold text-accent">{kalshiMultText(pays)}</span></>}
             </p>
             <p className="text-[15px] font-semibold tabular-nums text-text">
               {money(stake(r))} → {dollars(r.shares)}

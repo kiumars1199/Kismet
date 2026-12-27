@@ -10,6 +10,7 @@ import { feePerShare } from "@/lib/calc";
 import { feeRate } from "@/lib/execution";
 import { OWN_BET_PREFIX, priceFrom } from "@/lib/journal";
 import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiId";
+import { hitPays } from "@/lib/mult";
 import { getRepo, type JournalEntry } from "@/lib/repo";
 import { QuotaExceeded, SignedOut } from "@/lib/repo/supabase";
 import { useBackCloses } from "@/lib/backCloses";
@@ -84,7 +85,7 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
                 <li key={h.id + h.side_index}>
                   <button type="button" data-testid="add-bet-hit" onClick={() => void pick(h)} className="flex min-h-14 w-full flex-col items-start justify-center rounded-input border border-border px-4 py-2 text-left hover:border-accent-border hover:bg-raised">
                     <span className="text-[15px] font-semibold text-text">{h.question}</span>
-                    <span className="text-[13px] text-muted">{h.outcome}{h.pays ? ` · pays ${h.pays.toFixed(2)}x now` : ""}</span>
+                    <span className="text-[13px] text-muted">{h.outcome}{h.pays ? ` · pays ${hitPays(h)} now` : ""}</span>
                   </button>
                 </li>
               ))}

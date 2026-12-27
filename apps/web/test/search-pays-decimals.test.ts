@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { hitPays } from "@/components/search/SearchCombobox";
+import { hitPays } from "@/lib/mult";
 
 it("the header's search prints a payout as the bet's own card does", () => {
   expect(hitPays({ id: "kalshi:KXFED-1", pays: 1.2468 })).toBe("1.25x");

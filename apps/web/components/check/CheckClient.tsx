@@ -428,7 +428,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
                     ? <Stat id="chance" label="Chance" value={chancePct(plain.p)} accent />
                     : <Stat id="chance" label="We say" value={chancePct(r.chance)} accent />}
                   <Stat id="market" label="Price" value={r.error || (!buyable && fromMarket) ? "—" : pricePct(r.marketPct)} />
-                  <Stat id="mult" label="Pays" value={r.multiplier === null ? "—" : paysAfterFee(r.multiplier)} />
+                  <Stat id="mult" label="Pays" value={r.multiplier === null ? "—" : paysAfterFee(r.multiplier, data.market.id)} />
                 </dl>
                 {plain && <p data-testid="check-chance-line" className="text-[15px] font-semibold text-text">{chanceLineText(plain)}</p>}
                 {verdict && <p data-testid="check-verdict-line" className="text-[15px] leading-normal text-muted">{verdict.line}</p>}
@@ -500,7 +500,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
           {bigger && (
             <section data-testid="check-bigger" className="flex flex-col gap-2 rounded-card border border-border bg-surface p-4">
               <h3 className="text-[15px] font-bold">Want a bigger payout?</h3>
-              <p className="text-sm leading-normal text-muted">{bigger.question} pays {paysAfterFee(bigger.pays)}. {bigger.basis ? `${chanceLineText({ p: bigger.chance, basis: bigger.basis })}.` : `We give it ${chancePct(bigger.chance)}, the price says ${pricePct(bigger.price)}.`}</p>
+              <p className="text-sm leading-normal text-muted">{bigger.question} pays {paysAfterFee(bigger.pays, bigger.id)}. {bigger.basis ? `${chanceLineText({ p: bigger.chance, basis: bigger.basis })}.` : `We give it ${chancePct(bigger.chance)}, the price says ${pricePct(bigger.price)}.`}</p>
               <Link href={`/check?m=${encodeURIComponent(bigger.id)}&side=${bigger.side_index}`} className="flex min-h-11 items-center text-[15px] font-semibold text-accent">Check this instead</Link>
             </section>
           )}

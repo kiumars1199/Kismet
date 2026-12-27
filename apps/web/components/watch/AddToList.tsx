@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { input } from "@/components/kit";
 import { foundLine, useBetSearch } from "@/components/search/useBetSearch";
+import { hitPays } from "@/lib/mult";
 import { useCollection } from "@/lib/repo/hooks";
 import { useEntitlements } from "@/lib/entitlements";
 import { betHref } from "@/components/market/drawer";
@@ -31,7 +32,7 @@ export function AddToList() {
             <li key={`${h.id}|${h.side_index}`} data-testid="add-hit" className="flex min-h-12 items-center justify-between gap-2 py-0.5 pl-4 pr-1.5">
               <Link href={betHref(h.id, h.side_index, "", params)} scroll={false} className="min-w-0 flex-1 py-2 text-sm leading-snug hover:text-accent-hover">
                 {h.question}
-                <span className="block text-xs text-muted">{h.outcome}{h.pays ? ` · pays ${h.pays.toFixed(2)}x` : ""}</span>
+                <span className="block text-xs text-muted">{h.outcome}{h.pays ? ` · pays ${hitPays(h)}` : ""}</span>
               </Link>
               <WatchStar marketId={h.id} side={h.side_index} />
             </li>
