@@ -76,8 +76,11 @@ function KellyTab() {
   const profile = useProfile();
   const [q, setQ] = useState<number | null>(60);
   const [p, setP] = useState<number | null>(50);
-  const [bank, setBank] = useState<number | null>(profile.bankroll_usd ?? 1000);
-  const [frac, setFrac] = useState(String(profile.kelly_fraction));
+  // What Settings has, until something else is typed here. Read once, a tap here before the account had loaded kept $1,000 and a quarter (Dec 27).
+  const [typedBank, setBank] = useState<number | null>();
+  const [pickedFrac, setFrac] = useState<string>();
+  const bank = typedBank === undefined ? profile.bankroll_usd ?? 1000 : typedBank;
+  const frac = pickedFrac ?? String(profile.kelly_fraction);
   const [fee, setFee] = useState(KALSHI_FEE);   // no fee made every size too big (Dec 27)
   const pp = c2p(p);
   const cost = pp + feePerShare(pp, rateOf(fee));

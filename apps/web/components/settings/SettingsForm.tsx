@@ -94,7 +94,7 @@ export function SettingsForm() {
         </Row>
       </Section>
 
-      <Section id="s-sizing" title="Bet size calculator" sub="Optional. Used under Bet size in a bet's full details. It is math on your own numbers, not advice.">
+      <Section id="s-sizing" title="Bet size calculator" sub="Optional. Filled in for you under Calculators, Bet size, and in a Polymarket bet's full details. It is math on your own numbers, not advice.">
         <Row title="Betting money" sub={savedWhere().bankroll}>
           <div className="md:w-48">
             <NumberInput ariaLabel="Betting money in dollars" prefix="$" min={0} step="1" value={profile.bankroll_usd}
