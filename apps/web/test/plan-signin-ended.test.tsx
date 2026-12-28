@@ -6,9 +6,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/pricing", useRouter: () => ({ push() {}, refresh() {} }), useSearchParams: () => new URLSearchParams() }));
 
-import { PlanButton, SIGN_IN_ENDED, signInAgainHref, type PlanCtx } from "@/components/pricing/Plans";
+import { PlanButton, SIGN_IN_ENDED, forgetOpening, signInAgainHref, type PlanCtx } from "@/components/pricing/Plans";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); forgetOpening(); });   // the one-checkout lock lasts as long as the page: a new page per test
 
 const free = { demo: false, auth: true, billing: true, signedIn: true, tier: "free" } as PlanCtx;
 const answer = (status: number, body: unknown) => vi.stubGlobal("fetch", vi.fn(async () => ({ ok: status < 400, status, json: async () => body })));

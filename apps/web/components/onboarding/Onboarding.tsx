@@ -14,6 +14,8 @@ import { useMe } from "@/lib/me";
 import { otherStakeText, otherStakeUsd } from "@/lib/onboarding/other-stake";
 import { DEMO_MODE, getRepo, repoReady } from "@/lib/repo";
 import { useProfile } from "@/lib/repo/hooks";
+import { navigationKind } from "@/lib/auth/email-wait";
+import { SignedOut } from "@/lib/repo/supabase";
 import { PAYOUT_PREFS } from "@/lib/payout-pref";
 import { TOUR_KEY } from "./Tour";
 import { rememberDone } from "./OnboardingNudge";
@@ -54,6 +56,8 @@ const DEPTH_KEY = "kismet:ob-depth";
 const keptDepths = (): Record<string, number> => { try { const v: unknown = JSON.parse(sessionStorage.getItem(DEPTH_KEY) ?? "{}"); return v && typeof v === "object" ? (v as Record<string, number>) : {}; } catch { return {}; } };
 const keepDepth = (step: number, depth: number) => { try { sessionStorage.setItem(DEPTH_KEY, JSON.stringify({ ...keptDepths(), [step]: depth })); } catch { /* storage off: the entry's own state is all there is */ } };
 const forgetDepths = () => { try { sessionStorage.removeItem(DEPTH_KEY); } catch { /* as above */ } };
+let setupSeen = false;
+const firstSetupSincePageLoad = (): boolean => { const first = !setupSeen; setupSeen = true; return first; };
 const depthHere = (): number => {
   try {
     const d = (history.state as { obDepth?: unknown } | null)?.obDepth;
@@ -82,6 +86,10 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   // with it half done, and a refresh stays on the step. finish() folds those entries away, so Back from Today never reopens setup.
   useEffect(() => {
     setReady(true);
+    // A page load that is not a reload or Back/Forward has none of setup's entries under it, whatever an earlier, abandoned run left in
+    // this tab's storage (Dec 28, code review): a step opened afresh by its address trusted that count, and Back or finishing stepped
+    // out of setup, to whatever page came before. Only for the first setup since the page loaded: one come back to inside the site keeps it.
+    if (firstSetupSincePageLoad() && navigationKind() === "navigate") forgetDepths();
     arrivedOn.current = stepInUrl();
     setStep(stepInUrl());
     const onPop = () => { if (!leaving.current) setStep(stepInUrl()); };
@@ -190,7 +198,8 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   const saveChoice = (p: Parameters<ReturnType<typeof getRepo>["profile"]["patch"]>[0]) => {
     getRepo().profile.patch(p).then(
       () => setError((e) => (e === CHOICE_NOT_SAVED ? null : e)),
-      () => setError(CHOICE_NOT_SAVED),
+      // signed out under the page: the "You're signed out" notice already says what to do, and "check your connection" would be wrong
+      (e: unknown) => { if (!(e instanceof SignedOut)) setError(CHOICE_NOT_SAVED); },
     );
   };
   const setStake = (usd: number) => { if (usd > 0) saveChoice({ default_stake_usd: usd }); };
