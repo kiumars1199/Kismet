@@ -76,12 +76,18 @@ const SHARED: Record<string, Record<string, string>> = {
   NHL: { "New York R": "Rangers", "New York I": "Islanders" },
   MLB: { "Los Angeles D": "Dodgers", "Los Angeles A": "Angels", "New York Y": "Yankees", "New York M": "Mets", "Chicago C": "Cubs", "Chicago WS": "White Sox" },
 };
+/** One hockey team's total is only "Florida over 5.5" on Kalshi (other sports name the unit), and the front page read "Florida to score 5 or fewer
+ *  points" (Dec 28). */
+const UNIT: Record<string, string> = { NHL: "goals", MLB: "runs" };
+const withUnit = (text: string, league: string, ticker: string) =>
+  UNIT[league] && ticker.includes("TEAMTOTAL-") && /\b(?:over|under) \d+(?:\.\d+)?$/i.test(text) ? `${text} ${UNIT[league]}` : text;
+
 /** "Philadelphia vs Los Angeles L" as people say it: "Philadelphia vs Los Angeles Lakers" (Dec 25: the front page showed the letter). The city stays,
  *  so the bet is still easy to find on Kalshi. Every text of a bet goes through here (kalshi-index.ts), so its title and its sides keep matching. */
 export function plainTeams(text: string, ticker: string): string {
   const league = LEAGUE.exec(ticker)?.[1];
   if (!league || !text) return text;
-  return text.replace(/\b(Los Angeles|New York|Chicago) ([A-Z]{1,2})\b/g, (all, city: string) => {
+  return withUnit(text, league, ticker).replace(/\b(Los Angeles|New York|Chicago) ([A-Z]{1,2})\b/g, (all, city: string) => {
     const team = SHARED[league]![all];
     return team ? `${city} ${team}` : all;
   });
