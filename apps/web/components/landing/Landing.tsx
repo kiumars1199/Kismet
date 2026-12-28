@@ -6,6 +6,7 @@
 // Server component that reads no cookies or headers (lane C renders / statically); the only client code is the Polymarket BetCard (PolyCard, its own chunk)
 // fallback. Bets come through the Free gate, the same as a Free account's Best bets.
 import Link from "next/link";
+import { DeletedNotice } from "@/components/landing/DeletedNotice";
 import { PolyCard } from "@/components/landing/PolyCard";
 // The page's three links (Dec 27): on a slow connection a tap on the one button showed nothing until the next page had loaded, 8 s in a
 // test at 4 s a request. With this inside the link, the next page's shape is up 150 ms after the tap; a page already fetched never shows it.
@@ -173,6 +174,7 @@ export async function Landing() {
 
   return (
     <article className="mx-auto flex w-full max-w-3xl flex-col gap-9 pb-10 md:gap-12">
+      <DeletedNotice />{/* only after deleting an account (/?deleted=1); takes no room otherwise */}
       {/* 1. What it is and the one thing to do next */}
       <section aria-labelledby="hero-h" data-testid="landing-hero" className={`${s.hero} flex max-w-2xl flex-col gap-3.5 pt-2 md:pt-10`}>
         <h1 id="hero-h" className="font-heading text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-balance sm:text-[44px]">{HEADLINE}</h1>
