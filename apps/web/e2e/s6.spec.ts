@@ -62,7 +62,7 @@ test("/results: Today's Kalshi games have their own record, with the latest game
   await page.setViewportSize({ width: 440, height: 956 });
   await page.goto("/results");
   const rec = page.getByTestId("kalshi-record");
-  await expect(rec.getByRole("heading", { level: 2 })).toHaveText("Today's Kalshi games");
+  await expect(rec.getByRole("heading", { level: 2 })).toHaveText("Kalshi games so far");
   await expect(rec.getByTestId("kr-won")).toHaveText(/^\d+%$/);
   await expect(page.getByTestId("results-scope")).toHaveCount(0);
   await rec.getByText("See the latest games").click();

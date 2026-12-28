@@ -22,7 +22,8 @@ export function KalshiRecord({ file }: { file: KalshiRecordFile }) {
   const since = dayText(new Date(meta.since * 1000).toISOString().slice(0, 10));
   return (
     <section aria-labelledby="kr-h" data-testid="kalshi-record" className="flex flex-col gap-3">
-      <h2 id="kr-h" className="font-heading text-lg font-bold">Today&apos;s Kalshi games</h2>
+      {/* Dec 28: this read "Today's Kalshi games" (the page they are listed on) over the results of every game since December 24 */}
+      <h2 id="kr-h" className="font-heading text-lg font-bold">Kalshi games so far</h2>
       <p className="-mt-1 text-[15px] leading-normal text-muted">
         For each Kalshi game we list, we write down the most likely winner and its price before the start. We never change it after. Then we check who won.
       </p>

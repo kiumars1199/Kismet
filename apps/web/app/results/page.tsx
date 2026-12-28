@@ -10,7 +10,7 @@ import { loadLiveBands } from "@/lib/liveBands";
 import { formatCount, pct, ret } from "@/lib/format";
 import { saidVsWon } from "@/lib/saidVsWon";
 
-export const metadata = { title: "Results", description: "Do Kismet's picks win? How Today's Kalshi games did, and our Polymarket picks, each graded when it closed. Nothing removed.", alternates: { canonical: "/results" } };
+export const metadata = { title: "Results", description: "Do Kismet's picks win? How the Kalshi games we list ended, and our Polymarket picks, each graded when it closed. Nothing removed.", alternates: { canonical: "/results" } };
 export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/*
 export const revalidate = 300;
 
