@@ -14,7 +14,7 @@ import { chancePct } from "@/lib/chance";
 import { useEntitlements } from "@/lib/entitlements";
 import { dollars } from "@/lib/card";
 import { fetchEnds } from "@/lib/fetchEnds";
-import { DASH, edge, formatCount, money, pct, ret } from "@/lib/format";
+import { DASH, edge, formatCount, money, pct, plural, ret } from "@/lib/format";
 import { beatClose, betPays, breakdown, byHand, clv, day, fromCsv, hasPage, idsToSettle, KALSHI_PARLAY_PREFIX, OWN_BET_PREFIX, pnl, settledLine, settlePatch, splitBets, splitWorth, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { getRepo, storeReady } from "@/lib/repo";
 import { together } from "@/lib/together";
@@ -170,7 +170,7 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
                 <Stat label="Profit / loss" value={s.settled ? money(s.pnl, true) : DASH} info={<InfoTip label="What profit / loss means" text="What your settled bets paid back, minus what you paid for them, fees included. Open bets don't count yet." />} />
                 <Stat label="Return (ROI)" value={ret(s.roi)} info={<InfoTip label="What return means" text="Your profit or loss as a share of what you staked on settled bets. +10% means $10 made for every $100 bet." />} />
                 <Stat label="Win rate" value={pct(s.win_rate)} info={<InfoTip label="What win rate means" text="How many of your settled bets won. Void and split bets don't count. A high win rate can still lose money: likely bets pay little." />} />
-                <Stat label="Beat the closing price" value={beat.of ? `${formatCount(beat.n)} of ${formatCount(beat.of)} bets` : DASH}
+                <Stat label="Beat the closing price" value={beat.of ? `${formatCount(beat.n)} of ${plural(beat.of, "bet")}` : DASH}
                   info={<InfoTip label="What beating the closing price means" text={`You beat the closing price when you paid less than the price just before the market closed.${s.avg_clv === null ? "" : ` On average: ${pro ? edge(s.avg_clv) : ret(clvRel)}.`}`} />} />
               </div>
               {!rows.some((r) => r.result !== null)

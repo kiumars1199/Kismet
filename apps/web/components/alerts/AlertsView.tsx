@@ -87,7 +87,7 @@ export function describe(r: AlertRule): string {
     case "preset_match": return `When a new bet fits “${q?._view_name ?? "a view"}”${(r.threshold ?? 1) > 1 ? ` · up to ${r.threshold} at once` : ""}`;
     case "market_price": return `When the price is ${price(r.threshold)} or lower`;
     case "edge_change": return `When the estimated return goes above or below ${ret(r.threshold)}`;
-    case "closing_soon": return `When ${r.market_id ? "this bet" : "any bet in My list"} closes in ${r.threshold ?? 6} hours or less`;
+    case "closing_soon": return `When ${r.market_id ? "this bet" : "any bet in My list"} closes in ${r.threshold === 1 ? "an hour" : `${r.threshold ?? 6} hours`} or less`;
     case "big_trade": return `When someone bets $10,000 or more on ${r.market_id ? "this bet" : "a bet you saved or have an alert on"} · checked about every 30 minutes`;
     case "weekly_results": return "Your record from the bets you logged, every Monday";
     case "settled": return r.market_id ? "When this bet is decided" : "When a bet you placed, saved or have an alert on is decided";
