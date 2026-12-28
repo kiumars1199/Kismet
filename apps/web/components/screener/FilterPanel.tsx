@@ -90,7 +90,8 @@ export function FilterPanel(props: Props) {
         ref={dialog}
         aria-label="Filters"
         onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
-        onClose={() => setOpen(false)}
+        // only its own closing: React passes on the close of a window inside it too, and closing Saved views left an empty Filters window (Dec 28)
+        onClose={(e) => { if (e.target === e.currentTarget) setOpen(false); }}
         className="m-0 mt-auto max-h-[88dvh] w-full max-w-none rounded-t-2xl border border-border bg-surface p-0 text-text backdrop:bg-black/60 md:ml-auto md:mt-0 md:h-dvh md:max-h-dvh md:w-[380px] md:rounded-none md:rounded-l-2xl"
       >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-surface px-5 py-3">

@@ -160,3 +160,63 @@ test("a sport tapped twice is one step: Back undoes it at once", async ({ page }
   await page.goBack();
   await expect(page).not.toHaveURL(/t=sports\.soccer/);
 });
+
+test("Saved views: Back closes the list and stays; a view picked there is undone by one Back", async ({ page }) => {
+  const list = page.getByRole("dialog", { name: "Saved views" });
+  const save = page.getByRole("dialog", { name: "Save this view" });
+  await page.goto("/markets?t=sports.nfl");
+  await page.waitForLoadState("networkidle");
+  const more = page.getByRole("button", { name: "Saved views and export" });
+  await more.tap();
+  await page.getByRole("button", { name: "+ Save this view" }).tap();
+  await save.getByRole("textbox", { name: "Name" }).fill("My NFL");
+  await save.getByRole("button", { name: "Save", exact: true }).tap();
+  await expect(save).toBeHidden();
+
+  await page.goto("/results");
+  await page.goto("/markets");
+  await page.waitForLoadState("networkidle");
+  await more.tap();
+  await page.getByTestId("saved-views").tap();
+  await expect(list).toBeVisible();
+  await page.goBack();
+  await expect(list).toBeHidden();
+  await expect(page).toHaveURL(/\/markets$/);
+
+  await page.getByTestId("saved-views").tap();
+  await list.getByRole("button", { name: "Apply My NFL" }).tap();
+  await expect(list).toBeHidden();
+  await expect(page).toHaveURL(/t=sports\.nfl/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/markets$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/results$/);
+});
+
+test("Saved views inside Today's Filters: Back goes to the Filters, then closes them", async ({ page }) => {
+  const list = page.getByRole("dialog", { name: "Saved views" });
+  await page.goto("/results");
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.getByTestId("filters-button").tap();
+  await page.getByTestId("saved-views").tap();
+  await expect(list).toBeVisible();
+  await page.goBack();
+  await expect(list).toBeHidden();
+  await expect(page.getByTestId("today-controls")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId("today-controls")).toBeHidden();
+  await expect(page).not.toHaveURL(/results/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/results$/);
+});
+
+test("Saved views inside Today's Filters, closed with its X: the Filters are still there, not an empty window", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.getByTestId("filters-button").tap();
+  await page.getByTestId("saved-views").tap();
+  await page.getByRole("button", { name: "Close saved views" }).tap();
+  await expect(page.getByRole("dialog", { name: "Saved views" })).toBeHidden();
+  await expect(page.getByTestId("today-controls")).toBeVisible();
+});
