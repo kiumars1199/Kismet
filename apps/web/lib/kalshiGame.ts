@@ -19,8 +19,12 @@ export function kalshiGameKey(m: Tick): string | undefined {
   return tail ? tail.toUpperCase() : undefined;
 }
 
+/** The day and teams in a ticker's tail ("26DEC08SACDEN", "26APR011905NYYBOS"), else null: "26DEC28" and "26DEC2817" (New York's high and Chicago's,
+ *  Bitcoin at 5 pm and Ether at 5 pm) are a day or an hour that many bets share, not one game (Dec 28). */
+export const gameCode = (tail: string | undefined): string | null => (tail && /^\d{2}[A-Z]{3}\d{2}\d*[A-Z][A-Z0-9]*$/i.test(tail) ? tail.toUpperCase() : null);
+
 /** The game (or other event) a bet is on: the key for "one bet per game" lists. */
-export const gameOf = (m: Pick<Market, "kalshi_ticker" | "event_id" | "id">): string => kalshiGameKey(m) ?? m.event_id ?? m.id;
+export const gameOf = (m: Pick<Market, "kalshi_ticker" | "event_id" | "id">): string => gameCode(kalshiGameKey(m)) ?? m.event_id ?? m.id;
 
 /** Part of a game, not the whole game: quarter, half, period, inning, map, set. Read from the series (KXNBA1QTOTAL, KXNBA1HTOTAL,
  *  KXNHL2PSPREAD...) and from the title text, so either one is enough. */
