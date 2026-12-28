@@ -44,3 +44,17 @@ test("online: links open as before and nothing is said", async ({ page }) => {
   await expect(page).toHaveURL(/\/pricing$/, { timeout: 30_000 });
   await expect(page.getByTestId("offline-tap")).toHaveCount(0);
 });
+
+test("offline, Continue with Google on Sign up: the page stays and says You're offline", async ({ page, context }) => {
+  await page.goto("/signup");
+  await page.waitForLoadState("networkidle");
+  const google = page.getByRole("button", { name: /Google/ });
+  test.skip(!(await google.count()), "Google sign-in is off in this build");
+  await page.getByRole("checkbox").check();
+  await context.setOffline(true);
+  await google.click();
+  await expect(page.getByTestId("offline-tap")).toBeVisible();
+  await page.waitForTimeout(1_500);
+  await expect(page).toHaveURL(/\/signup$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Create your free account" })).toBeVisible();
+});

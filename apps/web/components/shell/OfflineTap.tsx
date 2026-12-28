@@ -3,6 +3,8 @@
 // anything typed into it (a half-filled sign-up), was gone, and coming back online did not bring it back. Seen on every signed-out page:
 // the footer, Log in, the plan buttons, Check a bet. Now the tap keeps the page and one short line says why nothing opened.
 //
+// The same for the few forms the browser sends by itself (Continue with Google, Sign out).
+//
 // Only when the phone itself says it has no connection (navigator.onLine === false; "true" proves nothing, so nothing is held then).
 // The same link tapped again while the line is up goes through, in case the phone is wrong about it.
 import { useEffect, useRef, useState } from "react";
@@ -35,10 +37,25 @@ export function OfflineTap() {
       held.current = to;
       setN((k) => k + 1);
     };
+    // The same for a form the browser itself sends (Continue with Google, the email link's Continue, Sign out): one that names where it
+    // goes. A form the page sends for itself has no such address, and says "you're offline" in its own place.
+    const send = (e: SubmitEvent) => {
+      if (navigator.onLine !== false) return;
+      const f = e.target instanceof HTMLFormElement ? e.target : null;
+      const to = f?.getAttribute("action");
+      if (!to) return;
+      const key = `form:${to}`;
+      if (held.current === key) { held.current = null; return; }
+      e.preventDefault();
+      e.stopPropagation();
+      held.current = key;
+      setN((k) => k + 1);
+    };
     const back = () => { held.current = null; setN(0); };
     document.addEventListener("click", on, true);
+    document.addEventListener("submit", send, true);
     window.addEventListener("online", back);
-    return () => { document.removeEventListener("click", on, true); window.removeEventListener("online", back); };
+    return () => { document.removeEventListener("click", on, true); document.removeEventListener("submit", send, true); window.removeEventListener("online", back); };
   }, []);
   useEffect(() => {
     if (!n) return;
