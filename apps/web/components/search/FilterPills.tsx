@@ -10,6 +10,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Facets, MetaResponse } from "@/lib/api";
 import { CHANCE_BANDS, PAYS_BANDS, liftsFloor } from "@/lib/filters/apply";
 import type { FilterState } from "@/lib/filters/state";
+import { useBackKeepsPicks } from "@/lib/backCloses";
 import { useProfile } from "@/lib/repo/hooks";
 import { closeWindows, inWindow } from "@/lib/filters/closes";
 import { useNow, useZone } from "@/components/clock";
@@ -40,6 +41,7 @@ function Pill({ name, value, wide, right, children }: { name: string; value?: st
   const btn = useRef<HTMLButtonElement>(null);
   const id = useId();
   const close = () => (setOpen(false), btn.current?.focus());
+  useBackKeepsPicks(open, () => setOpen(false));   // Back with "Topic" or "Closes" open left All bets (Dec 28)
   useEffect(() => {
     if (!open) return;
     const out = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);

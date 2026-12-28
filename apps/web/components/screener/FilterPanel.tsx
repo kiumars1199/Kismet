@@ -8,8 +8,7 @@
 import { numberChars, typedNumber } from "@/lib/check/price";
 import { choices } from "@/lib/filters/choices";
 import { withinHours } from "@/lib/filters/closes";
-import { softNav, went } from "@/lib/softNav";
-import { useBackCloses } from "@/lib/backCloses";
+import { useBackKeepsPicks } from "@/lib/backCloses";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Facets, MetaResponse } from "@/lib/api";
@@ -48,13 +47,7 @@ const fmt = (n: number | undefined) => (n === undefined ? "" : String(n));
 export function FilterPanel(props: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  // Back closes the sheet and keeps the filters picked in it. Each pick moved the address on, so Back also went one pick back: put the address right.
-  useEffect(() => { if (open) went.href = ""; }, [open]);
-  useBackCloses(open, () => {
-    const picked = went.href;
-    dialog.current?.close();
-    if (picked && picked !== location.pathname + location.search && picked.split("?")[0] === location.pathname) softNav(picked);
-  });
+  useBackKeepsPicks(open, () => dialog.current?.close());
   const today = !!props.top;
   const active = props.count ?? countActive(props.state, props.mode);
   const noun = today ? "Filters" : "More filters";
