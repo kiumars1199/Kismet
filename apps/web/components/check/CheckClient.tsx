@@ -378,6 +378,16 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     if (st.n === 1) return { label: "FAIR", good: false, line: `Fair. ${gapLine}` };
     return { label: "PRICED BELOW OUR CHANCE", good: true, line: `Priced below our chance. ${gapLine}` };
   }, [r, cur, buyable, rated, data?.honest]);
+  // The other side, said aloud (Dec 28, accessibility review): tapping "Colts" swapped the whole answer (the verdict, the chance, the
+  // payout) and a screen reader heard only the button. Said once the new side's numbers are worked out; cleared by a new answer.
+  const switched = useRef(false);
+  const [sideSaid, setSideSaid] = useState("");
+  useEffect(() => {
+    if (!switched.current || !cur) return;
+    switched.current = false;
+    setSideSaid(`Now showing ${cur.outcome}. ${verdict?.line ?? ""}`.trim());
+  }, [cur, verdict]);
+  useEffect(() => { setSideSaid(""); }, [data?.market.id]);
   // M2b: a bet that isn't rated shows the one plain chance line (sharp sportsbooks, else the market's own after fees), never our estimate.
   // A typed price moves the market's chance with it (price + fee); sharp sportsbooks' chance doesn't depend on the price.
   const shown = !rated && data?.honest ? cur?.base.shown : undefined;
@@ -414,7 +424,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       {/* rows that arrive while typing came from no tap: a screen reader hears how many there are (not shown: the rows are the sighted answer) */}
       <div className="min-h-6 text-[13px] text-muted" role="status" aria-live="polite">{busy ? "Looking it up…" : hits.length > 0 && !showing ? <span className="sr-only">{foundText(hits.length)}</span>
         /* read out when the answer lands (Dec 27): a screen reader heard "Looking it up…" and then nothing; the result itself is not a live region */
-        : showing ? <span className="sr-only" data-testid="check-answer-said">{found?.kind === "limit" ? ANSWER_LIMIT : ANSWER_READY}</span> : ""}</div>
+        : showing ? <span className="sr-only" data-testid="check-answer-said">{found?.kind === "limit" ? ANSWER_LIMIT : sideSaid || ANSWER_READY}</span> : ""}</div>
 
       {hits.length > 0 && (
         <ul data-testid="check-hits" className="flex flex-col gap-2">
@@ -474,7 +484,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
             <div role="group" aria-label="Side" className="flex flex-wrap gap-2">
               {data.sides.map((s) => (
                 <button key={s.index} type="button" aria-pressed={s.index === side}
-                  onClick={() => { showSide(s.index); fill(s.base.ask); }}
+                  onClick={() => { switched.current = s.index !== side; showSide(s.index); fill(s.base.ask); }}
                   className={`min-h-11 rounded-input border px-4 text-sm font-semibold ${s.index === side ? "border-accent bg-accent-bg text-accent" : "border-border text-soft"}`}>
                   {s.outcome}
                 </button>
