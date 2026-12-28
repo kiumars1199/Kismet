@@ -5,7 +5,7 @@
 // layout, nothing loaded yet) the step still shows, centered, without a spotlight. Escape skips.
 // The bet drawer is modal too (it makes the page behind it inert), so while it is open the tour waits: exactly one
 // modal is on top and dismissable. It resumes where it was once the drawer closes.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 
 export const TOUR_KEY = "me:v1:tour";
 
@@ -97,6 +97,14 @@ export function Tour() {
     if (startY.current !== null) { scrollTo({ top: startY.current, behavior: "instant" }); startY.current = null; }
     try { localStorage.removeItem(TOUR_KEY); } catch { /* storage off */ }
   }, []);
+
+  // A tap outside the card ends the tour. On a tab at the bottom of the screen it also goes there (Dec 28): the tabs show through the
+  // dimming, and the first tap on one only closed the tour, so it took two. Nothing else under the shield is tapped for them.
+  const leave = (e: MouseEvent<HTMLDivElement>) => {
+    const tab = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest<HTMLElement>('nav[aria-label="Main"] a')).find(Boolean);
+    end();
+    tab?.click();
+  };
 
   // Bring the target into view, clear of the phone tab bar (fixed to the bottom; the visible band ends at its top edge) and of the
   // sticky header (desktop), with room for the tour card below or above it. A target already in that band stays put. Otherwise the
@@ -198,6 +206,15 @@ export function Tour() {
     return () => removeEventListener("keydown", onKey);
   }, [live, end]);
 
+  // Shown once (Dec 28). The tour was owed until someone ended it, so leaving it any other way (a refresh, Back, closing the tab,
+  // signing out and in) brought it back at step 1 on every visit to Today. Once its first card has been on screen it is not owed any
+  // more; "Replay the tour" on Account runs it again.
+  const onScreen = step !== null && live && !(step === 0 && !rect);
+  useEffect(() => {
+    if (!onScreen) return;
+    try { localStorage.removeItem(TOUR_KEY); } catch { /* storage off */ }
+  }, [onScreen]);
+
   if (step === null || !live) return null;
   if (step === 0 && !rect) return null;   // "A bet" opens only over a rendered card
   const s = step === 0 && onEmpty ? { ...STEPS[0], ...EMPTY_STEP } : STEPS[step];
@@ -207,7 +224,7 @@ export function Tour() {
   return (
     <div className="fixed inset-0 z-[60]" data-testid="tour">
       {/* the click shield; the spotlight's own shadow dims everything else */}
-      <div className="absolute inset-0" onClick={end} aria-hidden="true" style={rect ? undefined : { background: "rgb(0 0 0 / 0.6)" }} />
+      <div className="absolute inset-0" onClick={leave} aria-hidden="true" style={rect ? undefined : { background: "rgb(0 0 0 / 0.6)" }} />
       {rect && (
         <div aria-hidden="true" data-testid="tour-spot" className="pointer-events-none absolute rounded-card ring-2 ring-accent transition-transform duration-300 ease-out motion-reduce:transition-none"
           // moves with transform, not top/left: animating top/left counts as layout shift (CLS) on every frame
