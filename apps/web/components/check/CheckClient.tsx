@@ -103,6 +103,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const [stakeText, setStakeText] = useState(String(DEFAULT_STAKE));
   const started = useRef("");
   const goingTo = useRef("");   // the address of the row just tapped, until its lookup ends: a second tap on it is a double tap
+  useEffect(() => { if (!busy) goingTo.current = ""; }, [busy]);
   const lastHits = useRef<CheckSearchResponse["markets"]>([]);   // the rows a result was opened from, for Back
   const asked = useRef(0);       // the newest search or check: an answer to an older one is dropped
   const searched = useRef("");   // the words the rows on screen (or on their way) are for
@@ -180,7 +181,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       }
     } catch {
       if (!old()) setFound({ kind: "error", text: NO_CONNECTION });
-    } finally { goingTo.current = ""; if (!old()) setBusy(false); }
+    } finally { if (!old()) setBusy(false); }
   }
 
   // /check?m=<id>&side=<0|1> (the "Check" link on a bet card)
