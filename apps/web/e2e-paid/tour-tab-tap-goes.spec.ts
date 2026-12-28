@@ -1,5 +1,5 @@
-// The first-run tour (Dec 28). It was owed until someone ended it, so a refresh, Back, or signing in again brought it back at step 1
-// on every visit to Today. And the tabs show through its dimming, but the first tap on one only closed the tour: two taps to leave.
+// The first-run tour (Dec 28). The tabs show through its dimming, but the first tap on one only closed the tour: two taps to leave.
+// After that tap the tour is dismissed, so it does not come back on the next visit.
 import { expect, test, type Page } from "./fixtures";
 
 test.use({ viewport: { width: 440, height: 956 } });
@@ -25,14 +25,10 @@ async function newAccountOnToday(page: Page) {
   await expect(page.getByTestId("tour")).toBeVisible({ timeout: 30_000 });
 }
 
-test("the tour is shown once: a refresh does not bring it back; Replay the tour does", async ({ page }) => {
+test("not dismissed yet (a refresh): the tour is still there, as before", async ({ page }) => {
   test.setTimeout(180_000);
   await newAccountOnToday(page);
   await page.reload();
-  await page.waitForLoadState("networkidle");
-  await page.waitForTimeout(1_500);
-  await expect(page.getByTestId("tour")).toHaveCount(0);
-  await page.goto("/?tour=1");
   await expect(page.getByTestId("tour")).toBeVisible({ timeout: 30_000 });
 });
 
@@ -43,6 +39,11 @@ test("one tap on a tab while the tour is up closes it and goes to that tab", asy
   const box = (await tab.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);   // a real tap at that spot: the tour's shield is on top
   await expect(page).toHaveURL(/\/bets/, { timeout: 30_000 });
+  await expect(page.getByTestId("tour")).toHaveCount(0);
+  await page.goto("/");   // dismissed by that tap: Today opens without it
+  await expect(page.locator("h1").first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(1_500);
   await expect(page.getByTestId("tour")).toHaveCount(0);
 });
 

@@ -206,15 +206,6 @@ export function Tour() {
     return () => removeEventListener("keydown", onKey);
   }, [live, end]);
 
-  // Shown once (Dec 28). The tour was owed until someone ended it, so leaving it any other way (a refresh, Back, closing the tab,
-  // signing out and in) brought it back at step 1 on every visit to Today. Once its first card has been on screen it is not owed any
-  // more; "Replay the tour" on Account runs it again.
-  const onScreen = step !== null && live && !(step === 0 && !rect);
-  useEffect(() => {
-    if (!onScreen) return;
-    try { localStorage.removeItem(TOUR_KEY); } catch { /* storage off */ }
-  }, [onScreen]);
-
   if (step === null || !live) return null;
   if (step === 0 && !rect) return null;   // "A bet" opens only over a rendered card
   const s = step === 0 && onEmpty ? { ...STEPS[0], ...EMPTY_STEP } : STEPS[step];
