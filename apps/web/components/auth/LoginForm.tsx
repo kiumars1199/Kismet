@@ -201,6 +201,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     }
     setEmail(w.email);
     setState(w.state);
+    drafting.current = true;   // for when they go back to the form from here ("use a different email")
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the page as it opened
   }, []);
   // kept as they type and switch tabs; dropped once the email is on its way (that screen is kept by itself)
