@@ -37,7 +37,16 @@ export function HowToBet({ links }: { links: { venue: VenueId; url: string | nul
               ))}
             </div>
           </div>
-          {cur && g && (
+          {/* Not available in the chosen state (Dec 28): the steps ("Sign up… Add money…") and the bright "Open on Polymarket" button
+              stood right under "Polymarket: not available in Nevada". Now it says so once, with the way to change the state if it
+              is the wrong one, and gives no steps to a place the person can't bet. */}
+          {cur && g && status(cur.venue) === "restricted" && (
+            <p data-testid="howto-restricted" className="text-sm text-soft">
+              <span className="text-warning">{availabilityNote(cur.venue, "restricted", stateName)}.</span>{" "}
+              So there are no steps to show for it. Wrong state? <StateLink>Change it</StateLink>
+            </p>
+          )}
+          {cur && g && status(cur.venue) !== "restricted" && (
             <>
               <h3 className="font-heading text-[17px] font-bold">Bet on {g.name}</h3>
               <ol data-testid="howto-steps" className="flex list-decimal flex-col gap-2 pl-5 text-sm text-soft">
@@ -55,7 +64,8 @@ export function HowToBet({ links }: { links: { venue: VenueId; url: string | nul
                 </ol>
               </details>
               <p data-testid="howto-avail-line" className="text-[13px] text-soft">
-                {stateName ? availabilityNote(cur.venue, status(cur.venue), stateName) : <StateLink>{availabilityNote(cur.venue, status(cur.venue), stateName)}</StateLink>}
+                {/* with a state set this was plain text, and a signed-out visitor had no way left to change it (Dec 28) */}
+                {stateName ? <>{availabilityNote(cur.venue, status(cur.venue), stateName)}. <StateLink>Change state</StateLink></> : <StateLink>{availabilityNote(cur.venue, status(cur.venue), stateName)}</StateLink>}
               </p>
               {cur.url
                 ? <><a data-testid="howto-link" href={cur.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center self-start rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Open on {g.name}</a><RiskNote className="!text-left" /></>
