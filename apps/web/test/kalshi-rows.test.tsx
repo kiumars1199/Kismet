@@ -37,4 +37,10 @@ describe("a Kalshi row on All bets", () => {
     expect(html({ topic: "politics", starts_at: null, closes_at: now + 26_518 * 86_400 + 60 })).toContain("Closes in 72 years");
     expect(closesIn(now + 400 * 86_400 + 60)).toBe("400 days");
   });
+  it("says the order the bets are in: most traded, or with a search the closest matches (Dec 28)", () => {
+    expect(html({})).toContain("prices, most traded first.");
+    const h = renderToStaticMarkup(<KalshiResults searched page={{ total: 1, page: 1, page_size: 50, pages: 1, rows: [row({})] }} />).replace(/<!-- -->/g, "");
+    expect(h).toContain("prices, closest matches first.");
+    expect(h).not.toContain("most traded");
+  });
 });

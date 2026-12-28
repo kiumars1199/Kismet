@@ -2,7 +2,7 @@
 // F6: "How to bet this": a 3-step guide for the venue and a link that opens the market there. Used on /check; the BetCard
 // button is a separate task (BetCard is shared). Steps and sources: lib/venues/guides.ts.
 import { dayText } from "@/lib/intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { RiskNote } from "@/components/trade/RiskNote";
 import { StateLink, useAvailability } from "@/components/venues/VenueAvailability";
 import { availabilityNote, defaultVenue, GUIDES, venueStatus, type VenueId } from "@/lib/venues/guides";
@@ -12,14 +12,18 @@ export function HowToBet({ links }: { links: { venue: VenueId; url: string | nul
   const status = (v: VenueId) => venueStatus(v, statuses);
   const [open, setOpen] = useState(false);
   const [venue, setVenue] = useState<VenueId | null>(null);
+  // Closing puts focus back on the button that opened it (Dec 28, accessibility review). "Close" sits inside the panel, so it went away
+  // with it and focus fell to the top of the page; and Escape, which closes everything else that opens here, did nothing.
+  const toggle = useRef<HTMLButtonElement>(null);
+  const close = () => { setOpen(false); toggle.current?.focus(); };
   if (!links.length) return null;
   // Never assume a venue: preselect one only if it is known available; otherwise the user picks.
   const pick = venue ?? defaultVenue(links, status);
   const cur = links.find((l) => l.venue === pick) ?? null;
   const g = cur ? GUIDES[cur.venue] : null;
   return (
-    <div>
-      <button type="button" aria-expanded={open} aria-controls="howto-panel" onClick={() => setOpen(!open)}
+    <div onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); close(); } }}>
+      <button ref={toggle} type="button" aria-expanded={open} aria-controls="howto-panel" onClick={() => setOpen(!open)}
         className="min-h-11 rounded-input border border-border px-4 text-sm font-semibold text-soft hover:border-accent-border">
         How to bet this
       </button>
@@ -72,7 +76,7 @@ export function HowToBet({ links }: { links: { venue: VenueId; url: string | nul
                 : <p data-testid="howto-nolink" className="text-[13px] text-muted">We don&apos;t have a direct link to this market on {g.name}. Search for it there.</p>}
             </>
           )}
-          <button type="button" onClick={() => setOpen(false)} className="min-h-11 self-start rounded-input border border-border px-4 text-sm text-soft">Close</button>
+          <button type="button" onClick={close} className="min-h-11 self-start rounded-input border border-border px-4 text-sm text-soft">Close</button>
         </section>
       )}
     </div>

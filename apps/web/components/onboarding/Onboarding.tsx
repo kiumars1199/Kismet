@@ -54,6 +54,7 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   const profile = useProfile();
   const account = useMe()?.user?.email ?? "";
   const [step, setStep] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
   // Skip is disabled until hydrated (a click on the server HTML did nothing) and while finishing (one save, one navigation).
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -93,7 +94,13 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   // or on the footer, with its heading and its buttons off screen.
   const shownStep = useRef<number | null>(null);
   useEffect(() => {
-    if (shownStep.current !== null && shownStep.current !== step) window.scrollTo(0, 0);
+    if (shownStep.current !== null && shownStep.current !== step) {
+      window.scrollTo(0, 0);
+      // and the step is said (Dec 28, accessibility review): Next swapped the whole step while focus stayed on the button at the bottom
+      // and nothing was announced, so someone using a screen reader heard nothing and had to go looking backwards for the new step.
+      // Focus on the heading reads "How do you bet? Step 2 of 3"; Tab from there starts at the step's first control.
+      heading.current?.focus({ preventScroll: true });
+    }
     shownStep.current = step;
   }, [step]);
   const [digest, setDigest] = useState(false);   // F12: morning email, explicit opt-in, off unless ticked
@@ -171,8 +178,8 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
 
       <header>
         {/* key: on a page the browser translated, React cannot change the number in place, and every step said "Step 1 of 3" (Dec 25) */}
-        <p key={step} className="text-sm text-muted">Step {step + 1} of 3</p>
-        <h1 className="mt-1 font-heading text-[28px] font-extrabold tracking-tight text-balance md:text-4xl">{STEPS[step].title}</h1>
+        <p key={step} id="onboarding-step" className="text-sm text-muted">Step {step + 1} of 3</p>
+        <h1 ref={heading} tabIndex={-1} aria-describedby="onboarding-step" className="outline-none mt-1 font-heading text-[28px] font-extrabold tracking-tight text-balance md:text-4xl">{STEPS[step].title}</h1>
         <p className="mt-2 text-muted">{STEPS[step].line}</p>
         {/* Whose account this is (Dec 27). "Email link" on the log-in page makes a new account for an address it has never seen, so a
             returning member with one letter wrong in their email landed here, in an empty Free account, with nothing to say why their

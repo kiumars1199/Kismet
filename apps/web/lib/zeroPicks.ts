@@ -13,6 +13,10 @@ export const noPicks = (meta: { tiers?: { best?: number } } | null | undefined):
 export const NO_PICKS_TITLE = "No bet beats its price right now";
 export const NO_PICKS_LINE = "These are the most likely winners at each payout.";
 export const HONEST_LINE = `${NO_PICKS_TITLE}. ${NO_PICKS_LINE}`;
+/** Today's line for the order the list is in. Dec 28: with "Biggest payout" picked, long shots stood under "the most likely winners". */
+export const honestLine = (sort: { key: string; dir: string }): string =>
+  sort.key === "win_prob" && sort.dir === "desc" ? HONEST_LINE
+  : `${NO_PICKS_TITLE}.${sort.key === "pays" && sort.dir === "desc" ? " Biggest payouts first." : sort.key === "closes" && sort.dir === "asc" ? " Closing soonest first." : ""}`;
 
 /** The name of the home tab, its page title and the bottom-tab label (it was "Best bets"): honest on any day. */
 export const LIST_NAME = "Most likely";
