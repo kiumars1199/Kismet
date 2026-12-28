@@ -496,7 +496,9 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
                   <a role="button" href={`#${EARLY_MARK}`} data-testid="early-send" className={`${btnPrimary} min-h-12 text-[15px] peer-target:opacity-70 [html:has(#email-link:target)_&]:hidden [html:has(#email-link-sending:target)_&]:hidden`}>
                     {mode === "signup" ? "Create account" : "Log in"}
                   </a>
-                  <a role="button" href={`#${EARLY_LINK_SEND}`} data-testid="early-send-link" className={`${btnPrimary} hidden min-h-12 text-[15px] peer-target/ls:opacity-70 [html:has(#email-link:target)_&]:flex [html:has(#email-link-sending:target)_&]:flex`}>
+                  {/* Hidden until that tab is tapped, by a rule stronger than the button's own "flex" (Dec 28): a plain "hidden" lost to it, so
+                      both buttons showed until the page's code arrived, and then everything below jumped up 54 px. */}
+                  <a role="button" href={`#${EARLY_LINK_SEND}`} data-testid="early-send-link" className={`${btnPrimary} min-h-12 text-[15px] peer-target/ls:opacity-70 [html:not(:has(#email-link:target)):not(:has(#email-link-sending:target))_&]:hidden`}>
                     Email me a sign-in link
                   </a>
                   <p data-testid="early-send-wait" className="hidden text-sm text-soft peer-target:block peer-target/ls:block">One moment…</p>
