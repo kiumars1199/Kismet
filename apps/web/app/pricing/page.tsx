@@ -49,7 +49,7 @@ const PRICING_FAQ: { q: string; a: React.ReactNode }[] = [
   // Dec 24: it said "Pro and Premium start with 7 days free" to everyone. The trial is once per account (Terms: "if you haven't had one
   // before"; the plan cards: "New here?"), so the answer now says so. "Before day 7" → "before it ends": the last day counts.
   { q: "What happens after the free trial?", a: TRIAL_ANSWER },
-  { q: "Can I cancel any time?", a: <>Yes. Open your <Link href="/account" className="text-accent-hover underline-offset-4 hover:underline">account page</Link> and choose <strong>Manage billing or cancel</strong>. You keep your plan until the end of the period you paid for.</> },
+  { q: "Can I cancel any time?", a: <>Yes. Open your <Link href="/account" className="text-accent-hover underline underline-offset-4">account page</Link> and choose <strong>Manage billing or cancel</strong>. You keep your plan until the end of the period you paid for.</> },
   { q: "Do these bets usually win?", a: HIT_RATE_VS_PROFIT },
   { q: "Is this betting advice?", a: `No. Kismet is market analytics, based on how past markets settled. ${SAME_FOR_EVERYONE} Any single bet can lose.` },
   { q: "Do you place bets for me?", a: tradingEnv()

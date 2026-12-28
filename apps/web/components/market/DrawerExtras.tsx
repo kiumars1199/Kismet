@@ -93,7 +93,7 @@ function Sizing({ market, side }: { market: Market; side: 0 | 1 }) {
           options={[{ value: "low", label: `Cautious ${pct(s.win_prob_low)}` }, { value: "est", label: `Estimate ${pct(s.win_prob)}` }]} />
       </div>
       {!bankroll ? (
-        <p className="text-sm text-soft">Add your betting money in <Link href="/settings#s-sizing" className="-my-3 inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-2 hover:underline">Settings</Link> to see what the bet size formula gives here.</p>
+        <p className="text-sm text-soft">Add your betting money in <Link href="/settings#s-sizing" className="-my-3 inline-flex min-h-11 min-w-11 items-center text-accent-hover underline underline-offset-4">Settings</Link> to see what the bet size formula gives here.</p>
       ) : base === "loading" ? (
         <p className="text-sm text-muted" aria-live="polite">Checking the live price…</p>
       ) : !k ? (
