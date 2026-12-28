@@ -538,6 +538,10 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
             )}
           </section>
 
+          {/* The way on, right under the answer (Dec 28, five-second review). It was the last thing on the page, after the price and stake
+              boxes, the gap, the score and "Want a bigger payout?": someone who had their answer saw more numbers and nothing to do. */}
+          <HowToBet links={data.market.links} />
+
           <section aria-label="Change the numbers" className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
             <h3 className="text-[15px] font-bold">Try a different price or stake</h3>
             <div className="grid grid-cols-2 gap-3">
@@ -612,7 +616,6 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
                 : <Link href={`/check?m=${encodeURIComponent(bigger.id)}&side=${bigger.side_index}`} className="flex min-h-11 items-center text-[15px] font-semibold text-accent">Check this instead</Link>}
             </section>
           )}
-          <HowToBet links={data.market.links} />
           {/* last on the page, so its arrival (once /api/me answers) moves nothing above it */}
           {me && me.auth && !me.demo && !me.user && (
             <section data-testid="check-signup" className="flex flex-col gap-2 rounded-card border border-accent-border bg-surface p-4">
