@@ -412,7 +412,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
             <li key={`${h.id}-${h.side_index}`}>
               <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) push(openHref(h)); else { lastHits.current = hits; const to = `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`; if (window.location.pathname + window.location.search !== to) window.history.pushState(null, "", to); /* a double tap added the address twice, and the first Back then did nothing (Dec 27) */ } /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page). A step in the history, so Back returns to these rows. */ }}
                 className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border">
-                <span className="line-clamp-2 min-w-0 break-words">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
+                {/* four lines, not two (Dec 28): zoomed in, or with larger text, "Chiefs to win by 10 or more points (vs…" lost the other team,
+                    which is what tells two rows apart. Still capped, for a title that is a paragraph. */}
+                <span data-testid="check-hit-title" className="line-clamp-4 min-w-0 break-words">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
               </button>
             </li>
           ))}
