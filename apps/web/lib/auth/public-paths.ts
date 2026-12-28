@@ -96,6 +96,10 @@ export function signedOutAccess(path: string, search: URLSearchParams = new URLS
   if (under(path, PUBLIC_PAGES) || under(path, PUBLIC_FILES) || under(path, SELF_GUARDED)) return "public";
   if (path.startsWith("/_next/")) return "public";
   if (under(path, LOGIN_FIRST)) return "login";
+  // Back from checkout with no session in this browser (Dec 28): the payment page can come back in another browser than the one that
+  // opened it (an app's built-in browser hands off to Safari). Only an account can reach checkout, so this is Log in, not "Create your
+  // free account… Sign up free to save your settings" for someone who has just paid.
+  if (path === "/account" && search.get("checkout") === "success") return "login";
   if (under(path, APP_PAGES)) return "signup";
   return "public";   // #33: no such page; Next answers with the 404 page (app/[...missing], app/not-found.tsx)
 }

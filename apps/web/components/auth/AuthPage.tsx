@@ -60,6 +60,9 @@ export const INVITED_LINE = "A friend invited you. Kismet shows today's bets mos
 /** Under "Log in" for someone whose session ended (signed out from another device, or it ran out) and who then opened one of their pages:
  *  middleware.ts sends them here with ended=1. Without it, the page they tapped had just turned into a login form with no reason given. */
 export const ENDED_LINE = "You were signed out. Log in to pick up where you left off.";
+/** Under "Log in" for someone back from checkout in a browser that isn't signed in (lib/auth/public-paths.ts). It doesn't say the payment
+ *  went through: the address alone doesn't prove one. */
+export const PAID_LINE = "Just finished checkout? Log in to see your plan.";
 export const trialWall = (plan: string) => `Create your account, then start your ${plan} trial.`;
 export const trialLede = (plan: string) => `Your account is free. Checkout for your ${plan} trial opens next: the first 7 days are free, and you can cancel anytime.`;
 
@@ -77,6 +80,7 @@ export async function AuthPage({ mode, searchParams }: {
   const plan = mode === "signup" ? trialPlan(next) : null;
   const wall = mode === "signup" && !betTitle ? (plan ? trialWall(plan) : wallLine(next) ?? (sp.invited === "1" ? INVITED_LINE : null)) : null;
   const ended = mode === "login" && sp.ended === "1";
+  const paid = mode === "login" && next === "/account?checkout=success";
   const other = next === "/" ? c.other.href : `${c.other.href}?next=${encodeURIComponent(next)}`;
 
   return (
@@ -84,6 +88,7 @@ export async function AuthPage({ mode, searchParams }: {
       <header className="flex flex-col gap-1 md:gap-2.5">
         <h1 className="text-balance text-[24px] [@media(max-height:700px)]:text-[22px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{c.title}</h1>
         {betTitle ? <BetLine title={betTitle} lede={/^\/m\/kalshi(?::|%3A)/i.test(next) ? KALSHI_BET_LEDE : undefined} /> : wall ? <p data-testid="signup-wall" className="text-[15px] font-medium text-soft">{wall}</p>
+          : paid ? <p data-testid="login-paid" className="text-[15px] font-medium text-soft">{PAID_LINE}</p>
           : ended ? <p data-testid="login-ended" className="text-[15px] font-medium text-soft">{ENDED_LINE}</p> : null}
       </header>
       {/* One element: under the heading on a desktop, last on a phone (above the form it pushed the submit button behind the tab bar).

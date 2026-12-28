@@ -88,6 +88,19 @@ describe("middleware account wall", () => {
     return (path: string, method = "GET") => middleware(new NextRequest(`https://kismet.test${path}`, { method }));
   }
 
+  it("signed out, back from checkout: Log in (only an account reaches checkout), with the page as next", async () => {
+    expect(signedOutAccess("/account", q("checkout=success"))).toBe("login");
+    expect(signedOutAccess("/account", q("checkout=cancel"))).toBe("signup");
+    expect(signedOutAccess("/account")).toBe("signup");
+    expect(signedOutAccess("/accounts", q("checkout=success"))).toBe("public");
+    const res = await (await mw(null))("/account?checkout=success");
+    expect(res.status).toBe(307);
+    const to = new URL(res.headers.get("location")!);
+    expect(to.pathname).toBe("/login");
+    expect(to.searchParams.get("next")).toBe("/account?checkout=success");
+    expect([...to.searchParams.keys()]).toEqual(["next"]);
+  });
+
   it("signed out: app pages redirect to /signup with the page (and query) as next", async () => {
     const hit = await mw(null);
     for (const [path, next] of [["/bets", "/bets"], ["/markets?cat=sports&sort=edge", "/markets?cat=sports&sort=edge"], ["/account", "/account"]]) {
