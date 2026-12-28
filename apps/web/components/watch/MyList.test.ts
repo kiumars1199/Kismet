@@ -26,3 +26,10 @@ it("a game's time is its start: it says Starting soon, any other bet Closing soo
   expect(bet({ starts_at: at, category: "sports" })).toBe("Starting soon");
   expect(bet({ category: "politics" })).toBe("Closing soon");
 });
+
+it("a game that has begun says Started, as its own page does; any other bet whose time has passed is Closed (Dec 28)", () => {
+  const at = Math.floor(Date.now() / 1000) - 600;
+  const bet = (x: object) => status({ closes_at: at, ...x } as never, null).label;
+  expect(bet({ starts_at: at, category: "sports" })).toBe("Started");
+  expect(bet({ category: "politics" })).toBe("Closed");
+});
