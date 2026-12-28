@@ -9,6 +9,7 @@ import { fetchEnds } from "@/lib/fetchEnds";
 import { usePathname, useSearchParams } from "next/navigation";
 import { usePush } from "@/components/shell/LinkPending";
 import { softNav } from "@/lib/softNav";
+import { useBackCloses } from "@/lib/backCloses";
 import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { fetchEventBySlug, fetchSuggest, type SuggestResponse } from "@/lib/api";
 import { formatCount } from "@/lib/format";
@@ -86,6 +87,11 @@ function Combobox() {
   const [res, setRes] = useState<SuggestResponse | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
   const [note, setNote] = useState("");
+  const looking = useRef(0);
+
+  // On a phone the open search covers the whole page, so Back (the edge swipe) does what Cancel does. It left the page under it (Dec 28).
+  const cancel = () => { looking.current++; setNote(""); setOpen(false); };
+  useBackCloses(open && window.matchMedia("(max-width: 767.98px)").matches, () => { cancel(); input.current?.blur(); });
 
   useEffect(() => setText(urlQ), [urlQ]);
   useEffect(() => setRecent(readRecent()), []);
@@ -184,7 +190,6 @@ function Combobox() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [here, params, pathname, push, recent]);
 
-  const looking = useRef(0);
   const jump = async (raw: string) => {
     // A pasted link is looked up first. Another page opened, or the box changed, before the answer came (a weak signal): the person has moved
     // on, and must not be pulled to that bet seconds later (Dec 28).
@@ -351,7 +356,7 @@ function Combobox() {
           {!open && <kbd className="hidden rounded border border-border px-1.5 text-xs md:inline" aria-hidden="true">/</kbd>}
         </label>
         {open && (
-          <button type="button" onClick={() => (looking.current++, setNote(""), setOpen(false))} className="min-h-11 px-1 text-sm text-accent-hover md:hidden">Cancel</button>
+          <button type="button" onClick={cancel} className="min-h-11 px-1 text-sm text-accent-hover md:hidden">Cancel</button>
         )}
       </div>
 
