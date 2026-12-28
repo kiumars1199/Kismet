@@ -111,6 +111,17 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const uid = me?.user?.id ?? null;
   const who = useRef(uid);
   who.current = uid;
+  // The count is kept for one person (an account, or signed out). An answer can land before this page knows who is signed in (a link
+  // straight to a bet checks on arrival): it was then kept as "signed out" for someone with an account, lost on their next visit and
+  // shown to whoever used the browser signed out. Held until it is known whose it is.
+  const known = useRef(!!me);
+  known.current = !!me;
+  const owed = useRef<{ n: number | null } | null>(null);
+  useEffect(() => {
+    if (!me || !owed.current) return;
+    keepLeft(owed.current.n, uid);
+    owed.current = null;
+  }, [me, uid]);
   useEffect(() => {
     if (!freeKnown) return;
     const kept = keptLeft(uid);
@@ -129,7 +140,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       // page lived). These three don't need the body: let it go.
       if (!r.ok || old()) void r.body?.cancel().catch(() => undefined);
       if (old()) return;
-      if (r.status === 429) { setLeft(0); keepLeft(0, who.current); return setFound({ kind: "limit" }); }
+      if (r.status === 429) { setLeft(0); if (known.current) keepLeft(0, who.current); else owed.current = { n: 0 }; return setFound({ kind: "limit" }); }
       if (r.status === 404) return setFound({ kind: "missing" });
       if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment." });
       const data = (await r.json()) as CheckResponse | { hits: CheckHit[] };
@@ -140,7 +151,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         return setHits(data.hits);
       }
       const hdr = r.headers.get("x-checks-left");
-      setLeft(hdr === null ? null : Number(hdr)); keepLeft(hdr === null ? null : Number(hdr), who.current);
+      setLeft(hdr === null ? null : Number(hdr)); const n = hdr === null ? null : Number(hdr); if (known.current) keepLeft(n, who.current); else owed.current = { n };
       setFound({ kind: "ok", data });
       setSide(data.side);
       setFilled(data.result.price); setPriceText(fillText(data.result.price));

@@ -100,8 +100,9 @@ export function Tour() {
 
   // A tap outside the card ends the tour. On a tab at the bottom of the screen it also goes there (Dec 28): the tabs show through the
   // dimming, and the first tap on one only closed the tour, so it took two. Nothing else under the shield is tapped for them.
+  // `nav.fixed`: the bar at the bottom only. The wide-screen header carries the same name, and its links were tapped through too.
   const leave = (e: MouseEvent<HTMLDivElement>) => {
-    const tab = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest<HTMLElement>('nav[aria-label="Main"] a')).find(Boolean);
+    const tab = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest<HTMLElement>('nav.fixed[aria-label="Main"] a')).find(Boolean);
     end();
     tab?.click();
   };

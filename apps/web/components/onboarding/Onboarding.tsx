@@ -60,10 +60,14 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
   const leaving = useRef(false);
+  // The step the page was opened (or reloaded) on. Showing it is not a step change: a reload on step 2 or 3 jumped to the top and
+  // moved focus to the heading, throwing away the place the browser had restored (Dec 28, code review).
+  const arrivedOn = useRef<number | null>(null);
   // The phone's own Back (Dec 24): each step is a history entry (#step-2, #step-3), so Back goes to the step before instead of out of setup
   // with it half done, and a refresh stays on the step. finish() folds those entries away, so Back from Today never reopens setup.
   useEffect(() => {
     setReady(true);
+    arrivedOn.current = stepInUrl();
     setStep(stepInUrl());
     const onPop = () => { if (!leaving.current) setStep(stepInUrl()); };
     addEventListener("popstate", onPop);
@@ -94,7 +98,8 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   // or on the footer, with its heading and its buttons off screen.
   const shownStep = useRef<number | null>(null);
   useEffect(() => {
-    if (shownStep.current !== null && shownStep.current !== step) {
+    if (arrivedOn.current === step) arrivedOn.current = null;   // the step in the address when the page opened: shown as it is
+    else if (shownStep.current !== null && shownStep.current !== step) {
       window.scrollTo(0, 0);
       // and the step is said (Dec 28, accessibility review): Next swapped the whole step while focus stayed on the button at the bottom
       // and nothing was announced, so someone using a screen reader heard nothing and had to go looking backwards for the new step.
