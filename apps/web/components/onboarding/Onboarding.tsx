@@ -10,6 +10,7 @@ import { pendingTopics, settleTopicSaves } from "@/lib/topics/active";
 import { toQuery } from "@/lib/filters/url";
 import { FilterState } from "@/lib/filters/state";
 import { money } from "@/lib/format";
+import { useMe } from "@/lib/me";
 import { otherStakeText, otherStakeUsd } from "@/lib/onboarding/other-stake";
 import { DEMO_MODE, getRepo, repoReady } from "@/lib/repo";
 import { useProfile } from "@/lib/repo/hooks";
@@ -51,6 +52,7 @@ const depthHere = (): number => { try { const d = (history.state as { obDepth?: 
 export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: "Kalshi" | "Polymarket" }) {
   const router = useRouter();
   const profile = useProfile();
+  const account = useMe()?.user?.email ?? "";
   const [step, setStep] = useState(0);
   // Skip is disabled until hydrated (a click on the server HTML did nothing) and while finishing (one save, one navigation).
   const [ready, setReady] = useState(false);
@@ -154,6 +156,18 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
         <p key={step} className="text-sm text-muted">Step {step + 1} of 3</p>
         <h1 className="mt-1 font-heading text-[28px] font-extrabold tracking-tight text-balance md:text-4xl">{STEPS[step].title}</h1>
         <p className="mt-2 text-muted">{STEPS[step].line}</p>
+        {/* Whose account this is (Dec 27). "Email link" on the log-in page makes a new account for an address it has never seen, so a
+            returning member with one letter wrong in their email landed here, in an empty Free account, with nothing to say why their
+            plan and list were gone. The address is the clue, and Sign out the way back. Always two lines, and their height is kept while
+            the address is on its way, so nothing below moves when it arrives. */}
+        {step === 0 && !DEMO_MODE && (
+          <form method="post" action="/api/auth/signout" data-testid="onboarding-account" className="mt-2 flex min-h-10 flex-col text-[13px] leading-5 text-faint">
+            {account && <>
+              <span>New account for <span className="break-all font-medium text-soft">{account}</span>.</span>
+              <span>Not your address? <button type="submit" className="-my-3.5 py-3.5 font-medium text-soft underline underline-offset-2 hover:text-text">Sign out</button></span>
+            </>}
+          </form>
+        )}
       </header>
 
       {step === 0 && (
