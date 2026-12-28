@@ -197,9 +197,14 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
 
       {step === 0 && (
         <>
-          <TopicsPicker />
+          {/* Reached with a keyboard (Tab), a topic was scrolled only just into the screen: under the Back/Next bar and the tab bar
+              below it (Dec 28, accessibility review; about 14 of them were chosen unseen). Each keeps that much room under it. On the
+              topics only, not the page: a page-wide allowance made the page jump in landscape when Next itself took focus. */}
+          <div className="contents [&_button]:scroll-mb-40 [&_label]:scroll-mb-40 lg:[&_button]:scroll-mb-24 lg:[&_label]:scroll-mb-24">
+            <TopicsPicker />
+          </div>
           {!DEMO_MODE && (
-            <label className="flex min-h-12 items-start gap-3 rounded-button border border-border bg-input px-4 py-3 text-sm text-soft">
+            <label className="flex min-h-12 scroll-mb-40 items-start lg:scroll-mb-24 gap-3 rounded-button border border-border bg-input px-4 py-3 text-sm text-soft">
               <input type="checkbox" checked={digest} onChange={(e) => setDigest(e.target.checked)} className="mt-1 size-4 accent-accent" />
               <span><span className="block font-medium text-text">Email me a short morning list</span><span className="text-muted">Up to 5 bets in your topics, once a day. Turn it off any time from the email or on Alerts.</span></span>
             </label>
