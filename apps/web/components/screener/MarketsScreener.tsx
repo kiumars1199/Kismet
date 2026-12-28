@@ -168,7 +168,7 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
             <EmptyState title="No Kalshi bets match" line="Try other words or clear the filters." onReset={() => set({ q: undefined, topics: undefined, categories: undefined, ...NO_KALSHI_FILTERS })} resetLabel="Clear search and filters" />
           ) : (
             <>
-              <KalshiResults page={data.kalshi} />
+              <KalshiResults page={data.kalshi} searched={!!state.q} />
               <Pager page={data.kalshi.page} pages={data.kalshi.pages} onPage={(page) => set({ page })} />
             </>
           )
@@ -180,7 +180,7 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
           </div>
         ) : data.total === 0 && (data.kalshi?.total || data.unpriced?.total) ? (
           <>
-            {data.kalshi?.total ? <KalshiResults page={data.kalshi} /> : null}
+            {data.kalshi?.total ? <KalshiResults page={data.kalshi} searched={!!state.q} /> : null}
             {data.unpriced && <UnpricedResults page={data.unpriced} />}
           </>
         ) : data.total === 0 ? (
