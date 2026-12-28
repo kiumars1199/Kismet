@@ -2,6 +2,7 @@
 // #19 (Marc, Nov 20): every saved view in one list, on Best bets and All markets: apply, rename, delete.
 // Loaded only when "Saved views" is tapped (components/presets/SavedViews.tsx), so the pages' first JS doesn't grow.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useBackCloses } from "@/lib/backCloses";
 import type { FilterState } from "@/lib/filters/state";
 import { presetState, replacePatch } from "@/lib/presets";
 import { getRepo, type Preset } from "@/lib/repo";
@@ -16,6 +17,7 @@ export default function SavedViewsDialog({ onApply, onClose }: { onApply: (patch
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => { ref.current?.showModal(); }, []);
+  useBackCloses(true, () => ref.current?.close());   // Back (an iPhone's edge swipe) left the page with the list open (Dec 28)
 
   const apply = (p: Preset) => { onApply(replacePatch(presetState(p.query))); ref.current?.close(); };
   async function rename() {
