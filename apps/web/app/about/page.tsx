@@ -3,6 +3,8 @@
 // record. No hero, sign-in form, sample bets, counters, results numbers or plan cards: the one button goes to /signup, plans are on /pricing.
 // Campaign links (/j/<slug>) and the footer still land here. Static: it reads no data, cookies or headers, so signed-in visitors get the same page.
 import Link from "next/link";
+// The page's links (Dec 28): a tap on a slow connection showed nothing until the next page had loaded. See components/landing/Landing.tsx.
+import { LinkPending } from "@/components/shell/LinkPending";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { venueCopy } from "@/lib/venueCopy";
@@ -41,15 +43,15 @@ export default function Page() {
         <section className="flex flex-col gap-1.5 border-t border-border pt-4" data-testid="about-risk">
           <h2 className="text-[19px] font-semibold">Any bet can lose</h2>
           <p className="text-[16px] leading-relaxed text-soft">Even the likely ones lose sometimes, and past results don&apos;t promise future ones. {RISK_NOTE}</p>
-          <Link href="/results" className={`${LINK} w-fit`}>See how bets did live</Link>
+          <Link href="/results" className={`${LINK} w-fit`}>See how bets did live<LinkPending late /></Link>
         </section>
       </div>
 
       <div className="flex flex-col items-stretch gap-1 border-t border-border pt-5 sm:items-start">
         {/* signed in, a sign-up button is for someone else: straight to the bets (Dec 24) */}
-        <Link href="/" data-testid="about-today" className="hidden min-h-14 items-center justify-center rounded-input bg-accent px-8 text-[17px] font-semibold text-on-accent transition-colors hover:bg-accent-hover [[data-session=in]_&]:inline-flex">Go to today&apos;s bets</Link>
-        <Link href="/signup" data-testid="about-cta" className="[[data-session=in]_&]:hidden inline-flex min-h-14 items-center justify-center rounded-input bg-accent px-8 text-[17px] font-semibold text-on-accent transition-colors hover:bg-accent-hover">See today&apos;s bets, free</Link>
-        <Link href="/pricing" className={`${LINK} self-center sm:self-start`}>See plans</Link>
+        <Link href="/" data-testid="about-today" className="hidden min-h-14 items-center justify-center rounded-input bg-accent px-8 text-[17px] font-semibold text-on-accent transition-colors hover:bg-accent-hover [[data-session=in]_&]:inline-flex">Go to today&apos;s bets<LinkPending late /></Link>
+        <Link href="/signup" data-testid="about-cta" className="[[data-session=in]_&]:hidden inline-flex min-h-14 items-center justify-center rounded-input bg-accent px-8 text-[17px] font-semibold text-on-accent transition-colors hover:bg-accent-hover">See today&apos;s bets, free<LinkPending late /></Link>
+        <Link href="/pricing" className={`${LINK} self-center sm:self-start`}>See plans<LinkPending late /></Link>
       </div>
     </article>
   );
