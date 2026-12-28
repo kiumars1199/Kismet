@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { btnPrimary, input } from "@/components/kit";
 import { fetchEnds } from "@/lib/fetchEnds";
+import { takeResetNext } from "@/lib/auth/reset-next";
 
 export function ResetForm() {
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
   const [error, setError] = useState("");
+  // Where they were headed when they tapped "Forgot password?" in this browser (lib/auth/reset-next.ts): offered first, with Today beside it.
+  const [next, setNext] = useState<string | null>(null);
   const id = useId();
   // Typed before this page's scripts were ready (the email link opens the page afresh; on a slow phone the box is there a second or more
   // earlier). The box held the password and this form did not: it was emptied at the next tap (Dec 25). Read once, when the scripts arrive.
@@ -29,7 +32,7 @@ export function ResetForm() {
     const res = await fetchEnds("/api/auth/password/update", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }),
     }).catch(() => null);
-    if (res?.ok) return setState("done");
+    if (res?.ok) { setNext(takeResetNext()); return setState("done"); }
     setState("idle");
     setError(((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn't save it. Check your connection and try again.");
   }
@@ -40,7 +43,12 @@ export function ResetForm() {
         <h2 className="text-lg font-semibold text-accent-soft">Password changed</h2>
         <p className="text-sm leading-relaxed text-accent-softer">You&apos;re signed in. Next time, log in with the new password.</p>
         {/* the only way on from here: a button a thumb can hit (it was a 20 px tall text link, Dec 24) */}
-        <Link href="/" className={`${btnPrimary} w-fit`}>Go to Today</Link>
+        {next ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Link href={next} data-testid="reset-continue" className={`${btnPrimary} w-fit`}>Continue where you left off</Link>
+            <Link href="/" className="inline-flex min-h-11 items-center text-sm font-medium text-accent-soft underline underline-offset-4">Go to Today</Link>
+          </div>
+        ) : <Link href="/" className={`${btnPrimary} w-fit`}>Go to Today</Link>}
       </div>
     );
   }
