@@ -84,6 +84,8 @@ export async function AuthPage({ mode, searchParams }: {
   const paid = mode === "login" && next === "/account?checkout=success";
   const other = next === "/" ? c.other.href : `${c.other.href}?next=${encodeURIComponent(next)}`;
 
+  const lede = plan ? trialLede(plan) : c.lede, ledeText = "text-[15px] leading-relaxed text-muted";
+
   return (
     <section className="mx-auto flex w-full max-w-[420px] flex-col gap-2 py-0.5 md:gap-4 md:py-6">
       <header className="flex flex-col gap-1 md:gap-2.5">
@@ -92,9 +94,10 @@ export async function AuthPage({ mode, searchParams }: {
           : paid ? <p data-testid="login-paid" className="text-[15px] font-medium text-soft">{PAID_LINE}</p>
           : ended ? <p data-testid="login-ended" className="text-[15px] font-medium text-soft">{ENDED_LINE}</p> : null}
       </header>
-      {/* One element: under the heading on a desktop, last on a phone (above the form it pushed the submit button behind the tab bar).
-          Not shown at all on a phone when the page names a bet (that line is the lede). */}
-      <p className={`order-last text-[15px] leading-relaxed text-muted md:order-none md:-mt-2 ${betTitle ? "hidden md:block" : ""}`}>{plan ? trialLede(plan) : c.lede}</p>
+      {/* Under the heading on a desktop, last on a phone (above the form it pushed the submit button behind the tab bar). Each screen's own copy, in
+          its place in the page (Dec 28): it was one element moved down by the styles, so a slow phone, which draws a page as it arrives, showed it
+          under the heading and then threw it 200 px down when the form came. The other copy is not shown nor read aloud. */}
+      <p data-testid="auth-lede" className={`${ledeText} hidden md:-mt-2 md:block`}>{lede}</p>
       {authEnabled() ? (
         <>
           <LoginForm mode={mode} next={next} error={sp.error ? ERRORS[sp.error] ?? ERRORS.unavailable : undefined} termsAsked={sp.error === "terms"} startTab={sp.error === "link" ? "link" : undefined} />
@@ -109,6 +112,8 @@ export async function AuthPage({ mode, searchParams }: {
           <Link href="/" className="text-accent-hover underline-offset-4 hover:underline">Go to Today</Link>
         </p>
       )}
+      {/* not on a phone when the page names a bet: that line is the lede */}
+      {!betTitle && <p data-testid="auth-lede-phone" className={`${ledeText} md:hidden`}>{lede}</p>}
     </section>
   );
 }

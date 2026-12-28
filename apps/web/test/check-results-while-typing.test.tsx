@@ -43,8 +43,8 @@ describe("Check a bet: results while typing", () => {
     expect(screen.queryByText("Looking it up…")).toBeNull();
     // nobody tapped anything: a screen reader is told the rows are there
     const status = screen.getByRole("status");
-    expect(status.textContent).toBe("1 bet found");
-    expect(status.querySelector(".sr-only")).not.toBeNull();
+    expect(status.textContent).toBe("1 bet found. Tap it to check it.");
+    expect(status.querySelector(".sr-only")).toBeNull();   // and it is on screen too (Dec 28): it says the rows are what to tap
   });
   it("a word typed at speed asks once, for the whole word", async () => {
     render(<CheckClient />);
