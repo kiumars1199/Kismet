@@ -557,13 +557,15 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
               )}
             </form>
           ) : (
-            <form key="link" ref={linkForm} method="post" onSubmit={sendLink} className="flex flex-col gap-3">{/* post: never put the email in the URL */}
+            <form key="link" ref={linkForm} method="post" onSubmit={sendLink} className="flex flex-col gap-1.5 md:gap-3">{/* post: never put the email in the URL */}
               {emailField}
               {!GOOGLE && terms}
-              <button type="submit" className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>{/* this tab opens only once the scripts run */}
+              {/* `gap-1.5` on a phone, as the Password form (Dec 28): at gap-3 the Email box sat 6px lower here, and jumped when the tab changed.
+                  The button and the line under it keep the 12px they had (`mt-1.5`). */}
+              <button type="submit" className={`${btnPrimary} mt-1.5 min-h-12 text-[15px] md:mt-0`} disabled={busy}>{/* this tab opens only once the scripts run */}
                 {busy ? "Sending…" : "Email me a sign-in link"}
               </button>
-              <p className="text-xs text-muted">We email you a link that signs you in. Nothing to remember.</p>
+              <p className="mt-1.5 text-xs text-muted md:mt-0">We email you a link that signs you in. Nothing to remember.</p>
             </form>
           )}
         </div>
