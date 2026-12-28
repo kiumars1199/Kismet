@@ -4,7 +4,7 @@
 // QA-B (Marc, Nov 20, #55/#31/#20/#37/#54/#5): one payout and one return per bet. Both come from betQuote, at the
 // price the card shows (the US price on a US card): payout = 1 ÷ (price + fee), return = win chance × payout − 1.
 import { cardVenue, dollars, multX, STAKE, stars, type CardVenue, type Stars } from "@/lib/card";
-import { chance, costPct, money, pct, recordLabel, ret, sideRet, winsAbout, type Chance, type RecordLabel } from "@/lib/format";
+import { cash, chance, costPct, pct, recordLabel, ret, sideRet, winsAbout, type Chance, type RecordLabel } from "@/lib/format";
 import { sideHasEdge } from "@/lib/data/edge";
 import { kalshiMultText } from "@/lib/mult";
 import type { Market, Side, StoreMarket } from "@/lib/types";
@@ -259,7 +259,7 @@ export function betFigures(s: Side, opts: { market?: (Pick<Market, "us" | "best"
   const payoutText = payout === null ? "—" : dollars(payout);
   const pick = opts.market && sideHasEdge(opts.market, s);
   const where = q.venue === "us" ? "Polymarket US's" : "Polymarket's";
-  const feeHelp = `${q.paysText ?? "—"} is the payout after the fee: $1 ÷ (price ${pct(ask)} + fee). ${where} fee here is ${costPct(q.fee, ask)} of the price, so ${money(stake)} buys ${payout === null ? "—" : payout.toFixed(1)} shares; each pays $1 if it wins. If it loses, you lose the stake.`;
+  const feeHelp = `${q.paysText ?? "—"} is the payout after the fee: $1 ÷ (price ${pct(ask)} + fee). ${where} fee here is ${costPct(q.fee, ask)} of the price, so ${cash(stake)} buys ${payout === null ? "—" : payout.toFixed(1)} shares; each pays $1 if it wins. If it loses, you lose the stake.`;
   return {
     quote: q,
     ask,
@@ -272,10 +272,10 @@ export function betFigures(s: Side, opts: { market?: (Pick<Market, "us" | "best"
     record: sideRecord(at, pick),
     ret: { roi: q.roi, text: q.retText, realistic: false },
     stake,
-    stakeText: money(stake),
+    stakeText: cash(stake),
     payout,
     payoutText,
-    feeLine: `Pays ${q.paysText ?? "—"} after the fee · Bet ${money(stake)} → get ${payoutText} back if it wins`,
+    feeLine: `Pays ${q.paysText ?? "—"} after the fee · Bet ${cash(stake)} → get ${payoutText} back if it wins`,
     feeHelp,
   };
 }

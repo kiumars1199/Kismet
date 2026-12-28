@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Field, NumberInput, Segmented, Tabs, btn, btnGhost } from "@/components/kit";
 import { expectedReturn, feePerShare, multiBet, orderFee, type Bet } from "@/lib/calc";
-import { DASH, edge, money, pct, price, ret, RETURN_HELP } from "@/lib/format";
+import { cash, DASH, edge, money, pct, price, ret, RETURN_HELP } from "@/lib/format";
 import { kelly, sizePart } from "@/lib/kelly";
 import { PayoutTab } from "./Payout";
 import { FeeSelect, Headline, KALSHI_FEE, Layout, Lines, rateOf } from "./parts";
@@ -61,11 +61,12 @@ function FeeTab() {
         <Field label="Topic" hint="Kalshi charges the same rate on nearly every bet. Polymarket's depends on the topic.">{(id) => <FeeSelect id={id} value={fee} onChange={setFee} />}</Field>
       </>}
       result={<>
-        <Headline label="Total fee" value={total !== null ? money(total) : DASH} sub={per !== null ? <>{price(per)} per share · rate × price × (1 − price)</> : "Enter a price between 1% and 99%."} />
+        <Headline label="Total fee" value={total !== null ? cash(total) : DASH} sub={per !== null ? <>{price(per)} per share · rate × price × (1 − price)</> : "Enter a price between 1% and 99%."} />
+        {/* cash(): to the cent at any size. Whole dollars from $100 hid the fee: 300 shares at 50% read "$150", a $5.25 fee, "$155" in all (Dec 28) */}
         <Lines rows={[
           ["Fee rate", `${+(rate * 100).toFixed(1)}%`],
-          ["Cost of the shares", valid && shares !== null ? money(pp * shares) : DASH],
-          ["Total with fee", total !== null && shares !== null ? money(pp * shares + total) : DASH],
+          ["Cost of the shares", valid && shares !== null ? cash(pp * shares) : DASH],
+          ["Total with fee", total !== null && shares !== null ? cash(pp * shares + total) : DASH],
         ]} />
         <p className="text-xs text-muted">The fee is largest at 50% and shrinks toward 1% and 99%.{fee === KALSHI_FEE && " Kalshi rounds the total up to the next cent."}</p>
       </>}
