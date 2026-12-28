@@ -1,6 +1,7 @@
 "use client";
 
 // Market detail (F-04): drawer body and the shareable /m/[id] page. Live price check from /api/book every 5 s.
+import { LinkPending } from "@/components/shell/LinkPending";
 import { numberChars, typedNumber } from "@/lib/check/price";
 import { SignedOutNote, isSignedOut } from "@/components/auth/SignedOutNote";
 import { checkHref } from "@/lib/check/href";
@@ -70,8 +71,8 @@ export function MarketDetail({ id, side, initial, onClose, reserve = NO_RESERVE 
           <p className="font-semibold">This bet is no longer on Kismet.</p>
           <p className="text-sm text-muted">It has most likely closed. If you logged it, you&apos;ll find it in My bets.</p>
           <div className="flex gap-2">
-            <Link href="/" className="flex min-h-11 items-center rounded-input bg-accent px-4 font-semibold text-on-accent">See today&apos;s bets</Link>
-            <Link href="/bets" className="flex min-h-11 items-center rounded-input border border-border px-4">My bets</Link>
+            <Link href="/" className="flex min-h-11 items-center rounded-input bg-accent px-4 font-semibold text-on-accent">See today&apos;s bets<LinkPending late /></Link>
+            <Link href="/bets" className="flex min-h-11 items-center rounded-input border border-border px-4">My bets<LinkPending late /></Link>
           </div>
         </div>
       </Frame>
@@ -84,7 +85,7 @@ export function MarketDetail({ id, side, initial, onClose, reserve = NO_RESERVE 
           <p className="text-sm text-muted">{isOffline() ? "It will load as soon as you're connected again." : "Check your connection and try again."}</p>
           <div className="flex gap-2">
             <button type="button" onClick={() => setRetry((n) => n + 1)} className="min-h-11 rounded-input bg-accent px-4 font-semibold text-on-accent">Try again</button>
-            <Link href="/status" className="flex min-h-11 items-center rounded-input border border-border px-4">Data status</Link>
+            <Link href="/status" className="flex min-h-11 items-center rounded-input border border-border px-4">Data status<LinkPending late /></Link>
           </div>
         </div>
       </Frame>
@@ -168,7 +169,7 @@ function OverDetail({ m, s, title, onClose }: { m: StoreMarket; s: Side; title: 
         {m.category === "sports" ? "This game has started. Kismet lists bets before the game only." : "This bet has closed."}
       </p>
       <PriceToday m={m} s={s} nonPick />
-      <Link href="/" className="inline-flex min-h-11 items-center justify-center rounded-input border border-border px-4 text-[15px] font-semibold text-text hover:bg-raised">See today&apos;s bets</Link>
+      <Link href="/" className="inline-flex min-h-11 items-center justify-center rounded-input border border-border px-4 text-[15px] font-semibold text-text hover:bg-raised">See today&apos;s bets<LinkPending late /></Link>
     </Frame>
   );
 }
@@ -217,7 +218,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
           <H className="mt-1.5 font-[family-name:var(--font-inter-tight),Inter,sans-serif] text-[26px] font-extrabold leading-tight tracking-[-0.01em]" title={m.question} data-question={m.question}>{plainTitle(m, s)}</H>
           <p data-testid="detail-side" className="mt-0.5 text-[15px] text-muted">{sideLabel(s)}</p>
           {/* a 44 px target (Gate 2): 13 px of padding above and below, cancelled by the same negative margins (mt-1 kept), so the line sits where it did */}
-          {onClose && m.event !== m.question && <Link href={`/event/${m.event_id}`} data-testid="detail-event" className="-mb-[13px] -mt-[9px] inline-block py-[13px] text-[13px] text-accent-hover hover:text-accent-soft">{cleanEventLine(m.event)}</Link>}
+          {onClose && m.event !== m.question && <Link href={`/event/${m.event_id}`} data-testid="detail-event" className="-mb-[13px] -mt-[9px] inline-block py-[13px] text-[13px] text-accent-hover hover:text-accent-soft">{cleanEventLine(m.event)}<LinkPending late /></Link>}
         </div>
   );
   if (over) return <OverDetail m={m} s={s} title={title} onClose={onClose} />;
@@ -275,7 +276,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
                 : left !== undefined
                   ? `Exact numbers on this bet. Free has ${left} of ${looks} exact looks left today; Pro shows them on every bet.`
                   : `Free shows exact numbers on ${looks} bets a day. Pro shows them on every bet.`}{" "}
-              <Link href="/pricing" className="-my-3 inline-flex min-h-11 min-w-11 items-center font-semibold text-accent-soft underline underline-offset-4 hover:text-accent">See plans</Link>
+              <Link href="/pricing" className="-my-3 inline-flex min-h-11 min-w-11 items-center font-semibold text-accent-soft underline underline-offset-4 hover:text-accent">See plans<LinkPending late /></Link>
             </p>
           )}
         </section>
@@ -355,7 +356,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
               </li>
             ))}
           </ul>
-          {data.event_markets.length > 8 && <Link href={`/event/${m.event_id}`} className="mt-2 inline-flex min-h-11 items-center text-[13px] text-accent-hover">All {formatCount(data.event_markets.length + 1)} bets in this event</Link>}
+          {data.event_markets.length > 8 && <Link href={`/event/${m.event_id}`} className="mt-2 inline-flex min-h-11 items-center text-[13px] text-accent-hover">All {formatCount(data.event_markets.length + 1)} bets in this event<LinkPending late /></Link>}
         </section>
       )}
         </div>
@@ -428,7 +429,7 @@ function Actions({ m, s, reserve }: { m: StoreMarket; s: Side; reserve: ActionRe
         <Link href={`/alerts?market=${m.id}&side=${s.side_index}`} className={btn}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
           {/* "me" drops visually under 400 px so the four controls stay on one row; the name stays "Alert me" */}
-          Alert<span className="max-[399px]:sr-only"> me</span>
+          Alert<span className="max-[399px]:sr-only"> me</span><LinkPending late />
         </Link>
         <button type="button" onClick={share} className={icon} aria-label={copied ? "Link copied" : "Copy a link to share"} title={copied ? "Link copied" : "Copy a link to share"}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -441,8 +442,8 @@ function Actions({ m, s, reserve }: { m: StoreMarket; s: Side; reserve: ActionRe
       {/* T-wt3: the parlay checker is open to every plan (Free within its daily check); its own row, so the button row above keeps its shape */}
       <div className="flex gap-3">
         {/* single-bet check: the same for every plan (Free's 1 a day is counted on the server) */}
-        <Link href={checkHref(m.id, s.side_index as 0 | 1)} data-testid="check-this-bet" className="flex min-h-11 flex-1 items-center justify-center rounded-input text-[13px] font-medium text-accent-hover underline-offset-4 hover:underline">Check this bet</Link>
-        <Link href={`/check/combo?m=${m.id}&side=${s.side_index}`} data-testid="add-combo-checker" className="flex min-h-11 flex-1 items-center justify-center rounded-input text-[13px] font-medium text-accent-hover underline-offset-4 hover:underline">Add to parlay checker</Link>
+        <Link href={checkHref(m.id, s.side_index as 0 | 1)} data-testid="check-this-bet" className="flex min-h-11 flex-1 items-center justify-center rounded-input text-[13px] font-medium text-accent-hover underline-offset-4 hover:underline">Check this bet<LinkPending late /></Link>
+        <Link href={`/check/combo?m=${m.id}&side=${s.side_index}`} data-testid="add-combo-checker" className="flex min-h-11 flex-1 items-center justify-center rounded-input text-[13px] font-medium text-accent-hover underline-offset-4 hover:underline">Add to parlay checker<LinkPending late /></Link>
       </div>
     </div>
   );

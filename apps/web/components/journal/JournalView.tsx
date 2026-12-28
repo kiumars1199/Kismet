@@ -114,7 +114,7 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
         <section data-testid="mybets-empty" className="flex flex-col items-start gap-3">
           {/* Free has no "I placed this" button: don't send them looking for it. What tracking needs is said once, by <LogUpsell> below */}
           <p className="text-[15px] text-soft">{known && !can("journal") ? "No bets yet." : "No bets yet. Add one you placed, or tap “I placed this” on a bet in Today."}</p>
-          <Link href="/" data-testid="mybets-to-today" className={known && can("journal") ? btn : btnPrimary}>Go to Today</Link>
+          <Link href="/" data-testid="mybets-to-today" className={known && can("journal") ? btn : btnPrimary}>Go to Today<LinkPending late /></Link>
         </section>
       ) : (
         <>
@@ -153,7 +153,7 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
               <span className="font-semibold">Saved bets{saved.length ? ` · ${formatCount(saved.length)}` : ""}</span>
               <span className="text-[13px] text-faint">{saved.length ? "Bets you starred, to watch before you place them" : "Star a bet to save it here for later"}</span>
             </span>
-            <span aria-hidden="true" className="text-xl text-faint">›</span>
+            <span aria-hidden="true" className="text-xl text-faint">›</span><LinkPending late />
           </Link>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className={btn} onClick={exportCsv} disabled={!rows.length}>Export CSV</button>

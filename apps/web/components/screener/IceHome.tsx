@@ -172,8 +172,8 @@ export function IceEmpty({ state, counts, set, allEmpty, actionsOnly = false }: 
   const bell = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>;
   if (actionsOnly) return (   // zero picks: the heading and line are already above (T-hon1); here only the ways forward
     <div data-testid="ice-empty-actions" className="flex gap-2">
-      <Link href="/alerts" className={`${btn} gap-2 bg-accent text-on-accent hover:bg-accent-hover`}>Alert me</Link>
-      <Link href="/check" className={`${btn} border border-border text-text hover:bg-raised`}>Check a bet</Link>
+      <Link href="/alerts" className={`${btn} gap-2 bg-accent text-on-accent hover:bg-accent-hover`}>Alert me<LinkPending late /></Link>
+      <Link href="/check" className={`${btn} border border-border text-text hover:bg-raised`}>Check a bet<LinkPending late /></Link>
     </div>
   );
   return (
@@ -188,11 +188,11 @@ export function IceEmpty({ state, counts, set, allEmpty, actionsOnly = false }: 
       <p className="max-w-[34ch] text-[15px] text-muted">
         {allEmpty ? "Nothing is open to bet on at the moment. We check every 2 minutes." : "Nothing is open in this range right now. We check every 2 minutes."}
       </p>
-      <Link href="/alerts" className={`${btn} mt-1 gap-2 bg-accent text-on-accent hover:bg-accent-hover`}>{bell}Alert me when one shows up</Link>
+      <Link href="/alerts" className={`${btn} mt-1 gap-2 bg-accent text-on-accent hover:bg-accent-hover`}>{bell}Alert me when one shows up<LinkPending late /></Link>
       {next && !allEmpty && (
         <button type="button" onClick={() => set(rangePatch(next))} className={`${btn} border border-border text-text hover:bg-raised`}>See {next.label} bets</button>
       )}
-      <Link href="/check" className={`${btn} border border-border text-text hover:bg-raised`}>Check a bet</Link>
+      <Link href="/check" className={`${btn} border border-border text-text hover:bg-raised`}>Check a bet<LinkPending late /></Link>
     </section>
   );
 }

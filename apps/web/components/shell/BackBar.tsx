@@ -1,3 +1,4 @@
+import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronLeft } from "@/components/kit/icons";
@@ -8,7 +9,7 @@ export function BackBar({ href, title, actions }: { href: string; title?: string
   return (
     <div className="-ml-3 flex items-center gap-1">
       <Link href={href} aria-label="Back" className="flex size-11 flex-none items-center justify-center rounded-button text-text hover:bg-surface">
-        <ChevronLeft size={22} strokeWidth={1.8} />
+        <ChevronLeft size={22} strokeWidth={1.8} /><LinkPending late />
       </Link>
       {title && <span className="font-heading text-[17px] font-bold">{title}</span>}
       {actions && <span className="ml-auto flex">{actions}</span>}

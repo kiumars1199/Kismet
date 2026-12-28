@@ -1,5 +1,6 @@
 "use client";
 // One-time "Choose your topics" prompt for people who haven't onboarded. Mount at the top of / (Best bets).
+import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getRepo } from "@/lib/repo";
@@ -47,7 +48,7 @@ export function OnboardingNudge({ initial = null }: { initial?: boolean | null }
     // Tour keeps one place in the tree, so the nudge leaving at hydration doesn't restart it
     <><Tour />{show && <aside aria-label="Get started" className="flex min-h-11 items-center gap-3 rounded-input border border-border bg-surface pl-4 text-[13px] text-soft">
       <p className="min-w-0 flex-1 truncate leading-snug">
-        <Link href="/onboarding" className="inline-flex min-h-11 items-center font-semibold text-accent-hover hover:text-accent-soft">Choose your topics</Link>
+        <Link href="/onboarding" className="inline-flex min-h-11 items-center font-semibold text-accent-hover hover:text-accent-soft">Choose your topics<LinkPending late /></Link>
         <span className="text-muted"> to see them first.</span>
       </p>
       <button type="button" onClick={dismiss} aria-label="Dismiss" className="flex size-11 flex-none items-center justify-center rounded-input text-muted hover:text-text">

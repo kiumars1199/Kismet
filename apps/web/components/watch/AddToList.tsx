@@ -1,6 +1,8 @@
 "use client";
 // My list: find a bet and save it without leaving the page (Dec 24: the only way in was a star on some other page). Each result carries the
 // same star as everywhere, so saving, the plan's limit and a failed save work the same.
+import { LinkPending } from "@/components/shell/LinkPending";
+import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -24,7 +26,7 @@ export function AddToList() {
     <div data-testid="add-to-list" className="flex flex-col gap-2">
       <input type="search" className={input} value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
         placeholder="Add a bet: search a team, city or topic" aria-label="Search for a bet to save" />
-      {full && q.trim() !== "" && <p className="text-sm text-muted">Your list is full. Remove a bet first, or <Link href="/pricing" className="text-accent-hover underline-offset-4 hover:underline">see plans</Link>.</p>}
+      {full && q.trim() !== "" && <p className="text-sm text-muted">Your list is full. Remove a bet first, or <Link href="/pricing" className="text-accent-hover underline-offset-4 hover:underline">see plans<LinkPending late /></Link>.</p>}
       {line && <p role="status" className="text-sm text-muted">{line}</p>}
       {found !== "failed" && !!found?.length && (
         <ul className="divide-y divide-border rounded-card border border-border bg-surface">
@@ -33,6 +35,7 @@ export function AddToList() {
               <Link href={betHref(h.id, h.side_index, "", params)} scroll={false} className="min-w-0 flex-1 py-2 text-sm leading-snug hover:text-accent-hover">
                 {h.question}
                 <span className="block text-xs text-muted">{h.outcome}{h.pays ? ` · pays ${hitPays(h)}` : ""}</span>
+                {h.id.startsWith(KALSHI_ID_PREFIX) && <LinkPending late />}
               </Link>
               <WatchStar marketId={h.id} side={h.side_index} />
             </li>

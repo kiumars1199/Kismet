@@ -1,5 +1,6 @@
 // Breadcrumbs on market and event pages (docs/19 P7): where this page sits, one click back up. Server-safe (no hooks).
 // The last crumb is the page itself (aria-current), truncated on one line; earlier crumbs link.
+import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
 import { ChevronRight } from "@/components/kit/icons";
 
@@ -16,7 +17,7 @@ export function Breadcrumbs({ items, className = "" }: { items: Crumb[]; classNa
               {i > 0 && <ChevronRight size={14} className="flex-none text-muted/70" />}
               {last || !c.href
                 ? <span aria-current={last ? "page" : undefined} className={`truncate ${last ? "text-soft" : ""}`}>{c.label}</span>
-                : <Link href={c.href} className="inline-flex min-h-11 min-w-11 items-center whitespace-nowrap hover:text-text md:min-h-6 md:min-w-0 md:pointer-coarse:min-h-11 md:pointer-coarse:min-w-11">{c.label}</Link>}
+                : <Link href={c.href} className="inline-flex min-h-11 min-w-11 items-center whitespace-nowrap hover:text-text md:min-h-6 md:min-w-0 md:pointer-coarse:min-h-11 md:pointer-coarse:min-w-11">{c.label}<LinkPending late /></Link>}
             </li>
           );
         })}

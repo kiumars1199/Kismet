@@ -1,4 +1,5 @@
 // Account (docs/14 §1, T-47): email, plan, billing portal, JSON export, sign out (everywhere), delete.
+import { LinkPending } from "@/components/shell/LinkPending";
 import { HELPLINE } from "@/lib/helpline";
 import { signInClause } from "@/lib/auth/method";
 import Link from "next/link";
@@ -40,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
     return (
       <div className="mx-auto flex max-w-3xl flex-col gap-6">
         <PageTitle title="Account" sub={accountsOffNote()} />
-        <Link href="/settings" className="inline-flex min-h-11 w-fit items-center text-accent-hover underline-offset-4 hover:underline">Open settings</Link>
+        <Link href="/settings" className="inline-flex min-h-11 w-fit items-center text-accent-hover underline-offset-4 hover:underline">Open settings<LinkPending late /></Link>
       </div>
     );
   }
@@ -55,8 +56,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
     <div data-account-page className="mx-auto flex max-w-3xl flex-col gap-8">{/* the footer help line hides while this is on the page (globals.css): the pause card shows it */}
       <PageTitle title="Account">
         {/* #21: settings (display, sizing, topics, notifications, your data) one tap from the account page */}
-        <Link href="/settings" data-testid="account-settings" className="inline-flex min-h-11 items-center rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">Settings</Link>
-        <Link href="/?tour=1" className="inline-flex min-h-11 items-center rounded-input px-3 text-sm text-muted hover:text-text">Replay the tour</Link>
+        <Link href="/settings" data-testid="account-settings" className="inline-flex min-h-11 items-center rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">Settings<LinkPending late /></Link>
+        <Link href="/?tour=1" className="inline-flex min-h-11 items-center rounded-input px-3 text-sm text-muted hover:text-text">Replay the tour<LinkPending late /></Link>
         {admin && (
           <Link href="/admin" className="inline-flex min-h-11 items-center rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">Admin panel</Link>
         )}
@@ -79,7 +80,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
       {me.tier === "free" ? (
         <Link href="/pricing" data-testid="account-upgrade" className="flex min-h-16 items-center justify-between gap-3 rounded-card border border-accent bg-surface p-4 hover:bg-surface-2">
           <span className="flex flex-col"><span className="text-[17px] font-bold">Upgrade to Pro</span><span className="text-sm text-muted">Every bet, unlimited checks, alerts</span></span>
-          <span aria-hidden="true" className="text-xl text-accent">›</span>
+          <span aria-hidden="true" className="text-xl text-accent">›</span><LinkPending late />
         </Link>
       ) : (
         <AccountActions kind="billing" tier={me.tier} billing={billing} hasCustomer={!!me.status} giftEnds={date(me.gift_ends ?? null, zone)} />

@@ -1,5 +1,6 @@
 "use client";
 // Dashboard panel kinds (docs/05 F-10). Each panel fetches its own data and links to its full view.
+import { LinkPending } from "@/components/shell/LinkPending";
 import { ClosesLine } from "@/components/clock";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -102,7 +103,7 @@ function KalshiRows({ rows }: { rows: KalshiPage["rows"] }) {
         return (
           <li key={r.ticker}>
             {r.has_page
-              ? <Link href={betHref(KALSHI_ID_PREFIX + r.ticker, 0, pathname)} className="block py-2.5 hover:text-accent-hover">{line}</Link>
+              ? <Link href={betHref(KALSHI_ID_PREFIX + r.ticker, 0, pathname)} className="block py-2.5 hover:text-accent-hover">{line}<LinkPending late /></Link>
               : <a href={r.url} target="_blank" rel="noopener noreferrer" className="block py-2.5 hover:text-accent-hover">{line}</a>}
           </li>
         );
@@ -120,6 +121,7 @@ function MarketRows({ rows, pro }: { rows: ApiRow[]; pro: boolean }) {
           <Link href={betHref(m.id, s.side_index, pathname)} className="block py-2.5 hover:text-accent-hover">
             <span className="block truncate text-sm font-medium">{kalshiTitle(m.question, s.outcome)}</span>
             <span className="text-xs text-muted">{kalshiChancePct(s)} chance · pays {s.ask === null ? DASH : kalshiPaysText(s.ask, m.fee_mult)} · <ClosesLine at={m.closes_at} /></span>
+            <LinkPending late />
           </Link>
         </li>
       ) : (
@@ -208,6 +210,7 @@ function Watchlist() {
             <Link href={betHref(w.market_id, w.side_index ?? undefined, pathname)} scroll={false} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-accent-hover">
               <span className="truncate">{name}</span>
               <span className="flex-none text-muted tabular-nums">{priceNow(w.market_id, w.side_index ?? undefined, snap, now?.get(w.market_id))}</span>
+              {w.market_id.startsWith(KALSHI_ID_PREFIX) && <LinkPending late />}
             </Link>
           </li>
         );
@@ -269,6 +272,7 @@ function AlertsInbox() {
             <Link href={e.market_id === "weekly" ? "/bets" : betHref(e.market_id, e.side_index ?? undefined, pathname)} scroll={false} className="block py-2.5 text-sm hover:text-accent-hover">
               <span className={`block truncate ${e.read_at ? "" : "font-semibold"}`}>{p.title ?? e.market_id}</span>
               <span className="block truncate text-xs text-muted">{p.message}</span>
+              {e.market_id.startsWith(KALSHI_ID_PREFIX) && <LinkPending late />}
             </Link>
           </li>
         );
