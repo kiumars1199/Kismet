@@ -36,6 +36,8 @@ const post = (url: string, body: unknown) =>
 const errorOf = async (res: Response | null, fallback: string) =>
   ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? fallback;
 
+/** Under "Wrong email or password.": for an account made with an email link or with Google, which has no password to get right. */
+export const NO_PASSWORD_YET = "Signed up with an email link or Google? Then there's no password to type.";
 /** "Forgot password?" when the request never got an answer. */
 export const RESET_NOT_SENT = "Couldn't send the reset link. Check your connection and try again.";
 /** After "Create account", for someone who already has one (Dec 24): the server answers the same for every address, so nobody can test which
@@ -79,6 +81,11 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
   const [error, setError] = useState(initialError ?? "");
   const [note, setNote] = useState("");
   const [termsError, setTermsError] = useState(false);
+  // The password was refused (Dec 28). Many accounts have no password at all: they were made with an email link or with Google, and
+  // "Wrong email or password." was all such a person got, however many times they tried. Under it now is the way on that works for
+  // them. Shown after every refusal alike, so it says nothing about whether the address has an account. It holds the refusal's own
+  // message and shows only while that is the message on screen: never under a later one ("Couldn't send the reset link…").
+  const [refused, setRefused] = useState("");
   const [canResend, setCanResend] = useState(false);
   const [resend, setResend] = useState<"idle" | "busy">("idle");
   const [resendNote, setResendNote] = useState("");
@@ -241,6 +248,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     setState("busy");
     setError("");
     setNote("");
+    setRefused("");
     const action = mode === "signup" ? "signup" : "signin";
     // `accept` is what the box says: never "ticked" for someone who logged in without ticking it
     const res = await post("/api/auth/password", { action, email: email.trim(), password, accept: tickOptional ? accept : true, next });
@@ -248,7 +256,9 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     const body = res?.ok ? ((await res.json().catch(() => null)) as { to?: string } | null) : null;
     if (body?.to) { left.current = true; return window.location.assign(body.to); }   // full load: the server renders with the new session
     setState("idle");
-    setError(await errorOf(res, mode === "signup" ? SIGNUP_FAILED : "Couldn't sign you in. Check your connection and try again."));
+    const said = await errorOf(res, mode === "signup" ? SIGNUP_FAILED : "Couldn't sign you in. Check your connection and try again.");
+    setRefused(action === "signin" && res?.status === 401 ? said : "");
+    setError(said);
   }
 
   // Back to this page after logging in (Dec 26). The server sends a signed-in person on from here (AuthPage), but Back shows the copy
@@ -300,7 +310,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     keepResetNext(next);   // where they were headed: the new-password page offers it instead of only Today
   }
 
-  const pick = (t: Tab) => { setTab(t); setError(""); setNote(""); };
+  const pick = (t: Tab) => { setTab(t); setError(""); setNote(""); setRefused(""); };
   function onTabKey(e: KeyboardEvent<HTMLButtonElement>) {
     const i = TABS.findIndex((t) => t.value === tab);
     const to = e.key === "ArrowRight" ? TABS[(i + 1) % TABS.length] : e.key === "ArrowLeft" ? TABS[(i - 1 + TABS.length) % TABS.length]
@@ -419,6 +429,17 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     <div className="flex flex-col gap-2.5 md:gap-6">{/* tight on a phone: with Google on, the submit button must clear the tab bar at 375x667 (e2e-paid/launch-wt1c-auth) */}
       {noCookies && <p data-testid="cookies-off" role="status" className="rounded-input border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-text">{COOKIES_OFF}</p>}
       {error && <p id={ids.err} role="alert" className="rounded-input border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-text">{error}</p>}
+      {error && refused === error && tab === "password" && (
+        <p data-testid="no-password-yet" className="text-sm leading-normal text-muted">
+          {NO_PASSWORD_YET}{" "}
+          <button type="button" className="-my-3 inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-2"
+            onClick={() => {
+              // this line goes with the message, and the focus it held with it: it moves to the tab that was opened
+              pick("link");
+              requestAnimationFrame(() => document.getElementById(ids.tab("link"))?.focus());
+            }}>Email me a sign-in link</button>
+        </p>
+      )}
 
       {/* P9: with Google on, the box gates that button too, so it sits above everything; without it, the box sits
           right before the submit button, after the fields, where people expect consent */}
