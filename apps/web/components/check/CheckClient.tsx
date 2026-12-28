@@ -38,7 +38,9 @@ import { fetchTwice } from "@/lib/ask";
 import { fetchEnds } from "@/lib/fetchEnds";
 
 const openHref = (h: CheckHit) => `/m/${encodeURIComponent(h.id)}?side=${h.side_index}`;
-type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit" } | { kind: "missing" } | { kind: "error"; text: string } | null;
+type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit" } | { kind: "missing" } | { kind: "error"; text: string; again?: CheckAsk; nth?: number } | null;
+/** What one lookup asks for. Kept with a lookup that never got an answer, so "Try again" can ask the same thing. */
+type CheckAsk = { m?: string; link?: string; side?: 0 | 1 };
 const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
 
 /** No answer came back at all: the phone's connection, nearly always. */
@@ -131,7 +133,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   }, [freeKnown, uid]);
 
   /** Fills the result; gives back the one bet a Kalshi link names, to open. */
-  async function run(body: { m?: string; link?: string; side?: 0 | 1 }): Promise<CheckHit | void> {
+  async function run(body: CheckAsk): Promise<CheckHit | void> {
     const mine = ++asked.current;   // a search still on its way must not put its rows over this answer
     // nor may an older bet's answer (Dec 28): on a weak signal, a bet tapped, Back, another tapped, and the first one's numbers landed over the second's
     const old = () => mine !== asked.current;
@@ -178,7 +180,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         window.history.replaceState(null, "", `/check?m=${encodeURIComponent(data.market.id)}&side=${data.side}`);
       }
     } catch {
-      if (!old()) setFound({ kind: "error", text: NO_CONNECTION });
+      // `again`: only for a bet named by its id. A pasted link's answer is finished by whoever asked (a Kalshi link opens its bet's page),
+      // and "Check" is still there with the link in the box.
+      if (!old()) setFound({ kind: "error", text: NO_CONNECTION, again: body.m ? body : undefined, nth: mine });
     } finally { if (!old()) setBusy(false); }
   }
 
@@ -479,7 +483,15 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         <p data-testid="check-missing" data-check-answer tabIndex={-1} role="alert" style={deepLink ? { minHeight: "var(--miss-h)" } : undefined} className="scroll-mt-3 rounded-card border border-border bg-surface p-4 text-sm text-soft">We couldn&apos;t find an open bet at that link. Try searching by words above.</p>
       )}
       {/* announced (Dec 25): these two answers were plain text, so a screen reader heard nothing after a tap on Check that failed */}
-      {found?.kind === "error" && <p role="alert" data-testid="check-problem" className="rounded-card border border-border bg-surface p-4 text-sm text-soft">{found.text}</p>}
+      {/* keyed by the attempt: "Try again" failing again shows the same words, and an alert whose words did not change is not read out twice */}
+      {found?.kind === "error" && <p key={found.nth ?? 0} role="alert" data-testid="check-problem" className="rounded-card border border-border bg-surface p-4 text-sm text-soft">{found.text}</p>}
+      {/* A bet's lookup that never got an answer (Dec 28): the message said "try again" and there was nothing to try it with. A row tapped
+          on a weak signal left an empty page (the rows had gone), and a result's own address opened with no signal left only the browser's
+          reload. The same lookup, one tap away. A search or a pasted link that failed needs none: "Check" is still there with the words in the box. */}
+      {found?.kind === "error" && found.again && (
+        <button type="button" data-testid="check-again" disabled={busy} onClick={() => { picked.current = true; /* the answer takes the focus this button gives up */ void run(found.again!); }}
+          className="flex min-h-12 w-full items-center justify-center rounded-button border border-accent-border bg-surface px-4 text-[15px] font-bold text-accent hover:border-accent disabled:opacity-60">Try again</button>
+      )}
       {/* Nothing matched (Dec 27): the card said "Try a team or a topic" and the one-tap examples had gone with the first search, so it was
           a dead end. The same examples, under the message. */}
       {found?.kind === "error" && found.text === NO_MATCH_TEXT && examples.length > 0 && (
