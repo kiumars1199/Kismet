@@ -47,3 +47,18 @@ test("from the homepage Log in is plain /login; from Pricing it returns to Prici
   await expect(page).toHaveURL(/\/login\?next=%2Fpricing$/, { timeout: 30_000 });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
+
+// The tap that takes the bet along is opened by code, not by the link itself, so on a slow connection nothing showed it had been felt.
+test("a slow connection: the log-in page's shape is up right after the tap", async ({ page }) => {
+  await page.route(/[?&]_rsc=/, async (route) => {
+    if (!route.request().headers()["next-router-prefetch"]) await new Promise((r) => setTimeout(r, 3_000));
+    await route.continue().catch(() => {});
+  });
+  await page.goto("/check?find=nfl");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("banner").getByRole("link", { name: "Log in" }).click();
+  await expect(page.getByTestId("opening")).toBeVisible({ timeout: 1_500 });
+  await expect(page).toHaveURL(/\/login\?next=%2Fcheck%3Ffind%3Dnfl$/, { timeout: 30_000 });
+  await expect(page.getByTestId("opening")).toHaveCount(0);
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+});
