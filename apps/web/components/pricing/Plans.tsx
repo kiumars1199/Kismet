@@ -182,7 +182,7 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
               </p>
               {bodies[p.id]}
               <div data-plan-button={p.id} onClick={(e) => e.stopPropagation()}>
-                <PlanButton resume={resume === p.id} id={p.id} annual={annual} ctx={ctx} featured={featured} />
+                <PlanButton resume={resume === p.id} id={p.id} annual={annual} ctx={ctx} featured={featured} early={!started} />
               </div>
               {/* Yearly is the view the page opens on, and it never said how long the trial is: "Start trial" with no length (Dec 23).
                   Under the button on both periods, only where the button starts a trial (not demo, Coming soon, or a paying user's Switch). */}
@@ -207,7 +207,7 @@ export const hasPaidPlan = (ctx: PlanCtx) => !ctx.demo && ctx.signedIn && ctx.ti
 /** The member already has this plan, or a bigger one: its button buys nothing ("Your plan", "Included in your plan"). */
 export const alreadyHas = (ctx: PlanCtx, id: "pro" | "premium") => hasPaidPlan(ctx) && (ctx.tier === id || ctx.tier === "premium");
 
-export function PlanButton({ id, annual, ctx, featured, resume = false, bar = false, label }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean; bar?: boolean; label?: string }) {
+export function PlanButton({ id, annual, ctx, featured, resume = false, bar = false, label, early = false }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean; bar?: boolean; label?: string; /** the page's scripts have not taken over yet */ early?: boolean }) {
   const [busy, setBusy] = useState(false);
   const resumed = useRef(false);
   const ready = resume && !ctx.demo && ctx.billing && ctx.signedIn && ctx.tier === "free";
@@ -239,7 +239,20 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
   if (!ctx.billing) return <button type="button" disabled className={cls}>Coming soon</button>;
   if (!ctx.signedIn) {
     const back = `/pricing?start=${id}_${annual ? "yearly" : "monthly"}`;
-    return <Link href={`/signup?next=${encodeURIComponent(back)}`} className={cls} data-testid={tid(`start-trial-${id}`)}>{label ?? "Start trial"}<LinkPending late /></Link>;
+    const link = <Link href={`/signup?next=${encodeURIComponent(back)}`} className={cls} data-testid={tid(`start-trial-${id}`)}>{label ?? "Start trial"}<LinkPending late /></Link>;
+    // Before this page's scripts are here, "Monthly" is only a mark in the address (#monthly, see the switch), and this link still said
+    // yearly: Monthly, then Start trial, tapped in those seconds on a slow phone went on to sign-up and checkout for the YEARLY plan
+    // (Dec 28). Until the scripts take over there are two links, and the mark in the address decides which one is there to tap.
+    // "#monthly" below is EARLY_MONTHLY, written out because the styles are read from this file as text.
+    if (!early || !annual) return link;
+    return (
+      <>
+        <span className="contents [html:has(#monthly:target)_&]:hidden">{link}</span>
+        <span className="hidden [html:has(#monthly:target)_&]:contents">
+          <Link href={`/signup?next=${encodeURIComponent(`/pricing?start=${id}_monthly`)}`} prefetch={false} className={cls} data-testid={tid(`start-trial-${id}-early-monthly`)}>{label ?? "Start trial"}</Link>
+        </span>
+      </>
+    );
   }
   if (ctx.tier === id) return <Link href="/account" className={cls}>Your plan<LinkPending late /></Link>;
   const tier = ctx.tier;
