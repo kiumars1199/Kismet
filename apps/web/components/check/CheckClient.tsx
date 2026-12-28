@@ -144,6 +144,16 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     // Back from a result that was opened from the search rows (Dec 24): the rows come back, with the words still in the box. Before, a tap
     // on a row replaced the page's address, so Back left Check a bet altogether and a wrong tap meant finding the page and searching again.
     if (!m && started.current && lastHits.current.length) { started.current = ""; setFound(null); setHits(lastHits.current); return; }
+    // The same Back after a refresh of the result (Dec 27): the rows are no longer in memory, so nothing happened. The address said
+    // /check?find=nfl while the old result stayed on screen over an empty box. The result goes, and the words in the address are
+    // answered as when the page opens with them (below), which brings the rows back.
+    if (!m && started.current) {
+      started.current = "";
+      setFound(null);
+      const q = (sp.get(FIND) ?? "").trim().slice(0, MAX_WORDS);
+      if (q) { setText(q); setOpenedWith(q); }
+      return;
+    }
     if (!m || started.current === key) return;
     started.current = key;
     void run({ m, side: sp.get("side") === "1" ? 1 : 0 });
@@ -171,6 +181,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   }
   /** What a press on Check does with these words. */
   async function check(q: string) {
+    // With a result on screen and the box emptied, Check took the result away for "Type a team or topic…", and only a refresh brought it
+    // back (Dec 27). The result stays; the box takes the cursor, which is the answer to "nothing typed".
+    if (!q && (found?.kind === "ok" || found?.kind === "limit")) return void document.getElementById("check-q")?.focus();
     if (!q) { setHits([]); return setFound({ kind: "error", text: EMPTY_TEXT }); }   // a tap on Check with nothing typed did nothing at all
     const own = kismetBet(q);   // a link to a bet on Kismet, as the Share button copies it
     if (own) return own.m.startsWith(KALSHI_ID_PREFIX) ? router.push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`) : void (await run(own));
@@ -365,7 +378,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         <ul data-testid="check-hits" className="flex flex-col gap-2">
           {hits.map((h) => (
             <li key={`${h.id}-${h.side_index}`}>
-              <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) router.push(openHref(h)); else { lastHits.current = hits; window.history.pushState(null, "", `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`); } /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page). A step in the history, so Back returns to these rows. */ }}
+              <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) router.push(openHref(h)); else { lastHits.current = hits; const to = `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`; if (window.location.pathname + window.location.search !== to) window.history.pushState(null, "", to); /* a double tap added the address twice, and the first Back then did nothing (Dec 27) */ } /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page). A step in the history, so Back returns to these rows. */ }}
                 className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border">
                 <span className="line-clamp-2 min-w-0 break-words">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
               </button>
