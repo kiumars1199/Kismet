@@ -52,6 +52,23 @@ const GAME_TAIL = /^\d{2}[A-Z]{3}\d{2}(?:\d{4})?([A-Z]{4,6})$/;
 /** Fans of two teams type "spurs": a bet that names Tottenham answers to it as well as San Antonio's. */
 export const spursToo = (text: string): string[] => (/\btottenham\b/i.test(text) ? ["spurs"] : NONE);
 
+/** Polymarket writes a team's name out ("76ers vs. Nets"), so what fans type for it found nothing there (Dec 28: "sixers", "bucs", "mavs"). Name as
+ *  written, then the short ones. Left out: a name that is mostly another word in other bets ("senators"), and one the index finds already ("blazers"). */
+const SHORT_NAMES: Record<string, string[]> = {
+  "76ers": ["sixers"], cavaliers: ["cavs"], clippers: ["clips"], grizzlies: ["grizz"], mavericks: ["mavs"], nuggets: ["nugs"], pelicans: ["pels"],
+  raptors: ["raps"], timberwolves: ["wolves", "twolves"], warriors: ["dubs"],
+  "49ers": ["niners"], buccaneers: ["bucs"], chargers: ["bolts"], commanders: ["commies"], dolphins: ["phins"], jaguars: ["jags"], patriots: ["pats"], vikings: ["vikes"],
+  avalanche: ["avs"], canadiens: ["habs"], canucks: ["nucks"], capitals: ["caps"], "golden knights": ["vgk"], islanders: ["isles"], lightning: ["bolts"],
+  penguins: ["pens"], predators: ["preds"],
+  diamondbacks: ["dbacks"], yankees: ["yanks"],
+};
+const SHORT_NAME = new RegExp(`\\b(?:${Object.keys(SHORT_NAMES).join("|")})\\b`, "gi");
+/** The short names of every team a Polymarket bet names, "spurs" for Tottenham included. */
+export function shortNames(text: string): string[] {
+  const teams = text.match(SHORT_NAME);
+  return teams ? [...new Set([...teams.flatMap((t) => SHORT_NAMES[t.toLowerCase()]!), ...spursToo(text)])] : spursToo(text);
+}
+
 /** A city with two teams: Kalshi tells them apart by a letter, "Los Angeles L". */
 const SHARED: Record<string, Record<string, string>> = {
   NBA: { "Los Angeles L": "Lakers", "Los Angeles C": "Clippers" },
