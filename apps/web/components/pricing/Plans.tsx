@@ -120,7 +120,14 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
   // "Monthly" in that gap did nothing, then or later: the prices stayed yearly, with nothing to say the tap was lost (Dec 26). "Monthly" is
   // a link to a mark in the address (no page load): before the scripts it dims at once and the prices switch when they arrive; after them
   // the tap is answered here and the address is left alone. One and the same control throughout, so no tap falls between two.
-  const pickPeriod = (a: boolean) => { setAnnual(a); keepPeriod(a); };
+  // Said aloud when the period is switched (Dec 28, accessibility review): every price on the page changed and a screen reader heard
+  // only "Monthly, selected". Empty until someone switches, so opening the page reads nothing extra.
+  const [said, setSaid] = useState("");
+  const pickPeriod = (a: boolean) => {
+    setAnnual(a); keepPeriod(a);
+    const price = (id: "pro" | "premium") => { const t = TIERS.find((x) => x.id === id)!; return a ? `${usd(t.yearly)} a year` : `${usd(t.monthly)} a month`; };
+    setSaid(`${a ? "Yearly" : "Monthly"} prices: Pro ${price("pro")}, Premium ${price("premium")}.`);
+  };
   const ctx = useCtx(initial);
   const demo = ctx.demo;
   const cards = useRef<HTMLDivElement>(null);
@@ -153,6 +160,7 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
           </button>
         ))}
       </div>
+      <p role="status" data-testid="period-said" className="sr-only">{said}</p>
       {/* Three columns from 1024 px (Dec 27), where the phone layout ends. At 768 px each card was about 225 px wide: "Premium" and
           "$199.99/yr" did not fit on one line and the "/yr" was cut off at the card's edge. */}
       <div ref={cards} className="mt-1.5 grid gap-3.5 lg:grid-cols-3">

@@ -37,7 +37,7 @@ describe("Results, no Polymarket pick graded yet", () => {
   it("the first thing under the title is a number, not 'nothing to compare'", async () => {
     const root = await show();
     const text = root.textContent!;
-    expect(text.indexOf("Today's Kalshi games")).toBeLessThan(text.indexOf("No pick has settled yet"));
+    expect(text.indexOf("Kalshi games so far")).toBeLessThan(text.indexOf("No pick has settled yet"));
     expect(root.querySelector("[data-testid='kr-won']")!.textContent).toMatch(/^\d+%$/);
   });
   it("the picks keep their own heading and their line, so it is clear which record is which", async () => {

@@ -216,7 +216,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     setState("busy");
     setError("");
     const res = await post("/api/auth/magic-link", { email: email.trim(), accept: true, next });
-    if (res?.ok) { setCanResend(false); rememberEmailWait({ state: "sent", email: email.trim(), mode }); return setState("sent"); }
+    if (res?.ok) { setCanResend(false); rememberEmailWait({ state: "sent", email: email.trim(), mode }); justSent.current = true; return setState("sent"); }
     setState("idle");
     setError(await errorOf(res, "Couldn't send the link. Check your connection and try again."));
   }
@@ -230,7 +230,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     const action = mode === "signup" ? "signup" : "signin";
     // `accept` is what the box says: never "ticked" for someone who logged in without ticking it
     const res = await post("/api/auth/password", { action, email: email.trim(), password, accept: tickOptional ? accept : true, next });
-    if (res?.ok && action === "signup") { setPassword(""); setCanResend(false); rememberEmailWait({ state: "confirm", email: email.trim(), mode }); return setState("confirm"); }
+    if (res?.ok && action === "signup") { setPassword(""); setCanResend(false); rememberEmailWait({ state: "confirm", email: email.trim(), mode }); justSent.current = true; return setState("confirm"); }
     const body = res?.ok ? ((await res.json().catch(() => null)) as { to?: string } | null) : null;
     if (body?.to) { left.current = true; return window.location.assign(body.to); }   // full load: the server renders with the new session
     setState("idle");
@@ -299,11 +299,23 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
 
   useSignedInElsewhere(state === "sent" || state === "confirm", next);
 
+  // "Check your email" takes the focus the button had (Dec 28, accessibility review). The form, and the button that was pressed, are
+  // gone when it appears, so focus fell to the top of the page, and a card that arrives already filled in is not reliably read out:
+  // with a screen reader, pressing "Create account" was followed by silence. Only right after sending, not when the card comes back
+  // on a reload.
+  const justSent = useRef(false);
+  const sentHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if ((state !== "sent" && state !== "confirm") || !justSent.current) return;
+    justSent.current = false;
+    sentHeading.current?.focus({ preventScroll: true });
+  }, [state]);
+
   if (state === "sent" || state === "confirm") {
     const inbox = inboxLink(email);
     return (
       <div role="status" className="flex flex-col gap-3 rounded-card border border-accent-border bg-accent-bg p-5">
-        <h2 className="text-lg font-semibold text-accent-soft">Check your email</h2>
+        <h2 ref={sentHeading} tabIndex={-1} className="text-lg font-semibold text-accent-soft outline-none">Check your email</h2>
         <p className="text-sm leading-relaxed text-accent-softer">
           {/* Dec 26: the emailed links finish in any browser (supabase/templates), so none of these ask for this one. Inside TikTok's or
               Instagram's browser (lib/auth/in-app.ts) it says where the link opens: not back here. */}
