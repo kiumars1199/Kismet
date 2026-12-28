@@ -41,6 +41,7 @@ test("a link-only account that tries a password is offered the email link, with 
 
   await way.click();
   await expect(page.getByRole("tab", { name: "Email link" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Email link" })).toBeFocused();   // not dropped with the line that was tapped
   await expect(page.getByLabel("Email", { exact: true })).toHaveValue(email);
   await expect(help).toHaveCount(0);
   await expect(page.getByText("Wrong email or password.")).toHaveCount(0);

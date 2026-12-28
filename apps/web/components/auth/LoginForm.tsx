@@ -432,7 +432,12 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
       {error && refused === error && tab === "password" && (
         <p data-testid="no-password-yet" className="text-sm leading-normal text-muted">
           {NO_PASSWORD_YET}{" "}
-          <button type="button" onClick={() => pick("link")} className="-my-3 inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-2">Email me a sign-in link</button>
+          <button type="button" className="-my-3 inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-2"
+            onClick={() => {
+              // this line goes with the message, and the focus it held with it: it moves to the tab that was opened
+              pick("link");
+              requestAnimationFrame(() => document.getElementById(ids.tab("link"))?.focus());
+            }}>Email me a sign-in link</button>
         </p>
       )}
 
