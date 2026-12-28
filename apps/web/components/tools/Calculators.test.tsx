@@ -7,7 +7,8 @@ import { DEFAULT_PROFILE } from "@/lib/repo/types";
 let profile = DEFAULT_PROFILE;
 vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => profile }));
 const { Calculators } = await import("./Calculators");
-afterEach(() => { cleanup(); profile = DEFAULT_PROFILE; });
+const { forgetKept } = await import("./kept");
+afterEach(() => { cleanup(); forgetKept(); profile = DEFAULT_PROFILE; });
 const open = (tab: string) => { render(<Calculators />); fireEvent.click(screen.getByRole("tab", { name: tab })); };
 const pickNoFee = (label: string) => fireEvent.change(screen.getByLabelText(label), { target: { value: "0:none" } });
 
@@ -62,4 +63,16 @@ it("Fee: the cost, the fee and the total add up over $100 too", () => {
   expect(text).toContain("$150");
   expect(text).toContain("$5.25");
   expect(text).toContain("$155.25");
+});
+
+it("what was typed is still there after another calculator, and after leaving the page and coming back (Dec 28)", () => {
+  open("Fee");
+  fireEvent.change(screen.getByLabelText("Shares"), { target: { value: "10" } });
+  fireEvent.click(screen.getByRole("tab", { name: "Payout" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Fee" }));
+  expect((screen.getByLabelText("Shares") as HTMLInputElement).value).toBe("10");
+  cleanup();
+  render(<Calculators />);
+  expect(screen.getByRole("tab", { name: "Fee" }).getAttribute("aria-selected")).toBe("true");
+  expect((screen.getByLabelText("Shares") as HTMLInputElement).value).toBe("10");
 });

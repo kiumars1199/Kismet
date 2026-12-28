@@ -1,10 +1,11 @@
 "use client";
 // /tools (T-27, docs/05 F-15): return calculator, payout, fee, Kelly, multi-bet EV. All client-side.
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Field, NumberInput, Segmented, Tabs, btn, btnGhost } from "@/components/kit";
 import { expectedReturn, feePerShare, multiBet, orderFee, type Bet } from "@/lib/calc";
 import { cash, DASH, edge, money, pct, price, ret, RETURN_HELP } from "@/lib/format";
 import { kelly, sizePart } from "@/lib/kelly";
+import { useKept } from "./kept";
 import { PayoutTab } from "./Payout";
 import { FeeSelect, Headline, KALSHI_FEE, Layout, Lines, rateOf } from "./parts";
 import { useProfile } from "@/lib/repo/hooks";
@@ -19,9 +20,9 @@ const c2p = (c: number | null) => (c === null ? NaN : c / 100);
 
 function ReturnTab() {
   const pro = useProfile().numbers_mode === "pro";
-  const [p, setP] = useState<number | null>(68);
-  const [q, setQ] = useState<number | null>(75);
-  const [fee, setFee] = useState(KALSHI_FEE);
+  const [p, setP] = useKept<number | null>("return.p", 68);
+  const [q, setQ] = useKept<number | null>("return.q", 75);
+  const [fee, setFee] = useKept("return.fee", KALSHI_FEE);
   const r = expectedReturn(c2p(p), c2p(q), rateOf(fee));
   return (
     <Layout
@@ -45,9 +46,9 @@ function ReturnTab() {
 }
 
 function FeeTab() {
-  const [p, setP] = useState<number | null>(50);
-  const [shares, setShares] = useState<number | null>(100);
-  const [fee, setFee] = useState(KALSHI_FEE);
+  const [p, setP] = useKept<number | null>("fee.p", 50);
+  const [shares, setShares] = useKept<number | null>("fee.shares", 100);
+  const [fee, setFee] = useKept("fee.fee", KALSHI_FEE);
   const rate = rateOf(fee);
   const pp = c2p(p);
   const valid = pp > 0 && pp < 1;
@@ -76,14 +77,14 @@ function FeeTab() {
 
 function KellyTab() {
   const profile = useProfile();
-  const [q, setQ] = useState<number | null>(60);
-  const [p, setP] = useState<number | null>(50);
+  const [q, setQ] = useKept<number | null>("kelly.q", 60);
+  const [p, setP] = useKept<number | null>("kelly.p", 50);
   // What Settings has, until something else is typed here. Read once, a tap here before the account had loaded kept $1,000 and a quarter (Dec 27).
-  const [typedBank, setBank] = useState<number | null>();
-  const [pickedFrac, setFrac] = useState<string>();
+  const [typedBank, setBank] = useKept<number | null | undefined>("kelly.typedBank", undefined);
+  const [pickedFrac, setFrac] = useKept<string | undefined>("kelly.pickedFrac", undefined);
   const bank = typedBank === undefined ? profile.bankroll_usd ?? 1000 : typedBank;
   const frac = pickedFrac ?? String(profile.kelly_fraction);
-  const [fee, setFee] = useState(KALSHI_FEE);   // no fee made every size too big (Dec 27)
+  const [fee, setFee] = useKept("kelly.fee", KALSHI_FEE);   // no fee made every size too big (Dec 27)
   const pp = c2p(p);
   const cost = pp + feePerShare(pp, rateOf(fee));
   const k = kelly({ q: c2p(q), p: cost, bankroll: bank ?? NaN, fraction: Number(frac) });
@@ -116,8 +117,8 @@ function KellyTab() {
 
 const newBet = (): Bet & { key: number } => ({ key: Math.random(), stake: 100, price: 0.5, winProb: 0.55, rate: 0 });
 function MultiTab() {
-  const [fee, setFee] = useState(KALSHI_FEE);   // Dec 27: "Before fees" on every bet, so a list that loses money after the fee read as a profit
-  const [bets, setBets] = useState(() => [newBet(), { ...newBet(), price: 0.3, winProb: 0.36 }]);
+  const [fee, setFee] = useKept("multi.fee", KALSHI_FEE);   // Dec 27: "Before fees" on every bet, so a list that loses money after the fee read as a profit
+  const [bets, setBets] = useKept("multi.bets", () => [newBet(), { ...newBet(), price: 0.3, winProb: 0.36 }]);
   const set = (i: number, patch: Partial<Bet>) => setBets((b) => b.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const m = multiBet(bets.map((b) => ({ ...b, rate: rateOf(fee) })));
   return (
@@ -153,7 +154,7 @@ function MultiTab() {
 }
 
 export function Calculators() {
-  const [tab, setTab] = useState<Tab>("payout");
+  const [tab, setTab] = useKept<Tab>("calculators.tab", "payout");
   return (
     <div className="flex flex-col gap-5">
       <Tabs label="Calculators" value={tab} tabs={TABS} onChange={setTab} />

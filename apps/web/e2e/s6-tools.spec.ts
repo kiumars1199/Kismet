@@ -40,3 +40,16 @@ test("minus odds on an iPhone, whose number pad has no minus key: a switch (Dec 
   await expect(page.getByRole("radio", { name: "−", exact: true })).toHaveAttribute("aria-checked", "true");
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 });
+
+test("a calculator keeps what was typed while another page is open (Dec 28)", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 956 });
+  await page.goto("/tools");
+  await page.getByRole("tab", { name: "Fee" }).click();
+  await page.getByLabel("Shares").fill("25");
+  await page.getByRole("navigation").getByRole("link", { name: "Parlay" }).last().click();
+  await expect(page).toHaveURL(/\/combos/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/tools/);
+  await expect(page.getByRole("tab", { name: "Fee" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByLabel("Shares")).toHaveValue("25");
+});
