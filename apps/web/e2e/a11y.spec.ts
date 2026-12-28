@@ -35,6 +35,15 @@ test.describe.configure({ mode: "parallel" });
 
 for (const path of STATIC) test(`axe ${path}`, async ({ page }) => check(page, path));
 
+// Dec 28: the check above never saw what a closed answer holds, and "account page" in one of them looked like the words around it.
+test("axe /pricing with every answer open", async ({ page }) => {
+  await page.goto("/pricing");
+  await page.locator("main details").first().waitFor();
+  await page.locator("main details").evaluateAll((all) => all.forEach((d) => { (d as HTMLDetailsElement).open = true; }));
+  await expect(page.locator("main").getByRole("link", { name: "account page" })).toBeVisible();
+  expect(await serious(page)).toEqual([]);
+});
+
 test("axe /event, /m and the open drawer", async ({ page, request }) => {
   const { rows } = await (await request.get("/api/flags?ps=1")).json();
   const m = rows[0].market;
