@@ -2,7 +2,8 @@
 // Top bar, right end (UI v2): the Menu button when signed in (AccountMenu: Account, Log out and every page without a tab) (demo mode counts as signed in), "Log in" + "Sign up"
 // when signed out. Admins reach /admin from the Account page (its admin row), not from the bar.
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import type { MouseEvent } from "react";
 import { pagePath } from "@/lib/pagePath";
 import { headerView, useMe, type HeaderHint } from "@/lib/me";
 import { AccountMenu } from "@/components/shell/AccountMenu";
@@ -20,13 +21,25 @@ export function AccountLink({ signedOutHint = false, hint = null }: { signedOutH
   const path = pagePath(usePathname());   // not the raw value: the ready-made /signup reads "/signed-out/signup" on the server (lib/pagePath.ts)
   const onLogin = /^\/login(\/|$)/.test(path), onSignup = /^\/signup(\/|$)/.test(path);   // an auth page shows only the other page's link
   const demo = me ? !me.auth : false;
+  const router = useRouter();
   if (!me && !signedOutHint && !hint) return <span aria-hidden="true" className="size-11 flex-none" />;   // unknown yet: hold the icon's place
   if (view?.signedIn || demo) {
     return <AccountMenu signOut={!demo} />;
   }
+  // "Log in" comes back to the page it was tapped on (Dec 28). It went to Today: someone with an account, signed out and stopped at
+  // the free-check limit on a bet, logged in and had to find the bet again. The page is in the link as rendered; what follows the "?"
+  // in the address is added on the tap, since a page made ahead of time is rendered without it. Not from the homepage or the
+  // sign-in pages themselves: there is nothing there to come back to.
+  const back = path === "/" || onSignup || /^\/(reset-password|auth|onboarding)(\/|$)/.test(path) ? "" : path;
+  const loginHref = back ? `/login?next=${encodeURIComponent(back)}` : "/login";
+  const toLogin = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (!back || !window.location.search || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    router.push(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  };
   return (
     <>
-      {!onLogin && <Link href="/login" className="flex min-h-11 flex-none items-center whitespace-nowrap rounded-button px-2 text-sm font-medium text-muted hover:text-text sm:px-2.5">Log in<LinkPending late /></Link>}
+      {!onLogin && <Link href={loginHref} onClick={toLogin} className="flex min-h-11 flex-none items-center whitespace-nowrap rounded-button px-2 text-sm font-medium text-muted hover:text-text sm:px-2.5">Log in<LinkPending late /></Link>}
       {!onSignup && <Link href="/signup" className="flex min-h-11 flex-none items-center whitespace-nowrap rounded-button bg-accent px-3.5 text-sm font-bold text-on-accent hover:bg-accent-hover">Sign up<LinkPending late /></Link>}
     </>
   );
