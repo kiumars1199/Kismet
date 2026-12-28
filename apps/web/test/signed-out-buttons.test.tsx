@@ -18,7 +18,7 @@ it("Manage billing: Log in and back when the sign-in ended; every other answer a
   let assign = setup(401, { error: "Sign in to use this." });
   render(<ManageBilling onError={said} />);
   await act(async () => { fireEvent.click(screen.getByRole("button")); });
-  expect(assign).toHaveBeenCalledExactlyOnceWith("/login?next=%2Faccount");
+  expect(assign).toHaveBeenCalledExactlyOnceWith("/login?next=%2Faccount&ended=1");
   expect(said).not.toHaveBeenCalledWith("Sign in to use this.");
   assign = setup(502, { error: "Stripe didn't answer." });
   await act(async () => { fireEvent.click(screen.getByRole("button")); });

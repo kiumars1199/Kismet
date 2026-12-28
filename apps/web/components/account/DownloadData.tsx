@@ -3,6 +3,7 @@
 // error itself as the "file", or the browser said only "Failed" (Dec 26). The button asks first and says what happened in words.
 import { saveFile } from "@/lib/saveFile";
 import { useState } from "react";
+import { loginAfterEnd } from "@/lib/signedOut";
 import { fetchEnds } from "@/lib/fetchEnds";
 
 const HREF = "/api/account/export";
@@ -23,7 +24,7 @@ export function DownloadData() {
     setBusy(true); setError(null);
     try {
       const res = await fetchEnds(HREF, { cache: "no-store" }, 60_000);
-      if (res.status === 401) { window.location.assign("/login?next=%2Faccount"); return; }
+      if (res.status === 401) { window.location.assign(loginAfterEnd()); return; }
       if (!res.ok) { setError(((await res.json().catch(() => null)) as { error?: string } | null)?.error || FAILED); return; }
       saveFile(await res.blob(), fileName(res.headers.get("Content-Disposition")));
     } catch {
