@@ -4,6 +4,7 @@
 //   <LogBetButton market={m} side={s} />   (side = a Side, or its index 0 | 1)
 // Optional: `price` (0-1, what the user pays per share; default = the card's price), `stakeUsd` (default = the
 // user's default stake from Settings), `className`. Never ranks or recommends: it only records what the user did.
+import { LinkPending } from "@/components/shell/LinkPending";
 import { numberChars, typedNumber } from "@/lib/check/price";
 import Link from "next/link";
 import { useState } from "react";
@@ -29,7 +30,7 @@ export function LogUpsell() {
   // which moved the page when a restored scroll (Back) had that spot on screen. The hidden twin reserves the same height from the first paint.
   if (!known) return <p aria-hidden="true" data-testid="log-bet-upgrade-slot" className="invisible hidden text-center text-sm [[data-tier=free]_&]:block">Want to track the bets you place? <span className="inline-flex min-h-11 items-center">Track your bets with Pro</span></p>;
   if (can("journal")) return null;
-  return <p data-testid="log-bet-upgrade" className="text-center text-sm text-muted">Want to track the bets you place? <Link href="/pricing" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover hover:underline">Track your bets with Pro</Link></p>;
+  return <p data-testid="log-bet-upgrade" className="text-center text-sm text-muted">Want to track the bets you place? <Link href="/pricing" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover hover:underline">Track your bets with Pro<LinkPending late /></Link></p>;
 }
 
 /** What My bets keeps of a Kalshi bet: the chance only when a sportsbook gave one (Kalshi's own price is not a prediction). */
@@ -76,7 +77,7 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
         {amount === null ? (
           <>
             <button type="button" data-testid="log-bet-change" className={act} onClick={() => { setErr(false); setAmount(String(saved.stake)); }}>Change amount</button>
-            <Link href="/bets" className="inline-flex min-h-11 items-center text-accent-hover hover:underline">See My bets</Link>
+            <Link href="/bets" className="inline-flex min-h-11 items-center text-accent-hover hover:underline">See My bets<LinkPending late /></Link>
             <button type="button" className={act}
               onClick={() => { setUndoing(true); void saved.row.then((r) => getRepo().journal.remove(r.id), () => {}).finally(() => setUndoing(false)); setSaved(null); }}>Undo</button>
           </>
@@ -122,7 +123,7 @@ export function LogBetButton({ market, side = 0, target, price, stakeUsd, classN
     const total = held.reduce((a, r) => a + r.shares * (r.price + r.fee), 0);
     return (
       <div data-testid="log-bet-held" onClick={(e) => e.stopPropagation()} className={`relative z-10 flex min-h-11 flex-wrap items-center justify-center gap-x-4 text-sm text-muted ${className}`}>
-        <Link href="/bets" className="inline-flex min-h-11 items-center text-accent-hover hover:underline">In My bets · {cash(Math.round(total * 100) / 100)}</Link>
+        <Link href="/bets" className="inline-flex min-h-11 items-center text-accent-hover hover:underline">In My bets · {cash(Math.round(total * 100) / 100)}<LinkPending late /></Link>
         <button type="button" data-testid="log-bet-again" disabled={!valid} onClick={log} aria-label={`Log another ${cash(stake)} on ${t.outcome ?? "this side"} in My bets`}
           className="inline-flex min-h-11 min-w-11 items-center justify-center underline underline-offset-2 hover:text-text">Add another</button>
         {err && <span role="alert" className="text-xs text-negative">Couldn&apos;t save. Try again.</span>}

@@ -1,6 +1,7 @@
 "use client";
 // Live board: games in progress, newest start first; each game lists its markets in a neutral order (nothing ranked, no stars). Refreshes
 // about every 10 s from /api/live (a small server answer cached for 10 s), and not while the tab is hidden.
+import { LinkPending } from "@/components/shell/LinkPending";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
@@ -40,7 +41,7 @@ export function LiveBoard({ initial }: { initial?: LiveBody }) {
     return (
       <div data-testid="live-upgrade" className="flex flex-col items-start gap-3 rounded-[18px] border border-border bg-surface p-4">
         <p className="text-[17px] font-semibold text-text">Live bets are on Pro</p>
-        <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See plans</Link>
+        <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See plans<LinkPending late /></Link>
       </div>
     );
   }

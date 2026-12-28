@@ -1,5 +1,6 @@
 "use client";
 // /settings (T-34, docs/05 F-17, F-13, F-21): display, sizing, topics, notifications, data.
+import { LinkPending } from "@/components/shell/LinkPending";
 import { saveFile } from "@/lib/saveFile";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { NumberInput, Segmented, Switch, btn, btnDanger, card, input } from "@/components/kit";
@@ -139,7 +140,7 @@ function Notifications() {
   return (
     <Section id="s-notify" title="Notifications" sub="Alerts always show under the bell.">
       <Row title="Alerts on this phone or computer" sub="Choose what you're told about, and get it even when Kismet is closed.">
-        <Link href="/alerts" className={btn}>Go to Alerts</Link>
+        <Link href="/alerts" className={btn}>Go to Alerts<LinkPending late /></Link>
       </Row>
       {/* an iPhone has none of these, and "doesn't support notifications" read as if no alert could reach it */}
       {state !== "unsupported" && (
@@ -175,7 +176,7 @@ function DataSection() {
       {/* #22: signed in, the data is in the account; clearing this browser would delete nothing, so point to /account */}
       {accountsOn() ? (
         <Row title="Delete your data" sub="Deleting your account removes your settings, saved views, My list, My bets and alerts.">
-          <Link href="/account" className={btn}>Go to Account</Link>
+          <Link href="/account" className={btn}>Go to Account<LinkPending late /></Link>
         </Row>
       ) : (
         <Row title="Clear local data" sub="Removes everything above from this browser.">

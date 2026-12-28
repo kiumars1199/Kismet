@@ -1,5 +1,6 @@
 // Live (overhaul step 8, owner Dec 8): games already in progress, with Kalshi's price right now. Pro and Premium only, enforced here and in
 // /api/live. Free gets one small card and no price. Signed out never reaches it (account wall, lib/auth/public-paths.ts APP_PAGES).
+import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { pausedResponse } from "@/lib/account/pause";
@@ -28,7 +29,7 @@ export default async function Page() {
       ) : (
         <div data-testid="live-upgrade" className="flex flex-col items-start gap-3 rounded-[18px] border border-border bg-surface p-4">
           <p className="text-[17px] font-semibold text-text">Live bets are on Pro</p>
-          <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See plans</Link>
+          <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See plans<LinkPending late /></Link>
         </div>
       )}
     </div>

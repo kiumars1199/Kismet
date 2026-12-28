@@ -1,4 +1,5 @@
 // K2: "Why this bet?" for a Kalshi bet (the /m/kalshi:<ticker> page). Server component: every number is Kalshi's own quote, read on the server.
+import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
 import { KALSHI_CREDIT_URL, kalshiPct, kalshiSideText, kalshiStakePays, kalshiThinLine, kalshiTitle } from "@/lib/kalshiHome";
 import { kalshiDetailFigures } from "@/lib/kalshiChance";
@@ -83,8 +84,8 @@ export function KalshiDetail({ m, sideIndex, nowS, openS, zone }: { m: Market; s
         {url && <WhileLeft s={openS}><LogBetButton key={s.side_index} target={{ id: m.id, question: m.question, category: m.category, niche: m.niche, side_index: s.side_index, outcome: s.outcome, win_prob: s.fair?.prob ?? null, fee_mult: m.fee_mult }} price={s.ask} className="w-full" /></WhileLeft>}
         {/* Dec 24: the page of the main venue's bets had no way into a parlay and nothing to send a friend */}
         <div className="flex gap-3">
-          {url && <WhileLeft s={openS}><Link href={`/check/combo?m=${encodeURIComponent(m.id)}&side=${s.side_index}`} data-testid="add-combo-checker" className={quiet}>Add to parlay</Link></WhileLeft>}
-          {url && <WhileLeft s={openS}><Link href={`/alerts?market=${encodeURIComponent(m.id)}&side=${s.side_index}`} data-testid="kalshi-alert" className={quiet}>Alert me</Link></WhileLeft>}
+          {url && <WhileLeft s={openS}><Link href={`/check/combo?m=${encodeURIComponent(m.id)}&side=${s.side_index}`} data-testid="add-combo-checker" className={quiet}>Add to parlay<LinkPending late /></Link></WhileLeft>}
+          {url && <WhileLeft s={openS}><Link href={`/alerts?market=${encodeURIComponent(m.id)}&side=${s.side_index}`} data-testid="kalshi-alert" className={quiet}>Alert me<LinkPending late /></Link></WhileLeft>}
           <ShareLink path={`/m/${encodeURIComponent(m.id)}?side=${s.side_index}`} className={quiet} />
         </div>
         <span data-kalshi-credit className="text-center text-xs text-faint">Prices from <a href={KALSHI_CREDIT_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Kalshi</a></span>

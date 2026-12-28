@@ -1,6 +1,7 @@
 "use client";
 // My list (docs/05 F-09): saved markets with today's numbers, "since saved", status, note + target price
 // (target price = a market_price alert rule), bulk remove. Rows open the market drawer.
+import { LinkPending } from "@/components/shell/LinkPending";
 import { ClosesLine } from "@/components/clock";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -157,7 +158,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
             <div className="min-w-0 flex-1">
               <Link href={betHref(item.market_id, item.side_index ?? undefined, "", params)} scroll={false} className="font-semibold leading-snug hover:text-accent-hover">
-                {question}
+                {question}{kalshi && <LinkPending late />}
               </Link>
               {(!twice || closes) && <p className="mt-1 text-sm text-muted">
                 {twice ? null : kalshi ? side ?? outcome ?? DASH : closed ? sideLabel(s ?? { outcome: outcome ?? DASH }) : s ? betLine(s) : snap?.outcome ? `Saved: ${snap.outcome}` : DASH}
@@ -203,7 +204,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
                 onBlur={saveNote}
                 className="min-h-11 min-w-0 flex-1 rounded-input border border-border bg-input px-3 py-2 text-text placeholder:text-muted focus:border-accent focus:outline-none" />
             </label>
-            {closed || (!live && !snap?.question) ? null /* no name yet to call its alert by */ : locked ? <Link href="/pricing" className="flex min-h-11 items-center text-sm text-accent hover:underline">Price alerts come with Pro</Link> : <label className="flex items-center gap-2 text-sm text-muted">
+            {closed || (!live && !snap?.question) ? null /* no name yet to call its alert by */ : locked ? <Link href="/pricing" className="flex min-h-11 items-center text-sm text-accent hover:underline">Price alerts come with Pro<LinkPending late /></Link> : <label className="flex items-center gap-2 text-sm text-muted">
               Alert me at
               <span className="flex min-h-11 items-center rounded-input border border-border bg-input pr-3 focus-within:border-accent">
                 <input inputMode="decimal" value={target} onChange={(e) => setTyped(typedPercent(e.target.value))}
@@ -328,7 +329,7 @@ export function MyList() {
           <p className="max-w-prose text-muted">
             Search above and tap the star, or tap the star on any bet you see. We keep the price from the moment you saved it, so you can see how it moved, and you can set a price to be alerted at.
           </p>
-          <Link href="/" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover">Go to Today</Link>
+          <Link href="/" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover">Go to Today<LinkPending late /></Link>
         </div>
       ) : (
         <ul className="flex flex-col gap-3">

@@ -1,6 +1,7 @@
 "use client";
 // Dashboards (T-36, docs/05 F-10). Layout = CSS grid, 12 columns × 90px rows, with move/resize buttons
 // (no react-grid-layout). Panel order + w/h persist in the dashboard's layout; x/y store the order.
+import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
@@ -67,7 +68,7 @@ export function DashboardList() {
           <h2 className="text-lg font-semibold">No dashboards yet</h2>
           <p className="max-w-xl text-sm text-muted">It starts with three boxes: a count of today&apos;s bets, the most likely ones, and how often bets won at each price. You can add, move and remove boxes.</p>
           {!free && <button type="button" className={`${btnPrimary} ${paidOnly}`} onClick={create} disabled={busy}>Create my first dashboard</button>}
-          {(free || !known) && <Link href="/pricing" className={`${btnPrimary} ${freeOnly}`}>Dashboards come with Pro: see plans</Link>}
+          {(free || !known) && <Link href="/pricing" className={`${btnPrimary} ${freeOnly}`}>Dashboards come with Pro: see plans<LinkPending late /></Link>}
         </div>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -77,6 +78,7 @@ export function DashboardList() {
                 <span className="text-lg font-semibold">{d.name}</span>
                 <span className="text-sm text-muted">{d.layout.length} {d.layout.length === 1 ? "box" : "boxes"}</span>
                 <span className="line-clamp-2 text-xs text-muted">{d.layout.map((p) => panelTitle(p, presets)).join(" · ")}</span>
+                <LinkPending late />
               </Link>
             </li>
           ))}
@@ -105,7 +107,7 @@ export function DashboardView({ id }: { id: string }) {
       <div className="mx-auto max-w-3xl py-10">
         <h1 className="text-3xl font-bold">Dashboard not found</h1>
         <p className="mt-3 text-muted">It may have been deleted, or it lives in another browser.</p>
-        <Link href="/dashboards" className={`${btn} mt-5`}>All dashboards</Link>
+        <Link href="/dashboards" className={`${btn} mt-5`}>All dashboards<LinkPending late /></Link>
       </div>
     );
   }
@@ -130,7 +132,7 @@ export function DashboardView({ id }: { id: string }) {
     <div className="mx-auto flex max-w-7xl flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link href="/dashboards" className="text-sm text-muted hover:text-text">Dashboards</Link>
+          <Link href="/dashboards" className="text-sm text-muted hover:text-text">Dashboards<LinkPending late /></Link>
           <h1 className="mt-1 text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{d.name}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -162,7 +164,7 @@ export function DashboardView({ id }: { id: string }) {
                     onRemove={() => save(d.layout.filter((_, j) => j !== i))}
                   />
                 ) : (
-                  <Link href={fullViewHref(p, presets)} className="flex-none text-xs text-accent-hover hover:underline">Open full view</Link>
+                  <Link href={fullViewHref(p, presets)} className="flex-none text-xs text-accent-hover hover:underline">Open full view<LinkPending late /></Link>
                 )}
               </header>
               <div className="min-h-0 flex-1 overflow-y-auto">

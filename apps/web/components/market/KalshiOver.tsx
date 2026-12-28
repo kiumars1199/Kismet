@@ -1,4 +1,5 @@
 // The page of a bet that is over (lib/data/kalshi-over.ts, poly-over.ts): what it was and how it ended. No price, no button to bet.
+import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
 import { btnGhost, btnPrimary } from "@/components/kit/classes";
 import { price } from "@/lib/format";
@@ -36,8 +37,8 @@ function Over({ testid, id, title, words, from }: { testid: string; id: string; 
       <p className="text-[15px] text-soft">{words}</p>
       <p className="text-xs text-muted">From {from}.</p>
       <div className="flex flex-wrap gap-2">
-        <Link href="/" className={btnPrimary}>Go to Today</Link>
-        <Link href="/bets" className={btnGhost}>My bets</Link>
+        <Link href="/" className={btnPrimary}>Go to Today<LinkPending late /></Link>
+        <Link href="/bets" className={btnGhost}>My bets<LinkPending late /></Link>
       </div>
     </section>
   );

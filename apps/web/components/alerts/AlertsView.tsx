@@ -4,6 +4,7 @@
 // /alerts?filters=<screener query> offers "Current filters" as a view. /alerts?tab=inbox opens the inbox.
 // #23/#64 (Marc, Nov 20): delivery is said plainly. The open tab checks every 2 minutes (bell + browser notification);
 // email is the server cron (/api/alerts/run daily, /api/alerts/run/soon every 10 minutes), paid plans only, never in demo.
+import { LinkPending } from "@/components/shell/LinkPending";
 import { foundLine, useBetSearch } from "@/components/search/useBetSearch";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -171,7 +172,7 @@ export function AlertsView() {
       {freeNote && (
         <p data-testid="alerts-free-note" className={`${card} -mt-2 px-4 py-3 text-sm text-muted ${known ? "" : "hidden [[data-tier=free]_&]:block"}`}>
           Alerts come with Pro. These are the ones you can turn on, by email and on your phone.{" "}
-          <Link href="/pricing" onClick={() => track("upgrade_clicked", { feature: "alerts" })} className="font-medium text-accent hover:underline">See plans</Link>
+          <Link href="/pricing" onClick={() => track("upgrade_clicked", { feature: "alerts" })} className="font-medium text-accent hover:underline">See plans<LinkPending late /></Link>
         </p>
       )}
       {(DEMO || can("push") || !known) && (

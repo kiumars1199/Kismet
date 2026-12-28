@@ -12,7 +12,7 @@ const noGames: KalshiRecordFile = { ...games, meta: { ...games.meta, waiting: 3 
 const state: { games: KalshiRecordFile | null; bands: unknown } = { games, bands: null };
 vi.mock("@/lib/data/top", () => ({ getResults: async () => ({ ledgerSummary: null }), getKalshiRecord: async () => state.games }));
 vi.mock("@/lib/liveBands", () => ({ loadLiveBands: async () => state.bands }));
-vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
+vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>, useLinkStatus: () => ({ pending: false }) }));
 import Page from "@/app/results/page";
 afterEach(() => { cleanup(); state.games = games; state.bands = null; });
 

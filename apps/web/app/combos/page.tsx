@@ -1,6 +1,7 @@
 // Parlay (overhaul step 5): "Pick 2 or more bets. They all have to win." A "Your parlay" box on top, today's bets below as simple cards (ParlayBuilder).
 // The builder is Premium's (lib/beta.ts combos); Free and Pro get the parlay checker itself, with one small Premium card under it (Dec 24: the tab was
 // two buttons and an upsell, nothing to do on it).
+import { LinkPending } from "@/components/shell/LinkPending";
 import { Suspense } from "react";
 import Link from "next/link";
 import { ComboClient } from "@/components/check/ComboClient";
@@ -41,7 +42,7 @@ function CheckLinks() {
   return (
     <nav aria-label="Check a bet or parlay" data-testid="parlay-checks" className="grid grid-cols-2 gap-3">
       {[["/check/combo", "Check a parlay"], ["/check", "Check a bet"]].map(([href, label]) => (
-        <Link key={href} href={href!} className="flex min-h-14 items-center justify-center rounded-[18px] border border-accent-border bg-surface px-3 text-center text-base font-semibold text-accent hover:bg-raised">{label}</Link>
+        <Link key={href} href={href!} className="flex min-h-14 items-center justify-center rounded-[18px] border border-accent-border bg-surface px-3 text-center text-base font-semibold text-accent hover:bg-raised">{label}<LinkPending late /></Link>
       ))}
     </nav>
   );
@@ -73,10 +74,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
         {none && <p data-testid="combos-honest" className="text-[15px] text-muted">{HONEST_LINE}</p>}
         <Suspense fallback={<div className="h-11" aria-hidden="true" />}>
           <ComboClient reserve={reservedLegs(one(m), one(legs))} path="/combos" below={<>
-            <p className="text-[15px] text-muted">Only one bet? <Link href="/check" className="inline-flex min-h-11 items-center text-accent-hover underline-offset-4 hover:underline">Check a bet</Link></p>
+            <p className="text-[15px] text-muted">Only one bet? <Link href="/check" className="inline-flex min-h-11 items-center text-accent-hover underline-offset-4 hover:underline">Check a bet<LinkPending late /></Link></p>
             <div data-testid="combos-upgrade" className="flex flex-col items-start gap-3 rounded-[18px] border border-border bg-surface p-4">
               <p className="text-sm text-soft">{COMBOS_PAGE_FREE_PRO.premium}</p>
-              <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See Premium</Link>
+              <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See Premium<LinkPending late /></Link>
             </div>
           </>} />
         </Suspense>
