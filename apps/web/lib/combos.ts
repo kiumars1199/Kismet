@@ -71,14 +71,20 @@ const prod = (xs: number[]) => xs.reduce((a, b) => a * b, 1);
  *  winnings rolled into the next, so the combo's price is the product of (ask + fee) and it pays 1 / price. */
 export const comboPrice = (legs: { ask: number; fee: number }[]): number => prod(legs.map((l) => l.ask + l.fee));
 
-export function combo(legs: Pick<Leg, "ask" | "fee" | "q" | "q_low" | "event_id" | "event">[]): Combo {
+/** What a leg's result hangs on. Polymarket splits one game over several events ("Colts vs. Texans" and "Colts vs. Texans - Player Props"), each with its
+ *  own id, and their addresses begin alike (/event/nfl-ind-hou-2026-11-20-player-props): the game, up to the day. Anything else: its event. By the id
+ *  alone, "Colts to win" and a Colts touchdown went in one parlay with their chances multiplied (Dec 28). */
+const gameOfLeg = (l: Pick<Leg, "event_id"> & Partial<Pick<Leg, "url">>): string =>
+  /\/event\/([^/?#]+?-\d{4}-\d{2}-\d{2})(?![^-/?#])/.exec(l.url ?? "")?.[1] ?? l.event_id;
+
+export function combo(legs: (Pick<Leg, "ask" | "fee" | "q" | "q_low" | "event_id" | "event"> & Partial<Pick<Leg, "url">>)[]): Combo {
   const q = prod(legs.map((l) => l.q));
   const q_low = prod(legs.map((l) => l.q_low));
   const price = comboPrice(legs);
   const ret = price > 0 ? q_low / price - 1 : 0;
   const seen = new Map<string, number>();
-  for (const l of legs) seen.set(l.event_id, (seen.get(l.event_id) ?? 0) + 1);
-  const same_event = [...new Set(legs.filter((l) => seen.get(l.event_id)! > 1).map((l) => l.event))];
+  for (const l of legs) seen.set(gameOfLeg(l), (seen.get(gameOfLeg(l)) ?? 0) + 1);
+  const same_event = [...new Set(legs.filter((l) => seen.get(gameOfLeg(l))! > 1).map((l) => l.event))];
   return { legs: legs.length, q, q_low, price, pays: price > 0 ? 1 / price : 0, ret, has_edge: q_low > price, same_event };
 }
 
@@ -145,10 +151,10 @@ export const pastDated = (title: string, now: number, closesAt?: number): boolea
 };
 
 /** Why a leg can't join these legs (null = it can). Same market again is a side switch, not a problem. */
-export function legProblem(leg: Pick<Leg, "market_id" | "event_id" | "event" | "question" | "closes_at">, legs: Pick<Leg, "market_id" | "event_id">[], now: number): string | null {
+export function legProblem(leg: Pick<Leg, "market_id" | "event_id" | "event" | "question" | "closes_at"> & Partial<Pick<Leg, "url">>, legs: (Pick<Leg, "market_id" | "event_id"> & Partial<Pick<Leg, "url">>)[], now: number): string | null {
   if (leg.closes_at !== undefined && leg.closes_at <= now) return "This market has closed, so it can't go in a parlay.";
   if (pastDated(`${leg.question} ${leg.event}`, now, leg.closes_at)) return "This market's date has passed, so it can't go in a parlay.";
-  if (legs.some((l) => l.market_id !== leg.market_id && l.event_id === leg.event_id))
+  if (legs.some((l) => l.market_id !== leg.market_id && (l.event_id === leg.event_id || gameOfLeg(l) === gameOfLeg(leg))))
     return "Your parlay already has a bet from this event. Results in one event move together, so pick a different event. You can still check them together in the parlay checker.";
   return null;
 }

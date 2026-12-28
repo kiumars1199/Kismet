@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useEntitlements } from "@/lib/entitlements";
 import { legOf } from "@/lib/combos";
+import { otherSiteReason } from "@/lib/parlay";
 import type { Side, StoreMarket } from "@/lib/types";
 import { useCombo } from "./useCombo";
 import { BetaBadge } from "@/components/beta/BetaBadge";
@@ -33,7 +34,9 @@ export function AddToCombo({ m, s, className, reserve = false }: { m: StoreMarke
         type="button" aria-pressed={inCombo} className={className}
         onClick={() => {
           if (inCombo) return remove(m.id);
-          setError(add(legOf(m, s)));
+          // one site can't settle a parlay with the other's bets: the Parlay page refused the mix, this button let it in (Dec 28)
+          const next = legOf(m, s);
+          setError(otherSiteReason(m.id.startsWith("kalshi:") || !!m.kalshi_ticker, trayLegs.filter((l) => l.market_id !== m.id)) ?? add(next));
         }}
       >
         {inCombo ? "In parlay ✓" : leg ? "Switch side" : "Add to parlay"} <BetaBadge className="ml-1.5" />
