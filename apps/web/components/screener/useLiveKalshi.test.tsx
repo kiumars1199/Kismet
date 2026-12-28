@@ -8,7 +8,7 @@ import type { Market } from "@/lib/types";
 const asked: string[] = [];
 let answer: (id: string) => Promise<Market>;
 vi.mock("@/lib/api", () => ({ fetchRow: (id: string) => { asked.push(id); return answer(id); } }));
-const { LIST_LOOK_MS, useLiveKalshi, useLiveKalshiRows } = await import("./useLiveKalshi");
+const { inTurn, LIST_LOOK_MS, LOOK_MAX, useLiveKalshi, useLiveKalshiRows } = await import("./useLiveKalshi");
 
 const side = (i: 0 | 1, ask: number, at?: number) => ({ side_index: i, outcome: i ? "No" : "Yes", ask, ...(at === undefined ? {} : { xvenue: { venue: "kalshi", ticker: "T", ask, at } }) });
 const market = (id: string, ask: number, at?: number) => ({ id, question: `Q ${id}`, sides: [side(0, ask, at), side(1, 1 - ask, at)], best: side(0, ask, at) }) as unknown as Market;
@@ -100,5 +100,37 @@ describe("the rows of All bets with Kalshi picked (Dec 27)", () => {
     const { result } = renderHook(() => useLiveKalshiRows([krow("A", 60, 100), krow("B", 70, 100)]));
     await pass(LIST_LOOK_MS);
     expect(result.current.map((r) => r.ask_cents)).toEqual([60, 70]);
+  });
+});
+
+describe("a long list (Show more, or 200 a page)", () => {   // Dec 28: everything after the 80th bet kept the price the list opened with
+  const long = (n: number) => Array.from({ length: n }, (_, i) => row(`kalshi:N${i}`, 0.6, 100));
+
+  it("150 bets: every one takes the newer price at the first look", async () => {
+    answer = async (id) => market(id, 0.55, 160);
+    const rows = long(50), more = long(150).slice(50);
+    const { result } = renderHook(() => useLiveKalshi(rows, more));
+    await pass(LIST_LOOK_MS);
+    expect(asked).toHaveLength(150);
+    expect(new Set([...asks(result.current.rows)!, ...asks(result.current.more)!])).toEqual(new Set([0.55]));
+  });
+
+  it("more than one look can ask about: the end of the list first, then the rest, and what was read stays", async () => {
+    answer = async (id) => market(id, 0.55, 160);
+    const rows = long(200);
+    const { result } = renderHook(() => useLiveKalshi(rows, undefined));
+    await pass(LIST_LOOK_MS);
+    expect(asked).toEqual(rows.slice(40).map((r) => r.market.id));
+    expect(asks(result.current.rows)!.filter((x) => x === 0.55)).toHaveLength(LOOK_MAX);
+    await pass(LIST_LOOK_MS);
+    expect(asked).toHaveLength(200);
+    expect(asks(result.current.rows)!.every((x) => x === 0.55)).toBe(true);
+  });
+
+  it("every bet gets its turn, none twice in a round", () => {
+    const ids = Array.from({ length: 401 }, (_, i) => `b${i}`), round = [0, 1, 2].flatMap((t) => inTurn(ids, t));
+    expect(round).toHaveLength(401);
+    expect(new Set(round).size).toBe(401);
+    expect(inTurn(ids, 3)).toEqual(inTurn(ids, 0));
   });
 });
