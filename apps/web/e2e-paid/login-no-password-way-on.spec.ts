@@ -58,6 +58,15 @@ test("the same line follows any refused password, and goes when the tab changes;
   await page.getByRole("button", { name: "Log in", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Wrong email or password." })).toBeVisible({ timeout: 30_000 });
   await expect(help).toBeVisible();
+  // a later message of another kind is not followed by it: "Forgot password?" with no way to send
+  await page.route("**/api/auth/**", (r) => r.abort());
+  await page.getByRole("button", { name: "Forgot password?" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't send the reset link." })).toBeVisible({ timeout: 30_000 });
+  await expect(help).toHaveCount(0);
+  await page.unroute("**/api/auth/**");
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Wrong email or password." })).toBeVisible({ timeout: 30_000 });
+  await expect(help).toBeVisible();
   await page.getByRole("tab", { name: "Email link" }).click();
   await expect(help).toHaveCount(0);
   await page.getByRole("tab", { name: "Password" }).click();
