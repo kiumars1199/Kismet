@@ -9,7 +9,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { beforeClose } from "@/components/market/labels";
 import { betHref, drawerHref } from "@/components/market/drawer";
 import { fetchCurve, fetchFlags, fetchMarkets, fetchRow, type ApiRow, type Curve, type StoreMarket } from "@/lib/api";
-import { DASH, edge, money, pct, price, ret, sideEdge, formatCount } from "@/lib/format";
+import { DASH, edge, money, pct, price, ret, sideEdge, formatCount, timeIsStart } from "@/lib/format";
 import { betQuote } from "@/lib/betFigures";
 import type { FilterState } from "@/lib/filters/state";
 import { summarize } from "@/lib/journal";
@@ -120,7 +120,7 @@ function MarketRows({ rows, pro }: { rows: ApiRow[]; pro: boolean }) {
         <li key={`${m.id}:${s.side_index}`}>
           <Link href={betHref(m.id, s.side_index, pathname)} className="block py-2.5 hover:text-accent-hover">
             <span className="block truncate text-sm font-medium">{kalshiTitle(m.question, s.outcome)}</span>
-            <span className="text-xs text-muted">{kalshiChancePct(s)} chance · pays {s.ask === null ? DASH : kalshiPaysText(s.ask, m.fee_mult)} · <ClosesLine at={m.closes_at} /></span>
+            <span className="text-xs text-muted">{kalshiChancePct(s)} chance · pays {s.ask === null ? DASH : kalshiPaysText(s.ask, m.fee_mult)} · <ClosesLine at={m.closes_at} start={timeIsStart(m)} /></span>
             <LinkPending late />
           </Link>
         </li>
