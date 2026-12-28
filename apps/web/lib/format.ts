@@ -247,17 +247,17 @@ export const ESTIMATE_HELP = "Win chance × payout, minus the stake, at today's 
 export const PAST_RETURN_HELP =
   "What past bets with a similar estimate actually returned, after the fee and the price you'd really pay. It is usually lower than the estimate above, because big estimates tend to run high.";
 
-/** "Nov 28", or "Aug 1, 2099" when it is more than 300 days off (Dec 24: a bet that closes in 2099 said "Closes Aug 1"). Unix seconds. */
+/** "Nov 28", or "Aug 1, 2099" when it is more than 300 days off, ahead or past (Dec 24: a bet that closes in 2099 said "Closes Aug 1"). Unix seconds. */
 export const dayMonth = (at: number, now = Date.now(), timeZone?: string): string =>
-  dateText(new Date(at * 1000), { month: "short", day: "numeric", timeZone, ...(at * 1000 - now > 300 * 86400_000 ? { year: "numeric" as const } : {}) });
+  dateText(new Date(at * 1000), { month: "short", day: "numeric", timeZone, ...(Math.abs(at * 1000 - now) > 300 * 86400_000 ? { year: "numeric" as const } : {}) });
 
-/** Game or close time, docs/17 fix 14: "Tue 2:45 PM" within the next 6 days, else "Nov 28" (dayMonth). In `timeZone` (the
+/** Game or close time, docs/17 fix 14: "Tue 2:45 PM" within 6 days either way, else "Nov 28" (dayMonth). In `timeZone` (the
  *  user's, components/clock.tsx), local when undefined. A narrow no-break space before AM/PM (newer ICU, Node or
  *  browser) becomes a plain space, so the server and the browser print the same bytes. */
 export function gameTime(closesAt: number | null | undefined, now = Date.now(), timeZone?: string, named = false): string {
   if (!ok(closesAt)) return DASH;
   const d = new Date(closesAt * 1000);
-  return (closesAt * 1000 - now < 6 * 86400_000
+  return (Math.abs(closesAt * 1000 - now) < 6 * 86400_000   // either way: a game of three weeks ago read "Started Sat 4:30 PM", as if it were last Saturday (Dec 28)
     ? dateText(d, { weekday: "short", hour: "numeric", minute: "2-digit", timeZone, ...(named ? { timeZoneName: "short" as const } : {}) }).replace(",", "")
     : dayMonth(closesAt, now, timeZone)).replace(/[\u202f\u00a0]/g, " ");
 }
