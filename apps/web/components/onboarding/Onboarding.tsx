@@ -78,6 +78,24 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
       setStep(n);
     }
   }
+  // How tall the tab bar at the bottom of the screen is right now (0 when it is not shown): the Back / Next bar stands on it.
+  const [tabsH, setTabsH] = useState<number | null>(null);
+  useEffect(() => {
+    const nav = document.querySelector<HTMLElement>('nav[aria-label="Main"].fixed');
+    const read = () => setTabsH(nav && getComputedStyle(nav).display !== "none" ? Math.round(nav.getBoundingClientRect().height) : 0);
+    read();
+    addEventListener("resize", read);
+    const ro = nav && typeof ResizeObserver !== "undefined" ? new ResizeObserver(read) : null;
+    if (nav) ro?.observe(nav);
+    return () => { removeEventListener("resize", read); ro?.disconnect(); };
+  }, []);
+  // A new step opens at its top (Dec 28). The page kept its scroll, so after a long list of topics step 2 opened part-way down,
+  // or on the footer, with its heading and its buttons off screen.
+  const shownStep = useRef<number | null>(null);
+  useEffect(() => {
+    if (shownStep.current !== null && shownStep.current !== step) window.scrollTo(0, 0);
+    shownStep.current = step;
+  }, [step]);
   const [digest, setDigest] = useState(false);   // F12: morning email, explicit opt-in, off unless ticked
   const [custom, setCustom] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -224,7 +242,12 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
         </ol>
       )}
 
-      <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-border bg-background px-4 pb-[calc(1rem+49px+max(env(safe-area-inset-bottom),8px))] pt-4 md:mx-0 md:px-0 md:pb-4">
+      {/* The bar sits on top of the phone's tab bar, by that bar's real height (Dec 28). It used to assume 49 px, and to drop even
+          that from 768 px wide, where the tab bar is still there (it goes at 1024): on a phone held sideways, or a tablet, Next was
+          under the tabs and "Skip setup" was the only way on. With larger text the tabs grow, and covered Next's lower edge. Until
+          the height is measured, the old allowance stands in (now up to 1024 px too). */}
+      <div data-testid="onboarding-bar" style={tabsH == null ? undefined : { bottom: tabsH, paddingBottom: "1rem" }}
+        className="sticky bottom-0 z-10 -mx-4 flex items-center justify-between gap-3 border-t border-border bg-background px-4 pb-[calc(1rem+53px+max(env(safe-area-inset-bottom),14px))] pt-4 md:mx-0 md:px-0 lg:pb-4">
         {step > 0
           ? <button type="button" onClick={() => goTo(step - 1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-button px-4 text-sm text-muted hover:text-text">Back</button>
           : <span />}
