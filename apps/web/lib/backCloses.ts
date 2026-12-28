@@ -4,6 +4,7 @@
 // Closed another way (the X, Save), the step stays: taking it off ourselves (history.back) could undo a page the same tap is opening. It is passed
 // over instead, the next time Back lands under it, so Back never does nothing.
 import { useEffect, useRef } from "react";
+import { softNav, went } from "./softNav";
 
 interface State { kWin?: number }
 const stateNow = () => (history.state ?? {}) as State;
@@ -49,4 +50,15 @@ export function useBackCloses(open: boolean, onClose: () => void) {
       markSpare();
     };
   }, [open]);
+}
+
+/** For a window that filters the list behind it: Back closes it and keeps what was picked in it. Each pick moved the address on, so Back also
+ *  went one pick back: the address is put right. */
+export function useBackKeepsPicks(open: boolean, onClose: () => void) {
+  useEffect(() => { if (open) went.href = ""; }, [open]);
+  useBackCloses(open, () => {
+    const picked = went.href;
+    onClose();
+    if (picked && picked !== location.pathname + location.search && picked.split("?")[0] === location.pathname) softNav(picked);
+  });
 }
