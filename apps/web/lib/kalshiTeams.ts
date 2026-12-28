@@ -6,13 +6,13 @@ import { SEASON_WORD } from "@/lib/search/spelling";
 const TEAMS: Record<string, Record<string, string>> = {
   NBA: {
     ATL: "hawks", BKN: "nets", BOS: "celtics", CHA: "hornets", CHI: "bulls", CLE: "cavaliers cavs", DAL: "mavericks mavs", DEN: "nuggets nugs",
-    DET: "pistons", GSW: "warriors dubs", HOU: "rockets", IND: "pacers", LAC: "clippers clips", LAL: "lakers", MEM: "grizzlies", MIA: "heat", MIL: "bucks",
+    DET: "pistons", GSW: "warriors dubs", HOU: "rockets", IND: "pacers indy", LAC: "clippers clips", LAL: "lakers", MEM: "grizzlies", MIA: "heat", MIL: "bucks",
     MIN: "timberwolves wolves twolves", NOP: "pelicans pels", NYK: "knicks", OKC: "thunder", ORL: "magic", PHI: "76ers sixers", PHX: "suns",
     POR: "trail blazers", SAC: "kings", SAS: "spurs", TOR: "raptors", UTA: "jazz", WAS: "wizards",
   },
   NFL: {
     ARI: "cardinals cards", ATL: "falcons", BAL: "ravens", BUF: "bills", CAR: "panthers", CHI: "bears", CIN: "bengals", CLE: "browns", DAL: "cowboys",
-    DEN: "broncos", DET: "lions", GB: "packers", HOU: "texans", IND: "colts", JAC: "jaguars jags jax", KC: "chiefs", LAC: "chargers bolts", LA: "rams", LAR: "rams",
+    DEN: "broncos", DET: "lions", GB: "packers", HOU: "texans", IND: "colts indy", JAC: "jaguars jags jax", KC: "chiefs", LAC: "chargers bolts", LA: "rams", LAR: "rams",
     LV: "raiders", MIA: "dolphins phins", MIN: "vikings vikes", NE: "patriots pats", NO: "saints", NYG: "giants", NYJ: "jets", PHI: "eagles",
     PIT: "steelers", SEA: "seahawks", SF: "49ers niners", TB: "buccaneers bucs", TEN: "titans", WAS: "commanders commies",
   },
