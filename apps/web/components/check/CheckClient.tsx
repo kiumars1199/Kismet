@@ -139,7 +139,18 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       // An answer whose body is never read stays open in the browser (seen Dec 24: the daily-limit answer held its request for as long as the
       // page lived). These three don't need the body: let it go.
       if (!r.ok || old()) void r.body?.cancel().catch(() => undefined);
-      if (old()) return;
+      if (old()) {
+        // The person moved on before this answer came (Back while "Looking it up…"), but the check was still used (Dec 28, interruption
+        // review): the page went on saying "1 check a day" and the next bet tapped met the limit unannounced. How many are left is about
+        // the person, not this answer, so it is still taken. Only ever downwards: an older answer must not raise a newer one's count.
+        const n = r.status === 429 ? 0 : r.ok && r.headers.get("x-checks-left") !== null ? Number(r.headers.get("x-checks-left")) : null;
+        if (n !== null && Number.isFinite(n)) {
+          setLeft((now) => (now === null ? n : Math.min(now, n)));
+          const kept = known.current ? keptLeft(who.current) : owed.current?.n ?? null;
+          if (kept === null || n < kept) { if (known.current) keepLeft(n, who.current); else owed.current = { n }; }
+        }
+        return;
+      }
       if (r.status === 429) { setLeft(0); if (known.current) keepLeft(0, who.current); else owed.current = { n: 0 }; return setFound({ kind: "limit" }); }
       if (r.status === 404) return setFound({ kind: "missing" });
       if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment." });
