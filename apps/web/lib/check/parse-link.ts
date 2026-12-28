@@ -92,11 +92,16 @@ export function kismetParlay(input: string): string | null {
   return legs && /^[\w:.,-]{1,4000}$/.test(legs) ? legs : null;
 }
 
+/** One of the three sites' own names with nothing after it: kalshi.com, polymarket.com, polymarket.us, kismetodds.com (any sub-domain). */
+const BARE_SITE = /^([a-z0-9-]+\.)*(kalshi\.com|polymarket\.(com|us)|kismetodds\.com)\/?$/i;
+
 /** What to say about a pasted link that names no bet we can look up (another site, or a Kalshi/Polymarket page that isn't a bet),
  *  or null for words and for links parseLink reads. Without it such a link was searched as words. */
 export function unreadLinkText(input: string): string | null {
   const raw = linkIn(input);
-  if (!/^(https?:\/\/|www\.)\S+$/i.test(raw) && !/^[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|us|net|org|co|app|io)\/\S+$/i.test(raw)) return null;
+  // BARE_SITE: "kalshi.com" typed on its own (Dec 27). It has no path, so it was searched as words, and the search answered with four
+  // unrelated bets (it matches the site every bet is on). It is a link to no bet, and is told so like any other.
+  if (!/^(https?:\/\/|www\.)\S+$/i.test(raw) && !/^[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|us|net|org|co|app|io)\/\S+$/i.test(raw) && !BARE_SITE.test(raw)) return null;
   if (parseLink(raw) || kismetBet(raw) || kismetParlay(raw)) return null;
   let host = "";
   try { host = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.toLowerCase(); } catch { /* not a real address: the general line */ }

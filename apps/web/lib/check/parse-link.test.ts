@@ -170,3 +170,18 @@ describe("a Polymarket link from a page in another language", () => {
     expect(parseLink("https://kalshi.com/markets/kxnbagame/x/KXNBAGAME-1")).toEqual({ venue: "kalshi", parts: ["kxnbagame", "x", "KXNBAGAME-1"] });
   });
 });
+
+// Dec 27: "kalshi.com" typed on its own has no path, so it was searched as words and answered with four unrelated bets.
+describe("a site's name on its own", () => {
+  it("is a link to no bet, said the same way as any other", () => {
+    for (const l of ["kalshi.com", "Kalshi.com", "kalshi.com/", "www.kalshi.com", "trading.kalshi.com", " kalshi.com "])
+      expect(unreadLinkText(l), l).toBe("That Kalshi link doesn't go to a bet. Open the bet on Kalshi and copy its link.");
+    for (const l of ["polymarket.com", "polymarket.us", "polymarket.com/"])
+      expect(unreadLinkText(l), l).toBe("That Polymarket link doesn't go to a bet. Open the bet on Polymarket and copy its link.");
+    expect(unreadLinkText("kismetodds.com")).toBe("That Kismet link doesn't go to a bet. Open the bet and copy its link.");
+  });
+  it("words stay words: a site's name without its ending, or inside a sentence", () => {
+    for (const w of ["kalshi", "polymarket", "kalshi nfl", "kalshi.com lakers", "notkalshi.com", "kalshi.co", "lakers"])
+      expect(unreadLinkText(w), w).toBeNull();
+  });
+});
