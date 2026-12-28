@@ -7,7 +7,8 @@
 import { LinkPending } from "@/components/shell/LinkPending";
 import { foundLine, useBetSearch } from "@/components/search/useBetSearch";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { softNav } from "@/lib/softNav";
 import { useEffect, useState } from "react";
 import { useOnce } from "@/lib/useOnce";
 import { runAlertsNow } from "@/components/alerts/AlertRunner";
@@ -106,7 +107,6 @@ function PresetSwitch({ p, rule }: { p: Preset; rule: AlertRule | undefined }) {
 
 export function AlertsView() {
   const params = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
   const allRules = useCollection("alert_rules");
   const rules = allRules.filter((r) => !presetOf(r));   // your own rules; the five toggles above manage the preset ones
@@ -144,13 +144,21 @@ export function AlertsView() {
     const id = params.get("market");
     if (!id) return;
     const side = params.get("side") === "1" ? 1 : params.get("side") === "0" ? 0 : null;
+    let here = true;
+    const open = (d: Draft) => {
+      if (!here) return;
+      // The address first, and at once (Dec 28): the window's own step in the history was added to the old address when the site was slow to
+      // answer router.replace, and the first Back after making an alert then only went from /alerts to /alerts?market=…: nothing happened.
+      const p = new URLSearchParams(window.location.search);
+      p.delete("market"); p.delete("side");
+      softNav(p.size ? `${pathname}?${p}` : pathname, { replace: true });
+      setDraft(d);
+    };
     fetchMarket(id).then(({ market: m }) => {
       const on = side ?? m.best.side_index;
-      setDraft({ ...blank(emailNow()), kind: "market_price", name: betName(m, on), market_id: m.id, side_index: on, threshold: targetFor(m, on), view_id: "" });
-    }, () => setDraft({ ...blank(emailNow()), kind: "market_price", market_id: id, side_index: side, threshold: null, view_id: "" }));
-    const p = new URLSearchParams(params);
-    p.delete("market"); p.delete("side");
-    router.replace(p.size ? `${pathname}?${p}` : pathname, { scroll: false });
+      open({ ...blank(emailNow()), kind: "market_price", name: betName(m, on), market_id: m.id, side_index: on, threshold: targetFor(m, on), view_id: "" });
+    }, () => open({ ...blank(emailNow()), kind: "market_price", market_id: id, side_index: side, threshold: null, view_id: "" }));
+    return () => { here = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
