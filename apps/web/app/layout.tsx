@@ -7,6 +7,7 @@ import { Footer } from "@/components/shell/Footer";
 import { MobileNav } from "@/components/shell/MobileNav";
 import { EARLY_TAPS } from "@/lib/earlyTaps";
 import { EarlyTaps } from "@/components/shell/EarlyTaps";
+import { OpenAtTop } from "@/components/shell/OpenAtTop";
 import { OfflineTap } from "@/components/shell/OfflineTap";
 import { LazyHosts } from "@/components/shell/LazyHosts";
 import { SITE_DESCRIPTION, siteUrl } from "@/lib/site";
@@ -100,6 +101,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </AvailabilityProvider>
         </ClockProvider>
         <EarlyTaps />
+        <OpenAtTop />
         <OfflineTap />
       </body>
     </html>
