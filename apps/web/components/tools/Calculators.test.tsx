@@ -54,3 +54,12 @@ it("Fee: Kalshi's total is rounded up to the next cent, Polymarket's isn't", () 
   fireEvent.change(screen.getByLabelText("Topic"), { target: { value: [...screen.getByLabelText<HTMLSelectElement>("Topic").options].find((o) => o.label.startsWith("Polymarket"))!.value } });
   expect(screen.queryByText(/Kalshi rounds the total up/)).toBeNull();
 });
+
+it("Fee: the cost, the fee and the total add up over $100 too", () => {
+  open("Fee");
+  fireEvent.change(screen.getByLabelText("Shares"), { target: { value: "300" } });
+  const text = document.body.textContent ?? "";
+  expect(text).toContain("$150");
+  expect(text).toContain("$5.25");
+  expect(text).toContain("$155.25");
+});
