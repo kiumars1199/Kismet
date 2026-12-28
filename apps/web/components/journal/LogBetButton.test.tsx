@@ -2,6 +2,7 @@
 // F11 review: Free sees ONE upsell per list (not one per card); the slot is reserved until the plan is known (CLS).
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Market, Side } from "@/lib/types";
 afterEach(cleanup);
 
 let ent = { known: true, can: (_: string) => false };
@@ -110,5 +111,19 @@ describe("LogBetButton", () => {
       expect(screen.getByTestId("log-bet")).toBeTruthy();
     }
     mine = [];
+  });
+  // Dec 28: a bet's page switches between its two sides; "Logged $25 at 60%." for one stood over the other, and Undo took the first away
+  it("the other side of the same bet starts afresh: no Logged, no Undo", async () => {
+    ent = { known: true, can: () => true };
+    const market = { id: "m1", question: "Q?", category: "sports", niche: "nfl", sides: [] } as unknown as Market;
+    const side = (side_index: 0 | 1, ask: number) => ({ side_index, outcome: side_index ? "No" : "Yes", ask, win_prob: 0.6 }) as unknown as Side;
+    const { rerender } = render(<LogBetButton market={market} side={side(0, 0.6)} price={0.6} />);
+    screen.getByTestId("log-bet").click();
+    await act(async () => loaded());
+    rerender(<LogBetButton market={market} side={side(0, 0.61)} price={0.61} />);   // the same side at a new price: still logged
+    expect(screen.getByRole("status").textContent).toBe("Logged $25 at 60%.");
+    rerender(<LogBetButton market={market} side={side(1, 0.45)} price={0.45} />);
+    expect(screen.queryByTestId("log-bet-done")).toBeNull();
+    expect(screen.getByTestId("log-bet").getAttribute("aria-label")).toContain("on No at 45%");
   });
 });
