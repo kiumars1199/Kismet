@@ -11,7 +11,7 @@ import { LinkPending } from "@/components/shell/LinkPending";
 import dynamic from "next/dynamic";
 
 const PlansSticky = dynamic(() => import("./PlansSticky").then((m) => m.PlansSticky), { ssr: false });
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, useSyncExternalStore } from "react";
 import type { Tier } from "@/lib/entitlements";
 import { noSubscription, otherPlanAction } from "@/lib/billing/plan-action";
 import { useMe } from "@/lib/me";
@@ -215,6 +215,14 @@ export const hasPaidPlan = (ctx: PlanCtx) => !ctx.demo && ctx.signedIn && ctx.ti
 /** The member already has this plan, or a bigger one: its button buys nothing ("Your plan", "Included in your plan"). */
 export const alreadyHas = (ctx: PlanCtx, id: "pro" | "premium") => hasPaidPlan(ctx) && (ctx.tier === id || ctx.tier === "premium");
 
+/** One checkout at a time, across every plan button on the page (Dec 28, interruption review). Each button locked only itself: on a
+ *  slow connection, "Start trial" on Pro and then on Premium sent two requests, and with Stripe both payment pages would open, the last
+ *  one winning. While one is opening, the others are off too. */
+let opening = false;
+const openingSubs = new Set<() => void>();
+const setOpening = (on: boolean) => { if (opening !== on) { opening = on; openingSubs.forEach((f) => f()); } };
+const subOpening = (f: () => void) => { openingSubs.add(f); return () => { openingSubs.delete(f); }; };
+
 export function PlanButton({ id, annual, ctx, featured, resume = false, bar = false, label, early = false }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean; bar?: boolean; label?: string; /** the page's scripts have not taken over yet */ early?: boolean }) {
   const [busy, setBusy] = useState(false);
   const resumed = useRef(false);
@@ -228,11 +236,15 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
   }, [ready]);
   // Back from Stripe: a phone brings this page back as it was left, with the button still off (Dec 24)
   useEffect(() => {
-    const back = (e: PageTransitionEvent) => { if (e.persisted) setBusy(false); };
+    const back = (e: PageTransitionEvent) => { if (e.persisted) { setBusy(false); setOpening(false); mine.current = false; } };
     window.addEventListener("pageshow", back);
     return () => window.removeEventListener("pageshow", back);
   }, []);
   const [error, setError] = useState("");
+  const anyOpening = useSyncExternalStore(subOpening, () => opening, () => false);
+  // the lock goes with the button that took it: leaving the page while its checkout is opening must not leave every button off
+  const mine = useRef(false);
+  useEffect(() => () => { if (mine.current) { mine.current = false; setOpening(false); } }, []);
   const cls = `flex ${bar ? "min-h-[52px] text-base font-bold" : "min-h-11 font-semibold"} w-full items-center justify-center rounded-button px-4 disabled:cursor-not-allowed disabled:opacity-60 ${featured ? "bg-accent text-on-accent hover:bg-accent-hover" : "border border-border bg-muted-bg hover:border-accent-border"}`;
   const tid = (t: string) => (bar ? undefined : t);   // the sticky copy carries no testids (one button per test id)
   // P9: a signed-in Free user saw "Start free" on the plan they already have. T-291 #14: everyone else signs up.
@@ -270,6 +282,8 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
 
   /** `resumed`: opened by the page itself on the way back from signing in, not by a tap. */
   async function start(resumed = false) {
+    if (opening) return;   // another plan's checkout is already opening
+    setOpening(true); mine.current = true;
     setBusy(true);
     setError("");
     if (tier === "free") track("checkout_started");
@@ -287,12 +301,12 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
     // plan, the way a signed-out visitor's button does. Not when the page opened checkout by itself on the way back from signing in:
     // sending that back to Log in could go round in a circle, so it says what to do instead.
     if (res?.status === 401 && !resumed) return window.location.assign(signInAgainHref(act === "checkout" ? `${id}_${annual ? "yearly" : "monthly"}` : null));
-    setBusy(false);
+    setBusy(false); setOpening(false); mine.current = false;
     setError(res?.status === 401 ? SIGN_IN_ENDED : body?.error ?? "Couldn't start checkout. Try again.");
   }
   return (
     <div className="flex flex-col gap-1.5">
-      <button type="button" className={cls} disabled={busy} onClick={() => void start()} data-testid={tid(`checkout-${id}`)}>
+      <button type="button" className={cls} disabled={busy || anyOpening} onClick={() => void start()} data-testid={tid(`checkout-${id}`)}>
         {/* a used trial (Dec 23): the button said "Start trial" and checkout charged at once. It names the plan instead. */}
         {busy ? "Opening checkout…" : tier === "free" ? (label ?? (ctx.trialed ? `Get ${name}` : "Start trial")) : act === "checkout" ? `Get ${name}` : `Switch to ${name}`}
       </button>
