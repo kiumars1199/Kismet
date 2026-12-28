@@ -2,7 +2,7 @@
 // /tools (T-27, docs/05 F-15): return calculator, payout, fee, Kelly, multi-bet EV. All client-side.
 import { useState, type ReactNode } from "react";
 import { Field, NumberInput, Segmented, Tabs, btn, btnGhost } from "@/components/kit";
-import { expectedReturn, feePerShare, multiBet, type Bet } from "@/lib/calc";
+import { expectedReturn, feePerShare, multiBet, orderFee, type Bet } from "@/lib/calc";
 import { DASH, edge, money, pct, price, ret, RETURN_HELP } from "@/lib/format";
 import { kelly, sizePart } from "@/lib/kelly";
 import { PayoutTab } from "./Payout";
@@ -52,6 +52,7 @@ function FeeTab() {
   const pp = c2p(p);
   const valid = pp > 0 && pp < 1;
   const per = valid ? feePerShare(pp, rate) : null;
+  const total = valid && shares !== null ? orderFee(pp, rate, shares, fee === KALSHI_FEE) : null;
   return (
     <Layout
       inputs={<>
@@ -60,13 +61,13 @@ function FeeTab() {
         <Field label="Topic" hint="Kalshi charges the same rate on nearly every bet. Polymarket's depends on the topic.">{(id) => <FeeSelect id={id} value={fee} onChange={setFee} />}</Field>
       </>}
       result={<>
-        <Headline label="Total fee" value={per !== null && shares !== null ? money(per * shares) : DASH} sub={per !== null ? <>{price(per)} per share · rate × price × (1 − price)</> : "Enter a price between 1% and 99%."} />
+        <Headline label="Total fee" value={total !== null ? money(total) : DASH} sub={per !== null ? <>{price(per)} per share · rate × price × (1 − price)</> : "Enter a price between 1% and 99%."} />
         <Lines rows={[
           ["Fee rate", `${+(rate * 100).toFixed(1)}%`],
           ["Cost of the shares", valid && shares !== null ? money(pp * shares) : DASH],
-          ["Total with fee", per !== null && shares !== null ? money((pp + per) * shares) : DASH],
+          ["Total with fee", total !== null && shares !== null ? money(pp * shares + total) : DASH],
         ]} />
-        <p className="text-xs text-muted">The fee is largest at 50% and shrinks toward 1% and 99%.</p>
+        <p className="text-xs text-muted">The fee is largest at 50% and shrinks toward 1% and 99%.{fee === KALSHI_FEE && " Kalshi rounds the total up to the next cent."}</p>
       </>}
     />
   );
