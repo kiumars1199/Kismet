@@ -5,8 +5,11 @@
 import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
 
-const HERE = "flex min-h-11 items-center justify-center rounded-[10px] bg-raised text-[15px] font-semibold text-text";
-const THERE = "flex min-h-11 items-center justify-center rounded-[10px] text-[15px] font-semibold text-accent-hover hover:bg-raised";
+// Which one you are on reads at a glance (Dec 28, visual review): the page you were on was a dim pill and the other one was in the accent
+// colour, so "Parlay" looked like the one selected. Now as the side buttons of a result, and the Monthly / Yearly switch on Pricing: the
+// accent marks where you are, and the other is plain.
+const HERE = "flex min-h-11 items-center justify-center rounded-[10px] border border-accent bg-accent-bg text-[15px] font-semibold text-accent";
+const THERE = "flex min-h-11 items-center justify-center rounded-[10px] border border-transparent text-[15px] font-semibold text-soft hover:bg-raised hover:text-text";
 
 export function CheckSwitch({ on }: { on: "bet" | "parlay" }) {
   return (
