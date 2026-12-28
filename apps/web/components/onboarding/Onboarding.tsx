@@ -39,6 +39,8 @@ const within = <T,>(p: Promise<T>, ms: number) =>
 /** The last button while setup saves and Today loads (1 to 2 s on a slow phone, and the button only dimmed: Dec 24). */
 export const OPENING = "Opening your list…";
 /** Finishing or skipping with no connection: nothing can be saved or opened, so setup stays on screen. */
+/** A payout or stake choice on step 2 that did not reach the account. */
+export const CHOICE_NOT_SAVED = "Couldn't save that. Check your connection, then tap it again.";
 export const OFFLINE_TEXT = "You're offline. Check your connection, then tap again.";
 /** The step the address names: #step-2 → 1, #step-3 → 2, anything else the first. */
 export function stepInUrl(): number {
@@ -123,6 +125,9 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   }, [step]);
   const [digest, setDigest] = useState(false);   // F12: morning email, explicit opt-in, off unless ticked
   const [custom, setCustom] = useState("");
+  // An amount of their own that is already saved is in the field (Dec 28): after a reload it stood there only as grey hint text, with no
+  // amount selected, as if it had been lost. Once they type, the field is theirs.
+  const [customTyped, setCustomTyped] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function finish(skipped: boolean) {
@@ -180,7 +185,15 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
     setTimeout(() => { if (location.pathname === "/onboarding") location.replace(to); }, 10_000);
   }
 
-  const setStake = (usd: number) => usd > 0 && getRepo().profile.patch({ default_stake_usd: usd });
+  // A choice on step 2 that could not be saved says so (Dec 28, interruption review). The save was fired and forgotten: with no
+  // connection the choice was shown, then quietly undone, and setup finished as if it had been kept. Cleared by the next save that works.
+  const saveChoice = (p: Parameters<ReturnType<typeof getRepo>["profile"]["patch"]>[0]) => {
+    getRepo().profile.patch(p).then(
+      () => setError((e) => (e === CHOICE_NOT_SAVED ? null : e)),
+      () => setError(CHOICE_NOT_SAVED),
+    );
+  };
+  const setStake = (usd: number) => { if (usd > 0) saveChoice({ default_stake_usd: usd }); };
   const choice = (on: boolean) =>
     `flex min-h-12 items-center rounded-button border px-4 py-3 text-left text-sm ${on ? "border-accent bg-accent-bg text-accent" : "border-border bg-input text-soft hover:border-accent-border hover:text-text"}`;
 
@@ -237,7 +250,7 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
             <legend className="mb-2.5 font-heading text-sm font-semibold text-soft">What kind of bets do you like?</legend>
             <div className="flex flex-wrap gap-2">
               {PAYOUT_PREFS.map((o) => (
-                <button key={o.id} type="button" aria-pressed={profile.payout_pref === o.id} onClick={() => void getRepo().profile.patch({ payout_pref: profile.payout_pref === o.id ? null : o.id })}
+                <button key={o.id} type="button" aria-pressed={profile.payout_pref === o.id} onClick={() => saveChoice({ payout_pref: profile.payout_pref === o.id ? null : o.id })}
                   className={`${choice(profile.payout_pref === o.id)} min-w-24 justify-center font-semibold`}>{o.label}</button>
               ))}
             </div>
@@ -248,12 +261,12 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
             <div className="flex flex-wrap gap-2">
               {STAKES.map((usd) => {
                 const on = profile.default_stake_usd === usd;
-                return <button key={usd} type="button" aria-pressed={on} onClick={() => { setCustom(""); setStake(usd); }} className={`${choice(on)} min-w-20 justify-center tabular-nums`}>{money(usd)}</button>;
+                return <button key={usd} type="button" aria-pressed={on} onClick={() => { setCustom(""); setCustomTyped(false); setStake(usd); }} className={`${choice(on)} min-w-20 justify-center tabular-nums`}>{money(usd)}</button>;
               })}
               <label className="flex items-center gap-2 rounded-button border border-border bg-input px-4 text-sm text-muted focus-within:border-accent">
                 Other $
-                <input inputMode="decimal" /* with the point: "7.50" typed on the digits-only pad lost it and saved $750 (Dec 27) */ value={custom} placeholder={STAKES.includes(profile.default_stake_usd) ? "—" : String(profile.default_stake_usd)}
-                  onChange={(e) => { const v = otherStakeText(e.target.value); setCustom(v); setStake(otherStakeUsd(v)); }}
+                <input inputMode="decimal" /* with the point: "7.50" typed on the digits-only pad lost it and saved $750 (Dec 27) */ value={customTyped || STAKES.includes(profile.default_stake_usd) ? custom : String(profile.default_stake_usd)} placeholder="—"
+                  onChange={(e) => { const v = otherStakeText(e.target.value); setCustomTyped(true); setCustom(v); setStake(otherStakeUsd(v)); }}
                   aria-label="Other stake in dollars" className="w-20 bg-transparent py-3 text-base text-text tabular-nums placeholder:text-muted focus:outline-none" />
               </label>
             </div>
