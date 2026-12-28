@@ -192,6 +192,7 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, ka
           <Num label="Price from" unit="%" value={s.price_min === undefined ? undefined : tenth(s.price_min * 100)} min={0} max={100} onCommit={(v) => onChange({ price_min: v === undefined ? undefined : v / 100 })} />
           <Num label="to" unit="%" value={s.price_max === undefined ? undefined : tenth(s.price_max * 100)} min={0} max={100} onCommit={(v) => onChange({ price_max: v === undefined ? undefined : v / 100 })} />
         </div>
+        {s.price_min !== undefined && s.price_max !== undefined && s.price_min > s.price_max && <Backwards>“Price from” is higher than “to”, so no bet fits.</Backwards>}
         <Select label="Min win chance" value={s.win_prob_min === undefined || (honest && s.win_prob_min === 0) ? "" : String(s.win_prob_min)} onChange={(v) => onChange({ win_prob_min: v === "" ? undefined : Number(v) })}
           options={[...(honest ? [["", "Any"], ["0.4", "40%"]] : [["0", "Any (show long shots)"], ["", "40% (default)"]]) as [string, string][], ["0.55", "55%"], ["0.7", "70%"], ["0.8", "80%"], ["0.9", "90%"]]} />
       </Section>
@@ -225,6 +226,7 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, ka
             <Num label="Within (custom)" unit="h" value={s.closes_within_h} min={0} onCommit={(v) => onChange(withinHours(v))} />
             <Num label="Closes after" unit="h" value={s.closes_after_h} min={0} onCommit={(v) => onChange({ closes_after_h: v })} />
           </div>
+          {s.closes_within_h !== undefined && s.closes_after_h !== undefined && s.closes_after_h >= s.closes_within_h && <Backwards>“Closes after” has to be fewer hours than “Within”, or no bet fits.</Backwards>}
           {/* games in progress are left out of every scan: only a link or a saved view that already asks for them shows the box, to turn it off */}
           {s.live_only && <Check label="Live now" on={!!s.live_only} onChange={(on) => onChange({ live_only: on || undefined })} />}
           {(!kalshi || s.frequency) && <p className="mt-1 text-xs text-muted">Repeats</p>}
@@ -302,6 +304,9 @@ function Select({ label, value, onChange, options }: { label: string; value: str
     </div>
   );
 }
+
+/** Two boxes the wrong way round left an empty list and no reason (Dec 28). Said, not swapped: going from 20-40 to 60-80 passes through 60-40. */
+const Backwards = ({ children }: { children: ReactNode }) => <p role="status" className="text-xs text-warning">{children}</p>;
 
 /** A typed 96.5 stays 96.5: Kalshi has prices with a tenth, and the list filters on them. */
 const tenth = (x: number) => Math.round(x * 10) / 10;
