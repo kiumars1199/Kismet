@@ -257,7 +257,10 @@ function MarketPicker({ current, side, kalshi, onPick }: { current: Market | nul
   return (
     <div className="flex flex-col gap-2">
       {current && <p className="rounded-input border border-accent-border bg-accent-bg px-3 py-2 text-sm text-accent-soft">{betName(current, side)}</p>}
-      <input className={input} placeholder={current ? "Search to change the bet" : "Search a team, city or topic"} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search bets" />
+      {/* Return only puts the keyboard away: it saved the alert around it, with no bet picked for "Closing soon" and with the old bet for a price (Dec 28) */}
+      <input type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={120}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (!e.nativeEvent.isComposing) e.currentTarget.blur(); } }}
+        className={input} placeholder={current ? "Search to change the bet" : "Search a team, city or topic"} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search bets" />
       {line && <p className="text-sm text-muted">{line}</p>}
       {found !== "failed" && !!found?.length && (
         <ul className="max-h-48 overflow-y-auto rounded-input border border-border">
