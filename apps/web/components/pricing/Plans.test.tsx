@@ -146,6 +146,19 @@ describe("Monthly tapped before the scripts arrive", () => {
     expect(el.querySelector("button[role='radio'][aria-checked='true']")!.textContent).toContain("Yearly");
     reset();
   });
+  it("in the server's HTML each paid plan has a yearly and a monthly sign-up link; once the scripts arrive, one", async () => {
+    const el = server();
+    for (const id of ["pro", "premium"]) {
+      expect(decodeURIComponent(el.querySelector(`[data-testid='start-trial-${id}']`)!.getAttribute("href")!)).toBe(`/signup?next=/pricing?start=${id}_yearly`);
+      const m = el.querySelector(`[data-testid='start-trial-${id}-early-monthly']`)!;
+      expect(decodeURIComponent(m.getAttribute("href")!)).toBe(`/signup?next=/pricing?start=${id}_monthly`);
+      expect(m.parentElement!.className).toContain("hidden");   // there only when "Monthly" was tapped (the mark in the address)
+    }
+    await arrive(el);
+    expect(el.querySelectorAll("[data-testid$='-early-monthly']").length).toBe(0);
+    expect(el.querySelectorAll("[data-testid^='start-trial-']").length).toBe(2);
+    reset();
+  });
   it("tapped early: when the scripts arrive the prices are monthly, the mark is out of the address, and the choice is kept for later", async () => {
     const el = server();
     window.history.replaceState(null, "", `/pricing#${EARLY_MONTHLY}`);
