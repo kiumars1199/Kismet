@@ -142,6 +142,17 @@ export function savedOver(list: Saved[], now: Date): string[] {
   return [...over.sort((a, b) => b.closes! - a.closes!).map((w) => w.id), ...savedOpen(list, now)];
 }
 
+/** "The price of a saved bet moves" looks at ten saved bets a run (each is a request or two). They were always the ten closing soonest, so with more
+ *  than ten saved the others were never looked at, and nothing said so (Dec 28). Now the five closing soonest every run, and the rest take turns. */
+const MOVES_SOONEST = 5, MOVES_IN_TURN = 5;
+export function movesNow(ids: string[], now: Date): string[] {
+  if (ids.length <= MOVES_SOONEST + MOVES_IN_TURN) return ids;
+  const rest = ids.slice(MOVES_SOONEST), at = (Math.floor(now.getTime() / 600_000) * MOVES_IN_TURN) % rest.length;
+  return [...ids.slice(0, MOVES_SOONEST), ...[...rest.slice(at), ...rest.slice(0, at)].slice(0, MOVES_IN_TURN)];
+}
+/** What a rule remembers about each saved bet, without the bets no longer saved or over. */
+const kept = <T>(was: Record<string, T>, ids: string[]): Record<string, T> => Object.fromEntries(Object.entries(was).filter(([id]) => ids.includes(id)));
+
 async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
   if (rule.kind === "preset_match") {
     const q = FilterState.safeParse(rule.query ?? {});
@@ -175,11 +186,13 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
   }
   // edge_change on My list (no market named): each saved market's live return against the level; fires when it crosses it
   if (rule.kind === "edge_change" && !rule.market_id && rule.threshold != null) {
-    const listed = await d.repo.watchlist.list(), ids = savedOpen(listed, d.now ?? new Date()).slice(0, 10);
+    const listed = await d.repo.watchlist.list(), open = savedOpen(listed, d.now ?? new Date()), ids = movesNow(open, d.now ?? new Date());
     const sideOf = new Map(listed.map((w) => [w.market_id, savedSide(w)]));
     const hits: Hit[] = [];
-    const state: Record<string, boolean> = {};
-    const was = (rule.query as { _prices?: Record<string, number> } | null)?._prices ?? {}, prices: Record<string, number> = {};
+    // a bet not looked at this run, or that didn't answer, keeps what was known: the next look compares with that
+    const known = (rule.query ?? {}) as { _state?: Record<string, boolean>; _prices?: Record<string, number> };
+    const state = kept(known._state ?? {}, open);
+    const was = known._prices ?? {}, prices = kept(was, open);
     const rows = d.together ? await Promise.all(ids.map((id) => d.fetchMarket(id))) : null;
     for (const [i, id] of ids.entries()) {
       const m = rows ? rows[i] : await d.fetchMarket(id);
@@ -187,7 +200,7 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
       const s = m.sides[sideOf.get(id) ?? m.best.side_index] ?? m.best;
       if (isKalshi(m)) {
         const ask = kalshiLiveAsk(s, d.now ?? new Date()), from = was[id];
-        if (ask === null) { if (from !== undefined) prices[id] = from; continue; }
+        if (ask === null) continue;
         const moved = from !== undefined && Math.abs(ask - from) >= KALSHI_MOVE - 1e-9;
         prices[id] = from === undefined || moved ? ask : from;   // a slow drift adds up from the last alert, not from the last look
         if (moved) hits.push({ market: m, side: s, from });
@@ -199,7 +212,7 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
       const live = { ask: x.best_ask, roi: liveRoi(x) };
       const above = live.roi >= rule.threshold;
       const key = `${rule.id}|${id}`;
-      const stored = ((rule.query as { _state?: Record<string, boolean> } | null)?._state ?? {})[id];
+      const stored = known._state?.[id];
       const mem = d.memory.get(key);
       const before = typeof mem === "boolean" ? mem : typeof stored === "boolean" ? stored : null;
       d.memory.set(key, above);
