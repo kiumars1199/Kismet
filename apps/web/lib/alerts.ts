@@ -2,7 +2,7 @@
 // on the server for signed-in users (lib/alerts-server.ts, /api/alerts/run).
 // Pure over injected fetchers so it is unit-testable. Messages never say "bet this".
 import type { MarketsResponse } from "@/lib/api";
-import { closesIn, pct, timeIsStart } from "@/lib/format";
+import { closesIn, gameTime, pct, timeIsStart } from "@/lib/format";
 import { hitPays } from "@/lib/mult";
 import { formatOdds } from "@/lib/odds";
 import { FilterState } from "@/lib/filters/state";
@@ -44,10 +44,10 @@ export function inQuietHours(r: Pick<AlertRule, "quiet_hours">, now: Date, timeZ
   return a <= b ? h >= a && h < b : h >= a || h < b;
 }
 
+/** "Sun 1:00 PM" this week, "Apr 27" further off: a price move on a bet that closes in four months said "closes Tue 12:00 PM (120 days)" (Dec 28). */
 function closesAt(unixSec: number, timeZone: string): string {
-  const d = new Date(unixSec * 1000);
-  try { return d.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone }); }
-  catch { return d.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }); }
+  try { return gameTime(unixSec, undefined, timeZone); }
+  catch { return gameTime(unixSec); }   // a zone this browser doesn't know
 }
 
 /** "Pays 1.39x · Sharp sportsbooks: 79% · closes Sun 1:00 PM". A bet that passes the one pick rule (lib/data/edge.ts) keeps

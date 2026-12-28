@@ -1,5 +1,5 @@
 import { betFigures } from "@/lib/betFigures";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MarketsResponse } from "@/lib/api";
 import { kalshiFee, kalshiPaysText } from "@/lib/kalshiHome";
 import { LocalRepo } from "@/lib/repo/local";
@@ -34,7 +34,13 @@ const rule = (o: Partial<AlertRule> = {}): AlertRule => ({
   channels: [], webhook_url: null, cooldown_minutes: 60, quiet_hours: null, last_fired_at: null, created_at: "", ...o,
 });
 
+afterEach(() => { vi.useRealTimers(); });
 describe("alerts", () => {
+  it("a bet that closes months from now says the date, not a bare weekday", () => {
+    vi.useFakeTimers({ now: new Date("2026-07-20T12:00:00Z"), toFake: ["Date"] });
+    expect(message(market("m"), side(0), "America/New_York")).toMatch(/ · closes Nov 22 \(125 days\)$/);
+    expect(message(market("m"), side(0), "Not/AZone")).toMatch(/ · closes Nov 22 \(125 days\)$/);
+  });
   it("same rule + market within cooldown creates one event", async () => {
     const { repo, deps } = setup([["a", "b"]]);
     expect(await runRules([rule()], deps)).toHaveLength(1);
@@ -64,6 +70,7 @@ describe("alerts", () => {
     expect(inQuietHours(rule({ quiet_hours: [22, 8] }), new Date("2026-11-16T04:00:00Z"), "America/New_York")).toBe(true);
     expect(inQuietHours(rule({ quiet_hours: [22, 8] }), new Date("2026-11-16T17:00:00Z"), "America/New_York")).toBe(false);
     // M2b: a bet that isn't a pick (every bet while nothing validates) carries the plain chance line, never an estimate
+    vi.useFakeTimers({ now: new Date("2026-11-20T12:00:00Z"), toFake: ["Date"] });   // two days before it closes
     const msg = message(market("m"), side(0), "America/New_York");
     expect(msg).toMatch(/^Pays 1\.37x · Market price: \d+% · closes Sun /);
     expect(msg).not.toMatch(/estimated return|won \d+% before/);
