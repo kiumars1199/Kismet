@@ -3,6 +3,7 @@
 // /login signs in, /signup creates an account (Supabase emails a confirmation link). The 18+/Terms box gates every
 // way in. Answers never say whether an address has an account (the server words them that way too).
 import Link from "next/link";
+import { keepResetNext } from "@/lib/auth/reset-next";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { btn, btnPrimary, input } from "@/components/kit";
 import { emailProblem, suggestEmail } from "@/lib/auth/email-typo";
@@ -281,6 +282,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     if (!res?.ok) return setError(await errorOf(res, RESET_NOT_SENT));
     setResetTo(email.trim());
     setNote(RESET_SENT);
+    keepResetNext(next);   // where they were headed: the new-password page offers it instead of only Today
   }
 
   const pick = (t: Tab) => { setTab(t); setError(""); setNote(""); };
