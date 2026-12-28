@@ -46,7 +46,9 @@ export function PlansSticky({ cards, chosen, annual, ctx }: { cards: RefObject<H
   return (
     // Not on a short screen (Dec 28): on a phone held sideways (390 px high) this bar and the tab bar under it covered half the screen,
     // and the other plans, the table and the questions were read through a 185 px strip. Each plan card has its own button.
-    <div data-testid="plans-sticky" className="fixed inset-x-0 bottom-[calc(82px+env(safe-area-inset-bottom))] z-30 border-t border-border bg-background px-5 pb-3 pt-3.5 lg:bottom-0 lg:pb-5 [@media(max-height:520px)]:hidden">
+    // `after:`: the tab bar under it is shorter than the 82px this bar stands off by (Dec 28): a strip of the page showed through between
+    // the two, with the compare table's words cut in half. The strip is filled with the page's own colour, behind the tab bar.
+    <div data-testid="plans-sticky" className="fixed inset-x-0 bottom-[calc(82px+env(safe-area-inset-bottom))] z-30 border-t border-border bg-background px-5 pb-3 pt-3.5 after:absolute after:inset-x-0 after:top-full after:h-5 after:bg-background after:content-[''] lg:after:hidden lg:bottom-0 lg:pb-5 [@media(max-height:520px)]:hidden">
       <div className="mx-auto flex max-w-md flex-col gap-2">
         <PlanButton id={sel.id} annual={annual} ctx={ctx} featured bar label={bar.button} />
         <span className="text-center text-xs leading-normal text-faint">
