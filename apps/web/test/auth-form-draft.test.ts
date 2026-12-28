@@ -37,6 +37,14 @@ describe("the half-filled sign-in form, kept across a reload (lib/auth/form-draf
     expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
   });
 
+  it("the other form, untouched, leaves this one's draft alone", () => {
+    keepDraft({ email: "sam@example.com", tab: "link", mode: "signup" }, 1_000);
+    keepDraft({ email: "", tab: "password", mode: "login" }, 1_500);   // Log in opened by mistake, nothing typed
+    expect(recallDraft("signup", "back_forward", 2_000)?.email).toBe("sam@example.com");
+    keepDraft({ email: "", tab: "password", mode: "signup" }, 2_500);  // cleared on its own form: gone
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
   it("a broken record is dropped", () => {
     sessionStorage.setItem(DRAFT_KEY, "{not json");
     expect(recallDraft("signup", "reload")).toBeNull();

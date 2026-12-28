@@ -221,6 +221,8 @@ export const alreadyHas = (ctx: PlanCtx, id: "pro" | "premium") => hasPaidPlan(c
 let opening = false;
 const openingSubs = new Set<() => void>();
 const setOpening = (on: boolean) => { if (opening !== on) { opening = on; openingSubs.forEach((f) => f()); } };
+/** For tests: as if the page had just loaded. */
+export const forgetOpening = () => setOpening(false);
 const subOpening = (f: () => void) => { openingSubs.add(f); return () => { openingSubs.delete(f); }; };
 
 export function PlanButton({ id, annual, ctx, featured, resume = false, bar = false, label, early = false }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean; bar?: boolean; label?: string; /** the page's scripts have not taken over yet */ early?: boolean }) {
@@ -242,9 +244,10 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
   }, []);
   const [error, setError] = useState("");
   const anyOpening = useSyncExternalStore(subOpening, () => opening, () => false);
-  // the lock goes with the button that took it: leaving the page while its checkout is opening must not leave every button off
+  // The lock is not let go when this button leaves the page (Dec 28, code review): the sticky bar's button goes away as the page is
+  // scrolled, and that freed every other button while its checkout was still opening. It ends with the request failing, with coming
+  // Back to the page, or with the page itself going (checkout opening is a full page load).
   const mine = useRef(false);
-  useEffect(() => () => { if (mine.current) { mine.current = false; setOpening(false); } }, []);
   const cls = `flex ${bar ? "min-h-[52px] text-base font-bold" : "min-h-11 font-semibold"} w-full items-center justify-center rounded-button px-4 disabled:cursor-not-allowed disabled:opacity-60 ${featured ? "bg-accent text-on-accent hover:bg-accent-hover" : "border border-border bg-muted-bg hover:border-accent-border"}`;
   const tid = (t: string) => (bar ? undefined : t);   // the sticky copy carries no testids (one button per test id)
   // P9: a signed-in Free user saw "Start free" on the plan they already have. T-291 #14: everyone else signs up.

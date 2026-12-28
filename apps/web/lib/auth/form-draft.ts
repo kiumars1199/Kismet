@@ -10,12 +10,17 @@ export const DRAFT_KEY = "kismet:auth-draft";
 export const DRAFT_MS = 15 * 60_000;
 export type AuthDraft = { email: string; tab: "password" | "link"; mode: string };
 
+const storedMode = (): string | null => {
+  try { return (JSON.parse(window.sessionStorage.getItem(DRAFT_KEY) ?? "null") as { mode?: string } | null)?.mode ?? null; } catch { return null; }
+};
+
 export function keepDraft(d: AuthDraft | null, now = Date.now()): void {
   try {
     if (d && d.email.trim()) window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ email: d.email.slice(0, 320), tab: d.tab, mode: d.mode, at: now }));
     else if (d) {   // nothing typed: only the tab is worth keeping, and only when it isn't the one the form opens on
       if (d.tab === "link") window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ email: "", tab: d.tab, mode: d.mode, at: now }));
-      else window.sessionStorage.removeItem(DRAFT_KEY);
+      // an untouched form drops only its own: Log in opened by mistake must not empty what was typed on Sign up (Back returns to it)
+      else if (storedMode() === d.mode) window.sessionStorage.removeItem(DRAFT_KEY);
     } else window.sessionStorage.removeItem(DRAFT_KEY);
   } catch { /* storage off (private mode, blocked): the form just isn't kept */ }
 }

@@ -48,4 +48,21 @@ test("slow checkout: the other plan's button is off, one request is sent, and a 
   await expect(pro).toBeDisabled();
   await expect.poll(() => asked.length).toBe(2);
   expect(asked[1]).toContain("premium_");
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't start checkout" })).toBeVisible({ timeout: 15_000 });
+  await expect(pro).toBeEnabled();
+
+  // The sticky bar's button goes away as the page is scrolled (Dec 28, code review): that let go of the lock while its checkout was
+  // still opening, and the cards' buttons came back to life.
+  await page.evaluate(() => window.scrollTo(0, 1400));
+  const sticky = page.getByTestId("plans-sticky");
+  await expect(sticky).toBeVisible({ timeout: 10_000 });
+  await sticky.getByRole("button").click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(sticky).toHaveCount(0);
+  await expect(pro).toBeDisabled();
+  await expect(premium).toBeDisabled();
+  await expect.poll(() => asked.length).toBe(3);
+  // it fails (3 s): everything is free again
+  await expect(pro).toBeEnabled({ timeout: 15_000 });
+  await expect(premium).toBeEnabled();
 });
