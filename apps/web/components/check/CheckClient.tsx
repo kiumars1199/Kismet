@@ -102,17 +102,21 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
 
   /** Fills the result; gives back the one bet a Kalshi link names, to open. */
   async function run(body: { m?: string; link?: string; side?: 0 | 1 }): Promise<CheckHit | void> {
-    asked.current++;   // a search still on its way must not put its rows over this answer
+    const mine = ++asked.current;   // a search still on its way must not put its rows over this answer
+    // nor may an older bet's answer (Dec 28): on a weak signal, a bet tapped, Back, another tapped, and the first one's numbers landed over the second's
+    const old = () => mine !== asked.current;
     setBusy(true); setHits([]);
     try {
       const r = await fetchEnds("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: DEFAULT_STAKE }) });
       // An answer whose body is never read stays open in the browser (seen Dec 24: the daily-limit answer held its request for as long as the
       // page lived). These three don't need the body: let it go.
-      if (!r.ok) void r.body?.cancel().catch(() => undefined);
+      if (!r.ok || old()) void r.body?.cancel().catch(() => undefined);
+      if (old()) return;
       if (r.status === 429) { setLeft(0); return setFound({ kind: "limit" }); }
       if (r.status === 404) return setFound({ kind: "missing" });
       if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment." });
       const data = (await r.json()) as CheckResponse | { hits: CheckHit[] };
+      if (old()) return;
       if ("hits" in data) {   // a Kalshi link: its bet's own page, or the event's bets to pick from
         setFound(null);
         if (data.hits.length === 1) return data.hits[0];
@@ -133,8 +137,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         window.history.replaceState(null, "", `/check?m=${encodeURIComponent(data.market.id)}&side=${data.side}`);
       }
     } catch {
-      setFound({ kind: "error", text: NO_CONNECTION });
-    } finally { setBusy(false); }
+      if (!old()) setFound({ kind: "error", text: NO_CONNECTION });
+    } finally { if (!old()) setBusy(false); }
   }
 
   // /check?m=<id>&side=<0|1> (the "Check" link on a bet card)
@@ -143,7 +147,10 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     const key = `${m}|${sp.get("side")}`;
     // Back from a result that was opened from the search rows (Dec 24): the rows come back, with the words still in the box. Before, a tap
     // on a row replaced the page's address, so Back left Check a bet altogether and a wrong tap meant finding the page and searching again.
-    if (!m && started.current && lastHits.current.length) { started.current = ""; setFound(null); setHits(lastHits.current); return; }
+    if (!m && started.current && lastHits.current.length) {
+      started.current = ""; asked.current++; setBusy(false);   // left before its answer came: that answer is not for this page any more
+      setFound(null); setHits(lastHits.current); return;
+    }
     if (!m || started.current === key) return;
     started.current = key;
     void run({ m, side: sp.get("side") === "1" ? 1 : 0 });
