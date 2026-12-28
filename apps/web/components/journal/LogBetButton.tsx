@@ -37,7 +37,15 @@ export function LogUpsell() {
 export const kalshiLogTarget = (m: Market, s: Side): LogTarget =>
   ({ id: m.id, question: m.question, category: m.category, niche: m.niche, side_index: s.side_index, outcome: s.outcome, win_prob: s.fair?.prob ?? null, fee_mult: m.fee_mult });
 
-export function LogBetButton({ market, side = 0, target, price, stakeUsd, className = "" }: Props) {
+/** One button per bet and side: where the page lets you switch sides, "Logged $10 at 45%" for the side you bet stayed up over the other one,
+ *  and "Undo" and "Change amount" changed the first (Dec 28). A new side starts afresh; the first is still in My bets. */
+export function LogBetButton(props: Props) {
+  const { market, side = 0, target } = props;
+  const of = target ? `${target.id}:${target.side_index}` : `${market?.id}:${typeof side === "number" ? side : side.side_index}`;
+  return <OneBet key={of} {...props} />;
+}
+
+function OneBet({ market, side = 0, target, price, stakeUsd, className = "" }: Props) {
   const { can, known } = useEntitlements();
   const profile = useProfile();
   // "Logged" shows on the tap; `row` is the save itself, which "Change amount" and "Undo" wait for
