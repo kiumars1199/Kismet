@@ -67,6 +67,17 @@ export function ComboTray() {
       setSaved(true);
     });
   }, []);
+  // The same parlay in every tab (Dec 28): a bet opened in a new tab and added there was missing here, and the next bet added here put it out.
+  // Coming back to a tab reads it again too: a phone stops a tab in the background, which then hears nothing.
+  useEffect(() => {
+    if (!saved) return;
+    const read = () => void useCombo.persist?.rehydrate();
+    const other = (e: StorageEvent) => { if (e.key === "me-combo-v1" || e.key === null) read(); };
+    const back = () => { if (document.visibilityState === "visible") read(); };
+    window.addEventListener("storage", other);
+    document.addEventListener("visibilitychange", back);
+    return () => { window.removeEventListener("storage", other); document.removeEventListener("visibilitychange", back); };
+  }, [saved]);
   const quoting = allowed && saved && legs.length > 0;
   useEffect(() => { if (quoting) void requoteSaved(); }, [quoting]);
   useWhileWatched(requoteSaved, LEGS_LOOK_MS, { on: quoting });
