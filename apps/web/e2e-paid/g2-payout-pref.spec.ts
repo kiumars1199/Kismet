@@ -57,11 +57,12 @@ test("payout preference ~2x: Best bets opens on 1.5–3x, in the first HTML", as
   await page.goto("/settings");
   await page.waitForLoadState("networkidle");
   const opens = page.getByRole("radiogroup", { name: "Today opens on" }).or(page.getByRole("group", { name: "Today opens on" }));
-  await opens.getByText("3x+", { exact: true }).click();
-  await expect.poll(async () => (await (await page.request.get("/api/data")).json()).profile?.payout_pref, { timeout: 30_000 }).toBe("big");
+  // a range with bets in it: 3x+ has none in the sample data, and Today rightly moves on from an empty range (it passed or failed by timing)
+  await opens.getByText("1.1–1.5x", { exact: true }).click();
+  await expect.poll(async () => (await (await page.request.get("/api/data")).json()).profile?.payout_pref, { timeout: 30_000 }).toBe("safer");
   await page.waitForTimeout(500);
   await page.locator('nav[aria-label="Main"] a[href="/"]:visible').click();
-  await expect(page.getByTestId("range-big")).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
+  await expect(page.getByTestId("range-safer")).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
 });
 
 // Gate 2 re-run: onboarding with a sport picked AND "~2x" lands on /?view=flags&fav=1&t=… (the saved topics only). Those params are not the
