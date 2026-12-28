@@ -132,7 +132,10 @@ export default async function Page() {
               {rows(delay).map(([f, ...v]) => (
                 <tr key={f} className="border-t border-border">
                   <th scope="row" className="sticky left-0 bg-surface px-4 py-2.5 text-left font-normal text-soft">{f}</th>
-                  {v.map((x, i) => <td key={i} className={`px-4 py-2.5 ${x === "—" ? "text-muted" : ""}`} title={x === "—" ? "not included" : undefined}>{x}</td>)}
+                  {v.map((x, i) => <td key={i} className={`px-4 py-2.5 ${x === "—" ? "text-muted" : ""}`} title={x === "—" ? "not included" : undefined}>
+                    {/* read aloud, a bare dash was "dash" or nothing, and the hover title is not reliably spoken (Dec 28, accessibility review) */}
+                    {x === "—" ? <><span aria-hidden="true">—</span><span className="sr-only">Not included</span></> : x}
+                  </td>)}
                 </tr>
               ))}
             </tbody>
