@@ -21,6 +21,7 @@ import { cleanEventLine } from "@/lib/format";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { chancePct } from "@/lib/chance";
 import { fetchEnds } from "@/lib/fetchEnds";
+import { useCameBack } from "@/lib/online";
 import { fetchTwice } from "@/lib/ask";
 
 const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
@@ -246,6 +247,9 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     const t = setTimeout(() => { setTried(setKey); void checkNow(); }, 150);   // a second bet tapped right after lands in the same check
     return () => clearTimeout(t);
   }, [auto, scoring, busy, setKey]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // Back after a while (Dec 28): the payout and the chance were from the prices of hours ago, with nothing saying so. Not on Free, where a
+  // check is one of the day's.
+  useCameBack(() => { if (ready && paid) void checkNow(); });
   const dropLeg = c.drop ? legs[c.drop.index] : null;
   const sameNow = legs.length >= MIN_COMBO_LEGS ? sameEvents(legs) : [];
   const plain = ready && combos.some((l) => l.base.n === null);   // a Kalshi price: no past bets of ours behind it, so a chance and a payout but no gap or score
