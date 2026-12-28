@@ -258,6 +258,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     // busy: Check asked for something and its answer is on the way. Asking again made that answer "older", so nothing ended the wait: Check stayed off
     // and "Looking it up…" stayed on. When it lands, this runs again for the words in the box.
     if (showing || busy || words === searched.current) return;
+    // a link that names no bet ("kalshi.com", finished a letter at a time): the rows found on the way ("kalshi.co") were for other words
+    if (unreadLinkText(words) && searched.current) { searched.current = ""; asked.current++; setHits([]); remember(""); }
     if (words.length > MAX_WORDS || parseLink(words) || kismetBet(words) || kismetParlay(words) || unreadLinkText(words)) return;   // Check's to answer
     // cleared, or down to one letter: the rows were for other words, so they go
     if (!searchable(words)) { if (searched.current) { searched.current = ""; asked.current++; setHits([]); remember(""); } return; }
