@@ -17,6 +17,7 @@ const rows = [
   row("b", { question: "Bitcoin above 120k", outcome: "Above 120000", price: 0.045, fee: kalshiFee(0.045), shares: 208.3 }),
   row("c", { market_id: "m9", question: "Will it rain?", outcome: "Yes", price: 0.6, fee: 0.01, shares: 10, model_win_prob: 0.997 }),
   row("d", { market_id: "m10", question: "Lakers to beat Celtics", outcome: null }),   // from a file that doesn't name the side
+  row("e", { market_id: "m11", question: "Will it snow?", outcome: "Yes", price: 0.12, fee: 0, shares: 1254.17, result: "won", pnl_usd: 1103.67, settled_at: "2026-11-17T03:30:00.000Z" }),
 ];
 vi.mock("@/lib/repo/hooks", () => ({ useStoreState: () => "ready", useCollection: () => rows, useProfile: () => ({ numbers_mode: "simple", odds_format: "percent" }) }));
 vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
@@ -33,6 +34,8 @@ describe("My bets rows: the card's numbers", () => {
     expect(b).toContain("4.5% chance · pays 20.83x");
     expect(b).toContain("→ $208.30");
     expect(c).toContain(">99% chance");
+    // the stake, what it brought back and the profit add up on every card, from $100 and $1,000 too
+    expect(text.find((t) => t.includes("snow"))).toContain("$150.50 → $1,254.17+$1,103.67");
     expect(text.find((t) => t.includes("Lakers"))).toMatch(/^Lakers to beat Celtics(?!:)/);
     expect(text.join(" ")).not.toContain("Side 1");
     expect(text.join(" ")).not.toMatch(/(^|[^\d.])(100|64|5)% chance/);

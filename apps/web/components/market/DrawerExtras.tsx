@@ -6,7 +6,7 @@ import { NumberInput, Segmented, btnPrimary, inner } from "@/components/kit";
 import { feePerShare } from "@/lib/calc";
 import { feeRate } from "@/lib/execution";
 import { fetchEnds } from "@/lib/fetchEnds";
-import { edge, money, pays, pct, price } from "@/lib/format";
+import { cash, edge, money, pays, pct, price } from "@/lib/format";
 import { kelly, sizePart } from "@/lib/kelly";
 import { getRepo } from "@/lib/repo";
 import { useProfile } from "@/lib/repo/hooks";
@@ -151,7 +151,7 @@ function LogBet({ market, side }: { market: Market; side: 0 | 1 }) {
       </div>
       {saved ? (
         <p className="text-sm text-soft" role="status">
-          Logged {money(stake)} on {s.outcome} at {price(p)}. <Link href="/bets" className="text-accent-hover hover:underline">See My bets</Link>{" "}
+          Logged {cash(stake)} on {s.outcome} at {price(p)}. <Link href="/bets" className="text-accent-hover hover:underline">See My bets</Link>{" "}
           <button type="button" className="text-muted underline-offset-2 hover:text-text hover:underline" onClick={() => setSaved(false)}>Log another</button>
         </p>
       ) : (
@@ -168,7 +168,7 @@ function LogBet({ market, side }: { market: Market; side: 0 | 1 }) {
             </label>
           </div>
           <p className="text-sm text-soft tabular-nums">
-            {valid ? <>{money(stake)} with the fee included. Pays {money(shares)} if it wins.</> : "Enter a price between 0.1% and 99.9%, and an amount up to $1,000,000."}
+            {valid ? <>{cash(stake)} with the fee included. Pays {cash(shares)} if it wins.</> : "Enter a price between 0.1% and 99.9%, and an amount up to $1,000,000."}
           </p>
           <button type="button" className={btnPrimary} onClick={save} disabled={!valid}>Log this bet</button>
         </>

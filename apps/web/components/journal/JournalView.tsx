@@ -12,9 +12,8 @@ import { loggedTitle } from "@/lib/card";
 import { KALSHI_ID_PREFIX, kalshiMultText, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
 import { chancePct } from "@/lib/chance";
 import { useEntitlements } from "@/lib/entitlements";
-import { dollars } from "@/lib/card";
 import { fetchEnds } from "@/lib/fetchEnds";
-import { DASH, edge, formatCount, money, pct, plural, ret } from "@/lib/format";
+import { cash, DASH, edge, formatCount, money, pct, plural, ret } from "@/lib/format";
 import { beatClose, betPays, breakdown, byHand, clv, day, fromCsv, hasPage, idsToSettle, KALSHI_PARLAY_PREFIX, OWN_BET_PREFIX, pnl, settledLine, settlePatch, splitBets, splitWorth, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { getRepo, storeReady } from "@/lib/repo";
 import { together } from "@/lib/together";
@@ -58,6 +57,9 @@ function useSettlement(rows: JournalEntry[]) {
 
 /** "+$12.40" / "−$5.00" / "$0.00": the user's own net, in plain dollars. */
 const net = (n: number) => `${n < 0 ? "−" : n > 0 ? "+" : ""}$${numberText(Math.abs(n), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** "$1,230.77": what a bet brings back, always to the cent. A payout from $1,000 was in whole dollars and a stake from $100 too, so a card read
+ *  "$151 → $1,254 +$1,103.67" (Dec 28). The stake beside it is cash(). */
+const toCent = (n: number) => `$${numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const SHOWN = 20;   // cards shown per list before "Show all"
 
 export function JournalView({ more, foot }: { more?: ReactNode; /** the page's last line: with More, it waits for the bets */ foot?: ReactNode }) {
@@ -121,7 +123,7 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
           <section aria-labelledby="mybets-open-h" data-testid="mybets-open" className="grid grid-cols-1 gap-3">
             <h2 id="mybets-open-h" className="text-lg font-semibold">Open bets{open.length ? ` · ${formatCount(open.length)}` : ""}</h2>
             {open.length === 0 && <p className="text-sm text-muted">No open bets. Bets you log stay here until they settle.</p>}
-            {open.length > 0 && <p data-testid="open-summary" className="text-[15px] text-soft">You bet <span className="font-semibold tabular-nums text-text">{dollars(riding.staked)}</span>{open.length > 1 ? <> · <span className="tabular-nums">{dollars(riding.back)}</span> back if they all win</> : null}</p>}
+            {open.length > 0 && <p data-testid="open-summary" className="text-[15px] text-soft">You bet <span className="font-semibold tabular-nums text-text">{toCent(riding.staked)}</span>{open.length > 1 ? <> · <span className="tabular-nums">{toCent(riding.back)}</span> back if they all win</> : null}</p>}
             <BetList rows={all.open ? open : open.slice(0, SHOWN)} tz={profile.timezone} onEdit={setEditing} />
             {open.length > SHOWN && !all.open && <button type="button" className={`${btn} min-h-11`} onClick={() => setAll((a) => ({ ...a, open: true }))}>Show all {formatCount(open.length)}</button>}
           </section>
@@ -254,7 +256,7 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
               {/* a typed bet has no chance of ours, and its price is only what it pays */}{(hasPage(r.market_id) || r.market_id.startsWith(KALSHI_PARLAY_PREFIX)) && <><span className="font-semibold text-text">{chance} chance</span> · </>}{pays !== null && <>pays <span className="font-bold text-accent">{kalshiMultText(pays)}</span></>}
             </p>
             <p className="text-[15px] font-semibold tabular-nums text-text">
-              {money(stake(r))} → {dollars(r.shares)}
+              {cash(stake(r))} → {toCent(r.shares)}
               {r.pnl_usd !== null && r.result !== null && <span className={`ml-2 font-bold ${r.pnl_usd > 0 ? "text-positive" : r.pnl_usd < 0 ? "text-negative" : "text-muted"}`}>{net(r.pnl_usd)}</span>}
             </p>
             {r.note && <p data-testid="bet-note" className="line-clamp-3 whitespace-pre-line break-words text-[13px] text-muted">{r.note}</p>}
