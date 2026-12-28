@@ -1,6 +1,7 @@
 // The bets the Parlay page lists (T-parlay): today's open game bets, one per game (the likeliest side), Kalshi first, then by chance.
 // Same source as the honest combos (honestLegs: open, not started, sane spread, closes within a day), so a leg here is a leg there.
 // Each carries what the page needs and nothing else; the browser never gets the market file.
+import { gameCode } from "@/lib/kalshiGame";
 import { nowFor } from "@/lib/filters/apply";
 import { plainTitle } from "@/lib/card";
 import { sportLabel } from "@/lib/ice-home";
@@ -23,10 +24,11 @@ const isKalshi = (l: Pick<Leg, "market_id" | "kalshi_ticker">) => l.market_id.st
 
 const KALSHI_MIN_PAYS = 1.05, KALSHI_MIN_CHANCE = 0.15;   // the same floors as the honest legs (lib/data/honestCombos.ts)
 
-/** One Kalshi game: the event code without its series ("KXNBAGAME-26DEC08SACDEN" and "KXNBATOTAL-26DEC08SACDEN" are one game), within its sport. */
+/** One Kalshi game: the event code without its series ("KXNBAGAME-26DEC08SACDEN" and "KXNBATOTAL-26DEC08SACDEN" are one game), within its sport.
+ *  A code with no teams is only a day: that bet goes by its own event (Dec 28: New York's high and Chicago's read as "bets from the same event"). */
 export function kalshiGameKey(m: Pick<StoreMarket, "event_id" | "niche">): string {
   const ev = m.event_id.replace(/^kalshi:/, "");
-  const code = ev.includes("-") ? ev.slice(ev.indexOf("-") + 1) : ev;
+  const code = gameCode(ev.split("-")[1]) ? ev.slice(ev.indexOf("-") + 1) : ev;
   return `k:${m.niche}|${code}`;
 }
 

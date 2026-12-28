@@ -13,7 +13,12 @@ for (const at of ["/signup", "/login"]) {
       await page.addInitScript(() => {
         const w = window as unknown as { moved: string[] };
         w.moved = [];
-        new PerformanceObserver((l) => { for (const e of l.getEntries() as unknown as { sources: { node: Node | null }[] }[]) for (const s of e.sources) if (s.node?.parentElement?.closest("main")) w.moved.push(s.node.textContent?.slice(0, 60) ?? ""); })
+        // up or down, not sideways: the Google button's icon can be drawn a frame before the words beside it, and then makes room for them
+        type Shift = { sources: { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[] };
+        new PerformanceObserver((l) => {
+          for (const e of l.getEntries() as unknown as Shift[]) for (const { node, previousRect: was, currentRect: is } of e.sources)
+            if (node?.parentElement?.closest("main") && Math.abs(is.y - was.y) >= 1) w.moved.push(`${node.nodeName} "${node.textContent?.slice(0, 60)}" ${Math.round(was.y)} -> ${Math.round(is.y)}`);
+        })
           .observe({ type: "layout-shift", buffered: true });
       });
       await page.goto(at);

@@ -3,6 +3,7 @@
 // sit in two events); same-event legs are correlated and the simple product is wrong. Suggested combos never pair
 // them, the tray refuses them (legProblem), and combo() still reports any that slip in (an old saved tray).
 // One chance everywhere (Marc #15, #74): the return, "wins about" and every leg's chance use the cautious chance.
+import { gameCode } from "@/lib/kalshiGame";
 import { winsPhrase } from "@/lib/format";
 import { chancePct } from "@/lib/chance";
 import { betQuote } from "@/lib/betFigures";
@@ -73,11 +74,19 @@ export const comboPrice = (legs: { ask: number; fee: number }[]): number => prod
 
 /** What a leg's result hangs on. Polymarket splits one game over several events ("Colts vs. Texans" and "Colts vs. Texans - Player Props"), each with its
  *  own id, and their addresses begin alike (/event/nfl-ind-hou-2026-11-20-player-props): the game, up to the day. Anything else: its event. By the id
- *  alone, "Colts to win" and a Colts touchdown went in one parlay with their chances multiplied (Dec 28). */
-const gameOfLeg = (l: Pick<Leg, "event_id"> & Partial<Pick<Leg, "url">>): string =>
-  /\/event\/([^/?#]+?-\d{4}-\d{2}-\d{2})(?![^-/?#])/.exec(l.url ?? "")?.[1] ?? l.event_id;
+ *  alone, "Colts to win" and a Colts touchdown went in one parlay with their chances multiplied (Dec 28). Kalshi splits a game too, into its winner,
+ *  its spread, its total: the day and teams in the ticker, within its sport (two sports can have the same cities on one day). */
+type Placed = Pick<Leg, "event_id"> & Partial<Pick<Leg, "url" | "niche">>;
+const gameOfLeg = (l: Placed): string => {
+  const code = kalshiGameCode(l.event_id);
+  return code ? `k:${l.niche ?? ""}|${code}` : /\/event\/([^/?#]+?-\d{4}-\d{2}-\d{2})(?![^-/?#])/.exec(l.url ?? "")?.[1] ?? l.event_id;
+};
+/** The day and teams in a Kalshi event's ticker: "26DEC08SACDEN" of both "KXNBAGAME-26DEC08SACDEN" and "KXNBATOTAL-26DEC08SACDEN". null without teams:
+ *  "KXBTC-26DEC28" and "KXHIGHNY-26DEC28" share a day, not a game. */
+export const kalshiGameCode = (event_id: string): string | null =>
+  gameCode(/^kalshi:[^-]+-([^-]+)$/.exec(event_id)?.[1]);
 
-export function combo(legs: (Pick<Leg, "ask" | "fee" | "q" | "q_low" | "event_id" | "event"> & Partial<Pick<Leg, "url">>)[]): Combo {
+export function combo(legs: (Pick<Leg, "ask" | "fee" | "q" | "q_low" | "event_id" | "event"> & Partial<Pick<Leg, "url" | "niche">>)[]): Combo {
   const q = prod(legs.map((l) => l.q));
   const q_low = prod(legs.map((l) => l.q_low));
   const price = comboPrice(legs);
@@ -151,7 +160,7 @@ export const pastDated = (title: string, now: number, closesAt?: number): boolea
 };
 
 /** Why a leg can't join these legs (null = it can). Same market again is a side switch, not a problem. */
-export function legProblem(leg: Pick<Leg, "market_id" | "event_id" | "event" | "question" | "closes_at"> & Partial<Pick<Leg, "url">>, legs: (Pick<Leg, "market_id" | "event_id"> & Partial<Pick<Leg, "url">>)[], now: number): string | null {
+export function legProblem(leg: Pick<Leg, "market_id" | "event_id" | "event" | "question" | "closes_at"> & Partial<Pick<Leg, "url" | "niche">>, legs: (Pick<Leg, "market_id" | "event_id"> & Partial<Pick<Leg, "url" | "niche">>)[], now: number): string | null {
   if (leg.closes_at !== undefined && leg.closes_at <= now) return "This market has closed, so it can't go in a parlay.";
   if (pastDated(`${leg.question} ${leg.event}`, now, leg.closes_at)) return "This market's date has passed, so it can't go in a parlay.";
   if (legs.some((l) => l.market_id !== leg.market_id && (l.event_id === leg.event_id || gameOfLeg(l) === gameOfLeg(leg))))
