@@ -74,7 +74,9 @@ export const EMPTY_TEXT = "Type a team or topic, or paste a Kalshi or Polymarket
 /** The address parameter that holds the searched words: /check?find=lakers. */
 export const FIND = "find";
 /** What a screen reader hears when rows arrive. */
-export const foundText = (n: number) => (n === 1 ? "1 bet found" : `${n} bets found`);
+/** Above the rows a search found. On screen too (Dec 28, five-second review): it was read out only, and a first-time visitor saw a list
+ *  under a big "Check" button with nothing saying the rows are what to tap. It stands in the status row, which keeps its height. */
+export const foundText = (n: number) => (n === 1 ? "1 bet found. Tap it to check it." : `${n} bets found. Tap one to check it.`);
 /** How long after the last letter the rows are asked for. Long enough that a word typed at speed asks once. */
 export const TYPING_WAIT_MS = 250;
 /** Read out by a screen reader when the answer arrives. */
@@ -452,7 +454,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
 
       {/* one fixed-height status row so loading never shifts the page */}
       {/* rows that arrive while typing came from no tap: a screen reader hears how many there are (not shown: the rows are the sighted answer) */}
-      <div className="min-h-6 text-[13px] text-muted" role="status" aria-live="polite">{busy ? "Looking it up…" : hits.length > 0 && !showing ? <span className="sr-only">{foundText(hits.length)}</span>
+      <div className="min-h-6 text-[13px] text-muted" role="status" aria-live="polite">{busy ? "Looking it up…" : hits.length > 0 && !showing ? <span data-testid="check-found">{foundText(hits.length)}</span>
         /* read out when the answer lands (Dec 27): a screen reader heard "Looking it up…" and then nothing; the result itself is not a live region */
         : showing ? <span className="sr-only" data-testid="check-answer-said">{found?.kind === "limit" ? ANSWER_LIMIT : sideSaid || ANSWER_READY}</span> : ""}</div>
 
@@ -461,10 +463,11 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
           {hits.map((h) => (
             <li key={`${h.id}-${h.side_index}`}>
               <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) push(openHref(h)); else { picked.current = true; lastHits.current = hits; const to = `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`; if (window.location.pathname + window.location.search !== to) window.history.pushState(null, "", to); /* a double tap added the address twice, and the first Back then did nothing (Dec 27) */ } /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page). A step in the history, so Back returns to these rows. */ }}
-                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border">
+                /* the "›" says the row opens something (Dec 28). Drawn by the styles, so it is no part of the row's words or its spoken name. */
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border after:flex-none after:text-base after:leading-none after:text-faint after:content-['›']">
                 {/* four lines, not two (Dec 28): zoomed in, or with larger text, "Chiefs to win by 10 or more points (vs…" lost the other team,
                     which is what tells two rows apart. Still capped, for a title that is a paragraph. */}
-                <span data-testid="check-hit-title" className="line-clamp-4 min-w-0 break-words">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
+                <span data-testid="check-hit-title" className="line-clamp-4 min-w-0 flex-1 break-words">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
               </button>
             </li>
           ))}
