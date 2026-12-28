@@ -1,5 +1,6 @@
 // "Check a bet" for Kalshi (Dec 22): a pasted Kalshi link only worked when the same bet was on Polymarket too, and the word search read Polymarket
 // only. These find the Kalshi bet itself; a hit opens its own page (/m/kalshi:<ticker>).
+import { plainLines } from "@/lib/search/typed";
 import type { Store } from "@/lib/data/store";
 import { FilterState } from "@/lib/filters/state";
 import { apply } from "@/lib/filters/apply";
@@ -155,7 +156,7 @@ export const withoutLine = (q: string): string => q.replace(LINE, " ").trim() ||
 /** The Kalshi bets these words find, on the side they ask for. Words that name no bet ("nfl today", "tonights games") list who wins each game first,
  *  the most traded ones: they came in ticker order, so first-touchdown bets on players nobody typed filled the list (Dec 26). */
 export function kalshiWordHits(ks: Store, typed: string, { tz }: { tz?: string } = {}): CheckHit[] {
-  typed = seasonWins(typed);
+  typed = seasonWins(plainLines(typed));
   const spread = unique((spreadSides(ks, typed, tz) ?? []).map((x) => hit(x.market, x.side)));
   if (spread.length) return spread;
   const q = withoutLine(typed);

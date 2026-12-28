@@ -3,6 +3,7 @@
 import type { FilterState, SortKey } from "@/lib/filters/state";
 import { TAXONOMY } from "@/lib/taxonomy";
 import type { MarketType } from "@/lib/types";
+import { plainLines } from "./typed";
 import { CONTEXT_ALIASES, TEXT_ALIASES, TOPIC_ALIASES } from "./aliases";
 
 export const SLUG_URL = /polymarket\.com\/(?:[a-z]{2}\/)?(?:event|market)\/([^/?#\s]+)/i;
@@ -103,7 +104,7 @@ function nflWeek(week: number, now: number, tz: string): { from: number; to: num
 type Rule = [RegExp, (m: RegExpExecArray, p: ParsedQuery, ctx: Required<ParseCtx>) => Omit<Chip, "raw"> | null];
 
 /** Words that say nothing about which bet is meant. */
-export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "market", "markets", "the", "a", "an", "on", "for", "show", "me", "find",
+export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "prediction", "predictions", "market", "markets", "the", "a", "an", "on", "for", "show", "me", "find",
   "any", "all", "games", "game", "match", "matches", "with", "and", "to", "of", "at", "vs", "vs.", "v", "versus", "against", "odds", "pays", "pay", "paying", "payout", "around", "about", "~",
   // how people ask (Dec 23: "will texans win", "texans to win!!" and "who wins colts texans" found nothing)
   "will", "win", "wins", "winning", "beat", "beats", "who", "is", "are", "does", "do", "can", "should", "i", "my", "in", "tonights", "tonight's", "please",
@@ -294,7 +295,7 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
   const cities = c.cities.map((x) => x.toLowerCase()).filter((x) => x.length > 2);
   const textRule = phraseRule([...Object.keys(TEXT_ALIASES), ...Object.keys(CONTEXT_ALIASES), ...cities], () => null);
   const rules = [...RULES, ...(c.asNames ? WORD_RULES.slice(0, -1) : WORD_RULES)];   // the last rule is the topics
-  let rest = raw;
+  let rest = plainLines(raw);
   let city: string | null = null;
   let textChip: Chip | null = null;
   const pushText = (words: string, rawWords: string) => {
