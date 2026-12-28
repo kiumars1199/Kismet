@@ -1,6 +1,7 @@
 // The Parlay page's search (Marc, Dec 24: "I can't search for a parlay, I can just add from the givens"): every open game bet the words find, not
 // only today's 30, grouped by game with "who wins" first. One site per answer (a parlay is placed on one): `site`, where the
 // parlay's bets already are, else Kalshi; the other one only when that finds nothing.
+import { plainLines } from "@/lib/search/typed";
 import { plainTitle } from "@/lib/card";
 import { betQuote } from "@/lib/betFigures";
 import { legOf, pastDated } from "@/lib/combos";
@@ -29,6 +30,7 @@ const WINNER = /^kalshi:KX[A-Z0-9]+(GAME|MATCH|FIGHT)-/;
 const sidesOf = (m: StoreMarket, kalshi: boolean): Side[] => kalshi ? m.sides.filter((s) => !/^not /i.test(kalshiTitle(m.question, s.outcome)) && !/\bnot to\b/i.test(kalshiTitle(m.question, s.outcome))) : [...m.sides];
 
 export function searchParlayBets(base: Store, q: string, ks?: Store, site: "kalshi" | "polymarket" = "kalshi"): ParlayBet[] {
+  q = plainLines(q);
   const poly = () => find(base, q, false), kal = () => (ks ? find(ks, q, true) : []);
   const first = site === "kalshi" ? kal() : poly();
   const found = first.length ? first : site === "kalshi" ? poly() : kal();
