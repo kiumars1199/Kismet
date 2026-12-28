@@ -27,6 +27,9 @@ import { gapPts, NOT_A_PICK } from "@/lib/betFigures";
 import { chanceLineText } from "@/lib/chance-line";
 import { LogBetButton } from "@/components/journal/LogBetButton";
 import type { BiggerResponse } from "@/app/api/check/bigger/route";
+// Inside the links to Pricing and Sign up (Dec 27): on a slow connection a tap showed nothing until the page had loaded. With this the
+// page's shape is up 150 ms after the tap; a page that is already there never shows it.
+import { LinkPending } from "@/components/shell/LinkPending";
 import { useMe, type MeResponse } from "@/lib/me";
 import { HowToBet } from "./HowToBet";
 import { fetchTwice } from "@/lib/ask";
@@ -353,7 +356,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       </form>
 
       <p data-testid="check-free-line" className="-mt-1 min-h-5 text-[13px] text-faint">{/* the row is always there, so the plan arriving moves nothing */}
-        {freeKnown && <>Free plan: {left === null ? "1 check a day" : left === 1 ? "1 check left today" : `${left} checks left today`} · <Link href="/pricing" className="-my-3 inline-block py-3 font-semibold text-text">Unlimited with Pro</Link></>}
+        {freeKnown && <>Free plan: {left === null ? "1 check a day" : left === 1 ? "1 check left today" : `${left} checks left today`} · <Link href="/pricing" className="-my-3 inline-block py-3 font-semibold text-text">Unlimited with Pro<LinkPending late /></Link></>}
       </p>
 
       {/* Dec 24: the page opened as a blank box. One-tap searches for sports with open bets today; the row keeps its height, so the words
@@ -399,7 +402,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
           <p className="text-sm text-soft">Free includes 1 bet check a day, and you&apos;ve used it. Pro and Premium check as many bets as you like.</p>
           {/* when the next one comes: worked out in the browser (the card can be in the server's HTML), in a line that is always there, so it moves nothing */}
           <p data-testid="check-next" className="-mt-1 min-h-5 text-[13px] text-muted">{nextCheck}</p>
-          <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See plans</Link>
+          <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See plans<LinkPending late /></Link>
           {/* Dec 24: the card never said the paid plans start free. The plan cards' own line, for those who can still have the trial.
               The line's room is always there (who is asking is known a moment after the card), so nothing moves when it fills in. */}
           <p data-testid="check-trial" className="-mt-1 min-h-4 text-xs text-muted">{trialOpen(me) ? LIMIT_TRIAL_NOTE : ""}</p>
@@ -518,7 +521,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
               {/* Free's one check a day is the result above, so "Check this instead" could only ever open "you've used it" (Dec 27): it
                   read as bait. With none left the card says so, and the way on is the plans. */}
               {left === 0
-                ? <p data-testid="check-bigger-used" className="flex min-h-11 flex-wrap items-center gap-x-1.5 text-[13px] text-faint">{BIGGER_USED} <Link href="/pricing" className="-my-3.5 inline-block py-3.5 font-semibold text-text">Unlimited with Pro</Link></p>
+                ? <p data-testid="check-bigger-used" className="flex min-h-11 flex-wrap items-center gap-x-1.5 text-[13px] text-faint">{BIGGER_USED} <Link href="/pricing" className="-my-3.5 inline-block py-3.5 font-semibold text-text">Unlimited with Pro<LinkPending late /></Link></p>
                 : <Link href={`/check?m=${encodeURIComponent(bigger.id)}&side=${bigger.side_index}`} className="flex min-h-11 items-center text-[15px] font-semibold text-accent">Check this instead</Link>}
             </section>
           )}
@@ -528,7 +531,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
             <section data-testid="check-signup" className="flex flex-col gap-2 rounded-card border border-accent-border bg-surface p-4">
               <h3 className="text-[15px] font-bold">{SIGNUP_CARD.title}</h3>
               <p className="text-sm leading-normal text-muted">{SIGNUP_CARD.body}</p>
-              <Link href="/signup" className="mt-1 flex min-h-12 items-center justify-center rounded-button bg-accent px-4 text-[15px] font-bold text-on-accent hover:bg-accent-hover">{SIGNUP_CARD.cta}</Link>
+              <Link href="/signup" className="mt-1 flex min-h-12 items-center justify-center rounded-button bg-accent px-4 text-[15px] font-bold text-on-accent hover:bg-accent-hover">{SIGNUP_CARD.cta}<LinkPending late /></Link>
               <p className="text-center text-xs text-faint">{SIGNUP_CARD.note}</p>
             </section>
           )}
