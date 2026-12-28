@@ -78,7 +78,8 @@ export function kalshiTitle(question: string, outcome: string): string {
     const r = /^(over|under) (\d+(?:\.\d+)?)(?: ([a-z]+))?$/i.exec(`${tou[2]} ${tou[3]}${tou[4] ? ` ${tou[4]}` : ""}`)!;
     // a 0.5 line is "do they score at all": "Slovan Bratislava to score", not "1 or more goals" (or "no goals" for the other side)
     if (Number(tou[3]) === 0.5) return `${tt[1]}: ${tou[1]} ${(tou[2]!.toLowerCase() === "over") !== neg ? "to score" : "not to score"}${inHalf}`;
-    return `${tt[1]}: ${tou[1]} to score ${overUnder(r, (tou[4] ?? "points").toLowerCase(), neg)}${inHalf}`;
+    // no unit in the label (hockey, Dec 28): none is guessed. lib/kalshiTeams.ts plainTeams adds "goals" where the ticker says hockey
+    return `${tt[1]}: ${tou[1]} to score ${overUnder(r, (tou[4] ?? "").toLowerCase(), neg).trim()}${inHalf}`;
   }
   // Both teams to score (live Dec 10: "Bielefeld vs Kaiserslautern: BTTS" + "Both Teams To Score"), the Polymarket card's wording:
   // "Bielefeld vs Kaiserslautern: both teams to score" / "… at least one team not to score"

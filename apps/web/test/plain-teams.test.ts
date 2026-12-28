@@ -28,4 +28,16 @@ describe("teams of a shared city", () => {
     expect(ix.rows[0]!.slice(3)).toEqual(row.slice(3));   // nothing else moved
     expect(ix.words(0).nick).toContain("lakers");
   });
+
+  // Dec 28, live on the front page: Kalshi's label for one hockey team's total names no unit, and it read "5 or fewer points".
+  it("one hockey team's total is in goals; without a ticker no unit is guessed", () => {
+    const row = ["KXNHLTEAMTOTAL-26DEC28NSHFLA-FLA6", "Nashville vs Florida: Team Total", "Florida over 5.5", "sports.nhl", "KXNHLTEAMTOTAL", 10, 12, 11, 1000, 1_800_000_000, null];
+    const [, q, yes] = indexFromFile({ meta: { fetched_at: 1 }, rows: [row] } as unknown as KalshiIndexFile).rows[0]!;
+    expect(kalshiTitle(q, yes)).toBe("Nashville vs Florida: Florida to score 6 or more goals");
+    expect(kalshiTitle(q, `Not ${yes}`)).toBe("Nashville vs Florida: Florida to score 5 or fewer goals");
+    expect(kalshiTitle("Nashville vs Florida: Team Total", "Not Florida over 5.5")).toBe("Nashville vs Florida: Florida to score 5 or fewer");
+    expect(plainTeams("Manchester City over 2.5 goals", "KXEPLTEAMTOTAL-26DEC29EVEMCI-MCI3")).toBe("Manchester City over 2.5 goals");
+    expect(plainTeams("Seattle over 3.5 runs", "KXMLBTEAMTOTAL-27APR01SEAHOU-SEA4")).toBe("Seattle over 3.5 runs");   // named already: not twice
+    expect(plainTeams("Over 9.5 goals scored", "KXNHLTOTAL-26DEC28EDMWSH-10")).toBe("Over 9.5 goals scored");
+  });
 });
