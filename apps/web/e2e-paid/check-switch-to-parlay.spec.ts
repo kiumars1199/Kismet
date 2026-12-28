@@ -43,3 +43,25 @@ for (const [width, height] of [[440, 956], [320, 640]] as const) {
     await expect(page.getByTestId("check-switch").locator("[aria-current=page]")).toHaveText("One bet");
   });
 }
+
+// Dec 28 (visual review): the page you were on was a dim pill and the other one was in the accent colour, so the wrong one looked selected.
+test("the switch marks the page you are on with the accent, and the other one is plain", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 956 });
+  for (const [path, here, there] of [["/check", "One bet", "Parlay"], ["/check/combo", "Parlay", "One bet"]] as const) {
+    await page.goto(path);
+    const nav = page.getByTestId("check-switch");
+    const on = nav.locator('[aria-current="page"]');
+    await expect(on).toHaveText(here);
+    const other = nav.getByRole("link");
+    await expect(other).toContainText(there);
+    const look = async (l: typeof on) => l.evaluate((el) => { const c = getComputedStyle(el); return { color: c.color, border: c.borderTopColor, bg: c.backgroundColor }; });
+    const a = await look(on), b = await look(other);
+    expect(a.color, "the accent is on the current one").not.toBe(b.color);
+    expect(a.border).toBe(a.color);                      // outlined in the same accent
+    expect(a.bg).not.toBe("rgba(0, 0, 0, 0)");
+    expect(b.bg).toBe("rgba(0, 0, 0, 0)");
+    const accent = await page.evaluate(() => { const d = document.createElement("div"); d.className = "text-accent"; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
+    expect(a.color).toBe(accent);
+    expect(b.color).not.toBe(accent);
+  }
+});
