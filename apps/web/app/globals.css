@@ -120,6 +120,12 @@
   @media (min-width: 64rem) {
     html { scroll-padding-top: 5rem; }
   }
+  /* Below lg the tab bar is fixed to the bottom of the screen (Dec 28). Moving with a keyboard (Tab), the browser scrolled the focused
+     control just into the screen, which is under that bar: a link or a number box was focused where nobody could see it. With this the
+     browser keeps what it scrolls to clear of the bar (its height: components/shell/MobileNav.tsx). */
+  @media (max-width: 63.999rem) {
+    html { scroll-padding-bottom: calc(53px + max(env(safe-area-inset-bottom), 14px)); }
+  }
   h1, h2, h3 {
     @apply font-heading;
   }
