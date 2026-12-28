@@ -104,6 +104,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const fill = (ask: number) => { setFilled(ask); setPriceText(fillText(ask)); };
   const [stakeText, setStakeText] = useState(String(DEFAULT_STAKE));
   const started = useRef("");
+  const goingTo = useRef("");   // the address of the row just tapped, until its lookup ends: a second tap on it is a double tap
+  useEffect(() => { if (!busy) goingTo.current = ""; }, [busy]);
   const lastHits = useRef<CheckSearchResponse["markets"]>([]);   // the rows a result was opened from, for Back
   const asked = useRef(0);       // the newest search or check: an answer to an older one is dropped
   const searched = useRef("");   // the words the rows on screen (or on their way) are for
@@ -466,9 +468,14 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         <ul data-testid="check-hits" className="flex flex-col gap-2">
           {hits.map((h) => (
             <li key={`${h.id}-${h.side_index}`}>
-              <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) push(openHref(h)); else { picked.current = true; lastHits.current = hits; const to = `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`; if (window.location.pathname + window.location.search !== to) window.history.pushState(null, "", to); /* a double tap added the address twice, and the first Back then did nothing (Dec 27) */ } /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page). A step in the history, so Back returns to these rows. */ }}
-                /* the "›" says the row opens something (Dec 28). Drawn by the styles, so it is no part of the row's words or its spoken name. */
-                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border after:flex-none after:text-base after:leading-none after:text-faint after:content-['›']">
+              <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) push(openHref(h)); else { picked.current = true; lastHits.current = hits; const to = `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`; if (window.location.pathname + window.location.search !== to) { goingTo.current = to; window.history.pushState(null, "", to); } /* a double tap added the address twice, and the first Back then did nothing (Dec 27) */
+                  /* The address already names this bet (Dec 28): its result was on screen, or its lookup had failed, then new words were typed and its
+                     row tapped. Nothing changed in the address, so nothing happened at all. It is looked up again (the same bet and side is free on
+                     every plan). Not for the second tap of a double tap, whose first tap is still on its way. */
+                  else if (goingTo.current !== to) { goingTo.current = to; void run({ m: h.id, side: h.side_index }); } } /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page). A step in the history, so Back returns to these rows. */ }}
+                /* the chevron says the row opens something (Dec 28). Two borders of an empty box, not a "›" character: styled-in text is still
+                   read out by screen readers, after every row. */
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border after:size-2 after:flex-none after:rotate-45 after:border-r-2 after:border-t-2 after:border-faint after:content-['']">
                 {/* four lines, not two (Dec 28): zoomed in, or with larger text, "Chiefs to win by 10 or more points (vs…" lost the other team,
                     which is what tells two rows apart. Still capped, for a title that is a paragraph. */}
                 <span data-testid="check-hit-title" className="line-clamp-4 min-w-0 flex-1 break-words">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
@@ -555,7 +562,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
 
           {/* The way on, right under the answer (Dec 28, five-second review). It was the last thing on the page, after the price and stake
               boxes, the gap, the score and "Want a bigger payout?": someone who had their answer saw more numbers and nothing to do. */}
-          <HowToBet links={data.market.links} />
+          {/* keyed by the bet: an open panel stayed open, on the last bet's venue, over the next bet checked ("Check this instead") */}
+          <HowToBet key={data.market.id} links={data.market.links} />
 
           <section aria-label="Change the numbers" className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
             <h3 className="text-[15px] font-bold">Try a different price or stake</h3>
