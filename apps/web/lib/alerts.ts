@@ -145,10 +145,12 @@ export function savedOver(list: Saved[], now: Date): string[] {
 /** "The price of a saved bet moves" looks at ten saved bets a run (each is a request or two). They were always the ten closing soonest, so with more
  *  than ten saved the others were never looked at, and nothing said so (Dec 28). Now the five closing soonest every run, and the rest take turns. */
 const MOVES_SOONEST = 5, MOVES_IN_TURN = 5;
-export function movesNow(ids: string[], now: Date): string[] {
-  if (ids.length <= MOVES_SOONEST + MOVES_IN_TURN) return ids;
-  const rest = ids.slice(MOVES_SOONEST), at = (Math.floor(now.getTime() / 600_000) * MOVES_IN_TURN) % rest.length;
-  return [...ids.slice(0, MOVES_SOONEST), ...[...rest.slice(at), ...rest.slice(0, at)].slice(0, MOVES_IN_TURN)];
+export const movesNow = (ids: string[], now: Date) => someInTurn(ids, MOVES_SOONEST, MOVES_IN_TURN, now);
+/** The first `first` every run, and `turns` of the rest: the next ones each ten minutes. */
+function someInTurn(ids: string[], first: number, turns: number, now: Date): string[] {
+  if (ids.length <= first + turns) return ids;
+  const rest = ids.slice(first), at = (Math.floor(now.getTime() / 600_000) * turns) % rest.length;
+  return [...ids.slice(0, first), ...[...rest.slice(at), ...rest.slice(0, at)].slice(0, turns)];
 }
 /** What a rule remembers about each saved bet, without the bets no longer saved or over. */
 const kept = <T>(was: Record<string, T>, ids: string[]): Record<string, T> => Object.fromEntries(Object.entries(was).filter(([id]) => ids.includes(id)));
@@ -248,12 +250,18 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
 }
 
 /** F10 "settled": markets a rule watches. One market when the rule names it; otherwise every market the user has any
- *  other alert rule on, plus My list (the same set "closing soon" uses). Capped so one rule can't fan out. */
-function settledIds(rule: AlertRule, all: AlertRule[], listed: string[], told: (id: string) => boolean = () => false): string[] {
+ *  other alert rule on, plus My list (the same set "closing soon" uses). */
+function watchedIds(rule: AlertRule, all: AlertRule[], listed: string[], told: (id: string) => boolean = () => false): string[] {
   if (rule.market_id) return told(rule.market_id) ? [] : [rule.market_id];
   const own = all.filter((r) => r.enabled && r.kind !== "settled" && r.kind !== "big_trade" && r.market_id).map((r) => r.market_id!);
-  return [...new Set([...own, ...listed])].filter((id) => !told(id)).slice(0, 20);
+  return [...new Set([...own, ...listed])].filter((id) => !told(id));
 }
+/** "A bet is decided" asks about twenty of them a run (each is a request). They were always the first twenty, so with more saved the others were never
+ *  asked about while those stayed open (Dec 28). Now the first ten every run (the ones that are over come first), and the rest take turns. */
+const DECIDED_FIRST = 10, DECIDED_IN_TURN = 10;
+export const decidedNow = (ids: string[], now: Date) => someInTurn(ids, DECIDED_FIRST, DECIDED_IN_TURN, now);
+/** Big trades: every followed Polymarket bet up to this many. The feed takes twenty events a request, so this is five requests at most. */
+const TRADES_MAX = 100;
 
 /** The bets logged with "I placed this" that "a bet is decided" asks about too (Dec 26: the ones with money on them were the only ones it skipped). The
  *  ones My bets settled in the last day come first: the daily job, or the page itself, can be earlier than this alert. Of the open ones PLACED_AT_ONCE
@@ -303,7 +311,9 @@ const usd0 = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 async function bigTradeHits(rule: AlertRule, d: Deps, all: AlertRule[], now: Date) {
   if (!d.fetchBigTrades) return [];
   const listed = rule.market_id ? [] : savedOpen(await d.repo.watchlist.list(), now);
-  const markets = (await Promise.all(settledIds(rule, all, listed).map((id) => d.fetchMarket(id).catch(() => null))))
+  // Polymarket's trades only: a saved Kalshi bet took one of the places and could never have a trade here (Dec 28)
+  const ids = watchedIds(rule, all, listed).filter((id) => !id.startsWith(KALSHI_ID_PREFIX)).slice(0, TRADES_MAX);
+  const markets = (await Promise.all(ids.map((id) => d.fetchMarket(id).catch(() => null))))
     .filter((m): m is Market => !!m);   // a market that left the live data has nothing left to follow
   if (!markets.length) return [];
   const since = Math.floor(now.getTime() / 1000) - BIG_TRADE_LOOKBACK_H * 3600;
@@ -388,7 +398,7 @@ export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[
         if (!d.fetchSettlement && !d.fetchSettlements) continue;
         const saved = await d.repo.watchlist.list();
         const placed: Placed[] = await d.repo.journal.list(), told = (id: string) => d.told?.has(`${rule.id}|${id}`) ?? false;
-        const ids = [...new Set([...(rule.market_id ? [] : placedIds(placed, now, told)), ...settledIds(rule, rules, rule.market_id ? [] : savedOver(saved, now), told)])];
+        const ids = [...new Set([...(rule.market_id ? [] : placedIds(placed, now, told)), ...decidedNow(watchedIds(rule, rules, rule.market_id ? [] : savedOver(saved, now), told), now)])];
         const known = d.fetchSettlements && ids.length ? await d.fetchSettlements(ids) : null;
         for (const id of ids) {
           const st = known ? known[id] : await d.fetchSettlement!(id).catch(() => null);
