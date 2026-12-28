@@ -44,8 +44,10 @@ export function kalshiSearchRank(m: Tick & { question?: string }): 0 | 1 | 2 {
 }
 
 /** The part of the game, which Kalshi names in the series code, often not in the title: KXNCAAF1QTOTAL, and at the end KXNFL1Q, the 1st quarter's winner
- *  (Dec 27: that counted as the full game). "H2H" is head to head (KXNBAH2HPTS), not a 2nd half. */
-const PART = /(?<=[A-Z0-9])(?<!H)([1-4]Q(?!UAL)|[12]H(?!OME))(?=[A-Z]|$)/;
+ *  (Dec 27: that counted as the full game). "H2H" is head to head (KXNBAH2HPTS), not a 2nd half.
+ *  The letter before is matched, not looked behind at: an iPhone before iOS 16.4 can't read "(?<=", and All bets, a game's page and Live, whose code
+ *  has this line, could not start there (e2e/older-iphones.spec.ts). */
+const PART = /[A-GI-Z0-9]([1-4]Q(?!UAL)|[12]H(?!OME))(?=[A-Z]|$)/;
 export const kalshiPeriod = (m: Pick<Market, "kalshi_ticker">): Period | undefined => PART.exec(seriesOf(m))?.[1] as Period | undefined;
 
 /** The kinds of bet people name in a search ("chiefs to win", "lakers spread"). Every Kalshi bet's market_type is "yes/no", so those words found
