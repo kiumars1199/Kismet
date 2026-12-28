@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { btnPrimary } from "@/components/kit/classes";
-import { safeNext } from "@/lib/auth/server";
+import { getMe, safeNext } from "@/lib/auth/server";
 import { TERMS_COOKIE, termsTime } from "@/lib/auth/terms";
 
 export const metadata = { title: "Finish signing in", robots: { index: false } };
@@ -18,18 +18,31 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   // signed straight back out with "Tick the box". Someone whose account already accepted ticks it again, as on Log in.
   const needTick = !termsTime((await cookies()).get(TERMS_COOKIE)?.value);
   const reset = one("type") === "recovery";
+  // Already signed in here (Dec 28): a sign-in link opened a second time, from the email or the browser's history, asked a signed-in
+  // person to "Finish signing in" and tick the 18+ box again, and its button then landed on a page with nothing to say. Now the page
+  // says who is signed in and the main button just goes on. The link can still be used (it may be for another account). Not for a
+  // password reset: that link is the proof the reset page needs.
+  const email = !reset && tokenHash ? (await getMe().catch(() => null))?.user?.email ?? "" : "";
+  const next = safeNext(one("next") || null);
   return (
     <section className="mx-auto flex max-w-xl flex-col items-start gap-4 py-16 md:py-24">
-      <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{/* a reset link said "Finish signing in" over a button that sets a password (Dec 27) */}{reset ? "Reset your password" : "Finish signing in"}</h1>
+      <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{/* a reset link said "Finish signing in" over a button that sets a password (Dec 27) */}{reset ? "Reset your password" : email ? "You're signed in" : "Finish signing in"}</h1>
+      {tokenHash && email && (
+        <div data-testid="confirm-already" className="flex w-full flex-col items-start gap-4">
+          <p className="text-[15px] leading-relaxed text-muted">You&apos;re already signed in as <span className="break-all font-medium text-text">{email}</span>.</p>
+          <Link href={next} className={`${btnPrimary} min-h-12 w-full text-[15px]`} data-testid="confirm-continue">Continue</Link>
+        </div>
+      )}
       {tokenHash ? (
         <>
-          <p className="text-[15px] leading-relaxed text-muted">
-            {reset ? "Tap the button to set a new password." : "Tap the button to sign in to Kismet."} If you didn&apos;t ask for this link, close this page.
+          <p className="text-[15px] leading-relaxed text-muted">{email
+              ? "Is this link for a different account? You can still use it below."
+              : <>{reset ? "Tap the button to set a new password." : "Tap the button to sign in to Kismet."} If you didn&apos;t ask for this link, close this page.</>}
           </p>
           <form method="post" action="/auth/callback" className="flex w-full flex-col items-start gap-4">
             <input type="hidden" name="token_hash" value={tokenHash} />
             <input type="hidden" name="type" value={one("type")} />
-            <input type="hidden" name="next" value={safeNext(one("next") || null)} />
+            <input type="hidden" name="next" value={next} />
             {needTick && (
               <div className="flex w-full flex-col gap-1">
                 <label htmlFor="confirm-accept" className="flex cursor-pointer items-start gap-3 rounded-input border border-border bg-surface p-3 text-sm leading-snug text-soft has-[:focus-visible]:border-accent-border">
@@ -43,7 +56,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               </div>
             )}
             {/* full width, as on Sign up and Log in: it was a small button at the left edge, on the one page whose only job is this tap (Dec 27) */}
-            <button type="submit" className={`${btnPrimary} min-h-12 w-full text-[15px]`} data-testid="confirm-sign-in">{reset ? "Set a new password" : "Sign in"}</button>
+            <button type="submit" className={email ? "min-h-12 w-full rounded-input border border-border px-4 text-[15px] font-semibold text-soft hover:border-accent-border" : `${btnPrimary} min-h-12 w-full text-[15px]`} data-testid="confirm-sign-in">{reset ? "Set a new password" : email ? "Sign in with this link instead" : "Sign in"}</button>
           </form>
         </>
       ) : (
