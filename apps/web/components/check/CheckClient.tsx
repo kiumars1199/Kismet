@@ -578,9 +578,12 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
 
 function Stat({ id, label, value, accent = false }: { id: string; label: string; value: string; accent?: boolean }) {
   return (
-    <div className="rounded-[12px] bg-surface-2 p-2.5">
+    // The number fits its tile (Dec 28). Three tiles share the row, and at a fixed 24 px "1.16x" was wider than its tile on a narrow
+    // screen (a phone zoomed to 150%) and with the phone's text set larger: it ran over the tile's edge. The size now follows the
+    // screen's width between those limits, and the tile gives up a little padding when narrow.
+    <div className="min-w-0 rounded-[12px] bg-surface-2 px-[10px] py-2.5 max-[359px]:px-[6px]">
       <dt className="text-xs font-bold uppercase tracking-[0.08em] text-faint">{label}</dt>
-      <dd data-testid={`chk-${id}`} className={`font-heading text-2xl font-extrabold leading-tight ${accent ? "text-accent" : ""}`}>{value}</dd>
+      <dd data-testid={`chk-${id}`} className={`font-heading text-[clamp(1rem,6.4vw,1.5rem)] font-extrabold leading-tight ${accent ? "text-accent" : ""}`}>{value}</dd>
     </div>
   );
 }
