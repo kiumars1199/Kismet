@@ -3,7 +3,8 @@
 // statuses to <AvailabilityProvider> (root layout); no state chosen: "Check your state", linking to where it is set.
 import { fetchTwice } from "@/lib/ask";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { usePush } from "@/components/shell/LinkPending";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { useMe } from "@/lib/me";
 import { stateHref, stateNext } from "@/lib/state-next";
@@ -42,24 +43,25 @@ export function useAvailability(): Avail {
 
 /** "Check your state" goes to the public /state page (works signed out), coming back here after the pick. */
 export function useStateLink() {
-  const router = useRouter();
-  return (e: MouseEvent) => {
+  const { push, opening } = usePush();
+  const toState = (e: MouseEvent) => {
     e.stopPropagation();
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
-    router.push(`/state?next=${encodeURIComponent(stateNext(window.location.pathname) + window.location.search)}`);
+    push(`/state?next=${encodeURIComponent(stateNext(window.location.pathname) + window.location.search)}`);
   };
+  return { toState, opening };
 }
 
 /** The link that opens the state picker (public /state, back here after the pick). Reuse it anywhere a "set your state"
  *  action is needed, e.g. F6's How to bet guide. Safe inside a card's full-cover link (stops propagation, sits above it). */
 export function StateLink({ children, className = "" }: { children: ReactNode; className?: string }) {
-  const toState = useStateLink();
+  const { toState, opening } = useStateLink();
   // The server-rendered href already carries the page to come back to (the path; the query is added on click, since a
   // static page like "/" is rendered without it), so a tap before hydration or "open in new tab" still returns here.
   const pathname = usePathname();
   const href = stateHref(pathname);
-  return <Link href={href} data-testid="state-link" className={`relative z-10 -my-3.5 inline-flex min-h-11 items-center underline underline-offset-2 hover:text-text ${className}`} onClick={toState}>{children}</Link>;
+  return <Link href={href} data-testid="state-link" className={`relative z-10 -my-3.5 inline-flex min-h-11 items-center underline underline-offset-2 hover:text-text ${className}`} onClick={toState}>{children}{opening}</Link>;
 }
 
 export function VenueAvailability({ venue, className = "" }: { venue: VenueKey; className?: string }) {

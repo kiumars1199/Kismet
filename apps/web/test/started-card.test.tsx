@@ -7,7 +7,7 @@ import type { ApiRow } from "@/lib/api";
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push() {}, replace() {}, prefetch() {} }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/components/watch/WatchStar", () => ({ WatchStar: () => null }));
 vi.mock("@/components/journal/LogBetButton", () => ({ LogBetButton: () => <button>I placed this</button>, kalshiLogTarget: () => null }));
-vi.mock("@/components/shell/LinkPending", () => ({ LinkPending: () => null }));
+vi.mock("@/components/shell/LinkPending", () => ({ LinkPending: () => null, usePush: () => ({ push() {}, opening: null }) }));
 const { IceRow } = await import("@/components/screener/IceHome");
 
 const row = (startsIn: number, game = true): ApiRow => {
