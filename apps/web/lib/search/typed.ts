@@ -5,9 +5,16 @@ const COMMA_HALF = /(^|[^\d,.])(\d{1,3}),5(?![\d,])/g;   // "45,5"; not "1,500" 
 const LONG_DASH = /(^|\s)[–—‒](?=\s?\d)/g;               // not the one inside "2026–27"
 const O_U = /(^|\s)([ou])\s?(?=\d{1,3}\.5(?:\s|$))/gi;    // only with a half: "u20" is a soccer age group
 
+// Said in words (Dec 28): "colts plus 7", "bengals minus 7" and "curry less than 30" found nothing. Not "by more than 7" (lib/check/spread.ts reads it), and
+// "less than 30" only where it ends the search or a player's number follows: "closes in less than 2 hours" is a time.
+const PLUS_MINUS = /(\s)(plus|minus)\s+(?=\d{1,2}(?:\.\d)?(?:\s|$)|\d{3,4}(?:\s|$))/gi;
+const THAN = /(?<!\bby )\b(less|fewer|more) than (?=\d{1,3}(?:\.\d)?(?:\s*$|\s+(?:points?|pts|(?:rushing |receiving |passing )?(?:yards?|yds)|rebounds?|assists?|goals?|runs?|threes|catches|receptions|strikeouts?|hits|touchdowns?|tds?)\b))/gi;
+
 export function plainLines(q: string): string {
   if (!/[\d½]/.test(q)) return q;
   const out = q.replace(HALF, (_, n?: string) => `${n?.trim() ?? "0"}.5`).replace(COMMA_HALF, "$1$2.5").replace(LONG_DASH, "$1-")
-    .replace(O_U, (_, before: string, w: string) => `${before}${w.toLowerCase() === "o" ? "over" : "under"} `);
+    .replace(O_U, (_, before: string, w: string) => `${before}${w.toLowerCase() === "o" ? "over" : "under"} `)
+    .replace(PLUS_MINUS, (_, gap: string, w: string) => `${gap}${w.toLowerCase() === "plus" ? "+" : "-"}`)
+    .replace(THAN, (_, w: string) => (w.toLowerCase() === "more" ? "over " : "under "));
   return out.length > 120 ? q : out;   // "over" for "o" must not make a search longer than one may be (FilterState q)
 }

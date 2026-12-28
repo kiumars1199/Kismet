@@ -5,17 +5,27 @@ import type { ParsedQuery } from "@/lib/search/parse";
 import type { Market } from "@/lib/types";
 import { teamWords, wordsOf } from "./spread";
 
-const WHO = new RegExp(String.raw`^(.+?)\s+(?:(?<safe>(?:to\s+)?(?:wins?\s+)?or\s+(?:to\s+)?(?:draws?|ties?)|double\s+chance|(?:will not|won[’']?t|not|doesn[’']?t|don[’']?t)\s+(?:to\s+)?lose(?:\s+(?:to|against))?)|(?<not>(?:will not|won[’']?t|not|doesn[’']?t|don[’']?t)\s+(?:to\s+)?(?:win|beat))|(?<beat>(?:to\s+)?(?:beats?|beating|defeats?|defeating|upsets?|upsetting|wins?\s+(?:over|against))|over)|(?<lose>(?:to\s+)?(?:loses?|losing)(?:\s+(?:to|against))?)|(?<cover>(?:to\s+)?covers?(?:\s+the\s+spread)?)|(?<win>(?:to\s+)?(?:wins?|winning)(?:\s+outright)?|outright|ml|m/l|money\s?line))(?:\s+(.*))?$`, "i");
+const WHO = new RegExp(String.raw`^(.+?)\s+(?:(?<safe>(?:to\s+)?(?:wins?\s+)?or\s+(?:to\s+)?(?:draws?|ties?)|double\s+chance|(?:will not|won[’']?t|not|doesn[’']?t|don[’']?t)\s+(?:to\s+)?lose(?:\s+(?:to|against))?)|(?<not>(?:will not|won[’']?t|not|doesn[’']?t|don[’']?t)\s+(?:to\s+)?(?:win|beat))|(?<beat>(?:to\s+)?(?:beats?|beating|defeats?|defeating|upsets?|upsetting|wins?\s+(?:over|against))|over)|(?<lose>(?:to\s+)?(?:loses?|losing)(?:\s+(?:to|against))?)|(?<cover>(?:(?:will not|won[’']?t|not|doesn[’']?t|don[’']?t|can[’']?t)\s+)?(?:to\s+)?covers?(?:\s+the\s+spread)?)|(?<win>(?:to\s+)?(?:wins?|winning)(?:\s+outright)?|outright|ml|m/l|money\s?line))(?:\s+(.*))?$`, "i");
+
+/** The side said first ("against the bengals", "fade the bengals", "bet on the colts") or last, as Kalshi's own buttons ("colts yes", "bengals no"),
+ *  written the way WHO reads it. Each led with the likelier team, so "against the bengals" offered the Bengals to win (Dec 28). A bet against a team is
+ *  No on it: in soccer that wins on a draw too. */
+const AGAINST = /^(?:(?:bet(?:ting)?|going|go)\s+)?against\s+(.+)$|^fad(?:e|ing)\s+(.+)$|^(.+)\s+no$/i, FOR = /^(?:bet(?:ting)?(?:\s+on)?|take|taking|pick|back(?:ing)?)\s+(.+)$|^(.+)\s+yes$/i;
+const plainSide = (q: string): string => {
+  if (WHO.test(q)) return q;
+  const no = AGAINST.exec(q), yes = no ? null : FOR.exec(q);
+  return no ? `${no[1] ?? no[2] ?? no[3]} won't win` : yes ? `${yes[1] ?? yes[2]} win` : q;
+};
 
 /** What such a search asks for. `named`: the words before the verb; `near`: the last of them; `rest`: the search without the verb. */
 export interface WinnerAsk { named: string[]; near: string; not: boolean; lose: boolean; cover: boolean; rest: string }
 /** undefined = no such words, or something else after them ("colts win super bowl").
  *  "chelsea or draw", "won't lose", "double chance" found nothing: Kalshi sells that as No on the other team's win (Dec 27). */
 export function winnerAsked(q: string, read: (s: string) => ParsedQuery): WinnerAsk | undefined {
-  const m = WHO.exec(q.replace(/[?!.]+$/, "").trim());
+  const m = WHO.exec(plainSide(q.replace(/[?!.]+$/, "").trim()));
   if (!m) return undefined;
-  const { safe, beat, cover } = m.groups!, not = safe ?? m.groups!.not, lose = safe ?? m.groups!.lose, after = read(m[8] ?? ""), named = wordsOf(read(m[1]!).text.join(" ")), near = named.at(-1);
-  if (!near || after.periods || (after.text.length > 0) !== !!beat && !(lose || not)) return undefined;
+  const { safe, beat, cover } = m.groups!, not = safe ?? m.groups!.not ?? /^(?:will not|won|not|doesn|don|can)/i.exec(cover ?? "")?.[0], lose = safe ?? m.groups!.lose, after = read(m[8] ?? ""), named = wordsOf(read(m[1]!).text.join(" ")), near = named.at(-1);
+  if (!near || after.periods || (after.text.length > 0) !== !!beat && !(lose || not) && !/upset/i.test(beat ?? "")) return undefined;   // "colts upset" names no one after it, and offered the favorite (Dec 28)
   return { named, near, not: !!not, lose: !!lose, cover: !!cover, rest: `${m[1]} ${m[8] ?? ""}` };
 }
 

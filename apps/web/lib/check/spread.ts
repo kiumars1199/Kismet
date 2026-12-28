@@ -39,6 +39,8 @@ export function teamWords(m: KalshiBet, team: string): { own: Set<string>; game:
 export interface SpreadAsk { gives: boolean; n: number; rest: string; near?: string; part: boolean }
 /** undefined = no spread was typed, or not clear by whom. */
 export function spreadAsked(q: string, read: (s: string) => ParsedQuery): SpreadAsk | undefined {
+  // "colts to cover +7.5": the word adds nothing to the line, and offered the Colts to win by 4 (Dec 28). "won't cover" is the other side: lib/check/winner.ts
+  if (LINE.test(q) && !/(?:\bnot|n[’']?t)\s+(?:to\s+)?cover/i.test(q)) q = q.replace(/\s(?:to\s+)?cover(?:s|ing)?(?:\s+the(?:\s+spread)?)?(?=\s)/i, "");
   const line = lineOf(q);
   if (!line) return undefined;
   const { gives, n } = line, typedBefore = q.slice(0, line.at), after = q.slice(line.end), beats = gives ? BEATS.exec(typedBefore) : null;

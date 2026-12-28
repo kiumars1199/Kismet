@@ -246,7 +246,7 @@ function severalHits(ix: KalshiIndex, query: KalshiQuery, q: string, now: number
 }
 
 /** "steelers cover", "will the steelers cover the spread" (found nothing, Dec 27). */
-const COVER = /^(.+?)\s+(?:(?:will|to)\s+)?covers?(?:\s+the\s+spread)?$/i;
+const COVER = /^(.+?)\s+(?:(?:will not|won[’']?t|not|doesn[’']?t|don[’']?t|can[’']?t)\s+)?(?:(?:will|to)\s+)?covers?(?:\s+the\s+spread)?$/i;
 const covered = (q: string) => COVER.exec(q.replace(/[?!.]+$/, "").trim());
 
 /** The words of all titles, labels and nicknames, with how many bets have each. Made at the first search that finds nothing, kept with the index. */
