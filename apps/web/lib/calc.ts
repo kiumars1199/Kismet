@@ -3,6 +3,13 @@ const ok = (...xs: number[]) => xs.every(Number.isFinite);
 
 export const feePerShare = (p: number, rate: number) => rate * p * (1 - p);
 
+/** The fee on a whole order. Kalshi rounds it up to the next cent (its fee schedule: "round up = rounds to the next cent"), so 10 shares at 20%
+ *  cost $0.12, not $0.11. 1e-6 of a cent is float noise: 100 shares at 50% stay $1.75. */
+export function orderFee(p: number, rate: number, shares: number, roundUp: boolean): number {
+  const total = feePerShare(p, rate) * shares;
+  return roundUp ? Math.max(0, Math.ceil(total * 100 - 1e-6)) / 100 : total;
+}
+
 export interface ReturnResult {
   fee: number;          // per share
   cost: number;         // price + fee
