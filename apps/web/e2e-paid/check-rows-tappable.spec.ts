@@ -21,7 +21,12 @@ test("the rows are introduced on screen, each ends in a chevron, and nothing mov
   expect((await found.boundingBox())!.y, "above the rows").toBeLessThan((await rows.first().boundingBox())!.y);
   expect(Math.abs((await freeLine.boundingBox())!.y - y0), "the line above did not move").toBeLessThanOrEqual(1);
   for (let i = 0; i < n; i++) {
-    expect(await rows.nth(i).evaluate((el) => getComputedStyle(el, "::after").content)).toBe('"›"');
+    // a drawn chevron (two borders of an empty box), with no character for a screen reader to read out
+    const after = await rows.nth(i).evaluate((el) => { const c = getComputedStyle(el, "::after"); return { content: c.content, w: parseFloat(c.width), top: parseFloat(c.borderTopWidth), right: parseFloat(c.borderRightWidth) }; });
+    expect(after.content).toBe('""');
+    expect(after.w).toBeGreaterThanOrEqual(6);
+    expect(after.top).toBeGreaterThan(0);
+    expect(after.right).toBeGreaterThan(0);
     expect((await rows.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
