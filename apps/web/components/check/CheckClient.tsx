@@ -335,11 +335,19 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   // The answer comes into view (Dec 27). On a small phone (320 to 375 px wide) the result, the daily-limit card and "we couldn't find it"
   // all start below the screen's bottom edge or under the tab bar: a row was tapped and nothing seemed to happen. When less than
   // 220 px of the answer would show, the page moves it to the top. A taller phone already shows it, and nothing moves there.
+  const picked = useRef(false);   // a search row was just chosen: its answer takes the focus the row had
   const answerFor = found?.kind === "ok" ? `ok:${found.data.market.id}` : found?.kind === "limit" || found?.kind === "missing" ? found.kind : "";
   useEffect(() => {
     if (!answerFor) return;
     const el = document.querySelector<HTMLElement>("[data-check-answer]");
     if (!el) return;
+    // The answer to a row someone picked takes the focus that row had (Dec 28, accessibility review). The row is gone once the answer is
+    // up, so focus fell back to the top of the page: with a keyboard or a screen reader the way to the result led through the header,
+    // the box, Check and the Pro link again. Only after a pick, and only when focus is nowhere: a page opened on a result leaves it alone.
+    if (picked.current) {
+      picked.current = false;
+      if (!document.activeElement || document.activeElement === document.body) el.focus({ preventScroll: true });
+    }
     const TAB_BAR = 82;   // the phone's bottom bar lies over the page's last 82 px
     if (window.innerHeight - TAB_BAR - el.getBoundingClientRect().top >= 220) return;
     el.scrollIntoView({ block: "start" });
@@ -420,7 +428,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         <ul data-testid="check-hits" className="flex flex-col gap-2">
           {hits.map((h) => (
             <li key={`${h.id}-${h.side_index}`}>
-              <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) push(openHref(h)); else { lastHits.current = hits; const to = `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`; if (window.location.pathname + window.location.search !== to) window.history.pushState(null, "", to); /* a double tap added the address twice, and the first Back then did nothing (Dec 27) */ } /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page). A step in the history, so Back returns to these rows. */ }}
+              <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) push(openHref(h)); else { picked.current = true; lastHits.current = hits; const to = `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`; if (window.location.pathname + window.location.search !== to) window.history.pushState(null, "", to); /* a double tap added the address twice, and the first Back then did nothing (Dec 27) */ } /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page). A step in the history, so Back returns to these rows. */ }}
                 className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border">
                 {/* four lines, not two (Dec 28): zoomed in, or with larger text, "Chiefs to win by 10 or more points (vs…" lost the other team,
                     which is what tells two rows apart. Still capped, for a title that is a paragraph. */}
@@ -433,7 +441,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       {!busy && hits.length === 0 && text && found === null && null}
 
       {found?.kind === "missing" && (
-        <p data-testid="check-missing" data-check-answer role="alert" style={deepLink ? { minHeight: "var(--miss-h)" } : undefined} className="scroll-mt-3 rounded-card border border-border bg-surface p-4 text-sm text-soft">We couldn&apos;t find an open bet at that link. Try searching by words above.</p>
+        <p data-testid="check-missing" data-check-answer tabIndex={-1} role="alert" style={deepLink ? { minHeight: "var(--miss-h)" } : undefined} className="scroll-mt-3 rounded-card border border-border bg-surface p-4 text-sm text-soft">We couldn&apos;t find an open bet at that link. Try searching by words above.</p>
       )}
       {/* announced (Dec 25): these two answers were plain text, so a screen reader heard nothing after a tap on Check that failed */}
       {found?.kind === "error" && <p role="alert" data-testid="check-problem" className="rounded-card border border-border bg-surface p-4 text-sm text-soft">{found.text}</p>}
@@ -445,7 +453,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         </div>
       )}
       {found?.kind === "limit" && (
-        <div data-testid="check-upgrade" data-check-answer className="scroll-mt-3 flex flex-col items-start gap-3 rounded-card border border-accent-border bg-surface p-5">
+        <div data-testid="check-upgrade" data-check-answer tabIndex={-1} className="scroll-mt-3 flex flex-col items-start gap-3 rounded-card border border-accent-border bg-surface p-5">
           <p className="text-sm text-soft">Free includes 1 bet check a day, and you&apos;ve used it. Pro and Premium check as many bets as you like.</p>
           {/* when the next one comes: worked out in the browser (the card can be in the server's HTML), in a line that is always there, so it moves nothing */}
           <p data-testid="check-next" className="-mt-1 min-h-5 text-[13px] text-muted">{nextCheck}</p>
@@ -459,7 +467,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       {!data && deepLink && loading && found?.kind !== "limit" && <div data-testid="check-skeleton" aria-hidden="true" className="min-h-[var(--check-h)] animate-pulse rounded-card border border-border bg-surface" />}
 
       {data && cur && r && (
-        <div aria-label="Check result" role="region" data-check-answer style={{ minHeight: "var(--check-h)" }} className="scroll-mt-3 flex flex-col gap-3">
+        <div aria-label="Check result" role="region" data-check-answer tabIndex={-1} style={{ minHeight: "var(--check-h)" }} className="scroll-mt-3 flex flex-col gap-3">
           <section data-testid="check-verdict-card" className={`flex flex-col gap-3.5 rounded-hero border bg-surface p-[18px] ${verdict?.good ? "border-accent" : "border-border"}`}>
             <div className="flex items-center justify-between gap-3">
               {/* the event's name, unless the title already says it: "Colts vs. Texans" sat right above "Colts vs. Texans" (lib/format eventLineOver) */}
