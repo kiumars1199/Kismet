@@ -1,18 +1,18 @@
 # Shadow ledger: Gate 1 on live data
 
-Generated 2026-12-18 07:41 UTC. Rows logged 2026-12-04 to 2026-12-18. Internal evidence only: nothing here is shown to users, and nothing here is
+Generated 2026-12-25 07:48 UTC. Rows logged 2026-12-04 to 2026-12-25. Internal evidence only: nothing here is shown to users, and nothing here is
 a claim about future returns.
 
 ## Status
 
 - ODDSPAPI_KEY is set. Fair prices come from de-vigged Pinnacle boards (engine/fair), refreshed within the
   OddsPapi budget below.
-- OddsPapi requests: 6 today (cap 6 a day), 94 this month (hard stop 230).
-- Rows logged: 201897 (449 fair-value bets, 201448 venue-only).
-- Picks (first crossing of 2 pts per market and side): 326, of which settled 266, open 60.
-- Scored out of sample: 89 (settled picks logged before their market closed).
-- Fair price age at logging: median 16.3 h; 177 settled picks left out for a fair price older than 12 h (or of unknown age).
-- Picks with a book size recorded: 266 of 326 (Kalshi sizes are not available).
+- OddsPapi requests: 6 today (cap 6 a day), 136 this month (hard stop 230).
+- Rows logged: 305120 (664 fair-value bets, 304456 venue-only).
+- Picks (first crossing of 2 pts per market and side): 531, of which settled 491, open 40.
+- Scored out of sample: 166 (settled picks logged before their market closed).
+- Fair price age at logging: median 16.7 h; 325 settled picks left out for a fair price older than 12 h (or of unknown age).
+- Picks with a book size recorded: 417 of 531 (Kalshi sizes are not available).
 
 ## Gate 1 numbers
 
@@ -22,14 +22,27 @@ market settled and the fair price has no fitted parameters, so all settled rows 
 
 | Group | Picks | Events | Hit rate | Avg fair | Pts per share | Return per $1 | Clustered t |
 |---|---|---|---|---|---|---|---|
-| All | 89 | 37 | 44.9% | 51.2% | -3.33 | +2.1% | -0.38 |
-| Soccer | 28 | 14 | 75.0% | 49.1% | +29.00 | +88.6% | +2.56 |
-| US sports | 61 | 23 | 31.1% | 52.1% | -18.17 | -37.5% | -1.93 |
+| All | 166 | 65 | 47.0% | 51.0% | -1.10 | +3.4% | -0.19 |
+| Soccer | 46 | 20 | 65.2% | 50.0% | +18.20 | +57.5% | +2.02 |
+| US sports | 120 | 45 | 40.0% | 51.4% | -8.50 | -17.3% | -1.25 |
 
 Pts per share = mean of (win - ask - fee) in points; return per $1 = the same per dollar staked at the ask after fee.
 If the model were right, the hit rate would sit near the average fair chance.
 
-**n = 89 is below Gate 1's 100 picks. Report the numbers; draw no conclusion.**
+## Same limit, counted from when we last checked the price
+
+Not Gate 1, and never a pass: a second reading, decided after the first results were seen. Gate 1 above counts a price's age
+from when the bookmaker last changed it, so a price that didn't move is left out even if it was confirmed minutes earlier.
+Known for 27 settled picks (logged since Dec 23, 2026).
+
+| Group | Picks | Events | Hit rate | Avg fair | Pts per share | Return per $1 | Clustered t |
+|---|---|---|---|---|---|---|---|
+| Checked within 12 h | 15 | 3 | 53.3% | 50.6% | +5.81 | +18.4% | +0.64 |
+
+## Reading Gate 1
+
+n = 166 reaches Gate 1's 100-pick floor pooled; Gate 1 itself is per segment (topic x payout range x edge size)
+and needs t >= 2 with a positive result. Pooled t is -0.19. Segment cells are not split here: re-run the honest-backtest cell split on the ledger before reading this as a pass.
 
 ## How the ledger works
 
