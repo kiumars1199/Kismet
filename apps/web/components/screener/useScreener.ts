@@ -103,7 +103,10 @@ export function useScreener(mode: Mode, serverPage?: MarketsResponse, defaults?:
   // The server already resolved "Your topics" for the URL the page loaded with (firstPage), so the profile landing later is not a new
   // question: it refetched the same answer and "Updating bets…" came and went (CLS 0.024). `query` still carries the favorites, so "Show more" asks for the right pages.
   const initialKey = useRef(initial ? key : null);
-  const fetchKey = `${mode}?${key}#${watchKey}#${initialKey.current === key ? "" : favKey}`;
+  // The home's own range is not in the address. It changes under an open Today when a slow save of "Today opens on" is answered after the tap on
+  // Today (Dec 28): the tab went to 1.5–3x and the list under it stayed the old range's.
+  const opensOn = defaults && !defaults.owns(new URLSearchParams(key)) ? `${defaults.patch.pays_min ?? ""}-${defaults.patch.pays_max ?? ""}` : "";
+  const fetchKey = `${mode}?${key}#${watchKey}#${initialKey.current === key ? "" : favKey}#${opensOn}`;
   const load = useCallback(
     (s: typeof query, init?: RequestInit) =>
       (mode === "flags" ? fetchFlags : fetchMarkets)(s, init).then((d) => (state.watchlisted_only ? { ...d, groups: undefined, rows: d.rows.filter((r) => keep(r.market.id)) } : d)), // groups dropped: they would point past filtered rows
