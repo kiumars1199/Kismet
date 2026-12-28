@@ -240,7 +240,7 @@ function JournalSummary() {
   const store = useStoreState();
   const pro = useProfile().numbers_mode === "pro";
   if (!rows.length && store !== "ready") return <StoreNotice what="your bets" />;
-  if (!rows.length) return <Muted>No bets logged yet. Use “Log this bet” in any market.</Muted>;
+  if (!rows.length) return <Muted>No bets yet. Tap “I placed this” on a bet in Today, or add one in My bets.</Muted>;
   const s = summarize(rows);
   const tone = (x: number | null) => (x === null || x === 0 ? "" : x > 0 ? "text-positive" : "text-negative");
   const cell = (label: string, value: string, cls = "") => (
