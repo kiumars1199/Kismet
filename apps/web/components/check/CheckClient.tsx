@@ -180,7 +180,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         window.history.replaceState(null, "", `/check?m=${encodeURIComponent(data.market.id)}&side=${data.side}`);
       }
     } catch {
-      if (!old()) setFound({ kind: "error", text: NO_CONNECTION, again: body });
+      // `again`: only for a bet named by its id. A pasted link's answer is finished by whoever asked (a Kalshi link opens its bet's page),
+      // and "Check" is still there with the link in the box.
+      if (!old()) setFound({ kind: "error", text: NO_CONNECTION, again: body.m ? body : undefined });
     } finally { if (!old()) setBusy(false); }
   }
 
@@ -484,7 +486,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       {found?.kind === "error" && <p role="alert" data-testid="check-problem" className="rounded-card border border-border bg-surface p-4 text-sm text-soft">{found.text}</p>}
       {/* A bet's lookup that never got an answer (Dec 28): the message said "try again" and there was nothing to try it with. A row tapped
           on a weak signal left an empty page (the rows had gone), and a result's own address opened with no signal left only the browser's
-          reload. The same lookup, one tap away. A search that failed needs none: "Check" is still there with the words in the box. */}
+          reload. The same lookup, one tap away. A search or a pasted link that failed needs none: "Check" is still there with the words in the box. */}
       {found?.kind === "error" && found.again && (
         <button type="button" data-testid="check-again" disabled={busy} onClick={() => { picked.current = true; /* the answer takes the focus this button gives up */ void run(found.again!); }}
           className="flex min-h-12 w-full items-center justify-center rounded-button border border-accent-border bg-surface px-4 text-[15px] font-bold text-accent hover:border-accent disabled:opacity-60">Try again</button>

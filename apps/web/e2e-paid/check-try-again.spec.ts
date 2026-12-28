@@ -59,3 +59,17 @@ test("a search that failed has no Try again: Check is still there with the words
   await expect(page.getByTestId("check-problem")).toHaveText(MESSAGE, { timeout: 30_000 });
   await expect(page.getByTestId("check-again")).toHaveCount(0);
 });
+
+test("a pasted link that failed has none either: the link is still in the box, and Check asks again", async ({ page }) => {
+  await page.setExtraHTTPHeaders({ "x-e2e-device": `again-link-${Date.now()}` });
+  await page.goto("/check");
+  await page.waitForLoadState("networkidle");
+  await page.route("**/api/check", (r) => r.abort());
+  const link = "https://polymarket.com/event/some-game/some-bet";
+  await page.getByLabel("Bet link or words").fill(link);
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByTestId("check-problem")).toHaveText(MESSAGE, { timeout: 30_000 });
+  await expect(page.getByTestId("check-again")).toHaveCount(0);
+  await expect(page.getByLabel("Bet link or words")).toHaveValue(link);
+  await expect(page.getByRole("button", { name: "Check", exact: true })).toBeEnabled();
+});
