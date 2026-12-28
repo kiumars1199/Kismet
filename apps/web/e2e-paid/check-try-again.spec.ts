@@ -22,10 +22,12 @@ test("a row tapped with no signal: Try again brings the answer once the signal i
   await expect(again).toBeVisible();
   await expect(again).toHaveText("Try again");
   expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  // still no signal: the same message, and the button is still there
+  // still no signal: the same message, as a new alert (so it is read out again), and the button is still there
+  await page.getByTestId("check-problem").evaluate((el) => el.setAttribute("data-first", "1"));
   await again.click();
   await expect(page.getByTestId("check-problem")).toHaveText(MESSAGE);
   await expect(again).toBeEnabled();
+  await expect(page.locator('[data-testid="check-problem"][data-first]')).toHaveCount(0);
 
   await page.unroute("**/api/check");
   await again.click();
