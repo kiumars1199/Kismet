@@ -35,6 +35,7 @@ export interface ComboLeg {
   question: string;
   outcome: string;
   eventId: string;
+  game?: string;          // the game, when Polymarket splits it over several events ("Colts vs. Texans", "... - Player Props"), each with its own id
   event: string;
   base: CheckBase;
 }
@@ -44,7 +45,7 @@ export interface ComboCheck {
   error: "too_few" | "no_model" | null;
   noModel: string | null;       // the first leg without a model chance
   numbers: ComboNumbers | null;
-  sameEvent: string[];          // event names that appear on more than one leg
+  sameEvent: string[];          // names of the events (or games) that more than one leg is from
   scoreNote: string | null;     // why there is no score (same-event legs), else null
   drop: { index: number; numbers: ComboNumbers } | null;   // the leg whose removal raises the score most
 }
@@ -59,13 +60,25 @@ function numbersOf(legs: ComboLeg[]): ComboNumbers | null {
   return { legs: legs.length, chance, multiplier, edge, score: sameEvents(legs).length ? null : score(edge, n) };
 }
 
-export function sameEvents(legs: Pick<ComboLeg, "eventId" | "event">[]): string[] {
-  const count = new Map<string, number>();
-  for (const l of legs) count.set(l.eventId, (count.get(l.eventId) ?? 0) + 1);
-  return [...new Set(legs.filter((l) => count.get(l.eventId)! > 1).map((l) => l.event))];
+type Placed = Pick<ComboLeg, "eventId" | "game" | "event">;
+/** Legs by game, else by event. By the event's id alone, "Colts to win" and a Colts touchdown (two events, one game) were scored together, their
+ *  chances multiplied (Dec 28). `event`: the shortest of their names, the game's own ("Colts vs. Texans", not "... - Player Props"). */
+function byGame<T extends Placed>(legs: T[]): { event: string; legs: T[] }[] {
+  const by = new Map<string, { event: string; legs: T[] }>();
+  for (const l of legs) {
+    const key = l.game ?? l.eventId, e = by.get(key);
+    if (!e) { by.set(key, { event: l.event, legs: [l] }); continue; }
+    e.legs.push(l);
+    if (l.event.length < e.event.length) e.event = l.event;
+  }
+  return [...by.values()].filter((e) => e.legs.length > 1);
 }
 
-type AdviceLeg = Pick<ComboLeg, "eventId" | "event"> & Partial<Pick<ComboLeg, "key" | "question" | "outcome" | "base">>;
+export function sameEvents(legs: Placed[]): string[] {
+  return [...new Set(byGame(legs).map((e) => e.event))];
+}
+
+type AdviceLeg = Placed & Partial<Pick<ComboLeg, "key" | "question" | "outcome" | "base">>;
 
 /** Of two legs from one event, the one whose removal leaves the better combo (the checkCombo "weakest leg" rule: higher score, then
  *  higher edge). Null when the legs are not scored yet, or when it makes no difference. Only the combo's own legs are used. */
@@ -83,12 +96,11 @@ function weakerOfPair(legs: AdviceLeg[], pair: AdviceLeg[]): AdviceLeg | null {
 /** With no score for same-event legs, say which leg to drop: 'Drop one of the two Denmark vs. Norway bets. "Q" (Yes) is the weaker one.'
  *  (one line per event; the weaker leg is named once the legs are scored, and left out when they are equal or not scored yet). */
 export function sameEventAdvice(legs: AdviceLeg[]): string[] {
-  const by = new Map<string, { event: string; legs: AdviceLeg[] }>();
-  for (const l of legs) { const e = by.get(l.eventId); if (e) e.legs.push(l); else by.set(l.eventId, { event: cleanEventLine(l.event), legs: [l] }); }
-  return [...by.values()].filter((e) => e.legs.length > 1).map((e) => {
-    if (e.legs.length !== 2) return `Keep one of the ${e.legs.length} ${e.event} bets and drop the rest.`;
+  return byGame(legs).map((e) => {
+    const event = cleanEventLine(e.event);
+    if (e.legs.length !== 2) return `Keep one of the ${e.legs.length} ${event} bets and drop the rest.`;
     const weak = weakerOfPair(legs, e.legs);
-    return `Drop one of the two ${e.event} bets.${weak?.question ? ` "${weak.question}" (${weak.outcome}) is the weaker one.` : ""}`;
+    return `Drop one of the two ${event} bets.${weak?.question ? ` "${weak.question}" (${weak.outcome}) is the weaker one.` : ""}`;
   });
 }
 

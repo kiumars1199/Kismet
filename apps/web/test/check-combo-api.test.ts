@@ -14,7 +14,7 @@ describe("leg lookup", () => {
     expect(Object.keys(leg).sort()).toEqual(["market", "outcome", "price", "side", "venue"]);
     const text = JSON.stringify(leg);
     for (const k of ["winProb", "win_prob", "model", "edge", "score", "neff"]) expect(text).not.toContain(k);
-    expect(Object.keys(leg.market).sort()).toEqual(["event", "event_id", "id", "question"]);
+    expect(Object.keys(leg.market).filter((k) => k !== "game").sort()).toEqual(["event", "event_id", "id", "question"]);   // `game`: only a dated game has it
   });
 });
 

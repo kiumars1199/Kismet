@@ -4,13 +4,13 @@ import { MAX_COMBO_LEGS } from "./combo";
 
 export const STORE_KEY = "kismet.combo.legs.v1";
 
-export interface StoredLeg { key: string; marketId: string; side: 0 | 1; question: string; outcome: string; eventId: string; event: string; price: number }
+export interface StoredLeg { key: string; marketId: string; side: 0 | 1; question: string; outcome: string; eventId: string; /** see ComboLeg */ game?: string; event: string; price: number }
 
 const isLeg = (x: unknown): x is StoredLeg => {
   const l = x as Partial<StoredLeg> | null;
   return !!l && typeof l === "object" && typeof l.key === "string" && typeof l.marketId === "string" && (l.side === 0 || l.side === 1)
     && typeof l.question === "string" && typeof l.outcome === "string" && typeof l.eventId === "string" && typeof l.event === "string"
-    && typeof l.price === "number" && Number.isFinite(l.price);
+    && typeof l.price === "number" && Number.isFinite(l.price) && (l.game === undefined || typeof l.game === "string");
 };
 
 /** What sessionStorage held: valid legs only, one per market, at most the combo maximum. Anything malformed is []. */
