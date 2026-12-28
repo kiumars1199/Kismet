@@ -39,7 +39,7 @@ test("Take a break and Delete account open Log in, and come back to the account"
   const signedIn = await context.cookies();
   await context.clearCookies();
   await page.getByTestId("pause-confirm").click();
-  await expect(page).toHaveURL(/\/login\?next=%2Faccount$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Faccount&ended=1$/);
 
   await context.addCookies(signedIn);
   await page.goto("/account");
@@ -48,5 +48,5 @@ test("Take a break and Delete account open Log in, and come back to the account"
   await page.getByLabel(`Type ${email} to confirm`).fill(email);
   await context.clearCookies();
   await page.getByRole("dialog").getByRole("button", { name: /Delete/ }).last().click();
-  await expect(page).toHaveURL(/\/login\?next=%2Faccount$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Faccount&ended=1$/);
 });

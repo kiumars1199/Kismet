@@ -15,6 +15,13 @@ export function saidSignedOut(res: Pick<Response, "status"> | null | undefined):
  *  comes back to this page. */
 export function wentToLogin(res: Pick<Response, "status"> | null | undefined): boolean {
   if (res?.status !== 401) return false;
-  window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+  window.location.assign(loginAfterEnd());
   return true;
+}
+
+/** Log in, for a page whose sign-in ended under it (Dec 28). It comes back to this page as it is, with what follows the "?" (that was
+ *  dropped), and says "You were signed out" (ended=1, as the middleware's own redirect does): the button the person tapped had just
+ *  turned into a bare login form, with no reason given. */
+export function loginAfterEnd(): string {
+  return `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}&ended=1`;
 }
