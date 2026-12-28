@@ -5,6 +5,7 @@
 // T-302: the body renders only while the sheet is open (its words were in the page's HTML, unseen, before), labels
 // are plain (no "spread", lib/banned.ts), every control is at least 44px tall, and on Best bets the sheet also holds
 // Sort and "On Polymarket US" (the chip row on the page keeps only the everyday choices).
+import { numberChars, typedNumber } from "@/lib/check/price";
 import { choices } from "@/lib/filters/choices";
 import { withinHours } from "@/lib/filters/closes";
 import { softNav, went } from "@/lib/softNav";
@@ -197,9 +198,9 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, ka
 
       <UpgradeGate feature="all_filters">
         {!honest && <Section title="Value">
-          <Num label="Min price gap" unit="pts" step={0.5} value={s.edge_min === undefined ? undefined : Math.round(s.edge_min * 1000) / 10} onCommit={(v) => onChange({ edge_min: v === undefined ? undefined : v / 100 })} />
+          <Num label="Min price gap" unit="pts" value={s.edge_min === undefined ? undefined : Math.round(s.edge_min * 1000) / 10} onCommit={(v) => onChange({ edge_min: v === undefined ? undefined : v / 100 })} />
           <Num label="Min estimated return" unit="%" value={s.roi_min} onCommit={(v) => onChange({ roi_min: v })} />
-          <Num label="Min past events behind it" value={s.min_events} min={0} step={10} onCommit={(v) => onChange({ min_events: v === undefined ? undefined : Math.round(v) })} />
+          <Num label="Min past events behind it" value={s.min_events} min={0} onCommit={(v) => onChange({ min_events: v === undefined ? undefined : Math.round(v) })} />
           <Check label="Confident only (still good on the cautious estimate)" on={!!s.edge_low_positive} onChange={(on) => onChange({ edge_low_positive: on || undefined })} />
           <Check label="Tested on past data" on={!!s.validated_only} onChange={(on) => onChange({ validated_only: on || undefined })} />
         </Section>}
@@ -210,7 +211,7 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, ka
             <Check key={v} label={VERDICT_LABEL[v]} count={facets?.verdicts[v]} on={!!s.verdicts?.includes(v)} onChange={() => onChange({ verdicts: toggle(s.verdicts, v) })} />
           ))}
           <Num label="Min value kept at the buy price" unit="%" min={0} max={100} value={s.retention_min === undefined ? undefined : tenth(s.retention_min * 100)} onCommit={(v) => onChange({ retention_min: v === undefined ? undefined : v / 100 })} />
-          <Num label="Min room at this price" unit="$" value={s.capacity_min_usd} min={0} step={100} onCommit={(v) => onChange({ capacity_min_usd: v })} />
+          <Num label="Min room at this price" unit="$" value={s.capacity_min_usd} min={0} onCommit={(v) => onChange({ capacity_min_usd: v })} />
         </Section>}
 
         <Section title="Time">
@@ -233,10 +234,10 @@ function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, ka
         </Section>
 
         <Section title="Activity">
-          <Num label={kalshi ? "Min contracts traded" : "Min volume"} unit={kalshi ? undefined : "$"} min={0} step={1000} value={s.volume_min} onCommit={(v) => onChange({ volume_min: v })} />
-          {(!kalshi || s.volume_24h_min !== undefined) && <Num label="Min 24h volume" unit="$" min={0} step={100} value={s.volume_24h_min} onCommit={(v) => onChange({ volume_24h_min: v })} />}
-          {(!kalshi || s.liquidity_min !== undefined) && <Num label="Min liquidity" unit="$" min={0} step={1000} value={s.liquidity_min} onCommit={(v) => onChange({ liquidity_min: v })} />}
-          <Num label="Max gap between buy and sell price" unit="pts" min={0} step={0.5} value={s.spread_max === undefined ? undefined : Math.round(s.spread_max * 1000) / 10} onCommit={(v) => onChange({ spread_max: v === undefined ? undefined : v / 100 })} />
+          <Num label={kalshi ? "Min contracts traded" : "Min volume"} unit={kalshi ? undefined : "$"} min={0} value={s.volume_min} onCommit={(v) => onChange({ volume_min: v })} />
+          {(!kalshi || s.volume_24h_min !== undefined) && <Num label="Min 24h volume" unit="$" min={0} value={s.volume_24h_min} onCommit={(v) => onChange({ volume_24h_min: v })} />}
+          {(!kalshi || s.liquidity_min !== undefined) && <Num label="Min liquidity" unit="$" min={0} value={s.liquidity_min} onCommit={(v) => onChange({ liquidity_min: v })} />}
+          <Num label="Max gap between buy and sell price" unit="pts" min={0} value={s.spread_max === undefined ? undefined : Math.round(s.spread_max * 1000) / 10} onCommit={(v) => onChange({ spread_max: v === undefined ? undefined : v / 100 })} />
         </Section>
 
         <Section title="Mine">
@@ -307,15 +308,15 @@ const tenth = (x: number) => Math.round(x * 10) / 10;
 
 /** Number field: commits on blur or Enter; empty = filter off. A number past `min` or `max` becomes that limit: the filter
  *  can't use it, so the box went on saying 150 with no filter on. */
-function Num({ label, unit, value, onCommit, min, max, step = 1 }: {
-  label: string; unit?: string; value: number | undefined; onCommit: (v: number | undefined) => void; min?: number; max?: number; step?: number;
+function Num({ label, unit, value, onCommit, min, max }: {
+  label: string; unit?: string; value: number | undefined; onCommit: (v: number | undefined) => void; min?: number; max?: number;
 }) {
   const id = useId();
   const [text, setText] = useState(fmt(value));
   useEffect(() => setText(fmt(value)), [value]);
   const commit = () => {
     const t = text.trim();
-    const v = t === "" ? undefined : Number(t);
+    const v = t === "" ? undefined : typedNumber(t);
     if (v !== undefined && !Number.isFinite(v)) return setText(fmt(value));
     const kept = v === undefined ? undefined : Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
     if (kept !== v) setText(fmt(kept));
@@ -326,8 +327,8 @@ function Num({ label, unit, value, onCommit, min, max, step = 1 }: {
       <label htmlFor={id} className="text-xs text-muted">{label}</label>
       <div className="flex items-center rounded-[10px] border border-border bg-input focus-within:border-accent">
         {unit === "$" && <span className="pl-2.5 text-muted" aria-hidden="true">$</span>}
-        <input id={id} type="number" inputMode="decimal" min={min} max={max} step={step} value={text} placeholder="Any"
-          onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()}
+        <input id={id} type="text" inputMode="decimal" autoComplete="off" value={text} placeholder="Any"
+          onChange={(e) => setText(numberChars(e.target.value, true))} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()}
           className="min-h-11 w-full min-w-0 bg-transparent px-2.5 tabular-nums text-text placeholder:text-muted focus:outline-none" />
         {unit && unit !== "$" && <span className="pr-2.5 text-muted" aria-hidden="true">{unit}</span>}
       </div>

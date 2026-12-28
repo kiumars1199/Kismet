@@ -373,7 +373,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
         {d.kind === "market_price" && (
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
             Tell me when the price is this or lower
-            <NumberInput ariaLabel="Target price, as a percent" value={d.threshold === null ? null : +(d.threshold * 100).toFixed(1)} onChange={(v) => set({ threshold: v === null ? null : Math.min(0.99, Math.max(0.01, v / 100)) })} suffix="%" min={1} max={99} />
+            <NumberInput ariaLabel="Target price, as a percent" value={d.threshold === null ? null : +(d.threshold * 100).toFixed(1)} onChange={(v) => set({ threshold: v === null ? null : Math.min(0.99, Math.max(0.01, v / 100)) })} suffix="%" min={1} />
             {nowAsk > 0 && nowAsk < 1 && <span data-testid="price-now" className="font-normal">It&apos;s {price(nowAsk)} now.{d.threshold !== null && d.threshold >= nowAsk ? " This would alert you right away: pick a lower one to wait for a drop." : ""}</span>}
           </label>
         )}
@@ -386,7 +386,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
         {d.kind === "closing_soon" && (
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
             How many hours before
-            <NumberInput ariaLabel="Hours before close" value={d.threshold} onChange={(v) => set({ threshold: v === null ? null : Math.min(720, Math.max(1, v)) })} min={1} max={720} step="1" />
+            <NumberInput ariaLabel="Hours before close" value={d.threshold} onChange={(v) => set({ threshold: v === null ? null : Math.min(720, Math.max(1, v)) })} min={1} />
           </label>
         )}
 
@@ -405,7 +405,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
             {d.kind === "preset_match" && (
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
               How many bets at most in one alert
-              <NumberInput ariaLabel="Max alerts per check" value={d.threshold} onChange={(v) => set({ threshold: v === null ? null : Math.min(10, Math.max(1, Math.round(v))) })} min={1} max={10} step="1" />
+              <NumberInput ariaLabel="Max alerts per check" value={d.threshold} onChange={(v) => set({ threshold: v === null ? null : Math.min(10, Math.max(1, Math.round(v))) })} min={1} />
             </label>
             )}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -416,7 +416,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
           {/* once a day whatever it says (lib/alerts.ts restsADay): no box that does nothing */}
           {!onceADay(d) && <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
             Then wait this many minutes before the next one
-            <NumberInput ariaLabel="Cooldown in minutes" value={d.cooldown_minutes} onChange={(v) => set({ cooldown_minutes: Math.min(10_080, Math.max(1, Math.round(v ?? 60))) })} min={1} max={10_080} step="1" />
+            <NumberInput ariaLabel="Cooldown in minutes" value={d.cooldown_minutes} onChange={(v) => set({ cooldown_minutes: Math.min(10_080, Math.max(1, Math.round(v ?? 60))) })} min={1} />
           </label>}
         </div>
           </div>
