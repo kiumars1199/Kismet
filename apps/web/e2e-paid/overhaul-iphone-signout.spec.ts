@@ -36,6 +36,12 @@ async function signUpFromAccount(page: Page, email: string) {
   await skip.tap();
   await expect(page).toHaveURL(/\/account$/, { timeout: 60_000 });
 }
+/** Account, fully loaded. Setup can still be loading it when its address shows, and WebKit then gives up on one of the two loads ("interrupted by another
+ *  navigation", Dec 28): asked for again until the page is there. */
+const openAccount = (page: Page) => expect(async () => {
+  await page.goto("/account");
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible({ timeout: 15_000 });
+}).toPass({ timeout: 60_000 });
 
 test("iPhone: Back after signing out opens Log in, and logging in returns to the page", async ({ page }) => {
   test.setTimeout(240_000);
@@ -46,7 +52,7 @@ test("iPhone: Back after signing out opens Log in, and logging in returns to the
 
   // Setup can still be loading Account when its address shows. A tap in that moment signed out, then that load finished: Account asked for a log in,
   // where there is no "Log in" link at the top and no "Sign out", and this test waited a minute for either. Account is loaded first, as below.
-  await page.goto("/account");
+  await openAccount(page);
   const loggedOut = page.getByRole("banner").getByRole("link", { name: "Log in" });
   await expect(async () => {   // a tap before the scripts are ready can be lost
     if (!(await loggedOut.isVisible())) await page.getByRole("button", { name: "Sign out", exact: true }).tap({ timeout: 2_000 });
@@ -75,7 +81,7 @@ test("iPhone: after deleting an account, its pages open Sign up, never Log in", 
   const email = `iphone-delete-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`;
   await signUpFromAccount(page, email);
   // Setup can still be loading Account when its address shows. Finishing after the deletion, that load opened Sign up over "Account deleted".
-  await page.goto("/account");
+  await openAccount(page);
 
   await page.getByRole("button", { name: "Delete account…" }).tap();
   await page.getByLabel(`Type ${email} to confirm`).fill(email);
