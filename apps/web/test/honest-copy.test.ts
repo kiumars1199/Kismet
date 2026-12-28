@@ -13,7 +13,7 @@ vi.mock("@/lib/telemetry", () => ({ track: () => {} }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));   // the Polymarket row carries the state line (VenueAvailability)
 vi.mock("@/components/market/drawer", () => ({ useOpenDrawer: () => ({ open: () => {} }), drawerHref: (id: string) => `/m/${id}` }));
 
-const { HONEST_LINE, LIST_NAME, NO_PICKS_LINE, NO_PICKS_TITLE } = await import("@/lib/zeroPicks");
+const { HONEST_LINE, honestLine, LIST_NAME, NO_PICKS_LINE, NO_PICKS_TITLE } = await import("@/lib/zeroPicks");
 const { SALES_TABS, TABS } = await import("@/components/shell/nav");
 const { FREE_BETS_LINE, FREE_BETS_PHRASE } = await import("@/lib/entitlements");
 const { HEADLINE, NO_RISK, SENTENCE, STEPS, faq } = await import("@/components/landing/Landing");
@@ -45,6 +45,12 @@ describe("copy constants", () => {
     expect(HONEST_LINE).toBe("No bet beats its price right now. These are the most likely winners at each payout.");
     expect(`${NO_PICKS_TITLE}. ${NO_PICKS_LINE}`).toBe(HONEST_LINE);
     expect(LIST_NAME).toBe("Most likely");
+  });
+  it("Today's line says the order the list is in: long shots are never called the most likely winners (Dec 28)", () => {
+    expect(honestLine({ key: "win_prob", dir: "desc" })).toBe(HONEST_LINE);
+    expect(honestLine({ key: "pays", dir: "desc" })).toBe("No bet beats its price right now. Biggest payouts first.");
+    expect(honestLine({ key: "closes", dir: "asc" })).toBe("No bet beats its price right now. Closing soonest first.");
+    expect(honestLine({ key: "volume", dir: "desc" })).toBe("No bet beats its price right now.");
   });
   it("tabs, titles, landing, plans, presets and emails say none of it", () => {
     for (const [label, v] of Object.entries({
