@@ -102,6 +102,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const fill = (ask: number) => { setFilled(ask); setPriceText(fillText(ask)); };
   const [stakeText, setStakeText] = useState(String(DEFAULT_STAKE));
   const started = useRef("");
+  const goingTo = useRef("");   // the address of the row just tapped, until its lookup ends: a second tap on it is a double tap
   const lastHits = useRef<CheckSearchResponse["markets"]>([]);   // the rows a result was opened from, for Back
   const asked = useRef(0);       // the newest search or check: an answer to an older one is dropped
   const searched = useRef("");   // the words the rows on screen (or on their way) are for
@@ -179,7 +180,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       }
     } catch {
       if (!old()) setFound({ kind: "error", text: NO_CONNECTION });
-    } finally { if (!old()) setBusy(false); }
+    } finally { goingTo.current = ""; if (!old()) setBusy(false); }
   }
 
   // /check?m=<id>&side=<0|1> (the "Check" link on a bet card)
@@ -462,7 +463,11 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         <ul data-testid="check-hits" className="flex flex-col gap-2">
           {hits.map((h) => (
             <li key={`${h.id}-${h.side_index}`}>
-              <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) push(openHref(h)); else { picked.current = true; lastHits.current = hits; const to = `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`; if (window.location.pathname + window.location.search !== to) window.history.pushState(null, "", to); /* a double tap added the address twice, and the first Back then did nothing (Dec 27) */ } /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page). A step in the history, so Back returns to these rows. */ }}
+              <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) push(openHref(h)); else { picked.current = true; lastHits.current = hits; const to = `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`; if (window.location.pathname + window.location.search !== to) { goingTo.current = to; window.history.pushState(null, "", to); } /* a double tap added the address twice, and the first Back then did nothing (Dec 27) */
+                  /* The address already names this bet (Dec 28): its result was on screen, or its lookup had failed, then new words were typed and its
+                     row tapped. Nothing changed in the address, so nothing happened at all. It is looked up again (the same bet and side is free on
+                     every plan). Not for the second tap of a double tap, whose first tap is still on its way. */
+                  else if (goingTo.current !== to) { goingTo.current = to; void run({ m: h.id, side: h.side_index }); } } /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page). A step in the history, so Back returns to these rows. */ }}
                 /* the chevron says the row opens something (Dec 28). Two borders of an empty box, not a "›" character: styled-in text is still
                    read out by screen readers, after every row. */
                 className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border after:size-2 after:flex-none after:rotate-45 after:border-r-2 after:border-t-2 after:border-faint after:content-['']">
