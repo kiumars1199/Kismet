@@ -5,10 +5,12 @@ import localFont from "next/font/local";
 import { Header } from "@/components/shell/Header";
 import { Footer } from "@/components/shell/Footer";
 import { MobileNav } from "@/components/shell/MobileNav";
+import { EARLY_TAPS } from "@/lib/earlyTaps";
+import { EarlyTaps } from "@/components/shell/EarlyTaps";
 import { LazyHosts } from "@/components/shell/LazyHosts";
 import { SITE_DESCRIPTION, siteUrl } from "@/lib/site";
 import { getSettings } from "@/lib/settings";
-import { hasSessionCookie, requestClock } from "@/lib/zone-server";
+import { hasSessionCookie, requestClock, scriptNonce } from "@/lib/zone-server";
 import { authEnabled, getMe } from "@/lib/auth/server";
 import { isAdminEmail } from "@/lib/admin/core";
 import { navFeatures } from "@/lib/beta";
@@ -47,7 +49,7 @@ export const viewport: Viewport = { themeColor: "#0A0D12" };
 // read as empty, the zone is unknown (clock times show after mount) and the page is prerendered + revalidated.
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [settings, clock, session] = await Promise.all([getSettings(), requestClock(), hasSessionCookie()]);   // banner (T-142, cached 60 s); the visitor's zone (T-288)
+  const [settings, clock, session, nonce] = await Promise.all([getSettings(), requestClock(), hasSessionCookie(), scriptNonce()]);   // banner (T-142, cached 60 s); the visitor's zone (T-288)
   // T-295: accounts on and no session cookie (every prerendered page): the header renders signed out from the first
   // paint, so the landing never ships search and alerts code it would hide once /api/me answers.
   const signedOut = authEnabled() && !session;
@@ -66,6 +68,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       {/* data-tier: the plan the server already knows (signed out = free), so CSS can size things for it from the first paint: Free's cards
             don't reserve the "I placed this" slot and then drop it once /api/me answers (CLS). Unknown (a failed read): no attribute. */}
       <body data-tier={signedOut ? "free" : hint?.tier} data-session={signedOut ? "out" : "in"} className="flex min-h-dvh flex-col bg-background text-text">
+        {/* keeps a tap made before the page's code is here (components/shell/EarlyTaps.tsx); a browser hides the nonce from the code, hence the suppress */}
+        <script nonce={nonce} suppressHydrationWarning>{EARLY_TAPS}</script>
         <ClockProvider zone={clock.zone} saved={clock.saved} now={now}>
         <AvailabilityProvider value={avail}>
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-input focus:bg-accent focus:px-3 focus:py-2 focus:text-on-accent">
@@ -94,6 +98,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         )}
         </AvailabilityProvider>
         </ClockProvider>
+        <EarlyTaps />
       </body>
     </html>
   );
