@@ -45,8 +45,21 @@ export function stepInUrl(): number {
   const m = /^#step-([23])$/.exec(typeof location === "undefined" ? "" : location.hash);
   return m ? Number(m[1]) - 1 : 0;
 }
-/** How many of setup's own history entries lie under this one (0 after a refresh, or on the first step). */
-const depthHere = (): number => { try { const d = (history.state as { obDepth?: unknown } | null)?.obDepth; return typeof d === "number" && d > 0 ? d : 0; } catch { return 0; } };
+/** How many of setup's own history entries lie under this one (0 on the first step, or on a step opened by a link).
+ *  Kept in the entry itself, and in this tab's storage by step (Dec 28): the router rewrites an entry's state now and then and drops what
+ *  setup put there. Step 3 then counted one entry instead of two, finishing folded away only one, and Back from the list reopened setup. */
+const DEPTH_KEY = "kismet:ob-depth";
+const keptDepths = (): Record<string, number> => { try { const v: unknown = JSON.parse(sessionStorage.getItem(DEPTH_KEY) ?? "{}"); return v && typeof v === "object" ? (v as Record<string, number>) : {}; } catch { return {}; } };
+const keepDepth = (step: number, depth: number) => { try { sessionStorage.setItem(DEPTH_KEY, JSON.stringify({ ...keptDepths(), [step]: depth })); } catch { /* storage off: the entry's own state is all there is */ } };
+const forgetDepths = () => { try { sessionStorage.removeItem(DEPTH_KEY); } catch { /* as above */ } };
+const depthHere = (): number => {
+  try {
+    const d = (history.state as { obDepth?: unknown } | null)?.obDepth;
+    if (typeof d === "number" && d > 0) return d;
+    const kept = keptDepths()[stepInUrl()];
+    return stepInUrl() > 0 && typeof kept === "number" && kept > 0 && kept <= 2 ? kept : 0;
+  } catch { return 0; }
+};
 
 /** `next`: a same-origin path already checked by the page (safeNext); "/" counts as none. */
 export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: "Kalshi" | "Polymarket" }) {
@@ -75,7 +88,7 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   }, []);
   function goTo(n: number) {
     if (n > step) {
-      try { history.pushState({ obDepth: depthHere() + 1 }, "", `${location.pathname}${location.search}#step-${n + 1}`); } catch { /* history off: the step still changes */ }
+      try { const d = depthHere() + 1; history.pushState({ obDepth: d }, "", `${location.pathname}${location.search}#step-${n + 1}`); keepDepth(n, d); } catch { /* history off: the step still changes */ }
       setStep(n);
     } else if (depthHere() > 0) history.back();   // our own entry: popstate sets the step
     else {   // arrived on this step by a refresh or a link: nothing of ours underneath
@@ -159,6 +172,7 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
     // Replace, never push: setup is done, so Back from the list must not open it again. First step back over our own step entries.
     leaving.current = true;
     const depth = depthHere();
+    forgetDepths();   // setup is over: a later visit in this tab starts counting afresh
     if (depth > 0) await new Promise<void>((done) => { addEventListener("popstate", () => done(), { once: true }); setTimeout(done, 600); history.go(-depth); });
     if (topics && !(next && next !== "/")) { location.replace(to); return; }
     router.replace(to);
