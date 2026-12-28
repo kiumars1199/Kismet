@@ -33,10 +33,11 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = safePath((event.notification.data && event.notification.data.url) || "/alerts?tab=inbox");
   event.waitUntil((async () => {
-    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const w of wins) {
-      if ("focus" in w) { await w.focus(); if ("navigate" in w) await w.navigate(url); return; }
-    }
-    await self.clients.openWindow(url);
+    // Only a page this worker controls can be sent to another address: navigate() refuses any other. With those counted in, a tap brought
+    // an old Kismet page to the front and stayed on it, and the alert's own bet never opened (Dec 28).
+    const w = (await self.clients.matchAll({ type: "window" })).find((c) => "focus" in c && "navigate" in c);
+    if (!w) return void (await self.clients.openWindow(url));
+    await w.focus();
+    await w.navigate(url);
   })());
 });
