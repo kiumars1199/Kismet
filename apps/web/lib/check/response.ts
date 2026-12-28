@@ -1,5 +1,6 @@
 // F1: the JSON /api/check returns. A pure function of (market, side, price, stake): nothing about the caller goes in,
 // so two accounts get byte-identical bodies (test/check-api.test.ts).
+import { gameId } from "@/lib/data/gameId";
 import { fullTitle } from "@/lib/card";
 import { plainBasis } from "@/components/market/labels";
 import { venueLinks, type VenueId } from "@/lib/venues/guides";
@@ -40,7 +41,7 @@ export function buildCheck(m: StoreMarket, sideIndex: 0 | 1, price: number | und
 /** What the combo checker needs to list a leg before it is scored: title, side, price, venue. No model numbers, so a lookup is not a check.
  *  `question` is the bet in plain words ("Singapore vs Brazil: 5 or more goals", not "O/U 4.5"), as a Kalshi leg's already is (Dec 24). */
 export interface LegLookup {
-  market: { id: string; question: string; event: string; event_id: string };
+  market: { id: string; question: string; event: string; event_id: string; /** the game, for a dated sports bet: Polymarket splits one game over several events */ game?: string };
   side: 0 | 1;
   outcome: string;
   price: number;                       // the card's price for this side (a fraction)
@@ -51,7 +52,8 @@ export function buildLeg(m: StoreMarket, sideIndex: 0 | 1): LegLookup | null {
   const s = m.sides.find((x) => x.side_index === sideIndex);
   if (!s) return null;
   const base = baseOf(m, s);
-  return { market: { id: m.id, question: fullTitle(m, s), event: m.event, event_id: m.event_id }, side: sideIndex, outcome: s.outcome, price: base.ask, venue: base.venue };
+  const game = m.category === "sports" ? gameId(m).key : "e:";   // "e:…": no game in its address, so its event says it all
+  return { market: { id: m.id, question: fullTitle(m, s), event: m.event, event_id: m.event_id, ...(game.startsWith("e:") ? {} : { game }) }, side: sideIndex, outcome: s.outcome, price: base.ask, venue: base.venue };
 }
 
 /** /api/check/combo: per leg, only the inputs the combo view recomputes from (a Free check is one combo, not ten single checks). */

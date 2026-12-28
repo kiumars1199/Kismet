@@ -26,10 +26,10 @@ import { fetchTwice } from "@/lib/ask";
 
 const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
 
-type Listed = { key: string; marketId: string; side: 0 | 1; question: string; outcome: string; eventId: string; event: string; price: number };
+type Listed = { key: string; marketId: string; side: 0 | 1; question: string; outcome: string; eventId: string; game?: string; event: string; price: number };
 type Ref = { m: string; side: 0 | 1 };
 type Scored = { setKey: string; legs: Map<string, { base: ComboLeg["base"]; basis: string }> };
-const listed = (d: LegLookup): Listed => ({ key: `${d.market.id}:${d.side}`, marketId: d.market.id, side: d.side, question: d.market.question, outcome: d.outcome, eventId: d.market.event_id, event: d.market.event, price: d.price });
+const listed = (d: LegLookup): Listed => ({ key: `${d.market.id}:${d.side}`, marketId: d.market.id, side: d.side, question: d.market.question, outcome: d.outcome, eventId: d.market.event_id, ...(d.market.game ? { game: d.market.game } : {}), event: d.market.event, price: d.price });
 const setKeyOf = (legs: Listed[]) => legs.map((l) => l.key).sort().join("|");
 
 export function ComboClient({ reserve = 0, path, below }: { reserve?: number; path?: string; below?: ReactNode }) {
