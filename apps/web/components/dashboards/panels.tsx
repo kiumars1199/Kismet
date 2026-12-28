@@ -183,7 +183,7 @@ function Kpi({ state }: { state: FilterState }) {
 function priceNow(id: string, side: 0 | 1 | undefined, snap: Partial<WatchSnapshot>, m: StoreMarket | undefined): string {
   const kalshi = id.startsWith(KALSHI_ID_PREFIX), say = kalshi ? kalshiPct : price;
   const closes = m?.closes_at ?? snap.closes_at;
-  if (closes !== undefined && closes * 1000 <= Date.now()) return "Closed";
+  if (closes !== undefined && closes * 1000 <= Date.now()) return m && timeIsStart(m) ? "Started" : "Closed";
   if (!m) return snap.ask === undefined ? DASH : `was ${say(snap.ask)}`;
   const s = m.sides[side ?? snap.saved_side ?? m.best.side_index] ?? m.best;
   return kalshi && !s.xvenue ? DASH : say(s.ask);   // no xvenue: nobody sells that side on Kalshi right now
