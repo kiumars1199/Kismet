@@ -197,6 +197,9 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     } finally { setBusy(false); }
   }
 
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+
   // A card, the drawer or /m links here with ?m=<id>&side=<n>: add that bet once the tab's legs are in. The URL then holds the legs
   // (below), so a reload keeps them and never says "already in your combo".
   useEffect(() => {
@@ -204,7 +207,8 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     const key = `${m}|${sp.get("side")}`;
     if (!loaded || !m || started.current === key) return;
     started.current = key;
-    void add({ m, side: sp.get("side") === "1" ? 1 : 0 }).then(() => window.history.replaceState(window.history.state, "", comboUrl(legsRef.current.map((l) => ({ m: l.marketId, side: l.side })), false, path)));
+    // Left before the bet's answer came (Back, on a weak signal): the address is another page's by then, and it took the parlay's (Dec 28)
+    void add({ m, side: sp.get("side") === "1" ? 1 : 0 }).then(() => here.current && window.history.replaceState(window.history.state, "", comboUrl(legsRef.current.map((l) => ({ m: l.marketId, side: l.side })), false, path)));
   }, [sp, loaded, path]);
 
   // Scoring is an explicit tap ("Check this combo"): one Free check for this set. The response carries every leg's inputs, so
