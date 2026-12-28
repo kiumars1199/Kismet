@@ -8,6 +8,9 @@ import { ExternalLink } from "@/components/kit/icons";
 import { Breadcrumbs } from "@/components/shell/Breadcrumbs";
 import { topicCrumb } from "@/components/market/labels";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { fetchMeta } from "@/lib/api-core";
+import { useCameBack } from "@/lib/online";
 import dynamic from "next/dynamic";
 import type { EventResponse } from "@/lib/api";
 import { comparator } from "@/lib/filters/apply";
@@ -34,6 +37,10 @@ function bucketsOf(ev: EventResponse) {
 export function EventView({ ev }: { ev: EventResponse }) {
   const [sort, setSort] = useState<FilterState["sort"]>({ key: "roi", dir: "desc" });
   const desktop = useDesktop();
+  // The bets come with the page, so a phone left on it for hours came back to the old prices (Dec 28). Asked for only once our server has
+  // answered: a refresh with no connection would leave the page for the browser's error screen.
+  const router = useRouter();
+  useCameBack(() => void fetchMeta().then(() => router.refresh(), () => {}));
   const pro = useProfile().numbers_mode === "pro";
   const flagged = new Set(ev.flags.filter((f) => f.execution?.verdict !== "not worth it").map((f) => f.id));
   const rows = ev.markets.map((m) => ({ market: ev.flags.find((f) => f.id === m.id) ?? m, side: m.best })).sort(comparator(sort));

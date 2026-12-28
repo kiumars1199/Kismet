@@ -387,8 +387,10 @@ function LiveBet({ s, pays, ask }: { s: Side; pays: string; ask?: number }) {
  *  (VenueButton) and the state note over it. International-only bets show the label and the plain international link instead. */
 function BetBar({ m, s, page }: { m: StoreMarket; s: Side; page: boolean }) {
   return (
+    // edge to edge: a page has 16 px at its sides under 380 px wide and 20 above (app/layout.tsx), the drawer always 20. With 20 on both, the page
+    // slid sideways on an iPhone 375 px wide (Dec 28).
     // only a real bet button sticks: an international-only bet (no button) keeps its label and link in the flow, so it never covers the page
-    <div data-testid="bet-bar" className={m.us !== undefined && !primaryVenue(m, s) ? "flex flex-col gap-1" : `sticky z-20 -mx-5 border-t border-border bg-surface/95 px-5 pb-3 pt-3 backdrop-blur md:-mx-6 md:px-6 ${page ? "bottom-[calc(64px+env(safe-area-inset-bottom))] md:bottom-0" : "-bottom-10"}`}>
+    <div data-testid="bet-bar" className={m.us !== undefined && !primaryVenue(m, s) ? "flex flex-col gap-1" : `sticky z-20 border-t border-border bg-surface/95 pb-3 pt-3 backdrop-blur md:-mx-6 md:px-6 ${page ? "-mx-4 bottom-[calc(64px+env(safe-area-inset-bottom))] px-4 min-[380px]:-mx-5 min-[380px]:px-5 md:bottom-0" : "-mx-5 -bottom-10 px-5"}`}>
       {/* T-302 (§G1/§F1): same rule as the card. US-listed → Polymarket US; us === null → International only, with the
           international link kept as a plain secondary link that says US residents can't use it. Old scans (no `us`) unchanged. */}
       {m.us === undefined
