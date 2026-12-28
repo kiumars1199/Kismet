@@ -91,7 +91,7 @@ function Combobox() {
 
   // On a phone the open search covers the whole page, so Back (the edge swipe) does what Cancel does. It left the page under it (Dec 28).
   const cancel = () => { looking.current++; setNote(""); setOpen(false); };
-  useBackCloses(open && window.matchMedia("(max-width: 767.98px)").matches, () => { cancel(); input.current?.blur(); });
+  useBackCloses(open && !!window.matchMedia?.("(max-width: 767.98px)").matches, () => { cancel(); input.current?.blur(); });
 
   useEffect(() => setText(urlQ), [urlQ]);
   useEffect(() => setRecent(readRecent()), []);
