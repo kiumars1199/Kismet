@@ -96,10 +96,10 @@ export function TopicsPicker({ inSettings = false }: { inSettings?: boolean } = 
       {/* One grid cell holds the shown line and invisible copies of the longest others, so the cell is as tall as the tallest and swapping
           lines (they wrap differently on phones) never moves the tiles. */}
       <p className={`grid text-sm ${errorLine ? "text-warning" : "text-muted"}`} aria-live="polite">
-        {[...WORST_ERRORS, "12 chosen. They show first in your quick filters.", empty].map((t) => (
+        {[...WORST_ERRORS, "12 chosen. Today opens on these.", empty].map((t) => (
           <span key={t} aria-hidden="true" className="invisible col-start-1 row-start-1">{t}</span>
         ))}
-        <span className="col-start-1 row-start-1">{errorLine ?? (chosen.length ? `${chosen.length} chosen. They show first in your quick filters.` : empty)}</span>
+        <span className="col-start-1 row-start-1">{errorLine ?? (chosen.length ? `${chosen.length} chosen. Today opens on these.` : empty)}</span>
       </p>
       {GROUPS.map((g) => {
         // Every group and topic from the static taxonomy is on screen from the first paint, and each tile reserves its count
