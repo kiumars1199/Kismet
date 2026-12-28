@@ -183,7 +183,17 @@ function Combobox() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [here, params, pathname, router, recent]);
 
+  const looking = useRef(0);
   const jump = async (raw: string) => {
+    // A pasted link is looked up first. Another page opened, or the box changed, before the answer came (a weak signal): the person has moved
+    // on, and must not be pulled to that bet seconds later (Dec 28).
+    const mine = ++looking.current, from = window.location.pathname;
+    const left = () => {
+      if (mine !== looking.current) return true;   // the box says something newer
+      if (window.location.pathname === from) return false;
+      setNote("");
+      return true;
+    };
     const own = kismetBet(raw);   // a link to a bet on Kismet: its own page
     if (own) { setNote(""); setOpen(false); router.push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`); return true; }
     const parlay = kismetParlay(raw);
@@ -197,6 +207,7 @@ function Combobox() {
     if (KALSHI_URL.test(raw)) {
       setNote("Finding that bet…");
       const hits = await fetchEnds(`/api/check/search?${new URLSearchParams({ q: raw.trim(), kalshi: "1" })}`).then((r) => (r.ok ? (r.json() as Promise<CheckSearchResponse>) : null)).then((j) => j?.markets ?? null, () => null);
+      if (left()) return true;
       if (!hits) return setNote(CANT_LOOK), true;   // no answer is not "isn't open" (Dec 25)
       if (!hits[0]) return setNote("That bet isn't open on Kalshi right now."), true;
       setNote(""); setOpen(false);
@@ -208,12 +219,14 @@ function Combobox() {
     setNote("Finding that bet…");
     try {
       const ev = await fetchEventBySlug(slug.toLowerCase());
+      if (left()) return true;
       const best = ev.markets[0];
       if (!best) throw new Error("empty");
       setNote("");
       setOpen(false);
       router.push(`/markets?q=${encodeURIComponent(ev.slug)}&m=${best.id}&side=${best.best.side_index}`);
     } catch (e) {
+      if (left()) return true;
       setNote(e instanceof Error && /^empty$|HTTP 404$/.test(e.message) ? "That bet isn't open in our scan." : CANT_LOOK);
     }
     return true;
@@ -311,6 +324,7 @@ function Combobox() {
             value={text}
             onFocus={() => setOpen(true)}
             onChange={(e) => {
+              looking.current++;
               setNote("");
               setText(e.target.value);
               setOpen(true);
@@ -328,14 +342,14 @@ function Combobox() {
             className={`w-full min-w-0 text-ellipsis bg-transparent text-text placeholder:text-muted focus:outline-none [&::-webkit-search-cancel-button]:hidden ${open ? "" : "max-md:absolute max-md:inset-0 max-md:cursor-pointer max-md:opacity-0"}`}
           />
           {text && (
-            <button type="button" aria-label="Clear search" onClick={() => (setText(""), input.current?.focus())} className={`-my-px -mr-3 size-11 flex-none items-center justify-center rounded-full text-muted hover:text-text ${open ? "flex" : "hidden md:flex"}`}>
+            <button type="button" aria-label="Clear search" onClick={() => (looking.current++, setNote(""), setText(""), input.current?.focus())} className={`-my-px -mr-3 size-11 flex-none items-center justify-center rounded-full text-muted hover:text-text ${open ? "flex" : "hidden md:flex"}`}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
           )}
           {!open && <kbd className="hidden rounded border border-border px-1.5 text-xs md:inline" aria-hidden="true">/</kbd>}
         </label>
         {open && (
-          <button type="button" onClick={() => setOpen(false)} className="min-h-11 px-1 text-sm text-accent-hover md:hidden">Cancel</button>
+          <button type="button" onClick={() => (looking.current++, setNote(""), setOpen(false))} className="min-h-11 px-1 text-sm text-accent-hover md:hidden">Cancel</button>
         )}
       </div>
 

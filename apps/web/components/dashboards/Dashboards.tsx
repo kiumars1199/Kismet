@@ -43,9 +43,10 @@ export function DashboardList() {
   const [busy, setBusy] = useState(false);
   const create = async () => {
     setBusy(true);
+    const from = window.location.pathname;
     try {
       const d = await createDashboard(boards.length ? `Dashboard ${boards.length + 1}` : "My dashboard");
-      router.push(`/dashboards/${d.id}`);
+      if (window.location.pathname === from) router.push(`/dashboards/${d.id}`);   // it is in the list; another page opened meanwhile stays (Dec 28)
     } catch (e) {
       setBusy(false);   // the button works again
       throw e;   // SaveFailed says why
