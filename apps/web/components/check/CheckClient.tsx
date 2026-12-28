@@ -75,6 +75,9 @@ export const FIND = "find";
 export const foundText = (n: number) => (n === 1 ? "1 bet found" : `${n} bets found`);
 /** How long after the last letter the rows are asked for. Long enough that a word typed at speed asks once. */
 export const TYPING_WAIT_MS = 250;
+/** Read out by a screen reader when the answer arrives. */
+export const ANSWER_READY = "The result is below.";
+export const ANSWER_LIMIT = "You've used today's free check. Details are below.";
 /** Under "Want a bigger payout?" when Free's check for today is the result on screen. */
 export const BIGGER_USED = "Today's free check is the one above.";
 /** The verdict's second sentence when our chance and the price round to the same point. */
@@ -372,7 +375,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
 
       {/* one fixed-height status row so loading never shifts the page */}
       {/* rows that arrive while typing came from no tap: a screen reader hears how many there are (not shown: the rows are the sighted answer) */}
-      <div className="min-h-6 text-[13px] text-muted" role="status" aria-live="polite">{busy ? "Looking it up…" : hits.length > 0 && !showing ? <span className="sr-only">{foundText(hits.length)}</span> : ""}</div>
+      <div className="min-h-6 text-[13px] text-muted" role="status" aria-live="polite">{busy ? "Looking it up…" : hits.length > 0 && !showing ? <span className="sr-only">{foundText(hits.length)}</span>
+        /* read out when the answer lands (Dec 27): a screen reader heard "Looking it up…" and then nothing; the result itself is not a live region */
+        : showing ? <span className="sr-only" data-testid="check-answer-said">{found?.kind === "limit" ? ANSWER_LIMIT : ANSWER_READY}</span> : ""}</div>
 
       {hits.length > 0 && (
         <ul data-testid="check-hits" className="flex flex-col gap-2">

@@ -128,7 +128,16 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
   // the cards, so the last card always scrolls clear of the bar.
   return (
     <div data-period={annual ? "yearly" : "monthly"} className="flex flex-col gap-3.5">{/* data-period: the Compare plans table's prices follow it (app/pricing/page.tsx) */}
-      <div role="radiogroup" aria-label="Billing period" className="grid max-w-md grid-cols-2 rounded-button border border-border bg-surface p-1 text-sm">
+      <div role="radiogroup" aria-label="Billing period"
+        /* arrow keys move between the two, as in any group of radio buttons (Dec 27: they did nothing; with two choices every arrow is "the other one") */
+        onKeyDown={(e) => {
+          if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+          e.preventDefault();
+          const to = !annual;
+          pickPeriod(to);
+          e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[to ? 1 : 0]?.focus();
+        }}
+        className="grid max-w-md grid-cols-2 rounded-button border border-border bg-surface p-1 text-sm">
         {!started && <span id={EARLY_MONTHLY} hidden className="peer" />}{/* hidden: nothing to see, read out or scroll to */}
         {[false, true].map((a) => !a ? (
           <a key={String(a)} role="radio" aria-checked={!annual} href={`#${EARLY_MONTHLY}`} data-testid="period-monthly"
