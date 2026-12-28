@@ -102,6 +102,8 @@ export interface Me {
   trialed: boolean;
   /** The plan is a gift with an end date (lib/entitlements.ts giftEnds): that date, ISO. Unset or null otherwise. */
   gift_ends?: string | null;
+  /** How the plan is billed, when the subscriptions row says (the Stripe webhook writes it; older rows don't have it). */
+  billing_interval?: "month" | "year" | null;
 }
 
 const NO_SUB = { status: null, current_period_end: null, cancel_at_period_end: false };
@@ -141,7 +143,7 @@ export async function pausedUntilOf(db: SupabaseClient, userId: string): Promise
   }
 }
 
-type SubRow = { tier?: unknown; comp_tier?: unknown; comp_expires_at?: string | null; status?: string | null; current_period_end?: string | null; cancel_at_period_end?: boolean | null; trialed_at?: string | null };
+type SubRow = { tier?: unknown; comp_tier?: unknown; comp_expires_at?: string | null; status?: string | null; current_period_end?: string | null; cancel_at_period_end?: boolean | null; trialed_at?: string | null; billing_interval?: unknown };
 
 /** Plan, beta and admin from a verified user and their subscriptions row: the one rule getMe and getMeForUser share. */
 export function meOf(user: SessionUser, data: SubRow | null | undefined): Me {
@@ -154,6 +156,7 @@ export function meOf(user: SessionUser, data: SubRow | null | undefined): Me {
     cancel_at_period_end: !!data?.cancel_at_period_end,
     paused_until: null,
     trialed: !!data?.trialed_at,
+    billing_interval: data?.billing_interval === "month" || data?.billing_interval === "year" ? data.billing_interval : null,
     gift_ends: admin ? null : giftEnds(data),   // an admin's Premium is not the gift and does not end with it
   };
 }

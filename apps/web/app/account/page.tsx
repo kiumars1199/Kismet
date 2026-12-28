@@ -75,6 +75,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
               {me.cancel_at_period_end || me.status === "canceled" ? `Access ends ${renew}` : me.status === "trialing" ? `Trial ends ${renew}` : `Renews ${renew}`}
             </span>
           )}
+          {/* Monthly or yearly (Dec 28): after checkout this page named the plan and not the period, so someone who meant monthly and
+              got yearly (or the other way) could not tell until the charge. Shown when the subscription says which, for a plan that
+              is running: a cancelled one has nothing more to bill, and a gift is not billed. The amount is on Manage billing. */}
+          {me.billing_interval && me.tier !== "free" && !me.gift_ends && !me.cancel_at_period_end && (me.status === "active" || me.status === "trialing" || me.status === "past_due") && (
+            <span data-testid="plan-period" className="text-sm text-muted">{me.billing_interval === "year" ? "Billed yearly" : "Billed monthly"}{me.status === "trialing" ? " after the trial" : ""}</span>
+          )}
         </span>
       </section>
       {me.tier === "free" ? (
