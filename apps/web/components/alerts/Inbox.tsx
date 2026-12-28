@@ -1,6 +1,7 @@
 "use client";
 // Alert inbox list (F-23): used by the header bell and the Inbox tab on /alerts.
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { usePush } from "@/components/shell/LinkPending";
 import { softNav } from "@/lib/softNav";
 import { eventHref } from "@/components/alerts/eventHref";
 import { ago } from "@/lib/format";
@@ -22,14 +23,15 @@ export async function markAllRead() {
   await together((await repo.alert_events.list()).filter((e) => !e.read_at), 100, (e) => repo.alert_events.update(e.id, { read_at: now }));
 }
 
-export function InboxList({ events, onOpen, compact }: { events: AlertEvent[]; onOpen?: () => void; compact?: boolean }) {
-  const pathname = usePathname(), router = useRouter();
+/** `push`: the bell's own, since the bell closes this list on a tap and the new page's outline must outlive it. */
+export function InboxList({ events, onOpen, compact, push: given }: { events: AlertEvent[]; onOpen?: () => void; compact?: boolean; push?: (href: string) => void }) {
+  const pathname = usePathname(), own = usePush(), push = given ?? own.push;
   const open = (e: AlertEvent) => {
     if (!e.read_at) void getRepo().alert_events.update(e.id, { read_at: new Date().toISOString() });
     onOpen?.();
     const href = eventHref(e, pathname, window.location.search);
     // softNav is for this same page (the drawer). A Kalshi bet has a page of its own: the address changed and nothing opened (Dec 25)
-    if (href.split("?")[0] === pathname) softNav(href); else router.push(href);
+    if (href.split("?")[0] === pathname) softNav(href); else push(href);
   };
   const store = useStoreState();
   if (!events.length && store !== "ready") return <StoreNotice what="your alerts" className="px-4" />;
@@ -38,6 +40,7 @@ export function InboxList({ events, onOpen, compact }: { events: AlertEvent[]; o
   }
   return (
     <ul className="divide-y divide-border" data-testid="inbox">
+      {own.opening}
       {events.map((e) => {
         const p = (e.payload ?? {}) as { title?: string; message?: string; rule_name?: string };
         return (

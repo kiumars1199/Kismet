@@ -5,7 +5,8 @@
 import { SHORT_WORDS } from "@/lib/check/copy";
 import { eventLineOver } from "@/lib/format";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { usePush } from "@/components/shell/LinkPending";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEarlyText } from "@/lib/earlyText";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
@@ -85,7 +86,7 @@ export const GAP_NONE = "Our chance and the price are less than a point apart.";
 
 export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {}) {
   const sp = useSearchParams();
-  const router = useRouter();
+  const { push, opening } = usePush();
   const [text, setText] = useState("");
   const early = useRef<HTMLInputElement>(null);
   useEarlyText(early, setText);
@@ -199,15 +200,15 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     if (!q && (found?.kind === "ok" || found?.kind === "limit")) return void document.getElementById("check-q")?.focus();
     if (!q) { setHits([]); return setFound({ kind: "error", text: EMPTY_TEXT }); }   // a tap on Check with nothing typed did nothing at all
     const own = kismetBet(q);   // a link to a bet on Kismet, as the Share button copies it
-    if (own) return own.m.startsWith(KALSHI_ID_PREFIX) ? router.push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`) : void (await run(own));
+    if (own) return own.m.startsWith(KALSHI_ID_PREFIX) ? push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`) : void (await run(own));
     const parlay = kismetParlay(q);   // a shared parlay: the Parlay checker opens it
-    if (parlay) return router.push(`/check/combo?${new URLSearchParams({ legs: parlay })}`);
+    if (parlay) return push(`/check/combo?${new URLSearchParams({ legs: parlay })}`);
     if (parseLink(q)) {
       const link = linkToSend(q);   // without a long tail of tracking; null: the address itself is longer than the route takes
       if (!link) { setHits([]); return setFound({ kind: "error", text: LONG_LINK }); }
       const from = window.location.pathname;
       const one = await run({ link });
-      if (one && window.location.pathname === from) router.push(openHref(one));   // not once another page was opened: it pulled the person back here seconds later (Dec 28)
+      if (one && window.location.pathname === from) push(openHref(one));   // not once another page was opened: it pulled the person back here seconds later (Dec 28)
       return;
     }
     const unread = unreadLinkText(q);
@@ -375,6 +376,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   // A deep link keeps one screen of height (so the footer stays below the fold whether the answer is the tall result, the missing note or the short limit card, and nothing moves when it arrives); the limit card itself is only as tall as its text (T-wt2g), and once it shows the screenful is released (T-wt2i: it left ~550 px of empty space under a 158 px card; the footer rises into view, which the reviewer's 0.02 budget has to absorb, see launch-wt2i).
   return (
     <div className={`flex flex-col gap-5 [--check-h:1000px] md:[--check-h:700px] [--miss-h:640px] ${deepLink && !(limitedNow && found?.kind === "limit") ? "min-h-[100svh]" : ""}`} data-testid="check-page">
+      {opening}
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="check-q">Bet link or words</label>
         <input ref={early} id="check-q" name={FIND} /* Check pressed before the code starts: the page itself opens /check?find=… */ value={text} onChange={(e) => { setText(e.target.value); setFound((f) => (f?.kind === "error" || f?.kind === "missing" ? null : f)); /* the note was about the old words */ }} placeholder="Team, topic or a link"
@@ -408,7 +410,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         <ul data-testid="check-hits" className="flex flex-col gap-2">
           {hits.map((h) => (
             <li key={`${h.id}-${h.side_index}`}>
-              <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) router.push(openHref(h)); else { lastHits.current = hits; const to = `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`; if (window.location.pathname + window.location.search !== to) window.history.pushState(null, "", to); /* a double tap added the address twice, and the first Back then did nothing (Dec 27) */ } /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page). A step in the history, so Back returns to these rows. */ }}
+              <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) push(openHref(h)); else { lastHits.current = hits; const to = `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`; if (window.location.pathname + window.location.search !== to) window.history.pushState(null, "", to); /* a double tap added the address twice, and the first Back then did nothing (Dec 27) */ } /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page). A step in the history, so Back returns to these rows. */ }}
                 className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border">
                 <span className="line-clamp-2 min-w-0 break-words">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
               </button>

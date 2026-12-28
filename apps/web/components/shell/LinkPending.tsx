@@ -4,7 +4,8 @@
 // starts under the header and stays under the phone's tab bar, so another tab can still be tapped.
 // `late`: for a page fetched ahead, which is usually there in 0.1 s: the shape shows only when it isn't (no flash).
 import { useLinkStatus } from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { PageSkeleton } from "./PageSkeleton";
 
@@ -12,8 +13,20 @@ const LATE_MS = 150;
 
 /** `preview`: what the page will show, drawn from what the list already knows (a bet's title, payout and price); without it, grey shapes.
  *  inert: it is there to read for a moment, and the real page's buttons take over when it lands. */
-export function LinkPending({ late = false, preview }: { late?: boolean; preview?: () => ReactNode }) {
-  const { pending } = useLinkStatus();
+export function LinkPending(props: { late?: boolean; preview?: () => ReactNode }) {
+  return <Opening pending={useLinkStatus().pending} {...props} />;
+}
+
+/** The same for a page opened by code, which is no <Link>: a bet picked in the search box closed the list and then showed nothing until the
+ *  bet's page was there (Dec 28). `push` in place of router.push, and `opening` anywhere in what stays on screen after the tap. */
+export function usePush(): { push: (href: string, opts?: { scroll?: boolean }) => void; opening: ReactNode } {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const push = useCallback((href: string, opts?: { scroll?: boolean }) => start(() => (opts ? router.push(href, opts) : router.push(href))), [router]);
+  return { push, opening: <Opening pending={pending} late /> };
+}
+
+function Opening({ pending, late = false, preview }: { pending: boolean; late?: boolean; preview?: () => ReactNode }) {
   const [waited, setWaited] = useState(false);
   useEffect(() => {
     if (!pending || !late) return;

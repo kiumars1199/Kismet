@@ -6,7 +6,8 @@
 // becomes a full-screen sheet. Enter on Best bets or All markets searches that page; elsewhere All markets.
 // The URL keeps the raw query (?q=barcelona+3x), so searches are shareable and savable as views.
 import { fetchEnds } from "@/lib/fetchEnds";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { usePush } from "@/components/shell/LinkPending";
 import { softNav } from "@/lib/softNav";
 import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { fetchEventBySlug, fetchSuggest, type SuggestResponse } from "@/lib/api";
@@ -68,7 +69,7 @@ export function SearchCombobox() {
 }
 
 function Combobox() {
-  const router = useRouter();
+  const { push, opening } = usePush();
   const pathname = usePathname();
   const params = useSearchParams();
   const urlQ = params.get("q") ?? "";
@@ -179,9 +180,9 @@ function Combobox() {
     const qs = p.toString();
     const href = `${here ? pathname : "/markets"}${qs ? `?${qs}` : ""}`;
     if (here) softNav(href);
-    else router.push(href, { scroll: false });
+    else push(href, { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [here, params, pathname, router, recent]);
+  }, [here, params, pathname, push, recent]);
 
   const looking = useRef(0);
   const jump = async (raw: string) => {
@@ -195,13 +196,13 @@ function Combobox() {
       return true;
     };
     const own = kismetBet(raw);   // a link to a bet on Kismet: its own page
-    if (own) { setNote(""); setOpen(false); router.push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`); return true; }
+    if (own) { setNote(""); setOpen(false); push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`); return true; }
     const parlay = kismetParlay(raw);
     if (parlay) {
       setNote(""); setOpen(false);
       const to = `/check/combo?${new URLSearchParams({ legs: parlay })}`;
       if (pathname === "/check/combo") window.location.assign(to);   // already there: it reads its link once, when it opens
-      else router.push(to);
+      else push(to);
       return true;
     }
     if (KALSHI_URL.test(raw)) {
@@ -211,7 +212,7 @@ function Combobox() {
       if (!hits) return setNote(CANT_LOOK), true;   // no answer is not "isn't open" (Dec 25)
       if (!hits[0]) return setNote("That bet isn't open on Kalshi right now."), true;
       setNote(""); setOpen(false);
-      router.push(`/m/${encodeURIComponent(hits[0].id)}?side=${hits[0].side_index}`);
+      push(`/m/${encodeURIComponent(hits[0].id)}?side=${hits[0].side_index}`);
       return true;
     }
     const slug = SLUG_URL.exec(raw)?.[1];
@@ -224,7 +225,7 @@ function Combobox() {
       if (!best) throw new Error("empty");
       setNote("");
       setOpen(false);
-      router.push(`/markets?q=${encodeURIComponent(ev.slug)}&m=${best.id}&side=${best.best.side_index}`);
+      push(`/markets?q=${encodeURIComponent(ev.slug)}&m=${best.id}&side=${best.best.side_index}`);
     } catch (e) {
       if (left()) return true;
       setNote(e instanceof Error && /^empty$|HTTP 404$/.test(e.message) ? "That bet isn't open in our scan." : CANT_LOOK);
@@ -249,14 +250,14 @@ function Combobox() {
         setText(q);
         return commit(q);
       }
-      case "view": setOpen(false); return router.push(it.href);
+      case "view": setOpen(false); return push(it.href);
       case "market": {
         setOpen(false);
-        if (it.id.startsWith(KALSHI_ID_PREFIX)) return router.push(`/m/${encodeURIComponent(it.id)}?side=${it.side}`);
+        if (it.id.startsWith(KALSHI_ID_PREFIX)) return push(`/m/${encodeURIComponent(it.id)}?side=${it.side}`);
         const p = new URLSearchParams(here ? params : undefined);
         p.set("m", it.id);
         p.set("side", String(it.side));
-        return here ? softNav(`${pathname}?${p}`) : router.push(`/markets?${p}`, { scroll: false });
+        return here ? softNav(`${pathname}?${p}`) : push(`/markets?${p}`, { scroll: false });
       }
     }
   };
@@ -301,6 +302,7 @@ function Combobox() {
         ? "fixed inset-0 z-50 flex flex-col gap-3 bg-background p-4 md:relative md:inset-auto md:z-40 md:block md:w-full md:max-w-[340px] md:bg-transparent md:p-0"
         : "relative size-11 flex-none md:h-auto md:w-full md:min-w-0 md:max-w-[340px] md:flex-initial"}
     >
+      {opening}
       <div className="flex items-center gap-2">
         {/* UI v2: closed on a phone it is the top bar's 44 px Search icon; the input lies over the icon, invisible, so a tap
             focuses it and opens the full-screen sheet. From 768 px it is the inline box. */}
