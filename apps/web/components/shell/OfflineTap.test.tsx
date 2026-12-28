@@ -61,3 +61,25 @@ it.each([
   d.innerHTML = html + "x</a>";
   expect(opens(d.querySelector("a")!) !== null).toBe(want);
 });
+
+it("offline: a form the browser sends itself is held, and says why; one the page sends for itself is left to it", () => {
+  const sent = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+  render(<><form action="/api/auth/signout" method="post" onSubmit={sent}><button>Sign out</button></form><form onSubmit={sent}><button>Save</button></form><OfflineTap /></>);
+  online = false;
+  fireEvent.submit(screen.getByText("Save").closest("form")!);
+  expect(sent).toHaveBeenCalledTimes(1);
+  expect(screen.queryByTestId("offline-tap")).toBeNull();
+  expect(fireEvent.submit(screen.getByText("Sign out").closest("form")!), "not sent").toBe(false);
+  expect(sent).toHaveBeenCalledTimes(1);
+  expect(screen.getByTestId("offline-tap").textContent).toBe(OFFLINE_TAP);
+  fireEvent.submit(screen.getByText("Sign out").closest("form")!);   // again: let it try
+  expect(sent).toHaveBeenCalledTimes(2);
+});
+
+it("online: forms are left alone", () => {
+  const sent = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+  render(<><form action="/api/auth/signout" method="post" onSubmit={sent}><button>Sign out</button></form><OfflineTap /></>);
+  fireEvent.submit(screen.getByText("Sign out").closest("form")!);
+  expect(sent).toHaveBeenCalledTimes(1);
+  expect(screen.queryByTestId("offline-tap")).toBeNull();
+});
