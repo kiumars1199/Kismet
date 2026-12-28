@@ -16,6 +16,7 @@ import { kismetBet, kismetParlay, linkToSend, LONG_LINK, parseLink, unreadLinkTe
 import { LONG_WORDS, MAX_WORDS, searchable } from "@/lib/check/words";
 import { nextCheckText } from "@/lib/check/next-check";
 import type { CheckHit } from "@/lib/check/kalshi-find";
+import { keepLeft, keptLeft } from "@/lib/check/left-kept";
 import { KALSHI_ID_PREFIX, kalshiPct } from "@/lib/kalshiHome";
 import type { CheckResponse } from "@/lib/check/response";
 import { SCORE_FORMULA, SCORE_LABEL, SCORE_MEANS } from "@/lib/check/score";
@@ -106,6 +107,15 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const [left, setLeft] = useState<number | null>(null);   // Free checks left today, from the last answer (X-Checks-Left)
   const [bigger, setBigger] = useState<BiggerResponse["bigger"]>(null);
   const freeKnown = !!me && me.tier === "free";
+  // what the last check today said, for the page opened again (lib/check/left-kept.ts); an answer since then counts instead
+  const uid = me?.user?.id ?? null;
+  const who = useRef(uid);
+  who.current = uid;
+  useEffect(() => {
+    if (!freeKnown) return;
+    const kept = keptLeft(uid);
+    if (kept !== null) setLeft((now) => now ?? kept);
+  }, [freeKnown, uid]);
 
   /** Fills the result; gives back the one bet a Kalshi link names, to open. */
   async function run(body: { m?: string; link?: string; side?: 0 | 1 }): Promise<CheckHit | void> {
@@ -119,7 +129,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       // page lived). These three don't need the body: let it go.
       if (!r.ok || old()) void r.body?.cancel().catch(() => undefined);
       if (old()) return;
-      if (r.status === 429) { setLeft(0); return setFound({ kind: "limit" }); }
+      if (r.status === 429) { setLeft(0); keepLeft(0, who.current); return setFound({ kind: "limit" }); }
       if (r.status === 404) return setFound({ kind: "missing" });
       if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment." });
       const data = (await r.json()) as CheckResponse | { hits: CheckHit[] };
@@ -130,7 +140,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         return setHits(data.hits);
       }
       const hdr = r.headers.get("x-checks-left");
-      setLeft(hdr === null ? null : Number(hdr));
+      setLeft(hdr === null ? null : Number(hdr)); keepLeft(hdr === null ? null : Number(hdr), who.current);
       setFound({ kind: "ok", data });
       setSide(data.side);
       setFilled(data.result.price); setPriceText(fillText(data.result.price));
