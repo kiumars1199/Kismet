@@ -6,6 +6,7 @@
 // The bet drawer is modal too (it makes the page behind it inert), so while it is open the tour waits: exactly one
 // modal is on top and dismissable. It resumes where it was once the drawer closes.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useBackCloses } from "@/lib/backCloses";
 
 export const TOUR_KEY = "me:v1:tour";
 
@@ -97,6 +98,10 @@ export function Tour() {
     if (startY.current !== null) { scrollTo({ top: startY.current, behavior: "instant" }); startY.current = null; }
     try { localStorage.removeItem(TOUR_KEY); } catch { /* storage off */ }
   }, []);
+
+  // Back (an iPhone's edge swipe) ends the tour and stays on the page: it left Kismet's first page half way through it (Dec 28). From the second step on:
+  // browsers pass over a step added to the history before the visitor has tapped anything.
+  useBackCloses(step !== null && step > 0, end);
 
   // A tap outside the card ends the tour. On a tab at the bottom of the screen it also goes there (Dec 28): the tabs show through the
   // dimming, and the first tap on one only closed the tour, so it took two. Nothing else under the shield is tapped for them.
