@@ -39,9 +39,11 @@ export function pays(ask: number | null | undefined): string {
   return `${x >= 10 ? Math.round(x) : x.toFixed(1)}x`;
 }
 export const PAYS_HELP = "What $1 returns if this side wins: $1 ÷ price, before the fee.";
-/** 0.79 → "79%" */
+/** 0.79 → "79%". Never "100%" or "0%" for a share strictly between them (Dec 28: six 80% bets in the calculator had a "100%" chance that one hits):
+ *  ">99%" and "<1%", the rule of lib/chance.ts chancePct. */
 export function pct(p: number | null | undefined): string {
-  return ok(p) ? `${Math.round(p * 100)}%` : DASH;
+  if (!ok(p)) return DASH;
+  return p < 1 && p >= 0.995 ? ">99%" : p > 0 && p < 0.005 ? "<1%" : `${Math.round(p * 100)}%`;
 }
 /** estimated return from roi_pct: 33.2 → "+33%", 4.6 → "+4.6%", -2 → "−2%" */
 export function ret(roiPct: number | null | undefined): string {
