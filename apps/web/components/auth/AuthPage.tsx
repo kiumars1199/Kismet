@@ -12,7 +12,8 @@ import { FREE_BETS_LINE } from "@/lib/entitlements";
 
 const ERRORS: Record<string, string> = {
   terms: "Tick the box to confirm you're 18 or older and agree to the Terms.",
-  link: "That link didn't work. It may have expired or been used already. Log in with your password, or tap “Email link” to get a new one.",
+  // The form opens on "Email link" (Dec 28): the message told them to tap it, one more step for the one thing nearly all of them need.
+  link: "That link didn't work. It may have expired or been used already. Type your email to get a new one, or log in with your password.",
   reset: "That password-reset link didn't work. It may have expired or been used already. Type your email and tap “Forgot password?” to get a new one.",
   google: "Google sign-in didn't start. Try again, or use your email.",
   rate: "Too many sign-in tries. Wait a minute and try again.",
@@ -91,7 +92,7 @@ export async function AuthPage({ mode, searchParams }: {
       <p className={`order-last text-[15px] leading-relaxed text-muted md:order-none md:-mt-2 ${betTitle ? "hidden md:block" : ""}`}>{plan ? trialLede(plan) : c.lede}</p>
       {authEnabled() ? (
         <>
-          <LoginForm mode={mode} next={next} error={sp.error ? ERRORS[sp.error] ?? ERRORS.unavailable : undefined} termsAsked={sp.error === "terms"} />
+          <LoginForm mode={mode} next={next} error={sp.error ? ERRORS[sp.error] ?? ERRORS.unavailable : undefined} termsAsked={sp.error === "terms"} startTab={sp.error === "link" ? "link" : undefined} />
           <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
             {c.other.q}{" "}
             <Link href={other} className="inline-flex min-h-11 min-w-11 items-center font-medium text-accent-hover underline-offset-4 hover:underline">{c.other.label}<LinkPending late /></Link>

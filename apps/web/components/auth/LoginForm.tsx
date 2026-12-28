@@ -66,9 +66,10 @@ export const TYPO_KEEP = "Tap it to fix. If yours is right, press the button aga
 /** Under "Check your email": what to do when it doesn't show up. */
 export const EMAIL_HINT = "Not there after a minute? Look in your spam folder, and check the address above for a typo.";
 
-/** `termsAsked`: the server sent this visitor back because the account has never accepted the Terms (?error=terms). */
-export function LoginForm({ next, error: initialError, mode = "login", termsAsked = false }: { next: string; error?: string; mode?: Mode; termsAsked?: boolean }) {
-  const [tab, setTab] = useState<Tab>("password");
+/** `termsAsked`: the server sent this visitor back because the account has never accepted the Terms (?error=terms).
+ *  `startTab`: the tab the form opens on. "link" after an emailed link that failed: a new link is what they came for. */
+export function LoginForm({ next, error: initialError, mode = "login", termsAsked = false, startTab = "password" }: { next: string; error?: string; mode?: Mode; termsAsked?: boolean; startTab?: Tab }) {
+  const [tab, setTab] = useState<Tab>(startTab);
   const [accept, setAccept] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
