@@ -47,6 +47,10 @@ export const EARLY_MARK = "sending";
 /** The same, for the two other things on Log in that need no typing first, so they are the likeliest to be tapped at once (Dec 26):
  *  "Forgot password?" and the "Email link" tab. */
 export const EARLY_FORGOT = "forgot", EARLY_LINK = "email-link";
+/** "Email link" and then the button, both tapped before the scripts (Dec 28). The address holds one mark, so the button's replaced the
+ *  tab's: when the scripts arrived the PASSWORD form was sent, with no password, and the person got "Please fill out this field" on a box
+ *  they had chosen not to use. After the tab's mark the button now leads to this one, which means both: that tab, then send. */
+export const EARLY_LINK_SEND = "email-link-sending";
 /** And for "Show" in the password box. */
 export const EARLY_SHOW = "show-password";
 /** "Check your email": the button that sends another link, how long it waits first, and what it says once sent. */
@@ -94,10 +98,11 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     // form is sent once the button is a real one. Only with an email in the box: never a "fill this in" on a page opened with the mark.
     const take = () => {
       const mark = window.location.hash.slice(1);
-      if (mark !== EARLY_MARK && mark !== EARLY_FORGOT && mark !== EARLY_LINK && mark !== EARLY_SHOW) return;
+      if (mark !== EARLY_MARK && mark !== EARLY_FORGOT && mark !== EARLY_LINK && mark !== EARLY_SHOW && mark !== EARLY_LINK_SEND) return;
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
       if (mark === EARLY_SHOW) return setShow(true);
-      const kind = mark === EARLY_MARK ? (box(ids.email)?.value ? "send" : null) : mark === EARLY_FORGOT ? "forgot" : "link";
+      const kind = mark === EARLY_MARK ? (box(ids.email)?.value ? "send" : null) : mark === EARLY_FORGOT ? "forgot"
+        : mark === EARLY_LINK_SEND && box(ids.email)?.value ? "link-send" : "link";   // no email typed: the tab opens, and nothing is sent
       if (kind) setEarly((was) => ({ kind, n: (was?.n ?? 0) + 1 }));
     };
     take();
@@ -124,15 +129,23 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
   // the page is on screen about five seconds before its scripts, and a password manager fills both boxes in one tap (Dec 26). The tap is
   // kept now. Until the scripts arrive the button is a link to a mark in the address (#sending: no page load, nothing sent, the boxes as
   // they are), which shows "One moment…" by itself; when they arrive the form is sent, once, as if tapped then.
-  const [early, setEarly] = useState<{ kind: "send" | "forgot" | "link"; n: number } | null>(null);
+  const [early, setEarly] = useState<{ kind: "send" | "forgot" | "link" | "link-send"; n: number } | null>(null);
   const pwForm = useRef<HTMLFormElement | null>(null);
+  const linkForm = useRef<HTMLFormElement | null>(null);
+  const sendLinkNext = useRef(false);
   useEffect(() => {
     if (!ready || !early) return;
     if (early.kind === "send") pwForm.current?.requestSubmit();   // the same checks and the same handler as a tap
     else if (early.kind === "forgot") void forgot();   // with no email typed yet it asks for one, as a tap does
-    else pick("link");
+    else { sendLinkNext.current = early.kind === "link-send"; pick("link"); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, early]);
+  // …and once the "Email link" form is the one on the page, it is sent, once, as if its button were tapped then.
+  useEffect(() => {
+    if (tab !== "link" || !sendLinkNext.current) return;
+    sendLinkNext.current = false;
+    linkForm.current?.requestSubmit();
+  }, [tab]);
 
   // A slip in the address (gmial.com, gmail.con) sends the email nowhere. Asked once per address, when they press the button: tapping the
   // suggestion fixes it, pressing the button again sends what they typed.
@@ -477,10 +490,16 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
                 <>
                   {/* nothing to see or scroll to: only what the address points at once the button below is tapped */}
                   <span id={EARLY_MARK} hidden className="peer" />
-                  <a role="button" href={`#${EARLY_MARK}`} data-testid="early-send" className={`${btnPrimary} min-h-12 text-[15px] peer-target:opacity-70`}>
+                  <span id={EARLY_LINK_SEND} hidden className="peer/ls" />
+                  {/* "#email-link" in the styles below is EARLY_LINK, written out because the styles are read from this file as text:
+                      once that tab is tapped, the button is the tab's own, by name and by what it will do (EARLY_LINK_SEND) */}
+                  <a role="button" href={`#${EARLY_MARK}`} data-testid="early-send" className={`${btnPrimary} min-h-12 text-[15px] peer-target:opacity-70 [html:has(#email-link:target)_&]:hidden [html:has(#email-link-sending:target)_&]:hidden`}>
                     {mode === "signup" ? "Create account" : "Log in"}
                   </a>
-                  <p data-testid="early-send-wait" className="hidden text-sm text-soft peer-target:block">One moment…</p>
+                  <a role="button" href={`#${EARLY_LINK_SEND}`} data-testid="early-send-link" className={`${btnPrimary} hidden min-h-12 text-[15px] peer-target/ls:opacity-70 [html:has(#email-link:target)_&]:flex [html:has(#email-link-sending:target)_&]:flex`}>
+                    Email me a sign-in link
+                  </a>
+                  <p data-testid="early-send-wait" className="hidden text-sm text-soft peer-target:block peer-target/ls:block">One moment…</p>
                 </>
               )}
               {/* only where there is a password to forget: on /signup it sat under "Create account" (Dec 23) */}
@@ -507,7 +526,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
               )}
             </form>
           ) : (
-            <form key="link" method="post" onSubmit={sendLink} className="flex flex-col gap-3">{/* post: never put the email in the URL */}
+            <form key="link" ref={linkForm} method="post" onSubmit={sendLink} className="flex flex-col gap-3">{/* post: never put the email in the URL */}
               {emailField}
               {!GOOGLE && terms}
               <button type="submit" className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>{/* this tab opens only once the scripts run */}
