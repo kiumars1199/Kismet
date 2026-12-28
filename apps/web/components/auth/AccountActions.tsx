@@ -76,6 +76,11 @@ export function checkoutDoneText(trialing: boolean, ends?: string | null): strin
 /** The button beside the line once the plan is active: every bet is on Today now. */
 export const CHECKOUT_NEXT = "See today's bets";
 
+/** A minute on, and the account still has no plan (Dec 28). This said "Checkout complete." to anyone at /account?checkout=success: a
+ *  Free account that never paid got it from an old address in the browser's history. All we know is that no plan has shown up, so that
+ *  is what it says, with what to do if they did just pay. The mark then leaves the address: a refresh does not start the wait again. */
+export const CHECKOUT_UNSEEN = "No new plan is showing on this account yet. If you just paid, it can take a few minutes: refresh this page shortly.";
+
 export function CheckoutStatus({ ends }: { ends?: string | null }) {
   const me = useMe();
   const [gaveUp, setGaveUp] = useState(false);
@@ -89,7 +94,7 @@ export function CheckoutStatus({ ends }: { ends?: string | null }) {
       if ((m && m.tier !== "free") || ++n >= 30) {
         clearInterval(t);
         if (m && m.tier !== "free") window.location.replace("/account");
-        else setGaveUp(true);
+        else { setGaveUp(true); window.history.replaceState(window.history.state, "", "/account"); }
       }
     }, 2000);
     return () => clearInterval(t);
@@ -99,7 +104,7 @@ export function CheckoutStatus({ ends }: { ends?: string | null }) {
       <p role="status" data-testid="checkout-status" className="text-sm text-accent-soft">
         {/* before the plan shows we can't tell a trial from a payment, so neither waiting line names one */}
         {paid ? checkoutDoneText(me.status === "trialing", ends)
-          : gaveUp ? "Checkout complete. Your plan can take a few minutes to show here; refresh this page shortly."
+          : gaveUp ? CHECKOUT_UNSEEN
           : "Confirming with Stripe…"}
       </p>
       {/* The way on (Dec 24: a new customer landed here, on Account, with a line of text and no next step). Its space is held while the

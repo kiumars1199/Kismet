@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expectedReturn, feePerShare, multiBet } from "./calc";
+import { expectedReturn, feePerShare, multiBet, orderFee } from "./calc";
 import { FEE_RATE } from "./execution";
 
 describe("calculators", () => {
@@ -38,5 +38,16 @@ describe("calculators", () => {
     expect(m.roi_pct).toBeCloseTo(6.667, 2);
     expect(m.all_lose).toBeCloseTo(0.4 * 0.8, 12);
     expect(multiBet([])).toBeNull();
+  });
+});
+
+describe("orderFee", () => {
+  it("rounds a Kalshi order's fee up to the cent, without adding one for float noise", () => {
+    expect(orderFee(0.2, 0.07, 10, true)).toBe(0.12);
+    expect(orderFee(0.5, 0.07, 1, true)).toBe(0.02);
+    expect(orderFee(0.5, 0.07, 100, true)).toBe(1.75);
+    expect(orderFee(0.3, 0.07, 100, true)).toBe(1.47);
+    expect(Object.is(orderFee(0.5, 0.07, 0, true), 0)).toBe(true);
+    expect(orderFee(0.2, 0.07, 10, false)).toBeCloseTo(0.112, 10);
   });
 });

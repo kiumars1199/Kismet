@@ -42,3 +42,15 @@ it("Bet size: the betting money and part saved in Settings, also when the accoun
   rerender(<Calculators />);
   expect(money()).toBe("300");
 });
+
+it("Fee: Kalshi's total is rounded up to the next cent, Polymarket's isn't", () => {
+  open("Fee");
+  expect(screen.getAllByText("$1.75")).toHaveLength(1);   // 100 shares at 50%: exact, no cent added
+  fireEvent.change(screen.getByLabelText("Shares"), { target: { value: "10" } });
+  fireEvent.change(screen.getByLabelText("Price (%)"), { target: { value: "20" } });
+  expect(screen.getByText("$0.12")).toBeTruthy();   // $0.112
+  expect(screen.getByText("$2.12")).toBeTruthy();
+  expect(screen.getByText(/Kalshi rounds the total up/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Topic"), { target: { value: [...screen.getByLabelText<HTMLSelectElement>("Topic").options].find((o) => o.label.startsWith("Polymarket"))!.value } });
+  expect(screen.queryByText(/Kalshi rounds the total up/)).toBeNull();
+});

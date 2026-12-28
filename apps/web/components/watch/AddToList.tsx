@@ -26,7 +26,7 @@ export function AddToList() {
     <div data-testid="add-to-list" className="flex flex-col gap-2">
       <input type="search" className={input} value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
         placeholder="Add a bet: search a team, city or topic" aria-label="Search for a bet to save" />
-      {full && q.trim() !== "" && <p className="text-sm text-muted">Your list is full. Remove a bet first, or <Link href="/pricing" className="text-accent-hover underline-offset-4 hover:underline">see plans<LinkPending late /></Link>.</p>}
+      {full && q.trim() !== "" && <p className="text-sm text-muted">Your list is full. Remove a bet first, or <Link href="/pricing" className="text-accent-hover underline underline-offset-4">see plans<LinkPending late /></Link>.</p>}
       {line && <p role="status" className="text-sm text-muted">{line}</p>}
       {found !== "failed" && !!found?.length && (
         <ul className="divide-y divide-border rounded-card border border-border bg-surface">
