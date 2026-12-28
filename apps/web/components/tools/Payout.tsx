@@ -1,7 +1,7 @@
 "use client";
 // The first calculator on /tools (Dec 24): "I bet $10, what do I get back?", after the site's fee. It was the second tab, had no amount, and
 // left the fee out.
-import { useState } from "react";
+import { useKept } from "./kept";
 import { Field, NumberInput, Segmented } from "@/components/kit";
 import { feePerShare } from "@/lib/calc";
 import { DASH } from "@/lib/format";
@@ -23,11 +23,11 @@ export function payout(p: number | null, stake: number | null, fee: string): { b
 }
 
 export function PayoutTab() {
-  const [mode, setMode] = useState<PayMode>("cents");
-  const [v, setV] = useState<number | null>(START.cents);
-  const [minus, setMinus] = useState(false);   // American odds: an iPhone's number pad has no minus key, so "−200", any favorite, couldn't be typed (Dec 27)
-  const [stake, setStake] = useState<number | null>(10);
-  const [fee, setFee] = useState(KALSHI_FEE);
+  const [mode, setMode] = useKept<PayMode>("payout.mode", "cents");
+  const [v, setV] = useKept<number | null>("payout.v", START.cents);
+  const [minus, setMinus] = useKept("payout.minus", false);   // American odds: an iPhone's number pad has no minus key, so "−200", any favorite, couldn't be typed (Dec 27)
+  const [stake, setStake] = useKept<number | null>("payout.stake", 10);
+  const [fee, setFee] = useKept("payout.fee", KALSHI_FEE);
   const p = v === null ? null : mode === "cents" ? (v > 0 && v < 100 ? v / 100 : null) : mode === "decimal" ? fromDecimal(v) : fromAmerican(minus ? -v : v);
   const r = payout(p, stake, fee);
   // a sportsbook's odds already hold its cut: no fee on top until a site is picked
