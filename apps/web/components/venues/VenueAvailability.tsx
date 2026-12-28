@@ -5,6 +5,7 @@ import { fetchTwice } from "@/lib/ask";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
+import { useMe } from "@/lib/me";
 import { stateHref, stateNext } from "@/lib/state-next";
 import { availabilityLine, type AvailStatus, type VenueKey } from "@/lib/venues/availability-text";
 
@@ -66,9 +67,13 @@ export function VenueAvailability({ venue, className = "" }: { venue: VenueKey; 
   const status = statuses?.[venue] ?? null;
   const text = availabilityLine(venue, stateName, status);
   const tone = status === "restricted" ? "text-warning" : "text-muted";
+  const me = useMe();
+  const signedOut = !!me && me.auth && !me.demo && !me.user;
   return (
     <span data-testid="venue-availability" data-status={status ?? "no-state"} className={`block min-h-4 text-center text-xs ${tone} ${className}`}>
-      {stateName ? text : <StateLink>{text}</StateLink>}
+      {/* Signed out with a state chosen (Dec 28): the line became plain text, and nothing on the site led back to the picker, so a
+          wrong pick could not be undone. A member changes it in Settings; a visitor gets "Change" here. */}
+      {stateName ? <>{text}{signedOut && <> · <StateLink>Change</StateLink></>}</> : <StateLink>{text}</StateLink>}
     </span>
   );
 }
