@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { SaveFailed } from "@/components/auth/SaveFailed";
 import { Dialog, btn, btnPrimary } from "@/components/kit";
 import { loadMe, meChanged, useMe } from "@/lib/me";
+import { announceAccount, onAccountElsewhere } from "@/lib/auth/tab-signal";
 import { DEMO_MODE, getLocalRepo, setRepo, storeFailed, type CollectionName, type Repo } from "@/lib/repo";
 import { loadAccount, openAccount } from "@/lib/repo/boot";
 import { fetchEnds } from "@/lib/fetchEnds";
@@ -45,6 +46,10 @@ export function AuthBoot() {
   const account = useRef<Awaited<ReturnType<typeof openAccount>> | null>(null);
   // a page left open: another plan or account meanwhile needs a page of its own; else what was saved on another device
   useCameBack(() => { if (!DEMO_MODE) void meChanged().then((yes) => { if (yes) window.location.reload(); else void account.current?.refresh(); }); });
+  // signed in (or out) in another tab of this browser: this tab's page is for someone else now (lib/auth/tab-signal.ts)
+  const uid = me ? me.user?.id ?? null : undefined;   // undefined: not known yet
+  useEffect(() => { if (!DEMO_MODE && uid !== undefined) announceAccount(uid); }, [uid]);
+  useEffect(() => (DEMO_MODE ? undefined : onAccountElsewhere(() => { void meChanged().then((yes) => { if (yes) window.location.reload(); }); })), []);
 
   useEffect(() => {
     if (DEMO_MODE) { void loadMe(); return; }   // #17/#73: demo has no layout hint; the header's Combos/Kalshi links come from /api/me
