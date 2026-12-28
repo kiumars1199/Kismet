@@ -101,7 +101,7 @@ test("redirect with next: a signed-out deep link → sign up → onboarding → 
   const target = "/markets?sort=edge";
   await page.goto(target);
   await expect(page).toHaveURL(`/signup?next=${encodeURIComponent(target)}`);
-  await expect(page.getByText("The top 3 bets in each payout range, free, no card.", { exact: false })).toBeVisible();
+  await expect(page.getByText("The top 3 bets in each payout range, free, no card.", { exact: false }).filter({ visible: true })).toBeVisible();
 
   await signUpWithPassword(page, `rt-${Date.now()}@example.com`);
   await expect(page).toHaveURL(`/onboarding?next=${encodeURIComponent(target)}`);   // new account: the tour first

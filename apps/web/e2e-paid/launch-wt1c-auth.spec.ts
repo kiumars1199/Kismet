@@ -14,6 +14,9 @@ const PAGES: { name: string; path: string; button: string; desktopPath?: string 
 ];
 
 test.use({ hasTouch: true });
+/** Until the page's code has started the button is a stand-in link with the same name and place (LoginForm). Measured in the instant one takes the
+ *  other's place there was nothing to measure: "Cannot read properties of null", six times in one slow run (Dec 28). */
+const realButton = (page: Page) => expect(page.getByTestId("early-send")).toHaveCount(0, { timeout: 60_000 });
 const tabBar = (page: Page) => page.getByRole("navigation", { name: "Main" });
 
 for (const size of SIZES) for (const p of PAGES) {
@@ -22,6 +25,7 @@ for (const size of SIZES) for (const p of PAGES) {
     await page.goto(size.width >= 768 && p.desktopPath ? p.desktopPath : p.path);   // the longest bet line is the phone case; the desktop first view is judged with a typical one
     await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible({ timeout: 60_000 });   // Google really is on
     const submit = page.getByRole("tabpanel").getByRole("button", { name: p.button, exact: true });
+    await realButton(page);
     await expect(submit).toBeVisible();
     const b = (await submit.boundingBox())!;
     const limit = size.width < 768 ? await tabBar(page).evaluate((n) => n.getBoundingClientRect().top) : size.height;
@@ -53,6 +57,7 @@ test("the password hint doesn't wrap the Show button or shift when Show is toggl
   // Until the page's code has started, "Create account" is a link, not yet a button (LoginForm: a tap before then is kept). Measuring
   // it in that moment found no button at all (seen once in a full run, Dec 27): wait for the button before measuring.
   const create = page.getByRole("button", { name: "Create account", exact: true });
+  await realButton(page);
   await expect(create).toBeVisible({ timeout: 60_000 });
   const before = (await create.boundingBox())!.y;
   await show.click();

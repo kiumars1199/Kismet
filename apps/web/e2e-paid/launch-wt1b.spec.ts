@@ -53,6 +53,7 @@ for (const size of SIZES) test(`/signup?next=/m/<id> at ${size.width}x${size.hei
   expect((await line.innerText()).trim()).not.toMatch(/[?!.]\.$/);
   const tab = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sign up" });
   await expect(tab).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("early-send")).toHaveCount(0, { timeout: 60_000 });   // the real button, not the stand-in link before the page's code
   const submit = await box(page.getByRole("button", { name: "Create account" }));
   console.log(`signup ${size.width}x${size.height}: Create account bottom ${Math.round(submit.y + submit.height)}, tab bar top ${Math.round(await tabTop(page))}`);
   expect(submit.y + submit.height, "Create account is above the tab bar").toBeLessThanOrEqual(await tabTop(page));
