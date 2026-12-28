@@ -1,0 +1,34 @@
+// The half-filled sign-up or log-in form, kept across a reload of the tab (Dec 28, interruption review). A phone reloads a tab by itself
+// after a look at another app, and a pull to refresh does the same: the typed address and the chosen tab ("Email link") were gone, on the
+// one form every new visitor has to get through.
+//  - sessionStorage: this tab only, gone when it closes. The address and the tab; never the password, and never the 18+ box (that is
+//    theirs to tick each time).
+//  - brought back only on a reload or Back/Forward of the page, for the same form, within 15 minutes. A fresh visit starts empty.
+import { navigationKind } from "@/lib/auth/email-wait";
+
+export const DRAFT_KEY = "kismet:auth-draft";
+export const DRAFT_MS = 15 * 60_000;
+export type AuthDraft = { email: string; tab: "password" | "link"; mode: string };
+
+export function keepDraft(d: AuthDraft | null, now = Date.now()): void {
+  try {
+    if (d && d.email.trim()) window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ email: d.email.slice(0, 320), tab: d.tab, mode: d.mode, at: now }));
+    else if (d) {   // nothing typed: only the tab is worth keeping, and only when it isn't the one the form opens on
+      if (d.tab === "link") window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ email: "", tab: d.tab, mode: d.mode, at: now }));
+      else window.sessionStorage.removeItem(DRAFT_KEY);
+    } else window.sessionStorage.removeItem(DRAFT_KEY);
+  } catch { /* storage off (private mode, blocked): the form just isn't kept */ }
+}
+
+export function recallDraft(mode: string, kind = navigationKind(), now = Date.now()): AuthDraft | null {
+  try {
+    const raw = window.sessionStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw) as Partial<AuthDraft & { at: number }> | null;
+    const sound = !!d && typeof d.email === "string" && d.email.length <= 320 && (d.tab === "password" || d.tab === "link")
+      && typeof d.mode === "string" && typeof d.at === "number" && now >= d.at && now - d.at < DRAFT_MS;
+    if (!sound || (kind !== "reload" && kind !== "back_forward")) { window.sessionStorage.removeItem(DRAFT_KEY); return null; }
+    if (d!.mode !== mode) return null;   // the other form's: kept for it
+    return { email: d!.email!, tab: d!.tab!, mode };
+  } catch { return null; }
+}

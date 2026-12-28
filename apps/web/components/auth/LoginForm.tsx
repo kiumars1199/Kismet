@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent 
 import { btn, btnPrimary, input } from "@/components/kit";
 import { emailProblem, suggestEmail } from "@/lib/auth/email-typo";
 import { firstFormSincePageLoad, recallEmailWait, rememberEmailWait } from "@/lib/auth/email-wait";
+import { keepDraft, recallDraft } from "@/lib/auth/form-draft";
 import { IN_APP_HOW, IN_APP_LINK, IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
 import { inboxLink } from "@/lib/auth/inbox-link";
 import { calmDestination, useSignedInElsewhere } from "@/components/auth/useSignedInElsewhere";
@@ -189,13 +190,25 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
   // email had been sent. Not when the page was opened with a message to show (a link that failed, the Terms): that is what they need to see.
   useEffect(() => {
     const inSite = !firstFormSincePageLoad();
-    if (initialError || termsAsked) return rememberEmailWait(null);
+    if (initialError || termsAsked) { drafting.current = true; return rememberEmailWait(null); }
     const w = recallEmailWait(mode, undefined, undefined, inSite);
-    if (!w) return;
+    if (!w) {
+      // the half-filled form, after a reload of the tab (lib/auth/form-draft.ts): the address, and the tab they had chosen
+      const d = recallDraft(mode);
+      if (d) { setEmail((v) => v || d.email); setTab(d.tab); }
+      drafting.current = true;
+      return;
+    }
     setEmail(w.email);
     setState(w.state);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the page as it opened
   }, []);
+  // kept as they type and switch tabs; dropped once the email is on its way (that screen is kept by itself)
+  const drafting = useRef(false);
+  useEffect(() => {
+    if (state === "sent" || state === "confirm") return keepDraft(null);
+    if (drafting.current) keepDraft({ email, tab, mode });
+  }, [email, tab, mode, state]);
   const waiting = state === "sent" || state === "confirm";
   useEffect(() => {
     if (!waiting || canResend) return;
