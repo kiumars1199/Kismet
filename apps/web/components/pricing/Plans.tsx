@@ -225,6 +225,15 @@ const setOpening = (on: boolean) => { if (opening !== on) { opening = on; openin
 export const forgetOpening = () => setOpening(false);
 const subOpening = (f: () => void) => { openingSubs.add(f); return () => { openingSubs.delete(f); }; };
 
+/** The page is fully loaded, or `ms` have passed. An address opened by a page still loading, with nobody's tap behind it, takes that page's place in the
+ *  browser's history: checkout opened by itself after the email link, and Back from the payment page left Kismet instead of landing on Pricing (Dec 28). */
+export const pageLoaded = (ms = 4_000): Promise<void> => new Promise((done) => {
+  if (document.readyState === "complete") return void setTimeout(done, 0);
+  const go = () => { clearTimeout(cap); window.removeEventListener("load", go); setTimeout(done, 0); };   // the next step: "load" must have been handled in full
+  const cap = setTimeout(go, ms);
+  window.addEventListener("load", go);
+});
+
 export function PlanButton({ id, annual, ctx, featured, resume = false, bar = false, label, early = false }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean; bar?: boolean; label?: string; /** the page's scripts have not taken over yet */ early?: boolean }) {
   const [busy, setBusy] = useState(false);
   const resumed = useRef(false);
@@ -298,7 +307,10 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
       })
       : fetchEnds("/api/stripe/portal", { method: "POST" })).catch(() => null);
     const body = await res?.json().catch(() => null);
-    if (res?.ok && body?.url) return window.location.assign(body.url);
+    if (res?.ok && body?.url) {
+      if (resumed) await pageLoaded();
+      return window.location.assign(body.url);
+    }
     // The sign-in ended while this page was open (signed out in another tab, or the session ran out). The button answered "Sign in to use
     // this." and stayed where it was: a dead end on the one button that takes payment (Dec 25). Now it goes to Log in and comes back to this
     // plan, the way a signed-out visitor's button does. Not when the page opened checkout by itself on the way back from signing in:
