@@ -29,3 +29,13 @@ export async function hasSessionCookie(): Promise<boolean> {
     return false;
   }
 }
+
+/** The nonce of this request's script policy (middleware.ts), for a script the layout writes itself. None on a prerendered page, whose policy needs none. */
+export async function scriptNonce(): Promise<string | undefined> {
+  try {
+    return /'nonce-([^']+)'/.exec((await headers()).get("content-security-policy") ?? "")?.[1];
+  } catch (e) {
+    unstable_rethrow(e);
+    return undefined;
+  }
+}
