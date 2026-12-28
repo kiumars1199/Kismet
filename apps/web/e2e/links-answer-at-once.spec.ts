@@ -10,7 +10,7 @@ const slow = (page: Page) => page.route(/[?&]_rsc=/, async (route) => {
 });
 
 for (const [from, name, url] of [
-  ["/m/6417673", "Alert me", /\/alerts\?market=6417673/],
+  ["/m/6417673", "Alert me", /\/alerts$/],   // the bet's id is in the address for a moment only: the page cleans it as the alert window opens
   ["/m/6417673", "Check this bet", /\/check\?m=6417673/],
   ["/check", "Check a parlay", /\/check\/combo/],
   ["/combos", "Check a bet", /\/check$/],
@@ -27,6 +27,7 @@ for (const [from, name, url] of [
     await expect(page).toHaveURL(url, { timeout: 15_000 });
     await expect(page.getByTestId("opening")).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+    if (name === "Alert me") await expect(page.getByRole("dialog", { name: "New alert" })).toBeVisible();   // the bet came along
   });
 }
 
