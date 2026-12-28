@@ -701,13 +701,16 @@ export async function firstPage(params: URLSearchParams, view: "flags" | "market
     }
     const state = view === "flags"
       ? { ...f, view: "flags" as const, verdicts: params.has("vd") ? f.verdicts : BEST_BETS_VERDICTS, page: 1 }
-      : { ...f, page: 1 };
-    const [main, soon, kalshi] = await Promise.all([
+      : { ...f, page: can(ctx.tier, "live_data") ? f.page : 1 };
+    // All bets keeps its page in the address: page 3 loaded again, or a link to it, opened page 1 (Dec 28). It counts against the same limit as Next.
+    if (state.page > 1 && (await rateLimit("pages", clientKey(ctx.req, ctx.me.user?.id)))) return undefined;
+    const [asked, soon, kalshi] = await Promise.all([
       listBody(store, state, ctx.tier, key),
       view === "flags" ? listBody(store, { ...state, ...CLOSING_SOON } as FilterState, ctx.tier, key) : undefined,
       // F3: a direct load of /markets?q=word carries the "Also on Kalshi" matches, as /api/markets does
       kalshiOk && f.venue === "all" && f.q?.trim() ? kalshiPage(f, store, allow) : undefined,
     ]);
+    const main = asked ?? (state.page > 1 ? await listBody(store, { ...state, page: 1 }, ctx.tier, key) : null);   // past the last page (the list got shorter): the first
     t?.mark("list");
     if (!main) return undefined;
     await pageBudget(ctx, [...main.rows, ...(soon?.rows ?? [])].map((r) => r.market.id));
