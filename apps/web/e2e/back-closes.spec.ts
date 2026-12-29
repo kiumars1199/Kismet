@@ -220,3 +220,35 @@ test("Saved views inside Today's Filters, closed with its X: the Filters are sti
   await expect(page.getByRole("dialog", { name: "Saved views" })).toBeHidden();
   await expect(page.getByTestId("today-controls")).toBeVisible();
 });
+
+// Dec 29: a bet's own window (Polymarket) opens as a step of its own, and the X only put the list's address on that step: the next Back did nothing.
+test("a bet closed with its X, twice, and once with Back: one Back then leaves the page", async ({ page }) => {
+  const bet = page.getByRole("dialog", { name: "Market details" });
+  const open = async () => { await page.locator("[data-row] a").first().tap(); await expect(bet).toBeVisible(); };
+  await page.goto("/results");
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  for (let i = 0; i < 2; i++) {
+    await open();
+    await bet.getByRole("button", { name: "Close" }).first().tap();
+    await expect(bet).toBeHidden();
+  }
+  await open();
+  await page.goBack();
+  await expect(bet).toBeHidden();
+  await expect(page).not.toHaveURL(/results/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/results$/);
+});
+
+test("a bet opened straight from its link, closed with its X: Back goes to the page before", async ({ page }) => {
+  await page.goto("/");
+  const href = await page.locator("[data-row] a").first().getAttribute("href");
+  await page.goto("/results");
+  await page.goto(`/${href!.replace(/^\//, "")}`);
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("dialog", { name: "Market details" }).getByRole("button", { name: "Close" }).first().tap();
+  await expect(page).not.toHaveURL(/[?&]m=/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/results$/);
+});
