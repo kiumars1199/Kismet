@@ -2,6 +2,7 @@
 // (Dec 24). The nickname comes from the league and the team code in the ticker, and is only added to the searchable text: names shown on the
 // site stay Kalshi's own, but for a city with two teams (plainTeams below). A code that isn't here adds nothing.
 import { SEASON_WORD } from "@/lib/search/spelling";
+import { SMALL_SPORTS } from "@/lib/smallSports";
 
 const TEAMS: Record<string, Record<string, string>> = {
   NBA: {
@@ -116,18 +117,10 @@ const TITLES: Record<string, string[]> = { KXSB: ["super", "bowl"], KXNBA: ["fin
   KXNCAAF: ["college", "football", "national", "championship", "playoff", "natty", "cfp"],
 };
 
-/** Small sports whose titles name only the two sides ("Luke Littler vs Cor Dekker"): "darts" offered football draws (Dec 29). The series says the sport. */
-const SPORTS: [RegExp, string[]][] = [
-  [/DARTS/, ["darts"]], [/^KXSERIEA/, ["serie", "a"]],
-  [/RUGBY|SIXNATIONS|UNIONNATIONS|FRA14|EPCR|^KX(?:URC|MLR|NRLCHAMP|SLRCHAMP|PREM(?:MATCH|CHAMP)?$)/, ["rugby"]],
-  [/TABLETENNIS|ITTF|LIGAPRO|^KXW?TT(?:MATCH|STAR|ELITE)/, ["table", "tennis", "ping", "pong"]],
-  [/^KX(?:NCAA[A-Z]*?)?LAX|^KX(?:NLL|PLL|WLL|W?GLG)/, ["lacrosse"]],   // not LAX anywhere: KXHIGHLAX is the weather in Los Angeles
-  [/VOLLEYBALL|NCAAWV|^KX(?:FIVB|LOVB)/, ["volleyball"]],
-];
 const sportSeen = new Map<string, string[]>();   // a few thousand series for 164,000 bets
 const sportOf = (series: string): string[] => {
   let words = sportSeen.get(series);
-  if (!words) sportSeen.set(series, (words = SPORTS.find(([is]) => is.test(series))?.[1] ?? NONE));
+  if (!words) sportSeen.set(series, (words = SMALL_SPORTS.find(([is]) => is.test(series))?.[1] ?? NONE));
   return words;
 };
 

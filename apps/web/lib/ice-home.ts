@@ -3,6 +3,7 @@
 import { bestPay, betQuote } from "@/lib/betFigures";
 import { shownChance, wholePct } from "@/lib/chance-line";
 import type { FilterState } from "@/lib/filters/state";
+import { smallSport } from "@/lib/smallSports";
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
 import type { Market, Side } from "@/lib/types";
 import { numberText } from "@/lib/intl";
@@ -77,11 +78,12 @@ export function rowFigures(m: Pick<Market, "us" | "best">, s: Side, nowS?: numbe
   return { chance: wholePct(shownChance(s)), price: wholePct(q.ask), pays: q.paysText ?? "—", venueLine: bestPay(m, s, nowS).line };
 }
 
-/** "Soccer", "NFL", "Crypto": the sport on a row. Sports show their topic, everything else its category. */
+/** "Soccer", "NFL", "Crypto": the sport on a row. Sports show their topic, everything else its category. A sport without a topic goes by its Kalshi
+ *  series ("Darts"); until Dec 29 darts, rugby and table tennis all said "Sports", also on a filter next to "All sports". */
 export function sportLabel(m: Market): string {
   if (m.category !== "sports") return TAXONOMY[m.category]?.label ?? m.category;
   const ids = [...topicsOf(m)].filter((id) => id.startsWith("sports.") && !id.endsWith(".other")).sort((a, b) => a.split(".").length - b.split(".").length);
-  return (ids[0] && TAXONOMY[ids[0]]?.label) || "Sports";
+  return (ids[0] && TAXONOMY[ids[0]]?.label) || smallSport(m.kalshi_ticker) || "Other sports";
 }
 
 /** Sport chips from the facet counts: the biggest sports first, then Crypto. Counts of 0 are left out. */

@@ -60,7 +60,8 @@ export async function GET(req: Request): Promise<Response> {
     const p = parse(q, { cities: store.search.cities, tz, now: Date.now() });
     const text = p.text.join(" ");
 
-    const entities = (text ? store.search.entities(text, 3) : []).flatMap((e) => {
+    // "bulls" offered the Bills: a name a letter off is a guess, for when no bet has the words as typed (Dec 29)
+    const entities = (text ? store.search.entities(text, 3, !store.search.has(text) && !ks?.search.has(text)) : []).flatMap((e) => {
       const rows = e.ids.flatMap((id) => store.byId.get(id) ?? []);
       if (!rows.length) return [];
       return [{ name: e.name, ...entityOf(rows, exact) }];   // T-cov2: "best" is the best Best bet's return, or none
