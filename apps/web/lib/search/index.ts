@@ -37,8 +37,10 @@ export interface SearchIndex {
   find(q: string): Map<string, number> | null;
   /** Markets of a pasted Polymarket URL or event slug, else null. */
   slug(q: string): Map<string, number> | null;
-  /** Teams, players and cities whose name matches q (prefix + typo), best first. */
-  entities(q: string, limit: number): Entity[];
+  /** Teams, players and cities whose name matches q (prefix, and a slip in it unless `guess` is false), best first. */
+  entities(q: string, limit: number, guess?: boolean): Entity[];
+  /** Does any bet have these words just as typed (or their beginnings), with nothing put right? */
+  has(q: string): boolean;
   cities: string[];
 }
 
@@ -143,11 +145,15 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
         return [m.id, game[doc] ? score : score * (1 + 0.05 * Math.log10(1 + Math.max(0, m.volume || 0)))];
       }));
     },
-    entities(typed, limit) {
+    has(typed) {
+      const q = asSearched(typed.toLowerCase());
+      return tokenize(q).length > 0 && bets.search(q).length > 0;
+    },
+    entities(typed, limit, guess = true) {
       const q = asSearched(typed.toLowerCase());
       if (!tokenize(q).length) return [];
       let res = named.search(q);
-      if (!res.length) res = named.search(q, typo);
+      if (!res.length && guess) res = named.search(q, typo);
       return res
         .map((r) => ({ e: entityList[r.doc]!, score: r.score }))
         .sort((a, b) => b.score - a.score || b.e.ids.length - a.e.ids.length)
