@@ -506,13 +506,13 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
   page = stillOpen(page);
   // Kalshi's live BUY prices for the rows on this page (one batched call, 10 s cache); a failure keeps the crawled price (xvenue.at says how old)
   const atLivePrices = async (from: MarketsResponse["rows"]) => {
-    const quotes = await liveQuotes(from.map((r) => kalshiTickerOf(r.market)), { allow });
-    let rows = from.map((r) => {
+    const quotes = await liveQuotes([...from, ...from.flatMap((r) => r.next ?? [])].map((r) => kalshiTickerOf(r.market)), { allow });
+    const atLive = <R extends { market: StoreMarket; side: Row["side"] }>(r: R): R => {
       const lq = quotes.get(kalshiTickerOf(r.market));
       if (!lq) return r;
       const market = withLiveAsks(r.market, lq.yes, lq.no, lq.at);
       return { ...r, market, side: market.sides.find((s) => s.side_index === r.side.side_index) ?? r.side };
-    });
+    };
     // The list picked its rows at the crawled price; a live price can move a bet out of the range it was listed in (Dec 10: a 1.09x bet among
     // "most likely to win", where every bet pays at least 1.1x). A row is shown only where its live payout belongs.
     // Audit round 2 (Dec 12): the range test reads the payout the card prints (two decimals), so "pays 1.50x" is never in the 1.1-1.5x
@@ -520,11 +520,18 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
     // page is sorted again, so a live price never leaves 52% above 54% under "most likely".
     const lo = Math.max(RANGES[0].min, q.pays_min ?? 0), hi = q.pays_max;
     const cLo = q.win_prob_min ?? 0, cHi = q.win_prob_max;
-    rows = rows.filter((r) => {
+    const belongs = (r: Pick<Row, "market" | "side">) => {
       const p = rangePays(r.market, r.side);
       if (p === null) return false;
       const c = chanceP(r.market, r.side);
       return p >= lo && (hi === undefined || p < hi) && c >= cLo && (cHi === undefined || c <= cHi);
+    };
+    // a price ladder's bet that left the range gives its place to the ladder's next one (lib/data/honest.ts), so the ladder doesn't vanish with it
+    const rows = from.flatMap((r) => {
+      const now = atLive(r);
+      if (belongs(now)) return [now];
+      const next = r.next && atLive({ ...r, ...r.next });
+      return next && belongs(next) ? [next] : [];
     });
     return live ? [...rows].sort(withSportsFirst(comparator(q.sort, false, true), sportsFirstOn(q))) : rows;
   };
@@ -544,7 +551,7 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
     t?.mark("prices");
   }
   if (!live) rows = freeTrim(rows, q, sample);   // always, live prices or not: the page carries spares that Free must not get
-  return { ...page, rows, scanned_at: scannedAt, honest: true };
+  return { ...page, rows: rows.map(({ next: _next, ...r }) => r), scanned_at: scannedAt, honest: true };
 }
 
 const sampleKeyOf = (req: Request, me: Me) => (me.user?.id ? `u:${me.user.id}` : `ip:${clientIp(req)}`);

@@ -18,7 +18,7 @@ import { collapseNumbered, honestBetOk, honestList, honestSide, ladderKey, ladde
 
 export const GROUP_ROWS = 4;
 export interface UserCtx { watchlist: Set<string>; favoriteTopics: string[] }
-export interface Row { market: StoreMarket; side: Side; moreInEvent?: number }   // moreInEvent: Best bets only (T-cov3, lib/data/edge.ts ladder)
+export interface Row { market: StoreMarket; side: Side; moreInEvent?: number; next?: { market: StoreMarket; side: Side } }   // moreInEvent: Best bets only (T-cov3, lib/data/edge.ts ladder)
 export interface Group {
   event_id: string; event: string; slug: string;
   closes_at: number;        // earliest close among member rows
@@ -431,7 +431,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
   const oneAnEvent = !honest && f.view === "flags" && f.ladder && ladderOn();
   if (honest || (!f.group_by_event && !oneAnEvent)) {
     // M2b, honest list: a strike ladder is one bet, the rung with the highest chance (lib/data/honest.ts)
-    const listed: Row[] = honest ? collapseNumbered(rows, nos, cmp) : rows;
+    const listed: Row[] = honest ? collapseNumbered(rows, nos, cmp, f.pays_min) : rows;
     const start = (f.page - 1) * f.page_size;
     return {
       total: listed.length, page: f.page, page_size: f.page_size, facets, pages: Math.max(1, Math.ceil(listed.length / f.page_size)),

@@ -15,7 +15,7 @@ export const SHARED_PAGE_TTL_S = 60;
  *  list (Dec 23). An answer made longer ago than this (two scans) is worked out again before it is shown. */
 export const SHARED_PAGE_MAX_AGE_S = 30 * 60;
 /** Bump when the shape of a list page changes, so a deploy never reads a page an older build wrote. */
-const VERSION = "kalshi-list-v3";
+const VERSION = "kalshi-list-v4";
 
 /** On Vercel only (the data cache exists there), and never with the e2e mock data. SHARED_PAGE_CACHE=0 turns it off. */
 export function sharedPageOn(): boolean {
