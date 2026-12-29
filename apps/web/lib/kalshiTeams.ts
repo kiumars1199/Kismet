@@ -131,10 +131,12 @@ const sportOf = (series: string): string[] => {
   return words;
 };
 
+/** Every team's names, so a search with none of them ("nba", "points") doesn't work out the teams of each of its thousands of bets. */
+const TEAM_WORDS = new Set(Object.entries(TEAMS).flatMap(([league, teams]) => Object.keys(teams).flatMap((code) => namesOf(league, code))));
 /** Is a word of this search the nickname of a team in this NBA, NFL, NHL or MLB bet? "kings" and "thunder" began with cricket (Canterbury Kings, Sydney
  *  Thunder) and "wild" with college Wildcats, before the team most people here mean (Dec 29). */
 export const nicknamed = (ticker: string | null | undefined, words: readonly string[]): boolean =>
-  !!ticker && (LEAGUE.test(ticker) || ticker.startsWith("KXSB-")) && kalshiNicknames(ticker).some((n) => words.includes(n));
+  !!ticker && words.some((w) => TEAM_WORDS.has(w)) && (LEAGUE.test(ticker) || ticker.startsWith("KXSB-")) && kalshiNicknames(ticker).some((n) => words.includes(n));
 
 /** Search words for the teams of a Kalshi bet: both teams of any bet on a game (the winner, a half, a player's points: "chiefs passing yards" found
  *  none until Dec 26, "kansas city passing yards" did), or the one team a season bet is on. */
