@@ -4,8 +4,7 @@
 import { cleanEventLine } from "@/lib/format";
 import { Ago } from "@/components/clock";
 import { useEffect, useMemo, useState } from "react";
-import { fetchEvent, groupRows, type ApiGroup, type ApiRow, type MarketsResponse } from "@/lib/api";
-import { pickSide, sideOk } from "@/lib/filters/apply";
+import { fetchEventListed, groupRows, type ApiGroup, type ApiRow, type MarketsResponse } from "@/lib/api";
 import { emptyList } from "@/lib/filters/empty";
 import { NO_KALSHI_FILTERS, kalshiFiltered, kalshiPill } from "@/lib/filters/kalshiList";
 import { useBackToCard } from "@/lib/backToCard";
@@ -21,7 +20,7 @@ import { Skeleton } from "@/components/market/bits";
 import { FilterPills } from "@/components/search/FilterPills";
 import { SearchChips } from "@/components/search/SearchChips";
 import { AppliedPills } from "./AppliedPills";
-import { MarketTable, type Item } from "./MarketTable";
+import { MarketTable, moreLabel, type Item } from "./MarketTable";
 import { EmptyState, ErrorState, StaleBanner } from "./States";
 import { useDesktop } from "./useDesktop";
 import { useMeta, useScreener } from "./useScreener";
@@ -34,7 +33,7 @@ import { VenueAvailabilityBar } from "@/components/venues/VenueAvailability";
 
 const VENUES = [["all", "All"], ["kalshi", "Kalshi"], ["polymarket", "Polymarket"]] as const;
 
-type Expanded = Record<string, { rows?: ApiRow[]; loading?: boolean }>;
+type Expanded = Record<string, { rows?: ApiRow[]; loading?: boolean; failed?: boolean }>;
 
 /** initial: the server's /api/markets page 1 for this URL (no first fetch). */
 export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: MarketsResponse; scannedAt?: number; kalshiOn?: boolean } = {}) {
@@ -60,15 +59,16 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
     if (expanded[g.event_id]?.rows) return setExpanded(({ [g.event_id]: _, ...rest }) => rest);
     setExpanded((e) => ({ ...e, [g.event_id]: { loading: true } }));
     try {
-      const ev = await fetchEvent(g.event_id);
+      const ev = await fetchEventListed(g.event_id, state);
       const shown = new Set(groupRows(data!, g).map((r) => r.market.id));
-      const rows = ev.markets.flatMap((m) => {
-        const side = pickSide(m, state.side);
-        return !shown.has(m.id) && side && sideOk(side, state) ? [{ market: m, side }] : [];
+      const byId = new Map(ev.markets.map((m) => [m.id, m]));
+      const rows = (ev.listed ?? []).flatMap(({ id, side_index }) => {
+        const market = byId.get(id), side = market?.sides[side_index];
+        return market && side && !shown.has(id) ? [{ market, side }] : [];
       });
       setExpanded((e) => ({ ...e, [g.event_id]: { rows } }));
     } catch {
-      setExpanded(({ [g.event_id]: _, ...rest }) => rest);
+      setExpanded((e) => ({ ...e, [g.event_id]: { failed: true } }));   // it went back to "+3 more" without a word
     }
   };
 
@@ -79,7 +79,7 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
       const ex = expanded[g.event_id];
       const out: Item[] = [{ kind: "group", g }, ...groupRows(data, g).map((r): Item => ({ kind: "row", r })), ...(ex?.rows ?? []).map((r): Item => ({ kind: "row", r }))];
       const hidden = g.size - g.count;
-      if (hidden > 0) out.push({ kind: "more", g, hidden, expanded: !!ex?.rows, loading: ex?.loading });
+      if (hidden > 0) out.push({ kind: "more", g, hidden, expanded: !!ex?.rows, loading: ex?.loading, failed: ex?.failed });
       return out;
     });
   }, [data, expanded]);
@@ -103,7 +103,7 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
                   ) : (
                     <li key={`m${it.g.event_id}`}>
                       <button type="button" onClick={() => toggle(it.g)} aria-expanded={it.expanded} className="min-h-11 px-1 text-[13px] text-accent-hover">
-                        {it.loading ? "Loading…" : it.expanded ? "Show fewer" : `+${formatCount(it.hidden)} more in this event`}
+                        {moreLabel(it)}
                       </button>
                     </li>
                   ),

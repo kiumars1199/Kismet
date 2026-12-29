@@ -26,7 +26,10 @@ import { betFigures, betQuote, NOT_A_PICK, PAYS_AFTER_FEE_HELP } from "@/lib/bet
 export type Item =
   | { kind: "group"; g: ApiGroup }
   | { kind: "row"; r: ApiRow }
-  | { kind: "more"; g: ApiGroup; hidden: number; expanded: boolean; loading?: boolean };
+  | { kind: "more"; g: ApiGroup; hidden: number; expanded: boolean; loading?: boolean; failed?: boolean };
+
+export const moreLabel = (it: Extract<Item, { kind: "more" }>): string =>
+  it.loading ? "Loading…" : it.failed ? "Couldn't load them. Tap to try again" : it.expanded ? "Show fewer" : `+${formatCount(it.hidden)} more in this event`;
 
 type Col = ColumnDef<ApiRow, unknown> & { meta?: { sort?: SortKey; pro?: boolean; label: string; right?: boolean; help?: string } };
 const h = createColumnHelper<ApiRow>();
@@ -253,7 +256,7 @@ export function MarketTable({ items, sort, onSort, onToggleGroup, pro = false, l
                 <tr key={vi.key} data-index={vi.index} ref={v.measureElement}>
                   <td colSpan={visible.length} className="px-3 py-1">
                     <button type="button" onClick={() => onToggleGroup?.(it.g)} aria-expanded={it.expanded} className="min-h-11 text-xs text-accent-hover hover:text-accent-soft">
-                      {it.loading ? "Loading…" : it.expanded ? "Show fewer" : `+${formatCount(it.hidden)} more in this event`}
+                      {moreLabel(it)}
                     </button>
                   </td>
                 </tr>

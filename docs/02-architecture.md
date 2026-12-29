@@ -64,7 +64,7 @@ T-276: signed out, every route below answers 401 JSON except the public list in 
 | `/api/markets/[id]` | GET | public (trimmed) | one market + backtest record for its segment; its exact model curve only for Pro+; a Free counted reveal gets the coarse public curve (10¢ steps, 10 pp: the exact one read at another market's mid un-bands it); `curve: null` for Free / signed-out otherwise (RT3-01) |
 | `/api/markets/some` | GET `?ids=a,b` | public (trimmed) | up to 40 bets' own rows at once, each as `/api/markets/[id]` gives it; `null` = not listed any more |
 | `/api/flags` | GET | public (trimmed) | flags with the same filter params |
-| `/api/events/[id]` | GET | public | all markets in one event |
+| `/api/events/[id]` | GET | public | all markets in one event. `?list=1&<screener query>` adds `listed`: which of them that list counts, on which side, in its order |
 | `/api/events/by-slug/[slug]` | GET | Premium (extension) | event markets + flags by Polymarket slug |
 | `/api/book` | GET `?token=` | Pro+ | live execution check for one token (`07-execution.md`) |
 | `/api/model/curve` | GET `?segment=&h=` | public (trimmed), rate-limited | win-prob curve points for charts. Pro+: any segment, exact. Free / signed-out: only `all` and `cat:<category>` (what `/track-record` charts), win chance rounded to 5 pp (the width of Free's band), other segments 403. Exact curve + the public mid = exact win chance (RT3-01) |
