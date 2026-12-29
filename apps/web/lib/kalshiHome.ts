@@ -183,7 +183,10 @@ export function kalshiSideText(question: string, outcome: string): string {
   const q = question.replace(/\s+/g, " ").trim(), t = kalshiTitle(question, outcome);
   if (/^(yes|no)$/i.test(outcome.trim())) return outcome;
   if (!q.endsWith("?") && t.startsWith(`${q}? `)) return t.slice(q.length + 2);   // the answer said the question again: "Yes" / "No"
-  const rest = q.endsWith("?") ? (t.startsWith(q) ? t.slice(q.length + 1) : outcome) : / advances$|^(?:not )?(?:above|below) \S| or (?:above|below|higher|lower)$|^(?:not )?[\d,]+\+ \D/i.test(outcome) || q.includes(": ") ? t.replace(/^[^:]*: /, "") : outcome;
+  // the title ends in the plain answer: "29 or more points" and "No cut of 0.25% (25 bps)", never "Over 28.5" and "Not Cut 25 bps" (Dec 29)
+  const end = !q.includes(": ") && t.startsWith(`${q}: `) ? t.slice(q.length + 2) : "";
+  const said = end && !/ to win$/.test(end) ? end : null;
+  const rest = said ?? (q.endsWith("?") ? (t.startsWith(q) ? t.slice(q.length + 1) : outcome) : / advances$|^(?:not )?(?:above|below) \S| or (?:above|below|higher|lower)$|^(?:not )?[\d,]+\+ \D|^(?:not )?(?:over|under) \d/i.test(outcome) || q.includes(": ") ? t.replace(/^[^:]*: /, "") : outcome);
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
