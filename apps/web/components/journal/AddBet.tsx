@@ -77,7 +77,7 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
     <Dialog open onClose={onClose} title="Add a bet">
       {!picked ? (
         <>
-          <input type="search" autoFocus enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={120} value={q} onChange={(e) => setQ(e.target.value)}
+          <input type="search" autoFocus data-first enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={120} value={q} onChange={(e) => setQ(e.target.value)}
             aria-label="Find the bet you placed" placeholder="Search a team or game" className={`${input} min-h-14 text-[17px]`} />
           {hits?.list && hits.list.length > 0 && (
             <ul aria-label="Bets found" className="flex flex-col gap-2">

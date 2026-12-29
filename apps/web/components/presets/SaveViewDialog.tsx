@@ -14,6 +14,7 @@ export function SaveViewDialog({ open, title, submitLabel = "Save", name = "", e
   onSubmit: (name: string, emoji: string | null) => Promise<void>; onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const nameBox = useRef<HTMLInputElement>(null);
   const submit = useOnce(onSubmit);
   const id = useId();
   const [n, setN] = useState(name);
@@ -22,7 +23,7 @@ export function SaveViewDialog({ open, title, submitLabel = "Save", name = "", e
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) { setN(name); setE(emoji ?? ""); d.showModal(); }
+    if (open && !d.open) { setN(name); setE(emoji ?? ""); d.showModal(); nameBox.current?.focus(); }   // it started in the emoji box, so a typed name landed there (Dec 29)
     if (!open && d.open) d.close();
   }, [open, name, emoji]);
 
@@ -45,10 +46,10 @@ export function SaveViewDialog({ open, title, submitLabel = "Save", name = "", e
             <input value={e} onChange={(ev) => setE(ev.target.value)} maxLength={8} placeholder="—" aria-describedby={`${id}-e`}
               className="rounded-input border border-border bg-input px-3 py-2.5 text-center text-text placeholder:text-muted focus:border-accent focus:outline-none" />
           </label>
-          <label className="flex flex-1 flex-col gap-1.5 text-sm text-muted">
+          <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm text-muted">
             Name
-            <input value={n} onChange={(ev) => setN(ev.target.value)} maxLength={60} required autoFocus placeholder="NFL edges"
-              className="rounded-input border border-border bg-input px-3 py-2.5 text-text placeholder:text-muted focus:border-accent focus:outline-none" />
+            <input value={n} onChange={(ev) => setN(ev.target.value)} maxLength={60} required ref={nameBox} placeholder="NFL edges"
+              className="min-w-0 rounded-input border border-border bg-input px-3 py-2.5 text-text placeholder:text-muted focus:border-accent focus:outline-none" />
           </label>
         </div>
         <p id={`${id}-e`} className="sr-only">Optional</p>

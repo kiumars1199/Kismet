@@ -263,7 +263,7 @@ function Rename({ open, board, onClose }: { open: boolean; board: Dashboard; onC
       <form onSubmit={(e) => { e.preventDefault(); save(); }} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
           Name
-          <input className={input} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus />
+          <input className={input} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} data-first />
         </label>
         <div className="flex justify-end gap-2">
           <button type="button" className={btn} onClick={onClose}>Cancel</button>

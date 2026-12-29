@@ -102,7 +102,10 @@ export function Dialog({ open, onClose, title, children }: { open: boolean; onCl
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      d.querySelector<HTMLElement>("[data-first]")?.focus();   // the browser starts on the first thing in the window, its Close button: React's autoFocus is over by then (Dec 29)
+    }
     if (!open && d.open) d.close();
   }, [open]);
   return (
