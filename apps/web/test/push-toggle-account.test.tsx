@@ -3,6 +3,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PushToggle } from "@/components/alerts/PushToggle";
+import { hasPhoneAlerts } from "@/lib/notify";
 
 let answer: () => Response;
 beforeEach(() => {
@@ -29,4 +30,10 @@ it("no answer from the server is not a no", async () => {
   answer = () => Response.json({ error: "x" }, { status: 503 });
   render(<PushToggle />);
   expect(await screen.findByRole("button", { name: "Turn off" })).toBeTruthy();
+});
+it("an open tab leaves an alert to the phone's own only when the phone's own comes", async () => {
+  answer = () => Response.json({ on: true });
+  expect(await hasPhoneAlerts()).toBe(true);
+  answer = () => Response.json({ on: false });
+  expect(await hasPhoneAlerts()).toBe(false);
 });

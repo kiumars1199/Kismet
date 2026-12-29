@@ -1,0 +1,67 @@
+// Dec 29: the connector said its best bets were "the same list" as the site's home over Polymarket's bets, months after that page had moved to
+// Kalshi's, and it could neither find nor open a Kalshi bet.
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { indexFromKalshi } from "@/lib/data/kalshi-index";
+import type { Me } from "@/lib/auth/server";
+
+const SCAN = 1795111601;
+type Tuple = ReturnType<typeof indexFromKalshi>["rows"][number];
+const state = vi.hoisted(() => ({ rows: [] as unknown[], on: true }));
+vi.mock("@/lib/kalshiCombo", async (orig) => ({ ...(await orig<typeof import("@/lib/kalshiCombo")>()), kalshiDataEnabled: () => state.on }));
+vi.mock("@/lib/beta", async (orig) => ({ ...(await orig<typeof import("@/lib/beta")>()), canBeta: () => state.on }));
+vi.mock("@/lib/data/store", async (orig) => ({ ...(await orig<typeof import("@/lib/data/store")>()), getKalshiIndex: async () => ({ rows: state.rows, fetchedAt: SCAN }) }));
+vi.mock("@/lib/data/kalshi-live", async (orig) => ({ ...(await orig<typeof import("@/lib/data/kalshi-live")>()), liveQuotesOn: () => false }));
+
+const { bestBets, searchMarkets, getMarket } = await import("@/lib/mcp/server");
+const { _resetKalshiHome } = await import("@/lib/data/kalshi-home");
+const { getStore } = await import("@/lib/data/store");
+
+const T = (id: string) => `KXNBAGAME-26DEC22${id}-A`;
+const game = (id: string, ask: number, hours = 10): Tuple => [T(id), `${id} to win`, id, "sports.nba", "KXNBAGAME", ask - 1, ask, ask, 1000, SCAN + hours * 3600] as unknown as Tuple;
+const me = { user: { id: "u1" }, tier: "premium" } as unknown as Me;
+const text = (r: { content: unknown[] }) => (r.content as { text: string }[]).map((c) => c.text).join("\n");
+const ids = (t: string) => [...t.matchAll(/\/m\/([^\s?]+)/g)].map((m) => decodeURIComponent(m[1]!));
+
+beforeEach(() => {
+  vi.stubEnv("DATA_CLOCK", "scan");
+  state.on = true;
+  state.rows = [game("AAA", 60), game("BBB", 88), game("CCC", 30, 60)];
+  _resetKalshiHome();
+});
+afterEach(() => vi.unstubAllEnvs());
+
+it("best_bets is Today's Kalshi list, likeliest first, each with its payout and where the chance comes from", async () => {
+  const t = text(await bestBets({}, me, await getStore()));
+  expect(ids(t)).toEqual(["BBB", "CCC", "AAA"].map((x) => `kalshi:${T(x)}`));   // CCC: its No, at 71%
+  expect(t).toMatch(/Kalshi price: 88% · pays 1\.1\dx after the fee \(\$10 → \$11\.\d\d\)/);
+  expect(t).toContain("the chance is Kalshi's own price; no sportsbook line was matched");
+  expect(t).not.toMatch(/return|edge|good price|¢/i);
+});
+
+it("the payout and closing filters apply", async () => {
+  const s = await getStore();
+  expect(ids(text(await bestBets({ pays_min: 1.5, pays_max: 3 }, me, s)))).toEqual([`kalshi:${T("AAA")}`]);
+  expect(ids(text(await bestBets({ closing_within_hours: 24 }, me, s))).join()).not.toContain("CCC");
+});
+
+it("Polymarket's list stays, asked for by name, by a tier, or with no Kalshi data", async () => {
+  const s = await getStore();
+  for (const a of [{ site: "polymarket" as const }, { tier: "all" as const }]) expect(text(await bestBets(a, me, s))).toContain("Best bets on Polymarket");
+  state.on = false;
+  expect(text(await bestBets({}, me, s))).toContain("Best bets on Polymarket");
+  expect((await bestBets({ site: "kalshi" }, me, s)).isError).toBe(true);
+});
+
+it("search_markets finds Kalshi's bets, and get_market opens one by its link or its id", async () => {
+  const s = await getStore();
+  const found = text(await searchMarkets({ query: "BBB" }, me, s));
+  expect(found).toContain('Kalshi bets matching "BBB"');
+  expect(ids(found)[0]).toBe(`kalshi:${T("BBB")}`);
+  expect(text(await searchMarkets({ query: "BBB", only_flagged: true }, me, s))).not.toContain("Kalshi bets matching");
+  for (const id of [`kalshi:${T("BBB")}`, `https://kismetodds.com/m/${encodeURIComponent(`kalshi:${T("BBB")}`)}?side=0`]) {
+    const t = text(await getMarket({ market_id: id }, me, s));
+    expect(t).toContain("Kalshi price: 88%");
+    expect(t).toContain("The other side:");
+  }
+  expect((await getMarket({ market_id: "kalshi:KXNONE-1" }, me, s)).isError).toBe(true);
+});

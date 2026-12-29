@@ -1,3 +1,5 @@
+import { fetchEnds } from "@/lib/fetchEnds";
+
 // Browser notifications (demo alerts, docs/10 demo deltas). Permission is requested only from a user
 // action (settings toggle, enabling browser alerts on a rule), never on page load.
 const KEY = "me:v1:browser_notify";
@@ -30,10 +32,21 @@ export function showNotification(title: string, body: string, onClick?: () => vo
   } catch { /* some browsers only allow notifications from a service worker */ }
 }
 
-/** This browser has phone alerts on, so the server's own alert shows here and a second one from the open tab would be a double. */
+/** Does the server know this device under this account? It said "On for this device" to someone who had signed in to another account on the same
+ *  phone: the browser was still subscribed, for the first one, and no alert ever came (Dec 29). No answer is not a no. */
+export async function onThisAccount(endpoint: string): Promise<boolean> {
+  try {
+    const r = await fetchEnds("/api/push/subscribe", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint }) });
+    return !(r.ok && ((await r.json()) as { on?: unknown }).on === false);
+  } catch { return true; }
+}
+
+/** This device gets this account's phone alerts, so the server's own alert shows here and a second one from the open tab would be a double.
+ *  Subscribed for another account, neither came: the tab kept quiet for an alert that went to nobody (Dec 29). */
 export async function hasPhoneAlerts(): Promise<boolean> {
   try {
     const reg = await navigator.serviceWorker?.getRegistration("/sw.js");
-    return notifyState() === "granted" && !!(await reg?.pushManager.getSubscription());
+    const sub = notifyState() === "granted" ? await reg?.pushManager.getSubscription() : null;
+    return !!sub && await onThisAccount(sub.endpoint);
   } catch { return false; }
 }

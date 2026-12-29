@@ -3,8 +3,11 @@
 // tools/call, not per HTTP request: initialize and tools/list are separate requests and stay open to any valid token.
 // No personalized picks (CLAUDE.md rule 4): every verdict is the public one; my_list is the user's own saved order.
 import { getKalshiHomeStore } from "@/lib/data/kalshi-home";
-import { kalshiChanceLine } from "@/lib/kalshiChance";
-import { kalshiPaysText, kalshiTitle } from "@/lib/kalshiHome";
+import { isKalshiId, kalshiDetail } from "@/lib/data/kalshi-detail";
+import { kalshiDetailFigures } from "@/lib/kalshiChance";
+import { isKalshiBet, kalshiHomeDefault, kalshiStakePays, kalshiTitle } from "@/lib/kalshiHome";
+import { BY_CHANCE } from "@/lib/ice-home";
+import { STAKE } from "@/lib/card";
 import { isPaused } from "@/lib/account/pause";
 import "server-only";
 import "@/lib/zod-jitless";
@@ -16,7 +19,7 @@ import { rateLimit, RULES } from "@/lib/abuse";
 import { canBeta } from "@/lib/beta";
 import { can } from "@/lib/entitlements";
 import { getStoreFor, type Store } from "@/lib/data/store";
-import { listBody, liveMarketBody } from "@/lib/data/respond";
+import { kalshiListBody, listBody, liveMarketBody } from "@/lib/data/respond";
 import { chosenResult } from "@/lib/data/model";
 import { nowFor } from "@/lib/filters/apply";
 import { BEST_BETS_VERDICTS, FilterState } from "@/lib/filters/state";
@@ -28,7 +31,7 @@ import { loadLiveBands } from "@/lib/liveBands";
 import { PAYS_READ_TEXT, fmtRecord, paysRows, recordRows, tiles } from "@/lib/trackRecord";
 import { siteUrl } from "@/lib/site";
 import type { MarketsResponse } from "@/lib/api";
-import type { Side, StoreMarket } from "@/lib/types";
+import type { Market, Side, StoreMarket } from "@/lib/types";
 import { userOf } from "./auth";
 import { CONNECTOR_PLANS_LINE, connectorAllowance } from "@/lib/connector-plan";
 
@@ -100,6 +103,9 @@ const gated = <A,>(fn: (args: A, me: Me, store: Store) => Promise<CallToolResult
     return fn(args, me, store);
   };
 
+/** Kalshi's live prices, on the same per-person limit as the site's lists; past it the last read price is used and says its age. */
+const mayAskKalshi = (me: Me) => async () => !(await rateLimit("book", `u:${me.user!.id}`));
+
 const marketUrl = (m: Pick<StoreMarket, "id">) => `${siteUrl()}/m/${encodeURIComponent(m.id)}`;
 
 /** Where to bet: Kalshi when the site shows it (lib/beta.ts: KALSHI_DATA_PERMISSION=true). */
@@ -119,14 +125,30 @@ export function sideLines(m: StoreMarket, s: Side, now: number, n?: number): str
   ];
 }
 
+/** One side of a Kalshi bet, as its card and page say it: where the chance comes from, the payout after the fee, no value or return claim. */
+function kalshiLines(m: Market, s: Side, now: number, n?: number): string[] {
+  const f = kalshiDetailFigures(m, s, now / 1000);
+  const over = (m.starts_at != null && m.starts_at * 1000 <= now) || m.closes_at * 1000 <= now;
+  return [
+    `${n ? `${n}. ` : ""}${kalshiTitle(m.question, s.outcome)}`,
+    `   ${f.chance}${f.priced ? ` · pays ${f.pays} after the fee ($${STAKE} → ${kalshiStakePays(s.ask, STAKE, m.fee_mult)})` : ""} · ${closesLine(m.closes_at, now, false, timeIsStart(m))} · ${m.category}`,
+    ...(over ? ["   It can't be bet on any more here: Kismet lists bets before they start or close only."] : []),
+    `   Basis: ${s.fair ? `the chance is what sharp sportsbooks give the same bet (${s.fair.books} ${s.fair.books === 1 ? "book" : "books"}), after taking out their margin` : "the chance is Kalshi's own price; no sportsbook line was matched"}. Not a Kismet estimate.${f.age ? ` ${f.age}.` : ""}`,
+    `   ${siteUrl()}/m/${encodeURIComponent(m.id)}?side=${s.side_index}`,
+  ];
+}
+
+/** A row of any list: a Kalshi bet in Kalshi's words, any other as before. */
+const rowLines = (m: StoreMarket, s: Side, now: number, n?: number) => (isKalshiBet(m) ? kalshiLines(m, s, now, n) : sideLines(m, s, now, n));
+
 function pageLines(body: MarketsResponse, what: string, now: number): string[] {
   if (!body.rows.length) return [`No ${what} match these filters right now.`];
   const first = (body.page - 1) * body.page_size;
   return [
-    `${formatCount(body.total)} ${what} match; showing ${first + 1}–${first + body.rows.length} (page ${body.page} of ${Math.max(1, body.pages)}).`,
+    `${formatCount(body.total)} ${body.total === 1 ? `${what.replace(/s$/, "")} matches` : `${what} match`}; showing ${first + 1}–${first + body.rows.length} (page ${body.page} of ${Math.max(1, body.pages)}).`,
     ...(body.search?.relaxed ? [body.search.relaxed] : []),
     "",
-    ...body.rows.flatMap((r, i) => [...sideLines(r.market, r.side, now, first + i + 1), ""]),
+    ...body.rows.flatMap((r, i) => [...rowLines(r.market, r.side, now, first + i + 1), ""]),
   ];
 }
 
@@ -136,17 +158,30 @@ const PAGE = z.number().int().min(1).max(1000).optional().describe("Page number,
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 
 const BestBetsInput = z.object({
+  site: z.enum(["kalshi", "polymarket"]).optional().describe('Which site\'s bets. Default "kalshi", as on Kismet\'s Today page: open bets, most likely to win first.'),
   categories: z.array(Category).max(9).optional().describe("Only these categories."),
   pays_min: z.number().min(1).max(1000).optional().describe("Minimum payout per $1 (1 ÷ price), e.g. 2 for 2x."),
   pays_max: z.number().min(1).max(1000).optional().describe("Maximum payout per $1 (exclusive)."),
-  tier: z.enum(["best", "edge", "all"]).optional().describe('"best" = Best bets (default), "edge" = more bets with a smaller sample, "all" = both.'),
+  tier: z.enum(["best", "edge", "all"]).optional().describe('Polymarket only (asking for one means Polymarket). "best" = Best bets (default), "edge" = more bets with a smaller sample, "all" = both.'),
   closing_within_hours: z.number().positive().max(24 * 90).optional().describe("Only markets closing within this many hours."),
   limit: LIMIT,
   page: PAGE,
 });
 
-/** best_bets → the /api/flags body for the same filters (Best bets view: price check "worth it" or "thin"). */
+/** best_bets → Today's own list. Dec 29: it still said "same list as" the site's home over Polymarket's bets, long after that page had moved to
+ *  Kalshi's. site "polymarket", a tier, or no Kalshi data: the /api/flags body for the same filters (price check "worth it" or "thin"). */
 export async function bestBets(args: z.infer<typeof BestBetsInput>, me: Me, store: Store): Promise<CallToolResult> {
+  const kalshi = canBeta(me, "kalshi") && (args.site ? args.site === "kalshi" : !args.tier && kalshiHomeDefault());
+  if (kalshi) {
+    const f = FilterState.parse({
+      view: "flags", venue: "kalshi", strict_tier: true, sort: BY_CHANCE, group_by_event: false, categories: args.categories,
+      pays_min: args.pays_min, pays_max: args.pays_max, closes_within_h: args.closing_within_hours, page: args.page ?? 1, page_size: clamp(args.limit),
+    });
+    const body = await kalshiListBody(store, f, me.tier, `u:${me.user!.id}`, mayAskKalshi(me));
+    if (body === null) return refuse("That page is past the last page.");
+    if (body) return done([`Open Kalshi bets on Kismet, most likely to win first (the list on ${siteUrl()}/, same for everyone). A likely bet pays little and can still lose.`, "", ...pageLines(body, "bets", nowFor(store) * 1000)]);
+  }
+  if (args.site === "kalshi") return refuse("Kismet has no Kalshi bets to show right now. Try again in a few minutes.");
   const f = FilterState.parse({
     view: "flags", verdicts: BEST_BETS_VERDICTS, group_by_event: false,
     tier: args.tier ?? "best", categories: args.categories, pays_min: args.pays_min, pays_max: args.pays_max,
@@ -154,7 +189,7 @@ export async function bestBets(args: z.infer<typeof BestBetsInput>, me: Me, stor
   });
   const body = await listBody(store, f, me.tier, `u:${me.user!.id}`);
   if (!body) return refuse("That page is past the last page.");
-  return done([`Best bets on Kismet (same list as ${siteUrl()}/, same for everyone):`, "", ...pageLines(body, "bets", nowFor(store) * 1000)]);
+  return done([`Best bets on Polymarket (same for everyone):`, "", ...pageLines(body, "bets", nowFor(store) * 1000)]);
 }
 
 const SearchInput = z.object({
@@ -169,17 +204,33 @@ export async function searchMarkets(args: z.infer<typeof SearchInput>, me: Me, s
     q: args.query, view: args.only_flagged ? "flags" : "markets", tier: "all", group_by_event: false,
     page: args.page ?? 1, page_size: clamp(args.limit),
   });
-  const body = await listBody(store, f, me.tier, `u:${me.user!.id}`);
+  // Kalshi first, as on the site. Its bets carry no flag, so "only flagged" is Polymarket's alone.
+  const [body, kalshi] = await Promise.all([
+    listBody(store, f, me.tier, `u:${me.user!.id}`),
+    !args.only_flagged && canBeta(me, "kalshi")
+      ? kalshiListBody(store, { ...f, view: "flags", venue: "kalshi", strict_tier: true, sort: BY_CHANCE }, me.tier, `u:${me.user!.id}`, mayAskKalshi(me)).catch(() => undefined) : undefined,
+  ]);
+  const now = nowFor(store) * 1000;
+  if (kalshi?.rows.length)
+    return done([`Kalshi bets matching "${args.query}", most likely to win first:`, "", ...pageLines(kalshi, "Kalshi bets", now), ...(body?.rows.length ? [`Polymarket markets matching "${args.query}":`, "", ...pageLines(body, "markets", now)] : [])]);
   if (!body) return refuse("That page is past the last page.");
-  return done([`Markets matching "${args.query}":`, "", ...pageLines(body, "markets", nowFor(store) * 1000)]);
+  return done([`Markets matching "${args.query}":`, "", ...pageLines(body, "markets", now)]);
 }
 
 const GetMarketInput = z.object({
-  market_id: z.string().min(1).max(100).describe("Kismet / Polymarket market id (from best_bets, search_markets or a kismetodds.com/m/<id> link)."),
+  market_id: z.string().min(1).max(100).describe("A bet's id or its Kismet link, from best_bets, search_markets or my_list (Kalshi ids start with \"kalshi:\")."),
 });
 
 export async function getMarket(args: z.infer<typeof GetMarketInput>, me: Me, store: Store): Promise<CallToolResult> {
-  const id = args.market_id.trim().replace(/^.*\/m\//, "").replace(/[?#].*$/, "");
+  const raw = args.market_id.trim().replace(/^.*\/m\//, "").replace(/#.*$/, "");
+  let id = raw.replace(/\?.*$/, "");
+  try { id = decodeURIComponent(id); } catch { /* as typed */ }   // a Kalshi bet's link says kalshi%3A…
+  if (isKalshiId(id) && canBeta(me, "kalshi")) {
+    const k = await kalshiDetail(store, id, mayAskKalshi(me));
+    if (!k) return refuse(`Kismet doesn't list the Kalshi bet "${id}" right now. It may be over. Use search_markets to find another.`);
+    const side = /[?&]side=([01])(?!\d)/.exec(raw)?.[1], s = k.sides[side ? (Number(side) as 0 | 1) : k.best.side_index]!, now = nowFor(store) * 1000;
+    return done([`Bet: ${k.question}`, "", ...kalshiLines(k, s, now), "", "The other side:", ...kalshiLines(k, k.sides[s.side_index === 0 ? 1 : 0]!, now), "", "Prices from Kalshi. A price can move before a bet is placed."]);
+  }
   const m = store.flagsById.get(id) ?? store.byId.get(id);
   if (!m) return refuse(`No market with id "${id}". Use search_markets to find one.`);
   const body = await liveMarketBody(store, m, me.tier);
@@ -268,8 +319,7 @@ export async function myList(args: z.infer<typeof ListInput>, me: Me, store: Sto
       const n = (page - 1) * size + i + 1;
       const k = ks?.byId.get(w.market_id);
       if (k) {   // a saved Kalshi bet: Kalshi's own price and payout, no model claim
-        const ksd = k.sides[w.side_index === 1 ? 1 : w.side_index === 0 ? 0 : k.best.side_index]!;
-        return [`${n}. ${kalshiTitle(k.question, ksd.outcome)}`, `   ${kalshiChanceLine(k, ksd)} · pays ${kalshiPaysText(ksd.ask, k.fee_mult)} · ${closesLine(k.closes_at, t * 1000, false, timeIsStart(k))}`, `   ${siteUrl()}/m/${encodeURIComponent(k.id)}?side=${ksd.side_index}`, ""];
+        return [...kalshiLines(k, k.sides[w.side_index === 1 ? 1 : w.side_index === 0 ? 0 : k.best.side_index]!, t * 1000, n), ""];
       }
       if (!m) return [`${n}. Market ${w.market_id}: no longer in the scan (closed or removed).`, ""];
       const s = m.sides.find((x) => x.side_index === w.side_index) ?? m.best;
@@ -284,24 +334,24 @@ export function buildServer(): McpServer {
     { name: "kismet", title: "Kismet", version: "1.0.0", websiteUrl: siteUrl() },
     {
       instructions:
-        "Kismet shows which prediction-market contracts are priced below their estimated win chance, after the fee and the cost " +
-        "of crossing the spread. Results are market analytics based on past results, the same for every user, never advice. " +
+        "Kismet lists open Kalshi bets by their chance to win, says where each chance comes from and what a bet pays after the fee. " +
+        "On Polymarket it also marks bets priced below its own estimate, after the fee and the spread. Results are market analytics based on past results, the same for every user, never advice. " +
         "Quote the basis (sample size, model level, backtest record) with any number, and keep the closing disclaimer.",
     },
   );
   server.registerTool("best_bets", {
     title: "Best bets",
-    description: "Kismet's current Best bets: contracts priced below the model's win chance after fees and spread. Filters: category, payout, tier, closing time. At most 25 per page.",
+    description: "The bets on Kismet's Today page: open Kalshi bets, most likely to win first, each with its payout after the fee and where its chance comes from. site \"polymarket\": Polymarket bets priced below our model's win chance. Filters: category, payout, closing time. At most 25 per page.",
     inputSchema: BestBetsInput, annotations: { title: "Best bets", ...READ_ONLY },
   }, gated(bestBets));
   server.registerTool("search_markets", {
     title: "Search markets",
-    description: "Search open prediction markets Kismet scans (teams, topics, assets), with each market's price, model win chance and basis.",
+    description: "Search open Kalshi and Polymarket bets (teams, topics, assets), each with its price or chance, payout and basis.",
     inputSchema: SearchInput, annotations: { title: "Search markets", ...READ_ONLY },
   }, gated(searchMarkets));
   server.registerTool("get_market", {
     title: "Market details",
-    description: "One market in full: verdict, price check (spread and fee), win chance, sample size, model level and the backtest record behind it.",
+    description: "One bet in full. Kalshi: both sides with chance, payout after the fee and basis, at Kalshi's live price. Polymarket: verdict, price check (spread and fee), win chance, sample size, model level and the backtest record behind it.",
     inputSchema: GetMarketInput, annotations: { title: "Market details", ...READ_ONLY },
   }, gated(getMarket));
   server.registerTool("track_record", {
