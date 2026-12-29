@@ -16,7 +16,7 @@ import { FrequencyEnum, PeriodEnum, type FilterState } from "@/lib/filters/state
 import { MarketType, Verdict } from "@/lib/enums";
 import { TAXONOMY, TAXONOMY_TREE, type TaxNode } from "@/lib/taxonomy";
 import { useProfile } from "@/lib/repo/hooks";
-import { saveError, savePresetFromState } from "@/lib/presets";
+import { asSaved, saveError, savePresetFromState } from "@/lib/presets";
 import { suggestViewName } from "@/lib/presets-name";
 import { UpgradeGate } from "@/components/UpgradeGate";
 import { VERDICT_LABEL } from "@/components/market/labels";
@@ -114,15 +114,17 @@ export function countActive(s: FilterState, mode: Mode): number {
 
 function PanelBody({ state: s, mode, facets, meta, onChange, onReset, honest, kalshi, top, close }: Props & { close: () => void }) {
   const [saved, setSaved] = useState("");
+  const ownChange = useRef(false);   // the save itself changed the filters (asSaved): its note stays
   const save = async () => {
     try {
-      await savePresetFromState(s, suggestViewName(s));   // #53: named after its filters, not "My view 3"
+      const shown = asSaved((await savePresetFromState(s, suggestViewName(s))).query, s);   // #53: named after its filters, not "My view 3"
+      if (shown) { ownChange.current = true; onChange(shown); }
       setSaved("Saved. Find it under “Saved views”.");
     } catch (e) {
       setSaved(saveError(e));
     }
   };
-  useEffect(() => setSaved(""), [s]);
+  useEffect(() => { if (ownChange.current) ownChange.current = false; else setSaved(""); }, [s]);
 
   return (
     <div className="flex flex-col text-sm">

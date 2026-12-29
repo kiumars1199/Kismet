@@ -41,8 +41,15 @@ export const replacePatch = (s: FilterState): Partial<FilterState> =>
 export const sameView = (a: FilterState, b: FilterState) =>
   serialize({ ...a, page: 1 }).toString() === serialize({ ...b, page: 1 }).toString();
 
-/** What gets stored: the FilterState minus paging. */
-export const toQuery = (state: FilterState) => ({ ...state, page: 1 });
+/** What gets stored: the FilterState minus paging, with "Closes today" as the next 24 hours (rolling). Dec 29: Save on a view already there kept
+ *  today's own midnight, and the view was dead the next day. */
+export const toQuery = (state: FilterState) => ({ ...rolling(state), page: 1 });
+
+/** Saving can change a view (rolling): the patch that shows it as it was saved, or undefined when it already does. Without it the view reads "modified" at once. */
+export function asSaved(query: unknown, state: FilterState): Partial<FilterState> | undefined {
+  const saved = presetState(query);
+  return sameView(saved, state) ? undefined : replacePatch(saved);
+}
 
 /** Thrown when the tier's preset quota is used up. */
 export class PresetQuotaError extends Error {
@@ -63,7 +70,7 @@ export async function savePresetFromState(state: FilterState, name?: string, emo
   if (all.length >= limit) throw new PresetQuotaError(limit);
   const saved = await repo.presets.insert({
     name: name?.trim() || `My view ${all.length + 1}`, emoji,
-    query: toQuery(rolling(state)), columns: null, sort: state.sort,
+    query: toQuery(state), columns: null, sort: state.sort,
     is_default: false, position: Math.max(-1, ...all.map((p) => p.position)) + 1,
   });
   track("preset_saved", { count: all.length + 1 }); // never the name or the filter values

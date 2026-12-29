@@ -48,7 +48,7 @@ export function SaveViewDialog({ open, title, submitLabel = "Save", name = "", e
           </label>
           <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm text-muted">
             Name
-            <input value={n} onChange={(ev) => setN(ev.target.value)} maxLength={60} required ref={nameBox} placeholder="NFL edges"
+            <input value={n} onChange={(ev) => setN(ev.target.value)} maxLength={60} required ref={nameBox} placeholder="NFL this week"
               className="min-w-0 rounded-input border border-border bg-input px-3 py-2.5 text-text placeholder:text-muted focus:border-accent focus:outline-none" />
           </label>
         </div>
