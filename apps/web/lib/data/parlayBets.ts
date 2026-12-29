@@ -1,4 +1,4 @@
-// The bets the Parlay page lists (T-parlay): today's open game bets, one per game (the likeliest side), Kalshi first, then by chance.
+// The bets the Parlay page lists (T-parlay): today's open game bets, one per game (on Kalshi the favorite to win, else the likeliest side), Kalshi first, then by chance.
 // Same source as the honest combos (honestLegs: open, not started, sane spread, closes within a day), so a leg here is a leg there.
 // Each carries what the page needs and nothing else; the browser never gets the market file.
 import { nowFor } from "@/lib/filters/apply";
@@ -12,6 +12,7 @@ import { honestLegs } from "./honestCombos";
 import { honestBetOk } from "./honest";
 import { betQuote } from "@/lib/betFigures";
 import { closesWithinDay, kalshiGameCode, legOf, MIN_LEGS } from "@/lib/combos";
+import { kalshiSearchRank } from "@/lib/kalshiGame";
 import { kalshiFee } from "@/lib/kalshiHome";
 import { LIST_WAIT_MS, liveQuotes, liveQuotesOn } from "./kalshi-live";
 
@@ -30,20 +31,21 @@ export function kalshiGameKey(m: Pick<StoreMarket, "event_id" | "niche">): strin
 }
 
 /** Today's Kalshi game bets (Marc, Dec 8: Kalshi is the main platform): sports, open, not started, starting within a day, priced, one per
- *  game (its likeliest side). Same prices and chances as the Today cards (lib/data/kalshi-home.ts). */
+ *  game: the favorite to win it. With a dozen spreads and totals open on a game, its likeliest bet was always one of those at 94%, so a day's NBA list read
+ *  "Philadelphia not to win by 31 or more points" (Dec 29). A game whose favorite pays next to nothing, or with no such bet, gives its likeliest other bet. Same prices and chances as the Today cards (lib/data/kalshi-home.ts). */
 export function kalshiParlayBets(ks: Store, now = nowFor(ks)): ParlayBet[] {
-  const best = new Map<string, { m: StoreMarket; s: Side }>();   // what the page shows is worked out for each game's one bet only, at the end
+  const best = new Map<string, { m: StoreMarket; s: Side; wins: boolean }>();   // what the page shows is worked out for each game's one bet only, at the end
   for (const m of ks.markets) {
     if (m.category !== "sports" || !closesWithinDay(m.closes_at, now) || !honestBetOk(m, now)) continue;
     if (m.starts_at !== undefined && m.starts_at !== null && m.starts_at <= now) continue;
-    const game = kalshiGameKey(m);
+    const game = kalshiGameKey(m), winner = kalshiSearchRank(m) === 2 && !/^(?:tie|draw)$/i.test(m.sides[0]!.outcome);
     for (const s of m.sides) {
       if (!Number.isFinite(s.win_prob_low) || s.win_prob_low < KALSHI_MIN_CHANCE) continue;
-      const cur = best.get(game);
-      if (cur && cur.s.win_prob_low >= s.win_prob_low) continue;
+      const cur = best.get(game), wins = winner && s.side_index === 0;   // "Atlanta to beat Chicago", not "Chicago not to win"
+      if (cur && (cur.wins !== wins ? cur.wins : cur.s.win_prob_low >= s.win_prob_low)) continue;
       const q = betQuote(m, s);
       if (q.pays === null || !Number.isFinite(q.pays) || q.pays < KALSHI_MIN_PAYS || q.ask === null || !(q.ask > 0 && q.ask < 1)) continue;
-      best.set(game, { m, s });
+      best.set(game, { m, s, wins });
     }
   }
   return [...best].map(([game, { m, s }]) => ({ leg: legOf(m, s), title: kalshiTitle(m.question, s.outcome), game, sport: sportLabel(m), closes_at: m.closes_at, kalshi: true }));
