@@ -11,25 +11,33 @@ const stateNow = () => (history.state ?? {}) as State;
 const live = new Map<number, () => void>();   // open windows: id → close
 const under = new Map<number, number>();      // a window opened from inside a window: its step → the step right under it
 let last = 0;
-let spare: { id: number; href: string; length: number } | null = null;   // on a step whose window is already closed
+let spare: { id: number; href: string } | null = null;   // on a step whose window is already closed, and no page opened from it since
 let listening = false;
 
 /** On a step with no window left: Back should pass over it. */
 const markSpare = () => {
   const id = stateNow().kWin;
-  spare = id && !live.has(id) ? { id, href: location.href, length: history.length } : null;
+  spare = id && !live.has(id) ? { id, href: location.href } : null;
 };
 
 function onPop(e: PopStateEvent) {
   const at = ((e.state ?? {}) as State).kWin ?? 0;
   const above = [...live].filter(([id]) => id > at);
-  const pass = !above.length && !!spare && ((!!at && under.get(spare.id) === at) || (!live.has(at) && spare.href === location.href && spare.length === history.length));
+  const pass = !above.length && !!spare && ((!!at && under.get(spare.id) === at) || (!live.has(at) && spare.href === location.href));
   markSpare();
   above.forEach(([, close]) => close());
   if (pass) history.back();
 }
 
-const listen = () => { if (!listening) { listening = true; addEventListener("popstate", onPop); } };
+/** A page opened from a closed window's step: the next Back only undoes that. The history's length told the two apart until Dec 29, but a browser keeps
+ *  50 steps and then the length stands still: late in a long visit, Back from a bet went one page too far. */
+const listen = () => {
+  if (listening) return;
+  listening = true;
+  addEventListener("popstate", onPop);
+  const push = history.pushState;
+  history.pushState = function (...step: Parameters<History["pushState"]>) { spare = null; push.apply(history, step); };
+};
 
 /** For a window that is an address of its own (a bet's, ?m=), closed another way than Back: call it once the page's address is back. The step it was
  *  opened with stays, now a second one of the same page, and the first Back seemed to do nothing (Dec 29): it is passed over too. */
