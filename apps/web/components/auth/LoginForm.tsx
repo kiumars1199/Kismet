@@ -298,6 +298,8 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
       el?.focus();
       return;
     }
+    if (heldForTypo()) return;   // "sam@gmial.com": it said a link was on its way, to an address that isn't theirs (Dec 29)
+    setNote("");
     setState("busy");
     const res = await post("/api/auth/reset", { email: email.trim() });
     setState("idle");

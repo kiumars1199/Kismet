@@ -3,7 +3,7 @@
 // said "Couldn't sign you in". /login keeps both as they were.
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { LoginForm, SIGNUP_FAILED } from "./LoginForm";
+import { LoginForm, RESET_SENT, SIGNUP_FAILED } from "./LoginForm";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -120,4 +120,20 @@ it("an unticked 18+ box: the reason is announced and belongs to the box; ticking
   fireEvent.click(box);
   expect(screen.queryByRole("alert")).toBeNull();
   expect(box.getAttribute("aria-describedby")).toBeNull();
+});
+
+// Dec 29: "Log in" asked about gmial.com; "Forgot password?" said the link was sent.
+it("Forgot password? asks about a slip in the address before it sends anything, once", async () => {
+  const sent = vi.fn((..._: unknown[]) => Promise.resolve(new Response("{}", { status: 200 })));
+  vi.stubGlobal("fetch", sent);
+  const resets = () => sent.mock.calls.filter(([url]) => url === "/api/auth/reset").map(([, i]) => JSON.parse((i as RequestInit).body as string));
+  render(<LoginForm mode="login" next="/" />);
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "sam@gmial.com" } });
+  const forgot = () => fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+  forgot();
+  fireEvent.click(await screen.findByRole("button", { name: "sam@gmail.com" }));
+  expect(resets()).toEqual([]);
+  forgot();
+  await screen.findByText(RESET_SENT);
+  expect(resets()).toEqual([{ email: "sam@gmail.com" }]);
 });
