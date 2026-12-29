@@ -29,7 +29,7 @@ async function signUpPro(page: Page, email: string) {
 
 const bets = async (page: Page) => ((await (await page.request.get("/api/data")).json()) as { journal: { market_id: string; price: number; shares: number }[] }).journal;
 
-test("Edit bet: a price typed with a decimal is kept, Delete asks first, and a failed Undo says so", async ({ page }) => {
+test("Edit bet: a payout typed with a decimal is kept, Delete asks first, and a failed Undo says so", async ({ page }) => {
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 440, height: 956 });
   await signUpPro(page, `bet-edit-${Date.now()}@example.com`);
@@ -39,17 +39,17 @@ test("Edit bet: a price typed with a decimal is kept, Delete asks first, and a f
   await expect(page.getByText("Imported 1 bet")).toBeVisible();
   const open = () => page.getByRole("button", { name: /^Mark result: / }).first().click();
   await open();
-  const price = page.getByLabel("Price paid, as a percent");
-  await price.fill("");
-  await price.pressSequentially("62.5");
-  await expect(price).toHaveValue("62.5");
+  const back = page.getByLabel("What you get back if it wins, in dollars");
+  await back.fill("");
+  await back.pressSequentially("12.5");
+  await expect(back).toHaveValue("12.5");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect.poll(async () => (await bets(page))[0]?.price).toBe(0.625);
+  await expect.poll(async () => (await bets(page))[0]?.price).toBeCloseTo(0.8, 6);
 
   await open();
   page.once("dialog", (d) => { expect(d.message()).toContain("Delete this bet on"); void d.dismiss(); });
   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(price).toBeVisible();   // still open, nothing gone
+  await expect(back).toBeVisible();   // still open, nothing gone
   expect(await bets(page)).toHaveLength(1);
   page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "Delete", exact: true }).click();

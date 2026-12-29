@@ -77,8 +77,8 @@ test("Kalshi card and detail: Pro logs the bet in one tap at Kalshi's price and 
   await expect(page.getByTestId("mybets-open")).toContainText("Houston");
   await expect(page.getByTestId("mybets-open")).toContainText("$12.50");
   await page.getByTestId("mybets-open").getByRole("button", { name: /^Mark result/ }).click();
-  await expect(page.getByRole("dialog").getByLabel("Amount you bet, in dollars")).toHaveValue("12.5");
-  await page.getByRole("dialog").getByLabel("Amount you bet, in dollars").fill("20");
+  await expect(page.getByRole("dialog").getByLabel("How much you bet, in dollars")).toHaveValue("12.5");
+  await page.getByRole("dialog").getByLabel("How much you bet, in dollars").fill("20");
   await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(paid).toBe(20);
   await page.goto("/m/kalshi:KXNFLGAME-26DEC00-X");
