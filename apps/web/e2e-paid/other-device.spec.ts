@@ -70,6 +70,29 @@ test("a page left open shows what was saved on another device, and an older note
   await mac.close();
 });
 
+// Dec 29: the same in a second tab of one browser, where it took up to 10 minutes away too.
+test("a bet saved in a second tab is in My list in the first, without a reload", async ({ page, context }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 440, height: 956 });
+  await signUpPro(page, `second-tab-${Date.now()}@example.com`);
+  const origin = new URL(page.url()).origin;
+  const bet = { market_id: "kalshi:KXNFLGAME-26DEC00-X", side_index: 0, note: null, target_price: null, snapshot: null };
+  expect((await page.request.post("/api/data/watchlist", { data: bet, headers: { origin } })).ok()).toBe(true);
+  await page.goto("/watchlist");
+  const rows = page.locator("li[data-row]");
+  await expect(rows).toHaveCount(1);
+  let loads = 0;
+  page.on("load", () => loads++);
+
+  const b = await context.newPage();
+  await b.goto("/watchlist");
+  await b.getByLabel("Search for a bet to save").fill("denmark");
+  await b.getByRole("main").getByRole("button", { name: "Save", exact: true }).first().click();
+  await expect(b.locator("li[data-row]")).toHaveCount(2);
+  await expect(rows).toHaveCount(2);
+  expect(loads).toBe(0);
+});
+
 test("upgraded on another device: the page left open on the phone unlocks when they come back to it", async ({ page, browser }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 440, height: 956 });
