@@ -70,6 +70,20 @@ export function useNow(tickMs = 0): number {
   return hydrated ? Date.now() : now ?? Math.floor(Date.now() / 60_000) * 60_000;
 }
 
+/** "Now" for a line about when a bet closes. It is drawn again only when those words change, so a list of fifty bets isn't drawn again every
+ *  minute. They used to stay as first drawn: "closes in 2h" was still there an hour later on a page left open (Dec 29). */
+function useCloseNow(at: number | null | undefined): number {
+  const now = useNow();
+  const [, tick] = useState(0);
+  const shown = closesLine(at, now);
+  useEffect(() => {
+    if (at == null) return;
+    const t = setInterval(() => { if (closesLine(at, Date.now()) !== shown) tick((x) => x + 1); }, 30_000);
+    return () => clearInterval(t);
+  }, [at, shown]);
+  return now;
+}
+
 /** The zone to format clock times in: the request's while hydrating (null = unknown), the browser's after. */
 export function useZone(): { zone: string | undefined; known: boolean } {
   const hydrated = useHydrated();
@@ -83,7 +97,7 @@ export const Pending = ({ text }: { text: string }) => <span aria-hidden="true" 
 
 /** Close time on cards and the market page: game time in the user's zone, "closes in …" from one clock. */
 export function useWhen(closesAt: number | null | undefined) {
-  const now = useNow();
+  const now = useCloseNow(closesAt);
   const { zone, known } = useZone();
   const game = gameTime(closesAt, now, known ? zone : "UTC");
   return {
@@ -100,11 +114,11 @@ export const fullTime = (unix: number, zone: string | undefined) =>
 
 /** "3h" from the shared clock (lib/format closesIn: one rounding rule, down). */
 export function ClosesIn({ at }: { at: number | null | undefined }) {
-  return <>{closesIn(at, useNow())}</>;
+  return <>{closesIn(at, useCloseNow(at))}</>;
 }
 /** "closes in 3h" / "Closed" from the shared clock. */
 export function ClosesLine({ at, cap = false, start = false }: { at: number | null | undefined; cap?: boolean; start?: boolean }) {
-  return <>{closesLine(at, useNow(), cap, start)}</>;
+  return <>{closesLine(at, useCloseNow(at), cap, start)}</>;
 }
 
 /** QA-A #34/#44/#67: "12 min ago" that keeps counting while the page stays open (a server-rendered age froze at the

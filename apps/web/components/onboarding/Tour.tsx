@@ -193,6 +193,14 @@ export function Tour() {
   // Keyboard users land on the tour's controls: focus Next once the card is visible (it is hidden until positioned), at a
   // normal start and again on a resume after the drawer closed.
   const shown = pos !== null;
+  // The card slides from one step's place to the next, but its first place is simply where it is. It flew there from the top left corner of the
+  // screen, and a tap beside the tour in that third of a second hit the card and did nothing (Dec 29).
+  const [slides, setSlides] = useState(false);
+  useEffect(() => {
+    if (!live || !shown) return setSlides(false);
+    const t = setTimeout(() => setSlides(true), 50);   // after its first place has been drawn
+    return () => clearTimeout(t);
+  }, [live, shown]);
   useEffect(() => {
     if (!live || !shown) return;
     // The page behind a closing drawer is still inert for a moment: retry until the button really holds focus.
@@ -228,7 +236,7 @@ export function Tour() {
           style={{ top: 0, left: 0, transform: `translate(${rect.left - pad}px, ${rect.top - pad}px)`, width: rect.width + pad * 2, height: rect.height + pad * 2, boxShadow: "0 0 0 9999px rgb(0 0 0 / 0.6)" }} />
       )}
       <div ref={card} role="dialog" aria-modal="true" aria-labelledby="tour-h" aria-describedby="tour-b"
-        className="absolute w-[min(360px,calc(100vw-32px))] rounded-card border border-border bg-surface p-4 shadow-[0_12px_32px_rgb(0_0_0/0.45)] transition-transform duration-300 ease-out motion-reduce:transition-none md:p-5"
+        className={`absolute w-[min(360px,calc(100vw-32px))] rounded-card border border-border bg-surface p-4 shadow-[0_12px_32px_rgb(0_0_0/0.45)] md:p-5 ${slides ? "transition-transform duration-300 ease-out motion-reduce:transition-none" : ""}`}
         style={pos ? { top: 0, left: 0, transform: `translate(${pos.left}px, ${pos.top}px)` } : { visibility: "hidden" }}>
         <p className="text-xs tabular-nums text-muted">{step + 1} of {STEPS.length}</p>
         <h2 id="tour-h" className="mt-1 font-heading text-lg font-semibold">{s.title}</h2>
