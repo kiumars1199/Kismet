@@ -11,6 +11,7 @@ import type { Execution, Market, Side, StoreMarket } from "@/lib/types";
 import { tierOf, type FilterState, type SortKey } from "./state";
 import { PAYS_BANDS, band, paysBand } from "./bands";
 export { PAYS_BANDS, paysBand };   // T-295: moved to ./bands (light, for the bet cards)
+import { sideTyped } from "./sideTyped";
 import { onUs, usActive, usRoi } from "./us";
 import { quotePays, rangePays } from "@/lib/betFigures";
 import { RANGES, chanceP } from "@/lib/ice-home";
@@ -331,6 +332,8 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (!n) byKey.set(k, (n = byKey.size + 1));
     return n;
   };
+  const asked = honest && f0.q && f.side === "best"
+    ? sideTyped(f0.q, plan?.parsed?.text.join(" ") ?? "", list, (s) => parse(s, { cities: store.search.cities, tz: f0.tz ?? US_EAST }), (m) => honestBetOk(m, nowFor(store))) : undefined;
   const marks = (numbers ? numbers.count : list.length) + 1;
   let ladder1 = 0;
   type Seen = Map<string | number, Uint8Array>;
@@ -363,8 +366,10 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (tier !== "all" && ((m.tier ?? "best") !== tier || (tier === "best" && !edgeAtShownPrice(m)))) mask |= TIER;
     if (quick && mask) continue;   // not listed, and nothing is counted
 
-    const s = keptSide ? (keptSide[i] === undefined ? (keptSide[i] = honestSide(m, { min: f.pays_min, max: f.pays_max }) ?? null) : keptSide[i])
-      : honest && f.side === "best" ? honestSide(m, { min: f.pays_min, max: f.pays_max }, f.sort.key === "pays") : pickSide(m, f.side);
+    const typed = asked?.(m);
+    if (typed === null || (typed && rangePays(m, typed) === null)) continue;   // the opposite of the spread typed, or nobody sells the side asked for
+    const s = typed ?? (keptSide ? (keptSide[i] === undefined ? (keptSide[i] = honestSide(m, { min: f.pays_min, max: f.pays_max }) ?? null) : keptSide[i])
+      : honest && f.side === "best" ? honestSide(m, { min: f.pays_min, max: f.pays_max }, f.sort.key === "pays") : pickSide(m, f.side));
     if (!s) continue;
     const wp = honest ? chanceP(m, s) : s.win_prob;   // the chance the row shows (chance filters and facets read the same number)
     // UI v2 home (strict_tier): the row shows the price the user would pay on its venue (the Polymarket US quote on a US card)

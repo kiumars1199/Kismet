@@ -224,8 +224,8 @@ const addTopic = (p: ParsedQuery, id: string) => {
   return { kind: "topic" as const, label: topicLabel(id) };
 };
 
-/** "over $100k", "above 100,000": the title says "$100,000 or above", so the word would have to be in it for nothing. */
-export const MONEY_WAY = /\b(?:over|above|under|below|past)\s+(?=\$|\d[\d,.]*k\b|\d{1,3}(?:,\d{3})+)/gi;
+/** "over $100k", "above 100,000", "over 50000" (that found nothing on Today, Dec 29): the title says "$100,000 or above", so the word would have to be in it for nothing. */
+export const MONEY_WAY = /\b(?:over|above|under|below|past)\s+(?=\$|\d[\d,.]*k\b|\d{1,3}(?:,\d{3})+|\d{4,})/gi;
 /** What people say for a bet whose title has other words (Dec 26: each found nothing, "snow" listed rain, "next president" the European Commission's). */
 const said = (p: ParsedQuery, words: string, topic?: string) => (p.text.push(...words.split(" ")), topic && addTopic(p, topic), { kind: "text" as const, label: title(words) });
 const SAID: Rule[] = [
