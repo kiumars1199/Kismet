@@ -25,7 +25,7 @@ const SLIP = /(^|\s)(?:(o)\s?(?=\d)|u\s?(?=\d+\.\d))/g;
 const COLLEGE = /\b(pitt(?:sburgh)?|duke|baylor|auburn|lsu|clemson|memphis|missouri|mizzou|louisville|oregon|boston college|penn state|ucla|miami|cal|texas tech|georgia tech|virginia|usf) (?:panthers|(?:blue )?devils|(?:golden )?bears|tigers|cardinals|ducks|eagles|(?:nittany )?lions|bruins|(?:hurri)?canes|(?:red )?raiders|(?:yellow )?jackets|cavaliers|cavs|bulls)\b/g;
 /** A nickname that is no part of the name Kalshi writes (Dec 29: "fighting irish", "gunners" and "mvg" found nothing, "red devils" the Red Wings and New
  *  Jersey, in a week with games of all of them). Not one another team has too ("eagles" for Crystal Palace), nor one people type for something else. */
-const KNOWN_AS: Record<string, string> = {
+export const KNOWN_AS: Record<string, string> = {
   "fighting irish": "notre dame", "nittany lions": "penn state", "scarlet knights": "rutgers", "sun devils": "arizona state", "yellow jackets": "georgia tech",
   "red raiders": "texas tech", "blue devils": "duke", "mean green": "north texas",
   "red devils": "manchester united", gunners: "arsenal", toffees: "everton", hammers: "west ham", toon: "newcastle", magpies: "newcastle", bvb: "dortmund",
