@@ -5,13 +5,14 @@
 import { useBackCloses } from "@/lib/backCloses";
 import { useEffect, useId, useRef, useState } from "react";
 import { InvitePanel } from "./InvitePanel";
+import { COPY_REFUSED, useCopy } from "@/lib/copyText";
 import { fetchEnds } from "@/lib/fetchEnds";
 
 export function ShareSheet({ marketId, className }: { marketId: string; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const { state, copy } = useCopy();
   const [canShare, setCanShare] = useState(false);
   const [imgOk, setImgOk] = useState(true);
   // the server signs the link (market + the recommended side) and puts the sharer's invite code on it
@@ -64,10 +65,14 @@ export function ShareSheet({ marketId, className }: { marketId: string; classNam
                 <button type="button" onClick={() => navigator.share({ title: "A bet on Kismet", url: link() }).catch(() => {})}
                   className="min-h-11 rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Share</button>
               )}
-              <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(link()); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* no clipboard */ } }}
-                className="min-h-11 rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">{copied ? "Link copied" : "Copy link"}</button>
-              <a href={img || undefined} aria-disabled={!img} download={`kismet-bet-${marketId}.png`} className="inline-flex min-h-11 items-center rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">Save image</a>
+              <button type="button" onClick={() => void copy(link())}
+                className="min-h-11 rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">{state === "copied" ? "Link copied" : "Copy link"}</button>
+              {/* only with an image to save: without one it was a button that did nothing (Dec 29) */}
+              {img && imgOk && <a href={img} download={`kismet-bet-${marketId}.png`} className="inline-flex min-h-11 items-center rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">Save image</a>}
             </div>
+            <p role="status" className="text-sm text-warning empty:hidden">{state === "refused" ? COPY_REFUSED : ""}</p>
+            {state === "refused" && <input readOnly value={link()} aria-label="Link to this bet" onFocus={(e) => e.currentTarget.select()}
+              className="min-h-11 w-full rounded-input border border-border bg-input px-3 text-sm text-soft" />}
             <section aria-labelledby={`${id}-i`} className="flex flex-col gap-3 border-t border-border pt-5">
               <h3 id={`${id}-i`} className="text-sm font-semibold text-soft">Invite friends, earn a free month</h3>
               <InvitePanel compact />

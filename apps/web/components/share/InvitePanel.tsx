@@ -3,6 +3,7 @@
 // (compact). The counter refreshes on focus and every 30 s while the tab is visible. Space is reserved while loading.
 import { INVITE_TEXT } from "@/lib/share/inviteText";
 import { useCallback, useEffect, useState } from "react";
+import { COPY_REFUSED, useCopy } from "@/lib/copyText";
 import { fetchEnds } from "@/lib/fetchEnds";
 
 export interface InviteInfo { code: string; url: string; verified: number; target: number; rewarded: boolean; comp_until: string | null }
@@ -70,13 +71,9 @@ export function Counter({ info }: { info: InviteInfo }) {
   );
 }
 
-async function copy(text: string) {
-  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
-}
-
 export function InvitePanel({ compact = false }: { compact?: boolean }) {
   const { info, error, off, retry } = useInvite();
-  const [copied, setCopied] = useState(false);
+  const { state, copy } = useCopy();
   const [canShare, setCanShare] = useState(false);
   useEffect(() => setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function"), []);
 
@@ -100,13 +97,14 @@ export function InvitePanel({ compact = false }: { compact?: boolean }) {
         <div className="flex flex-wrap items-center gap-2">
           <input readOnly value={info.url} aria-label="Your invite link" onFocus={(e) => e.currentTarget.select()}
             className="min-h-11 min-w-0 flex-1 rounded-input border border-border bg-input px-3 text-sm text-soft" />
-          <button type="button" onClick={async () => { setCopied(await copy(info.url)); setTimeout(() => setCopied(false), 2000); }}
-            className="min-h-11 rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">{copied ? "Copied" : "Copy link"}</button>
+          <button type="button" onClick={() => void copy(info.url)}
+            className="min-h-11 rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">{state === "copied" ? "Copied" : "Copy link"}</button>
           {canShare && (
             <button type="button" onClick={() => navigator.share({ title: "Kismet", text: INVITE_TEXT, url: info.url }).catch(() => {})}
               className="min-h-11 rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Share</button>
           )}
         </div>
+        <p role="status" className="text-sm text-warning empty:hidden">{state === "refused" ? COPY_REFUSED : ""}</p>
       </div>
     </div>
   );
