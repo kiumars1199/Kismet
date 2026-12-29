@@ -2,7 +2,7 @@
 // caches the built index for 120 s. Kalshi rows have no model chance, so they never become flags or Best bets.
 import { kalshiPays } from "@/lib/kalshiHome";
 import { feeMultIn } from "@/lib/kalshiId";
-import { SEASON_WINS_SERIES, kalshiNicknames, plainTeams, spursToo } from "@/lib/kalshiTeams";
+import { SEASON_WINS_SERIES, kalshiNicknames, nicknamed, plainTeams, spursToo } from "@/lib/kalshiTeams";
 import { TEXT_ALIASES } from "@/lib/search/aliases";
 import { alsoTyped, asSearched, fold, seasonWins } from "@/lib/search/spelling";
 import { MONEY_WAY, STOP, parse } from "@/lib/search/parse";
@@ -394,7 +394,8 @@ function wordHits(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
     const games = hits.filter((i) => kalshiSearchRank({ kalshi_ticker: ix.rows[i]![0], question: ix.rows[i]![1] }) === 2);
     if (games.length) hits = games;
   }
-  return wholeFirst(ix, hits, words);
+  const named = wholeFirst(ix, hits, words), theirs = new Set(named.filter((i) => nicknamed(ix.rows[i]![0], words)));
+  return theirs.size && theirs.size < named.length ? [...theirs, ...named.filter((i) => !theirs.has(i))] : named;
 }
 
 function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: number, read?: Read): { hits: number[]; inside: number[] } {

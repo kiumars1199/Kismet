@@ -7,7 +7,7 @@ import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
 import { collegeWords } from "@/lib/collegeTeams";
 import { kalshiGameKey, kalshiSearchRank } from "@/lib/kalshiGame";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
-import { kalshiNicknames, shortNames } from "@/lib/kalshiTeams";
+import { kalshiNicknames, nicknamed, shortNames } from "@/lib/kalshiTeams";
 import type { StoreMarket } from "@/lib/types";
 import { SLUG_URL } from "./parse";
 import { alsoTyped, asSearched, fold } from "./spelling";
@@ -129,14 +129,18 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       // A game has up to 33 spreads and 29 totals: the ones nearest to even lead ("blazers wizards" began with over 195.5 at 95%), the named team's
       // before the other's ("washington spread"). A title a little longer or shorter moves a score by less than 15%, a name by more.
       const best: number[] = [], line: number[] = [];
+      let high = 0;
       for (const { doc, score } of res) {
+        if (score > high) high = score;
         const g = game[doc]!;
         if (!g) continue;
         if (score > (best[g] ?? 0)) best[g] = score;
         if (rank[doc] === 1 && score > (line[g] ?? 0)) line[g] = score;
       }
+      const words = tokenize(q), lift = high * 1.5;   // past any other bet's score
+      const named = new Map<number, boolean>(), isNamed = (g: number, m: StoreMarket) => { let is = named.get(g); if (is === undefined) named.set(g, (is = nicknamed(m.kalshi_ticker, words))); return is; };
       return new Map(res.map(({ doc, score }) => {
-        const m = markets[doc]!, top = best[game[doc]!]!;
+        const m = markets[doc]!, g = game[doc]!, top = g ? best[g]! + (isNamed(g, m) ? lift : 0) : 0;
         if (rank[doc] === 2) return [m.id, top * 1.2 + score / 100];
         if (rank[doc] === 1) return [m.id, top * (1.1 + (score > line[game[doc]!]! * 0.85 ? 0.05 : 0) + 0.08 * Math.min(0.5, 1 - m.best.win_prob))];
         // no game: of bets that fit about as well, the one people trade ("2028 election" began with Ukraine's, Dec 26)
