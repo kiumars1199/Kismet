@@ -275,7 +275,7 @@ function keptFor(list: StoreMarket[]) {
 }
 /** The kept sides for this payout range; undefined for a range the visitor made up (there is no end of those, so none are kept). */
 function sidesFor(kept: ReturnType<typeof keptFor>, min: number | undefined, max: number | undefined): (Side | null)[] | undefined {
-  if (!(min === undefined && max === undefined) && !RANGES.some((r) => r.min === min && r.max === max)) return undefined;
+  if (!(min === undefined && max === undefined) && !RANGES.some((r) => r.min === min && (r.max === max || max === undefined))) return undefined;
   const key = `${min}-${max}`;
   let side = kept.side.get(key);
   if (!side) kept.side.set(key, (side = new Array(kept.topics.length)));
