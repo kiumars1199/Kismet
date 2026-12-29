@@ -54,3 +54,17 @@ test("a tap elsewhere outside the card only closes the tour", async ({ page }) =
   await expect(page.getByTestId("tour")).toHaveCount(0);
   expect(new URL(page.url()).pathname, "still on Today").toBe("/");
 });
+
+test("the first card appears in its place: it does not fly in from the corner of the screen", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => {   // the card's left edge at every frame it can be seen in
+    const seen: number[] = ((window as unknown as { __left: number[] }).__left = []);
+    const look = () => { const c = document.querySelector<HTMLElement>('[data-testid="tour"] [role="dialog"]'); if (c && getComputedStyle(c).visibility === "visible") seen.push(Math.round(c.getBoundingClientRect().left)); requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+  });
+  await newAccountOnToday(page);
+  await expect(page.getByTestId("tour").getByRole("button", { name: "Next" })).toBeFocused();
+  const left = await page.evaluate(() => (window as unknown as { __left: number[] }).__left);
+  expect(left.length).toBeGreaterThan(0);
+  expect(Math.min(...left)).toBeGreaterThanOrEqual(16);   // the margin the card always keeps
+});
