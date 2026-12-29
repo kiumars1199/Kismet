@@ -17,6 +17,7 @@ const find = (q: string) => searchKalshi(ix, { q, page: 1, page_size: 50, tz: "A
 it.each([
   ["football tonight", ["NCAAFGAME"]], ["football", ["NFLGAME", "NCAAFGAME", "NCAAF", "SB"]], ["college football", ["NCAAFGAME", "NCAAF"]], ["nfl", ["NFLGAME", "SB"]], ["nfl tonight", []],
   ["basketball tonight", ["NBAGAME", "NCAAMBGAME"]], ["basketball", ["NBAGAME", "NCAAMBGAME"]], ["nba tonight", ["NBAGAME"]], ["hockey", ["NHLGAME"]],
+  ["nfl football", ["NFLGAME", "SB"]], ["football nfl", ["NFLGAME", "SB"]], ["pro football", ["SB"]] /* as Kalshi titles it */, ["ncaa football", ["NCAAFGAME", "NCAAF"]], ["nba basketball", ["NBAGAME"]], ["ncaa basketball tonight", ["NCAAMBGAME"]],
 ])("%s", (q, want) => { expect(find(q)).toEqual(want); });
 
 it("is one chip, in the words typed", () => {

@@ -111,7 +111,7 @@ const SPORTS: [RegExp, string[]][] = [
   [/DARTS/, ["darts"]],
   [/RUGBY|SIXNATIONS|UNIONNATIONS|FRA14|EPCR|^KX(?:URC|MLR|NRLCHAMP|SLRCHAMP|PREM(?:MATCH|CHAMP)?$)/, ["rugby"]],
   [/TABLETENNIS|ITTF|LIGAPRO|^KXW?TT(?:MATCH|STAR|ELITE)/, ["table", "tennis", "ping", "pong"]],
-  [/LAX|^KX(?:NLL|PLL|WLL|W?GLG)/, ["lacrosse"]],
+  [/^KX(?:NCAA[A-Z]*?)?LAX|^KX(?:NLL|PLL|WLL|W?GLG)/, ["lacrosse"]],   // not LAX anywhere: KXHIGHLAX is the weather in Los Angeles
   [/VOLLEYBALL|NCAAWV|^KX(?:FIVB|LOVB)/, ["volleyball"]],
 ];
 const sportSeen = new Map<string, string[]>();   // a few thousand series for 164,000 bets

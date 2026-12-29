@@ -41,6 +41,9 @@ export const TOPIC_ALIASES: Record<string, string> = {
   // December's college games (Dec 26): "bowl games" listed cities that may host a Super Bowl (also lib/search/spelling.ts BOWLS)
   ...Object.fromEntries(["bowl game", "bowl games", "bowl season", "bowls", "college bowl", "college bowls", "college bowl game", "college bowl games"].map((w) => [w, "sports.cfb"])),
   ncaaf: "sports.cfb", "college basketball": "sports.ncaab", "march madness": "sports.ncaab",
+  // one league by its two names: only that one, not the other league "football" stands for too (COLLEGE_TOO)
+  "nfl football": "sports.nfl", "football nfl": "sports.nfl", "pro football": "sports.nfl", "nba basketball": "sports.nba", "basketball nba": "sports.nba", "pro basketball": "sports.nba",
+  "ncaa football": "sports.cfb", "cfb football": "sports.cfb", "ncaa basketball": "sports.ncaab", "ncaab basketball": "sports.ncaab",
   football: "sports.nfl", basketball: "sports.nba", hockey: "sports.nhl", baseball: "sports.mlb",
   goals: "sports.soccer",
   btc: "crypto.bitcoin", eth: "crypto.ethereum", sol: "crypto.solana",
