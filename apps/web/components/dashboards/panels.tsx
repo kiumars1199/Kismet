@@ -5,7 +5,7 @@ import { ClosesLine } from "@/components/clock";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { beforeClose } from "@/components/market/labels";
 import { betHref, drawerHref } from "@/components/market/drawer";
 import { fetchCurve, fetchFlags, fetchMarkets, fetchRow, type ApiRow, type Curve, type StoreMarket } from "@/lib/api";
@@ -19,6 +19,7 @@ import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { DashboardPanel } from "@/lib/repo/types";
 import { fullTitle, loggedTitle } from "@/lib/card";
 import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiTitle, isKalshiBet } from "@/lib/kalshiHome";
+import { useWhileWatched } from "@/lib/online";
 import { onHomeVenue, viewById, viewHref } from "@/lib/views";
 import { kalshiWhen } from "@/lib/filters/kalshiList";
 import { kalshiRowTitle } from "@/components/screener/KalshiResults";
@@ -39,18 +40,22 @@ export const PANEL_KINDS = {
 export type PanelKind = keyof typeof PANEL_KINDS;
 export const needsView = (k: string) => k === "preset_table" || k === "kpi";
 
-/** Fetch helper that refetches when the key changes and every 2 minutes (follows the scan). */
+/** A box's own data, asked for again every 2 minutes while someone is there and at once when they come back (lib/online.ts). Dec 29: one failed refresh
+ *  wiped every box to "Couldn't load this box" for 2 minutes, and a phone woken up showed last night's bets until the next one. What is on screen stays
+ *  through a hiccup; past KEEP_MS it is too old to show as now. */
+const EVERY_MS = 120_000, KEEP_MS = 10 * 60_000;
 function useLoad<T>(key: string | null, load: () => Promise<T>) {
-  const [s, setS] = useState<{ key: string | null; data?: T; error?: boolean }>({ key: null });
+  const [s, setS] = useState<{ key: string | null; data?: T; at?: number; error?: boolean }>({ key: null });
+  const now = useRef(key);
+  useEffect(() => { now.current = key; });
+  const run = () => load().then(
+    (data) => { if (now.current === key) setS({ key, data, at: Date.now() }); },
+    () => { if (now.current === key) setS((o) => (o.key === key && o.data !== undefined && Date.now() - o.at! < KEEP_MS ? o : { key, error: true })); });
   useEffect(() => {
-    if (!key) return;
-    let live = true;
-    const run = () => load().then((data) => live && setS({ key, data }), () => live && setS({ key, error: true }));
-    run();
-    const t = setInterval(run, 120_000);
-    return () => { live = false; clearInterval(t); };
+    if (key) void run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+  useWhileWatched(run, EVERY_MS, { on: !!key });
   return s.key === key ? s : { key, data: undefined, error: false };
 }
 
