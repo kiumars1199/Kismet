@@ -131,6 +131,13 @@ export function AlertsView() {
   const phoneOn = () => { for (const r of allRules) { const patch = addPhone(r); if (patch) void getRepo().alert_rules.update(r.id, patch); } };
   const { events, unread } = useInbox();
   const [tab, setTab] = useState<"rules" | "inbox">(params.get("tab") === "inbox" ? "inbox" : "rules");
+  /** The tab is in the address: Back from an alert's bet opened "Alerts you made", not the inbox it was tapped in (Dec 29). */
+  const showTab = (t: "rules" | "inbox") => {
+    setTab(t);
+    const p = new URLSearchParams(window.location.search);
+    if (t === "inbox") p.set("tab", t); else p.delete("tab");
+    softNav(p.size ? `${pathname}?${p}` : pathname, { replace: true });
+  };
   const [draft, setDraft] = useState<Draft | null>(null);
   const [runMsg, setRunMsg] = useState<string | null>(null);
   const filters = params.get("filters");
@@ -208,7 +215,7 @@ export function AlertsView() {
         <p data-testid="alerts-cap" className="px-4 py-3 text-[13px] text-faint">Max {ALERTS_PER_DAY} alerts a day, so we never spam you. While Kismet is open, we check every 2 minutes. While it&apos;s closed, saved bets about every 10 minutes and new bets once a day.</p>
       </section>
       {!DEMO && <MorningEmail />}
-      <Tabs label="Alerts" value={tab} onChange={setTab} tabs={[{ value: "rules", label: rules.length ? `Alerts you made (${rules.length})` : "Alerts you made" }, { value: "inbox", label: unread ? `Inbox (${formatCount(unread)} new)` : "Inbox" }]} />
+      <Tabs label="Alerts" value={tab} onChange={showTab} tabs={[{ value: "rules", label: rules.length ? `Alerts you made (${rules.length})` : "Alerts you made" }, { value: "inbox", label: unread ? `Inbox (${formatCount(unread)} new)` : "Inbox" }]} />
 
       {tab === "rules" ? (
         !rules.length && store !== "ready" ? (
