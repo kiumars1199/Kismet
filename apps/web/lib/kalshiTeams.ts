@@ -55,8 +55,9 @@ const CLUB_WORDS: [RegExp, string][] = [
   [/\btottenham\b/i, "spurs"], [/\bwolverhampton\b/i, "wolves"],
   // "inter milan" is typed for Kalshi's "Inter vs Sassuolo", and must not find AC Milan, which is "Milan" there (lib/search/spelling.ts EUROPE)
   [/\bInter(?:nazionale)?\b(?! (?:Miami|Club|Turku|Bratislava|de ))/, "intermilan"], [/\bathletic club\b/i, "bilbao"], [/\bm[oö]nchengladbach\b/i, "gladbach"],
+  [/\b(?:nc|north carolina) (?:state\b|st\.)(?! (?:senate|house|legislature|supreme|court|government)\b)/i, "nc wolfpack"],   // "nc state" is looked for by these words: Polymarket writes "NC State"
 ];
-const CLUBS = /tottenham|wolverhampton|\binter(?:nazionale)?\b|athletic club|nchengladbach/i;   // one look for the many titles with none
+const CLUBS = /tottenham|wolverhampton|\binter(?:nazionale)?\b|athletic club|nchengladbach|\b(?:nc|north carolina) st/i;   // one look for the many titles with none
 export const spursToo = (text: string): string[] => {
   const team = CLUBS.exec(text);
   if (!team) return NONE;

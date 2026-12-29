@@ -6,7 +6,10 @@ import { buildKalshiHomeStore } from "@/lib/data/kalshi-home";
 import { indexFromFile, searchKalshi } from "@/lib/data/kalshi-index";
 import { searchParlayBets } from "@/lib/data/parlaySearch";
 import { buildStore } from "@/lib/data/store";
+import { apply } from "@/lib/filters/apply";
+import { FilterState } from "@/lib/filters/state";
 import { asSearched } from "@/lib/search/spelling";
+import poly from "./fixtures/markets.json";
 
 const NOW = Date.parse("2026-12-29T11:00:00Z") / 1000, START = NOW + 4 * 86_400, tz = "America/New_York";
 beforeAll(() => { vi.useFakeTimers({ now: NOW * 1000, toFake: ["Date"] }); });
@@ -46,7 +49,18 @@ describe("a club's full name finds its game, and nobody else's", () => {
     expect(new Set(kalshiWordHits(ks, "serie a", { tz }).map((h) => ks.byId.get(h.id)!.question))).toEqual(new Set(["Inter vs Sassuolo", "Monza vs Milan", "Roma vs Frosinone"]));
   });
 
+  // Review, Dec 29: "nc state" found nothing in Polymarket's "NC State vs. Duke", and the state's senate became the team
+  it("finds Polymarket's titles, which have the full names", () => {
+    const m0 = poly.markets[0]!, titles = ["NC State vs. Duke", "Will Democrats win the North Carolina State Senate?", "Inter Milan vs. Bologna FC 1909", "AC Milan vs. Lecce", "Athletic Club vs. Sevilla FC", "Club Atlético de Madrid vs. Getafe CF",
+      "Borussia Mönchengladbach vs. 1. FC Köln", "BV Borussia 09 Dortmund vs. Hamburger SV", "Rayo Vallecano de Madrid vs. RC Celta de Vigo", "Real Racing Club de Santander vs. Girona FC"];
+    const store = buildStore({ markets: { meta: { scanned_at: 1, rule: {} } /* before these bets closed */, markets: titles.map((t, i) => ({ ...m0, id: `t${i}`, question: t, event: t, slug: `s${i}`, event_slug: `e${i}` })) }, flags: { meta: {}, flags: [] }, model: {}, backtest: {}, ledgerSince: null } as never);
+    const first = (q: string) => apply(store, FilterState.parse({ q, view: "markets", group_by_event: false })).rows.map((r) => r.market.question);
+    for (const [q, i] of [["nc state", 0], ["north carolina state", 0], ["nc state duke", 0], ["north carolina state senate", 1], ["inter milan", 2], ["athletic bilbao", 4], ["atletico madrid", 5], ["borussia monchengladbach", 6], ["cologne", 6],
+      ["borussia dortmund", 7], ["hamburger sv", 7], ["rayo vallecano", 8], ["celta de vigo", 8], ["racing santander", 9]] as const) expect([...new Set(first(q))], q).toEqual([titles[i]]);
+    expect(first("ac milan")[0]).toBe(titles[3]);
+  });
+
   it("other searches stay as typed", () => {
-    for (const q of ["miami heat", "inter miami", "roma", "nc", "north carolina", "patrick mahomes 250", "sc freiburg game".replace("sc ", ""), "athletic"]) expect(asSearched(q), q).toBe(q);
+    for (const q of ["north carolina state senate", "miami heat", "inter miami", "roma", "nc", "north carolina", "patrick mahomes 250", "sc freiburg game".replace("sc ", ""), "athletic"]) expect(asSearched(q), q).toBe(q);
   });
 });
