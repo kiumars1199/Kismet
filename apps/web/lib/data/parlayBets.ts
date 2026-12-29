@@ -12,6 +12,7 @@ import { honestLegs } from "./honestCombos";
 import { honestBetOk } from "./honest";
 import { betQuote } from "@/lib/betFigures";
 import { closesWithinDay, kalshiGameCode, legOf, MIN_LEGS } from "@/lib/combos";
+import { inTurns } from "@/lib/check/several";
 import { kalshiSearchRank } from "@/lib/kalshiGame";
 import { kalshiFee } from "@/lib/kalshiHome";
 import { LIST_WAIT_MS, liveQuotes, liveQuotesOn } from "./kalshi-live";
@@ -51,11 +52,22 @@ export function kalshiParlayBets(ks: Store, now = nowFor(ks)): ParlayBet[] {
   return [...best].map(([game, { m, s }]) => ({ leg: legOf(m, s), title: kalshiTitle(m.question, s.outcome), game, sport: sportLabel(m), closes_at: m.closes_at, kalshi: true }));
 }
 
+const byChance = (a: ParlayBet, b: ParlayBet) => b.leg.q_low - a.leg.q_low;
+/** The leagues most people here bet on. */
+const MAJOR = new Set(["nfl", "nba", "nhl", "mlb", "cfb"]);
+/** The `max` games the list has room for: the major leagues' first, then the other sports in turns. By chance alone, 20 college basketball favorites left out
+ *  the NBA's close games. */
+function knownFirst(bets: ParlayBet[], max: number): ParlayBet[] {
+  if (bets.length <= max) return bets;
+  const turns = (list: ParlayBet[]) => { const by = new Map<string, ParlayBet[]>(); for (const b of list) by.set(b.sport, [...(by.get(b.sport) ?? []), b]); return by.size ? inTurns([...by.values()]) : []; };
+  return [...turns(bets.filter((b) => MAJOR.has(b.leg.niche ?? ""))), ...turns(bets.filter((b) => !MAJOR.has(b.leg.niche ?? "")))].slice(0, max);
+}
+
 /** The Parlay list: Kalshi games when there are enough for a parlay (`ks`, the Today tab's Kalshi bets), else Polymarket's. Never both:
  *  a parlay is placed on one site, and the same game on two sites has no shared key (two bets on one game would move together). */
 export function parlayBets(store: Store, max = PARLAY_LIST_MAX, ks?: Store): ParlayBet[] {
   const k = ks ? kalshiParlayBets(ks) : [];
-  if (k.length >= MIN_LEGS) return k.sort((a, b) => b.leg.q_low - a.leg.q_low).slice(0, max);
+  if (k.length >= MIN_LEGS) return knownFirst(k.sort(byChance), max).sort(byChance);
   const best = new Map<string, ParlayBet>();
   for (const l of honestLegs(store.markets, nowFor(store))) {
     if (!Number.isFinite(l.q_low) || !Number.isFinite(l.q) || !(l.closes_at && l.closes_at > 0)) continue;   // the parlay checker needs the cautious chance too

@@ -3,7 +3,7 @@
 import { expect, it, vi } from "vitest";
 import { buildKalshiHomeStore } from "@/lib/data/kalshi-home";
 import { indexFromFile } from "@/lib/data/kalshi-index";
-import { kalshiParlayBets } from "@/lib/data/parlayBets";
+import { kalshiParlayBets, parlayBets } from "@/lib/data/parlayBets";
 import type { Store } from "@/lib/data/store";
 import type { KalshiIndexFile } from "@/lib/types";
 
@@ -29,4 +29,14 @@ it("soccer: a team to win, never the draw or a team not to", () => {
 it("a favorite that pays next to nothing, or no such bet: the game's likeliest other bet, as before", () => {
   expect(list(...lines, row(`KXNBAGAME-${E}-CHI`, g, "Chicago", 4), row(`KXNBAGAME-${E}-ATL`, g, "Atlanta", 98))).toEqual(["Chicago vs Atlanta: 208 or more points"]);
   expect(list(...lines)).toEqual(["Chicago vs Atlanta: 208 or more points"]);
+});
+
+it("no room for every game: the major leagues' first, then the other sports in turns, likeliest first", () => {
+  const games = (series: string, n: number, ask: number, topic: string) => Array.from({ length: n }, (_, i) => row(`${series}-26DEC27AAA${String.fromCharCode(65 + i)}BB-AAA`, `Home ${topic} ${i} vs Away ${topic} ${i}`, `Home ${topic} ${i}`, ask + i / 100, topic));
+  const ks = buildKalshiHomeStore(indexFromFile({ meta: { fetched_at: NOW }, rows: [...games("KXNCAAMBGAME", 12, 90, "sports.ncaab"), ...games("KXT20MATCH", 3, 80, "sports.cricket"), ...games("KXNBAGAME", 4, 52, "sports.nba")] } as unknown as KalshiIndexFile), base);
+  const got = parlayBets(base, 8, ks);
+  const count = (niche: string) => got.filter((b) => b.leg.niche === niche).length;
+  expect([got.length, count("nba"), count("ncaab"), count("cricket")]).toEqual([8, 4, 2, 2]);
+  const chances = got.map((b) => b.leg.q_low);
+  expect(chances).toEqual([...chances].sort((a, b) => b - a));
 });
