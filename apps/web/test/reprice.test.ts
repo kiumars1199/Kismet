@@ -10,7 +10,7 @@ import type { FlagsFile, ModelFile, Side, StoreMarket } from "@/lib/types";
 const CTX: RepriceCtx = { priceRange: [0.05, 0.95], z: 1.28, minEdge: 0.02 };   // no model: win chance kept
 
 const side = (i: 0 | 1, ask: number, win_prob: number): Side => ({
-  side_index: i, outcome: i ? "No" : "Yes", ask, mid: ask, fee: 0, win_prob, win_prob_low: win_prob - 0.03,
+  side_index: i, outcome: i ? "No" : "Yes", ask, mid: ask, fee: Math.round(0.05 * ask * (1 - ask) * 1e4) / 1e4, win_prob, win_prob_low: win_prob - 0.03,
   edge: win_prob - ask, edge_low: win_prob - 0.03 - ask, roi_pct: 0, model_level: "cat", model_neff: 500, model_events: 100,
   realistic_edge: 0.05,
 });

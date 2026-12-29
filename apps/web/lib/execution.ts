@@ -12,6 +12,12 @@ export const FEE_RATE: Record<Category, number> = {
 };
 export const feeRate = (cat: string | null | undefined): number =>
   cat && Object.hasOwn(FEE_RATE, cat) ? FEE_RATE[cat as Category] : 0.05;
+/** The rate this bet's own fee was worked out with (the scan reads it off the market, engine/scan.py own_fee), for the same bet at another price.
+ *  The scan's fee is rounded to 0.0001: when the topic's rate gives that very figure, it is the topic's rate. */
+export function betFeeRate(s: { ask: number; fee: number }, cat: string | null | undefined): number {
+  const rate = feeRate(cat), pq = s.ask * (1 - s.ask);
+  return !(pq > 0) || !Number.isFinite(s.fee) || Math.abs(rate * pq - s.fee) <= 0.000051 ? rate : s.fee / pq;
+}
 
 // engine/scan.py: added when the model edge is >= 15c.
 export const EDGE_WARNING =

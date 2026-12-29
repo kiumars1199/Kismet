@@ -11,7 +11,7 @@ import { useState } from "react";
 import { feePerShare } from "@/lib/calc";
 import { cardVenue } from "@/lib/card";
 import { useEntitlements } from "@/lib/entitlements";
-import { feeRate } from "@/lib/execution";
+import { betFeeRate, feeRate } from "@/lib/execution";
 import { cash, price as fmtPrice } from "@/lib/format";
 import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiId";
 import { getRepo, storeReady } from "@/lib/repo";
@@ -109,7 +109,7 @@ function OneBet({ market, side = 0, target, price, stakeUsd, className = "" }: P
     e.stopPropagation();
     if (!valid || busy) return;
     setBusy(true); setErr(false);
-    const fee = t.id.startsWith(KALSHI_ID_PREFIX) ? kalshiFee(p, t.fee_mult) : feePerShare(p, feeRate(t.category));   // each venue charges its own fee
+    const fee = t.id.startsWith(KALSHI_ID_PREFIX) ? kalshiFee(p, t.fee_mult) : feePerShare(p, s ? betFeeRate(s, t.category) : feeRate(t.category));   // each venue charges its own fee
     try {
       await storeReady();   // tapped before the account loaded: the stake is then the user's own, not the $100 default
       const stake = stakeUsd ?? getRepo().profileSnapshot().default_stake_usd;

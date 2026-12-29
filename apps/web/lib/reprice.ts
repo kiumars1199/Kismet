@@ -6,7 +6,7 @@
 // error the row keeps its scan price (no price_at, so the card shows no "Price as of").
 import { withEdge } from "@/lib/data/edge";
 import type { ApiRow, MarketsResponse } from "@/lib/api";
-import { feeRate } from "@/lib/execution";
+import { betFeeRate } from "@/lib/execution";
 import type { ModelFile, Side, StoreMarket } from "@/lib/types";
 import { MIN_EDGE } from "@/lib/book";
 import { segmentOf } from "@/lib/data/model";
@@ -127,7 +127,7 @@ export function sideAt(s: Side, q: Pick<Quote, "ask" | "bid">, m: Pick<StoreMark
   const pred = ctx ? predictAt(ctx, m, s, mid) : null;
   const win = pred ? pred.q : s.win_prob;
   const low = pred ? pred.lo : s.win_prob_low;
-  const fee = feeRate(m.category) * ask * (1 - ask);
+  const fee = betFeeRate(s, m.category) * ask * (1 - ask);
   const edge = win - ask - fee;
   return {
     ...s, ask: r4(ask), mid: r4(mid), fee: r4(fee), win_prob: r4(win), win_prob_low: r4(low),

@@ -8,7 +8,9 @@ Lead log for the launch-readiness run (model → coverage → UI v2 → admin sh
 - Why it can be trusted: the November changes page gives the same rates, and so did most real markets' own `feeSchedule` on Dec 1 (`model-audit.md`, "the fee
   table is out of date"). The help-center article with the old rates is older than both. The page was read through a search, not opened: its host is blocked here.
 - One rate a category is an approximation. Polymarket charges 0.01 on politics other than elections and on economics (the table overstates the fee), and 0.05 on
-  Bitcoin 5- and 15-minute up/down markets (it understates it). A market's own `feeSchedule` is the exact source.
+  Bitcoin 5- and 15-minute up/down markets (it understates it).
+- So the scan now prices every Polymarket market with its own `feesEnabled` and `feeSchedule` (`engine/scan.py` own_fee), and the site reads the rate back from
+  the bet's fee when the price moves (`lib/execution.ts` betFeeRate). The table is what is left for a market Gamma gives no fee for, the backtest and the live book check.
 - Bets already logged keep the fee they were logged with, so the results record does not change.
 
 ## Dec 4 — M3: best price across venues, and the fee table
