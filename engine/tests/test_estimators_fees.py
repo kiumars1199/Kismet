@@ -14,7 +14,7 @@ def test_pm_market_schedule_is_used_not_the_category_rate():
 def test_pm_fees_off_is_zero_and_missing_schedule_falls_back_and_is_flagged():
     assert V.pm_fee_market(dict(feesEnabled=False), 0.5, "crypto") == (0.0, "market")
     fee, src = V.pm_fee_market(dict(feesEnabled=True), 0.5, "crypto")
-    assert fee == pytest.approx(0.07 * 0.25) and src == "category"
+    assert fee == pytest.approx(0.01 * 0.25) and src == "category"
 
 
 def test_kalshi_series_fee_multiplier_and_fallback():

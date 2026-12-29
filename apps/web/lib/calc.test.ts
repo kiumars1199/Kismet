@@ -5,7 +5,7 @@ import { FEE_RATE } from "./execution";
 describe("calculators", () => {
   it("fee matches the Polymarket formula", () => {
     expect(feePerShare(0.5, FEE_RATE.sports)).toBeCloseTo(0.0125, 12);
-    expect(feePerShare(0.9, FEE_RATE.crypto)).toBeCloseTo(0.0063, 12);
+    expect(feePerShare(0.9, FEE_RATE.crypto)).toBeCloseTo(0.0009, 12);
     expect(feePerShare(0.5, FEE_RATE.geopolitics)).toBe(0);
   });
   it("expected return without fee", () => {
