@@ -32,7 +32,7 @@ import { Closest } from "./Closest";
 import { KalshiNearest } from "./KalshiNearest";
 import { Parlays } from "./Parlays";
 import { LockedBets } from "./LockedBets";
-import { defaultState } from "@/lib/filters/state";
+import { defaultState, type FilterState } from "@/lib/filters/state";
 import { useProfile } from "@/lib/repo/hooks";
 import { useMeta, useScreener } from "./useScreener";
 import { OtherMarkets, SearchBestCaption, SearchHead, SearchNoBest } from "./IceSearch";
@@ -72,6 +72,7 @@ export function firstCards<S, G extends { slots: S[] }>(groups: G[], n: number):
  *  `bareLanding`: the server left this saved-topics landing without a range (no best bet in the topics in any range today: their own
  *  empty state or Free's whole-sample fallback), so the client shows no range while the URL is still those saved topics. */
 const noChange = () => () => {};
+const noSportOn = (s: FilterState) => !s.topics?.length && !s.categories?.length && !s.favorites_only;
 
 export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, kalshi = false, kalshiDefault = false, pageTiming }: { initial?: { main: MarketsResponse; soon?: MarketsResponse; scanned_at?: number }; homeRange?: { min: number; max?: number }; bareLanding?: boolean; kalshi?: boolean; kalshiDefault?: boolean; pageTiming?: PageTiming }) {
   const noHome = bareLanding;
@@ -168,6 +169,8 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   const tz = zone ?? "UTC";
   const win = useMemo(() => closeWindows(minute, tz), [minute, tz]);
   const fCount = filterCount(state, win, kalshi);
+  // in a search: is anything on that can hide a bet? The order hides none; a sport is not in the count above
+  const hiding = !noSportOn(state) || state.pays_min !== undefined || state.pays_max !== undefined || filterCount({ ...state, sort: defaultState().sort }, win, kalshi) > 0;
   const explicitRange = sp.has("x0") || sp.has("x1");   // the opening range is not a chosen one: parlays load only for a range the user picked (they land late and would push the list)
   const pay = byPayout(state);
   const isHomeDefault = state.pays_min === homeRange.min && state.pays_max === homeRange.max && state.sort.key === "win_prob" && state.sort.dir === "desc";   // the opening view reads as "nothing on"
@@ -177,7 +180,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   const deciding = zeroNow && !q && !pay && !!rangeOf(state) && (!countsReady || !!jumpTo);
   const flat = slots;   // one row per game (the best bet in it); the rest sit under "+N more in this game"
   // Today: with "All sports" the cards sit under small sport headings (only when 2+ sports are in the list and no sport is picked)
-  const noSport = !state.topics?.length && !state.categories?.length && !state.favorites_only;
+  const noSport = noSportOn(state);
   const grouped = noSport && !q && !pay && new Set(flat.map((sl) => sportLabel(sl.rows[0]!.market))).size > 1;
   // "Show more" pages are grouped on their own and added below: loading more never moves what is already on screen
   const firstN = data ? slotsOf(data.rows, data.groups).length : 0;
@@ -260,7 +263,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
         </ul>
       ) : data.total === 0 ? (
         <>
-          {q ? <SearchNoBest q={q} firstOther={firstOther} />
+          {q ? <SearchNoBest q={q} firstOther={firstOther} onClear={hiding ? () => set({ ...clearPatch(state, homeRange, kalshi), topics: undefined, categories: undefined, favorites_only: undefined }) : undefined} />
             : !namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />}
           {q && <OtherMarkets q={q} exclude={new Set()} onFirst={setFirstOther} />}
           {!honest && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}
