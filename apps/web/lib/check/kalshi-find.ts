@@ -38,15 +38,19 @@ export function mergeHits(kalshi: CheckHit[], poly: CheckHit[], lead: "kalshi" |
 const hit = (m: Market, s: Side): CheckHit => ({ id: m.id, question: kalshiTitle(m.question, s.outcome), side_index: s.side_index, outcome: "Kalshi", pays: kalshiPays(s.ask, m.fee_mult) });
 const unique = (hits: CheckHit[]) => { const seen = new Set<string>(); return hits.filter((h) => h.pays !== null && !seen.has(h.question) && !!seen.add(h.question)).slice(0, MAX_HITS); };
 
-/** A Kalshi link's bets: the one its ticker names, else the event's own bets (each team's "to win"), most likely first. */
+/** A Kalshi link's bets: the one its ticker names, else the event's own bets (each team's "to win"), most likely first; of many, the ones nearest even. */
 export function kalshiLinkHits(ks: Store, parts: string[]): CheckHit[] {
   const ids = parts.map((p) => `${KALSHI_ID_PREFIX}${p.toUpperCase()}`);
   for (const id of ids) {
     const m = ks.byId.get(id);
     if (m) return unique([hit(m, m.sides[0]!)]);
   }
-  const of = ks.markets.filter((m) => ids.includes(m.event_id));
-  return unique(of.map((m) => hit(m, m.sides[0]!)).sort((a, b) => (a.pays ?? Infinity) - (b.pays ?? Infinity)));
+  // by the ticker: a player's bet has the player between the event and the line ("KXNBAPTS-26DEC29CHIATL-CHITJONES30-15"), and a link to a game's points found nothing (Dec 29)
+  const events = ids.filter((id) => id.includes("-")).map((id) => `${id}-`);   // not the series alone, which every game's bets begin with
+  const of = ks.markets.filter((m) => events.some((id) => m.id.startsWith(id))).map((m) => ({ ask: m.sides[0]!.ask, ...hit(m, m.sides[0]!) })).filter((h) => h.pays !== null);
+  // more than fit (a total's lines, a game's players): the ones nearest even. The likeliest four were "204 or more points", 1.04x (Dec 29)
+  if (of.length > MAX_HITS) of.sort((a, b) => Math.abs(a.ask - 0.5) - Math.abs(b.ask - 0.5)).splice(MAX_HITS);
+  return unique(of.map(({ ask: _ask, ...h }) => h).sort((a, b) => (a.pays ?? Infinity) - (b.pays ?? Infinity)));
 }
 
 /** The Kalshi list for a lookup that must answer fast: a fresh server is still building it (seconds), so after `ms` go on without it. */
