@@ -39,9 +39,12 @@ async function serverKey(): Promise<string | null> {
 const DEFAULT_COPY = "Get your alerts here even when Kismet is closed.";
 const TURN_ON = "Turn on alerts here";
 
+export const STILL_ON = "Couldn't turn alerts off, so they're still on for this device. Check your connection and try again.";
+
 /** `onTurnedOn`: this device was just added. */
 export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
   const [state, setState] = useState<State>("checking");
+  const [stuck, setStuck] = useState(false);   // "Turn off" that didn't go through: it is still on
   const [hello, setHello] = useState<boolean | null>(null);   // the first alert after turning on: sent, not sent; null = not just turned on
   // Loaded with the card, not on the tap: iPhones only show the permission question right after a tap, so waiting for
   // the network first could lose it. It also says "not switched on yet" before anyone taps a button that can't work.
@@ -63,6 +66,21 @@ export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
     }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
+  // "Allow them in your settings, then come back": someone who did still read that they were blocked, with no button, until a reload (Dec 29). Looked at
+  // again when they come back, and when the browser says the answer changed (a computer asks beside the address, so the page never goes away).
+  const shown = useRef(state);
+  useEffect(() => { shown.current = state; }, [state]);
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === "hidden" || !canPush()) return;
+      const blocked = Notification.permission === "denied";
+      if (["blocked", "off", "on"].includes(shown.current) && blocked !== (shown.current === "blocked")) void refresh();
+    };
+    let asked: PermissionStatus | null = null, here = true;
+    void navigator.permissions?.query({ name: "notifications" }).then((p) => { if (here) { asked = p; p.addEventListener("change", look); } }, () => {});
+    document.addEventListener("visibilitychange", look);
+    return () => { here = false; asked?.removeEventListener("change", look); document.removeEventListener("visibilitychange", look); };
+  }, [refresh]);
 
   const turnOn = async () => {
     setState("busy");
@@ -86,6 +104,7 @@ export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
   };
 
   const turnOff = async () => {
+    setStuck(false);
     setState("busy");
     try {
       const reg = await navigator.serviceWorker.getRegistration("/sw.js");
@@ -96,7 +115,8 @@ export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
       }
       setState("off");
     } catch {
-      setState("error");
+      setStuck(true);   // with no connection it said "Couldn't change alerts" over a "Turn on" button, for alerts that were still on (Dec 29)
+      setState("on");
     }
   };
 
@@ -117,7 +137,7 @@ export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
         <p className="grid text-sm text-muted" aria-live="polite">
           <span className="[grid-area:1/1]">
             {state === "checking" ? "Checking this device…"
-              : state === "on" ? (hello === true ? "On for this device. We just sent a first alert. Didn't see it? Allow notifications for this browser in your phone or computer settings."
+              : state === "on" ? (stuck ? STILL_ON : hello === true ? "On for this device. We just sent a first alert. Didn't see it? Allow notifications for this browser in your phone or computer settings."
                 : hello === false ? "On for this device, but the first alert didn't go through. Turn it off, then on again."
                 : "On for this device. Alerts with Notification turned on reach you here, even when Kismet is closed.")
               : note[state] ?? DEFAULT_COPY}

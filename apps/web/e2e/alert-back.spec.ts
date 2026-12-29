@@ -35,3 +35,16 @@ test("opened straight from a link: the window, a clean address, and a refresh do
   await page.waitForTimeout(800);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("Back from an alert's bet returns to the inbox it was tapped in", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("me:v1:alert_events", JSON.stringify([{ id: "e1", rule_id: "r1", market_id: "kalshi:KXNBAGAME-26NOV19LACSAS-SAS", side_index: 0, fired_at: new Date().toISOString(), read_at: null, channels_sent: [], payload: { title: "The Spurs price dropped", message: "Now 60%", rule_name: "Spurs" } }])));
+  await page.goto("/alerts");
+  await page.getByRole("tab", { name: /^Inbox/ }).click();
+  await expect(page).toHaveURL(/\/alerts\?tab=inbox$/);
+  await page.getByTestId("inbox").getByRole("button", { name: /The Spurs price dropped/ }).click();
+  await expect(page).toHaveURL(/\/m\/kalshi/);
+  await page.goBack();
+  await expect(page.getByTestId("inbox")).toBeVisible();
+  await page.getByRole("tab", { name: "Alerts you made" }).click();
+  await expect(page).toHaveURL(/\/alerts$/);
+});
