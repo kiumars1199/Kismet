@@ -196,6 +196,9 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
   // Everything the live price feeds sits inside "More numbers". It was asked for every 5 s all the same, opened or not, also for a game that
   // was over (Dec 25): on a phone that is data and battery for nothing. Its words are on the page from the start; the live price, the chart and the bet size come when it is opened.
   const [opened, setOpened] = useState(false), [moreOpen, setMoreOpen] = useState(false);
+  const more = useRef<HTMLDetailsElement>(null);
+  // opened before the page's code had loaded (it opens without any): the browser said so to nobody, and the chart, live price and bet size never came (Dec 29)
+  useEffect(() => { if (more.current?.open) { setMoreOpen(true); setOpened(true); } }, []);
   const live = useLiveBook(m, s, stake, moreOpen && !over);
 
   // live check; scan-time fallback only for the side it was computed for
@@ -236,7 +239,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
       <LogBetButton market={m} side={s} className="w-full" />
 
       {/* Every number's basis one tap away (CLAUDE.md rule 3): the pro sections of the old drawer live here */}
-      <details data-testid="more-numbers" className="group flex flex-col gap-4" onToggle={(e) => { if (e.target !== e.currentTarget) return; setMoreOpen(e.currentTarget.open); if (e.currentTarget.open) setOpened(true); }}>
+      <details ref={more} data-testid="more-numbers" className="group flex flex-col gap-4" onToggle={(e) => { if (e.target !== e.currentTarget) return; setMoreOpen(e.currentTarget.open); if (e.currentTarget.open) setOpened(true); }}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-[14px] border border-border px-4 text-[15px] font-semibold text-text hover:bg-raised">
           More numbers
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="transition-transform group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
