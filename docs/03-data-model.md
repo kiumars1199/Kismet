@@ -432,12 +432,12 @@ The web (`lib/data/kalshi-home.ts` `directFair`) drops a side whose `start` has 
 No type changes. Kalshi is the main platform: the home "Most likely" list is Kalshi bets (a "Kalshi | Polymarket" switch on the list,
 default Kalshi, `ven=polymarket` for the other; Polymarket bets that are not on Kalshi are on the other side of the switch). Every open
 Kalshi market in `kalshi_index.json` (server side only, the browser gets one page of rows) with a live ask becomes a two-sided `Market`
-row (`id` = `kalshi:<ticker>`, side 0 Yes, side 1 No) so the same filters (Sport or topic, Multiplier, Date), sort (highest chance first),
+row (`id` = `kalshi:<ticker>`, side 0 Yes, side 1 No) so the same filters (Sport or topic, Multiplier, Date), sort (highest chance first; sports first, and who wins a game before its other bets, `homeOrder` in `lib/filters/apply.ts`),
 pagination and Free sample apply. Switch off: no Kalshi row, no Kalshi wording, no Kalshi request.
 - **Pre-game only (Dec 7)**: a market whose `start_ts` is at or before the scan time is never a `Market` (and is hidden from /markets search);
   `Market.starts_at?: number | null` (unix s) carries the start of the others. Its detail page (`/m/kalshi:<ticker>`) shows "This game has
-  started. Kismet lists bets before the game only." and no bet button. Free sample: within a payout range, Kalshi game winners, spreads and
-  totals (`lib/kalshiGame.ts` `isKalshiGame`) come before props, fantasy and esports; chance order inside each group.
+  started. Kismet lists bets before the game only." and no bet button. Free sample: within a payout range, Kalshi game winners come first, then
+  spreads and totals (`lib/kalshiGame.ts` `isKalshiGame`), then props, fantasy and esports; chance order inside each group.
 - **The price is Kalshi's own BUY price**: `yes_ask` for Yes, `no_ask` for No, from the `*_dollars` string when present (exact, sub-cent
   allowed), else the integer cents. Never last price, mid or bid. (The crawl keeps only the Yes ask and bid, so a crawled No ask is
   1 - the Yes bid.)

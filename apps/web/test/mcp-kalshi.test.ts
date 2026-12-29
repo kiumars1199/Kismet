@@ -30,9 +30,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-it("best_bets is Today's Kalshi list, likeliest first, each with its payout and where the chance comes from", async () => {
+it("best_bets is Today's Kalshi list, who wins a game first, likeliest first, each with its payout and where the chance comes from", async () => {
   const t = text(await bestBets({}, me, await getStore()));
-  expect(ids(t)).toEqual(["BBB", "CCC", "AAA"].map((x) => `kalshi:${T(x)}`));   // CCC: its No, at 71%
+  expect(ids(t)).toEqual(["BBB", "AAA", "CCC"].map((x) => `kalshi:${T(x)}`));   // CCC last though its No is at 71%: "not to win" comes after the teams to win (Dec 29)
   expect(t).toMatch(/Kalshi price: 88% · pays 1\.1\dx after the fee \(\$10 → \$11\.\d\d\)/);
   expect(t).toContain("the chance is Kalshi's own price; no sportsbook line was matched");
   expect(t).not.toMatch(/return|edge|good price|¢/i);

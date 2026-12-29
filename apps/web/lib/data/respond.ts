@@ -20,13 +20,13 @@ import { FREE_PER_RANGE, can, type Tier } from "@/lib/entitlements";
 import { freeUsOn } from "./counts";
 import { honestList } from "./honest";
 import { RANGES, chanceP } from "@/lib/ice-home";
-import { gameOf, isKalshiGame } from "@/lib/kalshiGame";
+import { gameOf, isKalshiGame, isKalshiWinner } from "@/lib/kalshiGame";
 import { rangePays } from "@/lib/betFigures";
 import { withoutNumber } from "@/lib/check/without-number";
 import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
 import { delayMin, rowCap } from "@/lib/settings-core";
-import { HONEST_IGNORES, apply, comparator, firstOf, isSports, nowFor, openOnly, sportsFirstOn, withSportsFirst, type Row } from "@/lib/filters/apply";
+import { HONEST_IGNORES, apply, firstOf, homeOrder, isSports, nowFor, openOnly, sportsFirstOn, type Row } from "@/lib/filters/apply";
 import { sideTyped } from "@/lib/filters/sideTyped";
 import { KALSHI_KEYS, kalshiFiltered, kalshiKeeps } from "@/lib/filters/kalshiList";
 import { parse, serialize } from "@/lib/filters/url";
@@ -356,9 +356,10 @@ export function freeTopRows(rows: Row[], honest: boolean, sportsFirst = false, n
   const ids = new Set<string>();
   for (const b of buckets) {
     // Owner, Dec 7: where a range has Kalshi bets on real games (game winners, spreads, totals), they come before Kalshi props, fantasy and esports.
+    // Since Dec 29 the winners come before the spreads and totals, as in the whole list (homeOrder).
     // Polymarket rows (no kalshi_ticker) are untouched; the chance order holds inside each group.
     const games = new Set(b.filter((r) => isKalshiGame(r.market)));
-    const later = (r: Row) => (games.size && r.market.kalshi_ticker && !games.has(r) ? 1 : 0);
+    const later = (r: Row) => (games.size && r.market.kalshi_ticker && !games.has(r) ? 2 : games.has(r) && !isKalshiWinner(r.market, r.side) ? 1 : 0);
     const cmp = (x: Row, y: Row) => later(x) - later(y) || (sportsFirst ? Number(isSports(y)) - Number(isSports(x)) : 0) || chance(y) - chance(x) || x.market.closes_at - y.market.closes_at || (x.market.id < y.market.id ? -1 : 1);
     let from = b;
     if (sample) {
@@ -395,7 +396,7 @@ function honestFreeRows(store: Store, f: FilterState): Row[] {
     const keep = freeTopRows(rows.filter((r) => !seen.has(r.market.id)), true, sportsFirstOn(f, true));   // a market an earlier range took doesn't use up this range's places
     for (const r of rows) if (keep.has(r.market.id) && !seen.has(r.market.id)) { seen.add(r.market.id); out.push(r); }
   }
-  return named ? out : out.sort(withSportsFirst(comparator(f.sort, f.us, true), sportsFirstOn(f)));
+  return named ? out : out.sort(homeOrder(f));
 }
 
 /** Free's allowance on an unfiltered home: the top 3 of each range. `_key` and `_now` stay so old callers compile: nothing
@@ -421,7 +422,7 @@ export function freeTrim(rows: Row[], f: FilterState, sample?: SampleTest): Row[
     const keep = freeTopRows(here, true, sportsFirstOn(f, true), FREE_PER_RANGE, sample);
     for (const r of here) if (keep.has(r.market.id) && !seen.has(r.market.id)) { seen.add(r.market.id); out.push(r); }
   }
-  return out.sort(withSportsFirst(comparator(f.sort, f.us, true), sportsFirstOn(f)));
+  return out.sort(homeOrder(f));
 }
 
 function freeFlagsPage(store: Store, f: FilterState, key: string, fallback = false, spares = false, sample?: SampleTest): MarketsResponse {
@@ -554,7 +555,7 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
       const next = r.next && atLive({ ...r, ...r.next });
       return next && belongs(next) ? [next] : [];
     });
-    return live ? [...rows].sort(withSportsFirst(comparator(q.sort, false, true), sportsFirstOn(q))) : rows;
+    return live ? [...rows].sort(homeOrder(q, false)) : rows;
   };
   let rows = page.rows;
   if (held && liveQuotesOn()) {
