@@ -10,6 +10,7 @@ import { FilterState } from "@/lib/filters/state";
 import { askedIndex, nearSides, spreadSides, totalSides, winSides, withoutLine } from "@/lib/check/kalshi-find";
 import { oddsAsked, teamsBy } from "@/lib/check/odds";
 import { wordsOf } from "@/lib/check/spread";
+import { finished } from "@/lib/search/finish";
 import { seasonWins } from "@/lib/search/spelling";
 import { eachOf, severalAsked } from "@/lib/check/several";
 import { sportLabel } from "@/lib/ice-home";
@@ -38,6 +39,8 @@ export function searchParlayBets(base: Store, q: string, ks?: Store, site: "kals
   // "chiefs cowboys", "chiefs and lakers": each one's bets, one after the other. Kalshi's only: a parlay is placed on one site
   const several = severalAsked(q);
   const each = several && eachOf(several.parts, (p) => (winSides(ks, `${p} ml`)?.bets.length ? find(ks, `${p} ml`, true) : several.teams ? [] : find(ks, p, true)));
+  const whole = each?.some((x) => x.length) ? undefined : finished(q);
+  if (whole) return searchParlayBets(base, whole, ks, site);
   if (!each) return [];
   const seen = new Set<string>();
   return each.flat().filter(({ leg }) => { const id = `${leg.market_id}/${leg.side_index}`; return !seen.has(id) && !!seen.add(id); });

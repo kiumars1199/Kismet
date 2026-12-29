@@ -10,6 +10,7 @@ import { parse, type ParsedQuery } from "@/lib/search/parse";
 import { oddsAsked, teamsBy } from "@/lib/check/odds";
 import { priceAsked, priceOff } from "@/lib/check/typed-price";
 import { SEASON_WINS_SERIES } from "@/lib/kalshiTeams";
+import { finished } from "@/lib/search/finish";
 import { seasonWins } from "@/lib/search/spelling";
 import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
 import { LINE, spreadAsked, spreadOff } from "@/lib/check/spread";
@@ -181,7 +182,9 @@ export function kalshiWordHits(ks: Store, typed: string, { tz }: { tz?: string }
   if (close.length) return close;
   const several = severalAsked(typed);
   const each = several && eachOf(several.parts, (p) => { const team = teamHits(ks, p, tz); return team.length || several.teams ? team : kalshiWordHits(ks, p, { tz }); });
-  return each ? unique(inTurns(each)) : [];
+  const both = each ? unique(inTurns(each)) : [];
+  const whole = both.length ? undefined : finished(typed);
+  return whole ? kalshiWordHits(ks, whole, { tz }) : both;
 }
 /** When these words are a team and nothing else: that team to win. */
 const teamHits = (ks: Store, word: string, tz?: string): CheckHit[] => unique((winSides(ks, `${word} ml`, tz)?.bets ?? []).map((x) => hit(x.market, x.side)));

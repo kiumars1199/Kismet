@@ -61,6 +61,6 @@ describe("a club's full name finds its game, and nobody else's", () => {
   });
 
   it("other searches stay as typed", () => {
-    for (const q of ["north carolina state senate", "miami heat", "inter miami", "roma", "nc", "north carolina", "patrick mahomes 250", "sc freiburg game".replace("sc ", ""), "athletic"]) expect(asSearched(q), q).toBe(q);
+    for (const q of ["north carolina state senate", "north carolina state sen", "north carolina state governor", "miami heat", "inter miami", "roma", "nc", "north carolina", "patrick mahomes 250", "sc freiburg game".replace("sc ", ""), "athletic"]) expect(asSearched(q), q).toBe(q);
   });
 });

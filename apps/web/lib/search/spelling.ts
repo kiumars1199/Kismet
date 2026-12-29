@@ -25,7 +25,7 @@ const SLIP = /(^|\s)(?:(o)\s?(?=\d)|u\s?(?=\d+\.\d))/g;
 const COLLEGE = /\b(pitt(?:sburgh)?|duke|baylor|auburn|lsu|clemson|memphis|missouri|mizzou|louisville|oregon|boston college|penn state|ucla|miami|cal|texas tech|georgia tech|virginia|usf) (?:panthers|(?:blue )?devils|(?:golden )?bears|tigers|cardinals|ducks|eagles|(?:nittany )?lions|bruins|(?:hurri)?canes|(?:red )?raiders|(?:yellow )?jackets|cavaliers|cavs|bulls)\b/g;
 /** A nickname that is no part of the name Kalshi writes (Dec 29: "fighting irish", "gunners" and "mvg" found nothing, "red devils" the Red Wings and New
  *  Jersey, in a week with games of all of them). Not one another team has too ("eagles" for Crystal Palace), nor one people type for something else. */
-const KNOWN_AS: Record<string, string> = {
+export const KNOWN_AS: Record<string, string> = {
   "fighting irish": "notre dame", "nittany lions": "penn state", "scarlet knights": "rutgers", "sun devils": "arizona state", "yellow jackets": "georgia tech",
   "red raiders": "texas tech", "blue devils": "duke", "mean green": "north texas",
   "red devils": "manchester united", gunners: "arsenal", toffees: "everton", hammers: "west ham", toon: "newcastle", magpies: "newcastle", bvb: "dortmund",
@@ -54,7 +54,7 @@ const europe = (q: string): string => {
   return name === plain ? q : name;
 };
 /** NC State is "NC St." in basketball and "North Carolina St." in football; both have the nickname (lib/collegeTeams.ts), and Polymarket's titles get it in lib/kalshiTeams.ts. The state itself is not the team. */
-const NC_STATE = /\b(?:nc|n\.c\.|north carolina) (?:state|st\b\.?)(?: wolfpack)?(?=\s|$)(?! (?:senate|house|legislature|supreme|court|government|petersburg)\b)/g;
+const NC_STATE = /\b(?:nc|n\.c\.|north carolina) (?:state|st\b\.?)(?: wolfpack)?(?=\s|$)(?! (?:(?:sen|leg|sup|cour|gov)[a-z]*|house|petersburg)\b)/g;
 /** "world darts championship", "pdc darts": Kalshi's matches name only the two players, and the sport is all we know of them (lib/kalshiTeams.ts). */
 const DARTS = /\b(?:(?:pdc )?world darts(?: championships?)?|darts world championships?|pdc(?: world championships?| darts)?)\b/g;
 /** "bowl games", "college bowls", "unc bowl game": college football in December and January. No game's title says "bowl", so these listed cities that may
