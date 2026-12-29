@@ -488,6 +488,9 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
   // made ready after each scan (lib/data/warm.ts) don't, so no sport tap or tab count ever found a ready one in the shared cache (Dec 26).
   const q: FilterState = { ...f, ...HONEST_IGNORES, view: "flags", strict_tier: true, us: false, venue: "all", favorites_only: undefined };
   const live = can(tier, "live_data");
+  // A bet paying under 1.1x is never shown here (atLivePrices below), so it is left out before a price ladder is folded to its likeliest bet: "bitcoin"
+  // kept only the 99% "$38,000 or above", which was then dropped, and Today said no bet was open (Dec 29). Free asks for each range by itself.
+  if (live) q.pays_min = Math.max(RANGES[0].min, q.pays_min ?? 0);
   // A list is the same for everyone on the plan with the same query (Free: the top 3 of each range, nothing per visitor), so a fresh server takes
   // it from the shared cache (lib/data/shared-page.ts) rather than building every Kalshi bet first. Free is kept under its own key, made only from
   // the Free view: neither plan can ever read the other's page. Dec 23: only paid lists were shared, so a Free page on a fresh server waited for the build.

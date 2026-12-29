@@ -52,3 +52,16 @@ it("a one-page list is counted as it is: none left reads as none, not '2 bets' o
   state.live = gone(["AAA", "BBB"]);
   expect(await paid(two)).toMatchObject({ total: 0, rows: [] });
 });
+
+// Dec 29: with no payout range picked (every search), a price ladder was folded to its likeliest bet, "$38,000 or above" at 99%, and that one then
+// dropped for paying under 1.1x: "bitcoin" on Today said no bet was open while All bets had 80.
+it("a price ladder with no payout range picked shows its likeliest bet that pays 1.1x or more", async () => {
+  const rung = (usd: number, ask: number): Tuple => [`KXBTCD-26DEC2217-T${usd}`, "Bitcoin price today at 5pm EST?", `$${usd},000 or above`, "crypto.bitcoin", "KXBTCD", ask - 1, ask, ask, 1000, SCAN + 36000] as unknown as Tuple;
+  const ladder = [rung(38, 99), rung(45, 97), rung(47, 88), rung(48, 70), rung(50, 6)];
+  const any = { pays_min: undefined, pays_max: undefined, page_size: 20 };
+  const b = await paid(ladder, any);
+  expect(b.rows.some((r) => r.market.kalshi_ticker === "KXBTCD-26DEC2217-T47" && r.side.ask === 0.88)).toBe(true);
+  expect(b.total).toBe(b.rows.length);
+  expect(ids(await paid(ladder, { ...any, q: "bitcoin" }))).toContain("KXBTCD-26DEC2217-T47");
+  expect((await paid([rung(38, 99), rung(47, 88)], { pays_max: 1.05, pays_min: 1 })).rows).toEqual([]);   // still nothing under 1.1x
+});
