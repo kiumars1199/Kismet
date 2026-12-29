@@ -108,6 +108,7 @@ describe("Closes today stays on, and stays visible (Dec 26: gone from the page 1
     expect(rolling({ ...today, ...win.week }, NOW)).toMatchObject({ closes_to: undefined, closes_within_h: 168 });
     const days = { ...today, closes_from: 1, closes_to: 2 };
     expect(rolling(days, NOW)).toEqual(days);
+    for (const h of [48, 100, 140, 200]) { const by = { ...defaultState(), closes_to: NOW / 1000 + h * 3600 }; expect(rolling(by, NOW)).toEqual(by); }   // "Closes by" a day they picked
     vi.useFakeTimers({ now: NOW });
     expect(suggestViewName(today)).toBe("Closes in 24h");
     vi.useRealTimers();
