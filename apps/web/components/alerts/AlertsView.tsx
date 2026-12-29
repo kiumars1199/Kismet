@@ -66,6 +66,11 @@ export const targetFor = (m: Market, side: 0 | 1 | null): number | null => {
   return ask > 0 && ask < 1 ? Math.max(0.01, Math.round((ask - 0.02) * 100) / 100) : null;
 };
 
+/** An alert keeps a copy of its list's filters. When that list is gone (a saved view since deleted, or "Current filters", which was only ever that day's), the
+ *  editor offers the copy under its old name: Save found no list by that id and did nothing at all (Dec 29). */
+const KEPT = "kept";
+const keptName = (query: unknown): string => (query as { _view_name?: string } | null)?._view_name ?? "The filters it was made with";
+
 type Draft = Omit<AlertRule, "id" | "created_at" | "last_fired_at"> & { id?: string; view_id: string };
 
 /** Does the plan get email and phone alerts? Read when an alert is made, not when the page was drawn. Until /api/me answers it is the plan the server put
@@ -162,7 +167,11 @@ export function AlertsView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const edit = (r: AlertRule) => setDraft({ ...r, view_id: (r.query as { _view?: string } | null)?._view ?? "" });
+  const presets = useCollection("presets");
+  const edit = (r: AlertRule) => {
+    const of = (r.query as { _view?: string } | null)?._view;
+    setDraft({ ...r, view_id: r.kind !== "preset_match" ? "" : of && viewById(of, presets) ? of : KEPT });
+  };
   const runNow = async () => {
     setRunMsg("Checking…");
     const n = await runAlertsNow();
@@ -311,7 +320,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
     if (ours) setAuto(n);
   };
   const nowAsk = current ? (current.sides[d.side_index ?? current.best.side_index] ?? current.best).ask : 0;
-  const views = [...(filters ? [{ id: "current", name: "Current filters" }] : []), ...allViews(presets)];
+  const views = [...(draft?.view_id === KEPT ? [{ id: KEPT, name: keptName(draft.query) }] : []), ...(filters ? [{ id: "current", name: "Current filters" }] : []), ...allViews(presets)];
   const needsMarket = d.kind === "market_price" || d.kind === "edge_change";
   const valid = (d.kind === "preset_match" ? !!d.view_id : true) && (!needsMarket || (!!d.market_id && d.threshold != null)) && d.cooldown_minutes >= 1;
   // why Create is off: it stood grey with no word of what was missing (Dec 25)
@@ -322,9 +331,9 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
     let query: AlertRule["query"] = null;
     let name = d.name.trim();
     if (d.kind === "preset_match") {
-      const v = d.view_id === "current" ? { id: "current", name: "Current filters", state: parse(filters ?? "") } : viewById(d.view_id, presets);
+      const v = d.view_id === KEPT ? { id: null, name: keptName(d.query), state: null } : d.view_id === "current" ? { id: "current", name: "Current filters", state: parse(filters ?? "") } : viewById(d.view_id, presets);
       if (!v) return;
-      query = { ...v.state, _view: v.id, _view_name: v.name };
+      query = v.state ? { ...v.state, _view: v.id, _view_name: v.name } : d.query;
       name ||= v.name;
     }
     name ||= KIND_LABEL[d.kind];
@@ -349,7 +358,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
   };
 
   const kindDefaults: Record<AlertRule["kind"], Partial<Draft>> = {
-    preset_match: { threshold: 1 }, market_price: { threshold: null }, edge_change: { threshold: 5 }, closing_soon: { threshold: 6 }, settled: { threshold: null }, big_trade: { threshold: null }, weekly_results: { threshold: null },
+    preset_match: { threshold: 1, view_id: d.view_id || "builtin:best" }, market_price: { threshold: null }, edge_change: { threshold: 5 }, closing_soon: { threshold: 6 }, settled: { threshold: null }, big_trade: { threshold: null }, weekly_results: { threshold: null },
   };
 
   return (
