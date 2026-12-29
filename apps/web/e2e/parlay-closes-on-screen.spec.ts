@@ -15,6 +15,9 @@ async function open(page: Page, path: string) {
   await page.addInitScript((legs) => localStorage.setItem("me-combo-v1", JSON.stringify({ state: { legs }, version: 0 })),
     [leg("a", "Alpha", SCAN_S + 600), leg("b", "Beta", SCAN_S + 86_400), leg("c", "Gamma", SCAN_S + 86_400)]);
   await page.goto(path);
+  // Every file has arrived before the clock jumps: a script file on its way for "5 minutes" is given up on (after 2), and the page
+  // then says "This page didn't finish loading". That failed 1 run in 13 (Dec 29).
+  await page.waitForLoadState("networkidle");
 }
 
 test("a picked bet that closes while the page is open leaves the parlay, with a note", async ({ page }) => {
