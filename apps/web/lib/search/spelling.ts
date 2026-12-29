@@ -54,7 +54,7 @@ const europe = (q: string): string => {
   return name === plain ? q : name;
 };
 /** NC State is "NC St." in basketball and "North Carolina St." in football; both have the nickname (lib/collegeTeams.ts), and Polymarket's titles get it in lib/kalshiTeams.ts. The state itself is not the team. */
-const NC_STATE = /\b(?:nc|n\.c\.|north carolina) (?:state|st\b\.?)(?: wolfpack)?(?=\s|$)(?! (?:senate|house|legislature|supreme|court|government|petersburg)\b)/g;
+const NC_STATE = /\b(?:nc|n\.c\.|north carolina) (?:state|st\b\.?)(?: wolfpack)?(?=\s|$)(?! (?:(?:sen|leg|sup|cour|gov)[a-z]*|house|petersburg)\b)/g;
 /** "world darts championship", "pdc darts": Kalshi's matches name only the two players, and the sport is all we know of them (lib/kalshiTeams.ts). */
 const DARTS = /\b(?:(?:pdc )?world darts(?: championships?)?|darts world championships?|pdc(?: world championships?| darts)?)\b/g;
 /** "bowl games", "college bowls", "unc bowl game": college football in December and January. No game's title says "bowl", so these listed cities that may
