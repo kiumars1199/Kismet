@@ -1,5 +1,6 @@
 // Signed-in user data (docs/03 §3) behind the same Repo interface as LocalRepo. Talks to /api/data,
 // which reads and writes Supabase as the user (RLS) with HttpOnly session cookies; no Supabase client here.
+import { announceSave } from "@/lib/auth/tab-signal";
 import { SIGNED_OUT_EVENT } from "@/lib/signedOut";
 import { profileSaved } from "@/lib/pageCache";
 import {
@@ -101,6 +102,7 @@ export class SupabaseRepo implements Repo {
       // that outlived the page landed after flushProfile's final list and undid it.
       ...(method !== "GET" && path !== "/profile" && (text?.length ?? 0) < 10_000 ? { keepalive: true } : {}),
     }).catch((e: unknown) => { if (method !== "GET") unsaved.add(e as object); throw e; });   // the same error: the topic saver retries a TypeError
+    if (method !== "GET" && res.ok) announceSave();   // this browser's other tabs read the account again
     if (res.status === 204) return null;
     const json = await res.json().catch(() => null);
     if (res.status === 409) throw new UniqueViolation(path.split("/")[1] ?? "row");

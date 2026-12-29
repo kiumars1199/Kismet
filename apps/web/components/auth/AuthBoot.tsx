@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { SaveFailed } from "@/components/auth/SaveFailed";
 import { Dialog, btn, btnPrimary } from "@/components/kit";
 import { loadMe, meChanged, useMe } from "@/lib/me";
-import { announceAccount, onAccountElsewhere } from "@/lib/auth/tab-signal";
+import { announceAccount, onAccountElsewhere, onSavedElsewhere } from "@/lib/auth/tab-signal";
 import { rememberEmailWait } from "@/lib/auth/email-wait";
 import { keepDraft } from "@/lib/auth/form-draft";
 import { DEMO_MODE, getLocalRepo, setRepo, storeFailed, type CollectionName, type Repo } from "@/lib/repo";
@@ -56,6 +56,7 @@ export function AuthBoot() {
   // tapping Sign up, still showed "We sent a sign-in link to… It works once": a link that was already used.
   useEffect(() => { if (!DEMO_MODE && uid) { rememberEmailWait(null); keepDraft(null); /* and the half-filled form: lib/auth/form-draft.ts */ } }, [uid]);
   useEffect(() => (DEMO_MODE ? undefined : onAccountElsewhere(() => { void meChanged().then((yes) => { if (yes) window.location.reload(); }); })), []);
+  useEffect(() => (DEMO_MODE ? undefined : onSavedElsewhere(() => void account.current?.refresh())), []);   // a bet saved, an alert deleted… there
 
   useEffect(() => {
     if (DEMO_MODE) { void loadMe(); return; }   // #17/#73: demo has no layout hint; the header's Combos/Kalshi links come from /api/me

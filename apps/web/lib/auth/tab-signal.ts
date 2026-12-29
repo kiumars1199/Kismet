@@ -29,3 +29,36 @@ export function onAccountElsewhere(fn: () => void): () => void {
   document.addEventListener("visibilitychange", onShow);
   return () => { window.removeEventListener("storage", onStorage); document.removeEventListener("visibilitychange", onShow); };
 }
+
+// Saved in one tab, missing in the other (Dec 29). A bet saved from a link opened in a new tab wasn't in My list when its owner went back to
+// the tab that had My list open: that tab only read the account again after 10 minutes away. Each save the server took now leaves a new
+// note (a time and a random number, nothing about what was saved), and the other tabs read the account again when they are looked at.
+export const TAB_SAVED_KEY = "kismet:tab-saved";
+let seen: string | null | undefined;   // the note this tab knows: its own last save, or another tab's it has read the account for
+const savedNote = (): string | null => { try { return window.localStorage.getItem(TAB_SAVED_KEY); } catch { return null; } };
+
+/** This tab saved something to the account. */
+export function announceSave(): void {
+  if (typeof window === "undefined") return;
+  const known = savedNote() === (seen ?? null);   // another tab's save this one hasn't read yet stays to be read
+  const note = `${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
+  try { window.localStorage.setItem(TAB_SAVED_KEY, note); } catch { return; /* storage off: the 10-minute look */ }
+  if (known) seen = note;
+}
+
+/** Calls `fn` when another tab of this browser has saved something: at once in a tab on screen, else when it is next looked at. The note
+ *  itself is read then, because a phone stops a tab in the background, which hears nothing. Returns the function that stops listening. */
+export function onSavedElsewhere(fn: () => void): () => void {
+  if (seen === undefined) seen = savedNote();   // the account is being read now, with everything saved so far
+  const look = () => {
+    if (document.visibilityState === "hidden") return;
+    const now = savedNote();
+    if (now === null || now === seen) return;
+    seen = now;
+    fn();
+  };
+  const onStorage = (e: StorageEvent) => { if (e.key === TAB_SAVED_KEY) look(); };
+  window.addEventListener("storage", onStorage);
+  document.addEventListener("visibilitychange", look);
+  return () => { window.removeEventListener("storage", onStorage); document.removeEventListener("visibilitychange", look); };
+}
