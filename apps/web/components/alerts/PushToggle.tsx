@@ -35,6 +35,15 @@ async function serverKey(): Promise<string | null> {
   return ((await k.json()) as { publicKey: string | null }).publicKey;
 }
 
+/** Does the server know this device under this account? It said "On for this device" to someone who had signed in to another account on the same
+ *  phone: the browser was still subscribed, for the first one, and no alert ever came (Dec 29). No answer is not a no. */
+async function onThisAccount(endpoint: string): Promise<boolean> {
+  try {
+    const r = await fetchEnds("/api/push/subscribe", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint }) });
+    return !(r.ok && ((await r.json()) as { on?: unknown }).on === false);
+  } catch { return true; }
+}
+
 const DEFAULT_COPY = "Get your alerts here even when Kismet is closed.";
 const TURN_ON = "Turn on alerts here";
 
@@ -52,7 +61,7 @@ export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
     try {
       const reg = await navigator.serviceWorker.getRegistration("/sw.js");
       const sub = await reg?.pushManager.getSubscription();
-      if (sub && Notification.permission === "granted") return setState("on");
+      if (sub && Notification.permission === "granted" && await onThisAccount(sub.endpoint)) return setState("on");
     } catch { /* no worker yet: off */ }
     try {
       key.current = await serverKey();
