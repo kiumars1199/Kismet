@@ -6,7 +6,8 @@
 // Only that case: a new page (the path changed), reached by a tap (not Back or Forward, which put you back where you were), not a link
 // to a place on the page (#...), and only when the scroll is that small. A page scrolled further already opens at the top.
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
+import { wentBack } from "@/lib/wentBack";
 
 /** The start of a page is still on screen up to here, which is when the framework leaves the scroll alone. */
 export const NEAR_TOP_PX = 120;
@@ -14,15 +15,9 @@ export const NEAR_TOP_PX = 120;
 export function OpenAtTop() {
   const path = usePathname();
   const first = useRef(true);
-  const popped = useRef(0);
-  useEffect(() => {
-    const on = () => { popped.current = Date.now(); };
-    window.addEventListener("popstate", on);
-    return () => window.removeEventListener("popstate", on);
-  }, []);
   useLayoutEffect(() => {
     if (first.current) { first.current = false; return; }   // the first page of a visit: the browser's own position
-    if (Date.now() - popped.current < 1_500) return;          // Back or Forward
+    if (wentBack() !== null) return;          // Back or Forward
     if (window.location.hash) return;
     if (window.scrollY > 0 && window.scrollY <= NEAR_TOP_PX) window.scrollTo({ top: 0, behavior: "instant" });
   }, [path]);

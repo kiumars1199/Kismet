@@ -2,10 +2,9 @@
 // Back to All bets from a page a card opened (Check a bet) is at that card (Dec 28). The phone's list guesses the height of the cards it has not
 // drawn yet (.card-offscreen), and the browser puts back a distance from the top: 1,500 px down was a card or two further on than before.
 import { useEffect, useRef } from "react";
+import { wentBack } from "./wentBack";
 
 let left: { href: string; id: string; top: number } | null = null;
-let backAt = -Infinity;
-if (typeof window !== "undefined") window.addEventListener("popstate", () => { backAt = performance.now(); });
 
 /** How long the card's place is held after the list is back: the browser puts its own distance back in this time, and the cards around it are drawn. */
 const HOLD_MS = 500;
@@ -23,7 +22,7 @@ export function useBackToCard<T extends HTMLElement>() {
     let raf = 0;
     const stop = () => { cancelAnimationFrame(raf); for (const e of TOUCHED) window.removeEventListener(e, stop); };
     const now = performance.now();
-    if (was && was.href === window.location.href && now - backAt < 2_000) {
+    if (was && was.href === window.location.href && wentBack() !== null) {
       const hold = () => {
         const at = card(was.id)?.getBoundingClientRect();
         if (at?.height && Math.abs(at.top - was.top) > 1) window.scrollBy({ top: at.top - was.top, behavior: "instant" });
