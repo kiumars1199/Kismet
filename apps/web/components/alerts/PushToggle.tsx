@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { btn, btnPrimary, card } from "@/components/kit";
 import { fetchEnds } from "@/lib/fetchEnds";
+import { onThisAccount } from "@/lib/notify";
 import { saidSignedOut } from "@/lib/signedOut";
 
 type State = "checking" | "unsupported" | "ios-install" | "off-server" | "blocked" | "off" | "on" | "busy" | "error";
@@ -33,15 +34,6 @@ async function serverKey(): Promise<string | null> {
   const k = await fetchEnds("/api/push/subscribe", { cache: "no-store" });
   if (!k.ok) throw new Error("key");
   return ((await k.json()) as { publicKey: string | null }).publicKey;
-}
-
-/** Does the server know this device under this account? It said "On for this device" to someone who had signed in to another account on the same
- *  phone: the browser was still subscribed, for the first one, and no alert ever came (Dec 29). No answer is not a no. */
-async function onThisAccount(endpoint: string): Promise<boolean> {
-  try {
-    const r = await fetchEnds("/api/push/subscribe", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint }) });
-    return !(r.ok && ((await r.json()) as { on?: unknown }).on === false);
-  } catch { return true; }
 }
 
 const DEFAULT_COPY = "Get your alerts here even when Kismet is closed.";
