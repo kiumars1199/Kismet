@@ -18,6 +18,17 @@ describe("one bet per Kalshi game", () => {
     expect(legProblem(spread, [total], NOW)).toMatch(/already has a bet from this event/);
     expect(combo([win, total]).same_event).toEqual([win.event, total.event]);
   });
+  it("a player's bet goes with his team's game: its ticker has the player in it (Dec 29)", () => {
+    const player = leg("KXNFLPASSYDS-26DEC28INDHOU-HOUCSTROUD7"), other = leg("KXNFLRECYDS-26DEC28INDHOU-INDMPITTMAN11"), away = leg("KXNFLPASSYDS-26DEC28KCDEN-KCPMAHOMES15");
+    expect(kalshiGameKey(player)).toBe(kalshiGameKey(win));
+    for (const pair of [[player, win], [win, player], [player, other]] as const) {
+      expect(legProblem(pair[0], [pair[1]], NOW)).toMatch(/already has a bet from this event/);
+      expect(sameGameReason(pair[0], [pair[1]])).toMatch(/already have a bet from this game/);
+      expect(combo([...pair]).same_event).toHaveLength(2);
+    }
+    expect(legProblem(away, [player, win], NOW)).toBeNull();
+    expect(kalshiGameKey(away)).not.toBe(kalshiGameKey(player));
+  });
   it("another game, another day, or the same cities in another sport do", () => {
     for (const other of [leg("KXNFLGAME-26DEC28KCDEN"), leg("KXNFLTOTAL-27JAN04INDHOU"), leg("KXNBAGAME-26DEC28INDHOU", "nba")]) {
       expect(legProblem(other, [win], NOW)).toBeNull();
