@@ -21,6 +21,7 @@ import { isGameMarket } from "./honestCombos";
 import { honestBetOk } from "./honest";
 import { kalshiBetTypes } from "@/lib/kalshiGame";
 import { parse } from "@/lib/search/parse";
+import { nicknamed } from "@/lib/kalshiTeams";
 import { kalshiGameKey, type ParlayBet } from "./parlayBets";
 import type { Store } from "./store";
 
@@ -50,8 +51,9 @@ export function searchParlayBets(base: Store, q: string, ks?: Store, site: "kals
  *  only the start of one. The order is kept otherwise. */
 function wholeFirst<T extends { market: StoreMarket }>(rows: readonly T[], words: readonly string[]): T[] {
   if (!words.length) return [...rows];
-  const has = rows.map(({ market: m }) => { const own = new Set(wordsOf(`${m.question} ${m.event} ${m.sides[0]?.outcome ?? ""}`)); return words.every((w) => own.has(w)); });
-  return [...rows.filter((_, i) => has[i]), ...rows.filter((_, i) => !has[i])];
+  // a nickname, "kings": that team's games before cricket's Canterbury Kings (Dec 29)
+  const place = rows.map(({ market: m }) => { if (nicknamed(m.kalshi_ticker, words)) return 0; const own = new Set(wordsOf(`${m.question} ${m.event} ${m.sides[0]?.outcome ?? ""}`)); return words.every((w) => own.has(w)) ? 1 : 2; });
+  return [0, 1, 2].flatMap((n) => rows.filter((_, i) => place[i] === n));
 }
 
 function find(store: Store, typed: string, kalshi: boolean): ParlayBet[] {

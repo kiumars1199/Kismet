@@ -131,6 +131,11 @@ const sportOf = (series: string): string[] => {
   return words;
 };
 
+/** Is a word of this search the nickname of a team in this NBA, NFL, NHL or MLB bet? "kings" and "thunder" began with cricket (Canterbury Kings, Sydney
+ *  Thunder) and "wild" with college Wildcats, before the team most people here mean (Dec 29). */
+export const nicknamed = (ticker: string | null | undefined, words: readonly string[]): boolean =>
+  !!ticker && (LEAGUE.test(ticker) || ticker.startsWith("KXSB-")) && kalshiNicknames(ticker).some((n) => words.includes(n));
+
 /** Search words for the teams of a Kalshi bet: both teams of any bet on a game (the winner, a half, a player's points: "chiefs passing yards" found
  *  none until Dec 26, "kansas city passing yards" did), or the one team a season bet is on. */
 export function kalshiNicknames(ticker: string | null | undefined): string[] {
