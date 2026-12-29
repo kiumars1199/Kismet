@@ -32,7 +32,7 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
   const [back, setBack] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const ownBack = useRef(false);   // they typed what their app pays: a corrected amount put our own figure over it (Dec 25). Emptied, ours comes back
-  const step1 = () => { setNote(""); setPicked(null); };
+  const step1 = () => { reading.current = null; setNote(""); setPicked(null); };
   useBackCloses(!!picked, step1);   // the edge swipe does what the form's own Back does
   const words = q.trim();
   useEffect(() => {
@@ -46,25 +46,41 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
     return () => { clearTimeout(t); ac.abort(); };
   }, [words]);
 
-  const pick = useOnce(async (h: Hit) => {
+  // The form opens on the tap, with what the search already said (Dec 29: nothing moved until the server answered, a second or more on a slow phone).
+  // The bet itself follows: its price now goes in unless they typed their own, and Save waits for it.
+  const reading = useRef<Promise<Picked | null> | null>(null), betNow = useRef(bet);
+  betNow.current = bet;
+  const pick = (h: Hit) => {
     setNote("");
-    const m = await fetchMarket(h.id).then((r) => r.market, () => null);
-    const s = m?.sides[h.side_index];
-    if (!m || !s) return setNote("Couldn't open that bet. Try again, or type it yourself.");
-    const pays = betQuote(m, s).pays ?? h.pays;   // the price just read for this bet: the search's was the last scan's (Dec 26)
-    setPicked({ market_id: m.id, side_index: h.side_index, outcome: s.outcome, question: m.question, category: m.category, niche: m.niche, title: h.question, side: h.outcome, pays, fee_mult: m.fee_mult, rate: betFeeRate(s, m.category) });
+    const shown = { ...own(h.question), market_id: h.id, side_index: h.side_index, side: h.outcome, pays: h.pays };
+    const fill = (pays: number | null) => { if (!ownBack.current) setBack(pays && betNow.current ? cents2(betNow.current * pays) : null); };
     ownBack.current = false;
-    setBack(pays && bet ? cents2(bet * pays) : null);
-  });
+    setPicked(shown);
+    fill(h.pays);
+    const read: Promise<Picked | null> = fetchMarket(h.id).then(({ market: m }) => {
+      const s = m.sides[h.side_index];
+      // the price just read for this bet: the search's was the last scan's (Dec 26)
+      return s ? { ...shown, market_id: m.id, outcome: s.outcome, question: m.question, category: m.category, niche: m.niche, pays: betQuote(m, s).pays ?? h.pays, fee_mult: m.fee_mult, rate: betFeeRate(s, m.category) } : null;
+    }).catch(() => null);
+    reading.current = read;
+    void read.then((full) => {
+      if (reading.current !== read) return;   // Back, or another bet, since
+      if (!full) { step1(); return setNote("Couldn't open that bet. Try again, or type it yourself."); }
+      setPicked(full);
+      fill(full.pays);
+    });
+  };
   const isOwn = !!picked?.market_id.startsWith(OWN_BET_PREFIX);
   const title = isOwn ? name.trim() : picked?.title ?? "";
   const valid = !!picked && !!title && bet !== null && back !== null && bet > 0 && bet <= 1e6 && back > bet && back <= 1e8;
   const save = useOnce(async () => {
     if (!picked || !valid) return;
-    const { title: _t, side: _s, pays: _p, fee_mult, rate = 0, ...row } = picked;
-    const fee = isOwn ? () => 0 : picked.market_id.startsWith(KALSHI_ID_PREFIX) ? (p: number) => kalshiFee(p, fee_mult) : (p: number) => feePerShare(p, rate);
-    const price = priceFrom(bet! / back!, fee);
     setNote("Saving…");
+    const read = reading.current, full = isOwn ? picked : await read;
+    if (!full || reading.current !== read) return;   // it couldn't be opened (said where it is read), or they went Back meanwhile
+    const { title: _t, side: _s, pays: _p, fee_mult, rate = 0, ...row } = full;
+    const fee = isOwn ? () => 0 : full.market_id.startsWith(KALSHI_ID_PREFIX) ? (p: number) => kalshiFee(p, fee_mult) : (p: number) => feePerShare(p, rate);
+    const price = priceFrom(bet! / back!, fee);
     try {
       await getRepo().journal.insert({
         ...row, question: isOwn ? title : row.question, price, fee: bet! / back! - price, shares: back!, placed_at: new Date().toISOString(),
@@ -84,7 +100,7 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
             <ul aria-label="Bets found" className="flex flex-col gap-2">
               {hits.list.map((h) => (
                 <li key={h.id + h.side_index}>
-                  <button type="button" data-testid="add-bet-hit" onClick={() => void pick(h)} className="flex min-h-14 w-full flex-col items-start justify-center rounded-input border border-border px-4 py-2 text-left hover:border-accent-border hover:bg-raised">
+                  <button type="button" data-testid="add-bet-hit" onClick={() => pick(h)} className="flex min-h-14 w-full flex-col items-start justify-center rounded-input border border-border px-4 py-2 text-left hover:border-accent-border hover:bg-raised">
                     <span className="text-[15px] font-semibold text-text">{h.question}</span>
                     <span className="text-[13px] text-muted">{h.outcome}{h.pays ? ` · pays ${hitPays(h)} now` : ""}</span>
                   </button>
@@ -93,7 +109,7 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
             </ul>
           )}
           {hits && hits.q === words && !hits.list?.length && <p role="status" className="text-sm text-muted">{hits.list ? "No open bet matches that. You can type it yourself." : "Couldn't search. Check your connection, or type it yourself."}</p>}
-          <button type="button" className={`${btn} min-h-14 w-full justify-center`} onClick={() => { setNote(""); setName(words); setBack(null); setPicked(own(words)); }}>It&apos;s a parlay, or I can&apos;t find it</button>
+          <button type="button" className={`${btn} min-h-14 w-full justify-center`} onClick={() => { setNote(""); setName(words); setBack(null); reading.current = null; ownBack.current = false; setPicked(own(words)); }}>It&apos;s a parlay, or I can&apos;t find it</button>
         </>
       ) : (
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
