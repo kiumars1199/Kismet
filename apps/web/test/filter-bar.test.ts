@@ -39,6 +39,8 @@ describe("filter bar", () => {
     expect(barValues({ ...defaultState(), ...r }, win)).toMatchObject({ date: "custom", from: "2026-11-20", to: "2026-11-23" });
     const one = barPatch({ sport: "", mult: "", date: "custom", from: "2026-11-24", to: "" }, win);
     expect([one.closes_from, one.closes_to]).toEqual([dayStart("2026-11-24"), dayEnd("2026-11-24")]);
+    const by = barPatch({ sport: "", mult: "", date: "custom", from: "", to: "2026-11-24" }, win);   // only To: up to that day (Dec 29: it cut nothing)
+    expect([by.closes_from, by.closes_to]).toEqual([undefined, dayEnd("2026-11-24")]);
     const swapped = barPatch({ sport: "", mult: "", date: "custom", from: "2026-11-25", to: "2026-11-22" }, win);
     expect([swapped.closes_from, swapped.closes_to]).toEqual([dayStart("2026-11-22"), dayEnd("2026-11-25")]);
     expect(dayOf(dayStart("2026-11-22"))).toBe("2026-11-22");
@@ -106,6 +108,7 @@ describe("Closes today stays on, and stays visible (Dec 26: gone from the page 1
     expect(rolling({ ...today, ...win.week }, NOW)).toMatchObject({ closes_to: undefined, closes_within_h: 168 });
     const days = { ...today, closes_from: 1, closes_to: 2 };
     expect(rolling(days, NOW)).toEqual(days);
+    for (const h of [48, 100, 140, 200]) { const by = { ...defaultState(), closes_to: NOW / 1000 + h * 3600 }; expect(rolling(by, NOW)).toEqual(by); }   // "Closes by" a day they picked
     vi.useFakeTimers({ now: NOW });
     expect(suggestViewName(today)).toBe("Closes in 24h");
     vi.useRealTimers();

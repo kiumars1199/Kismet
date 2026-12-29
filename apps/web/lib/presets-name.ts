@@ -14,7 +14,8 @@ const hours = (h: number) => (h < 48 ? `${h}h` : `${Math.round(h / 24)} days`);
 export function rolling(s: FilterState, now = Date.now()): FilterState {
   if (s.closes_from !== undefined || s.closes_to === undefined) return s;
   const h = (s.closes_to - now / 1000) / 3600;
-  return h > 168 ? s : { ...s, closes_to: undefined, closes_within_h: h <= 24 ? 24 : 168 };
+  // only those two: "Closes by" Friday, picked on Tuesday, stays Friday (a week's end is always over six days away; 143: a day the clocks change)
+  return h > 24 && (h <= 143 || h > 168) ? s : { ...s, closes_to: undefined, closes_within_h: h <= 24 ? 24 : 168 };
 }
 
 export function suggestViewName(state: FilterState): string {

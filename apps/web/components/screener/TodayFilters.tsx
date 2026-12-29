@@ -2,7 +2,7 @@
 // Today (owner, Dec 8): everything that is not the payout range or the sport sits behind ONE "Filters" button (the sheet in FilterPanel).
 // This is the top of that sheet: where to look (Kalshi / Polymarket), Multiplier, Date, Sort, "On Polymarket US" and saved views. Every
 // choice applies at once (no Apply button). The pure parts (the count on the button, what Clear does, the sport groups) are unit-tested.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SavedViews } from "@/components/presets/SavedViews";
 import type { ApiRow } from "@/lib/api";
 import { choices } from "@/lib/filters/choices";
@@ -78,6 +78,10 @@ export function TodayControls({ state, win, kalshi, honest, usOn, set, onSave, c
   const v = barValues(state, win, useZone().zone);
   const [custom, setCustom] = useState(false);   // "Pick dates…" chosen, and the two days not both in yet
   const [days, setDays] = useState({ from: v.from, to: v.to });   // the two days as typed: the second change must not lose the first while the URL catches up
+  // The filter changed elsewhere (Reset, "Closes within 6h", a saved view): the boxes say what is on now. They kept the old days, over a list no longer cut to them (Dec 29).
+  const mine = barPatch({ ...v, date: "custom", ...days }, win);
+  const same = v.date !== "hours" && mine.closes_from === state.closes_from && mine.closes_to === state.closes_to;
+  useEffect(() => { if (!same) { setCustom(false); setDays({ from: v.from, to: v.to }); } }, [state.closes_from, state.closes_to, v.date]);   // eslint-disable-line react-hooks/exhaustive-deps -- only when the filter itself changes, never while a day is being typed
   const dateValue = custom ? "custom" : v.date;
   const apply = (next: Partial<typeof v>) => {
     const { topics: _t, categories: _c, ...rest } = barPatch({ ...v, ...next }, win);
@@ -120,7 +124,7 @@ export function TodayControls({ state, win, kalshi, honest, usOn, set, onSave, c
         <div data-testid="bar-dates" className="grid grid-cols-2 gap-2">
           {(["from", "to"] as const).map((k) => (
             <label key={k} className={field}>
-              <span className="text-xs text-muted">{k === "from" ? "Closes from" : "To (optional)"}</span>
+              <span className="text-xs text-muted">{k === "from" ? "Closes from" : "Closes by"}</span>
               <input type="date" data-testid={`bar-${k}`} value={days[k]} min={k === "to" ? days.from || undefined : undefined}
                 onChange={(e) => { const next = { ...days, [k]: e.target.value }; setDays(next); apply({ date: "custom", ...next }); }} className={`${selectCls} [color-scheme:dark]`} />
             </label>
