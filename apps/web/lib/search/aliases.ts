@@ -7,7 +7,7 @@ export const TEXT_ALIASES: Record<string, string> = {
   barca: "barcelona",
   "man u": "manchester united", "man utd": "manchester united", "man united": "manchester united",
   "man city": "manchester city",
-  "carolina hurricanes": "carolina hurricanes",   // the team: "hurricanes" on its own is the weather (Dec 26)
+  "table tennis": "table tennis",   // kept whole: its own sport, not tennis (Dec 29)
   psg: "paris saint-germain",
   real: "real madrid", "real madrid": "real madrid",
   nyc: "new york", "new york city": "new york",
@@ -41,6 +41,9 @@ export const TOPIC_ALIASES: Record<string, string> = {
   // December's college games (Dec 26): "bowl games" listed cities that may host a Super Bowl (also lib/search/spelling.ts BOWLS)
   ...Object.fromEntries(["bowl game", "bowl games", "bowl season", "bowls", "college bowl", "college bowls", "college bowl game", "college bowl games"].map((w) => [w, "sports.cfb"])),
   ncaaf: "sports.cfb", "college basketball": "sports.ncaab", "march madness": "sports.ncaab",
+  // one league by its two names: only that one, not the other league "football" stands for too (COLLEGE_TOO)
+  "nfl football": "sports.nfl", "football nfl": "sports.nfl", "pro football": "sports.nfl", "nba basketball": "sports.nba", "basketball nba": "sports.nba", "pro basketball": "sports.nba",
+  "ncaa football": "sports.cfb", "cfb football": "sports.cfb", "ncaa basketball": "sports.ncaab", "ncaab basketball": "sports.ncaab",
   football: "sports.nfl", basketball: "sports.nba", hockey: "sports.nhl", baseball: "sports.mlb",
   goals: "sports.soccer",
   btc: "crypto.bitcoin", eth: "crypto.ethereum", sol: "crypto.solana",
@@ -55,13 +58,17 @@ export const TOPIC_ALIASES: Record<string, string> = {
   fed: "finance.fed", stocks: "finance.stocks", stock: "finance.stocks",
 };
 
+/** The college game goes by the same word: "football tonight" found nothing on a Tuesday with three bowl games (Dec 29). "nfl" and "nba" stay the pros. */
+export const COLLEGE_TOO: Record<string, string> = { football: "sports.cfb", basketball: "sports.ncaab" };
+
 // Labels and slugs from the taxonomy, so a new topic is searchable without touching this file.
 // Two-letter labels ("US") and "other" are skipped; an explicit alias above always wins.
 for (const [id, node] of Object.entries(TAXONOMY)) {
   const slug = id.split(".").at(-1)!.replace(/-/g, " ");
   for (const k of [node.label.toLowerCase().replace(/ & /g, " and "), node.label.toLowerCase().split(" & ")[0]!, slug]) {
     if (k.length < 3 && k !== "ai") continue;
-    if (k === "other" || k in TOPIC_ALIASES) continue;
+    // "hurricanes" is Carolina's team first, and hid its games (Dec 29); as a word it still finds the storms too
+    if (k === "other" || k === "hurricanes" || k in TOPIC_ALIASES) continue;
     TOPIC_ALIASES[k] = id;
   }
 }

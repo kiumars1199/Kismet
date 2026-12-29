@@ -49,8 +49,12 @@ const LEAGUE = /^KX(NBA|NFL|NHL|MLB)/;
 /** "26DEC25DENGSW" and, with a start time, "26APR011905NYYBOS": what is left is the two codes. */
 const GAME_TAIL = /^\d{2}[A-Z]{3}\d{2}(?:\d{4})?([A-Z]{4,6})$/;
 
-/** Fans of two teams type "spurs": a bet that names Tottenham answers to it as well as San Antonio's. */
-export const spursToo = (text: string): string[] => (/\btottenham\b/i.test(text) ? ["spurs"] : NONE);
+/** Fans of two teams type "spurs": a bet that names Tottenham answers to it as well as San Antonio's. So do Wolverhampton
+ *  and Minnesota to "wolves". */
+export const spursToo = (text: string): string[] => {
+  const team = /\b(?:tottenham|wolverhampton)\b/i.exec(text)?.[0];
+  return !team ? NONE : /^t/i.test(team) ? ["spurs"] : ["wolves"];
+};
 
 /** Polymarket writes a team's name out ("76ers vs. Nets"), so what fans type for it found nothing there (Dec 28: "sixers", "bucs", "mavs"). Name as
  *  written, then the short ones. Left out: a name that is mostly another word in other bets ("senators"), and one the index finds already ("blazers"). */
@@ -99,7 +103,22 @@ const TITLES: Record<string, string[]> = { KXSB: ["super", "bowl"], KXNBA: ["fin
   // "National Football Conference Champion", "American Football Conference West Winner"
   ...Object.fromEntries(["AFC", "NFC"].flatMap((c) => ["CHAMP", "EAST", "NORTH", "SOUTH", "WEST"].map((x) => [`KXNFL${c}${x}`, [c.toLowerCase()]]))),
   KXMLBWSMVP: ["world", "series"], KXMLBAL: ["alcs"], KXMLBNL: ["nlcs"], KXMLBALCSMVP: ["alcs"], KXMLBNLCSMVP: ["nlcs"],
-  KXNCAAF: ["college", "football", "national", "championship", "playoff", "natty"],
+  KXNCAAF: ["college", "football", "national", "championship", "playoff", "natty", "cfp"],
+};
+
+/** Small sports whose titles name only the two sides ("Luke Littler vs Cor Dekker"): "darts" offered football draws (Dec 29). The series says the sport. */
+const SPORTS: [RegExp, string[]][] = [
+  [/DARTS/, ["darts"]],
+  [/RUGBY|SIXNATIONS|UNIONNATIONS|FRA14|EPCR|^KX(?:URC|MLR|NRLCHAMP|SLRCHAMP|PREM(?:MATCH|CHAMP)?$)/, ["rugby"]],
+  [/TABLETENNIS|ITTF|LIGAPRO|^KXW?TT(?:MATCH|STAR|ELITE)/, ["table", "tennis", "ping", "pong"]],
+  [/^KX(?:NCAA[A-Z]*?)?LAX|^KX(?:NLL|PLL|WLL|W?GLG)/, ["lacrosse"]],   // not LAX anywhere: KXHIGHLAX is the weather in Los Angeles
+  [/VOLLEYBALL|NCAAWV|^KX(?:FIVB|LOVB)/, ["volleyball"]],
+];
+const sportSeen = new Map<string, string[]>();   // a few thousand series for 164,000 bets
+const sportOf = (series: string): string[] => {
+  let words = sportSeen.get(series);
+  if (!words) sportSeen.set(series, (words = SPORTS.find(([is]) => is.test(series))?.[1] ?? NONE));
+  return words;
 };
 
 /** Search words for the teams of a Kalshi bet: both teams of any bet on a game (the winner, a half, a player's points: "chiefs passing yards" found
@@ -110,7 +129,7 @@ export function kalshiNicknames(ticker: string | null | undefined): string[] {
   const league = LEAGUE.exec(series)?.[1] ?? (series === "KXSB" ? "NFL" : undefined);
   if (SEASON_WINS_SERIES.test(series)) return [SEASON_WORD, ...(league ? namesOf(league, tail.replace(/^\d{2}/, "")) : NONE)];
   const title = TITLES[series];
-  if (!league) return title ?? NONE;
+  if (!league) return title ?? sportOf(series);
   const names = (code: string) => namesOf(league, code);
   if (title) return [...title, ...names(side)];
   const codes = GAME_TAIL.exec(tail)?.[1];
