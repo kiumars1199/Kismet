@@ -14,7 +14,7 @@ const { _resetKalshiHome } = await import("@/lib/data/kalshi-home");
 const { getStore } = await import("@/lib/data/store");
 const { freeView } = await import("@/lib/data/gate");
 const { defaultState } = await import("@/lib/filters/state");
-const { withoutLine } = await import("@/lib/check/without-line");
+const { withoutNumber } = await import("@/lib/check/without-number");
 
 const row = (ticker: string, title: string, label: string, ask: number, topic = "sports.nba"): Tuple => [ticker, title, label, topic, ticker.split("-")[0], ask - 1, ask, ask, 1000, SCAN + 36000] as unknown as Tuple;
 const NYK = row("KXNBAGAME-26DEC22NYKUTA-NYK", "New York vs Utah", "New York", 70);
@@ -59,7 +59,7 @@ describe("a line nobody has opened yet", () => {
 });
 
 it("what is left of a search without its number", () => {
-  const out = (q: string) => withoutLine(q, undefined, SCAN * 1000);
+  const out = (q: string) => withoutNumber(q, undefined, SCAN * 1000);
   expect(["knicks -3.5", "knicks +3½", "lakers o230.5", "lebron 25+ points", "bitcoin 92k", "s&p over 6,850"].map(out)).toEqual(["knicks", "knicks", "lakers", "lebron points", "bitcoin", "s&p"]);
   expect(["knicks", "game 7", "formula 1", "president 2028", "230", "-3.5", "49ers"].map(out)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined, undefined]);
 });

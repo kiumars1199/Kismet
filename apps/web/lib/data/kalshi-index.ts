@@ -18,7 +18,7 @@ import { byTotal, isGameTotal, justTotal, totalAsked, totalOff } from "@/lib/che
 import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
 import { kalshiPageUrl } from "@/lib/trade/urls";
 import { kalshiFiltered, kalshiKeeps, type KalshiFilter } from "@/lib/filters/kalshiList";
-import { withoutLine } from "@/lib/check/without-line";
+import { withoutNumber } from "@/lib/check/without-number";
 import { whenAsked } from "@/lib/data/when-asked";
 import type { KalshiFile, KalshiIndexFile, MarketType } from "@/lib/types";
 
@@ -232,7 +232,7 @@ function hitsOf(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
     if (several.length) return several;
     const right = respelled(ix, query.q, now, query.tz);
     if (right) return hitsOf(ix, { ...query, q: right }, now);
-    const bare = priceAsked(query.q) ? undefined : withoutLine(query.q, query.tz, now * 1000);   // "cavaliers by 10" before their spreads are open: their games. A price far from any stays nothing (nearPrice)
+    const bare = priceAsked(query.q) ? undefined : withoutNumber(query.q, query.tz, now * 1000);   // "cavaliers by 10" before their spreads are open: their games. A price far from any stays nothing (nearPrice)
     return bare ? hitsOf(ix, { ...query, q: bare }, now) : hits;
   }
   if (covered(query.q!)) return lead;   // one team's: the other's are not it

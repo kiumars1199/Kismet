@@ -7,7 +7,7 @@ import { totalAsked } from "./total";
 import { priceAsked } from "./typed-price";
 
 /** undefined = no such number was typed, or nothing else was. A small number alone ("game 7", "formula 1") is part of a name. */
-export function withoutLine(typed: string, tz?: string, now?: number): string | undefined {
+export function withoutNumber(typed: string, tz?: string, now?: number): string | undefined {
   const q = plainLines(typed), read = (s: string): ParsedQuery => parse(s, { tz, now });
   const total = totalAsked(q, read), line = spreadAsked(q, read) ?? (total && (total.way || total.n >= 9.5) ? total : undefined) ?? priceAsked(q);
   const rest = line?.rest.replace(/\b(?:over|under|total)\b/gi, " ").replace(/\s+/g, " ").trim();

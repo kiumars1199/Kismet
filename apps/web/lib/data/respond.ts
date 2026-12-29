@@ -22,7 +22,7 @@ import { honestList } from "./honest";
 import { RANGES, chanceP } from "@/lib/ice-home";
 import { gameOf, isKalshiGame } from "@/lib/kalshiGame";
 import { rangePays } from "@/lib/betFigures";
-import { withoutLine } from "@/lib/check/without-line";
+import { withoutNumber } from "@/lib/check/without-number";
 import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
 import { delayMin, rowCap } from "@/lib/settings-core";
@@ -493,7 +493,7 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
     const list = (f: FilterState) => (live ? marketsPage(ks, f) : freeFlagsPage(ks, f, sampleKey, fallback, true, sample));
     let page = list(f);
     // "knicks -3.5" before Kalshi opens their spreads said nothing matched, with their next game open (All bets shows it): the search without the number, and it says so
-    const bare = f.q && !page.total ? withoutLine(f.q, f.tz) : undefined, near = bare ? list({ ...f, q: bare }) : undefined;
+    const bare = f.q && !page.total ? withoutNumber(f.q, f.tz) : undefined, near = bare ? list({ ...f, q: bare }) : undefined;
     if (near?.total) page = { ...near, search: { chips: page.search?.chips ?? [], relaxed: `No open bet matches “${f.q!.trim()}” right now. Showing “${bare}” instead.` } };
     return { page, scanned_at: ks.meta.scanned_at };
   };
