@@ -1,6 +1,6 @@
 // F10: POST /api/push/subscribe stores a push subscription for the signed-in user (fake Supabase, no real push service).
 import { describe, expect, it } from "vitest";
-import { removeSubscription, saveSubscription } from "@/lib/alerts-push-store";
+import { hasSubscription, removeSubscription, saveSubscription } from "@/lib/alerts-push-store";
 import { fakeSupabase } from "./fakeSupabase";
 
 const sub = (o: Record<string, unknown> = {}) => ({
@@ -68,6 +68,19 @@ describe("push subscribe (F10)", () => {
     ] });
     expect((await removeSubscription(d as never, "u1", { endpoint: "https://fcm.googleapis.com/fcm/send/a" })).status).toBe(200);
     expect(d.tables.push_subscriptions!.map((r) => r.user_id)).toEqual(["u2"]);
+  });
+});
+
+// Dec 29: a second account on the same phone read "On for this device" from the browser, and got no alerts.
+describe("is this device on this account?", () => {
+  it("yes for the account that turned it on, no for another one; nothing changes", async () => {
+    const d = fakeSupabase({ push_subscriptions: [{ id: 1, user_id: "u1", endpoint: sub().endpoint, keys: {} }] });
+    expect(await (await hasSubscription(d as never, "u1", { endpoint: sub().endpoint })).json()).toEqual({ on: true });
+    expect(await (await hasSubscription(d as never, "u2", { endpoint: sub().endpoint })).json()).toEqual({ on: false });
+    expect(d.tables.push_subscriptions).toHaveLength(1);
+  });
+  it("refuses anything but a push service's address", async () => {
+    expect((await hasSubscription(fresh() as never, "u1", { endpoint: "https://evil.example/x" })).status).toBe(400);
   });
 });
 

@@ -50,6 +50,14 @@ export async function saveSubscription(
   return !claim.error && claim.data === true ? Response.json({ ok: true }) : err(500, "Couldn't save this device.");
 }
 
+/** { on }: is this device on this account? The browser's own subscription outlives the account that made it, so it can't say. */
+export async function hasSubscription(db: SupabaseClient, userId: string, raw: unknown): Promise<Response> {
+  const body = Remove.safeParse(raw);
+  if (!body.success) return err(400, "That isn't a push subscription.");
+  const { data, error } = await db.from("push_subscriptions").select("id").eq("user_id", userId).eq("endpoint", body.data.endpoint);
+  return error ? err(500, "Couldn't check this device.") : Response.json({ on: (data ?? []).length > 0 }, { headers: { "Cache-Control": "no-store" } });
+}
+
 export async function removeSubscription(db: SupabaseClient, userId: string, raw: unknown): Promise<Response> {
   const body = Remove.safeParse(raw);
   if (!body.success) return err(400, "That isn't a push subscription.");
