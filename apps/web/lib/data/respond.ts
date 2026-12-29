@@ -26,6 +26,7 @@ import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
 import { delayMin, rowCap } from "@/lib/settings-core";
 import { HONEST_IGNORES, apply, comparator, firstOf, isSports, nowFor, openOnly, sportsFirstOn, withSportsFirst, type Row } from "@/lib/filters/apply";
+import { sideTyped } from "@/lib/filters/sideTyped";
 import { KALSHI_KEYS, kalshiFiltered, kalshiKeeps } from "@/lib/filters/kalshiList";
 import { parse, serialize } from "@/lib/filters/url";
 import { RELAX_STEPS, relax, relaxedNote, type ParsedQuery } from "@/lib/search/parse";
@@ -215,7 +216,7 @@ function cachedPage(store: Store, f: FilterState, listOnly = false): MarketsResp
 }
 
 function marketsPageUncached(store: Store, f: FilterState, listOnly = false): MarketsResponse {
-  const opts = { quick: listOnly, anyOrder: listOnly };
+  const opts = { quick: listOnly, anyOrder: listOnly, sideTyped };
   let page = apply(store, f, undefined, undefined, opts);
   const orig = page.parsed;
   if (page.total === 0 && orig) {
