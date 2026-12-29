@@ -14,7 +14,7 @@ const STALE_MS = 30_000;
 
 export function LiveBoard({ initial }: { initial?: LiveBody }) {
   const [body, setBody] = useState<LiveBody | undefined>(initial);
-  const [locked, setLocked] = useState(false);
+  const [locked, setLocked] = useState<"plan" | "signin" | null>(null);
   const busy = useRef(false);
   const lastOk = useRef(Date.now());
   const [late, setLate] = useState(false);   // no new prices for STALE_MS: the ones on the page are not "right now" any more
@@ -24,8 +24,9 @@ export function LiveBoard({ initial }: { initial?: LiveBody }) {
     busy.current = true;
     try {
       const res = await fetchEnds("/api/live", { cache: "no-store", headers: { accept: "application/json" } }, ANSWER_MS);
-      if (res.status === 401 || res.status === 403) return setLocked(true);
-      if (res.ok) { setBody((await res.json()) as LiveBody); lastOk.current = Date.now(); }
+      // 401: the sign-in ended with the page open. It read "Live bets are on Pro. See plans", to people who pay for Pro (Dec 29)
+      if (res.status === 401 || res.status === 403) return setLocked(res.status === 401 ? "signin" : "plan");
+      if (res.ok) { setLocked(null); setBody((await res.json()) as LiveBody); lastOk.current = Date.now(); }
     } catch { /* keep the last prices; the next poll tries again */ } finally { busy.current = false; setLate(Date.now() - lastOk.current > STALE_MS); }
   }, []);
 
@@ -37,6 +38,15 @@ export function LiveBoard({ initial }: { initial?: LiveBody }) {
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", onShow); };
   }, [initial, load]);
 
+  if (locked === "signin") {
+    return (
+      <div data-testid="live-signed-out" role="status" className="flex flex-col items-start gap-3 rounded-[18px] border border-border bg-surface p-4">
+        <p className="text-[17px] font-semibold text-text">You&apos;re signed out</p>
+        <p className="text-[15px] text-muted">Log in to see the live prices again.</p>
+        <Link href="/login?next=%2Flive&ended=1" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Log in<LinkPending late /></Link>
+      </div>
+    );
+  }
   if (locked) {
     return (
       <div data-testid="live-upgrade" className="flex flex-col items-start gap-3 rounded-[18px] border border-border bg-surface p-4">
