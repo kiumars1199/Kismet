@@ -45,7 +45,7 @@ export function EventView({ ev }: { ev: EventResponse }) {
   const flagged = new Set(ev.flags.filter((f) => f.execution?.verdict !== "not worth it").map((f) => f.id));
   const rows = ev.markets.map((m) => ({ market: ev.flags.find((f) => f.id === m.id) ?? m, side: m.best })).sort(comparator(sort));
   const first = ev.markets[0];
-  const now = useNow();
+  const now = useNow(30_000);   // keeps up with the "Closes in" line above it
   const closed = ev.markets.length > 0 && ev.markets.every((m) => m.closes_at * 1000 <= now);   // "Closed" stood above "10 open bets" (Dec 24)
   const buckets = first?.category === "weather" ? bucketsOf(ev) : [];
 
