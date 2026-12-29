@@ -1,7 +1,7 @@
 "use client";
 // Preset bar (docs/05 F-07): built-ins then the user's presets as chips; dirty state, save dialog, rename,
 // duplicate, delete, set default, drag to reorder, share link. Screener pages render <PresetBar state onChange />.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { defaultState, type FilterState } from "@/lib/filters/state";
 import { parse } from "@/lib/filters/url";
 import { BUILTIN_PRESETS, SHARE_KEY, presetState, replacePatch, saveError, sameView, savePresetFromState, shareLink, toQuery } from "@/lib/presets";
@@ -29,7 +29,7 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
 
   const [activeId, setActiveId] = useState<string | null>(null);
   // menu renders fixed at the ⋯ button so the chip row's horizontal scroll can't clip it
-  const [menu, setMenuPos] = useState<{ left: number; top: number } | null>(null);
+  const [menu, setMenuPos] = useState<{ left: number; top: number; chip: number } | null>(null);   // chip: the chip's top edge
   const setMenu = (open: boolean) => setMenuPos(open ? menu : null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +82,18 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
       document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close);
       window.removeEventListener("scroll", hide); window.removeEventListener("resize", hide);
     };
+  }, [menu]);
+
+  // Dec 29: on a phone the menu ran on behind the tab bar, "Copy share link" and Delete with it, and scrolling to them closes the menu. With no room under
+  // the chip it opens over it
+  useLayoutEffect(() => {
+    const h = menuRef.current?.offsetHeight;
+    if (!menu || !h) return;
+    const bar = document.querySelector('nav[data-tab-bar]')?.getBoundingClientRect();
+    const floor = bar?.height ? bar.top : window.innerHeight;   // no height: hidden, on a computer
+    if (menu.top + h <= floor - 8) return;
+    const top = Math.max(8, Math.min(menu.chip - 8 - h, floor - 8 - h));
+    if (top !== menu.top) setMenuPos({ ...menu, top });
   }, [menu]);
 
   const flash = (msg: string) => { setNote(msg); setTimeout(() => setNote(null), 2500); };
@@ -139,7 +151,7 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
     await Promise.all(ids.map((id, position) => repo.presets.update(id, { position })));
   }
 
-  const menuItem = "block w-full rounded-input px-3 py-2 text-left text-sm text-soft hover:bg-raised hover:text-text";
+  const menuItem = "block min-h-11 w-full rounded-input px-3 py-2 text-left text-sm text-soft hover:bg-raised hover:text-text";
 
   return (
     <div className="flex flex-col gap-2">
@@ -168,7 +180,7 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
                   onPointerDown={(e) => menu && e.stopPropagation()}
                   onClick={(e) => {
                     const r = e.currentTarget.parentElement!.getBoundingClientRect();
-                    setMenuPos(menu ? null : { left: Math.max(16, Math.min(r.left, window.innerWidth - 224)), top: r.bottom + 8 });
+                    setMenuPos(menu ? null : { left: Math.max(16, Math.min(r.left, window.innerWidth - 224)), top: r.bottom + 8, chip: r.top });
                     setConfirmDelete(false);
                   }}
                   className="flex min-h-11 items-center rounded-r-full border border-l-0 border-accent-border bg-accent-bg pl-1.5 pr-3 text-accent-soft hover:text-text">
@@ -189,7 +201,7 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
       </div>
 
       {menu && active && (
-        <div ref={menuRef} role="menu" style={menu} className="fixed z-40 w-52 rounded-card border border-border bg-surface p-1.5 shadow-lg shadow-black/40">
+        <div ref={menuRef} role="menu" style={{ left: menu.left, top: menu.top }} className="fixed z-40 w-52 rounded-card border border-border bg-surface p-1.5 shadow-lg shadow-black/40">
           {active.user && <button role="menuitem" className={menuItem} onClick={() => { setMenu(false); setDialog({ mode: "rename", name: active.name, emoji: active.emoji }); }}>Rename</button>}
           <button role="menuitem" className={menuItem} onClick={() => { setMenu(false); setDialog({ mode: "save", name: `${active.name} (copy)`, emoji: active.emoji, state: active.state }); }}>Duplicate</button>
           {active.user && <button role="menuitem" className={menuItem} onClick={() => setDefault(active.user!)}>{active.user.is_default ? "Stop opening by default" : "Open by default"}</button>}

@@ -31,7 +31,7 @@ export function MobileNav({ signedOutHint = false, hint = null }: { signedOutHin
   if (me ? me.auth && !me.user : hint ? !hint.signedIn : signedOutHint) {   // before /api/me answers: the layout's hint (T-295)
     // T-276: signed out, the app tabs only lead to the sign-up wall; show the sales pages and sign-up instead.
     return (
-      <nav aria-label="Main" className={`${bar} grid-cols-3`}>
+      <nav aria-label="Main" data-tab-bar className={`${bar} grid-cols-3`}>
         {SALES_TABS.map((t) => {
           const on = pathname === t.href;
           return (
@@ -45,7 +45,7 @@ export function MobileNav({ signedOutHint = false, hint = null }: { signedOutHin
     );
   }
   return (
-    <nav aria-label="Main" className={`${bar} grid-cols-3`}>
+    <nav aria-label="Main" data-tab-bar className={`${bar} grid-cols-3`}>
       {TABS.map((t) => {
         const on = isActive(pathname, t.href);
         return (   // prefetch: the whole page, not just its loading shape, so a tap on a tab shows it at once (not during setup, whose answers change Today)
