@@ -39,6 +39,22 @@ runs:
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-webkit
+    # The OS packages apt downloads for the browsers, kept between runs (Dec 29: the mirror crawled, three tries of 4 minutes did not bring 22 MB of
+    # fonts, and the check of the live site failed before a test ran). apt still asks the mirror which versions are current and checks every kept
+    # file against its signed list; only what changed is downloaded. A new key each week and each runner image, starting from the last one.
+    - if: inputs.browsers == 'true'
+      id: aptkey
+      run: |
+        echo "set=${{ inputs['webkit-deps'] == 'true' && 'chromium-webkit' || 'chromium' }}" >> "$GITHUB_OUTPUT"
+        echo "stamp=${ImageVersion:-image}-$(date -u +%G%V)" >> "$GITHUB_OUTPUT"
+      shell: bash
+    - if: inputs.browsers == 'true'
+      id: aptcache
+      uses: actions/cache@v4
+      with:
+        path: ~/apt-debs
+        key: apt-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ steps.aptkey.outputs.set }}-${{ steps.aptkey.outputs.stamp }}
+        restore-keys: apt-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ steps.aptkey.outputs.set }}-
     # Cache hit: the browsers are on disk, only the OS libraries are missing on a fresh runner.
     # OS libraries come from apt, which occasionally serves a runner at ~150 kB/s (one run spent 15 min here). WebKit's set is
     # about 140 MB, Chromium's a few MB, so jobs that don't need WebKit skip its libraries. A failed or stalled try is retried.
@@ -50,8 +66,13 @@ runs:
         # 1-3 min is normal. Dec 23: one try crawled for over 18 min and the 25 min job ran out mid-tests. apt keeps what it has
         # downloaded, so a new try goes on from there, usually on a faster connection.
         libs="chromium"; cap=4m; if [ "${{ inputs['webkit-deps'] }}" = "true" ]; then libs="chromium webkit"; cap=6m; fi
+        mkdir -p ~/apt-debs
+        echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99keep > /dev/null
+        sudo cp ~/apt-debs/*.deb /var/cache/apt/archives/ 2> /dev/null || true   # none yet: apt downloads them
+        # what this run installed is what the next one finds: only the files apt has now, so old versions don't pile up
+        keep() { sudo apt-get autoclean -y > /dev/null || true; rm -f ~/apt-debs/*.deb; cp /var/cache/apt/archives/*.deb ~/apt-debs/ 2> /dev/null || true; du -sh ~/apt-debs; }
         for i in 1 2 3; do
-          timeout "$cap" pnpm exec playwright install-deps $libs && exit 0
+          timeout "$cap" pnpm exec playwright install-deps $libs && { keep; exit 0; }
           echo "install-deps try $i failed or passed $cap"
           sudo pkill -9 -x apt-get || true; sudo pkill -9 -x dpkg || true; sleep 3
           sudo dpkg --configure -a || true; sleep 5
