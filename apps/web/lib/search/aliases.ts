@@ -7,6 +7,7 @@ export const TEXT_ALIASES: Record<string, string> = {
   barca: "barcelona",
   "man u": "manchester united", "man utd": "manchester united", "man united": "manchester united",
   "man city": "manchester city",
+  "la coruna": "la coruna",   // kept whole: "la" is Los Angeles, and it listed the Lakers (Dec 29)
   "table tennis": "table tennis",   // kept whole: its own sport, not tennis (Dec 29)
   psg: "paris saint-germain",
   real: "real madrid", "real madrid": "real madrid",
