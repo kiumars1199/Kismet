@@ -159,8 +159,9 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
 
   async function drop(targetId: string) {
     if (!drag || drag === targetId) return;
-    const ids = user.map((p) => p.id).filter((id) => id !== drag);
-    ids.splice(ids.indexOf(targetId), 0, drag);
+    // It takes the place of the one it is dropped on. Dropped to the right it went in before that one, so nothing could be moved to the end (Dec 29)
+    const all = user.map((p) => p.id), ids = all.filter((id) => id !== drag);
+    ids.splice(all.indexOf(targetId), 0, drag);
     const repo = getRepo();
     setDrag(null);
     await Promise.all(ids.map((id, position) => repo.presets.update(id, { position })));
