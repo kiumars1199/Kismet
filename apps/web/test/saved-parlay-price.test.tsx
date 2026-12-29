@@ -72,3 +72,19 @@ it("nothing is asked for with an empty parlay, or without the plan", async () =>
   await pass(2 * LEGS_LOOK_MS);
   expect(asked).toEqual([]);
 });
+
+it("a Kalshi bet is said once, in plain words (its own label sat under the title until Dec 29); a Polymarket bet keeps its side", async () => {
+  answer = async () => { throw new Error("HTTP 404"); };
+  localStorage.setItem("me-combo-v1", JSON.stringify({ state: { legs: [
+    { ...leg("kalshi:S"), side_index: 1, question: "Colts at Texans: Spread", outcome: "Not Houston wins by over 7.5 points" },
+    { ...leg("123"), question: "Lakers vs. Hornets", event: "Lakers vs. Hornets", outcome: "Lakers", kalshi_ticker: null },
+  ] }, version: 0 }));
+  await act(async () => { await useCombo.persist.rehydrate(); });
+  render(<ComboTray />);
+  await pass(0);
+  act(() => useCombo.setState({ open: true }));
+  const text = document.body.textContent!;
+  expect(text).toContain("Houston not to win by 8 or more points");
+  expect(text).not.toContain("Not Houston");
+  expect(text).toContain("Bet Lakers · Pays");
+});
