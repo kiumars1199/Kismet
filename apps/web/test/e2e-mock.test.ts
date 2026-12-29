@@ -37,3 +37,17 @@ describe("e2e mock PostgREST count", () => {
     expect((await POST(new Request(url, { method: "POST", headers: auth }), ctx)).status).toBe(400);
   });
 });
+
+// Dec 29: the real database gives a new alert its time (fired_at default now()). Here it had none, and with two alerts every signed-in page
+// said "Something went wrong": the bell sorts by it.
+it("e2e mock: a new alert has the time the real database gives it, and a time sent with it stays", async () => {
+  vi.stubEnv("E2E_MOCK", "1");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "svc");
+  const { POST } = await import("@/app/e2e-mock/[...path]/route");
+  const add = async (row: object) => (await (await POST(new Request("http://test/e2e-mock/supabase/rest/v1/alert_events", {
+    method: "POST", headers: { authorization: "Bearer svc", prefer: "return=representation" }, body: JSON.stringify([row]),
+  }), { params: Promise.resolve({ path: ["supabase", "rest", "v1", "alert_events"] }) })).json())[0];
+  expect(Date.parse((await add({ market_id: "m", dedupe_key: "a" })).fired_at)).toBeGreaterThan(0);
+  expect((await add({ market_id: "m", dedupe_key: "b", fired_at: "2026-01-02T03:04:05.000Z" })).fired_at).toBe("2026-01-02T03:04:05.000Z");
+  vi.unstubAllEnvs();
+});

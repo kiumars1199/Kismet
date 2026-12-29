@@ -295,7 +295,9 @@ async function rest(req: Request, url: URL, name: string) {
       return json({ code: "23505", message: "duplicate key" }, 409);
     }
     if (row.id && rows.some((r) => r.id === row.id)) return json({ code: "23505", message: "duplicate key" }, 409);   // the primary key
-    const r = { id: randomUUID(), created_at: new Date().toISOString(), ...row };
+    // the times the real database fills in itself. Without an alert's, two alerts broke every page here: the bell sorts by it (Dec 29)
+    const now = new Date().toISOString();
+    const r = { id: randomUUID(), created_at: now, ...(name === "alert_events" ? { fired_at: now } : {}), ...row };
     rows.push(r);
     out.push(r);
   }
