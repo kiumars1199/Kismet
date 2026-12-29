@@ -23,6 +23,19 @@ const PLAIN_PAIR = /\b(?:sp ?500|snp(?: ?500)?|spx)\b|\b(?:texas a ?m|tamu)\b/g;
 const SLIP = /(^|\s)(?:(o)\s?(?=\d)|u\s?(?=\d+\.\d))/g;
 /** "pitt panthers", "duke blue devils": the school's name is enough, and its nickname is a pro team's too, so no college bet has it (lib/collegeTeams.ts). */
 const COLLEGE = /\b(pitt(?:sburgh)?|duke|baylor|auburn|lsu|clemson|memphis|missouri|mizzou|louisville|oregon|boston college|penn state|ucla|miami|cal|texas tech|georgia tech|virginia|usf) (?:panthers|(?:blue )?devils|(?:golden )?bears|tigers|cardinals|ducks|eagles|(?:nittany )?lions|bruins|(?:hurri)?canes|(?:red )?raiders|(?:yellow )?jackets|cavaliers|cavs|bulls)\b/g;
+/** A nickname that is no part of the name Kalshi writes (Dec 29: "fighting irish", "gunners" and "mvg" found nothing, "red devils" the Red Wings and New
+ *  Jersey, in a week with games of all of them). Not one another team has too ("eagles" for Crystal Palace), nor one people type for something else. */
+const KNOWN_AS: Record<string, string> = {
+  "fighting irish": "notre dame", "nittany lions": "penn state", "scarlet knights": "rutgers", "sun devils": "arizona state", "yellow jackets": "georgia tech",
+  "red raiders": "texas tech", "blue devils": "duke", "mean green": "north texas",
+  "red devils": "manchester united", gunners: "arsenal", toffees: "everton", hammers: "west ham", toon: "newcastle", magpies: "newcastle", bvb: "dortmund",
+  mvg: "michael van gerwen",
+};
+/** With the team's own name before it, that name is enough: "notre dame fighting irish". */
+const NICKNAME = new RegExp(`\\b(?:${Object.entries(KNOWN_AS).map(([nick, name]) => `(?:${name} )?${nick}`).join("|")})\\b`, "g");
+const byName = (typed: string): string => KNOWN_AS[typed] ?? Object.values(KNOWN_AS).find((name) => typed.startsWith(name))!;
+/** "world darts championship", "pdc darts": Kalshi's matches name only the two players, and the sport is all we know of them (lib/kalshiTeams.ts). */
+const DARTS = /\b(?:(?:pdc )?world darts(?: championships?)?|darts world championships?|pdc(?: world championships?| darts)?)\b/g;
 /** "bowl games", "college bowls", "unc bowl game": college football in December and January. No game's title says "bowl", so these listed cities that may
  *  host a Super Bowl, or nothing. The Super Bowl and the Pro Bowl are their own. */
 const BOWLS = /(?<!\b(?:super|pro) ?)\b(?:(?:college )?bowl (?:games?|season)|college bowls?|bowls)\b/g;
@@ -34,7 +47,7 @@ const SEASON_WINS = /\b(?:season )?win totals?\b|\b(?:total|(?:regular )?season)
 export const seasonWins = (q: string): string => q.replace(SEASON_WINS, SEASON_WORD).replace(SO_MANY_WINS, `$1 ${SEASON_WORD}`);
 export const SEASON_WORD = "seasonwins";
 /** A search as titles write it: "gas prices" as "gas price", which finds both (it found only titles that say "prices", Dec 27); initials joined, "s&p" as one word, and a bet slip's "o47.5", "u 47.5" as "over 47.5", "under 47.5" ("England U21" is a team). Lower case in and out. */
-export const asSearched = (q: string): string => joinInitials(seasonWins(q)).replace(/\bprices\b/g, "price").replace(CONFERENCE, "$1 champion").replace(COLLEGE, "$1").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
+export const asSearched = (q: string): string => joinInitials(seasonWins(q)).replace(/\bprices\b/g, "price").replace(CONFERENCE, "$1 champion").replace(NICKNAME, byName).replace(DARTS, "darts").replace(COLLEGE, "$1").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
 
 const SAINTS = "louis|john|joseph|mary|peter|paul|francis|thomas|bonaventure|cloud|kitts|lucia|gallen|pauli|etienne|patrick|gilloise|helens";
 const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\bsaint[ -](?=(?:${SAINTS})\\b)`);
