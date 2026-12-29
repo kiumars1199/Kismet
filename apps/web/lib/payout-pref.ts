@@ -17,7 +17,7 @@ export const RANGES: Record<PayoutRange["id"], PayoutRange> = {
 
 export const PAYOUT_PREFS: readonly { id: PayoutPref; label: string; range: PayoutRange["id"] }[] = [
   { id: "safer", label: "Safer ~1.3x", range: "1.1-1.5" },
-  { id: "mid", label: "~2x", range: "1.5-3" },
+  { id: "mid", label: "Middle ~2x", range: "1.5-3" },   // named like the two beside it (Dec 28): "~2x" alone was the one chip with no word on it
   { id: "big", label: "Big 3x+", range: "3+" },
 ];
 
