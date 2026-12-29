@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import { expect, it } from "vitest";
 import config from "../next.config";
-import { TABS } from "@/components/shell/nav";
+import { MENU_LINKS, MORE_LINKS, TABS } from "@/components/shell/nav";
 
 it("every tab's name works as an address, and every short address leads to a real page", async () => {
   const all = await config.redirects!();
@@ -21,6 +21,20 @@ it("the usual guesses for Pricing, Check a bet and Log in lead there", async () 
   for (const [typed, page] of [["/plans", "/pricing"], ["/prices", "/pricing"], ["/price", "/pricing"], ["/upgrade", "/pricing"], ["/check-a-bet", "/check"], ["/log-in", "/login"], ["/join", "/signup"]] as const) {
     expect(to(typed)?.destination, typed).toBe(page);
     expect(to(typed)?.permanent, `${typed} can still become a page`).toBe(false);
+  }
+});
+
+// Dec 29: "Calculators" is in the menu, and kismetodds.com/calculators said "This page doesn't exist"; so did /dashboard and /privacy-policy.
+it("every name in the menu works as an address, typed with a capital too", async () => {
+  const all = await config.redirects!();
+  for (const { href, label } of [...MENU_LINKS, ...MORE_LINKS]) {
+    const name = `/${label.toLowerCase().replace(/ /g, "-")}`;
+    if (name === href || name === "/plan-and-pricing") continue;
+    expect(all.find((r) => r.source === name)?.destination, label).toBe(href);
+    expect(lowerCased(name.toUpperCase()), label).toBe(name);
+  }
+  for (const [typed, page] of [["/dashboard", "/dashboards"], ["/privacy-policy", "/privacy"], ["/terms-of-service", "/terms"], ["/refund", "/refunds"], ["/profile", "/account"]] as const) {
+    expect(all.find((r) => r.source === typed)?.destination, typed).toBe(page);
   }
 });
 
