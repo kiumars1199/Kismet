@@ -1,6 +1,7 @@
 // Drawer URL helpers (?m=<market id>&side=<0|1>), kept apart from DrawerHost so cards, the header bell and the
 // screeners don't pull MarketDetail into every page's first load (it loads lazily with DrawerHost, LazyHosts.tsx).
 import { usePathname, useSearchParams } from "next/navigation";
+import { passOver } from "@/lib/backCloses";
 import { softNav } from "@/lib/softNav";
 import { useCallback } from "react";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
@@ -32,6 +33,7 @@ export function useOpenDrawer() {
     p.delete("side");
     const qs = p.toString();
     softNav(qs ? `${pathname}?${qs}` : pathname, { replace: true });
+    passOver();
   }, [pathname, params]);
   return { open, close };
 }

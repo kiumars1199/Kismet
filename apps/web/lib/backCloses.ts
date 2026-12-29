@@ -23,10 +23,21 @@ const markSpare = () => {
 function onPop(e: PopStateEvent) {
   const at = ((e.state ?? {}) as State).kWin ?? 0;
   const above = [...live].filter(([id]) => id > at);
-  const pass = !above.length && !!spare && (at ? under.get(spare.id) === at : spare.href === location.href && spare.length === history.length);
+  const pass = !above.length && !!spare && ((!!at && under.get(spare.id) === at) || (!live.has(at) && spare.href === location.href && spare.length === history.length));
   markSpare();
   above.forEach(([, close]) => close());
   if (pass) history.back();
+}
+
+const listen = () => { if (!listening) { listening = true; addEventListener("popstate", onPop); } };
+
+/** For a window that is an address of its own (a bet's, ?m=), closed another way than Back: call it once the page's address is back. The step it was
+ *  opened with stays, now a second one of the same page, and the first Back seemed to do nothing (Dec 29): it is passed over too. */
+export function passOver() {
+  listen();
+  last = Math.max(last, stateNow().kWin ?? 0) + 1;
+  try { history.replaceState({ ...history.state, kWin: last }, ""); } catch { return; }
+  markSpare();
 }
 
 export function useBackCloses(open: boolean, onClose: () => void) {
@@ -34,7 +45,7 @@ export function useBackCloses(open: boolean, onClose: () => void) {
   useEffect(() => { close.current = onClose; });
   useEffect(() => {
     if (!open) return;
-    if (!listening) { listening = true; addEventListener("popstate", onPop); }
+    listen();
     const top = stateNow().kWin;
     let id = top ?? 0;
     if (!top || live.has(top)) {   // else: a closed window's step is on top, use it again
