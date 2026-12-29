@@ -293,7 +293,12 @@ export function MyList() {
     try { await together(over, 100, (i) => getRepo().watchlist.remove(i.id)); } finally { setClearing(false); }
   };
   const chosen = sorted.filter((i) => selected.has(i.id));
+  const rules = useCollection("alert_rules");
+  // Dec 29: "Select all" and one tap here emptied the list, notes and saved prices with it, with no question and no way back
   const removeSelected = async () => {
+    const one = chosen.length === 1, noted = chosen.some((i) => i.note);
+    const alerting = chosen.some((i) => targetRule(rules, i.market_id, (i.side_index ?? (i.snapshot as WatchSnapshot | null)?.saved_side ?? 0) as 0 | 1)?.enabled);
+    if (!confirm(`Remove ${one ? "this bet" : `these ${formatCount(chosen.length)} bets`} from My list${noted ? `, with ${one ? "its note" : "their notes"}` : ""}?${alerting ? ` ${one ? "Its price alert stays" : "Their price alerts stay"} on until you turn ${one ? "it" : "them"} off in Alerts.` : ""}`)) return;
     const repo = getRepo();
     await together(chosen, 100, (i) => repo.watchlist.remove(i.id));
     setSelected(new Set());

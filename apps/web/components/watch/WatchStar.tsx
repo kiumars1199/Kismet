@@ -49,6 +49,7 @@ export function WatchStar({ marketId, side, market, tipAlign = "right" }: { mark
     e.preventDefault();
     e.stopPropagation(); // stars sit inside clickable rows
     if (busy || (!item && full)) return;
+    if (item?.note && !confirm("Remove this bet from My list, with its note?")) return;   // the note can't be brought back by saving the bet again (Dec 29)
     const repo = getRepo();
     setBusy(true);
     setError(null);
