@@ -1,7 +1,7 @@
 // K2: "Why this bet?" for a Kalshi bet (the /m/kalshi:<ticker> page). Server component: every number is Kalshi's own quote, read on the server.
 import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
-import { KALSHI_CREDIT_URL, kalshiPct, kalshiSideText, kalshiStakePays, kalshiThinLine, kalshiTitle } from "@/lib/kalshiHome";
+import { KALSHI_CREDIT_URL, kalshiAbout, kalshiPct, kalshiSideText, kalshiStakePays, kalshiThinLine, kalshiTitle } from "@/lib/kalshiHome";
 import { kalshiDetailFigures } from "@/lib/kalshiChance";
 import { KALSHI_URL_RE } from "@/lib/betFigures";
 import { gameTime, timeIsStart } from "@/lib/format";
@@ -19,7 +19,7 @@ import type { Market } from "@/lib/types";
 export function KalshiBetView({ m, sideIndex, nowS, openS, zone }: { m: Market; sideIndex: 0 | 1; nowS: number; openS?: number; zone?: string }) {
   return (
     <div className="mx-auto w-full max-w-[720px]">
-      <Breadcrumbs className="mb-3" items={[{ label: "Today", href: "/" }, { label: m.question }]} />
+      <Breadcrumbs className="mb-3" items={[{ label: "Today", href: "/" }, { label: kalshiAbout(m.question, m.sides[0]?.outcome ?? "") }]} />
       <KalshiDetail m={m} sideIndex={sideIndex} nowS={nowS} openS={openS} zone={zone} />
     </div>
   );
