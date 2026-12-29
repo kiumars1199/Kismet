@@ -12,14 +12,14 @@ import { oddsAsked, teamsBy } from "@/lib/check/odds";
 import { wordsOf } from "@/lib/check/spread";
 import { finished } from "@/lib/search/finish";
 import { seasonWins } from "@/lib/search/spelling";
-import { eachOf, severalAsked } from "@/lib/check/several";
+import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
 import { sportLabel } from "@/lib/ice-home";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import type { Side, StoreMarket } from "@/lib/types";
 import { gameId } from "./gameId";
 import { isGameMarket } from "./honestCombos";
 import { honestBetOk } from "./honest";
-import { kalshiBetTypes } from "@/lib/kalshiGame";
+import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
 import { parse } from "@/lib/search/parse";
 import { kalshiGameKey, type ParlayBet } from "./parlayBets";
 import type { Store } from "./store";
@@ -54,6 +54,21 @@ function wholeFirst<T extends { market: StoreMarket }>(rows: readonly T[], words
   return [...rows.filter((_, i) => has[i]), ...rows.filter((_, i) => !has[i])];
 }
 
+/** A game's spread or total (not a half's, a team's or a player's), and how far it is from even: Kalshi sells a dozen of each. */
+interface Line { kind: "spreads" | "totals"; off: number }
+function lineOf(m: StoreMarket): Line | undefined {
+  const types = kalshiBetTypes(m), kind = types.includes("spreads") ? "spreads" : types.includes("totals") ? "totals" : undefined;
+  return kind && kalshiSearchRank(m) === 1 ? { kind, off: Math.abs((m.sides[0]!.ask ?? 0) - 0.5) } : undefined;
+}
+/** After who wins, "bulls hawks" listed six totals nearly sure to happen ("208 or more points", 94%) and no spread (Dec 29). The game's main spread and total,
+ *  the ones nearest even, come first now, then the next of each in turn with the other bets. */
+function mainFirst<T extends { winner: boolean; asked: number; line?: Line }>(bets: T[]): T[] {
+  if (!bets.some((b) => b.line)) return bets;
+  const top = bets.filter((b) => b.winner || b.asked === 2), rest = bets.filter((b) => !b.winner && b.asked !== 2);
+  const of = (kind: Line["kind"]) => rest.filter((b) => b.line?.kind === kind).sort((a, b) => b.asked - a.asked || a.line!.off - b.line!.off);
+  return [...top, ...inTurns([of("spreads"), of("totals"), rest.filter((b) => !b.line)])];
+}
+
 function find(store: Store, typed: string, kalshi: boolean): ParlayBet[] {
   const now = nowFor(store);
   if (kalshi) typed = seasonWins(typed);
@@ -71,7 +86,9 @@ function find(store: Store, typed: string, kalshi: boolean): ParlayBet[] {
   // "blazers wizards over 224.5": no such bet, so the nearest totals
   const spread = line ?? (kalshi && !who && !page.rows.length ? nearSides(store, q) : undefined);
   const teams = odds && teamsBy(page.rows.map((x) => x.market), odds);
-  const games = new Map<string, (ParlayBet & { winner: boolean; asked: number })[]>();
+  const games = new Map<string, (ParlayBet & { winner: boolean; asked: number; line?: Line })[]>();
+  // a chance or a payout was typed: the likeliest first, as before
+  const byLine = kalshi && !spread && !totals && !chance && !p.pays && !odds;
   const seen = new Set<string>();
   for (const { market: m, side } of spread ?? [...(who?.bets ?? totals ?? []), ...(who?.only ? [] : wholeFirst(page.rows, p.text).map((x) => ({ market: x.market, side: undefined })))]) {
     if (seen.has(m.id) || (teams && !teams.has(m.id)) || !(kalshi ? m.category === "sports" : isGameMarket(m)) || !honestBetOk(m, now)) continue;
@@ -88,14 +105,15 @@ function find(store: Store, typed: string, kalshi: boolean): ParlayBet[] {
         ...(kalshi && !m.starts_at ? { undated: true } : {}),   // no start time known: closes_at is Kalshi's settlement deadline, weeks after the game
         // "kelce td" began with "not Travis Kelce" (Dec 26): unless a No was typed, the bet itself. A total has no such side.
         asked: named.has(m.id) ? 2 : Number(way === undefined && (!kalshi || kalshiBetTypes(m).includes("totals")) || s.side_index === (way ?? 0)),
+        line: byLine ? lineOf(m) : undefined,
         winner: kalshi ? WINNER.test(m.event_id) : m.market_type === "moneyline",
       };
       const list = games.get(game);
       if (list) list.push(bet); else games.set(game, [bet]);
     }
   }
-  return [...games.values()].slice(0, SEARCH_GAMES).flatMap((bets) => bets
-    .sort((a, b) => (spread || (totals && a.asked === 2 && b.asked === 2) ? 0 : Number(b.asked === 2) - Number(a.asked === 2) || Number(b.winner) - Number(a.winner) || b.asked - a.asked || b.leg.q_low - a.leg.q_low))
+  return [...games.values()].slice(0, SEARCH_GAMES).flatMap((bets) => mainFirst(bets
+    .sort((a, b) => (spread || (totals && a.asked === 2 && b.asked === 2) ? 0 : Number(b.asked === 2) - Number(a.asked === 2) || Number(b.winner) - Number(a.winner) || b.asked - a.asked || b.leg.q_low - a.leg.q_low)))
     .slice(0, SEARCH_PER_GAME)
-    .map(({ winner: _w, asked: _a, ...b }) => b));
+    .map(({ winner: _w, asked: _a, line: _l, ...b }) => b));
 }
