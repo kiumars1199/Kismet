@@ -46,22 +46,22 @@ test("Edit bet closes on the tap, and a failed save brings back what was typed; 
   await page.waitForLoadState("networkidle");
   await page.locator('input[type="file"]').setInputFiles({ name: "b.csv", mimeType: "text/csv", buffer: Buffer.from("market_id,side_index,question,price,shares,placed_at\nnw-a,0,Bet A,0.5,20,2026-11-16T03:30:00.000Z\n") });
   await expect(page.getByText("Imported 1 bet")).toBeVisible();
-  const price = page.getByLabel("Price paid, as a percent");
+  const back = page.getByLabel("What you get back if it wins, in dollars");
   const save = page.getByRole("button", { name: "Save", exact: true });
   await page.getByRole("button", { name: /^Mark result: / }).first().click();
-  await price.fill("62.5");
+  await back.fill("16");
 
   let go = await hold(page, "**/api/data/journal/*", "PATCH", true);
   await save.click();
-  await expect(price).toBeHidden();   // the server hasn't answered yet
+  await expect(back).toBeHidden();   // the server hasn't answered yet
   await expect(page.getByTestId("my-bet")).toContainText("63% chance");
   go();
   await expect(page.getByTestId("save-failed")).toBeVisible();
-  await expect(price).toHaveValue("62.5");
+  await expect(back).toHaveValue("16");
   await page.unroute("**/api/data/journal/*");
   await save.click();
-  await expect.poll(async () => (await bets(page))[0]?.price).toBe(0.625);
-  await expect(price).toBeHidden();
+  await expect.poll(async () => (await bets(page))[0]?.price).toBeCloseTo(0.625, 6);
+  await expect(back).toBeHidden();
 
   await page.goto("/dashboards");
   await page.getByRole("button", { name: "Create my first dashboard" }).click();

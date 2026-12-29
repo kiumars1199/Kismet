@@ -14,7 +14,7 @@ import { chancePct } from "@/lib/chance";
 import { useEntitlements } from "@/lib/entitlements";
 import { fetchEnds } from "@/lib/fetchEnds";
 import { cash, DASH, edge, formatCount, money, pct, plural, ret } from "@/lib/format";
-import { beatClose, betPays, breakdown, byHand, clv, day, fromCsv, hasPage, idsToSettle, KALSHI_PARLAY_PREFIX, OWN_BET_PREFIX, pnl, settledLine, settlePatch, splitBets, splitWorth, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
+import { beatClose, betPays, breakdown, byHand, clv, day, fromCsv, hasPage, idsToSettle, KALSHI_PARLAY_PREFIX, OWN_BET_PREFIX, pnl, priceFrom, settledLine, settlePatch, splitBets, splitWorth, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { getRepo, storeReady } from "@/lib/repo";
 import { together } from "@/lib/together";
 import { useOnce } from "@/lib/useOnce";
@@ -283,8 +283,9 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
 }
 
 function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () => void }) {
-  const [cents, setCents] = useState<number | null>(null);
-  const [back, setBack] = useState<number | null>(null);   // a typed bet: what it pays back, as it was typed in (it has no market price)
+  // the two amounts "Add a bet" asks for. A listed bet asked for its "Price paid, %" here, which nobody had typed or could work a payout into (Dec 29)
+  const [back, setBack] = useState<number | null>(null);
+  const [ownBack, setOwnBack] = useState(false);   // they typed the payout: a corrected amount leaves it alone. Emptied, it follows again
   const [amount, setAmount] = useState<number | null>(null);   // dollars, what the bettor paid: nobody types shares
   const [result, setResult] = useState<Result | "open">("open");
   const [note, setNote] = useState("");
@@ -296,22 +297,27 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
   if (row !== filled) {
     setFilled(row);
     setSaving(false);
-    if (row) { setCents(+(row.price * 100).toFixed(2)); setAmount(+stake(row).toFixed(2)); setBack(+row.shares.toFixed(2)); setResult(row.result ?? "open"); setNote(row.note ?? ""); }
+    setOwnBack(false);
+    if (row) { setAmount(+stake(row).toFixed(2)); setBack(+row.shares.toFixed(2)); setResult(row.result ?? "open"); setNote(row.note ?? ""); }
   }
   const own = !!row?.market_id.startsWith(OWN_BET_PREFIX);
-  const p = own ? (amount && back ? amount / back : NaN) : cents === null ? NaN : cents / 100;
-  const valid = p > 0 && p < 1 && !(own && (back ?? 0) > 1e8) && amount !== null && amount > 0 && amount <= 1e6;
+  const was = row ? { amount: +stake(row).toFixed(2), back: +row.shares.toFixed(2) } : null;
+  const follows = !own && !ownBack && !!row && stake(row) > 0;   // a listed bet's payout follows a corrected amount, as in Add a bet, until they type their own
+  const same = !!was && amount === was.amount && back === was.back;   // only the result or the note changed: the bet stays as it was
+  const setBet = (a: number | null) => { setAmount(a); if (follows && a) setBack(+((a * row.shares) / stake(row)).toFixed(2)); };
+  const valid = same || (amount !== null && amount > 0 && amount <= 1e6 && back !== null && back > amount && back <= 1e8);
   // why Save is off: it only went grey (Dec 25). Add a bet and Log this bet already say
   const why = valid ? null
     : !(amount !== null && amount > 0 && amount <= 1e6) ? "Enter the amount you bet, up to $1,000,000."
-    : own && (back ?? 0) > 1e8 ? "Enter up to $100,000,000 for what you get back."
-    : own ? "What you get if it wins should be more than you bet."
-    : "Enter a price between 0.1% and 99.9%.";
+    : (back ?? 0) > 1e8 ? "Enter up to $100,000,000 for what you get back."
+    : "What you get if it wins should be more than you bet.";
   const save = async () => {
-    if (!row || !valid) return;
-    const fee = row.price > 0 && row.price < 1 ? (row.fee / (row.price * (1 - row.price))) * p * (1 - p) : row.fee; // same fee rate, new price
-    const same = (own ? back === +row.shares.toFixed(2) : cents === +(row.price * 100).toFixed(2)) && amount === +stake(row).toFixed(2);   // only the result or the note changed: the bet stays as it was
-    const base = same ? { price: row.price, shares: row.shares, fee: row.fee } : { price: p, shares: amount / (p + fee), fee };
+    if (!row || !valid || amount === null || back === null) return;
+    const feeAt = (p: number) => (row.price > 0 && row.price < 1 ? (row.fee / (row.price * (1 - row.price))) * p * (1 - p) : 0);   // same fee rate, new price
+    const p = priceFrom(amount / back, feeAt);
+    const base = same ? { price: row.price, shares: row.shares, fee: row.fee }
+      : follows ? { price: row.price, shares: (amount * row.shares) / stake(row), fee: row.fee }   // only the amount changed: the same price
+      : { price: p, shares: back, fee: amount / back - p };
     const r = result === "open" ? null : result;
     setSaving(true);
     try {
@@ -332,10 +338,8 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
         <>
           <p className="text-sm text-muted">{rowTitle(row)}</p>
           <div className="grid grid-cols-2 gap-3">
-            {own
-              ? <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">You get if it wins<NumberInput value={back} onChange={setBack} prefix="$" min={0} ariaLabel="What you get back if it wins, in dollars" /></label>
-              : <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Price paid<NumberInput value={cents} onChange={setCents} suffix="%" ariaLabel="Price paid, as a percent" /></label>}
-            <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Amount you bet<NumberInput value={amount} onChange={setAmount} prefix="$" ariaLabel="Amount you bet, in dollars" /></label>
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">You bet<NumberInput value={amount} onChange={setBet} prefix="$" min={0} ariaLabel="How much you bet, in dollars" /></label>
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">You get if it wins<NumberInput value={back} onChange={(v) => { setOwnBack(v !== null); setBack(v); }} prefix="$" min={0} ariaLabel="What you get back if it wins, in dollars" /></label>
           </div>
           {why && <p role="status" className="text-[13px] text-muted">{why}</p>}
           <div className="flex flex-col gap-1.5">
