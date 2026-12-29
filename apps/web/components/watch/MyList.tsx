@@ -310,7 +310,7 @@ export function MyList() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight md:text-4xl">My list</h1>
-          <p className="mt-2 text-muted">{items.length ? `${formatCount(items.length)} saved. Numbers update with every scan.` : "Bets you saved, and how they moved since."}</p>
+          <p className="mt-2 text-muted">{items.length ? `${formatCount(items.length)} saved. Kalshi prices update every minute.` : "Bets you saved, and how they moved since."}</p>
         </div>
         {items.length > 0 && (
           <div className="flex items-center gap-3 text-sm">
