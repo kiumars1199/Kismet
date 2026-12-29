@@ -30,9 +30,19 @@ const STARTER = () => reindex([
   panel("calibration_chart", { query: { segment: "all", h: 24 }, w: 5, h: 5 }),
 ]);
 
+/** The first is "My dashboard", then "Dashboard 2", 3… Never a name already in the list (Dec 29): it counted the dashboards, so after deleting one of
+ *  three the next was a second "Dashboard 3". */
+export function newDashboardName(taken: readonly string[]): string {
+  if (!taken.length) return "My dashboard";
+  const used = new Set(taken.map((t) => t.trim().toLowerCase()));
+  let n = taken.length + 1;
+  while (used.has(`dashboard ${n}`)) n++;
+  return `Dashboard ${n}`;
+}
+
 async function createDashboard(name: string, layout = STARTER()) {
   const all = await getRepo().dashboards.list();
-  return getRepo().dashboards.insert({ name, layout, position: all.length });
+  return getRepo().dashboards.insert({ name, layout, position: Math.max(-1, ...all.map((d) => d.position)) + 1 });
 }
 
 export function DashboardList() {
@@ -46,7 +56,7 @@ export function DashboardList() {
     setBusy(true);
     const from = window.location.pathname;
     try {
-      const d = await createDashboard(boards.length ? `Dashboard ${boards.length + 1}` : "My dashboard");
+      const d = await createDashboard(newDashboardName(boards.map((b) => b.name)));
       if (window.location.pathname === from) router.push(`/dashboards/${d.id}`);   // it is in the list; another page opened meanwhile stays (Dec 28)
     } catch (e) {
       setBusy(false);   // the button works again
