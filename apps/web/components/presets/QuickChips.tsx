@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { withinHours } from "@/lib/filters/closes";
 import type { FilterState } from "@/lib/filters/state";
-import { saveError, savePresetFromState } from "@/lib/presets";
+import { asSaved, saveError, savePresetFromState } from "@/lib/presets";
 import { useProfile } from "@/lib/repo/hooks";
 import { TAXONOMY } from "@/lib/taxonomy";
 import { suggestViewName } from "@/lib/presets-name";
@@ -68,7 +68,8 @@ export function QuickChips({ state, onChange }: { state: FilterState; onChange: 
 
   async function save(name: string, emoji: string | null) {
     try {
-      await savePresetFromState(state, name, emoji);
+      const shown = asSaved((await savePresetFromState(state, name, emoji)).query, state);
+      if (shown) onChange(shown);
       setSaving(false); setError(null); setNote(`Saved “${name}”`); setTimeout(() => setNote(null), 2500);
     } catch (e) {
       setError(saveError(e));

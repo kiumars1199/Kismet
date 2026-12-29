@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { defaultState, type FilterState } from "@/lib/filters/state";
 import { parse } from "@/lib/filters/url";
-import { BUILTIN_PRESETS, SHARE_KEY, presetState, replacePatch, saveError, sameView, savePresetFromState, shareLink, toQuery } from "@/lib/presets";
+import { BUILTIN_PRESETS, asSaved, SHARE_KEY, presetState, replacePatch, saveError, sameView, savePresetFromState, shareLink, toQuery } from "@/lib/presets";
 import { getRepo, type Preset } from "@/lib/repo";
 import { useCollection } from "@/lib/repo/hooks";
 import { suggestViewName } from "@/lib/presets-name";
@@ -111,6 +111,7 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
     try {
       const p = await savePresetFromState(from, name, emoji);
       setActiveId(p.id); session.set(p.id); setDialog(null); setError(null); flash(`Saved “${p.name}”`);
+      if (from === state) showSaved(p.query);
     } catch (e) {
       setError(saveError(e));
     }
@@ -123,8 +124,14 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
     } else await saveNew(name, emoji, dialog?.state ?? state);
   }
 
+  const showSaved = (query: unknown) => { const p = asSaved(query, state); if (p) onChange(p); };
+
   const saveChanges = async () => {
-    if (active?.user) { await getRepo().presets.update(active.user.id, { query: toQuery(state), sort: state.sort }); flash("Saved"); }
+    if (active?.user) {
+      const query = toQuery(state);
+      await getRepo().presets.update(active.user.id, { query, sort: state.sort });
+      flash("Saved"); showSaved(query);
+    }
     else setDialog({ mode: "save", name: active ? `${active.name} (my copy)` : suggestViewName(state) });   // #53
   };
 

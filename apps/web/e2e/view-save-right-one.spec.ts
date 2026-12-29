@@ -32,3 +32,29 @@ test("two views saved in a row: a later Save changes the second and leaves the f
   await expect(page).toHaveURL(/x1=1\.5/);
   await expect(page).not.toHaveURL(/wp=/);
 });
+
+// Dec 29: "Closes today" is saved as the next 24 hours, so the view still finds bets tomorrow. Save on a view already there kept today's own midnight (a
+// dead view the next day), and a view just saved with it said "modified" at once.
+test("Closes today saved into a view is a rolling 24 hours, and the view just saved never reads as modified", async ({ page }) => {
+  await page.goto("/markets?wp=0.7");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Saved views and export" }).click();
+  const bar = page.getByRole("toolbar", { name: "Saved views" });
+  const closes = async (label: RegExp) => {
+    await page.getByRole("button", { name: /^Closes/ }).first().click();
+    await page.getByRole("button", { name: label }).or(page.getByRole("menuitemradio", { name: label })).or(page.getByRole("option", { name: label })).first().click();
+  };
+  await saveAs(page, "A");
+  await closes(/^Today/);
+  await expect(page).toHaveURL(/[?&]ct=/);
+  await page.getByRole("button", { name: "Save changes to A" }).click();
+  await expect(page).toHaveURL(/[?&]cw=24/);
+  await expect(page).not.toHaveURL(/[?&]ct=/);
+  await expect(bar.getByText("modified")).toHaveCount(0);
+  await closes(/^This week/);
+  await expect(page).toHaveURL(/[?&]ct=/);
+  await saveAs(page, "B");
+  await expect(page).toHaveURL(/[?&]cw=168/);
+  await expect(bar.getByRole("button", { name: "B", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(bar.getByText("modified")).toHaveCount(0);
+});
