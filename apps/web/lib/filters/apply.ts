@@ -367,7 +367,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (quick && mask) continue;   // not listed, and nothing is counted
 
     const typed = asked?.(m);
-    if (typed === null || (typed && rangePays(m, typed) === null)) continue;   // the opposite of the spread typed, or nobody sells the side asked for
+    if (typed === null || (typed && rangePays(m, typed) === null)) continue;   // the opposite of the spread or winner typed, or nobody sells the side asked for
     const s = typed ?? (keptSide ? (keptSide[i] === undefined ? (keptSide[i] = honestSide(m, { min: f.pays_min, max: f.pays_max }) ?? null) : keptSide[i])
       : honest && f.side === "best" ? honestSide(m, { min: f.pays_min, max: f.pays_max }, f.sort.key === "pays") : pickSide(m, f.side));
     if (!s) continue;

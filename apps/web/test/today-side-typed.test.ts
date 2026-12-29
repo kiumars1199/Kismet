@@ -22,6 +22,8 @@ beforeEach(() => {
     row("KXNBASPREAD-26DEC22HOULAL-HOU5", "Houston vs Los Angeles Lakers: Spread", "Houston wins by over 5.5 points", 42),
     row("KXNBATOTAL-26DEC22CHIATL-229", "Chicago vs Atlanta: Total Points", "Over 229.5 points", 60),
     row("KXNBAPTS-26DEC22CHIATL-CHITJONES30-15", "Chicago vs Atlanta: Points", "Tre Jones: 15+", 34),
+    row("KXNBAGAME-26DEC22BOSMIA-BOS", "Boston vs Miami", "Boston", 36),
+    row("KXNBAGAME-26DEC22BOSMIA-MIA", "Boston vs Miami", "Miami", 66),
     row("KXBTCD-26DEC2217-T46999.99", "Bitcoin price today at 5pm EST?", "$47,000 or above", 30, "crypto.bitcoin"),
   ];
   _resetKalshiHome();
@@ -50,6 +52,15 @@ describe("Today shows the side of the line typed", () => {
     ["bitcoin under 47,000", "Not $47,000 or above"],
     ["bitcoin under 47000", "Not $47,000 or above"],
   ])("%s", async (q, side) => { expect(await today(q)).toEqual([side]); });
+
+  it.each([
+    ["celtics win", "Boston"],
+    ["will the celtics win", "Boston"],
+    ["celtics ml", "Boston"],
+    ["celtics lose", "Miami"],
+    ["celtics won't win", "Not Boston"],
+    ["celtics beat heat", "Boston"],
+  ])("who wins: %s", async (q, side) => { expect(await today(q)).toEqual([side]); });
 
   it("no line typed: the likelier side, as before", async () => {
     expect(await today("tre jones")).toEqual(["Not Tre Jones: 15+"]);
