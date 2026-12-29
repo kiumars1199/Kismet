@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Dec 29: the card follows the phone's own settings when someone comes back from them, and a "Turn off" that failed is still on.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PushToggle, STILL_ON } from "@/components/alerts/PushToggle";
 
@@ -45,4 +46,18 @@ it("Turn off with no connection: still on, and said so; then it works", async ()
   offline = false;
   fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
   expect(await screen.findByRole("button", { name: "Turn on alerts here" })).toBeTruthy();
+});
+it("blocked the moment the card says on: not missed", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", false);   // as in a browser: React draws first and runs its effects a moment later
+  const box = document.body.appendChild(document.createElement("div")), root = createRoot(box);
+  try {
+    let told = false;
+    new MutationObserver(() => {
+      if (told || !box.textContent!.includes("Turn off")) return;
+      told = true; permission = "denied";
+      document.dispatchEvent(new Event("visibilitychange"));
+    }).observe(box, { childList: true, subtree: true, characterData: true });
+    root.render(<PushToggle />);
+    await vi.waitFor(() => expect(box.textContent).toMatch(/Notifications are blocked/));
+  } finally { root.unmount(); box.remove(); }
 });
