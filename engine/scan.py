@@ -13,6 +13,7 @@ from collections import defaultdict
 
 import numpy as np
 
+from pipeline.buyprices.fees import polymarket_fee_per_share
 from pipeline.common import GAMMA, SAMPLE_TAGS, classify, http, parse_ts, taker_fee
 from .dataset import HORIZONS, market_type
 from .model import LONGSHOT, Model
@@ -81,6 +82,13 @@ def is_edge(cfg, r):
     s, et = r["best"], cfg.edge_tier or {}
     return (et.get("price_min", 0.03) <= s["mid"] < cfg.price_max and abs(s["mid"] - 0.5) >= 0.005
             and s["edge"] >= cfg.flag_min_edge and s["model_neff"] >= et.get("min_neff", 40))
+
+
+def own_fee(m, cat, p):
+    """Polymarket's fee per share at price p, from the market's own fields (Dec 29: one rate a topic overcharged non-election politics and
+    economics, 1% there and 5% in the table). The topic's rate when Gamma does not say."""
+    fee = polymarket_fee_per_share(p, m) if m.get("feesEnabled") is not None else None
+    return taker_fee(cat, p) if fee is None else fee
 
 
 def score_sides(model, node, quotes, fee_of):
@@ -259,7 +267,7 @@ def run(cfg, log=print):
         n = V["niche"].index(niche) if niche in V["niche"] else -1
         c, t = V["cat"].index(cat), V["mt"].index(mt)
         sides = score_sides(model, (h, c, n, t), ((0, outs[0], ask, mid), (1, outs[1], 1 - bid, 1 - mid)),
-                            lambda p, cat=cat: taker_fee(cat, p))
+                            lambda p, m=m, cat=cat: own_fee(m, cat, p))
         if not sides:
             continue
         best = max(sides, key=lambda s: s["edge"])

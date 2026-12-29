@@ -7,7 +7,7 @@ import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { fetchMarket } from "@/lib/api";
 import { betQuote } from "@/lib/betFigures";
 import { feePerShare } from "@/lib/calc";
-import { feeRate } from "@/lib/execution";
+import { betFeeRate } from "@/lib/execution";
 import { OWN_BET_PREFIX, priceFrom } from "@/lib/journal";
 import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiId";
 import { hitPays } from "@/lib/mult";
@@ -19,7 +19,7 @@ import { fetchEnds } from "@/lib/fetchEnds";
 
 const cents2 = (x: number) => Math.round(x * 100) / 100;
 type Hit = CheckSearchResponse["markets"][number];
-type Picked = Pick<JournalEntry, "market_id" | "side_index" | "outcome" | "question" | "category" | "niche"> & { title: string; side: string; pays: number | null; fee_mult?: number };
+type Picked = Pick<JournalEntry, "market_id" | "side_index" | "outcome" | "question" | "category" | "niche"> & { title: string; side: string; pays: number | null; fee_mult?: number; rate?: number };
 const own = (question: string): Picked => ({ market_id: `${OWN_BET_PREFIX}${crypto.randomUUID()}`, side_index: 0, outcome: null, question, category: null, niche: null, title: question, side: "", pays: null });
 
 export function AddBet({ onClose, stake }: { onClose: () => void; stake: number }) {
@@ -51,7 +51,7 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
     const s = m?.sides[h.side_index];
     if (!m || !s) return setNote("Couldn't open that bet. Try again, or type it yourself.");
     const pays = betQuote(m, s).pays ?? h.pays;   // the price just read for this bet: the search's was the last scan's (Dec 26)
-    setPicked({ market_id: m.id, side_index: h.side_index, outcome: s.outcome, question: m.question, category: m.category, niche: m.niche, title: h.question, side: h.outcome, pays, fee_mult: m.fee_mult });
+    setPicked({ market_id: m.id, side_index: h.side_index, outcome: s.outcome, question: m.question, category: m.category, niche: m.niche, title: h.question, side: h.outcome, pays, fee_mult: m.fee_mult, rate: betFeeRate(s, m.category) });
     ownBack.current = false;
     setBack(pays && bet ? cents2(bet * pays) : null);
   });
@@ -60,8 +60,8 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
   const valid = !!picked && !!title && bet !== null && back !== null && bet > 0 && bet <= 1e6 && back > bet && back <= 1e8;
   const save = useOnce(async () => {
     if (!picked || !valid) return;
-    const { title: _t, side: _s, pays: _p, fee_mult, ...row } = picked;
-    const fee = isOwn ? () => 0 : picked.market_id.startsWith(KALSHI_ID_PREFIX) ? (p: number) => kalshiFee(p, fee_mult) : (p: number) => feePerShare(p, feeRate(picked.category));
+    const { title: _t, side: _s, pays: _p, fee_mult, rate = 0, ...row } = picked;
+    const fee = isOwn ? () => 0 : picked.market_id.startsWith(KALSHI_ID_PREFIX) ? (p: number) => kalshiFee(p, fee_mult) : (p: number) => feePerShare(p, rate);
     const price = priceFrom(bet! / back!, fee);
     setNote("Saving…");
     try {

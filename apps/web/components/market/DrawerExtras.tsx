@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { NumberInput, Segmented, btnPrimary, inner } from "@/components/kit";
 import { feePerShare } from "@/lib/calc";
-import { feeRate } from "@/lib/execution";
+import { betFeeRate } from "@/lib/execution";
 import { fetchEnds } from "@/lib/fetchEnds";
 import { cash, edge, money, pays, pct, price } from "@/lib/format";
 import { kelly, sizePart } from "@/lib/kelly";
@@ -115,7 +115,7 @@ function Sizing({ market, side }: { market: Market; side: 0 | 1 }) {
 function LogBet({ market, side }: { market: Market; side: 0 | 1 }) {
   const profile = useProfile();
   const s = market.sides[side] ?? market.best;
-  const rate = feeRate(market.category);
+  const rate = betFeeRate(s, market.category);
   const [typed, setAmount] = useState<number | null>();   // undefined until typed: the bettor's own usual amount, also when the account loads late
   const amount = typed === undefined ? profile.default_stake_usd : typed;
   const [cents, setCents] = useState<number | null>(+(s.ask * 100).toFixed(1));
