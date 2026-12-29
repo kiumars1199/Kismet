@@ -10,6 +10,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} 
 vi.mock("@/lib/api", () => ({ fetchMeta: () => new Promise(() => {}) }));
 vi.mock("@/lib/repo", async (orig) => ({ ...(await orig<object>()), isRepoReady: () => true, repoReady: Promise.resolve(), getRepo: () => ({ profileSnapshot: () => profile, profile: { patch } }) }));
 vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => profile, useCollection: () => [], useStoreState: () => "ready" }));
+const who = vi.hoisted(() => ({ me: null as unknown }));
+vi.mock("@/lib/me", async (orig) => ({ ...(await orig<object>()), useMe: () => who.me }));
 vi.stubGlobal("fetch", () => new Promise(() => {}));
 
 const { SettingsForm } = await import("./SettingsForm");
@@ -24,4 +26,15 @@ it("says the choice is for alerts, and what an older account picked shows as wha
   expect(screen.getByText(/^Simple shows .* On Polymarket bets and the calculators, Pro/)).toBeTruthy();   // Kalshi bets show no gap in either
   fireEvent.click(screen.getByRole("radio", { name: "American · −213" }));
   expect(patch).toHaveBeenCalledWith({ odds_format: "american" });
+});
+
+it("signed in, the download is the account's own file from the server, not what this page has loaded; signed out, this browser's", () => {
+  who.me = { user: { id: "u1" } };
+  render(<SettingsForm />);
+  expect(screen.getByRole("link", { name: "Download (JSON file)" }).getAttribute("href")).toBe("/api/account/export");
+  expect(screen.queryByRole("button", { name: "Export my data" })).toBeNull();
+  cleanup();
+  who.me = null;
+  render(<SettingsForm />);
+  expect(screen.getByRole("button", { name: "Export my data" })).toBeTruthy();
 });
