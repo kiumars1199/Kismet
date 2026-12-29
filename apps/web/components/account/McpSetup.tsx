@@ -13,8 +13,8 @@ export function McpSetup({ tier, url }: { tier: Tier; url: string }) {
     <section aria-labelledby="mcp-h" className={`${card} flex flex-col gap-4 p-5 md:p-6`}>
       <h2 id="mcp-h" className="text-lg font-semibold">Use Kismet in Claude</h2>
       <p className="text-sm text-soft">
-        Ask Claude, ChatGPT or Cursor for today&apos;s Best bets, a market&apos;s price check or the track record. The connector is
-        read-only: it can&apos;t place bets or change your account, and it shows the same flags everyone sees.
+        Ask Claude, ChatGPT or Cursor for today&apos;s bets, any bet&apos;s chance and payout, or the track record. The connector is
+        read-only: it can&apos;t place bets or change your account, and it shows the same bets everyone sees.
       </p>
       <p className="text-sm text-muted" data-testid="mcp-plan">
         {/* #38/#58/#72: the same statement as /pricing (lib/connector-plan.ts) */}
