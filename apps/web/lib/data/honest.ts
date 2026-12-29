@@ -128,9 +128,13 @@ export function ladderNumbers(markets: readonly LadderMarket[]): LadderNumbers {
 }
 
 type LadderRow = { market: StoreMarket; side: Side };
+/** A ladder's likeliest bet sits on the edge of the payout range (90% pays 1.10x), so one tick of Kalshi's live price took it off Today and the whole
+ *  ladder with it. A Kalshi bet this close to the edge carries its ladder's next bet (`next`): kalshiListBody (lib/data/respond.ts) shows that one
+ *  when the live price drops the first, and never sends it to the browser. */
+const EDGE = 1.03;
 /** collapseLadders for rows in any order, their ladders given as numbers (0 = alone): what it keeps of the rows sorted by `cmp`, in no order. */
-export function collapseNumbered<R extends LadderRow>(rows: R[], no: readonly number[], cmp: (a: R, b: R) => number): (R & { moreInEvent: number })[] {
-  const out: (R & { moreInEvent: number })[] = [], shared = new Map<number, R[]>();
+export function collapseNumbered<R extends LadderRow>(rows: R[], no: readonly number[], cmp: (a: R, b: R) => number, min?: number): (R & { moreInEvent: number; next?: LadderRow })[] {
+  const out: (R & { moreInEvent: number; next?: LadderRow })[] = [], shared = new Map<number, R[]>();
   for (const [i, r] of rows.entries()) {
     const n = no[i]!;
     if (!n) { out.push({ ...r, moreInEvent: 0 }); continue; }
@@ -144,7 +148,13 @@ export function collapseNumbered<R extends LadderRow>(rows: R[], no: readonly nu
       const r = g[k]!, q = chanceP(r.market, r.side);
       if (q > p || (q === p && cmp(r, top) < 0)) { top = r; p = q; }
     }
-    out.push({ ...top, moreInEvent: g.length - 1 });
+    const row: (typeof out)[number] = { ...top, moreInEvent: g.length - 1 };
+    if (min !== undefined && top.market.kalshi_ticker && (rangePays(top.market, top.side) ?? Infinity) < min * EDGE) {
+      let next: R | undefined, np = -1;
+      for (const r of g) if (r.market !== top.market) { const q = chanceP(r.market, r.side); if (q < p && q > np) { next = r; np = q; } }   // at the same price it would leave the range too
+      if (next) row.next = { market: next.market, side: next.side };
+    }
+    out.push(row);
   }
   return out;
 }
