@@ -4,16 +4,13 @@
 import { INVITE_TEXT } from "@/lib/share/inviteText";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { COPY_REFUSED, useCopy } from "@/lib/copyText";
 import { Counter, InviteQr, useInvite, type InviteInfo } from "./InvitePanel";
-
-async function copy(text: string) {
-  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
-}
 
 /** /invite: the five steps, a centered QR, the link with Copy, and Share invite. */
 export function InviteScreen() {
   const { info, error, off, retry } = useInvite();
-  const [copied, setCopied] = useState(false);
+  const { state, copy } = useCopy();
   const [canShare, setCanShare] = useState(false);
   useEffect(() => setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function"), []);
 
@@ -43,8 +40,7 @@ export function InviteScreen() {
       try { await navigator.share({ title: "Kismet", text: INVITE_TEXT, url: info.url }); return; }
       catch (e) { if ((e as Error).name === "AbortError") return; }
     }
-    setCopied(await copy(info.url));
-    setTimeout(() => setCopied(false), 2000);
+    await copy(info.url);
   };
   return (
     <div className="flex w-full flex-col items-center gap-[18px] text-center" data-testid="invite-panel">
@@ -54,9 +50,10 @@ export function InviteScreen() {
       <div className="flex min-h-[52px] w-full items-center justify-between gap-2 rounded-button border border-border bg-surface pl-4 pr-2">
         <input readOnly value={info.url} aria-label="Your invite link" onFocus={(e) => e.currentTarget.select()}
           className="min-w-0 flex-1 bg-transparent text-[15px] text-text outline-none" />
-        <button type="button" onClick={async () => { setCopied(await copy(info.url)); setTimeout(() => setCopied(false), 2000); }}
-          className="min-h-11 rounded-[10px] bg-surface-2 px-3.5 text-sm font-bold text-accent">{copied ? "Copied" : "Copy"}</button>
+        <button type="button" onClick={() => void copy(info.url)}
+          className="min-h-11 rounded-[10px] bg-surface-2 px-3.5 text-sm font-bold text-accent">{state === "copied" ? "Copied" : "Copy"}</button>
       </div>
+      <p role="status" className="text-sm text-warning empty:hidden">{state === "refused" ? COPY_REFUSED : ""}</p>
       <button type="button" onClick={() => void share()} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-button bg-accent px-5 text-base font-bold text-on-accent">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6h14v-6" /></svg>
         Share invite

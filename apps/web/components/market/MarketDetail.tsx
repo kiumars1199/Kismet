@@ -1,6 +1,7 @@
 "use client";
 
 // Market detail (F-04): drawer body and the shareable /m/[id] page. Live price check from /api/book every 5 s.
+import { copyText } from "@/lib/copyText";
 import { LinkPending } from "@/components/shell/LinkPending";
 import { numberChars, typedNumber } from "@/lib/check/price";
 import { SignedOutNote, isSignedOut } from "@/components/auth/SignedOutNote";
@@ -412,11 +413,10 @@ function BetBar({ m, s, page }: { m: StoreMarket; s: Side; page: boolean }) {
 function Actions({ m, s, reserve }: { m: StoreMarket; s: Side; reserve: ActionReserve }) {
   const [copied, setCopied] = useState(false);
   const share = async () => {
-    try {
-      await navigator.clipboard.writeText(`${location.origin}/m/${m.id}${s.side_index !== m.best.side_index ? `?side=${s.side_index}` : ""}`);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {}
+    const url = `${location.origin}/m/${m.id}${s.side_index !== m.best.side_index ? `?side=${s.side_index}` : ""}`;
+    if (!(await copyText(url))) return void window.prompt("Copy this link", url);   // refused: it did nothing (Dec 29)
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
   // docs/17 fix 10: the venue button gets its own full-width row; the rest sit under it as one even row
   const box = "items-center justify-center rounded-input border border-border bg-muted-bg text-text hover:border-accent-border";
