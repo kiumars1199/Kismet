@@ -39,6 +39,8 @@ describe("filter bar", () => {
     expect(barValues({ ...defaultState(), ...r }, win)).toMatchObject({ date: "custom", from: "2026-11-20", to: "2026-11-23" });
     const one = barPatch({ sport: "", mult: "", date: "custom", from: "2026-11-24", to: "" }, win);
     expect([one.closes_from, one.closes_to]).toEqual([dayStart("2026-11-24"), dayEnd("2026-11-24")]);
+    const by = barPatch({ sport: "", mult: "", date: "custom", from: "", to: "2026-11-24" }, win);   // only To: up to that day (Dec 29: it cut nothing)
+    expect([by.closes_from, by.closes_to]).toEqual([undefined, dayEnd("2026-11-24")]);
     const swapped = barPatch({ sport: "", mult: "", date: "custom", from: "2026-11-25", to: "2026-11-22" }, win);
     expect([swapped.closes_from, swapped.closes_to]).toEqual([dayStart("2026-11-22"), dayEnd("2026-11-25")]);
     expect(dayOf(dayStart("2026-11-22"))).toBe("2026-11-22");

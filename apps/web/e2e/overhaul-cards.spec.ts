@@ -284,3 +284,33 @@ test("Closes today is still on, and still says so, after the page has been open 
   await expect(page.getByTestId("filters-button")).toHaveText("Filters (1)");
   await expect((await openFilters(page)).getByTestId("bar-date").locator("option:checked")).toHaveText("Next 6 hours");
 });
+
+// Dec 29: the two day boxes kept their days after "Reset" or "Closes within 6h" had taken that filter off, and a day in "To" alone cut nothing and said nothing.
+test("the date boxes follow the filter: Reset and a number of hours empty them, and To alone means up to that day", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  const bar = await openFilters(page);
+  const sheet = page.getByRole("dialog", { name: "Filters" });
+  const pick = async () => {
+    await bar.getByTestId("bar-date").selectOption("custom");
+    await bar.getByTestId("bar-from").fill("2026-11-20");
+    await expect(page).toHaveURL(/[?&]cf=/);
+  };
+  await pick();
+  await sheet.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(page).not.toHaveURL(/[?&]cf=/);
+  await expect(bar.getByTestId("bar-date")).toHaveValue("");
+  await expect(bar.getByTestId("bar-dates")).toHaveCount(0);
+
+  await pick();
+  await sheet.getByRole("button", { name: "6h", exact: true }).click();
+  await expect(bar.getByTestId("bar-date").locator("option:checked")).toHaveText("Next 6 hours");
+  await expect(bar.getByTestId("bar-dates")).toHaveCount(0);
+
+  await bar.getByTestId("bar-date").selectOption("custom");
+  await expect(bar.getByTestId("bar-from")).toHaveValue("");   // opened again: not the old days
+  await bar.getByTestId("bar-to").fill("2031-01-15");   // a day gone by is dropped from a link (lib/filters/url.ts)
+  await expect(page).toHaveURL(/[?&]ct=/);
+  await expect(bar.getByTestId("bar-to")).toHaveValue("2031-01-15");
+  await expect(bar.getByTestId("bar-from")).toHaveValue("");
+});

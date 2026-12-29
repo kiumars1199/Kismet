@@ -80,10 +80,11 @@ export function barPatch(v: Bar, win: Win): Partial<FilterState> {
   const m = MULTIPLIERS.find((x) => x.key === v.mult);
   const w = v.date === "today" ? win.today : v.date === "week" ? win.week : null;
   // Airline-style range: one day picked = that day only; To before From is swapped.
-  const [a, b] = [v.from, v.to || v.from].sort();
-  const custom = v.date === "custom" && !!a;
+  // Only To picked = up to that day (Dec 29: it cut nothing, and the page didn't say so).
+  const [a, b] = v.from ? [v.from, v.to || v.from].sort() : ["", v.to];
+  const custom = v.date === "custom" && !!b;
   return {
-    closes_from: custom ? dayStart(a!) : undefined, closes_to: custom ? dayEnd(b!) : w?.closes_to,
+    closes_from: custom && a ? dayStart(a) : undefined, closes_to: custom ? dayEnd(b!) : w?.closes_to,
     ...(v.sport === MULTI ? {} : {
       topics: v.sport.startsWith("t:") ? [v.sport.slice(2)] : undefined,
       categories: v.sport.startsWith("c:") ? [v.sport.slice(2) as never] : undefined,
