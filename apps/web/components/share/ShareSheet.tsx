@@ -35,6 +35,9 @@ export function ShareSheet({ marketId, className }: { marketId: string; classNam
     if (!open && d.open) d.close();
   }, [open]);
 
+  // Share and Copy wait for the signed link (Dec 29): tapped before it was here they sent the bare page, without the bet's numbers or the sharer's
+  // invite code, so a friend who joined from it was never counted. If it can't be made, the bare page is still better than nothing.
+  const waiting = !made && !failed;
   const img = made?.image ?? "";
   const link = () => `${location.origin}${made?.path ?? `/m/${encodeURIComponent(marketId)}`}`;
 
@@ -62,11 +65,11 @@ export function ShareSheet({ marketId, className }: { marketId: string; classNam
             </div>
             <div className="flex flex-wrap gap-2">
               {canShare && (
-                <button type="button" onClick={() => navigator.share({ title: "A bet on Kismet", url: link() }).catch(() => {})}
-                  className="min-h-11 rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Share</button>
+                <button type="button" disabled={waiting} onClick={() => navigator.share({ title: "A bet on Kismet", url: link() }).catch(() => {})}
+                  className="min-h-11 rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">Share</button>
               )}
-              <button type="button" onClick={() => void copy(link())}
-                className="min-h-11 rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">{state === "copied" ? "Link copied" : "Copy link"}</button>
+              <button type="button" disabled={waiting} onClick={() => void copy(link())}
+                className="min-h-11 rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border disabled:opacity-60">{state === "copied" ? "Link copied" : "Copy link"}</button>
               {/* only with an image to save: without one it was a button that did nothing (Dec 29) */}
               {img && imgOk && <a href={img} download={`kismet-bet-${marketId}.png`} className="inline-flex min-h-11 items-center rounded-input border border-border bg-muted-bg px-4 text-sm font-medium hover:border-accent-border">Save image</a>}
             </div>

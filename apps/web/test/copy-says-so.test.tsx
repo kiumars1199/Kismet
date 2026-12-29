@@ -50,3 +50,22 @@ it("sharing a bet: no Save image when there is no image", async () => {
   await screen.findByText(/The image isn't available/);
   expect(screen.queryByText("Save image")).toBeNull();
 });
+
+it("sharing a bet: Share and Copy wait for the link with the invite code, and still work when it can't be made", async () => {
+  const shared: string[] = [];
+  Object.defineProperty(navigator, "share", { configurable: true, value: async (d: ShareData) => { shared.push(d.url!); } });
+  try {
+    for (const [ok, url] of [[true, /\/m\/1\?s=x$/], [false, /\/m\/1$/]] as const) {
+      picture = ok;
+      render(<ShareSheet marketId="1" />);
+      fireEvent.click(screen.getByTestId("share-bet"));
+      const button = screen.getByRole("button", { name: "Share", hidden: true }) as HTMLButtonElement;
+      expect(button.disabled).toBe(true);
+      expect((screen.getAllByText("Copy link")[0] as HTMLButtonElement).disabled).toBe(true);
+      await waitFor(() => expect(button.disabled).toBe(false));
+      fireEvent.click(button);
+      expect(shared.at(-1)).toMatch(url);
+      cleanup();
+    }
+  } finally { Reflect.deleteProperty(navigator, "share"); }
+});
