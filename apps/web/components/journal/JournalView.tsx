@@ -244,6 +244,7 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
         const chance = r.model_win_prob !== null ? chancePct(r.model_win_prob) : r.market_id.startsWith(KALSHI_ID_PREFIX) ? kalshiPct(r.price) : chancePct(r.price);
         const pays = betPays(r);
         const title = rowTitle(r);
+        const made = r.result === null ? null : r.pnl_usd ?? pnl(r, r.result);   // an imported bet may come without its profit: the totals above count it, its card said nothing (Dec 29)
         return (
           <li key={r.id} data-testid="my-bet" data-state={state} className="relative flex min-w-0 flex-col gap-1.5 rounded-[18px] border border-border bg-surface px-4 pb-1.5 pt-3.5">
             <div className="flex items-start justify-between gap-3">
@@ -257,7 +258,7 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
             </p>
             <p className="text-[15px] font-semibold tabular-nums text-text">
               {cash(stake(r))} → {toCent(r.shares)}
-              {r.pnl_usd !== null && r.result !== null && <span className={`ml-2 font-bold ${r.pnl_usd > 0 ? "text-positive" : r.pnl_usd < 0 ? "text-negative" : "text-muted"}`}>{net(r.pnl_usd)}</span>}
+              {made !== null && <span data-testid="bet-net" className={`ml-2 font-bold ${made > 0 ? "text-positive" : made < 0 ? "text-negative" : "text-muted"}`}>{net(made)}</span>}
             </p>
             {r.note && <p data-testid="bet-note" className="line-clamp-3 whitespace-pre-line break-words text-[13px] text-muted">{r.note}</p>}
             {r.result === null && byHand(r.market_id) && (
