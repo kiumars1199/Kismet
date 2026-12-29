@@ -1,6 +1,8 @@
 "use client";
 // /settings (T-34, docs/05 F-17, F-13, F-21): display, sizing, topics, notifications, data.
 import { LinkPending } from "@/components/shell/LinkPending";
+import { DownloadData } from "@/components/account/DownloadData";
+import { useMe } from "@/lib/me";
 import { saveFile } from "@/lib/saveFile";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { NumberInput, Segmented, Switch, btn, btnDanger, card, input } from "@/components/kit";
@@ -154,6 +156,7 @@ function Notifications() {
 
 function DataSection() {
   const [cleared, setCleared] = useState(false);
+  const signedIn = !!useMe()?.user;
   const exportAll = async () => {
     const repo = getRepo();
     const out: Record<string, unknown> = { exported_at: new Date().toISOString(), profile: await repo.profile.get() };
@@ -171,7 +174,8 @@ function DataSection() {
   return (
     <Section id="s-data" title="Your data" sub={savedWhere().data}>
       <Row title="Export" sub="Download all your settings, saves, bets and alerts as one file.">
-        <button type="button" className={btn} onClick={exportAll}>Export my data</button>
+        {/* an account's file comes from the server, as on Account: this page holds only the latest alerts, and nothing at all until it has loaded (Dec 29) */}
+        {signedIn ? <DownloadData /> : <button type="button" className={btn} onClick={exportAll}>Export my data</button>}
       </Row>
       {/* #22: signed in, the data is in the account; clearing this browser would delete nothing, so point to /account */}
       {accountsOn() ? (
