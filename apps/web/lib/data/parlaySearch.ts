@@ -24,7 +24,7 @@ import { parse } from "@/lib/search/parse";
 import { kalshiGameKey, type ParlayBet } from "./parlayBets";
 import type { Store } from "./store";
 
-export const SEARCH_GAMES = 8, SEARCH_PER_GAME = 8;
+export const SEARCH_GAMES = 8, SEARCH_PER_GAME = 8, SEARCH_ROWS = 3_000;
 const WINNER = /^kalshi:KX[A-Z0-9]+(GAME|MATCH|FIGHT)-/;
 
 /** Both sides of a market, but not a Kalshi "Not Denver": Denver's opponent has a market of its own that says it plainly. */
@@ -64,7 +64,8 @@ function find(store: Store, typed: string, kalshi: boolean): ParlayBet[] {
   const p = parse(q, { cities: store.search.cities }), chance = p.chance ?? p.price;
   const within = (x: number, r: [number, number] | undefined) => !r || (x >= r[0] && x <= r[1]);
   const { odds, filter } = kalshi ? oddsAsked(p) : { odds: undefined, filter: {} };
-  const page = apply(store, FilterState.parse({ q, view: "markets", group_by_event: false, page_size: 200, ...filter, sort: { key: "closes", dir: "asc" } }), undefined, undefined, { quick: true });
+  // Dec 29: the first 200 bets are one or two NBA games once their players' bets are open, so "nba tonight" left the other games out
+  const page = apply(store, { ...FilterState.parse({ q, view: "markets", group_by_event: false, ...filter, sort: { key: "closes", dir: "asc" } }), page_size: SEARCH_ROWS }, undefined, undefined, { quick: true });
   // "will the colts win", "colts lose": that team's bet first (it was the likelier team's); "taylor over 80": the over first (Dec 26)
   const who = kalshi && !line ? winSides(store, q) : undefined, totals = kalshi && !line && !who ? totalSides(store, q) : undefined, named = new Set((who?.bets ?? totals)?.map((b) => b.market.id)), way = kalshi ? askedIndex(q) : undefined;
   // "blazers wizards over 224.5": no such bet, so the nearest totals
@@ -77,6 +78,7 @@ function find(store: Store, typed: string, kalshi: boolean): ParlayBet[] {
     seen.add(m.id);
     if ((m.starts_at ?? Infinity) <= now || pastDated(`${m.question} ${m.event}`, now, m.closes_at)) continue;
     const game = kalshi ? kalshiGameKey(m) : gameId(m).key;
+    if (games.size >= SEARCH_GAMES && !games.has(game)) continue;   // only the first games are shown
     for (const s of side ? [side] : teams ? [m.sides[0]!] : sidesOf(m, kalshi)) {
       const pay = betQuote(m, s);
       if (pay.pays === null || !Number.isFinite(pay.pays) || pay.pays < 1.05 || pay.ask === null || !(pay.ask > 0 && pay.ask < 1) || !(s.win_prob_low > 0)) continue;
