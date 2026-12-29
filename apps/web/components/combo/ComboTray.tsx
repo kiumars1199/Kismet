@@ -53,6 +53,9 @@ async function requoteSaved() {
   }));
 }
 
+/** How often the picked bets are checked for one that has closed. */
+const CLOSED_LOOK_MS = 15_000;
+
 export function ComboTray() {
   const { legs, open, remove, clear, setOpen } = useCombo();
   const allowed = useEntitlements().canBeta("combos");   // Premium (lib/beta.ts): a saved combo stays hidden without it
@@ -82,6 +85,13 @@ export function ComboTray() {
   useEffect(() => { if (quoting) void requoteSaved(); }, [quoting]);
   useWhileWatched(requoteSaved, LEGS_LOOK_MS, { on: quoting });
   useCameBack(() => { const n = useCombo.getState().prune(); if (n > 0) setDropped((d) => d + n); });   // a bet that closed while the page sat in the background
+  // and one that closes while the page is on screen: it stayed, and the parlay went on showing what it pays (Dec 29)
+  const picked = saved && legs.length > 0;
+  useEffect(() => {
+    if (!picked) return;
+    const t = setInterval(() => { const n = useCombo.getState().prune(); if (n > 0) setDropped((d) => d + n); }, CLOSED_LOOK_MS);
+    return () => clearInterval(t);
+  }, [picked]);
   useEffect(() => {
     if (!open) return;
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -89,15 +99,14 @@ export function ComboTray() {
     return () => window.removeEventListener("keydown", esc);
   }, [open, setOpen]);
   if (!allowed) return null;
-  if (!legs.length) {
+  if (!legs.length || onParlay) {   // the Parlay page has no tray to say it in: a bet left "Your parlay" there without a word (Dec 29)
     return dropped ? (
       <p role="status" data-testid="combo-dropped" className="fixed inset-x-3 top-[calc(72px+env(safe-area-inset-top))] z-30 mx-auto max-w-[760px] rounded-card border border-border bg-surface px-4 py-3 text-[13px] text-soft">{/* under the header: at the bottom it covered a bet page's Bet button (Dec 23) */}
-        {droppedNote(dropped)} Your saved parlay is empty. <button type="button" onClick={() => setDropped(0)} className="-my-3 ml-1 inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-accent hover:underline">OK</button>
+        {droppedNote(dropped)} {!legs.length && "Your saved parlay is empty. "}<button type="button" onClick={() => setDropped(0)} className="-my-3 ml-1 inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-accent hover:underline">OK</button>
       </p>
     ) : null;
   }
 
-  if (onParlay) return null;
   const c = combo(legs);
   const ready = legs.length >= MIN_LEGS;
   return (
