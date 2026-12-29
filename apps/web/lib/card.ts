@@ -1,6 +1,6 @@
 // The Best bets card in plain language (docs/OVERHAUL.md §B, docs/overhaul-contract.md § Card, rules R2-1, R2-4).
 // Pure functions, unit-tested in test/card.test.ts: the card component only lays these out.
-import { STRONG_RECORD_NEFF, money, odds } from "@/lib/format";
+import { STRONG_RECORD_NEFF, dayMonth, money, odds } from "@/lib/format";
 import type { Market, Side } from "@/lib/types";
 import { multX } from "@/lib/mult";
 
@@ -14,11 +14,13 @@ type M = Pick<Market, "question" | "event" | "category" | "niche" | "market_type
 type S = Pick<Side, "outcome" | "side_index">;
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-/** "November 17, 2026" → "Nov 17"; "on 2026-11-21" goes (the card shows the closing time). */
+/** "November 17, 2026" → "Nov 17"; "on 2026-11-21" goes (the card shows the closing time). A day more than 300 days off keeps its year,
+ *  as every other date does (format.ts dayMonth): "by December 31, 2027" read "by Dec 31", two days away when it was a year and two days (Dec 30). */
 function dates(t: string): string {
   return t
     .replace(/\s+on \d{4}-\d{2}-\d{2}\b/g, "")
-    .replace(new RegExp(`\\b(${MONTHS.join("|")}) (\\d{1,2})(?:,? \\d{4})?`, "g"), (_, mo: string, d: string) => `${mo.slice(0, 3)} ${d}`)
+    .replace(new RegExp(`\\b(${MONTHS.join("|")}) (\\d{1,2})(?:,? (\\d{4})\\b)?`, "g"), (_, mo: string, d: string, y?: string) =>
+      y ? dayMonth(Date.UTC(+y, MONTHS.indexOf(mo), +d) / 1000, undefined, "UTC") : `${mo.slice(0, 3)} ${d}`)
     .replace(/(\d)-(\d)/g, "$1–$2");
 }
 const tidy = (t: string) => dates(t.replace(/\s+/g, " ").replace(/\?+\s*$/, "").trim());
