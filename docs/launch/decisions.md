@@ -2,6 +2,15 @@
 
 Lead log for the launch-readiness run (model → coverage → UI v2 → admin share). Newest first.
 
+## Dec 29 — Polymarket fee table settled
+- The rows left "Unverified, kept" on Dec 4 now follow Polymarket's current [Fees](https://docs.polymarket.com/trading/fees) page: crypto 0.01, culture 0.01,
+  finance 0.05, politics 0.05, tech 0.05, other 0.05 (`pipeline/common.py`, `apps/web/lib/execution.ts`).
+- Why it can be trusted: the November changes page gives the same rates, and so did most real markets' own `feeSchedule` on Dec 1 (`model-audit.md`, "the fee
+  table is out of date"). The help-center article with the old rates is older than both. The page was read through a search, not opened: its host is blocked here.
+- One rate a category is an approximation. Polymarket charges 0.01 on politics other than elections and on economics (the table overstates the fee), and 0.05 on
+  Bitcoin 5- and 15-minute up/down markets (it understates it). A market's own `feeSchedule` is the exact source.
+- Bets already logged keep the fee they were logged with, so the results record does not change.
+
 ## Dec 4 — M3: best price across venues, and the fee table
 - **Matching** (`engine/match/cross.py`, no OddsPapi request): a Polymarket token and a Kalshi token are the same bet when the sport and
   both teams agree (`names.team_score`, plus a per-league city/nickname table `names.us_team` for NBA/NFL/NHL: Kalshi "Indiana" =

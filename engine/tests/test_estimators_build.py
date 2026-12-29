@@ -46,7 +46,7 @@ def test_ask_at_skips_unquoted_sides():
 
 
 def test_fees():
-    assert V.pm_fee("crypto", 0.5, True) == pytest.approx(0.07 * 0.25)
+    assert V.pm_fee("crypto", 0.5, True) == pytest.approx(0.01 * 0.25)
     assert V.pm_fee("crypto", 0.5, False) == 0.0
     assert 0 < V.kalshi_fee(0.5)[0] <= 0.02
 
@@ -98,7 +98,7 @@ def test_crypto_rows_use_only_prices_and_candles_available_at_buy_time():
     y = next(r for r in rows if r["side"] == "yes")
     n = next(r for r in rows if r["side"] == "no")
     assert y["price"] == 0.30 and y["buy_ts"] == flag + 120 and y["won"] is False and n["won"] is True
-    assert y["fee"] == pytest.approx(0.07 * 0.3 * 0.7)
+    assert y["fee"] == pytest.approx(0.01 * 0.3 * 0.7)
     assert y["fair"]["lognormal"] + n["fair"]["lognormal"] == pytest.approx(1.0)
     assert y["event"] == "crypto:2026-11-20"
     # poison every candle that closes after the buy time: the row must not change

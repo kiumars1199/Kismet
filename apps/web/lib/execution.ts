@@ -4,10 +4,10 @@ import type { Category, Execution, StakeRow } from "@/lib/types";
 
 export const STAKES = [25, 100, 500, 1000];
 
-// pipeline/common.py FEE_RATE (weather 0.01 since M3; others unverified, see the note there): Polymarket taker fee rate by category. fee/share = rate * p * (1 - p).
+// pipeline/common.py FEE_RATE (Polymarket's own fees page, Dec 29; the note there says what one rate a category leaves out): Polymarket taker fee rate by category. fee/share = rate * p * (1 - p).
 export const FEE_RATE: Record<Category, number> = {
-  crypto: 0.07, sports: 0.05, finance: 0.04, politics: 0.04,
-  culture: 0.05, weather: 0.01, tech: 0.04, geopolitics: 0.0,
+  crypto: 0.01, sports: 0.05, finance: 0.05, politics: 0.05,
+  culture: 0.01, weather: 0.01, tech: 0.05, geopolitics: 0.0,
   other: 0.05,
 };
 export const feeRate = (cat: string | null | undefined): number =>
