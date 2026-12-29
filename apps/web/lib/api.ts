@@ -86,6 +86,7 @@ export interface EventResponse {
   event_id: string; event: string; slug: string;
   markets: StoreMarket[];                  // sorted by best estimated return
   flags: StoreMarket[];                    // flagged markets in the event (with execution)
+  listed?: { id: string; side_index: 0 | 1 }[];   // with ?list=1&<screener query>: which of `markets` that list shows, on which side, in its order
 }
 
 export type BacktestResponse = BacktestFile & {
@@ -184,6 +185,9 @@ function sendRows() {
   }
 }
 export const fetchEvent = (id: string, init?: RequestInit) => get<EventResponse>(`/api/events/${encodeURIComponent(id)}`, init);
+/** The event, with `listed`: the bets the All bets list with these filters counts for it. */
+export const fetchEventListed = async (id: string, state: FilterInput, init?: RequestInit) =>
+  get<EventResponse>(`/api/events/${encodeURIComponent(id)}?list=1${(await qs(state)).replace("?", "&")}`, init);
 export const fetchEventBySlug = (slug: string, init?: RequestInit) => get<EventResponse>(`/api/events/by-slug/${encodeURIComponent(slug)}`, init);
 export const fetchCurve = (segment: string, h: number, init?: RequestInit) =>
   get<Curve>(`/api/model/curve?${new URLSearchParams({ segment, h: String(h) })}`, init);

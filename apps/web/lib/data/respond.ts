@@ -259,6 +259,14 @@ export function eventBody(store: Store, markets: StoreMarket[], tier: Tier = "pr
   };
 }
 
+/** "+3 more in this event" on All bets: which of the event's bets that list counts, in its order. The count is of the bets that match every filter and
+ *  the search; opened, it showed all the event's bets at a price that fits, a hundred of them under "+3" (Dec 29). */
+export function listedIn(store: Store, body: EventResponse, f: FilterState): { id: string; side_index: 0 | 1 }[] {
+  const sent = new Set(body.markets.map((m) => m.id));
+  const all = { ...f, view: "markets" as const, favorites_only: undefined, group_by_event: false, page: 1, page_size: Number.MAX_SAFE_INTEGER };
+  return apply(store, all, undefined, undefined, { quick: true }).rows.flatMap((r) => (sent.has(r.market.id) ? [{ id: r.market.id, side_index: r.side.side_index }] : []));
+}
+
 /** /api/markets/[id] and the /m/[id] page. `shown` = the tier the market itself is shaped for (a Free reveal = "pro"). */
 const NONE: LedgerStats = { entries: 0, graded: 0, wins: 0, losses: 0, avg_pnl: null, avg_clv: null };
 /** T-290: a category's test record beside the same category's live record (best bets only, like the ledger). */

@@ -1,4 +1,5 @@
-import { apiRowBudget, eventBody, notFound, withTier } from "@/lib/data/respond";
+import { apiRowBudget, eventBody, listedIn, notFound, withTier } from "@/lib/data/respond";
+import { parse } from "@/lib/filters/url";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,6 +10,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const markets = store.byEvent.get(id);
     const body = markets && eventBody(store, markets, tier);
     if (!body) return notFound("Event");
-    return (await apiRowBudget(req, tier, me, body.markets.map((m) => m.id))) ?? Response.json(body);
+    const query = new URL(req.url).searchParams;
+    const listed = query.has("list") ? { listed: listedIn(store, body, parse(query)) } : {};
+    return (await apiRowBudget(req, tier, me, body.markets.map((m) => m.id))) ?? Response.json({ ...body, ...listed });
   });
 }
