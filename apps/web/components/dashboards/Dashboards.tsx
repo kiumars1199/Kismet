@@ -4,7 +4,7 @@
 import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Dialog, PageTitle, btn, btnDanger, btnGhost, btnPrimary, card, input } from "@/components/kit";
 import { PANEL_KINDS, PanelBody, fullViewHref, needsView, panelTitle, segName, type PanelKind } from "@/components/dashboards/panels";
 import { useEntitlements } from "@/lib/entitlements";
@@ -255,6 +255,8 @@ function AddPanel({ open, onClose, onAdd }: { open: boolean; onClose: () => void
 
 function Rename({ open, board, onClose }: { open: boolean; board: Dashboard; onClose: () => void }) {
   const [name, setName] = useState(board.name);
+  // each opening starts from the name it has: one typed and then cancelled came back in the box, a tap on Save away (Dec 28)
+  useEffect(() => { if (open) setName(board.name); }, [open, board.name]);
   const save = () => { if (name.trim()) void getRepo().dashboards.update(board.id, { name: name.trim().slice(0, 60) }); onClose(); };
   return (
     <Dialog open={open} onClose={onClose} title="Rename dashboard">
