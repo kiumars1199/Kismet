@@ -13,7 +13,7 @@ import { useRef } from "react";
 import type { ApiRow } from "@/lib/api";
 import { betQuote, quoteStars, RETURN_HELP_ONE } from "@/lib/betFigures";
 import { checkHref } from "@/lib/check/href";
-import { cardVenue, chanceLine, INTL_ONLY, plainTitle, sideLabel, starsHelp, US_SMALL_PRINT } from "@/lib/card";
+import { cardVenue, chanceLine, INTL_ONLY, plainTitle, sideLabel, starsHelp, US_SMALL_PRINT, usOtherSide } from "@/lib/card";
 import { useEntitlements } from "@/lib/entitlements";
 import { chanceLine as basisLine } from "@/lib/chance-line";
 import { LogBetButton } from "@/components/journal/LogBetButton";
@@ -35,6 +35,7 @@ export function BetCard({ r, nonPick }: { r: ApiRow; pro?: boolean; nonPick?: bo
   const when = useWhen(m.closes_at);
   const ref = useRef<HTMLElement>(null);
   const v = cardVenue(m, s);
+  const intl = v.kind === "intl-only" && !usOtherSide(m, s);   // not on Polymarket US at all
   // Pro's live price (60 s, from /api/book) is the international book: shown inside "Why this bet?" only, and only
   // for a card priced there
   const live = useLiveAsk(m.tokens?.[s.side_index], useEntitlements().can("live_data") && v.kind !== "us", ref);
@@ -84,10 +85,10 @@ export function BetCard({ r, nonPick }: { r: ApiRow; pro?: boolean; nonPick?: bo
         {when.game} · {when.closes}
       </p>
       <div data-slot="bet" className="mt-auto pt-1">
-        {v.kind === "intl-only"
+        {intl
           ? <p data-testid="intl-only" className="flex min-h-11 items-center justify-center rounded-xl border border-border bg-raised/60 px-3 text-center text-xs text-muted">{INTL_ONLY}</p>
-          : <VenueButton m={m} s={s} className="min-h-12 w-full sm:min-h-11" />}
-        {v.kind !== "intl-only" && <LogBetButton market={m} side={s} className="mt-2 w-full" />}
+          : <VenueButton m={m} className="min-h-12 w-full sm:min-h-11" />}
+        {!intl && <LogBetButton market={m} side={s} className="mt-2 w-full" />}
         <Link href={checkHref(m.id, s.side_index)} data-testid="check-link" aria-label={`Check this bet: ${m.question}`}
           className="relative z-10 mt-1 flex min-h-11 items-center justify-center rounded-xl text-sm font-semibold text-accent-hover hover:text-accent-soft">Check</Link>
         <div className="relative z-10 mt-1"><HowToBet links={venueLinks(m)} /></div>

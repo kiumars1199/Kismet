@@ -6,28 +6,28 @@
 // international venue as before. Keep the props stable.
 import { VenueAvailability } from "@/components/venues/VenueAvailability";
 import type { VenueKey } from "@/lib/venues/availability-text";
-import type { Market, Side } from "@/lib/types";
+import type { Market } from "@/lib/types";
 import { funnel } from "@/lib/telemetry";
 import { venueOf } from "@/lib/trade/venue";
 import { RiskNote } from "./RiskNote";
 
 type VenueMarket = Pick<Market, "url" | "kalshi_ticker" | "id"> & Partial<Pick<Market, "us" | "best">>;
 
-/** Where the primary button goes, or null when there is none (international only). The US quote prices the best side. */
-export function primaryVenue(m: VenueMarket, s?: Pick<Side, "side_index">): { name: string; key: string; href: string } | null {
+/** Where the primary button goes, or null when there is none (international only). Polymarket US sells both sides of a bet it lists. */
+export function primaryVenue(m: VenueMarket): { name: string; key: string; href: string } | null {
   if (m.us === undefined) {
     const v = venueOf(m);
     return { name: v.name, key: v.name.toLowerCase(), href: v.href };
   }
-  if (m.us && (!s || !m.best || s.side_index === m.best.side_index)) return { name: "Polymarket US", key: "polymarket-us", href: m.us.url };
+  if (m.us) return { name: "Polymarket US", key: "polymarket-us", href: m.us.url };
   return null;
 }
 
 /** The availability venue for a button's data-venue key. */
 export const venueKeyOf = (key: string): VenueKey => (key === "polymarket-us" ? "polymarket_us" : key === "kalshi" ? "kalshi" : "polymarket_intl");
 
-export function VenueButton({ m, s, className = "", label = "Bet on" }: { m: VenueMarket; s?: Pick<Side, "side_index">; className?: string; label?: string }) {
-  const v = primaryVenue(m, s);
+export function VenueButton({ m, className = "", label = "Bet on" }: { m: VenueMarket; className?: string; label?: string }) {
+  const v = primaryVenue(m);
   if (!v) return null;
   return (
     <>

@@ -31,8 +31,9 @@ async function fetchBook(token: string, q: number, cat: string, stake?: number):
 }
 
 /** UI v2 A-Detail "Price today": the price chart sits under the hero, outside "More numbers". */
-export function DrawerHistory({ market }: { market: Market }) {
-  return <PriceHistory id={market.id} outcome={market.best.outcome} />;
+export function DrawerHistory({ market, side }: { market: Market; side: 0 | 1 }) {
+  // the page of one side drew the other side's price (Dec 29)
+  return <PriceHistory id={market.id} outcome={(market.sides[side] ?? market.best).outcome} flip={side !== market.best.side_index} />;
 }
 /** Where else it can be bought, with each venue's payout: under "How to place it". */
 export function DrawerVenues({ market }: { market: Market }) {
