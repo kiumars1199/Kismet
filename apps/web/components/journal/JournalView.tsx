@@ -258,7 +258,7 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
             </p>
             <p className="text-[15px] font-semibold tabular-nums text-text">
               {cash(stake(r))} → {toCent(r.shares)}
-              {made !== null && <span data-testid="bet-net" className={`ml-2 font-bold ${made > 0 ? "text-positive" : made < 0 ? "text-negative" : "text-muted"}`}>{net(made)}</span>}
+              {made !== null && <span data-testid="bet-net" className={`ml-2 inline-block font-bold ${made > 0 ? "text-positive" : made < 0 ? "text-negative" : "text-muted"}`}>{net(made)}</span>}
             </p>
             {r.note && <p data-testid="bet-note" className="line-clamp-3 whitespace-pre-line break-words text-[13px] text-muted">{r.note}</p>}
             {r.result === null && byHand(r.market_id) && (

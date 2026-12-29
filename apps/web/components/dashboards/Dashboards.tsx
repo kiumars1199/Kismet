@@ -133,7 +133,7 @@ export function DashboardView({ id }: { id: string }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link href="/dashboards" className="text-sm text-muted hover:text-text">Dashboards<LinkPending late /></Link>
-          <h1 className="mt-1 text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{d.name}</h1>
+          <h1 className="mt-1 break-words text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{d.name}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={btn} onClick={() => setAdding(true)}>Add a box</button>
