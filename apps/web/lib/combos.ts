@@ -82,9 +82,9 @@ const gameOfLeg = (l: Placed): string => {
   return code ? `k:${l.niche ?? ""}|${code}` : /\/event\/([^/?#]+?-\d{4}-\d{2}-\d{2})(?![^-/?#])/.exec(l.url ?? "")?.[1] ?? l.event_id;
 };
 /** The day and teams in a Kalshi event's ticker: "26DEC08SACDEN" of both "KXNBAGAME-26DEC08SACDEN" and "KXNBATOTAL-26DEC08SACDEN". null without teams:
- *  "KXBTC-26DEC28" and "KXHIGHNY-26DEC28" share a day, not a game. */
+ *  "KXBTC-26DEC28" and "KXHIGHNY-26DEC28" share a day, not a game. A player's bet has the player after the game ("KXNBAPTS-26DEC29HOULAL-LALLJAMES23"). */
 export const kalshiGameCode = (event_id: string): string | null =>
-  gameCode(/^kalshi:[^-]+-([^-]+)$/.exec(event_id)?.[1]);
+  gameCode(/^kalshi:[^-]+-([^-]+)(?:-|$)/.exec(event_id)?.[1]);
 
 export function combo(legs: (Pick<Leg, "ask" | "fee" | "q" | "q_low" | "event_id" | "event"> & Partial<Pick<Leg, "url" | "niche">>)[]): Combo {
   const q = prod(legs.map((l) => l.q));
