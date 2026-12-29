@@ -159,3 +159,16 @@ test("trading config says enabled:false: no empty Trade slot is left in the acti
   await expect(page.getByRole("button", { name: /^Trade/ })).toHaveCount(0);
   await expect(page.getByTestId("trade-slot")).toHaveCount(0);
 });
+
+// Dec 29: opened on a slow phone before the page's code was there, "More numbers" showed no chart, no live price and no bet size, for good.
+test("More numbers opened before the page's code has loaded still gets its chart", async ({ page }) => {
+  let go = () => {};
+  const held = new Promise<void>((ok) => { go = ok; });
+  await page.route("**/_next/static/**/*.js*", async (r) => { await held; await r.continue(); });
+  await page.goto("/m/6674492", { waitUntil: "commit" });
+  await openMoreOnPage(page);
+  await expect(page.getByTestId("more-numbers")).toHaveAttribute("open", "");
+  await page.waitForTimeout(300);
+  go();
+  await expect(page.getByTestId("history-chart")).toBeVisible({ timeout: 15_000 });
+});
