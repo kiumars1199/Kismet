@@ -6,6 +6,7 @@
 // scrolls, and once the list is in the page it is put back. Scrolling is not a layout shift, so nothing counts as CLS.
 // Trade-off: on a full-load Back the user sees the top of the list for a moment before it moves to their place.
 import { useEffect } from "react";
+import { wentBack } from "@/lib/wentBack";
 
 const PREFIX = "bets-scroll:";
 /** Give up putting the position back after this long (a list that never gets tall enough, a slow page). */
@@ -28,17 +29,17 @@ const docRevisit = () => {
   return t === "back_forward" || t === "reload";
 };
 let firstMount = true;
-let traversedAt = -Infinity;   // a popstate inside /bets (a filter Back) mounts nothing: only one just before this mount counts
-if (typeof window !== "undefined") window.addEventListener("popstate", () => { traversedAt = performance.now(); });
+let used: number | null = null;   // each Back puts the position back once
 
 export function BetsScrollRestore() {
   useEffect(() => {
     const h = window.history;
     h.scrollRestoration = "manual";
     const { key } = entryKey();
-    const target = (firstMount && docRevisit()) || performance.now() - traversedAt < 1_000 ? read(key) : null;
+    const back = wentBack();
+    const target = (firstMount && docRevisit()) || (back !== null && back !== used) ? read(key) : null;
     firstMount = false;
-    traversedAt = -Infinity;
+    used = back;
 
     let stop = () => {};
     if (target != null) {
