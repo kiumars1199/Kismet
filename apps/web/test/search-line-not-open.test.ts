@@ -46,13 +46,12 @@ describe("a line nobody has opened yet", () => {
     expect(b.search?.relaxed).toBeUndefined();
   });
 
-  it("the spread is open, only outside the payout range picked: it never says that no bet is open", async () => {
+  it("the spread is open, only outside the payout range picked: nothing else stands in for it", async () => {
     state.rows = [NYK, SPREAD];
     _resetKalshiHome();
     const s = await getStore();
     const b = (await kalshiListBody(s, { ...defaultState(), view: "flags", strict_tier: true, venue: "kalshi", q: "knicks -3.5", pays_min: 1.1, pays_max: 1.5 }, "pro", "s"))!;
-    expect(tickers(b)).toEqual([NYK[0]]);
-    expect(b.search?.relaxed).toBe("No bet in this list matches “knicks -3.5” right now. Showing “knicks” instead.");
+    expect([b.total, b.search?.relaxed]).toEqual([0, undefined]);
   });
 
   it("a team with no game still finds nothing", async () => {

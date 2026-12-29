@@ -492,8 +492,10 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
     if (!ks) return null;
     const list = (f: FilterState) => (live ? marketsPage(ks, f) : freeFlagsPage(ks, f, sampleKey, fallback, true, sample));
     let page = list(f);
-    // "knicks -3.5" before Kalshi opens their spreads said nothing matched, with their next game open (All bets shows it): the search without the number, and it says so. "In this list": that spread can be open and only outside the payout range picked
-    const bare = f.q && !page.total ? withoutNumber(f.q, f.tz) : undefined, near = bare ? list({ ...f, q: bare }) : undefined;
+    // "knicks -3.5" before Kalshi opens their spreads said nothing matched, with their next game open (All bets shows it): the search without the number, and it says so.
+    // Not when that bet is open and only outside the payout range picked: "tre jones over 14.5" must not turn into the opposite bet (Dec 29)
+    const bare = f.q && !page.total ? withoutNumber(f.q, f.tz) : undefined, anyRange = { ...f, page: 1, pays_min: undefined, pays_max: undefined };
+    const near = bare && !list(anyRange).total ? list({ ...f, q: bare }) : undefined;
     if (near?.total) page = { ...near, search: { chips: page.search?.chips ?? [], relaxed: `No bet in this list matches “${f.q!.trim()}” right now. Showing “${bare}” instead.` } };
     return { page, scanned_at: ks.meta.scanned_at };
   };
