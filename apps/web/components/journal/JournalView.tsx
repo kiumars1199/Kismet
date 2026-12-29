@@ -18,13 +18,14 @@ import { beatClose, betPays, breakdown, byHand, clv, day, fromCsv, hasPage, idsT
 import { getRepo, storeReady } from "@/lib/repo";
 import { together } from "@/lib/together";
 import { useOnce } from "@/lib/useOnce";
+import { warmed } from "@/lib/warmed";
 import { useCameBack } from "@/lib/online";
 import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { JournalEntry } from "@/lib/repo/types";
 import { numberText } from "@/lib/intl";
 
-const AddBet = dynamic(() => import("./AddBet").then((m) => m.AddBet), { ssr: false });   // only once "Add a bet" is tapped
+const [AddBet, useAddBetWarm] = warmed(dynamic(() => import("./AddBet").then((m) => m.AddBet), { ssr: false }), () => import("./AddBet").then((m) => m.AddBet));   // after the page, before the tap
 const JournalCharts = dynamic(() => import("./JournalCharts").then((m) => m.JournalCharts), { ssr: false, loading: () => <div aria-hidden="true" className="h-[312px] animate-pulse rounded-card bg-muted-bg" /> });
 
 
@@ -78,6 +79,7 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
   const [all, setAll] = useState({ open: false, settled: false });
   const [editing, setEditing] = useState<JournalEntry | null>(null);
   const [adding, setAdding] = useState(false);
+  useAddBetWarm();
   const [msg, setMsg] = useState<string | null>(null);
   const beat = useMemo(() => {
     const known = rows.map(beatClose).filter((x): x is boolean => x !== null);
