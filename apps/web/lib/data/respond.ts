@@ -22,6 +22,7 @@ import { honestList } from "./honest";
 import { RANGES, chanceP } from "@/lib/ice-home";
 import { gameOf, isKalshiGame } from "@/lib/kalshiGame";
 import { rangePays } from "@/lib/betFigures";
+import { withoutNumber } from "@/lib/check/without-number";
 import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
 import { delayMin, rowCap } from "@/lib/settings-core";
@@ -499,7 +500,15 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
   const work = async (f = q) => {
     const s = await store();
     const ks = await getKalshiHomeStore(live || isFreeView(s) ? s : freeView(s));
-    return ks ? { page: live ? marketsPage(ks, f) : freeFlagsPage(ks, q, sampleKey, fallback, true, sample), scanned_at: ks.meta.scanned_at } : null;
+    if (!ks) return null;
+    const list = (f: FilterState) => (live ? marketsPage(ks, f) : freeFlagsPage(ks, f, sampleKey, fallback, true, sample));
+    let page = list(f);
+    // "knicks -3.5" before Kalshi opens their spreads said nothing matched, with their next game open (All bets shows it): the search without the number, and it says so.
+    // Not when that bet is open and only outside the payout range picked: "tre jones over 14.5" must not turn into the opposite bet (Dec 29)
+    const bare = f.q && !page.total ? withoutNumber(f.q, f.tz) : undefined, anyRange = { ...f, page: 1, pays_min: undefined, pays_max: undefined };
+    const near = bare && !list(anyRange).total ? list({ ...f, q: bare }) : undefined;
+    if (near?.total) page = { ...near, search: { chips: page.search?.chips ?? [], relaxed: `No bet in this list matches “${f.q!.trim()}” right now. Showing “${bare}” instead.` } };
+    return { page, scanned_at: ks.meta.scanned_at };
   };
   const shared = share && !sample ? await sharedKalshiPage(q, () => work(), live ? "" : fallback ? "free-spares-topics" : "free-spares") : await work();
   t?.mark("kalshi");   // Kalshi's numbers are the same for every plan: no Free banding, no Free delay (docs/03 Kalshi bets)
