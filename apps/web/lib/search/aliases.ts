@@ -55,6 +55,9 @@ export const TOPIC_ALIASES: Record<string, string> = {
   fed: "finance.fed", stocks: "finance.stocks", stock: "finance.stocks",
 };
 
+/** The college game goes by the same word: "football tonight" found nothing on a Tuesday with three bowl games (Dec 29). "nfl" and "nba" stay the pros. */
+export const COLLEGE_TOO: Record<string, string> = { football: "sports.cfb", basketball: "sports.ncaab" };
+
 // Labels and slugs from the taxonomy, so a new topic is searchable without touching this file.
 // Two-letter labels ("US") and "other" are skipped; an explicit alias above always wins.
 for (const [id, node] of Object.entries(TAXONOMY)) {
