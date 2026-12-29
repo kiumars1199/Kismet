@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { btn, btnPrimary, card } from "@/components/kit";
 import { fetchEnds } from "@/lib/fetchEnds";
 import { onThisAccount } from "@/lib/notify";
+import { useNotifyChanged } from "@/lib/notifyChanged";
 import { saidSignedOut } from "@/lib/signedOut";
 
 type State = "checking" | "unsupported" | "ios-install" | "off-server" | "blocked" | "off" | "on" | "busy" | "error";
@@ -66,21 +67,11 @@ export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
     }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
-  // "Allow them in your settings, then come back": someone who did still read that they were blocked, with no button, until a reload (Dec 29). Looked at
-  // again when they come back, and when the browser says the answer changed (a computer asks beside the address, so the page never goes away).
-  const shown = useRef(state);
-  useEffect(() => { shown.current = state; }, [state]);
-  useEffect(() => {
-    const look = () => {
-      if (document.visibilityState === "hidden" || !canPush()) return;
-      const blocked = Notification.permission === "denied";
-      if (["blocked", "off", "on"].includes(shown.current) && blocked !== (shown.current === "blocked")) void refresh();
-    };
-    let asked: PermissionStatus | null = null, here = true;
-    void navigator.permissions?.query({ name: "notifications" }).then((p) => { if (here) { asked = p; p.addEventListener("change", look); } }, () => {});
-    document.addEventListener("visibilitychange", look);
-    return () => { here = false; asked?.removeEventListener("change", look); document.removeEventListener("visibilitychange", look); };
-  }, [refresh]);
+  // "Allow them in your settings, then come back": someone who did still read that they were blocked, with no button, until a reload (Dec 29)
+  useNotifyChanged(() => {
+    if (!canPush() || !["blocked", "off", "on"].includes(state)) return;
+    if ((Notification.permission === "denied") !== (state === "blocked")) void refresh();
+  });
 
   const turnOn = async () => {
     setState("busy");

@@ -11,6 +11,7 @@ import { TAXONOMY } from "@/lib/taxonomy";
 import { timeZoneOptions } from "@/lib/timezones";
 import { markZoneChosen } from "@/lib/repo/homeZone";
 import { askPermission, browserAlertsOn, notifyState, setBrowserAlerts, type NotifyState } from "@/lib/notify";
+import { useNotifyChanged } from "@/lib/notifyChanged";
 import { PAYOUT_PREFS, type PayoutPref } from "@/lib/payout-pref";
 import Link from "next/link";
 import { getRepo } from "@/lib/repo";
@@ -134,6 +135,7 @@ function Notifications() {
   const [state, setState] = useState<NotifyState>("unsupported");
   const [on, setOn] = useState(true);
   useEffect(() => { setState(notifyState()); setOn(browserAlertsOn()); }, []);
+  useNotifyChanged(() => setState(notifyState()));   // allowed in the browser's settings meanwhile: it still said "Blocked" (Dec 29)
   const toggle = async (v: boolean) => {
     setBrowserAlerts(v);
     setOn(v);
