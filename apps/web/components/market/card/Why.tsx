@@ -10,7 +10,7 @@ import { useState, type ReactNode } from "react";
 import type { ApiRow } from "@/lib/api";
 import { betQuote, quoteStars } from "@/lib/betFigures";
 import { chanceLine } from "@/lib/chance-line";
-import { backLine, cardVenue, STAKE, INTL_ONLY, NOT_FOR_US } from "@/lib/card";
+import { backLine, cardVenue, STAKE, INTL_ONLY, NOT_FOR_US, intlNote, usOtherSide } from "@/lib/card";
 import { costPct, ESTIMATE_HELP, money, pct, ret } from "@/lib/format";
 import type { Proof } from "@/lib/proof";
 import type { Execution } from "@/lib/types";
@@ -160,7 +160,8 @@ export function Why({ r, livePrice, nonPick, open: startOpen = false }: { r: Api
           {m.tier === "edge" && <Line label="Confidence">Lower: the price beats past results by less than our cautious estimate needs.</Line>}
         </dl>
         {notes.length > 0 && <ul className="mt-1 space-y-0.5 text-xs text-warning">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
-        {v.kind === "intl-only" && (
+        {usOtherSide(m, s) && <p className="mt-2 text-xs text-muted">{intlNote(m, s)}</p>}
+        {v.kind === "intl-only" && !usOtherSide(m, s) && (
           <p data-testid="why-intl" className="mt-2 text-xs text-muted">
             {INTL_ONLY}.
             <VenueAvailability venue="polymarket_intl" className="mt-1 text-left" />

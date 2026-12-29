@@ -409,5 +409,11 @@ export function cardVenue(m: Pick<Market, "us" | "best">, s: Pick<Side, "side_in
 }
 export const US_SMALL_PRINT = "Polymarket US price, incl. its fee";
 export const INTL_ONLY = "International only, not on Polymarket US";
+/** The side the US quote isn't for, on a bet Polymarket US does list. It sells both sides there; only its price for this one isn't in our data.
+ *  Dec 29: these said "International only, not on Polymarket US" and lost the bet button. */
+export const usOtherSide = (m: Partial<Pick<Market, "us" | "best">>, s: Pick<Side, "side_index">): boolean => !!m.us && !!m.best && s.side_index !== m.best.side_index;
+export const US_OTHER_SIDE = "Price from Polymarket's international site. Polymarket US can differ.";
+/** The venue line of a side with no US quote. A bet that is only on Polymarket US has its US price on both sides. */
+export const intlNote = (m: Partial<Pick<Market, "us" | "best" | "venue">>, s: Pick<Side, "side_index">): string => (!usOtherSide(m, s) ? INTL_ONLY : m.venue === "us" ? US_SMALL_PRINT : US_OTHER_SIDE);
 export const NOT_FOR_US = "Not available to US residents";
 export const priceText = (ask: number | null) => (ok(ask) ? odds(ask) : "—");

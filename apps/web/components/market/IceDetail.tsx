@@ -157,7 +157,7 @@ export function RatedCard() {
 
 /** "How to place it": three plain steps; step 3 is the highest price where the edge holds (our chance minus the venue's fee). */
 export function HowToPlace({ m, s, nonPick = false }: { m: Market; s: Side; nonPick?: boolean }) {
-  const v = primaryVenue(m, s);
+  const v = primaryVenue(m);
   const max = maxPrice(s, betQuote(m, s).fee);
   const holds = !nonPick && edgeAbove0(s) && max > 0;
   const steps = [

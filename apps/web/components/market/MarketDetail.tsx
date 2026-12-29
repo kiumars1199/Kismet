@@ -36,7 +36,7 @@ import { AddToCombo } from "@/components/combo/AddToCombo";
 import { drawerHref } from "./drawer";
 import { TradeButton, VenueLink } from "@/components/trade/TradeButton";
 import { VenueButton, primaryVenue } from "@/components/trade/VenueButton";
-import { INTL_ONLY, NOT_FOR_US, STAKE, US_SMALL_PRINT, plainTitle, sideLabel } from "@/lib/card";
+import { INTL_ONLY, NOT_FOR_US, STAKE, US_SMALL_PRINT, intlNote, plainTitle, sideLabel, usOtherSide } from "@/lib/card";
 import { Count } from "@/components/kit";
 import { ProofLine } from "@/components/results/ProofLine";
 
@@ -246,7 +246,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
         </summary>
         <div className="mt-4 flex flex-col gap-4">
       <TrackRecord data={data} />
-      {opened && <DrawerHistory market={m} />}
+      {opened && <DrawerHistory market={m} side={s.side_index as 0 | 1} />}
       <DrawerVenues market={m} />
 
       {/* Gate 2: a bet that isn't a pick (a closest game) gets no value, edge or return headline; only its chance and price, above */}
@@ -394,15 +394,15 @@ function BetBar({ m, s, page }: { m: StoreMarket; s: Side; page: boolean }) {
     // edge to edge: a page has 16 px at its sides under 380 px wide and 20 above (app/layout.tsx), the drawer always 20. With 20 on both, the page
     // slid sideways on an iPhone 375 px wide (Dec 28).
     // only a real bet button sticks: an international-only bet (no button) keeps its label and link in the flow, so it never covers the page
-    <div data-testid="bet-bar" className={m.us !== undefined && !primaryVenue(m, s) ? "flex flex-col gap-1" : `sticky z-20 border-t border-border bg-surface/95 pb-3 pt-3 backdrop-blur md:-mx-6 md:px-6 ${page ? "-mx-4 bottom-[calc(64px+env(safe-area-inset-bottom))] px-4 min-[380px]:-mx-5 min-[380px]:px-5 md:bottom-0" : "-mx-5 -bottom-10 px-5"}`}>
+    <div data-testid="bet-bar" className={m.us !== undefined && !primaryVenue(m) ? "flex flex-col gap-1" : `sticky z-20 border-t border-border bg-surface/95 pb-3 pt-3 backdrop-blur md:-mx-6 md:px-6 ${page ? "-mx-4 bottom-[calc(64px+env(safe-area-inset-bottom))] px-4 min-[380px]:-mx-5 min-[380px]:px-5 md:bottom-0" : "-mx-5 -bottom-10 px-5"}`}>
       {/* T-302 (§G1/§F1): same rule as the card. US-listed → Polymarket US; us === null → International only, with the
           international link kept as a plain secondary link that says US residents can't use it. Old scans (no `us`) unchanged. */}
       {m.us === undefined
         ? <VenueLink m={m} className="flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-input bg-accent px-4 font-semibold text-on-accent hover:bg-accent-hover" />
-        : primaryVenue(m, s)
+        : primaryVenue(m)
           ? <div className="flex flex-col gap-1">
-              <VenueButton m={m} s={s} label={`${sideLabel(s)} on`} className="min-h-12 w-full sm:min-h-11" />
-              {m.us && m.us.ask != null && <p data-testid="us-price" className="text-center text-xs text-muted">Pays {betQuote(m, m.best).paysText} on Polymarket US · {US_SMALL_PRINT}</p>}
+              <VenueButton m={m} label={`${sideLabel(s)} on`} className="min-h-12 w-full sm:min-h-11" />
+              {usOtherSide(m, s) ? <p data-testid="us-other-side" className="text-center text-xs text-muted">{intlNote(m, s)}</p> : m.us && m.us.ask != null && <p data-testid="us-price" className="text-center text-xs text-muted">Pays {betQuote(m, m.best).paysText} on Polymarket US · {US_SMALL_PRINT}</p>}
             </div>
           : <div className="flex flex-col gap-1">
               <p data-testid="intl-only" className="flex min-h-11 items-center justify-center rounded-input border border-border bg-raised/60 px-3 text-center text-xs text-muted">{INTL_ONLY}</p>

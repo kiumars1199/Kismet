@@ -23,7 +23,7 @@ import { SCORE_FORMULA, SCORE_LABEL, SCORE_MEANS } from "@/lib/check/score";
 import { cash } from "@/lib/format";
 import { chancePct, pricePct } from "@/lib/chance";
 import { effectivePrice, fillText, numberChars, typedNumber } from "@/lib/check/price";
-import { INTL_ONLY, US_SMALL_PRINT, stars } from "@/lib/card";
+import { INTL_ONLY, US_OTHER_SIDE, US_SMALL_PRINT, stars } from "@/lib/card";
 import { paysAfterFee } from "@/lib/check/pays";
 import { gapPts, NOT_A_PICK } from "@/lib/betFigures";
 import { chanceLineText } from "@/lib/chance-line";
@@ -403,6 +403,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   // Anything else gets our chance and the price, no edge, score or return: the same answer the bet's card gives.
   const buyable = cur?.base.buyable !== false;
   const rated = !!cur && buyable && side === data?.side && !!data?.has_edge;
+  const onUs = !!data?.market.links.some((l) => l.venue === "polymarket-us");   // it sells both sides there; our US price is for one of them
   const verdict = useMemo(() => {
     if (!r || !cur || r.error || r.chance === null || r.multiplier === null) return null;
     if (!buyable) return { label: "NOT RATED", good: false, line: "No Polymarket US price right now, so there is nothing to buy at the listed price. We don't rate it." };
@@ -621,9 +622,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
               {rated && r.error !== "no_model" && <p data-testid="check-formula" className="pb-2 leading-relaxed">{SCORE_FORMULA}</p>}
             </details>
             {cur.base.venue !== "intl" && (
-              <p data-testid="check-venue" className="text-xs text-muted">{cur.base.venue === "us" ? US_SMALL_PRINT : INTL_ONLY}</p>
+              <p data-testid="check-venue" className="text-xs text-muted">{cur.base.venue === "us" ? US_SMALL_PRINT : !onUs ? INTL_ONLY : data.market.venue === "polymarket-us" ? US_SMALL_PRINT : US_OTHER_SIDE}</p>
             )}
-            {cur.base.venue !== "intl-only" && (
+            {(cur.base.venue !== "intl-only" || onUs) && (
               <LogBetButton key={`${data.market.id}:${side}`} className="w-full sm:w-auto" price={Number.isNaN(price) ? undefined : price} stakeUsd={Number.isNaN(stake) ? undefined : stake}
                 target={{ id: data.market.id, question: data.market.question, category: data.market.category, niche: data.market.niche, side_index: side, outcome: cur.outcome, win_prob: cur.base.winProb }} />
             )}

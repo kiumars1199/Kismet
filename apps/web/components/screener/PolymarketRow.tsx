@@ -16,7 +16,7 @@ import { basisWords, pastBets } from "@/components/market/labels";
 import { useBacktest } from "@/components/market/TierNote";
 import type { ApiRow } from "@/lib/api";
 import { betQuote } from "@/lib/betFigures";
-import { INTL_ONLY, NOT_FOR_US, STAKE, cardVenue, dollars, plainTitle } from "@/lib/card";
+import { INTL_ONLY, NOT_FOR_US, STAKE, cardVenue, dollars, intlNote, plainTitle, usOtherSide } from "@/lib/card";
 import { chanceOf, shownChance, wholePct } from "@/lib/ice-home";
 import { costPct, pct } from "@/lib/format";
 import { funnel } from "@/lib/telemetry";
@@ -41,7 +41,7 @@ export function PolymarketRowView({ r, more = 0, sport, day, pick = false, venue
   const q = betQuote(m, s);
   const c = chanceOf(m, s);
   const chance = pick ? shownChance(s) : c.p;
-  const btn = primaryVenue(m, s);
+  const btn = primaryVenue(m);
   const intl = venueOf(m);
   const title = plainTitle(m, s);
   const back = q.pays !== null ? dollars(q.pays * STAKE) : null;
@@ -93,7 +93,8 @@ export function PolymarketRowView({ r, more = 0, sport, day, pick = false, venue
             {pick && <PickRecord />}
             {r.price_at !== undefined && <li data-testid="poly-age">Price read <Ago at={r.price_at} />.</li>}
             {more > 0 && <li>+{more} more in this game</li>}
-            {v.kind === "intl-only" && (
+            {usOtherSide(m, s) && <li>{intlNote(m, s)}</li>}
+            {v.kind === "intl-only" && !btn && (
               <li data-testid="why-intl">
                 {INTL_ONLY}. <span className="font-medium text-warning">{NOT_FOR_US}.</span>{" "}
                 <a href={intl.href} target="_blank" rel="noopener noreferrer" data-venue="polymarket-intl" className="inline-flex min-h-11 items-center underline underline-offset-4">Open on international Polymarket</a>

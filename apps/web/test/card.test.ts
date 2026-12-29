@@ -1,7 +1,8 @@
 // T-302 lib/card.ts: plain titles, the one-denominator chance, the $10 line, stars and the venue a card shows
 // (docs/OVERHAUL.md §B, §G1; rules R2-1, R2-4).
 import { describe, expect, it } from "vitest";
-import { backLine, cardVenue, plainTitle, sideLabel, stars, winsInTen, winsLine } from "@/lib/card";
+import { INTL_ONLY, US_OTHER_SIDE, US_SMALL_PRINT, backLine, cardVenue, intlNote, plainTitle, sideLabel, stars, winsInTen, winsLine } from "@/lib/card";
+import { primaryVenue } from "@/components/trade/VenueButton";
 import { bannedHits } from "@/lib/banned";
 import { gateMarket } from "@/lib/data/gate";
 import type { Market, Side, StoreMarket } from "@/lib/types";
@@ -162,5 +163,11 @@ describe("cardVenue (§G1)", () => {
   it("the US quote prices the best side only", () => {
     const other = base.sides.find((x) => x.side_index !== base.best.side_index)!;
     expect(cardVenue(base, other).kind).toBe("intl-only");
+    // Dec 29: the words said the bet wasn't on Polymarket US, which sells both sides of it
+    expect(intlNote(base, other)).toBe(US_OTHER_SIDE);
+    expect(intlNote({ ...base, venue: "us" }, other)).toBe(US_SMALL_PRINT);
+    expect(intlNote({ ...base, us: null }, other)).toBe(INTL_ONLY);
+    expect(primaryVenue(base)?.key).toBe("polymarket-us");
+    expect(primaryVenue({ ...base, us: null })).toBeNull();
   });
 });

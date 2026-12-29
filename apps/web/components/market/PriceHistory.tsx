@@ -1,6 +1,6 @@
 "use client";
 
-// F14: the market's price over time (best side, % chance), with its basis line. Fixed height in every state, so the
+// F14: the market's price over time (this side, % chance), with its basis line. Fixed height in every state, so the
 // drawer never jumps. Data: GET /api/markets/<id>/history (Polymarket prices only).
 import { useEffect, useState } from "react";
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
@@ -16,7 +16,8 @@ export const HISTORY_CARD_H = "min-h-[360px]";
 const day = (t: number) => new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const when = (t: number) => new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric" });
 
-export function PriceHistory({ id, outcome }: { id: string; outcome: string }) {
+/** `flip`: the history is the best side's; the other side of a two-way bet is 1 − that. */
+export function PriceHistory({ id, outcome, flip = false }: { id: string; outcome: string; flip?: boolean }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -27,7 +28,7 @@ export function PriceHistory({ id, outcome }: { id: string; outcome: string }) {
   }, [id, retry]);
 
   const body = state.status === "ok" ? state.body : null;
-  const pts = body?.points ?? [];
+  const pts = (body?.points ?? []).map((p) => (flip ? { ...p, p: 1 - p.p } : p));
   return (
     <figure className={`m-0 flex ${HISTORY_CARD_H} flex-col rounded-card border border-border bg-surface p-4`} data-testid="price-history">
       <figcaption className="mb-2 h-5 shrink-0 text-sm font-semibold">Price over time</figcaption>
