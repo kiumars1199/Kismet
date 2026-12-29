@@ -51,9 +51,19 @@ const GAME_TAIL = /^\d{2}[A-Z]{3}\d{2}(?:\d{4})?([A-Z]{4,6})$/;
 
 /** Fans of two teams type "spurs": a bet that names Tottenham answers to it as well as San Antonio's. So do Wolverhampton
  *  and Minnesota to "wolves". */
+const CLUB_WORDS: [RegExp, string][] = [
+  [/\btottenham\b/i, "spurs"], [/\bwolverhampton\b/i, "wolves"],
+  // "inter milan" is typed for Kalshi's "Inter vs Sassuolo", and must not find AC Milan, which is "Milan" there (lib/search/spelling.ts EUROPE)
+  [/\bInter(?:nazionale)?\b(?! (?:Miami|Club|Turku|Bratislava|de ))/, "intermilan"], [/\bathletic club\b/i, "bilbao"], [/\bm[oö]nchengladbach\b/i, "gladbach"],
+  [/\b(?:nc|north carolina) (?:state\b|st\.)(?! (?:senate|house|legislature|supreme|court|government)\b)/i, "nc wolfpack"],   // "nc state" is looked for by these words: Polymarket writes "NC State"
+];
+const CLUBS = /tottenham|wolverhampton|\binter(?:nazionale)?\b|athletic club|nchengladbach|\b(?:nc|north carolina) st/i;   // one look for the many titles with none
 export const spursToo = (text: string): string[] => {
-  const team = /\b(?:tottenham|wolverhampton)\b/i.exec(text)?.[0];
-  return !team ? NONE : /^t/i.test(team) ? ["spurs"] : ["wolves"];
+  const team = CLUBS.exec(text);
+  if (!team) return NONE;
+  const out: string[] = [];
+  for (const [is, word] of CLUB_WORDS) if (is.test(text)) out.push(word);
+  return out;
 };
 
 /** Polymarket writes a team's name out ("76ers vs. Nets"), so what fans type for it found nothing there (Dec 28: "sixers", "bucs", "mavs"). Name as
@@ -108,7 +118,7 @@ const TITLES: Record<string, string[]> = { KXSB: ["super", "bowl"], KXNBA: ["fin
 
 /** Small sports whose titles name only the two sides ("Luke Littler vs Cor Dekker"): "darts" offered football draws (Dec 29). The series says the sport. */
 const SPORTS: [RegExp, string[]][] = [
-  [/DARTS/, ["darts"]],
+  [/DARTS/, ["darts"]], [/^KXSERIEA/, ["serie", "a"]],
   [/RUGBY|SIXNATIONS|UNIONNATIONS|FRA14|EPCR|^KX(?:URC|MLR|NRLCHAMP|SLRCHAMP|PREM(?:MATCH|CHAMP)?$)/, ["rugby"]],
   [/TABLETENNIS|ITTF|LIGAPRO|^KXW?TT(?:MATCH|STAR|ELITE)/, ["table", "tennis", "ping", "pong"]],
   [/^KX(?:NCAA[A-Z]*?)?LAX|^KX(?:NLL|PLL|WLL|W?GLG)/, ["lacrosse"]],   // not LAX anywhere: KXHIGHLAX is the weather in Los Angeles

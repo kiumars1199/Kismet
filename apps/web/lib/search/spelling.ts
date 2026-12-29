@@ -29,7 +29,7 @@ const KNOWN_AS: Record<string, string> = {
   "fighting irish": "notre dame", "nittany lions": "penn state", "scarlet knights": "rutgers", "sun devils": "arizona state", "yellow jackets": "georgia tech",
   "red raiders": "texas tech", "blue devils": "duke", "mean green": "north texas",
   "red devils": "manchester united", gunners: "arsenal", toffees: "everton", hammers: "west ham", toon: "newcastle", magpies: "newcastle", bvb: "dortmund",
-  mvg: "michael van gerwen",
+  mvg: "michael van gerwen", "fairleigh dickinson": "fdu", "long island university": "liu",
 };
 /** With the team's own name before it, that name is enough: "notre dame fighting irish". */
 const NICKNAME = new RegExp(`\\b(?:${Object.entries(KNOWN_AS).map(([nick, name]) => `(?:${name} )?${nick}`).join("|")})\\b`, "g");
@@ -38,6 +38,23 @@ const byName = (typed: string): string => KNOWN_AS[typed] ?? Object.values(KNOWN
  *  (Dec 29). Only what follows the name is left out, so a title that has it in full is found as before. */
 const CLUB = /\b(?:afc )?(arsenal|aston villa|blackburn|bournemouth|brentford|brighton|burnley|cardiff|chelsea|coventry|crystal palace|everton|fulham|hull|ipswich|leeds|leicester|liverpool|manchester (?:city|united|utd)|middlesbrough|newcastle|norwich|nottingham forest|sheffield (?:united|utd|wednesday)|southampton|stoke|sunderland|swansea|tottenham|watford|west brom|west ham|wolverhampton)(?: (?:fc|afc|hotspurs?|united|utd|city|town|(?:(?:and|&) )?hove albion|albion|wanderers))+\b/g;
 const FOREST = /\bnott(?:s|m|'m)?\.? forest\b/g, AFC = /\bafc (?=bournemouth\b)/g;
+/** Europe's clubs by their full name: Kalshi writes "Dortmund", "Leverkusen", "Vallecano", "Milan" for AC Milan and "Inter" (Dec 29: "borussia dortmund"
+ *  and "ac milan" found nothing, "fc barcelona" Köln's games, "atletico madrid" Real's). What stands around the name is left out. */
+const AROUND = new RegExp("\\b(?:(?:fc|cf|ac|as|ssc|ss|acf|rb|vfb|vfl|sc|tsg|fsv|rcd|rc|ca|losc|olympique(?: de)?|borussia|bayer|eintracht|werder|hellas|deportivo|04|05) )*"
+  + "(barcelona|sevilla|valencia|villarreal|osasuna|espanyol|mallorca|girona|alaves|celta|real (?:madrid|betis|sociedad)|roma|napoli|lazio|milan|fiorentina|lecce|monza|verona|juventus|bologna|genoa|torino|udinese|venezia|parma|"
+  + "dortmund|leverkusen|frankfurt|leipzig|bremen|mainz|schalke|stuttgart|freiburg|hoffenheim|augsburg|wolfsburg|koln|bayern|marseille|lyon|monaco|lille|lens)(?: (?:fc|cf|04|05|munich|munchen|calcio))*\\b", "g");
+/** Names with none of Kalshi's words in them, or with another club's: "inter milan" was Milan's games too. "intermilan" is lib/kalshiTeams.ts's word for it. */
+const EUROPE: [RegExp, string][] = [
+  [/\b(?:fc )?(?:inter(?:nazionale)? milano?|internazionale)\b/g, "intermilan"], [/\bathletic (?:club(?: (?:de )?bilbao)?|bilbao)\b/g, "bilbao"], [/\batletico (?:de )?madrid\b/g, "atletico"],
+  [/\brayo(?: vallecano)?\b/g, "vallecano"], [/\bracing (?:de )?santander\b/g, "santander"], [/\bcelta de vigo\b/g, "celta"], [/\b(?:borussia )?m(?:o|oe)nchengladbach\b|\bborussia gladbach\b/g, "gladbach"],
+  [/\b(?:hamburger sv|hsv)\b/g, "hamburg"], [/\b(?:1\.? ?)?(?:fc )?(?:cologne|koln)\b/g, "koln"], [/\bwerder(?! bremen)\b/g, "bremen"],
+];
+const europe = (q: string): string => {
+  const plain = fold(q), name = EUROPE.reduce((s, [is, to]) => s.replace(is, to), plain).replace(AROUND, "$1");
+  return name === plain ? q : name;
+};
+/** NC State is "NC St." in basketball and "North Carolina St." in football; both have the nickname (lib/collegeTeams.ts), and Polymarket's titles get it in lib/kalshiTeams.ts. The state itself is not the team. */
+const NC_STATE = /\b(?:nc|n\.c\.|north carolina) (?:state|st\b\.?)(?: wolfpack)?(?=\s|$)(?! (?:senate|house|legislature|supreme|court|government|petersburg)\b)/g;
 /** "world darts championship", "pdc darts": Kalshi's matches name only the two players, and the sport is all we know of them (lib/kalshiTeams.ts). */
 const DARTS = /\b(?:(?:pdc )?world darts(?: championships?)?|darts world championships?|pdc(?: world championships?| darts)?)\b/g;
 /** "bowl games", "college bowls", "unc bowl game": college football in December and January. No game's title says "bowl", so these listed cities that may
@@ -51,7 +68,7 @@ const SEASON_WINS = /\b(?:season )?win totals?\b|\b(?:total|(?:regular )?season)
 export const seasonWins = (q: string): string => q.replace(SEASON_WINS, SEASON_WORD).replace(SO_MANY_WINS, `$1 ${SEASON_WORD}`);
 export const SEASON_WORD = "seasonwins";
 /** A search as titles write it: "gas prices" as "gas price", which finds both (it found only titles that say "prices", Dec 27); initials joined, "s&p" as one word, and a bet slip's "o47.5", "u 47.5" as "over 47.5", "under 47.5" ("England U21" is a team). Lower case in and out. */
-export const asSearched = (q: string): string => joinInitials(seasonWins(q)).replace(/\bprices\b/g, "price").replace(CONFERENCE, "$1 champion").replace(FOREST, "nottingham forest").replace(AFC, "").replace(CLUB, "$1").replace(/\butd\b/g, "united").replace(NICKNAME, byName).replace(DARTS, "darts").replace(COLLEGE, "$1").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
+export const asSearched = (q: string): string => europe(joinInitials(seasonWins(q))).replace(/\bprices\b/g, "price").replace(CONFERENCE, "$1 champion").replace(NC_STATE, "nc wolfpack").replace(FOREST, "nottingham forest").replace(AFC, "").replace(CLUB, "$1").replace(/\butd\b/g, "united").replace(NICKNAME, byName).replace(DARTS, "darts").replace(COLLEGE, "$1").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
 
 const SAINTS = "louis|john|joseph|mary|peter|paul|francis|thomas|bonaventure|cloud|kitts|lucia|gallen|pauli|etienne|patrick|gilloise|helens";
 const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\bsaint[ -](?=(?:${SAINTS})\\b)`);
