@@ -42,15 +42,23 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
 
   // exact match wins; otherwise the last applied preset shows as modified
   const same = items.filter((i) => sameView(i.state, state));
-  const exact = same.find((i) => i.id === activeId) ?? same[0];   // a duplicate has the same filters: the one tapped, not always the first (Dec 24)
+  const exact = same.find((i) => i.id === activeId) ?? same.filter((i) => i.user).pop() ?? same[0];   // a duplicate has the same filters: the one tapped, not always the first (Dec 24)
   const active = exact ?? items.find((i) => i.id === activeId);
   const dirty = !exact && !!active;
+  // The view on screen is the one a later change belongs to. With A chosen, "+ Save this view" made B, and after one more change this bar still said
+  // "A · modified": Save wrote B's filters over A (Dec 29)
+  const [booting, setBooting] = useState(true);   // until the session's view is read
+  useEffect(() => {
+    if (booting || !exact || exact.id === activeId) return;
+    setActiveId(exact.id); session.set(exact.id);
+  }, [booting, exact, activeId]);
 
   // mount: remember the active preset; a shared link offers "Save to my views"
   useEffect(() => {
     if (booted.current) return;
     booted.current = true;
     setActiveId(session.get());
+    setBooting(false);
     const url = new URL(window.location.href);
     const shared = url.searchParams.get(SHARE_KEY);
     if (!shared) return;
