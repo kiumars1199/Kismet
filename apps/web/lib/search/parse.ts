@@ -4,7 +4,7 @@ import type { FilterState, SortKey } from "@/lib/filters/state";
 import { TAXONOMY } from "@/lib/taxonomy";
 import type { MarketType } from "@/lib/types";
 import { plainLines } from "./typed";
-import { CONTEXT_ALIASES, TEXT_ALIASES, TOPIC_ALIASES } from "./aliases";
+import { COLLEGE_TOO, CONTEXT_ALIASES, TEXT_ALIASES, TOPIC_ALIASES } from "./aliases";
 
 export const SLUG_URL = /polymarket\.com\/(?:[a-z]{2}\/)?(?:event|market)\/([^/?#\s]+)/i;
 
@@ -273,7 +273,12 @@ const WORD_RULES: Rule[] = [
     return { kind: "time", label };
   }),
   phraseRule(Object.keys(PHRASES), (w, p) => PHRASES[w]!(p)),
-  phraseRule(Object.keys(TOPIC_ALIASES), (w, p) => addTopic(p, TOPIC_ALIASES[w]!)),
+  phraseRule(Object.keys(TOPIC_ALIASES), (w, p) => {
+    const chip = addTopic(p, TOPIC_ALIASES[w]!), college = COLLEGE_TOO[w];
+    if (!college) return chip;
+    addTopic(p, college);
+    return { ...chip, label: title(w) };
+  }),
 ];
 /** "world cup", "world series": a name, not the World topic, which "world" on its own still is. */
 const WORLD = /^world(?=\s+\S)/i;

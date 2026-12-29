@@ -88,13 +88,12 @@ describe("team nicknames on Kalshi", () => {
     expect(ids("hawks")).toEqual(["ATL", "ATL6", "214", "CHA2", "ATL20", "186"]);
     expect(ids("charlotte")[1]).toBe("CHA2");
   });
-  it("Carolina Hurricanes is the hockey team, hurricanes the weather", () => {
+  it("hurricanes is a word to look for, which finds Carolina's games and the storms (Dec 29: as the weather's topic it hid the games)", () => {
     expect(parse("carolina hurricanes")).toMatchObject({ text: ["carolina", "hurricanes"] });
-    expect(parse("carolina hurricanes").topics).toBeUndefined();
-    expect(parse("hurricanes").topics).toEqual(["weather.hurricanes"]);
+    for (const q of ["carolina hurricanes", "hurricanes"]) expect(parse(q).topics, q).toBeUndefined();
   });
-  it("the search box reads every nickname as a name (hurricanes stay weather)", () => {
+  it("the search box reads every nickname as a name", () => {
     const misread = Object.values(KALSHI_TEAMS).flatMap((t) => Object.values(t)).filter((n) => parse(n).text.join(" ") !== n);
-    expect(misread).toEqual(["hurricanes canes"]);
+    expect(misread).toEqual([]);
   });
 });

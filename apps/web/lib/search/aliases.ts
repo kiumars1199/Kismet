@@ -7,7 +7,7 @@ export const TEXT_ALIASES: Record<string, string> = {
   barca: "barcelona",
   "man u": "manchester united", "man utd": "manchester united", "man united": "manchester united",
   "man city": "manchester city",
-  "carolina hurricanes": "carolina hurricanes",   // the team: "hurricanes" on its own is the weather (Dec 26)
+  "table tennis": "table tennis",   // kept whole: its own sport, not tennis (Dec 29)
   psg: "paris saint-germain",
   real: "real madrid", "real madrid": "real madrid",
   nyc: "new york", "new york city": "new york",
@@ -55,13 +55,17 @@ export const TOPIC_ALIASES: Record<string, string> = {
   fed: "finance.fed", stocks: "finance.stocks", stock: "finance.stocks",
 };
 
+/** The college game goes by the same word: "football tonight" found nothing on a Tuesday with three bowl games (Dec 29). "nfl" and "nba" stay the pros. */
+export const COLLEGE_TOO: Record<string, string> = { football: "sports.cfb", basketball: "sports.ncaab" };
+
 // Labels and slugs from the taxonomy, so a new topic is searchable without touching this file.
 // Two-letter labels ("US") and "other" are skipped; an explicit alias above always wins.
 for (const [id, node] of Object.entries(TAXONOMY)) {
   const slug = id.split(".").at(-1)!.replace(/-/g, " ");
   for (const k of [node.label.toLowerCase().replace(/ & /g, " and "), node.label.toLowerCase().split(" & ")[0]!, slug]) {
     if (k.length < 3 && k !== "ai") continue;
-    if (k === "other" || k in TOPIC_ALIASES) continue;
+    // "hurricanes" is Carolina's team first, and hid its games (Dec 29); as a word it still finds the storms too
+    if (k === "other" || k === "hurricanes" || k in TOPIC_ALIASES) continue;
     TOPIC_ALIASES[k] = id;
   }
 }
