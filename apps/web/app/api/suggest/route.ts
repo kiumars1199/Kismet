@@ -10,12 +10,11 @@ import type { SuggestResponse } from "@/lib/api";
 import type { Store } from "@/lib/data/store";
 import { rangeSide } from "@/lib/data/gate";
 import { withTier } from "@/lib/data/respond";
-import { entityOf } from "@/lib/data/suggest";
+import { entityOf, topicsTyped } from "@/lib/data/suggest";
 import { can } from "@/lib/entitlements";
 import { betQuote } from "@/lib/betFigures";
 import { apply } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
-import { TOPIC_ALIASES } from "@/lib/search/aliases";
 import { describe, parse } from "@/lib/search/parse";
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
 
@@ -39,7 +38,6 @@ function countsFor(store: Store) {
   }
   return c;
 }
-const KEYS = Object.keys(TOPIC_ALIASES);
 
 export async function GET(req: Request): Promise<Response> {
   const sp = new URL(req.url).searchParams;
@@ -68,10 +66,8 @@ export async function GET(req: Request): Promise<Response> {
     });
 
     // Topics: the last typed word as a prefix of a topic name or alias ("we" → Weather), minus topics already parsed.
-    const last = q.toLowerCase().split(/\s+/).at(-1) ?? "";
     const counts = countsFor(store);
-    const ids = last.length < 2 ? [] : [...new Set(KEYS.filter((k) => k.startsWith(last)).map((k) => TOPIC_ALIASES[k]!))];
-    const topics = ids
+    const topics = topicsTyped(q)
       .filter((id) => !p.topics?.includes(id) && (counts[id] ?? 0) > 0)
       .map((id) => ({ id, label: TAXONOMY[id]?.label ?? id, count: counts[id]! }))
       .sort((a, b) => b.count - a.count)
