@@ -41,3 +41,31 @@ it("counts them", async () => {
   await screen.findByText("41");
   expect(document.body.textContent).toBe("Bets41Closing in 6 h3");
 });
+
+// Dec 30: All bets opens with no site picked. A search there lists Kalshi's bets under the others; its box had only the others
+const poly = (id: string) => { const side = { side_index: 0, outcome: "Yes", ask: 0.5, win_prob: 0.5, roi_pct: 1, pays: 2 }; return { market: { id, question: `Poly ${id}`, closes_at: 4_000_000_000, category: "sports", sides: [side], best: side }, side }; };
+const answer = (rows: unknown[], kalshi: number) => vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+  rows, total: rows.length, page: 1, page_size: 6, pages: 1, kalshi: { total: kalshi, rows: Array.from({ length: Math.min(5, kalshi) }, (_, i) => row(`KXNBAGAME-${i}`, 72, true)) },
+}), { status: 200, headers: { "Content-Type": "application/json" } })));
+const search = async (kind: string) => {
+  const p = await getRepo().presets.insert({ name: "Lakers", query: parse("q=lakers") } as never);
+  return { id: "p2", kind, preset_id: p.id, title: null, query: null } as unknown as DashboardPanel;
+};
+
+it("a search with no site picked: Kalshi's bets are there when they are the only ones", async () => {
+  answer([], 68);
+  render(<PanelBody panel={await search("preset_table")} />);
+  expect(await screen.findAllByRole("link")).toHaveLength(5);
+  expect(document.body.textContent).toContain("68 matching");
+  cleanup();
+  render(<PanelBody panel={await search("kpi")} />);
+  expect((await screen.findAllByText("68")).length).toBe(2);
+});
+
+it("and beside the others: six in all, three of each, counted together", async () => {
+  answer(["a", "b", "c", "d", "e", "f"].map(poly), 68);
+  render(<PanelBody panel={await search("preset_table")} />);
+  const links = await screen.findAllByRole("link");
+  expect(links.map((a) => /^Lakers/.test(a.textContent!))).toEqual([false, false, false, true, true, true]);
+  expect(document.body.textContent).toContain("74 matching");
+});
