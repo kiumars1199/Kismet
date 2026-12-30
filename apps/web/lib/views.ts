@@ -38,9 +38,12 @@ export function viewById(id: string | null | undefined, presets: Preset[]): View
   return r.success ? { id, name: p.name, state: r.data } : null;
 }
 
+/** Saved views in the order of their own bar, which can be rearranged. The menus and search had them as the browser held them (Dec 30). */
+export const inBarOrder = (presets: readonly Preset[]): Preset[] => [...presets].sort((a, b) => a.position - b.position);
+
 export const allViews = (presets: Preset[]) => [
   ...BUILTIN_VIEWS.filter((v) => !("old" in v)).map((v) => ({ id: v.id, name: v.name })),
-  ...presets.map((p) => ({ id: p.id, name: p.name })),
+  ...inBarOrder(presets).map((p) => ({ id: p.id, name: p.name })),
 ];
 
 /** Link that opens a view in the screener ("/?…" or "/markets?…"). */
