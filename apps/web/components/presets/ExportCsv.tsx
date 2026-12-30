@@ -1,6 +1,6 @@
 "use client";
 // "Export CSV" of the current view (docs/05 F-18): every page of /api/markets for `state`, flat, max 5,000 rows.
-import { saveFile } from "@/lib/saveFile";
+import { fileDay, saveFile } from "@/lib/saveFile";
 import Link from "next/link";
 import { useState } from "react";
 import { fetchMarkets } from "@/lib/api";
@@ -35,7 +35,7 @@ export function ExportCsv({ state }: { state: FilterState }) {
       })).filter((r) => keep(r.market.id));
       // "0 rows exported" and a file with only a header, under "12 bets match" (Dec 28)
       if (!rows.length) return setMsg(kalshi ? "Kalshi bets can't be exported." : "No bets here can be exported.");
-      saveFile(new Blob(["﻿" + toCsv(rows)], { type: "text/csv;charset=utf-8" }), `kismet-${new Date().toISOString().slice(0, 10)}.csv`);
+      saveFile(new Blob(["﻿" + toCsv(rows)], { type: "text/csv;charset=utf-8" }), `kismet-${fileDay()}.csv`);
       setMsg((rows.length >= MAX_ROWS ? `First ${formatCount(MAX_ROWS)} rows exported` : `${plural(rows.length, "row")} exported`) + (kalshi ? ", without the Kalshi bets" : ""));
     } catch {
       setMsg("Export failed. Try again.");
