@@ -129,7 +129,9 @@ export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "pre
   "hit", "reach", "make", "makes", "there", "be", "happen", "happening",   // "chiefs make the playoffs" (Dec 27): Kalshi writes "Playoff Qualifiers"
   "parlay", "parlays", "sgp",   // "chiefs parlay" (Dec 27): no bet's title says it
   "that", "which", "give", "gives",   // "bets that pay over 2x" (Dec 30)
-  "playing", "plays", "what", "by"]);   // "chase to score", "colts lose" (Dec 26): which side is lib/check/kalshi-find.ts
+  "playing", "plays", "what", "by",
+  "what's", "what’s", "whats", "when", "when's", "when’s", "whens", "play", "picks", "wager", "wagers",   // "when do the lakers play", "what's on tonight", "best picks today" (Dec 30)
+  ]);   // "chase to score", "colts lose" (Dec 26): which side is lib/check/kalshi-find.ts
 
 const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   ...Object.fromEntries(["50/50", "50-50", "50 50"].map((w) => [w, (p: ParsedQuery) => ((p.chance = [0.4, 0.55]), { kind: "chance" as const, label: "Coin flip (40–55%)" })])),
@@ -277,6 +279,10 @@ const SAID: Rule[] = [
   [re("(?:cpi|consumer price index)(?: (?:reports?|numbers?|data|index))?"), (_, p) => said(p, "cpi")],
   [re("jobs? (?:report|numbers)"), (_, p) => addTopic(p, "finance.jobs")],
   [re("shut(?:s|ting)? down"), (_, p) => said(p, "shutdown")],
+  // the Oscars' and Grammys' own names: "best" was taken as "best return first", which left "picture" (Dec 30)
+  [re("best (?:picture|actor|actress|director|supporting actor|supporting actress|original score|original song|original screenplay|adapted screenplay|animated feature|animated film|new artist|international feature|documentary|visual effects|song|album|movie|film|drama|comedy)"), (m, p) => said(p, m[0].toLowerCase())],
+  // "lakers next game", "next chiefs game": the bets open are the next game's, and no title says "next". Not "next president", or a game's name
+  [/^next(?=\s+(?:\S+\s+){0,3}(?:games?|match|matches|fights?)(?:\s|$|[,;?!.]))/i, () => null],
   [re("nfl champions?"), (_, p) => said(p, "super bowl")],
   [re("(?:it )?snow(?:s|ing|fall)?"), (_, p) => said(p, "snow", "weather.precipitation")],
   [re("(?:it )?rain(?:s|ing)?"), (_, p) => addTopic(p, "weather.precipitation")],
