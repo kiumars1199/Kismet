@@ -4,6 +4,7 @@
 // /alerts?filters=<screener query> offers "Current filters" as a view. /alerts?tab=inbox opens the inbox.
 // #23/#64 (Marc, Nov 20): delivery is said plainly. The open tab checks every 2 minutes (bell + browser notification);
 // email is the server cron (/api/alerts/run daily, /api/alerts/run/soon every 10 minutes), paid plans only, never in demo.
+import { shortBet } from "@/lib/shortBet";
 import { LinkPending } from "@/components/shell/LinkPending";
 import { foundLine, useBetSearch } from "@/components/search/useBetSearch";
 import Link from "next/link";
@@ -59,7 +60,7 @@ export function toggleChannel(channels: readonly AlertChannel[], ch: AlertChanne
 /** The bet an alert is about, in its card's words: this side's, never the other's. */
 export const betName = (m: Market, side: 0 | 1 | null): string => {
   const s = m.sides[side ?? m.best.side_index] ?? m.best;
-  return (m.id.startsWith(KALSHI_ID_PREFIX) ? kalshiTitle(m.question, s.outcome) : fullTitle(m, s)).slice(0, 80);
+  return shortBet(m.id.startsWith(KALSHI_ID_PREFIX) ? kalshiTitle(m.question, s.outcome) : fullTitle(m, s), 80);
 };
 /** What a price alert starts on: 2 points under this side's price now, so it waits for a drop. null: no price on it. */
 export const targetFor = (m: Market, side: 0 | 1 | null): number | null => {
@@ -399,7 +400,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
         {d.kind !== "preset_match" && (
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-muted">{WHICH_BET[d.kind] ?? "Which bet"}</span>
-            <MarketPicker current={current} side={d.side_index} kalshi={takesKalshi(d.kind)} onPick={(h) => { const n = h.question.slice(0, 80); set({ market_id: h.id, side_index: h.side_index, ...(d.kind === "market_price" && h.id !== d.market_id ? { threshold: null } : {}), name: ours ? n : d.name }); setAuto(n); }} />
+            <MarketPicker current={current} side={d.side_index} kalshi={takesKalshi(d.kind)} onPick={(h) => { const n = shortBet(h.question, 80); set({ market_id: h.id, side_index: h.side_index, ...(d.kind === "market_price" && h.id !== d.market_id ? { threshold: null } : {}), name: ours ? n : d.name }); setAuto(n); }} />
             {lost === d.market_id && d.market_id && <p role="alert" className="text-sm text-muted">{d.name || "That bet"} didn&apos;t load. <button type="button" onClick={() => setAgain((n) => n + 1)} className="-my-3 min-h-11 font-semibold text-accent-hover underline">Try again</button></p>}
             {d.market_id && (
               <Segmented label="Side" value={String(d.side_index ?? 0)} onChange={(v) => pickSide(v === "1" ? 1 : 0)}
