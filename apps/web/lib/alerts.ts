@@ -17,6 +17,7 @@ import { UniqueViolation } from "@/lib/repo/types";
 import type { BigTrade } from "@/lib/bigtrade";
 import type { Settlement } from "@/lib/journal";
 import type { Execution, Market, Side } from "@/lib/types";
+import { openedDay } from "@/lib/presets-name";
 import { builtinState, onHomeVenue } from "@/lib/views";
 
 export const KIND_LABEL: Record<AlertRule["kind"], string> = {
@@ -157,7 +158,7 @@ const kept = <T>(was: Record<string, T>, ids: string[]): Record<string, T> => Ob
 
 async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
   if (rule.kind === "preset_match") {
-    const q = FilterState.safeParse(rule.query ?? {});
+    const q = FilterState.safeParse({ ...(rule.query as object | null), ...openedDay(rule.query, d.now?.getTime()) });
     if (!q.success) return [];
     // made with a built-in view: that view as it is now, not the copy saved with the alert (Dec 24: the old ones matched nothing)
     const f = builtinState((rule.query as { _view?: string } | null)?._view) ?? q.data;

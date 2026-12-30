@@ -36,6 +36,7 @@ import { StoreNotice } from "@/components/auth/StoreNotice";
 import { QuotaExceeded, SignedOut } from "@/lib/repo/supabase";
 import type { AlertChannel, AlertRule } from "@/lib/repo/types";
 import type { Market } from "@/lib/types";
+import { alertQuery } from "@/lib/presets";
 import { allViews, viewById } from "@/lib/views";
 
 const DEV = process.env.NODE_ENV !== "production";
@@ -349,7 +350,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
     if (d.kind === "preset_match") {
       const v = d.view_id === KEPT ? { id: null, name: keptName(d.query), state: null } : d.view_id === "current" ? { id: "current", name: "Current filters", state: parse(filters ?? "") } : viewById(d.view_id, presets);
       if (!v) return;
-      query = v.state ? { ...v.state, _view: v.id, _view_name: v.name } : d.query;
+      query = v.state ? { ...alertQuery(v.state), _view: v.id, _view_name: v.name } : d.query;
       name ||= v.name;
     }
     name ||= KIND_LABEL[d.kind];
