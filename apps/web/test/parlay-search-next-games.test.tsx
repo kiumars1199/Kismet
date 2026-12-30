@@ -46,6 +46,7 @@ it("a bet that isn't a sport's says why, with the way to it", () => {
   expect(res).toEqual({ bets: [], why: "other" });
   show("bitcoin", res);
   expect(screen.queryByTestId("parlay-no-match")).toBeNull();
+  expect(screen.getByTestId("parlay-not-sports").textContent).toContain("This search finds sports bets. For a parlay with other bets, use Check a parlay.");   // the checker takes any bet
   expect(screen.getByRole("link", { name: "See the open bets for “bitcoin”" }).getAttribute("href")).toBe("/markets?q=bitcoin");
   expect(ask("zzzzzz")).toEqual({ bets: [] });
 });
