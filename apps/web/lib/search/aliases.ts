@@ -11,6 +11,7 @@ export const TEXT_ALIASES: Record<string, string> = {
   "table tennis": "table tennis",   // kept whole: its own sport, not tennis (Dec 29)
   psg: "paris saint-germain",
   real: "real madrid", "real madrid": "real madrid",
+  "real gdp": "gdp",   // Dec 30: Kalshi's own title, "US real GDP growth in Q4 2026?", was read as Real Madrid and found nothing on Today
   nyc: "new york", "new york city": "new york",
   la: "los angeles",
   sf: "san francisco",
