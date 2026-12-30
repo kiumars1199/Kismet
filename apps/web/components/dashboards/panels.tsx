@@ -144,16 +144,27 @@ function MarketRows({ rows, pro }: { rows: ApiRow[]; pro: boolean }) {
   );
 }
 
+const BOX_ROWS = 6;
+/** How many bets a view has, as the All bets page counts them: every list on that page. */
+const foundIn = (d: Awaited<ReturnType<typeof fetchView>>) => d.total + (d.kalshi?.total ?? 0) + (d.unpriced?.total ?? 0);
+
 function PresetTable({ state }: { state: FilterState }) {
   const pro = useProfile().numbers_mode === "pro";
-  const q = { ...state, group_by_event: false, page: 1, page_size: 6 };
+  const q = { ...state, group_by_event: false, page: 1, page_size: BOX_ROWS };
   const r = useLoad(JSON.stringify(q), () => fetchView(q));
   if (r.error) return <Failed />;
   if (!r.data) return <Loading />;
   const kalshi = kalshiList(state) ? r.data.kalshi : undefined;
   if (kalshi?.rows.length) return <><p className="text-xs text-muted"><Count n={kalshi.total} /> matching</p><KalshiRows rows={kalshi.rows} /></>;
-  if (!r.data.rows.length) return <Muted>Nothing matches this view right now.</Muted>;
-  return <><p className="text-xs text-muted"><Count n={r.data.total} /> matching</p><MarketRows rows={r.data.rows} pro={pro} /></>;
+  // a search on All bets, no site picked: Kalshi's bets come beside the rows here too (Dec 30: a "lakers" box left out all 68, or said nothing matched)
+  const also = r.data.kalshi?.rows ?? [], rows = r.data.rows;
+  if (!rows.length && !also.length) return <Muted>Nothing matches this view right now.</Muted>;
+  const first = Math.max(BOX_ROWS / 2, BOX_ROWS - also.length);   // both kinds are in view, in that page's order
+  return <>
+    <p className="text-xs text-muted"><Count n={foundIn(r.data)} /> matching</p>
+    {rows.length > 0 && <MarketRows rows={also.length ? rows.slice(0, first) : rows} pro={pro} />}
+    {also.length > 0 && <KalshiRows rows={also.slice(0, BOX_ROWS - Math.min(first, rows.length))} />}
+  </>;
 }
 
 function Kpi({ state }: { state: FilterState }) {
@@ -173,12 +184,12 @@ function Kpi({ state }: { state: FilterState }) {
     </div>
   );
   // Kalshi's list is in order of money traded, so its highest chance isn't known here: the two counts
-  if (kalshiList(state)) return <div className="grid grid-cols-2 gap-4 py-2">{cell("Bets", formatCount(a.kalshi?.total ?? 0))}{cell("Closing in 6 h", formatCount(b.kalshi?.total ?? 0))}</div>;
+  if (kalshiList(state) || (!first && !!a.kalshi?.total)) return <div className="grid grid-cols-2 gap-4 py-2">{cell("Bets", formatCount(foundIn(a)))}{cell("Closing in 6 h", formatCount(foundIn(b)))}</div>;
   return (
     <div className="grid grid-cols-3 gap-4 py-2">
-      {cell(home ? "Bets" : state.view === "flags" ? "Best bets" : "Markets", formatCount(a.total))}
+      {cell(home ? "Bets" : state.view === "flags" ? "Best bets" : "Markets", formatCount(foundIn(a)))}
       {home ? cell("Highest chance", !first ? DASH : isKalshiBet(first.market) ? kalshiChancePct(first.side) : pct(first.side.win_prob), true) : cell("Best estimated return", ret(top), true)}
-      {cell("Closing in 6 h", formatCount(b.total))}
+      {cell("Closing in 6 h", formatCount(foundIn(b)))}
     </div>
   );
 }
