@@ -6,10 +6,11 @@
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
 import { collegeWords } from "@/lib/collegeTeams";
 import { leagueWords } from "@/lib/kalshiLeagues";
-import { kalshiGameKey, kalshiSearchRank } from "@/lib/kalshiGame";
+import { gameCode, kalshiGameKey, kalshiSearchRank } from "@/lib/kalshiGame";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { kalshiNicknames, nicknamed, shortNames } from "@/lib/kalshiTeams";
 import type { StoreMarket } from "@/lib/types";
+import { isNamedAnswer, likeliestFirst, questionOf } from "./favoritesFirst";
 import { SLUG_URL } from "./parse";
 import { alsoTyped, asSearched, fold } from "./spelling";
 import { WordIndex, type Fuzzy } from "./wordIndex";
@@ -82,7 +83,8 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       const e = ents.get(k) ?? ents.set(k, { name: n, ids: [] }).get(k)!;
       e.ids.push(m.id);
     }
-    const key = m.category === "sports" && m.id.startsWith(KALSHI_ID_PREFIX) ? kalshiGameKey(m) : undefined;
+    // a day and teams, not "27": the MVP and the Super Bowl both end so, and counted as one game
+    const key = m.category === "sports" && m.id.startsWith(KALSHI_ID_PREFIX) ? gameCode(kalshiGameKey(m)) : null;
     if (key && !games.has(key)) games.set(key, games.size + 1);
     game.push(key ? games.get(key)! : 0);
     rank.push(key ? kalshiSearchRank(m) : 0);
@@ -104,6 +106,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
   yield;
   const bySlug = bySlugOf();
 
+  const byId = new Map(markets.filter((m) => m.kalshi_ticker).map((m) => [m.id, m]));
   const cities = [...new Set(markets.flatMap((m) => (m.derived.city ? [m.derived.city] : [])))];
 
   const slug = (q: string) => {
@@ -113,7 +116,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
     return hits ? new Map(hits.map((m) => [m.id, 1])) : null;
   };
 
-  return {
+  const index: SearchIndex = {
     slug,
     cities,
     find(typed) {
@@ -174,4 +177,17 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
         .map((x) => x.e);
     },
   };
+  return { ...index, find: (q) => favoritesFirst(index.find(q)) };
+
+  /** The likeliest name first among a question's names that fit the search about as well (a much lower score is a worse fit, and stays below). */
+  function favoritesFirst(found: Map<string, number> | null): Map<string, number> | null {
+    if (!found || found.size < 2) return found;
+    const list = [...found].sort((a, b) => b[1] - a[1]), top = new Map<string, number>();
+    const asked = (id: string) => { const m = byId.get(id); return m?.kalshi_ticker && isNamedAnswer(m.kalshi_ticker, m.sides[0]?.outcome) ? questionOf(m.kalshi_ticker) : undefined; };
+    for (const [id, s] of list) { const g = asked(id); if (g && !top.has(g)) top.set(g, s); }
+    if (!top.size) return found;
+    const fit = ([id, s]: [string, number]) => { const g = asked(id); return g && s >= top.get(g)! * 0.7 ? g : undefined; };
+    const moved = likeliestFirst(list, fit, ([id]) => 1 - (byId.get(id)!.sides[1]?.ask ?? 1));   // what buyers offer: a name nobody wants can be on sale at 99%
+    return new Map(moved.map(([id], i) => [id, list[i]![1]]));
+  }
 }
