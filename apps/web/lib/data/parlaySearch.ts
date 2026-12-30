@@ -117,5 +117,5 @@ function find(store: Store, typed: string, kalshi: boolean): ParlayBet[] {
   return [...games.values()].slice(0, SEARCH_GAMES).flatMap((bets) => mainFirst(bets
     .sort((a, b) => (spread || (totals && a.asked === 2 && b.asked === 2) ? 0 : Number(b.asked === 2) - Number(a.asked === 2) || Number(b.winner) - Number(a.winner) || b.asked - a.asked || b.leg.q_low - a.leg.q_low)))
     .slice(0, SEARCH_PER_GAME)
-    .map(({ winner: _w, asked: _a, line: _l, ...b }) => b));
+    .map(({ winner: _w, asked: _a, line: _l, ...b }): ParlayBet => (bets.length > SEARCH_PER_GAME ? { ...b, more: true } : b)));
 }

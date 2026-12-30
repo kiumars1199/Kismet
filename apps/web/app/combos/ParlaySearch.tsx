@@ -61,7 +61,7 @@ function Row({ b, title, added, onToggle, reason }: { b: ParlayBet; title: strin
 
 /** "Sacramento at Denver: Denver to win" is under "Sacramento at Denver": the row says the rest. */
 const gameName = (b: ParlayBet) => (/^(.+?): /.exec(b.title)?.[1] ?? (b.leg.event.replace(/ - more markets$/i, "").split(": ")[0] || b.title));
-function Game({ bets, isAdded, onToggle, notice }: { bets: ParlayBet[] } & Pick<Props, "isAdded" | "onToggle" | "notice">) {
+function Game({ bets, alone, isAdded, onToggle, notice }: { bets: ParlayBet[]; alone: boolean } & Pick<Props, "isAdded" | "onToggle" | "notice">) {
   const first = bets[0]!, name = gameName(first), day = useDay(first.undated ? null : first.closes_at);
   return (
     <li data-testid="parlay-game" className="rounded-[18px] border border-border bg-surface px-4 pb-1 pt-3.5">
@@ -73,6 +73,8 @@ function Game({ bets, isAdded, onToggle, notice }: { bets: ParlayBet[] } & Pick<
             reason={notice?.id === b.leg.market_id && notice.side === b.leg.side_index ? notice.text : null} />
         ))}
       </ul>
+      {/* "super bowl" listed 8 of the 18 teams and nothing said there were more (Dec 30). Not under each of eight games ("nba") */}
+      {alone && first.more && <p data-testid="parlay-more" className="border-t border-border py-2.5 text-[13px] text-soft">These are the first {bets.length}. To find another, add its name to your search.</p>}
       <p className="border-t border-border pt-2.5 text-xs text-muted">{RISK_NOTE}</p>
       <details className="text-[13px] text-muted">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-medium text-accent [&::-webkit-details-marker]:hidden">Where do these numbers come from?</summary>
@@ -114,7 +116,7 @@ export function ParlaySearch({ search, isAdded, onToggle, notice }: Props) {
             </div>
           ) : games.size > 0 ? (
             <ul aria-label="Bets found" className="grid grid-cols-1 gap-3">
-              {[...games].map(([key, list]) => <Game key={key} bets={list} isAdded={isAdded} onToggle={onToggle} notice={notice} />)}
+              {[...games].map(([key, list]) => <Game key={key} bets={list} alone={games.size === 1} isAdded={isAdded} onToggle={onToggle} notice={notice} />)}
             </ul>
           ) : fresh ? (
             <p data-testid="parlay-no-match" className="text-[15px] text-muted">No open games match “{q}”. Try a team&apos;s name, like “Lakers”.</p>
