@@ -1,6 +1,6 @@
 // T-302 lib/card.ts: plain titles, the one-denominator chance, the $10 line, stars and the venue a card shows
 // (docs/OVERHAUL.md §B, §G1; rules R2-1, R2-4).
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { INTL_ONLY, US_OTHER_SIDE, US_SMALL_PRINT, backLine, cardVenue, intlNote, plainTitle, sideLabel, stars, winsInTen, winsLine } from "@/lib/card";
 import { primaryVenue } from "@/components/trade/VenueButton";
 import { bannedHits } from "@/lib/banned";
@@ -14,6 +14,24 @@ type Q = Pick<Market, "question" | "event" | "category" | "niche" | "market_type
 const mk = (question: string, extra: Partial<Q> = {}): Q => ({ question, event: question, category: "sports", niche: "nfl", market_type: "moneyline", ...extra });
 const side = (outcome: string, side_index: 0 | 1 = 0) => ({ outcome, side_index });
 const title = (q: string, outcome: string, extra: Partial<Q> = {}, i: 0 | 1 = 0) => plainTitle(mk(q, extra), side(outcome, i));
+
+describe("a date in a title", () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const on = (now: string, q: string) => { vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) }); return title(q, "Yes", { category: "politics", niche: "politics" }); };
+
+  it("keeps its year when it is more than 300 days off: 'by Dec 31' was two days away when the bet meant the year after", () => {
+    expect(on("2026-12-29T12:00:00Z", "Will Smith resign by December 31, 2027?")).toBe("Smith to resign by Dec 31, 2027");
+    expect(on("2027-01-02T12:00:00Z", "Will Smith resign before January 1, 2028?")).toBe("Smith to resign before Jan 1, 2028");
+  });
+
+  it("stays short when it is near, on either side of New Year, or names no day", () => {
+    expect(on("2026-12-29T12:00:00Z", "Will Smith resign by December 31, 2026?")).toBe("Smith to resign by Dec 31");
+    expect(on("2026-12-29T12:00:00Z", "Will Smith resign by March 31, 2027?")).toBe("Smith to resign by Mar 31");
+    expect(on("2027-01-02T12:00:00Z", "Will Smith resign by December 31, 2026?")).toBe("Smith to resign by Dec 31");
+    expect(on("2026-12-29T12:00:00Z", "Will Smith resign by December 31?")).toBe("Smith to resign by Dec 31");
+    expect(on("2026-12-29T12:00:00Z", "Will Smith resign in December 2027?")).toBe("Smith to resign in Dec 2027");
+  });
+});
 
 describe("plainTitle", () => {
   it("win: 'Will X FC win on <date>?' reads as a team to win; No names the other side", () => {
