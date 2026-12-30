@@ -23,8 +23,10 @@ it("asks the list that has the view's bets among its rows", async () => {
   });
   await add("Lakers on Kalshi", "ven=kalshi&q=lakers");
   await add("Lakers on Polymarket", "ven=polymarket&q=lakers");
+  await add("Lakers, no site picked", "q=celtics");   // Dec 30: that search lists both sites' bets, so its alert asks for both
   await runAlertsNow();
   const list = (venue: string) => asked.filter((u) => u.includes(`ven=${venue}`)).map((u) => u.replace(/^.*\/api\//, "").split("?")[0]);
-  expect(list("kalshi")).toEqual(["flags"]);
+  expect(list("kalshi")).toEqual(["flags", "flags"]);
   expect(list("polymarket")).toEqual(["markets"]);
+  expect(asked.filter((u) => u.includes("q=celtics")).map((u) => `${u.replace(/^.*\/api\//, "").split("?")[0]} ${/ven=(\w+)/.exec(u)?.[1] ?? "all"}`).sort()).toEqual(["flags kalshi", "markets all"]);
 });
