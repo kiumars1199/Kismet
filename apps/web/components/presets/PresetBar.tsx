@@ -208,9 +208,9 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
         })}
         {dirty && (
           <span className="flex flex-none items-center gap-1 text-[13px]">
-            <button type="button" onClick={saveChanges} className="rounded-input px-2 py-2 font-medium text-accent hover:text-accent-hover" aria-label={`Save changes to ${active?.name ?? "view"}`}>Save</button>
+            <button type="button" onClick={saveChanges} className="min-h-11 min-w-11 rounded-input px-2 py-2 font-medium text-accent hover:text-accent-hover" aria-label={`Save changes to ${active?.name ?? "view"}`}>Save</button>
             <span className="text-muted" aria-hidden="true">·</span>
-            <button type="button" onClick={() => active && apply(active)} className="rounded-input px-2 py-2 text-muted hover:text-text">Revert</button>
+            <button type="button" onClick={() => active && apply(active)} className="min-h-11 min-w-11 rounded-input px-2 py-2 text-muted hover:text-text">Revert</button>
           </span>
         )}
         <span role="status" className="flex-none text-[13px] text-accent-softer">{note}</span>

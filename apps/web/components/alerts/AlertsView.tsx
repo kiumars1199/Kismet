@@ -254,7 +254,7 @@ export function AlertsView() {
         <section aria-label="Inbox" className={`${card} overflow-hidden`}>
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <span className="text-sm text-muted">Last {events.length} alert{events.length === 1 ? "" : "s"}</span>
-            <button type="button" onClick={() => void markAllRead()} disabled={!unread} className="text-sm text-accent-hover hover:underline disabled:text-muted disabled:no-underline">Mark all read</button>
+            <button type="button" onClick={() => void markAllRead()} disabled={!unread} className="-my-3 -mr-2 inline-flex min-h-11 items-center px-2 text-sm text-accent-hover hover:underline disabled:text-muted disabled:no-underline">Mark all read</button>
           </div>
           <InboxList events={events} />
         </section>
