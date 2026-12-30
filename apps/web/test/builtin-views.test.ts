@@ -8,8 +8,8 @@ import { apply } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
 import { parse } from "@/lib/filters/url";
 import { LocalRepo } from "@/lib/repo/local";
-import type { AlertRule } from "@/lib/repo/types";
-import { allViews, onHomeVenue, viewById } from "@/lib/views";
+import type { AlertRule, Preset } from "@/lib/repo/types";
+import { allViews, inBarOrder, onHomeVenue, viewById } from "@/lib/views";
 
 const base = buildStore(await loadRaw());
 const store = { ...base, meta: { ...base.meta, tiers: { best: 0, edge: base.meta.tiers?.edge ?? 0 } }, flags: base.flags.map((m) => ({ ...m, tier: "edge" as const })) };   // no pick, as live
@@ -41,4 +41,12 @@ describe("built-in views", () => {
     await runRules([rule({ view: "markets", win_prob_min: 0.7, _view: "my-own" })], deps);
     expect(fetchMarkets).toHaveBeenLastCalledWith(expect.objectContaining({ view: "markets", win_prob_min: 0.7, venue: "all" }));
   });
+});
+
+it("saved views are in the order of their own bar, however the browser holds them (Dec 30)", () => {
+  const view = (id: string, position: number) => ({ id, name: id, emoji: null, query: {}, is_default: false, position }) as unknown as Preset;
+  const held = [view("third", 2), view("first", 0), view("second", 1)];
+  expect(inBarOrder(held).map((p) => p.id)).toEqual(["first", "second", "third"]);
+  expect(allViews(held).slice(-3).map((v) => v.id)).toEqual(["first", "second", "third"]);
+  expect(held[0]!.id).toBe("third");
 });
