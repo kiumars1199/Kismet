@@ -183,6 +183,12 @@ describe("grammar details", () => {
     expect(r4.text).toEqual(["barcelona"]);
     expect(r4.pays).toBeUndefined();
     expect(relax(parse("safe", ctx), "text")).toBeNull();
+    // a month is not what the search is about: the topic stays, not every bet of that month (Dec 30)
+    const jobs = parse("jobs january", ctx), only = relax(jobs, "text")!;
+    expect([only.topics, only.text]).toEqual([["finance.jobs"], []]);
+    expect(relaxedNote(jobs, only)).toBe("No bets match all of Jobs · January right now. Showing Jobs instead, best first.");
+    expect(relax(parse("nba boston", ctx), "text")!.topics).toBeUndefined();
+    expect(relax(parse("nba mark", ctx), "text")!.topics).toBeUndefined();
     expect(relaxedNote(p, r2)).toBe("No bets match all of Barcelona · Pays ~3x · Return 10%+ · Closes tomorrow right now. Showing Barcelona · Pays 1.83–4.49x · Closes tomorrow instead, best first.");
   });
 });
