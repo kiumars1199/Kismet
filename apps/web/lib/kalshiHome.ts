@@ -168,7 +168,7 @@ export function kalshiTitle(question: string, outcome: string): string {
     if (who) return `${o} ${neg ? "not to" : "to"} ${who[1]}${who[2] ? ` (${who[2]})` : ""}`;
     const pope = /^who will (the next [^?:]+) be\?$/i.exec(q);
     if (pope) return `${o} ${neg ? "not to be" : "to be"} ${pope[1]}`;
-    const won = /^(?!who |which |will |what )([^?]+) winner\?(?: \(([^)]+)\))?$/i.exec(q);
+    const won = /^(?!who |which |will |what )([^?×]+) winner(?:\?(?: \(([^)]+)\))?)?$/i.exec(q);   // with or without the "?": "Pro Basketball MVP Winner: not Luka Doncic" (Dec 30)
     if (won) return `${won[1]}${won[2] && !/^party$/i.test(won[2]) ? ` (${won[2]})` : ""}: ${o} ${neg ? "not to win" : "to win"}`;
     // "Will Elon Musk visit Mars in his lifetime?" + "Mars": the answer is yes or no. Not where the question offers a choice ("Ramp or Brex").
     const will = /(?:^|: )will ([^?:]+)\?$/i.exec(q);

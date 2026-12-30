@@ -15,10 +15,10 @@ const base = { markets: [], byId: new Map(), meta: { scanned_at: NOW, rule: {} }
 const found = (q: string) => searchParlayBets(base, q, buildKalshiHomeStore(ix, base)).map((b) => b.title);
 
 it("a name typed finds that bet, whatever its chance", () => {
-  expect(found("lamar jackson")).toEqual(["MVP: Lamar Jackson to win"]);
-  expect(found("nfl mvp")).toEqual(["MVP: Brock Purdy to win", "MVP: Jahmyr Gibbs to win", "MVP: Lamar Jackson to win"]);
+  expect(found("lamar jackson")).toEqual(["NFL MVP: Lamar Jackson to win"]);
+  expect(found("nfl mvp")).toEqual(["NFL MVP: Brock Purdy to win", "NFL MVP: Jahmyr Gibbs to win", "NFL MVP: Lamar Jackson to win"]);
 });
 it("a chance typed still counts", () => {
-  expect(found("mvp over 50%")).toEqual(["MVP: Brock Purdy to win"]);
-  expect(found("mvp under 2%")).toEqual(["MVP: Lamar Jackson to win"]);
+  expect(found("mvp over 50%")).toEqual(["NFL MVP: Brock Purdy to win"]);
+  expect(found("mvp under 2%")).toEqual(["NFL MVP: Lamar Jackson to win"]);
 });
