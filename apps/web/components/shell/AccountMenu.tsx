@@ -45,9 +45,10 @@ export function AccountMenu({ signOut = true }: { signOut?: boolean }) {
         </svg>
       </button>
       <div id={id} ref={panel} hidden={!open} data-testid="account-menu"
-        className="fixed inset-x-3 top-[68px] z-50 max-h-[calc(100dvh-88px)] overflow-y-auto rounded-card border border-border bg-surface p-2 shadow-lg min-[480px]:absolute min-[480px]:inset-x-auto min-[480px]:right-0 min-[480px]:top-12 min-[480px]:w-[280px] min-[480px]:max-h-[calc(100dvh-80px)] md:top-12">
+        className="fixed inset-x-3 top-[68px] z-50 max-h-[calc(100dvh-88px)] overflow-y-auto rounded-card border border-border bg-surface p-2 shadow-lg min-[480px]:absolute min-[480px]:inset-x-auto min-[480px]:right-0 min-[480px]:top-12 min-[480px]:w-[280px] min-[480px]:max-h-[calc(100dvh-80px)] md:top-12 sideways:w-[600px]">
         <nav aria-label="Menu">
-          <ul className="flex flex-col">
+          {/* a phone held sideways: the list ended exactly at Dashboards, as if there were no more (Dec 30) */}
+          <ul className="flex flex-col sideways:grid sideways:grid-flow-col sideways:grid-cols-2 sideways:grid-rows-6">
             {MENU_LINKS.map((l) => (
               <li key={l.href}>
                 <Link href={l.href} onClick={() => setOpen(false)} prefetch={AHEAD.has(l.href) ? true : undefined} className={row} aria-current={path === l.href ? "page" : undefined}>

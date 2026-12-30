@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* A phone held sideways is as wide as a tablet and about 400 px high (Dec 30). `roomy`: wide and high enough for a list that hangs from its
+   button; else it is the sheet phones get. `sideways`: wide and low. */
+@custom-variant roomy (@media (min-width: 48rem) and (min-height: 37.5rem));
+@custom-variant sideways (@media (min-width: 40rem) and (max-height: 31.25rem));
+
 /* Design tokens: docs/design/ui-v2/README.md § Tokens ("Ice", approved Dec 1 2026). Dark first; light mirrors with a
    darker blue (the Ice accent fails contrast on white). The older names (surface, raised, input…) keep working: every
    page that is not redesigned yet picks up the new values. */
