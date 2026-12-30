@@ -509,6 +509,8 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
     p.text.push("goals");
     p.chips[goals] = { kind: "text", label: "Goals", raw: p.chips[goals]!.raw };
   }
+  // "epl champion": a soccer league's is its "Winner" at Kalshi, which spelling.ts finds by "title" (Dec 30: it found nothing)
+  if (p.topics?.some((t) => /^sports\.soccer\.(?!ucl)/.test(t))) p.text = p.text.map((w) => (/^champion(?:s|ship)?$/.test(w) ? "title" : w));
   // "spurs": San Antonio when the query is about the NBA, else both teams that go by it.
   for (const [w, a] of Object.entries(CONTEXT_ALIASES)) {
     const i = p.text.indexOf(w);
