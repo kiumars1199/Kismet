@@ -124,7 +124,7 @@ export function ParlaySearch({ search, isAdded, onToggle, notice }: Props) {
             </>
           ) : fresh && why === "other" ? (
             <div data-testid="parlay-not-sports" className="flex flex-col items-start gap-1 text-[15px] text-muted">
-              <p>Parlays here are made of sports bets, so “{q}” can&apos;t be added to one.</p>
+              <p>This search finds sports bets. For a parlay with other bets, use <Link prefetch={false} href="/check/combo" className="font-medium text-accent underline underline-offset-4">Check a parlay</Link>.</p>
               <Link prefetch={false} href={`/markets?q=${encodeURIComponent(q)}`} className="inline-flex min-h-11 items-center font-medium text-accent">See the open bets for “{q}”</Link>
             </div>
           ) : fresh ? (
