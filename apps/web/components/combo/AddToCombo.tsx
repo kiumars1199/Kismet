@@ -1,11 +1,11 @@
 "use client";
 // Drawer → "Add to combo tray" (docs/18 §5.1). Toggles this market's chosen side in the user's combo tray.
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useEntitlements } from "@/lib/entitlements";
 import { legOf } from "@/lib/combos";
 import { otherSiteReason } from "@/lib/parlay";
-import type { Side, StoreMarket } from "@/lib/types";
+import type { Side } from "@/lib/types";
 import { useCombo } from "./useCombo";
 import { BetaBadge } from "@/components/beta/BetaBadge";
 
@@ -13,8 +13,9 @@ import { BetaBadge } from "@/components/beta/BetaBadge";
  *  The tray refuses a second bet from one event; its message ends with this line, which the button turns into a link with both bets. */
 const CHECKER_LINE = "You can still check them together in the parlay checker.";
 
-/** reserve: the server says this user has combos; until /api/me answers keep an invisible same-size slot so the row does not re-wrap. */
-export function AddToCombo({ m, s, className, reserve = false }: { m: StoreMarket; s: Side; className: string; reserve?: boolean }) {
+/** otherwise: what stands here for someone without the parlay builder, and until /api/me answers.
+ *  reserve: the server says this user has combos; until /api/me answers keep an invisible same-size slot so the row does not re-wrap. */
+export function AddToCombo({ m, s, className, reserve = false, otherwise }: { m: Parameters<typeof legOf>[0]; s: Side; className: string; reserve?: boolean; otherwise?: ReactNode }) {
   const leg = useCombo((c) => c.legs.find((l) => l.market_id === m.id));
   const add = useCombo((c) => c.add);
   const remove = useCombo((c) => c.remove);
@@ -27,6 +28,7 @@ export function AddToCombo({ m, s, className, reserve = false }: { m: StoreMarke
   // Combos are Premium (lib/beta.ts live rule; out of beta since Nov 21)
   const ent = useEntitlements();
   const allowed = ent.canBeta("combos");
+  if (!allowed && otherwise) return otherwise;
   if (!allowed) return reserve && !ent.known ? <span aria-hidden="true" data-testid="combo-slot" className={`${className} invisible`}>Add to parlay <BetaBadge className="ml-1.5" /></span> : null;
   return (
     <>
