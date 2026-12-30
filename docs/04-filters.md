@@ -138,7 +138,7 @@ facet (standard faceted search), so chips show "NFL (214)". Zero-count options s
 `Crypto` · `Hide sports` · plus the user's favorite topics. Each chip = a FilterState patch.
 
 ## Presets
-A preset is a named FilterState + sort + visible columns (`03` §3 `presets`). Built-in presets ship
+A preset is a named FilterState + sort + visible columns (`03` §3 `presets`). "Closes today" and "this week" are kept as 24 hours and 7 days, "Tomorrow" as `closes_day: "tomorrow"` (that day again at each opening); an alert made from a view keeps them the same way, with its `tz`. Built-in presets ship
 read-only (can be duplicated):
 | Preset | Patch |
 |---|---|

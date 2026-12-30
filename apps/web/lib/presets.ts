@@ -3,7 +3,7 @@ import { clientTier, quota, type Tier } from "@/lib/entitlements";
 import { FilterState, defaultState, type FilterInput } from "@/lib/filters/state";
 import { serialize } from "@/lib/filters/url";
 import { BY_CHANCE } from "@/lib/ice-home";
-import { rolling } from "@/lib/presets-name";
+import { openedDay, phoneZone, rolling, savedDay } from "@/lib/presets-name";
 import { getRepo, type Preset } from "@/lib/repo";
 import { TAXONOMY } from "@/lib/taxonomy";
 import { track } from "@/lib/telemetry";
@@ -29,9 +29,12 @@ for (const p of BUILTIN_PRESETS) for (const t of p.patch.topics ?? []) console.a
 
 /** Full state a preset query stands for (replaces every filter, not a merge). Bad stored data falls back to default. */
 export function presetState(query: unknown): FilterState {
-  const r = FilterState.safeParse({ ...(query as object), page: 1 });
+  const r = FilterState.safeParse({ ...(query as object), ...openedDay(query), page: 1 });
   return r.success ? r.data : defaultState();
 }
+
+/** What an alert keeps of a view: as a saved view, so "Closes today" doesn't end at midnight, and the phone's zone for its days (Dec 30). */
+export const alertQuery = (state: FilterState) => ({ ...toQuery(state), tz: phoneZone() ?? state.tz });
 
 /** Patch that replaces every field (unset ones explicitly undefined), so `{...state, ...patch}` can't keep stale filters. */
 export const replacePatch = (s: FilterState): Partial<FilterState> =>
@@ -41,9 +44,9 @@ export const replacePatch = (s: FilterState): Partial<FilterState> =>
 export const sameView = (a: FilterState, b: FilterState) =>
   serialize({ ...a, page: 1 }).toString() === serialize({ ...b, page: 1 }).toString();
 
-/** What gets stored: the FilterState minus paging, with "Closes today" as the next 24 hours (rolling). Dec 29: Save on a view already there kept
+/** What gets stored: the FilterState minus paging, with "Closes today" as the next 24 hours (rolling) and "Tomorrow" as the word (savedDay). Dec 29: Save on a view already there kept
  *  today's own midnight, and the view was dead the next day. */
-export const toQuery = (state: FilterState) => ({ ...rolling(state), page: 1 });
+export const toQuery = (state: FilterState) => ({ ...rolling(state), ...savedDay(state), page: 1 });
 
 /** Saving can change a view (rolling): the patch that shows it as it was saved, or undefined when it already does. Without it the view reads "modified" at once. */
 export function asSaved(query: unknown, state: FilterState): Partial<FilterState> | undefined {
