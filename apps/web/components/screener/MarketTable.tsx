@@ -89,7 +89,7 @@ function columns(pro: boolean): Col[] {
     h.display({ id: "capacity", header: "Capacity", meta: { label: "Capacity", pro: true, sort: "capacity", right: true }, cell: ({ row: { original: r } }) => <Val v={usd(r.market.execution?.capacity_usd)} /> }),
     h.display({ id: "verdict", header: "Price check", meta: { label: "Price check", pro: true }, cell: ({ row: { original: r } }) => { const v = r.market.execution?.verdict; return <Val v={v ? VERDICT_LABEL[v] : DASH} className="whitespace-nowrap" />; } }),
     h.display({ id: "realistic", header: "Realistic gap", meta: { label: "Realistic gap", pro: true, sort: "realistic_edge", right: true }, cell: ({ row: { original: r } }) => <Val v={edge(r.side.realistic_edge)} /> }),
-    h.display({ id: "alert", header: () => <span className="sr-only">Alert me</span>, meta: { label: "Alert me" }, cell: ({ row: { original: r } }) => <span className="flex flex-col items-end"><span className="flex"><Link href={checkHref(r.market.id, r.side.side_index)} data-testid="check-link" aria-label={`Check this bet: ${fullTitle(r.market, r.side)}`} className="flex min-h-11 items-center px-2 text-xs font-semibold text-accent-hover hover:text-accent-soft">Check</Link><VenueIconLink m={r.market} /><AlertLink marketId={r.market.id} side={r.side.side_index} /></span><span data-testid="row-risk-note" className="pointer-events-none -mt-3 max-w-32 text-balance text-right text-[11px] leading-[11px] text-faint">{RISK_NOTE}</span></span> }),
+    h.display({ id: "alert", header: () => <span className="sr-only">Alert me</span>, meta: { label: "Alert me" }, cell: ({ row: { original: r } }) => <span className="flex flex-col items-end"><span className="flex *:pb-2"><Link href={checkHref(r.market.id, r.side.side_index)} data-testid="check-link" aria-label={`Check this bet: ${fullTitle(r.market, r.side)}`} className="flex min-h-11 items-center px-2 text-xs font-semibold text-accent-hover hover:text-accent-soft">Check</Link><VenueIconLink m={r.market} /><AlertLink marketId={r.market.id} side={r.side.side_index} /></span><span data-testid="row-risk-note" className="pointer-events-none -mt-[17px] max-w-32 text-balance text-right text-[11px] leading-[11px] text-faint">{RISK_NOTE}</span></span> }),
   ] as Col[];
 }
 
@@ -297,7 +297,8 @@ export function MarketTable({ items, sort, onSort, onToggleGroup, pro = false, l
 }
 
 function ColumnChooser({ cols }: { cols: { id: string; label: string; pro: boolean; on: boolean; toggle: () => void }[] }) {
-  const pick = cols.filter((c) => c.id !== "market" && c.id !== "star");
+  const toggled = useRef(0);
+  const pick = cols.filter((c) => c.id !== "market" && c.id !== "star").map((c) => ({ ...c, toggle: () => { toggled.current = Date.now(); c.toggle(); } }));
   // The menu is a fixed-position panel in <body>, not a child of the table: the table sits in an overflow box (below xl, or with extra columns)
   // that clipped an upward menu and grew when a downward one ran past its edge. Placed from the button's rect and clamped to the screen
   // (under the 64 px top bar, above the bottom): downward when there is room, else upward, capped at the room on its side; the rows scroll
@@ -315,7 +316,11 @@ function ColumnChooser({ cols }: { cols: { id: string; label: string; pro: boole
     const hp = hdr ? getComputedStyle(hdr).position : "";
     const bar = hdr && (hp === "sticky" || hp === "fixed") ? Math.max(0, Math.round(hdr.getBoundingClientRect().bottom)) : 0;
     const minTop = bar + 4;
-    if (r.bottom <= bar || r.top >= window.innerHeight) return setOpen(false);   // the button scrolled away, or is hidden behind the header: the menu must not stay behind
+    const gone = r.bottom <= bar || r.top >= window.innerHeight;
+    // A ticked column can make the table wider than its box: its header then stops following the page and takes the button out of view, and taller rows
+    // nudge the scroll. That is not the reader scrolling away, so the menu stays where it is while they choose (Dec 30: it shut in the middle).
+    if (gone && Date.now() - toggled.current < 1000) return;
+    if (gone) return setOpen(false);   // the button scrolled away, or is hidden behind the header: the menu must not stay behind
     const vh = window.innerHeight;
     const below = vh - Math.max(r.bottom, minTop) - 16, above = Math.max(r.top, minTop) - minTop - 4;
     const up = below < 260 && above > below;

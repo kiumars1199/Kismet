@@ -158,7 +158,7 @@ for (const w of [1440, 1920]) {
     expect(cells.length).toBeGreaterThan(5);
     console.log(`/markets ${w}px: ${cells.length} bet cells, wrapped ${cells.filter((c) => c.wrapped).length}, tallest row ${Math.max(...cells.map((c) => c.row))}`);
     expect(cells.filter((c) => c.wrapped)).toHaveLength(0);
-    expect(Math.max(...cells.map((c) => c.row))).toBeLessThanOrEqual(64);   // the height the list plans for a row; the risk note takes two lines, inside its own column (Dec 30)
+    expect(Math.max(...cells.map((c) => c.row))).toBeLessThanOrEqual(58);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
     await page.mouse.wheel(0, 700);
     await page.waitForTimeout(500);
