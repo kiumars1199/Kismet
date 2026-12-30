@@ -148,7 +148,7 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
             ))}
           </div>
         )}
-        <FilterPills state={state} mode="markets" facets={kalshiView ? undefined : sc.facets} meta={meta} onChange={set} onReset={reset} kalshiView={kalshiView} kalshiTopics={data?.kalshi?.topic_counts} />
+        <FilterPills state={state} mode="markets" facets={kalshiView ? undefined : sc.facets} meta={meta} onChange={set} onReset={reset} kalshiView={kalshiView} kalshiTopics={data?.kalshi?.topic_counts} typedOrder={data?.search?.chips.find((c) => c.kind === "sort")?.label.replace(/ first$/, "")} />
         {!kalshiView && (
           <button type="button" data-testid="markets-tools" aria-expanded={tools} onClick={() => setTools((o) => !o)} className="-my-2 min-h-11 self-start text-[13px] font-medium text-accent-hover md:hidden">
             {tools ? "Hide views and export" : "Saved views and export"}

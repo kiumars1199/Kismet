@@ -174,9 +174,9 @@ function TopicPill({ s, facets, onChange }: { s: FilterState; facets?: Pick<Face
   );
 }
 
-export function FilterPills({ state: s, mode, facets, meta, onChange, onReset, children, kalshiView, kalshiTopics }: {
+export function FilterPills({ state: s, mode, facets, meta, onChange, onReset, children, kalshiView, kalshiTopics, typedOrder }: {
   /** F3: the Kalshi list has no model numbers: Topic, Pays, Chance and Closes apply (lib/filters/kalshiList.ts); no Return, More filters, long-shot note or Sort. */
-  kalshiView?: boolean; kalshiTopics?: Pick<Facets, "categories" | "topics">;
+  typedOrder?: string; kalshiView?: boolean; kalshiTopics?: Pick<Facets, "categories" | "topics">;
   children?: ReactNode; state: FilterState; mode: Mode; facets?: Facets; meta?: MetaResponse | null; onChange: Change; onReset: () => void;
 }) {
   // the one clock (components/clock.tsx): the request's time and zone while hydrating, the browser's after, so the
@@ -229,8 +229,10 @@ export function FilterPills({ state: s, mode, facets, meta, onChange, onReset, c
   ];
   const closesValue = closes.find((o) => o.on && o.key !== "any")?.label ?? (closes[0]!.on ? undefined : "Custom");
 
-  const sorts: Opt[] = SIMPLE_SORTS.map((o) => ({ key: o.label, label: o.label, on: s.sort.key === o.sort.key && s.sort.dir === o.sort.dir, patch: { sort: o.sort } }));
-  const sortLabel = sorts.find((o) => o.on)?.label ?? "Custom";
+  // an order typed in the search is the list's while the page's own is left alone (lib/search/parse.ts toFilterState): it said "Best return" over it (Dec 30)
+  const typed = s.sort.key === "roi" && s.sort.dir === "desc" ? typedOrder : undefined;
+  const sorts: Opt[] = SIMPLE_SORTS.map((o) => ({ key: o.label, label: o.label, on: typed ? typed === o.label : s.sort.key === o.sort.key && s.sort.dir === o.sort.dir, patch: { sort: o.sort } }));
+  const sortLabel = typed ?? sorts.find((o) => o.on)?.label ?? "Custom";
   const floorOn = s.win_prob_min === undefined && !liftsFloor(s);
 
   return (
