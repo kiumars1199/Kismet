@@ -10,6 +10,7 @@ import { asksNothing } from "@/lib/check/asks-nothing";
 import { PHRASE_POOL, phraseFirst } from "@/lib/check/phrase-first";
 import { searchable } from "@/lib/check/words";
 import { withoutOdds } from "@/lib/check/typed-odds";
+import { withoutDay } from "@/lib/check/without-day";
 import { fullTitle } from "@/lib/card";
 import { withTier } from "@/lib/data/respond";
 import { requestZone } from "@/lib/zone-server";
@@ -58,6 +59,8 @@ export async function GET(req: Request): Promise<Response> {
       const plain = withoutOdds(parsed.data.q);
       if (plain && !asksNothing(plain, store.search.cities)) markets = find(plain);
     }
+    const named = markets.length ? undefined : withoutDay(parsed.data.q, store.search.cities, tz);
+    if (named) markets = find(named);
     return Response.json({ markets } satisfies CheckSearchResponse, { headers: { "Cache-Control": "private, max-age=30" } });
   });
 }
