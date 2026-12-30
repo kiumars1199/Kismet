@@ -99,6 +99,13 @@ export class WordIndex {
   /** Is there any word this one can stand for? */
   knows(term: string, fuzzy: Fuzzy): boolean { return !this.meant(term, fuzzy(term)).next().done; }
 
+  /** The documents that have `word` itself, not only a longer word that starts with it. */
+  holding(word: string): Set<number> {
+    const id = this.ids.get(word), n = this.boosts.length, out = new Set<number>();
+    if (id !== undefined) for (let f = 0; f < n; f++) for (const doc of this.lists[id * n + f] ?? []) out.add(doc);
+    return out;
+  }
+
   /** The documents that match every word of `q`, best first. */
   search(q: string, fuzzy?: Fuzzy): { doc: number; score: number }[] {
     const terms = this.tokenize(q), n = this.boosts.length;

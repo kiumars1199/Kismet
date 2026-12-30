@@ -142,13 +142,21 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       }
       const words = tokenize(q), lift = high * 1.5;   // past any other bet's score
       const named = new Map<number, boolean>(), isNamed = (g: number, m: StoreMarket) => { let is = named.get(g); if (is === undefined) named.set(g, (is = nicknamed(m.kalshi_ticker, words))); return is; };
-      return new Map(res.map(({ doc, score }) => {
+      const place = ({ doc, score }: { doc: number; score: number }): [string, number] => {
         const m = markets[doc]!, g = game[doc]!, top = g ? best[g]! + (isNamed(g, m) ? lift : 0) : 0;
         if (rank[doc] === 2) return [m.id, top * 1.2 + score / 100];
         if (rank[doc] === 1) return [m.id, top * (1.1 + (score > line[game[doc]!]! * 0.85 ? 0.05 : 0) + 0.08 * Math.min(0.5, 1 - m.best.win_prob))];
         // no game: of bets that fit about as well, the one people trade ("2028 election" began with Ukraine's, Dec 26)
         return [m.id, game[doc] ? score : score * (1 + 0.05 * Math.log10(1 + Math.max(0, m.volume || 0)))];
-      }));
+      };
+      const placed = res.map(place);
+      // one word: the bets that have it go before those with a longer word ("gold" began with Golden State, "oil" with the Oilers; as in Kalshi's full list)
+      const whole = words.length === 1 && /^[a-z]{3,}$/.test(words[0]!) ? bets.holding(words[0]!) : undefined;
+      if (whole?.size && res.some((r) => !whole.has(r.doc))) {
+        const past = placed.reduce((top, [, s]) => Math.max(top, s), 0);
+        placed.forEach((p, i) => { if (whole.has(res[i]!.doc)) p[1] += past; });
+      }
+      return new Map(placed);
     },
     has(typed) {
       const q = asSearched(typed.toLowerCase());
