@@ -142,7 +142,7 @@ export function DashboardView({ id }: { id: string }) {
     <div className="mx-auto flex max-w-7xl flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link href="/dashboards" className="text-sm text-muted hover:text-text">Dashboards<LinkPending late /></Link>
+          <Link href="/dashboards" className="-my-3 inline-flex min-h-11 items-center pr-3 text-sm text-muted hover:text-text">Dashboards<LinkPending late /></Link>
           <h1 className="mt-1 break-words text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{d.name}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -174,7 +174,7 @@ export function DashboardView({ id }: { id: string }) {
                     onRemove={() => save(d.layout.filter((_, j) => j !== i))}
                   />
                 ) : (
-                  <Link href={fullViewHref(p, presets)} className="flex-none text-xs text-accent-hover hover:underline">Open full view<LinkPending late /></Link>
+                  <Link href={fullViewHref(p, presets)} className="-my-3 -mr-2 inline-flex min-h-11 flex-none items-center px-2 text-xs text-accent-hover hover:underline">Open full view<LinkPending late /></Link>
                 )}
               </header>
               <div className="min-h-0 flex-1 overflow-y-auto">
