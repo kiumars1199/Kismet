@@ -1,6 +1,6 @@
 "use client";
 // /bets "My bets" (T-37, docs/05 F-12; UI v2 step 6): open bets, then settled bets, as simple cards; settlement on load. Totals, charts, CSV, saved bets: under "More".
-import { saveFile } from "@/lib/saveFile";
+import { fileDay, saveFile } from "@/lib/saveFile";
 import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -90,7 +90,7 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
     return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
   }, [rows]);
 
-  const exportCsv = () => saveFile(new Blob(["\uFEFF" + toCsv(rows)], { type: "text/csv;charset=utf-8" }) /* the mark that tells Excel to read "Atlético" right, as All bets\' export has */, `my-bets-${new Date().toISOString().slice(0, 10)}.csv`);
+  const exportCsv = () => saveFile(new Blob(["\uFEFF" + toCsv(rows)], { type: "text/csv;charset=utf-8" }) /* the mark that tells Excel to read "Atlético" right, as All bets\' export has */, `my-bets-${fileDay()}.csv`);
   const importCsv = async (file: File) => {
     const text = await file.text();
     await storeReady();   // the bets already here are known only once the account has loaded

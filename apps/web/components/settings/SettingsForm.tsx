@@ -3,7 +3,7 @@
 import { LinkPending } from "@/components/shell/LinkPending";
 import { DownloadData } from "@/components/account/DownloadData";
 import { useMe } from "@/lib/me";
-import { saveFile } from "@/lib/saveFile";
+import { fileDay, saveFile } from "@/lib/saveFile";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { NumberInput, Segmented, Switch, btn, btnDanger, card, input } from "@/components/kit";
 import { TopicsPicker } from "@/components/settings/TopicsPicker";
@@ -163,7 +163,7 @@ function DataSection() {
     const repo = getRepo();
     const out: Record<string, unknown> = { exported_at: new Date().toISOString(), profile: await repo.profile.get() };
     for (const c of COLLECTIONS) out[c] = await repo[c].list();
-    saveFile(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }), `kismet-data-${new Date().toISOString().slice(0, 10)}.json`);
+    saveFile(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }), `kismet-data-${fileDay()}.json`);
   };
   const clear = () => {
     if (!confirm("Delete everything Kismet saved on this device: settings, saved views, My list, My bets, alerts and dashboards? This can't be undone.")) return;
