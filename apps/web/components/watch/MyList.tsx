@@ -1,6 +1,7 @@
 "use client";
 // My list (docs/05 F-09): saved markets with today's numbers, "since saved", status, note + target price
 // (target price = a market_price alert rule), bulk remove. Rows open the market drawer.
+import { shortBet } from "@/lib/shortBet";
 import { LinkPending } from "@/components/shell/LinkPending";
 import { ClosesLine } from "@/components/clock";
 import Link from "next/link";
@@ -75,7 +76,7 @@ export const targetRule = (rules: AlertRule[], marketId: string, side: 0 | 1): A
  *  target could never be saved, and the page said to check the connection (Dec 25). */
 export function targetName(question: string, threshold: number): string {
   const end = `: price at ${price(threshold)} or lower`, room = 80 - end.length;
-  return (question.length > room ? `${question.slice(0, room - 1).trimEnd()}…` : question) + end;
+  return shortBet(question, room) + end;
 }
 
 /** What was typed in the alert box, as a percent with at most one decimal. The dot was dropped (Dec 27), so 7.5 was kept as 75 and the alert went
