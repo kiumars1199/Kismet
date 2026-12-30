@@ -277,3 +277,14 @@ for (const [label, cols, w, scrolls] of [["all columns", PRO, 1440, true], ["def
     }
   });
 }
+
+for (const w of [768, 1024, 1280]) {
+  test(`/markets at ${w}px: every bet's name is whole, and the risk note stays off the topic (Dec 30)`, async ({ page }) => {
+    await open(page, w);
+    const bad = await page.locator("table tbody tr[data-row]").evaluateAll((rows) => rows.flatMap((tr) => {
+      const name = tr.querySelector("td a[title]")!, note = tr.querySelector("[data-testid=row-risk-note]")!, cell = note.closest("td")!;
+      return [...(name.scrollHeight > name.clientHeight + 2 ? [`cut: ${name.textContent}`] : []), ...(note.getBoundingClientRect().left < cell.getBoundingClientRect().left ? ["note over the topic"] : [])];
+    }));
+    expect(bad).toEqual([]);
+  });
+}
