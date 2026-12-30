@@ -30,6 +30,7 @@ const xs = (n: number) => `${r2(n)}x`;
 const title = (s: string) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 const NUM = String.raw`(\d+(?:\.\d+)?)`;
+const PCT = "(?:%|percent)";
 const END = String.raw`(?=\s|$|[,;]|[?!.]+(?:\s|$))`;   // "chiefs tonight?" looked for the word tonight (Dec 26)
 const re = (src: string) => new RegExp(`^(?:${src})${END}`, "i");
 
@@ -131,6 +132,10 @@ export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "pre
   "playing", "plays", "what", "by"]);   // "chase to score", "colts lose" (Dec 26): which side is lib/check/kalshi-find.ts
 
 const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
+  ...Object.fromEntries(["50/50", "50-50", "50 50"].map((w) => [w, (p: ParsedQuery) => ((p.chance = [0.4, 0.55]), { kind: "chance" as const, label: "Coin flip (40–55%)" })])),
+  ...Object.fromEntries(["triple up", "triple my money", "triple your money"].map((w) => [w, (p: ParsedQuery) => pays(p, around(3), "Pays ~3x")])),
+  ...Object.fromEntries(["popular", "most popular", "trending", "most traded"].map((w) => [w, (p: ParsedQuery) => ((p.sort = { key: "volume", dir: "desc" }), { kind: "sort" as const, label: "Most traded first" })])),
+  ...Object.fromEntries(["high chance", "highest chance", "sure bet", "sure bets"].map((w) => [w, (p: ParsedQuery) => ((p.chance = [0.8, 1]), { kind: "chance" as const, label: "Likely (80%+)" })])),
   "coin flip": (p) => ((p.chance = [0.4, 0.55]), { kind: "chance", label: "Coin flip (40–55%)" }),
   "coin flips": (p) => ((p.chance = [0.4, 0.55]), { kind: "chance", label: "Coin flip (40–55%)" }),
   "toss up": (p) => ((p.chance = [0.4, 0.55]), { kind: "chance", label: "Coin flip (40–55%)" }),
@@ -160,10 +165,11 @@ const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   "ending soon": (p) => ((p.sort = { key: "closes", dir: "asc" }), { kind: "sort", label: "Closing soon first" }),
   newest: (p) => ((p.sort = { key: "newest", dir: "desc" }), { kind: "sort", label: "Newest first" }),
   "biggest payout": (p) => ((p.sort = { key: "pays", dir: "desc" }), { kind: "sort", label: "Biggest payout first" }),
+  ...Object.fromEntries(["big payout", "big payouts", "high payout", "high payouts", "highest payout", "highest payouts"].map((w) => [w, (p: ParsedQuery) => ((p.sort = { key: "pays", dir: "desc" }), { kind: "sort" as const, label: "Biggest payout first" })])),
   "biggest payouts": (p) => ((p.sort = { key: "pays", dir: "desc" }), { kind: "sort", label: "Biggest payout first" }),
   // No scan lists a game in play (Dec 24: 0 of 13,971 bets), so "live" as a filter always came back empty. What is on soonest is the honest answer.
   ...Object.fromEntries(["live", "live now", "in play"].map((w) => [w, (p: ParsedQuery) => ((p.sort = { key: "closes", dir: "asc" }), { kind: "sort" as const, label: "Closing soon first" })])),
-  ...Object.fromEntries(["double up", "double my money", "double your money"].map((w) => [w, (p: ParsedQuery) => pays(p, around(2), "Pays ~2x")])),
+  ...Object.fromEntries(["double up", "double my money", "double your money", "double or nothing", "even money"].map((w) => [w, (p: ParsedQuery) => pays(p, around(2), "Pays ~2x")])),
   yes: (p) => ((p.side = "yes"), { kind: "side", label: "Yes side" }),
   no: (p) => ((p.side = "no"), { kind: "side", label: "No side" }),
   ...Object.fromEntries(["favorite", "favorites", "favourite", "favourites", "fav", "favs"].map((w) => [w, (p: ParsedQuery) => ((p.side = "favorite"), { kind: "side" as const, label: "Favorites" })])),
@@ -206,13 +212,20 @@ const RULES: Rule[] = [
   // return before chance: "+15%", "15% return"
   [re(String.raw`\+?${NUM}%\s*(?:return|roi|expected(?: return)?|profit)`), (m, p) => ((p.roiMin = +m[1]), { kind: "return", label: `Return ${+m[1]}%+` })],
   [re(String.raw`\+${NUM}%`), (m, p) => ((p.roiMin = +m[1]), { kind: "return", label: `Return ${+m[1]}%+` })],
+  // Dec 30: "80-90%", "between 80% and 90%" were read as 90% and up, with the 80 to be in the title
+  [re(String.raw`(?:between\s+|from\s+)?${NUM}\s?${PCT}?\s*(?:-|–|to|and)\s*${NUM}\s?${PCT}(?:\s*(?:chance|likely|to win))?`), (m, p) => {
+    const [lo, hi] = [+m[1], +m[2]];
+    if (lo >= hi || hi > 100) return null;
+    p.chance = [lo / 100, hi / 100];
+    return { kind: "chance", label: `Chance ${Math.round(lo)}–${Math.round(hi)}%` };
+  }],
   // "nfl under 40%" was read as 40% and up, with the word "under" to be in the title (Dec 27)
-  [re(String.raw`(?:(?:under|below|less than|at most|<)\s*${NUM}%|${NUM}%\s*or less)(?:\s*(?:chance|likely|to win))?`), (m, p) => {
+  [re(String.raw`(?:(?:under|below|less than|at most|<)\s*${NUM}\s?${PCT}|${NUM}\s?${PCT}\s*or (?:less|lower|below|under))(?:\s*(?:chance|likely|to win))?`), (m, p) => {
     const v = Math.min(100, +(m[1] ?? m[2])) / 100;
     p.chance = [0, v];
     return { kind: "chance", label: `Chance under ${Math.round(v * 100)}%` };
   }],
-  [re(String.raw`(?:(?:over|above|more than|at least|>)\s*)?${NUM}%(?:\s*(?:chance|or more|or better|\+|likely|to win))?`), (m, p) => {
+  [re(String.raw`(?:(?:over|above|more than|at least|>)\s*)?${NUM}\s?${PCT}(?:\s*(?:or (?:more|better|higher|above|over|up)|and up|\+))?(?:\s*(?:chance|likely|to win))?`), (m, p) => {
     const v = Math.min(100, +m[1]) / 100;
     p.chance = [v, 1];
     return { kind: "chance", label: `Chance ${Math.round(v * 100)}%+` };
@@ -221,13 +234,14 @@ const RULES: Rule[] = [
   [re(String.raw`(?:under|below|less than|max|cheaper than|<)\s*${NUM}\s*(?:c|¢|cents?)`), (m, p) => ((p.price = [0, Math.min(1, +m[1] / 100)]), { kind: "price", label: `Price under ${+m[1]}%` })],
   [re(String.raw`(?:over|above|more than|min|>)\s*${NUM}\s*(?:c|¢|cents?)`), (m, p) => ((p.price = [Math.min(1, +m[1] / 100), 1]), { kind: "price", label: `Price over ${+m[1]}%` })],
   [re(String.raw`${NUM}\s*(?:c|¢|cents?)`), (m, p) => ((p.price = [Math.max(0, (+m[1] - 3) / 100), Math.min(1, (+m[1] + 3) / 100)]), { kind: "price", label: `Price ~${+m[1]}%` })],
-  // multipliers
+  // multipliers. "5 to 1 odds", "5/1 odds" (read as "pays 1x", Dec 30): five won on one staked, so six back. Without "odds", "2 to 1" may be a score
+  [re(String.raw`(?:at\s+)?${NUM}\s?(?:to|/|-|:)\s?([1-9])(?:\s+(?:odds|payouts?|long ?shots?|underdogs?)|\s+on\s+my\s+money)`), (m, p) => approxPays(p, 1 + +m[1] / +m[2])],
   [re(String.raw`(?:under|below|less than|at most|<)\s*${NUM}\s?x`), (m, p) => pays(p, [1, +m[1]], `Pays under ${xs(+m[1])}`)],
   // Dec 30: "nba over 2x", "at least 2x" looked for "over" and "least" in the titles and found nothing
   [re(String.raw`(?:over|above|more than|at least|>)\s*${NUM}\s?x(?:\s*\+|\s+or more)?`), (m, p) => pays(p, [+m[1], Infinity], `Pays ${xs(+m[1])}+`)],
-  [re(String.raw`${NUM}\s?x?\s*(?:-|–|to)\s*${NUM}\s?x`), (m, p) => pays(p, [+m[1], +m[2]], `Pays ${r2(+m[1])}–${xs(+m[2])}`)],
+  [re(String.raw`(?:between\s+|from\s+)?${NUM}\s?x?\s*(?:-|–|to|and)\s*${NUM}\s?x`), (m, p) => pays(p, [+m[1], +m[2]], `Pays ${r2(+m[1])}–${xs(+m[2])}`)],
   [re(String.raw`${NUM}\s?x(?:\s*\+|\s+or more|\s+and up|\s+plus)`), (m, p) => pays(p, [+m[1], Infinity], `Pays ${xs(+m[1])}+`)],
-  [re(String.raw`${NUM}\s?x|x${NUM}`), (m, p) => approxPays(p, +(m[1] ?? m[2]))],
+  [re(String.raw`(?:${NUM}\s?x|x${NUM})(?:\s+(?:my|your) money)?`), (m, p) => approxPays(p, +(m[1] ?? m[2]))],
   // American odds (+200 / −150), decimal odds (@2.5, 2.5 odds)
   [re(String.raw`([+\-−])(\d{3,5})`), (m, p) => (+m[2] < 100 ? null : approxPays(p, american(m[1] === "+" ? "+" : "-", +m[2])))],   // "-000" is no odds (would pay Infinity)
   [re(String.raw`@\s?${NUM}|${NUM}\s+(?:decimal\s+)?odds`), (m, p) => approxPays(p, +(m[1] ?? m[2]))],
@@ -358,7 +372,7 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
       rest = rest.slice(period![0].length).trimStart();
       continue;
     }
-    const date = c.asWords || DEADLINE.test(raw.slice(0, raw.length - rest.length).trimEnd()) ? null : DATE.exec(rest), on = date && dateWindow(date, c.now, c.tz);
+    const date = c.asWords || /^\d+\/\d+\s+(?:odds|payouts?|on my)/i.test(rest) || DEADLINE.test(raw.slice(0, raw.length - rest.length).trimEnd()) ? null : DATE.exec(rest), on = date && dateWindow(date, c.now, c.tz);
     if (on) {
       p.closes = { from: on.from, to: on.to };
       p.chips.push({ kind: "time", label: on.label, raw: date![0] });
