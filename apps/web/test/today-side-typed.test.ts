@@ -25,6 +25,8 @@ beforeEach(() => {
     row("KXNBAGAME-26DEC22BOSMIA-BOS", "Boston vs Miami", "Boston", 36),
     row("KXNBAGAME-26DEC22BOSMIA-MIA", "Boston vs Miami", "Miami", 66),
     row("KXBTCD-26DEC2217-T46999.99", "Bitcoin price today at 5pm EST?", "$47,000 or above", 30, "crypto.bitcoin"),
+    row("KXCPIYOY-27JAN-T3.2", "CPI YoY in January", "Above 3.2%", 36, "finance.inflation"),
+    row("KXU3-27JAN-T4.5", "Unemployment rate in January?", "Above 4.5%", 70, "finance.jobs"),
   ];
   _resetKalshiHome();
 });
@@ -73,4 +75,13 @@ describe("Today shows the side of the line typed", () => {
   it("outside the payout range picked, the opposite side does not stand in for it", async () => {
     expect(await today("tre jones over 14.5", { pays_min: 1.1, pays_max: 1.5 })).toEqual([]);
   });
+});
+
+describe("a number about the economy (Dec 30)", () => {
+  it.each([
+    ["inflation over 3.2%", ["Above 3.2%"]], ["inflation above 3.2%", ["Above 3.2%"]], ["cpi under 3.2%", ["Not Above 3.2%"]],
+    ["unemployment below 4.5%", ["Not Above 4.5%"]], ["unemployment at most 4.5%", ["Not Above 4.5%"]], ["unemployment over 4.5%", ["Above 4.5%"]],
+    ["inflation 3.2%", ["Not Above 3.2%"]],   // no way said: the likelier side, as before
+    ["inflation over 60%", ["Not Above 3.2%"]],   // a win chance, not a line
+  ])("'%s'", async (q, want) => { expect(await today(q)).toEqual(want); });
 });
