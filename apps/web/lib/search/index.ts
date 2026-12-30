@@ -179,7 +179,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
     for (const [id, s] of list) { const g = asked(id); if (g && !top.has(g)) top.set(g, s); }
     if (!top.size) return found;
     const fit = ([id, s]: [string, number]) => { const g = asked(id); return g && s >= top.get(g)! * 0.7 ? g : undefined; };
-    const moved = likeliestFirst(list, fit, ([id]) => byId.get(id)!.sides[0]!.ask);
+    const moved = likeliestFirst(list, fit, ([id]) => 1 - (byId.get(id)!.sides[1]?.ask ?? 1));   // what buyers offer: a name nobody wants can be on sale at 99%
     return new Map(moved.map(([id], i) => [id, list[i]![1]]));
   }
 }

@@ -40,3 +40,17 @@ it("All bets: the likeliest name first, and the underdogs asked for are not", ()
   expect(names("nfl mvp").slice(0, 4)).toEqual(["Brock Purdy", "Josh Allen", "Jaxon Smith-Njigba", "Jahmyr Gibbs"]);
   expect(names("underdogs mvp")[0]).not.toBe("Brock Purdy");
 });
+// Dec 30: put in order by the asking price, a name nobody wants, offered at 99%, stood above the favorite.
+const unwanted = bet("KXNFLMVP-27-AAAA", "MVP Winner?", "Nobody Buys", 0.99, 1);
+unwanted.sides[1]!.ask = 1;
+it("a name offered high that nobody is buying is no favorite: Today", () => {
+  const ms = [unwanted, ...mvp], names = [...buildSearch(ms, new Map()).find("nfl mvp")!].sort((a, b) => b[1] - a[1]).map(([id]) => ms.find((m) => m.id === id)!.sides[0]!.outcome);
+  expect(names[0]).toBe("Brock Purdy");
+  expect(names.indexOf("Nobody Buys")).toBeGreaterThan(names.indexOf("Jahmyr Gibbs"));
+});
+it.each([0, null])("a name offered high that nobody is buying is no favorite: All bets, bid %s", (bid) => {
+  const row = (t: string, n: string, b: number | null, a: number, v: number) => [t, "MVP Winner?", n, "sports.nfl", "KXNFLMVP", b, a, null, v, 2_000_000_000, null];
+  const rows = [row("KXNFLMVP-27-AAAA", "Nobody Buys", bid, 99, 9e6), row("KXNFLMVP-27-JALL", "Josh Allen", 19, 20, 500), row("KXNFLMVP-27-BPUR", "Brock Purdy", 65, 66, 400)];
+  const list = indexFromFile({ meta: { fetched_at: 1_800_000_000 }, rows } as unknown as KalshiIndexFile);
+  expect(searchKalshi(list, { q: "nfl mvp", page: 1, page_size: 50 }, 1_800_000_000).rows.map((r) => r.subtitle)).toEqual(["Brock Purdy", "Josh Allen", "Nobody Buys"]);
+});
