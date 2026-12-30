@@ -1,6 +1,7 @@
 "use client";
 // Demo alert evaluator (docs/10 demo deltas): runs enabled rules in the open tab once on load and every
 // 2 minutes, writes alert_events (inbox) and shows a browser notification when allowed. Mounted in app/layout.tsx.
+import { phoneWords } from "@/lib/shortBet";
 import { useEffect } from "react";
 import { eventHref } from "@/components/alerts/eventHref";
 import { recall, runRules } from "@/lib/alerts";
@@ -48,7 +49,8 @@ export function runAlertsNow(): Promise<number> {
       for (const e of events) {
         if (sentByServer || !e.sent_channels.includes("push")) continue;
         const p = e.payload as { title: string; message: string };
-        showNotification(p.title, p.message, () => {
+        const words = phoneWords(p.title, p.message);
+        showNotification(words.title, words.body, () => {
           location.assign(eventHref(e, location.pathname, location.search));
         });
       }

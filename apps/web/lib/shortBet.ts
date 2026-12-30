@@ -7,3 +7,13 @@ export function shortBet(name: string, room: number): string {
   if (side && side.length <= room) return side;
   return `${name.slice(0, room - 1).trimEnd()}…`;
 }
+
+/** About what a phone shows of a notification's title, on its one line. */
+const PHONE_TITLE = 40;
+/** An alert in a phone's notification. The title is one line there and the side stands at its end, so "DARTS · Luke Humphries vs Jermaine Watt…" never said
+ *  which bet it was: a long name is shortened in the title with its side kept, and stands whole on the text's first line. */
+export function phoneWords(title: string, message: string): { title: string; body: string } {
+  if (title.length <= PHONE_TITLE || !title.includes(": ") || title.startsWith("Parlay")) return { title, body: message };
+  const name = title.slice(title.indexOf(" · ") < 0 ? 0 : title.indexOf(" · ") + 3);
+  return name.length <= PHONE_TITLE ? { title: name, body: message } : { title: shortBet(name, PHONE_TITLE), body: [name, message].filter(Boolean).join("\n") };
+}

@@ -1,7 +1,7 @@
 // Dec 25: an alert's name longer than the server takes (80) was refused as if the connection had dropped.
 import { expect, it } from "vitest";
 import { savedTitle, targetName } from "@/components/watch/MyList";
-import { shortBet } from "@/lib/shortBet";
+import { phoneWords, shortBet } from "@/lib/shortBet";
 import { ROW } from "@/lib/repo/schemas";
 
 it("a target price's alert name always fits, keeps the price, and a short one is whole", () => {
@@ -24,6 +24,13 @@ it("an alert's name keeps the bet's side", () => {
   expect(shortBet(college, 80)).toMatch(/^Texas A&M-Corpus Christi vs .*…: Texas A&M-Corpus Christi not to win$/);
   expect(shortBet(darts, 80)).toBe(darts);
   for (const room of [20, 40, 60]) expect(shortBet("A name with no side after a colon, and a very long one, so it has to be cut somewhere", room).length).toBeLessThanOrEqual(room);
+});
+
+it("a phone's notification says which side, in the one line it shows of the title", () => {
+  const name = "Luke Humphries vs Jermaine Wattimena: Jermaine Wattimena not to win";
+  expect(phoneWords(`DARTS · ${name}`, "Pays 1.19x")).toEqual({ title: "Luke Hum…: Jermaine Wattimena not to win", body: `${name}\nPays 1.19x` });
+  for (const t of ["NBA · Lakers to beat Celtics", "Your week", "Michigan-Dearborn to beat Central Michigan State", "Parlay · 3 bets: Lakers to beat Celtics + Knicks to beat Nets"])
+    expect(phoneWords(t, "x")).toEqual({ title: t, body: "x" });
 });
 
 it("a bet that is gone is still named from what was saved", () => {

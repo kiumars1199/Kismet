@@ -2,6 +2,7 @@
 // service-role client. Same rule logic as the demo tab (lib/alerts.ts runRules); this adds per-user tier,
 // timezone and quiet hours, and delivery. Insert happens before any send and dedupe_key is unique, so a
 // second run in the same cooldown bucket inserts nothing and sends nothing.
+import { phoneWords } from "@/lib/shortBet";
 import { readByIds, readPages } from "@/lib/pages";
 import { isPushEndpoint } from "@/lib/alerts-push-store";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -126,7 +127,7 @@ async function deliver(db: SupabaseClient, src: Pick<Source, "fetchMarket">, to:
     }
     if (to.devices.length && rule.channels.includes("push")) {
       const p = ev.payload as { title?: string; message?: string } | null;
-      const body = { title: p?.title ?? rule.name, body: p?.message ?? "", url: path };   // with the side: without it a tap opened the better side of the bet, not the one the alert is about
+      const body = { ...phoneWords(p?.title ?? rule.name, p?.message ?? ""), url: path };   // with the side: without it a tap opened the better side of the bet, not the one the alert is about
       let ok = false;
       for (const dev of [...to.devices]) {
         const res = await sendPush({ endpoint: dev.endpoint, keys: dev.keys }, body);
