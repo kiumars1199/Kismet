@@ -339,6 +339,8 @@ const SAID: Rule[] = [
   // "nfl upsets", "upset picks": the underdogs (Dec 30: All bets found none, Today listed every bet). "Bills upset Chiefs" is who wins
   [re("upsets|upset (?:picks?|bets?|alerts?|specials?|watch)"), (_, p) => ((p.side = "underdog"), { kind: "side" as const, label: "Underdogs" })],
   [re("nfl champions?"), (_, p) => said(p, "super bowl")],
+  // Dec 30: "nhl champion" listed the Super Bowl's teams. Kalshi writes "Stanley Cup® Final Winner"
+  [re("(?:nhl|hockey) (?:champions?|championships?|title)(?: winners?)?"), (_, p) => said(p, "stanley cup")],
   [re("(?:it )?snow(?:s|ing|fall)?"), (_, p) => said(p, "snow", "weather.precipitation")],
   [re("(?:it )?rain(?:s|ing)?"), (_, p) => addTopic(p, "weather.precipitation")],
   [/^next president(?=[?!.\s]*$)/i, (_, p) => said(p, "next presidential election")],
