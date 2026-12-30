@@ -30,7 +30,7 @@ import { HONEST_IGNORES, apply, comparator, firstOf, isSports, nowFor, openOnly,
 import { sideTyped } from "@/lib/filters/sideTyped";
 import { KALSHI_KEYS, kalshiFiltered, kalshiKeeps } from "@/lib/filters/kalshiList";
 import { parse, serialize } from "@/lib/filters/url";
-import { RELAX_STEPS, relax, relaxedNote, type ParsedQuery } from "@/lib/search/parse";
+import { RELAX_STEPS, parse as readSearch, relax, removeChip, relaxedNote, type ParsedQuery } from "@/lib/search/parse";
 import { BEST_BETS_VERDICTS, CLOSING_SOON, defaultState, tierOf, type FilterState } from "@/lib/filters/state";
 import { DELAYED_PENDING, delayedPendingLine, type EventResponse, type MarketResponse, type MarketsResponse } from "@/lib/api";
 import type { LedgerStats, StoreMarket } from "@/lib/types";
@@ -490,6 +490,11 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
   // made ready after each scan (lib/data/warm.ts) don't, so no sport tap or tab count ever found a ready one in the shared cache (Dec 26).
   const q: FilterState = { ...f, ...HONEST_IGNORES, view: "flags", strict_tier: true, us: false, venue: "all", favorites_only: undefined };
   const live = can(tier, "live_data");
+  // A payout typed ("5x", "3x+") is the range asked for, unless one is picked. It was read and then lost to the ranges set below and by Free's list: the
+  // search said "Pays ~5x" over bets that pay 1.5x (Dec 30)
+  const asked = q.q && q.pays_min === undefined && q.pays_max === undefined ? readSearch(q.q, { tz: q.tz }) : undefined;
+  const range = (r?: [number, number]) => ({ pays_min: live ? Math.max(RANGES[0].min, r?.[0] ?? 0) : r?.[0], pays_max: r && Number.isFinite(r[1]) ? r[1] : undefined });
+  if (asked?.pays) Object.assign(q, range(asked.pays));
   // A bet paying under 1.1x is never shown here (atLivePrices below), so it is left out before a price ladder is folded to its likeliest bet: "bitcoin"
   // kept only the 99% "$38,000 or above", which was then dropped, and Today said no bet was open (Dec 29). Free asks for each range by itself.
   if (live) q.pays_min = Math.max(RANGES[0].min, q.pays_min ?? 0);
@@ -504,6 +509,15 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
     if (!ks) return null;
     const list = (f: FilterState) => (live ? marketsPage(ks, f) : freeFlagsPage(ks, f, sampleKey, fallback, true, sample));
     let page = list(f);
+    // nothing pays that: what pays near it, else what the rest of the search finds, and it says so
+    if (asked?.pays && !page.total) {
+      const wider = relax(asked, "pays")!, any = { ...asked, pays: undefined, chips: asked.chips.filter((c) => c.kind !== "pays") };
+      const bare = asked.chips.filter((c) => c.kind === "pays").reduce(removeChip, f.q!);
+      for (const p of [wider, any]) {
+        const next = list({ ...f, ...range(p.pays), q: p === any ? bare || undefined : f.q });
+        if (next.total) return { page: { ...next, search: { chips: asked.chips, relaxed: relaxedNote(asked, p) } }, scanned_at: ks.meta.scanned_at };
+      }
+    }
     // "knicks -3.5" before Kalshi opens their spreads said nothing matched, with their next game open (All bets shows it): the search without the number, and it says so.
     // Not when that bet is open and only outside the payout range picked: "tre jones over 14.5" must not turn into the opposite bet (Dec 29)
     const bare = f.q && !page.total ? withoutNumber(f.q, f.tz) : undefined, anyRange = { ...f, page: 1, pays_min: undefined, pays_max: undefined };
@@ -539,7 +553,8 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
     // Audit round 2 (Dec 12): the range test reads the payout the card prints (two decimals), so "pays 1.50x" is never in the 1.1-1.5x
     // tab; the chance filter is checked again (with no sportsbook chance a bet's chance is its ask, which the live price moved); and the
     // page is sorted again, so a live price never leaves 52% above 54% under "most likely".
-    const lo = Math.max(RANGES[0].min, q.pays_min ?? 0), hi = q.pays_max;
+    const given: Pick<FilterState, "pays_min" | "pays_max"> = asked?.pays && page.search?.relaxed ? {} : q;   // nothing pays what was typed: these are other bets
+    const lo = Math.max(RANGES[0].min, given.pays_min ?? 0), hi = given.pays_max;
     const cLo = q.win_prob_min ?? 0, cHi = q.win_prob_max;
     const belongs = (r: Pick<Row, "market" | "side">) => {
       const p = rangePays(r.market, r.side);
