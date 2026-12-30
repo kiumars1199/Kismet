@@ -115,7 +115,7 @@ function MarketCell({ r }: { r: ApiRow }) {
   );
 }
 
-const colW = (id: string) => COL_CLASS[id] ?? "w-[100px]";   // Market: "" (the flexible column)
+const colW = (id: string) => COL_CLASS[id] ?? "w-[6.25rem]";   // Market: "" (the flexible column)
 
 const COLS_KEY = "me.columns.v1";
 const PRO_IDS = ["mid", "spread", "fee", "volume", "volume_24h", "liquidity", "evidence", "level", "type", "retention", "capacity", "verdict", "realistic"];
@@ -204,7 +204,7 @@ export function MarketTable({ items, sort, onSort, onToggleGroup, pro = false, l
       <table
         className={`w-full min-w-(--mw-0) min-[1280px]:min-w-(--mw-1280) min-[1366px]:min-w-(--mw-1366) min-[1440px]:min-w-(--mw-1440) table-fixed border-collapse text-sm ${loading ? "opacity-60" : ""}`}
         // one min-width per breakpoint, from the same widths that render (a single base sum let Bet and Topic eat Market's floor from 1440 px)
-        style={Object.fromEntries(BREAKPOINTS.map((bp) => [`--mw-${bp}`, `${minWidthAt(visible.map((c) => c.id), bp)}px`])) as React.CSSProperties}
+        style={Object.fromEntries(BREAKPOINTS.map((bp) => [`--mw-${bp}`, `${minWidthAt(visible.map((c) => c.id), bp) / 16}rem`])) as React.CSSProperties}
         aria-busy={loading}>
         {/* Page-sticky (under the 64 px top bar) only where the box does not scroll: from xl, when the columns fit. In a scrolling box (below xl, or
             with extra columns) the box is the sticky container, so top-16 would leave a 64 px blank band over the first row. */}
