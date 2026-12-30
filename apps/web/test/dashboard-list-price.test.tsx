@@ -2,7 +2,7 @@
 // Dec 27: the dashboard's "My list" box showed each bet's price from the day it was saved, with nothing saying so.
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { PanelBody } from "@/components/dashboards/panels";
+import { listShown, PanelBody } from "@/components/dashboards/panels";
 import { getRepo } from "@/lib/repo";
 import type { DashboardPanel } from "@/lib/repo/types";
 
@@ -29,4 +29,19 @@ it("shows each saved bet's price now, on the side saved; the old one says it is 
     await new Promise((r) => setTimeout(r, 0));
   });
   expect(await shown()).toEqual({ A: "52.5%", GONE: "was 61%", NOBODY: "—", OVER: "Closed", BEGUN: "Started" });   // a game being played (Dec 28)
+});
+
+it("more saved than fit: a bet saved just now is there, finished ones give way to open ones, and the box says how many there are (Dec 30)", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+  for (const w of await getRepo().watchlist.list()) await getRepo().watchlist.remove(w.id);
+  const day = (n: number) => `2026-12-${String(n).padStart(2, "0")}T12:00:00Z`;
+  const item = (id: string, n: number, closes_at = FAR) => ({ id, market_id: id, side_index: 0, created_at: day(n), snapshot: { closes_at } }) as never;
+  // as the browser holds them: the account's newest first, then what was saved since
+  const held = [item("OVER", 20, 1_000), ...[19, 18, 17, 16, 15, 14, 13].map((n) => item(`D${n}`, n)), item("NEW", 21)];
+  expect(listShown(held).map((w) => w.id)).toEqual(["NEW", "D19", "D18", "D17", "D16", "D15", "D14", "D13"]);
+  expect(listShown(held.slice(0, 3)).map((w) => w.id)).toEqual(["D19", "D18", "OVER"]);
+  for (let i = 0; i < 9; i++) await save(`kalshi:N${i}`, 0, 0.5);
+  render(<PanelBody panel={{ id: "p", kind: "watchlist", preset_id: null, title: null, query: null } as unknown as DashboardPanel} />);
+  expect(await screen.findAllByRole("link")).toHaveLength(8);
+  expect(screen.getByText(/saved$/).textContent).toBe("8 of 9 saved");
 });

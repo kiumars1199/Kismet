@@ -16,7 +16,7 @@ import { summarize } from "@/lib/journal";
 import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
 import type { WatchSnapshot } from "@/components/watch/WatchStar";
 import { StoreNotice } from "@/components/auth/StoreNotice";
-import type { DashboardPanel } from "@/lib/repo/types";
+import type { DashboardPanel, WatchlistItem } from "@/lib/repo/types";
 import { fullTitle, loggedTitle } from "@/lib/card";
 import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiTitle, isKalshiBet } from "@/lib/kalshiHome";
 import { useWhileWatched } from "@/lib/online";
@@ -194,20 +194,30 @@ function priceNow(id: string, side: 0 | 1 | undefined, snap: Partial<WatchSnapsh
   return kalshi && !s.xvenue ? DASH : say(s.ask);   // no xvenue: nobody sells that side on Kalshi right now
 }
 
+const LIST_SHOWN = 8;
+/** The saved bets that fit in the box: those still open first, newest first, as on My list. Dec 30: it was the first eight as the browser held them,
+ *  so with eight saved a new one did not show until the page was loaded again, and finished bets kept open ones out. */
+export function listShown(items: readonly WatchlistItem[], now = Date.now()): WatchlistItem[] {
+  const over = (w: WatchlistItem) => { const at = (w.snapshot as Partial<WatchSnapshot> | null)?.closes_at; return at !== undefined && at * 1000 <= now; };
+  return [...items].sort((a, b) => Number(over(a)) - Number(over(b)) || b.created_at.localeCompare(a.created_at)).slice(0, LIST_SHOWN);
+}
+
 function Watchlist() {
   const store = useStoreState();
   const items = useCollection("watchlist");
+  const shown = listShown(items);
   const pathname = usePathname();
-  const ids = [...new Set(items.slice(0, 8).map((w) => w.market_id))];
+  const ids = [...new Set(shown.map((w) => w.market_id))];
   const now = useLoad(ids.join(",") || null, async () => {
     const got = await Promise.allSettled(ids.map((id) => fetchRow(id)));
     return new Map(got.flatMap((g, i) => (g.status === "fulfilled" ? [[ids[i]!, g.value] as const] : [])));
   }).data;
   if (!items.length && store !== "ready") return <StoreNotice what="your list" />;
   if (!items.length) return <Muted>Nothing saved yet. Save any bet to see it here.</Muted>;
-  return (
+  return <>
+    {items.length > shown.length && <p className="text-xs text-muted">{shown.length} of <Count n={items.length} /> saved</p>}
     <ul className="divide-y divide-border">
-      {items.slice(0, 8).map((w) => {
+      {shown.map((w) => {
         const snap = (w.snapshot ?? {}) as Partial<WatchSnapshot>;
         const name = !snap.question ? `Market ${w.market_id}` : !snap.outcome ? snap.question : w.market_id.startsWith(KALSHI_ID_PREFIX) ? kalshiTitle(snap.question, snap.outcome) : loggedTitle(snap.question, snap.outcome, w.side_index === 1 || snap.saved_side === 1 ? 1 : 0, null);
         return (
@@ -221,7 +231,7 @@ function Watchlist() {
         );
       })}
     </ul>
-  );
+  </>;
 }
 
 function Calibration({ segment, h }: { segment: string; h: number }) {
