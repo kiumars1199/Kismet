@@ -43,10 +43,13 @@ export function kalshiChancePct(s: Pick<Side, "ask" | "fair">): string {
 const plainBps = (s: string): string => s.replace(/(^|\s)([<>]?) ?(\d{1,3})(\+?) ?bps\b/gi, (_, before: string, way: string, n: string, plus: string) =>
   `${before}${way === ">" ? "more than " : way ? "less than " : ""}${Number(n) / 100}%${plus && " or more"} (${way}${n}${plus} bps)`);
 
+/** "CPI YoY in December" -> "Yearly inflation (CPI) in December": YoY is an economist's shorthand, CPI stays because Kalshi's page says it (Dec 30). */
+const plainCpi = (s: string): string => s.replace(/^CPI YoY\b/i, "Yearly inflation (CPI)");
+
 /** The plain title: "Juventus to beat Udinese" when the question is "A vs B" / "A at B" and the side is exactly A or B; else "Question: Outcome" as before
  *  (ties, totals, and sides whose name is not one of the two written in the question, e.g. a city for a team). */
 export function kalshiTitle(question: string, outcome: string): string {
-  const q = plainBps(question.replace(/\s+/g, " ").trim()), o0 = plainBps(outcome.replace(/\s+/g, " ").trim());
+  const q = plainCpi(plainBps(question.replace(/\s+/g, " ").trim())), o0 = plainBps(outcome.replace(/\s+/g, " ").trim());
   // The No side of a Kalshi market is "Not <Yes label>" (kalshi-home.ts kalshiSide): read it as the opposite of the Yes label.
   const neg = /^not /i.test(o0), o = neg ? o0.slice(4) : o0;
   const again = (q2: string, o2: string) => kalshiTitle(q2, neg ? `Not ${o2}` : o2);
@@ -185,12 +188,12 @@ const namesNumber = (q: string, end: string): boolean =>
   && !/\b(?:who|which|what|when|where|how|will|is|are|was|does|do|did|can|could|has|have|should)\b/i.test(q);
 const numberName = (q: string): string => q.replace(/\?$/, "").replace(/^BTC (?=price)/, "Bitcoin ").replace(/^ETH (?=price)/, "Ethereum ");
 /** What a bet is about, without its answer, in the words its title uses: the path above the title on its page. */
-export const kalshiAbout = (question: string, outcome: string): string => (namesNumber(question.trim(), outcome.replace(/^not /i, "")) ? numberName(question.trim()) : question);
+export const kalshiAbout = (question: string, outcome: string): string => (namesNumber(question.trim(), outcome.replace(/^not /i, "")) ? numberName(question.trim()) : plainCpi(question.trim()));
 
 /** One side's own words, for a button beside the title: a team stays as Kalshi names it ("Houston" / "Not Houston"); anything else is the title without
  *  the game ("Wyoming not to win by 8 or more points", never "Not Wyoming wins by over 7.5 points"). */
 export function kalshiSideText(question: string, outcome: string): string {
-  const q = question.replace(/\s+/g, " ").trim(), t = kalshiTitle(question, outcome);
+  const q = plainCpi(question.replace(/\s+/g, " ").trim()), t = kalshiTitle(question, outcome);
   if (/^(yes|no)$/i.test(outcome.trim())) return outcome;
   if (!q.endsWith("?") && t.startsWith(`${q}? `)) return t.slice(q.length + 2);   // the answer said the question again: "Yes" / "No"
   if (q.endsWith("?") && t.startsWith(`${numberName(q)}: `)) return t.slice(numberName(q).length + 2);
