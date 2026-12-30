@@ -272,7 +272,8 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
             )}
             <div className="relative z-10 flex items-center justify-between gap-2 text-xs text-muted">
               <span>{r.result === null ? "Logged" : "Settled"} {day(r.result === null ? r.placed_at : r.settled_at ?? r.placed_at, tz)}</span>
-              <span className="flex gap-1">
+              {/* their padding reaches into the card's own: at 375 px "Mark result" broke in two (Dec 30) */}
+              <span className="-mr-3 flex whitespace-nowrap">
                 <button type="button" className={btnGhost} onClick={() => onEdit(r)} aria-label={`${editName(r)}: bet on ${title}`}>{editName(r)}</button>
                 <button type="button" className={btnGhost} onClick={() => remove(r)} aria-label={`Remove bet on ${title}`}>Remove</button>
               </span>
