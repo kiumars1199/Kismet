@@ -19,7 +19,7 @@ import { categoryRecord, coarseCurve, curve, segmentOf } from "./model";
 import { FREE_PER_RANGE, can, type Tier } from "@/lib/entitlements";
 import { freeUsOn } from "./counts";
 import { honestList } from "./honest";
-import { RANGES, chanceP } from "@/lib/ice-home";
+import { BY_CHANCE, RANGES, chanceP } from "@/lib/ice-home";
 import { gameOf, isKalshiGame } from "@/lib/kalshiGame";
 import { rangePays } from "@/lib/betFigures";
 import { withoutNumber } from "@/lib/check/without-number";
@@ -483,6 +483,8 @@ async function listBodyOf(store: Store, f: FilterState, tier: Tier, sampleKey: s
  *  past the last one; undefined = no Kalshi data (switch off or nothing crawled): the caller serves the Polymarket list. Callers check
  *  canBeta(me, "kalshi") first. `share: false`: always from this server's own bets (the prerendered front page, rebuilt behind the visitor).
  *  `sample`: Free's places go to different games, among the bets it says yes to (freeTopRows); such a list is never shared. */
+/** What Kalshi's bets can be put in order of. They carry no return and no day they were opened. */
+const KALSHI_ORDERS: ReadonlySet<string> = new Set(["pays", "volume", "closes", "win_prob"]);
 const NEXT_PAGES = 3;   // pages looked at past one that live prices emptied
 export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>), f: FilterState, tier: Tier, sampleKey: string, allow?: () => Promise<boolean>, t?: StepTimer, share = true, sample?: SampleTest): Promise<MarketsResponse | null | undefined> {
   const fallback = !!f.favorites_only && !!f.topics?.length;
@@ -492,7 +494,10 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
   const live = can(tier, "live_data");
   // A payout typed ("5x", "3x+") is the range asked for, unless one is picked. It was read and then lost to the ranges set below and by Free's list: the
   // search said "Pays ~5x" over bets that pay 1.5x (Dec 30)
-  const asked = q.q && q.pays_min === undefined && q.pays_max === undefined ? readSearch(q.q, { tz: q.tz }) : undefined;
+  const read = q.q ? readSearch(q.q, { tz: q.tz }) : undefined, asked = q.pays_min === undefined && q.pays_max === undefined ? read : undefined;
+  // So was an order typed: "biggest payout", "most popular" and "closing soon" kept the likeliest first, under a pill that said otherwise (Dec 30)
+  const order = read?.sort && KALSHI_ORDERS.has(read.sort.key) ? read.sort : undefined;
+  if (order && q.sort.key === BY_CHANCE.key && q.sort.dir === BY_CHANCE.dir) q.sort = order;
   const range = (r?: [number, number]) => ({ pays_min: live ? Math.max(RANGES[0].min, r?.[0] ?? 0) : r?.[0], pays_max: r && Number.isFinite(r[1]) ? r[1] : undefined });
   if (asked?.pays) Object.assign(q, range(asked.pays));
   // A bet paying under 1.1x is never shown here (atLivePrices below), so it is left out before a price ladder is folded to its likeliest bet: "bitcoin"
@@ -587,7 +592,9 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
     t?.mark("prices");
   }
   if (!live) rows = freeTrim(rows, q, sample);   // always, live prices or not: the page carries spares that Free must not get
-  return { ...page, rows: rows.map(({ next: _next, ...r }) => r), scanned_at: scannedAt, honest: true };
+  // "best nba bets" said "Best return first" and "good bets" "Return 10%+": neither is known of these bets, so no pill says it (Dec 30)
+  const search = page.search && { ...page.search, chips: page.search.chips.filter((c) => c.kind !== "return" && (c.kind !== "sort" || q.sort.key === order?.key)) };
+  return { ...page, ...(search ? { search } : {}), rows: rows.map(({ next: _next, ...r }) => r), scanned_at: scannedAt, honest: true };
 }
 
 const sampleKeyOf = (req: Request, me: Me) => (me.user?.id ? `u:${me.user.id}` : `ip:${clientIp(req)}`);
