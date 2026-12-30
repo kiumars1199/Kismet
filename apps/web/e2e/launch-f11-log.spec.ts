@@ -43,7 +43,7 @@ test("settled fixture bets: sport and topic totals equal the profit tile", async
   });
   await page.addInitScript((rows) => {
     if (!localStorage.getItem("me:v1:journal")) localStorage.setItem("me:v1:journal", JSON.stringify(rows));
-  }, [row("1", {}), row("2", { result: "lost", pnl_usd: -6, niche: "nba", closing_price: 0.55 }), row("3", { category: "politics", niche: null, pnl_usd: 2.5 })]);
+  }, [row("1", {}), row("2", { result: "lost", pnl_usd: -6, niche: "nba", closing_price: 0.55 }), row("3", { category: "politics", niche: "elections", pnl_usd: 2.5 })]);
   await page.route("**/api/settle", (r) => r.fulfill({ json: {} }));
   await page.goto("/bets");   // My bets
   await expect(page.getByTestId("settled-summary")).toHaveText("2 won · 1 lost · +$0.50");
