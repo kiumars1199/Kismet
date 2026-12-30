@@ -12,7 +12,7 @@ it.each([
   ["Spread: Kent State (-0.5)", ["Kent State", "Miami (OH)"], {}, ["Kent State to win by 1 or more points", "Miami (OH) to win or tie"]],
   ["Spread: Arsenal FC (-0.5)", ["Arsenal FC", "Chelsea FC"], { niche: "soccer" }, ["Arsenal to win by 1 or more goals", "Chelsea to win or draw"]],
   ["C.J. Stroud: Passing Yards O/U 199.5", ["Over", "Under"], { niche: "nfl", event: "Colts vs. Texans - Player Props" }, ["C.J. Stroud: 200 or more passing yards", "C.J. Stroud: 199 or fewer passing yards"]],
-  ["S&P 500 (SPY) closes above $775 on November 17?", yn, {}, ["S&P 500 (SPY) to close above $775 on Nov 17", "S&P 500 (SPY) not to close above $775 on Nov 17"]],
+  ["S&P 500 (SPY) closes above $775 on November 17?", yn, {}, ["S&P 500 (SPY) to close above $775 on Nov 17", "S&P 500 (SPY) to close at or below $775 on Nov 17"]],
   ["Ethereum above 1,860 on November 17, 2AM ET?", yn, {}, ["Ethereum above 1,860 on Nov 17, 2AM ET", "Ethereum at or below 1,860 on Nov 17, 2AM ET"]],
   ["Anthony Gould: Anytime Touchdown", yn, {}, ["Anthony Gould to score a touchdown", "Anthony Gould not to score a touchdown"]],
   ["Anthony Gould: Team First TD (Indianapolis Colts)", yn, {}, ["Anthony Gould to score the Indianapolis Colts' first touchdown", "Anthony Gould not to score the Indianapolis Colts' first touchdown"]],
