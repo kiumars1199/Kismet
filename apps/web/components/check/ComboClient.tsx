@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useEarlyText } from "@/lib/earlyText";
+import { moreHits } from "@/lib/check/moreHits";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { twoWinners } from "@/lib/check/onlyOneWins";
 import { checkCombo, comboLegsFor, legLimitText, legLine, MAX_COMBO_LEGS, MIN_COMBO_LEGS, sameEvents, sameEventAdvice, type ComboLeg } from "@/lib/check/combo";
@@ -325,6 +326,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
               </button>
             </li>
           ))}
+          {!parseLink(text) && moreHits(hits.length) && <li className="px-3 py-2 text-[13px] text-muted">{moreHits(hits.length)}</li>}
         </ul>
       )}
       </div>

@@ -6,7 +6,7 @@
 // email is the server cron (/api/alerts/run daily, /api/alerts/run/soon every 10 minutes), paid plans only, never in demo.
 import { shortBet } from "@/lib/shortBet";
 import { LinkPending } from "@/components/shell/LinkPending";
-import { foundLine, useBetSearch } from "@/components/search/useBetSearch";
+import { cutLine, foundLine, useBetSearch } from "@/components/search/useBetSearch";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { softNav } from "@/lib/softNav";
@@ -300,6 +300,7 @@ function MarketPicker({ current, side, kalshi, onPick }: { current: Market | nul
           ))}
         </ul>
       )}
+      {cutLine(found) && <p className="text-sm text-muted">{cutLine(found)}</p>}
     </div>
   );
 }
