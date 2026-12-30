@@ -23,7 +23,7 @@ import { addPhone, ALERTS_PER_DAY, newTarget, PRESETS, presetOf, presetRow, star
 import { fetchMarket } from "@/lib/api";
 import type { CheckHit } from "@/lib/check/kalshi-find";
 import { fullTitle } from "@/lib/card";
-import { KALSHI_ID_PREFIX, kalshiTitle } from "@/lib/kalshiHome";
+import { KALSHI_ID_PREFIX, kalshiSideText, kalshiTitle } from "@/lib/kalshiHome";
 import { ago, formatCount, price, ret } from "@/lib/format";
 import { parse } from "@/lib/filters/url";
 import { askPermission } from "@/lib/notify";
@@ -404,7 +404,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
             {lost === d.market_id && d.market_id && <p role="alert" className="text-sm text-muted">{d.name || "That bet"} didn&apos;t load. <button type="button" onClick={() => setAgain((n) => n + 1)} className="-my-3 min-h-11 font-semibold text-accent-hover underline">Try again</button></p>}
             {d.market_id && (
               <Segmented label="Side" value={String(d.side_index ?? 0)} onChange={(v) => pickSide(v === "1" ? 1 : 0)}
-                options={(current?.sides.map((s) => s.outcome) ?? ["Yes", "No"]).map((s, i) => ({ value: String(i), label: s }))} />
+                options={(current?.sides.map((s) => isKalshi(current.id) ? kalshiSideText(current.question, s.outcome) : s.outcome) ?? ["Yes", "No"]).map((s, i) => ({ value: String(i), label: s }))} />
             )}
           </div>
         )}
