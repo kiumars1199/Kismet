@@ -58,6 +58,7 @@ export function timeWindow(kind: string, now: number, tz = "UTC", hours = 0): { 
     // closes before 4 AM; typed after midnight ("tonight" at 1 AM), it is the night already under way, not the next one
     case "tonight": return { from: now, to: now - sod < 4 * H ? sod + 4 * H : sod + D + 4 * H };
     case "tomorrow": return { from: sod + D, to: sod + 2 * D };
+    case "tomorrow night": return { from: sod + D, to: sod + 2 * D + 4 * H };
     case "weekend": {
       if (dow === 6) return { from: now, to: sod + 2 * D };
       if (dow === 0) return { from: now, to: sod + D };
@@ -91,6 +92,21 @@ function dateWindow(m: RegExpExecArray, now: number, tz: string): { from: number
   return null;
 }
 
+/** Dec 30: "bitcoin this month", "nba next week", "fed next year" looked for those words in a bet's title. A title that has them still comes first (asWords).
+ *  Kalshi's months and years end at midnight in New York, so where the clock is ahead of it, a month's last bets are not the next month's. */
+const PERIOD = /^(?:(?<which>this|next)\s+(?<unit>month|year|week|weekend)|(?:the\s+)?end of (?:the\s+|this\s+)?(?<end>month|year))(?=\s|$|[,;]|[?!.]+(?:\s|$))/i;
+function periodWindow(m: RegExpExecArray, now: number, tz: string): { from: number; to: number; label: string } | null {
+  const next = m.groups!.which?.toLowerCase() === "next", unit = (m.groups!.unit ?? m.groups!.end!).toLowerCase(), label = `Closes ${next ? "next" : "this"} ${unit}`;
+  const off = offset(now, tz), local = new Date(now + off), y = local.getUTCFullYear(), mo = local.getUTCMonth(), d = local.getUTCDate(), dow = local.getUTCDay();
+  if (unit === "week" || unit === "weekend") {
+    if (!next) return null;   // TIME_WORDS has them
+    const monday = Date.UTC(y, mo, d + ((8 - dow) % 7 || 7)) - off;   // the weekend after this one is next week's
+    return { from: unit === "week" ? monday : monday + 5 * D, to: monday + 7 * D, label };
+  }
+  const n = next ? 1 : 0, behind = Math.min(off, offset(now, "America/New_York")), first = (k: number) => (unit === "month" ? Date.UTC(y, mo + k, 1) : Date.UTC(y + k, 0, 1)) - behind;
+  return { from: next ? first(n) : now, to: first(n + 1), label };
+}
+
 /** "nfl week 17", "chiefs wk 17" looked for the words "week" and "17" and found nothing (Dec 27). Week 1's Thursday is the first after Labor Day, and a
  *  week's games run from Wednesday to Tuesday (a Tuesday game is a postponed one). A week that is over, or another league's, is left as words. */
 const NFL_WEEK = /^(?:week|wk)\s*(1[0-8]|[1-9])(?=\s|$|[,;?!.])/i, OTHER_LEAGUE = /\b(?:college|ncaa\w*|cfb|cfp|nba|nhl|mlb|mls|epl|premier league|fantasy)\b/i;
@@ -111,6 +127,7 @@ export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "pre
   "scorer", "scorers", "score", "scores", "lose", "loses", "won't", "won’t", "wont", "upset", "upsets", "outright",
   "hit", "reach", "make", "makes", "there", "be", "happen", "happening",   // "chiefs make the playoffs" (Dec 27): Kalshi writes "Playoff Qualifiers"
   "parlay", "parlays", "sgp",   // "chiefs parlay" (Dec 27): no bet's title says it
+  "that", "which", "give", "gives",   // "bets that pay over 2x" (Dec 30)
   "playing", "plays", "what", "by"]);   // "chase to score", "colts lose" (Dec 26): which side is lib/check/kalshi-find.ts
 
 const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
@@ -139,6 +156,7 @@ const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   "best return": (p) => ((p.sort = { key: "roi", dir: "desc" }), { kind: "sort", label: "Best return first" }),
   soonest: (p) => ((p.sort = { key: "closes", dir: "asc" }), { kind: "sort", label: "Closing soon first" }),
   "closing soon": (p) => ((p.sort = { key: "closes", dir: "asc" }), { kind: "sort", label: "Closing soon first" }),
+  ...Object.fromEntries(["starting soon", "starts soon", "coming up"].map((w) => [w, (p: ParsedQuery) => ((p.sort = { key: "closes", dir: "asc" }), { kind: "sort" as const, label: "Closing soon first" })])),
   "ending soon": (p) => ((p.sort = { key: "closes", dir: "asc" }), { kind: "sort", label: "Closing soon first" }),
   newest: (p) => ((p.sort = { key: "newest", dir: "desc" }), { kind: "sort", label: "Newest first" }),
   "biggest payout": (p) => ((p.sort = { key: "pays", dir: "desc" }), { kind: "sort", label: "Biggest payout first" }),
@@ -168,6 +186,9 @@ const TIME_WORDS: Record<string, [string, string]> = {
   "this week": ["week", "Closes this week"], "this weekend": ["weekend", "Closes this weekend"], weekend: ["weekend", "Closes this weekend"],
   // Dec 26: "tonight's games" found nothing
   ...Object.fromEntries(["today", "tonight", "tomorrow"].flatMap((d) => [`${d}s`, `${d}'s`, `${d}’s`].map((w) => [w, [d, `Closes ${d}`]]))),
+  // Dec 30: so did these spellings, and "tomorrow night" looked for the word night
+  tonite: ["tonight", "Closes tonight"], "2nite": ["tonight", "Closes tonight"], tmrw: ["tomorrow", "Closes tomorrow"], tmr: ["tomorrow", "Closes tomorrow"], tmw: ["tomorrow", "Closes tomorrow"],
+  "tomorrow night": ["tomorrow night", "Closes tomorrow night"],
   // Dec 26: "eagles sunday" looked for the word Sunday in a bet's title and found nothing
   ...Object.fromEntries(WEEKDAYS.flatMap((d) => [d, `this ${d}`].map((w) => [w, [d, `Closes ${title(d)}`]]))),
 };
@@ -201,7 +222,9 @@ const RULES: Rule[] = [
   [re(String.raw`(?:over|above|more than|min|>)\s*${NUM}\s*(?:c|¢|cents?)`), (m, p) => ((p.price = [Math.min(1, +m[1] / 100), 1]), { kind: "price", label: `Price over ${+m[1]}%` })],
   [re(String.raw`${NUM}\s*(?:c|¢|cents?)`), (m, p) => ((p.price = [Math.max(0, (+m[1] - 3) / 100), Math.min(1, (+m[1] + 3) / 100)]), { kind: "price", label: `Price ~${+m[1]}%` })],
   // multipliers
-  [re(String.raw`(?:under|below|less than|<)\s*${NUM}\s?x`), (m, p) => pays(p, [1, +m[1]], `Pays under ${xs(+m[1])}`)],
+  [re(String.raw`(?:under|below|less than|at most|<)\s*${NUM}\s?x`), (m, p) => pays(p, [1, +m[1]], `Pays under ${xs(+m[1])}`)],
+  // Dec 30: "nba over 2x", "at least 2x" looked for "over" and "least" in the titles and found nothing
+  [re(String.raw`(?:over|above|more than|at least|>)\s*${NUM}\s?x(?:\s*\+|\s+or more)?`), (m, p) => pays(p, [+m[1], Infinity], `Pays ${xs(+m[1])}+`)],
   [re(String.raw`${NUM}\s?x?\s*(?:-|–|to)\s*${NUM}\s?x`), (m, p) => pays(p, [+m[1], +m[2]], `Pays ${r2(+m[1])}–${xs(+m[2])}`)],
   [re(String.raw`${NUM}\s?x(?:\s*\+|\s+or more|\s+and up|\s+plus)`), (m, p) => pays(p, [+m[1], Infinity], `Pays ${xs(+m[1])}+`)],
   [re(String.raw`${NUM}\s?x|x${NUM}`), (m, p) => approxPays(p, +(m[1] ?? m[2]))],
@@ -210,6 +233,8 @@ const RULES: Rule[] = [
   [re(String.raw`@\s?${NUM}|${NUM}\s+(?:decimal\s+)?odds`), (m, p) => approxPays(p, +(m[1] ?? m[2]))],
   // time: "in 6 hours", "next 6h"
   [re(String.raw`(?:in|next|within)\s+${NUM}\s*(?:h|hr|hrs|hours?)`), (m, p, c) => ((p.closes = timeWindow("hours", c.now, c.tz, +m[1])), { kind: "time", label: `Closes in ${+m[1]}h` })],
+  [re(String.raw`(?:in|next|within)\s+${NUM}\s*(?:mins?|minutes?)`), (m, p, c) => ((p.closes = timeWindow("hours", c.now, c.tz, +m[1] / 60)), { kind: "time", label: `Closes in ${+m[1]} min` })],
+  [re("(?:(?:in |within )?(?:the )?next|in an|within an|within the) hour"), (_, p, c) => ((p.closes = timeWindow("hours", c.now, c.tz, 1)), { kind: "time", label: "Closes in 1h" })],
 ];
 
 /** Phrase table (longest first) for words that need no number. */
@@ -316,6 +341,14 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
     if (world) {
       pushText("world", world[0]);
       rest = rest.slice(world[0].length).trimStart();
+      continue;
+    }
+    const period = c.asWords || /\b(?:before|after|until|till|through|since)$/i.test(raw.slice(0, raw.length - rest.length).trimEnd()) ? null : PERIOD.exec(rest), then = period && periodWindow(period, c.now, c.tz);
+    if (then) {
+      p.closes = { from: then.from, to: then.to };
+      p.chips.push({ kind: "time", label: then.label, raw: period![0] });
+      textChip = null;
+      rest = rest.slice(period![0].length).trimStart();
       continue;
     }
     const date = c.asWords || DEADLINE.test(raw.slice(0, raw.length - rest.length).trimEnd()) ? null : DATE.exec(rest), on = date && dateWindow(date, c.now, c.tz);
