@@ -104,3 +104,16 @@ test("S5 My list asks once for each bet still on, and coming back within a minut
   await page.waitForTimeout(500);
   expect(asked).toHaveLength(2);
 });
+
+test("S5 My list on an iPhone: a bet's name has the card's width, not the strip beside its status (Dec 30)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem("me:v1:watchlist", JSON.stringify([
+    { id: "w1", market_id: "6841043", side_index: null, note: null, target_price: null, created_at: "2026-11-16T10:00:00.000Z",
+      snapshot: { ask: 0.5, win_prob: 0.9, edge: 0.05, roi_pct: 40, question: "Perth Scorchers to beat Sydney Thunder", outcome: null, closes_at: 1795137300, saved_side: 0 } },
+  ])));
+  await page.clock.setFixedTime(new Date("2026-11-16T23:58:00Z"));
+  await page.goto("/watchlist");
+  const row = page.locator("[data-row]"), name = (await row.getByRole("link").first().locator("xpath=..").boundingBox())!, status = (await row.getByText(/^(Open|Active|Starting soon|Closes soon|Closed|Loading.*)$/).first().boundingBox())!;
+  expect(name.width).toBeGreaterThan(240);
+  expect(status.y).toBeGreaterThanOrEqual(name.y + 20);
+});
