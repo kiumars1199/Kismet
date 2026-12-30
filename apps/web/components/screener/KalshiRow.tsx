@@ -72,9 +72,10 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClos
         </ul>
       </details>
       </div>
-      {/* one line for the note and "I placed this" (Dec 24): the button's own full-width row made two cards fill a phone's screen */}
+      {/* one line for the note and "I placed this" (Dec 24): the button's own full-width row made two cards fill a phone's screen.
+          The two are 10 px too wide for an iPhone's card (Dec 30), so there the note takes two lines beside the button instead of the button a row of its own. */}
       <div className={`flex flex-wrap items-center justify-between gap-x-3 ${action ? "-mt-1.5 pb-1.5" : "-mt-1 pb-1"}`}>
-        <p data-testid="risk-note" className="text-xs text-muted">{RISK_NOTE}</p>
+        <p data-testid="risk-note" className="min-w-0 grow basis-[7.5rem] text-balance text-xs text-muted">{RISK_NOTE}</p>
         {action}
       </div>
     </article>
