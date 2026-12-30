@@ -114,7 +114,8 @@ export function AlertsView() {
   const params = useSearchParams();
   const pathname = usePathname();
   const allRules = useCollection("alert_rules");
-  const rules = allRules.filter((r) => !presetOf(r));   // your own rules; the five toggles above manage the preset ones
+  // your own rules; the five toggles above manage the preset ones. Newest first: a new alert landed at the end, under all the others, and was at the top after a reload (Dec 30)
+  const rules = allRules.filter((r) => !presetOf(r)).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const store = useStoreState();
   const { can, known } = useEntitlements();
   // Nov 21 (Q): Free sees a short upgrade note, never a blank page. Before the plan is known the note is in the page but shown only when the
