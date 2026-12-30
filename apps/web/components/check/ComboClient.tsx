@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useEarlyText } from "@/lib/earlyText";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
+import { twoWinners } from "@/lib/check/onlyOneWins";
 import { checkCombo, comboLegsFor, legLimitText, legLine, MAX_COMBO_LEGS, MIN_COMBO_LEGS, sameEvents, sameEventAdvice, type ComboLeg } from "@/lib/check/combo";
 import { addStored, comboUrl, parseLegsParam, readStored, writeStored } from "@/lib/check/comboLegs";
 import { COMBO_CHECK_FREE_NOTE, COMBO_LIMIT_USED, SHORT_WORDS } from "@/lib/check/copy";
@@ -236,12 +237,13 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   const ready = !!scored && legs.length >= MIN_COMBO_LEGS && legs.every((l) => scored.legs.has(l.key));
   const combos: ComboLeg[] = useMemo(() => (ready ? legs.map((l) => ({ ...l, base: scored!.legs.get(l.key)!.base })) : []), [ready, legs, scored]);
   const c = useMemo(() => checkCombo(combos), [combos]);
-  const n = ready ? c.numbers : null;
+  const never = twoWinners(legs);   // two winners of one game or title: no chance and no payout to show, and no check spent on it
+  const n = ready && !never ? c.numbers : null;
   // Dec 24: Pro and Premium have no daily check limit, so the answer comes by itself once two bets are in, and again for every bet added
   // or a shared link opened. Signed out and Free tap "Check this parlay": that tap spends the day's one check, so nothing spends it for them.
   const missing = lost.filter((r) => !legs.some((l) => l.marketId === r.m));
   const setKey = setKeyOf(legs), paid = tier === "pro" || tier === "premium";
-  const auto = loaded && paid && !missing.length && legs.length >= MIN_COMBO_LEGS && legs.length <= maxLegs && !ready && !limit && tried !== setKey;
+  const auto = loaded && paid && !never && !missing.length && legs.length >= MIN_COMBO_LEGS && legs.length <= maxLegs && !ready && !limit && tried !== setKey;
   useEffect(() => {
     if (!auto || scoring || busy) return;
     const t = setTimeout(() => { setTried(setKey); void checkNow(); }, 150);   // a second bet tapped right after lands in the same check
@@ -360,7 +362,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
         {legs.length < MIN_COMBO_LEGS && <p data-testid="combo-msg" className="text-sm text-soft">{legs.length === 0 ? "Add at least two bets to check a parlay." : "Add at least one more bet."}</p>}
         {legs.length < MIN_COMBO_LEGS && <p data-testid="combo-how" className="text-[13px] leading-relaxed text-muted">How it works: every bet has to win, so the chances multiply and so do the payouts.</p>}
         {/* one height for the button block, the numbers that replace it and the "daily check used" box that takes its place on a 429 (181 px on a phone, 100 from 768): with a same-event note below, it cannot move (T-wt3e) */}
-        <div data-testid="combo-slot" className={`flex flex-col gap-3 ${sameNow.length > 0 || sites > 1 ? "min-h-[182px] md:min-h-[112px]" : ""}`}>
+        <div data-testid="combo-slot" className={`flex flex-col gap-3 ${!never && (sameNow.length > 0 || sites > 1) ? "min-h-[182px] md:min-h-[112px]" : ""}`}>
         {limit && (
           <div data-testid="check-upgrade" className="flex flex-col items-start gap-3 rounded-input border border-accent-border bg-bg p-4 md:flex-row md:items-center md:justify-between">
             <p className="text-sm text-soft">{COMBO_LIMIT_USED}</p>
@@ -373,7 +375,8 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
             <Link href="/pricing" className="inline-flex min-h-11 flex-none items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See plans</Link>
           </div>
         )}
-        {legs.length >= MIN_COMBO_LEGS && !ready && !limit && !over && (
+        {never && <p data-testid="combo-never" className="text-[15px] font-semibold text-text">This parlay can&apos;t win. Only one of these can happen.</p>}
+        {legs.length >= MIN_COMBO_LEGS && !ready && !limit && !over && !never && (
           <div className="flex flex-col items-start gap-2">
             <p data-testid="combo-msg" className="text-sm text-soft">{scoring || auto ? "Working out your parlay…" : "See the payout and the chance they all win."}</p>
             <p data-testid="combo-free-note" className="min-h-10 text-[13px] text-muted sm:min-h-5 [[data-tier=premium]_&]:hidden [[data-tier=pro]_&]:hidden">{me?.tier === "free" ? COMBO_CHECK_FREE_NOTE : ""}</p>
@@ -394,7 +397,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
             (T-wt3e), so the note stays put when the result lands */}
         {sameNow.length > 0 && (
           <p data-testid="combo-same-event" className="rounded-input border border-border bg-bg p-3 text-[13px] text-soft">
-            Same event ({sameNow.map(cleanEventLine).join(", ")}): these bets move together, the combined chance is likely off. {sameEventAdvice(ready ? combos : legs).join(" ")}
+            Same event ({sameNow.map(cleanEventLine).join(", ")}): {never ? "only one of them can win." : "these bets move together, the combined chance is likely off."} {sameEventAdvice(ready ? combos : legs).join(" ")}
           </p>
         )}
         {sites > 1 && <p data-testid="combo-sites" className="rounded-input border border-border bg-bg p-3 text-[13px] text-soft">Some of these bets are on Kalshi and some on Polymarket. A parlay is placed on one site, so pick them all from the same one.</p>}
