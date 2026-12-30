@@ -82,7 +82,9 @@ function find(store: Store, typed: string, kalshi: boolean): ParlayBet[] {
   const within = (x: number, r: [number, number] | undefined) => !r || (x >= r[0] && x <= r[1]);
   const { odds, filter } = kalshi ? oddsAsked(p) : { odds: undefined, filter: {} };
   // Dec 29: the first 200 bets are one or two NBA games once their players' bets are open, so "nba tonight" left the other games out
-  const page = apply(store, { ...FilterState.parse({ q, view: "markets", group_by_event: false, ...filter, sort: { key: "closes", dir: "asc" } }), page_size: SEARCH_ROWS }, undefined, undefined, { quick: true });
+  // Dec 30: Lamar Jackson as MVP at 1% "matched no open games". A list with no chance typed starts at 40%, by a bet's likelier side, and here that was the
+  // only side for sale. Someone who types a name wants that bet, whatever its chance
+  const page = apply(store, { ...FilterState.parse({ q, view: "markets", group_by_event: false, ...(kalshi ? { win_prob_min: 0 } : {}), ...filter, sort: { key: "closes", dir: "asc" } }), page_size: SEARCH_ROWS }, undefined, undefined, { quick: true });
   // "will the colts win", "colts lose": that team's bet first (it was the likelier team's); "taylor over 80": the over first (Dec 26)
   const who = kalshi && !line ? winSides(store, q) : undefined, totals = kalshi && !line && !who ? totalSides(store, q) : undefined, named = new Set((who?.bets ?? totals)?.map((b) => b.market.id)), way = kalshi ? askedIndex(q) : undefined;
   // "blazers wizards over 224.5": no such bet, so the nearest totals
