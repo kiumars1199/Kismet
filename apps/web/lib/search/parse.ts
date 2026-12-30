@@ -231,7 +231,7 @@ const said = (p: ParsedQuery, words: string, topic?: string) => (p.text.push(...
 const SAID: Rule[] = [
   [re(String.raw`(?:interest )?rate (cut|hike)s?|(?:interest )?rates? (?:(?:be|get|getting|go|going) )(cut|lower(?:ed)?|down|hiked|raised|higher|up)|(cut|lower|raise|hike)s? (?:interest )?rates?`), (m, p) =>
     said(p, /cut|lower|down/i.test(m[1] ?? m[2] ?? m[3]!) ? "cut" : "hike", p.text.length ? undefined : "finance.fed")],   // "ecb rate cut" is not the Fed's
-  [re("(?:interest rates?|fed (?:meeting|decision|rates?))(?! (?:cut|hike))"), (_, p) => addTopic(p, "finance.fed")],
+  [re("(?:interest rates?|(?:fed|fomc|federal reserve) (?:meeting|decision|rates?))(?! (?:cut|hike))"), (_, p) => addTopic(p, "finance.fed")],
   [re("jobs? (?:report|numbers)"), (_, p) => addTopic(p, "finance.jobs")],
   [re("shut(?:s|ting)? down"), (_, p) => said(p, "shutdown")],
   [re("nfl champions?"), (_, p) => said(p, "super bowl")],
