@@ -5,6 +5,7 @@ import { feeMultIn } from "@/lib/kalshiId";
 import { SEASON_WINS_SERIES, kalshiNicknames, nicknamed, plainTeams, spursToo } from "@/lib/kalshiTeams";
 import { TEXT_ALIASES } from "@/lib/search/aliases";
 import { alsoTyped, asSearched, fold, seasonWins } from "@/lib/search/spelling";
+import { isNamedAnswer, likeliestFirst, questionOf } from "@/lib/search/favoritesFirst";
 import { MONEY_WAY, STOP, parse } from "@/lib/search/parse";
 import { plainLines } from "@/lib/search/typed";
 import { swaps, typo } from "@/lib/search/index";
@@ -403,6 +404,8 @@ function wordHits(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
     const games = hits.filter((i) => kalshiSearchRank({ kalshi_ticker: ix.rows[i]![0], question: ix.rows[i]![1] }) === 2);
     if (games.length) hits = games;
   }
+  // "nfl mvp", "super bowl": the likeliest name first, not the most traded
+  if (words.length && !said?.odds) hits = likeliestFirst(hits, (i) => { const t = ix.rows[i]!; return isNamedAnswer(t[0], t[2]) ? questionOf(t[0]) : undefined; }, (i) => ix.rows[i]![6] ?? 0);
   const named = wholeFirst(ix, hits, words), theirs = new Set(named.filter((i) => nicknamed(ix.rows[i]![0], words)));
   return theirs.size && theirs.size < named.length ? [...theirs, ...named.filter((i) => !theirs.has(i))] : named;
 }
