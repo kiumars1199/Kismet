@@ -26,6 +26,7 @@ beforeEach(() => {
     row("KXNBAGAME-26DEC22BOSMIA-MIA", "Boston vs Miami", "Miami", 66),
     row("KXBTCD-26DEC2217-T46999.99", "Bitcoin price today at 5pm EST?", "$47,000 or above", 30, "crypto.bitcoin"),
     row("KXCPIYOY-27JAN-T3.2", "CPI YoY in January", "Above 3.2%", 36, "finance.inflation"),
+    row("KXAAAGASW-27JAN04-3.32", "US gas prices this week", "Above 3.3200", 40, "finance.commodities"),
     row("KXU3-27JAN-T4.5", "Unemployment rate in January?", "Above 4.5%", 70, "finance.jobs"),
   ];
   _resetKalshiHome();
@@ -85,3 +86,5 @@ describe("a number about the economy (Dec 30)", () => {
     ["inflation over 60%", ["Not Above 3.2%"]],   // a win chance, not a line
   ])("'%s'", async (q, want) => { expect(await today(q)).toEqual(want); });
 });
+
+it.each(["gasoline", "gasoline prices", "price of gasoline"])("'%s' finds the gas price bets (Dec 30)", async (q) => { expect(await today(q)).toEqual(["Not Above 3.3200"]); });
