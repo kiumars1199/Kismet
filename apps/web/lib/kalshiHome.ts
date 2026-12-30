@@ -174,8 +174,18 @@ export function kalshiTitle(question: string, outcome: string): string {
   const two = neg && / × /.test(q) ? /^((?:democrat|republican)[a-z]*), (.+)$/i.exec(o) : null;   // No wins unless both happen: "not Democrat, 1.9% or below" read as two answers
   if (two) return `${q}: not both ${two[1]} and ${two[2]}`;
   const end = neg ? opposite(o) : o0;
+  if (namesNumber(q, end)) return `${numberName(q)}: ${end.charAt(0).toUpperCase()}${end.slice(1)}`;
   return q.endsWith("?") ? `${q} ${end.charAt(0).toUpperCase()}${end.slice(1)}` : `${q}: ${end}`;
 }
+
+/** Kalshi ends the name of a number with a question mark ("BTC price on Dec 29, 2026 at 5pm EST?"), so a card read "…at 5pm EST? $47,000 or above" (Dec 29).
+ *  Only where the answer is a number and the words before it ask nothing: "What will gas cost? $3.10" stays a question. */
+const namesNumber = (q: string, end: string): boolean =>
+  /^[^?]+\?$/.test(q) && /^(?:not |above |below |over |under |between |at least |at most |less than |more than |fewer than )*[-$€£]?\d/i.test(end)
+  && !/\b(?:who|which|what|when|where|how|will|is|are|was|does|do|did|can|could|has|have|should)\b/i.test(q);
+const numberName = (q: string): string => q.replace(/\?$/, "").replace(/^BTC (?=price)/, "Bitcoin ").replace(/^ETH (?=price)/, "Ethereum ");
+/** What a bet is about, without its answer, in the words its title uses: the path above the title on its page. */
+export const kalshiAbout = (question: string, outcome: string): string => (namesNumber(question.trim(), outcome.replace(/^not /i, "")) ? numberName(question.trim()) : question);
 
 /** One side's own words, for a button beside the title: a team stays as Kalshi names it ("Houston" / "Not Houston"); anything else is the title without
  *  the game ("Wyoming not to win by 8 or more points", never "Not Wyoming wins by over 7.5 points"). */
@@ -183,6 +193,7 @@ export function kalshiSideText(question: string, outcome: string): string {
   const q = question.replace(/\s+/g, " ").trim(), t = kalshiTitle(question, outcome);
   if (/^(yes|no)$/i.test(outcome.trim())) return outcome;
   if (!q.endsWith("?") && t.startsWith(`${q}? `)) return t.slice(q.length + 2);   // the answer said the question again: "Yes" / "No"
+  if (q.endsWith("?") && t.startsWith(`${numberName(q)}: `)) return t.slice(numberName(q).length + 2);
   // the title ends in the plain answer: "29 or more points" and "No cut of 0.25% (25 bps)", never "Over 28.5" and "Not Cut 25 bps" (Dec 29)
   const end = !q.includes(": ") && t.startsWith(`${q}: `) ? t.slice(q.length + 2) : "";
   const said = end && !/ to win$/.test(end) ? end : null;

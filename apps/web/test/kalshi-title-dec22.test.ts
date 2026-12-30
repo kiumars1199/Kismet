@@ -37,8 +37,8 @@ it.each([
   ["Tammara Thibeault vs Melinda Watpool: Go the Distance", "Fight goes the distance", "Tammara Thibeault vs Melinda Watpool: goes the distance", "Tammara Thibeault vs Melinda Watpool: not to go the distance"],
   ["Green Bay vs Chicago: Tie", "Game to end in a tie", "Green Bay vs Chicago: a tie", "Green Bay vs Chicago: not a tie"],
   ["Green Bay vs Chicago: Safety", "Safety", "Green Bay vs Chicago: Safety", "Green Bay vs Chicago: no Safety"],
-  ["Silver price on Dec 24, 2026 at 1:45 PM EST?", "Above $61.99", "Silver price on Dec 24, 2026 at 1:45 PM EST? Above $61.99", "Silver price on Dec 24, 2026 at 1:45 PM EST? $61.99 or below"],
-  ["7Y US Treasury yield on Dec 23, 2026?", "5.09% or above", "7Y US Treasury yield on Dec 23, 2026? 5.09% or above", "7Y US Treasury yield on Dec 23, 2026? Below 5.09%"],
+  ["Silver price on Dec 24, 2026 at 1:45 PM EST?", "Above $61.99", "Silver price on Dec 24, 2026 at 1:45 PM EST: Above $61.99", "Silver price on Dec 24, 2026 at 1:45 PM EST: $61.99 or below"],
+  ["7Y US Treasury yield on Dec 23, 2026?", "5.09% or above", "7Y US Treasury yield on Dec 23, 2026: 5.09% or above", "7Y US Treasury yield on Dec 23, 2026: Below 5.09%"],
   ["When will the FY2027 NDAA become law?", "Before Dec 25, 2026", "When will the FY2027 NDAA become law? Before Dec 25, 2026", "When will the FY2027 NDAA become law? Not before Dec 25, 2026"],
 ])("%s + %s", (q, o, yes, no) => {
   expect(kalshiTitle(q, o)).toBe(yes);
