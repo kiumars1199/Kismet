@@ -60,7 +60,7 @@ export function ComboCard({ c, wide = false }: { c: SuggestedCombo; wide?: boole
       <ol className="flex flex-col gap-1.5 text-[13px]">
         {c.items.map((l) => (
           <li key={l.market_id} data-testid="combo-leg" className="flex flex-col">
-            <span className="line-clamp-1 text-soft">{legName(l)}</span>
+            <span className="line-clamp-3 break-words text-soft">{legName(l)}</span>
             <span className="text-xs tabular-nums text-muted">
               <span className="font-medium text-soft">{l.outcome}</span> · Pays {pays(l.ask + l.fee)} after fee · {chancePct(l.q_low)} chance to win (cautious)
             </span>

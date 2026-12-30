@@ -161,25 +161,26 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
             className="size-5 accent-[var(--accent)]" />
         </label>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-            <div className="min-w-0 flex-1">
-              <Link href={betHref(item.market_id, item.side_index ?? undefined, "", params)} scroll={false} className="font-semibold leading-snug hover:text-accent-hover">
+          {/* the name has the card's width: beside the status it was 100 px wide on an iPhone, four to seven lines of two words (Dec 30) */}
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-start justify-between gap-3">
+              <Link href={betHref(item.market_id, item.side_index ?? undefined, "", params)} scroll={false} className="min-w-0 font-semibold leading-snug hover:text-accent-hover">
                 {question}{kalshi && <LinkPending late />}
               </Link>
-              {(!twice || closes) && <p className="mt-1 text-sm text-muted">
+              <div className="-mr-2.5 -mt-2.5 flex-none"><WatchStar marketId={item.market_id} side={item.side_index ?? undefined} /></div>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <span className={`flex-none rounded-full px-2.5 py-1 text-xs ${st.tone}`}>{st.label}</span>
+              {(!twice || closes) && <p className="text-sm text-muted">
                 {twice ? null : kalshi ? side ?? outcome ?? DASH : closed ? sideLabel(s ?? { outcome: outcome ?? DASH }) : s ? betLine(s) : snap?.outcome ? `Saved: ${snap.outcome}` : DASH}
                 {label && !closed && <> · {label}</>}
                 {closes && <>{!twice && " · "}{closes}</>}
               </p>}
-            </div>
-            <div className="flex items-center gap-3">
-              <span className={`rounded-full px-2.5 py-1 text-xs ${st.tone}`}>{st.label}</span>
               {live === "error" && (
                 <button type="button" onClick={onRetry} className="min-h-11 rounded-input border border-border px-3 text-xs text-soft hover:border-accent-border hover:text-accent-hover">
                   Retry
                 </button>
               )}
-              <WatchStar marketId={item.market_id} side={item.side_index ?? undefined} />
             </div>
           </div>
 
