@@ -75,6 +75,9 @@ export function liveAsk(cands: readonly LiveCandidate[], nowS = 0): LiveCandidat
   return keys.flatMap((k) => linesOf(cands.filter((c) => c.key === k)));
 }
 
+/** The heading over a game's bets. Late in a game the winner's bets have no price left, and it read "Chicago vs Atlanta: Spread" over the totals too. */
+const gameName = (c: LiveCandidate): string => (rankOf(c) === 0 ? c.question : c.question.replace(/:\s[^:]*$/, ""));
+
 /** Group by game (most recently started first), lines in the neutral order. Lines with no live Yes price are dropped (a finished market has
  *  none). `quotes`: ticker -> Kalshi's Yes ask in dollars. */
 export function groupLive(cands: readonly LiveCandidate[], quotes: ReadonlyMap<string, number | null>, nowS: number): LiveBody {
@@ -88,7 +91,7 @@ export function groupLive(cands: readonly LiveCandidate[], quotes: ReadonlyMap<s
   const games: LiveGame[] = [...byGame.entries()].map(([key, list]) => {
     const sorted = list.slice().sort(neutral).slice(0, LIVE_MAX_LINES);
     return {
-      key, title: sorted[0]!.question, startedAt: Math.max(...list.map((c) => c.startedAt)),
+      key, title: gameName(sorted[0]!), startedAt: Math.max(...list.map((c) => c.startedAt)),
       lines: sorted.map((c) => ({
         ticker: c.ticker, title: kalshiTitle(c.question, c.label.trim() || "Yes"), ask: quotes.get(c.ticker)!,
         url: KALSHI_URL_RE.test(c.url) ? c.url : "https://kalshi.com", ...(c.fee_mult === undefined ? {} : { fee_mult: c.fee_mult }),
