@@ -1,6 +1,6 @@
 // Real Kalshi bets open on Dec 22, 2026 whose titles read badly: "Spread: Not Wyoming wins by over 7.5 points", "PAOK advances not to win".
 import { expect, it } from "vitest";
-import { kalshiSideText, kalshiTitle } from "@/lib/kalshiHome";
+import { kalshiAbout, kalshiSideText, kalshiTitle } from "@/lib/kalshiHome";
 
 it.each([
   ["Wyoming vs Denver: Spread", "Wyoming wins by over 7.5 points", "Wyoming vs Denver: Wyoming to win by 8 or more points", "Wyoming vs Denver: Wyoming not to win by 8 or more points"],
@@ -57,4 +57,13 @@ it.each([
 it("the other side of a yes/no bet is No, never \"not Yes\" (Dec 24)", () => {
   expect(kalshiTitle("Government shutdown", "Not Yes")).toBe("Government shutdown: No");
   expect(kalshiTitle("Government shutdown", "Yes")).toBe("Government shutdown: Yes");
+});
+
+it("a yearly inflation bet says so, not 'CPI YoY' (Dec 30)", () => {
+  const q = "CPI YoY in December";
+  expect(kalshiTitle(q, "Above 3.0%")).toBe("Yearly inflation (CPI) in December: Above 3.0%");
+  expect(kalshiTitle(q, "Not Above 3.0%")).toBe("Yearly inflation (CPI) in December: 3.0% or below");
+  expect(kalshiSideText(q, "Above 3.0%")).toBe("Above 3.0%");
+  expect(kalshiSideText(q, "Not Above 3.0%")).toBe("3.0% or below");
+  expect(kalshiAbout(q, "Above 3.0%")).toBe("Yearly inflation (CPI) in December");
 });

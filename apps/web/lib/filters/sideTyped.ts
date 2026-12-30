@@ -8,7 +8,7 @@ import { MONEY_WAY, type ParsedQuery } from "@/lib/search/parse";
 import { plainLines } from "@/lib/search/typed";
 import type { Side, StoreMarket } from "@/lib/types";
 
-const UNDER = /\b(?:under|below|fewer|less)\b|\bu ?\d/i, OVER = /\b(?:over|above|more|at least)\b|\bo ?\d/i;
+const UNDER = /\b(?:under|below|fewer|less|at most)\b|\bu ?\d/i, OVER = /\b(?:over|above|more|at least)\b|\bo ?\d/i;
 /** A bet's Yes, by its label: "Over 229.5 points", "Tre Jones: 15+", "$92,000 or above"; "40° or below". Not a spread's "wins by over 5.5". */
 const YES_OVER = /^(?!.*\bwins? by\b).*(?:\bover \$?\d|\d\+|\bor (?:above|more)\b|\babove \$?\d)/i, YES_UNDER = /\bor (?:below|less|fewer)\b|\b(?:under|below) \$?\d/i;
 
@@ -28,7 +28,10 @@ export function sideTyped(typed: string, words: string, found: readonly StoreMar
     const all = [...is.values()];
     if (all.includes(true) && !all.includes("unclear")) return (m) => (is.has(m) ? (is.get(m) ? m.sides[who.not ? 1 : 0] : null) : undefined);
   }
-  const way = [words, ...(typed.match(MONEY_WAY) ?? [])].join(" "), under = UNDER.test(way), over = OVER.test(way);   // the parser drops "over" before an amount
+  // the parser drops "over" before an amount, and before an economy number ("inflation over 3.2%" listed "3.2% or below", Dec 30): there it is still in the
+  // words' own piece of the search. "over 60%" is a win chance, so not one of the words
+  const said = read(typed).chips.filter((c) => c.kind === "text").map((c) => c.raw);
+  const way = [words, ...(typed.match(MONEY_WAY) ?? []), ...said].join(" "), under = UNDER.test(way), over = OVER.test(way);
   if (under && over) return undefined;   // "over under"
   // "tre jones 15+", "tre jones 15 points": his 15+
   const numbers = under || over ? null : new Set(words.match(/\b\d{1,3}\b/g));
