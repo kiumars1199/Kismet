@@ -26,5 +26,5 @@ it("a built parlay's bets too", async () => {
   const leg = (id: string) => ({ market_id: id, side_index: 0, outcome: "Yes", question, event, event_id: id, niche: "soccer", ask: 0.6, fee: 0, q: 0.7, q_low: 0.65, value: false });
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ parlays: [{ legs: 2, pays: 2.7, price: 0.36, q: 0.5, q_low: 0.42, items: [leg("1"), leg("2")] }] })));
   render(<Parlays state={{ pays_min: 2, pays_max: 3 } as FilterState} />);
-  expect((await screen.findAllByRole("link")).map((a) => a.querySelector(".line-clamp-2")!.textContent)).toEqual(["Crystal Palace to beat Coventry City", "Crystal Palace to beat Coventry City"]);
+  expect((await screen.findAllByRole("link")).map((a) => a.querySelector(".line-clamp-3")!.textContent)).toEqual(["Crystal Palace to beat Coventry City", "Crystal Palace to beat Coventry City"]);
 });

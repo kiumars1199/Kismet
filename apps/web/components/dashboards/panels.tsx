@@ -95,6 +95,9 @@ const fetchView = (q: FilterState) => (q.view === "flags" ? fetchFlags(onHomeVen
  *  its box always said "Nothing matches this view right now" and counted 0. */
 const kalshiList = (q: FilterState) => q.view !== "flags" && q.venue === "kalshi";
 
+/** A bet's name ends with its side ("... not to win"), so cutting it to one line can turn the bet around. */
+const rowName = "line-clamp-3 break-words text-sm font-medium";
+
 function KalshiRows({ rows }: { rows: KalshiPage["rows"] }) {
   const pathname = usePathname();
   return (
@@ -102,7 +105,7 @@ function KalshiRows({ rows }: { rows: KalshiPage["rows"] }) {
       {rows.map((r) => {
         const { at, start } = kalshiWhen(r);
         const line = <>
-          <span className="block truncate text-sm font-medium">{kalshiRowTitle(r)}</span>
+          <span className={rowName}>{kalshiRowTitle(r)}</span>
           <span className="text-xs text-muted">{r.ask_cents === null ? "No price yet" : `${kalshiPct(r.ask_cents / 100)} chance · pays ${kalshiPaysText(r.ask_cents / 100, r.fee_mult)}`}{at !== null && <> · <ClosesLine at={at} start={start} /></>}</span>
         </>;
         return (
@@ -124,7 +127,7 @@ function MarketRows({ rows, pro }: { rows: ApiRow[]; pro: boolean }) {
       {rows.map(({ market: m, side: s }) => isKalshiBet(m) ? (
         <li key={`${m.id}:${s.side_index}`}>
           <Link href={betHref(m.id, s.side_index, pathname)} className="block py-2.5 hover:text-accent-hover">
-            <span className="block truncate text-sm font-medium">{kalshiTitle(m.question, s.outcome)}</span>
+            <span className={rowName}>{kalshiTitle(m.question, s.outcome)}</span>
             <span className="text-xs text-muted">{kalshiChancePct(s)} chance · pays {s.ask === null ? DASH : kalshiPaysText(s.ask, m.fee_mult)} · <ClosesLine at={m.closes_at} start={timeIsStart(m)} /></span>
             <LinkPending late />
           </Link>
@@ -133,7 +136,7 @@ function MarketRows({ rows, pro }: { rows: ApiRow[]; pro: boolean }) {
         <li key={`${m.id}:${s.side_index}`}>
           <Link href={pathname + drawerHref(m.id, s.side_index)} scroll={false} className="flex items-center justify-between gap-3 py-2.5 hover:text-accent-hover">
             <span className="min-w-0">
-              <span className="block truncate text-sm font-medium">{fullTitle(m, s)}</span>
+              <span className={rowName}>{fullTitle(m, s)}</span>
               <span className="text-xs text-muted">Bet {s.outcome} · pays {betQuote(m, s).paysText ?? DASH} · Won before {pct(s.win_prob)} · <ClosesLine at={m.closes_at} /></span>
             </span>
             <span className={`flex-none font-heading text-lg font-bold tabular-nums ${(betQuote(m, s).roi ?? 0) > 0 ? "text-accent" : "text-muted"}`}>{pro ? sideEdge(s) : betQuote(m, s).retText}</span>
@@ -234,7 +237,7 @@ function Watchlist() {
         return (
           <li key={w.id}>
             <Link href={betHref(w.market_id, w.side_index ?? undefined, pathname)} scroll={false} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-accent-hover">
-              <span className="truncate">{name}</span>
+              <span className="line-clamp-3 min-w-0 break-words">{name}</span>
               <span className="flex-none text-muted tabular-nums">{priceNow(w.market_id, w.side_index ?? undefined, snap, now?.get(w.market_id))}</span>
               {w.market_id.startsWith(KALSHI_ID_PREFIX) && <LinkPending late />}
             </Link>
@@ -296,7 +299,7 @@ function AlertsInbox() {
         return (
           <li key={e.id}>
             <Link href={e.market_id === "weekly" ? "/bets" : betHref(e.market_id, e.side_index ?? undefined, pathname)} scroll={false} className="block py-2.5 text-sm hover:text-accent-hover">
-              <span className={`block truncate ${e.read_at ? "" : "font-semibold"}`}>{p.title ?? e.market_id}</span>
+              <span className={`line-clamp-3 break-words ${e.read_at ? "" : "font-semibold"}`}>{p.title ?? e.market_id}</span>
               <span className="block truncate text-xs text-muted">{p.message}</span>
               {e.market_id.startsWith(KALSHI_ID_PREFIX) && <LinkPending late />}
             </Link>
