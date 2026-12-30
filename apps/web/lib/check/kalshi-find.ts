@@ -35,6 +35,9 @@ export function mergeHits(kalshi: CheckHit[], poly: CheckHit[], lead: "kalshi" |
 }
 
 /** The title already names the side; the right-hand word names the site. */
+/** Dec 30: "lamar jackson" found nothing in the header, Check a bet, Alerts, My list and My bets, and his MVP bet was open at 1%. A list with no chance
+ *  typed starts at 40%, by a bet's likelier side, and nobody was buying: Yes was the only side for sale. A name typed is that bet, whatever its chance. */
+const ANY_CHANCE = { win_prob_floor_default: 0 };
 const hit = (m: Market, s: Side): CheckHit => ({ id: m.id, question: kalshiTitle(m.question, s.outcome), side_index: s.side_index, outcome: "Kalshi", pays: kalshiPays(s.ask, m.fee_mult) });
 const unique = (hits: CheckHit[]) => { const seen = new Set<string>(); return hits.filter((h) => h.pays !== null && !seen.has(h.question) && !!seen.add(h.question)).slice(0, MAX_HITS); };
 
@@ -80,7 +83,7 @@ const sideAsked = (m: Market, s: Side, q: string, p: ParsedQuery): Side => {
 export function winSides(ks: Store, q: string, tz?: string): { bets: { market: StoreMarket; side: Side }[]; only: boolean } | undefined {
   const ask = winnerAsked(q, (s) => parse(s, { cities: ks.search.cities, tz }));
   if (!ask) return undefined;
-  const f = FilterState.parse({ q: fitted(ask.rest, ask.cover ? " spread" : " moneyline"), tz, view: "markets", group_by_event: false, page_size: 200 });
+  const f = FilterState.parse({ q: fitted(ask.rest, ask.cover ? " spread" : " moneyline"), tz, view: "markets", ...ANY_CHANCE, group_by_event: false, page_size: 200 });
   const bets: { market: StoreMarket; side: Side }[] = [];
   for (const { market } of apply(ks, f, undefined, undefined, { quick: true }).rows) {
     const is = winnerIs(market, market.sides[0]!.outcome, ask);
@@ -98,7 +101,7 @@ const seasonBet = (m: StoreMarket) => SEASON_WINS_SERIES.test((m.kalshi_ticker ?
 export function nearSides(ks: Store, q: string, tz?: string): { market: StoreMarket; side: Side }[] {
   const ask = totalAsked(q, (s) => parse(s, { cities: ks.search.cities, tz }));
   if (!ask) return [];
-  const f = FilterState.parse({ q: fitted(ask.rest), tz, view: "markets", group_by_event: false, page_size: 200 });
+  const f = FilterState.parse({ q: fitted(ask.rest), tz, view: "markets", ...ANY_CHANCE, group_by_event: false, page_size: 200 });
   const near: { market: StoreMarket; side: Side; off: number; total: boolean }[] = [];
   for (const { market, side } of apply(ks, f, undefined, undefined, { quick: true }).rows) {
     const off = market.starts_at || seasonBet(market) ? totalOff(market, market.sides[0]!.outcome, ask) : undefined;
@@ -113,7 +116,7 @@ export function priceSides(ks: Store, q: string, tz?: string): { market: StoreMa
   if (!ask) return [];
   const p = parse(ask.rest, { cities: ks.search.cities, tz });
   if (!p.text.length && !p.topics) return [];
-  const f = FilterState.parse({ q: fitted(ask.rest), tz, view: "markets", group_by_event: false, page_size: 200 });
+  const f = FilterState.parse({ q: fitted(ask.rest), tz, view: "markets", ...ANY_CHANCE, group_by_event: false, page_size: 200 });
   const near: { market: StoreMarket; side: Side; off: number }[] = [];
   for (const { market, side } of apply(ks, f, undefined, undefined, { quick: true }).rows) {
     const off = priceOff(market.sides[0]!.outcome, ask);
@@ -128,7 +131,7 @@ export function totalSides(ks: Store, q: string, tz?: string): { market: StoreMa
   const rest = justTotal(q, (s) => parse(s, { cities: ks.search.cities, tz }));
   if (!rest) return undefined;
   const no = /\bunders?\b/i.test(q), way = no !== /\bovers?\b/i.test(q) ? Number(no) : undefined;
-  const f = FilterState.parse({ q: fitted(rest, " total"), tz, view: "markets", group_by_event: false, page_size: 200 });
+  const f = FilterState.parse({ q: fitted(rest, " total"), tz, view: "markets", ...ANY_CHANCE, group_by_event: false, page_size: 200 });
   const even = (m: StoreMarket) => Math.abs((m.sides[0]!.ask ?? 0) - 0.5);
   const bets = apply(ks, f, undefined, undefined, { quick: true }).rows.map((r) => r.market)
     .filter((m) => m.starts_at && isGameTotal(m) && (way === undefined || kalshiPays(m.sides[way]?.ask ?? null) !== null))
@@ -142,7 +145,7 @@ export function totalSides(ks: Store, q: string, tz?: string): { market: StoreMa
 export function spreadSides(ks: Store, q: string, tz?: string): { market: StoreMarket; side: Side }[] | undefined {
   const ask = spreadAsked(q, (x) => parse(x, { cities: ks.search.cities, tz }));
   if (!ask) return undefined;
-  const f = FilterState.parse({ q: fitted(ask.rest, " spread"), tz, view: "markets", group_by_event: false, page_size: 200 });
+  const f = FilterState.parse({ q: fitted(ask.rest, " spread"), tz, view: "markets", ...ANY_CHANCE, group_by_event: false, page_size: 200 });
   const found: { market: StoreMarket; side: Side; off: number }[] = [];
   for (const { market } of apply(ks, f, undefined, undefined, { quick: true }).rows) {
     const off = spreadOff(market, market.sides[0]!.outcome, ask);
@@ -172,7 +175,7 @@ export function kalshiWordHits(ks: Store, typed: string, { tz }: { tz?: string }
   // "chiefs +150" when the Chiefs cost more now: their bet is what is meant, not the Broncos at +150. The route looks for the name alone when this finds nothing
   const filter = p.pays && p.text.length ? {} : more;
   const open = (!p.text.length || !!odds) && !p.sort;
-  const f = FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: open ? 200 : 12, ...filter, ...(open ? { sort: { key: "volume", dir: "desc" } } : {}) });
+  const f = FilterState.parse({ q, tz, view: "markets", ...ANY_CHANCE, group_by_event: false, page_size: open ? 200 : 12, ...filter, ...(open ? { sort: { key: "volume", dir: "desc" } } : {}) });
   const { rows } = apply(ks, f, undefined, undefined, { quick: true });
   // "arsenal chelsea underdog" offered Arsenal, the favorite, and "nfl underdogs" went on with players' yards (Dec 27)
   const teams = odds && teamsBy(rows.map((r) => r.market), odds);
