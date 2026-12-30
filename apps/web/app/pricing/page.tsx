@@ -36,7 +36,7 @@ const rows = (delay: number): [string, string, string, string][] => [
   ["Saved views", "1", "25", "Unlimited"],
   ["Dashboards", "—", "3", "Unlimited"],
   ["My list", "10 bets", "Unlimited", "Unlimited"],
-  ["Alerts", "—", "Email + browser while Kismet is open, no limit", "Same as Pro"],
+  ["Alerts", "—", "Email and phone, no limit", "Same as Pro"],
   ["Price check (order book, stake table)", "First share only", "Full", "Full"],
   ["My bets: profit and closing-price tracking", "—", "Yes", "Yes"],
   ["Results and win-chance charts", "Yes", "Yes", "Yes"],
