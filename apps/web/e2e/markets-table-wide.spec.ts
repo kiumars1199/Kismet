@@ -158,7 +158,7 @@ for (const w of [1440, 1920]) {
     expect(cells.length).toBeGreaterThan(5);
     console.log(`/markets ${w}px: ${cells.length} bet cells, wrapped ${cells.filter((c) => c.wrapped).length}, tallest row ${Math.max(...cells.map((c) => c.row))}`);
     expect(cells.filter((c) => c.wrapped)).toHaveLength(0);
-    expect(Math.max(...cells.map((c) => c.row))).toBeLessThanOrEqual(58);
+    expect(Math.max(...cells.map((c) => c.row))).toBeLessThanOrEqual(64);   // the height the list plans for a row; the risk note takes two lines, inside its own column (Dec 30)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
     await page.mouse.wheel(0, 700);
     await page.waitForTimeout(500);
@@ -275,5 +275,16 @@ for (const [label, cols, w, scrolls] of [["all columns", PRO, 1440, true], ["def
       await page.waitForTimeout(500);
       expect(Math.round(await page.locator("table thead").evaluate((el) => el.getBoundingClientRect().top))).toBe(64);
     }
+  });
+}
+
+for (const w of [768, 1024, 1280]) {
+  test(`/markets at ${w}px: every bet's name is whole, and the risk note stays off the topic (Dec 30)`, async ({ page }) => {
+    await open(page, w);
+    const bad = await page.locator("table tbody tr[data-row]").evaluateAll((rows) => rows.flatMap((tr) => {
+      const name = tr.querySelector("td a[title]")!, note = tr.querySelector("[data-testid=row-risk-note]")!, cell = note.closest("td")!;
+      return [...(name.scrollHeight > name.clientHeight + 2 ? [`cut: ${name.textContent}`] : []), ...(note.getBoundingClientRect().left < cell.getBoundingClientRect().left ? ["note over the topic"] : [])];
+    }));
+    expect(bad).toEqual([]);
   });
 }
