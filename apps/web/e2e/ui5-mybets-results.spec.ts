@@ -61,3 +61,16 @@ test("Results is one screen of the live record; every graded pick is one tap awa
   await expect(page).toHaveURL(/\/results\/all$/);
   await expect(page.getByRole("heading", { name: "Limitations" })).toBeVisible();
 });
+
+test("My bets on a small iPhone: Mark result and Remove each stay on one line (Dec 30)", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.addInitScript(() => localStorage.setItem("me:v1:journal", JSON.stringify([
+    { id: "j1", market_id: "gone-1", side_index: 0, outcome: "Yes", question: "Rain in Oslo", category: "weather", niche: "weather", price: 0.5, shares: 20, fee: 0, placed_at: "2026-12-30T10:00:00.000Z",
+      model_win_prob: null, model_edge: null, closing_price: null, result: null, settled_at: null, pnl_usd: null, tags: [], note: null, created_at: "2026-12-30T10:00:00.000Z", updated_at: "2026-12-30T10:00:00.000Z" },
+  ])));
+  await page.goto("/bets");
+  for (const name of [/^Mark result/, /^Remove bet/]) {
+    const lines = await page.getByTestId("my-bet").getByRole("button", { name }).evaluate((b) => { const r = document.createRange(); r.selectNodeContents(b); return r.getClientRects().length; });
+    expect(lines).toBe(1);
+  }
+});
