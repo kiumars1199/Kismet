@@ -232,6 +232,9 @@ const SAID: Rule[] = [
   [re(String.raw`(?:interest )?rate (cut|hike)s?|(?:interest )?rates? (?:(?:be|get|getting|go|going) )(cut|lower(?:ed)?|down|hiked|raised|higher|up)|(cut|lower|raise|hike)s? (?:interest )?rates?`), (m, p) =>
     said(p, /cut|lower|down/i.test(m[1] ?? m[2] ?? m[3]!) ? "cut" : "hike", p.text.length ? undefined : "finance.fed")],   // "ecb rate cut" is not the Fed's
   [re("(?:interest rates?|(?:fed|fomc|federal reserve) (?:meeting|decision|rates?))(?! (?:cut|hike))"), (_, p) => addTopic(p, "finance.fed")],
+  // Dec 30: none of these found a bet, and Today answered "inflation rate" with the Fed's. The titles say "CPI YoY in December"
+  [re("(?:annual|yearly) inflation(?: rate)?|inflation (?:rates?|reports?|numbers?|data)|consumer prices?(?! index)"), (_, p) => addTopic(p, "finance.inflation")],
+  [re("(?:cpi|consumer price index)(?: (?:reports?|numbers?|data|index))?"), (_, p) => said(p, "cpi")],
   [re("jobs? (?:report|numbers)"), (_, p) => addTopic(p, "finance.jobs")],
   [re("shut(?:s|ting)? down"), (_, p) => said(p, "shutdown")],
   [re("nfl champions?"), (_, p) => said(p, "super bowl")],
@@ -248,14 +251,18 @@ const SHARE = /\b(?:approval|vote|votes|tariffs?|participation)\b/i;
 const FED_MOVE = /^(?:by )?(?:(\d{1,3})\+?\s?(?:bps?|basis points?)|(quarter|half)(?:[ -]| of a )(?:a )?(?:percentage )?point|0?(\.\d{1,2})\s?(?:%|percent)?)(?=\s|$|[,;?!.])/i;
 const FED_HOLD = /^(?:no (?:rate )?(?:change|move)s?|unchanged|(?:the )?same)(?=\s|$|[,;?!.])/i;
 const AMOUNT = /^(?:(?:over|above|under|below|more than|less than|at least|at most)\s+)?(\d+(?:\.\d+)?)\s?(?:%|percent)(?:\s*\+|\s+or (?:more|above|less|below|higher|lower))?(?!\s*(?:chance|likely|return|roi|profit|to win))(?=\s|$|[,;?!.])/i;
+/** "inflation over 3.2", "unemployment above 4.5": the sign left out (Dec 30: on Today "over" had to be in the title, which says Above). */
+const BARE_AMOUNT = /^(?:over|above|under|below|more than|less than|at least|at most)\s+(\d{1,2}\.\d+)(?=\s|$|[,;?!])/i;
+/** A rate that isn't the Fed's: "inflation rate 0.3%" is a level, not a move of 30 bps. */
+const OTHER_RATE = /\b(?:inflation|cpi|unemployment|jobless|mortgages?)\b/i;
 function economy(rest: string, raw: string): { word: string; raw: string } | undefined {
-  if (FED.test(raw)) {
+  if (FED.test(raw) && !OTHER_RATE.test(raw)) {
     const m = FED_MOVE.exec(rest);
     if (m) return { word: `${m[1] ?? (m[2] ? (/^q/i.test(m[2]) ? 25 : 50) : Math.round(+m[3]! * 100))}bps`, raw: m[0] };
     const hold = /\b(?:fed|fomc|rates?)\b/i.test(raw) && FED_HOLD.exec(rest);
     if (hold) return { word: "hold", raw: hold[0] };
   }
-  const n = AMOUNT.exec(rest);
+  const n = AMOUNT.exec(rest) ?? (STAT.test(raw) ? BARE_AMOUNT.exec(rest) : null);
   return n && (SHARE.test(raw) || (STAT.test(raw) && +n[1]! < 20)) ? { word: n[1]!, raw: n[0] } : undefined;
 }
 

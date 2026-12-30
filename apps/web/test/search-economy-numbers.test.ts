@@ -25,6 +25,10 @@ it.each([
   // Dec 30: the Fed's other names found nothing
   ...["fomc", "federal reserve", "the federal reserve", "fomc meeting", "federal reserve decision", "fomc january"].map((q): [string, string[]] => [q, ["C25", "C26", "H0", "H25"]]),
   ["fomc cut", CUTS], ["federal reserve rate cut", CUTS], ["fomc hold", ["H0"]], ["fomc hike 25 bps", ["H25"]],
+  // Dec 30: how people ask for the inflation number; each found nothing
+  ...["inflation rate", "inflation report", "annual inflation", "consumer prices", "consumer price index", "cpi report", "cpi", "inflation rate january", "cpi numbers january"].map((q): [string, string[]] => [q, ["T0.3"]]),
+  ["cpi report above 0.3%", ["T0.3"]], ["inflation rate 0.3%", ["T0.3"]],
+  ["unemployment above 4.5", ["T4.5"]], ["cpi over 0.3", ["T0.3"]], ["unemployment rate over 4.5", ["T4.5"]],
   ["fed hold", ["H0"]], ["will the fed hold rates?", ["H0"]], ["fed pause", ["H0"]], ["fed no change", ["H0"]],
   ["unemployment above 4.5%", ["T4.5"]], ["unemployment over 4.5%", ["T4.5"]], ["cpi 0.3%", ["T0.3"]], ["trump approval above 40%", ["T40"]],
 ])("'%s' finds that bet, on the side asked for", (q, want) => {
