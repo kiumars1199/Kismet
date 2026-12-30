@@ -271,6 +271,7 @@ const SAID: Rule[] = [
   [re(String.raw`(?:interest )?rate (cut|hike)s?|(?:interest )?rates? (?:(?:be|get|getting|go|going) )(cut|lower(?:ed)?|down|hiked|raised|higher|up)|(cut|lower|raise|hike)s? (?:interest )?rates?`), (m, p) =>
     said(p, /cut|lower|down/i.test(m[1] ?? m[2] ?? m[3]!) ? "cut" : "hike", p.text.length ? undefined : "finance.fed")],   // "ecb rate cut" is not the Fed's
   [re("(?:interest rates?|(?:fed|fomc|federal reserve) (?:meeting|decision|rates?))(?! (?:cut|hike))"), (_, p) => addTopic(p, "finance.fed")],
+  [re("how (?:hot|cold|warm)(?: (?:will|is|does) it(?: be| get)?)?"), (_, p) => addTopic(p, "weather")],   // "how hot will it be in nyc" (Dec 30)
   [re("jobs? (?:report|numbers)"), (_, p) => addTopic(p, "finance.jobs")],
   [re("shut(?:s|ting)? down"), (_, p) => said(p, "shutdown")],
   [re("nfl champions?"), (_, p) => said(p, "super bowl")],
@@ -421,6 +422,13 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
     pushText(clean, word);
   }
 
+  // "nhl goals" listed soccer on Today (Dec 30): with another sport named, it is a word of the title ("Edmonton at Dallas: Goals")
+  const goals = p.chips.findIndex((x) => x.kind === "topic" && /^goals\b/i.test(x.raw));
+  if (goals >= 0 && p.topics!.some((t) => t.startsWith("sports.") && !t.startsWith("sports.soccer"))) {
+    p.topics = p.topics!.filter((t) => t !== "sports.soccer");
+    p.text.push("goals");
+    p.chips[goals] = { kind: "text", label: "Goals", raw: p.chips[goals]!.raw };
+  }
   // "spurs": San Antonio when the query is about the NBA, else both teams that go by it.
   for (const [w, a] of Object.entries(CONTEXT_ALIASES)) {
     const i = p.text.indexOf(w);

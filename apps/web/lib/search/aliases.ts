@@ -26,7 +26,8 @@ export const TEXT_ALIASES: Record<string, string> = {
   // Dec 28: "academy awards", "gold price" and "crude oil" found none of the bets that say Oscars, "Gold Up or Down" and "WTI Oil"
   "academy awards": "oscar", "academy award": "oscar",   // "oscar" also finds Kalshi's KXOSCAR tickers
   ...Object.fromEntries(["gold", "silver", "oil"].flatMap((w) => [[`${w} price`, w], [`${w} prices`, w]])),
-  "crude oil": "oil", "crude oil price": "oil", "crude oil prices": "oil",
+  "house of representatives": "house",
+  crude: "oil", "crude oil": "oil", "crude oil price": "oil", "crude oil prices": "oil",
   pts: "points", yds: "yards",   // "lebron pts", "mahomes pass yds" (Dec 26): titles write them out
 };
 
@@ -46,7 +47,7 @@ export const TOPIC_ALIASES: Record<string, string> = {
   "nfl football": "sports.nfl", "football nfl": "sports.nfl", "pro football": "sports.nfl", "nba basketball": "sports.nba", "basketball nba": "sports.nba", "pro basketball": "sports.nba",
   "ncaa football": "sports.cfb", "cfb football": "sports.cfb", "ncaa basketball": "sports.ncaab", "ncaab basketball": "sports.ncaab",
   football: "sports.nfl", basketball: "sports.nba", hockey: "sports.nhl", baseball: "sports.mlb",
-  goals: "sports.soccer",
+  goals: "sports.soccer", futbol: "sports.soccer",
   btc: "crypto.bitcoin", eth: "crypto.ethereum", sol: "crypto.solana",
   temp: "weather", temps: "weather", temperature: "weather", weather: "weather", forecast: "weather",
   rain: "weather.precipitation", snow: "weather.precipitation",

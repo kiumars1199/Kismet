@@ -5,6 +5,7 @@
 // A pasted Polymarket URL or event slug matches `slug`. Aliases are expanded by the parser (lib/search/parse.ts).
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
 import { collegeWords } from "@/lib/collegeTeams";
+import { leagueWords } from "@/lib/kalshiLeagues";
 import { kalshiGameKey, kalshiSearchRank } from "@/lib/kalshiGame";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { kalshiNicknames, nicknamed, shortNames } from "@/lib/kalshiTeams";
@@ -89,7 +90,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
     bets.add([
       m.question, m.event,
       m.sides.map((s) => s.outcome).join(" "),
-      [...names, ...kalshiNicknames(m.kalshi_ticker), ...(m.kalshi_ticker ? collegeWords(m.kalshi_ticker, m.question, m.sides[0]?.outcome) : []), ...shortNames(`${m.question} ${m.event}`)].join(" "),
+      [...names, ...kalshiNicknames(m.kalshi_ticker), ...leagueWords(m.kalshi_ticker), ...(m.kalshi_ticker ? collegeWords(m.kalshi_ticker, m.question, m.sides[0]?.outcome) : []), ...shortNames(`${m.question} ${m.event}`)].join(" "),
       [...m.tags, m.niche, ...[...topicsOf(m)].map((id) => (id === "weather.precipitation" ? "Precipitation" : TAXONOMY[id]?.label ?? ""))].join(" "),
     ]);
   }
