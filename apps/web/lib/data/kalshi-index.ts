@@ -398,7 +398,7 @@ function wordHits(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
   const lineless = !hits.length && query.q ? query.q.replace(LINES, " ").trim() : "";
   if (lineless && lineless !== query.q?.trim() && tokens(lineless).some((w) => w.length > 1 && !STOP.has(w))) return wordHits(ix, { ...query, q: lineless }, now);
   const f = query.filter;
-  if (f && kalshiFiltered(f)) hits = hits.filter((i) => { const t = ix.rows[i]!; return kalshiKeeps({ topic: t[3], ask_cents: t[6], closes_at: t[9], starts_at: t[10] ?? null, fee_mult: feeMultOf(ix, t) }, f, now); });
+  if (f && kalshiFiltered(f)) hits = hits.filter((i) => { const t = ix.rows[i]!; return kalshiKeeps({ ticker: t[0], topic: t[3], ask_cents: t[6], closes_at: t[9], starts_at: t[10] ?? null, fee_mult: feeMultOf(ix, t) }, f, now); });
   // "chiefs ml" is who wins the game: the Super Bowl's winner, more traded, came first (Dec 27)
   if (MONEYLINE.test(query.q ?? "")) {
     const games = hits.filter((i) => kalshiSearchRank({ kalshi_ticker: ix.rows[i]![0], question: ix.rows[i]![1] }) === 2);

@@ -1,6 +1,7 @@
 // Shared number formatting and plain-language labels (docs/06 § Display language). Every lane uses these;
 // never format a user-facing number another way. Missing values render "—".
 import type { Side } from "@/lib/types";
+import { gameCode, kalshiGameKey } from "@/lib/kalshiGame";
 import { dateText, numberText } from "@/lib/intl";
 
 const ok = (x: number | null | undefined): x is number => typeof x === "number" && Number.isFinite(x);
@@ -154,9 +155,10 @@ export function closesIn(closesAt: number | null | undefined, now = Date.now()):
   return d < 730 ? `${d} days` : `${Math.floor(d / 365.25)} years`;   // "Closes in 26518 days" (Dec 24)
 }
 /** Is this bet's time the game's start? Kalshi keeps a game's bets open while it is played, so "closes" there disagreed with Kalshi (Dec 22). Sports only: an
- *  unrecognised series ("other") carries a guessed start that may be no game at all. */
-export const timeIsStart = (m: { closes_at?: number | null; starts_at?: number | null; category?: string }): boolean =>
-  m.category === "sports" && m.starts_at != null && m.starts_at === m.closes_at;
+ *  unrecognised series ("other") carries a guessed start that may be no game at all. So does an award or a title: "MVP: Brock Purdy to win" read
+ *  "Starts Mar 14", the day Kalshi expects to settle it (Dec 30). Its ticker names no day and teams. */
+export const timeIsStart = (m: { closes_at?: number | null; starts_at?: number | null; category?: string; kalshi_ticker?: string | null }): boolean =>
+  m.category === "sports" && m.starts_at != null && m.starts_at === m.closes_at && (!m.kalshi_ticker || gameCode(kalshiGameKey(m)) !== null);
 /** "closes in 45m" for an open market ("starts in 45m" when the time is the game's start), "Closed" / "Started" once it has passed. */
 export function closesLine(closesAt: number | null | undefined, now = Date.now(), cap = false, start = false): string {
   if (ok(closesAt) && closesAt * 1000 <= now) return start ? "Started" : "Closed";

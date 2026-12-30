@@ -6,7 +6,7 @@ import type { KalshiRow } from "@/lib/data/kalshi-index";
 import { closesIn } from "@/lib/format";
 
 const now = Math.floor(Date.now() / 1000);
-const row = (p: Partial<KalshiRow>): KalshiRow => ({ ticker: "KXNBAGAME-X-SAS", title: "Clippers at Spurs", subtitle: "Spurs", topic: "sports.nba", price_cents: 63, yes_bid_cents: 62, ask_cents: 63, volume: 500_000,
+const row = (p: Partial<KalshiRow>): KalshiRow => ({ ticker: "KXNBAGAME-26DEC30LACSAS-SAS", title: "Clippers at Spurs", subtitle: "Spurs", topic: "sports.nba", price_cents: 63, yes_bid_cents: 62, ask_cents: 63, volume: 500_000,
   closes_at: now + 14 * 86_400, starts_at: now + 5 * 3600 + 60, url: "https://kalshi.com/markets/x", venue: "kalshi", ...p });
 const html = (p: Partial<KalshiRow>) => renderToStaticMarkup(<KalshiResults page={{ total: 1, page: 1, page_size: 50, pages: 1, rows: [row(p)] }} />).replace(/<!-- -->/g, "");
 
@@ -16,7 +16,7 @@ describe("a Kalshi row on All bets", () => {
     expect(h).toContain("Spurs to beat Clippers");
     expect(h).toMatch(/63%.*pays <span[^>]*>1\.5\dx/);
     expect(h).toContain("Starts in 5h");
-    expect(h).toContain('href="/m/kalshi%3AKXNBAGAME-X-SAS?side=0"');
+    expect(h).toContain('href="/m/kalshi%3AKXNBAGAME-26DEC30LACSAS-SAS?side=0"');
     expect(h).not.toContain("¢");
   });
   it("a bet we have no page for still opens on Kalshi; no price means no payout", () => {
