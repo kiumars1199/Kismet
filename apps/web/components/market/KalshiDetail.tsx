@@ -86,7 +86,7 @@ export function KalshiDetail({ m, sideIndex, nowS, openS, zone }: { m: Market; s
         <div className="flex gap-3">
           {url && <WhileLeft s={openS}><Link href={`/check/combo?m=${encodeURIComponent(m.id)}&side=${s.side_index}`} data-testid="add-combo-checker" className={quiet}>Add to parlay<LinkPending late /></Link></WhileLeft>}
           {url && <WhileLeft s={openS}><Link href={`/alerts?market=${encodeURIComponent(m.id)}&side=${s.side_index}`} data-testid="kalshi-alert" className={quiet}>Alert me<LinkPending late /></Link></WhileLeft>}
-          <ShareLink path={`/m/${encodeURIComponent(m.id)}?side=${s.side_index}`} className={quiet} />
+          <ShareLink path={`/m/${encodeURIComponent(m.id)}?side=${s.side_index}`} bet={kalshiTitle(m.question, s.outcome)} className={quiet} />
         </div>
         <span data-kalshi-credit className="text-center text-xs text-faint">Prices from <a href={KALSHI_CREDIT_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Kalshi</a></span>
       </div>
