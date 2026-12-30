@@ -21,5 +21,9 @@ it.each([
   ["a team and its spread", [leg("KXNFLGAME-27JAN03PHISF-SF", 0, "Philadelphia vs San Francisco"), leg("KXNFLSPREAD-27JAN03PHISF-SF3", 0, "Philadelphia vs San Francisco: Spread")]],
   ["two lines of one total", [leg("KXNFLTOTAL-27JAN03PHISF-40", 0, "Philadelphia vs San Francisco: Total Points"), leg("KXNFLTOTAL-27JAN03PHISF-44", 0, "Philadelphia vs San Francisco: Total Points")]],
   ["two steps of a price", [leg("KXGOLDD-26DEC3117-T3518", 0, "Gold price on Dec 31, 2026?"), leg("KXGOLDD-26DEC3117-T3528", 0, "Gold price on Dec 31, 2026?")]],
+  ["a prize that is often shared", [leg("KXNOBELPEACE-27-A", 0, "Nobel Peace Prize Winner?"), leg("KXNOBELPEACE-27-B", 0, "Nobel Peace Prize Winner?")]],
+  ["a show with several winners", [leg("KXTRAITORS-27-A", 0, "The Traitors Winner"), leg("KXTRAITORS-27-B", 0, "The Traitors Winner")]],
+  ["two lines about the champion", [leg("KXCHAMPWINS-27-T12", 0, "How many wins will the champion have?"), leg("KXCHAMPWINS-27-T13", 0, "How many wins will the champion have?")]],
+  ["two lines about the winner, in points", [leg("KXSBWINPTS-27-24", 0, "Super Bowl winner: points"), leg("KXSBWINPTS-27-28.5", 0, "Super Bowl winner: points")]],
   ["several division winners", [leg("KXDIV-27-A", 0, "Division winners"), leg("KXDIV-27-B", 0, "Division winners")]],
 ])("%s: could still win", (_, legs) => expect(twoWinners(legs)).toBeNull());
