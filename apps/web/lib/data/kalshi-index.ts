@@ -365,7 +365,9 @@ function wordHits(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
   const said = query.q ? asRead(query.q, now, query.tz) : undefined;
   // nothing but a day ("jan 1", "nfl 1/3") is that day's bets, not every title that says "before Jan 1"
   // and nothing but odds ("+200", "-150") is the bets that pay about that: 200 was looked for in the titles and led with "$200,000 or above" (Dec 27)
-  let hits = said && !said.words.length && (said.when || (said.pays && ODDS.test(query.q!))) ? as([], said) : [];
+  // "bitcoin this month": the bets whose title says so, if there are any, as on Today (lib/filters/apply.ts)
+  const titled = !!said?.topics && typed.hits.length > 0 && /\b(?:this|next) (?:month|year)\b/i.test(query.q!);
+  let hits = said && !titled && !said.words.length && (said.when || (said.pays && ODDS.test(query.q!))) ? as([], said) : [];
   if (!hits.length) hits = typed.hits;
   // "safe bets", "likely winners": a price and no name. Without its "bets", "safe" was looked for as a name and found Safe Superintelligence (Dec 26).
   const priceOnly = !!said && !said.words.length && !!(said.chance || said.pays || said.odds);
