@@ -10,6 +10,7 @@ import { plainLines } from "@/lib/search/typed";
 import { swaps, typo } from "@/lib/search/index";
 import { distance } from "@/lib/search/wordIndex";
 import { collegeWords } from "@/lib/collegeTeams";
+import { leagueWords } from "@/lib/kalshiLeagues";
 import { priceAsked, priceOff } from "@/lib/check/typed-price";
 import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
 import { spreadAsked, spreadOff } from "@/lib/check/spread";
@@ -76,7 +77,7 @@ export function singular(words: readonly string[]): string[] | undefined {
 }
 /** Team nicknames, and the topic's words ("weather.other": no title says weather, so "new york weather" found nothing). Matched from the start of
  *  the word: "nets" must not find the Hornets, nor "port" every bet in sports. */
-const nickOf = (t: Tuple) => [...kalshiNicknames(t[0]), ...collegeWords(t[0], t[1], t[2]), ...spursToo(t[1]), ...topicWords(t[3])];
+const nickOf = (t: Tuple) => [...kalshiNicknames(t[0]), ...leagueWords(t[0]), ...collegeWords(t[0], t[1], t[2]), ...spursToo(t[1]), ...topicWords(t[3])];
 /** What people call a league whose topic is its letters: "football" listed only bets with the word in their title, the champions, and no game (Dec 29). */
 const SPORT_WORDS: Record<string, string> = { "sports.nfl": "football", "sports.cfb": "college football", "sports.nba": "basketball", "sports.ncaab": "college basketball", "sports.nhl": "hockey", "sports.mlb": "baseball" };
 /** "other" is no word people mean: it is left out. */
@@ -133,8 +134,14 @@ export interface KalshiQuery { q?: string; topics?: string[]; categories?: strin
 export const tokens = (q: string) => asSearched(fold(q)).replace(/\b(\d+\.\d*[1-9])0+(?!\d)/g, "$1").split(/(?:[^a-z0-9.]|(?<!\d)\.|\.(?!\d))+/).filter(Boolean);
 /** "over 224.5", "-7.5": the search without its line, for when Kalshi has no bet at that number. */
 const LINES = /(?:\b(?:over|under|above|below)\s+)?(?:[+\-−]\s?\d+(?:\.\d+)?|\b\d+\.\d+)(?=\s|$)|\b(?:over|under|above|below)\s+\d+(?=\s|$)/gi;
-/** A row that has the number typed ("inflation over 3%": Above 3.0%) goes before one with only its first digits ("Above 3.5%", "2036"). */
+/** A row that has the word typed goes before one that only begins with it, and a row that has the number typed ("inflation over 3%": Above 3.0%) goes before one with only its first digits ("Above 3.5%", "2036"). */
 function wholeFirst(ix: KalshiIndex, hits: number[], words: readonly string[]): number[] {
+  const word = words.length === 1 && /^[a-z]{3,}$/.test(words[0]!) ? words[0]! : undefined;
+  if (word && hits.length > 1) {   // "oil" began with the Oilers, "gold" with Golden State (Dec 30)
+    const is = new RegExp(`\\b${word}\\b`), whole: number[] = [], start: number[] = [];
+    for (const i of hits) { const { hay, nick } = ix.words(i); (is.test(hay) || nick.includes(word) ? whole : start).push(i); }
+    return whole.length && start.length ? [...whole, ...start] : hits;
+  }
   const nums = words.filter((w) => /^\d+(?:\.\d+)?$/.test(w));
   if (!nums.length || hits.length < 2) return hits;
   const has = nums.map((n) => new RegExp(`(?<![\\d.])${n.includes(".") ? `${n.replace(".", "\\.")}0*` : `${n}(?:\\.0+)?`}(?!\\.?\\d)`));
