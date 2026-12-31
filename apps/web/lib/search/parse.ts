@@ -445,6 +445,8 @@ const WORD_RULES: Rule[] = [
     return { ...chip, label: title(w) };
   }),
 ];
+/** Topics that are one company with a stock. */
+const COMPANY: Record<string, string> = { "tech.nvda": "Nvidia", "tech.google": "Google" };
 /** "world cup", "world series": a name, not the World topic, which "world" on its own still is. */
 const WORLD = /^world(?=\s+\S)/i;
 
@@ -588,11 +590,19 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
 
   bothDays();
   if (hours) p.closes = onDay(hours, p.closes, c.now, hours.tz || c.tz);
-  // "games tonight", "matches this weekend": sports. The word was only left out, and the list began with Bitcoin (Dec 31)
-  const games = p.closes && !p.topics && !p.text.length && !p.marketTypes ? /\b(?:games?|matches)\b/i.exec(raw) : null;
+  // "games tonight", "matches this weekend": sports, and "live games", "games starting soon". The word was only left out, and the list began with Bitcoin (Dec 31)
+  const games = (p.closes || p.sort?.key === "closes") && !p.topics && !p.text.length && !p.marketTypes ? /\b(?:games?|matches)\b/i.exec(raw) : null;
   if (games) {
     addTopic(p, "sports");
     p.chips.push({ kind: "topic", label: "Sports", raw: games[0] });
+  }
+  // "nvidia stock" listed every company's (Dec 31): next to "stock" the company is a word of the title, not a topic of its own
+  if (p.topics?.includes("finance.stocks")) for (const x of p.chips) {
+    const id = x.kind === "topic" && Object.keys(COMPANY).find((k) => COMPANY[k] === x.label);
+    if (!id || !p.topics.includes(id)) continue;
+    p.topics = p.topics.filter((t) => t !== id);
+    p.text.unshift(x.label.toLowerCase());
+    x.kind = "text";
   }
   // "nhl goals" listed soccer on Today (Dec 30): with another sport named, it is a word of the title ("Edmonton at Dallas: Goals")
   const goals = p.chips.findIndex((x) => x.kind === "topic" && /^goals\b/i.test(x.raw));

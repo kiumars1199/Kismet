@@ -83,7 +83,8 @@ function planSearch(store: Store, f: FilterState, parsed?: ParsedQuery): SearchP
   let p = parsed ?? parse(q, ctx);
   let hits = p.text.length ? store.search.find(p.text.join(" ")) : null;
   // "temperature dec 27": a bet with the date in its title is about that day, whenever it closes. "chiefs jan 4": no title says it, so it is the day.
-  if (!parsed && p.closes && (p.text.length || p.topics)) {
+  // "jan 1 games", "new years eve games", "week 18" are games: the words alone found the weather, snow and "$1,800" (Dec 31)
+  if (!parsed && p.closes && (p.text.length || p.topics) && !p.chips.some((x) => /^(?:games?|matches|(?:week|wk)\s*\d+)$/i.test(x.raw.trim()))) {
     const w = parse(q, { ...ctx, asWords: true }), found = w.text.length > p.text.length ? store.search.find(w.text.join(" ")) : null;
     if (found?.size && anyAsked(store, found, w)) [p, hits] = [w, found];
   }

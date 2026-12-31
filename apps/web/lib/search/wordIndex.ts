@@ -43,8 +43,8 @@ export class WordIndex {
   private texts = new Map<string, { words: number[]; unique: number }>();
   private count = 0;
 
-  /** `also`: more words a text is found by, beside its own (lib/search/spelling.ts). */
-  constructor(private readonly boosts: readonly number[], private readonly tokenize: (s: string) => string[], private readonly also: (s: string) => string[] = () => []) {
+  /** `also`: more words a text is found by, beside its own; `whole`: words that are not the beginning of a longer one (lib/search/spelling.ts). */
+  constructor(private readonly boosts: readonly number[], private readonly tokenize: (s: string) => string[], private readonly also: (s: string) => string[] = () => [], private readonly whole: ReadonlySet<string> = new Set()) {
     this.lengths = boosts.map(() => []);
     this.totals = boosts.map(() => 0);
   }
@@ -83,7 +83,7 @@ export class WordIndex {
   private *meant(term: string, fuzzy: number): Generator<[number, number]> {
     const own = this.ids.get(term);
     if (own !== undefined) yield [own, 1];
-    for (let len = term.length + 1; len < this.byLength.length; len++) {
+    for (let len = term.length + 1; len < this.byLength.length && !this.whole.has(term); len++) {
       for (const id of this.byLength[len] ?? []) if (this.words[id]!.startsWith(term)) yield [id, PREFIX * len / (len + 0.3 * (len - term.length))];
     }
     if (!fuzzy) return;

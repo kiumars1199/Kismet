@@ -4,7 +4,7 @@ import { kalshiPays } from "@/lib/kalshiHome";
 import { feeMultIn } from "@/lib/kalshiId";
 import { SEASON_WINS_SERIES, kalshiNicknames, nicknamed, plainTeams, spursToo } from "@/lib/kalshiTeams";
 import { TEXT_ALIASES } from "@/lib/search/aliases";
-import { alsoTyped, asSearched, fold, leagueTitle, seasonWins } from "@/lib/search/spelling";
+import { WHOLE, alsoTyped, asSearched, fold, leagueTitle, seasonWins } from "@/lib/search/spelling";
 import { isNamedAnswer, likeliestFirst, questionOf } from "@/lib/search/favoritesFirst";
 import { MONEY_WAY, STOP, parse } from "@/lib/search/parse";
 import { plainLines } from "@/lib/search/typed";
@@ -53,8 +53,6 @@ const hayOf = (t: Tuple) => {
   const ticker = t[0].toLowerCase(), code = t[3].startsWith("sports") ? ticker : "";
   return `${fold(`${t[1]} ${t[2]}`)}\n${code}\n${[...alsoTyped(`${t[1]} ${t[2]}`), ...(code ? [] : [ticker, ticker.replace(/^kx/, "")])].join(" ")}`;
 };
-/** Names of two letters, meant whole: "uk election" listed Ukraine's (Dec 26). */
-const WHOLE = new Set(["uk", "us", "eu", "un", "ai"]);
 const LETTER = /[a-z0-9]/;
 /** How well `hay` has the word `w`: 2 = a word of it starts with `w`, 1 = `w` is only in the middle of one ("nato" in "gubernatorial"; not counted
  *  for up to three letters: "ai" listed every bet on Spain, Dec 26), 0 = not at all. A game's ticker (between the line breaks above) runs its

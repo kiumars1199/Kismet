@@ -12,7 +12,7 @@ import { kalshiNicknames, nicknamed, shortNames, teamCities } from "@/lib/kalshi
 import type { StoreMarket } from "@/lib/types";
 import { isNamedAnswer, likeliestFirst, questionOf } from "./favoritesFirst";
 import { SLUG_URL } from "./parse";
-import { alsoTyped, asSearched, fold } from "./spelling";
+import { WHOLE, alsoTyped, asSearched, fold } from "./spelling";
 import { WordIndex, type Fuzzy } from "./wordIndex";
 
 export const tokenize = (s: string) => fold(s).split(/[^a-z0-9.]+/).map((t) => t.replace(/^\.+|\.+$/g, "")).filter(Boolean);
@@ -27,7 +27,7 @@ const SPELLED = new Set(("salah haaland mbappe messi ronaldo neymar bellingham p
  *  Palestine. A plural whose singular is a bet's word ("goals", "robots") is not here: that guess is right. */
 const WORDS = new Set(("recession wheat sugar cattle bonds trial independent flood chess poker interception interceptions birdie ballon singer concert streaming premiere iphone border alive loser losers police valentine " +
   "bread burger water solar trucks crash marines bombs shooter terror swing bettor words phrase leaks winger pitcher catcher batter running punter coaches managers owner owners pitch mascot batting streak trick walks " +
-  "comedy drama anime manga marvel franchise watches sculpture novel nobel hiking hunting kitten fence media hackers server april loans debit nurse diving luger padel").split(" "));
+  "comedy drama anime manga marvel franchise watches sculpture novel nobel hiking hunting kitten fence media hackers server april loans debit nurse diving luger padel ashes serie").split(" "));
 export const typo: Fuzzy = (term) => (/\d/.test(term) || SPELLED.has(term) || WORDS.has(term) ? 0 : term.length >= 9 ? 2 : term.length >= 5 ? 1 : 0);
 /** `w` with two neighbouring letters the other way round: "cheifs", "eagels" (Dec 26). Two letters off for `typo`, one slip on a phone. */
 export const swaps = (w: string): string[] => (w.length < 5 || /\d/.test(w) ? [] : [...w.slice(1)].flatMap((c, k) => (c === w[k] ? [] : [w.slice(0, k) + c + w[k] + w.slice(k + 2)])));
@@ -83,7 +83,7 @@ const SEARCH_SLICE = 4000;
 /** buildSearch, stopping every SEARCH_SLICE bets so a caller can let other requests run (lib/data/store.ts prepareSearch). */
 export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string, StoreMarket[]>): Generator<void, SearchIndex> {
   const ents = new Map<string, Entity>();
-  const bets = new WordIndex(BOOSTS, tokenize, alsoTyped);
+  const bets = new WordIndex(BOOSTS, tokenize, alsoTyped, WHOLE);
   // the game each Kalshi bet is on (0 = none) and its place among that game's bets
   const games = new Map<string, number>(), game: number[] = [], rank: number[] = [];
   for (const [i, m] of markets.entries()) {

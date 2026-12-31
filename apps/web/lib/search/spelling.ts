@@ -77,6 +77,8 @@ const WIN_LEAGUE = new RegExp(`(?:\\b(?:who|will|to|can) (?:will )?)?\\bwin(?:s|
 export const seasonWins = (q: string): string => q.replace(SEASON_WINS, SEASON_WORD).replace(SO_MANY_WINS, `$1 ${SEASON_WORD}`);
 /** See WIN_LEAGUE. Every other search as it was. */
 export const leagueTitle = (q: string): string => q.replace(WIN_LEAGUE, (_, league?: string) => (league ? `${league} title` : "title")).replace(LEAGUE_WINNERS, "$1 title");
+/** Meant whole, not as the beginning of a longer word: "uk election" listed Ukraine's (Dec 26), "serie a" Netflix's "Limited Series" (Dec 31). */
+export const WHOLE: ReadonlySet<string> = new Set(["uk", "us", "eu", "un", "ai", "serie"]);
 export const SEASON_WORD = "seasonwins";
 /** "3,506" typed: Kalshi writes gold "Above $3506" and Bitcoin "$47,000 or above", which is found as 47000 too (numbers below). Split at its comma it found no
  *  gold bet at that price (Dec 30). */
