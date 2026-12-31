@@ -68,7 +68,7 @@ export const openOnly = <T extends { closes_at: number }>(list: T[], now: number
 /** "tonight" and "sunday" for a search that sends no time zone (Check a bet): US games run past midnight UTC, so a UTC day missed Sunday night's. */
 const US_EAST = "America/New_York";
 
-const OR_DRAW = /\bor (?:to )?(?:draws?|ties?)\b|\bdouble chance\b|\bnot (?:to )?(?:win|lose|beat)\b/i, OR_DRAW_WORDS = /^(?:draws?|ties?|double|chance|not)$/i;
+const OR_DRAW = /\bor (?:to )?(?:draws?|ties?)\b|\bdouble chance\b|\bnot (?:to )?(?:win|lose|beat)\b|^not (?!to\b|a\b)/i, OR_DRAW_WORDS = /^(?:draws?|ties?|double|chance|not)$/i;
 interface SearchPlan { f: FilterState; hits: Map<string, number> | null; parsed: ParsedQuery | null; relevance: boolean }
 
 /**
