@@ -27,5 +27,6 @@ it("a price with no bet: the nearest ones, on the side typed", () => {
 it("a price Kalshi has is found alone, and one far from any, or a year, finds nothing", () => {
   expect(find("bitcoin 90k")).toEqual(["T90000/0"]);
   expect(find("bitcoin 500000")).toEqual([]);
-  expect(find("president 2028")).toEqual([]);
+  expect(find("president 2032")).toEqual([]);
+  expect(find("president 2028")).toEqual(["JDV/0"]);   // by its name, since Dec 31 (lib/search/spelling.ts)
 });

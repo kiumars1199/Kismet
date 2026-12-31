@@ -194,6 +194,7 @@ const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   "coin flip": (p) => ((p.chance = [0.4, 0.55]), { kind: "chance", label: "Coin flip (40–55%)" }),
   "coin flips": (p) => ((p.chance = [0.4, 0.55]), { kind: "chance", label: "Coin flip (40–55%)" }),
   "toss up": (p) => ((p.chance = [0.4, 0.55]), { kind: "chance", label: "Coin flip (40–55%)" }),
+  ...Object.fromEntries(["pick em", "pick'em", "pickem", "coin toss"].map((w) => [w, (p: ParsedQuery) => ((p.chance = [0.4, 0.55]), { kind: "chance" as const, label: "Coin flip (40–55%)" })])),
   "toss-up": (p) => ((p.chance = [0.4, 0.55]), { kind: "chance", label: "Coin flip (40–55%)" }),
   "long shot": (p) => ((p.chance = [0, 0.4]), { kind: "chance", label: "Long shots (under 40%)" }),
   "long shots": (p) => ((p.chance = [0, 0.4]), { kind: "chance", label: "Long shots (under 40%)" }),
@@ -230,7 +231,7 @@ const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   "biggest payouts": (p) => ((p.sort = { key: "pays", dir: "desc" }), { kind: "sort", label: "Biggest payout first" }),
   // No scan lists a game in play (Dec 24: 0 of 13,971 bets), so "live" as a filter always came back empty. What is on soonest is the honest answer.
   ...Object.fromEntries(["live", "live now", "in play", "right now", "rn", "on now", "on right now"].map((w) => [w, (p: ParsedQuery) => ((p.sort = { key: "closes", dir: "asc" }), { kind: "sort" as const, label: "Closing soon first" })])),
-  ...Object.fromEntries(["double up", "double my money", "double your money", "double or nothing", "even money"].map((w) => [w, (p: ParsedQuery) => pays(p, around(2), "Pays ~2x")])),
+  ...Object.fromEntries(["double up", "double my money", "double your money", "double or nothing", "even money", "even odds", "evens"].map((w) => [w, (p: ParsedQuery) => pays(p, around(2), "Pays ~2x")])),
   yes: (p) => ((p.side = "yes"), { kind: "side", label: "Yes side" }),
   no: (p) => ((p.side = "no"), { kind: "side", label: "No side" }),
   ...Object.fromEntries(["favorite", "favorites", "favourite", "favourites", "fav", "favs"].map((w) => [w, (p: ParsedQuery) => ((p.side = "favorite"), { kind: "side" as const, label: "Favorites" })])),
@@ -239,7 +240,7 @@ const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
     [["moneyline", "moneylines", "money line", "ml", "m/l", "to win", "winner", "winners"], "moneyline", "Moneyline"],
     [["spread", "spreads", "handicap", "covers", "to cover", "cover the spread", "to cover the spread"], "spreads", "Spreads"],
     [["total", "totals", "o/u", "over/under"], "totals", "Totals"],
-    [["prop", "props", "player props"], "props", "Props"],
+    [["prop", "props", "player props", "player stats"], "props", "Props"],
   ] as [string[], MarketType, string][]).flatMap(([ws, t, label]) => ws.map((w) => [w, (p: ParsedQuery) => ((p.marketTypes = [...new Set([...(p.marketTypes ?? []), t])]), { kind: "type" as const, label })]))),
   ...Object.fromEntries(([
     [["1h", "first half", "1st half"], "1H", "First half"],
@@ -271,6 +272,11 @@ const pays = (p: ParsedQuery, r: [number, number], label: string) => ((p.pays = 
 const approxPays = (p: ParsedQuery, n: number) => pays(p, around(n), `Pays ~${xs(n)}`);
 
 const RULES: Rule[] = [
+  // Dec 31: "win $100 on $20", "make $50 with $5"
+  [re(String.raw`(?:to\s+)?(?:win|make|get|turn)\s+${CASH}\s+(?:on|with|from|off|for)\s+(?:a\s+)?\$${CASH.slice(3)}(?:\s+bet)?`), (m, p) => {
+    const [back, stake] = [+m[1].replace(/,/g, ""), +m[2].replace(/,/g, "")];
+    return stake > 0 && back > stake && back / stake <= 1000 ? approxPays(p, r2(back / stake)) : null;
+  }],
   // "$5 on texans": the stake is not a word to look for ("bitcoin above $100,000" is: no "on" after it)
   [re(String.raw`\$[\d,.]+\s+on`), () => null],
   // return before chance: "+15%", "15% return"
@@ -299,7 +305,7 @@ const RULES: Rule[] = [
   [re(String.raw`(?:over|above|more than|min|>)\s*${NUM}\s*(?:c|¢|cents?)`), (m, p) => ((p.price = [Math.min(1, +m[1] / 100), 1]), { kind: "price", label: `Price over ${+m[1]}%` })],
   [re(String.raw`${NUM}\s*(?:c|¢|cents?)`), (m, p) => ((p.price = [Math.max(0, (+m[1] - 3) / 100), Math.min(1, (+m[1] + 3) / 100)]), { kind: "price", label: `Price ~${+m[1]}%` })],
   // Dec 30: "$10 to win 50", "turn 10 into 100" looked for a 10 and a 50 in the titles. What comes back, stake included, as Kalshi's own "To win" says it
-  [re(String.raw`(?:(?:bet|risk|turn|put|stake)\s+)?${CASH}\s+(?:to (?:win|make|get|return)|into|(?:wins|pays|makes|returns|gets)(?: me)?)\s+${CASH}`), (m, p) => {
+  [re(String.raw`(?:(?:bet|risk|turn|put|stake)\s+)?${CASH}\s+(?:to (?:win|make|get|return)|into|(?:wins?|pays|makes|returns|gets)(?: me)?)\s+${CASH}`), (m, p) => {
     const [stake, back] = [+m[1].replace(/,/g, ""), +m[2].replace(/,/g, "")];
     return stake > 0 && back > stake && back / stake <= 1000 ? approxPays(p, r2(back / stake)) : null;
   }],
@@ -322,6 +328,10 @@ const RULES: Rule[] = [
   [re(String.raw`${NUM}\s?x(?:\s*\+|\s+or more|\s+and up|\s+plus)`), (m, p) => pays(p, [+m[1], Infinity], `Pays ${xs(+m[1])}+`)],
   [re(String.raw`(?:${NUM}\s?x|x${NUM})(?:\s+(?:my|your) money)?`), (m, p) => approxPays(p, +(m[1] ?? m[2]))],
   // American odds (+200 / −150), decimal odds (@2.5, 2.5 odds)
+  [re(String.raw`([+\-−])(\d{3,5})\s+(?:or (?:better|more|higher|longer)|and up)`), (m, p) => {
+    const n = american(m[1] === "+" ? "+" : "-", +m[2]);
+    return +m[2] < 100 ? null : pays(p, [r2(n), Infinity], `Pays ${xs(n)}+`);
+  }],
   [re(String.raw`([+\-−])(\d{3,5})`), (m, p) => (+m[2] < 100 ? null : approxPays(p, american(m[1] === "+" ? "+" : "-", +m[2])))],   // "-000" is no odds (would pay Infinity)
   [re(String.raw`@\s?${NUM}|${NUM}\s+(?:decimal\s+)?odds`), (m, p) => approxPays(p, +(m[1] ?? m[2]))],
   // time: "in 6 hours", "next 6h"
@@ -352,6 +362,7 @@ const addTopic = (p: ParsedQuery, id: string) => {
 export const MONEY_WAY = /\b(?:over|above|under|below|past)\s+(?=\$|\d[\d,.]*k\b|\d{1,3}(?:,\d{3})+|\d{4,})/gi;
 /** What people say for a bet whose title has other words (Dec 26: each found nothing, "snow" listed rain, "next president" the European Commission's). */
 const said = (p: ParsedQuery, words: string, topic?: string) => (p.text.push(...words.split(" ")), topic && addTopic(p, topic), { kind: "text" as const, label: title(words) });
+const addType = (p: ParsedQuery, t: MarketType) => { p.marketTypes = [...new Set([...(p.marketTypes ?? []), t])]; };
 const SAID: Rule[] = [
   [re(String.raw`(?:interest )?rate (cut|hike)s?|(?:interest )?rates? (?:(?:be|get|getting|go|going) )(cut|lower(?:ed)?|down|hiked|raised|higher|up)|(cut|lower|raise|hike)s? (?:interest )?rates?`), (m, p) =>
     said(p, /cut|lower|down/i.test(m[1] ?? m[2] ?? m[3]!) ? "cut" : "hike", p.text.length ? undefined : "finance.fed")],   // "ecb rate cut" is not the Fed's
@@ -372,6 +383,12 @@ const SAID: Rule[] = [
   [re(BOWL_NAMES), (_, p) => addTopic(p, "sports.cfb")],   // the label says what is listed: college football, not that one game
   // "nfl upsets", "upset picks": the underdogs (Dec 30: All bets found none, Today listed every bet). "Bills upset Chiefs" is who wins
   [re("upsets|upset (?:picks?|bets?|alerts?|specials?|watch)"), (_, p) => ((p.side = "underdog"), { kind: "side" as const, label: "Underdogs" })],
+  // Dec 31: "nba overs", "player points", "lakers win it all" and "will btc go up" found nothing
+  [re("(overs|unders)"), (m, p) => (addType(p, "totals"), said(p, m[1]!.toLowerCase().slice(0, -1)))],
+  [/^players?(?=\s+(?:points|pts|rebounds|assists|threes|3s|yards|touchdowns|tds|goals|shots|strikeouts|hits|home runs|receptions)(?:\s|$|[,;?!.]))/i, (_, p) => (addType(p, "props"), { kind: "type" as const, label: "Props" })],
+  [re("(?:wins? |winning )it all"), (_, p) => said(p, "champion")],
+  [/^(?:go|goes|going)(?=\s+(?:up|down)(?:\s|$|[,;?!.]))/i, () => null],
+  [re("ufc main (?:event|card)s?"), (_, p) => addTopic(p, "sports.ufc")],
   [re("nfl champions?"), (_, p) => said(p, "super bowl")],
   // Dec 30: "nhl champion" listed the Super Bowl's teams. Kalshi writes "Stanley Cup® Final Winner"
   [re("(?:nhl|hockey) (?:champions?|championships?|title)(?: winners?)?"), (_, p) => said(p, "stanley cup")],

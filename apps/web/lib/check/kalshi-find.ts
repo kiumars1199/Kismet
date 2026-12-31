@@ -66,7 +66,7 @@ export const kalshiSoon = async (load: Promise<Store | undefined>, ms = 600): Pr
  *  "taylor over 80 yards" gave "79 or fewer", and "Utah" gave "Utah not to win", the favourite's bet a second time in worse words (Dec 24, Dec 26).
  *  Kalshi's Yes is the thing happening, which is what people type; "under", "not" and the like ask for No. A game's total has no such side: without
  *  "over" or "under" it stays the likelier one. A search for a payout, a chance or a side keeps the side that has it. */
-const ASKS_NO = /\b(?:under|below|not|no(?!\.? ?\d|(?: rate)? (?:change|move))|fewer|less|lose|loses|won[’']?t|doesn[’']?t)\b|\bu ?\d/i, ASKS_YES = /\b(?:over|above|more|at least)\b|\bo ?\d|\d\+/i;
+const ASKS_NO = /\b(?:unders?|below|not|no(?!\.? ?\d|(?: rate)? (?:change|move))|fewer|less|lose|loses|won[’']?t|doesn[’']?t)\b|\bu ?\d|\b(?:btc|bitcoin|eth|ethereum|sol|solana|xrp|doge|crypto)(?: go(?:es|ing)?)? down\b/i, ASKS_YES = /\b(?:overs?|above|more|at least)\b|\bo ?\d|\d\+/i;
 /** 1 = No, 0 = Yes, undefined = the words don't say. */
 export const askedIndex = (q: string): 0 | 1 | undefined => (ASKS_NO.test(q) ? 1 : ASKS_YES.test(q) ? 0 : undefined);
 const sideAsked = (m: Market, s: Side, q: string, p: ParsedQuery): Side => {
