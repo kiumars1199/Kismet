@@ -69,7 +69,7 @@ test("S5 My list: a saved bet can be logged as placed, and finished bets go with
   await expect(page.locator("[data-row]")).toHaveCount(3);
   await expect(page.getByTestId("log-bet")).toHaveCount(1);   // not on the two that are over
   await page.getByTestId("log-bet").click();
-  await expect(page.getByTestId("log-bet-done")).toContainText("Logged $100");
+  await expect(page.getByTestId("log-bet-done")).toContainText("Logged $10 ");
   page.on("dialog", (d) => void d.accept());
   await page.getByTestId("remove-over").click();   // "Remove finished bets · 2"
   await expect(page.locator("[data-row]")).toHaveCount(1);

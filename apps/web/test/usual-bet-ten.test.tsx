@@ -1,0 +1,44 @@
+// @vitest-environment jsdom
+// Dec 31: a new account's usual bet was $100, which nobody had chosen, so "I placed this" on a card saying "$10 → $10.99" saved a $100 bet.
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { DEFAULT_PROFILE, type Profile } from "@/lib/repo/types";
+
+let row: Profile;
+const patch = vi.fn(async (p: Partial<Profile>) => (row = { ...row, ...p }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {} }) }));
+vi.mock("@/lib/repo", () => ({ DEMO_MODE: true, repoReady: Promise.resolve(), getRepo: () => ({ profile: { patch }, profileSnapshot: () => row }) }));
+vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => row }));
+vi.mock("@/components/settings/TopicsPicker", () => ({ TopicsPicker: () => null }));
+const { Onboarding } = await import("@/components/onboarding/Onboarding");
+
+const open = (over: Partial<Profile>) => { history.replaceState(null, "", "/onboarding"); patch.mockClear(); row = { ...DEFAULT_PROFILE, default_stake_usd: 100, ...over }; return render(<Onboarding />); };
+const step2 = () => fireEvent.click(screen.getAllByRole("button", { name: "Next" }).at(-1)!);
+const pressed = () => screen.getAllByRole("button", { pressed: true }).map((b) => b.textContent);
+const skip = () => act(async () => { fireEvent.click(screen.getByRole("button", { name: "Skip setup" })); });
+afterEach(cleanup);
+
+it("the browser's own default is $10", () => expect(DEFAULT_PROFILE.default_stake_usd).toBe(10));
+it("a first setup shows $10, and skipping saves it", async () => {
+  open({}); step2();
+  expect(pressed()).toEqual(["$10"]);
+  await skip();
+  expect(row.default_stake_usd).toBe(10);
+  expect(row.onboarded_at).toBeTruthy();
+});
+it("$100 chosen here stays $100", async () => {
+  const { rerender } = open({}); step2();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "$100" })); });
+  rerender(<Onboarding />);
+  expect(pressed()).toEqual(["$100"]);
+  await skip();
+  expect(row.default_stake_usd).toBe(100);
+});
+it("an amount saved before, or a setup opened again, is left alone", async () => {
+  for (const over of [{ default_stake_usd: 50 }, { onboarded_at: "2026-12-01T00:00:00Z" }]) {
+    open(over);
+    await skip();
+    expect(patch.mock.calls[0]![0]).not.toHaveProperty("default_stake_usd");
+    cleanup();
+  }
+});
