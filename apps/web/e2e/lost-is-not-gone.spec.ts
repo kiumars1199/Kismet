@@ -37,6 +37,11 @@ test("a parlay link with a closed bet still says so once the payout is in", asyn
   await expect(page.getByTestId("combo-note")).not.toContainText("in that link");
 });
 
+test("a parlay link whose bets have all closed says none are open", async ({ page }) => {
+  await page.goto("/check/combo?legs=nothing-like-this:0,nor-like-this:1");
+  await expect(page.getByTestId("combo-note")).toHaveText("None of the bets in that link are open any more.");
+});
+
 test("the topic picker never says none open when the counts didn't load", async ({ page }) => {
   await page.route("**/api/meta**", (r) => r.fulfill({ status: 503, json: { error: "busy" } }));
   const asked = page.waitForResponse("**/api/meta**");

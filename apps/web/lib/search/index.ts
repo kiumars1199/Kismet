@@ -29,6 +29,9 @@ const WORDS = new Set(("recession wheat sugar cattle bonds trial independent flo
   "bread burger water solar trucks crash marines bombs shooter terror swing bettor words phrase leaks winger pitcher catcher batter running punter coaches managers owner owners pitch mascot batting streak trick walks " +
   "comedy drama anime manga marvel franchise watches sculpture novel nobel hiking hunting kitten fence media hackers server april loans debit nurse diving luger padel ashes serie squid " +
   "joker bridgerton andor zelda matrix letterman colbert rogan ellen parton willie daytona cotton layoffs mcdonalds paramount slack settlement execution").split(" "));
+/** "golden state" is only ever "Warriors" in these bets, so it listed the Georgia State Panthers (Dec 31). Kalshi's own list writes the city. */
+const asWritten = (typed: string): string => asSearched(typed.toLowerCase()).replace(/\bgolden state\b(?! valk)/g, "warriors");
+
 export const typo: Fuzzy = (term) => (/\d/.test(term) || SPELLED.has(term) || WORDS.has(term) ? 0 : term.length >= 9 ? 2 : term.length >= 5 ? 1 : 0);
 /** `w` with two neighbouring letters the other way round: "cheifs", "eagels" (Dec 26). Two letters off for `typo`, one slip on a phone. */
 export const swaps = (w: string): string[] => (w.length < 5 || /\d/.test(w) ? [] : [...w.slice(1)].flatMap((c, k) => (c === w[k] ? [] : [w.slice(0, k) + c + w[k] + w.slice(k + 2)])));
@@ -132,7 +135,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
     slug,
     cities,
     find(typed) {
-      const q = asSearched(typed.toLowerCase());
+      const q = asWritten(typed);
       if (!q.trim()) return null;
       const direct = slug(typed);
       if (direct) return direct;
@@ -174,11 +177,11 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       return new Map(placed);
     },
     has(typed) {
-      const q = asSearched(typed.toLowerCase());
+      const q = asWritten(typed);
       return tokenize(q).length > 0 && bets.search(q).length > 0;
     },
     entities(typed, limit, guess = true) {
-      const q = asSearched(typed.toLowerCase());
+      const q = asWritten(typed);
       if (!tokenize(q).length) return [];
       let res = named.search(q);
       if (!res.length && guess) res = named.search(q, typo);

@@ -87,7 +87,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
         const got = await Promise.all(refs.map((r) => lookup({ m: r.m, side: r.side })));
         initial = got.filter((x): x is Listed => !!x && x !== "lost");
         setLost(refs.filter((_, i) => got[i] === "lost"));
-        if (got.includes(null)) setLinkNote("Some bets in that link aren't open any more.");
+        if (got.includes(null)) setLinkNote(got.every((x) => !x) ? "None of the bets in that link are open any more." : "Some bets in that link aren't open any more.");
         setBusy(false);
       } else initial = readStored();
       legsRef.current = initial; setLegs(initial);
