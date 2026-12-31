@@ -44,12 +44,15 @@ export function SearchBestCaption({ total }: { total: number | undefined }) {
 /** `firstOther`: the first open market listed below (undefined while that list loads, null when nothing matches at all). */
 /** `onClear`: filters are on that can hide a bet, and this takes them off (Dec 29: a search with a date or a payout picked said "no open bet and no open market"
  *  about a bet that was open and only filtered out). */
-export function SearchNoBest({ q, firstOther, onClear }: { q: string; firstOther?: ApiRow | null; onClear?: () => void }) {
+/** `kalshi`: Kalshi's list, which leaves out bets that pay under 1.1x: "chiefs not to win super bowl" is open and pays 1.07x (Dec 31). All bets has it. */
+export function SearchNoBest({ q, firstOther, onClear, kalshi = false }: { q: string; firstOther?: ApiRow | null; onClear?: () => void; kalshi?: boolean }) {
   const btn = "inline-flex min-h-12 flex-1 items-center justify-center rounded-[14px] px-4 text-[15px] font-bold";
   return (
     <section data-testid="search-no-best" className="flex flex-col gap-3 rounded-[18px] border border-border bg-surface p-4">
       <p className="text-[15px] text-text">
         {onClear ? <>No bet matches “{q}” with the filters you have on.</>
+          : firstOther === null && kalshi
+          ? <>Nothing here matches “{q}” right now. Bets that pay under 1.1x are only in All bets.</>
           : firstOther === null
           ? <>Nothing matches “{q}” right now: no open bet and no open market.</>
           : <>No bet in the ranked list matches “{q}” right now. The markets below are open, with their price only.</>}
@@ -57,7 +60,8 @@ export function SearchNoBest({ q, firstOther, onClear }: { q: string; firstOther
       <div className="flex gap-2">
         {onClear ? <button type="button" data-testid="search-clear-filters" onClick={onClear} className={`${btn} bg-accent text-on-accent hover:bg-accent-hover`}>Clear filters</button>
           : <Link href="/alerts" className={`${btn} bg-accent text-on-accent hover:bg-accent-hover`}>Alert me</Link>}
-        <Link href={firstOther ? checkHref(firstOther.market.id, firstOther.side.side_index as 0 | 1) : "/check"} className={`${btn} border border-border text-text hover:bg-raised`}>Check a bet</Link>
+        {firstOther === null && kalshi && !onClear ? <Link data-testid="search-all-bets" href={`/markets?ven=kalshi&q=${encodeURIComponent(q)}`} className={`${btn} border border-border text-text hover:bg-raised`}>Search All bets</Link>
+          : <Link href={firstOther ? checkHref(firstOther.market.id, firstOther.side.side_index as 0 | 1) : "/check"} className={`${btn} border border-border text-text hover:bg-raised`}>Check a bet</Link>}
       </div>
     </section>
   );

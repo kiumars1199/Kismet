@@ -186,7 +186,7 @@ export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "pre
   "any", "all", "games", "game", "match", "matches", "with", "and", "to", "of", "at", "vs", "vs.", "v", "versus", "against", "odds", "pays", "pay", "paying", "payout", "around", "about", "~",
   // how people ask (Dec 23: "will texans win", "texans to win!!" and "who wins colts texans" found nothing)
   "will", "win", "wins", "winning", "beat", "beats", "who", "is", "are", "does", "do", "can", "should", "i", "my", "in", "tonights", "tonight's", "please",
-  "scorer", "scorers", "score", "scores", "lose", "loses", "won't", "won’t", "wont", "upset", "upsets", "outright",
+  "scorer", "scorers", "score", "scores", "lose", "loses", "won't", "won’t", "wont", "don't", "don’t", "dont", "doesn't", "doesn’t", "doesnt", "upset", "upsets", "outright",
   "hit", "reach", "make", "makes", "there", "be", "happen", "happening",   // "chiefs make the playoffs" (Dec 27): Kalshi writes "Playoff Qualifiers"
   "parlay", "parlays", "sgp",   // "chiefs parlay" (Dec 27): no bet's title says it
   "that", "which", "give", "gives",   // "bets that pay over 2x" (Dec 30)
@@ -322,6 +322,8 @@ const RULES: Rule[] = [
   }],
   // "chiefs win $20", "lakers to win $50": what you hope to win is in no title. Not "win $1 million"
   [re(String.raw`(?:to\s+)?wins?\s+(?:me\s+)?\$\d[\d,]*(?:\.\d+)?(?!\s*(?:k|m|b|thousand|million|billion)\b)`), () => null],
+  // "real madrid or draw" listed only the draw on Today (Dec 31): which bet that is, is lib/check/winner.ts
+  [re(String.raw`(?:to\s+)?(?:wins?\s+)?or\s+(?:to\s+)?(?:draws?|ties?)`), () => null],
   // "pays 2", "pays over 3", "pays double", "10 times my money". A number too big for a payout, or one that goes on ("pays 2 to 1"), is not one
   [re(String.raw`(?:pays?|paying)\s+(?:over|above|more than|at least)\s+(\d{1,2}(?:\.\d+)?)(?!\s*(?:to|and|or|dollars?|cents?|c)\b)`), (m, p) => (+m[1] > 1 ? pays(p, [+m[1], Infinity], `Pays ${xs(+m[1])}+`) : null)],
   [re(String.raw`(?:pays?|paying)\s+(\d{1,2}(?:\.\d+)?)(?!\s*(?:to|and|or|dollars?|cents?|c)\b)`), (m, p) => (+m[1] > 1 ? approxPays(p, +m[1]) : null)],

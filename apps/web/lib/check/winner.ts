@@ -10,11 +10,11 @@ const WHO = new RegExp(String.raw`^(.+?)\s+(?:(?<safe>(?:to\s+)?(?:wins?\s+)?or\
 /** The side said first ("against the bengals", "fade the bengals", "bet on the colts") or last, as Kalshi's own buttons ("colts yes", "bengals no"),
  *  written the way WHO reads it. Each led with the likelier team, so "against the bengals" offered the Bengals to win (Dec 28). A bet against a team is
  *  No on it: in soccer that wins on a draw too. */
-const AGAINST = /^(?:(?:bet(?:ting)?|going|go)\s+)?against\s+(.+)$|^fad(?:e|ing)\s+(.+)$|^(.+)\s+no$/i, FOR = /^(?:bet(?:ting)?(?:\s+on)?|take|taking|pick|back(?:ing)?)\s+(.+)$|^(.+)\s+yes$/i;
+const AGAINST = /^(?:(?:bet(?:ting)?|going|go)\s+)?against\s+(.+)$|^fad(?:e|ing)\s+(.+)$|^(.+)\s+no$|^not\s+(?!to\b|a\b)(.+)$/i, FOR = /^(?:bet(?:ting)?(?:\s+on)?|take|taking|pick|back(?:ing)?)\s+(.+)$|^(.+)\s+yes$/i;
 const plainSide = (q: string): string => {
   if (WHO.test(q)) return q;
   const no = AGAINST.exec(q), yes = no ? null : FOR.exec(q);
-  return no ? `${no[1] ?? no[2] ?? no[3]} won't win` : yes ? `${yes[1] ?? yes[2]} win` : q;
+  return no ? `${no[1] ?? no[2] ?? no[3] ?? no[4]} won't win` : yes ? `${yes[1] ?? yes[2]} win` : q;
 };
 
 /** What such a search asks for. `named`: the words before the verb; `near`: the last of them; `rest`: the search without the verb. */

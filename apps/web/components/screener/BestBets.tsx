@@ -271,7 +271,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
         </ul>
       ) : data.total === 0 ? (
         <>
-          {q ? <SearchNoBest q={q} firstOther={firstOther} onClear={hiding ? () => set({ ...clearPatch(state, homeRange, kalshi), topics: undefined, categories: undefined, favorites_only: undefined }) : undefined} />
+          {q ? <SearchNoBest q={q} kalshi={kal} firstOther={firstOther} onClear={hiding ? () => set({ ...clearPatch(state, homeRange, kalshi), topics: undefined, categories: undefined, favorites_only: undefined }) : undefined} />
             : !namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />}
           {q && <OtherMarkets q={q} exclude={new Set()} onFirst={setFirstOther} />}
           {!honest && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}
