@@ -34,7 +34,7 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClos
       <h3 data-slot="title" className="line-clamp-5 min-w-0 break-words text-[17px] font-semibold leading-snug text-text">
         {href ? <Link data-testid="kalshi-open" href={href} title={`${m.question}: ${s.outcome}`} className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{title}{pending}</Link> : title}
       </h3>
-      {star && <span className="relative z-10 -mr-3 -mt-2.5 flex-none">{star}</span>}
+      {star && <span className="relative z-20 -mr-3 -mt-2.5 flex-none">{star}</span>}
       </div>
       {/* Dec 24: both lines beside the button (they were a row each). The button never drops below them (at 390 px that made the card taller):
           on a small phone the words wrap instead. Only with much larger letters (the iPhone's 200%), where it covered the payout, does it go under them:
