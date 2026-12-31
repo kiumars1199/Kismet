@@ -55,15 +55,15 @@ export function IceHero({ m, s, nonPick = false }: { m: Market; s: Side; nonPick
   const price = q.ask;
   return (
     <section aria-label="Chance and payout" data-testid="ice-hero" className="flex flex-col gap-4 rounded-[22px] border border-border bg-surface p-5">
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[13px] text-muted">Chance to win</p>
-          <p data-testid="hero-chance" className={`${tight} text-[48px] font-extrabold leading-none tracking-[-0.02em] text-accent`}>{wholePct(chance)}</p>
+          <p data-testid="hero-chance" className={`${tight} text-[clamp(30px,12.3vw,48px)] font-extrabold leading-none tracking-[-0.02em] text-accent`}>{wholePct(chance)}</p>
           {c && <p data-testid="chance-line" className="mt-1 text-[13px] font-semibold text-text">{chanceLineText(c)}</p>}
         </div>
-        <div className="text-right">
+        <div className="ml-auto text-right">
           <p className="text-[13px] text-muted">Payout</p>
-          <p data-testid="hero-pays" className={`${tight} text-[48px] font-extrabold leading-none tracking-[-0.02em] text-text`}>{q.paysText ?? "—"}</p>
+          <p data-testid="hero-pays" className={`${tight} text-[clamp(30px,12.3vw,48px)] font-extrabold leading-none tracking-[-0.02em] text-text`}>{q.paysText ?? "—"}</p>
         </div>
       </div>
       <div className="flex flex-col gap-2">
