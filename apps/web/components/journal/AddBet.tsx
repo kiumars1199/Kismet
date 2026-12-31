@@ -3,6 +3,7 @@
 // itself; a parlay, or a bet we don't have, is typed in and marked won or lost by hand. Two amounts anyone knows: what you bet, what you get back.
 import { useEffect, useRef, useState } from "react";
 import { Dialog, NumberInput, btn, btnPrimary, input } from "@/components/kit";
+import { moreHits } from "@/lib/check/moreHits";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { fetchMarket } from "@/lib/api";
 import { betQuote } from "@/lib/betFigures";
@@ -108,6 +109,7 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
               ))}
             </ul>
           )}
+          {hits?.list && moreHits(hits.list.length) && <p className="text-sm text-muted">{moreHits(hits.list.length)}</p>}
           {hits && hits.q === words && !hits.list?.length && <p role="status" className="text-sm text-muted">{hits.list ? "No open bet matches that. You can type it yourself." : "Couldn't search. Check your connection, or type it yourself."}</p>}
           <button type="button" className={`${btn} min-h-14 w-full justify-center`} onClick={() => { setNote(""); setName(words); setBack(null); reading.current = null; ownBack.current = false; setPicked(own(words)); }}>It&apos;s a parlay, or I can&apos;t find it</button>
         </>
