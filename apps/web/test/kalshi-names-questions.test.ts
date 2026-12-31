@@ -9,6 +9,8 @@ describe("question-shaped Kalshi bets", () => {
     ["Who will leave office first: Carney or Burnham?", "Mark Carney", "Mark Carney to leave office first (Carney or Burnham)", "Mark Carney not to leave office first (Carney or Burnham)"],
     ["Which party will win the 2032 Presidential Election?", "Democratic party", "Democratic party to win the 2032 Presidential Election", "Democratic party not to win the 2032 Presidential Election"],
     ["Los Angeles Mayor winner?", "Nithya Raman", "Los Angeles Mayor: Nithya Raman to win", "Los Angeles Mayor: Nithya Raman not to win"],
+    ["Pro Basketball MVP Winner", "Luka Doncic", "Pro Basketball MVP: Luka Doncic to win", "Pro Basketball MVP: Luka Doncic not to win"],   // no question mark (Dec 30)
+    ["College Football National Championship Winner", "Notre Dame", "College Football National Championship: Notre Dame to win", "College Football National Championship: Notre Dame not to win"],
     ["Texas Senate winner? (2032)", "Democratic party", "Texas Senate (2032): Democratic party to win", "Texas Senate (2032): Democratic party not to win"],
     ["2030 Mexico Presidential election winner? (Party)", "Morena", "2030 Mexico Presidential election: Morena to win", "2030 Mexico Presidential election: Morena not to win"],
     ["Will Elon Musk visit Mars in his lifetime?", "Mars", "Will Elon Musk visit Mars in his lifetime? Yes", "Will Elon Musk visit Mars in his lifetime? No"],
