@@ -14,7 +14,7 @@ import { chancePct } from "@/lib/chance";
 import { useEntitlements } from "@/lib/entitlements";
 import { fetchEnds } from "@/lib/fetchEnds";
 import { cash, DASH, edge, formatCount, money, pct, plural, ret } from "@/lib/format";
-import { beatClose, betPays, breakdown, byHand, clv, day, fromCsv, hasPage, idsToSettle, KALSHI_PARLAY_PREFIX, kalshiGrades, OWN_BET_PREFIX, pnl, priceFrom, settledLine, settlePatch, splitBets, splitWorth, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
+import { beatClose, betPays, breakdown, splitTitle, byHand, clv, day, fromCsv, hasPage, idsToSettle, KALSHI_PARLAY_PREFIX, kalshiGrades, OWN_BET_PREFIX, pnl, priceFrom, settledLine, settlePatch, splitBets, splitWorth, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { getRepo, storeReady } from "@/lib/repo";
 import { together } from "@/lib/together";
 import { useOnce } from "@/lib/useOnce";
@@ -196,7 +196,7 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
   );
 }
 
-/** Profit by sport and by topic as plain tables; each ends with a Total row equal to the Profit / loss tile. */
+/** Profit by sport (or kind of bet) and by topic as plain tables; each ends with a Total row equal to the Profit / loss tile. */
 function PnlSplit({ rows, total }: { rows: JournalEntry[]; total: number }) {
   const sports = useMemo(() => breakdown(rows, "sport"), [rows]);
   const topics = useMemo(() => breakdown(rows, "topic"), [rows]);
@@ -218,7 +218,7 @@ function PnlSplit({ rows, total }: { rows: JournalEntry[]; total: number }) {
   );
   // only sports bets, as most people's are: both tables were the same one, twice (Dec 30)
   const same = JSON.stringify(sports.map((g) => [g.label, g.bets, g.pnl])) === JSON.stringify(topics.map((g) => [g.label, g.bets, g.pnl]));
-  return <div className={`grid gap-4 ${same ? "" : "md:grid-cols-2"}`}>{table("Profit by sport", "pnl-sport", sports)}{!same && table("Topic totals", "pnl-topic", topics)}</div>;
+  return <div className={`grid gap-4 ${same ? "" : "md:grid-cols-2"}`}>{table(splitTitle(rows), "pnl-sport", sports)}{!same && table("Topic totals", "pnl-topic", topics)}</div>;
 }
 
 const RESULT_TEXT: Record<Result | "open", string> = { won: "Won", lost: "Lost", void: "Refunded", split: "Part paid", open: "Open" };
