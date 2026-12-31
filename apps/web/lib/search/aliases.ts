@@ -61,7 +61,7 @@ export const TOPIC_ALIASES: Record<string, string> = {
   lol: "sports.esports.league-of-legends", league: "sports.esports.league-of-legends",
   dota: "sports.esports.dota-2", dota2: "sports.esports.dota-2",
   fed: "finance.fed", fomc: "finance.fed", "federal reserve": "finance.fed",   // Dec 30: only "fed" was known, the other two found no bet
-  stocks: "finance.stocks", stock: "finance.stocks",
+  stocks: "finance.stocks", stock: "finance.stocks", "stock price": "finance.stocks", "stock prices": "finance.stocks", "share price": "finance.stocks", "share prices": "finance.stocks",
 };
 
 /** The college game goes by the same word: "football tonight" found nothing on a Tuesday with three bowl games (Dec 29). "nfl" and "nba" stay the pros. */

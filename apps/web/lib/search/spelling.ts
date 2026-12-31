@@ -21,6 +21,9 @@ const pairWord = (a: string, b: string): string => `${a}0and0${b}`;
 /** Pairs typed without the "&". */
 const PLAIN_PAIR = /\b(?:sp ?500|snp(?: ?500)?|spx)\b|\b(?:texas a ?m|tamu)\b/g;
 
+/** Kalshi's own titles say "S&P price range on Dec 31": "s&p 500" found only the bets with a 500 in their numbers, "7,500 to 7,524" (Dec 31). */
+const SP500 = /\bs ?(?:&|and) ?p ?500\b(?![.,]\d)/g;
+
 const SLIP = /(^|\s)(?:(o)\s?(?=\d)|u\s?(?=\d+\.\d))/g;
 /** "pitt panthers", "duke blue devils": the school's name is enough, and its nickname is a pro team's too, so no college bet has it (lib/collegeTeams.ts). */
 const COLLEGE = /\b(pitt(?:sburgh)?|duke|baylor|auburn|lsu|clemson|memphis|missouri|mizzou|louisville|oregon|boston college|penn state|ucla|miami|cal|texas tech|georgia tech|virginia|usf) (?:panthers|(?:blue )?devils|(?:golden )?bears|tigers|cardinals|ducks|eagles|(?:nittany )?lions|bruins|(?:hurri)?canes|(?:red )?raiders|(?:yellow )?jackets|cavaliers|cavs|bulls)\b/g;
@@ -77,6 +80,8 @@ const WIN_LEAGUE = new RegExp(`(?:\\b(?:who|will|to|can) (?:will )?)?\\bwin(?:s|
 export const seasonWins = (q: string): string => q.replace(SEASON_WINS, SEASON_WORD).replace(SO_MANY_WINS, `$1 ${SEASON_WORD}`);
 /** See WIN_LEAGUE. Every other search as it was. */
 export const leagueTitle = (q: string): string => q.replace(WIN_LEAGUE, (_, league?: string) => (league ? `${league} title` : "title")).replace(LEAGUE_WINNERS, "$1 title");
+/** Meant whole, not as the beginning of a longer word: "uk election" listed Ukraine's (Dec 26), "serie a" Netflix's "Limited Series" (Dec 31). */
+export const WHOLE: ReadonlySet<string> = new Set(["uk", "us", "eu", "un", "ai", "serie"]);
 export const SEASON_WORD = "seasonwins";
 /** "3,506" typed: Kalshi writes gold "Above $3506" and Bitcoin "$47,000 or above", which is found as 47000 too (numbers below). Split at its comma it found no
  *  gold bet at that price (Dec 30). */
@@ -85,7 +90,7 @@ const COMMAS = /(?<![\d.])(\d{1,3}),(?=\d{3}(?:\D|$))/g;
 const PART_OF_LEAGUE = /\b(conference|division|(?:[an]fc|[an]l) (?:east|west|north|south|central)) (?:champions?|title)\b/g;
 const LEAGUE_CHAMPION = /\b(epl|premier league|la liga|bundesliga|serie a|ligue 1|eredivisie|mls|ncaaf) champion(?:s|ship)?\b/g;
 /** A search as titles write it: "gas prices" as "gas price", which finds both (it found only titles that say "prices", Dec 27), and "eggs" as "egg"; initials joined, "s&p" as one word, and a bet slip's "o47.5", "u 47.5" as "over 47.5", "under 47.5" ("England U21" is a team). Lower case in and out. */
-export const asSearched = (q: string): string => europe(joinInitials(seasonWins(leagueTitle(q.replace(COMMAS, "$1"))))).replace(/\bprices\b/g, "price").replace(/\b(egg|tariff|earthquake|temperature)s\b/g, "$1").replace(CONFERENCE, "$1 champion").replace(PART_OF_LEAGUE, "$1 winner").replace(LEAGUE_CHAMPION, "$1 title").replace(NC_STATE, "nc wolfpack").replace(FOREST, "nottingham forest").replace(AFC, "").replace(CLUB, "$1").replace(/\butd\b/g, "united").replace(NICKNAME, byName).replace(DARTS, "darts").replace(COLLEGE, "$1").replace(ONE_BOWL, "college football").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
+export const asSearched = (q: string): string => europe(joinInitials(seasonWins(leagueTitle(q.replace(COMMAS, "$1"))))).replace(/\bprices\b/g, "price").replace(/\b(egg|tariff|earthquake|temperature|oscar|grammy|emmy)s\b/g, "$1").replace(CONFERENCE, "$1 champion").replace(PART_OF_LEAGUE, "$1 winner").replace(LEAGUE_CHAMPION, "$1 title").replace(NC_STATE, "nc wolfpack").replace(FOREST, "nottingham forest").replace(AFC, "").replace(CLUB, "$1").replace(/\butd\b/g, "united").replace(/\btrial blazers?\b/g, "trail blazers").replace(/\bgolden state warriors\b/g, "warriors").replace(NICKNAME, byName).replace(DARTS, "darts").replace(COLLEGE, "$1").replace(ONE_BOWL, "college football").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p" : "texas a&m")).replace(SP500, "s&p").replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
 
 const SAINTS = "louis|john|joseph|mary|peter|paul|francis|thomas|bonaventure|cloud|kitts|lucia|gallen|pauli|etienne|patrick|gilloise|helens";
 const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\bsaint[ -](?=(?:${SAINTS})\\b)`);
@@ -116,8 +121,9 @@ function numbers(s: string): string[] {
   for (const [, n] of s.matchAll(K)) out.push(`${n}000`);
   return out;
 }
-/** Kalshi writes a player's line as "25+ points", where a sportsbook says over 24.5. The other side of either kind of line is the under. */
-const LINE = /\b(\d{1,4})\+/g, TOTAL = /(?<!\bby )\bover \d/;
+/** Kalshi writes a player's line as "25+ points", where a sportsbook says over 24.5. The other side of either kind of line is the under.
+ *  Not the end of a longer number: "GPT (6.3+)" was a 3+, and "over 2.5" began with it (Dec 31). */
+const LINE = /(?<![\d.,])(\d{1,4})\+/g, TOTAL = /(?<!\bby )\bover \d/;
 const THREES = /\bthrees\b|\bthree[ -]pointers?\b|\b3[ -]?pointers?\b|\b3pt\b/;
 /** "Cincinnati vs Indianapolis: 1st Touchdown", typed "first touchdown". */
 const NTH: Record<string, string> = { "1st": "first", "2nd": "second", "3rd": "third", "4th": "fourth", first: "1st", second: "2nd", third: "3rd", fourth: "4th" };
@@ -129,7 +135,7 @@ const STATS: Record<string, string[]> = {
 };
 const STAT = /\b(?:assist|steal|block|(?:double|triple)[ -]double|interception|anytime touchdown|shots on goal|home run|strikeout)(?=s?\b)/g;
 const SUM = /\b(points\W+(?:and )?)?rebounds\b(\W+(?:and )?assists\b)?/;   // "Points + Rebounds + Assists"
-const MAYBE = /° or (?:above|below)|\bnext presidential election\b|\bprice up\b|\bgdp\b|\bjobs numbers\b|\bunemployment\b|\b(?:steal|block|(?:double|triple)[ -]double|interception|shots on goal|home run|strikeout)s?\b|mrbeast|\dbps\b|\d\+? bps\b|maintains? rate|\bno change\b|\btie$|\breceptions?\b|\brebounds?\b|\bko\b|\bcfp\b|college football playoff|[a-z]&[a-z]|['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
+const MAYBE = /° or (?:above|below)|\bocasio\b|\brobert f\.? kennedy\b|\bnext presidential election\b|\bprice up\b|\bgdp\b|\bjobs numbers\b|\bunemployment\b|\b(?:steal|block|(?:double|triple)[ -]double|interception|shots on goal|home run|strikeout)s?\b|mrbeast|\dbps\b|\d\+? bps\b|maintains? rate|\bno change\b|\btie$|\breceptions?\b|\brebounds?\b|\bko\b|\bcfp\b|college football playoff|[a-z]&[a-z]|['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
 /** "fed decision january", "cpi december" found nothing (Dec 27): the titles say "in Jan 2027". On its own: many titles have a date, and need nothing else. */
 const MONTH = /\b(?:Jan|Feb|Mar|Apr|Ju[nl]|Aug|Sept?|Oct|Nov|Dec)\b/;
 const MONTHS: Record<string, string[]> = { Jan: ["january"], Feb: ["february"], Mar: ["march"], Apr: ["april"], Jun: ["june"], Jul: ["july"], Aug: ["august"], Sep: ["september"], Sept: ["september"], Oct: ["october"], Nov: ["november"], Dec: ["december"] };
@@ -170,6 +176,9 @@ function typedInstead(title: string): string[] {
   // Dec 26: "fed cut 25 bps", and a half-point cut is Kalshi's "Cut >25bps"
   for (const [, more, n] of s.matchAll(/(>?) ?(\d+)\+? ?bps\b/g)) out.push(...(more ? ["50bps", "75bps", "100bps"] : [`${n}bps`]));
   if (/\bmaintains? rate|\bno change\b/.test(s)) out.push("hold", "holds", "pause", "pauses", "maintain", "keep", "keeps", "steady", "rates");
+  // Dec 31: headlines' initials for two politicians, whom Kalshi writes out: "aoc" found nothing on Today
+  if (/\bocasio\b/.test(s)) out.push("aoc");
+  if (/\brobert f\.? kennedy\b/.test(s)) out.push("rfk");
   // Dec 30: the monthly jobs report, "Jobs numbers in Dec 2026?" at Kalshi: "nonfarm payrolls", "nfp" and "job growth" found nothing
   if (/\bjobs numbers\b/.test(s)) out.push("payroll", "payrolls", "nonfarm", "non", "farm", "nfp", "job", "growth", "added", "gains", "employment", "report", "labor", "market", "economy");
   else if (/\bunemployment\b/.test(s)) out.push("jobless", "employment", "report", "labor", "market", "economy");

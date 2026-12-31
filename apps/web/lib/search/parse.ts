@@ -50,6 +50,12 @@ function offset(t: number, tz: string): number {
     return 0;   // unknown zone → UTC
   }
 }
+/** A weather bet is about its city's day and closes when that ends: Chicago's Dec 31 at 1 AM on Jan 1 in New York. So "chicago weather today" found nothing, and
+ *  "tomorrow" listed today's (Dec 31). Whole days typed are read as they fall in Los Angeles, the last of the cities; "in 3 hours" stays as it is. */
+function weatherDay(w: { from: number; to: number }, now: number, tz: string): { from: number; to: number } {
+  const off = offset(now, tz), late = Math.max(0, off - offset(now, "America/Los_Angeles")), end = (((w.to + off) % D) + D) % D;
+  return end && end !== 4 * H ? w : { from: w.from > now ? w.from + late : w.from, to: w.to - end + late };
+}
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 // ponytail: one offset for the whole window; a DST switch inside the window shifts its edge by an hour.
 export function timeWindow(kind: string, now: number, tz = "UTC", hours = 0): { from: number; to: number } {
@@ -445,6 +451,8 @@ const WORD_RULES: Rule[] = [
     return { ...chip, label: title(w) };
   }),
 ];
+/** Topics that are one company with a stock. */
+const COMPANY: Record<string, string> = { "tech.nvda": "Nvidia", "tech.google": "Google" };
 /** "world cup", "world series": a name, not the World topic, which "world" on its own still is. */
 const WORLD = /^world(?=\s+\S)/i;
 
@@ -588,6 +596,21 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
 
   bothDays();
   if (hours) p.closes = onDay(hours, p.closes, c.now, hours.tz || c.tz);
+  else if (p.closes && p.topics?.length && p.topics.every((t) => t.startsWith("weather"))) p.closes = weatherDay(p.closes, c.now, c.tz);
+  // "games tonight", "matches this weekend": sports, and "live games", "games starting soon". The word was only left out, and the list began with Bitcoin (Dec 31)
+  const games = (p.closes || p.sort?.key === "closes") && !p.topics && !p.text.length && !p.marketTypes ? /\b(?:games?|matches)\b/i.exec(raw) : null;
+  if (games) {
+    addTopic(p, "sports");
+    p.chips.push({ kind: "topic", label: "Sports", raw: games[0] });
+  }
+  // "nvidia stock" listed every company's (Dec 31): next to "stock" the company is a word of the title, not a topic of its own
+  if (p.topics?.includes("finance.stocks")) for (const x of p.chips) {
+    const id = x.kind === "topic" && Object.keys(COMPANY).find((k) => COMPANY[k] === x.label);
+    if (!id || !p.topics.includes(id)) continue;
+    p.topics = p.topics.filter((t) => t !== id);
+    p.text.unshift(x.label.toLowerCase());
+    x.kind = "text";
+  }
   // "nhl goals" listed soccer on Today (Dec 30): with another sport named, it is a word of the title ("Edmonton at Dallas: Goals")
   const goals = p.chips.findIndex((x) => x.kind === "topic" && /^goals\b/i.test(x.raw));
   if (goals >= 0 && p.topics!.some((t) => t.startsWith("sports.") && !t.startsWith("sports.soccer"))) {
