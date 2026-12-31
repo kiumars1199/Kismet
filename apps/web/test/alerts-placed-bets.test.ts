@@ -33,8 +33,10 @@ it("told once; one My bets settled earlier today is still told, one from last we
 it("an alert on one bet says nothing about the others", async () => {
   expect((await run([bet()], { r: rule({ market_id: "kalshi:KXOTHER-1", name: "Other" }) })).asked).toEqual(["kalshi:KXOTHER-1"]);
 });
-it("both sides placed: says which side won", async () => {
-  expect((await run([bet(), bet({ side_index: 1, outcome: "Not Denver" })])).said[0]![1]).toBe("Settled · Yes won");
+it("both sides placed: says which side won, and of which bet", async () => {
+  const both = [bet(), bet({ side_index: 1, outcome: "Not Denver" })];
+  expect((await run(both)).said).toEqual([["Denver to beat Sacramento", "Settled · this side won"]]);
+  expect((await run(both, { winner: 1 })).said).toEqual([["Sacramento at Denver: Denver not to win", "Settled · this side won"]]);
 });
 it("many open bets: ten a run, and every one gets its turn", () => {
   const rows = Array.from({ length: 35 }, (_, i) => bet({ market_id: `kalshi:KX-${i}` })), seen = new Set<string>();

@@ -298,11 +298,19 @@ function betAsKept(id: string, rule: AlertRule, all: AlertRule[], saved: Saved[]
   return r ? { name: r.name, side: r.side_index! } : null;
 }
 
-function settledPayload(rule: AlertRule, m: Market | null, winner: 0 | 1 | null, kept: ReturnType<typeof betAsKept>) {
-  if (kept && (!m || kept.placed) && winner !== null) return { title: kept.name, message: `Settled · ${kept.placed ? "your" : "this"} bet ${kept.side === winner ? "won" : "lost"}`, rule_name: rule.name, kind: rule.kind };
+function settledPayload(rule: AlertRule, m: Market | null, winner: 0 | 1 | null, kept: ReturnType<typeof betAsKept>, placed: Placed[]) {
+  // A Kalshi side is not a name: "Baltimore vs Cincinnati: Settled · Not Cincinnati won", and "Settled · Yes won" for someone who placed both
+  // sides, without a word of which bet (Dec 31). The title is the bet itself, theirs when we know which side that is, else the side that won.
+  if (kept && !kept.placed && m && isKalshi(m)) kept = { ...kept, name: title(m, m.sides[kept.side]) };
+  else if (!kept && winner !== null) {
+    const p = placed.find((x) => x.side_index === winner && x.question && x.outcome);
+    const name = m && isKalshi(m) ? title(m, m.sides[winner]) : p?.market_id.startsWith(KALSHI_ID_PREFIX) ? kalshiTitle(p.question!, p.outcome!) : null;
+    if (name) return { title: name, message: "Settled · this side won", rule_name: rule.name, kind: rule.kind };
+  }
+  if (kept && (!m || kept.placed || isKalshi(m)) && winner !== null) return { title: kept.name, message: `Settled · ${kept.placed ? "your" : "this"} bet ${kept.side === winner ? "won" : "lost"}`, rule_name: rule.name, kind: rule.kind };
   const won = winner === null ? null : (m?.sides[winner]?.outcome ?? (winner === 0 ? "Yes" : "No"));
   const message = won ? `Settled · ${won} won` : "Settled · no winner, so each side got part of the money";
-  return { title: m ? title(m) : kept?.name ?? rule.name, message, rule_name: rule.name, kind: rule.kind };
+  return { title: m && !(kept && isKalshi(m)) ? title(m) : kept?.name ?? rule.name, message, rule_name: rule.name, kind: rule.kind };
 }
 
 /** F16 threshold: one trade worth this much or more (source and detail: lib/bigtrade.ts). Here, not there, so the browser
@@ -413,7 +421,7 @@ export async function runRules(rules: AlertRule[], d: Deps): Promise<AlertEvent[
           try {
             out.push(await d.repo.alert_events.insert({
               rule_id: rule.id, market_id: id, side_index: kept?.side ?? st.winner_side_index,   // the side they have: the page it opens says whether that one won
-              payload: settledPayload(rule, m, st.winner_side_index, kept),
+              payload: settledPayload(rule, m, st.winner_side_index, kept, placed.filter((p) => p.market_id === id)),
               sent_channels: ["in_app", ...(rule.channels.includes("push") ? ["push"] : [])],
               read_at: null, dedupe_key: `${rule.id}|${id}|settled`,
             }));
