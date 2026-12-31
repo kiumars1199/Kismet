@@ -86,7 +86,7 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
 
   // every list on the page counts: a search whose only bets are on Kalshi, or not priced yet, read "0 bets match" above them (Dec 24)
   const found = (data?.total ?? 0) + (data?.kalshi?.total ?? 0) + (data?.unpriced?.total ?? 0);
-  const empty = emptyList(state);
+  const empty = emptyList(state, data?.facets?.chance?.long);
 
   // QA-A #46: the scan the rows on screen come from; the header pill names the same one
   const scanned = data?.scanned_at ?? scannedAt ?? meta?.meta.scanned_at;
