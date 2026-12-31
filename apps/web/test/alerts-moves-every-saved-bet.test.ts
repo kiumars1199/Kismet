@@ -20,7 +20,7 @@ function alert(price: (market: string) => number | null) {
       seen.push(m);
       const ask = price(m);
       const side = (i: 0 | 1) => ({ side_index: i, outcome: i ? "No" : "Yes", ask: i ? 1 - ask! : ask, win_prob: 0.5, xvenue: { at: now.getTime() / 1000 } });
-      return ask === null ? null : { id: m, question: m, niche: "nba", category: "sports", closes_at: START / 1000 + 40 * 86_400, sides: [side(0), side(1)], best: side(0), tokens: [] } as unknown as Market;
+      return ask === null ? null : { id: m, question: m, niche: "nba", tags: ["nba"], category: "sports", closes_at: START / 1000 + 40 * 86_400, sides: [side(0), side(1)], best: side(0), tokens: [] } as unknown as Market;
     };
     const rule = { id: "r", enabled: true, kind: "edge_change", name: "Price moves on saved bets", query, market_id: null, side_index: null, threshold: 0, channels: [], cooldown_minutes: 60, quiet_hours: null, webhook_url: null, last_fired_at: null, created_at: "" } as unknown as AlertRule;
     const insert = vi.fn(async (e: object) => { told.push((e as { market_id: string }).market_id); return { id: "e", ...e }; });

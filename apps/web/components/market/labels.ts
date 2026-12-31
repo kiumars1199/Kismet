@@ -1,7 +1,9 @@
 // Plain-language labels and token classes shared by rows, cards, BetCard and the drawer (docs/06 § Display language).
-import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
+import { topicLabel, topicsOf } from "@/lib/taxonomy";
 import { formatCount, money, type Chance } from "@/lib/format";
 import type { Execution, Market, Verdict } from "@/lib/types";
+
+export { topicLabel };
 
 /** Return color: ≥10% strong green, 3–10% green, 0–3% grey, <0 red. */
 export function returnTone(roi: number | null | undefined): string {
@@ -12,7 +14,6 @@ export function returnTone(roi: number | null | undefined): string {
 export const chanceTone = (c: Chance | null) =>
   c === "Leans your way" ? "text-soft" : c === "Long shot" ? "text-warning" : "text-muted";
 
-/** Short topic label for a market: the sports league, else the category ("Weather & Climate" → "Weather"). */
 /** The topic a market sits under, as a breadcrumb: label as on the cards, linking to All markets filtered to it. */
 export function topicCrumb(m: Pick<Market, "category" | "niche" | "tags" | "market_type">): { label: string; href: string } {
   const ids = topicsOf(m as Market);
@@ -22,17 +23,6 @@ export function topicCrumb(m: Pick<Market, "category" | "niche" | "tags" | "mark
     id = named.find((x) => x.split(".").length === 3) ?? named.find((x) => x.split(".").length === 2) ?? id;
   }
   return { label: topicLabel(m), href: `/markets?${id.includes(".") ? "t" : "c"}=${encodeURIComponent(id)}` };
-}
-
-export function topicLabel(m: Pick<Market, "category" | "niche" | "tags" | "market_type">): string {
-  const ids = topicsOf(m as Market);
-  if (m.category === "sports") {
-    // docs/17 fix 14: the league or competition when known ("La Liga"), else the sport ("Soccer")
-    const named = [...ids].filter((id) => !id.endsWith(".other"));
-    const t = named.find((id) => id.split(".").length === 3) ?? named.find((id) => id.split(".").length === 2);
-    if (t) return TAXONOMY[t]!.label;
-  }
-  return (TAXONOMY[m.category]?.label ?? m.category).split(" & ")[0]!;
 }
 
 export const VERDICT_LABEL: Record<Verdict, string> = {
