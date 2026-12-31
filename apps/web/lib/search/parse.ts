@@ -607,11 +607,12 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
     addTopic(p, "sports");
     p.chips.push({ kind: "topic", label: "Sports", raw: games[0] });
   }
-  // "nvidia stock" listed every company's (Dec 31): next to "stock" the company is a word of the title, not a topic of its own
-  if (p.topics?.includes("finance.stocks")) for (const x of p.chips) {
+  // A company is a word of the title, not a topic: "nvidia stock" listed every company's, and "nvidia" none, with 84 bets that name it (Dec 31)
+  if (p.topics) for (const x of p.chips) {
     const id = x.kind === "topic" && Object.keys(COMPANY).find((k) => COMPANY[k] === x.label);
-    if (!id || !p.topics.includes(id)) continue;
+    if (!id || !p.topics?.includes(id)) continue;
     p.topics = p.topics.filter((t) => t !== id);
+    if (!p.topics.length) delete p.topics;
     p.text.unshift(x.label.toLowerCase());
     x.kind = "text";
   }
