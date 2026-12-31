@@ -1,8 +1,10 @@
 // The word search of the header, Check a bet and Add a bet, Polymarket's bets (Dec 31). One bet holds both teams there, and the list offered its likelier side:
 // "ravens" and even "ravens to beat bengals" gave "Bengals to beat Ravens", so the bet asked for could not be checked or logged.
 // Kalshi's bets already lead with the team typed (kalshi-find.ts). Pure.
+import { sideTyped } from "@/lib/filters/sideTyped";
 import { shortNames, teamCities } from "@/lib/kalshiTeams";
 import { fold } from "@/lib/search/spelling";
+import type { ParsedQuery } from "@/lib/search/parse";
 import type { Side, StoreMarket } from "@/lib/types";
 
 interface Row { market: StoreMarket; side: Side }
@@ -16,6 +18,31 @@ function said(typed: string[], m: StoreMarket): [number, number] {
   const [a, b] = m.sides.slice(0, 2).map((s) => words([s.outcome, ...shortNames(s.outcome), ...teamCities(m.niche, s.outcome)].join(" "))) as [string[], string[]];
   const at = (mine: string[], other: string[]) => typed.findIndex((w) => mine.some((n) => n.startsWith(w)) && !other.some((n) => n.startsWith(w)));
   return [at(a, b), at(b, a)];
+}
+
+/** Words that turn a Yes into a No, and words that leave it open ("man u to win or draw" is the No of the other team winning). */
+const ASKS_NO = /\b(?:not|no|never|won[’']?t|doesn[’']?t|los(?:e|es|ing))\b/i, EITHER = /\bor\b|\b(?:under|over|below|above|fewer|less|more|unders|overs)\b/i;
+
+/** `rows` on the side the words ask for, as Kalshi's bets are (kalshi-find.ts sideAsked). A Yes is the thing happening, which is what people type: "arsenal
+ *  draw" gave "Arsenal or Brentford to win", "miami" gave "high outside 74–75°F" and "clippers cavs under" gave "230 or more points" (Dec 31).
+ *  A search for a side, a payout or a chance keeps the side that has it; one with no words but a topic or a day ("nfl today") keeps the likelier. */
+export function typedSides<R extends Row>(rows: readonly R[], q: string, read: (s: string) => ParsedQuery): R[] {
+  const p = read(q);
+  if (p.side || p.pays || p.chance || p.price) return [...rows];
+  const words = p.text.join(" "), line = sideTyped(q, words, rows.map((r) => r.market), read, () => true);
+  const yes = !words || EITHER.test(q) ? undefined : ASKS_NO.test(q) ? 1 : 0;
+  return namedSides(rows, q).map((r) => {
+    const { sides } = r.market, asked = line?.(r.market) ?? (yes !== undefined && /^yes$/i.test(sides[0]!.outcome) ? sides[yes] : undefined);
+    return asked && asked.ask !== null ? { ...r, side: asked } : r;
+  });
+}
+
+/** Who wins the game before its other bets: "man u" began with "to win by 2 or more goals" and had "to beat Brighton" fourth. The rest keep their order. */
+export function winnersFirst<R extends Row>(rows: readonly R[], q: string, read: (s: string) => ParsedQuery): R[] {
+  const p = read(q);
+  if (!p.text.length || p.marketTypes?.length || p.side || p.pays || p.chance || p.price) return [...rows];
+  const wins = (r: R) => r.market.market_type === "moneyline" && !/\bdraw\b/i.test(r.market.question);
+  return [...rows.filter(wins), ...rows.filter((r) => !wins(r))];
 }
 
 /** `rows` with each bet between two names on the side that `q` names. The one game found also offers its other side, after it. */
