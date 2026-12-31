@@ -22,7 +22,9 @@ export function AccountMenu({ signOut = true }: { signOut?: boolean }) {
   const id = useId();
   const path = pagePath(usePathname());   // not the raw value: the ready-made /signup reads "/signed-out/signup" on the server (lib/pagePath.ts)
 
-  useEffect(() => { setOpen(false); }, [path]);
+  // Not on the first run: that comes a moment after the page is live, and closed the menu of a tap made while it loaded (EarlyTaps, Dec 31)
+  const at = useRef(path);
+  useEffect(() => { if (at.current !== path) { at.current = path; setOpen(false); } }, [path]);
   useBackCloses(open, () => setOpen(false));
 
   useEffect(() => {
