@@ -117,7 +117,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     // signed out, the page below only sends them to sign up: a fresh server loaded all the bet data (4.7 s, Dec 23) for a title nobody sees
     if (await teaser()) return { title: "Kalshi bet", robots: { index: false } };
     const m = (await loadKalshi(kid).catch(() => null))?.m;   // cached: the page below reads the same one
-    return { title: m ? kalshiTitle(m.question, m.sides[kalshiSide(m, sp.side)]!.outcome) : "Kalshi bet", robots: { index: false } };
+    return { title: m ? kalshiTitle(m.question, m.sides[kalshiSide(m, sp.side)]!.outcome) : (await loadOver(kid).catch(() => null))?.names[sideOf(sp.side) ?? 0] ?? "Kalshi bet", robots: { index: false } };
   }
   if (await teaser()) {
     const id = (await params).id;
