@@ -11,6 +11,7 @@ describe("a headline said both ways", () => {
     ["Will the US recognize Palestine before 2027?", "The US to recognize Palestine before 2027", "The US not to recognize Palestine before 2027"],
     ["Will Ukraine re-enter Terny by December 31?", "Ukraine to re-enter Terny by Dec 31", "Ukraine not to re-enter Terny by Dec 31"],
     ["Will the People’s Bank of China not change rates by December 31?", "The People’s Bank of China not to change rates by Dec 31", "The People’s Bank of China to change rates by Dec 31"],
+    ["Will Valve officially release Deadlock before 2027?", "Valve to officially release Deadlock before 2027", "Valve not to officially release Deadlock before 2027"],
     ["Will xAI have the best AI model on December 31?", "xAI to have the best AI model on Dec 31", "xAI not to have the best AI model on Dec 31"],
     ["Will any country leave NATO by December 31?", "Any country to leave NATO by Dec 31", "No country to leave NATO by Dec 31"],
     ["Will anyone be charged over Epstein disclosures?", "Anyone to be charged over Epstein disclosures", "No one to be charged over Epstein disclosures"],

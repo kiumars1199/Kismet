@@ -262,7 +262,7 @@ const RULES: Rule[] = [
 const VERBS = new Set(("be win lose say post reach dip hit sell score have get make end transit finish close open rise fall " +
   "release announce launch take target top beat pass sign leave join become remain stay go happen visit meet resign drop " +
   "raise cut hold increase decrease approve ban return appear run lead qualify advance play record break land strike " +
-  "achieve publish process hike publicly ipo form invade sweep attack agree file buy acquire merge default trade mention tweet").split(" "));
+  "achieve publish process hike publicly ipo form invade sweep attack agree file buy acquire merge default trade mention tweet officially").split(" "));
 
 /** The No side of a number, said the other way round (Dec 30): "Google not to close above $285" is "to close at or below $285", "not to publish fewer than 4
  *  notices" is "to publish 4 or more notices". Only where one number decides it: undefined = say it with "not". */
