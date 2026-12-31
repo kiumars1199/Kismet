@@ -25,16 +25,28 @@ function typeAgain(el: HTMLInputElement | HTMLSelectElement, value: string) {
   el.dispatchEvent(new Event(list ? "change" : "input", { bubbles: true }));
 }
 
-/** The calculators and Settings (Dec 31): "50" typed early stayed in the box over an answer for $10, and a state picked early was shown but not saved. */
-function keepTyped(typed: Map<Element, string>) {
-  const timer = window.setInterval(() => {
-    for (const [el, value] of typed) {
-      if (el.isConnected && !ready(el as HTMLElement)) continue;
+/** A box that no code has taken over by now never will be. */
+const WAIT_MS = 30_000;
+/** The calculators and Settings (Dec 31): "50" typed early stayed in the box over an answer for $10, and a state picked early was shown but not saved.
+ *  The clock runs only while a box waits: left on, it woke the phone 20 times a second for as long as a page was open. */
+function keepTyped() {
+  const typed = new Map<Element, { value: string; at: number }>();
+  let timer = 0;
+  const stop = () => { clearInterval(timer); timer = 0; };
+  const look = () => {
+    for (const [el, { value, at }] of typed) {
+      const waits = el.isConnected && !ready(el as HTMLElement);
+      if (waits && Date.now() - at < WAIT_MS) continue;
       typed.delete(el);
-      if (el.isConnected && isBox(el) && !takenOver.has(el)) typeAgain(el, value);
+      if (!waits && el.isConnected && isBox(el) && !takenOver.has(el)) typeAgain(el, value);
     }
-  }, 50);
-  return () => clearInterval(timer);
+    if (!typed.size) stop();
+  };
+  return {
+    add: (el: Element, value: string) => { typed.set(el, { value, at: Date.now() }); timer ||= window.setInterval(look, 50); },
+    drop: (el: Element) => { if (typed.delete(el) && !typed.size) stop(); },
+    stop,
+  };
 }
 
 export function EarlyTaps() {
@@ -62,11 +74,11 @@ export function EarlyTaps() {
       const seen = window.setTimeout(() => { if (!ready(b)) keep(b, at); }, 0);   // ready by now: this very tap woke it, and React handed it over
       forget = () => clearTimeout(seen);
     };
-    const typed = new Map<Element, string>(), stopTyped = keepTyped(typed);
+    const typed = keepTyped();
     const lateTyped = (e: Event) => {
       const el = e.target as Element;
       if (!e.isTrusted || !isBox(el)) return;
-      if (ready(el)) typed.delete(el); else typed.set(el, el.value);
+      if (ready(el)) typed.drop(el); else typed.add(el, el.value);
     };
     window.addEventListener("input", lateTyped, true);
     document.addEventListener("pointerdown", newer, true);
@@ -74,9 +86,9 @@ export function EarlyTaps() {
     const early = window.__early;
     window.__early = undefined;
     early?.stop();
-    early?.typed.forEach((value, el) => { if (isBox(el)) typed.set(el, value); });
+    early?.typed.forEach((value, el) => { if (isBox(el)) typed.add(el, value); });
     if (early?.tap && window.event !== early.tap.e) keep(early.tap.el, early.tap.at);   // the same event: this very tap woke the page, and React hands it to the button itself
-    return () => { forget(); stopTyped(); window.removeEventListener("input", lateTyped, true); document.removeEventListener("pointerdown", newer, true); window.removeEventListener("click", late, true); };
+    return () => { forget(); typed.stop(); window.removeEventListener("input", lateTyped, true); document.removeEventListener("pointerdown", newer, true); window.removeEventListener("click", late, true); };
   }, []);
   return null;
 }
