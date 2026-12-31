@@ -34,3 +34,20 @@ test("signed in, the page asks for saved things without waiting to hear who it i
   await expect(page.getByTestId("mybets-empty")).toBeVisible();
   expect(asked).toBe(1);
 });
+
+test("the page asks for the account itself, before any of its code is here, and the code does not ask again", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signUp(page, `early-${Date.now()}@example.com`);
+  let release = () => {};
+  const held = new Promise<void>((ok) => { release = ok; });
+  await page.route(/\/_next\/static\/.*\.js/, async (r) => { await held; await r.continue(); });
+  const asked: string[] = [];
+  page.on("request", (r) => { const p = new URL(r.url()).pathname; if (p === "/api/me" || (p === "/api/data" && r.method() === "GET")) asked.push(p); });
+  const opened = page.goto("/bets");
+  await expect.poll(() => [...asked].sort(), { timeout: 15_000 }).toEqual(["/api/data", "/api/me"]);
+  release();
+  await opened;
+  await expect(page.getByTestId("mybets-empty")).toBeVisible();
+  await page.waitForTimeout(1_000);
+  expect([...asked].sort()).toEqual(["/api/data", "/api/me"]);
+});
