@@ -16,6 +16,8 @@ it("a team by its city, though Polymarket leaves the city out", () => {
   expect(found("los angeles lakers")).toEqual(["lakers"]);
   expect(found("boston celtics")).toEqual(["lakers"]);
   expect(found("golden state warriors")).toEqual(["curry"]);
+  expect(found("golden state")).toEqual(["curry"]);   // listed the Georgia State Panthers
+  expect(found("golden state valkyries")).toEqual([]);
   expect(found("gold")).toEqual([]);
   expect(found("florida panthers")).toEqual([]);
 });
