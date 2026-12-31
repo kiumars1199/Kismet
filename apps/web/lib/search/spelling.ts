@@ -94,8 +94,22 @@ const LANDS = "ukraine|russia|iran|israel|gaza|taiwan|venezuela|china";
 const WAR = new RegExp(`\\b(?:(?:go(?:es|ing)? to )?war (?:(?:in|with|on|between) )?|(?:attack|bomb)(?:s|ed|ing)? )(?=(?:the )?(?:${LANDS})\\b)|\\b(${LANDS}) war\\b(?! crimes?)`, "g");
 /** "how many tweets", "how many points will curry score": the thing counted is the search (Dec 31). */
 const HOW_MANY = /\bhow many (?:times )?(?=\S)/g;
+/** Common misspellings too far from the word for the typo help. Each found nothing (Dec 31). */
+const MISSPELLED: Record<string, string> = {
+  mavriks: "mavericks", mavricks: "mavericks", gaints: "giants", gaint: "giants", cavilers: "cavaliers",
+  "49rs": "49ers", "forty niners": "49ers", "76rs": "76ers", comander: "commanders", comanders: "commanders", "jackson dart": "jaxson dart", "jaxon dart": "jaxson dart",
+};
+const MISSPELT = new RegExp(`\\b(?:${Object.keys(MISSPELLED).join("|")})\\b`, "g");
+/** The coming Super Bowl by its number or year ("super bowl lxi", "superbowl 2027"): the title says neither, so these found nothing (Dec 31). The game is in
+ *  February, and from March on the next year's is meant. Another year's stays as typed. */
+const SUPER_BOWL = /\bsuper ?bowl (lx[ivx]*|\d{2}|20\d\d)(?= |$)/g;
+const thisBowl = (w: string, n: string): string => {
+  const now = new Date(), year = now.getUTCFullYear() + (now.getUTCMonth() > 1 ? 1 : 0), no = year - 1966;
+  const roman = `lx${["", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix"][no - 60]}`;   // to 2035
+  return n === `${year}` || n === `${no}` || n === roman ? "super bowl" : w;
+};
 /** A search as titles write it: "gas prices" as "gas price", which finds both (it found only titles that say "prices", Dec 27), and "eggs" as "egg"; initials joined, "s&p" as one word, and a bet slip's "o47.5", "u 47.5" as "over 47.5", "under 47.5" ("England U21" is a team). Lower case in and out. */
-export const asSearched = (q: string): string => europe(joinInitials(seasonWins(leagueTitle(q.replace(COMMAS, "$1"))))).replace(WAR, "$1").replace(HOW_MANY, "").replace(/\bprices\b/g, "price").replace(/\b(egg|tariff|earthquake|temperature|oscar|grammy|emmy)s\b/g, "$1").replace(CONFERENCE, "$1 champion").replace(PART_OF_LEAGUE, "$1 winner").replace(LEAGUE_CHAMPION, "$1 title").replace(NC_STATE, "nc wolfpack").replace(FOREST, "nottingham forest").replace(AFC, "").replace(CLUB, "$1").replace(/\butd\b/g, "united").replace(/\btrial blazers?\b/g, "trail blazers").replace(/\bgolden state warriors\b/g, "warriors").replace(NICKNAME, byName).replace(DARTS, "darts").replace(COLLEGE, "$1").replace(ONE_BOWL, "college football").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p" : "texas a&m")).replace(SP500, "s&p").replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
+export const asSearched = (q: string): string => europe(joinInitials(seasonWins(leagueTitle(q.replace(COMMAS, "$1"))))).replace(MISSPELT, (w) => MISSPELLED[w]!).replace(SUPER_BOWL, thisBowl).replace(WAR, "$1").replace(HOW_MANY, "").replace(/\bprices\b/g, "price").replace(/\b(egg|tariff|earthquake|temperature|oscar|grammy|emmy)s\b/g, "$1").replace(CONFERENCE, "$1 champion").replace(PART_OF_LEAGUE, "$1 winner").replace(LEAGUE_CHAMPION, "$1 title").replace(NC_STATE, "nc wolfpack").replace(FOREST, "nottingham forest").replace(AFC, "").replace(CLUB, "$1").replace(/\butd\b/g, "united").replace(/\btrial blazers?\b/g, "trail blazers").replace(/\bgolden state warriors\b/g, "warriors").replace(NICKNAME, byName).replace(DARTS, "darts").replace(COLLEGE, "$1").replace(ONE_BOWL, "college football").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p" : "texas a&m")).replace(SP500, "s&p").replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
 
 const SAINTS = "louis|john|joseph|mary|peter|paul|francis|thomas|bonaventure|cloud|kitts|lucia|gallen|pauli|etienne|patrick|gilloise|helens";
 const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\bsaint[ -](?=(?:${SAINTS})\\b)`);
