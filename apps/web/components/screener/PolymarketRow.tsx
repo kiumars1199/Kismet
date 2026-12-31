@@ -50,7 +50,7 @@ export function PolymarketRowView({ r, more = 0, sport, day, pick = false, venue
     <article data-testid="bet-card" data-row data-honest={pick ? undefined : "1"} data-polymarket="1" data-market-id={m.id} data-venue={v.kind} data-tier={m.tier ?? undefined}
       data-chance-basis={pick ? "estimate" : c.basis}
       className="relative flex w-full min-w-0 flex-col gap-1.5 rounded-[18px] border border-border bg-surface px-4 pb-2 pt-3.5">
-      <h3 data-slot="title" className="line-clamp-3 break-words text-[17px] font-semibold leading-snug text-text">
+      <h3 data-slot="title" className="line-clamp-5 break-words text-[17px] font-semibold leading-snug text-text">
         <a href={href} title={m.question}
           onClick={onOpen ? (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); onOpen(m.id, s.side_index); } : undefined}
           className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{title}</a>

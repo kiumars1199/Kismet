@@ -47,7 +47,7 @@ export function OnboardingNudge({ initial = null }: { initial?: boolean | null }
     // docs/17 fix 7: one slim line, lighter than the content; dismissal is remembered
     // Tour keeps one place in the tree, so the nudge leaving at hydration doesn't restart it
     <><Tour />{show && <aside aria-label="Get started" className="flex min-h-11 items-center gap-3 rounded-input border border-border bg-surface pl-4 text-[13px] text-soft">
-      <p className="min-w-0 flex-1 truncate leading-snug">
+      <p className="min-w-0 flex-1 leading-snug">
         <Link href="/onboarding" className="inline-flex min-h-11 items-center font-semibold text-accent-hover hover:text-accent-soft">Choose your topics<LinkPending late /></Link>
         <span className="text-muted"> to see first.</span>
       </p>

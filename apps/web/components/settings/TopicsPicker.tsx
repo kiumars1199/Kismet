@@ -119,11 +119,11 @@ export function TopicsPicker({ inSettings = false }: { inSettings?: boolean } = 
                   className={`flex min-h-12 flex-col items-start justify-center gap-0.5 rounded-input border px-3.5 py-2.5 text-left text-sm disabled:cursor-wait disabled:opacity-60 ${
                     on ? "border-accent-border bg-accent-bg text-accent-soft" : "border-border bg-input text-soft enabled:hover:border-accent-border enabled:hover:text-text"
                   }`}>
-                  <span className="flex items-center gap-2">
+                  <span className="flex max-w-full items-center gap-2">
                     <span aria-hidden="true" className={`flex size-4 flex-none items-center justify-center rounded-[5px] border ${on ? "border-accent bg-accent text-on-accent" : "border-muted"}`}>
                       {on && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
                     </span>
-                    {t.label}
+                    <span className="min-w-0 break-words">{t.label}</span>
                   </span>
                   {/* the count is the tile's description, not part of its name: "NBA" stays "NBA" when "none open" arrives */}
                   <span id={`${uid}-${t.id}`} aria-hidden="true" className={`ml-6 block h-4 whitespace-nowrap text-xs leading-4 tabular-nums ${on ? "text-accent-softer" : "text-muted"}`}>
