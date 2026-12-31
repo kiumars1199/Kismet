@@ -2,7 +2,7 @@
 // (lib/check/kalshi-find.ts) and All bets (lib/data/kalshi-index.ts), so the three read one the same way. No data loading here.
 import { collegeWords } from "@/lib/collegeTeams";
 import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
-import { kalshiNicknames } from "@/lib/kalshiTeams";
+import { kalshiNicknames, shortNames, teamCities } from "@/lib/kalshiTeams";
 import type { ParsedQuery } from "@/lib/search/parse";
 import { fold } from "@/lib/search/spelling";
 import type { Market } from "@/lib/types";
@@ -61,4 +61,16 @@ export function spreadOff(m: KalshiBet, label: string, { gives, n, near, part }:
   if (typed && game.filter((w) => w === near).length > 1) return "either";
   // the other team's words are the game's that aren't this one's
   return (gives ? typed : !typed && all.has(near)) ? Math.abs(Number(by[2]) - n) : undefined;
+}
+
+/** The same for Polymarket's "Spread: Ravens (-3.5)", whose sides are the two teams: how far its line is from the one asked for on the side of the team typed.
+ *  `off` undefined = that team is on the other end of this line ("ravens +3" and a bet where the Ravens give the points). undefined = not such a bet,
+ *  or not clear which team ("ravens -3.5" listed "Bengals to win, or lose by 3", Dec 31). */
+export function polySpread(m: Pick<Market, "question" | "niche" | "sides">, { gives, n, near, part }: SpreadAsk): { side: 0 | 1; off?: number } | undefined {
+  const line = /^(.*?)\bSpread: .+ \(-(\d+(?:\.\d+)?)\)$/.exec(m.question);
+  if (!line || near === undefined || (!part && line[1])) return undefined;
+  const [a, b] = m.sides.map((s) => new Set(wordsOf([s.outcome, ...shortNames(s.outcome), teamCities(m.niche, s.outcome).join(" ")].join(" "))).has(near));
+  if (a === b) return undefined;
+  const side = a ? 0 : 1;
+  return (side === 0) === gives ? { side, off: Math.abs(Number(line[2]) - n) } : { side };
 }
