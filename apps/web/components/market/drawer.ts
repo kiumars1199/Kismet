@@ -1,9 +1,7 @@
 // Drawer URL helpers (?m=<market id>&side=<0|1>), kept apart from DrawerHost so cards, the header bell and the
 // screeners don't pull MarketDetail into every page's first load (it loads lazily with DrawerHost, LazyHosts.tsx).
-import { usePathname, useSearchParams } from "next/navigation";
 import { passOver } from "@/lib/backCloses";
 import { softNav } from "@/lib/softNav";
-import { useCallback } from "react";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 
 /** Query string that opens the drawer, keeping the other params of `current` (e.g. the screener filters). */
@@ -19,21 +17,16 @@ export function drawerHref(marketId: string, side?: 0 | 1, current?: string | UR
 export const betHref = (marketId: string, side: 0 | 1 | undefined, pathname: string, current?: string | URLSearchParams): string =>
   marketId.startsWith(KALSHI_ID_PREFIX) ? `/m/${encodeURIComponent(marketId)}${side === undefined ? "" : `?side=${side}`}` : pathname + drawerHref(marketId, side, current);
 
+// The address is read when the card is tapped. Read while drawing, it drew every card again (194 on All bets) before the bet showed: 0.65 s on a slow phone (Dec 31).
+const open = (marketId: string, side?: 0 | 1) => softNav(location.pathname + drawerHref(marketId, side, location.search));
+const close = () => {
+  const p = new URLSearchParams(location.search);
+  p.delete("m");
+  p.delete("side");
+  const qs = p.toString();
+  softNav(qs ? `${location.pathname}?${qs}` : location.pathname, { replace: true });
+  passOver();
+};
+const drawer = { open, close };
 /** Open / close the drawer from any page: `const { open, close } = useOpenDrawer()`. */
-export function useOpenDrawer() {
-  const pathname = usePathname();
-  const params = useSearchParams();
-  const open = useCallback(
-    (marketId: string, side?: 0 | 1) => softNav(pathname + drawerHref(marketId, side, params)),
-    [pathname, params],
-  );
-  const close = useCallback(() => {
-    const p = new URLSearchParams(params);
-    p.delete("m");
-    p.delete("side");
-    const qs = p.toString();
-    softNav(qs ? `${pathname}?${qs}` : pathname, { replace: true });
-    passOver();
-  }, [pathname, params]);
-  return { open, close };
-}
+export const useOpenDrawer = () => drawer;
