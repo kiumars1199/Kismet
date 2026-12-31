@@ -75,6 +75,11 @@ function wholeFirst<T extends { market: StoreMarket }>(rows: readonly T[], words
   return [0, 1, 2].flatMap((n) => rows.filter((_, i) => place[i] === n));
 }
 
+/** The list is by closing time, so "chiefs" began with "Tyreek Hill to sign with the Chiefs" (1%), over by New Year, and their game came after (Dec 31):
+ *  games first, then the bets on a season, an award or a signing. */
+const oneGame = (m: StoreMarket) => !!m.starts_at || / (?:vs\.?|at|@) /i.test(m.event);
+const gamesFirst = <T extends { market: StoreMarket }>(rows: readonly T[]): T[] => [...rows.filter((r) => oneGame(r.market)), ...rows.filter((r) => !oneGame(r.market))];
+
 /** A game's spread or total (not a half's, a team's or a player's), and how far it is from even: Kalshi sells a dozen of each. */
 interface Line { kind: "spreads" | "totals"; off: number }
 function lineOf(m: StoreMarket): Line | undefined {
@@ -113,7 +118,7 @@ function find(store: Store, typed: string, kalshi: boolean, tz?: string): Parlay
   // a chance or a payout was typed: the likeliest first, as before
   const byLine = kalshi && !spread && !totals && !chance && !p.pays && !odds;
   const seen = new Set<string>();
-  for (const { market: m, side } of spread ?? [...(who?.bets ?? totals ?? []), ...(who?.only ? [] : wholeFirst(page.rows, p.text).map((x) => ({ market: x.market, side: undefined })))]) {
+  for (const { market: m, side } of spread ?? [...(who?.bets ?? totals ?? []), ...(who?.only ? [] : wholeFirst(gamesFirst(page.rows), p.text).map((x) => ({ market: x.market, side: undefined })))]) {
     if (seen.has(m.id) || (teams && !teams.has(m.id)) || !(kalshi ? m.category === "sports" : isGameMarket(m)) || !honestBetOk(m, now)) continue;
     seen.add(m.id);
     if ((m.starts_at ?? Infinity) <= now || pastDated(`${m.question} ${m.event}`, now, m.closes_at)) continue;
