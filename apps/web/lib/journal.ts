@@ -147,6 +147,9 @@ export function breakdown(rows: JournalEntry[], by: "category" | "topic" | "spor
   return [...m].map(([key, g]) => ({ key, ...g })).sort((a, b) => b.pnl - a.pnl);
 }
 
+/** The name of the table made by breakdown(rows, "sport"): it read "Profit by sport" above Weather and Culture (Dec 31). */
+export const splitTitle = (rows: JournalEntry[]) => (rows.every((r) => !r.result || r.category === "sports") ? "Profit by sport" : "Profit by kind of bet");
+
 export const byTopic = (rows: JournalEntry[]) => breakdown(rows, "topic").map((g) => ({ topic: g.key, label: g.label, pnl: g.pnl }));
 
 /** Date in the user's time zone: "Nov 16, 2026". */
