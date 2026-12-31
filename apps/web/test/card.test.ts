@@ -105,7 +105,8 @@ describe("plainTitle", () => {
   });
 
   it("falls back sensibly on shapes it doesn't know", () => {
-    expect(title("Trail Blazers vs. Timberwolves: Odd/Even Score", "Even", {}, 1)).toBe("Trail Blazers vs. Timberwolves: Odd/Even Score: Even");
+    expect(title("Trail Blazers vs. Timberwolves: Odd/Even Score", "Even", {}, 1)).toBe("Trail Blazers vs Timberwolves: an even number of points in total");
+    expect(title("Trail Blazers vs. Timberwolves: Coin Toss", "Trail Blazers", {}, 0)).toBe("Trail Blazers vs. Timberwolves: Coin Toss: Trail Blazers");
     expect(title("Will there be 2 earthquakes of 6.5 or above magnitude worldwide?", "No", { category: "other" }, 1)).toBe("Not 2 earthquakes of 6.5 or above magnitude worldwide");
   });
 
