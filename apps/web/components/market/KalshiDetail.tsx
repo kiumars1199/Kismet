@@ -35,7 +35,7 @@ export function KalshiDetail({ m, sideIndex, nowS, openS, zone }: { m: Market; s
   const over = started || (openS !== undefined && openS <= 0);
   const url = !over && f.priced && KALSHI_URL_RE.test(m.url) ? m.url : null;   // no price on this side: nothing to bet at
   const thin = f.priced && !over ? kalshiThinLine(s, STAKE) : null;
-  const chip = (i: 0 | 1) => `inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${i === sideIndex ? "border-accent bg-accent text-on-accent" : "border-border text-soft"}`;
+  const chip = (i: 0 | 1) => `inline-flex min-h-11 max-w-max grow basis-0 items-center rounded-full border px-4 text-sm font-semibold ${i === sideIndex ? "border-accent bg-accent text-on-accent" : "border-border text-soft"}`;
   const quiet = "flex min-h-11 flex-1 items-center justify-center rounded-input text-[13px] font-medium text-accent-hover underline-offset-4 hover:underline";
   return (
     <article data-testid="kalshi-detail" data-market-id={m.id} data-venue="kalshi" className="flex flex-col gap-4 rounded-[18px] border border-border bg-surface p-5">
@@ -46,15 +46,16 @@ export function KalshiDetail({ m, sideIndex, nowS, openS, zone }: { m: Market; s
         </div>
         {!over && <span className="-mr-3 -mt-2 flex-none"><WatchStar key={s.side_index} marketId={m.id} side={s.side_index} market={m} /></span>}
       </header>
-      <nav aria-label="Side" className="flex gap-2">
+      {/* basis-0: side by side while their longest words fit, under each other with much larger letters (the iPhone's 200% pushed "72%" off the screen) */}
+      <nav aria-label="Side" className="flex flex-wrap gap-2">
         {m.sides.map((x) => (
           <Link key={x.side_index} href={`/m/${encodeURIComponent(m.id)}?side=${x.side_index}`} replace scroll={false} aria-current={x.side_index === sideIndex ? "true" : undefined}
             className={chip(x.side_index as 0 | 1)}>{kalshiSideText(m.question, x.outcome)}</Link>
         ))}
       </nav>
-      <div className="flex items-end gap-6">
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div className="flex flex-col"><span data-slot="pays" className="text-[34px] font-extrabold leading-none text-accent">{f.pays}</span><span className="mt-1 text-xs text-faint">payout</span></div>
-        <div className="flex flex-col"><span data-slot="price" className="text-[34px] font-extrabold leading-none text-text">{f.price}</span><span data-slot="price-label" className="mt-1 text-xs text-faint">{f.priced && !f.sharp ? "chance (Kalshi price)" : "Kalshi price"}</span></div>
+        <div className="flex grow basis-0 flex-col"><span data-slot="price" className="text-[34px] font-extrabold leading-none text-text">{f.price}</span><span data-slot="price-label" className="mt-1 text-xs text-faint">{f.priced && !f.sharp ? "chance (Kalshi price)" : "Kalshi price"}</span></div>
       </div>
       {/* the card that opened this page says "82% chance" and "$10 → $12.04": the same words and line here (Dec 23) */}
       {/* Dec 30: a side with no price showed two dashes and no button, and never said why */}
