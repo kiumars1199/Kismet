@@ -29,3 +29,11 @@ it("underdogs and favorites: that team of each game, never both", () => {
   expect(ask(dog!)).toBeLessThan(ask(fav!));
   expect([dog!.title, fav!.title].sort()).toEqual(["Colts to beat Texans", "Texans to beat Colts"]);
 });
+it("two teams typed: each one's bets", () => {
+  for (const q of ["colts and denmark", "colts, denmark", "colts denmark parlay"]) {
+    const t = found(q);
+    expect(t[0], q).toBe("Colts to beat Texans");
+    expect(t.some((x) => /^Denmark/.test(x)), q).toBe(true);
+  }
+  expect(found("colts and nosuchteam")).toEqual([]);
+});
