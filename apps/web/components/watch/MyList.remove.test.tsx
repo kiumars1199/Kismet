@@ -9,7 +9,7 @@ let items = [saved(1, null), saved(2, "Star is out")];
 let rules: object[] = [];
 const remove = vi.fn(async (_id: string) => {});
 vi.mock("next/navigation", () => ({ usePathname: () => "/watchlist", useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push() {}, refresh() {} }) }));
-vi.mock("@/lib/repo/hooks", () => ({ useCollection: (c: string) => (c === "watchlist" ? items : c === "alert_rules" ? rules : []), useProfile: () => ({ favorite_topics: [], default_stake_usd: 10 }), useStoreState: () => "ready" }));
+vi.mock("@/lib/repo/hooks", () => ({ useCollection: (c: string) => (c === "watchlist" ? items : c === "alert_rules" ? rules : []), usePicked: (c: string, pick: (rows: unknown[]) => unknown) => pick(c === "watchlist" ? items : c === "alert_rules" ? rules : []), useProfile: () => ({ favorite_topics: [], default_stake_usd: 10 }), useStoreState: () => "ready" }));
 vi.mock("@/lib/entitlements", () => ({ useEntitlements: () => ({ can: () => true, canBeta: () => true, quota: () => 1000, known: true, tier: "pro" }) }));
 vi.mock("@/lib/api", async (real) => ({ ...(await real<object>()), fetchRow: async () => { throw new Error("HTTP 503"); } }));
 vi.mock("@/lib/repo", async (real) => ({ ...(await real<object>()), getRepo: () => ({ watchlist: { remove } }) }));

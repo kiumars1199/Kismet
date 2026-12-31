@@ -8,7 +8,7 @@ import { fetchFlags, fetchMarkets, fetchMeta, flagsInHand, type MarketsResponse,
 import { resolveUserFilters } from "@/lib/filters/user";
 import type { FilterState } from "@/lib/filters/state";
 import { parse, serialize } from "@/lib/filters/url";
-import { useCollection, useProfile } from "@/lib/repo/hooks";
+import { usePicked, useProfile } from "@/lib/repo/hooks";
 import { useCameBack } from "@/lib/online";
 import { useLiveKalshi } from "./useLiveKalshi";
 
@@ -91,10 +91,10 @@ export function useScreener(mode: Mode, serverPage?: MarketsResponse, defaults?:
   });
   const state = useMemo(() => stateFrom(new URLSearchParams(key), mode, defaults), [key, mode, defaults]);
 
-  const watchlist = useCollection("watchlist");
   const profile = useProfile();
   // "Mine" filters resolve in the browser (lib/filters/user.ts): favorites → topics, watchlist → keep().
-  const watchKey = state.watchlisted_only ? watchlist.map((w) => w.market_id).join(",") : "";
+  // Read only when that filter is on: every star tapped drew all the cards again (Dec 31).
+  const watchKey = usePicked("watchlist", (list) => (state.watchlisted_only ? list.map((w) => w.market_id).join(",") : ""));
   const favKey = state.favorites_only && !state.topics?.length ? profile.favorite_topics.join(",") : "";   // F5: /bets?fav=1&t=… already carries the topics
   const { state: query, keep } = useMemo(
     () => resolveUserFilters(state, { favorites: favKey ? favKey.split(",") : [], watchlistIds: new Set(watchKey.split(",")) }),

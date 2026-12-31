@@ -5,6 +5,7 @@
 // The question link covers the card (opens the drawer); star and alert sit above it.
 import { fullTitle, plainTitle } from "@/lib/card";
 import Link from "next/link";
+import { memo } from "react";
 import type { ApiRow } from "@/lib/api";
 import { useWhen } from "./When";
 import { winsPhrase, pct, priceAsOf, sideEdge } from "@/lib/format";
@@ -18,7 +19,8 @@ import { AlertLink, Notes } from "./bits";
 import { PTS_HELP, VERDICT_TONE, plainBasis, returnTone, rowNotes, topicLabel } from "./labels";
 import { LowerConfidence, TierNote } from "./TierNote";
 
-export function MarketCard({ r, pro = false, notes = true, inEvent = false }: { r: ApiRow; pro?: boolean; notes?: boolean; inEvent?: boolean }) {
+/** Drawn again only when its own bet changes: All bets has a hundred of them, and opening a group or a filter drew them all (Dec 31). */
+export const MarketCard = memo(function MarketCard({ r, pro = false, notes = true, inEvent = false }: { r: ApiRow; pro?: boolean; notes?: boolean; inEvent?: boolean }) {
   const { open } = useOpenDrawer();
   const { market: m, side: s } = r;
   // the bet itself, as Today names it: "Spread: FC Barcelona (-1.5)" headed a bet on Mallorca (Dec 24). inEvent: the page's heading names the game already
@@ -93,4 +95,4 @@ export function MarketCard({ r, pro = false, notes = true, inEvent = false }: { 
       </div>
     </div>
   );
-}
+});

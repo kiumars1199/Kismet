@@ -8,7 +8,7 @@ afterEach(cleanup);
 let ent = { known: true, can: (_: string) => false };
 vi.mock("@/lib/entitlements", () => ({ useEntitlements: () => ent }));
 let mine: object[] = [];
-vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => ({ default_stake_usd: 100 }), useCollection: () => mine }));
+vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => ({ default_stake_usd: 100 }), usePicked: (_: string, pick: (rows: unknown[]) => unknown) => pick(mine) }));
 // Dec 22: tapped before the account loaded, the button shows the $100 default; what is logged must be the account's own stake
 let loaded = () => {};
 const insert = vi.fn(async (r: object) => ({ id: "j1", ...r }));

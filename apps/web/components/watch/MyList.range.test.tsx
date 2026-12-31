@@ -8,7 +8,7 @@ const items = [{ id: "w1", market_id: "gone-1", side_index: 0, note: null, targe
 const insert = vi.fn(async (r: object) => r);
 vi.mock("next/navigation", () => ({ usePathname: () => "/watchlist", useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push() {}, refresh() {} }) }));
 vi.mock("@/lib/repo", async (real) => ({ ...(await real<object>()), getRepo: () => ({ alert_rules: { list: async () => [], insert }, watchlist: { update: async () => null } }) }));
-vi.mock("@/lib/repo/hooks", () => ({ useCollection: (c: string) => (c === "watchlist" ? items : []), useProfile: () => ({ favorite_topics: [], default_stake_usd: 10 }), useStoreState: () => "ready" }));
+vi.mock("@/lib/repo/hooks", () => ({ useCollection: (c: string) => (c === "watchlist" ? items : []), usePicked: (c: string, pick: (rows: unknown[]) => unknown) => pick(c === "watchlist" ? items : []), useProfile: () => ({ favorite_topics: [], default_stake_usd: 10 }), useStoreState: () => "ready" }));
 vi.mock("@/lib/entitlements", () => ({ useEntitlements: () => ({ can: () => true, canBeta: () => true, quota: () => 1000, known: true, tier: "pro" }) }));
 vi.mock("@/lib/api", async (real) => ({ ...(await real<object>()), fetchRow: async () => { throw new Error("HTTP 503"); } }));
 const { MyList } = await import("./MyList");

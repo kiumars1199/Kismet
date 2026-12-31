@@ -16,7 +16,7 @@ import { cash, price as fmtPrice } from "@/lib/format";
 import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiId";
 import { getRepo, storeReady } from "@/lib/repo";
 import { SignedOut } from "@/lib/repo/supabase";
-import { useCollection, useProfile } from "@/lib/repo/hooks";
+import { usePicked, useProfile } from "@/lib/repo/hooks";
 import type { Market, Side } from "@/lib/types";
 
 /** What a journal row needs from a bet when the caller has no full Market (the /check result). */
@@ -54,9 +54,10 @@ function OneBet({ market, side = 0, target, price, stakeUsd, className = "" }: P
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
   const [undoing, setUndoing] = useState(false);   // Undo is on its way: the bet is still in the list for a moment
-  const journal = useCollection("journal");
   const s = market ? (typeof side === "number" ? market.sides[side] ?? market.best : side) : null;
   const t: LogTarget | null = target ?? (market && s ? { id: market.id, question: market.question, category: market.category, niche: market.niche, side_index: s.side_index, outcome: s.outcome, win_prob: s.win_prob } : null);
+  // what is already logged on this side, in dollars (null: nothing)
+  const logged = usePicked("journal", (rows) => { const held = t ? rows.filter((r) => r.market_id === t.id && r.side_index === t.side_index && r.result === null) : []; return held.length ? held.reduce((a, r) => a + r.shares * (r.price + r.fee), 0) : null; });
   const cardAsk = market && s ? cardVenue(market, s).ask : undefined;
   const p = price ?? (typeof cardAsk === "number" ? cardAsk : s?.ask ?? 0);
   const stake = stakeUsd ?? profile.default_stake_usd;
@@ -126,9 +127,8 @@ function OneBet({ market, side = 0, target, price, stakeUsd, className = "" }: P
     } catch { setErr(true); } finally { setBusy(false); }
   };
   // Logged on an earlier visit: the button was back as if it never had been, and a second tap put the bet in My bets twice (Dec 25)
-  const held = undoing || busy ? [] : journal.filter((r) => r.market_id === t.id && r.side_index === t.side_index && r.result === null);
-  if (held.length > 0) {
-    const total = held.reduce((a, r) => a + r.shares * (r.price + r.fee), 0);
+  const total = undoing || busy ? null : logged;
+  if (total !== null) {
     return (
       <div data-testid="log-bet-held" onClick={(e) => e.stopPropagation()} className={`relative z-10 flex min-h-11 flex-wrap items-center justify-center gap-x-4 text-sm text-muted ${className}`}>
         <Link href="/bets" className="inline-flex min-h-11 items-center text-accent-hover hover:underline">In My bets · {cash(Math.round(total * 100) / 100)}<LinkPending late /></Link>
