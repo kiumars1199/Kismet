@@ -22,3 +22,18 @@ it("a team typed alone: its win, then the other side", () => {
   expect(found("colts").slice(0, 2)).toEqual(["Colts to beat Texans", "Texans to beat Colts"]);
   expect(found("texans").slice(0, 2)).toEqual(["Texans to beat Colts", "Colts to beat Texans"]);
 });
+it("underdogs and favorites: that team of each game, never both", () => {
+  const ask = (b: { leg: { ask: number } }) => b.leg.ask, get = (q: string) => searchParlayBets(store, q, undefined, "polymarket");
+  const [dog, ...dogs] = get("nfl underdogs"), [fav, ...favs] = get("nfl favorites");
+  expect([dogs, favs]).toEqual([[], []]);   // the fixture's one NFL game
+  expect(ask(dog!)).toBeLessThan(ask(fav!));
+  expect([dog!.title, fav!.title].sort()).toEqual(["Colts to beat Texans", "Texans to beat Colts"]);
+});
+it("two teams typed: each one's bets", () => {
+  for (const q of ["colts and denmark", "colts, denmark", "colts denmark parlay"]) {
+    const t = found(q);
+    expect(t[0], q).toBe("Colts to beat Texans");
+    expect(t.some((x) => /^Denmark/.test(x)), q).toBe(true);
+  }
+  expect(found("colts and nosuchteam")).toEqual([]);
+});

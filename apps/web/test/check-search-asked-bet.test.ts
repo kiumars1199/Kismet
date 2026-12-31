@@ -13,4 +13,14 @@ it.each([["Check a bet", check, "/api/check/search"], ["the header's search", su
   for (const n of spread) expect(n).toMatch(/^Denmark to win by 2 or more/);
   for (const n of await names(get, path, "norway +1.5")) expect(n).toMatch(/^Norway to win, or lose by 1/);
   for (const [q, want] of [["texans moneyline", "Texans to beat Colts"], ["texans lose", "Colts to beat Texans"]]) expect(await names(get, path, q!), q).toEqual([want]);   // once, not twice
+  const [dog] = await names(get, path, "nfl underdogs"), [fav] = await names(get, path, "nfl favorites");   // was a player's or a quarter's bet
+  expect([dog, fav].sort()).toEqual(["Colts to beat Texans", "Texans to beat Colts"]);
+  expect(await names(get, path, "nfl underdogs")).toHaveLength(1);
+});
+
+it("two teams typed: each one's game, in the order typed", async () => {
+  for (const q of ["colts and norway", "colts or norway"]) {
+    expect(await names(check, "/api/check/search", q), q).toEqual(["Colts to beat Texans", "Norway to beat Denmark"]);
+  }
+  expect(await names(check, "/api/check/search", "colts and nosuchteam")).toEqual([]);
 });
