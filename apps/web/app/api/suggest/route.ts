@@ -15,6 +15,7 @@ import { entityOf, topicsTyped } from "@/lib/data/suggest";
 import { can } from "@/lib/entitlements";
 import { betQuote } from "@/lib/betFigures";
 import { apply } from "@/lib/filters/apply";
+import { sideTyped } from "@/lib/filters/sideTyped";
 import { FilterState } from "@/lib/filters/state";
 import { describe, parse } from "@/lib/search/parse";
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
@@ -74,7 +75,7 @@ export async function GET(req: Request): Promise<Response> {
       .sort((a, b) => b.count - a.count)
       .slice(0, 2);
 
-    const page = apply(store, FilterState.parse({ q, tz, view, group_by_event: false, page_size: 4, ...(view === "flags" ? { verdicts: ["worth it", "thin"] } : {}) }), undefined, undefined, { quick: true });
+    const page = apply(store, FilterState.parse({ q, tz, view, group_by_event: false, page_size: 4, ...(view === "flags" ? { verdicts: ["worth it", "thin"] } : {}) }), undefined, undefined, { quick: true, sideTyped });
     const kalshi = ks ? kalshiWordHits(ks, q, { tz }).slice(0, 3).map(({ id, question, side_index, outcome, pays }) => ({ id, question, side_index, outcome, pays, roi_pct: null })) : [];
     const markets: SuggestResponse["markets"] = [...kalshi, ...(view === "flags" ? page.rows : typedSides(page.rows, q, (s) => parse(s, { cities: store.search.cities, tz }))).map((r) => {   // a team typed is that team's bet; a pick keeps the side it is a pick on
       const s = exact ? r.side : rangeSide(r.side);
