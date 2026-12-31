@@ -40,6 +40,19 @@ test("Parlay: + Add tapped before the code starts adds the bet, once", async ({ 
   await expect(page.getByText(/Your parlay · 1 bet/).first()).toBeVisible();   // made twice, it would be out again
 });
 
+test("the menu tapped before the code starts opens, stays open, and closes on the next page", async ({ page }) => {
+  const { open } = await drawn(page, "/combos");
+  await page.getByRole("button", { name: "Menu" }).click();
+  open();
+  const menu = page.getByTestId("account-menu");
+  await expect(menu).toBeVisible();
+  await page.waitForTimeout(700);
+  await expect(menu).toBeVisible();
+  await menu.getByRole("link", { name: /^Calculators/ }).click();
+  await page.waitForURL(/\/tools/);
+  await expect(menu).toBeHidden();
+});
+
 test("another tap after it, and the first is not made", async ({ page }) => {
   const { open } = await drawn(page, "/markets");
   await page.getByRole("button", { name: /More filters/ }).first().click();
