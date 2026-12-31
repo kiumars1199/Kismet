@@ -7,6 +7,7 @@ import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
 import { authEnabled } from "@/lib/auth/server";
 import { parseLink } from "@/lib/check/parse-link";
 import { asksNothing } from "@/lib/check/asks-nothing";
+import { namedSides } from "@/lib/check/named-side";
 import { PHRASE_POOL, phraseFirst } from "@/lib/check/phrase-first";
 import { searchable } from "@/lib/check/words";
 import { withoutOdds } from "@/lib/check/typed-odds";
@@ -42,7 +43,7 @@ export async function GET(req: Request): Promise<Response> {
       const kalshi = ks ? kalshiWordHits(ks, q, { tz }) : [];
       // more than the 4 shown, so a title holding the words as typed ("ohio state") can lead the ones that only hold each word somewhere
       const found = apply(store, FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: PHRASE_POOL }), undefined, undefined, { quick: true });
-      const page = { rows: phraseFirst(found.rows, q, (r) => `${r.market.question} | ${r.market.event ?? ""} | ${fullTitle(r.market, r.side)}`).slice(0, 4) };
+      const page = { rows: namedSides(phraseFirst(found.rows, q, (r) => `${r.market.question} | ${r.market.event ?? ""} | ${fullTitle(r.market, r.side)}`).slice(0, 4), q).slice(0, 4) };
       // the title names the side ("Singapore vs Brazil: 5 or more goals", as its card says it), the right-hand word the site: as Kalshi's rows
       const poly = page.rows.map((r) => ({
         id: r.market.id, question: fullTitle(r.market, r.side), side_index: r.side.side_index, outcome: "Polymarket", pays: betQuote(r.market, r.side).pays,   // after the fee, as Kalshi's beside it and as the bet's own page
