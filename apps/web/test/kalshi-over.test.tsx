@@ -7,22 +7,37 @@ import { _resetOver, overBet } from "@/lib/data/kalshi-over";
 
 const ID = "kalshi:KXNFLGAME-26DEC26CININD-CIN";
 const won = { title: "Cincinnati wins", yes_sub_title: "Cincinnati", status: "finalized", result: "yes" };
-const kalshi = (market: object | null, status = 200) => { const f = vi.fn(async (_u: string) => Response.json(market ? { market } : {}, { status })); vi.stubGlobal("fetch", f); return f; };
+/** `event`: Kalshi's title for the game; without it that question fails. */
+const kalshi = (market: object | null, status = 200, event?: string, event_ticker = "KXNFLGAME-26DEC26CININD") => {
+  const f = vi.fn(async (u: string) => (u.includes("/events/") ? Response.json(event ? { event: { event_ticker, title: event } } : {}, { status: event ? 200 : 404 })
+    : Response.json(market ? { market: { event_ticker: "KXNFLGAME-26DEC26CININD", ...market } } : {}, { status })));
+  vi.stubGlobal("fetch", f); return f;
+};
 const yes = async () => true;
-const words = async (market: object, side: 0 | 1 | null) => { kalshi(market); _resetOver(); return renderToStaticMarkup(<KalshiOver bet={(await overBet(ID, yes))!} side={side} />).replace(/<[^>]+>/g, " ").replace(/ +/g, " "); };
+const words = async (market: object, side: 0 | 1 | null, event?: string, eventTicker?: string) => { kalshi(market, 200, event, eventTicker); _resetOver(); return renderToStaticMarkup(<KalshiOver bet={(await overBet(ID, yes))!} side={side} />).replace(/<[^>]+>/g, " ").replace(/ +/g, " "); };
 beforeEach(() => { _resetOver(); _setKalshiFetch(fetch); });   // "on" in tests
 afterEach(() => { _setKalshiFetch(null); vi.unstubAllGlobals(); });
 
 it("says what the bet was and whether the side of the link won", async () => {
-  expect(await words(won, 0)).toContain("Cincinnati wins This bet won. The result was Yes.");
-  expect(await words(won, 1)).toContain("Cincinnati wins: No This bet lost. The result was Yes.");
-  expect(await words(won, null)).toContain("This bet is over. The result was Yes.");
+  expect(await words(won, 0)).toContain("Cincinnati wins This bet won.");
+  expect(await words(won, 1)).toContain("Cincinnati wins: No This bet lost.");
+  expect(await words(won, null)).toContain("Cincinnati wins This bet won.");
 });
 it("closed but not final, no winner, and one Kalshi still sells", async () => {
   expect(await words({ ...won, status: "determined" }, 0)).toContain("hasn&#x27;t posted the final result yet");
-  expect(await words({ ...won, result: "scalar", settlement_value_dollars: "0.3300" }, 0)).toContain("no winner. Kalshi paid Yes 33% of the full payout and No 67%.");
-  expect(await words({ ...won, result: "scalar", settlement_value_dollars: "0.9650" }, 0)).toContain("Kalshi paid Yes 96.5% of the full payout and No 3.5%.");   // was 97% and 4%
+  expect(await words({ ...won, result: "scalar", settlement_value_dollars: "0.3300" }, 0)).toContain("no winner. Kalshi paid this side 33% of the full payout.");
+  expect(await words({ ...won, result: "scalar", settlement_value_dollars: "0.9650" }, 1)).toContain("Kalshi paid this side 3.5% of the full payout.");   // was 97% and 4%
   expect(await words({ ...won, status: "active", result: "" }, 0)).toContain("doesn&#x27;t list this bet right now");
+});
+// Dec 31: "Cincinnati wins" and "Full Game: Over 203.5 points scored" didn't say which game, and gas prices came with Kalshi's ** marks
+it("named as it was while it was open, with its game", async () => {
+  expect(await words(won, 0, "Cincinnati vs Indianapolis")).toContain("Cincinnati to beat Indianapolis This bet won.");
+  expect(await words(won, 1, "Cincinnati vs Indianapolis")).toContain("Cincinnati vs Indianapolis: Cincinnati not to win This bet lost.");
+  expect(await words({ title: "Full Game: Over 43.5 points scored", yes_sub_title: "Over 43.5 points", status: "finalized", result: "no" }, 1, "Cincinnati vs Indianapolis: Total Points")).toContain("Cincinnati vs Indianapolis: 43 or fewer points This bet won.");
+});
+it("another event's title is never used; Kalshi's own title then, without its marks", async () => {
+  const gas = { title: "Will average **gas prices** be above $3.14?", yes_sub_title: "Above $3.14", status: "finalized", result: "yes" };
+  expect(await words(gas, 0, "Some other event", "KXOTHER-1")).toContain("Will average gas prices be above $3.14? This bet won.");
 });
 it("a player's bet keeps the player's name", async () => {
   expect(await words({ title: "Portland vs Washington: Threes", yes_sub_title: "Trey Murphy III: 1+", status: "finalized", result: "no" }, 0)).toContain("Portland vs Washington: Threes: Trey Murphy III: 1+");
@@ -30,10 +45,10 @@ it("a player's bet keeps the player's name", async () => {
 it("Kalshi is asked once about a final bet, never over the limit, and never about something that is no ticker", async () => {
   const f = kalshi(won);
   await overBet(ID, yes); await overBet(ID, yes, Date.now() + 86_400_000);
-  expect(f).toHaveBeenCalledTimes(1);
+  expect(f).toHaveBeenCalledTimes(2);   // the bet and its game
   expect(await overBet("kalshi:KXOTHER-1", async () => false)).toBeNull();
   expect(await overBet("kalshi:../x", yes)).toBeNull();
-  expect(f).toHaveBeenCalledTimes(1);
+  expect(f).toHaveBeenCalledTimes(2);
 });
 it("no such bet, or no answer: the usual page not found", async () => {
   kalshi(null, 404); expect(await overBet(ID, yes)).toBeNull();
