@@ -1,4 +1,4 @@
 // The few lines in every page that keep a tap made before its code has loaded; components/shell/EarlyTaps.tsx makes it again. Here, not there:
 // the server page needs the text itself, not a client component's export.
-/** Runs before any other code, so it is written out by hand: the last press of a plain button; a press anywhere else forgets it. */
-export const EARLY_TAPS = `(function(){var w=window,d=document,s=w.__early={tap:null,stop:function(){d.removeEventListener("click",f,true)}};function f(e){var b=e.target.closest&&e.target.closest("button");s.tap=b&&b.type==="button"&&!b.disabled?{el:b,at:Date.now(),e:e}:null}d.addEventListener("click",f,true)})()`;
+/** Runs before any other code, so it is written out by hand: the last press of a plain button; a press anywhere else forgets it. And what is typed or picked, by box. */
+export const EARLY_TAPS = `(function(){var w=window,d=document,s=w.__early={tap:null,typed:new Map,stop:function(){d.removeEventListener("click",f,true);d.removeEventListener("input",g,true)}};function f(e){var b=e.target.closest&&e.target.closest("button");s.tap=b&&b.type==="button"&&!b.disabled?{el:b,at:Date.now(),e:e}:null}function g(e){var b=e.target;if(b.type!=="password")s.typed.set(b,b.value)}d.addEventListener("click",f,true);d.addEventListener("input",g,true)})()`;
