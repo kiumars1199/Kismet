@@ -21,6 +21,8 @@ describe("parlay totals", () => {
   });
   it("formats payouts as multipliers", () => {
     expect(parlayX(1.4749)).toBe("1.47x");
+    expect(parlayX(5667.128)).toBe("5,667.13x");
+    expect(parlayX(4)).toBe("4.00x");
     expect(parlayStakePays(1.47)).toBe("$14.70");
     expect(parlayStakePays(120.5)).toBe("$1,205.00");
   });

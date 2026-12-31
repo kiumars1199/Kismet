@@ -7,8 +7,8 @@ import { kalshiMultText, multX } from "@/lib/mult";
 import { numberText } from "@/lib/intl";
 
 export const PARLAY_STAKE = 10;
-/** A multiplier, two decimals, never cents: 4.12x. */
-export const parlayX = (x: number): string => `${(Math.round(x * 100) / 100).toFixed(2)}x`;
+/** A multiplier, two decimals, never cents: 4.12x, 5,667.13x (it had no comma beside "$56,671.30", Dec 31). */
+export const parlayX = (x: number): string => `${numberText(Math.round(x * 100) / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`;
 /** One leg's own payout after its fee, as that bet's own card prints it: a Kalshi bet two decimals (its card, lib/kalshiHome.ts
  *  kalshiPaysText), any other bet the card's multX ("12.3x"). The tray, the Parlay page and its details all use this (audit, Dec 12:
  *  the tray printed "1.4x" for a leg whose card and Parlay page said "1.37x"). */
