@@ -25,6 +25,16 @@ export function useCollection<K extends CollectionName>(name: K): Collections[K]
   );
 }
 
+/** One thing read from a collection (a row, a yes or no), so a component that shows only that is drawn again only when it changes. All bets has
+ *  a star on each of its hundred bets, and one tap drew every one of them again (Dec 31). `pick` gives a row or a plain value, never a new object. */
+export function usePicked<K extends CollectionName, T>(name: K, pick: (rows: Collections[K][]) => T): T {
+  return useSyncExternalStore(
+    subscribe,
+    () => pick(getRepo().snapshot(name)),
+    () => pick(EMPTY),
+  );
+}
+
 /** Live profile + display prefs. Server render sees DEFAULT_PROFILE. Write via getRepo().profile.patch(). */
 export function useProfile(): Profile {
   return useSyncExternalStore(

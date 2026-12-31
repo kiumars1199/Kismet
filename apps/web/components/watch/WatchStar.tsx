@@ -7,7 +7,7 @@ import { fetchRow } from "@/lib/api";
 import { useEntitlements } from "@/lib/entitlements";
 import { UniqueViolation, getRepo } from "@/lib/repo";
 import { QuotaExceeded, SignedOut } from "@/lib/repo/supabase";
-import { useCollection } from "@/lib/repo/hooks";
+import { usePicked } from "@/lib/repo/hooks";
 import type { Market } from "@/lib/types";
 
 export interface WatchSnapshot {
@@ -24,11 +24,10 @@ function snapshotOf(m: Market, side?: 0 | 1): WatchSnapshot {
 }
 
 export function WatchStar({ marketId, side, market, tipAlign = "right" }: { marketId: string; side?: 0 | 1; market?: Market; tipAlign?: "left" | "right" }) {
-  const list = useCollection("watchlist");
   const { quota, known } = useEntitlements();
   const sideIndex = side ?? null;
-  const item = list.find((w) => w.market_id === marketId && w.side_index === sideIndex);
-  const full = known && !item && list.length >= quota("watchlist");   // QA-A #40: Free's cap only once the plan is known
+  const item = usePicked("watchlist", (list) => list.find((w) => w.market_id === marketId && w.side_index === sideIndex)), cap = quota("watchlist");
+  const atCap = usePicked("watchlist", (list) => list.length >= cap), full = known && !item && atCap;   // QA-A #40: Free's cap only once the plan is known
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);   // the star fills on the tap; aria-pressed waits for the save
   const [error, setError] = useState<string | null>(null);

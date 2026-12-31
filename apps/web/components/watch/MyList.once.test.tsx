@@ -7,7 +7,7 @@ const saved = (n: number, question: string, outcome: string) => ({ id: `w${n}`, 
   snapshot: { question, outcome, ask: 0.6, roi_pct: 0, saved_side: 0, closes_at: 1 } });   // closed long ago: no live numbers
 const items = [saved(1, "Gold price", "Above 3000"), saved(2, "Sacramento at Denver", "Denver")];
 vi.mock("next/navigation", () => ({ usePathname: () => "/watchlist", useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push() {}, refresh() {} }) }));
-vi.mock("@/lib/repo/hooks", () => ({ useCollection: (c: string) => (c === "watchlist" ? items : []), useProfile: () => ({ favorite_topics: [], default_stake_usd: 10 }), useStoreState: () => ({ ready: true, status: "ready" }) }));
+vi.mock("@/lib/repo/hooks", () => ({ useCollection: (c: string) => (c === "watchlist" ? items : []), usePicked: (c: string, pick: (rows: unknown[]) => unknown) => pick(c === "watchlist" ? items : []), useProfile: () => ({ favorite_topics: [], default_stake_usd: 10 }), useStoreState: () => ({ ready: true, status: "ready" }) }));
 vi.mock("@/lib/entitlements", () => ({ useEntitlements: () => ({ can: () => true, canBeta: () => true, quota: () => 1000, known: true, tier: "pro" }) }));
 vi.mock("@/lib/api", async (real) => ({ ...(await real<object>()), fetchRow: async () => { throw new Error("HTTP 503"); } }));
 const { MyList } = await import("./MyList");

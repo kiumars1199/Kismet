@@ -177,9 +177,10 @@
 /* A card in a long list: the phone works out its layout only when it comes near the screen (Dec 24: All bets lays out 80 cards to show three; half
    the layout work, page loaded about a sixth sooner). The size is a card's usual height, so the scroll bar is right before a card is drawn; "auto"
    then keeps its real one. Dec 28: it was 185px everywhere, right on the widest phones only (on a 390px one a card is 217px). It also cuts off what hangs outside the card, so it is off while the card has the focus ring or the star's note. */
-.card-offscreen { content-visibility: auto; contain-intrinsic-size: auto 217px; }
-@media (max-width: 359px) { .card-offscreen { contain-intrinsic-size: auto 247px; } }
-@media (min-width: 420px) { .card-offscreen { contain-intrinsic-size: auto 185px; } }
+:root { --card-room: 217px; }
+@media (max-width: 359px) { :root { --card-room: 247px; } }
+@media (min-width: 420px) { :root { --card-room: 185px; } }
+.card-offscreen { content-visibility: auto; contain-intrinsic-size: auto var(--card-room); }
 .card-offscreen:focus-within, .card-offscreen:has([role="status"], [role="alert"]) { content-visibility: visible; }
 
 /* Live price pulse (docs/17): the number briefly highlights when a live refresh changes it. */
