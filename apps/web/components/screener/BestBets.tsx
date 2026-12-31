@@ -13,7 +13,7 @@ import Link from "next/link";
 import { choiceHasBets, reserveHeading } from "./headingReserve";
 import { useSearchParams } from "next/navigation";
 import { cameFromTab, tabTapDone } from "@/lib/tabTap";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNow, useZone } from "@/components/clock";
 import { closeWindows } from "@/lib/filters/closes";
 import type { ApiGroup, ApiRow, MarketsResponse } from "@/lib/api";
@@ -80,11 +80,13 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   // K1: `kalshi` = Kalshi data is on and loaded (decided on the server, app/signed-in/best/page.tsx): the home lists Kalshi bets unless the URL says ven=polymarket
   const homeArg = useMemo(() => ({ patch: homeDefaults(homeRange), owns: noHome ? ownsSavedOrHome : ownsHome, always: { strict_tier: true }, ...(kalshiDefault ? { venue: "kalshi" as const } : {}) }), [homeRange.min, homeRange.max, noHome, kalshiDefault]);   // eslint-disable-line react-hooks/exhaustive-deps
   const sc = useScreener("flags", initial?.main, homeArg);
-  const { state, set, reset, error } = sc;
+  const { state, reset, error, set: change } = sc;
+  const tap = useRef(false);   // the question on screen was asked with a tap here, not with Back
+  const set = useCallback((...a: Parameters<typeof change>) => { tap.current = true; change(...a); }, [change]);
   const kal = kalshi && state.venue === "kalshi";   // the list on screen is Kalshi bets
   const meta = useMeta();
     // R2-6: keep the last answer on screen while the next one loads (dimmed, aria-busy), never a skeleton flash.
-  const fresh = sc.data ? { data: sc.data, more: sc.more, moreGroups: sc.moreGroups } : null;
+  const fresh = sc.data ? { data: sc.data, more: sc.more, moreGroups: sc.moreGroups, to: state } : null;   // to: the question this answers
   const last = useRef(fresh);   // the last answer shown; a ref, so keeping it never re-renders
   if (fresh) last.current = fresh;
   const view = fresh ?? (sc.loading ? last.current : null);
@@ -189,6 +191,12 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   const tapped = useSyncExternalStore(noChange, cameFromTab, () => false);
   const [whole, setWhole] = useState(!tapped);
   useEffect(() => { tabTapDone(); const t = setTimeout(() => setWhole(true), 60); return () => clearTimeout(t); }, []);
+  // The same after a tap on a payout or a sport, whose answer is mostly in hand: all fifty new cards were drawn before the tap showed (0.2 to 0.4 s, Dec 31).
+  // Only near the top of the page, and never on Back: a list cut short there would lose the place.
+  const answers = view?.to, drawn = useDeferredValue(answers);
+  const short = drawn !== answers && tap.current && window.scrollY < 400;
+  useEffect(() => { if (answers === state && drawn === answers) tap.current = false; }, [answers, drawn, state]);
+  const all = whole && !short;
   const groupChunks = firstN >= flat.length ? [flat] : [flat.slice(0, firstN), flat.slice(firstN)];
   const groups = groupChunks.flatMap((chunk, ci) => groupBySport(chunk).map((g, gi) => ({ ...g, key: `${ci}:${g.sport}`, same: ci > 0 && gi === 0 && groupBySport(groupChunks[ci - 1]!).at(-1)?.sport === g.sport })));
   const card = (sl: Slot, top: boolean) => (
@@ -280,7 +288,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
           {error && <ErrorState onRetry={sc.retry} what="bets" error={error} />}
           {!emptySample && (grouped ? (
             <div className="flex flex-col gap-2.5">
-              {(whole ? groups : firstCards(groups, FIRST_CARDS)).map((g) => (
+              {(all ? groups : firstCards(groups, FIRST_CARDS)).map((g) => (
                 <section key={g.key} aria-label={g.sport} data-testid="sport-group" className="flex flex-col gap-2.5">
                   {!g.same && <h2 className="px-1 pt-2 text-[13px] font-semibold uppercase tracking-[0.06em] text-faint">{g.sport}</h2>}
                   <ul aria-label={`${LIST_NAME}: ${g.sport}`} className="flex flex-col gap-2.5">{g.slots.map((sl) => card(sl, false))}</ul>
@@ -288,7 +296,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
               ))}
             </div>
           ) : (
-            <ul aria-label={LIST_NAME} className="flex flex-col gap-2.5">{(whole ? flat : flat.slice(0, FIRST_CARDS)).map((sl, i) => card(sl, i === 0 && !pay))}</ul>
+            <ul aria-label={LIST_NAME} className="flex flex-col gap-2.5">{(all ? flat : flat.slice(0, FIRST_CARDS)).map((sl, i) => card(sl, i === 0 && !pay))}</ul>
           ))}
           {!honest && !hideTail && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}{/* built combos that pay the chosen range (owner, Dec 1), after the single bets so the cards never move; they are built from picks, so not while nothing validates */}
           {q && <OtherMarkets q={q} exclude={new Set(rows.map((r) => r.market.id))} />}
