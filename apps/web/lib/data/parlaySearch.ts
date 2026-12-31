@@ -11,7 +11,7 @@ import { askedIndex, nearSides, spreadSides, totalSides, winSides, withoutLine }
 import { oddsAsked, teamsBy } from "@/lib/check/odds";
 import { wordsOf } from "@/lib/check/spread";
 import { finished } from "@/lib/search/finish";
-import { seasonWins } from "@/lib/search/spelling";
+import { leagueTitle, seasonWins } from "@/lib/search/spelling";
 import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
 import { sportLabel } from "@/lib/ice-home";
 import { kalshiTitle } from "@/lib/kalshiHome";
@@ -92,7 +92,7 @@ function mainFirst<T extends { winner: boolean; asked: number; line?: Line }>(be
 
 function find(store: Store, typed: string, kalshi: boolean, tz?: string): ParlayBet[] {
   const now = nowFor(store);
-  if (kalshi) typed = seasonWins(typed);
+  if (kalshi) typed = seasonWins(leagueTitle(typed));   // "arsenal to win the premier league" is not one of its games (Dec 31)
   // "jmu +6.5": that spread and the nearest ones, on the side typed, a "not to win by" included (Dec 26: it listed the opposite bets)
   const line = kalshi ? spreadSides(store, typed, tz) : undefined, q = kalshi && !line ? withoutLine(typed) : typed;
   // "underdogs", "over 60%", "safe bets": both sides of each bet found were listed, so "underdogs" began with the favorite and "over 60%" had 42% bets. "long shots" and
