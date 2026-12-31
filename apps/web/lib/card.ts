@@ -45,6 +45,8 @@ const periodOf = (t: string) => {
 };
 /** What a total or spread counts in this sport. */
 function unitOf(m: M, text: string): string {
+  if (/\bcorners?\b/i.test(text)) return "corners";   // "Real Madrid CF O/U 2.5 Corners" read "Real Madrid to score 3 or more goals" (Dec 31)
+  if (/\bcards?\b/i.test(text) && /soccer/i.test(m.niche)) return "cards";
   if (/\brounds?\b/i.test(text)) return "rounds";
   if (/\bmaps?\b/i.test(text)) return "maps";
   if (/\bsets?\b/i.test(text)) return "sets";
@@ -122,7 +124,7 @@ const RULES: Rule[] = [
     const game0 = teams ? `${teams[0]} vs ${teams[1]}` : null;
     if (/^(?:total|match|game)\b/i.test(midNoPer) && game0) return `${game0}: ${overUnder(over, line, unit)}${perText}`;
     if (teamTotal?.[1]) return `${team(teamTotal[1].replace(/\s+(1H|2H|1Q|2Q|3Q|4Q)$/, ""))} to score ${overUnder(over, line, unit)}${perText}`;
-    if (midNoPer && teams) return `${team(midNoPer)} to score ${overUnder(over, line, unit)}${perText}`;
+    if (midNoPer && teams) return `${team(midNoPer)}${unit === "corners" || unit === "cards" ? ":" : " to score"} ${overUnder(over, line, unit)}${perText}`;
     const game = game0 ?? (m.event && m.event !== q ? tidy(m.event) : null);
     const ou = overUnder(over, line, unit);
     return game ? `${game}: ${ou}${perText}` : `${ou[0]!.toUpperCase()}${ou.slice(1)}${perText}`;
