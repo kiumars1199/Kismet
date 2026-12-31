@@ -68,6 +68,7 @@ export const openOnly = <T extends { closes_at: number }>(list: T[], now: number
 /** "tonight" and "sunday" for a search that sends no time zone (Check a bet): US games run past midnight UTC, so a UTC day missed Sunday night's. */
 const US_EAST = "America/New_York";
 
+const OR_DRAW = /\bor (?:to )?(?:draws?|ties?)\b|\bdouble chance\b|\bnot (?:to )?(?:win|lose|beat)\b/i, OR_DRAW_WORDS = /^(?:draws?|ties?|double|chance|not)$/i;
 interface SearchPlan { f: FilterState; hits: Map<string, number> | null; parsed: ParsedQuery | null; relevance: boolean }
 
 /**
@@ -81,6 +82,9 @@ function planSearch(store: Store, f: FilterState, parsed?: ParsedQuery): SearchP
   if (direct) return { f, hits: direct, parsed: null, relevance: false };
   const ctx = { cities: store.search.cities, tz: f.tz ?? US_EAST, now: Date.now() };
   let p = parsed ?? parse(q, ctx);
+  // "arsenal win or draw", "arsenal not to win": the other team's win is that bet, and its title has no such word. The words found only
+  // "Will Arsenal vs. Brentford end in a draw? No", which a Brentford win pays as well (Dec 31). Which side: lib/check/winner.ts
+  if (OR_DRAW.test(q)) { const team = p.text.filter((w) => !OR_DRAW_WORDS.test(w)); if (team.length) p = { ...p, text: team }; }
   let hits = p.text.length ? store.search.find(p.text.join(" ")) : null;
   // "temperature dec 27": a bet with the date in its title is about that day, whenever it closes. "chiefs jan 4": no title says it, so it is the day.
   // "jan 1 games", "new years eve games", "week 18" are games: the words alone found the weather, snow and "$1,800" (Dec 31)

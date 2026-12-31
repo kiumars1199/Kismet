@@ -1,7 +1,7 @@
 // The side of a bet a typed line or winner asks for, on Today. The list shows each bet's likelier side, so "tre jones over 14.5" gave "Not Tre Jones: 15+"
 // and "lakers -5.5" gave "Not Los Angeles Lakers wins by over 5.5" (Dec 29). Check a bet and All bets have the same rules in lib/check/.
 import { polySpread, spreadAsked, spreadOff } from "@/lib/check/spread";
-import { winnerAsked, winnerIs } from "@/lib/check/winner";
+import { polyWinner, winnerAsked, winnerIs } from "@/lib/check/winner";
 import { kalshiSearchRank } from "@/lib/kalshiGame";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { MONEY_WAY, type ParsedQuery } from "@/lib/search/parse";
@@ -45,8 +45,15 @@ export function sideTyped(typed: string, words: string, found: readonly StoreMar
   const who = winnerAsked(typed, read);
   if (who && !who.cover) {
     const is = new Map(found.filter((m) => m.id.startsWith(KALSHI_ID_PREFIX) && kalshiSearchRank(m) === 2).map((m) => [m, winnerIs(m, m.sides[0]!.outcome, who)]));
-    const all = [...is.values()];
-    if (all.includes(true) && !all.includes("unclear")) return (m) => (is.has(m) ? (is.get(m) ? m.sides[who.not ? 1 : 0] : null) : undefined);
+    const all = [...is.values()], kalshi = all.includes(true) && !all.includes("unclear");
+    // Polymarket's: "ravens moneyline" was the Bengals, "lakers lose" the Lakers to win, and "arsenal win" began with nine spreads (Dec 31). There only
+    // the bets on who wins are listed, when there is one
+    const poly = new Map(found.flatMap((m) => { const s = m.id.startsWith(KALSHI_ID_PREFIX) || !open(m) ? undefined : polyWinner(m, who); return s === undefined ? [] : [[m, s] as const]; }));
+    const won = [...poly.values()].some((s) => s !== null);
+    if (kalshi || won) return (m) => {
+      if (!m.id.startsWith(KALSHI_ID_PREFIX)) { const s = poly.get(m); return won ? (s === undefined || s === null ? null : m.sides[s]) : undefined; }
+      return kalshi && is.has(m) ? (is.get(m) ? m.sides[who.not ? 1 : 0] : null) : undefined;
+    };
   }
   const line = lineSide(typed, words, read);
   // "arsenal draw" listed "Arsenal or Brentford to win" (Dec 31). "Win or draw" is a team not losing, and "draw no bet" another bet

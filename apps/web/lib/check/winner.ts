@@ -3,7 +3,7 @@
 import { kalshiSearchRank } from "@/lib/kalshiGame";
 import type { ParsedQuery } from "@/lib/search/parse";
 import type { Market } from "@/lib/types";
-import { teamWords, wordsOf } from "./spread";
+import { polyTeam, teamWords, wordsOf } from "./spread";
 
 const WHO = new RegExp(String.raw`^(.+?)\s+(?:(?<safe>(?:to\s+)?(?:wins?\s+)?or\s+(?:to\s+)?(?:draws?|ties?)|double\s+chance|(?:will not|won[’']?t|not|doesn[’']?t|don[’']?t)\s+(?:to\s+)?lose(?:\s+(?:to|against))?)|(?<not>(?:will not|won[’']?t|not|doesn[’']?t|don[’']?t)\s+(?:to\s+)?(?:win|beat))|(?<beat>(?:to\s+)?(?:beats?|beating|defeats?|defeating|upsets?|upsetting|wins?\s+(?:over|against))|over)|(?<lose>(?:to\s+)?(?:loses?|losing)(?:\s+(?:to|against))?)|(?<cover>(?:(?:will not|won[’']?t|not|doesn[’']?t|don[’']?t|can[’']?t)\s+)?(?:to\s+)?covers?(?:\s+the\s+spread)?)|(?<win>(?:to\s+)?(?:wins?|winning)(?:\s+outright)?|outright|ml|m/l|money\s?line))(?:\s+(.*))?$`, "i");
 
@@ -39,4 +39,18 @@ export function winnerIs(m: Pick<Market, "kalshi_ticker" | "question">, label: s
   if (both(near)) return "unclear";
   if (named.some((w) => own.has(w) && !both(w)) && named.some((w) => all.has(w) && !own.has(w) && !both(w))) return "unclear";
   return on !== lose;
+}
+
+/** The same on Polymarket, where a game is one bet on two teams ("Lakers vs. Pelicans") or, in soccer, a Yes for each ("Will Arsenal FC win on 2027-01-02?").
+ *  The side asked for; null = the game's other bet; undefined = not a bet on who wins that team's game, or the words name both teams. */
+export function polyWinner(m: Pick<Market, "question" | "event" | "niche" | "market_type" | "sides">, { named, near, lose, not, cover }: WinnerAsk): 0 | 1 | null | undefined {
+  if (cover || m.market_type !== "moneyline") return undefined;
+  const [first, second] = m.sides.map((s) => s.outcome) as [string, string], one = /^Will (.+) win on \d{4}-\d\d-\d\d\?$/.exec(m.question)?.[1];
+  const teams = one ? m.event.replace(/ - .*$/, "").split(/ vs\.? /) : m.question.endsWith(second) && / vs\.? /.test(m.question) ? [first, second] : [];
+  if (teams.length !== 2) return undefined;
+  const [a, b] = teams.map((t) => polyTeam(m.niche, t)) as [Set<string>, Set<string>];
+  if (a.has(near) === b.has(near) || (named.some((w) => a.has(w) && !b.has(w)) && named.some((w) => b.has(w) && !a.has(w)))) return undefined;
+  const typed = a.has(near) ? 0 : 1;
+  if (one) return (teams[typed] === one) !== lose ? (not ? 1 : 0) : null;
+  return lose === not ? typed : typed === 0 ? 1 : 0;
 }
