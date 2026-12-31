@@ -4,7 +4,7 @@ import { kalshiPays } from "@/lib/kalshiHome";
 import { feeMultIn } from "@/lib/kalshiId";
 import { SEASON_WINS_SERIES, kalshiNicknames, nicknamed, plainTeams, spursToo } from "@/lib/kalshiTeams";
 import { TEXT_ALIASES } from "@/lib/search/aliases";
-import { alsoTyped, asSearched, fold, seasonWins } from "@/lib/search/spelling";
+import { alsoTyped, asSearched, fold, leagueTitle, seasonWins } from "@/lib/search/spelling";
 import { isNamedAnswer, likeliestFirst, questionOf } from "@/lib/search/favoritesFirst";
 import { MONEY_WAY, STOP, parse } from "@/lib/search/parse";
 import { plainLines } from "@/lib/search/typed";
@@ -245,7 +245,7 @@ function topicCounts(ix: KalshiIndex, hits: readonly number[]): TopicCounts {
 /** The rows a search finds, in the order they are shown. A spread typed ("jets -6.5", "jets by 7") starts with the bets it means, the nearest line
  *  first: the most traded came first, so it led with New England's, and "jets -7" with who wins (Dec 27). */
 function hitsOf(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
-  if (query.q) query = { ...query, q: plainLines(query.q) };
+  if (query.q) query = { ...query, q: plainLines(leagueTitle(query.q)) };
   const hits = wordHits(ix, query, now);
   let lead = query.q ? spreadHits(ix, query, query.q, now) : [];
   if (!lead.length && query.q) lead = totalHits(ix, query, query.q, hits, now);

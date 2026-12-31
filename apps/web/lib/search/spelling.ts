@@ -70,8 +70,13 @@ const ONE_BOWL = new RegExp(`\\b${BOWL_NAMES}\\b`, "g");
 const CONFERENCE = /\b([an]fc) (?:championships?|title)(?: game)?\b/g;
 /** "chiefs win total", "chiefs season wins", "chiefs over 10.5 wins": the bets on a team's wins in a season, not its next game or that game's total (Dec 27). */
 const SEASON_WINS = /\bhow many wins(?: (?:will|do|does|for))?\b|\b(?:season )?win totals?\b|\b(?:total|(?:regular )?season) wins\b|\bwins (?:this|in the) season\b/gi, SO_MANY_WINS = /\b((?:over|under|at least|o|u) ?\d{1,3}(?:\.\d)?|\d{1,3}(?:\.\d|\+))\s+wins\b/gi;
+/** "arsenal to win the premier league", "premier league winner", "who will win the epl": the bet on the league, "English Premier League Winner?". Its games came first (Dec 31). */
+const LEAGUES = "epl|(?:english )?premier league|la liga|bundesliga|serie a|ligue 1|eredivisie|mls";
+const WIN_LEAGUE = new RegExp(`(?:\\b(?:who|will|to|can) (?:will )?)?\\bwin(?:s|ning)? the (?:(${LEAGUES})|league)(?: title)?\\b(?! (?:games?|match|matches)\\b)`, "gi"), LEAGUE_WINNERS = new RegExp(`\\b(${LEAGUES}) winners?\\b`, "gi");
 /** Such a search with the one word all those bets have (lib/kalshiTeams.ts), and any other as it was. */
 export const seasonWins = (q: string): string => q.replace(SEASON_WINS, SEASON_WORD).replace(SO_MANY_WINS, `$1 ${SEASON_WORD}`);
+/** See WIN_LEAGUE. Every other search as it was. */
+export const leagueTitle = (q: string): string => q.replace(WIN_LEAGUE, (_, league?: string) => (league ? `${league} title` : "title")).replace(LEAGUE_WINNERS, "$1 title");
 export const SEASON_WORD = "seasonwins";
 /** "3,506" typed: Kalshi writes gold "Above $3506" and Bitcoin "$47,000 or above", which is found as 47000 too (numbers below). Split at its comma it found no
  *  gold bet at that price (Dec 30). */
@@ -80,7 +85,7 @@ const COMMAS = /(?<![\d.])(\d{1,3}),(?=\d{3}(?:\D|$))/g;
 const PART_OF_LEAGUE = /\b(conference|division|(?:[an]fc|[an]l) (?:east|west|north|south|central)) (?:champions?|title)\b/g;
 const LEAGUE_CHAMPION = /\b(epl|premier league|la liga|bundesliga|serie a|ligue 1|eredivisie|mls|ncaaf) champion(?:s|ship)?\b/g;
 /** A search as titles write it: "gas prices" as "gas price", which finds both (it found only titles that say "prices", Dec 27), and "eggs" as "egg"; initials joined, "s&p" as one word, and a bet slip's "o47.5", "u 47.5" as "over 47.5", "under 47.5" ("England U21" is a team). Lower case in and out. */
-export const asSearched = (q: string): string => europe(joinInitials(seasonWins(q.replace(COMMAS, "$1")))).replace(/\bprices\b/g, "price").replace(/\b(egg|tariff|earthquake|temperature)s\b/g, "$1").replace(CONFERENCE, "$1 champion").replace(PART_OF_LEAGUE, "$1 winner").replace(LEAGUE_CHAMPION, "$1 title").replace(NC_STATE, "nc wolfpack").replace(FOREST, "nottingham forest").replace(AFC, "").replace(CLUB, "$1").replace(/\butd\b/g, "united").replace(NICKNAME, byName).replace(DARTS, "darts").replace(COLLEGE, "$1").replace(ONE_BOWL, "college football").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
+export const asSearched = (q: string): string => europe(joinInitials(seasonWins(leagueTitle(q.replace(COMMAS, "$1"))))).replace(/\bprices\b/g, "price").replace(/\b(egg|tariff|earthquake|temperature)s\b/g, "$1").replace(CONFERENCE, "$1 champion").replace(PART_OF_LEAGUE, "$1 winner").replace(LEAGUE_CHAMPION, "$1 title").replace(NC_STATE, "nc wolfpack").replace(FOREST, "nottingham forest").replace(AFC, "").replace(CLUB, "$1").replace(/\butd\b/g, "united").replace(NICKNAME, byName).replace(DARTS, "darts").replace(COLLEGE, "$1").replace(ONE_BOWL, "college football").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
 
 const SAINTS = "louis|john|joseph|mary|peter|paul|francis|thomas|bonaventure|cloud|kitts|lucia|gallen|pauli|etienne|patrick|gilloise|helens";
 const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\bsaint[ -](?=(?:${SAINTS})\\b)`);

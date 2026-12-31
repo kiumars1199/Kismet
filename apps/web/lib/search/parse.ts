@@ -389,6 +389,7 @@ const SAID: Rule[] = [
   // Dec 31: "nba overs", "player points", "lakers win it all" and "will btc go up" found nothing
   [re("(overs|unders)"), (m, p) => (addType(p, "totals"), said(p, m[1]!.toLowerCase().slice(0, -1)))],
   [/^players?(?=\s+(?:points|pts|rebounds|assists|threes|3s|yards|touchdowns|tds|goals|shots|strikeouts|hits|home runs|receptions)(?:\s|$|[,;?!.]))/i, (_, p) => (addType(p, "props"), { kind: "type" as const, label: "Props" })],
+  [re("(?:number (?:1|one)|#1|no\\.? ?1) songs?"), (_, p) => said(p, "top song")],   // Dec 31
   [re("(?:wins? |winning )it all"), (_, p) => said(p, "champion")],
   [/^(?:go|goes|going)(?=\s+(?:up|down)(?:\s|$|[,;?!.]))/i, () => null],
   [re("ufc main (?:event|card)s?"), (_, p) => addTopic(p, "sports.ufc")],

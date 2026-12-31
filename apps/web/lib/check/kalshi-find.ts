@@ -11,7 +11,7 @@ import { oddsAsked, teamsBy } from "@/lib/check/odds";
 import { priceAsked, priceOff } from "@/lib/check/typed-price";
 import { SEASON_WINS_SERIES } from "@/lib/kalshiTeams";
 import { finished } from "@/lib/search/finish";
-import { seasonWins } from "@/lib/search/spelling";
+import { leagueTitle, seasonWins } from "@/lib/search/spelling";
 import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
 import { LINE, spreadAsked, spreadOff } from "@/lib/check/spread";
 import { winnerAsked, winnerIs } from "@/lib/check/winner";
@@ -164,7 +164,7 @@ export const withoutLine = (q: string): string => q.replace(LINE, " ").trim() ||
 /** The Kalshi bets these words find, on the side they ask for. Words that name no bet ("nfl today", "tonights games") list who wins each game first,
  *  the most traded ones: they came in ticker order, so first-touchdown bets on players nobody typed filled the list (Dec 26). */
 export function kalshiWordHits(ks: Store, typed: string, { tz }: { tz?: string } = {}): CheckHit[] {
-  typed = seasonWins(plainLines(typed));
+  typed = seasonWins(leagueTitle(plainLines(typed)));
   const spread = unique((spreadSides(ks, typed, tz) ?? []).map((x) => hit(x.market, x.side)));
   if (spread.length) return spread;
   const q = withoutLine(typed);
