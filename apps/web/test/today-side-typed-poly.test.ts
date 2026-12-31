@@ -45,3 +45,18 @@ it("a spread typed is that team at that line", () => {
   expect(listed("ravens by 7")).toEqual(["r3 Ravens", "r7 Ravens"]);   // no -6.5 here: the lines the Ravens give, never the ones they take
   expect(listed("bengals +3.5", [all[2]!])).toEqual(["b3 Bengals"]);     // only the other kind of line: still the team typed
 });
+
+// Dec 31, Polymarket's list: "ravens moneyline" was the Bengals, "lakers lose" the Lakers to win, and "arsenal win" began with nine spreads.
+it("a winner typed is that team's side, and only the bets on who wins", () => {
+  const bet = (id: string, question: string, sides: [string, string], event = question, market_type = "moneyline", niche = "nfl") => ({ ...market(question, sides, id), event, market_type, niche }) as StoreMarket;
+  const list = (from: StoreMarket[]) => (q: string) => { const f = sideTyped(q, parse(q).text.join(" "), from, (s) => parse(s), () => true); return from.flatMap((m) => { const s = f?.(m); return s ? [`${m.id} ${s.outcome}`] : []; }); };
+  const nfl = list([bet("game", "Ravens vs. Bengals", ["Ravens", "Bengals"]), bet("1q", "Ravens vs. Bengals: 1Q Moneyline", ["Ravens", "Bengals"], "Ravens vs. Bengals"), bet("line", "Spread: Ravens (-3.5)", ["Ravens", "Bengals"], "Ravens vs. Bengals", "spreads")]);
+  for (const q of ["ravens moneyline", "ravens win", "baltimore wins", "ravens beat bengals", "bengals lose", "ravens won't lose"]) expect(nfl(q), q).toEqual(["game Ravens"]);
+  for (const q of ["ravens lose", "ravens won't win", "not ravens", "bengals ml"]) expect(nfl(q), q).toEqual(["game Bengals"]);
+  const ev = "Arsenal FC vs. Brentford FC", soccer = list([bet("ars", "Will Arsenal FC win on 2027-01-05?", ["Yes", "No"], ev, "moneyline", "soccer"), bet("bre", "Will Brentford FC win on 2027-01-05?", ["Yes", "No"], ev, "moneyline", "soccer"),
+    bet("draw", "Will Arsenal FC vs. Brentford FC end in a draw?", ["Yes", "No"], ev, "moneyline", "soccer")]);
+  expect(soccer("arsenal win")).toEqual(["ars Yes"]);
+  expect(soccer("arsenal lose")).toEqual(["bre Yes"]);
+  expect(soccer("arsenal win or draw")).toEqual(["bre No"]);   // not the draw bet's No, which a Brentford win pays too
+  expect(soccer("arsenal not to win")).toEqual(["ars No"]);
+});

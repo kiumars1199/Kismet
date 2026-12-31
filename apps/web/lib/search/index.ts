@@ -31,6 +31,8 @@ const WORDS = new Set(("recession wheat sugar cattle bonds trial independent flo
   "joker bridgerton andor zelda matrix letterman colbert rogan ellen parton willie daytona cotton layoffs mcdonalds paramount slack settlement execution").split(" "));
 /** Manchester City against Leeds United holds both words of "manchester united" (Dec 31). */
 const otherManchester = (m: StoreMarket): boolean => { const t = `${m.question} ${m.event}`; return /manchester city/i.test(t) && !/man(?:chester)? u/i.test(t); };
+/** The awards, not a man: "oscars" listed Oscar Delp's touchdown (Dec 31). */
+const AWARDS = /\b(?:oscars|emmys|grammys)\b/i;
 /** "golden state" is only ever "Warriors" in these bets, so it listed the Georgia State Panthers (Dec 31). Kalshi's own list writes the city. */
 const asWritten = (typed: string): string => asSearched(typed.toLowerCase()).replace(/\bgolden state\b(?! valk)/g, "warriors");
 
@@ -147,6 +149,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       if (!res.length) res = bets.search(q, typo);
       const put = res.length ? null : unswapped(q, (w) => bets.knows(w, typo));
       if (put) res = bets.search(put, typo);
+      if (AWARDS.test(typed)) res = res.filter(({ doc }) => markets[doc]!.category !== "sports");
       if (/\bmanchester united\b/.test(q)) res = res.filter(({ doc }) => !otherManchester(markets[doc]!));
       // "colts" listed 36 first-touchdown bets before the game itself (Dec 26: short titles score higher). Of one game's bets who wins comes first,
       // then the spread and the total; the game as a whole keeps the place its best match earned.

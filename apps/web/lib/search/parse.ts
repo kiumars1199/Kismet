@@ -186,7 +186,7 @@ export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "pre
   "any", "all", "games", "game", "match", "matches", "with", "and", "to", "of", "at", "vs", "vs.", "v", "versus", "against", "odds", "pays", "pay", "paying", "payout", "around", "about", "~",
   // how people ask (Dec 23: "will texans win", "texans to win!!" and "who wins colts texans" found nothing)
   "will", "win", "wins", "winning", "beat", "beats", "who", "is", "are", "does", "do", "can", "should", "i", "my", "in", "tonights", "tonight's", "please",
-  "scorer", "scorers", "score", "scores", "lose", "loses", "won't", "won’t", "wont", "upset", "upsets", "outright",
+  "scorer", "scorers", "score", "scores", "lose", "loses", "won't", "won’t", "wont", "don't", "don’t", "dont", "doesn't", "doesn’t", "doesnt", "upset", "upsets", "outright",
   "hit", "reach", "make", "makes", "there", "be", "happen", "happening",   // "chiefs make the playoffs" (Dec 27): Kalshi writes "Playoff Qualifiers"
   "parlay", "parlays", "sgp",   // "chiefs parlay" (Dec 27): no bet's title says it
   "that", "which", "give", "gives",   // "bets that pay over 2x" (Dec 30)
@@ -322,6 +322,8 @@ const RULES: Rule[] = [
   }],
   // "chiefs win $20", "lakers to win $50": what you hope to win is in no title. Not "win $1 million"
   [re(String.raw`(?:to\s+)?wins?\s+(?:me\s+)?\$\d[\d,]*(?:\.\d+)?(?!\s*(?:k|m|b|thousand|million|billion)\b)`), () => null],
+  // "real madrid or draw" listed only the draw on Today (Dec 31): which bet that is, is lib/check/winner.ts
+  [re(String.raw`(?:to\s+)?(?:wins?\s+)?or\s+(?:to\s+)?(?:draws?|ties?)`), () => null],
   // "pays 2", "pays over 3", "pays double", "10 times my money". A number too big for a payout, or one that goes on ("pays 2 to 1"), is not one
   [re(String.raw`(?:pays?|paying)\s+(?:over|above|more than|at least)\s+(\d{1,2}(?:\.\d+)?)(?!\s*(?:to|and|or|dollars?|cents?|c)\b)`), (m, p) => (+m[1] > 1 ? pays(p, [+m[1], Infinity], `Pays ${xs(+m[1])}+`) : null)],
   [re(String.raw`(?:pays?|paying)\s+(\d{1,2}(?:\.\d+)?)(?!\s*(?:to|and|or|dollars?|cents?|c)\b)`), (m, p) => (+m[1] > 1 ? approxPays(p, +m[1]) : null)],
@@ -704,6 +706,8 @@ export function toFilterState(p: ParsedQuery, base: FilterState, scanMs = Date.n
 export const RELAX_STEPS = ["return", "pays", "time", "text"] as const;
 export type RelaxStep = (typeof RELAX_STEPS)[number];
 
+/** Words that mean nothing without their topic: "fed rate cut" listed "Will Trump cut corporate taxes", and "nba champion" the NFC East and darts (Dec 31). */
+const ANY_TOPICS_WORD = /^(?:champ(?:ion)?s?|championships?|titles?|finals?|playoffs?|winners?|futures?|cuts?|cutting|hikes?|hiking|raises?|rates?|decisions?|meetings?|odds)$/i;
 /** What is left when the topic is taken out is only a number: "100k", "above $90,000". */
 const AMOUNT_ONLY = /^(?:(?:above|over|below|under|at|to|hits?|hitting|reach(?:es)?|goes)\s+)*\$?\d[\d,.]*\s?[kmb]?$/i;
 const MONTH_OR_YEAR = /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|20\d\d)$/i;
@@ -725,7 +729,7 @@ export function relax(p: ParsedQuery, step: RelaxStep): ParsedQuery | null {
       if (!p.text.length) return null;
       // "jobs january" with no such bet: the jobs bets there are, not bitcoin's and the Fed's in January (Dec 30)
       // "bitcoin 100k" listed "Will the US add between 75k and 100k jobs", and "bitcoin 90k" nothing (Dec 31): the Bitcoin bets there are
-      if (p.topics?.length && (p.text.every((w) => MONTH_OR_YEAR.test(w)) || AMOUNT_ONLY.test(p.text.join(" ")))) return { ...p, text: [], chips: drop(["text"]) };
+      if (p.topics?.length && (p.text.every((w) => MONTH_OR_YEAR.test(w)) || AMOUNT_ONLY.test(p.text.join(" ")) || p.text.every((w) => ANY_TOPICS_WORD.test(w)))) return { ...p, text: [], chips: drop(["text"]) };
       // the words are all that was typed ("afc champion", whose topic is ours): "Showing Afc Champion instead" listed AFC Wrexham (Dec 31)
       if (p.chips.every((c) => c.kind === "text")) return null;
       return { text: p.text, chips: p.chips.filter((c) => c.kind === "text"), liftsLongShotFloor: false };

@@ -36,3 +36,9 @@ test.each([
 test("an S&P level is still found by its number", () => {
   expect(searchKalshi(all, { q: "s&p 500 7600", page: 1, page_size: 50 }, NOW).rows.map((r) => r.ticker)).toEqual(["KXINX-26DEC31H1600-B7612"]);
 });
+test("the Oscars are not a player called Oscar", () => {
+  const bet = (id: string, question: string, category: string) => ({ id, question, event: question, slug: id, sides: [{ outcome: "Yes" }, { outcome: "No" }], tags: [], niche: "", category, market_type: "props", derived: {}, best: { win_prob: 0.5 } });
+  const ix = buildSearch([bet("delp", "Oscar Delp: Anytime Touchdown", "sports"), bet("film", "Oscar Winner: Best Picture", "culture")] as never, new Map());
+  expect([...ix.find("oscars")!.keys()]).toEqual(["film"]);
+  expect([...ix.find("oscar delp")!.keys()]).toEqual(["delp"]);
+});

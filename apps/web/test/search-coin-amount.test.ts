@@ -14,3 +14,8 @@ it("a name is kept, and the topic let go, as before", () => {
   expect(r.topics).toBeUndefined();
   expect(r.text).toEqual(p.text);
 });
+it.each(["fed rate cut", "nba champion"])("%s: a word that means nothing alone does not replace the topic", (q) => {
+  const p = parse(q), r = relax(p, "text")!;
+  expect(r.topics).toEqual(p.topics);
+  expect(r.text).toEqual([]);
+});
