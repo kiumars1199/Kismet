@@ -19,6 +19,11 @@ describe("bowl games", () => {
       expect(find(q), q).toEqual(["Illinois vs North Carolina", "James Madison vs Pittsburgh"]);
     expect(find("north carolina bowl game")).toEqual(["Illinois vs North Carolina"]);
   });
+  it("one bowl by its name: Kalshi's games say only the teams (Dec 31)", () => {
+    for (const q of ["rose bowl", "Rose Bowl game", "sugar bowl tonight", "cotton bowl", "pop-tarts bowl"]) expect(find(q), q).toEqual(["Illinois vs North Carolina", "James Madison vs Pittsburgh"]);
+    expect(parse("rose bowl").chips.map((c) => c.label)).toEqual(["College football"]);   // what the list is, not that one game
+    expect(find("illinois peach bowl")).toEqual(["Illinois vs North Carolina"]);
+  });
   it("the Super Bowl stays the Super Bowl", () => {
     for (const q of ["super bowl", "superbowl", "super bowl game", "superbowl games"]) expect(find(q), q).toEqual(["Who will host the 2031 Pro Football Championship?"]);
     expect(parse("super bowl game").topics).toBeUndefined();
