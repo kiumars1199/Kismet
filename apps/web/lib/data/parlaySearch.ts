@@ -58,10 +58,15 @@ export function searchParlayBets(base: Store, q: string, ks?: Store, site: "kals
   const poly = () => find(base, q, false, tz), kal = () => (ks ? find(ks, q, true, tz) : []);
   const first = site === "kalshi" ? kal() : poly();
   const found = first.length ? first : site === "kalshi" ? poly() : kal();
-  if (found.length || !ks) return found;
-  // "chiefs cowboys", "chiefs and lakers": each one's bets, one after the other. Kalshi's only: a parlay is placed on one site
+  if (found.length) return found;
+  // "chiefs cowboys", "chiefs and lakers": each one's bets, one after the other. All from one site: a parlay is placed on one
   const several = severalAsked(q);
-  const each = several && eachOf(several.parts, (p) => (winSides(ks, `${p} ml`, tz)?.bets.length ? find(ks, `${p} ml`, true, tz) : several.teams ? [] : find(ks, p, true, tz)));
+  const eachOn = (store: Store | undefined, kalshi: boolean) => several && store && eachOf(several.parts, (p) => {
+    const wins = !kalshi || winSides(store, `${p} ml`, tz)?.bets.length ? find(store, `${p} ml`, kalshi, tz) : [];
+    return wins.length || several.teams ? wins : find(store, p, kalshi, tz);
+  });
+  const each = site === "kalshi" ? eachOn(ks, true) ?? eachOn(base, false) : eachOn(base, false) ?? eachOn(ks, true);
+  if (!ks && !each) return found;
   const whole = each?.some((x) => x.length) ? undefined : finished(q);
   if (whole) return searchParlayBets(base, whole, ks, site, tz);
   if (!each) return [];
