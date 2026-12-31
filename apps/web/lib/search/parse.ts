@@ -61,6 +61,7 @@ export function timeWindow(kind: string, now: number, tz = "UTC", hours = 0): { 
     // closes before 4 AM; typed after midnight ("tonight" at 1 AM), it is the night already under way, not the next one
     case "tonight": return { from: now, to: now - sod < 4 * H ? sod + 4 * H : sod + D + 4 * H };
     case "tomorrow": return { from: sod + D, to: sod + 2 * D };
+    case "day after tomorrow": return { from: sod + 2 * D, to: sod + 3 * D };
     case "tomorrow night": return { from: sod + D, to: sod + 2 * D + 4 * H };
     case "weekend": {
       if (dow === 6) return { from: now, to: sod + 2 * D };
@@ -101,7 +102,7 @@ function dateWindow(m: RegExpExecArray, now: number, tz: string): { from: number
 const HOUR = String.raw`(?<h>\d{1,2})(?::(?<min>[0-5]\d))?\s?(?<half>[ap])\.?m\.?`, CLOCK_24 = String.raw`(?<h2>\d{1,2}):(?<min2>[0-5]\d)`;
 const CLOCK = new RegExp(String.raw`^(?:(?:starting|starts?|playing)\s+)?(?:(?<way>after|before|from|until|at|around|by)\s+)?(?:${HOUR}|${CLOCK_24}|(?<bare>\d{1,2}))(?:\s+(?<zone>[ecp])[sd]?t)?(?=\s|$|[,;?!.])`, "i");
 const ZONES: Record<string, string> = { e: "America/New_York", c: "America/Chicago", p: "America/Los_Angeles" };
-const PART = /^(?!tomorrow night)(?:(?:(?<day>today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)|this|in the)\s+)(?<part>morning|afternoon|evening|night)(?!\s+(?:football|live|lights|raw|smackdown)\b)(?=\s|$|[,;?!.])/i;
+const PART = /^(?!tomorrow night)(?:(?:(?<next>next\s+)?(?<day>today|tomorrow|sun(?:day)?|mon(?:day)?|tues?(?:day)?|wed(?:nesday)?|thu(?:rs?(?:day)?)?|fri(?:day)?|sat(?:urday)?)|this|in the)\s+)(?<part>morning|afternoon|evening|night)(?!\s+(?:football|live|lights|raw|smackdown)\b)(?=\s|$|[,;?!.])/i;
 const PARTS: Record<string, [number, number]> = { morning: [4, 12], afternoon: [12, 18], evening: [17, 28], night: [17, 28] };
 interface Hours { from: number; to: number; tz?: string }   // hours after midnight; past 24 = after the next one
 function clockHours(m: RegExpExecArray, before: string): (Hours & { label: string }) | null {
@@ -120,6 +121,25 @@ function onDay(hours: Hours, day: { from: number; to: number } | undefined, now:
   const off = offset(now, tz), start = day?.from ?? now, sod = Math.floor((start + off) / D) * D - off;
   const at = (k: number) => ({ from: Math.max(start, sod + k * D + hours.from * H), to: sod + k * D + hours.to * H });
   return at(0).to > start ? at(0) : at(1);
+}
+
+/** Dec 31: "sat nba", "fri night", "sunday's games" and "next friday" looked for those words in the titles. A day cut short is one with "this" or "next"
+ *  before it, or beside a league, a game or another day: "sun" alone is a team on its way to "suns". "Next friday" is next week's, and its label has the date. */
+const DAY_WORD = new RegExp(String.raw`^(?:(?<which>this|next|on)\s+)?(?:(?<full>${WEEKDAYS.join("|")}|thurs|tues|weds)(?:[’']?s)?|(?<short>sun|mon|tue|wed|thur?|fri|sat))(?!\s+night\s+(?:football|live))(?=\s|$|[,;/&?!.])`, "i");
+const DAY_BESIDE = /\b(?:nba|wnba|nfl|nhl|mlb|mls|epl|ncaa\w*|cfb|cbb|ufc|college|soccer|football|basketball|baseball|hockey|tennis|golf|games?|fights?|match(?:es)?|bets?|picks?|parlays?)\b|\b(?:sun|mon|tue|wed|thur?|fri|sat)\b.*\b(?:sun|mon|tue|wed|thur?|fri|sat)\b/i, SUN_TEAM = /\b(?:connecticut|phoenix) sun\b/i;
+const weekday = (word: string): string => WEEKDAYS.find((d) => d.startsWith(word.slice(0, 3).toLowerCase())) ?? word.toLowerCase();
+function weekdayWindow(day: string, next: boolean, now: number, tz: string): { from: number; to: number; label: string } {
+  if (!next) return { ...timeWindow(day, now, tz), label: `Closes ${title(day)}` };
+  const today = timeWindow("tomorrow", now, tz).from - D, dow = new Date(now + offset(now, tz)).getUTCDay();
+  const from = today + (((8 - dow) % 7 || 7) + ((WEEKDAYS.indexOf(day) + 6) % 7)) * D, on = new Date(from + D / 2 + offset(now, tz));
+  return { from, to: from + D, label: `Closes ${title(day)}, ${title(MONTHS[on.getUTCMonth()]!)} ${on.getUTCDate()}` };
+}
+/** Two days typed are both of them ("nba today and tomorrow" listed only tomorrow, under a label with both); a day in a week is that day. */
+type Window = { from: number; to: number };
+function together(a: Window, b: Window): Window {
+  const inside = (x: Window, y: Window) => x.from >= y.from && x.to <= y.to;
+  if (a.from === b.from && Math.abs(a.to - b.to) <= 4 * H) return a.to > b.to ? a : b;   // "today and tonight"
+  return inside(a, b) ? a : inside(b, a) ? b : { from: Math.min(a.from, b.from), to: Math.max(a.to, b.to) };
 }
 
 const TO_ONE = /^(\d{1,3}) to (?:1|one)(?=\s*(?:$|[?!.]|(?:bets?|picks?|games?)\b))/i;
@@ -162,7 +182,7 @@ export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "pre
   "hit", "reach", "make", "makes", "there", "be", "happen", "happening",   // "chiefs make the playoffs" (Dec 27): Kalshi writes "Playoff Qualifiers"
   "parlay", "parlays", "sgp",   // "chiefs parlay" (Dec 27): no bet's title says it
   "that", "which", "give", "gives",   // "bets that pay over 2x" (Dec 30)
-  "playing", "plays", "what", "by",
+  "playing", "plays", "what", "by", "every", "or",
   "what's", "what’s", "whats", "when", "when's", "when’s", "whens", "play", "picks", "wager", "wagers",   // "when do the lakers play", "what's on tonight", "best picks today" (Dec 30)
   ]);   // "chase to score", "colts lose" (Dec 26): which side is lib/check/kalshi-find.ts
 
@@ -209,7 +229,7 @@ const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   ...Object.fromEntries(["cheap", "cheaper", "cheapest"].map((w) => [w, (p: ParsedQuery) => ((p.sort = { key: "pays", dir: "desc" }), { kind: "sort" as const, label: "Biggest payout first" })])),
   "biggest payouts": (p) => ((p.sort = { key: "pays", dir: "desc" }), { kind: "sort", label: "Biggest payout first" }),
   // No scan lists a game in play (Dec 24: 0 of 13,971 bets), so "live" as a filter always came back empty. What is on soonest is the honest answer.
-  ...Object.fromEntries(["live", "live now", "in play"].map((w) => [w, (p: ParsedQuery) => ((p.sort = { key: "closes", dir: "asc" }), { kind: "sort" as const, label: "Closing soon first" })])),
+  ...Object.fromEntries(["live", "live now", "in play", "right now", "rn", "on now", "on right now"].map((w) => [w, (p: ParsedQuery) => ((p.sort = { key: "closes", dir: "asc" }), { kind: "sort" as const, label: "Closing soon first" })])),
   ...Object.fromEntries(["double up", "double my money", "double your money", "double or nothing", "even money"].map((w) => [w, (p: ParsedQuery) => pays(p, around(2), "Pays ~2x")])),
   yes: (p) => ((p.side = "yes"), { kind: "side", label: "Yes side" }),
   no: (p) => ((p.side = "no"), { kind: "side", label: "No side" }),
@@ -235,12 +255,15 @@ const TIME_WORDS: Record<string, [string, string]> = {
   ...Object.fromEntries(["today", "tonight", "tomorrow"].flatMap((d) => [`${d}s`, `${d}'s`, `${d}’s`].map((w) => [w, [d, `Closes ${d}`]]))),
   // Dec 30: so did these spellings, and "tomorrow night" looked for the word night
   tonite: ["tonight", "Closes tonight"], "2nite": ["tonight", "Closes tonight"], tmrw: ["tomorrow", "Closes tomorrow"], tmr: ["tomorrow", "Closes tomorrow"], tmw: ["tomorrow", "Closes tomorrow"],
-  "tomorrow night": ["tomorrow night", "Closes tomorrow night"],
+  "tomorrow night": ["tomorrow night", "Closes tomorrow night"], "later today": ["today", "Closes today"], "later tonight": ["tonight", "Closes tonight"],
+  "day after tomorrow": ["day after tomorrow", "Closes the day after tomorrow"], "the day after tomorrow": ["day after tomorrow", "Closes the day after tomorrow"],
+  ...Object.fromEntries(["tomorow", "tommorow", "tommorrow", "tomorro", "tomorrrow"].map((w) => [w, ["tomorrow", "Closes tomorrow"]])),
   // Dec 26: "eagles sunday" looked for the word Sunday in a bet's title and found nothing
   ...Object.fromEntries(WEEKDAYS.flatMap((d) => [d, `this ${d}`].map((w) => [w, [d, `Closes ${title(d)}`]]))),
 };
 /** The NFL's evening games by their TV names: that league, that day. */
 const NFL_NIGHTS: Record<string, string> = {
+  "mon night football": "monday", "sun night football": "sunday", "thurs night football": "thursday", "thu night football": "thursday",
   "monday night football": "monday", mnf: "monday", "sunday night football": "sunday", snf: "sunday", "thursday night football": "thursday", tnf: "thursday",
 };
 
@@ -304,6 +327,12 @@ const RULES: Rule[] = [
   // time: "in 6 hours", "next 6h"
   [re(String.raw`(?:in|next|within)\s+${NUM}\s*(?:h|hr|hrs|hours?)`), (m, p, c) => ((p.closes = timeWindow("hours", c.now, c.tz, +m[1])), { kind: "time", label: `Closes in ${+m[1]}h` })],
   [re(String.raw`(?:in|next|within)\s+${NUM}\s*(?:mins?|minutes?)`), (m, p, c) => ((p.closes = timeWindow("hours", c.now, c.tz, +m[1] / 60)), { kind: "time", label: `Closes in ${+m[1]} min` })],
+  // Dec 31: "next 3 days", "within a week", "next few hours"
+  [re(String.raw`(?:in|within|over)?\s*(?:the\s+)?(?:next|within|in)\s+(\d{1,2}|a|an|the|few|couple|a few|a couple|two|three)(?:\s+of)?\s+(hours?|days?|weeks?)`), (m, p, c) => {
+    const w = m[1]!.toLowerCase(), unit = m[2]!.toLowerCase().replace(/s$/, ""), n = /^\d/.test(w) ? +w : /few|three/.test(w) ? 3 : /couple|two/.test(w) ? 2 : 1;
+    p.closes = timeWindow("hours", c.now, c.tz, n * (unit === "hour" ? 1 : unit === "day" ? 24 : 168));
+    return { kind: "time", label: `Closes in ${n} ${unit}${n === 1 ? "" : "s"}` };
+  }],
   [re("(?:(?:in |within )?(?:the )?next|in an|within an|within the) hour"), (_, p, c) => ((p.closes = timeWindow("hours", c.now, c.tz, 1)), { kind: "time", label: "Closes in 1h" })],
 ];
 
@@ -427,7 +456,10 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
     } else p.chips.push((textChip = { kind: "text", label: title(words), raw: rawWords }));
   };
 
+  let read: Window | undefined;
+  const bothDays = () => { if (p.closes !== read) read = p.closes = read && p.closes ? together(read, p.closes) : p.closes; };
   outer: while (rest) {
+    bothDays();
     const world = WORLD.exec(rest);
     if (world) {
       pushText("world", world[0]);
@@ -452,12 +484,21 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
     }
     const part = c.asWords ? null : PART.exec(rest), clock = part || c.asWords ? null : CLOCK.exec(rest), before = raw.slice(0, raw.length - rest.length).trimEnd();
     if (part) {
-      const day = part.groups!.day?.toLowerCase(), name = part.groups!.part!.toLowerCase();
-      if (day) p.closes = timeWindow(day, c.now, c.tz);
+      const typed = part.groups!.day, day = typed && (/^to/i.test(typed) ? typed.toLowerCase() : weekday(typed)), name = part.groups!.part!.toLowerCase();
+      if (day) p.closes = part.groups!.next ? weekdayWindow(day, true, c.now, c.tz) : timeWindow(day, c.now, c.tz);
       hours = { from: PARTS[name]![0], to: PARTS[name]![1] };
       p.chips.push({ kind: "time", label: `Closes ${day ? `${title(day)} ` : /^this/i.test(part[0]) ? "this " : "in the "}${name}`, raw: part[0] });
       textChip = null;
       rest = rest.slice(part[0].length).trimStart();
+      continue;
+    }
+    const named = c.asWords ? null : DAY_WORD.exec(rest), g = named?.groups;
+    if (named && (g!.full || (g!.which && !/^on$/i.test(g!.which)) || (DAY_BESIDE.test(raw) && !SUN_TEAM.test(raw)))) {
+      const { label, ...on } = weekdayWindow(weekday(g!.full ?? g!.short!), /^next$/i.test(g!.which ?? ""), c.now, c.tz);
+      p.closes = on;
+      p.chips.push({ kind: "time", label, raw: named[0] });
+      textChip = null;
+      rest = rest.slice(named[0].length).trimStart();
       continue;
     }
     const time = clock && clockHours(clock, before);
@@ -520,9 +561,11 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
     rest = rest.slice(word.length).trimStart();
     const clean = word.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
     if (!clean || STOP.has(word.toLowerCase()) || STOP.has(clean)) continue;
+    if (/^(?:schedules?|slate|lines)$/.test(clean) && p.topics?.some((t) => t.startsWith("sports."))) continue;   // "nba schedule": its games
     pushText(clean, word);
   }
 
+  bothDays();
   if (hours) p.closes = onDay(hours, p.closes, c.now, hours.tz || c.tz);
   // "nhl goals" listed soccer on Today (Dec 30): with another sport named, it is a word of the title ("Edmonton at Dallas: Goals")
   const goals = p.chips.findIndex((x) => x.kind === "topic" && /^goals\b/i.test(x.raw));
