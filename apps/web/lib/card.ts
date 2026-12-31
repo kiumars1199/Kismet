@@ -81,6 +81,16 @@ function margin(line: number, unit: string): string {
 type Rule = (m: M, s: S, q: string) => string | null;
 
 const RULES: Rule[] = [
+  // "OpenAI vs Meta — higher valuation on December 31?" read "OpenAI to win" (Dec 31)
+  (_m, s, q) => {
+    const r = /^(.+?) vs\.? (.+?) [-–—] higher valuation on (.+?)\?*$/i.exec(q), first = s.side_index === 0;
+    return r && !yesNo(s) ? `${first ? r[1] : r[2]} to be worth more than ${first ? r[2] : r[1]} on ${dates(r[3]!)}` : null;
+  },
+  // "Will Ethereum hit $1,000 or $3,000 first?"
+  (_m, s, q) => {
+    const r = /^Will (.+?) hit (\$\S+) or (\$\S+) first\?*$/i.exec(q), i = r ? [r[2], r[3]].indexOf(s.outcome.trim()) : -1;
+    return i < 0 ? null : `${r![1]} to hit ${r![2 + i]} before ${r![3 - i]}`;
+  },
   // "Set Handicap: Harold Mayot (-1.5) vs Hugo Grenier (+1.5)", "Game Spread: A (-4.5) vs B (+4.5)"
   (m, s, q) => {
     const r = /^(.*?)(?:Handicap|Spread):\s*(.+?)\s*\(([+-]?\d+(?:\.\d+)?)\)\s+vs\.?\s+(.+?)\s*\(([+-]?\d+(?:\.\d+)?)\)\s*$/.exec(q);

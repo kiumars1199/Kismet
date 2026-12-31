@@ -15,6 +15,8 @@ it.each([
 
 it.each([
   ["1st Half Spread: AS Monaco FC (-1.5)", "AS Monaco FC vs. OGC Nice - More Markets", "soccer", ["AS Monaco FC", "OGC Nice"], ["AS Monaco to win by 2 or more goals in the 1st half", "OGC Nice to win, or lose by 1 or less in the 1st half"]],
+  ["OpenAI vs Meta — higher valuation on December 31?", "OpenAI vs Meta — higher valuation on December 31?", "ai", ["OpenAI", "Meta"], ["OpenAI to be worth more than Meta on Dec 31", "Meta to be worth more than OpenAI on Dec 31"]],
+  ["Will Ethereum hit $1,000 or $3,000 first?", "Will Ethereum hit $1,000 or $3,000 first?", "ethereum", ["$1,000", "$3,000"], ["Ethereum to hit $1,000 before $3,000", "Ethereum to hit $3,000 before $1,000"]],
   ["Rockets vs. Warriors: Race to 10 Points", "Rockets vs. Warriors", "nba", ["Rockets", "Warriors"], ["Rockets to score 10 points first", "Warriors to score 10 points first"]],
   ["Rockets vs. Warriors: Odd/Even Score", "Rockets vs. Warriors", "nba", ["Odd", "Even"], ["Rockets vs Warriors: an odd number of points in total", "Rockets vs Warriors: an even number of points in total"]],
   ["FC Felgueiras vs. CF Estrela da Amadora: Team to Advance", "FC Felgueiras vs. CF Estrela da Amadora - More Markets", "soccer", ["FC Felgueiras", "CF Estrela da Amadora"], ["Felgueiras to advance", "Estrela da Amadora to advance"]],
