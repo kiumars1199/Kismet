@@ -132,7 +132,12 @@ export const inTopic = (topic: string, id: string) => topic === id || topic.star
 export interface KalshiQuery { q?: string; topics?: string[]; categories?: string[]; page: number; page_size: number; tz?: string; filter?: KalshiFilter; counts?: boolean }
 
 /** The words of a search. A decimal is one word: split at its point, "fed funds above 3.25%" led with "Above 1.25%" (Dec 27). "3.50" is written 3.5. */
-export const tokens = (q: string) => asSearched(fold(q)).replace(/\b(\d+\.\d*[1-9])0+(?!\d)/g, "$1").split(/(?:[^a-z0-9.]|(?<!\d)\.|\.(?!\d))+/).filter(Boolean);
+export const tokens = (q: string) => {
+  const all = asSearched(fold(q)).replace(/\b(\d+\.\d*[1-9])0+(?!\d)/g, "$1").split(/(?:[^a-z0-9.]|(?<!\d)\.|\.(?!\d))+/).filter(Boolean), names = all.filter((w) => !BETWEEN.test(w));
+  return names.length > 1 ? names : all;
+};
+/** Between two teams it says nothing: a game's winner is "Lakers vs Warriors" and its points "Lakers at Warriors", so either word hid the other bets (Dec 31). */
+const BETWEEN = /^(?:v|vs|versus|at)$/;
 /** "over 224.5", "-7.5": the search without its line, for when Kalshi has no bet at that number. */
 const LINES = /(?:\b(?:over|under|above|below)\s+)?(?:[+\-−]\s?\d+(?:\.\d+)?|\b\d+\.\d+)(?=\s|$)|\b(?:over|under|above|below)\s+\d+(?=\s|$)/gi;
 /** A row that has the word typed goes before one that only begins with it, and a row that has the number typed ("inflation over 3%": Above 3.0%) goes before one with only its first digits ("Above 3.5%", "2036"). */

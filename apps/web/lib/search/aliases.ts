@@ -24,7 +24,7 @@ export const TEXT_ALIASES: Record<string, string> = {
   "super bowl": "super bowl", "pro bowl": "pro bowl",   // kept whole: "bowl game" is college football below, "super bowl game" isn't
   goalscorer: "goal", goalscorers: "goal",   // Kalshi: "Edmonton at Dallas: Goals"
   // Dec 27: each found nothing. The titles say the index, the company, and "GTA 6".
-  spy: "s&p 500", spx: "s&p 500", qqq: "nasdaq", ndx: "nasdaq", tsla: "tesla", nvda: "nvidia", aapl: "apple", "gta vi": "gta 6",
+  spy: "s&p 500", spx: "s&p 500", qqq: "nasdaq", ndx: "nasdaq", tsla: "tesla", nvda: "nvidia", aapl: "apple", "gta vi": "gta 6", "grand theft auto": "gta", "grand theft auto 6": "gta 6", "grand theft auto vi": "gta 6", "release date": "release", "release dates": "release",
   // Dec 28: "academy awards", "gold price" and "crude oil" found none of the bets that say Oscars, "Gold Up or Down" and "WTI Oil"
   "academy awards": "oscar", "academy award": "oscar",   // "oscar" also finds Kalshi's KXOSCAR tickers
   ...Object.fromEntries(["gold", "silver", "oil"].flatMap((w) => [[`${w} price`, w], [`${w} prices`, w]])),
