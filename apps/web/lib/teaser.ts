@@ -6,17 +6,39 @@ import { getStoreFor } from "@/lib/data/store";
 import { indexedEventTeaser, indexedMarketTeaser } from "@/lib/data/teasers";
 import { isKalshiId } from "@/lib/data/kalshi-detail";
 import { getKalshiBet } from "@/lib/data/kalshi-home";
+import { fullTitle } from "@/lib/card";
+import type { Market, Side } from "@/lib/types";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import { TAXONOMY } from "@/lib/taxonomy";
 import { FREE_BETS_PHRASE } from "@/lib/entitlements";
 
 export interface Teaser { kind: "market" | "event"; id: string; title: string; event?: string; category: string; closes_at: number | null; markets?: number;
   /** Walk-through 1: the market's own price (side 0 mid, 0..1) and that side's name. Public, not model output; markets only. */
-  price?: number | null; price_outcome?: string }
+  price?: number | null; price_outcome?: string;
+  /** the event as the site writes it, for naming a side (onSide) */ game?: string }
 
 const label = (c: string) => TAXONOMY[c]?.label ?? (c ? c[0]!.toUpperCase() + c.slice(1) : "Other");
 
 export { cleanEventLine } from "@/lib/format";   // client-safe home: lib/format.ts
+
+/** The other side's name, from the only two things the teaser file keeps: side 0's name and the question. undefined = it can't be told. */
+export function otherOutcome(question: string, event: string, first: string): string | undefined {
+  const pair = ({ yes: "No", over: "Under", odd: "Even", up: "Down" } as Record<string, string>)[first.toLowerCase()];
+  if (pair) return pair;
+  for (const text of [question, cleanEventLine(event)]) {
+    const g = /^(?:.*?: )?(.+?) vs\.? (.+?)(?:: .*)?$/i.exec(text);
+    if (g && g[1] !== g[2]) { if (g[1] === first) return g[2]; if (g[2] === first) return g[1]; }
+  }
+  return undefined;
+}
+/** The teaser of a link that carries a side: named as that bet. A shared "Ravens to beat Bengals" came up as "Ravens vs. Bengals" (Dec 31), never saying
+ *  which team. The side is the link's own; nothing here says which one Kismet would list. */
+export function onSide(t: Teaser, side: 0 | 1 | null): Teaser {
+  const outcome = side === null || !t.price_outcome ? undefined : side === 0 ? t.price_outcome : otherOutcome(t.title, t.game ?? "", t.price_outcome);
+  if (!outcome || side === null) return t;
+  return { ...t, title: fullTitle({ question: t.title, event: t.game ?? "", category: "", niche: "", market_type: "" } as unknown as Market, { outcome, side_index: side } as Side),
+    price: side === 1 && typeof t.price === "number" ? 1 - t.price : t.price, price_outcome: outcome };
+}
 
 /** Only these keys ever leave this module. The compact teasers.json (lib/data/teasers.ts) answers first: a cold instance then
  *  reads a few hundred KB instead of parsing the whole store. null = its scan has no such market (a finished bet).
@@ -32,7 +54,7 @@ export async function marketTeaser(id: string): Promise<Teaser | null> {
 }
 
 function teaserOf(id: string, question: string, event: string, category: string, closes_at: number | null, price: number | null, price_outcome: string | undefined): Teaser {
-  return { kind: "market", id, title: question, event: cleanEventLine(event) !== question ? cleanEventLine(event) : undefined, category: label(category), closes_at, price, price_outcome };
+  return { kind: "market", id, title: question, event: cleanEventLine(event) !== question ? cleanEventLine(event) : undefined, category: label(category), closes_at, price, price_outcome, game: event };
 }
 
 /** /signup?next=/m/<id>: the bet's title, read from the store by id (never from the URL). null = not a market link or unknown id. */
@@ -41,8 +63,10 @@ export async function signupBetTitle(next: string): Promise<string | null> {
   if (!id) return null;
   let decoded: string;
   try { decoded = decodeURIComponent(id); } catch { return null; }
-  if (isKalshiId(decoded)) return kalshiBetTitle(decoded, /[?&]side=([01])(?:&|#|$)/.exec(next)?.[1]).catch(() => null);
-  return (await marketTeaser(decoded).catch(() => null))?.title ?? null;
+  const side = /[?&]side=([01])(?:&|#|$)/.exec(next)?.[1];
+  if (isKalshiId(decoded)) return kalshiBetTitle(decoded, side).catch(() => null);
+  const t = await marketTeaser(decoded).catch(() => null);
+  return t ? onSide(t, side === "0" ? 0 : side === "1" ? 1 : null).title : null;
 }
 
 /** A Kalshi bet ("kalshi:<ticker>") by id: its title, worded as the list and the search word it ("Colts at Texans: Houston to win").
@@ -66,8 +90,9 @@ export async function eventTeaser(id: string): Promise<Teaser | null> {
   return { kind: "event", id, title: cleanEventLine(ms[0]!.event), category: label(ms[0]!.category), closes_at: closes[0] ?? null, markets: ms.length };
 }
 
-export const TEASER_LINE = "Kismet has a verdict on this market. Sign up free to see it.";
-export const TEASER_DESCRIPTION = "Kismet has a verdict on this market. Sign up free to see it. Market analytics, not financial advice.";
+// "Kismet has a verdict on this market": most bets are ones we don't rate (Dec 31)
+export const TEASER_LINE = "Kismet shows the chance and what $10 pays. Sign up free to see both.";
+export const TEASER_DESCRIPTION = `${TEASER_LINE} Market analytics, not financial advice.`;
 
 /** /signup's title and description. Plain /signup (and its ready-made twin): the general ones. */
 export const SIGNUP_METADATA = { title: "Sign up free", description: `Create a free Kismet account with Google or an email and password. See ${FREE_BETS_PHRASE}, free. No card needed.`, alternates: { canonical: "/signup" } };
