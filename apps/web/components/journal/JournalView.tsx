@@ -102,6 +102,8 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
       setMsg(`Saved ${formatCount(done)} of ${formatCount(add.length)} bets, then it stopped. Import the same file again to add the rest: bets already here are left alone.`);
       throw e;   // SaveFailed says why
     }
+    // another site's file, or an empty one: "Imported 0 bets, skipped 1 row missing market, side, price or shares" didn't say what file to pick (Dec 31)
+    if (!add.length && !already) return setMsg("No bets found in that file. It needs to be a file you saved with Export CSV.");
     setMsg(`Imported ${formatCount(add.length)} bet${add.length === 1 ? "" : "s"}${already ? `, ${formatCount(already)} already here` : ""}${skipped ? `, skipped ${formatCount(skipped)} row${skipped === 1 ? "" : "s"} missing market, side, price or shares` : ""}.`);
   };
   const runImport = useOnce(importCsv);

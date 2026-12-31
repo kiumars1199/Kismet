@@ -25,6 +25,23 @@ test("a parlay link with a lookup that failed keeps the bet, says it didn't load
   await expect(note).not.toContainText("didn't load");
 });
 
+// Dec 31: the check starts by itself, and cleared the note: a friend's three bets opened as two, with a smaller payout and no word of the third.
+test("a parlay link with a closed bet still says so once the payout is in", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const all = (await (await page.request.get("/api/markets?limit=60&sort=edge")).json()).rows as Row[];
+  const refs = all.filter((r, i) => all.findIndex((x) => x.market.event_id === r.market.event_id) === i).slice(0, 2).map((r) => `${r.market.id}:${r.side.side_index}`);
+  await page.goto(`/check/combo?legs=${encodeURIComponent([...refs, "nothing-like-this:0"].join(","))}`);
+  await expect(page.getByTestId("combo-mult")).toHaveText(/^[\d,]+\.\d\dx$/);
+  await expect(page.getByTestId("combo-note")).toHaveText("Some bets in that link aren't open any more.");
+  await page.getByRole("button", { name: /^Remove / }).first().click();   // the parlay is theirs now: the line about the link goes
+  await expect(page.getByTestId("combo-note")).not.toContainText("in that link");
+});
+
+test("a parlay link whose bets have all closed says none are open", async ({ page }) => {
+  await page.goto("/check/combo?legs=nothing-like-this:0,nor-like-this:1");
+  await expect(page.getByTestId("combo-note")).toHaveText("None of the bets in that link are open any more.");
+});
+
 test("the topic picker never says none open when the counts didn't load", async ({ page }) => {
   await page.route("**/api/meta**", (r) => r.fulfill({ status: 503, json: { error: "busy" } }));
   const asked = page.waitForResponse("**/api/meta**");
