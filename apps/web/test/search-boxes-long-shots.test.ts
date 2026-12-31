@@ -15,11 +15,11 @@ const ks = buildKalshiHomeStore(ix, { markets: [], byId: new Map(), meta: { scan
 const found = (q: string) => kalshiWordHits(ks, q).map((h) => h.question);
 
 it("a name typed finds that bet, whatever its chance", () => {
-  expect(found("lamar jackson")).toEqual(["MVP: Lamar Jackson to win"]);
-  expect(found("nfl mvp")).toContain("MVP: Lamar Jackson to win");
-  expect(found("nfl mvp")[0]).toBe("MVP: Brock Purdy to win");
+  expect(found("lamar jackson")).toEqual(["NFL MVP: Lamar Jackson to win"]);
+  expect(found("nfl mvp")).toContain("NFL MVP: Lamar Jackson to win");
+  expect(found("nfl mvp")[0]).toBe("NFL MVP: Brock Purdy to win");
 });
 it("a chance typed still counts", () => {
-  expect(found("mvp over 50%")).toContain("MVP: Brock Purdy to win");
-  expect(found("mvp over 50%")).not.toContain("MVP: Lamar Jackson to win");
+  expect(found("mvp over 50%")).toContain("NFL MVP: Brock Purdy to win");
+  expect(found("mvp over 50%")).not.toContain("NFL MVP: Lamar Jackson to win");
 });
