@@ -126,7 +126,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
   const label = s && !kalshi ? sideChance(s) : null;
   // Kalshi's title often ends with the side itself ("Gold price: Above 3000"): not written a second time under it (Dec 26)
   const side = kalshi && plain && outcome ? kalshiSideText(plain, outcome) : null;
-  const twice = side !== null && question.toLowerCase().endsWith(`: ${side.toLowerCase()}`);
+  const twice = side !== null && [": ", "? "].some((gap) => question.toLowerCase().endsWith(gap + side.toLowerCase()));   // "Top US Netflix Show this week? Emily in Paris" (Dec 31)
   const closes = m && !closed ? <ClosesLine at={m.closes_at} start={timeIsStart(m)} /> : null;
   const [draft, setDraft] = useState<string | null>(null);   // null: the box shows the note as it is, also one written on another device since
   const note = draft ?? item.note ?? "";
