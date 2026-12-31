@@ -73,8 +73,11 @@ export const SEASON_WORD = "seasonwins";
 /** "3,506" typed: Kalshi writes gold "Above $3506" and Bitcoin "$47,000 or above", which is found as 47000 too (numbers below). Split at its comma it found no
  *  gold bet at that price (Dec 30). */
 const COMMAS = /(?<![\d.])(\d{1,3}),(?=\d{3}(?:\D|$))/g;
+/** "nfc west champion", "eastern conference title": Kalshi names those "... Winner?", and "nba champion" is not to list them (Dec 30). */
+const PART_OF_LEAGUE = /\b(conference|division|(?:[an]fc|[an]l) (?:east|west|north|south|central)) (?:champions?|title)\b/g;
+const LEAGUE_CHAMPION = /\b(epl|premier league|la liga|bundesliga|serie a|ligue 1|eredivisie|mls|ncaaf) champion(?:s|ship)?\b/g;
 /** A search as titles write it: "gas prices" as "gas price", which finds both (it found only titles that say "prices", Dec 27); initials joined, "s&p" as one word, and a bet slip's "o47.5", "u 47.5" as "over 47.5", "under 47.5" ("England U21" is a team). Lower case in and out. */
-export const asSearched = (q: string): string => europe(joinInitials(seasonWins(q.replace(COMMAS, "$1")))).replace(/\bprices\b/g, "price").replace(CONFERENCE, "$1 champion").replace(NC_STATE, "nc wolfpack").replace(FOREST, "nottingham forest").replace(AFC, "").replace(CLUB, "$1").replace(/\butd\b/g, "united").replace(NICKNAME, byName).replace(DARTS, "darts").replace(COLLEGE, "$1").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
+export const asSearched = (q: string): string => europe(joinInitials(seasonWins(q.replace(COMMAS, "$1")))).replace(/\bprices\b/g, "price").replace(CONFERENCE, "$1 champion").replace(PART_OF_LEAGUE, "$1 winner").replace(LEAGUE_CHAMPION, "$1 title").replace(NC_STATE, "nc wolfpack").replace(FOREST, "nottingham forest").replace(AFC, "").replace(CLUB, "$1").replace(/\butd\b/g, "united").replace(NICKNAME, byName).replace(DARTS, "darts").replace(COLLEGE, "$1").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
 
 const SAINTS = "louis|john|joseph|mary|peter|paul|francis|thomas|bonaventure|cloud|kitts|lucia|gallen|pauli|etienne|patrick|gilloise|helens";
 const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\bsaint[ -](?=(?:${SAINTS})\\b)`);
@@ -90,6 +93,8 @@ const SHORT: Record<string, string[]> = {
 };
 // not the "National Football Conference Champion": it would be a "national championship". ("nfc championship" is read in CONFERENCE above.)
 const SHORTS = new RegExp(`\\b(?:${Object.keys(SHORT).join("|").replace("Champion", "(?<!Football Conference )Champion")})\\b`, "g");
+/** "epl champion", "la liga title" and "ncaaf title" found nothing (Dec 30): Kalshi writes "English Premier League Winner?". Not an award, an election or a game. */
+const LEAGUE_WINNER = /\b(?:League|Liga|Bundesliga|Serie A|Ligue 1|Eredivisie|MLS|Championship|Cup|Open)\b®?(?: Finals?| (?:Men|Women)['’]?s| Singles)* Winner\b/i;
 /** "100,000" as "100000" and "100k"; "100k" as "100000". */
 const THOUSANDS = /\d{1,3}(?:,\d{3})+(?:\.\d+)?/g, K = /\b(\d+)k\b/g;
 function numbers(s: string): string[] {
@@ -122,6 +127,10 @@ const MONTH = /\b(?:Jan|Feb|Mar|Apr|Ju[nl]|Aug|Sept?|Oct|Nov|Dec)\b/;
 const MONTHS: Record<string, string[]> = { Jan: ["january"], Feb: ["february"], Mar: ["march"], Apr: ["april"], Jun: ["june"], Jul: ["july"], Aug: ["august"], Sep: ["september"], Sept: ["september"], Oct: ["october"], Nov: ["november"], Dec: ["december"] };
 /** The words of a title as people may type them instead, for the index to hold beside the title's own. */
 export function alsoTyped(title: string): string[] {
+  if (LEAGUE_WINNER.test(title) && !/ vs\.? | at /i.test(title)) return ["title", ...typedInstead(title)];   // not "champion(ship)", which begins with "champions": "champions league" would list every league
+  return typedInstead(title);
+}
+function typedInstead(title: string): string[] {
   const short = title.match(SHORTS), month = MONTHS[MONTH.exec(title)?.[0] ?? ""] ?? NONE;
   if (!short && !MAYBE.test(title)) return month;
   const s = fold(title);
