@@ -331,6 +331,8 @@ const SAID: Rule[] = [
   [/^(?:same[- ]game|\d{1,2}[- ]?(?:legs?|teams?|picks?))(?=\s+parlays?(?:\s|$|[,;?!.]))/i, () => null],
   [re("(?:bets?|picks?) of the (?:day|week|night)|top (?:\\d+ )?(?:bets|picks)"), () => null],
   [re("nfl champions?"), (_, p) => said(p, "super bowl")],
+  // Dec 30: "nhl champion" listed the Super Bowl's teams. Kalshi writes "Stanley Cup® Final Winner"
+  [re("(?:nhl|hockey) (?:champions?|championships?|title)(?: winners?)?"), (_, p) => said(p, "stanley cup")],
   [re("(?:it )?snow(?:s|ing|fall)?"), (_, p) => said(p, "snow", "weather.precipitation")],
   [re("(?:it )?rain(?:s|ing)?"), (_, p) => addTopic(p, "weather.precipitation")],
   [/^next president(?=[?!.\s]*$)/i, (_, p) => said(p, "next presidential election")],
