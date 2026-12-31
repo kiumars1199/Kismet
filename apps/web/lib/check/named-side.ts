@@ -34,7 +34,7 @@ export function typedSides<R extends Row>(rows: readonly R[], q: string, read: (
   return namedSides(rows, q).map((r) => {
     const { sides } = r.market, asked = line?.(r.market) ?? (yes !== undefined && /^yes$/i.test(sides[0]!.outcome) ? sides[yes] : undefined);
     return asked && asked.ask !== null ? { ...r, side: asked } : r;
-  });
+  }).filter((r, i, all) => all.findIndex((x) => x.market === r.market && x.side === r.side) === i);   // a game's two sides, both put on the one typed: "ravens moneyline" said it twice
 }
 
 /** Who wins the game before its other bets: "man u" began with "to win by 2 or more goals" and had "to beat Brighton" fourth. The rest keep their order. */

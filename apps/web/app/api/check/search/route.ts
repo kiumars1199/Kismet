@@ -17,6 +17,7 @@ import { withTier } from "@/lib/data/respond";
 import { requestZone } from "@/lib/zone-server";
 import { betQuote } from "@/lib/betFigures";
 import { apply } from "@/lib/filters/apply";
+import { sideTyped } from "@/lib/filters/sideTyped";
 import { FilterState } from "@/lib/filters/state";
 import { parse } from "@/lib/search/parse";
 
@@ -42,8 +43,9 @@ export async function GET(req: Request): Promise<Response> {
     const tz = (await requestZone()) ?? undefined;   // "tonight" is the phone's, not New York's (Dec 30)
     const find = (q: string): CheckHit[] => {
       const kalshi = ks ? kalshiWordHits(ks, q, { tz }) : [];
+      // sideTyped: "ravens -3.5" and "arsenal win or draw" look for that bet among all found; read only on the first four, it was not one of them (Dec 31)
       // more than the 4 shown, so a title holding the words as typed ("ohio state") can lead the ones that only hold each word somewhere
-      const found = apply(store, FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: PHRASE_POOL }), undefined, undefined, { quick: true });
+      const found = apply(store, FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: PHRASE_POOL }), undefined, undefined, { quick: true, sideTyped });
       const read = (s: string) => parse(s, { cities: store.search.cities, tz });
       const title = (r: (typeof found.rows)[number]) => `${r.market.question} | ${r.market.event ?? ""} | ${fullTitle(r.market, r.side)}`;
       // as typed, and as read: "man u" is "manchester united", and Manchester City against Leeds United holds both words; "ohio st" is Ohio State, not Ohio against North Dakota State
