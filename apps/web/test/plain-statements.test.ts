@@ -35,5 +35,8 @@ describe("a headline said both ways", () => {
     ["Will there be 20 or more earthquakes of magnitude 7.0 or higher in 2026?", "20 or more earthquakes of magnitude 7.0 or higher in 2026", "19 or fewer earthquakes of magnitude 7.0 or higher in 2026"],
     ["Will there be exactly 3 ChatGPT outages in December 2026?", "Exactly 3 ChatGPT outages in Dec 2026", "Not exactly 3 ChatGPT outages in Dec 2026"],
     ["Will it snow in New York, NY the week of December 28?", "Snow in New York, NY the week of Dec 28", "No snow in New York, NY the week of Dec 28"],
+    ["Will the close USD/JPY price at the end of 2026 be at least 180?", "The close USD/JPY price at the end of 2026 to be at least 180", "The close USD/JPY price at the end of 2026 not to be at least 180"],
+    ["Will the next Gemini Pro model added to the Arena Leaderboard debut at a score of at least 1480?", "The next Gemini Pro model added to the Arena Leaderboard to debut at a score of at least 1480", "The next Gemini Pro model added to the Arena Leaderboard not to debut at a score of at least 1480"],
+    ["Will Kacmarek: Anytime Touchdown", "Will Kacmarek to score a touchdown", "Will Kacmarek not to score a touchdown"],
   ])("%s", (q, yes, no) => expect(sides(q)).toEqual([yes, no]));
 });

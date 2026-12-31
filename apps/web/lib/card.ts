@@ -255,7 +255,7 @@ const RULES: Rule[] = [
   },
   // Statements with a Yes and a No (Dec 22): the No side read "No S&P 500 (SPY) closes above $775", "No Anthony Gould: Anytime Touchdown"
   (_m, s, q) => {
-    if (!yesNo(s) || /^Will /i.test(q)) return null;
+    if (!yesNo(s) || /^Will (?!.*: .*(?:Touchdowns?|TD \(.+\))\??$)/i.test(q)) return null;   // Will Kacmarek is a tight end
     const yes = isYes(s), to = yes ? "to" : "not to", t = tidy(q);
     const margin = /^Exact Margin: (?:(Tie)|(.+) by (\d+(?:–\d+|\+)))$/i.exec(t);
     if (margin) return margin[1] ? `The game ${to} end in a tie` : `${team(margin[2]!)} ${to} win by ${margin[3]!.replace("+", " or more")} points`;
@@ -308,11 +308,12 @@ function generic(m: M, s: S, q: string): string {
   const will = /^Will\s+(.+)$/i.exec(t);
   if (will && yesNo(s)) {
     const words = will[1]!.split(" ");
+    // "the close USD/JPY price", "a score of at least 1480": nouns there, not the verb
     // Words inside a quoted title are not the verb: “If I Don't Leave I'm Gonna Stay” … win
     let quoted = false;
     const verbIn = (verbs: ReadonlySet<string>) => words.findIndex((w, k) => {
       if (/^[“"]/.test(w)) quoted = true;
-      const hit = !quoted && k > 0 && words[k - 1] !== "to" && verbs.has(w.toLowerCase());
+      const hit = !quoted && k > 0 && !/^(?:to|the|an?)$/i.test(words[k - 1]!) && verbs.has(w.toLowerCase());
       if (/[”"][,.]?$/.test(w)) quoted = false;
       return hit;
     });
