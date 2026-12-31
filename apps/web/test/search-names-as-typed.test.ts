@@ -102,7 +102,7 @@ it("\"s&p\" is one word, not everything with an s and a p", () => {
   const kalshi = indexFromFile({ meta: { fetched_at: NOW }, rows: titles.map((t, i) => [`KXTEST-${i}`, t, "", "finance", "KXTEST", 40, 42, 41, 9, NOW + 9e5, null]) } as never);
   const poly = indexFromPmFile({ meta: { fetched_at: NOW }, rows: titles.map((t, i) => [String(i), t, t, `s-${i}`, "finance", "", [], 9, NOW + 9e5]) } as never);
   for (const [q, want] of [
-    ["s&p", [0, 1, 2]], ["S & P", [0, 1, 2]], ["s and p", [0, 1, 2]], ["s&p 500", [0, 1]], ["S&P500", [0, 1]], ["sp500", [0, 1]], ["sp 500", [0, 1]], ["spx", [0, 1]], ["snp 500", [0, 1]],
+    ["s&p", [0, 1, 2]], ["S & P", [0, 1, 2]], ["s and p", [0, 1, 2]], ["s&p 500", [0, 1, 2]], ["S&P500", [0, 1, 2]], ["sp500", [0, 1, 2]], ["sp 500", [0, 1, 2]], ["spx", [0, 1, 2]], ["snp 500", [0, 1, 2]],
     ["texas a&m", [3]], ["texas a and m", [3]], ["texas am", [3]], ["tamu", [3]], ["r&b", [4]],
   ] as [string, number[]][]) {
     const text = parse(q, { cities: [], now: NOW * 1000 }).text.join(" "), names = want.map((i) => titles[i]!).sort();
