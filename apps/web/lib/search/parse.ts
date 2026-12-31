@@ -377,7 +377,7 @@ const addType = (p: ParsedQuery, t: MarketType) => { p.marketTypes = [...new Set
 const SAID: Rule[] = [
   [re(String.raw`(?:interest )?rate (cut|hike)s?|(?:interest )?rates? (?:(?:be|get|getting|go|going) )(cut|lower(?:ed)?|down|hiked|raised|higher|up)|(cut|lower|raise|hike)s? (?:interest )?rates?`), (m, p) =>
     said(p, /cut|lower|down/i.test(m[1] ?? m[2] ?? m[3]!) ? "cut" : "hike", p.text.length ? undefined : "finance.fed")],   // "ecb rate cut" is not the Fed's
-  [re("(?:interest rates?|(?:fed|fomc|federal reserve) (?:meeting|decision|rates?))(?! (?:cut|hike))"), (_, p) => addTopic(p, "finance.fed")],
+  [re("(?:(?:interest|intrest|interst|intrests) rates?|(?:fed|fomc|federal reserve) (?:meeting|decision|rates?))(?! (?:cut|hike))"), (_, p) => addTopic(p, "finance.fed")],
   [re("how (?:hot|cold|warm)(?: (?:will|is|does) it(?: be| get)?)?"), (_, p) => addTopic(p, "weather")],   // "how hot will it be in nyc" (Dec 30)
   [/^(?:(?:will|is) it (?:going to )?(?:be |get )?)?(?:hot|warm|cold|freezing)(?=\s+(?:in|today|tonight|tomorrow)(?:\s|$|[,;?!.]))/i, (_, p) => addTopic(p, "weather")],   // "hot in miami" (Dec 31)
   [/^will it(?=\s+(?:hit|reach|be|get|go)\s)/i, () => null],   // "will it hit 80 degrees in miami"
