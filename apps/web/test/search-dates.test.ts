@@ -45,3 +45,15 @@ it("both searches list that day's bets; a date in the title comes first", () => 
     expect(searchKalshi(ix, { q, tz: NY, page: 1, page_size: 20 }, NOW).rows.map((r) => name(r.ticker)).sort(), `All bets: ${q}`).toEqual(want);
   }
 });
+
+it("New Year's is the eve and the day (Dec 31: \"new year's games\" found nothing)", () => {
+  for (const q of ["new years", "new year's", "new years’", "nba new years", "new year's games", "New Year's?"]) expect(day(q), q).toEqual(["2026-12-31", 48]);
+  for (const q of ["new year", "new year's resolutions", "new years eve 2028", "new york"]) expect(day(q), q).toBeUndefined();
+});
+it("the NFL's playoff rounds are the weekends after week 18, once near", () => {
+  const p = (q: string, now: string) => { const r = parse(q, { now: Date.parse(now), tz: NY }); return [r.chips.at(-1)?.label, r.closes && new Date(r.closes.from).toLocaleString("en-CA", { timeZone: NY, dateStyle: "short" }), r.text.join(" ")]; };
+  for (const q of ["wild card", "wildcard games", "nfl wild card round", "wild-card weekend"]) expect(p(q, "2026-12-31T17:00:00Z"), q).toEqual(["NFL, wild card round", "2027-01-13", ""]);
+  expect(p("divisional round", "2027-01-18T17:00:00Z")).toEqual(["NFL, divisional round", "2027-01-20", ""]);
+  expect(p("wild card", "2026-10-01T17:00:00Z")[2]).toBe("wild card");   // baseball's
+  expect(p("mlb wild card", "2026-12-31T17:00:00Z")[2]).toBe("wild card");
+});

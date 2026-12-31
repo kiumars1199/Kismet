@@ -80,16 +80,17 @@ export function timeWindow(kind: string, now: number, tz = "UTC", hours = 0): { 
 // is a deadline in a title ("June 30"), not a day of games, and so is one after "by" or "before".
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const DATE_AHEAD = 45;
-const DATE = new RegExp(String.raw`^(?:on\s+)?(?:(?<mon>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s*(?<day>\d{1,2})(?:st|nd|rd|th)?|(?<m>\d{1,2})/(?<d>\d{1,2})|(?<name>new year[’']?s'? eve|nye|new year[’']?s'? day|christmas eve|christmas day))(?!\s*,?\s*\d)(?!/)(?=\s|$|[,;?!.])`, "i");
+const DATE = new RegExp(String.raw`^(?:on\s+)?(?:(?<mon>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s*(?<day>\d{1,2})(?:st|nd|rd|th)?|(?<m>\d{1,2})/(?<d>\d{1,2})|(?<name>new year[’']?s'? eve|nye|new year[’']?s'? day|new year(?:s[’']?|[’']s)(?!\s+(?:eve|day|resolution|hono|rockin))|christmas eve|christmas day))(?!\s*,?\s*\d)(?!/)(?=\s|$|[,;?!.])`, "i");
 const DEADLINE = /\b(?:by|before|after|until|till|through|since|than|above|below|over|under)$/i;
-const NAMED: Record<string, [number, number]> = { "new years eve": [11, 31], nye: [11, 31], "new years day": [0, 1], "christmas eve": [11, 24], "christmas day": [11, 25] };
+const NAMED: Record<string, [number, number]> = { "new years eve": [11, 31], nye: [11, 31], "new years day": [0, 1], "new years": [0, 1], "christmas eve": [11, 24], "christmas day": [11, 25] };
 function dateWindow(m: RegExpExecArray, now: number, tz: string): { from: number; to: number; label: string } | null {
-  const g = m.groups!, [mo, d] = g.name ? NAMED[g.name.toLowerCase().replace(/[’']/g, "")]! : g.mon ? [MONTHS.indexOf(g.mon.slice(0, 3).toLowerCase()), +g.day!] : [+g.m! - 1, +g.d!];
+  const g = m.groups!, name = g.name?.toLowerCase().replace(/[’']/g, ""), both = name === "new years";   // Dec 31: "new year's games" are the eve's and the day's
+  const [mo, d] = name ? NAMED[name]! : g.mon ? [MONTHS.indexOf(g.mon.slice(0, 3).toLowerCase()), +g.day!] : [+g.m! - 1, +g.d!];
   const off = offset(now, tz), local = new Date(now + off), today = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
   for (const y of [local.getUTCFullYear(), local.getUTCFullYear() + 1]) {   // "jan 1" in December is next year's
     const at = Date.UTC(y, mo, d), day = new Date(at);
     if (day.getUTCMonth() !== mo || day.getUTCDate() !== d) continue;   // "feb 30"
-    if (at >= today && at - today <= DATE_AHEAD * D) return { from: Math.max(now, at - off), to: at - off + D, label: `Closes ${title(MONTHS[mo]!)} ${d}` };
+    if (at >= today && at - today <= DATE_AHEAD * D) return { from: Math.max(now, at - off - (both ? D : 0)), to: at - off + D, label: both ? "Closes Dec 31 or Jan 1" : `Closes ${title(MONTHS[mo]!)} ${d}` };
   }
   return null;
 }
@@ -137,7 +138,9 @@ function periodWindow(m: RegExpExecArray, now: number, tz: string): { from: numb
 
 /** "nfl week 17", "chiefs wk 17" looked for the words "week" and "17" and found nothing (Dec 27). Week 1's Thursday is the first after Labor Day, and a
  *  week's games run from Wednesday to Tuesday (a Tuesday game is a postponed one). A week that is over, or another league's, is left as words. */
-const NFL_WEEK = /^(?:week|wk)\s*(1[0-8]|[1-9])(?=\s|$|[,;?!.])/i, OTHER_LEAGUE = /\b(?:college|ncaa\w*|cfb|cfp|nba|nhl|mlb|mls|epl|premier league|fantasy)\b/i;
+const NFL_WEEK = /^(?:(?:week|wk)\s*(1[0-8]|[1-9])|(wild[- ]?card|divisional)(?: (?:round|weekend|playoffs?))?)(?=\s|$|[,;?!.])/i, OTHER_LEAGUE = /\b(?:college|ncaa\w*|cfb|cfp|nba|nhl|mlb|mls|epl|premier league|fantasy)\b/i;
+/** Dec 31: "wild card games", "divisional round" too: the two playoff weekends after week 18, once they are near (baseball has a wild card in the autumn). */
+const ROUND_AHEAD = 24;
 function nflWeek(week: number, now: number, tz: string): { from: number; to: number } | null {
   const local = new Date(now + offset(now, tz)), year = local.getUTCFullYear() - (local.getUTCMonth() < 2 ? 1 : 0);   // January's games are last year's season
   const sep1 = Date.UTC(year, 8, 1), wednesday = sep1 + ((8 - new Date(sep1).getUTCDay()) % 7 + 2 + 7 * (week - 1)) * D, from = wednesday - offset(wednesday, tz);
@@ -453,11 +456,11 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
       rest = rest.slice(clock![0].length).trimStart();
       continue;
     }
-    const wk = c.asWords || OTHER_LEAGUE.test(raw) ? null : NFL_WEEK.exec(rest), week = wk && nflWeek(+wk[1]!, c.now, c.tz);
+    const wk = c.asWords || OTHER_LEAGUE.test(raw) ? null : NFL_WEEK.exec(rest), round = wk?.[2] && (/^w/i.test(wk[2]) ? 19 : 20), soon = wk && nflWeek(round || +wk[1]!, c.now, c.tz), week = soon && round && soon.from > c.now + ROUND_AHEAD * D ? null : soon;
     if (week) {
       addTopic(p, "sports.nfl");
       p.closes = week;
-      p.chips.push({ kind: "time", label: `NFL, week ${wk![1]}`, raw: wk![0] });
+      p.chips.push({ kind: "time", label: round ? `NFL, ${round === 19 ? "wild card" : "divisional"} round` : `NFL, week ${wk![1]}`, raw: wk![0] });
       textChip = null;
       rest = rest.slice(wk![0].length).trimStart();
       continue;
