@@ -356,7 +356,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
           return (
             <li key={l.key} data-testid="combo-leg" className="flex min-h-[104px] items-center sm:min-h-[70px] gap-3 rounded-card border border-border bg-surface p-3">
               <div className="min-w-0 flex-1">
-                <p className="line-clamp-3 break-words text-[15px] font-semibold leading-5">{l.question}</p>
+                <p className="line-clamp-5 break-words text-[15px] font-semibold leading-5">{l.question}</p>
                 {/* a Kalshi bet's line stays on one line once scored; a Polymarket one can wrap to two, whose room is held */}
                 <p className={`mt-0.5 text-[12px] text-muted ${l.marketId.startsWith(KALSHI_ID_PREFIX) ? "" : "min-h-9 sm:min-h-4"}`}>{legLine(l, b)}</p>
               </div>

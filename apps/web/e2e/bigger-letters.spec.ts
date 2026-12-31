@@ -34,3 +34,16 @@ for (const by of [1.5, 2]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 }
+
+// Pro's "$119.99/yr" ran off its card, "MOST POPULAR" lay over it, and the page scrolled sideways.
+test("letters at 200%: the plans fit the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/pricing");
+  const price = page.getByTestId("price-period-pro");
+  await expect(price).toBeVisible();
+  await grow(page, 2);
+  const b = (await price.locator("..").boundingBox())!, badge = (await page.getByText("MOST POPULAR").boundingBox())!;
+  expect(b.x + b.width).toBeLessThanOrEqual(390 - 20);
+  expect(badge.y + badge.height).toBeLessThanOrEqual(b.y + 6);   // letters have room above them in their own line
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
