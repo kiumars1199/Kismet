@@ -216,6 +216,10 @@
 body:has([data-combo-pending]) footer { visibility: hidden; animation: combo-footer 0s 1.5s forwards; }
 @keyframes combo-footer { to { visibility: visible; } }
 
+/* The page arrives in pieces. Under a page shorter than the screen the footer stands at the bottom edge, so with half of it here it was drawn low and
+   jumped up 200 px when the rest came (Dec 31, /state). It shows once it is whole; a browser without :has() skips this and shows it as before. */
+footer[data-site-footer]:not(:has(> [data-end])) { visibility: hidden; }
+
 /* /account shows the help line in its pause card, so the footer copy hides there (one per page; the footer disclaimer stays). */
 body:has([data-account-page]) footer [data-testid="helpline"] { display: none; }
 
