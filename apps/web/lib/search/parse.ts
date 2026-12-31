@@ -193,6 +193,8 @@ export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "pre
   "what's", "what’s", "whats", "when", "when's", "when’s", "whens", "play", "picks", "wager", "wagers",   // "when do the lakers play", "what's on tonight", "best picks today" (Dec 30)
   ]);   // "chase to score", "colts lose" (Dec 26): which side is lib/check/kalshi-find.ts
 
+/** The leagues "the playoffs" are. */
+const PLAYOFFS = ["sports.nfl", "sports.nba", "sports.nhl", "sports.mlb", "sports.cfb"];
 const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   ...Object.fromEntries(["50/50", "50-50", "50 50"].map((w) => [w, (p: ParsedQuery) => ((p.chance = [0.4, 0.55]), { kind: "chance" as const, label: "Coin flip (40–55%)" })])),
   ...Object.fromEntries(["triple up", "triple my money", "triple your money"].map((w) => [w, (p: ParsedQuery) => pays(p, around(3), "Pays ~3x")])),
@@ -610,6 +612,13 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
     p.topics = p.topics.filter((t) => t !== id);
     p.text.unshift(x.label.toLowerCase());
     x.kind = "text";
+  }
+  // "how many tweets": tweets are a topic, and "how many" was looked for by itself (Dec 31)
+  if (p.topics && p.text.join(" ") === "how many") { p.text = []; p.chips = p.chips.filter((x) => x.kind !== "text"); }
+  // "make the playoffs" began with Counter-Strike's, and "afc champion" with AFC Wrexham of England's Championship (Dec 31)
+  if (!p.topics) {
+    if (p.text.some((w) => /^play-?offs?$/.test(w))) p.topics = PLAYOFFS;
+    else if (p.text.some((w) => /^[an]fc$/.test(w)) && p.text.some((w) => /^(?:champion(?:ship)?|title)$/.test(w))) p.topics = ["sports.nfl"];
   }
   // "nhl goals" listed soccer on Today (Dec 30): with another sport named, it is a word of the title ("Edmonton at Dallas: Goals")
   const goals = p.chips.findIndex((x) => x.kind === "topic" && /^goals\b/i.test(x.raw));
