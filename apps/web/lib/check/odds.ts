@@ -23,3 +23,20 @@ export function teamsBy(ms: readonly StoreMarket[], odds: "favorite" | "underdog
   for (const m of teams) top.set(m.event_id, Math.max(top.get(m.event_id) ?? 0, ask(m)));
   return new Set(teams.filter((m) => (ask(m) === top.get(m.event_id)) === (odds === "favorite")).map((m) => m.id));
 }
+
+/** The same on Polymarket's bets, where one bet holds both teams (its likelier side is the favorite) and soccer has a Yes or No for each team: bet id → the side
+ *  that is asked for. "underdogs" on Parlay began with the favorite (Dec 31). Two teams level are neither. */
+export function polySidesBy(ms: readonly StoreMarket[], odds: "favorite" | "underdog"): Map<string, 0 | 1> {
+  const out = new Map<string, 0 | 1>(), soccer = new Map<string, StoreMarket[]>();
+  for (const m of ms) {
+    const [a, b] = m.sides;
+    if (m.market_type !== "moneyline" || !a?.ask || !b?.ask || /\bend in a draw\b/i.test(m.question)) continue;
+    if (/^yes$/i.test(a.outcome)) soccer.set(m.event_id, [...(soccer.get(m.event_id) ?? []), m]);
+    else if (a.ask !== b.ask) out.set(m.id, (a.ask > b.ask) === (odds === "favorite") ? 0 : 1);
+  }
+  for (const teams of soccer.values()) {
+    const top = Math.max(...teams.map((m) => m.sides[0]!.ask!));
+    if (teams.length === 2 && teams[0]!.sides[0]!.ask !== teams[1]!.sides[0]!.ask) for (const m of teams) if ((m.sides[0]!.ask === top) === (odds === "favorite")) out.set(m.id, 0);
+  }
+  return out;
+}
