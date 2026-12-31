@@ -225,13 +225,14 @@ for (const [name, size] of SIZES) {
       for (const [i, key] of (["third", "fourth"] as const).entries()) {
         const target = picks[2 + i]!;
         // search for the first words of the market's own question; the result (and the leg) carry the bet's plain name
-        const q = await page.evaluate(async ([m, s]) => {
-          const r = await fetch("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ m, side: Number(s) }) });
-          return ((await r.json()) as { market: { question: string } }).market.question;
-        }, [target.market.id, String(target.side.side_index)]);
+        // either side of it: the search offers the one its words name, not always the likelier (Dec 31)
+        const names = await page.evaluate((m) => Promise.all([0, 1].map(async (side) => {
+          const r = await fetch("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ m, side }) });
+          return ((await r.json()) as { market: { question: string } }).market.question.slice(0, 25);
+        })), target.market.id);
         await page.getByLabel("Add a bet by link or words").fill(target.market.question.split(/\s+/).slice(0, 3).join(" "));
         await page.getByRole("button", { name: "Add", exact: true }).click();
-        const hit = page.getByTestId("combo-hits").getByRole("button").filter({ hasText: q.slice(0, 25) }).first();
+        const hits = page.getByTestId("combo-hits").getByRole("button"), hit = hits.filter({ hasText: names[0] }).or(hits.filter({ hasText: names[1] })).first();
         await expect(hit).toBeVisible({ timeout: 20_000 });
         await page.waitForTimeout(700);   // the search answer has landed and settled; what follows is the tap on a result
         const afterSearch = await cls(page);

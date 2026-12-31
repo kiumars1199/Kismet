@@ -78,3 +78,15 @@ it("Save waits for the bet, and Back meanwhile saves nothing", async () => {
   await act(async () => { go(); await wait; });
   expect(insert).toHaveBeenCalledWith(expect.objectContaining({ question: "Celtics at Lakers", category: "sports", outcome: "Lakers" }));
 });
+
+it("a bet typed by hand: no stake yet is no \"$0 included\", and it pays what its saved card will say", () => {
+  render(<AddBet onClose={() => {}} stake={10} />);
+  fireEvent.click(screen.getByRole("button", { name: /can't find it/ }));
+  const typed = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  typed("How much you bet, in dollars", "");
+  expect(screen.getByText(/pays back, your bet included/)).toBeTruthy();
+  typed("What did you bet on?", "Lakers and Celtics to win");
+  typed("How much you bet, in dollars", "20");
+  typed("What you get back if it wins, in dollars", "1250.5");
+  expect(screen.getByText("62.53x")).toBeTruthy();   // the form said 62.52x and the card 62.53x (Dec 31)
+});

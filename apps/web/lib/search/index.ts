@@ -19,7 +19,7 @@ export const tokenize = (s: string) => fold(s).split(/[^a-z0-9.]+/).map((t) => t
 
 /** Names people type that are spelled right, a letter or two from somebody else's. With no bet on them the search guessed: "salah" listed Sarah Huckabee Sanders,
  *  "ohtani" Al Thani, "canelo" Díaz-Canel, "hurts" Ted Hurst (Dec 31, the real list). Nothing found is the true answer. */
-const SPELLED = new Set(("salah haaland mbappe messi ronaldo neymar bellingham palmer foden rodri yamal griezmann saliba isak wirtz lebron curry durant jokic tatum booker edwards morant harden embiid maxey flagg " +
+const SPELLED = new Set(("draymond salah haaland mbappe messi ronaldo neymar bellingham palmer foden rodri yamal griezmann saliba isak wirtz lebron curry durant jokic tatum booker edwards morant harden embiid maxey flagg " +
   "ingram butler mahomes kelce allen burrow hurts barkley jefferson chase henry purdy stroud daniels maye jacobs goff gibbs parsons garrett rodgers bowers crosby ovechkin mcdavid matthews makar pastrnak bedard celebrini hughes " +
   "judge ohtani betts trout harper skubal skenes sinner alcaraz djokovic medvedev swiatek gauff osaka serena scheffler mcilroy tiger woods spieth hamilton norris leclerc mcgregor pereira adesanya usyk joshua canelo crawford " +
   "drake kendrick beyonce rihanna adele weeknd eminem oscars grammys emmys spiderman batman moana shrek biden harris obama newsom starmer macron").split(" "));

@@ -12,7 +12,7 @@ import { betFeeRate } from "@/lib/execution";
 import { cash } from "@/lib/format";
 import { OWN_BET_PREFIX, priceFrom } from "@/lib/journal";
 import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiId";
-import { hitPays } from "@/lib/mult";
+import { hitPays, kalshiMultText } from "@/lib/mult";
 import { getRepo, type JournalEntry } from "@/lib/repo";
 import { QuotaExceeded, SignedOut } from "@/lib/repo/supabase";
 import { useBackCloses } from "@/lib/backCloses";
@@ -125,7 +125,7 @@ export function AddBet({ onClose, stake }: { onClose: () => void; stake: number 
             <label className="flex flex-col gap-1.5 text-[13px] font-medium text-muted">You get if it wins<NumberInput value={back} onChange={(v) => { ownBack.current = v !== null; setBack(v); }} prefix="$" min={0} ariaLabel="What you get back if it wins, in dollars" /></label>
           </div>
           <p className="text-[13px] text-muted">
-            {bet !== null && bet > 1e6 ? "Enter up to $1,000,000 for what you bet." : back !== null && back > 1e8 ? "Enter up to $100,000,000 for what you get back." : bet !== null && back !== null && bet > 0 && back <= bet ? "What you get if it wins should be more than you bet." : <>The total your {isOwn ? "app" : "bet"} pays back, your {cash(bet ?? 0)} included.{valid && <> That&apos;s <span className="font-bold text-accent">{(back! / bet!).toFixed(2)}x</span>.</>}</>}
+            {bet !== null && bet > 1e6 ? "Enter up to $1,000,000 for what you bet." : back !== null && back > 1e8 ? "Enter up to $100,000,000 for what you get back." : bet !== null && back !== null && bet > 0 && back <= bet ? "What you get if it wins should be more than you bet." : <>The total your {isOwn ? "app" : "bet"} pays back, your {bet ? cash(bet) : "bet"} included.{valid && <> That&apos;s <span className="font-bold text-accent">{kalshiMultText(1 / (bet! / back!)) /* worked out as its saved card does: 62.525 read 62.52x here and 62.53x there */}</span>.</>}</>}
             {" "}{isOwn ? "You'll mark it won or lost yourself." : "We'll fill in the result when it's over."}
           </p>
           <div className="flex justify-end gap-2">
