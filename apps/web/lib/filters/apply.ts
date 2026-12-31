@@ -423,6 +423,12 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
   }
 
   let cmp = withSportsFirst(comparator(f.sort, us, honest), sportsFirstOn(f));
+  // A topic typed on Today ("golf") has no order chosen, and no bet there has an estimated return: they came soonest first, then by the ticker's letters, so the
+  // Masters began with Akshay Bhatia at 0.9% and had its favorite in 47th place (Dec 31). Of the bets that close together the likeliest comes first.
+  if (honest && f.view === "flags" && f.sort.key === "roi") {
+    const chance = comparator({ key: "win_prob", dir: "desc" }, us, true), by = cmp;
+    cmp = (a, b) => (a.side.roi_pct === b.side.roi_pct && a.market.closes_at === b.market.closes_at ? chance(a, b) : by(a, b));
+  }
   if (plan?.relevance && hits) {
     // text score × (1 + 0.5 × estimated return, 0–50% scaled to 0–1) + 10% if it closes within 24 h
     const score = new Map(rows.map((r) => {
