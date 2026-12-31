@@ -1,11 +1,12 @@
 // Dec 26: once a Kalshi bet was over it left the crawl, and every link to it (a settled bet in My bets, a saved one in My list, a "bet is decided"
 // alert) opened "404 This page doesn't exist". Its page now asks Kalshi about that one bet and says how it ended. Server only.
-import { KALSHI_ID_PREFIX } from "@/lib/kalshiHome";
+import { KALSHI_ID_PREFIX, kalshiTitle } from "@/lib/kalshiHome";
+import { plainTeams } from "@/lib/kalshiTeams";
 import { kalshiBase, liveQuotesOn } from "./kalshi-live";
 
-/** `name`: Kalshi's own title for it, with the Yes side's label when the title doesn't have it. `result`: null = closed, not final yet; "open" = Kalshi
+/** `names`: each side as Kismet named it while it was open ("Cincinnati to beat Baltimore"). `result`: null = closed, not final yet; "open" = Kalshi
  *  still sells it, only Kismet doesn't list it. `yesPaid`: no winner, and what each Yes contract got (0-1). */
-export interface OverBet { ticker: string; name: string; result: "yes" | "no" | "none" | "open" | null; yesPaid?: number }
+export interface OverBet { ticker: string; names: readonly [string, string]; result: "yes" | "no" | "none" | "open" | null; yesPaid?: number }
 
 const WAIT_MS = 4_000, MAX_HELD = 500, AGAIN_MS = 60_000;
 const held = new Map<string, { bet: OverBet; until: number }>();
@@ -13,16 +14,34 @@ export const _resetOver = () => held.clear();
 
 const text = (x: unknown) => (typeof x === "string" ? x.replace(/\s+/g, " ").trim() : "");
 
-export function overBetOf(ticker: string, m: Record<string, unknown>): OverBet | null {
-  const title = text(m.title), label = text(m.yes_sub_title);
+/** The names come from Kalshi's title for the event, as the crawl's do. The bet's own title leaves out the game: "Cincinnati wins", and "Full Game:
+ *  Over 203.5 points scored" for every game there is (Dec 31). Without the event's title it is all there is, minus Kalshi's ** marks. */
+function namesOf(ticker: string, m: Record<string, unknown>, event: string): [string, string] | null {
+  const title = text(m.title).replace(/\*\*/g, ""), raw = text(m.yes_sub_title);
+  if (event) {
+    const q = plainTeams(event, ticker), label = plainTeams(raw, ticker);
+    return [kalshiTitle(q, label || "Yes"), kalshiTitle(q, label ? `Not ${label}` : "No")];
+  }
   if (!title) return null;
-  const name = label && !/^(yes|no)$/i.test(label) && !title.toLowerCase().includes(label.toLowerCase()) ? `${title}: ${label}` : title;
-  if (m.status === "active") return { ticker, name, result: "open" };
+  const name = raw && !/^(yes|no)$/i.test(raw) && !title.toLowerCase().includes(raw.toLowerCase()) ? `${title}: ${raw}` : title;
+  return [name, `${name}: No`];
+}
+
+/** `event`: Kalshi's answer about the event, when it came and is this bet's. */
+export function overBetOf(ticker: string, m: Record<string, unknown>, event?: Record<string, unknown> | null): OverBet | null {
+  const names = namesOf(ticker, m, event && event.event_ticker === m.event_ticker ? text(event.title) : "");
+  if (!names) return null;
+  if (m.status === "active") return { ticker, names, result: "open" };
   // "determined" can still be amended or disputed (lib/settle.ts): not final
-  if (m.status !== "finalized" && m.status !== "settled") return { ticker, name, result: null };
-  if (m.result === "yes" || m.result === "no") return { ticker, name, result: m.result };
+  if (m.status !== "finalized" && m.status !== "settled") return { ticker, names, result: null };
+  if (m.result === "yes" || m.result === "no") return { ticker, names, result: m.result };
   const paid = Number.parseFloat(text(m.settlement_value_dollars));
-  return { ticker, name, result: "none", ...(paid >= 0 && paid <= 1 ? { yesPaid: paid } : {}) };
+  return { ticker, names, result: "none", ...(paid >= 0 && paid <= 1 ? { yesPaid: paid } : {}) };
+}
+
+async function ask(path: string, key: string): Promise<Record<string, unknown> | null> {
+  const res = await fetch(`${kalshiBase()}/${path}`, { cache: "no-store", signal: AbortSignal.timeout(WAIT_MS) });
+  return res.ok ? ((await res.json()) as Record<string, Record<string, unknown> | undefined>)[key] ?? null : null;
 }
 
 /** What Kalshi says about a bet Kismet doesn't list; null: no such bet, or no answer. `allow`: the caller's rate limit, asked before a real request. */
@@ -33,10 +52,10 @@ export async function overBet(id: string, allow: () => Promise<boolean>, now = D
   if (hit && hit.until > now) return hit.bet;
   if (!(await allow())) return null;
   try {
-    const res = await fetch(`${kalshiBase()}/markets/${encodeURIComponent(ticker)}`, { cache: "no-store", signal: AbortSignal.timeout(WAIT_MS) });
-    if (!res.ok) return null;
-    const { market } = (await res.json()) as { market?: Record<string, unknown> };
-    const bet = market ? overBetOf(ticker, market) : null;
+    const market = await ask(`markets/${encodeURIComponent(ticker)}`, "market");
+    // by the ticker Kalshi gives: it can't be read from the bet's own (a player's points end in two parts, "-CHITJONES30-10")
+    const event = market?.event_ticker ? await ask(`events/${encodeURIComponent(String(market.event_ticker))}`, "event").catch(() => null) : null;
+    const bet = market ? overBetOf(ticker, market, event) : null;
     if (bet) {
       if (held.size >= MAX_HELD) held.clear();
       held.set(ticker, { bet, until: bet.result === null || bet.result === "open" ? now + AGAIN_MS : Infinity });   // a final result never changes

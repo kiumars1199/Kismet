@@ -70,7 +70,7 @@ function Game({ bets, alone, isAdded, onToggle, notice }: { bets: ParlayBet[]; a
       <p className="mb-2 text-xs text-muted">{first.sport}{day && <> · {day}</>} · {first.kalshi ? "Kalshi" : "Polymarket"}</p>
       <ul>
         {bets.map((b) => (
-          <Row key={b.leg.market_id + b.leg.side_index} b={b} title={b.title.startsWith(`${name}: `) ? b.title.slice(name.length + 2).replace(/^./, (c) => c.toUpperCase()) : b.title} added={isAdded(b)} onToggle={() => onToggle(b)}
+          <Row key={b.leg.market_id + b.leg.side_index} b={b} title={(b.title.startsWith(`${name}: `) ? b.title.slice(name.length + 2).replace(/^./, (c) => c.toUpperCase()) : b.title).replace(/ \((?:.+ )?vs .+\)$/, "")} added={isAdded(b)} onToggle={() => onToggle(b)}
             reason={notice?.id === b.leg.market_id && notice.side === b.leg.side_index ? notice.text : null} />
         ))}
       </ul>

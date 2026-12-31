@@ -15,6 +15,7 @@ import { kalshiChanceLine } from "@/lib/kalshiChance";
 import type { ApiRow } from "@/lib/api";
 import type { Store } from "@/lib/data/store";
 import type { Tier } from "@/lib/entitlements";
+import { withTopic } from "@/lib/taxonomy";
 import { FilterState } from "@/lib/filters/state";
 import { honestList } from "@/lib/data/honest";
 import { BY_CHANCE, RANGES, chanceLine } from "@/lib/ice-home";
@@ -41,7 +42,7 @@ export async function digestBets(stores: DigestStores, tier: Tier, userId: strin
     rows.push(...((await listBody(store, f, tier, key))?.rows ?? []));
   }
   return rows.slice(0, MAX_DIGEST_BETS).map(({ market: m, side }) => ({
-    id: m.id, title: `${m.niche.toUpperCase()} · ${isKalshiBet(m) ? kalshiTitle(m.question, side.outcome) : fullTitle(m, side)}`, outcome: "",   // the title names the side
+    id: m.id, title: withTopic(m, isKalshiBet(m) ? kalshiTitle(m.question, side.outcome) : fullTitle(m, side)), outcome: "",   // the title names the side
     ask: side.ask, fee: side.fee ?? null,
     pays: isKalshiBet(m) ? kalshiPaysText(side.ask, m.fee_mult) : betQuote(m, side).paysText, win_prob: side.win_prob, side_index: side.side_index, closes_at: m.closes_at, ...(timeIsStart(m) ? { starts: true } : {}),
     ...(isKalshiBet(m) ? { chance_line: kalshiChanceLine(m, side) } : honest ? { chance_line: chanceLine(m, side) } : {}),

@@ -25,7 +25,7 @@ const side = (i: 0 | 1) => ({ side_index: i, outcome: i ? "No" : "Yes", ask: 0.5
 const run = async (r: AlertRule, list: ReturnType<typeof w>[], extra: Partial<Deps> = {}) => {
   const insert = vi.fn(async (e: object) => ({ id: "e", ...e })), looked: string[] = [];
   const closes = new Map(list.map((x) => [x.market_id, x.snapshot?.closes_at ?? at + D]));
-  const fetchMarket = async (id: string) => { looked.push(id); return { id, question: id, niche: "nfl", category: "sports", closes_at: closes.get(id), sides: [side(0), side(1)], best: side(0), tokens: ["a", "b"] } as unknown as Market; };
+  const fetchMarket = async (id: string) => { looked.push(id); return { id, question: id, niche: "nfl", tags: ["nfl"], category: "sports", closes_at: closes.get(id), sides: [side(0), side(1)], best: side(0), tokens: ["a", "b"] } as unknown as Market; };
   await runRules([r], { repo: { journal: { list: async () => [] }, watchlist: { list: async () => list }, alert_events: { insert }, alert_rules: { update: async () => null } }, now: NOW, timeZone: "UTC", memory: new Map(), fetchMarket, fetchMarkets: async () => ({ rows: [] }), fetchBook: async () => null, ...extra } as unknown as Deps);
   return { told: insert.mock.calls.map(([e]) => (e as { market_id: string }).market_id), looked };
 };

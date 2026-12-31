@@ -353,11 +353,13 @@ export function plainTitle(m: M, s: S): string {
   return generic(m, s, q).replace(/\s+/g, " ").trim();
 }
 
-/** The same bet where no card shows the game beside it (an email, an alert, My bets): "Lakers to beat Hornets", "Lakers to win map 1 (vs Hornets)". */
+/** The same bet with its game, wherever the game is not shown beside it (Today, Parlay, an email, an alert, My bets): "Lakers to beat Hornets", "Lakers to win map 1 (vs Hornets)". */
 export function fullTitle(m: M, s: S): string {
   const t = plainTitle(m, s), g = teamsOf(m.event ?? "");
-  if (!g || g.every((x) => t.includes(x))) return t;
-  const mine = g.findIndex((x) => t.startsWith(`${x} `)), other = g[mine === 0 ? 1 : 0];
+  // "RCD Espanyol de Barcelona to win" names one team, not Barcelona too: the longer name is looked for first, and taken out
+  const [long, short] = g && g[0].length < g[1].length ? [g[1], g[0]] : g ?? ["", ""];
+  if (!g || (t.includes(long) && t.replaceAll(long, "").includes(short))) return t;
+  const mine = g.findIndex((x) => t.startsWith(`${x} `) || t.startsWith(`${x}: `)), other = g[mine === 0 ? 1 : 0];
   return mine < 0 ? `${t} (${g[0]} vs ${g[1]})` : t === `${g[mine]} to win` ? `${g[mine]} to beat ${other}` : `${t} (vs ${other})`;
 }
 /** fullTitle from only the question and the side's name, all a logged bet keeps: the game is read from the question itself. */
