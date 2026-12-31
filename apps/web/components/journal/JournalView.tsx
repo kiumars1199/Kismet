@@ -14,7 +14,7 @@ import { chancePct } from "@/lib/chance";
 import { useEntitlements } from "@/lib/entitlements";
 import { fetchEnds } from "@/lib/fetchEnds";
 import { cash, DASH, edge, formatCount, money, pct, plural, ret } from "@/lib/format";
-import { beatClose, betPays, breakdown, byHand, clv, day, fromCsv, hasPage, idsToSettle, KALSHI_PARLAY_PREFIX, OWN_BET_PREFIX, pnl, priceFrom, settledLine, settlePatch, splitBets, splitWorth, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
+import { beatClose, betPays, breakdown, byHand, clv, day, fromCsv, hasPage, idsToSettle, KALSHI_PARLAY_PREFIX, kalshiGrades, OWN_BET_PREFIX, pnl, priceFrom, settledLine, settlePatch, splitBets, splitWorth, stake, summarize, toCsv, type Result, type Settlement } from "@/lib/journal";
 import { getRepo, storeReady } from "@/lib/repo";
 import { together } from "@/lib/together";
 import { useOnce } from "@/lib/useOnce";
@@ -174,9 +174,10 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
                 <Stat label="Staked" value={money(s.staked)} />
                 <Stat label="Profit / loss" value={s.settled ? money(s.pnl, true) : DASH} info={<InfoTip label="What profit / loss means" text="What your settled bets paid back, minus what you paid for them, fees included. Open bets don't count yet." />} />
                 <Stat label="Return (ROI)" value={ret(s.roi)} info={<InfoTip label="What return means" text="Your profit or loss as a share of what you staked on settled bets. +10% means $10 made for every $100 bet." />} />
-                <Stat label="Win rate" value={pct(s.win_rate)} info={<InfoTip label="What win rate means" text="How many of your settled bets won. Void and split bets don't count. A high win rate can still lose money: likely bets pay little." />} />
-                <Stat label="Beat the closing price" value={beat.of ? `${formatCount(beat.n)} of ${plural(beat.of, "bet")}` : DASH}
-                  info={<InfoTip label="What beating the closing price means" text={`You beat the closing price when you paid less than the price just before the market closed.${s.avg_clv === null ? "" : ` On average: ${pro ? edge(s.avg_clv) : ret(clvRel)}.`}`} />} />
+                <Stat label="Win rate" value={pct(s.win_rate)} info={<InfoTip label="What win rate means" text="How many of your settled bets won. Refunded and part-paid bets don't count. A high win rate can still lose money: likely bets pay little." />} />
+                {/* not when every bet is one that never gets a closing price: it read "—" for good (Dec 31) */}
+                {rows.some((r) => !byHand(r.market_id) && kalshiGrades(r.market_id) === null) && <Stat label="Beat the closing price" value={beat.of ? `${formatCount(beat.n)} of ${plural(beat.of, "bet")}` : DASH}
+                  info={<InfoTip label="What beating the closing price means" text={`You beat the closing price when you paid less than the price just before the market closed.${s.avg_clv === null ? "" : ` On average: ${pro ? edge(s.avg_clv) : ret(clvRel)}.`}`} />} />}
               </div>
               {!rows.some((r) => r.result !== null)
                 ? <p className={`${card} p-5 text-sm text-muted`}>Charts appear once a bet settles.</p>
@@ -220,7 +221,7 @@ function PnlSplit({ rows, total }: { rows: JournalEntry[]; total: number }) {
   return <div className={`grid gap-4 ${same ? "" : "md:grid-cols-2"}`}>{table("Profit by sport", "pnl-sport", sports)}{!same && table("Topic totals", "pnl-topic", topics)}</div>;
 }
 
-const RESULT_TEXT: Record<Result | "open", string> = { won: "Won", lost: "Lost", void: "Void", split: "Part paid", open: "Open" };
+const RESULT_TEXT: Record<Result | "open", string> = { won: "Won", lost: "Lost", void: "Refunded", split: "Part paid", open: "Open" };
 const PILL: Record<Result | "open", string> = {
   open: "border-accent-border text-accent", won: "border-positive/40 text-positive", lost: "border-negative/40 text-negative",
   void: "border-border text-muted", split: "border-border text-muted",
@@ -351,7 +352,7 @@ function EditDialog({ row, onClose }: { row: JournalEntry | null; onClose: () =>
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-muted">Result</span>
             <Segmented label="Result" value={result} onChange={setResult}
-              options={[{ value: "open", label: "Open" }, { value: "won", label: "Won" }, { value: "lost", label: "Lost" }, { value: "void", label: "Void" }, { value: "split", label: row.result === "split" ? "Part paid" : "Split 50/50" }]} />
+              options={[{ value: "open", label: "Open" }, { value: "won", label: "Won" }, { value: "lost", label: "Lost" }, { value: "void", label: "Refunded" }, { value: "split", label: row.result === "split" ? "Part paid" : "Split 50/50" }]} />
           </div>
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">Note<textarea value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} rows={2} className={input} /></label>
           <div className="flex justify-between gap-2">
