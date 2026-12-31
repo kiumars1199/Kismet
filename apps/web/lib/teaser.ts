@@ -91,7 +91,7 @@ export async function eventTeaser(id: string): Promise<Teaser | null> {
 }
 
 // "Kismet has a verdict on this market": most bets are ones we don't rate (Dec 31)
-export const TEASER_LINE = "Kismet shows the chance and what $10 pays. Sign up free to see both.";
+export const TEASER_LINE = "Kismet shows the chance to win and what it pays. Sign up free to see both.";
 export const TEASER_DESCRIPTION = `${TEASER_LINE} Market analytics, not financial advice.`;
 
 /** /signup's title and description. Plain /signup (and its ready-made twin): the general ones. */

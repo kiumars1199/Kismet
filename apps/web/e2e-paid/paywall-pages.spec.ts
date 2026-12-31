@@ -5,7 +5,7 @@ import { expect, test, type Page } from "./fixtures";
 import flagsFixture from "../test/fixtures/flags.json";
 
 const PAID_ONLY = ["capacity_usd", "limit_price", "limit_edge", "retention", "\"theta\"", "\"cov\""];
-const TEASER_LINE = "Kismet has a verdict on this market. Sign up free to see it.";
+const TEASER_LINE = "Kismet shows the chance to win and what it pays. Sign up free to see both.";
 const fixture = flagsFixture as unknown as { flags: { id: string; event_id: string }[] };
 const m = fixture.flags[0]!;
 
