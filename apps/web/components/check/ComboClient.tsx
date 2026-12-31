@@ -177,6 +177,9 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     finally { setBusy(false); }   // a refusal (404, network, duplicate, full) keeps the room it held: giving it back would move the page
   }
 
+  /** One bet out. "A parlay holds at most 10 bets." is no longer the news once there is room. */
+  const removeLeg = (at: number) => { setLinkNote(""); setLegs(legs.filter((_, j) => j !== at)); };
+
   /** A shared parlay's link, pasted: its bets join the ones already here. */
   async function addParlay(link: string, all: Ref[]) {
     asked.current++;
@@ -357,7 +360,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
                 {/* a Kalshi bet's line stays on one line once scored; a Polymarket one can wrap to two, whose room is held */}
                 <p className={`mt-0.5 text-[12px] text-muted ${l.marketId.startsWith(KALSHI_ID_PREFIX) ? "" : "min-h-9 sm:min-h-4"}`}>{legLine(l, b)}</p>
               </div>
-              <button type="button" aria-label={`Remove ${l.question}`} onClick={() => setLegs(legs.filter((_, j) => j !== i))} className="min-h-11 min-w-11 rounded-input border border-border text-soft">✕</button>
+              <button type="button" aria-label={`Remove ${l.question}`} onClick={() => removeLeg(i)} className="min-h-11 min-w-11 rounded-input border border-border text-soft">✕</button>
             </li>
           );
         })}
@@ -428,7 +431,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
             {c.drop && dropLeg && c.drop.numbers.score !== null && n.score !== null && c.drop.numbers.score > n.score && (
               <div data-testid="combo-drop" className="flex flex-col gap-2 rounded-input border border-accent-border bg-bg p-3">
                 <p className="text-[13px] text-soft">Weakest bet: &ldquo;{dropLeg.question}&rdquo;. Without it: {chancePct(c.drop.numbers.chance)} chance, pays {parlayX(c.drop.numbers.multiplier)}, score {c.drop.numbers.score}.</p>
-                <button type="button" onClick={() => setLegs(legs.filter((_, j) => j !== c.drop!.index))} className="min-h-11 self-start rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Drop that bet</button>
+                <button type="button" onClick={() => removeLeg(c.drop!.index)} className="min-h-11 self-start rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Drop that bet</button>
               </div>
             )}
             <details data-testid="combo-why" className="text-[13px] text-muted">

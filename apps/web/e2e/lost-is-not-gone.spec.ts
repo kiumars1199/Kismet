@@ -33,6 +33,8 @@ test("a parlay link with a closed bet still says so once the payout is in", asyn
   await page.goto(`/check/combo?legs=${encodeURIComponent([...refs, "nothing-like-this:0"].join(","))}`);
   await expect(page.getByTestId("combo-mult")).toHaveText(/^[\d,]+\.\d\dx$/);
   await expect(page.getByTestId("combo-note")).toHaveText("Some bets in that link aren't open any more.");
+  await page.getByRole("button", { name: /^Remove / }).first().click();   // the parlay is theirs now: the line about the link goes
+  await expect(page.getByTestId("combo-note")).not.toContainText("in that link");
 });
 
 test("the topic picker never says none open when the counts didn't load", async ({ page }) => {
