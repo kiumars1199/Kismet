@@ -49,12 +49,17 @@ it("a player's bet keeps the player's name", async () => {
   expect(await words({ title: "Portland vs Washington: Threes", yes_sub_title: "Trey Murphy III: 1+", status: "finalized", result: "no" }, 0)).toContain("Portland vs Washington: Threes: Trey Murphy III: 1+");
 });
 it("Kalshi is asked once about a final bet, never over the limit, and never about something that is no ticker", async () => {
-  const f = kalshi(won);
+  const f = kalshi(won, 200, "Cincinnati vs Indianapolis");
   await overBet(ID, yes); await overBet(ID, yes, Date.now() + 86_400_000);
   expect(f).toHaveBeenCalledTimes(2);   // the bet and its game
   expect(await overBet("kalshi:KXOTHER-1", async () => false)).toBeNull();
   expect(await overBet("kalshi:../x", yes)).toBeNull();
   expect(f).toHaveBeenCalledTimes(2);
+});
+it("a final bet whose game didn't come is asked about again, so its short name doesn't stay", async () => {
+  kalshi(won); expect((await overBet(ID, yes, 0))?.names[0]).toBe("Cincinnati wins");
+  kalshi(won, 200, "Cincinnati vs Indianapolis");
+  expect((await overBet(ID, yes, 61_000))?.names[0]).toBe("Cincinnati to beat Indianapolis");
 });
 it("no such bet, or no answer: the usual page not found", async () => {
   kalshi(null, 404); expect(await overBet(ID, yes)).toBeNull();

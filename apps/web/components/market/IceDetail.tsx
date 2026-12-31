@@ -110,7 +110,7 @@ export function PriceToday({ m, s, nonPick = false }: { m: Market; s: Side; nonP
   return (
     <section aria-labelledby="today-h" data-testid="price-today" className="flex min-h-[140px] flex-col gap-2">
       <div className="flex items-baseline justify-between">
-        <h3 id="today-h" className={`${tight} text-lg font-bold`}>Price today</h3>
+        <h2 id="today-h" className={`${tight} text-lg font-bold`}>Price today</h2>
         {has && <span data-testid="price-today-move" className="text-[13px] text-muted">{wholePct(a)} → {wholePct(b)}</span>}
       </div>
       {failed   // it said "No price history for this bet yet": nobody knew (Dec 25)
@@ -167,7 +167,7 @@ export function HowToPlace({ m, s, nonPick = false }: { m: Market; s: Side; nonP
   ];
   return (
     <section aria-labelledby="how-h" data-testid="how-to-place" className="flex flex-col gap-3">
-      <h3 id="how-h" className={`${tight} text-lg font-bold`}>How to place it</h3>
+      <h2 id="how-h" className={`${tight} text-lg font-bold`}>How to place it</h2>
       <ol className="flex flex-col gap-3">
         {steps.map((t, i) => (
           <li key={i} className="flex items-start gap-3 text-[15px] text-text">
@@ -191,7 +191,7 @@ export function BestPriceBlock({ m, s }: { m: Market; s: Side }) {
   const kalshiPaysMore = bp.best?.venue === "kalshi" && !!bp.kalshi.url;
   return (
     <section aria-labelledby="bestprice-h" data-testid="best-price" className="flex flex-col gap-2 rounded-[18px] border border-border bg-surface p-4">
-      <h3 id="bestprice-h" className={`${tight} text-lg font-bold`}>Payout on each site</h3>
+      <h2 id="bestprice-h" className={`${tight} text-lg font-bold`}>Payout on each site</h2>
       {bp.line && <p data-testid="best-price-line" className="text-[15px] font-semibold text-accent-soft">{bp.line}</p>}
       <ul className="flex flex-col">
         {bp.venues.map((v) => (

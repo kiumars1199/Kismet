@@ -13,7 +13,7 @@ export const TOUR_KEY = "me:v1:tour";
 const STEPS = [
   { sel: ['[data-testid="bet-card"]', "article[data-row]", "[data-tour-empty]"], title: "A bet",
     body: "Each row shows what the bet pays (like \"1.45x\"), its chance and where that chance comes from, and when it closes. Tap it for details. Any bet can lose." },
-  { sel: ['[role="tablist"][aria-label="Payout range"]', '[data-testid="filter-bar"]', '[role="group"][aria-label="Quick filters"]'], title: "Narrow the list",
+  { sel: ['[role="tablist"][aria-label="Payout range"]', '[role="group"][aria-label="Quick filters"]'], title: "Narrow the list",
     body: "Pick a payout range, then a sport. Bigger payouts pay more and win less often." },
   { sel: ['header [role="combobox"]', '[role="combobox"]'], title: "Search any bet",
     body: "Type a team or a topic and see its chance and what it pays today." },

@@ -58,7 +58,7 @@ export async function overBet(id: string, allow: () => Promise<boolean>, now = D
     const bet = market ? overBetOf(ticker, market, event) : null;
     if (bet) {
       if (held.size >= MAX_HELD) held.clear();
-      held.set(ticker, { bet, until: bet.result === null || bet.result === "open" ? now + AGAIN_MS : Infinity });   // a final result never changes
+      held.set(ticker, { bet, until: bet.result === null || bet.result === "open" || !event ? now + AGAIN_MS : Infinity });   // a final result never changes; without the event its name is Kalshi's short one: ask again
     }
     return bet;
   } catch { return null; }
