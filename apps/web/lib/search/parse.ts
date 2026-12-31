@@ -120,6 +120,8 @@ function onDay(hours: Hours, day: { from: number; to: number } | undefined, now:
   return at(0).to > start ? at(0) : at(1);
 }
 
+const TO_ONE = /^(\d{1,3}) to (?:1|one)(?=\s*(?:$|[?!.]|(?:bets?|picks?|games?)\b))/i;
+
 /** Dec 30: "bitcoin this month", "nba next week", "fed next year" looked for those words in a bet's title. A title that has them still comes first (asWords).
  *  Kalshi's months and years end at midnight in New York, so where the clock is ahead of it, a month's last bets are not the next month's. */
 const PERIOD = /^(?:(?<which>this|next)\s+(?<unit>month|year|week|weekend)|(?:the\s+)?end of (?:the\s+|this\s+)?(?<end>month|year))(?=\s|$|[,;]|[?!.]+(?:\s|$))/i;
@@ -199,6 +201,8 @@ const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   newest: (p) => ((p.sort = { key: "newest", dir: "desc" }), { kind: "sort", label: "Newest first" }),
   "biggest payout": (p) => ((p.sort = { key: "pays", dir: "desc" }), { kind: "sort", label: "Biggest payout first" }),
   ...Object.fromEntries(["big payout", "big payouts", "high payout", "high payouts", "highest payout", "highest payouts", "huge payout", "huge payouts"].map((w) => [w, (p: ParsedQuery) => ((p.sort = { key: "pays", dir: "desc" }), { kind: "sort" as const, label: "Biggest payout first" })])),
+  // a cheap bet is one with a low price, so a big payout ("cheap nba bets" found nothing, Dec 30)
+  ...Object.fromEntries(["cheap", "cheaper", "cheapest"].map((w) => [w, (p: ParsedQuery) => ((p.sort = { key: "pays", dir: "desc" }), { kind: "sort" as const, label: "Biggest payout first" })])),
   "biggest payouts": (p) => ((p.sort = { key: "pays", dir: "desc" }), { kind: "sort", label: "Biggest payout first" }),
   // No scan lists a game in play (Dec 24: 0 of 13,971 bets), so "live" as a filter always came back empty. What is on soonest is the honest answer.
   ...Object.fromEntries(["live", "live now", "in play"].map((w) => [w, (p: ParsedQuery) => ((p.sort = { key: "closes", dir: "asc" }), { kind: "sort" as const, label: "Closing soon first" })])),
@@ -272,6 +276,8 @@ const RULES: Rule[] = [
     const [stake, back] = [+m[1].replace(/,/g, ""), +m[2].replace(/,/g, "")];
     return stake > 0 && back > stake && back / stake <= 1000 ? approxPays(p, r2(back / stake)) : null;
   }],
+  // "chiefs win $20", "lakers to win $50": what you hope to win is in no title. Not "win $1 million"
+  [re(String.raw`(?:to\s+)?wins?\s+(?:me\s+)?\$\d[\d,]*(?:\.\d+)?(?!\s*(?:k|m|b|thousand|million|billion)\b)`), () => null],
   // "pays 2", "pays over 3", "pays double", "10 times my money". A number too big for a payout, or one that goes on ("pays 2 to 1"), is not one
   [re(String.raw`(?:pays?|paying)\s+(?:over|above|more than|at least)\s+(\d{1,2}(?:\.\d+)?)(?!\s*(?:to|and|or|dollars?|cents?|c)\b)`), (m, p) => (+m[1] > 1 ? pays(p, [+m[1], Infinity], `Pays ${xs(+m[1])}+`) : null)],
   [re(String.raw`(?:pays?|paying)\s+(\d{1,2}(?:\.\d+)?)(?!\s*(?:to|and|or|dollars?|cents?|c)\b)`), (m, p) => (+m[1] > 1 ? approxPays(p, +m[1]) : null)],
@@ -464,6 +470,13 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
       p.chips.push({ kind: "time", label: `NFL, week ${wk![1]}`, raw: wk![0] });
       textChip = null;
       rest = rest.slice(wk![0].length).trimStart();
+      continue;
+    }
+    // "nba 2 to 1": odds, when no name or "score" was typed before it ("arsenal 2 to 1" may be how a game ends)
+    const odds = c.asWords || p.text.length ? null : TO_ONE.exec(rest);
+    if (odds) {
+      p.chips.push({ ...approxPays(p, 1 + +odds[1]!), raw: odds[0] });
+      rest = rest.slice(odds[0].length).trimStart();
       continue;
     }
     const amount = economy(rest, raw);
