@@ -49,3 +49,23 @@ test("another tap after it, and the first is not made", async ({ page }) => {
   await page.waitForTimeout(1_500);
   await expect(page.locator("dialog[open]")).toHaveCount(0);
 });
+
+test("Today: a star tapped after the top of the page is live but before the cards are is saved, once", async ({ page }) => {
+  let open = () => {};
+  const gate = new Promise<void>((ok) => { open = ok; });
+  await page.route(/_next\/static\/chunks\//, async (r) => {
+    const answer = await r.fetch();
+    if ((await answer.text()).includes("Saved to My list")) await gate;   // the cards' code alone is late
+    await r.fulfill({ response: answer }).catch(() => {});
+  });
+  await page.goto("/?ven=kalshi", { waitUntil: "commit" });
+  await page.waitForFunction(() => (window as { __early?: unknown }).__early === undefined && document.querySelector("[data-watch]"));   // the page's own keeper of early taps is done
+  const star = page.locator("[data-watch]:visible").first();
+  expect(await star.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps$")))).toBe(false);
+  await star.click();
+  await page.waitForTimeout(300);
+  open();
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+  await page.waitForTimeout(700);
+  await expect(star).toHaveAttribute("aria-pressed", "true");   // made twice, it would be off again
+});
