@@ -38,9 +38,10 @@ export const kalshiLogTarget = (m: Market, s: Side): LogTarget =>
   ({ id: m.id, question: m.question, category: m.category, niche: m.niche, side_index: s.side_index, outcome: s.outcome, win_prob: s.fair?.prob ?? null, fee_mult: m.fee_mult });
 
 /** A double tap's second half: within half a second and a finger's width of the tap that logged the bet. "See My bets" takes the button's place, so
- *  tapping "I placed this" twice left Today for My bets (Dec 31). `detail` is 0 for a click from the keyboard, which is never one. */
-export const secondTap = (first: { at: number; x: number; y: number } | null, e: { timeStamp: number; detail: number; clientX: number; clientY: number }): boolean =>
-  !!first && e.detail > 0 && e.timeStamp - first.at < 500 && Math.hypot(e.clientX - first.x, e.clientY - first.y) < 30;
+ *  tapping "I placed this" twice left Today for My bets (Dec 31). `detail` is 0 for a click from the keyboard, which is never one, and a
+ *  mouse counts its own double clicks there, so a quick click on "Undo" after another one still counts. */
+export const secondTap = (first: { at: number; x: number; y: number } | null, e: { timeStamp: number; detail: number; clientX: number; clientY: number; nativeEvent: Event }): boolean =>
+  !!first && e.detail > ((e.nativeEvent as Partial<PointerEvent>).pointerType === "mouse" ? 1 : 0) && e.timeStamp - first.at < 500 && Math.hypot(e.clientX - first.x, e.clientY - first.y) < 30;
 
 /** One button per bet and side: where the page lets you switch sides, "Logged $10 at 45%" for the side you bet stayed up over the other one,
  *  and "Undo" and "Change amount" changed the first (Dec 28). A new side starts afresh; the first is still in My bets. */
