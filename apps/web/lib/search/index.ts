@@ -23,7 +23,12 @@ const SPELLED = new Set(("salah haaland mbappe messi ronaldo neymar bellingham p
   "ingram butler mahomes kelce allen burrow hurts barkley jefferson chase henry purdy stroud daniels maye jacobs goff gibbs parsons garrett rodgers bowers crosby ovechkin mcdavid matthews makar pastrnak bedard celebrini hughes " +
   "judge ohtani betts trout harper skubal skenes sinner alcaraz djokovic medvedev swiatek gauff osaka serena scheffler mcilroy tiger woods spieth hamilton norris leclerc mcgregor pereira adesanya usyk joshua canelo crawford " +
   "drake kendrick beyonce rihanna adele weeknd eminem oscars grammys emmys spiderman batman moana shrek biden harris obama newsom starmer macron").split(" "));
-export const typo: Fuzzy = (term) => (/\d/.test(term) || SPELLED.has(term) ? 0 : term.length >= 9 ? 2 : term.length >= 5 ? 1 : 0);
+/** Everyday words the same happened to: "wheat" listed 1,221 Oklahoma City Thunder bets (heat), "trial" the Trail Blazers, "recession" longest receptions, "valentine"
+ *  Palestine. A plural whose singular is a bet's word ("goals", "robots") is not here: that guess is right. */
+const WORDS = new Set(("recession wheat sugar cattle bonds trial independent flood chess poker interception interceptions birdie ballon singer concert streaming premiere iphone border alive loser losers police valentine " +
+  "bread burger water solar trucks crash marines bombs shooter terror swing bettor words phrase leaks winger pitcher catcher batter running punter coaches managers owner owners pitch mascot batting streak trick walks " +
+  "comedy drama anime manga marvel franchise watches sculpture novel nobel hiking hunting kitten fence media hackers server april loans debit nurse diving luger padel").split(" "));
+export const typo: Fuzzy = (term) => (/\d/.test(term) || SPELLED.has(term) || WORDS.has(term) ? 0 : term.length >= 9 ? 2 : term.length >= 5 ? 1 : 0);
 /** `w` with two neighbouring letters the other way round: "cheifs", "eagels" (Dec 26). Two letters off for `typo`, one slip on a phone. */
 export const swaps = (w: string): string[] => (w.length < 5 || /\d/.test(w) ? [] : [...w.slice(1)].flatMap((c, k) => (c === w[k] ? [] : [w.slice(0, k) + c + w[k] + w.slice(k + 2)])));
 /** `q` with each word that finds nothing by itself put right, or null when one can't be. Word by word, so a long search of common words costs a few
@@ -31,7 +36,7 @@ export const swaps = (w: string): string[] => (w.length < 5 || /\d/.test(w) ? []
 function unswapped(q: string, finds: (word: string) => boolean): string | null {
   const words: string[] = [];
   for (const w of tokenize(q)) {
-    const right = finds(w) ? w : SPELLED.has(w) ? undefined : swaps(w).find(finds);
+    const right = finds(w) ? w : SPELLED.has(w) || WORDS.has(w) ? undefined : swaps(w).find(finds);
     if (!right) return null;
     words.push(right);
   }
