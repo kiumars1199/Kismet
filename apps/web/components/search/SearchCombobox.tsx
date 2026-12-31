@@ -303,6 +303,7 @@ function Combobox() {
     <div
       ref={box}
       role="search"
+      aria-label="Search Kismet"
       className={open
         ? "fixed inset-0 z-50 flex flex-col gap-3 bg-background p-4 md:relative md:inset-auto md:z-40 md:block md:w-full md:max-w-[340px] md:bg-transparent md:p-0"
         : "relative size-11 flex-none md:h-auto md:w-full md:min-w-0 md:max-w-[340px] md:flex-initial"}

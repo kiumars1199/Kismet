@@ -43,6 +43,9 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   const [busy, setBusy] = useState(false);
   const [scoring, setScoring] = useState(false);
   const [note, setNote] = useState("");
+  // What a shared link left out. Kept apart from `note`, which every check clears: on Pro the check starts by itself, so "Some bets in that link
+  // aren't open any more" was gone before anyone read it, over the payout of a smaller parlay (Dec 31). Goes when a bet is added or looked up.
+  const [linkNote, setLinkNote] = useState("");
   const [lost, setLost] = useState<Ref[]>([]);   // bets of a link whose lookup got no answer: kept in the address, and asked for again on a tap
   const [limit, setLimit] = useState(false);
   const [scored, setScored] = useState<Scored | null>(null);
@@ -84,7 +87,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
         const got = await Promise.all(refs.map((r) => lookup({ m: r.m, side: r.side })));
         initial = got.filter((x): x is Listed => !!x && x !== "lost");
         setLost(refs.filter((_, i) => got[i] === "lost"));
-        if (got.includes(null)) setNote("Some bets in that link aren't open any more.");
+        if (got.includes(null)) setLinkNote("Some bets in that link aren't open any more.");
         setBusy(false);
       } else initial = readStored();
       legsRef.current = initial; setLegs(initial);
@@ -150,7 +153,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
       if (!link) { setHits([]); return setNote(LONG_LINK); }
       body = { ...body, link };
     }
-    setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setHits([]);
+    setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setLinkNote(""); setHits([]);
     try {
       const r = await fetchEnds("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (r.status === 404) return setNote("We couldn't find an open bet at that link.");
@@ -177,7 +180,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   /** A shared parlay's link, pasted: its bets join the ones already here. */
   async function addParlay(link: string, all: Ref[]) {
     asked.current++;
-    setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setHits([]);
+    setEngaged(true); setIncoming(true); setBusy(true); setNote(""); if (link) setLinkNote(""); setHits([]);   // "Try again" on a bet that didn't load has no link: what the link left out still holds
     const have = new Set(legsRef.current.map((l) => l.marketId)), fresh = all.filter((r) => !have.has(r.m));
     try {
       const got = await Promise.all(fresh.map((r) => lookup(r)));
@@ -194,9 +197,9 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
       setLost(fresh.filter((_, i) => got[i] === "lost"));
       if (!all.length) setNote("We couldn't read any bets in that link.");
       else if (!fresh.length) setNote("Those bets are already in your parlay.");
-      else if (full) setNote(t && t !== "premium" ? legLimitText(t) : `A parlay holds at most ${most} bets.`);
+      else if (full) setLinkNote(t && t !== "premium" ? legLimitText(t) : `A parlay holds at most ${most} bets.`);
       else if (got.every((l) => !l)) setNote("We couldn't find open bets at that link.");
-      else if (got.some((l) => !l)) setNote("Some bets in that link aren't open any more.");
+      else if (got.some((l) => !l)) setLinkNote("Some bets in that link aren't open any more.");
     } finally { setBusy(false); }
   }
 
@@ -271,7 +274,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     if (parseLink(q)) return void add({ link: q });
     const unread = unreadLinkText(q);
     if (unread) { setHits([]); return setNote(unread); }
-    setBusy(true); setNote("");
+    setBusy(true); setNote(""); setLinkNote("");
     if (typing.current) clearTimeout(typing.current);   // Add asks now: the search queued by the typing would only ask the same thing again
     try { await search(q); } finally { setBusy(false); }
   }
@@ -332,7 +335,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
       </div>
       <div className="-my-2.5 min-h-10 text-[13px] text-muted sm:min-h-6" role="status" aria-live="polite" data-testid="combo-note">{busy ? "Looking it up…" : scoring ? "Working out your parlay…" : (
         <>
-          {note}{note && missing.length > 0 && " "}
+          {[linkNote, note].filter(Boolean).join(" ")}{(linkNote || note) && missing.length > 0 && " "}
           {missing.length > 0 && <>{missing.length === 1 ? "1 bet in that link didn't load." : `${missing.length} bets in that link didn't load.`} <button type="button" onClick={() => void addParlay("", missing)} className="-my-3 py-3 font-semibold text-accent-hover underline">Try again</button></>}
         </>)}</div>
 
