@@ -2,7 +2,7 @@
 // only today's 30, grouped by game with "who wins" first. One site per answer (a parlay is placed on one): `site`, where the
 // parlay's bets already are, else Kalshi; the other one only when that finds nothing.
 import { plainLines } from "@/lib/search/typed";
-import { plainTitle } from "@/lib/card";
+import { fullTitle } from "@/lib/card";
 import { betQuote } from "@/lib/betFigures";
 import { legOf, pastDated } from "@/lib/combos";
 import { apply, nowFor } from "@/lib/filters/apply";
@@ -124,7 +124,7 @@ function find(store: Store, typed: string, kalshi: boolean, tz?: string): Parlay
       if (pay.pays === null || !Number.isFinite(pay.pays) || pay.pays < 1.05 || pay.ask === null || !(pay.ask > 0 && pay.ask < 1) || !(s.win_prob_low > 0)) continue;
       if (!within(pay.ask, chance) || !within(pay.pays, p.pays)) continue;
       const bet = {
-        leg: legOf(m, s), title: kalshi ? kalshiTitle(m.question, s.outcome) : plainTitle(m, s), game, sport: sportLabel(m), closes_at: m.closes_at, kalshi,
+        leg: legOf(m, s), title: kalshi ? kalshiTitle(m.question, s.outcome) : fullTitle(m, s), game, sport: sportLabel(m), closes_at: m.closes_at, kalshi,
         ...(kalshi && !m.starts_at ? { undated: true } : {}),   // no start time known: closes_at is Kalshi's settlement deadline, weeks after the game
         // "kelce td" began with "not Travis Kelce" (Dec 26): unless a No was typed, the bet itself. A total has no such side.
         asked: named.has(m.id) ? 2 : Number(way === undefined && (!kalshi || kalshiBetTypes(m).includes("totals")) || s.side_index === (way ?? 0)),

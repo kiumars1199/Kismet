@@ -1,4 +1,4 @@
-// The side of a Kalshi bet a typed line or winner asks for, on Today. The list shows each bet's likelier side, so "tre jones over 14.5" gave "Not Tre Jones: 15+"
+// The side of a bet a typed line or winner asks for, on Today. The list shows each bet's likelier side, so "tre jones over 14.5" gave "Not Tre Jones: 15+"
 // and "lakers -5.5" gave "Not Los Angeles Lakers wins by over 5.5" (Dec 29). Check a bet and All bets have the same rules in lib/check/.
 import { spreadAsked, spreadOff } from "@/lib/check/spread";
 import { winnerAsked, winnerIs } from "@/lib/check/winner";
@@ -11,6 +11,18 @@ import type { Side, StoreMarket } from "@/lib/types";
 const UNDER = /\b(?:under|below|fewer|less|at most)\b|\bu ?\d/i, OVER = /\b(?:over|above|more|at least)\b|\bo ?\d/i;
 /** A bet's Yes, by its label: "Over 229.5 points", "Tre Jones: 15+", "$92,000 or above"; "40° or below". Not a spread's "wins by over 5.5". */
 const YES_OVER = /^(?!.*\bwins? by\b).*(?:\bover \$?\d|\d\+|\bor (?:above|more)\b|\babove \$?\d)/i, YES_UNDER = /\bor (?:below|less|fewer)\b|\b(?:under|below) \$?\d/i;
+
+/** Polymarket's lines: named sides ("Over" / "Under"), or a Yes to a question ("Will Bitcoin be above $54,000", "3+ times"). "Between" is neither. */
+const ASKS_OVER = /\b(?:above|over|more than|greater than|higher than|at least) \$?\d|\d\+|\bor (?:more|above|higher)\b|\breach \$?\d|\(HIGH\)/i, ASKS_UNDER = /\b(?:below|under|less than|fewer than|lower than|at most|dip to) \$?\d|\bor (?:fewer|less|below|lower)\b|\(LOW\)/i;
+function polySide(m: StoreMarket, under: boolean): Side | undefined {
+  const named = m.sides.findIndex((s) => (under ? /^under\b/i : /^over\b/i).test(s.outcome));
+  if (named >= 0) return m.sides[named];
+  if (!/^yes$/i.test(m.sides[0]!.outcome) || /\bbetween\b/i.test(m.question)) return undefined;
+  const more = ASKS_OVER.test(m.question), less = ASKS_UNDER.test(m.question);
+  return more === less ? undefined : m.sides[more === under ? 1 : 0];
+}
+/** "kelce touchdown", "anytime td", "first touchdown scorer": the player scoring it. Most don't in one game, so the list was all "not to score" (Dec 31). */
+const TOUCHDOWN = /\b(?:touchdowns?|tds?|scorers?)\b/i, SCORES_ONE = /\b(?:anytime|first|1st) (?:touchdown|td)\b/i, NOT = /\b(?:not|no|won[’']?t|doesn[’']?t)\b/i;
 
 export type SideTyped = typeof sideTyped;
 /** Picks the side for each bet: a side, null = the opposite of the spread or the winner typed, so not listed, undefined = the words don't say.
@@ -28,6 +40,13 @@ export function sideTyped(typed: string, words: string, found: readonly StoreMar
     const all = [...is.values()];
     if (all.includes(true) && !all.includes("unclear")) return (m) => (is.has(m) ? (is.get(m) ? m.sides[who.not ? 1 : 0] : null) : undefined);
   }
+  const scores = TOUCHDOWN.test(typed) ? (NOT.test(typed) ? 1 : 0) : undefined;
+  const line = lineSide(typed, words, read);
+  return scores === undefined ? line : (m) => (SCORES_ONE.test(m.question) && !/^(?:over|under)\b|\d\+/i.test(m.sides[0]!.outcome) ? m.sides[scores] : line?.(m));
+}
+
+/** "over 47.5", "15+": the side of a line. */
+function lineSide(typed: string, words: string, read: (s: string) => ParsedQuery): ((m: StoreMarket) => Side | undefined) | undefined {
   // the parser drops "over" before an amount, and before an economy number ("inflation over 3.2%" listed "3.2% or below", Dec 30): there it is still in the
   // words' own piece of the search. "over 60%" is a win chance, so not one of the words
   const said = read(typed).chips.filter((c) => c.kind === "text").map((c) => c.raw);
@@ -37,7 +56,7 @@ export function sideTyped(typed: string, words: string, found: readonly StoreMar
   const numbers = under || over ? null : new Set(words.match(/\b\d{1,3}\b/g));
   if (numbers && !numbers.size) return undefined;
   return (m) => {
-    if (!m.id.startsWith(KALSHI_ID_PREFIX)) return undefined;
+    if (!m.id.startsWith(KALSHI_ID_PREFIX)) return numbers ? undefined : polySide(m, under);   // "under 47.5" listed "48 or more points" (Dec 31)
     const label = m.sides[0]!.outcome;
     if (numbers) { const n = /: (\d{1,3})\+$/.exec(label); return n && numbers.has(n[1]!) ? m.sides[0] : undefined; }
     return YES_OVER.test(label) ? m.sides[under ? 1 : 0] : YES_UNDER.test(label) ? m.sides[under ? 0 : 1] : undefined;
