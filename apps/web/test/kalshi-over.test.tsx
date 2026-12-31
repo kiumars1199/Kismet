@@ -35,6 +35,12 @@ it("named as it was while it was open, with its game", async () => {
   expect(await words(won, 1, "Cincinnati vs Indianapolis")).toContain("Cincinnati vs Indianapolis: Cincinnati not to win This bet lost.");
   expect(await words({ title: "Full Game: Over 43.5 points scored", yes_sub_title: "Over 43.5 points", status: "finalized", result: "no" }, 1, "Cincinnati vs Indianapolis: Total Points")).toContain("Cincinnati vs Indianapolis: 43 or fewer points This bet won.");
 });
+it("the game is asked for by the ticker Kalshi gives, not one read from the bet's", async () => {
+  const f = kalshi({ title: "Tre Jones: 10+ points", yes_sub_title: "Tre Jones: 10+", status: "finalized", result: "yes", event_ticker: "KXNBAPTS-26DEC29CHIATL" }, 200, "Chicago vs Atlanta: Points", "KXNBAPTS-26DEC29CHIATL");
+  const bet = await overBet("kalshi:KXNBAPTS-26DEC29CHIATL-CHITJONES30-10", yes);
+  expect(f.mock.calls.map((c) => c[0].split("/").slice(-2).join("/"))).toEqual(["markets/KXNBAPTS-26DEC29CHIATL-CHITJONES30-10", "events/KXNBAPTS-26DEC29CHIATL"]);
+  expect(bet?.names).toEqual(["Chicago vs Atlanta: Tre Jones, 10 or more points", "Chicago vs Atlanta: Tre Jones, 9 or fewer points"]);
+});
 it("another event's title is never used; Kalshi's own title then, without its marks", async () => {
   const gas = { title: "Will average **gas prices** be above $3.14?", yes_sub_title: "Above $3.14", status: "finalized", result: "yes" };
   expect(await words(gas, 0, "Some other event", "KXOTHER-1")).toContain("Will average gas prices be above $3.14? This bet won.");

@@ -52,8 +52,9 @@ export async function overBet(id: string, allow: () => Promise<boolean>, now = D
   if (hit && hit.until > now) return hit.bet;
   if (!(await allow())) return null;
   try {
-    // at the same time: an event's ticker is the bet's without its last part (overBetOf checks that it is this bet's)
-    const [market, event] = await Promise.all([ask(`markets/${encodeURIComponent(ticker)}`, "market"), ask(`events/${encodeURIComponent(ticker.replace(/-[^-]*$/, ""))}`, "event").catch(() => null)]);
+    const market = await ask(`markets/${encodeURIComponent(ticker)}`, "market");
+    // by the ticker Kalshi gives: it can't be read from the bet's own (a player's points end in two parts, "-CHITJONES30-10")
+    const event = market?.event_ticker ? await ask(`events/${encodeURIComponent(String(market.event_ticker))}`, "event").catch(() => null) : null;
     const bet = market ? overBetOf(ticker, market, event) : null;
     if (bet) {
       if (held.size >= MAX_HELD) held.clear();
