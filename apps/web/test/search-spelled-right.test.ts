@@ -1,5 +1,5 @@
 // Dec 31, on the real published list: a well-known name with no bet open was taken for somebody else's a letter or two away.
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { buildKalshiHomeStore } from "@/lib/data/kalshi-home";
 import { indexFromFile } from "@/lib/data/kalshi-index";
 import { searchParlayBets } from "@/lib/data/parlaySearch";
