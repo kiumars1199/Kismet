@@ -1,5 +1,6 @@
 // The Best bets card in plain language (docs/OVERHAUL.md §B, docs/overhaul-contract.md § Card, rules R2-1, R2-4).
 // Pure functions, unit-tested in test/card.test.ts: the card component only lays these out.
+import { cap, denied, MORE_VERBS, willDo } from "@/lib/cardStatement";
 import { STRONG_RECORD_NEFF, dayMonth, money, odds } from "@/lib/format";
 import type { Market, Side } from "@/lib/types";
 import { multX } from "@/lib/mult";
@@ -195,7 +196,7 @@ const RULES: Rule[] = [
     if (!r || !yesNo(s)) return null;
     const kind = r[1]!.toLowerCase() === "highest" ? "high" : "low";
     const where = r[2]!, when = dates(r[4]!);
-    let v = r[3]!.replace(/^between\s+/i, "").replace(/(\d)-(\d)/g, "$1–$2");
+    let v = r[3]!.replace(/^between\s+/i, "").replace(/^(-?\d+)°[CF] and (?=-?\d+°[CF]$)/, "$1–").replace(/(\d)-(\d)/g, "$1–$2");
     const up = /\s+or (?:higher|above|more)$/i.test(v), down = /\s+or (?:lower|below|less)$/i.test(v);
     v = v.replace(/\s+or (?:higher|above|more|lower|below|less)$/i, "");
     const yes = isYes(s);
@@ -206,7 +207,7 @@ const RULES: Rule[] = [
   },
   // "Will it rain in Phoenix, AZ on November 17?"
   (_m, s, q) => {
-    const r = /^Will it (rain|snow) in (.+?) (on|by) (.+?)\?*$/i.exec(q);
+    const r = /^Will it (rain|snow) in (.+?) (on|by|the week of) (.+?)\?*$/i.exec(q);
     if (!r || !yesNo(s)) return null;
     const w = r[1]!.toLowerCase();
     return `${isYes(s) ? w[0]!.toUpperCase() + w.slice(1) : `No ${w}`} in ${r[2]} ${r[3]!.toLowerCase()} ${dates(r[4]!)}`;
@@ -235,6 +236,8 @@ const RULES: Rule[] = [
   (_m, s, q) => {
     if (!yesNo(s) || /^Will /i.test(q)) return null;
     const yes = isYes(s), to = yes ? "to" : "not to", t = tidy(q);
+    const margin = /^Exact Margin: (?:(Tie)|(.+) by (\d+(?:–\d+|\+)))$/i.exec(t);
+    if (margin) return margin[1] ? `The game ${to} end in a tie` : `${team(margin[2]!)} ${to} win by ${margin[3]!.replace("+", " or more")} points`;
     const td = /^(.+?): (?:(Anytime Touchdown)|Team First TD \((.+)\))$/i.exec(t);
     if (td) return `${td[1]} ${to} score ${td[2] ? "a touchdown" : `the ${td[3]}' first touchdown`}`;
     const tds = /^(.+?): (\d+)\+ Touchdowns$/i.exec(t);
@@ -259,7 +262,7 @@ const RULES: Rule[] = [
 const VERBS = new Set(("be win lose say post reach dip hit sell score have get make end transit finish close open rise fall " +
   "release announce launch take target top beat pass sign leave join become remain stay go happen visit meet resign drop " +
   "raise cut hold increase decrease approve ban return appear run lead qualify advance play record break land strike " +
-  "achieve publish process hike publicly ipo form invade attack agree file buy acquire merge default trade mention tweet").split(" "));
+  "achieve publish process hike publicly ipo form invade sweep attack agree file buy acquire merge default trade mention tweet").split(" "));
 
 /** The No side of a number, said the other way round (Dec 30): "Google not to close above $285" is "to close at or below $285", "not to publish fewer than 4
  *  notices" is "to publish 4 or more notices". Only where one number decides it: undefined = say it with "not". */
@@ -280,25 +283,25 @@ function generic(m: M, s: S, q: string): string {
   const there = /^Will there be\s+(.+)$/i.exec(t);
   const count = there && /^(more|fewer) than (\d[\d,]*) (.+)$/i.exec(there[1]!);
   if (count && !isYes(s) && yesNo(s)) return `${count[2]} or ${/^more$/i.test(count[1]!) ? "fewer" : "more"} ${count[3]}`;
-  if (there && yesNo(s)) return isYes(s) ? `${there[1]![0]!.toUpperCase()}${there[1]!.slice(1)}` : /^(?:a|an) /i.test(there[1]!) ? there[1]!.replace(/^an? /i, "No ") : /^no /i.test(there[1]!) ? there[1]!.replace(/^no /i, "At least one ") : `Not ${there[1]}`;
+  if (there && yesNo(s)) return isYes(s) ? `${there[1]![0]!.toUpperCase()}${there[1]!.slice(1)}` : /^(?:a|an) /i.test(there[1]!) ? there[1]!.replace(/^an? /i, "No ") : /^no /i.test(there[1]!) ? there[1]!.replace(/^no /i, "At least one ") : denied(there[1]!);
   const will = /^Will\s+(.+)$/i.exec(t);
   if (will && yesNo(s)) {
     const words = will[1]!.split(" ");
     // Words inside a quoted title are not the verb: “If I Don't Leave I'm Gonna Stay” … win
     let quoted = false;
-    const i = words.findIndex((w, k) => {
+    const verbIn = (verbs: ReadonlySet<string>) => words.findIndex((w, k) => {
       if (/^[“"]/.test(w)) quoted = true;
-      const hit = !quoted && k > 0 && VERBS.has(w.toLowerCase());
+      const hit = !quoted && k > 0 && words[k - 1] !== "to" && verbs.has(w.toLowerCase());
       if (/[”"][,.]?$/.test(w)) quoted = false;
       return hit;
     });
-    if (i > 0) {
-      const subj = words.slice(0, i).join(" ").replace(/^(the|a|an) /, (x) => x[0]!.toUpperCase() + x.slice(1)), pred = words.slice(i).join(" ");
-      return isYes(s) ? `${subj} to ${pred}` : ((no) => (no ? `${subj} to ${no}` : `${subj} not to ${pred}`))(turned(pred));
-    }
-    return isYes(s) ? will[1]! : `Not: ${will[1]}`;
+    let i = verbIn(VERBS);
+    if (i < 0) { quoted = false; i = verbIn(MORE_VERBS); }
+    if (i > 0) { const pred = words.slice(i).join(" "); return willDo(words.slice(0, i).join(" "), pred, isYes(s), turned(pred)); }
+    const said = cap(will[1]!);
+    return isYes(s) ? said : `Not: ${said}`;
   }
-  if (yesNo(s)) return isYes(s) ? t : `No ${t}`;
+  if (yesNo(s)) return isYes(s) ? t : /^(?:is|are|does|do|did|has|have|can|what|who|which|how|when|where|why)\b|: Will /i.test(t) ? `${t}: No` : denied(t);
   // named outcome on an unknown shape: a team or player in a head-to-head, else the outcome against the question
   const ts = teamsOf(q) ?? teamsOf(m.event);
   if (ts?.some((x) => x.toLowerCase() === team(s.outcome).toLowerCase() || x.toLowerCase().startsWith(team(s.outcome).toLowerCase())))
