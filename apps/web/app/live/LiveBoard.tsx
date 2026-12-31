@@ -5,7 +5,8 @@ import { LinkPending } from "@/components/shell/LinkPending";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
-import { LIVE_DOWN, LIVE_EMPTY, LIVE_MORE, LIVE_REFRESH_MS, liveFigures, type LiveBody, type LiveGame } from "@/lib/live";
+import { LIVE_DOWN, LIVE_EMPTY, LIVE_MORE, LIVE_NEXT, LIVE_REFRESH_MS, liveFigures, type LiveBody, type LiveGame, type NextGame } from "@/lib/live";
+import { ClosesLine, useWhen } from "@/components/clock";
 import { fetchEnds } from "@/lib/fetchEnds";
 
 /** One request at a time, so one that never answers must end: it froze the prices for good (Dec 24). */
@@ -58,13 +59,41 @@ export function LiveBoard({ initial }: { initial?: LiveBody }) {
   // no answers for a while: "no games in progress" is not known any more either (Dec 25)
   if (!body || (late && !body.games.length)) return late ? <p role="status" className="text-[15px] text-muted">Couldn&apos;t get the live prices. Trying again.</p> : <p aria-busy="true" className="text-[15px] text-muted">Loading live prices…</p>;
   if (body.unavailable) return <p data-testid="live-down" className="text-[15px] text-muted">{LIVE_DOWN}</p>;
-  if (!body.games.length) return <p data-testid="live-empty" className="text-[15px] text-muted">{LIVE_EMPTY}</p>;
+  if (!body.games.length) {
+    return (
+      <div className="grid grid-cols-1 gap-4">
+        <p data-testid="live-empty" className="text-[15px] text-muted">{LIVE_EMPTY}</p>
+        {!!body.next?.length && (
+          <section data-testid="live-next" aria-labelledby="live-next-h" className="rounded-[18px] border border-border bg-surface px-4 py-2">
+            <h2 id="live-next-h" className="pt-2 text-[17px] font-semibold text-text">{LIVE_NEXT}</h2>
+            <ul>{body.next.map((g) => <Next key={g.key} g={g} />)}</ul>
+          </section>
+        )}
+      </div>
+    );
+  }
   return (
     <div data-testid="live-games" className="grid grid-cols-1 gap-4">
       {late && <p role="status" data-testid="live-late" className="text-[15px] text-warning">These prices may be out of date. Trying to get new ones.</p>}
       {body.games.map((g) => <Game key={g.key} g={g} />)}
       {body.more && <p data-testid="live-more" className="text-[13px] text-muted">{LIVE_MORE}</p>}
     </div>
+  );
+}
+
+/** A game that has not started: its bets are in All bets. */
+function Next({ g }: { g: NextGame }) {
+  const when = useWhen(g.startsAt);
+  return (
+    <li className="border-t border-border first:border-t-0">
+      <Link href={`/markets?q=${encodeURIComponent(g.title)}`} className="flex min-h-11 items-center gap-3 rounded-input py-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="break-words text-[15px] font-semibold text-text">{g.title}<LinkPending late /></span>
+          <span className="text-[13px] text-muted">{when.game} · <ClosesLine at={g.startsAt} start /></span>
+        </div>
+        <span aria-hidden="true" className="text-xl leading-none text-muted">›</span>
+      </Link>
+    </li>
   );
 }
 
