@@ -63,9 +63,11 @@ export const betName = (m: Market, side: 0 | 1 | null): string => {
   return shortBet(m.id.startsWith(KALSHI_ID_PREFIX) ? kalshiTitle(m.question, s.outcome) : fullTitle(m, s), 80);
 };
 /** What a price alert starts on: 2 points under this side's price now, so it waits for a drop. null: no price on it. */
+/** The lowest price an alert can wait for. A bet already there gets no target filled in: it said "alert you right away: pick a lower one", and there is none (Dec 31). */
+const LOWEST = 0.01;
 export const targetFor = (m: Market, side: 0 | 1 | null): number | null => {
   const ask = (m.sides[side ?? m.best.side_index] ?? m.best).ask;
-  return ask > 0 && ask < 1 ? Math.max(0.01, Math.round((ask - 0.02) * 100) / 100) : null;
+  return ask > LOWEST && ask < 1 ? Math.max(LOWEST, Math.round((ask - 0.02) * 100) / 100) : null;
 };
 
 /** An alert keeps a copy of its list's filters. When that list is gone (a saved view since deleted, or "Current filters", which was only ever that day's), the
@@ -413,8 +415,8 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
         {d.kind === "market_price" && (
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
             Tell me when the price is this or lower
-            <NumberInput ariaLabel="Target price, as a percent" value={d.threshold === null ? null : +(d.threshold * 100).toFixed(1)} onChange={(v) => set({ threshold: v === null ? null : Math.min(0.99, Math.max(0.01, v / 100)) })} suffix="%" min={1} />
-            {nowAsk > 0 && nowAsk < 1 && <span data-testid="price-now" className="font-normal">It&apos;s {price(nowAsk)} now.{d.threshold !== null && d.threshold >= nowAsk ? " This would alert you right away: pick a lower one to wait for a drop." : ""}</span>}
+            <NumberInput ariaLabel="Target price, as a percent" value={d.threshold === null ? null : +(d.threshold * 100).toFixed(1)} onChange={(v) => set({ threshold: v === null ? null : Math.min(0.99, Math.max(LOWEST, v / 100)) })} suffix="%" min={1} />
+            {nowAsk > 0 && nowAsk < 1 && <span data-testid="price-now" className="font-normal">It&apos;s {price(nowAsk)} now.{nowAsk <= LOWEST ? " An alert can't go below 1%, so there is no drop to wait for." : d.threshold !== null && d.threshold >= nowAsk ? " This would alert you right away: pick a lower one to wait for a drop." : ""}</span>}
           </label>
         )}
         {d.kind === "edge_change" && (
