@@ -28,7 +28,9 @@ export interface ParseCtx { cities?: string[]; now?: number; tz?: string; asName
 const H = 3_600_000, D = 24 * H;
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const xs = (n: number) => `${r2(n)}x`;
-const title = (s: string) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+/** Initials stay capitals in "Searching for ...": "Afc Champion", "Nba Mvp", "Us Iran" (Dec 31). */
+const INITIALS = /\b(?:[an]fc|nfl|nba|nhl|mlb|mls|ufc|wwe|ncaa|cfp|mvp|roty|tds?|pga|epl|psg|usc|ucla|lsu|tcu|byu|smu|unc|us|usa|uk|eu|un|uae|ai|gdp|cpi|fbi|cia|ceo|aoc|rfk|gta|nyc|btc|eth|xrp|wti)\b/gi;
+const title = (s: string) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(INITIALS, (w) => w.toUpperCase());
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 const NUM = String.raw`(\d+(?:\.\d+)?)`;
 const CASH = String.raw`\$?(\d[\d,]*(?:\.\d+)?)(?:\s?(?:dollars|bucks))?`;
@@ -717,6 +719,8 @@ export function relax(p: ParsedQuery, step: RelaxStep): ParsedQuery | null {
       if (!p.text.length) return null;
       // "jobs january" with no such bet: the jobs bets there are, not bitcoin's and the Fed's in January (Dec 30)
       if (p.topics?.length && p.text.every((w) => MONTH_OR_YEAR.test(w))) return { ...p, text: [], chips: drop(["text"]) };
+      // the words are all that was typed ("afc champion", whose topic is ours): "Showing Afc Champion instead" listed AFC Wrexham (Dec 31)
+      if (p.chips.every((c) => c.kind === "text")) return null;
       return { text: p.text, chips: p.chips.filter((c) => c.kind === "text"), liftsLongShotFloor: false };
   }
 }

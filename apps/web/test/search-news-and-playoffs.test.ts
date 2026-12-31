@@ -2,7 +2,7 @@
 // "make the playoffs" began with Counter-Strike, and "afc champion" with AFC Wrexham.
 import { expect, test } from "vitest";
 import { buildSearch } from "@/lib/search";
-import { parse } from "@/lib/search/parse";
+import { parse, relax } from "@/lib/search/parse";
 import { asSearched } from "@/lib/search/spelling";
 
 const bet = (id: string, question: string) => ({ id, question, event: question, slug: id, sides: [{ outcome: "Yes" }, { outcome: "No" }], tags: [], niche: "", category: "", market_type: "yes/no", derived: {} });
@@ -31,4 +31,13 @@ test("the playoffs are not esports', and the AFC's champion is the NFL's", () =>
   expect(read("cs2 playoffs").topics).toEqual(["sports.esports.counter-strike-2"]);
   for (const q of ["afc champion", "nfc championship", "afc title"]) expect(read(q).topics).toEqual(["sports.nfl"]);
   expect(read("afc wrexham").topics).toBeUndefined();
+});
+test("nothing open: it is not \"showing\" what it could not find", () => {
+  for (const step of ["return", "pays", "time", "text"] as const) expect(relax(read("afc champion"), step)).toBeNull();
+  expect(relax(read("lakers tomorrow"), "text")?.text).toEqual(["lakers"]);
+});
+test("initials keep their capitals", () => {
+  const label = (q: string) => read(q).chips.map((c) => c.label).join(" · ");
+  expect(label("afc champion")).toBe("AFC Champion");
+  expect(label("ukraine war")).toBe("Ukraine War");
 });
