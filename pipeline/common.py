@@ -59,6 +59,10 @@ def taker_fee(category, p):
 
 def classify(tag_slugs):
     s = {TAG_ALIASES.get(t, t) for t in tag_slugs}
+    # Polymarket tags its sports games "games", and video games too: the Steam Awards and GTA VI were Sports (Dec 31).
+    # Those are also "pop-culture", with no sport beside it, and carry Culture's 1% fee.
+    if "pop-culture" in s and s & CATEGORY_PRIORITY[0][1] == {"games"}:
+        s -= {"games"}
     cat = "other"
     for name, slugs in CATEGORY_PRIORITY:
         if s & slugs:
