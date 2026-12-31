@@ -21,6 +21,7 @@ describe("bowl games", () => {
   });
   it("one bowl by its name: Kalshi's games say only the teams (Dec 31)", () => {
     for (const q of ["rose bowl", "Rose Bowl game", "sugar bowl tonight", "cotton bowl", "pop-tarts bowl"]) expect(find(q), q).toEqual(["Illinois vs North Carolina", "James Madison vs Pittsburgh"]);
+    expect(parse("rose bowl").chips.map((c) => c.label)).toEqual(["College football"]);   // what the list is, not that one game
     expect(find("illinois peach bowl")).toEqual(["Illinois vs North Carolina"]);
   });
   it("the Super Bowl stays the Super Bowl", () => {

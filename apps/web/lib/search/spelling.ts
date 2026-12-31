@@ -1,5 +1,6 @@
 // How people type a name against how Kalshi and Polymarket write it (Dec 26): "jamarr chase" for Ja'Marr Chase, "cj stroud" for C.J. Stroud,
 // "saint louis" for St. Louis, "atletico" for Atlético. Pure and small: both search indexes read it (lib/search/index.ts, lib/data/kalshi-index.ts).
+import { BOWL_NAMES } from "./bowls";
 
 /** QA-A #47: letters NFKD leaves whole, spelled out, so "Bodø" is "bodo" (not "bod", which prefix-matched "The Body"). */
 const FOLD: Record<string, string> = { "ø": "o", "æ": "ae", "œ": "oe", "ß": "ss", "đ": "d", "ð": "d", "ł": "l", "þ": "th", "ı": "i" };
@@ -61,7 +62,7 @@ const DARTS = /\b(?:(?:pdc )?world darts(?: championships?)?|darts world champio
  *  host a Super Bowl, or nothing. The Super Bowl and the Pro Bowl are their own. */
 const BOWLS = /(?<!\b(?:super|pro) ?)\b(?:(?:college )?bowl (?:games?|season)|college bowls?|bowls)\b/g;
 /** One bowl by its name (Dec 31: "rose bowl" and "cotton bowl game" found nothing). Kalshi's games are named by their teams alone, so the college games are what there is. */
-const ONE_BOWL = /\b(?:rose|sugar|orange|peach|fiesta|cotton|citrus|gator|alamo|holiday|liberty|sun|texas|music city|las vegas|armed forces|independence|pop[- ]?tarts|reliaquest) bowl(?: games?)?\b/g;
+const ONE_BOWL = new RegExp(`\\b${BOWL_NAMES}\\b`, "g");
 /** "nfc championship", "afc title game": Kalshi writes "National Football Conference Champion". */
 const CONFERENCE = /\b([an]fc) (?:championships?|title)(?: game)?\b/g;
 /** "chiefs win total", "chiefs season wins", "chiefs over 10.5 wins": the bets on a team's wins in a season, not its next game or that game's total (Dec 27). */

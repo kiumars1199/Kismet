@@ -4,6 +4,7 @@ import type { FilterState, SortKey } from "@/lib/filters/state";
 import { TAXONOMY } from "@/lib/taxonomy";
 import type { MarketType } from "@/lib/types";
 import { plainLines } from "./typed";
+import { BOWL_NAMES } from "./bowls";
 import { COLLEGE_TOO, CONTEXT_ALIASES, TEXT_ALIASES, TOPIC_ALIASES } from "./aliases";
 
 export const SLUG_URL = /polymarket\.com\/(?:[a-z]{2}\/)?(?:event|market)\/([^/?#\s]+)/i;
@@ -333,6 +334,7 @@ const SAID: Rule[] = [
   // "same game parlay", "3 leg parlay": how a parlay is asked for, not a bet's name (Dec 30)
   [/^(?:same[- ]game|\d{1,2}[- ]?(?:legs?|teams?|picks?))(?=\s+parlays?(?:\s|$|[,;?!.]))/i, () => null],
   [re("(?:bets?|picks?) of the (?:day|week|night)|top (?:\\d+ )?(?:bets|picks)"), () => null],
+  [re(BOWL_NAMES), (_, p) => addTopic(p, "sports.cfb")],   // the label says what is listed: college football, not that one game
   [re("nfl champions?"), (_, p) => said(p, "super bowl")],
   [re("(?:it )?snow(?:s|ing|fall)?"), (_, p) => said(p, "snow", "weather.precipitation")],
   [re("(?:it )?rain(?:s|ing)?"), (_, p) => addTopic(p, "weather.precipitation")],
