@@ -7,7 +7,7 @@
 import { LinkPending } from "@/components/shell/LinkPending";
 import { numberChars, typedNumber } from "@/lib/check/price";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { feePerShare } from "@/lib/calc";
 import { cardVenue } from "@/lib/card";
 import { useEntitlements } from "@/lib/entitlements";
@@ -37,6 +37,11 @@ export function LogUpsell() {
 export const kalshiLogTarget = (m: Market, s: Side): LogTarget =>
   ({ id: m.id, question: m.question, category: m.category, niche: m.niche, side_index: s.side_index, outcome: s.outcome, win_prob: s.fair?.prob ?? null, fee_mult: m.fee_mult });
 
+/** A double tap's second half: within half a second and a finger's width of the tap that logged the bet. "See My bets" takes the button's place, so
+ *  tapping "I placed this" twice left Today for My bets (Dec 31). `detail` is 0 for a click from the keyboard, which is never one. */
+export const secondTap = (first: { at: number; x: number; y: number } | null, e: { timeStamp: number; detail: number; clientX: number; clientY: number }): boolean =>
+  !!first && e.detail > 0 && e.timeStamp - first.at < 500 && Math.hypot(e.clientX - first.x, e.clientY - first.y) < 30;
+
 /** One button per bet and side: where the page lets you switch sides, "Logged $10 at 45%" for the side you bet stayed up over the other one,
  *  and "Undo" and "Change amount" changed the first (Dec 28). A new side starts afresh; the first is still in My bets. */
 export function LogBetButton(props: Props) {
@@ -53,6 +58,7 @@ function OneBet({ market, side = 0, target, price, stakeUsd, className = "" }: P
   const [amount, setAmount] = useState<string | null>(null);   // the "Change amount" box: null = closed
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
+  const tap = useRef<{ at: number; x: number; y: number } | null>(null);   // the tap that logged it
   const [undoing, setUndoing] = useState(false);   // Undo is on its way: the bet is still in the list for a moment
   const s = market ? (typeof side === "number" ? market.sides[side] ?? market.best : side) : null;
   const t: LogTarget | null = target ?? (market && s ? { id: market.id, question: market.question, category: market.category, niche: market.niche, side_index: s.side_index, outcome: s.outcome, win_prob: s.win_prob } : null);
@@ -81,7 +87,7 @@ function OneBet({ market, side = 0, target, price, stakeUsd, className = "" }: P
         .catch((e: unknown) => { setErr(!(e instanceof SignedOut)); setSaved((s) => (s?.row === saved.row ? { ...s, stake: was } : s)); });
     };
     return (
-      <div data-testid="log-bet-done" onClick={(e) => e.stopPropagation()} className="relative z-10 flex min-h-11 flex-wrap items-center gap-x-2 text-xs text-muted">
+      <div data-testid="log-bet-done" onClickCapture={(e) => { if (secondTap(tap.current, e)) { e.preventDefault(); e.stopPropagation(); } }} onClick={(e) => e.stopPropagation()} className="relative z-10 flex min-h-11 flex-wrap items-center gap-x-2 text-xs text-muted">
         <span role="status">Logged {cash(saved.stake)} at {fmtPrice(saved.p)}.</span>
         {amount === null ? (
           <>
@@ -109,6 +115,7 @@ function OneBet({ market, side = 0, target, price, stakeUsd, className = "" }: P
   const log = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!valid || busy) return;
+    tap.current = { at: e.timeStamp, x: e.clientX, y: e.clientY };
     setBusy(true); setErr(false);
     const fee = t.id.startsWith(KALSHI_ID_PREFIX) ? kalshiFee(p, t.fee_mult) : feePerShare(p, s ? betFeeRate(s, t.category) : feeRate(t.category));   // each venue charges its own fee
     try {
