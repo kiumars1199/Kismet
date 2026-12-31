@@ -132,7 +132,7 @@ const STATS: Record<string, string[]> = {
 };
 const STAT = /\b(?:assist|steal|block|(?:double|triple)[ -]double|interception|anytime touchdown|shots on goal|home run|strikeout)(?=s?\b)/g;
 const SUM = /\b(points\W+(?:and )?)?rebounds\b(\W+(?:and )?assists\b)?/;   // "Points + Rebounds + Assists"
-const MAYBE = /° or (?:above|below)|\bocasio\b|\brobert f\.? kennedy\b|\bnext presidential election\b|\bprice up\b|\bgdp\b|\bjobs numbers\b|\bunemployment\b|\b(?:steal|block|(?:double|triple)[ -]double|interception|shots on goal|home run|strikeout)s?\b|mrbeast|\dbps\b|\d\+? bps\b|maintains? rate|\bno change\b|\btie$|\breceptions?\b|\brebounds?\b|\bko\b|\bcfp\b|college football playoff|[a-z]&[a-z]|['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
+const MAYBE = /° or (?:above|below)|\bocasio\b|\brobert f\.? kennedy\b|\bnext presidential election\b|\bu\.s\. presidential election\b|\bprice up\b|\bgdp\b|\bjobs numbers\b|\bunemployment\b|\b(?:steal|block|(?:double|triple)[ -]double|interception|shots on goal|home run|strikeout)s?\b|mrbeast|\dbps\b|\d\+? bps\b|maintains? rate|\bno change\b|\btie$|\breceptions?\b|\brebounds?\b|\bko\b|\bcfp\b|college football playoff|[a-z]&[a-z]|['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
 /** "fed decision january", "cpi december" found nothing (Dec 27): the titles say "in Jan 2027". On its own: many titles have a date, and need nothing else. */
 const MONTH = /\b(?:Jan|Feb|Mar|Apr|Ju[nl]|Aug|Sept?|Oct|Nov|Dec)\b/;
 const MONTHS: Record<string, string[]> = { Jan: ["january"], Feb: ["february"], Mar: ["march"], Apr: ["april"], Jun: ["june"], Jul: ["july"], Aug: ["august"], Sep: ["september"], Sept: ["september"], Oct: ["october"], Nov: ["november"], Dec: ["december"] };
@@ -184,6 +184,7 @@ function typedInstead(title: string): string[] {
   // Dec 31: Kalshi's title has no year, so "2028 election" and "vance 2028" found nothing. The next one is 2028's until it is held
   if (/\bprice up\b/.test(s)) out.push("down");   // "bitcoin down" is the other side of "BTC price up in next 15 mins?"
   if (/\bnext presidential election\b/.test(s)) out.push("2028", "president");
+  if (/\bu\.s\. presidential election\b/.test(s)) out.push("next", "president");   // now titled "2028 U.S. Presidential Election winner?": "next president" found nothing
   if (/\bmrbeast\b/.test(s)) out.push("mr", "beast");
   for (const w of s.match(NTHS) ?? NONE) out.push(NTH[w]!);
   out.push(...month, ...numbers(s), ...(short ?? NONE).flatMap((w) => SHORT[w]!));

@@ -377,6 +377,7 @@ const SAID: Rule[] = [
   [re("jobs? (?:report|numbers)"), (_, p) => addTopic(p, "finance.jobs")],
   [re("shut(?:s|ting)? down"), (_, p) => said(p, "shutdown")],
   // the Oscars' and Grammys' own names: "best" was taken as "best return first", which left "picture" (Dec 30)
+  [re("(?:best|top) (?:movie|film)(?: of the year)?|(?:movie|film) awards?"), (m, p) => said(p, /award/i.test(m[0]) ? "oscar" : "best picture")],   // the Oscar's name (Dec 31)
   [re("best (?:picture|actor|actress|director|supporting actor|supporting actress|original score|original song|original screenplay|adapted screenplay|animated feature|animated film|new artist|international feature|documentary|visual effects|song|album|movie|film|drama|comedy)"), (m, p) => said(p, m[0].toLowerCase())],
   // "lakers next game", "next chiefs game": the bets open are the next game's, and no title says "next". Not "next president", or a game's name
   [/^next(?=\s+(?:\S+\s+){0,3}(?:games?|match|matches|fights?)(?:\s|$|[,;?!.]))/i, () => null],
@@ -390,6 +391,8 @@ const SAID: Rule[] = [
   [re("(overs|unders)"), (m, p) => (addType(p, "totals"), said(p, m[1]!.toLowerCase().slice(0, -1)))],
   [/^players?(?=\s+(?:points|pts|rebounds|assists|threes|3s|yards|touchdowns|tds|goals|shots|strikeouts|hits|home runs|receptions)(?:\s|$|[,;?!.]))/i, (_, p) => (addType(p, "props"), { kind: "type" as const, label: "Props" })],
   [re("(?:number (?:1|one)|#1|no\\.? ?1) songs?"), (_, p) => said(p, "top song")],   // Dec 31
+  [re("(?:(?:number (?:1|one)|#1|no\\.? ?1|top) (?:shows? |movies? |films? )?on|most watched (?:shows? )?on) netflix"), (_, p) => said(p, "top netflix")],   // Kalshi: "Top US Netflix Show this week?"
+  [re("(?:the )?stock market"), (_, p) => addTopic(p, "finance.daily-close")],   // the S&P's and the Nasdaq's daily bets; "stocks" is single companies
   [re("(?:wins? |winning )it all"), (_, p) => said(p, "champion")],
   [/^(?:go|goes|going)(?=\s+(?:up|down)(?:\s|$|[,;?!.]))/i, () => null],
   [re("ufc main (?:event|card)s?"), (_, p) => addTopic(p, "sports.ufc")],

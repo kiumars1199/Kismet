@@ -11,6 +11,7 @@ const BETS = [
   ["KXINX-26DEC31H1600-B7512", "S&P price range on Dec 31, 2026 at 4pm EST?", "7,500 to 7,524.9999", "finance.daily-close"],
   ["KXINX-26DEC31H1600-B7612", "S&P price range on Dec 31, 2026 at 4pm EST?", "7,600 to 7,624.9999", "finance.daily-close"],
   ["KXPRESNOMD-28-AOC", "2028 Democratic presidential nominee", "Alexandria Ocasio-Cortez", "politics.elections"], ["KXPRESNOMD-28-GN", "2028 Democratic presidential nominee", "Gavin Newsom", "politics.elections"],
+  ["KXPRESPERSON-28-JVAN", "2028 U.S. Presidential Election winner?", "J.D. Vance", "politics.elections"], ["KXNETFLIXRANKSHOW-27JAN04-EMI", "Top US Netflix Show this week?", "Emily in Paris: Season 6", "culture.top-netflix"],
 ] as const;
 const all = indexFromFile({ meta: { fetched_at: NOW }, rows: BETS.map(([k, t, o, topic]) => [k, t, o, topic, k.split("-")[0], 40, 42, 41, 9, NOW + 9e5, null]) } as never);
 const today = buildSearch(BETS.map(([k, t, o, topic]) => ({ id: k, question: t, event: t, slug: k.toLowerCase(), sides: [{ outcome: o }, { outcome: `Not ${o}` }], tags: [], niche: "", category: topic.split(".")[0], market_type: "props", derived: {} })) as never, new Map());
@@ -24,6 +25,13 @@ test.each([
   const text = parse(q, { cities: [], now: NOW * 1000 }).text.join(" ");
   expect([...today.find(text)!.keys()].sort(), "Today").toEqual(want);
   expect(searchKalshi(all, { q, page: 1, page_size: 50 }, NOW).rows.map((r) => r.ticker).sort(), "All bets").toEqual(want);
+});
+test.each([
+  ["best movie", ["KXOSCARPIC-27-ODY"]], ["best film of the year", ["KXOSCARPIC-27-ODY"]], ["movie awards", ["KXOSCARPIC-27-ODY"]],
+  ["next president", ["KXPRESPERSON-28-JVAN"]], ["number 1 on netflix", ["KXNETFLIXRANKSHOW-27JAN04-EMI"]], ["top show on netflix", ["KXNETFLIXRANKSHOW-27JAN04-EMI"]],
+  ["stock market", ["KXINX-26DEC31H1600-B7512", "KXINX-26DEC31H1600-B7612"]], ["stock market today", []],
+] as [string, string[]][])("in other words: %s", (q, want) => {
+  expect(searchKalshi(all, { q, page: 1, page_size: 50 }, NOW).rows.map((r) => r.ticker).sort()).toEqual(want);
 });
 test("an S&P level is still found by its number", () => {
   expect(searchKalshi(all, { q: "s&p 500 7600", page: 1, page_size: 50 }, NOW).rows.map((r) => r.ticker)).toEqual(["KXINX-26DEC31H1600-B7612"]);
