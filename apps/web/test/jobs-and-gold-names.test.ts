@@ -18,3 +18,17 @@ test("a price of a thousand dollars and up has its comma, the others stay", () =
   expect(kalshiTitle(btc, "$50,000 or above")).toMatch(/: \$50,000 or above$/);
   expect(kalshiTitle("US gas prices this week", "Above $3.34")).toMatch(/: Above \$3\.34$/);
 });
+
+test("an Oscar is named once, also for a film with a colon in its name", () => {
+  const q = "Oscar Winner: Best Picture";
+  expect(kalshiTitle(q, "The Odyssey")).toBe("Best Picture Oscar: The Odyssey");
+  expect(kalshiTitle(q, "Not Dune: Part Three")).toBe("Best Picture Oscar: not Dune: Part Three");
+  expect(kalshiSideText(q, "Dune: Part Three")).toBe("Dune: Part Three");
+  expect(kalshiSideText(q, "Not Dune: Part Three")).toBe("Not Dune: Part Three");
+});
+
+test("the S&P's ranges end in two decimals", () => {
+  const q = "S&P price range on Dec 31, 2026 at 4pm EST?";
+  expect(kalshiTitle(q, "7,500 to 7,524.9999")).toBe("S&P price range on Dec 31, 2026 at 4pm EST: 7,500 to 7,524.99");
+  expect(kalshiSideText(q, "Not 7,024.9999 or below")).toBe("Above 7,024.99");
+});
