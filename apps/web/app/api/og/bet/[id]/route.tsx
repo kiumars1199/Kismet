@@ -17,7 +17,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { id } = await params;
   const q = new URL(req.url).searchParams;
   const side = Number(q.get("s"));
-  const card = await shareCardData(id, Number.isInteger(side) ? side : -1, q.get("sig"));
+  const card = await shareCardData(id, Number.isInteger(side) ? side : -1, q.get("sig"), q.get("side") === "0" ? 0 : q.get("side") === "1" ? 1 : null);
   if (!card) return new Response("Not found", { status: 404 });
   const fonts = await brandFonts();
   const headers = { "Cache-Control": "public, max-age=300, s-maxage=300" };

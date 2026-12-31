@@ -704,6 +704,8 @@ export function toFilterState(p: ParsedQuery, base: FilterState, scanMs = Date.n
 export const RELAX_STEPS = ["return", "pays", "time", "text"] as const;
 export type RelaxStep = (typeof RELAX_STEPS)[number];
 
+/** What is left when the topic is taken out is only a number: "100k", "above $90,000". */
+const AMOUNT_ONLY = /^(?:(?:above|over|below|under|at|to|hits?|hitting|reach(?:es)?|goes)\s+)*\$?\d[\d,.]*\s?[kmb]?$/i;
 const MONTH_OR_YEAR = /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|20\d\d)$/i;
 /** The query with one more step relaxed, or null when that step changes nothing. */
 export function relax(p: ParsedQuery, step: RelaxStep): ParsedQuery | null {
@@ -722,7 +724,8 @@ export function relax(p: ParsedQuery, step: RelaxStep): ParsedQuery | null {
     case "text":
       if (!p.text.length) return null;
       // "jobs january" with no such bet: the jobs bets there are, not bitcoin's and the Fed's in January (Dec 30)
-      if (p.topics?.length && p.text.every((w) => MONTH_OR_YEAR.test(w))) return { ...p, text: [], chips: drop(["text"]) };
+      // "bitcoin 100k" listed "Will the US add between 75k and 100k jobs", and "bitcoin 90k" nothing (Dec 31): the Bitcoin bets there are
+      if (p.topics?.length && (p.text.every((w) => MONTH_OR_YEAR.test(w)) || AMOUNT_ONLY.test(p.text.join(" ")))) return { ...p, text: [], chips: drop(["text"]) };
       // the words are all that was typed ("afc champion", whose topic is ours): "Showing Afc Champion instead" listed AFC Wrexham (Dec 31)
       if (p.chips.every((c) => c.kind === "text")) return null;
       return { text: p.text, chips: p.chips.filter((c) => c.kind === "text"), liftsLongShotFloor: false };

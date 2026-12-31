@@ -1,7 +1,7 @@
 // F13: what the public share image may show for (market, side, signature): the Free-banded numbers for a valid
 // signature, otherwise the teaser (title and category, no model output). null = no such market.
 import { getStoreFor, type Store } from "@/lib/data/store";
-import { marketTeaser, type Teaser } from "@/lib/teaser";
+import { marketTeaser, onSide, type Teaser } from "@/lib/teaser";
 import { betFacts, type BetFacts } from "./bet-facts";
 import { shareSig, verifyShareSig } from "./sig";
 
@@ -30,9 +30,9 @@ export async function shareableFacts(id: string, side: number, sig: string | nul
   return isShareable(store, id, side) ? betFacts(store, id, side) : null;
 }
 
-export async function shareCardData(id: string, side: number, sig: string | null | undefined): Promise<ShareCard | null> {
+export async function shareCardData(id: string, side: number, sig: string | null | undefined, on: 0 | 1 | null = null): Promise<ShareCard | null> {
   const facts = await shareableFacts(id, side, sig);
   if (facts) return { kind: "numbers", facts };
   const teaser = await marketTeaser(id);
-  return teaser ? { kind: "teaser", teaser } : null;
+  return teaser ? { kind: "teaser", teaser: onSide(teaser, on) } : null;   // on: the side the link names, which is no model output
 }

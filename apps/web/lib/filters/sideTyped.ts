@@ -1,6 +1,6 @@
 // The side of a bet a typed line or winner asks for, on Today. The list shows each bet's likelier side, so "tre jones over 14.5" gave "Not Tre Jones: 15+"
 // and "lakers -5.5" gave "Not Los Angeles Lakers wins by over 5.5" (Dec 29). Check a bet and All bets have the same rules in lib/check/.
-import { spreadAsked, spreadOff } from "@/lib/check/spread";
+import { polySpread, spreadAsked, spreadOff } from "@/lib/check/spread";
 import { winnerAsked, winnerIs } from "@/lib/check/winner";
 import { kalshiSearchRank } from "@/lib/kalshiGame";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
@@ -31,7 +31,15 @@ export function sideTyped(typed: string, words: string, found: readonly StoreMar
   const spread = spreadAsked(plainLines(typed), read);
   if (spread) {
     const exact = new Set(found.filter((m) => m.id.startsWith(KALSHI_ID_PREFIX) && open(m) && spreadOff(m, m.sides[0]!.outcome, spread) === 0));
-    return exact.size ? (m) => (exact.has(m) ? m.sides[spread.gives ? 0 : 1] : null) : undefined;
+    // Polymarket's lines are all halves: "ravens -3" is its -2.5 and -3.5. With no such line, the team's side of the ones there are
+    const poly = new Map(found.flatMap((m) => { const x = m.id.startsWith(KALSHI_ID_PREFIX) || !open(m) ? undefined : polySpread(m, spread); return x ? [[m, x] as const] : []; }));
+    const offs = [...poly.values()].flatMap((x) => x.off ?? []), most = offs.some((o) => o <= 0.5) ? 0.5 : offs.length ? Infinity : -1;   // -1: only lines where the team is on the other end
+    if (!exact.size && !poly.size) return undefined;
+    return (m) => {
+      if (exact.has(m)) return m.sides[spread.gives ? 0 : 1];
+      const x = poly.get(m);
+      return x && (exact.size ? x.off === 0 : most < 0 || (x.off !== undefined && x.off <= most)) ? m.sides[x.side] : null;
+    };
   }
   // "bulls win" led with "Not Chicago", and "bulls lose" had the Bulls to win as well
   const who = winnerAsked(typed, read);

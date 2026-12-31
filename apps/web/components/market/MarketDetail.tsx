@@ -416,7 +416,7 @@ function BetBar({ m, s, page }: { m: StoreMarket; s: Side; page: boolean }) {
 function Actions({ m, s, reserve }: { m: StoreMarket; s: Side; reserve: ActionReserve }) {
   const [copied, setCopied] = useState(false);
   const share = async () => {
-    const url = `${location.origin}/m/${m.id}${s.side_index !== m.best.side_index ? `?side=${s.side_index}` : ""}`;
+    const url = `${location.origin}/m/${m.id}?side=${s.side_index}`;   // always: without it the link's preview can't say which bet it is
     if (!(await copyText(url))) return void window.prompt("Copy this link", url);   // refused: it did nothing (Dec 29)
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);

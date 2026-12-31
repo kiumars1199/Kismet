@@ -2,15 +2,20 @@
 import { ComboClient } from "@/components/check/ComboClient";
 import { CheckSwitch } from "@/components/check/CheckSwitch";
 import { reservedLegs } from "@/lib/check/comboLegs";
+import { parlayMetadata } from "@/lib/check/parlayPreview";
 
-export const metadata = { title: "Parlay checker", description: "Add 2 or more bets and see the chance they all win, and what the parlay pays.", alternates: { canonical: "/check/combo" } };
+type Props = { searchParams: Promise<{ m?: string | string[]; legs?: string | string[] }> };
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ m?: string | string[]; legs?: string | string[] }> }) {
+export async function generateMetadata({ searchParams }: Props) {
+  return { ...parlayMetadata(one((await searchParams).legs)), alternates: { canonical: "/check/combo" } };
+}
+
+export default async function Page({ searchParams }: Props) {
   // T-89c: the server knows a leg is coming when the URL carries one (?m=), so the legs list holds its height from the first paint
   // instead of growing after hydration. (Legs kept in this tab are not known to it: no cookie, so another tab can never reserve
   // space for legs this tab does not have.)
   const { m, legs } = await searchParams;
-  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const reserve = reservedLegs(one(m), one(legs));
   return (
     <div className="mx-auto flex w-full max-w-[760px] flex-col gap-5">

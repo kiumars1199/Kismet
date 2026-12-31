@@ -30,3 +30,18 @@ it("a draw typed is the draw; win or draw is not", () => {
   expect(side("arsenal draw", draw)).toBe("Yes");
   for (const q of ["arsenal", "arsenal win or draw", "arsenal draw no bet"]) expect(side(q, draw), q).toBeUndefined();
 });
+
+// "ravens -3.5" listed "Bengals to win, or lose by 3 or fewer" on Polymarket's list, and first the 3rd quarter's.
+it("a spread typed is that team at that line", () => {
+  const line = (q: string, a: string, b: string, id: string) => ({ ...market(q, [a, b], id), niche: "nfl" }) as StoreMarket;
+  const all = [line("Spread: Ravens (-3.5)", "Ravens", "Bengals", "r3"), line("Spread: Ravens (-7.5)", "Ravens", "Bengals", "r7"), line("Spread: Bengals (-3.5)", "Bengals", "Ravens", "b3"),
+    line("3Q Spread: Ravens (-3.5)", "Ravens", "Bengals", "q3"), market("Derrick Henry: Rushing Yards O/U 39.5", ["Over", "Under"], "dh")];
+  const listed = (q: string, from = all) => { const f = sideTyped(q, parse(q).text.join(" "), from, (s) => parse(s), () => true)!; return from.flatMap((m) => { const s = f(m); return s ? [`${m.id} ${s.outcome}`] : []; }); };
+  expect(listed("ravens -3.5")).toEqual(["r3 Ravens"]);
+  expect(listed("ravens -3")).toEqual(["r3 Ravens"]);
+  expect(listed("baltimore -3.5")).toEqual(["r3 Ravens"]);
+  expect(listed("ravens +3.5")).toEqual(["b3 Ravens"]);
+  expect(listed("bengals +3.5")).toEqual(["r3 Bengals"]);
+  expect(listed("ravens by 7")).toEqual(["r3 Ravens", "r7 Ravens"]);   // no -6.5 here: the lines the Ravens give, never the ones they take
+  expect(listed("bengals +3.5", [all[2]!])).toEqual(["b3 Bengals"]);     // only the other kind of line: still the team typed
+});

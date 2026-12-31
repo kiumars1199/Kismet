@@ -6,7 +6,7 @@ import { expect, test, type Page } from "./fixtures";
 
 // fixture bet 6674167 (test/fixtures/flags.json): our chance 95.5% (Free sees 95%), price 95%: the "95% / price 95%" case
 const STUCK = "6674167";
-const TEASER_LINE = "Kismet has a verdict on this market. Sign up free to see it.";
+const TEASER_LINE = "Kismet shows the chance to win and what it pays. Sign up free to see both.";
 
 async function signIn(page: Page, email: string) {
   await page.goto("/login?next=/account");
