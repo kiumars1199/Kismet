@@ -284,7 +284,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
         {busy && <p role="status" data-testid="bets-updating" className="fixed left-1/2 top-20 z-30 -translate-x-1/2 rounded-full border border-border bg-surface px-4 py-1.5 text-sm font-medium text-text shadow">Updating bets…</p>}
         {/* Free's sample can be short or empty and is replaced by a long one, or the reverse: it keeps a screenful of height, so the filters
             under the list stay below the fold before and after and never jump up into view (CLS) */}
-        <div data-testid="bets-list" aria-busy={busy} inert={busy || undefined} className={`flex flex-col gap-2.5 transition-opacity duration-200 ease-out ${busy ? "pointer-events-none opacity-40" : ""} ${sample ? "min-h-[100svh]" : ""}`}>
+        <div data-testid="bets-list" aria-busy={busy || short} inert={busy || undefined} className={`flex flex-col gap-2.5 transition-opacity duration-200 ease-out ${busy ? "pointer-events-none opacity-40" : ""} ${sample ? "min-h-[100svh]" : ""}`}>
           {error && <ErrorState onRetry={sc.retry} what="bets" error={error} />}
           {!emptySample && (grouped ? (
             <div className="flex flex-col gap-2.5">
