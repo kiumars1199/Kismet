@@ -36,6 +36,24 @@ const today = async (q: string, more: object = {}) => {
   return b.rows.map((r) => r.side.outcome);
 };
 
+// Dec 31, on that day's real bets: "arsenal draw" gave "Arsenal vs Brentford: not a draw", "real madrid or draw" only the draw, and "not chiefs" the Chiefs to win
+describe("a draw, a team not to win, a team not to lose", () => {
+  beforeEach(() => {
+    const at = "KXEPLGAME-26DEC22ARSBRE", g = "Arsenal vs Brentford";
+    state.rows = [
+      row(`${at}-ARS`, g, "Arsenal", 62, "sports.soccer"), row(`${at}-BRE`, g, "Brentford", 16, "sports.soccer"), row(`${at}-TIE`, g, "Tie", 24, "sports.soccer"),
+      row("KXSB-27-KC", "Pro Football Champion", "Kansas City", 20, "sports.nfl"),
+    ];
+    _resetKalshiHome();
+  });
+  it.each([
+    ["arsenal draw", ["Tie"]], ["arsenal to draw", ["Tie"]], ["soccer draws", ["Tie"]], ["arsenal not a draw", ["Not Tie"]],
+    ["arsenal or draw", ["Not Brentford"]], ["arsenal to win or tie", ["Not Brentford"]], ["arsenal won't lose", ["Not Brentford"]],
+    ["not arsenal", ["Not Arsenal"]], ["arsenal not to win", ["Not Arsenal"]], ["arsenal lose", ["Brentford"]],
+    ["chiefs not to win super bowl", ["Not Kansas City"]], ["chiefs don't win the super bowl", ["Not Kansas City"]], ["chiefs win super bowl", ["Kansas City"]],
+  ])("%s", async (q, sides) => { expect(await today(q)).toEqual(sides); });
+});
+
 describe("Today shows the side of the line typed", () => {
   it.each([
     ["lakers -5.5", "Los Angeles Lakers wins by over 5.5 points"],
@@ -88,3 +106,8 @@ describe("a number about the economy (Dec 30)", () => {
 });
 
 it.each(["gasoline", "gasoline prices", "price of gasoline"])("'%s' finds the gas price bets (Dec 30)", async (q) => { expect(await today(q)).toEqual(["Not Above 3.3200"]); });
+
+it("Check a bet reads \"don't win\" as No too", async () => {
+  const { askedIndex } = await import("@/lib/check/kalshi-find");
+  expect(["chiefs don't win super bowl", "chiefs dont win super bowl", "chiefs win super bowl"].map(askedIndex)).toEqual([1, 1, undefined]);
+});
