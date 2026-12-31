@@ -2,6 +2,7 @@
 // Used by dashboards and alert rules. ponytail: Lane D1's preset bar may define the same list; lead can dedupe.
 import { FilterState, type FilterInput } from "@/lib/filters/state";
 import { parse, toQuery } from "@/lib/filters/url";
+import { openedDay } from "@/lib/presets-name";
 import type { Preset } from "@/lib/repo/types";
 
 /** Dec 24: every one of these reads Today's own list (`bt=1` strict_tier: Kalshi's bets, most likely first). Before, they asked for the model's
@@ -34,13 +35,16 @@ export function viewById(id: string | null | undefined, presets: Preset[]): View
   if (b) return { id, name: b.name, state: parse(b.qs) };
   const p = presets.find((x) => x.id === id);
   if (!p) return null;
-  const r = FilterState.safeParse(p.query ?? {});
+  const r = FilterState.safeParse({ ...(p.query as object | null), ...openedDay(p.query) });
   return r.success ? { id, name: p.name, state: r.data } : null;
 }
 
+/** Saved views in the order of their own bar, which can be rearranged. The menus and search had them as the browser held them (Dec 30). */
+export const inBarOrder = (presets: readonly Preset[]): Preset[] => [...presets].sort((a, b) => a.position - b.position);
+
 export const allViews = (presets: Preset[]) => [
   ...BUILTIN_VIEWS.filter((v) => !("old" in v)).map((v) => ({ id: v.id, name: v.name })),
-  ...presets.map((p) => ({ id: p.id, name: p.name })),
+  ...inBarOrder(presets).map((p) => ({ id: p.id, name: p.name })),
 ];
 
 /** Link that opens a view in the screener ("/?…" or "/markets?…"). */

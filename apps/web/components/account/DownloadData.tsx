@@ -1,17 +1,13 @@
 "use client";
 // Account → Download my data. It was a plain link: when the file could not be made (the database had a bad moment), a phone saved the
 // error itself as the "file", or the browser said only "Failed" (Dec 26). The button asks first and says what happened in words.
-import { saveFile } from "@/lib/saveFile";
+import { fileDay, saveFile } from "@/lib/saveFile";
 import { useState } from "react";
 import { loginAfterEnd } from "@/lib/signedOut";
 import { fetchEnds } from "@/lib/fetchEnds";
 
 const HREF = "/api/account/export";
 const FAILED = "Couldn't prepare your download. Try again.";
-
-/** The file's name as the server gave it (Content-Disposition), else one with today's date. */
-export const fileName = (disposition: string | null, today = new Date()): string =>
-  /filename="([\w.-]+)"/.exec(disposition ?? "")?.[1] ?? `kismet-export-${today.toISOString().slice(0, 10)}.json`;
 
 export function DownloadData() {
   const [busy, setBusy] = useState(false);
@@ -26,7 +22,7 @@ export function DownloadData() {
       const res = await fetchEnds(HREF, { cache: "no-store" }, 60_000);
       if (res.status === 401) { window.location.assign(loginAfterEnd()); return; }
       if (!res.ok) { setError(((await res.json().catch(() => null)) as { error?: string } | null)?.error || FAILED); return; }
-      saveFile(await res.blob(), fileName(res.headers.get("Content-Disposition")));
+      saveFile(await res.blob(), `kismet-export-${fileDay()}.json`);
     } catch {
       setError(FAILED);
     } finally {

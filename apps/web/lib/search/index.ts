@@ -5,10 +5,12 @@
 // A pasted Polymarket URL or event slug matches `slug`. Aliases are expanded by the parser (lib/search/parse.ts).
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
 import { collegeWords } from "@/lib/collegeTeams";
-import { kalshiGameKey, kalshiSearchRank } from "@/lib/kalshiGame";
+import { leagueWords } from "@/lib/kalshiLeagues";
+import { gameCode, kalshiGameKey, kalshiSearchRank } from "@/lib/kalshiGame";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
-import { kalshiNicknames, shortNames } from "@/lib/kalshiTeams";
+import { kalshiNicknames, nicknamed, shortNames } from "@/lib/kalshiTeams";
 import type { StoreMarket } from "@/lib/types";
+import { isNamedAnswer, likeliestFirst, questionOf } from "./favoritesFirst";
 import { SLUG_URL } from "./parse";
 import { alsoTyped, asSearched, fold } from "./spelling";
 import { WordIndex, type Fuzzy } from "./wordIndex";
@@ -37,8 +39,10 @@ export interface SearchIndex {
   find(q: string): Map<string, number> | null;
   /** Markets of a pasted Polymarket URL or event slug, else null. */
   slug(q: string): Map<string, number> | null;
-  /** Teams, players and cities whose name matches q (prefix + typo), best first. */
-  entities(q: string, limit: number): Entity[];
+  /** Teams, players and cities whose name matches q (prefix, and a slip in it unless `guess` is false), best first. */
+  entities(q: string, limit: number, guess?: boolean): Entity[];
+  /** Does any bet have these words just as typed (or their beginnings), with nothing put right? */
+  has(q: string): boolean;
   cities: string[];
 }
 
@@ -79,7 +83,8 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       const e = ents.get(k) ?? ents.set(k, { name: n, ids: [] }).get(k)!;
       e.ids.push(m.id);
     }
-    const key = m.category === "sports" && m.id.startsWith(KALSHI_ID_PREFIX) ? kalshiGameKey(m) : undefined;
+    // a day and teams, not "27": the MVP and the Super Bowl both end so, and counted as one game
+    const key = m.category === "sports" && m.id.startsWith(KALSHI_ID_PREFIX) ? gameCode(kalshiGameKey(m)) : null;
     if (key && !games.has(key)) games.set(key, games.size + 1);
     game.push(key ? games.get(key)! : 0);
     rank.push(key ? kalshiSearchRank(m) : 0);
@@ -87,7 +92,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
     bets.add([
       m.question, m.event,
       m.sides.map((s) => s.outcome).join(" "),
-      [...names, ...kalshiNicknames(m.kalshi_ticker), ...(m.kalshi_ticker ? collegeWords(m.kalshi_ticker, m.question, m.sides[0]?.outcome) : []), ...shortNames(`${m.question} ${m.event}`)].join(" "),
+      [...names, ...kalshiNicknames(m.kalshi_ticker), ...leagueWords(m.kalshi_ticker), ...(m.kalshi_ticker ? collegeWords(m.kalshi_ticker, m.question, m.sides[0]?.outcome) : []), ...shortNames(`${m.question} ${m.event}`)].join(" "),
       [...m.tags, m.niche, ...[...topicsOf(m)].map((id) => (id === "weather.precipitation" ? "Precipitation" : TAXONOMY[id]?.label ?? ""))].join(" "),
     ]);
   }
@@ -101,6 +106,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
   yield;
   const bySlug = bySlugOf();
 
+  const byId = new Map(markets.filter((m) => m.kalshi_ticker).map((m) => [m.id, m]));
   const cities = [...new Set(markets.flatMap((m) => (m.derived.city ? [m.derived.city] : [])))];
 
   const slug = (q: string) => {
@@ -110,7 +116,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
     return hits ? new Map(hits.map((m) => [m.id, 1])) : null;
   };
 
-  return {
+  const index: SearchIndex = {
     slug,
     cities,
     find(typed) {
@@ -129,25 +135,41 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       // A game has up to 33 spreads and 29 totals: the ones nearest to even lead ("blazers wizards" began with over 195.5 at 95%), the named team's
       // before the other's ("washington spread"). A title a little longer or shorter moves a score by less than 15%, a name by more.
       const best: number[] = [], line: number[] = [];
+      let high = 0;
       for (const { doc, score } of res) {
+        if (score > high) high = score;
         const g = game[doc]!;
         if (!g) continue;
         if (score > (best[g] ?? 0)) best[g] = score;
         if (rank[doc] === 1 && score > (line[g] ?? 0)) line[g] = score;
       }
-      return new Map(res.map(({ doc, score }) => {
-        const m = markets[doc]!, top = best[game[doc]!]!;
+      const words = tokenize(q), lift = high * 1.5;   // past any other bet's score
+      const named = new Map<number, boolean>(), isNamed = (g: number, m: StoreMarket) => { let is = named.get(g); if (is === undefined) named.set(g, (is = nicknamed(m.kalshi_ticker, words))); return is; };
+      const place = ({ doc, score }: { doc: number; score: number }): [string, number] => {
+        const m = markets[doc]!, g = game[doc]!, top = g ? best[g]! + (isNamed(g, m) ? lift : 0) : 0;
         if (rank[doc] === 2) return [m.id, top * 1.2 + score / 100];
         if (rank[doc] === 1) return [m.id, top * (1.1 + (score > line[game[doc]!]! * 0.85 ? 0.05 : 0) + 0.08 * Math.min(0.5, 1 - m.best.win_prob))];
         // no game: of bets that fit about as well, the one people trade ("2028 election" began with Ukraine's, Dec 26)
         return [m.id, game[doc] ? score : score * (1 + 0.05 * Math.log10(1 + Math.max(0, m.volume || 0)))];
-      }));
+      };
+      const placed = res.map(place);
+      // one word: the bets that have it go before those with a longer word ("gold" began with Golden State, "oil" with the Oilers; as in Kalshi's full list)
+      const whole = words.length === 1 && /^[a-z]{3,}$/.test(words[0]!) ? bets.holding(words[0]!) : undefined;
+      if (whole?.size && res.some((r) => !whole.has(r.doc))) {
+        const past = placed.reduce((top, [, s]) => Math.max(top, s), 0);
+        placed.forEach((p, i) => { if (whole.has(res[i]!.doc)) p[1] += past; });
+      }
+      return new Map(placed);
     },
-    entities(typed, limit) {
+    has(typed) {
+      const q = asSearched(typed.toLowerCase());
+      return tokenize(q).length > 0 && bets.search(q).length > 0;
+    },
+    entities(typed, limit, guess = true) {
       const q = asSearched(typed.toLowerCase());
       if (!tokenize(q).length) return [];
       let res = named.search(q);
-      if (!res.length) res = named.search(q, typo);
+      if (!res.length && guess) res = named.search(q, typo);
       return res
         .map((r) => ({ e: entityList[r.doc]!, score: r.score }))
         .sort((a, b) => b.score - a.score || b.e.ids.length - a.e.ids.length)
@@ -155,4 +177,17 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
         .map((x) => x.e);
     },
   };
+  return { ...index, find: (q) => favoritesFirst(index.find(q)) };
+
+  /** The likeliest name first among a question's names that fit the search about as well (a much lower score is a worse fit, and stays below). */
+  function favoritesFirst(found: Map<string, number> | null): Map<string, number> | null {
+    if (!found || found.size < 2) return found;
+    const list = [...found].sort((a, b) => b[1] - a[1]), top = new Map<string, number>();
+    const asked = (id: string) => { const m = byId.get(id); return m?.kalshi_ticker && isNamedAnswer(m.kalshi_ticker, m.sides[0]?.outcome) ? questionOf(m.kalshi_ticker) : undefined; };
+    for (const [id, s] of list) { const g = asked(id); if (g && !top.has(g)) top.set(g, s); }
+    if (!top.size) return found;
+    const fit = ([id, s]: [string, number]) => { const g = asked(id); return g && s >= top.get(g)! * 0.7 ? g : undefined; };
+    const moved = likeliestFirst(list, fit, ([id]) => 1 - (byId.get(id)!.sides[1]?.ask ?? 1));   // what buyers offer: a name nobody wants can be on sale at 99%
+    return new Map(moved.map(([id], i) => [id, list[i]![1]]));
+  }
 }

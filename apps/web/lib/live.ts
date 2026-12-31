@@ -29,7 +29,8 @@ export interface LiveCandidate { ticker: string; question: string; label: string
 
 const KALSHI_URL_RE = /^https:\/\/kalshi\.com\/markets\/[^\s]+$/;
 const rankOf = (c: LiveCandidate) => kalshiGameRank({ kalshi_ticker: c.ticker, niche: "" });
-const byTicker = (a: LiveCandidate, b: LiveCandidate) => (a.ticker < b.ticker ? -1 : a.ticker > b.ticker ? 1 : 0);
+const TICKERS = new Intl.Collator("en", { numeric: true });   // "2 or more" before "10 or more"
+const byTicker = (a: LiveCandidate, b: LiveCandidate) => TICKERS.compare(a.ticker, b.ticker);
 /** Neutral order inside a game: the game winner, then full-game spreads and totals, then by ticker. Never by price or chance. */
 const neutral = (a: LiveCandidate, b: LiveCandidate) => rankOf(a) - rankOf(b) || byTicker(a, b);
 
@@ -51,6 +52,18 @@ export function liveCandidates(rows: readonly Tuple[], nowS: number, feeMult?: R
   return out;
 }
 
+/** The markets of one game that fit: who wins, then its spreads and totals in turns, the ones traded most of each. Never chosen by price or chance.
+ *  Dec 30: it was the first by ticker, and an NBA game has some 50 of them, so all six places went to one team's spreads ("Houston to win by 10",
+ *  12, 14, 16, 18, 2): the other team's spreads and every total were never shown. */
+function linesOf(cands: readonly LiveCandidate[]): LiveCandidate[] {
+  const wins = cands.filter((c) => rankOf(c) === 0).sort(byTicker), kinds = new Map<string, LiveCandidate[]>();
+  for (const c of cands) if (rankOf(c) !== 0) { const k = c.ticker.split("-")[0]!, l = kinds.get(k); if (l) l.push(c); else kinds.set(k, [c]); }
+  const lists = [...kinds].sort(([a], [b]) => TICKERS.compare(a, b)).map(([, l]) => l.sort((a, b) => b.volume - a.volume || byTicker(a, b)));
+  const rest: LiveCandidate[] = [];
+  for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (l[i]) rest.push(l[i]!);
+  return [...wins, ...rest].slice(0, LIVE_MAX_LINES).sort(neutral);
+}
+
 /** The candidates to ask Kalshi about: the games traded most, a neutral order inside each, capped so one poll is one small call. Dec 26: it was the
  *  games that started last, so on a busy evening (64 college games at once on Dec 30) an NBA or NFL game left the page as soon as twelve small games
  *  had started after it. A game that began over LIVE_LONG_S before `nowS` is most likely done and only waiting for its result: it goes last. */
@@ -59,8 +72,11 @@ export function liveAsk(cands: readonly LiveCandidate[], nowS = 0): LiveCandidat
   for (const c of cands) traded.set(c.key, (traded.get(c.key) ?? 0) + c.volume);
   const done = new Set(cands.filter((c) => nowS - c.startedAt > LIVE_LONG_S && nowS > 0).map((c) => c.key));
   const keys = [...traded].sort(([a, x], [b, y]) => Number(done.has(a)) - Number(done.has(b)) || y - x || (a < b ? -1 : 1)).slice(0, LIVE_MAX_GAMES).map(([k]) => k);
-  return keys.flatMap((k) => cands.filter((c) => c.key === k).sort(neutral).slice(0, LIVE_MAX_LINES));
+  return keys.flatMap((k) => linesOf(cands.filter((c) => c.key === k)));
 }
+
+/** The heading over a game's bets. Late in a game the winner's bets have no price left, and it read "Chicago vs Atlanta: Spread" over the totals too. */
+const gameName = (c: LiveCandidate): string => (rankOf(c) === 0 ? c.question : c.question.replace(/:\s[^:]*$/, ""));
 
 /** Group by game (most recently started first), lines in the neutral order. Lines with no live Yes price are dropped (a finished market has
  *  none). `quotes`: ticker -> Kalshi's Yes ask in dollars. */
@@ -75,7 +91,7 @@ export function groupLive(cands: readonly LiveCandidate[], quotes: ReadonlyMap<s
   const games: LiveGame[] = [...byGame.entries()].map(([key, list]) => {
     const sorted = list.slice().sort(neutral).slice(0, LIVE_MAX_LINES);
     return {
-      key, title: sorted[0]!.question, startedAt: Math.max(...list.map((c) => c.startedAt)),
+      key, title: gameName(sorted[0]!), startedAt: Math.max(...list.map((c) => c.startedAt)),
       lines: sorted.map((c) => ({
         ticker: c.ticker, title: kalshiTitle(c.question, c.label.trim() || "Yes"), ask: quotes.get(c.ticker)!,
         url: KALSHI_URL_RE.test(c.url) ? c.url : "https://kalshi.com", ...(c.fee_mult === undefined ? {} : { fee_mult: c.fee_mult }),

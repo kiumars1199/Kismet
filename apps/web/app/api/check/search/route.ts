@@ -10,8 +10,10 @@ import { asksNothing } from "@/lib/check/asks-nothing";
 import { PHRASE_POOL, phraseFirst } from "@/lib/check/phrase-first";
 import { searchable } from "@/lib/check/words";
 import { withoutOdds } from "@/lib/check/typed-odds";
+import { withoutDay } from "@/lib/check/without-day";
 import { fullTitle } from "@/lib/card";
 import { withTier } from "@/lib/data/respond";
+import { requestZone } from "@/lib/zone-server";
 import { betQuote } from "@/lib/betFigures";
 import { apply } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
@@ -35,10 +37,11 @@ export async function GET(req: Request): Promise<Response> {
     // only filler words ("the", "who will win"): the search drops them, and with nothing left it listed the top of both lists as if they matched
     if (asksNothing(parsed.data.q, store.search.cities)) return Response.json({ markets: [] } satisfies CheckSearchResponse);
     if (parsed.data.q.length > 120) return Response.json({ error: "Type at most 120 characters" }, { status: 400 });
+    const tz = (await requestZone()) ?? undefined;   // "tonight" is the phone's, not New York's (Dec 30)
     const find = (q: string): CheckHit[] => {
-      const kalshi = ks ? kalshiWordHits(ks, q) : [];
+      const kalshi = ks ? kalshiWordHits(ks, q, { tz }) : [];
       // more than the 4 shown, so a title holding the words as typed ("ohio state") can lead the ones that only hold each word somewhere
-      const found = apply(store, FilterState.parse({ q, view: "markets", group_by_event: false, page_size: PHRASE_POOL }), undefined, undefined, { quick: true });
+      const found = apply(store, FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: PHRASE_POOL }), undefined, undefined, { quick: true });
       const page = { rows: phraseFirst(found.rows, q, (r) => `${r.market.question} | ${r.market.event ?? ""} | ${fullTitle(r.market, r.side)}`).slice(0, 4) };
       // the title names the side ("Singapore vs Brazil: 5 or more goals", as its card says it), the right-hand word the site: as Kalshi's rows
       const poly = page.rows.map((r) => ({
@@ -56,6 +59,8 @@ export async function GET(req: Request): Promise<Response> {
       const plain = withoutOdds(parsed.data.q);
       if (plain && !asksNothing(plain, store.search.cities)) markets = find(plain);
     }
+    const named = markets.length ? undefined : withoutDay(parsed.data.q, store.search.cities, tz);
+    if (named) markets = find(named);
     return Response.json({ markets } satisfies CheckSearchResponse, { headers: { "Cache-Control": "private, max-age=30" } });
   });
 }

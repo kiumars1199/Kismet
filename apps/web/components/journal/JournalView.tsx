@@ -1,6 +1,6 @@
 "use client";
 // /bets "My bets" (T-37, docs/05 F-12; UI v2 step 6): open bets, then settled bets, as simple cards; settlement on load. Totals, charts, CSV, saved bets: under "More".
-import { saveFile } from "@/lib/saveFile";
+import { fileDay, saveFile } from "@/lib/saveFile";
 import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -18,13 +18,14 @@ import { beatClose, betPays, breakdown, byHand, clv, day, fromCsv, hasPage, idsT
 import { getRepo, storeReady } from "@/lib/repo";
 import { together } from "@/lib/together";
 import { useOnce } from "@/lib/useOnce";
+import { warmed } from "@/lib/warmed";
 import { useCameBack } from "@/lib/online";
 import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { JournalEntry } from "@/lib/repo/types";
 import { numberText } from "@/lib/intl";
 
-const AddBet = dynamic(() => import("./AddBet").then((m) => m.AddBet), { ssr: false });   // only once "Add a bet" is tapped
+const [AddBet, useAddBetWarm] = warmed(dynamic(() => import("./AddBet").then((m) => m.AddBet), { ssr: false }), () => import("./AddBet").then((m) => m.AddBet));   // after the page, before the tap
 const JournalCharts = dynamic(() => import("./JournalCharts").then((m) => m.JournalCharts), { ssr: false, loading: () => <div aria-hidden="true" className="h-[312px] animate-pulse rounded-card bg-muted-bg" /> });
 
 
@@ -78,6 +79,7 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
   const [all, setAll] = useState({ open: false, settled: false });
   const [editing, setEditing] = useState<JournalEntry | null>(null);
   const [adding, setAdding] = useState(false);
+  useAddBetWarm();
   const [msg, setMsg] = useState<string | null>(null);
   const beat = useMemo(() => {
     const known = rows.map(beatClose).filter((x): x is boolean => x !== null);
@@ -88,7 +90,7 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
     return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
   }, [rows]);
 
-  const exportCsv = () => saveFile(new Blob(["\uFEFF" + toCsv(rows)], { type: "text/csv;charset=utf-8" }) /* the mark that tells Excel to read "Atlético" right, as All bets\' export has */, `my-bets-${new Date().toISOString().slice(0, 10)}.csv`);
+  const exportCsv = () => saveFile(new Blob(["\uFEFF" + toCsv(rows)], { type: "text/csv;charset=utf-8" }) /* the mark that tells Excel to read "Atlético" right, as All bets\' export has */, `my-bets-${fileDay()}.csv`);
   const importCsv = async (file: File) => {
     const text = await file.text();
     await storeReady();   // the bets already here are known only once the account has loaded
@@ -166,7 +168,8 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
           </div>
           {rows.length > 0 && (
             <>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+              {/* three across: the page is one column of cards, and seven across cut "$14,192" to "$14,19" on a computer (Dec 30) */}
+              <div data-testid="mybets-totals" className="grid grid-cols-2 gap-3 md:grid-cols-3">
                 <Stat label="Bets" value={s.open ? `${formatCount(s.bets)} · ${formatCount(s.open)} open` : formatCount(s.bets)} />
                 <Stat label="Staked" value={money(s.staked)} />
                 <Stat label="Profit / loss" value={s.settled ? money(s.pnl, true) : DASH} info={<InfoTip label="What profit / loss means" text="What your settled bets paid back, minus what you paid for them, fees included. Open bets don't count yet." />} />
@@ -212,7 +215,9 @@ function PnlSplit({ rows, total }: { rows: JournalEntry[]; total: number }) {
       </table>
     </section>
   );
-  return <div className="grid gap-4 md:grid-cols-2">{table("Profit by sport", "pnl-sport", sports)}{table("Topic totals", "pnl-topic", topics)}</div>;
+  // only sports bets, as most people's are: both tables were the same one, twice (Dec 30)
+  const same = JSON.stringify(sports.map((g) => [g.label, g.bets, g.pnl])) === JSON.stringify(topics.map((g) => [g.label, g.bets, g.pnl]));
+  return <div className={`grid gap-4 ${same ? "" : "md:grid-cols-2"}`}>{table("Profit by sport", "pnl-sport", sports)}{!same && table("Topic totals", "pnl-topic", topics)}</div>;
 }
 
 const RESULT_TEXT: Record<Result | "open", string> = { won: "Won", lost: "Lost", void: "Void", split: "Part paid", open: "Open" };
@@ -248,7 +253,7 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
         return (
           <li key={r.id} data-testid="my-bet" data-state={state} className="relative flex min-w-0 flex-col gap-1.5 rounded-[18px] border border-border bg-surface px-4 pb-1.5 pt-3.5">
             <div className="flex items-start justify-between gap-3">
-              <h3 className="line-clamp-2 min-w-0 break-words text-[17px] font-semibold leading-snug text-text">
+              <h3 className="line-clamp-3 min-w-0 break-words text-[17px] font-semibold leading-snug text-text">
                 {hasPage(r.market_id) ? <Link href={`/m/${encodeURIComponent(r.market_id)}?side=${r.side_index}`} className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{title}<LinkPending /></Link> : title}
               </h3>
               <span data-testid="bet-status" className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${PILL[state]}`}>{RESULT_TEXT[state]}</span>
@@ -270,7 +275,8 @@ function BetList({ rows, tz, onEdit }: { rows: JournalEntry[]; tz: string; onEdi
             )}
             <div className="relative z-10 flex items-center justify-between gap-2 text-xs text-muted">
               <span>{r.result === null ? "Logged" : "Settled"} {day(r.result === null ? r.placed_at : r.settled_at ?? r.placed_at, tz)}</span>
-              <span className="flex gap-1">
+              {/* their padding reaches into the card's own: at 375 px "Mark result" broke in two (Dec 30) */}
+              <span className="-mr-3 flex whitespace-nowrap">
                 <button type="button" className={btnGhost} onClick={() => onEdit(r)} aria-label={`${editName(r)}: bet on ${title}`}>{editName(r)}</button>
                 <button type="button" className={btnGhost} onClick={() => remove(r)} aria-label={`Remove bet on ${title}`}>Remove</button>
               </span>

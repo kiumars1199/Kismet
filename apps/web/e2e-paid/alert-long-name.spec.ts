@@ -50,7 +50,7 @@ test("a target price saves on a bet with a long name, and a huge wait saves as a
   const [made] = await rules(page);
   expect(made).toMatchObject({ kind: "market_price", threshold: 0.6 });
   expect(made!.name.length).toBeLessThanOrEqual(80);
-  expect(made!.name).toMatch(/…: price at 60% or lower$/);   // the bet's name gives way, never the price
+  expect(made!.name).toBe("RCD Mall…: at least one team not to score in the 1st half: price at 60% or lower");   // the game gives way, never the side or the price
 
   await page.goto("/alerts");
   await page.getByRole("button", { name: "New alert" }).click();   // for a saved view: a price alert rests a day, so it has no such box

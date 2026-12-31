@@ -10,12 +10,11 @@ import type { SuggestResponse } from "@/lib/api";
 import type { Store } from "@/lib/data/store";
 import { rangeSide } from "@/lib/data/gate";
 import { withTier } from "@/lib/data/respond";
-import { entityOf } from "@/lib/data/suggest";
+import { entityOf, topicsTyped } from "@/lib/data/suggest";
 import { can } from "@/lib/entitlements";
 import { betQuote } from "@/lib/betFigures";
 import { apply } from "@/lib/filters/apply";
 import { FilterState } from "@/lib/filters/state";
-import { TOPIC_ALIASES } from "@/lib/search/aliases";
 import { describe, parse } from "@/lib/search/parse";
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
 
@@ -39,7 +38,6 @@ function countsFor(store: Store) {
   }
   return c;
 }
-const KEYS = Object.keys(TOPIC_ALIASES);
 
 export async function GET(req: Request): Promise<Response> {
   const sp = new URL(req.url).searchParams;
@@ -60,17 +58,16 @@ export async function GET(req: Request): Promise<Response> {
     const p = parse(q, { cities: store.search.cities, tz, now: Date.now() });
     const text = p.text.join(" ");
 
-    const entities = (text ? store.search.entities(text, 3) : []).flatMap((e) => {
+    // "bulls" offered the Bills: a name a letter off is a guess, for when no bet has the words as typed (Dec 29)
+    const entities = (text ? store.search.entities(text, 3, !store.search.has(text) && !ks?.search.has(text)) : []).flatMap((e) => {
       const rows = e.ids.flatMap((id) => store.byId.get(id) ?? []);
       if (!rows.length) return [];
       return [{ name: e.name, ...entityOf(rows, exact) }];   // T-cov2: "best" is the best Best bet's return, or none
     });
 
     // Topics: the last typed word as a prefix of a topic name or alias ("we" → Weather), minus topics already parsed.
-    const last = q.toLowerCase().split(/\s+/).at(-1) ?? "";
     const counts = countsFor(store);
-    const ids = last.length < 2 ? [] : [...new Set(KEYS.filter((k) => k.startsWith(last)).map((k) => TOPIC_ALIASES[k]!))];
-    const topics = ids
+    const topics = topicsTyped(q)
       .filter((id) => !p.topics?.includes(id) && (counts[id] ?? 0) > 0)
       .map((id) => ({ id, label: TAXONOMY[id]?.label ?? id, count: counts[id]! }))
       .sort((a, b) => b.count - a.count)

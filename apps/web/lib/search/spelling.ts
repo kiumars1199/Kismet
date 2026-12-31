@@ -30,6 +30,9 @@ export const KNOWN_AS: Record<string, string> = {
   "red raiders": "texas tech", "blue devils": "duke", "mean green": "north texas",
   "red devils": "manchester united", gunners: "arsenal", toffees: "everton", hammers: "west ham", toon: "newcastle", magpies: "newcastle", bvb: "dortmund",
   mvg: "michael van gerwen", "fairleigh dickinson": "fdu", "long island university": "liu",
+  // Players (Dec 30): "wemby", "sga" and "jsn" found nothing, with their MVP bets open. Not "joker" (Jokic, and Djokovic), "bron" (the Broncos too) or "kat".
+  wemby: "wembanyama", sga: "gilgeous", "greek freak": "giannis antetokounmpo", "ant edwards": "anthony edwards", spida: "donovan mitchell", kd: "kevin durant",
+  lbj: "lebron james", jsn: "smith-njigba", cmc: "christian mccaffrey", arsb: "amon-ra st. brown", ovi: "ovechkin", cr7: "cristiano ronaldo", kdb: "kevin de bruyne",
 };
 /** With the team's own name before it, that name is enough: "notre dame fighting irish". */
 const NICKNAME = new RegExp(`\\b(?:${Object.entries(KNOWN_AS).map(([nick, name]) => `(?:${name} )?${nick}`).join("|")})\\b`, "g");
@@ -67,8 +70,11 @@ const SEASON_WINS = /\b(?:season )?win totals?\b|\b(?:total|(?:regular )?season)
 /** Such a search with the one word all those bets have (lib/kalshiTeams.ts), and any other as it was. */
 export const seasonWins = (q: string): string => q.replace(SEASON_WINS, SEASON_WORD).replace(SO_MANY_WINS, `$1 ${SEASON_WORD}`);
 export const SEASON_WORD = "seasonwins";
+/** "3,506" typed: Kalshi writes gold "Above $3506" and Bitcoin "$47,000 or above", which is found as 47000 too (numbers below). Split at its comma it found no
+ *  gold bet at that price (Dec 30). */
+const COMMAS = /(?<![\d.])(\d{1,3}),(?=\d{3}(?:\D|$))/g;
 /** A search as titles write it: "gas prices" as "gas price", which finds both (it found only titles that say "prices", Dec 27); initials joined, "s&p" as one word, and a bet slip's "o47.5", "u 47.5" as "over 47.5", "under 47.5" ("England U21" is a team). Lower case in and out. */
-export const asSearched = (q: string): string => europe(joinInitials(seasonWins(q))).replace(/\bprices\b/g, "price").replace(CONFERENCE, "$1 champion").replace(NC_STATE, "nc wolfpack").replace(FOREST, "nottingham forest").replace(AFC, "").replace(CLUB, "$1").replace(/\butd\b/g, "united").replace(NICKNAME, byName).replace(DARTS, "darts").replace(COLLEGE, "$1").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
+export const asSearched = (q: string): string => europe(joinInitials(seasonWins(q.replace(COMMAS, "$1")))).replace(/\bprices\b/g, "price").replace(CONFERENCE, "$1 champion").replace(NC_STATE, "nc wolfpack").replace(FOREST, "nottingham forest").replace(AFC, "").replace(CLUB, "$1").replace(/\butd\b/g, "united").replace(NICKNAME, byName).replace(DARTS, "darts").replace(COLLEGE, "$1").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p 500" : "texas a&m")).replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
 
 const SAINTS = "louis|john|joseph|mary|peter|paul|francis|thomas|bonaventure|cloud|kitts|lucia|gallen|pauli|etienne|patrick|gilloise|helens";
 const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\bsaint[ -](?=(?:${SAINTS})\\b)`);
@@ -110,7 +116,7 @@ const STATS: Record<string, string[]> = {
 };
 const STAT = /\b(?:assist|steal|block|(?:double|triple)[ -]double|interception|anytime touchdown|shots on goal|home run|strikeout)(?=s?\b)/g;
 const SUM = /\b(points\W+(?:and )?)?rebounds\b(\W+(?:and )?assists\b)?/;   // "Points + Rebounds + Assists"
-const MAYBE = /\b(?:steal|block|(?:double|triple)[ -]double|interception|shots on goal|home run|strikeout)s?\b|mrbeast|\dbps\b|\d\+? bps\b|maintains? rate|\bno change\b|\btie$|\breceptions?\b|\brebounds?\b|\bko\b|\bcfp\b|college football playoff|[a-z]&[a-z]|['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
+const MAYBE = /\bgdp\b|\bjobs numbers\b|\bunemployment\b|\b(?:steal|block|(?:double|triple)[ -]double|interception|shots on goal|home run|strikeout)s?\b|mrbeast|\dbps\b|\d\+? bps\b|maintains? rate|\bno change\b|\btie$|\breceptions?\b|\brebounds?\b|\bko\b|\bcfp\b|college football playoff|[a-z]&[a-z]|['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
 /** "fed decision january", "cpi december" found nothing (Dec 27): the titles say "in Jan 2027". On its own: many titles have a date, and need nothing else. */
 const MONTH = /\b(?:Jan|Feb|Mar|Apr|Ju[nl]|Aug|Sept?|Oct|Nov|Dec)\b/;
 const MONTHS: Record<string, string[]> = { Jan: ["january"], Feb: ["february"], Mar: ["march"], Apr: ["april"], Jun: ["june"], Jul: ["july"], Aug: ["august"], Sep: ["september"], Sept: ["september"], Oct: ["october"], Nov: ["november"], Dec: ["december"] };
@@ -146,6 +152,11 @@ export function alsoTyped(title: string): string[] {
   // Dec 26: "fed cut 25 bps", and a half-point cut is Kalshi's "Cut >25bps"
   for (const [, more, n] of s.matchAll(/(>?) ?(\d+)\+? ?bps\b/g)) out.push(...(more ? ["50bps", "75bps", "100bps"] : [`${n}bps`]));
   if (/\bmaintains? rate|\bno change\b/.test(s)) out.push("hold", "holds", "pause", "pauses", "maintain", "keep", "keeps", "steady", "rates");
+  // Dec 30: the monthly jobs report, "Jobs numbers in Dec 2026?" at Kalshi: "nonfarm payrolls", "nfp" and "job growth" found nothing
+  if (/\bjobs numbers\b/.test(s)) out.push("payroll", "payrolls", "nonfarm", "non", "farm", "nfp", "job", "growth", "added", "gains", "employment", "report", "labor", "market", "economy");
+  else if (/\bunemployment\b/.test(s)) out.push("jobless", "employment", "report", "labor", "market", "economy");
+  // Dec 30: "US real GDP growth in Q4 2026?": "economic growth", "gdp growth rate" and "gross domestic product" found nothing
+  if (/\bgdp\b/.test(s)) out.push("gross", "domestic", "product", "economic", "economy", "rate", "report");
   if (/\bmrbeast\b/.test(s)) out.push("mr", "beast");
   for (const w of s.match(NTHS) ?? NONE) out.push(NTH[w]!);
   out.push(...month, ...numbers(s), ...(short ?? NONE).flatMap((w) => SHORT[w]!));

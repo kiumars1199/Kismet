@@ -31,7 +31,7 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClos
     <article data-testid="bet-card" data-row data-honest="1" data-kalshi="1" data-market-id={m.id} data-venue="kalshi"
       className="relative flex w-full min-w-0 flex-col gap-1.5 rounded-[18px] border border-border bg-surface px-4 pb-2 pt-3.5">
       <div className="flex items-start justify-between gap-2">
-      <h3 data-slot="title" className="line-clamp-2 min-w-0 break-words text-[17px] font-semibold leading-snug text-text">
+      <h3 data-slot="title" className="line-clamp-3 min-w-0 break-words text-[17px] font-semibold leading-snug text-text">
         {href ? <Link data-testid="kalshi-open" href={href} title={`${m.question}: ${s.outcome}`} className="after:absolute after:inset-0 after:rounded-[18px] after:content-['']">{title}{pending}</Link> : title}
       </h3>
       {star && <span className="relative z-10 -mr-3 -mt-2.5 flex-none">{star}</span>}
@@ -72,9 +72,10 @@ export function KalshiRowView({ r, more = 0, sport, day, old, href, hideWhenClos
         </ul>
       </details>
       </div>
-      {/* one line for the note and "I placed this" (Dec 24): the button's own full-width row made two cards fill a phone's screen */}
+      {/* one line for the note and "I placed this" (Dec 24): the button's own full-width row made two cards fill a phone's screen.
+          The two are 10 px too wide for an iPhone's card (Dec 30), so there the note takes two lines beside the button instead of the button a row of its own. */}
       <div className={`flex flex-wrap items-center justify-between gap-x-3 ${action ? "-mt-1.5 pb-1.5" : "-mt-1 pb-1"}`}>
-        <p data-testid="risk-note" className="text-xs text-muted">{RISK_NOTE}</p>
+        <p data-testid="risk-note" className="min-w-0 grow basis-[7.5rem] text-balance text-xs text-muted">{RISK_NOTE}</p>
         {action}
       </div>
     </article>

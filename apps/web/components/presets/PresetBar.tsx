@@ -159,8 +159,9 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
 
   async function drop(targetId: string) {
     if (!drag || drag === targetId) return;
-    const ids = user.map((p) => p.id).filter((id) => id !== drag);
-    ids.splice(ids.indexOf(targetId), 0, drag);
+    // It takes the place of the one it is dropped on. Dropped to the right it went in before that one, so nothing could be moved to the end (Dec 29)
+    const all = user.map((p) => p.id), ids = all.filter((id) => id !== drag);
+    ids.splice(all.indexOf(targetId), 0, drag);
     const repo = getRepo();
     setDrag(null);
     await Promise.all(ids.map((id, position) => repo.presets.update(id, { position })));
@@ -207,9 +208,9 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
         })}
         {dirty && (
           <span className="flex flex-none items-center gap-1 text-[13px]">
-            <button type="button" onClick={saveChanges} className="rounded-input px-2 py-2 font-medium text-accent hover:text-accent-hover" aria-label={`Save changes to ${active?.name ?? "view"}`}>Save</button>
+            <button type="button" onClick={saveChanges} className="min-h-11 min-w-11 rounded-input px-2 py-2 font-medium text-accent hover:text-accent-hover" aria-label={`Save changes to ${active?.name ?? "view"}`}>Save</button>
             <span className="text-muted" aria-hidden="true">·</span>
-            <button type="button" onClick={() => active && apply(active)} className="rounded-input px-2 py-2 text-muted hover:text-text">Revert</button>
+            <button type="button" onClick={() => active && apply(active)} className="min-h-11 min-w-11 rounded-input px-2 py-2 text-muted hover:text-text">Revert</button>
           </span>
         )}
         <span role="status" className="flex-none text-[13px] text-accent-softer">{note}</span>

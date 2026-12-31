@@ -1,5 +1,6 @@
 "use client";
 // Search on the Parlay page (Marc, Dec 24): type a team or game, tap + Add. Results replace the list under the box, grouped by game.
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { SignedOutNote, isSignedOut } from "@/components/auth/SignedOutNote";
 import { useEarlyText } from "@/lib/earlyText";
@@ -12,7 +13,7 @@ import { legPaysText } from "@/lib/parlay";
 import type { ParlaySearchResponse } from "@/app/api/parlay/search/route";
 import { fetchEnds } from "@/lib/fetchEnds";
 
-type State = { q: string; bets: ParlayBet[] } | { q: string; failed: true; out: boolean } | null;
+type State = ({ q: string } & ParlaySearchResponse) | { q: string; failed: true; out: boolean } | null;
 
 /** `site`: where the parlay's bets already are (none yet: Kalshi first). */
 export function useParlaySearch(site: "kalshi" | "polymarket") {
@@ -28,8 +29,8 @@ export function useParlaySearch(site: "kalshi" | "polymarket") {
     const t = setTimeout(() => {
       fetchEnds(`/api/parlay/search?${new URLSearchParams({ q, site })}`, { signal: ac.signal })
         .then((r) => (r.ok ? (r.json() as Promise<ParlaySearchResponse>) : Promise.reject(new Error(`HTTP ${r.status}`))))
-        .then(({ bets }) => {
-          setRes({ q, bets });
+        .then(({ bets, why }) => {
+          setRes({ q, bets, why });
           setSeen((old) => [...new Map([...old, ...bets].map((b) => [b.leg.market_id + b.leg.side_index, b])).values()].slice(-400));
         })
         .catch((e) => { if (!ac.signal.aborted) setRes({ q, failed: true, out: isSignedOut(e?.message) }); });
@@ -61,7 +62,7 @@ function Row({ b, title, added, onToggle, reason }: { b: ParlayBet; title: strin
 
 /** "Sacramento at Denver: Denver to win" is under "Sacramento at Denver": the row says the rest. */
 const gameName = (b: ParlayBet) => (/^(.+?): /.exec(b.title)?.[1] ?? (b.leg.event.replace(/ - more markets$/i, "").split(": ")[0] || b.title));
-function Game({ bets, isAdded, onToggle, notice }: { bets: ParlayBet[] } & Pick<Props, "isAdded" | "onToggle" | "notice">) {
+function Game({ bets, alone, isAdded, onToggle, notice }: { bets: ParlayBet[]; alone: boolean } & Pick<Props, "isAdded" | "onToggle" | "notice">) {
   const first = bets[0]!, name = gameName(first), day = useDay(first.undated ? null : first.closes_at);
   return (
     <li data-testid="parlay-game" className="rounded-[18px] border border-border bg-surface px-4 pb-1 pt-3.5">
@@ -73,6 +74,8 @@ function Game({ bets, isAdded, onToggle, notice }: { bets: ParlayBet[] } & Pick<
             reason={notice?.id === b.leg.market_id && notice.side === b.leg.side_index ? notice.text : null} />
         ))}
       </ul>
+      {/* "super bowl" listed 8 of the 18 teams and nothing said there were more (Dec 30). Not under each of eight games ("nba") */}
+      {alone && first.more && <p data-testid="parlay-more" className="border-t border-border py-2.5 text-[13px] text-soft">These are the first {bets.length}. To find another, add its name to your search.</p>}
       <p className="border-t border-border pt-2.5 text-xs text-muted">{RISK_NOTE}</p>
       <details className="text-[13px] text-muted">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-medium text-accent [&::-webkit-details-marker]:hidden">Where do these numbers come from?</summary>
@@ -90,7 +93,7 @@ export function ParlaySearch({ search, isAdded, onToggle, notice }: Props) {
   const bets = res && "bets" in res ? res.bets : null;   // the last answer stays while the next one loads
   const games = new Map<string, ParlayBet[]>();
   for (const b of bets ?? []) games.set(b.game, [...(games.get(b.game) ?? []), b]);
-  const fresh = res?.q === q;
+  const fresh = res?.q === q, why = res && "bets" in res ? res.why : undefined;
   return (
     <div className="grid grid-cols-1 gap-3">
       <form role="search" onSubmit={(e) => { e.preventDefault(); input.current?.blur(); }} className="relative">
@@ -113,9 +116,17 @@ export function ParlaySearch({ search, isAdded, onToggle, notice }: Props) {
               <button type="button" onClick={retry} className="min-h-11 rounded-input bg-accent px-4 font-semibold text-on-accent">Try again</button>
             </div>
           ) : games.size > 0 ? (
+            <>
+            {why === "next" && <p data-testid="parlay-next-games" className="text-[15px] text-soft">No open games match “{res!.q}”. These are the next ones.</p>}
             <ul aria-label="Bets found" className="grid grid-cols-1 gap-3">
-              {[...games].map(([key, list]) => <Game key={key} bets={list} isAdded={isAdded} onToggle={onToggle} notice={notice} />)}
+              {[...games].map(([key, list]) => <Game key={key} bets={list} alone={games.size === 1} isAdded={isAdded} onToggle={onToggle} notice={notice} />)}
             </ul>
+            </>
+          ) : fresh && why === "other" ? (
+            <div data-testid="parlay-not-sports" className="flex flex-col items-start gap-1 text-[15px] text-muted">
+              <p>This search finds sports bets. For a parlay with other bets, use <Link prefetch={false} href="/check/combo" className="font-medium text-accent underline underline-offset-4">Check a parlay</Link>.</p>
+              <Link prefetch={false} href={`/markets?q=${encodeURIComponent(q)}`} className="inline-flex min-h-11 items-center font-medium text-accent">See the open bets for “{q}”</Link>
+            </div>
           ) : fresh ? (
             <p data-testid="parlay-no-match" className="text-[15px] text-muted">No open games match “{q}”. Try a team&apos;s name, like “Lakers”.</p>
           ) : <p className="text-[15px] text-muted">Searching…</p>}

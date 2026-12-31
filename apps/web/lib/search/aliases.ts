@@ -11,10 +11,12 @@ export const TEXT_ALIASES: Record<string, string> = {
   "table tennis": "table tennis",   // kept whole: its own sport, not tennis (Dec 29)
   psg: "paris saint-germain",
   real: "real madrid", "real madrid": "real madrid",
+  "real gdp": "gdp",   // Dec 30: Kalshi's own title, "US real GDP growth in Q4 2026?", was read as Real Madrid and found nothing on Today
   nyc: "new york", "new york city": "new york",
   la: "los angeles",
   sf: "san francisco",
   btts: "both teams to score",
+  gasoline: "gas", "gasoline price": "gas price", "gasoline prices": "gas prices",   // Kalshi: "US gas prices this week" (Dec 30)
   // Dec 26: how fans write a team; each found nothing. "ny" and "kc" alone are left as typed (a state, KC Concepcion).
   ...Object.fromEntries(["giants", "jets", "knicks", "rangers", "islanders", "mets", "yankees"].map((t) => [`ny ${t}`, `new york ${t}`])),
   "kc chiefs": "kansas city chiefs", "kc royals": "kansas city royals",
@@ -26,7 +28,8 @@ export const TEXT_ALIASES: Record<string, string> = {
   // Dec 28: "academy awards", "gold price" and "crude oil" found none of the bets that say Oscars, "Gold Up or Down" and "WTI Oil"
   "academy awards": "oscar", "academy award": "oscar",   // "oscar" also finds Kalshi's KXOSCAR tickers
   ...Object.fromEntries(["gold", "silver", "oil"].flatMap((w) => [[`${w} price`, w], [`${w} prices`, w]])),
-  "crude oil": "oil", "crude oil price": "oil", "crude oil prices": "oil",
+  "house of representatives": "house",
+  crude: "oil", "crude oil": "oil", "crude oil price": "oil", "crude oil prices": "oil",
   pts: "points", yds: "yards",   // "lebron pts", "mahomes pass yds" (Dec 26): titles write them out
 };
 
@@ -46,7 +49,7 @@ export const TOPIC_ALIASES: Record<string, string> = {
   "nfl football": "sports.nfl", "football nfl": "sports.nfl", "pro football": "sports.nfl", "nba basketball": "sports.nba", "basketball nba": "sports.nba", "pro basketball": "sports.nba",
   "ncaa football": "sports.cfb", "cfb football": "sports.cfb", "ncaa basketball": "sports.ncaab", "ncaab basketball": "sports.ncaab",
   football: "sports.nfl", basketball: "sports.nba", hockey: "sports.nhl", baseball: "sports.mlb",
-  goals: "sports.soccer",
+  goals: "sports.soccer", futbol: "sports.soccer",
   btc: "crypto.bitcoin", eth: "crypto.ethereum", sol: "crypto.solana",
   temp: "weather", temps: "weather", temperature: "weather", weather: "weather", forecast: "weather",
   rain: "weather.precipitation", snow: "weather.precipitation",
@@ -56,7 +59,8 @@ export const TOPIC_ALIASES: Record<string, string> = {
   "counter-strike": "sports.esports.counter-strike-2",
   lol: "sports.esports.league-of-legends", league: "sports.esports.league-of-legends",
   dota: "sports.esports.dota-2", dota2: "sports.esports.dota-2",
-  fed: "finance.fed", stocks: "finance.stocks", stock: "finance.stocks",
+  fed: "finance.fed", fomc: "finance.fed", "federal reserve": "finance.fed",   // Dec 30: only "fed" was known, the other two found no bet
+  stocks: "finance.stocks", stock: "finance.stocks",
 };
 
 /** The college game goes by the same word: "football tonight" found nothing on a Tuesday with three bowl games (Dec 29). "nfl" and "nba" stay the pros. */

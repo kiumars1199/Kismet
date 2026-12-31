@@ -1,6 +1,6 @@
 // The Best bets card in plain language (docs/OVERHAUL.md §B, docs/overhaul-contract.md § Card, rules R2-1, R2-4).
 // Pure functions, unit-tested in test/card.test.ts: the card component only lays these out.
-import { STRONG_RECORD_NEFF, money, odds } from "@/lib/format";
+import { STRONG_RECORD_NEFF, dayMonth, money, odds } from "@/lib/format";
 import type { Market, Side } from "@/lib/types";
 import { multX } from "@/lib/mult";
 
@@ -14,14 +14,16 @@ type M = Pick<Market, "question" | "event" | "category" | "niche" | "market_type
 type S = Pick<Side, "outcome" | "side_index">;
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-/** "November 17, 2026" → "Nov 17"; "on 2026-11-21" goes (the card shows the closing time). */
+/** "November 17, 2026" → "Nov 17"; "on 2026-11-21" goes (the card shows the closing time). A day more than 300 days off keeps its year,
+ *  as every other date does (format.ts dayMonth): "by December 31, 2027" read "by Dec 31", two days away when it was a year and two days (Dec 30). */
 function dates(t: string): string {
   return t
     .replace(/\s+on \d{4}-\d{2}-\d{2}\b/g, "")
-    .replace(new RegExp(`\\b(${MONTHS.join("|")}) (\\d{1,2})(?:,? \\d{4})?`, "g"), (_, mo: string, d: string) => `${mo.slice(0, 3)} ${d}`)
+    .replace(new RegExp(`\\b(${MONTHS.join("|")}) (\\d{1,2})(?:,? (\\d{4})\\b)?`, "g"), (_, mo: string, d: string, y?: string) =>
+      y ? dayMonth(Date.UTC(+y, MONTHS.indexOf(mo), +d) / 1000, undefined, "UTC") : `${mo.slice(0, 3)} ${d}`)
     .replace(/(\d)-(\d)/g, "$1–$2");
 }
-const tidy = (t: string) => dates(t.replace(/\s+/g, " ").replace(/\?+\s*$/, "").trim());
+const tidy = (t: string) => dates(t.replace(/\s+/g, " ").replace(/\?+\s*$/, "").replace(/(\$\d[\d,]*\.\d\d)00\b/g, "$1").trim());   // gas is asked at "$3.7900"
 /** Club suffixes a fan never says: "Crystal Palace FC" → "Crystal Palace", "FC Barcelona" → "Barcelona". */
 export const team = (n: string) => n.trim().replace(/^(?:FC|AFC|CF)\s+(?=\S)/, "").replace(/\s+(?:FC|AFC|CF)(?:\s+\d{4})?$/, "");
 const isYes = (s: S) => /^yes$/i.test(s.outcome);
@@ -211,9 +213,9 @@ const RULES: Rule[] = [
   },
   // Crypto: "Will the price of Bitcoin be above $64,000 on November 21?", "... be between $62,000 and $64,000 on ..."
   (_m, s, q) => {
-    const r = /^Will the price of (.+?) be (above|below|between) (.+?) on (.+?)\?*$/i.exec(q);
+    const r = /^Will the price of (.+?) be (above|below|between|greater than|less than|higher than|lower than) (.+?) on (.+?)\?*$/i.exec(q);
     if (!r || !yesNo(s)) return null;
-    const coin = r[1]!, rel = r[2]!.toLowerCase(), v = r[3]!, when = dates(r[4]!);
+    const coin = r[1]!, rel = r[2]!.toLowerCase().replace(/^(?:greater|higher) than$/, "above").replace(/^(?:less|lower) than$/, "below"), v = r[3]!, when = dates(r[4]!);
     const yes = isYes(s);
     if (rel === "between") {
       const [a, b] = v.split(/\s+and\s+/);
@@ -246,7 +248,7 @@ const RULES: Rule[] = [
     const dist = /^(.+?) to Go the Distance$/i.exec(t);
     if (dist) return `${dist[1]} ${to} go the distance`;
     const verb = /^(.+?) (closes|beats|continues) (.+)$/.exec(t);
-    if (verb) return `${verb[1]} ${to} ${verb[2]!.replace(/s$/, "")} ${verb[3]}`;
+    if (verb) { const does = `${verb[2]!.replace(/s$/, "")} ${verb[3]}`, no = yes ? undefined : turned(does); return `${verb[1]} ${no ? `to ${no}` : `${to} ${does}`}`; }
     const price = /^(\S.*?) (above|below) (\$?[\d.,]+) on (.+)$/i.exec(t);
     if (price) return `${price[1]} ${yes ? price[2]!.toLowerCase() : `at or ${price[2]!.toLowerCase() === "above" ? "below" : "above"}`} ${price[3]} on ${price[4]}`;
     return null;
@@ -259,10 +261,25 @@ const VERBS = new Set(("be win lose say post reach dip hit sell score have get m
   "raise cut hold increase decrease approve ban return appear run lead qualify advance play record break land strike " +
   "achieve publish process hike publicly ipo form invade attack agree file buy acquire merge default trade mention tweet").split(" "));
 
+/** The No side of a number, said the other way round (Dec 30): "Google not to close above $285" is "to close at or below $285", "not to publish fewer than 4
+ *  notices" is "to publish 4 or more notices". Only where one number decides it: undefined = say it with "not". */
+function turned(pred: string): string | undefined {
+  if (!/^(?:be|close|finish|end|open|post|publish|get|have|score|tweet|make|report)\b/i.test(pred)) return undefined;
+  if (/\b(?:between|by|before|until|ever|any|all|every|during|and|or)\b/i.test(pred)) return undefined;   // "above $100k before July": not once, not "at or below" on a day
+  const found = [...pred.matchAll(/\b(above|below|under|over|(?:greater|higher|more|less|lower|fewer) than) (\$?\d[\d.,]*\d|\$?\d)([KMBT]\b|%|°[CF])?(?=\s|$)/gi)];
+  if (found.length !== 1) return undefined;
+  const m = found[0]!, up = /^(?:above|over|greater|higher|more)/i.test(m[1]!), v = m[2]! + (m[3] ?? ""), rest = pred.slice(m.index + m[0].length);
+  // a count of things ("4 notices") or a level ("$285")
+  const said = /^(?:more|fewer) than$/i.test(m[1]!) && !v.startsWith("$") && /^ [a-z]/i.test(rest) ? `${v} or ${up ? "fewer" : "more"}` : `at or ${up ? "below" : "above"} ${v}`;
+  return pred.slice(0, m.index) + said + rest;
+}
+
 /** Generic "Will X do Y?" → "X to do Y" / "X not to do Y"; anything else → the question as a statement. */
 function generic(m: M, s: S, q: string): string {
   const t = tidy(q);
   const there = /^Will there be\s+(.+)$/i.exec(t);
+  const count = there && /^(more|fewer) than (\d[\d,]*) (.+)$/i.exec(there[1]!);
+  if (count && !isYes(s) && yesNo(s)) return `${count[2]} or ${/^more$/i.test(count[1]!) ? "fewer" : "more"} ${count[3]}`;
   if (there && yesNo(s)) return isYes(s) ? `${there[1]![0]!.toUpperCase()}${there[1]!.slice(1)}` : /^(?:a|an) /i.test(there[1]!) ? there[1]!.replace(/^an? /i, "No ") : /^no /i.test(there[1]!) ? there[1]!.replace(/^no /i, "At least one ") : `Not ${there[1]}`;
   const will = /^Will\s+(.+)$/i.exec(t);
   if (will && yesNo(s)) {
@@ -277,7 +294,7 @@ function generic(m: M, s: S, q: string): string {
     });
     if (i > 0) {
       const subj = words.slice(0, i).join(" ").replace(/^(the|a|an) /, (x) => x[0]!.toUpperCase() + x.slice(1)), pred = words.slice(i).join(" ");
-      return isYes(s) ? `${subj} to ${pred}` : `${subj} not to ${pred}`;
+      return isYes(s) ? `${subj} to ${pred}` : ((no) => (no ? `${subj} to ${no}` : `${subj} not to ${pred}`))(turned(pred));
     }
     return isYes(s) ? will[1]! : `Not: ${will[1]}`;
   }

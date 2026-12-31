@@ -55,8 +55,8 @@ export function SaveViewDialog({ open, title, submitLabel = "Save", name = "", e
         <p id={`${id}-e`} className="sr-only">Optional</p>
         {error && <p role="alert" className="text-sm text-warning">{error}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-input px-4 py-2.5 text-sm text-muted hover:text-text">Cancel</button>
-          <button type="submit" disabled={!n.trim()} className="rounded-input bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50">
+          <button type="button" onClick={onClose} className="min-h-11 rounded-input px-4 py-2.5 text-sm text-muted hover:text-text">Cancel</button>
+          <button type="submit" disabled={!n.trim()} className="min-h-11 rounded-input bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-50">
             {submitLabel}
           </button>
         </div>

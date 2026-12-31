@@ -16,7 +16,7 @@ import { summarize } from "@/lib/journal";
 import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
 import type { WatchSnapshot } from "@/components/watch/WatchStar";
 import { StoreNotice } from "@/components/auth/StoreNotice";
-import type { DashboardPanel } from "@/lib/repo/types";
+import type { DashboardPanel, WatchlistItem } from "@/lib/repo/types";
 import { fullTitle, loggedTitle } from "@/lib/card";
 import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiTitle, isKalshiBet } from "@/lib/kalshiHome";
 import { useWhileWatched } from "@/lib/online";
@@ -95,6 +95,9 @@ const fetchView = (q: FilterState) => (q.view === "flags" ? fetchFlags(onHomeVen
  *  its box always said "Nothing matches this view right now" and counted 0. */
 const kalshiList = (q: FilterState) => q.view !== "flags" && q.venue === "kalshi";
 
+/** A bet's name ends with its side ("... not to win"), so cutting it to one line can turn the bet around. */
+const rowName = "line-clamp-3 break-words text-sm font-medium";
+
 function KalshiRows({ rows }: { rows: KalshiPage["rows"] }) {
   const pathname = usePathname();
   return (
@@ -102,7 +105,7 @@ function KalshiRows({ rows }: { rows: KalshiPage["rows"] }) {
       {rows.map((r) => {
         const { at, start } = kalshiWhen(r);
         const line = <>
-          <span className="block truncate text-sm font-medium">{kalshiRowTitle(r)}</span>
+          <span className={rowName}>{kalshiRowTitle(r)}</span>
           <span className="text-xs text-muted">{r.ask_cents === null ? "No price yet" : `${kalshiPct(r.ask_cents / 100)} chance · pays ${kalshiPaysText(r.ask_cents / 100, r.fee_mult)}`}{at !== null && <> · <ClosesLine at={at} start={start} /></>}</span>
         </>;
         return (
@@ -124,7 +127,7 @@ function MarketRows({ rows, pro }: { rows: ApiRow[]; pro: boolean }) {
       {rows.map(({ market: m, side: s }) => isKalshiBet(m) ? (
         <li key={`${m.id}:${s.side_index}`}>
           <Link href={betHref(m.id, s.side_index, pathname)} className="block py-2.5 hover:text-accent-hover">
-            <span className="block truncate text-sm font-medium">{kalshiTitle(m.question, s.outcome)}</span>
+            <span className={rowName}>{kalshiTitle(m.question, s.outcome)}</span>
             <span className="text-xs text-muted">{kalshiChancePct(s)} chance · pays {s.ask === null ? DASH : kalshiPaysText(s.ask, m.fee_mult)} · <ClosesLine at={m.closes_at} start={timeIsStart(m)} /></span>
             <LinkPending late />
           </Link>
@@ -133,7 +136,7 @@ function MarketRows({ rows, pro }: { rows: ApiRow[]; pro: boolean }) {
         <li key={`${m.id}:${s.side_index}`}>
           <Link href={pathname + drawerHref(m.id, s.side_index)} scroll={false} className="flex items-center justify-between gap-3 py-2.5 hover:text-accent-hover">
             <span className="min-w-0">
-              <span className="block truncate text-sm font-medium">{fullTitle(m, s)}</span>
+              <span className={rowName}>{fullTitle(m, s)}</span>
               <span className="text-xs text-muted">Bet {s.outcome} · pays {betQuote(m, s).paysText ?? DASH} · Won before {pct(s.win_prob)} · <ClosesLine at={m.closes_at} /></span>
             </span>
             <span className={`flex-none font-heading text-lg font-bold tabular-nums ${(betQuote(m, s).roi ?? 0) > 0 ? "text-accent" : "text-muted"}`}>{pro ? sideEdge(s) : betQuote(m, s).retText}</span>
@@ -144,16 +147,27 @@ function MarketRows({ rows, pro }: { rows: ApiRow[]; pro: boolean }) {
   );
 }
 
+const BOX_ROWS = 6;
+/** How many bets a view has, as the All bets page counts them: every list on that page. */
+const foundIn = (d: Awaited<ReturnType<typeof fetchView>>) => d.total + (d.kalshi?.total ?? 0) + (d.unpriced?.total ?? 0);
+
 function PresetTable({ state }: { state: FilterState }) {
   const pro = useProfile().numbers_mode === "pro";
-  const q = { ...state, group_by_event: false, page: 1, page_size: 6 };
+  const q = { ...state, group_by_event: false, page: 1, page_size: BOX_ROWS };
   const r = useLoad(JSON.stringify(q), () => fetchView(q));
   if (r.error) return <Failed />;
   if (!r.data) return <Loading />;
   const kalshi = kalshiList(state) ? r.data.kalshi : undefined;
   if (kalshi?.rows.length) return <><p className="text-xs text-muted"><Count n={kalshi.total} /> matching</p><KalshiRows rows={kalshi.rows} /></>;
-  if (!r.data.rows.length) return <Muted>Nothing matches this view right now.</Muted>;
-  return <><p className="text-xs text-muted"><Count n={r.data.total} /> matching</p><MarketRows rows={r.data.rows} pro={pro} /></>;
+  // a search on All bets, no site picked: Kalshi's bets come beside the rows here too (Dec 30: a "lakers" box left out all 68, or said nothing matched)
+  const also = r.data.kalshi?.rows ?? [], rows = r.data.rows;
+  if (!rows.length && !also.length) return <Muted>Nothing matches this view right now.</Muted>;
+  const first = Math.max(BOX_ROWS / 2, BOX_ROWS - also.length);   // both kinds are in view, in that page's order
+  return <>
+    <p className="text-xs text-muted"><Count n={foundIn(r.data)} /> matching</p>
+    {rows.length > 0 && <MarketRows rows={also.length ? rows.slice(0, first) : rows} pro={pro} />}
+    {also.length > 0 && <KalshiRows rows={also.slice(0, BOX_ROWS - Math.min(first, rows.length))} />}
+  </>;
 }
 
 function Kpi({ state }: { state: FilterState }) {
@@ -173,12 +187,12 @@ function Kpi({ state }: { state: FilterState }) {
     </div>
   );
   // Kalshi's list is in order of money traded, so its highest chance isn't known here: the two counts
-  if (kalshiList(state)) return <div className="grid grid-cols-2 gap-4 py-2">{cell("Bets", formatCount(a.kalshi?.total ?? 0))}{cell("Closing in 6 h", formatCount(b.kalshi?.total ?? 0))}</div>;
+  if (kalshiList(state) || (!first && !!a.kalshi?.total)) return <div className="grid grid-cols-2 gap-4 py-2">{cell("Bets", formatCount(foundIn(a)))}{cell("Closing in 6 h", formatCount(foundIn(b)))}</div>;
   return (
     <div className="grid grid-cols-3 gap-4 py-2">
-      {cell(home ? "Bets" : state.view === "flags" ? "Best bets" : "Markets", formatCount(a.total))}
+      {cell(home ? "Bets" : state.view === "flags" ? "Best bets" : "Markets", formatCount(foundIn(a)))}
       {home ? cell("Highest chance", !first ? DASH : isKalshiBet(first.market) ? kalshiChancePct(first.side) : pct(first.side.win_prob), true) : cell("Best estimated return", ret(top), true)}
-      {cell("Closing in 6 h", formatCount(b.total))}
+      {cell("Closing in 6 h", formatCount(foundIn(b)))}
     </div>
   );
 }
@@ -194,26 +208,36 @@ function priceNow(id: string, side: 0 | 1 | undefined, snap: Partial<WatchSnapsh
   return kalshi && !s.xvenue ? DASH : say(s.ask);   // no xvenue: nobody sells that side on Kalshi right now
 }
 
+const LIST_SHOWN = 8;
+/** The saved bets that fit in the box: those still open first, newest first, as on My list. Dec 30: it was the first eight as the browser held them,
+ *  so with eight saved a new one did not show until the page was loaded again, and finished bets kept open ones out. */
+export function listShown(items: readonly WatchlistItem[], now = Date.now()): WatchlistItem[] {
+  const over = (w: WatchlistItem) => { const at = (w.snapshot as Partial<WatchSnapshot> | null)?.closes_at; return at !== undefined && at * 1000 <= now; };
+  return [...items].sort((a, b) => Number(over(a)) - Number(over(b)) || b.created_at.localeCompare(a.created_at)).slice(0, LIST_SHOWN);
+}
+
 function Watchlist() {
   const store = useStoreState();
   const items = useCollection("watchlist");
+  const shown = listShown(items);
   const pathname = usePathname();
-  const ids = [...new Set(items.slice(0, 8).map((w) => w.market_id))];
+  const ids = [...new Set(shown.map((w) => w.market_id))];
   const now = useLoad(ids.join(",") || null, async () => {
     const got = await Promise.allSettled(ids.map((id) => fetchRow(id)));
     return new Map(got.flatMap((g, i) => (g.status === "fulfilled" ? [[ids[i]!, g.value] as const] : [])));
   }).data;
   if (!items.length && store !== "ready") return <StoreNotice what="your list" />;
   if (!items.length) return <Muted>Nothing saved yet. Save any bet to see it here.</Muted>;
-  return (
+  return <>
+    {items.length > shown.length && <p className="text-xs text-muted">{shown.length} of <Count n={items.length} /> saved</p>}
     <ul className="divide-y divide-border">
-      {items.slice(0, 8).map((w) => {
+      {shown.map((w) => {
         const snap = (w.snapshot ?? {}) as Partial<WatchSnapshot>;
         const name = !snap.question ? `Market ${w.market_id}` : !snap.outcome ? snap.question : w.market_id.startsWith(KALSHI_ID_PREFIX) ? kalshiTitle(snap.question, snap.outcome) : loggedTitle(snap.question, snap.outcome, w.side_index === 1 || snap.saved_side === 1 ? 1 : 0, null);
         return (
           <li key={w.id}>
             <Link href={betHref(w.market_id, w.side_index ?? undefined, pathname)} scroll={false} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-accent-hover">
-              <span className="truncate">{name}</span>
+              <span className="line-clamp-3 min-w-0 break-words">{name}</span>
               <span className="flex-none text-muted tabular-nums">{priceNow(w.market_id, w.side_index ?? undefined, snap, now?.get(w.market_id))}</span>
               {w.market_id.startsWith(KALSHI_ID_PREFIX) && <LinkPending late />}
             </Link>
@@ -221,7 +245,7 @@ function Watchlist() {
         );
       })}
     </ul>
-  );
+  </>;
 }
 
 function Calibration({ segment, h }: { segment: string; h: number }) {
@@ -275,7 +299,7 @@ function AlertsInbox() {
         return (
           <li key={e.id}>
             <Link href={e.market_id === "weekly" ? "/bets" : betHref(e.market_id, e.side_index ?? undefined, pathname)} scroll={false} className="block py-2.5 text-sm hover:text-accent-hover">
-              <span className={`block truncate ${e.read_at ? "" : "font-semibold"}`}>{p.title ?? e.market_id}</span>
+              <span className={`line-clamp-3 break-words ${e.read_at ? "" : "font-semibold"}`}>{p.title ?? e.market_id}</span>
               <span className="block truncate text-xs text-muted">{p.message}</span>
               {e.market_id.startsWith(KALSHI_ID_PREFIX) && <LinkPending late />}
             </Link>

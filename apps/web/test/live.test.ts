@@ -67,6 +67,18 @@ describe("grouping and order", () => {
     expect(ask.length).toBeLessThanOrEqual(100);
     expect(new Set(ask.map((c) => c.key)).size).toBe(LIVE_MAX_GAMES);
   });
+  it("more bets than fit: who wins, then the most traded spreads of either team and totals, listed by ticker (Dec 30: only one team's spreads)", () => {
+    const bet = (t: string, title: string, sub: string, volume: number): Tuple => { const r = [...row(t, title, sub, NOW - 60)] as Tuple; r[8] = volume; return r; };
+    const g = "26DEC29HOULAL", rows = [
+      bet(`KXNBAGAME-${g}-HOU`, "Houston vs Los Angeles", "Houston", 50), bet(`KXNBAGAME-${g}-LAL`, "Houston vs Los Angeles", "Los Angeles", 40),
+      ...[2, 4, 10, 12, 14, 16, 18].map((n) => bet(`KXNBASPREAD-${g}-HOU${n}`, "Houston vs Los Angeles: Spread", `Houston wins by over ${n - 0.5} Points`, 1000 - n * 50)),
+      ...[2, 4, 10].map((n) => bet(`KXNBASPREAD-${g}-LAL${n}`, "Houston vs Los Angeles: Spread", `Los Angeles wins by over ${n - 0.5} Points`, 940 - n)),
+      ...[210, 220, 228, 236].map((n) => bet(`KXNBATOTAL-${g}-${n}`, "Houston vs Los Angeles: Total Points", `Over ${n}.5 points scored`, 500 - Math.abs(n - 225))),
+    ];
+    const want = [`KXNBAGAME-${g}-HOU`, `KXNBAGAME-${g}-LAL`, `KXNBASPREAD-${g}-LAL2`, `KXNBASPREAD-${g}-LAL4`, `KXNBASPREAD-${g}-LAL10`, `KXNBATOTAL-${g}-220`, `KXNBATOTAL-${g}-228`, `KXNBATOTAL-${g}-236`];
+    expect(liveAsk(liveCandidates(rows, NOW)).map((c) => c.ticker)).toEqual(want);
+    expect(liveAsk(liveCandidates([...rows].reverse(), NOW)).map((c) => c.ticker)).toEqual(want);
+  });
   it("more games than fit: the ones traded most stay, however many small games started after them; the newest still comes first", () => {
     const traded = (r: Tuple, volume: number): Tuple => { const t = [...r] as Tuple; t[8] = volume; return t; };
     const small = Array.from({ length: 40 }, (_, i) => traded(row(`KXNCAAMBGAME-26DEC08S${String(i).padStart(2, "0")}-A`, "C at D", "C", NOW - 60 - i, undefined, "sports.ncaab"), 100 + i));

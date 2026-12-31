@@ -44,3 +44,15 @@ test("a search with no best bet: says so, with Alert me and Check a bet", async 
   await expect(box.getByRole("link", { name: "Check a bet" })).toHaveAttribute("href", /^\/check/);
   await expect(page.getByTestId("search-best-h")).toHaveText("Open bets · 0");
 });
+
+// Dec 29: it said "no open bet and no open market" about bets that were open and only filtered out
+test("a search the filters leave empty: says it is the filters, and one tap shows the bets", async ({ page }) => {
+  await page.goto("/?q=first&x0=400&x1=401");
+  const box = page.getByTestId("search-no-best");
+  await expect(box).toContainText("No bet matches “first” with the filters you have on.");
+  await expect(box).not.toContainText("no open bet");
+  await box.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).not.toHaveURL(/x0=/);
+  await expect(page).toHaveURL(/q=first/);
+  await expect(page.getByTestId("search-clear-filters")).toHaveCount(0);
+});

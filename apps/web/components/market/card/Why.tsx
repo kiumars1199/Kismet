@@ -24,7 +24,7 @@ import { venueOf } from "@/lib/trade/venue";
 import { AlertLink } from "../bits";
 import { drawerHref, useOpenDrawer } from "../drawer";
 import { basisWords, pastBets } from "../labels";
-import { useBacktest } from "../TierNote";
+import { useBacktestLoad } from "../TierNote";
 
 /** A count in words that never shows four digits on a card (lib/banned.ts): 240 → "240", 8,312 → "over 8 thousand". */
 const countWords = (n: number) => (n >= 1000 ? `over ${Math.floor(n / 1000)} thousand` : `${Math.round(n)}`);
@@ -101,7 +101,7 @@ function StakeBack({ q }: { q: { ask: number | null; fee: number | null } }) {
 export function Why({ r, livePrice, nonPick, open: startOpen = false }: { r: ApiRow; livePrice?: ReactNode; nonPick?: boolean; open?: boolean }) {
   const { market: m, side: s } = r;
   const { open } = useOpenDrawer();
-  const bt = useBacktest();
+  const { bt, failed, again } = useBacktestLoad();
   const v = cardVenue(m, s);
   const banded = !!s.ranges;
   const back = backLine(v) !== null;
@@ -151,7 +151,9 @@ export function Why({ r, livePrice, nonPick, open: startOpen = false }: { r: Api
               : live
                 ? <span data-testid="live-record">{live.text}<span className="block text-xs text-muted">{live.note}</span></span>
                 // the size of the answer from the first paint, or the page below jumps 55 px when it arrives late (Dec 22)
-                : <span className="relative block text-muted"><span className="absolute left-0 top-0">Loading…</span>
+                : <span className="relative block text-muted"><span className="absolute left-0 top-0">{failed
+                    ? <>Couldn&apos;t load it. <button type="button" onClick={again} className="relative -my-3 min-h-11 font-semibold text-accent-hover underline">Try again</button></>
+                    : "Loading…"}</span>
                     <span aria-hidden="true" data-testid="live-hold" className="invisible">Result over all the settled bets we showed<span className="block text-xs">{HOLD_NOTE}</span></span></span>}
           </Line>}
           {!nonPick && <Line label="How sure we are" testid="why-basis">

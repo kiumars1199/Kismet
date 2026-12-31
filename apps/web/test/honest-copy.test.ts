@@ -118,6 +118,7 @@ describe("rendered components", () => {
       renderToStaticMarkup(createElement(BestBetsHeading, { total: 40, shown: 0, sample: true, daily: 3, onShowAll: set })),
       renderToStaticMarkup(createElement(SearchNoBest, { q: "browns", firstOther: null })),
       renderToStaticMarkup(createElement(SearchNoBest, { q: "browns" })),
+      renderToStaticMarkup(createElement(SearchNoBest, { q: "browns", firstOther: null, onClear: () => {} })),
     ].map((h) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "));
     for (const t of out) bad("component", t);
     expect(out[5]).toContain("Today");

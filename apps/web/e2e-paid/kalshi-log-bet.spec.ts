@@ -57,6 +57,10 @@ test("Kalshi card and detail: Pro logs the bet in one tap at Kalshi's price and 
   await expectPlanActive(page);
 
   await page.goto(HOME);
+  // Dec 30: on an iPhone the button dropped to a row of its own, on every card: the note takes two lines beside it instead
+  const button = (await page.locator(CARD).getByTestId("log-bet").boundingBox())!, note = (await page.locator(CARD).getByTestId("risk-note").boundingBox())!;
+  expect(button.x).toBeGreaterThanOrEqual(note.x + note.width);
+  expect(button.y).toBeLessThan(note.y + note.height);
   await page.locator(CARD).getByTestId("log-bet").click();
   await expect(page.locator(CARD).getByTestId("log-bet-done")).toContainText("at 82%");   // Kalshi's live ask
   // the amount is the user's default: a different bet is fixed right there, and again in My bets, in dollars (Dec 23)

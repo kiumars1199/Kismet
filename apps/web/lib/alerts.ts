@@ -17,6 +17,7 @@ import { UniqueViolation } from "@/lib/repo/types";
 import type { BigTrade } from "@/lib/bigtrade";
 import type { Settlement } from "@/lib/journal";
 import type { Execution, Market, Side } from "@/lib/types";
+import { openedDay } from "@/lib/presets-name";
 import { builtinState, onHomeVenue } from "@/lib/views";
 
 export const KIND_LABEL: Record<AlertRule["kind"], string> = {
@@ -157,14 +158,18 @@ const kept = <T>(was: Record<string, T>, ids: string[]): Record<string, T> => Ob
 
 async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
   if (rule.kind === "preset_match") {
-    const q = FilterState.safeParse(rule.query ?? {});
+    const q = FilterState.safeParse({ ...(rule.query as object | null), ...openedDay(rule.query, d.now?.getTime()) });
     if (!q.success) return [];
     // made with a built-in view: that view as it is now, not the copy saved with the alert (Dec 24: the old ones matched nothing)
     const f = builtinState((rule.query as { _view?: string } | null)?._view) ?? q.data;
     // "In my sports": the user's topics, put in here (Dec 22: neither the daily job nor the open tab did, so this alert matched nothing, ever)
     if (f.favorites_only) { f.favorites_only = undefined; if (d.favoriteTopics?.length) f.topics = d.favoriteTopics; }
     // onHomeVenue: Today's own list (its default venue); the source falls back to Polymarket without Kalshi data
-    const res = await d.fetchMarkets({ ...onHomeVenue(f), group_by_event: false, page: 1, page_size: 50 });
+    const look = (q: FilterState) => d.fetchMarkets({ ...q, group_by_event: false, page: 1, page_size: 50 });
+    // A search on All bets with no site picked lists Kalshi's bets beside the others, and an alert made from it only ever read the others (Dec 30)
+    const both = f.view !== "flags" && f.venue === "all" && !!f.q?.trim();
+    const found = (await Promise.all(both ? [look({ ...f, venue: "kalshi" }), look(f)] : [look(onHomeVenue(f))])).flatMap((r) => r.rows);
+    const res = { rows: [...new Map(found.map((r) => [`${r.market.id}|${r.side.side_index}`, r])).values()] };   // without Kalshi data both looks are the same list
     const keys = res.rows.map((r) => `${r.market.id}|${r.side.side_index}`);
     const prev = d.memory.get(rule.id);
     d.memory.set(rule.id, new Set([...(prev instanceof Set ? prev : []), ...keys]));   // everything seen, not the last look: a bet on the edge of its range drops off and comes back

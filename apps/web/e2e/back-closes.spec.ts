@@ -46,6 +46,26 @@ test("a tab tapped after the window was closed: Back, Back ends on the page befo
   await expect(page).toHaveURL(/\/results$/);
 });
 
+test("late in a long visit (a browser keeps 50 steps): Back still goes one page", async ({ page }) => {
+  await page.goto("/results");
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => { for (let i = 0; i < 60; i++) history.pushState(history.state, "", location.href); });
+  expect(await page.evaluate(() => history.length)).toBeLessThan(60);
+  const tab = (name: string) => page.getByRole("navigation", { name: "Main" }).last().getByRole("link", { name }).tap();
+  await tab("My bets");
+  await expect(page).toHaveURL(/\/bets$/);
+  await add(page).tap();
+  await win(page).getByRole("button", { name: "Close" }).tap();
+  await expect(win(page)).toBeHidden();
+  await tab("Parlay");
+  await expect(page).toHaveURL(/\/combos$/);
+  await page.goBack();
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(/\/bets$/);   // went on to Results until Dec 29
+  await page.goBack();
+  await expect(page).toHaveURL(/\/results$/);
+});
+
 test("Share on a bet: Back closes the share window, not the bet", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("networkidle");

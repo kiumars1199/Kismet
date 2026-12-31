@@ -1,11 +1,12 @@
 // K2: "Why this bet?" for a Kalshi bet (the /m/kalshi:<ticker> page). Server component: every number is Kalshi's own quote, read on the server.
 import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
-import { KALSHI_CREDIT_URL, kalshiPct, kalshiSideText, kalshiStakePays, kalshiThinLine, kalshiTitle } from "@/lib/kalshiHome";
+import { KALSHI_CREDIT_URL, kalshiAbout, kalshiPct, kalshiSideText, kalshiStakePays, kalshiThinLine, kalshiTitle } from "@/lib/kalshiHome";
 import { kalshiDetailFigures } from "@/lib/kalshiChance";
 import { KALSHI_URL_RE } from "@/lib/betFigures";
 import { gameTime, timeIsStart } from "@/lib/format";
 import { sideLabel, STAKE } from "@/lib/card";
+import { AddToCombo } from "@/components/combo/AddToCombo";
 import { LogBetButton } from "@/components/journal/LogBetButton";
 import { WatchStar } from "@/components/watch/WatchStar";
 import { RiskNote } from "@/components/trade/RiskNote";
@@ -19,7 +20,7 @@ import type { Market } from "@/lib/types";
 export function KalshiBetView({ m, sideIndex, nowS, openS, zone }: { m: Market; sideIndex: 0 | 1; nowS: number; openS?: number; zone?: string }) {
   return (
     <div className="mx-auto w-full max-w-[720px]">
-      <Breadcrumbs className="mb-3" items={[{ label: "Today", href: "/" }, { label: m.question }]} />
+      <Breadcrumbs className="mb-3" items={[{ label: "Today", href: "/" }, { label: kalshiAbout(m.question, m.sides[0]?.outcome ?? "") }]} />
       <KalshiDetail m={m} sideIndex={sideIndex} nowS={nowS} openS={openS} zone={zone} />
     </div>
   );
@@ -56,19 +57,23 @@ export function KalshiDetail({ m, sideIndex, nowS, openS, zone }: { m: Market; s
         <div className="flex flex-col"><span data-slot="price" className="text-[34px] font-extrabold leading-none text-text">{f.price}</span><span data-slot="price-label" className="mt-1 text-xs text-faint">{f.priced && !f.sharp ? "chance (Kalshi price)" : "Kalshi price"}</span></div>
       </div>
       {/* the card that opened this page says "82% chance" and "$10 → $12.04": the same words and line here (Dec 23) */}
+      {/* Dec 30: a side with no price showed two dashes and no button, and never said why */}
+      {!f.priced && !over && <p data-testid="kalshi-no-price" className="rounded-xl border border-border px-3 py-2 text-sm text-text">{f.chance}</p>}
       {f.priced && !over && <p data-slot="stake" className="text-[15px] font-semibold tabular-nums text-text">${STAKE} → {kalshiStakePays(s.ask, STAKE, m.fee_mult)}</p>}
       {thin && <p data-testid="kalshi-thin" className="text-sm text-soft">{thin}</p>}
       {started && <p data-testid="kalshi-started" className="rounded-xl border border-border px-3 py-2 text-sm text-text">This game has started. Kismet lists bets before the game only.</p>}
       {over && !started && <p data-testid="kalshi-closed" className="rounded-xl border border-border px-3 py-2 text-sm text-text">This bet has closed.</p>}
       {/* with no sportsbook chance the line would only repeat the "Kalshi price" figure above it (iPhone walkthrough, Dec 12) */}
-      {s.fair && <p data-slot="chance-line" className="text-[15px] font-semibold text-text">{f.chance}</p>}
+      {s.fair && f.priced && <p data-slot="chance-line" className="text-[15px] font-semibold text-text">{f.chance}</p>}
       {f.fee && <p data-testid="kalshi-fee-line" className="text-sm text-muted">{f.fee}</p>}
       {!over && f.age && <p data-testid="kalshi-age" className="text-sm text-muted">{f.age}</p>}
       <details data-testid="kalshi-basis" className="text-[13px] text-muted">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-soft">Why this bet?</summary>
         <ul className="mt-1 flex flex-col gap-1">
+          {f.priced ? <>
           <li data-testid="kalshi-payout-basis">Price: Kalshi&apos;s own buy price for this side, read from Kalshi{s.xvenue?.at ? ` at ${gameTime(s.xvenue.at, nowS * 1000, zone, true)}` : ""}. {m.fee_mult === 0 ? <>Payout: that price, with no fee from Kalshi.</> : <>Payout: after Kalshi&apos;s fee, the way Kalshi shows it (price {kalshiPct(s.ask)} plus the fee).</>}</li>
           <li>{s.fair ? `Chance: what sharp sportsbooks give the same bet (${s.fair.books} ${s.fair.books === 1 ? "book" : "books"}), after taking out their margin.` : "Chance: Kalshi's own price for this bet. No sportsbook line was matched to it."}</li>
+          </> : <li>{over ? "Kalshi has no price on this side any more." : f.chance}</li>}
           <li>Based on past results. A price can move before you place the bet; Kalshi shows the final one.</li>
         </ul>
       </details>
@@ -83,10 +88,12 @@ export function KalshiDetail({ m, sideIndex, nowS, openS, zone }: { m: Market; s
         <RiskNote />
         {url && <WhileLeft s={openS}><LogBetButton key={s.side_index} target={{ id: m.id, question: m.question, category: m.category, niche: m.niche, side_index: s.side_index, outcome: s.outcome, win_prob: s.fair?.prob ?? null, fee_mult: m.fee_mult }} price={s.ask} className="w-full" /></WhileLeft>}
         {/* Dec 24: the page of the main venue's bets had no way into a parlay and nothing to send a friend */}
-        <div className="flex gap-3">
-          {url && <WhileLeft s={openS}><Link href={`/check/combo?m=${encodeURIComponent(m.id)}&side=${s.side_index}`} data-testid="add-combo-checker" className={quiet}>Add to parlay<LinkPending late /></Link></WhileLeft>}
+        <div className="flex flex-wrap gap-x-3">
+          {/* Dec 30: with the parlay builder it opened the checker, an empty parlay, instead of adding to the one being built */}
+          {url && <WhileLeft s={openS}><AddToCombo m={m} s={s} className={quiet}
+            otherwise={<Link href={`/check/combo?m=${encodeURIComponent(m.id)}&side=${s.side_index}`} data-testid="add-combo-checker" className={quiet}>Add to parlay<LinkPending late /></Link>} /></WhileLeft>}
           {url && <WhileLeft s={openS}><Link href={`/alerts?market=${encodeURIComponent(m.id)}&side=${s.side_index}`} data-testid="kalshi-alert" className={quiet}>Alert me<LinkPending late /></Link></WhileLeft>}
-          <ShareLink path={`/m/${encodeURIComponent(m.id)}?side=${s.side_index}`} className={quiet} />
+          <ShareLink path={`/m/${encodeURIComponent(m.id)}?side=${s.side_index}`} bet={kalshiTitle(m.question, s.outcome)} className={quiet} />
         </div>
         <span data-kalshi-credit className="text-center text-xs text-faint">Prices from <a href={KALSHI_CREDIT_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Kalshi</a></span>
       </div>

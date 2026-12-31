@@ -2,7 +2,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { fromCsv, toCsv } from "@/lib/journal";
 import type { JournalEntry } from "@/lib/repo/types";
-import { saveFile } from "@/lib/saveFile";
+import { fileDay, saveFile } from "@/lib/saveFile";
 
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
@@ -30,4 +30,11 @@ test("My bets' file, with Excel's mark in front, reads back in", () => {
   const { rows, skipped } = fromCsv("\uFEFF" + toCsv([bet]));
   expect(skipped).toBe(0);
   expect(rows[0]).toMatchObject({ market_id: bet.market_id, question: "Atlético wins", price: 0.965, fee: 0.0024 });
+});
+
+// Dec 30: files were dated by London's day, so one saved in the evening in New York carried tomorrow's date.
+test.each([["America/New_York", "2026-12-30"], ["Asia/Beirut", "2026-12-31"], ["UTC", "2026-12-31"]])("a file's date is the phone's own day: %s", (tz, day) => {
+  vi.stubEnv("TZ", tz);
+  expect(fileDay(new Date("2026-12-31T01:30:00Z"))).toBe(day);
+  vi.unstubAllEnvs();
 });

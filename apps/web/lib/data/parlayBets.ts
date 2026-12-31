@@ -15,8 +15,9 @@ import { closesWithinDay, kalshiGameCode, legOf, MIN_LEGS } from "@/lib/combos";
 import { kalshiFee } from "@/lib/kalshiHome";
 import { LIST_WAIT_MS, liveQuotes, liveQuotesOn } from "./kalshi-live";
 
-/** `title`: the bet in plain words, from the full market here (its sport decides "goals" or "points"; a saved leg alone cannot tell). */
-export interface ParlayBet { leg: Leg; title: string; game: string; sport: string; closes_at: number; kalshi: boolean; undated?: boolean }
+/** `title`: the bet in plain words, from the full market here (its sport decides "goals" or "points"; a saved leg alone cannot tell).
+ *  `more`: the search found more bets on that game than it sends. */
+export interface ParlayBet { leg: Leg; title: string; game: string; sport: string; closes_at: number; kalshi: boolean; undated?: boolean; more?: true }
 export const PARLAY_LIST_MAX = 30;
 
 const isKalshi = (l: Pick<Leg, "market_id" | "kalshi_ticker">) => l.market_id.startsWith("kalshi:") || !!l.kalshi_ticker;

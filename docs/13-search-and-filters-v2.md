@@ -38,6 +38,7 @@ Tokens are pulled out left to right; whatever is left is free text.
 | Kind | Patterns | Becomes |
 |---|---|---|
 | Multiplier | `3x`, `x3`, `3.5x`, `3x+` / `3x or more`, `under 2x`, `2-3x` | `pays` range: exact N → [0.87N, 1.15N]; `N+` → [N, ∞); `under N` → [1, N] |
+| Stake and return | `$10 to win 50`, `turn 10 into 100` (what comes back, stake included), `pays 2`, `pays double`, `10 times my money`, `plus money` (2x and up) | `pays` range |
 | American odds | `+200`, `-150` | converted to multiplier (+200 → 3.0x; −150 → 1.67x), same ranges |
 | Decimal odds | `@2.5`, `2.5 odds` | multiplier |
 | Price | `40c`, `40¢`, `under 40c`, `below 40 cents` | ask range |

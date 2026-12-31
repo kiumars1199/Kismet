@@ -19,7 +19,7 @@ import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { SLUG_URL } from "@/lib/search/parse";
 import { kismetBet, kismetParlay } from "@/lib/check/parse-link";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
-import { viewById, viewHref } from "@/lib/views";
+import { inBarOrder, viewById, viewHref } from "@/lib/views";
 
 const RECENT_KEY = "me:recent-searches";
 const POPULAR = [
@@ -133,7 +133,7 @@ function Combobox() {
 
   const items = useMemo<Item[]>(() => {
     if (!typed) {
-      const views = presets.slice(0, 3).flatMap((p) => {
+      const views = inBarOrder(presets).slice(0, 3).flatMap((p) => {
         const v = viewById(p.id, presets);
         return v ? [{ kind: "view" as const, label: v.name, href: viewHref(v.state) }] : [];
       });
@@ -145,7 +145,7 @@ function Combobox() {
     }
     const r = res?.q === typed.slice(0, MAX_Q) ? res : null;
     const low = typed.toLowerCase();
-    const views = presets.filter((p) => p.name.toLowerCase().includes(low)).slice(0, 1).flatMap((p) => {
+    const views = inBarOrder(presets).filter((p) => p.name.toLowerCase().includes(low)).slice(0, 1).flatMap((p) => {
       const v = viewById(p.id, presets);
       return v ? [{ kind: "view" as const, label: v.name, href: viewHref(v.state) }] : [];
     });

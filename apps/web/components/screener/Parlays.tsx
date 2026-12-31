@@ -12,6 +12,7 @@ import type { Parlay, ParlaysResponse } from "@/lib/data/parlays";
 import type { FilterState } from "@/lib/filters/state";
 import { drawerHref, useOpenDrawer } from "@/components/market/drawer";
 import { queryFor } from "./useScreener";
+import { legName } from "@/lib/legName";
 
 const x = (pays: number) => `${pays.toFixed(2)}x`;
 const trim = (n: number) => String(Math.round(n * 10) / 10);
@@ -41,7 +42,7 @@ function ParlayCard({ p, i }: { p: Parlay; i: number }) {
           <li key={`${l.market_id}:${l.side_index}`}>
             <a href={drawerHref(l.market_id, l.side_index)} onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); open(l.market_id, l.side_index); }} className="flex min-h-11 items-center justify-between gap-3 py-2 hover:text-accent-hover">
               <span className="flex flex-col">
-                <span className="line-clamp-2">{l.outcome} · {l.question}</span>
+                <span className="line-clamp-3">{legName(l)}</span>
                 <span className="text-xs text-muted">{l.value ? "Best bet · " : ""}wins about {chancePct(l.q_low)}</span>
               </span>
               <span className="flex-none font-medium">{x(1 / (l.ask + l.fee))}</span>

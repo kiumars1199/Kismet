@@ -7,6 +7,7 @@ import { feePerShare } from "@/lib/calc";
 import { betFeeRate } from "@/lib/execution";
 import { fetchEnds } from "@/lib/fetchEnds";
 import { cash, edge, money, pays, pct, price } from "@/lib/format";
+import { fullTitle } from "@/lib/card";
 import { kelly, sizePart } from "@/lib/kelly";
 import { getRepo } from "@/lib/repo";
 import { useProfile } from "@/lib/repo/hooks";
@@ -152,7 +153,7 @@ function LogBet({ market, side }: { market: Market; side: 0 | 1 }) {
       </div>
       {saved ? (
         <p className="text-sm text-soft" role="status">
-          Logged {cash(stake)} on {s.outcome} at {price(p)}. <Link href="/bets" className="text-accent-hover hover:underline">See My bets</Link>{" "}
+          Logged {cash(stake)} on {fullTitle(market, s)} at {price(p)}. <Link href="/bets" className="text-accent-hover hover:underline">See My bets</Link>{" "}
           <button type="button" className="text-muted underline-offset-2 hover:text-text hover:underline" onClick={() => setSaved(false)}>Log another</button>
         </p>
       ) : (

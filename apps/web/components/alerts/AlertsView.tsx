@@ -4,6 +4,7 @@
 // /alerts?filters=<screener query> offers "Current filters" as a view. /alerts?tab=inbox opens the inbox.
 // #23/#64 (Marc, Nov 20): delivery is said plainly. The open tab checks every 2 minutes (bell + browser notification);
 // email is the server cron (/api/alerts/run daily, /api/alerts/run/soon every 10 minutes), paid plans only, never in demo.
+import { shortBet } from "@/lib/shortBet";
 import { LinkPending } from "@/components/shell/LinkPending";
 import { foundLine, useBetSearch } from "@/components/search/useBetSearch";
 import Link from "next/link";
@@ -22,7 +23,7 @@ import { addPhone, ALERTS_PER_DAY, newTarget, PRESETS, presetOf, presetRow, star
 import { fetchMarket } from "@/lib/api";
 import type { CheckHit } from "@/lib/check/kalshi-find";
 import { fullTitle } from "@/lib/card";
-import { KALSHI_ID_PREFIX, kalshiTitle } from "@/lib/kalshiHome";
+import { KALSHI_ID_PREFIX, kalshiSideText, kalshiTitle } from "@/lib/kalshiHome";
 import { ago, formatCount, price, ret } from "@/lib/format";
 import { parse } from "@/lib/filters/url";
 import { askPermission } from "@/lib/notify";
@@ -36,6 +37,7 @@ import { StoreNotice } from "@/components/auth/StoreNotice";
 import { QuotaExceeded, SignedOut } from "@/lib/repo/supabase";
 import type { AlertChannel, AlertRule } from "@/lib/repo/types";
 import type { Market } from "@/lib/types";
+import { alertQuery } from "@/lib/presets";
 import { allViews, viewById } from "@/lib/views";
 
 const DEV = process.env.NODE_ENV !== "production";
@@ -58,7 +60,7 @@ export function toggleChannel(channels: readonly AlertChannel[], ch: AlertChanne
 /** The bet an alert is about, in its card's words: this side's, never the other's. */
 export const betName = (m: Market, side: 0 | 1 | null): string => {
   const s = m.sides[side ?? m.best.side_index] ?? m.best;
-  return (m.id.startsWith(KALSHI_ID_PREFIX) ? kalshiTitle(m.question, s.outcome) : fullTitle(m, s)).slice(0, 80);
+  return shortBet(m.id.startsWith(KALSHI_ID_PREFIX) ? kalshiTitle(m.question, s.outcome) : fullTitle(m, s), 80);
 };
 /** What a price alert starts on: 2 points under this side's price now, so it waits for a drop. null: no price on it. */
 export const targetFor = (m: Market, side: 0 | 1 | null): number | null => {
@@ -114,7 +116,8 @@ export function AlertsView() {
   const params = useSearchParams();
   const pathname = usePathname();
   const allRules = useCollection("alert_rules");
-  const rules = allRules.filter((r) => !presetOf(r));   // your own rules; the five toggles above manage the preset ones
+  // your own rules; the five toggles above manage the preset ones. Newest first: a new alert landed at the end, under all the others, and was at the top after a reload (Dec 30)
+  const rules = allRules.filter((r) => !presetOf(r)).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const store = useStoreState();
   const { can, known } = useEntitlements();
   // Nov 21 (Q): Free sees a short upgrade note, never a blank page. Before the plan is known the note is in the page but shown only when the
@@ -253,7 +256,7 @@ export function AlertsView() {
         <section aria-label="Inbox" className={`${card} overflow-hidden`}>
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <span className="text-sm text-muted">Last {events.length} alert{events.length === 1 ? "" : "s"}</span>
-            <button type="button" onClick={() => void markAllRead()} disabled={!unread} className="text-sm text-accent-hover hover:underline disabled:text-muted disabled:no-underline">Mark all read</button>
+            <button type="button" onClick={() => void markAllRead()} disabled={!unread} className="-my-3 -mr-2 inline-flex min-h-11 items-center px-2 text-sm text-accent-hover hover:underline disabled:text-muted disabled:no-underline">Mark all read</button>
           </div>
           <InboxList events={events} />
         </section>
@@ -348,7 +351,7 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
     if (d.kind === "preset_match") {
       const v = d.view_id === KEPT ? { id: null, name: keptName(d.query), state: null } : d.view_id === "current" ? { id: "current", name: "Current filters", state: parse(filters ?? "") } : viewById(d.view_id, presets);
       if (!v) return;
-      query = v.state ? { ...v.state, _view: v.id, _view_name: v.name } : d.query;
+      query = v.state ? { ...alertQuery(v.state), _view: v.id, _view_name: v.name } : d.query;
       name ||= v.name;
     }
     name ||= KIND_LABEL[d.kind];
@@ -397,11 +400,11 @@ function RuleEditor({ draft, filters, email, onClose }: { draft: Draft | null; f
         {d.kind !== "preset_match" && (
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-muted">{WHICH_BET[d.kind] ?? "Which bet"}</span>
-            <MarketPicker current={current} side={d.side_index} kalshi={takesKalshi(d.kind)} onPick={(h) => { const n = h.question.slice(0, 80); set({ market_id: h.id, side_index: h.side_index, ...(d.kind === "market_price" && h.id !== d.market_id ? { threshold: null } : {}), name: ours ? n : d.name }); setAuto(n); }} />
+            <MarketPicker current={current} side={d.side_index} kalshi={takesKalshi(d.kind)} onPick={(h) => { const n = shortBet(h.question, 80); set({ market_id: h.id, side_index: h.side_index, ...(d.kind === "market_price" && h.id !== d.market_id ? { threshold: null } : {}), name: ours ? n : d.name }); setAuto(n); }} />
             {lost === d.market_id && d.market_id && <p role="alert" className="text-sm text-muted">{d.name || "That bet"} didn&apos;t load. <button type="button" onClick={() => setAgain((n) => n + 1)} className="-my-3 min-h-11 font-semibold text-accent-hover underline">Try again</button></p>}
             {d.market_id && (
               <Segmented label="Side" value={String(d.side_index ?? 0)} onChange={(v) => pickSide(v === "1" ? 1 : 0)}
-                options={(current?.sides.map((s) => s.outcome) ?? ["Yes", "No"]).map((s, i) => ({ value: String(i), label: s }))} />
+                options={(current?.sides.map((s) => isKalshi(current.id) ? kalshiSideText(current.question, s.outcome) : s.outcome) ?? ["Yes", "No"]).map((s, i) => ({ value: String(i), label: s }))} />
             )}
           </div>
         )}

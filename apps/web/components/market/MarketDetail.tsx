@@ -354,7 +354,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
               <li key={o.id}>
                 <Link href={onClose ? drawerHref(o.id, undefined, params) : `/m/${o.id}`} replace={!!onClose} scroll={!onClose}
                   className="flex min-h-11 items-center justify-between gap-3 border-t border-border py-2 text-[13px] hover:text-accent-hover">
-                  <span className="line-clamp-2">{plainTitle(o, o.best)}</span>
+                  <span className="line-clamp-3">{plainTitle(o, o.best)}</span>
                   <span className={`flex-none tabular-nums ${returnTone(betQuote(o, o.best).roi)}`}>{betQuote(o, o.best).retText}</span>
                 </Link>
               </li>

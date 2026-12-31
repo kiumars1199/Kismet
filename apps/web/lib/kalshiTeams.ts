@@ -2,6 +2,7 @@
 // (Dec 24). The nickname comes from the league and the team code in the ticker, and is only added to the searchable text: names shown on the
 // site stay Kalshi's own, but for a city with two teams (plainTeams below). A code that isn't here adds nothing.
 import { SEASON_WORD } from "@/lib/search/spelling";
+import { SMALL_SPORTS } from "@/lib/smallSports";
 
 const TEAMS: Record<string, Record<string, string>> = {
   NBA: {
@@ -99,7 +100,8 @@ const withUnit = (text: string, league: string, ticker: string) =>
 /** "Philadelphia vs Los Angeles L" as people say it: "Philadelphia vs Los Angeles Lakers" (Dec 25: the front page showed the letter). The city stays,
  *  so the bet is still easy to find on Kalshi. Every text of a bet goes through here (kalshi-index.ts), so its title and its sides keep matching. */
 export function plainTeams(text: string, ticker: string): string {
-  const league = LEAGUE.exec(ticker)?.[1];
+  if (ticker.startsWith("KXNFLMVP-") && /^MVP\b/.test(text)) return `NFL ${text}`;   // Kalshi writes "MVP Winner?", and basketball's is open too (Dec 30)
+  const league = LEAGUE.exec(ticker)?.[1] ?? (ticker.startsWith("KXSB-") ? "NFL" : undefined);   // the Super Bowl: "Pro Football Champion: Los Angeles R" (Dec 30)
   if (!league || !text) return text;
   return withUnit(text, league, ticker).replace(/\b(Los Angeles|New York|Chicago) ([A-Z]{1,2})\b/g, (all, city: string) => {
     const team = SHARED[league]![all];
@@ -116,20 +118,19 @@ const TITLES: Record<string, string[]> = { KXSB: ["super", "bowl"], KXNBA: ["fin
   KXNCAAF: ["college", "football", "national", "championship", "playoff", "natty", "cfp"],
 };
 
-/** Small sports whose titles name only the two sides ("Luke Littler vs Cor Dekker"): "darts" offered football draws (Dec 29). The series says the sport. */
-const SPORTS: [RegExp, string[]][] = [
-  [/DARTS/, ["darts"]], [/^KXSERIEA/, ["serie", "a"]],
-  [/RUGBY|SIXNATIONS|UNIONNATIONS|FRA14|EPCR|^KX(?:URC|MLR|NRLCHAMP|SLRCHAMP|PREM(?:MATCH|CHAMP)?$)/, ["rugby"]],
-  [/TABLETENNIS|ITTF|LIGAPRO|^KXW?TT(?:MATCH|STAR|ELITE)/, ["table", "tennis", "ping", "pong"]],
-  [/^KX(?:NCAA[A-Z]*?)?LAX|^KX(?:NLL|PLL|WLL|W?GLG)/, ["lacrosse"]],   // not LAX anywhere: KXHIGHLAX is the weather in Los Angeles
-  [/VOLLEYBALL|NCAAWV|^KX(?:FIVB|LOVB)/, ["volleyball"]],
-];
 const sportSeen = new Map<string, string[]>();   // a few thousand series for 164,000 bets
 const sportOf = (series: string): string[] => {
   let words = sportSeen.get(series);
-  if (!words) sportSeen.set(series, (words = SPORTS.find(([is]) => is.test(series))?.[1] ?? NONE));
+  if (!words) sportSeen.set(series, (words = SMALL_SPORTS.find(([is]) => is.test(series))?.[1] ?? NONE));
   return words;
 };
+
+/** Every team's names, so a search with none of them ("nba", "points") doesn't work out the teams of each of its thousands of bets. */
+const TEAM_WORDS = new Set(Object.entries(TEAMS).flatMap(([league, teams]) => Object.keys(teams).flatMap((code) => namesOf(league, code))));
+/** Is a word of this search the nickname of a team in this NBA, NFL, NHL or MLB bet? "kings" and "thunder" began with cricket (Canterbury Kings, Sydney
+ *  Thunder) and "wild" with college Wildcats, before the team most people here mean (Dec 29). */
+export const nicknamed = (ticker: string | null | undefined, words: readonly string[]): boolean =>
+  !!ticker && words.some((w) => TEAM_WORDS.has(w)) && (LEAGUE.test(ticker) || ticker.startsWith("KXSB-")) && kalshiNicknames(ticker).some((n) => words.includes(n));
 
 /** Search words for the teams of a Kalshi bet: both teams of any bet on a game (the winner, a half, a player's points: "chiefs passing yards" found
  *  none until Dec 26, "kansas city passing yards" did), or the one team a season bet is on. */
