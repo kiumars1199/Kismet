@@ -91,13 +91,31 @@ const RULES: Rule[] = [
   },
   // "Spread: Texans (-3.5)", "1H Spread: Broncos (-2.5)"
   (m, s, q) => {
-    const r = /^(?:(\S+)\s+)?Spread:\s*(.+?)\s*\(([+-]?\d+(?:\.\d+)?)\)\s*$/.exec(q);
+    const r = /^(?:(\S+|(?:1st|2nd|First|Second) Half)\s+)?Spread:\s*(.+?)\s*\(([+-]?\d+(?:\.\d+)?)\)\s*$/.exec(q);
     if (!r) return null;
     const named = team(r[2]!), h = Number(r[3]);
     const mine = team(s.outcome);
     const line = mine === named ? h : -h;
     const per = r[1] ? periodOf(r[1]) : null;
     return `${mine} to ${margin(line, unitOf(m, q))}${per ? ` in ${per}` : ""}`;
+  },
+  // "Rockets vs. Warriors: Race to 10 Points", "…: Team to Advance", "…: Odd/Even Score" all read "Rockets to win" or worse (Dec 31)
+  (m, s, q) => {
+    const r = /^(.+? vs\.? .+?):\s*(?:Race to (\d+) Points|(Team to Advance)|(Odd\/Even) Score)\?*$/i.exec(q), ts = r && teamsOf(r[1]!);
+    if (!r || !ts) return null;
+    return r[2] ? `${team(s.outcome)} to score ${r[2]} points first` : r[3] ? `${team(s.outcome)} to advance` : `${ts[0]} vs ${ts[1]}: ${/^odd$/i.test(s.outcome) ? "an odd" : "an even"} number of points in total`;
+  },
+  // "Wake Forest Total Touchdowns: O/U 2.5", "Texas vs. Wake Forest: Total Defensive/Special Teams Touchdowns O/U 0.5" counted points (Dec 31)
+  (m, s, q) => {
+    const r = /^(.+?)(:)? Total ((?:[\w/]+ )*Touchdowns|Field Goals|Turnovers|Sacks|Interceptions):? O\/U (\d+(?:\.\d+)?)$/i.exec(q);
+    if (!r || !/^(?:over|under)\b/i.test(s.outcome)) return null;
+    const ts = teamsOf(r[1]!), n = overUnder(/^over/i.test(s.outcome), Number(r[4]), r[3]!.toLowerCase());
+    return `${ts ? `${ts[0]} vs ${ts[1]}` : team(r[1]!)}: ${n}`;
+  },
+  // "Will the Kansas City Chiefs win more than 10.5 games in the 2026 NFL Regular Season?" with O 10.5 / U 10.5 for sides
+  (_m, s, q) => {
+    const r = /^Will (?:the )?(.+?) win more than (\d+(?:\.\d+)?) games in the (.+?)\?*$/i.exec(q), side = /^(?:(O|over|yes)|U|under|no)\b/i.exec(s.outcome);
+    return r && side ? `${r[1]} to win ${overUnder(!!side[1], Number(r[2]), "games")} in the ${r[3]}` : null;
   },
   // Totals: "Dolphins vs. Bills: O/U 52.5", "Steelers Team Total: O/U 20.5", "Wales vs. Portugal: Wales 1st Half O/U 0.5",
   // "O/U 2.5 Rounds"; player props "Jalen Green: Assists O/U 1.5" (Yes = over)
@@ -117,6 +135,7 @@ const RULES: Rule[] = [
     // (Over/Under sides too: "C.J. Stroud: Passing Yards O/U 199.5" read "Passing Yards to score 200 or more points", no player, Dec 22)
     if (head && !teamsOf(head) && midNoPer && !/^(?:total|match|game)\b|team total/i.test(midNoPer)) {
       const stat = midNoPer.toLowerCase();
+      if (/^longest /.test(stat)) return `${head.trim()}: ${stat} of ${overUnder(over, line, "yards")}`;   // it read "25 or more longest reception"
       return `${head.trim()}: ${overUnder(over, line, stat)}${perText}`;
     }
     const teamTotal = /^(.*?)\s*Team Total$/i.exec(head) ?? /^(.*?)\s*(?:\d\w*\s+)?Team Total$/i.exec(midNoPer ? `${head} ${midNoPer}` : head);
@@ -302,7 +321,8 @@ function generic(m: M, s: S, q: string): string {
   }
   if (yesNo(s)) return isYes(s) ? t : `No ${t}`;
   // named outcome on an unknown shape: a team or player in a head-to-head, else the outcome against the question
-  const ts = teamsOf(q) ?? teamsOf(m.event);
+  // Of a question that says more than the two names ("A vs. B: Race to 10 Points"), "A to win" may be a different bet: say the question itself
+  const more = / vs\.? /.test(q) ? /^.+? vs\.? .+?: \S/.test(q) : /:|\bto\b/.test(q), ts = more ? null : teamsOf(q) ?? teamsOf(m.event);
   if (ts?.some((x) => x.toLowerCase() === team(s.outcome).toLowerCase() || x.toLowerCase().startsWith(team(s.outcome).toLowerCase())))
     return `${team(s.outcome)} to win`;
   return `${t}: ${s.outcome}`;
