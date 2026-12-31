@@ -1,7 +1,7 @@
 // "nfl underdogs", "long shots", "+150", "under 45%": searches for how likely a bet is, read the same way on the Parlay page and in Check a bet (Dec 27).
 import { kalshiSearchRank } from "@/lib/kalshiGame";
 import type { ParsedQuery } from "@/lib/search/parse";
-import type { StoreMarket } from "@/lib/types";
+import type { Side, StoreMarket } from "@/lib/types";
 
 export interface OddsAsked {
   /** Teams by who is likelier to win. undefined = not asked, or asked about a spread or a total. */
@@ -32,7 +32,11 @@ export function polySidesBy(ms: readonly StoreMarket[], odds: "favorite" | "unde
     const [a, b] = m.sides;
     if (m.market_type !== "moneyline" || !a?.ask || !b?.ask || /\bend in a draw\b/i.test(m.question)) continue;
     if (/^yes$/i.test(a.outcome)) soccer.set(m.event_id, [...(soccer.get(m.event_id) ?? []), m]);
-    else if (a.ask !== b.ask) out.set(m.id, (a.ask > b.ask) === (odds === "favorite") ? 0 : 1);
+    else if (a.ask !== b.ask) {
+      const n = (a.ask > b.ask) === (odds === "favorite") ? 0 : 1;
+      // hardly traded, both sides can cost far over half: the cheaper one at 80% is no underdog
+      if (odds === "favorite" || m.sides[n]!.ask! <= 0.5) out.set(m.id, n);
+    }
   }
   for (const teams of soccer.values()) {
     const top = Math.max(...teams.map((m) => m.sides[0]!.ask!));
@@ -40,3 +44,19 @@ export function polySidesBy(ms: readonly StoreMarket[], odds: "favorite" | "unde
   }
   return out;
 }
+
+/** "nba underdogs" in Check a bet and the header's search, Polymarket's bets: `bets` (who wins, the soonest first) on the team asked for, one per game.
+ *  They listed "Al Horford: 2 or more 3-pointers made" (Dec 31). undefined = not asked: search as usual. */
+export function polyTeamRows<R extends { market: StoreMarket; side: Side }>(p: ParsedQuery, bets: () => readonly R[]): R[] | undefined {
+  const { odds } = oddsAsked(p);
+  if (!odds) return undefined;
+  const rows = bets(), sides = polySidesBy(rows.map((r) => r.market), odds), seen = new Set<string>();
+  return rows.flatMap((r) => {
+    const n = sides.get(r.market.id);
+    if (n === undefined || seen.has(r.market.id)) return [];
+    seen.add(r.market.id);
+    return [{ ...r, side: r.market.sides[n]! }];
+  });
+}
+/** The filter for `bets` above. */
+export const TEAM_BETS = { view: "markets", group_by_event: false, market_types: ["moneyline"], win_prob_min: 0, sort: { key: "closes", dir: "asc" } } as const, TEAM_POOL = 1_000;
