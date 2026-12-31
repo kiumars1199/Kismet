@@ -50,7 +50,7 @@ export function BetCard({ r, nonPick }: { r: ApiRow; pro?: boolean; nonPick?: bo
   return (
     <article ref={ref} data-testid="bet-card" data-row data-market-id={m.id} data-tier={m.tier ?? undefined} data-venue={v.kind}
       className="relative flex w-full flex-1 flex-col gap-2.5 rounded-xl border border-border bg-surface p-4 shadow-sm shadow-black/20 transition-colors duration-200 ease-out hover:border-soft/30">
-      <h3 data-slot="title" className="line-clamp-3 text-[17px] font-semibold leading-snug text-text">
+      <h3 data-slot="title" className="line-clamp-5 text-[17px] font-semibold leading-snug text-text">
         <a href={drawerHref(m.id, s.side_index)} title={m.question}
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey) return;
