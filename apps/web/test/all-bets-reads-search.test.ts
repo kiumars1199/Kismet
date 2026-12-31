@@ -23,7 +23,7 @@ it("a day, a sport and a kind of bet are read, not looked for in the titles", ()
     ["nfl spreads", ["NFLSPREAD"]], ["nfl totals", ["NFLTOTAL"]], ["nfl props", ["NFLPASSYDS", "NFLFIRSTTD"]], ["chiefs spread tonight", ["NFLSPREAD"]], ["chiefs first half tonight", ["NFL1HWINNER"]],
     ["mahomes tonight", ["NFLPASSYDS"]], ["nyc weather today", ["HIGHNY"]],
     // these found nothing, and "player props" listed the Onion Futures Act first
-    ["player props", ["NFLPASSYDS", "NFLFIRSTTD"]], ["tonights games", [...NFL.slice(0, 5), "HIGHNY", "NFLFIRSTTD"]], ["tonight’s nfl games", NFL], ["chiefs to cover", ["NFLSPREAD"]], ["first touchdown scorer", ["NFLFIRSTTD"]], ["td scorer", ["NFLFIRSTTD"]],
+    ["player props", ["NFLPASSYDS", "NFLFIRSTTD"]], ["tonights games", NFL], ["tonight’s nfl games", NFL], ["chiefs to cover", ["NFLSPREAD"]], ["first touchdown scorer", ["NFLFIRSTTD"]], ["td scorer", ["NFLFIRSTTD"]],
   ] as const) expect(find(q), q).toEqual(want);
 });
 it("words that are in the titles still work as before", () => {

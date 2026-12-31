@@ -588,6 +588,12 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
 
   bothDays();
   if (hours) p.closes = onDay(hours, p.closes, c.now, hours.tz || c.tz);
+  // "games tonight", "matches this weekend": sports. The word was only left out, and the list began with Bitcoin (Dec 31)
+  const games = p.closes && !p.topics && !p.text.length && !p.marketTypes ? /\b(?:games?|matches)\b/i.exec(raw) : null;
+  if (games) {
+    addTopic(p, "sports");
+    p.chips.push({ kind: "topic", label: "Sports", raw: games[0] });
+  }
   // "nhl goals" listed soccer on Today (Dec 30): with another sport named, it is a word of the title ("Edmonton at Dallas: Goals")
   const goals = p.chips.findIndex((x) => x.kind === "topic" && /^goals\b/i.test(x.raw));
   if (goals >= 0 && p.topics!.some((t) => t.startsWith("sports.") && !t.startsWith("sports.soccer"))) {

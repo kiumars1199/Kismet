@@ -8,7 +8,7 @@ import { collegeWords } from "@/lib/collegeTeams";
 import { leagueWords } from "@/lib/kalshiLeagues";
 import { gameCode, kalshiGameKey, kalshiSearchRank } from "@/lib/kalshiGame";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
-import { kalshiNicknames, nicknamed, shortNames } from "@/lib/kalshiTeams";
+import { kalshiNicknames, nicknamed, shortNames, teamCities } from "@/lib/kalshiTeams";
 import type { StoreMarket } from "@/lib/types";
 import { isNamedAnswer, likeliestFirst, questionOf } from "./favoritesFirst";
 import { SLUG_URL } from "./parse";
@@ -104,7 +104,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       m.question, m.event,
       m.sides.map((s) => s.outcome).join(" "),
       [...names, ...kalshiNicknames(m.kalshi_ticker), ...leagueWords(m.kalshi_ticker), ...(m.kalshi_ticker ? collegeWords(m.kalshi_ticker, m.question, m.sides[0]?.outcome) : []), ...shortNames(`${m.question} ${m.event}`)].join(" "),
-      [...m.tags, m.niche, ...[...topicsOf(m)].map((id) => (id === "weather.precipitation" ? "Precipitation" : TAXONOMY[id]?.label ?? ""))].join(" "),
+      [...m.tags, m.niche, ...(m.kalshi_ticker ? [] : teamCities(m.niche, `${m.question} ${m.event}`)), ...[...topicsOf(m)].map((id) => (id === "weather.precipitation" ? "Precipitation" : TAXONOMY[id]?.label ?? ""))].join(" "),
     ]);
   }
   bets.done();
