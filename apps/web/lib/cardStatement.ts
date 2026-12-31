@@ -3,7 +3,7 @@
 
 /** Verbs of a "Will <subject> <verb> …?" question that may be a noun in another one, so they are looked for only when lib/card.ts VERBS has none:
  *  "Trump pardon Diddy", "Not: Israel annex any territory". */
-export const MORE_VERBS = new Set(("add annex attend blockade broadcast capture cease certify change clash declare delist depeg disarm disband dock dollarize dunk eat enact endorse engage enter exceed experience expel fight " +
+export const MORE_VERBS = new Set(("add annex attend blockade broadcast capture cease certify change clash debut declare delist depeg disarm disband dock dollarize dunk eat enact endorse engage enter exceed experience expel fight " +
   "flip found grant gross include insult introduce issue kiss legalize lift move name occur operate outperform pardon perform pick propose purchase purge receive re-enter reach reclassify recognize " +
   "rejoin relaunch rename reopen report replace resume retire retract sabotage schedule self-certify send separate speak star start stop sue suspend talk test try unban veto visit vote warn wear withdraw").split(" "));
 

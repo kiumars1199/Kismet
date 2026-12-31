@@ -81,6 +81,16 @@ function margin(line: number, unit: string): string {
 type Rule = (m: M, s: S, q: string) => string | null;
 
 const RULES: Rule[] = [
+  // "OpenAI vs Meta — higher valuation on December 31?" read "OpenAI to win" (Dec 31)
+  (_m, s, q) => {
+    const r = /^(.+?) vs\.? (.+?) [-–—] higher valuation on (.+?)\?*$/i.exec(q), first = s.side_index === 0;
+    return r && !yesNo(s) ? `${first ? r[1] : r[2]} to be worth more than ${first ? r[2] : r[1]} on ${dates(r[3]!)}` : null;
+  },
+  // "Will Ethereum hit $1,000 or $3,000 first?"
+  (_m, s, q) => {
+    const r = /^Will (.+?) hit (\$\S+) or (\$\S+) first\?*$/i.exec(q), i = r ? [r[2], r[3]].indexOf(s.outcome.trim()) : -1;
+    return i < 0 ? null : `${r![1]} to hit ${r![2 + i]} before ${r![3 - i]}`;
+  },
   // "Set Handicap: Harold Mayot (-1.5) vs Hugo Grenier (+1.5)", "Game Spread: A (-4.5) vs B (+4.5)"
   (m, s, q) => {
     const r = /^(.*?)(?:Handicap|Spread):\s*(.+?)\s*\(([+-]?\d+(?:\.\d+)?)\)\s+vs\.?\s+(.+?)\s*\(([+-]?\d+(?:\.\d+)?)\)\s*$/.exec(q);
@@ -255,7 +265,7 @@ const RULES: Rule[] = [
   },
   // Statements with a Yes and a No (Dec 22): the No side read "No S&P 500 (SPY) closes above $775", "No Anthony Gould: Anytime Touchdown"
   (_m, s, q) => {
-    if (!yesNo(s) || /^Will /i.test(q)) return null;
+    if (!yesNo(s) || /^Will (?!.*: .*(?:Touchdowns?|TD \(.+\))\??$)/i.test(q)) return null;   // Will Kacmarek is a tight end
     const yes = isYes(s), to = yes ? "to" : "not to", t = tidy(q);
     const margin = /^Exact Margin: (?:(Tie)|(.+) by (\d+(?:–\d+|\+)))$/i.exec(t);
     if (margin) return margin[1] ? `The game ${to} end in a tie` : `${team(margin[2]!)} ${to} win by ${margin[3]!.replace("+", " or more")} points`;
@@ -308,11 +318,12 @@ function generic(m: M, s: S, q: string): string {
   const will = /^Will\s+(.+)$/i.exec(t);
   if (will && yesNo(s)) {
     const words = will[1]!.split(" ");
+    // "the close USD/JPY price", "a score of at least 1480": nouns there, not the verb
     // Words inside a quoted title are not the verb: “If I Don't Leave I'm Gonna Stay” … win
     let quoted = false;
     const verbIn = (verbs: ReadonlySet<string>) => words.findIndex((w, k) => {
       if (/^[“"]/.test(w)) quoted = true;
-      const hit = !quoted && k > 0 && words[k - 1] !== "to" && verbs.has(w.toLowerCase());
+      const hit = !quoted && k > 0 && !/^(?:to|the|an?)$/i.test(words[k - 1]!) && verbs.has(w.toLowerCase());
       if (/[”"][,.]?$/.test(w)) quoted = false;
       return hit;
     });
