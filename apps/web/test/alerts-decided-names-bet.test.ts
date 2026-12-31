@@ -31,7 +31,7 @@ it("nothing known about the bet: as before", async () => {
 });
 // Dec 31: decided minutes ago, the bet is still on Kismet's list. The alert then read "NBA · Sacramento at Denver", "Settled · Not Denver won".
 it("still listed: the bet by name, and whether theirs won", async () => {
-  const listed = { id: ID, niche: "nba", question: "Sacramento at Denver", sides: [{ side_index: 0, outcome: "Denver" }, { side_index: 1, outcome: "Not Denver" }] } as unknown as Market;
+  const listed = { id: ID, category: "sports", niche: "nba", tags: ["nba"], question: "Sacramento at Denver", sides: [{ side_index: 0, outcome: "Denver" }, { side_index: 1, outcome: "Not Denver" }] } as unknown as Market;
   expect(await run([rule({})], [saved(0, "Denver")], 1, listed)).toEqual(["NBA · Denver to beat Sacramento", "Settled · this bet lost"]);
   const price = rule({ id: "p", kind: "market_price", name: "Denver to beat Sacramento: price at 50% or lower", market_id: ID, side_index: 0, threshold: 0.5 });
   expect(await run([rule({}), price], [], 0, listed)).toEqual(["NBA · Denver to beat Sacramento", "Settled · this bet won"]);
