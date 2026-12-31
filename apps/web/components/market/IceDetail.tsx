@@ -73,7 +73,7 @@ export function IceHero({ m, s, nonPick = false }: { m: Market; s: Side; nonPick
         </div>
         <div className="flex justify-between text-[13px]">
           <span className="font-semibold text-accent">{c ? "Chance" : "Kismet"} {wholePct(chance)}</span>
-          <span className="text-muted">Price {wholePct(price)}</span>
+          <span className="text-muted">Price {wholePct(price)}{c?.basis === "market" && wholePct(price) !== wholePct(chance) ? " before fees" : ""}</span>
         </div>
       </div>
       <p data-testid="gap-sentence" className="text-[15px] leading-snug text-text">{c ? nonPickSentence(c, price) : gapSentence(s, price)}</p>

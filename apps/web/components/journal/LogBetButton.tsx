@@ -112,7 +112,7 @@ function OneBet({ market, side = 0, target, price, stakeUsd, className = "" }: P
     setBusy(true); setErr(false);
     const fee = t.id.startsWith(KALSHI_ID_PREFIX) ? kalshiFee(p, t.fee_mult) : feePerShare(p, s ? betFeeRate(s, t.category) : feeRate(t.category));   // each venue charges its own fee
     try {
-      await storeReady();   // tapped before the account loaded: the stake is then the user's own, not the $100 default
+      await storeReady();   // tapped before the account loaded: the stake is then the user's own, not the $10 default
       const stake = stakeUsd ?? getRepo().profileSnapshot().default_stake_usd;
       const shares = stake / (p + fee);
       const row = getRepo().journal.insert({

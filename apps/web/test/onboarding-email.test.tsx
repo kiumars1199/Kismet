@@ -7,7 +7,7 @@ import { AGAIN_MS } from "@/lib/ask";
 const replace = vi.fn();
 const patch = vi.fn(async () => ({ favorite_topics: [] }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
-vi.mock("@/lib/repo", () => ({ DEMO_MODE: false, repoReady: Promise.resolve(), getRepo: () => ({ profile: { patch } }) }));
+vi.mock("@/lib/repo", () => ({ DEMO_MODE: false, repoReady: Promise.resolve(), getRepo: () => ({ profile: { patch }, profileSnapshot: () => ({ onboarded_at: null, default_stake_usd: 25 }) }) }));
 vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => ({ favorite_topics: [], default_stake_usd: 25 }) }));
 vi.mock("@/components/settings/TopicsPicker", () => ({ TopicsPicker: () => null }));
 const { Onboarding } = await import("@/components/onboarding/Onboarding");
