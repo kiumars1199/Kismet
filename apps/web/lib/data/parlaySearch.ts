@@ -6,10 +6,13 @@ import { fullTitle } from "@/lib/card";
 import { betQuote } from "@/lib/betFigures";
 import { legOf, pastDated } from "@/lib/combos";
 import { apply, nowFor } from "@/lib/filters/apply";
+import { sideTyped } from "@/lib/filters/sideTyped";
 import { FilterState } from "@/lib/filters/state";
+import { namedSides } from "@/lib/check/named-side";
 import { askedIndex, nearSides, spreadSides, totalSides, winSides, withoutLine } from "@/lib/check/kalshi-find";
 import { oddsAsked, teamsBy } from "@/lib/check/odds";
 import { wordsOf } from "@/lib/check/spread";
+import { polyWinner, winnerAsked } from "@/lib/check/winner";
 import { finished } from "@/lib/search/finish";
 import { leagueTitle, seasonWins } from "@/lib/search/spelling";
 import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
@@ -110,12 +113,24 @@ function find(store: Store, typed: string, kalshi: boolean, tz?: string): Parlay
   // Dec 29: the first 200 bets are one or two NBA games once their players' bets are open, so "nba tonight" left the other games out
   // Dec 30: Lamar Jackson as MVP at 1% "matched no open games". A list with no chance typed starts at 40%, by a bet's likelier side, and here that was the
   // only side for sale. Someone who types a name wants that bet, whatever its chance
-  const page = apply(store, { ...FilterState.parse({ q, tz, view: "markets", group_by_event: false, ...(kalshi ? { win_prob_min: 0 } : {}), ...filter, sort: { key: "closes", dir: "asc" } }), page_size: SEARCH_ROWS }, undefined, undefined, { quick: true });
+  const page = apply(store, { ...FilterState.parse({ q, tz, view: "markets", group_by_event: false, win_prob_min: 0, ...filter, sort: { key: "closes", dir: "asc" } }), page_size: SEARCH_ROWS }, undefined, undefined, { quick: true });
   // "will the colts win", "colts lose": that team's bet first (it was the likelier team's); "taylor over 80": the over first (Dec 26)
   const who = kalshi && !line ? winSides(store, q, tz) : undefined, totals = kalshi && !line && !who ? totalSides(store, q, tz) : undefined, named = new Set((who?.bets ?? totals)?.map((b) => b.market.id)), way = kalshi ? askedIndex(q) : undefined;
   // "blazers wizards over 224.5": no such bet, so the nearest totals
   const spread = line ?? (kalshi && !who && !page.rows.length ? nearSides(store, q, tz) : undefined);
   const teams = odds && teamsBy(page.rows.map((x) => x.market), odds);
+  // Polymarket's bets (Dec 31): "ravens -3.5" listed "Bengals to win, or lose by 3 or less" and "lakers lose" the Lakers to win. The side typed, as on All bets;
+  // with only a team typed, that team's side of each bet before the other
+  const read = (x: string) => parse(x, { cities: store.search.cities, tz });
+  const typedSide = kalshi ? undefined : sideTyped(q, p.text.join(" "), page.rows.map((x) => x.market), read, (m) => honestBetOk(m, now));
+  // soccer has a bet for each team: "arsenal" began with "Ipswich Town to win or draw"
+  const team = kalshi || typedSide ? undefined : winnerAsked(`${q} win`, read);
+  const ownSide = (m: StoreMarket): number | null => {
+    const w = team && m.market_type === "moneyline" ? polyWinner(m, team) : undefined;
+    if (w !== undefined) return w;
+    // a draw, or a signing ("Will Tyreek Hill sign with the Colts"): behind the team's own win
+    return team && m.market_type === "moneyline" && /^yes$/i.test(m.sides[0]!.outcome) ? null : namedSides([{ market: m, side: m.best }], q)[0]!.side.side_index;
+  };
   const games = new Map<string, (ParlayBet & { winner: boolean; asked: number; line?: Line })[]>();
   // a chance or a payout was typed: the likeliest first, as before
   const byLine = kalshi && !spread && !totals && !chance && !p.pays && !odds;
@@ -126,7 +141,9 @@ function find(store: Store, typed: string, kalshi: boolean, tz?: string): Parlay
     if ((m.starts_at ?? Infinity) <= now || pastDated(`${m.question} ${m.event}`, now, m.closes_at)) continue;
     const game = kalshi ? kalshiGameKey(m) : gameId(m).key;
     if (games.size >= SEARCH_GAMES && !games.has(game)) continue;   // only the first games are shown
-    for (const s of side ? [side] : teams ? [m.sides[0]!] : sidesOf(m, kalshi)) {
+    const typed = typedSide?.(m), own = kalshi || typed ? undefined : ownSide(m);
+    if (typed === null) continue;   // the opposite of the bet typed
+    for (const s of side ? [side] : typed ? [typed] : teams ? [m.sides[0]!] : sidesOf(m, kalshi)) {
       const pay = betQuote(m, s);
       if (pay.pays === null || !Number.isFinite(pay.pays) || pay.pays < 1.05 || pay.ask === null || !(pay.ask > 0 && pay.ask < 1) || !(s.win_prob_low > 0)) continue;
       if (!within(pay.ask, chance) || !within(pay.pays, p.pays)) continue;
@@ -134,7 +151,7 @@ function find(store: Store, typed: string, kalshi: boolean, tz?: string): Parlay
         leg: legOf(m, s), title: kalshi ? kalshiTitle(m.question, s.outcome) : fullTitle(m, s), game, sport: sportLabel(m), closes_at: m.closes_at, kalshi,
         ...(kalshi && !m.starts_at ? { undated: true } : {}),   // no start time known: closes_at is Kalshi's settlement deadline, weeks after the game
         // "kelce td" began with "not Travis Kelce" (Dec 26): unless a No was typed, the bet itself. A total has no such side.
-        asked: named.has(m.id) ? 2 : Number(way === undefined && (!kalshi || kalshiBetTypes(m).includes("totals")) || s.side_index === (way ?? 0)),
+        asked: named.has(m.id) || typed ? 2 : own !== undefined ? Number(s.side_index === own) : Number(way === undefined && kalshiBetTypes(m).includes("totals") || s.side_index === (way ?? 0)),
         line: byLine ? lineOf(m) : undefined,
         winner: kalshi ? WINNER.test(m.event_id) : m.market_type === "moneyline",
       };
