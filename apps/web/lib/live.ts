@@ -10,6 +10,8 @@ import { kalshiPaysText, kalshiPct, kalshiTitle } from "@/lib/kalshiHome";
 
 export const LIVE_LABEL = "Live: Kalshi's price right now. No sportsbook chance during the game.";
 export const LIVE_EMPTY = "No games in progress on Kalshi right now.";
+export const LIVE_NEXT = "Starting next";
+export const LIVE_MAX_NEXT = 6;
 export const LIVE_DOWN = "Kalshi's prices are not available right now. Trying again.";
 /** Under the games when some are left out. */
 export const LIVE_MORE = "These are the games traded most on Kalshi. More are in progress there.";
@@ -22,7 +24,9 @@ export const LIVE_MAX_LINES = 8;   // per game; 12 x 8 = 96 tickers, under the q
 
 export interface LiveLine { ticker: string; title: string; ask: number; url: string; fee_mult?: number }   // ask: Kalshi's Yes buy price, dollars (0-1)
 export interface LiveGame { key: string; title: string; startedAt: number; lines: LiveLine[] }
-export interface LiveBody { games: LiveGame[]; at: number; unavailable?: boolean; more?: boolean }   // more: games in progress that are not here (LIVE_MAX_GAMES)
+export interface LiveBody { games: LiveGame[]; at: number; unavailable?: boolean; more?: boolean; next?: NextGame[] }   // more: games in progress that are not here (LIVE_MAX_GAMES); next: only when none is in progress
+/** A game that has not started: no price, only when it starts. */
+export interface NextGame { key: string; title: string; startsAt: number }
 
 type Tuple = KalshiIndexFile["rows"][number];
 export interface LiveCandidate { ticker: string; question: string; label: string; url: string; key: string; startedAt: number; volume: number; fee_mult?: number }
@@ -75,8 +79,29 @@ export function liveAsk(cands: readonly LiveCandidate[], nowS = 0): LiveCandidat
   return keys.flatMap((k) => linesOf(cands.filter((c) => c.key === k)));
 }
 
+/** "Los Angeles L vs Golden State Winner?" names a bet; the game is "Los Angeles L vs Golden State". */
+const winnerName = (q: string): string => q.replace(/\s+winner\s*\??\s*$/i, "") || q;
+
+/** With no game on, the page said so and stopped there (Dec 31). The games that start next: the ones traded most of the next 24 hours (of the next week when
+ *  there are none), like the live ones, and the first to start first. By who wins, so each game is there once. */
+export function nextGames(rows: readonly Tuple[], nowS: number): NextGame[] {
+  const by = new Map<string, NextGame & { volume: number }>();
+  for (const [ticker, title, , topic, , , , , volume, close, start] of rows) {
+    if (start == null || start <= nowS || start - nowS > 7 * 86_400 || (close !== null && close <= nowS)) continue;
+    const m = { kalshi_ticker: ticker, niche: topic.split(".")[1] ?? topic };
+    if (kalshiGameRank(m) !== 0 || isPartOfGame({ ...m, question: title })) continue;
+    const key = kalshiGameKey(m);
+    if (!key) continue;
+    const g = by.get(key);
+    if (g) g.volume += volume; else by.set(key, { key, title: winnerName(title), startsAt: start, volume });
+  }
+  const all = [...by.values()], day = all.filter((g) => g.startsAt - nowS <= 86_400);
+  return (day.length ? day : all).sort((a, b) => b.volume - a.volume || a.startsAt - b.startsAt).slice(0, LIVE_MAX_NEXT)
+    .sort((a, b) => a.startsAt - b.startsAt || (a.key < b.key ? -1 : 1)).map(({ key, title, startsAt }) => ({ key, title, startsAt }));
+}
+
 /** The heading over a game's bets. Late in a game the winner's bets have no price left, and it read "Chicago vs Atlanta: Spread" over the totals too. */
-const gameName = (c: LiveCandidate): string => (rankOf(c) === 0 ? c.question : c.question.replace(/:\s[^:]*$/, ""));
+const gameName = (c: LiveCandidate): string => (rankOf(c) === 0 ? winnerName(c.question) : c.question.replace(/:\s[^:]*$/, ""));
 
 /** Group by game (most recently started first), lines in the neutral order. Lines with no live Yes price are dropped (a finished market has
  *  none). `quotes`: ticker -> Kalshi's Yes ask in dollars. */

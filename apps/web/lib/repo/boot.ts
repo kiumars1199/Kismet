@@ -1,9 +1,10 @@
 import { ME_RETRY_MS, loadMe, type MeResponse } from "@/lib/me";
 import { fetchTwice } from "@/lib/ask";
+import { takeEarly } from "@/lib/earlyAccount";
 import { SupabaseRepo } from "./supabase";
 
 /** The signed-in user's rows. A request lost on the way is sent again and then ends, so the tries below go on (My bets said "loading" for good, Dec 24). */
-export const openAccount = () => new SupabaseRepo("/api/data", undefined, (u, i) => fetchTwice(String(u), i)).load();
+export const openAccount = () => new SupabaseRepo("/api/data", undefined, async (u, i) => (u === "/api/data" && i?.method === "GET" && await takeEarly(u)) || fetchTwice(String(u), i)).load();
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
