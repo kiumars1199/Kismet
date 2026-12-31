@@ -183,6 +183,7 @@ export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "pre
   "parlay", "parlays", "sgp",   // "chiefs parlay" (Dec 27): no bet's title says it
   "that", "which", "give", "gives",   // "bets that pay over 2x" (Dec 30)
   "playing", "plays", "what", "by", "every", "or",
+  "degrees", "degree", "anything", "something", "have",   // "miami over 80 degrees", "anything tonight" (Dec 31)
   "what's", "what’s", "whats", "when", "when's", "when’s", "whens", "play", "picks", "wager", "wagers",   // "when do the lakers play", "what's on tonight", "best picks today" (Dec 30)
   ]);   // "chase to score", "colts lose" (Dec 26): which side is lib/check/kalshi-find.ts
 
@@ -368,6 +369,8 @@ const SAID: Rule[] = [
     said(p, /cut|lower|down/i.test(m[1] ?? m[2] ?? m[3]!) ? "cut" : "hike", p.text.length ? undefined : "finance.fed")],   // "ecb rate cut" is not the Fed's
   [re("(?:interest rates?|(?:fed|fomc|federal reserve) (?:meeting|decision|rates?))(?! (?:cut|hike))"), (_, p) => addTopic(p, "finance.fed")],
   [re("how (?:hot|cold|warm)(?: (?:will|is|does) it(?: be| get)?)?"), (_, p) => addTopic(p, "weather")],   // "how hot will it be in nyc" (Dec 30)
+  [/^(?:(?:will|is) it (?:going to )?(?:be |get )?)?(?:hot|warm|cold|freezing)(?=\s+(?:in|today|tonight|tomorrow)(?:\s|$|[,;?!.]))/i, (_, p) => addTopic(p, "weather")],   // "hot in miami" (Dec 31)
+  [/^will it(?=\s+(?:hit|reach|be|get|go)\s)/i, () => null],   // "will it hit 80 degrees in miami"
   // Dec 30: none of these found a bet, and Today answered "inflation rate" with the Fed's. The titles say "CPI YoY in December"
   [re("(?:annual|yearly) inflation(?: rate)?|inflation (?:rates?|reports?|numbers?|data)|consumer prices?(?! index)"), (_, p) => addTopic(p, "finance.inflation")],
   [re("(?:cpi|consumer price index)(?: (?:reports?|numbers?|data|index))?"), (_, p) => said(p, "cpi")],
@@ -386,6 +389,7 @@ const SAID: Rule[] = [
   // Dec 31: "nba overs", "player points", "lakers win it all" and "will btc go up" found nothing
   [re("(overs|unders)"), (m, p) => (addType(p, "totals"), said(p, m[1]!.toLowerCase().slice(0, -1)))],
   [/^players?(?=\s+(?:points|pts|rebounds|assists|threes|3s|yards|touchdowns|tds|goals|shots|strikeouts|hits|home runs|receptions)(?:\s|$|[,;?!.]))/i, (_, p) => (addType(p, "props"), { kind: "type" as const, label: "Props" })],
+  [re("(?:number (?:1|one)|#1|no\\.? ?1) songs?"), (_, p) => said(p, "top song")],   // Dec 31
   [re("(?:wins? |winning )it all"), (_, p) => said(p, "champion")],
   [/^(?:go|goes|going)(?=\s+(?:up|down)(?:\s|$|[,;?!.]))/i, () => null],
   [re("ufc main (?:event|card)s?"), (_, p) => addTopic(p, "sports.ufc")],
@@ -394,7 +398,7 @@ const SAID: Rule[] = [
   [re("(?:nhl|hockey) (?:champions?|championships?|title)(?: winners?)?"), (_, p) => said(p, "stanley cup")],
   [re("(?:it )?snow(?:s|ing|fall)?"), (_, p) => said(p, "snow", "weather.precipitation")],
   [re("(?:it )?rain(?:s|ing)?"), (_, p) => addTopic(p, "weather.precipitation")],
-  [/^next president(?=[?!.\s]*$)/i, (_, p) => said(p, "next presidential election")],
+  [/^next (?:us |u\.s\. |american )?president(?: of (?:the )?(?:united states|usa?|u\.s\.|america))?(?=[?!.\s]*$)/i, (_, p) => said(p, "next presidential election")],
   [new RegExp(`^(?:${MONEY_WAY.source.slice(2)})`, "i"), () => null],
 ];
 
