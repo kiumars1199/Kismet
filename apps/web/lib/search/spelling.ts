@@ -30,6 +30,9 @@ export const KNOWN_AS: Record<string, string> = {
   "red raiders": "texas tech", "blue devils": "duke", "mean green": "north texas",
   "red devils": "manchester united", gunners: "arsenal", toffees: "everton", hammers: "west ham", toon: "newcastle", magpies: "newcastle", bvb: "dortmund",
   mvg: "michael van gerwen", "fairleigh dickinson": "fdu", "long island university": "liu",
+  // Players (Dec 30): "wemby", "sga" and "jsn" found nothing, with their MVP bets open. Not "joker" (Jokic, and Djokovic), "bron" (the Broncos too) or "kat".
+  wemby: "wembanyama", sga: "gilgeous", "greek freak": "giannis antetokounmpo", "ant edwards": "anthony edwards", spida: "donovan mitchell", kd: "kevin durant",
+  lbj: "lebron james", jsn: "smith-njigba", cmc: "christian mccaffrey", arsb: "amon-ra st. brown", ovi: "ovechkin", cr7: "cristiano ronaldo", kdb: "kevin de bruyne",
 };
 /** With the team's own name before it, that name is enough: "notre dame fighting irish". */
 const NICKNAME = new RegExp(`\\b(?:${Object.entries(KNOWN_AS).map(([nick, name]) => `(?:${name} )?${nick}`).join("|")})\\b`, "g");
