@@ -6,6 +6,7 @@ import { kalshiDetailFigures } from "@/lib/kalshiChance";
 import { KALSHI_URL_RE } from "@/lib/betFigures";
 import { gameTime, timeIsStart } from "@/lib/format";
 import { sideLabel, STAKE } from "@/lib/card";
+import { AddToCombo } from "@/components/combo/AddToCombo";
 import { LogBetButton } from "@/components/journal/LogBetButton";
 import { WatchStar } from "@/components/watch/WatchStar";
 import { RiskNote } from "@/components/trade/RiskNote";
@@ -87,8 +88,10 @@ export function KalshiDetail({ m, sideIndex, nowS, openS, zone }: { m: Market; s
         <RiskNote />
         {url && <WhileLeft s={openS}><LogBetButton key={s.side_index} target={{ id: m.id, question: m.question, category: m.category, niche: m.niche, side_index: s.side_index, outcome: s.outcome, win_prob: s.fair?.prob ?? null, fee_mult: m.fee_mult }} price={s.ask} className="w-full" /></WhileLeft>}
         {/* Dec 24: the page of the main venue's bets had no way into a parlay and nothing to send a friend */}
-        <div className="flex gap-3">
-          {url && <WhileLeft s={openS}><Link href={`/check/combo?m=${encodeURIComponent(m.id)}&side=${s.side_index}`} data-testid="add-combo-checker" className={quiet}>Add to parlay<LinkPending late /></Link></WhileLeft>}
+        <div className="flex flex-wrap gap-x-3">
+          {/* Dec 30: with the parlay builder it opened the checker, an empty parlay, instead of adding to the one being built */}
+          {url && <WhileLeft s={openS}><AddToCombo m={m} s={s} className={quiet}
+            otherwise={<Link href={`/check/combo?m=${encodeURIComponent(m.id)}&side=${s.side_index}`} data-testid="add-combo-checker" className={quiet}>Add to parlay<LinkPending late /></Link>} /></WhileLeft>}
           {url && <WhileLeft s={openS}><Link href={`/alerts?market=${encodeURIComponent(m.id)}&side=${s.side_index}`} data-testid="kalshi-alert" className={quiet}>Alert me<LinkPending late /></Link></WhileLeft>}
           <ShareLink path={`/m/${encodeURIComponent(m.id)}?side=${s.side_index}`} bet={kalshiTitle(m.question, s.outcome)} className={quiet} />
         </div>

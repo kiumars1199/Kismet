@@ -100,7 +100,8 @@ const withUnit = (text: string, league: string, ticker: string) =>
 /** "Philadelphia vs Los Angeles L" as people say it: "Philadelphia vs Los Angeles Lakers" (Dec 25: the front page showed the letter). The city stays,
  *  so the bet is still easy to find on Kalshi. Every text of a bet goes through here (kalshi-index.ts), so its title and its sides keep matching. */
 export function plainTeams(text: string, ticker: string): string {
-  const league = LEAGUE.exec(ticker)?.[1];
+  if (ticker.startsWith("KXNFLMVP-") && /^MVP\b/.test(text)) return `NFL ${text}`;   // Kalshi writes "MVP Winner?", and basketball's is open too (Dec 30)
+  const league = LEAGUE.exec(ticker)?.[1] ?? (ticker.startsWith("KXSB-") ? "NFL" : undefined);   // the Super Bowl: "Pro Football Champion: Los Angeles R" (Dec 30)
   if (!league || !text) return text;
   return withUnit(text, league, ticker).replace(/\b(Los Angeles|New York|Chicago) ([A-Z]{1,2})\b/g, (all, city: string) => {
     const team = SHARED[league]![all];
