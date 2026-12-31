@@ -18,7 +18,7 @@ const link = "inline-flex min-h-11 items-center px-2 text-faint hover:text-text 
 export function Footer({ signedOut = false }: { signedOut?: boolean }) {
   const more = signedOut ? MORE_LINKS.filter((p) => !under(p.href, APP_PAGES)) : MORE_LINKS;
   return (
-    <footer className="border-t border-border pb-28 pt-5 text-xs text-muted lg:pb-6">
+    <footer data-site-footer="" className="border-t border-border pb-28 pt-5 text-xs text-muted lg:pb-6">
       <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-4 px-4 min-[380px]:px-5 md:px-8">
         <div className="flex flex-col gap-1">
           <p data-testid="disclaimer" className="text-[13px] text-muted">{DISCLAIMER}</p>
@@ -34,6 +34,7 @@ export function Footer({ signedOut = false }: { signedOut?: boolean }) {
           ))}
         </nav>
       </div>
+      <span hidden data-end="" />{/* the whole footer is here: globals.css shows it only then */}
     </footer>
   );
 }

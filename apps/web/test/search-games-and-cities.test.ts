@@ -31,3 +31,8 @@ it("games and matches on their own are sports", () => {
   expect(parse("squid game").topics).toBeUndefined();
   expect(parse("tonight").topics).toBeUndefined();
 });
+it("manchester united is not Manchester City against Leeds United", () => {
+  const epl = buildSearch([market("derby", "Manchester City FC vs. Manchester United FC", "soccer"), market("leeds", "Leeds United FC vs. Manchester City FC", "soccer"), market("brighton", "Brighton FC vs. Manchester United FC", "soccer")], new Map());
+  expect([...epl.find("manchester united")!.keys()].sort()).toEqual(["brighton", "derby"]);
+  expect(epl.find("leeds united")!.has("leeds")).toBe(true);
+});

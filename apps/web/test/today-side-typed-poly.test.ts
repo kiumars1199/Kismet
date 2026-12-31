@@ -24,3 +24,9 @@ it("a touchdown typed is the player scoring it, unless a not was typed", () => {
   expect(side("allar passing touchdowns", two)).toBeUndefined();
   expect(side("allar over 1.5 touchdowns", two)).toBe("Over");
 });
+
+it("a draw typed is the draw; win or draw is not", () => {
+  const draw = market("Will Arsenal FC vs. Brentford FC end in a draw?");
+  expect(side("arsenal draw", draw)).toBe("Yes");
+  for (const q of ["arsenal", "arsenal win or draw", "arsenal draw no bet"]) expect(side(q, draw), q).toBeUndefined();
+});

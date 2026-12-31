@@ -40,8 +40,10 @@ export function sideTyped(typed: string, words: string, found: readonly StoreMar
     const all = [...is.values()];
     if (all.includes(true) && !all.includes("unclear")) return (m) => (is.has(m) ? (is.get(m) ? m.sides[who.not ? 1 : 0] : null) : undefined);
   }
-  const scores = TOUCHDOWN.test(typed) ? (NOT.test(typed) ? 1 : 0) : undefined;
   const line = lineSide(typed, words, read);
+  // "arsenal draw" listed "Arsenal or Brentford to win" (Dec 31). "Win or draw" is a team not losing, and "draw no bet" another bet
+  if (/\b(?:draw|tie)\b/i.test(typed) && !/\b(?:or|no|not|win|bet)\b/i.test(typed)) return (m) => (/\bend in a draw\b/i.test(m.question) && /^yes$/i.test(m.sides[0]!.outcome) ? m.sides[0] : line?.(m));
+  const scores = TOUCHDOWN.test(typed) ? (NOT.test(typed) ? 1 : 0) : undefined;
   return scores === undefined ? line : (m) => (SCORES_ONE.test(m.question) && !/^(?:over|under)\b|\d\+/i.test(m.sides[0]!.outcome) ? m.sides[scores] : line?.(m));
 }
 

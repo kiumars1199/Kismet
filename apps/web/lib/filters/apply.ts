@@ -286,7 +286,7 @@ function sidesFor(kept: ReturnType<typeof keptFor>, min: number | undefined, max
 
 /** `quick`: for an ungrouped list whose counts nobody reads (as someone types, Check a bet, each payout range of Free's list). The same rows and total, with every facet count left at 0.
  *  `anyOrder`: the caller takes every row and puts them in its own order, so they aren't sorted first.
- *  `sideTyped`: reads which side a search asks for (lib/filters/sideTyped.ts), for the honest list. */
+ *  `sideTyped`: reads which side a search asks for (lib/filters/sideTyped.ts), for the honest list and All bets ("clippers cavs under" listed 230 or more, Dec 31). */
 export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: ParsedQuery, { quick = false, anyOrder = false, sideTyped }: { quick?: boolean; anyOrder?: boolean; sideTyped?: SideTyped } = {}): Page {
   const plan = f0.q ? planSearch(store, f0, parsed) : null;
   const fq = plan?.f ?? f0;
@@ -334,7 +334,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (!n) byKey.set(k, (n = byKey.size + 1));
     return n;
   };
-  const asked = sideTyped && honest && f0.q && f.side === "best"
+  const asked = sideTyped && (honest || f.view === "markets") && f0.q && f.side === "best"
     ? sideTyped(f0.q, plan?.parsed?.text.join(" ") ?? "", list, (s) => parse(s, { cities: store.search.cities, tz: f0.tz ?? US_EAST }), (m) => honestBetOk(m, nowFor(store))) : undefined;
   const marks = (numbers ? numbers.count : list.length) + 1;
   let ladder1 = 0;
@@ -378,7 +378,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     // UI v2 home (strict_tier): the payout ranges bucket the payout the row shows, so a 1.34x row never sits in the 1.5–3x tab
     const pays = f.strict_tier ? rangePays(m, s) : paysOf(s);
     if (!gte(pays, f.pays_min) || !below(pays, f.pays_max)) mask |= PAYS;
-    if (!gte(wp, floor) || !lte(wp, f.win_prob_max)) mask |= CHANCE;
+    if (!gte(wp, typed ? (f.win_prob_min ?? 0) : floor) || !lte(wp, f.win_prob_max)) mask |= CHANCE;   // a side asked for is listed at any chance: "arsenal draw" is 22%
     if (!gte(s.roi_pct, f.roi_min)) mask |= ROI;
     if (!gte(m.hours_to_close, f.closes_after_h) || !lte(m.hours_to_close, f.closes_within_h) ||
         !gte(m.closes_at, f.closes_from) || !lte(m.closes_at, f.closes_to)) mask |= CLOSES;
