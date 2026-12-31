@@ -59,6 +59,7 @@ for (const width of WIDTHS) {
         await expect(page).toHaveURL(/x0=/);
         const rows = page.locator("article[data-testid=bet-card]");
         await expect(rows.first(), `${label} has bets`).toBeVisible();
+        await expect(page.getByTestId("bets-list")).toHaveAttribute("aria-busy", "false");   // the first screen of cards comes a moment before the rest
         const lines = await rows.locator('[data-slot="chance-line"]').allInnerTexts();
         expect(lines.length, `${label}: a chance line on every row`).toBe(await rows.count());
         const pct: number[] = [];
