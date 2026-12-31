@@ -9,10 +9,11 @@ import { numberChars, typedNumber } from "@/lib/check/price";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { feePerShare } from "@/lib/calc";
-import { cardVenue } from "@/lib/card";
+import { cardVenue, fullTitle } from "@/lib/card";
 import { useEntitlements } from "@/lib/entitlements";
 import { betFeeRate, feeRate } from "@/lib/execution";
 import { cash, price as fmtPrice } from "@/lib/format";
+import { kalshiTitle } from "@/lib/kalshiHome";
 import { KALSHI_ID_PREFIX, kalshiFee } from "@/lib/kalshiId";
 import { getRepo, storeReady } from "@/lib/repo";
 import { SignedOut } from "@/lib/repo/supabase";
@@ -113,6 +114,8 @@ function OneBet({ market, side = 0, target, price, stakeUsd, className = "" }: P
     );
   }
   const valid = p > 0 && p < 1 && stake > 0;
+  // Read aloud, the button names the bet as its card does. "log $10 on Not Tie" said Kalshi's own word and no game, the same on every soccer card (Dec 31).
+  const name = t.id.startsWith(KALSHI_ID_PREFIX) ? kalshiTitle(t.question, t.outcome ?? "") : market && s ? fullTitle(market, s) : `${t.outcome ?? "this side"}: ${t.question}`;
   const log = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!valid || busy) return;
@@ -140,7 +143,7 @@ function OneBet({ market, side = 0, target, price, stakeUsd, className = "" }: P
     return (
       <div data-testid="log-bet-held" onClick={(e) => e.stopPropagation()} className={`relative z-10 flex min-h-11 flex-wrap items-center justify-center gap-x-4 text-sm text-muted ${className}`}>
         <Link href="/bets" className="inline-flex min-h-11 items-center text-accent-hover hover:underline">In My bets · {cash(Math.round(total * 100) / 100)}<LinkPending late /></Link>
-        <button type="button" data-testid="log-bet-again" disabled={!valid} onClick={log} aria-label={`Log another ${cash(stake)} on ${t.outcome ?? "this side"} in My bets`}
+        <button type="button" data-testid="log-bet-again" disabled={!valid} onClick={log} aria-label={`Add another ${cash(stake)} in My bets: ${name}`}
           className="inline-flex min-h-11 min-w-11 items-center justify-center underline underline-offset-2 hover:text-text">Add another</button>
         {err && <span role="alert" className="text-xs text-negative">Couldn&apos;t save. Try again.</span>}
       </div>
@@ -149,7 +152,7 @@ function OneBet({ market, side = 0, target, price, stakeUsd, className = "" }: P
   return (
     <>
       <button type="button" data-testid="log-bet" disabled={!valid || busy} onClick={log} className={base}
-        aria-label={`I placed this: log ${cash(stake)} on ${t.outcome ?? "this side"} at ${fmtPrice(p)} in My bets`}>
+        aria-label={`I placed this: ${name}, ${cash(stake)} at ${fmtPrice(p)}`}>
         I placed this
       </button>
       {err && <span role="alert" className="text-xs text-negative">Couldn&apos;t save. Try again.</span>}
