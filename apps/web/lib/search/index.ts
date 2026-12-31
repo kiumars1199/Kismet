@@ -27,7 +27,8 @@ const SPELLED = new Set(("salah haaland mbappe messi ronaldo neymar bellingham p
  *  Palestine. A plural whose singular is a bet's word ("goals", "robots") is not here: that guess is right. */
 const WORDS = new Set(("recession wheat sugar cattle bonds trial independent flood chess poker interception interceptions birdie ballon singer concert streaming premiere iphone border alive loser losers police valentine " +
   "bread burger water solar trucks crash marines bombs shooter terror swing bettor words phrase leaks winger pitcher catcher batter running punter coaches managers owner owners pitch mascot batting streak trick walks " +
-  "comedy drama anime manga marvel franchise watches sculpture novel nobel hiking hunting kitten fence media hackers server april loans debit nurse diving luger padel ashes serie").split(" "));
+  "comedy drama anime manga marvel franchise watches sculpture novel nobel hiking hunting kitten fence media hackers server april loans debit nurse diving luger padel ashes serie squid " +
+  "joker bridgerton andor zelda matrix letterman colbert rogan ellen parton willie daytona cotton layoffs mcdonalds paramount slack settlement execution").split(" "));
 export const typo: Fuzzy = (term) => (/\d/.test(term) || SPELLED.has(term) || WORDS.has(term) ? 0 : term.length >= 9 ? 2 : term.length >= 5 ? 1 : 0);
 /** `w` with two neighbouring letters the other way round: "cheifs", "eagels" (Dec 26). Two letters off for `typo`, one slip on a phone. */
 export const swaps = (w: string): string[] => (w.length < 5 || /\d/.test(w) ? [] : [...w.slice(1)].flatMap((c, k) => (c === w[k] ? [] : [w.slice(0, k) + c + w[k] + w.slice(k + 2)])));

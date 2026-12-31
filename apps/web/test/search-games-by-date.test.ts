@@ -37,12 +37,12 @@ it("live games, and games starting soon, are sports, the soonest first", () => {
   for (const q of ["live games", "games starting soon"]) expect(parse(q), q).toMatchObject({ topics: ["sports"], sort: { key: "closes", dir: "asc" } });
   expect(parse("closing soon").topics).toBeUndefined();
 });
-it("a company next to stock is a name, on its own still its topic", () => {
+it("a company is a name, next to stock and on its own (its topic had no bets, Dec 31)", () => {
   expect(parse("nvidia stock")).toMatchObject({ topics: ["finance.stocks"], text: ["nvidia"] });
   for (const q of ["google stock", "google stock price", "google share price"]) expect(parse(q), q).toMatchObject({ topics: ["finance.stocks"], text: ["google"] });
   expect(parse("nvda stock").text).toEqual(["nvidia"]);
   expect(parse("tesla stock price").text).toEqual(["tesla"]);
-  expect(parse("nvidia").topics).toEqual(["tech.nvda"]);
+  expect(parse("nvidia")).toMatchObject({ text: ["nvidia"] });
   expect(parse("stocks").text).toEqual([]);
 });
 it("on Polymarket: two letters are meant whole, and a sport's name is not a song's", () => {

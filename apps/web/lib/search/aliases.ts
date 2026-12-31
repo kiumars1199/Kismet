@@ -20,6 +20,9 @@ export const TEXT_ALIASES: Record<string, string> = {
   // Dec 26: how fans write a team; each found nothing. "ny" and "kc" alone are left as typed (a state, KC Concepcion).
   ...Object.fromEntries(["giants", "jets", "knicks", "rangers", "islanders", "mets", "yankees"].map((t) => [`ny ${t}`, `new york ${t}`])),
   "kc chiefs": "kansas city chiefs", "kc royals": "kansas city royals",
+  // Dec 31: these found nothing on either site. "indy", "canes" and others Kalshi's bets are found by already are in lib/kalshiTeams.ts. Kept whole: Aaron Nola
+  nola: "new orleans", "aaron nola": "aaron nola", bmore: "baltimore", cincy: "cincinnati", minny: "minnesota", zona: "arizona",
+  gmen: "new york giants", "g men": "new york giants", "g-men": "new york giants", "da bears": "chicago bears",
   philly: "philadelphia", okc: "oklahoma city", superbowl: "super bowl",
   "super bowl": "super bowl", "pro bowl": "pro bowl",   // kept whole: "bowl game" is college football below, "super bowl game" isn't
   goalscorer: "goal", goalscorers: "goal",   // Kalshi: "Edmonton at Dallas: Goals"
