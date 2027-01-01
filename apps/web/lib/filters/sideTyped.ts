@@ -50,7 +50,8 @@ export function sideTyped(typed: string, words: string, found: readonly StoreMar
     // Polymarket's lines are all halves: "ravens -3" is its -2.5 and -3.5. With no such line, the team's side of the ones there are
     const poly = new Map(found.flatMap((m) => { const x = m.id.startsWith(KALSHI_ID_PREFIX) || !open(m) ? undefined : polySpread(m, spread); return x ? [[m, x] as const] : []; }));
     const offs = [...poly.values()].flatMap((x) => x.off ?? []), most = offs.some((o) => o <= 0.5) ? 0.5 : offs.length ? Infinity : -1;   // -1: only lines where the team is on the other end
-    if (!exact.size && !poly.size) return undefined;
+    // "chiefs -12.5" with no such spread open listed the Chiefs to score 13 or more: another bet with the same number in it. The nearest spreads then (nearLines)
+    if (!exact.size && !poly.size) return (m) => (!m.id.startsWith(KALSHI_ID_PREFIX) && /\bO\/U \d/.test(m.question) ? null : undefined);
     return (m) => {
       if (exact.has(m)) return m.sides[spread.gives ? 0 : 1];
       const x = poly.get(m);
