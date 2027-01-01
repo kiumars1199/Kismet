@@ -20,7 +20,7 @@ const fresh = () => ({
   templateInbox: new Map<string, string>(),       // the same email with the link our Supabase templates send (token_hash, any browser)
   refresh: new Map<string, string>(),             // refresh token → user id
   tables: new Map<string, Row[]>(),
-  stripe: { sessions: new Map<string, Row>(), subs: new Map<string, Row>() },
+  stripe: { sessions: new Map<string, Row>(), subs: new Map<string, Row>(), replays: new Map<string, Row>() },
 });
 const db = () => (g.__e2eMock ??= fresh());
 const table = (t: string) => db().tables.get(t) ?? (db().tables.set(t, []), db().tables.get(t)!);
@@ -436,16 +436,34 @@ async function stripe(req: Request, path: string[]) {
   const s = db().stripe;
   const route = path.join("/");
   if (route === "v1/checkout/sessions" && req.method === "POST") {
+    // as Stripe: a repeated Idempotency-Key is answered with the first answer, word for word (even if that page was closed since)
+    const key = req.headers.get("idempotency-key");
+    const replay = key ? s.replays.get(key) : undefined;
+    if (replay) return json(replay);
     const f = await form(req);
     const id = `cs_test_${randomUUID().slice(0, 8)}`;
     const session = {
-      id, object: "checkout.session", mode: "subscription", client_reference_id: f.client_reference_id,
+      id, object: "checkout.session", mode: "subscription", status: "open", created: now(), client_reference_id: f.client_reference_id,
       customer: f.customer ?? `cus_${randomUUID().slice(0, 8)}`, price: f["line_items[0][price]"],
       user_id: f["subscription_data[metadata][user_id]"], trial: !!f["subscription_data[trial_period_days]"],
       success_url: f.success_url, url: `${url.origin}/e2e-mock/stripe/pay/${id}`,
     };
     s.sessions.set(id, session);
+    if (key) s.replays.set(key, { ...session });
     return json(session);
+  }
+  if (route === "v1/checkout/sessions" && req.method === "GET") {   // sessions.list({ status, customer | created })
+    const q = url.searchParams;
+    const data = [...s.sessions.values()].filter((x) => (!q.get("status") || x.status === q.get("status")) && (!q.get("customer") || x.customer === q.get("customer"))
+      && (!q.get("created[gte]") || Number(x.created) >= Number(q.get("created[gte]"))));
+    return json({ object: "list", has_more: false, url: "/v1/checkout/sessions", data });
+  }
+  if (path[0] === "v1" && path[1] === "checkout" && path[2] === "sessions" && path[3] && path[4] === "expire" && req.method === "POST") {
+    const cs = s.sessions.get(path[3]);
+    if (!cs) return json({ error: { type: "invalid_request_error", code: "resource_missing", message: "No such checkout.session" } }, 404);
+    if (cs.status !== "open") return json({ error: { type: "invalid_request_error", message: "Only Checkout Sessions with a status in [\"open\"] can be expired." } }, 400);
+    cs.status = "expired";
+    return json(cs);
   }
   if (route === "v1/billing_portal/sessions" && req.method === "POST") return json({ id: "bps_test", object: "billing_portal.session", url: `${url.origin}/account` });
   if (route === "v1/subscriptions" && req.method === "GET") {   // subscriptions.list({ customer }) (T-247)
@@ -462,6 +480,9 @@ async function stripe(req: Request, path: string[]) {
   if (path[0] === "pay" && path[1]) {
     const cs = s.sessions.get(path[1]);
     if (!cs) return json({ error: "no session" }, 404);
+    // as Stripe's own page: one that was closed, or already paid, takes no payment
+    if (cs.status !== "open") return new Response("This checkout page has expired. Go back to Kismet and start again.", { status: 410, headers: { "content-type": "text/plain" } });
+    cs.status = "complete";
     const sub = {
       id: `sub_${randomUUID().slice(0, 8)}`, object: "subscription", customer: cs.customer, status: cs.trial ? "trialing" : "active",
       metadata: { user_id: cs.user_id }, cancel_at_period_end: false, trial_start: cs.trial ? now() : null,

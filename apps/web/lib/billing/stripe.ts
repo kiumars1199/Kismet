@@ -61,6 +61,32 @@ export function verifyClientRef(ref: string | null | undefined, now = Date.now()
   return timingSafeEqual(want, Buffer.from(m[3]!, "hex")) ? m[1]! : null;
 }
 
+/** Closes this account's other unpaid payment pages (Jan 1). A page left open stayed payable for a day: Pro opened and left, Premium
+ *  bought in another tab, then the Pro page paid too, and the account held two subscriptions. `keep` is the page just handed out.
+ *  A page is ours to close only if it carries a reference we signed for this user. With a Stripe customer the list is that customer's;
+ *  a first purchase has none yet, so it is the open pages of the last day (a page lives 24 hours), at most `scan` of them.
+ *  Best effort: a failure here is logged and never stops the checkout. `closed`: how many were closed. `keepOpen`: false only when
+ *  Stripe's list of open pages was read and `keep` was not in it. Stripe answers a repeated request with its first answer, so a page
+ *  closed since can come back looking open; the caller then makes a new one. */
+export async function closeOtherCheckouts(stripe: Stripe, who: { userId: string; customer?: string | null }, keep: string, secret = process.env.STRIPE_WEBHOOK_SECRET, scan = 300): Promise<{ closed: number; keepOpen: boolean }> {
+  let closed = 0, keepOpen = true;
+  try {
+    const since = Math.floor(Date.now() / 1000) - 86_400;
+    const open = await stripe.checkout.sessions
+      .list({ status: "open", limit: 100, ...(who.customer ? { customer: who.customer } : { created: { gte: since } }) })
+      .autoPagingToArray({ limit: scan });
+    keepOpen = open.length >= scan || open.some((s) => s.id === keep);   // a full scan may simply not have reached it
+    for (const s of open) {
+      if (s.id === keep || verifyClientRef(s.client_reference_id, Date.now(), secret) !== who.userId) continue;
+      try { await stripe.checkout.sessions.expire(s.id); closed++; }
+      catch (e) { console.warn("[stripe] could not close an older checkout", s.id, e instanceof Error ? e.message : e); }   // paid or gone meanwhile
+    }
+  } catch (e) {
+    console.error("[stripe] older checkouts not listed", e instanceof Error ? e.message : e);
+  }
+  return { closed, keepOpen };
+}
+
 /** Payment Link with the user attached (signed, RT-05) so the webhook can match them (docs/14 §2). */
 export function paymentLinkUrl(k: PriceKey, user: { id: string; email: string }): string {
   const u = new URL(links()[k]);

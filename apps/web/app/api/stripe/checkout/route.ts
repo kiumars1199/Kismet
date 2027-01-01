@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { guard } from "@/lib/abuse";
 import { getUser, sameOrigin, supabaseServer } from "@/lib/auth/server";
-import { ALREADY_PAYING, PRICE_KEYS, alreadyPaying, billingMode, clientRef, paymentLinkUrl, priceId, stripeClient } from "@/lib/billing/stripe";
+import { ALREADY_PAYING, PRICE_KEYS, alreadyPaying, billingMode, clientRef, closeOtherCheckouts, paymentLinkUrl, priceId, stripeClient } from "@/lib/billing/stripe";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/body";
 
 export const runtime = "nodejs";
@@ -58,10 +58,15 @@ export async function POST(req: Request) {
     const create = (key: string) => stripeClient()!.checkout.sessions.create(params, { idempotencyKey: key });
     // Stripe repeats a failed answer (5xx) for a repeated key too, so one bad moment there would keep this plan shut until the hour ends.
     // Once more with a key of its own: whatever the failed try made, nobody was given its address.
-    const session = await create(idempotencyKey).catch((e: unknown) => {
+    let session = await create(idempotencyKey).catch((e: unknown) => {
       if (((e as { statusCode?: number } | null)?.statusCode ?? 0) >= 500) return create(randomUUID());
       throw e;
     });
+    // One payment page per account (Jan 1): the ones opened before this are closed, so only this one can be paid.
+    const { keepOpen } = await closeOtherCheckouts(stripeClient()!, { userId: user.id, customer: sub?.stripe_customer_id }, session.id);
+    // Stripe answers a repeated key with its first answer, so this can be a page that was closed since (Pro, then Premium, then Pro again
+    // within the hour): it says "open" and is not. Stripe's own list of open pages is the truth; a page not on it is replaced.
+    if (!keepOpen) session = await create(randomUUID());
     return Response.json({ url: session.url });
   } catch (e) {
     console.error("[stripe] checkout failed", e instanceof Error ? e.message : e);
