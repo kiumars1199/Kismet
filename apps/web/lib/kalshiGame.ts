@@ -56,8 +56,8 @@ export function kalshiGameRank(m: Pick<Market, "kalshi_ticker" | "niche">): 0 | 
 /** Where a bet stands among the bets on its game in a search: 2 = who wins, 1 = the whole game's spread or total, 0 = the rest (players, one team's
  *  points, halves and quarters). */
 export function kalshiSearchRank(m: Tick & { question?: string }): 0 | 1 | 2 {
-  const kind = /(?:(GAME|MATCH|FIGHT)|(?<!TEAM)(?:SPREAD|TOTAL))$/.exec(seriesOf(m));
-  return !kind || isPartOfGame(m) ? 0 : kind[1] ? 2 : 1;
+  const kind = /(?:(GAME|MATCH|FIGHT)|(TEAM)?(?:SPREAD|TOTAL))$/.exec(seriesOf(m));
+  return !kind || kind[2] || isPartOfGame(m) ? 0 : kind[1] ? 2 : 1;
 }
 
 /** The part of the game, which Kalshi names in the series code, often not in the title: KXNCAAF1QTOTAL, and at the end KXNFL1Q, the 1st quarter's winner

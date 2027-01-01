@@ -35,3 +35,21 @@ export function collegeWords(ticker: string, title: string, label = ""): string[
   const out = names.flatMap((n) => { const w = SCHOOLS[norm(n)]; return w ? w.split(" ") : NONE; });
   return out.length ? [...new Set(out)] : NONE;
 }
+
+/** What follows a school's name in another school's: "Georgia Tech", "Georgia State", "Alabama A&M", "Arkansas-Pine Bluff". A nickname is none of these. */
+const ANOTHER = /^(?:state|st|tech|southern|northern|eastern|western|central|a&m|am|valley|college|christian|baptist|commonwealth|martin|chicago|atlantic|international|gulf|pine|lafayette|monroe|corpus|arlington|rio|san|santa|riverside|davis|irvine|upstate|asheville|greensboro|wilmington|charlotte|omaha|kansas|little|fort|ohio|oh)$/;
+const COLLEGE = new Set(["cfb", "ncaab", "cbb", "ncaaw"]);
+/** "georgia" began with West Georgia's game while Georgia had a bowl to play (Jan 1). `rows` with the college games of other schools that only share the word last;
+ *  everything else keeps its order, so "washington" still has the Commanders. Typed text that is no school's name changes nothing. */
+export function otherSchoolsLast<R extends { market: { niche: string; event: string | null } }>(rows: readonly R[], typed: string): R[] {
+  const school = norm(typed);
+  if (!(school in SCHOOLS)) return [...rows];
+  const other = ({ market: m }: R): boolean => {
+    if (!COLLEGE.has(m.niche) || !m.event) return false;
+    const names = m.event.split(":")[0]!.split(/ (?:vs\.?|at|@) /i).map((n) => n.toLowerCase().trim());
+    if (!names.some((n) => ` ${n}`.includes(` ${school}`))) return false;   // found by another word, a nickname say
+    return !names.some((n) => n === school || (n.startsWith(school) && /^[\s-]/.test(n.slice(school.length)) && !ANOTHER.test(n.slice(school.length + 1).split(/[\s.-]/)[0]!)));
+  };
+  const last = rows.filter(other);
+  return last.length ? [...rows.filter((r) => !last.includes(r)), ...last] : [...rows];
+}

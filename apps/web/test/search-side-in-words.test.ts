@@ -42,7 +42,7 @@ it("All bets leads with the same bet", () => {
 });
 
 it("only a line is rewritten", () => {
-  for (const [q, is] of [["colts plus 7", "colts +7"], ["colts minus 110", "colts -110"], ["curry fewer than 30 points", "curry under 30 points"]]) expect(plainLines(q!)).toBe(is);
-  for (const q of ["closes in less than 2 hours", "pays more than 2x", "bengals by more than 7", "disney plus", "more than 25 bps", "chiefs plus lakers"]) expect(plainLines(q)).toBe(q);
+  for (const [q, is] of [["colts plus 7", "colts +7"], ["colts minus 110", "colts -110"], ["curry fewer than 30 points", "curry under 30 points"], ["bengals by more than 7", "bengals -7.5"]]) expect(plainLines(q!)).toBe(is);
+  for (const q of ["closes in less than 2 hours", "pays more than 2x", "disney plus", "more than 25 bps", "chiefs plus lakers"]) expect(plainLines(q)).toBe(q);
   for (const q of ["colts plus 7", "curry less than 30"]) expect(plainLines(plainLines(q))).toBe(plainLines(q));
 });

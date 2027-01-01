@@ -8,7 +8,7 @@ let me: { tier: string; status: string | null } | null = null;
 vi.mock("@/lib/me", () => ({ useMe: () => me, loadMe: async () => me }));
 vi.mock("@/lib/telemetry", () => ({ track: () => {} }));
 let profile = { onboarded_at: "2026-12-01T00:00:00Z" as string | null, favorite_topics: [] as string[] }, repoReady = true;
-vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => profile, useRepoReady: () => repoReady }));
+vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => profile, useRepoReady: () => repoReady, useStoreState: () => (repoReady ? "ready" : "loading") }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 const { CheckoutStatus, checkoutDoneText, CHECKOUT_NEXT, CHECKOUT_SETUP } = await import("@/components/auth/AccountActions");
 
@@ -57,7 +57,7 @@ describe("the line after checkout", () => {
     me = { tier: "pro", status: "trialing" };
     profile = { onboarded_at: null, favorite_topics: [] }; repoReady = false;
     render(<CheckoutStatus />);
-    expect(screen.getByTestId("checkout-next").textContent).toBe(CHECKOUT_NEXT);
+    expect(screen.getByTestId("checkout-next").className, "hidden until the profile is known, so it never changes under a thumb").toContain("invisible");
     cleanup();
     repoReady = true; profile = { onboarded_at: null, favorite_topics: ["sports.nfl"] };
     render(<CheckoutStatus />);
