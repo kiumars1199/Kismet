@@ -7,6 +7,7 @@ import { keepResetNext } from "@/lib/auth/reset-next";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { btn, btnPrimary, input } from "@/components/kit";
 import { EMAIL_NO_ENDING, EMAIL_WRONG, emailProblem, suggestEmail } from "@/lib/auth/email-typo";
+import { ADDRESS_REFUSED } from "@/lib/auth/refused";
 import { firstFormSincePageLoad, recallEmailWait, rememberEmailWait } from "@/lib/auth/email-wait";
 import { keepDraft, recallDraft } from "@/lib/auth/form-draft";
 import { IN_APP_HOW, IN_APP_LINK, IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
@@ -201,6 +202,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     if (!wrong) return false;
     setTypo(null); setNote("");
     setError(wrong);
+    emailBox.current?.focus();   // also when the same refusal is already up (a second press with the same address): nothing changes then, so nothing else would move the focus
     return true;
   };
 
@@ -354,7 +356,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
   // about knew nothing of it. A screen reader's user heard the words and then had to find the box; now the box is marked wrong, is
   // described by those words, and takes the focus, which is where the fix is typed.
   const emailBox = useRef<HTMLInputElement>(null);
-  const emailBad = error === EMAIL_WRONG || error === EMAIL_NO_ENDING;
+  const emailBad = error === EMAIL_WRONG || error === EMAIL_NO_ENDING || error === ADDRESS_REFUSED;
   useEffect(() => { if (emailBad) emailBox.current?.focus(); }, [emailBad]);
   // "Use a different email" is inside the card it takes away: the focus fell to the top of the page with it. It goes to the email box.
   const toEmail = useRef(false);
