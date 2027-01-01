@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Dialog, Field, btn, btnDanger, btnPrimary, input } from "@/components/kit";
+import { useProfile, useRepoReady } from "@/lib/repo/hooks";
 import { loadMe, useMe } from "@/lib/me";
 import { track } from "@/lib/telemetry";
 import type { Tier } from "@/lib/entitlements";
@@ -75,6 +76,11 @@ export function checkoutDoneText(trialing: boolean, ends?: string | null): strin
 
 /** The button beside the line once the plan is active: every bet is on Today now. */
 export const CHECKOUT_NEXT = "See today's bets";
+/** The same button for someone who has not been through setup (Jan 1). Starting a trial from Pricing signs up and pays without it, so
+ *  Today opened on every topic (a Fed decision first, for someone here for the NFL), and setup then turned up unasked at the next
+ *  log-in. Setup comes now, and ends on Today. */
+export const CHECKOUT_SETUP = "Pick your sports";
+export const CHECKOUT_SETUP_HREF = "/onboarding?next=%2F";
 
 /** A minute on, and the account still has no plan (Dec 28). This said "Checkout complete." to anyone at /account?checkout=success: a
  *  Free account that never paid got it from an old address in the browser's history. All we know is that no plan has shown up, so that
@@ -85,6 +91,9 @@ export function CheckoutStatus({ ends }: { ends?: string | null }) {
   const me = useMe();
   const [gaveUp, setGaveUp] = useState(false);
   const paid = !!me && me.tier !== "free";
+  const ready = useRepoReady();
+  const { onboarded_at, favorite_topics } = useProfile();
+  const setup = ready && !onboarded_at && !favorite_topics.length;   // as the nudge on Today decides it (OnboardingNudge)
   useEffect(() => { if (paid) track("checkout_completed"); }, [paid]);
   useEffect(() => {
     if (paid) return;
@@ -109,8 +118,8 @@ export function CheckoutStatus({ ends }: { ends?: string | null }) {
       </p>
       {/* The way on (Dec 24: a new customer landed here, on Account, with a line of text and no next step). Its space is held while the
           plan is confirmed, so nothing below moves when it appears. */}
-      <Link href="/" data-testid="checkout-next" aria-hidden={!paid} tabIndex={paid ? undefined : -1}
-        className={`${btnPrimary} flex-none justify-center ${paid ? "" : "invisible"}`}>{CHECKOUT_NEXT}</Link>
+      <Link href={setup ? CHECKOUT_SETUP_HREF : "/"} data-testid="checkout-next" aria-hidden={!paid} tabIndex={paid ? undefined : -1}
+        className={`${btnPrimary} flex-none justify-center ${paid ? "" : "invisible"}`}>{setup ? CHECKOUT_SETUP : CHECKOUT_NEXT}</Link>
     </div>
   );
 }
