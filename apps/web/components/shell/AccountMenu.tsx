@@ -9,7 +9,7 @@ import { usePathname } from "next/navigation";
 import { pagePath } from "@/lib/pagePath";
 import { useEffect, useId, useRef, useState } from "react";
 import { LinkPending } from "./LinkPending";
-import { MENU_LINKS, isActive } from "./nav";
+import { MENU_LINKS, isActive, linkTo } from "./nav";
 
 /** Pages with little to load: fetched as soon as the menu is open, so the tap shows them at once. The rest load bet data or billing. */
 const AHEAD = new Set(["/results", "/alerts", "/watchlist", "/settings", "/about", "/pricing", "/tools"]);
@@ -66,7 +66,7 @@ export function AccountMenu({ signOut = true }: { signOut?: boolean }) {
           <ul className="flex flex-col sideways:grid sideways:grid-flow-col sideways:grid-cols-2 sideways:grid-rows-6">
             {MENU_LINKS.map((l) => (
               <li key={l.href}>
-                <Link href={l.href} onClick={() => setOpen(false)} prefetch={AHEAD.has(l.href) ? true : undefined} className={`${row} ${here}`} aria-current={isActive(path, l.href) ? "page" : undefined}>
+                <Link href={linkTo(l.href)} onClick={() => setOpen(false)} prefetch={AHEAD.has(l.href) ? true : undefined} className={`${row} ${here}`} aria-current={isActive(path, l.href) ? "page" : undefined}>
                   <span>{l.label}</span>
                   <LinkPending late />
                   {l.hint && <span className="text-[13px] font-normal text-muted">{l.hint}</span>}

@@ -5,7 +5,7 @@ import { HelpLine } from "@/components/shell/HelpLine";
 // The footer's links (Dec 28): a tap on a slow connection showed nothing until the next page had loaded, and the legal pages are not
 // fetched ahead at all (below), so they were the slowest taps on the site. The next page's shape is up 150 ms after the tap.
 import { LinkPending } from "@/components/shell/LinkPending";
-import { MORE_LINKS } from "@/components/shell/nav";
+import { MORE_LINKS, linkTo } from "@/components/shell/nav";
 import { APP_PAGES, under } from "@/lib/auth/public-paths";
 
 export const DISCLAIMER = "Market analytics, not financial advice. Based on past results. 18+.";
@@ -26,7 +26,7 @@ export function Footer({ signedOut = false }: { signedOut?: boolean }) {
           <p className="text-faint">© {new Date().getFullYear()} {SITE.operator}</p>
         </div>
         <nav aria-label="More" className="-mx-2 flex flex-wrap gap-x-0.5 md:-mx-1 md:gap-x-2 md:gap-y-1">
-          {more.map((p) => <Link key={p.href} href={p.href} className={link}>{p.label}<LinkPending late /></Link>)}
+          {more.map((p) => <Link key={p.href} href={linkTo(p.href)} className={link}>{p.label}<LinkPending late /></Link>)}
         </nav>
         <nav aria-label="Site" className="-mx-2 flex flex-wrap gap-x-0.5 md:-mx-1 md:gap-x-2 md:gap-y-1">
           {[{ href: "/about", label: "How it works" }, { href: "/pricing", label: "Pricing" }, ...LEGAL_PAGES].map((p) => (   // the legal pages load when tapped: five requests saved on every page short enough to show the footer (Dec 25)
