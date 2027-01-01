@@ -13,6 +13,9 @@ const AuthBoot = dynamic(() => import("@/components/auth/AuthBoot").then((m) => 
 const DisplayEffects = dynamic(() => import("@/components/settings/DisplayEffects").then((m) => m.DisplayEffects), { ssr: false });
 const KeptPages = dynamic(() => import("@/components/shell/KeptPages").then((m) => m.KeptPages), { ssr: false });
 
+// Signed in, the account's code first, ahead of the other hosts: My bets and My list show nothing until it is there, and on a slow phone it shared the
+// line with a dozen others (Jan 1).
+if (typeof window !== "undefined" && document.body?.dataset.session !== "out") void import("@/components/auth/AuthBoot").catch(() => {});
 // A page reloaded with a bet open (?m=<id>): fetch the bet window's code along with the rest. It waited for the gate above to load and draw first,
 // so the bet itself was asked for only after two more round trips (Dec 25).
 if (typeof window !== "undefined" && !window.location.pathname.startsWith("/check") && new URLSearchParams(window.location.search).has("m"))
