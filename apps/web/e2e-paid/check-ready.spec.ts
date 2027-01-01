@@ -13,7 +13,7 @@ test("signed out: search, tap a result: the answer shows, the words stay, no sec
   page.on("request", (r) => { const u = new URL(r.url()); if (u.pathname === "/check") pages.push(u.search); });
   await page.locator("main button", { hasText: "Polymarket" }).first().click();
   await expect(page).toHaveURL(/\/check\?m=[^&]+&side=[01]$/);
-  await expect(page.getByText("We say").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Our chance", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
   await expect(box).toHaveValue("chicago");
   expect(pages).toEqual([]);
   await page.reload();

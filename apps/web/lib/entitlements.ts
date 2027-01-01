@@ -31,6 +31,10 @@ export const FREE_PER_RANGE = 3;
 export const FREE_BEST_BETS_A_DAY = FREE_PER_RANGE * 3;
 /** The one line every page uses for what Free gets. */
 export const FREE_BETS_PHRASE = `the top ${FREE_PER_RANGE} bets in each payout range`;
+/** The same, where someone meets it first (home, Pricing's opening line), with what a "payout range" is (owner, Jan 1): the three are
+ *  named as setup names them (lib/payout-pref.ts). The short form stays in tables, plan lists and on Sign up, where the longer line
+ *  pushed "Create account" off the first screen. */
+export const FREE_BETS_EXPLAINED = `${FREE_BETS_PHRASE} (safer, middle and big payouts)`;
 export const FREE_BETS_LINE = `${FREE_BETS_PHRASE[0]!.toUpperCase()}${FREE_BETS_PHRASE.slice(1)}`;
 
 const QUOTAS: Record<Tier, Record<QuotaKey, number>> = {
