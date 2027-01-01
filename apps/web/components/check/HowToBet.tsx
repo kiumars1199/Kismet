@@ -7,7 +7,9 @@ import { RiskNote } from "@/components/trade/RiskNote";
 import { StateLink, useAvailability } from "@/components/venues/VenueAvailability";
 import { availabilityNote, defaultVenue, GUIDES, venueStatus, type VenueId } from "@/lib/venues/guides";
 
-export function HowToBet({ links }: { links: { venue: VenueId; url: string | null }[] }) {
+/** `side`: the side that was checked ("Texans"). The steps are each venue's own, in its words ("choose Yes or No"), and a first-time
+ *  visitor whose bet read "Texans" did not know which that was (Jan 1). One line under the steps names it. */
+export function HowToBet({ links, side }: { links: { venue: VenueId; url: string | null }[]; side?: string }) {
   const { stateName, statuses } = useAvailability();
   const status = (v: VenueId) => venueStatus(v, statuses);
   const [open, setOpen] = useState(false);
@@ -56,6 +58,7 @@ export function HowToBet({ links }: { links: { venue: VenueId; url: string | nul
               <ol data-testid="howto-steps" className="flex list-decimal flex-col gap-2 pl-5 text-sm text-soft">
                 {g.steps.map((s) => <li key={s.text}>{s.text}</li>)}
               </ol>
+              {side && <p data-testid="howto-side" className="text-sm text-soft">The side you checked here is <strong className="font-semibold text-text">{side}</strong>. Pick that one there.</p>}
               <details data-testid="howto-sources" className="text-[13px] text-muted">
                 <summary className="min-h-11 cursor-pointer py-2">Where these steps come from</summary>
                 <ol className="flex list-decimal flex-col gap-1.5 pl-5 pb-2">
