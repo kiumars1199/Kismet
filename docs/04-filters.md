@@ -81,6 +81,7 @@ type SortKey = "edge" | "edge_low" | "realistic_edge" | "roi" | "win_prob" | "pr
 ```
 
 ### URL encoding
+The side asked for is written `sd` (Jan 1 2027): `side=0` or `side=1` belongs to an opened bet.
 Short keys, omitted when default, arrays comma-joined; parse with the zod schema, ignore unknown keys.
 `/markets?c=sports&t=sports.nfl,sports.cfb&mt=spreads,totals&e=0.03&conf=1&cw=24&s=edge.desc`
 Key map in `lib/filters/url.ts`: `q, view, c, xc, t, mt, per, side, p0, p1, wp, e, conf, roi, val,
