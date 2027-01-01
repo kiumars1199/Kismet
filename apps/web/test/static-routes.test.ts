@@ -24,10 +24,14 @@ describe("routeFor", () => {
     expect(ctx("/", { search: q("utm_source=x&cat=sports") })).toEqual({ rewrite: null, prerendered: true });
   });
 
-  it("signed in: / is Best bets, per-user pages go to their dynamic twin, legal pages stay prerendered", () => {
+  // Jan 1: the legal pages and Contact stayed prerendered for members, so a member who opened one directly saw the signed-out header
+  // ("Log in · Sign up") and the sales bar until the browser learned who they were. Every static page but / has a twin now.
+  it("signed in: / is Best bets, every other static page goes to its dynamic twin (the member's own header, tabs and footer)", () => {
     expect(ctx("/", { signedIn: true })).toEqual({ rewrite: "/signed-in/best", prerendered: false });
     for (const p of TWINNED) expect(ctx(p, { signedIn: true })).toEqual({ rewrite: SIGNED_IN_PREFIX + p, prerendered: false });
-    expect(ctx("/terms", { signedIn: true })).toEqual({ rewrite: null, prerendered: true });
+    expect([...TWINNED].sort()).toEqual(STATIC_PAGES.filter((p) => p !== "/").sort());
+    expect(ctx("/terms", { signedIn: true })).toEqual({ rewrite: "/signed-in/terms", prerendered: false });
+    expect(ctx("/terms")).toEqual({ rewrite: null, prerendered: true });   // signed out: the ready-made page, as before
   });
 
   it("demo: / is Best bets; the other pages are prerendered for the demo user", () => {
