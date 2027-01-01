@@ -168,6 +168,24 @@ describe("the button after the browser was sent to Stripe", () => {
     expect(pro.textContent).toBe("Start trial");
     expect(pro.disabled || premium.disabled).toBe(false);
   });
+  it("a page that went out of view does not bring them back; an earlier checkout's 10 seconds do not free a later one", async () => {
+    vi.useFakeTimers();
+    try {
+      const [pro, premium] = await opened();
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+      expect(pro.disabled && premium.disabled).toBe(true);
+      delete (document as unknown as { visibilityState?: string }).visibilityState;
+      // back from Stripe the way a phone does it (the page as it was left), then the other plan, whose request is still out at second 10
+      await act(async () => { window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true })); });
+      expect(pro.disabled || premium.disabled).toBe(false);
+      vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+      await act(async () => { fireEvent.click(premium); });
+      await act(async () => { vi.advanceTimersByTime(LEAVING_MS + 500); });
+      expect(premium.textContent).toBe("Opening checkout…");
+      expect(pro.disabled && premium.disabled).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
   it("and after 10 seconds whatever happened, not before", async () => {
     vi.useFakeTimers();
     try {

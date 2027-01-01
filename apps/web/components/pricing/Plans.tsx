@@ -244,7 +244,8 @@ export const alreadyHas = (ctx: PlanCtx, id: "pro" | "premium") => hasPaidPlan(c
  *  one winning. While one is opening, the others are off too. */
 let opening = false;
 const openingSubs = new Set<() => void>();
-const setOpening = (on: boolean) => { if (opening !== on) { opening = on; openingSubs.forEach((f) => f()); } };
+let openings = 0;   // how many checkouts have been started on this page: a late timer from an earlier one must not free a later one's lock
+const setOpening = (on: boolean) => { if (on) openings++; if (opening !== on) { opening = on; openingSubs.forEach((f) => f()); } };
 /** For tests: as if the page had just loaded. */
 export const forgetOpening = () => setOpening(false);
 const subOpening = (f: () => void) => { openingSubs.add(f); return () => { openingSubs.delete(f); }; };
@@ -345,7 +346,8 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
    *  event: "Opening checkout…" stayed, with every plan button off, until a reload. The page coming back into view ends it, and so do
    *  10 seconds whatever happened (Stop pressed while Stripe loaded), as on Account's "Manage billing". */
   function leaving() {
-    const free = () => { stop(); setBusy(false); setOpening(false); mine.current = false; };
+    const nth = openings;
+    const free = () => { stop(); if (openings !== nth) return; setBusy(false); setOpening(false); mine.current = false; };   // another checkout was started since (back from Stripe, another plan tapped): its lock is its own
     const seen = () => { if (document.visibilityState === "visible") free(); };
     const t = setTimeout(free, LEAVING_MS);
     const stop = () => { clearTimeout(t); document.removeEventListener("visibilitychange", seen); };
