@@ -77,7 +77,7 @@ export async function POST(req: Request) {
     }
     if (error && error.status === 429) return Response.json({ error: "Too many tries. Wait a minute and try again." }, { status: 429 });
     // The address itself was refused (a domain that takes no mail; Jan 1). It fell through to "Check your email", and they waited for
-    // an email that was never sent. It says nothing about whether an account exists: the address is judged before that is looked at.
+    // an email that was never sent. What it can tell about accounts is next to nothing (lib/auth/refused.ts).
     if (addressRefused(error)) return Response.json({ error: ADDRESS_REFUSED }, { status: 400 });
     if (error && /password/i.test(error.message)) return Response.json({ error: "Choose a stronger password (at least 8 characters, not a common one)." }, { status: 400 });
     if (error) console.error("[auth/password] sign-up", error.status, error.message);
