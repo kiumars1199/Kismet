@@ -16,12 +16,14 @@ export const savedKeys = (list: readonly Pick<WatchlistItem, "market_id" | "side
     return side === undefined ? w.market_id : `${w.market_id}~${side}`;
   }).join(",");
 
+/** FilterState.ids for savedKeys(): the newest ones; with nothing saved, an id no bet has: an empty list would be read as no filter. */
+export const savedIds = (saved: string): string[] => (saved ? saved.split(",").slice(-IDS_MAX) : ["none"]);
+
 export function resolveUserFilters(state: FilterState, ctx: UserFilterCtx): FilterState {
   const out = { ...state, favorites_only: undefined as boolean | undefined, watchlisted_only: undefined };
   // ponytail: an explicit topic filter wins over favorites (no AND of two OR-lists); fine while chips drive both
   if (state.favorites_only && ctx.favorites.length && !state.topics?.length) out.topics = ctx.favorites;
-  // the newest ones; with nothing saved, an id no bet has: an empty list would be read as no filter
-  if (state.watchlisted_only) out.ids = ctx.saved ? ctx.saved.split(",").slice(-IDS_MAX) : ["none"];
+  if (state.watchlisted_only) out.ids = savedIds(ctx.saved);
   if (state.favorites_only && out.topics?.length) out.favorites_only = true;   // only a marker for the server (Free first-screen fallback); t=<ids> filters
   return out;
 }
