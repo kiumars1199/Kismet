@@ -106,7 +106,15 @@ function Screen({ error, reset }: { error: Error & { digest?: string }; reset: (
   // This screen takes a page's place without a word (Jan 1, accessibility read): whatever had the focus is gone with the page, so a
   // screen reader said nothing and a keyboard started again from the logo. Its heading takes the focus, which also reads it out.
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { if (!updating) heading.current?.focus({ preventScroll: true }); }, [updating]);
+  // Not from someone who is in the header or the bar (review, Jan 1): their place is still there, and is theirs.
+  // They are told instead (the link they pressed in the bar is the usual way to a page that fails).
+  const [told, setTold] = useState(false);
+  useEffect(() => {
+    if (updating) return;
+    const at = document.activeElement;
+    if (!at || at === document.body || !!at.closest("main")) heading.current?.focus({ preventScroll: true });
+    else setTold(true);
+  }, [updating]);
   useEffect(() => {
     if (updating) return;
     const onClick = (e: MouseEvent) => {
@@ -126,6 +134,7 @@ function Screen({ error, reset }: { error: Error & { digest?: string }; reset: (
   if (updating) return <Updated error={error} />;
   return (
     <section className="mx-auto flex max-w-xl flex-col items-start gap-4 py-16 md:py-24">
+      {told && <p role="alert" className="sr-only">Something went wrong on our side</p>}
       <p className="font-heading text-sm font-semibold tabular-nums text-negative">500</p>
       <h1 ref={heading} tabIndex={-1} className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] outline-none md:text-[40px]">Something went wrong on our side</h1>
       <p className="text-[15px] leading-relaxed text-muted">
