@@ -105,6 +105,17 @@ describe("rendered components", () => {
       }
     }
   });
+  it("an empty Today blames the filters only when some are on (Jan 1)", () => {
+    const state = FilterState.parse({ ...rangePatch(RANGES[0]) });
+    const text = (allEmpty: boolean, onClear?: () => void, mine = false) =>
+      renderToStaticMarkup(createElement(IceEmpty, { state: { ...state, ...(mine ? { watchlisted_only: true } : {}) }, counts: [0, allEmpty ? 0 : 4, 0], set: () => {}, allEmpty, onClear })).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(text(true)).toContain("Nothing is open to bet on at the moment.");
+    expect(text(true)).not.toContain("Clear filters");
+    expect(text(true, () => {})).toMatch(/No bets fit your filters.*Clear filters/);
+    expect(text(true, () => {})).not.toContain("Nothing is open");
+    expect(text(false, () => {})).toMatch(/Nothing in this range fits the filters you have on\..*Clear filters.*See /);
+    expect(text(true, () => {}, true)).toMatch(/No open bets from My list.*Clear filters/);
+  });
   it("the tabs, the empty state, the locked card, the heading and the search note", () => {
     const set = () => {};
     const state = FilterState.parse({ ...rangePatch(RANGES[0]) });

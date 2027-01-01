@@ -172,7 +172,8 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   const win = useMemo(() => closeWindows(minute, tz), [minute, tz]);
   const fCount = filterCount(state, win, kalshi);
   // in a search: is anything on that can hide a bet? The order hides none; a sport is not in the count above
-  const hiding = !noSportOn(state) || state.pays_min !== undefined || state.pays_max !== undefined || filterCount({ ...state, sort: defaultState().sort }, win, kalshi) > 0;
+  const filtered = filterCount({ ...state, sort: defaultState().sort }, win, kalshi) > 0;
+  const hiding = !noSportOn(state) || state.pays_min !== undefined || state.pays_max !== undefined || filtered;
   const explicitRange = sp.has("x0") || sp.has("x1");   // the opening range is not a chosen one: parlays load only for a range the user picked (they land late and would push the list)
   const pay = byPayout(state);
   const isHomeDefault = state.pays_min === homeRange.min && state.pays_max === homeRange.max && state.sort.key === "win_prob" && state.sort.dir === "desc";   // the opening view reads as "nothing on"
@@ -272,7 +273,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
       ) : data.total === 0 ? (
         <>
           {q ? <SearchNoBest q={q} kalshi={kal} firstOther={firstOther} onClear={hiding ? () => set({ ...clearPatch(state, homeRange, kalshi), topics: undefined, categories: undefined, favorites_only: undefined }) : undefined} />
-            : !namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />}
+            : !namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} onClear={filtered ? () => set(clearPatch(state, homeRange, kalshi)) : undefined} />}
           {q && <OtherMarkets q={q} exclude={new Set()} onFirst={setFirstOther} />}
           {!honest && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}
           {!q && !kal && <div className="min-h-[64px]"><Closest state={state} /></div>}{/* it lands late: hold the one-line "nothing fits" height so the controls under it stay put (CLS) */}
