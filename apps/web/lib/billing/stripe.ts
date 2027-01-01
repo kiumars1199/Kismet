@@ -103,6 +103,30 @@ export async function closeOtherCheckouts(stripe: Stripe, who: { userId: string;
   return { ...out };
 }
 
+/** Every subscription of this account that Stripe would still bill: trial, paid, payment failing, or waiting for its first payment.
+ *  Asked of Stripe itself, not of our own row (Jan 1). The row names one subscription, and only once the webhook has landed, so
+ *  "Delete account" right after paying (no row yet), or on an account that holds two, left a subscription billing a card for an
+ *  account that no longer existed, with no way back in to cancel it.
+ *  With a Stripe customer: that customer's subscriptions. Without one (a first purchase the webhook has not reported): the payment
+ *  pages of the last day that carry a reference we signed for this user, and the subscription each one started.
+ *  Throws when Stripe cannot be asked: the caller must not take that for "nothing to cancel". */
+const ENDED = new Set(["canceled", "incomplete_expired"]);
+export async function liveSubscriptionIds(stripe: Stripe, who: { userId: string; customer?: string | null }, secret = process.env.STRIPE_WEBHOOK_SECRET, now = Date.now(), scan = 300): Promise<string[]> {
+  if (who.customer) {
+    const subs = await stripe.subscriptions.list({ customer: who.customer, status: "all", limit: 100 }).autoPagingToArray({ limit: 100 });
+    return subs.filter((x) => !ENDED.has(x.status)).map((x) => x.id);
+  }
+  const paid = await stripe.checkout.sessions.list({ status: "complete", limit: 100, created: { gte: Math.floor(now / 1000) - 86_400 } }).autoPagingToArray({ limit: scan });
+  const ids = new Set<string>();
+  for (const cs of paid) {
+    const id = typeof cs.subscription === "string" ? cs.subscription : cs.subscription?.id;
+    if (!id || verifyClientRef(cs.client_reference_id, now, secret) !== who.userId) continue;
+    const sub = typeof cs.subscription === "object" && cs.subscription ? cs.subscription : await stripe.subscriptions.retrieve(id);
+    if (!ENDED.has(sub.status)) ids.add(id);
+  }
+  return [...ids];
+}
+
 /** Payment Link with the user attached (signed, RT-05) so the webhook can match them (docs/14 §2). */
 export function paymentLinkUrl(k: PriceKey, user: { id: string; email: string }): string {
   const u = new URL(links()[k]);
