@@ -14,7 +14,7 @@ import { getSettings } from "@/lib/settings";
 import { tradingEnv } from "@/lib/trade/server";
 import { behindWords, usd } from "@/lib/format";
 import { SITE } from "@/lib/site";
-import { FREE_BETS_LINE, FREE_BETS_PHRASE, quota } from "@/lib/entitlements";
+import { FREE_BETS_EXPLAINED, FREE_BETS_LINE, quota } from "@/lib/entitlements";
 import { CONNECTOR_NAME, connectorAllowance } from "@/lib/connector-plan";
 import { HONEST_LINE, noPicks } from "@/lib/zeroPicks";
 
@@ -85,7 +85,7 @@ export default async function Page() {
         <h1 className="font-heading text-[30px] font-extrabold leading-tight tracking-[-0.02em]">See every bet</h1>
         <p className="text-[15px] leading-relaxed text-muted">
           {/* A paying member was told to "Upgrade for every bet" they already see (Dec 27). The plan is known here, on the server. */}
-          Free shows {FREE_BETS_PHRASE}. {member
+          Free shows {FREE_BETS_EXPLAINED}. {member
             ? <span data-testid="pricing-on-plan">You&apos;re on {ctx.tier === "premium" ? "Premium" : "Pro"}, so you see every bet in each range.</span>
             : "Upgrade for every bet in each range."} Results are free for everyone. <Link href="/results" className="inline-flex min-h-11 min-w-11 items-center text-accent-hover underline-offset-4 hover:underline max-md:-my-3">See results</Link>
         </p>

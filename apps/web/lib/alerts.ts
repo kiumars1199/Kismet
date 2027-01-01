@@ -6,6 +6,7 @@ import { closesIn, gameTime, pct, timeIsStart } from "@/lib/format";
 import { hitPays } from "@/lib/mult";
 import { formatOdds } from "@/lib/odds";
 import { FilterState } from "@/lib/filters/state";
+import { savedIds, savedKeys } from "@/lib/filters/user";
 import { fullTitle } from "@/lib/card";
 import { hasEdge } from "@/lib/data/edge";
 import { chanceLine } from "@/lib/chance-line";
@@ -168,6 +169,12 @@ async function candidates(rule: AlertRule, d: Deps): Promise<Hit[]> {
     const f = builtinState((rule.query as { _view?: string } | null)?._view) ?? q.data;
     // "In my sports": the user's topics, put in here (Dec 22: neither the daily job nor the open tab did, so this alert matched nothing, ever)
     if (f.favorites_only) { f.favorites_only = undefined; if (d.favoriteTopics?.length) f.topics = d.favoriteTopics; }
+    // "My list only" the same way (Jan 1: the list was asked for with nobody's saved bets, so such an alert matched nothing). Those still open: old ones would take their places.
+    if (f.watchlisted_only) {
+      const all = await d.repo.watchlist.list(), open = new Set(savedOpen(all, d.now ?? new Date()));
+      f.ids = savedIds(savedKeys(all.filter((w) => open.has(w.market_id))));
+      f.watchlisted_only = undefined;
+    }
     // onHomeVenue: Today's own list (its default venue); the source falls back to Polymarket without Kalshi data
     const look = (q: FilterState) => d.fetchMarkets({ ...q, group_by_event: false, page: 1, page_size: 50 });
     // A search on All bets with no site picked lists Kalshi's bets beside the others, and an alert made from it only ever read the others (Dec 30)

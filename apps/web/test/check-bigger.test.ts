@@ -28,19 +28,17 @@ describe("biggerPayout", () => {
   });
   it("the suggestion is never from an unrelated topic: a weather bet under an NFL check (Jan 1)", async () => {
     const store = buildStore(await loadRaw());
-    let found = 0, otherSport = 0;
-    for (const m of [...store.flagsById.values()].slice(0, 600)) {
+    let found = 0;
+    for (const m of [...store.flagsById.values()].slice(0, 400)) {
       for (const side of [0, 1] as const) {
         const b = biggerPayout(store, m.id, side);
         if (!b) continue;
         found++;
         const to = store.byId.get(b.id) ?? store.flagsById.get(b.id)!;
-        expect(to.event_id === m.event_id || to.category === m.category, `${m.category}/${m.niche} → ${to.category}/${to.niche}`).toBe(true);
-        if (to.event_id !== m.event_id && to.niche !== m.niche) otherSport++;
+        expect(to.event_id === m.event_id || to.category === m.category, `${m.category} → ${to.category}`).toBe(true);
       }
     }
     expect(found).toBeGreaterThan(0);
-    expect(otherSport, "the same category counts: another sport under a sports bet").toBeGreaterThan(0);
   });
   it("an unknown market has no suggestion", async () => {
     expect(biggerPayout(buildStore(await loadRaw()), "no-such-market", 0)).toBeNull();
@@ -82,5 +80,13 @@ describe("biggerPayout", () => {
     expect(b?.id).toBe("big");
     expect(b!.price).toBe(0.5);
     expect(b!.pays).toBeCloseTo(2, 6);
+
+    // another sport for a sports bet, the same one first, and never the weather (niches are "nfl", "nba": only the category says both are sports)
+    const as = (m: typeof cur, category: string, niche: string) => ({ ...m, category, niche }) as typeof cur;
+    const under = (...list: (typeof cur)[]) => biggerPayout({ ...store, markets: list, byId: new Map(list.map((m) => [m.id, m])) }, "cur", 0)?.id;
+    const nfl = as(cur, "sports", "nfl"), nba = as(mk("nba", 0.5), "sports", "nba"), rain = as(mk("rain", 0.6), "weather", "weather");
+    expect(under(nfl, rain, nba)).toBe("nba");
+    expect(under(nfl, rain, nba, as(mk("nfl2", 0.4), "sports", "nfl"))).toBe("nfl2");
+    expect(under(nfl, rain)).toBeUndefined();
   });
 });

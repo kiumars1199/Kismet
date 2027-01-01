@@ -37,12 +37,14 @@ export function typedSides<R extends Row>(rows: readonly R[], q: string, read: (
   }).filter((r, i, all) => all.findIndex((x) => x.market === r.market && x.side === r.side) === i);   // a game's two sides, both put on the one typed: "ravens moneyline" said it twice
 }
 
+/** Who wins a game. Not a draw, nor "Florentino Perez out as Real Madrid president", which has the same type and led "real madrid" (Jan 1). */
+export const winsGame = ({ market: m }: { market: StoreMarket }): boolean => m.market_type === "moneyline" && !/\bdraw\b/i.test(m.question) && (!!m.starts_at || / (?:vs\.?|at|@) /i.test(m.event ?? ""));
+
 /** Who wins the game before its other bets: "man u" began with "to win by 2 or more goals" and had "to beat Brighton" fourth. The rest keep their order. */
 export function winnersFirst<R extends Row>(rows: readonly R[], q: string, read: (s: string) => ParsedQuery): R[] {
   const p = read(q);
   if (!p.text.length || p.marketTypes?.length || p.side || p.pays || p.chance || p.price) return [...rows];
-  const wins = (r: R) => r.market.market_type === "moneyline" && !/\bdraw\b/i.test(r.market.question);
-  return [...rows.filter(wins), ...rows.filter((r) => !wins(r))];
+  return [...rows.filter(winsGame), ...rows.filter((r) => !winsGame(r))];
 }
 
 /** `rows` with each bet between two names on the side that `q` names. `read`: its words as the search reads them ("lal" is the Los Angeles Lakers). The one game found also offers its other side, after it. */

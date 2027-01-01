@@ -7,10 +7,12 @@ import { cleanup, render, screen } from "@testing-library/react";
 let me: { tier: string; status: string | null } | null = null;
 vi.mock("@/lib/me", () => ({ useMe: () => me, loadMe: async () => me }));
 vi.mock("@/lib/telemetry", () => ({ track: () => {} }));
+let profile = { onboarded_at: "2026-12-01T00:00:00Z" as string | null, favorite_topics: [] as string[] }, repoReady = true;
+vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => profile, useRepoReady: () => repoReady }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
-const { CheckoutStatus, checkoutDoneText, CHECKOUT_NEXT } = await import("@/components/auth/AccountActions");
+const { CheckoutStatus, checkoutDoneText, CHECKOUT_NEXT, CHECKOUT_SETUP } = await import("@/components/auth/AccountActions");
 
-afterEach(() => { cleanup(); me = null; });
+afterEach(() => { cleanup(); me = null; profile = { onboarded_at: "2026-12-01T00:00:00Z", favorite_topics: [] }; repoReady = true; });
 
 describe("the line after checkout", () => {
   it("a free trial: no charge today, and the date of the first payment", () => {
@@ -41,6 +43,25 @@ describe("the line after checkout", () => {
     expect(next.getAttribute("href")).toBe("/");
     expect(next.className).not.toContain("invisible");
     expect(next.getAttribute("aria-hidden")).not.toBe("true");
+  });
+  it("someone who paid without going through setup is sent to it, and it ends on Today (Jan 1)", () => {
+    me = { tier: "pro", status: "trialing" };
+    profile = { onboarded_at: null, favorite_topics: [] };
+    render(<CheckoutStatus ends="January 8, 2027" />);
+    const next = screen.getByTestId("checkout-next") as HTMLAnchorElement;
+    expect(next.textContent).toBe(CHECKOUT_SETUP);
+    expect(CHECKOUT_SETUP).toBe("Pick your sports");
+    expect(next.getAttribute("href")).toBe("/onboarding?next=%2F");
+  });
+  it("not while the profile is still loading, and not for someone who already picked topics", () => {
+    me = { tier: "pro", status: "trialing" };
+    profile = { onboarded_at: null, favorite_topics: [] }; repoReady = false;
+    render(<CheckoutStatus />);
+    expect(screen.getByTestId("checkout-next").textContent).toBe(CHECKOUT_NEXT);
+    cleanup();
+    repoReady = true; profile = { onboarded_at: null, favorite_topics: ["sports.nfl"] };
+    render(<CheckoutStatus />);
+    expect(screen.getByTestId("checkout-next").getAttribute("href")).toBe("/");
   });
   it("while Stripe is still confirming, the button holds its space but can't be seen, tapped or tabbed to", () => {
     me = { tier: "free", status: null };
