@@ -148,6 +148,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     // nor may an older bet's answer (Dec 28): on a weak signal, a bet tapped, Back, another tapped, and the first one's numbers landed over the second's
     const old = () => mine !== asked.current;
     setBusy(true); setHits([]);
+    // a bet asked for by its id, from anywhere (the address, "Try again", a row tapped for the bet the address already names):
+    // its answer is owed its room on a bet's address. Set here, not only where the address is read, or those two had no placeholder.
+    if (body.m) setDeepPending(true);
     try {
       const r = await fetchEnds("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: DEFAULT_STAKE }) });
       // An answer whose body is never read stays open in the browser (seen Dec 24: the daily-limit answer held its request for as long as the
@@ -165,7 +168,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         }
         return;
       }
-      if (tooFast(r)) return setFound({ kind: "error", text: TOO_FAST });
+      if (tooFast(r)) return setFound({ kind: "error", text: TOO_FAST, again: body.m ? body : undefined, nth: mine });   // with "Try again", as when the connection fails
       if (r.status === 429) { setLeft(0); if (known.current) keepLeft(0, who.current); else owed.current = { n: 0 }; return setFound({ kind: "limit" }); }
       if (r.status === 404) return setFound({ kind: "missing" });
       if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment." });

@@ -32,11 +32,15 @@ test("asked to slow down is not the daily limit: it says so, and the free check 
   await page.goto(BET);
   await expect(page.getByRole("alert").filter({ hasText: "Too many tries in a short time. Wait a minute, then try again." })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("You've used today's free check")).toHaveCount(0);
+  await expect(page.getByTestId("check-again")).toBeVisible();   // a way on without reloading
   await expect(page.getByText("0 checks left today")).toHaveCount(0);
-  // the real answer, once it is let through: the check was never used
+  // the real answer, once it is let through: the check was never used. While it is looked up again the placeholder holds its room.
   await page.unroute("**/api/check");
-  await page.reload();
+  await page.route("**/api/check", async (route) => { await new Promise((r) => setTimeout(r, 1_200)); await route.continue(); });
+  await page.getByTestId("check-again").click();
+  await expect(page.getByTestId("check-skeleton")).toBeVisible();
   await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("check-skeleton")).toHaveCount(0);
 });
 
 test("a search that fails does not leave the last search's rows under its error", async ({ page }) => {
