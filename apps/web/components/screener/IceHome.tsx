@@ -168,8 +168,9 @@ function PolymarketRow({ r, more = 0, plain = false }: { r: ApiRow; more?: numbe
   return <PolymarketRowView r={r} more={more} sport={sportLabel(r.market)} day={day} pick={pick} venueLine={rowFigures(r.market, r.side, nowS).venueLine} onOpen={open} />;
 }
 
-/** Zero bets in a range (or at all): never a dead end. Alert me, jump to the next range that has bets, Check a bet. */
-export function IceEmpty({ state, counts, set, allEmpty, actionsOnly = false }: { state: FilterState; counts: (number | null)[]; set: Change; allEmpty: boolean; actionsOnly?: boolean }) {
+/** Zero bets in a range (or at all): never a dead end. Alert me, jump to the next range that has bets, Check a bet.
+ *  `onClear`: filters are on that can hide every bet. Jan 1: "Price 70% to 60%" read "Nothing is open to bet on at the moment", with 300 bets open. */
+export function IceEmpty({ state, counts, set, allEmpty, actionsOnly = false, onClear }: { state: FilterState; counts: (number | null)[]; set: Change; allEmpty: boolean; actionsOnly?: boolean; onClear?: () => void }) {
   const on = rangeOf(state);
   const next = nextRangeWithBets(on, counts);   // M7: the nearest range after this one that has bets
   const btn = "inline-flex min-h-12 w-full items-center justify-center rounded-[14px] px-4 text-[15px] font-bold";
@@ -187,12 +188,14 @@ export function IceEmpty({ state, counts, set, allEmpty, actionsOnly = false }: 
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
       </span>
       <h2 id="ice-empty-h" className={`${tight} text-[22px] font-extrabold leading-tight`}>
-        {allEmpty ? state.watchlisted_only ? "No open bets from My list" : "No open bets right now" : `No ${on ? `${on.label} ` : ""}bets right now`}
+        {allEmpty ? state.watchlisted_only ? "No open bets from My list" : onClear ? "No bets fit your filters" : "No open bets right now" : `No ${on ? `${on.label} ` : ""}bets right now`}
       </h2>
       <p className="max-w-[34ch] text-[15px] text-muted">
-        {allEmpty ? state.watchlisted_only ? "None of the bets you saved fits here right now. Tap the star on a bet to save it." : "Nothing is open to bet on at the moment. We check every 2 minutes." : "Nothing is open in this range right now. We check every 2 minutes."}
+        {allEmpty ? state.watchlisted_only ? "None of the bets you saved fits here right now. Tap the star on a bet to save it." : onClear ? "Every open bet is hidden by a filter you have on. Clear them to see the bets." : "Nothing is open to bet on at the moment. We check every 2 minutes."
+          : onClear ? "Nothing in this range fits the filters you have on." : "Nothing is open in this range right now. We check every 2 minutes."}
       </p>
-      <Link href="/alerts" className={`${btn} mt-1 gap-2 bg-accent text-on-accent hover:bg-accent-hover`}>{bell}Alert me when one shows up<LinkPending late /></Link>
+      {onClear && <button type="button" onClick={onClear} className={`${btn} mt-1 bg-accent text-on-accent hover:bg-accent-hover`}>Clear filters</button>}
+      {!onClear && <Link href="/alerts" className={`${btn} mt-1 gap-2 bg-accent text-on-accent hover:bg-accent-hover`}>{bell}Alert me when one shows up<LinkPending late /></Link>}
       {next && !allEmpty && (
         <button type="button" onClick={() => set(rangePatch(next))} className={`${btn} border border-border text-text hover:bg-raised`}>See {next.label} bets</button>
       )}
