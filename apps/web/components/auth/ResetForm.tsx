@@ -6,7 +6,7 @@ import { btnPrimary, input } from "@/components/kit";
 import { fetchEnds } from "@/lib/fetchEnds";
 import { takeResetNext } from "@/lib/auth/reset-next";
 
-export function ResetForm() {
+export function ResetForm({ email }: { email?: string | null } = {}) {
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [state, setState] = useState<"idle" | "busy" | "done">("idle");
@@ -59,6 +59,10 @@ export function ResetForm() {
           way; the real button below takes over once the scripts are here. */}
       {!ready && <button type="submit" disabled hidden />}
       {error && <p role="alert" className="rounded-input border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-text">{error}</p>}
+      {/* Whose password this is, for the phone's password manager (Jan 1). The form had the new password and no account: offered to
+          save it, the manager kept it with no name, or under the last address typed on this site, and the next Log in was filled with
+          the old password. Not shown and not editable: the page's first line already says "For <email>". */}
+      {email && <input type="email" name="username" autoComplete="username" value={email} readOnly hidden tabIndex={-1} aria-hidden="true" />}
       <label htmlFor={id} className="text-xs font-medium text-muted">New password</label>
       <div className="relative">
         <input

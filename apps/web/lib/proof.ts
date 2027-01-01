@@ -226,7 +226,7 @@ export function withLiveHitRate<T extends { a: unknown }>(items: T[], live: stri
 }
 
 /** Marc #48: the bets are the same for everyone (no personal picks, CLAUDE.md rule 4), but the numbers are not: Free
- *  sees ranges, fewer bets and a delay. Every "is this advice?" answer uses this. */
+ *  sees ranges, fewer bets and a delay. Pricing's "is this advice?" answer uses sameForEveryone() below. */
 export const SAME_FOR_EVERYONE =
   "The bets are picked the same way for everyone, never from your own bets. Free shows fewer of them, a little later.";
 /** The same answer on a page that also says what Free's prices are (Pricing, Jan 1). "A little later" stood beside "Kalshi live" in the

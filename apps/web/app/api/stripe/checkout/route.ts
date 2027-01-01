@@ -52,7 +52,9 @@ export async function POST(req: Request) {
       ...(sub?.stripe_customer_id ? { customer: sub.stripe_customer_id } : { customer_email: user.email || undefined }),
       subscription_data: { metadata: { user_id: user.id }, ...(sub?.trialed_at ? {} : { trial_period_days: 7 }) },
       success_url: `${origin}/account?checkout=success`,
-      cancel_url: `${origin}/pricing`,
+      // Which plan was left (Jan 1): "Back" on Stripe's page landed on a Pricing that said nothing and had gone back to Pro and Yearly,
+      // so someone who had been buying Premium was offered Pro. Pricing reads this once and takes it out of the address (Plans.tsx).
+      cancel_url: `${origin}/pricing?left=${price}`,
     };
     const idempotencyKey = `checkout-${createHash("sha256").update(JSON.stringify([user.id, sub?.stripe_subscription_id ?? null, params])).digest("hex")}`;
     const create = (key: string) => stripeClient()!.checkout.sessions.create(params, { idempotencyKey: key });

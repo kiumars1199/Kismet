@@ -30,9 +30,9 @@ const rows = (delay: number, freeRows: number): [string, string, string, string]
   ["Bets in each payout range", FREE_BETS_LINE, "Every bet", "Every bet"],
   // audit, Dec 12: Kalshi prices are read live on every plan (lib/data/kalshi-live.ts); the Polymarket scan runs about every 15 minutes
   ["Prices", `Kalshi live · Polymarket ${behindWords(delay)}`, "Kalshi live · Polymarket every ~15 min", "Kalshi live · Polymarket every ~15 min"],
-  ["All open bets", `Top ${freeRows} rows`, "Unlimited", "Unlimited"],   // the site setting (free_rows), as the list itself cuts: "10" was typed in here
+  ["All open bets", `Top ${freeRows} ${freeRows === 1 ? "row" : "rows"}`, "Unlimited", "Unlimited"],   // the site setting (free_rows), as the list itself cuts: "10" was typed in here
   ["Bet and parlay checker", `${quota("free", "checks_day")} check a day`, "Unlimited", "Unlimited"],
-  ["Bets per parlay you check", `Up to ${quota("free", "combo_legs")}`, `Up to ${quota("pro", "combo_legs")}`, "Unlimited"],
+  ["Bets per parlay you check", `Up to ${quota("free", "combo_legs")}`, `Up to ${quota("pro", "combo_legs")}`, "Unlimited"],   // owner, Dec 1: no limit (a safety ceiling of 50, far above any real parlay)
   ["Parlay builder", "—", "—", `Up to ${MAX_LEGS} bets`],   // the builder's own limit: "Unlimited" above is the checker's
   ["Search Kalshi bets, and Kalshi links in the bet checker", "Yes", "Yes", "Yes"],
   ["Filters", "Topic, sport, price", "All", "All"],

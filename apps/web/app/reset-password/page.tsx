@@ -20,7 +20,7 @@ export default async function Page() {
         {ok && <p className="text-[15px] leading-relaxed text-muted">For {user.email}. At least 8 characters.</p>}
       </header>
       {ok ? (
-        <ResetForm />
+        <ResetForm email={user.email} />
       ) : (
         <div className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5 text-sm leading-relaxed text-soft">
           <p>
