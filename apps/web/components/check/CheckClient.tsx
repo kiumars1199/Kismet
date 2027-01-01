@@ -566,7 +566,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
           {/* The way on, right under the answer (Dec 28, five-second review). It was the last thing on the page, after the price and stake
               boxes, the gap, the score and "Want a bigger payout?": someone who had their answer saw more numbers and nothing to do. */}
           {/* keyed by the bet: an open panel stayed open, on the last bet's venue, over the next bet checked ("Check this instead") */}
-          <HowToBet key={data.market.id} links={data.market.links} />
+          <HowToBet key={data.market.id} links={data.market.links} side={cur.outcome} />
 
           <section aria-label="Change the numbers" className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
             <h3 className="text-[15px] font-bold">Try a different price or stake</h3>
