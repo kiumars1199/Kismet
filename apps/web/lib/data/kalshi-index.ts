@@ -206,6 +206,11 @@ function byOdds(rows: readonly Tuple[], hits: number[], odds: "favorite" | "unde
   return teams.filter((i) => (rows[i]![6] === top.get(game(rows[i]!))) === (odds === "favorite"));
 }
 
+/** Is a bet still on the list: not closed, and its game not started (Kismet lists bets before the game only). `now`: unix s. */
+const listed = (t: Tuple, now: number) => !(t[9] !== null && t[9] <= now) && !(t[10] != null && t[10] <= now);
+/** How many bets All bets lists with no search and no filter. */
+export const countListed = (ix: KalshiIndex, now = Date.now() / 1000): number => ix.rows.reduce((n, t) => n + (listed(t, now) ? 1 : 0), 0);
+
 /** Rows whose title, label or ticker contain every word of q, in the topics asked for (OR within topics and
  *  categories, AND between them and with q), biggest volume first. `now` (unix s) hides markets that already closed or whose game started. */
 export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now() / 1000): KalshiPage {
@@ -431,8 +436,7 @@ function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: numb
   const hits: number[] = [], inside: number[] = [];   // inside: some word is only in the middle of another
   for (let i = 0; i < ix.rows.length; i++) {
     const t = ix.rows[i]!;
-    if (t[9] !== null && t[9] <= now) continue;
-    if (t[10] != null && t[10] <= now) continue;   // the game has started: Kismet lists bets before the game only
+    if (!listed(t, now)) continue;
     if (topics && !topics.some((id) => inTopic(t[3], id))) continue;
     if (cats && !cats.some((id) => inTopic(t[3], id))) continue;
     if (read && !fits(t, read, feeMultOf(ix, t))) continue;
