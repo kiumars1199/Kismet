@@ -1,5 +1,6 @@
 // OAuth / magic-link / sign-up confirmation / password-reset landing (docs/08, docs/14 §1): exchange the code for a session (HttpOnly cookies),
 // record the 18+/Terms acceptance, then onboarding for new users or the `next` page (default Best bets).
+import { fromSignup } from "@/lib/auth/from-signup";
 import { NextResponse } from "next/server";
 import { authEnabled, safeNext, sameOrigin, supabaseServer } from "@/lib/auth/server";
 import { finishSignIn } from "@/lib/auth/finish";
@@ -95,7 +96,7 @@ async function land(url: URL, params: URLSearchParams) {
     const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash!, type: otpType });
     if (!error) { user = data.user; recovery = otpType === "recovery"; } else failed(error);
   }
-  if (!user && down) return go(`/login?error=unavailable&next=${encodeURIComponent(next)}`);
+  if (!user && down) return go(fromSignup(`/login?error=unavailable&next=${encodeURIComponent(next)}`, params));
   // A sign-up confirmation opened in another browser still confirms the address (Supabase does that before it
   // redirects here); only this browser's session is missing. The "link" message says to log in with the password.
   // A password-reset link that failed gets its own message and no `next` (Dec 27): the general one says "tap Email link to get a new
@@ -113,5 +114,5 @@ async function land(url: URL, params: URLSearchParams) {
     await markResetProof(user.id);
     return go(await finishSignIn(supabase, user, RESET_PATH, termsAt).then((to) => (to.startsWith("/login?error=") ? to : RESET_PATH)));
   }
-  return go(await finishSignIn(supabase, user, next, termsAt));
+  return go(fromSignup(await finishSignIn(supabase, user, next, termsAt), params));
 }
