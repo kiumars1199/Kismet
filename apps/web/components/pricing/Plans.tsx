@@ -15,7 +15,7 @@ const PlansSticky = dynamic(() => import("./PlansSticky").then((m) => m.PlansSti
 import { useEffect, useRef, useState, type ReactNode, useSyncExternalStore } from "react";
 import type { Tier } from "@/lib/entitlements";
 import { noSubscription, otherPlanAction } from "@/lib/billing/plan-action";
-import { useMe, loadMe } from "@/lib/me";
+import { useMe } from "@/lib/me";
 import { yearlySavings } from "@/lib/billing/plans";
 import { track } from "@/lib/telemetry";
 import { usd } from "@/lib/format";
@@ -393,9 +393,6 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
     setLoginHref(res?.status === 401 ? signInAgainHref(act === "checkout" ? `${id}_${annual ? "yearly" : "monthly"}` : null) : null);
     // "You already have a plan… on your Account page" and "Your payment went through…" name a page and gave no way to it (Jan 1)
     setAccountHref(res?.status === 409 && body?.account === "/account" ? "/account" : null);
-    // The server says this account has a plan and this page still offers a trial: a tab left open while the plan was bought in
-    // another. The account is read again, so the cards say "Your plan" from here on instead of "Start trial" and "New here?".
-    if (res?.status === 409) void loadMe(true);
   }
   return (
     <div className="flex flex-col gap-1.5">
