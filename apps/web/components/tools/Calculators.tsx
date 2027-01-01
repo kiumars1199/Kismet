@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Field, NumberInput, Segmented, Tabs, btn, btnGhost } from "@/components/kit";
 import { expectedReturn, feePerShare, multiBet, orderFee, type Bet } from "@/lib/calc";
-import { cash, DASH, edge, money, pct, price, ret, RETURN_HELP } from "@/lib/format";
+import { cash, DASH, edge, money, pct, price, ret } from "@/lib/format";
 import { kelly, sizePart } from "@/lib/kelly";
 import { useKept } from "./kept";
 import { PayoutTab } from "./Payout";
@@ -28,7 +28,7 @@ function ReturnTab() {
     <Layout
       inputs={<>
         <Field label="Price (% per share, pays $1 if it hits)">{(id) => <NumberInput id={id} value={p} onChange={setP} min={1} suffix="%" />}</Field>
-        <Field label="Win chance (%)" hint="Your estimate, or Kismet's “Won before”.">{(id) => <NumberInput id={id} value={q} onChange={setQ} min={0} suffix="%" />}</Field>
+        <Field label="Win chance (%)" hint="Your own estimate.">{(id) => <NumberInput id={id} value={q} onChange={setQ} min={0} suffix="%" />}</Field>
         <Field label="Fee">{(id) => <FeeSelect id={id} value={fee} onChange={setFee} allowNone />}</Field>
       </>}
       result={<>
@@ -39,7 +39,8 @@ function ReturnTab() {
           ["You pay per share", r ? price(r.cost) : DASH],
           ...(pro ? [["Gap per share", r ? edge(r.edge) : DASH] as [string, ReactNode]] : []),
         ]} />
-        <p className="text-xs text-muted">{RETURN_HELP}</p>
+        {/* it said "based on how similar past bets resolved": here the chance is the one typed above (Jan 1) */}
+        <p className="text-xs text-muted">If you made this kind of bet many times and it won as often as you typed, this is the average profit per dollar. Any single bet can lose.</p>
       </>}
     />
   );
@@ -59,7 +60,7 @@ function FeeTab() {
       inputs={<>
         <Field label="Price (%)">{(id) => <NumberInput id={id} value={p} onChange={setP} min={1} suffix="%" />}</Field>
         <Field label="Shares">{(id) => <NumberInput id={id} value={shares} onChange={setShares} min={0} />}</Field>
-        <Field label="Topic" hint="Kalshi charges the same rate on nearly every bet. Polymarket's depends on the topic.">{(id) => <FeeSelect id={id} value={fee} onChange={setFee} />}</Field>
+        <Field label="Site and its fee" hint="Kalshi charges the same rate on nearly every bet. Polymarket's depends on the topic.">{(id) => <FeeSelect id={id} value={fee} onChange={setFee} />}</Field>
       </>}
       result={<>
         <Headline label="Total fee" value={total !== null ? cash(total) : DASH} sub={per !== null ? <>{price(per)} per share · rate × price × (1 − price)</> : "Enter a price between 1% and 99%."} />

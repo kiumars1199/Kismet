@@ -35,7 +35,7 @@ export function parse(input: URLSearchParams | string | Record<string, string | 
     : typeof input === "string" ? new URLSearchParams(input)
     : new URLSearchParams(Object.entries(input).flatMap(([k, v]) => (v === undefined ? [] : [[k, Array.isArray(v) ? v[0] : v]])));
   // F3: the long names `topic` and `venue` read as `t` and `ven` (links and docs use them; serialize() writes the short keys)
-  for (const [long, short] of [["topic", "t"], ["venue", "ven"]] as const)
+  for (const [long, short] of [["topic", "t"], ["venue", "ven"], ["side", "sd"]] as const)   // `side`: links from before Jan 1; an opened bet's side=0 is no side here and is dropped below
     if (params.has(long) && !params.has(short)) params.set(short, params.get(long)!);
   const shape = FilterState.shape;
   const obj: Record<string, unknown> = {};
