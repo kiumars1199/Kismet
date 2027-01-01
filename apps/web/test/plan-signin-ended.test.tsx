@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/pricing", useRouter: () => ({ push() {}, refresh() {} }), useSearchParams: () => new URLSearchParams() }));
 
-import { PlanButton, SIGN_IN_ENDED, forgetOpening, signInAgainHref, type PlanCtx } from "@/components/pricing/Plans";
+import { LEAVING_MS, PlanButton, SIGN_IN_ENDED, forgetOpening, signInAgainHref, type PlanCtx } from "@/components/pricing/Plans";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); forgetOpening(); });   // the one-checkout lock lasts as long as the page: a new page per test
 
@@ -45,7 +45,9 @@ describe("the plan button when the sign-in ended under it", () => {
     await act(async () => { render(<PlanButton id="pro" annual={false} ctx={free} featured resume />); });
     await act(async () => {});
     expect(assign).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert").textContent).toBe(SIGN_IN_ENDED);
+    // …with the way to do it (Jan 1): "Log in again" was only words. Their own tap on it cannot go round in a circle.
+    expect(screen.getByRole("alert").textContent).toBe(`${SIGN_IN_ENDED} Log in`);
+    expect(screen.getByRole("link", { name: "Log in" }).getAttribute("href")).toBe("/login?next=%2Fpricing%3Fstart%3Dpro_monthly");
     expect((screen.getByRole("button") as HTMLButtonElement).disabled).toBe(false);
   });
   it("any other refusal still shows its own words, and checkout still opens when all is well", async () => {
@@ -144,5 +146,36 @@ describe("the plan in the address, for a member who already has a plan", () => {
     await act(async () => { render(<PlanButton id="premium" annual ctx={{ ...free, signedIn: false } as PlanCtx} featured={false} resume />); });
     expect(window.location.search).toBe("?start=premium_yearly");
     window.history.replaceState(null, "", "/");
+  });
+});
+
+// Jan 1: added to a phone's home screen, Stripe opens in a sheet over the app. Closing it brings the page back with no "pageshow":
+// "Opening checkout…" stayed, and every plan button with it, until a reload.
+describe("the button after the browser was sent to Stripe", () => {
+  const opened = async () => {
+    answer(200, { url: "https://checkout.stripe.com/c/pay/x" });
+    went();
+    render(<><PlanButton id="pro" annual={false} ctx={free} featured /><PlanButton id="premium" annual={false} ctx={free} featured={false} /></>);
+    await act(async () => { fireEvent.click(screen.getAllByRole("button")[0]!); });
+    const [pro, premium] = screen.getAllByRole("button") as HTMLButtonElement[];
+    expect(pro!.textContent).toBe("Opening checkout…");
+    expect(pro!.disabled && premium!.disabled).toBe(true);
+    return [pro!, premium!] as const;
+  };
+  it("comes back, with the other plan's, when the page is seen again", async () => {
+    const [pro, premium] = await opened();
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });   // jsdom: always "visible"
+    expect(pro.textContent).toBe("Start trial");
+    expect(pro.disabled || premium.disabled).toBe(false);
+  });
+  it("and after 10 seconds whatever happened, not before", async () => {
+    vi.useFakeTimers();
+    try {
+      const [pro, premium] = await opened();
+      await act(async () => { vi.advanceTimersByTime(LEAVING_MS - 100); });
+      expect(pro.disabled && premium.disabled).toBe(true);
+      await act(async () => { vi.advanceTimersByTime(200); });
+      expect(pro.disabled || premium.disabled).toBe(false);
+    } finally { vi.useRealTimers(); }
   });
 });
