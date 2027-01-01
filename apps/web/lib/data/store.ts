@@ -61,8 +61,6 @@ export interface Store {
   flagsById: Map<string, StoreMarket>;
   facets: { categories: Counts; niches: Counts; market_types: Counts; periods: Counts; frequency: Counts };
   search: SearchIndex;
-  /** When `search` was last read, or 0: whether people search on this server. */
-  readonly searchedAt: number;
   /** Builds `search` ahead of the first search, in slices with a pause between them. A search meanwhile finishes the rest at once. */
   prepareSearch(): Promise<void>;
   model: ModelFile;
@@ -226,7 +224,7 @@ function* buildSteps(raw: RawData, loadedAt: number): Generator<void, Store> {
 
   // Marc, Dec 10 (a refresh took 15-20 s): the search index was about half of building a store (2 s for the Kalshi bets), and a filter tap
   // never reads it. It is built on the first search instead.
-  let search: Store["search"] | undefined, searching: Generator<void, SearchIndex> | undefined, searchedAt = 0;
+  let search: Store["search"] | undefined, searching: Generator<void, SearchIndex> | undefined;
   const searchStep = () => {
     const r = (searching ??= searchSteps(markets, bySlugOf)).next();
     if (r.done) { search = r.value; searching = undefined; }
@@ -242,11 +240,9 @@ function* buildSteps(raw: RawData, loadedAt: number): Generator<void, Store> {
     flagsById,
     facets,
     get search() {
-      searchedAt = Date.now();
       while (!search) searchStep();
       return search;
     },
-    get searchedAt() { return searchedAt; },
     async prepareSearch() {
       while (!search) { searchStep(); await new Promise<void>((resolve) => setImmediate(resolve)); }
     },
@@ -583,7 +579,7 @@ function readyLater(ix: { ready: () => Promise<void> } | undefined, held: unknow
   if (!ix || ix === held) return;
   try { after(async () => { await new Promise((r) => setTimeout(r, READY_AFTER_MS)); await ix.ready(); }); } catch { /* no request scope: the first search makes them */ }
 }
-const READY_AFTER_MS = 2_000;
+export const READY_AFTER_MS = 2_000;
 
 // Kept on globalThis so dev hot reloads don't re-parse 20 MB each time.
 const g = globalThis as unknown as {

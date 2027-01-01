@@ -1,5 +1,5 @@
-// Dec 26: every refresh of the Kalshi list dropped its search index, and the next person to search waited while it was built again. A server
-// where someone searched in the last half hour makes it ready in the background, in slices, right after the new list is in place.
+// Dec 26: every refresh of the Kalshi list dropped its search index, and the next person to search waited while it was built again. It is made
+// ready in the background, in slices, right after the new list is in place. Jan 1: on every server, and after a fresh server's first list too.
 import { afterEach, expect, it, vi } from "vitest";
 
 afterEach(() => { vi.unstubAllEnvs(); });
@@ -31,36 +31,36 @@ it("prepared ahead, half prepared, or built by the search itself: the same resul
   const want = index.buildSearch(store.markets, store.bySlug);
   const ahead = again(), half = again();
   await ahead.prepareSearch();
-  expect(ahead.searchedAt).toBe(0);                 // making it ready is not a search
   const rest = half.prepareSearch();                // stops after its first slice; the search below finishes the rest
   for (const q of ["texans", "barcelna", "will the", "zzyzx"]) for (const s of [half, ahead]) expect(found(s.search.find(q)), q).toEqual(found(want.find(q)));
   await rest;
-  expect(half.searchedAt).toBeGreaterThan(0);
 });
 
-it("a refresh makes the new list's search ready only where someone searched in the last half hour", async () => {
+it("the first list and every refresh get their search ready before anyone searches", async () => {
   const lists = vi.fn();   // the bets of every search index begun
   vi.doMock("@/lib/search/index", async (orig) => {
     const real = await orig<typeof import("@/lib/search/index")>();
     return { ...real, searchSteps: (...a: Parameters<typeof real.searchSteps>) => (lists(a[0]), real.searchSteps(...a)) };
   });
   const { store, getKalshiHomeStore, refreshed } = await setup();
-  const settle = () => new Promise((r) => setTimeout(r, 30));
   const first = (await getKalshiHomeStore(store))!;
-  const quiet = await refreshed(first);
-  await settle();
-  expect(lists).not.toHaveBeenCalled();             // nobody searched: no work for nothing
-  quiet.search.find("celtics");
-  const ready = await refreshed(quiet);
-  await settle();
-  expect(lists.mock.calls.map(([m]) => m)).toEqual([quiet.markets, ready.markets]);
-  ready.search.find("celtics");
-  expect(lists).toHaveBeenCalledTimes(2);           // the search found it ready
-  const now = Date.now();
-  vi.spyOn(Date, "now").mockImplementation(() => now + 31 * 60_000);
-  await refreshed(ready);
-  await settle();
-  expect(lists).toHaveBeenCalledTimes(2);           // half an hour without a search: back to waiting for one
-  vi.restoreAllMocks();
+  expect(lists).not.toHaveBeenCalled();             // the visitor who loaded the list has their answer first
+  const begun = () => lists.mock.calls.map(([m]) => m);
+  await vi.waitFor(() => expect(begun()).toEqual([first.markets]), { timeout: 5000 });
+  await first.prepareSearch();
+  const next = await refreshed(first);
+  await vi.waitFor(() => expect(begun()).toEqual([first.markets, next.markets]));
+  await next.prepareSearch();
+  first.search.find("celtics");
+  next.search.find("celtics");
+  expect(lists).toHaveBeenCalledTimes(2);           // the searches found them ready
   vi.doUnmock("@/lib/search/index");
+});
+
+it("a first list that was replaced meanwhile is left alone", async () => {
+  const { store, getKalshiHomeStore, refreshed } = await setup();
+  const first = (await getKalshiHomeStore(store))!, ready = vi.spyOn(first, "prepareSearch");
+  await refreshed(first);
+  await new Promise((r) => setTimeout(r, 2300));
+  expect(ready).not.toHaveBeenCalled();
 });
