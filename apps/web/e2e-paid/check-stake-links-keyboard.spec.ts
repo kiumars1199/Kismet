@@ -38,6 +38,13 @@ test("two different links pasted together are told so; the same link twice is ch
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "That's more than one link. Paste one at a time." })).toBeVisible();
   await expect(box).toHaveValue(/polymarket\.com/);   // what was pasted is still there to fix
+  // the note is about the words, so the keyboard stays for fixing them; and no rows for the links' words turn up under it
+  await box.focus();
+  await box.press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: "That's more than one link." })).toBeVisible();
+  expect(await box.evaluate((el) => document.activeElement === el), "the box keeps the keyboard").toBe(true);
+  await page.waitForTimeout(1_200);
+  await expect(page.getByTestId("check-hits").locator("li")).toHaveCount(0);
 });
 
 test("a search refused for being too fast says so, not that search is down", async ({ page }) => {

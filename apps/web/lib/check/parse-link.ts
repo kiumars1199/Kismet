@@ -20,7 +20,11 @@ export function linkIn(input: string): string {
 }
 /** The different Kalshi, Polymarket and Kismet links in a paste. A share text that repeats its own link holds one (Jan 1). */
 export function venueLinks(input: string): string[] {
-  return [...new Set((input.match(VENUE_LINK) ?? []).map((l) => l.replace(AROUND.after, "")))];
+  // One bet written two ways (with and without "https://www.", a tracking tail, a closing slash) is one link: the first way it was written.
+  const same = (l: string) => l.replace(/[?#].*$/, "").replace(/^https?:\/\//i, "").replace(/^(www|app|trade)\./i, "").replace(/\/+$/, "").toLowerCase();
+  const seen = new Map<string, string>();
+  for (const l of input.match(VENUE_LINK) ?? []) { const clean = l.replace(AROUND.after, ""); if (!seen.has(same(clean))) seen.set(same(clean), clean); }
+  return [...seen.values()];
 }
 /** Said for a paste of two or more different bets' links: it was searched as words, and answered "That's too long to search. Type a
  *  team or a topic." or "No open bets match those words." (Jan 1). Never the first one silently: that could spend the day's free check

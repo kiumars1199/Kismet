@@ -270,11 +270,12 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
     e.preventDefault();
     // On a phone the keyboard's own Search key left the keyboard up, over the answer (Jan 1): the page can't tell, since the screen's
     // height does not change for it. The keyboard goes, as it does after a search on Today. A mouse or a real keyboard keeps its place.
-    if (window.matchMedia?.("(pointer: coarse)").matches && text.trim()) (document.activeElement as HTMLElement | null)?.blur?.();
-    await check(text.trim());
+    await check(text.trim(), true);
   }
   /** What a press on Check does with these words. */
-  async function check(q: string) {
+  async function check(q: string, typed = false) {
+    // Only when the answer is being fetched: a note about the words themselves (one letter, two links) is fixed with the keyboard.
+    const keyboardAway = () => { if (typed && window.matchMedia?.("(pointer: coarse)").matches) (document.activeElement as HTMLElement | null)?.blur?.(); };
     // With a result on screen and the box emptied, Check took the result away for "Type a team or topic…", and only a refresh brought it
     // back (Dec 27). The result stays; the box takes the cursor, which is the answer to "nothing typed".
     if (!q && (found?.kind === "ok" || found?.kind === "limit")) return void document.getElementById("check-q")?.focus();
@@ -283,11 +284,12 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
     if (own) return own.m.startsWith(KALSHI_ID_PREFIX) ? push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`) : void (await run(own, true));
     const parlay = kismetParlay(q);   // a shared parlay: the Parlay checker opens it
     if (parlay) return push(`/check/combo?${new URLSearchParams({ legs: parlay })}`);
-    if (venueLinks(q).length > 1) { setHits([]); return setFound({ kind: "error", text: MANY_LINKS }); }
+    if (venueLinks(q).length > 1) { asked.current++; setHits([]); return setFound({ kind: "error", text: MANY_LINKS }); }
     if (parseLink(q)) {
       const link = linkToSend(q);   // without a long tail of tracking; null: the address itself is longer than the route takes
       if (!link) { setHits([]); return setFound({ kind: "error", text: LONG_LINK }); }
       const from = window.location.pathname;
+      keyboardAway();
       const one = await run({ link });
       if (one && window.location.pathname === from) push(openHref(one));   // not once another page was opened: it pulled the person back here seconds later (Dec 28)
       return;
@@ -297,6 +299,7 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
     // nothing to look for, or more than the search takes: say so here (the route would refuse both, and its refusal read "at least 2 letters")
     const cant = q.length > MAX_WORDS ? LONG_WORDS : searchable(q) ? null : SHORT_WORDS;
     if (cant) { setHits([]); return setFound({ kind: "error", text: cant }); }
+    keyboardAway();
     await search(q);
   }
 
@@ -364,7 +367,7 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
     if (showing || busy || words === searched.current) return;
     // a link that names no bet ("kalshi.com", finished a letter at a time): the rows found on the way ("kalshi.co") were for other words
     if (unreadLinkText(words) && searched.current) { searched.current = ""; asked.current++; setHits([]); remember(""); }
-    if (words.length > MAX_WORDS || parseLink(words) || kismetBet(words) || kismetParlay(words) || unreadLinkText(words)) return;   // Check's to answer
+    if (words.length > MAX_WORDS || parseLink(words) || kismetBet(words) || kismetParlay(words) || unreadLinkText(words) || venueLinks(words).length > 1) return;   // Check's to answer
     // cleared, or down to one letter: the rows were for other words, so they go
     if (!searchable(words)) { if (searched.current) { searched.current = ""; asked.current++; setHits([]); remember(""); } return; }
     const t = setTimeout(() => {
