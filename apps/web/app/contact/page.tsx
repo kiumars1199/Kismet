@@ -4,6 +4,7 @@ import { ACCOUNT_VIA_LOGIN } from "@/lib/auth/public-paths";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight } from "@/components/kit/icons";
+import { CopyAddress } from "@/components/legal/CopyAddress";
 import { SupportEmail } from "@/components/legal/Legal";
 import { SITE } from "@/lib/site";
 
@@ -30,6 +31,8 @@ export default function Page() {
           <a href={`mailto:${SITE.supportEmail}`} data-testid="contact-email" className="flex min-h-14 items-center justify-center rounded-xl bg-accent px-4 text-[17px] font-semibold text-on-accent hover:bg-accent-hover">Email us</a>
         )}
         <p className="text-center text-sm text-muted [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:text-accent-hover"><SupportEmail /></p>
+        {/* no mail app on this phone: "Email us" and the address above both open one, so the tap did nothing (Jan 1) */}
+        {!SITE.supportEmail.startsWith("[[") && <CopyAddress email={SITE.supportEmail} />}
       </div>
       <section aria-labelledby="quick-h" className="flex flex-col gap-3">
         <h2 id="quick-h" className="text-lg font-semibold tracking-tight">Quicker than an email</h2>
