@@ -20,7 +20,7 @@ test("'Forgot password?' says it is sending, 'Log in' keeps its name, and a seco
   await expect(forgot).toBeEnabled();
   expect(sent).toBe(1);
   await forgot.click();
-  await expect(page.getByTestId("forgot-note")).toContainText("we sent a reset link");
+  await expect(page.getByTestId("forgot-note")).toContainText("We already asked for that link a moment ago");   // the tap is seen to have done something
   await page.waitForTimeout(600);
   expect(sent, "the same address, seconds later: the answer already given").toBe(1);
   // another address is another request

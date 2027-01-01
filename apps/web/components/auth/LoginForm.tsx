@@ -86,6 +86,8 @@ export const TYPO_KEEP = "Tap it to fix. If yours is right, press the button aga
 /** "Forgot password?" while its email is being asked for, and how long a second tap for the same address is answered without sending again. */
 export const FORGOT_SENDING = "Sending…";
 export const FORGOT_HOLD_MS = 30_000;
+/** The answer to that second tap. Like the first, it does not say whether the address has an account. */
+export const RESET_HELD = "We already asked for that link a moment ago. If that email has an account, it is on its way: check your inbox and spam folder.";
 /** Under "Check your email": what to do when it doesn't show up. */
 export const EMAIL_HINT = "Not there after a minute? Look in your spam folder, and check the address above for a typo.";
 
@@ -134,7 +136,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
       if (mark !== EARLY_MARK && mark !== EARLY_FORGOT && mark !== EARLY_LINK && mark !== EARLY_SHOW && mark !== EARLY_LINK_SEND) return;
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
       if (mark === EARLY_SHOW) return setShow(true);
-      const kind = mark === EARLY_MARK ? (box(ids.email)?.value ? "send" : null) : mark === EARLY_FORGOT ? "forgot"
+      const kind = mark === EARLY_MARK ? (box(ids.email)?.value ? "send" : null) : mark === EARLY_FORGOT ? (mode === "login" ? "forgot" : null)   /* Sign up has no such button, and nowhere to answer */
         : mark === EARLY_LINK_SEND && box(ids.email)?.value ? "link-send" : "link";   // no email typed: the tab opens, and nothing is sent
       if (kind) setEarly((was) => ({ kind, n: (was?.n ?? 0) + 1 }));
     };
@@ -336,7 +338,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     // Tapped again for the address a link just went to (Jan 1): each tap sent another email and used one of the five an address gets
     // in 15 minutes, so a few impatient taps ended on "Too many reset emails". Within half a minute the answer is the one already
     // given; nothing more is sent.
-    if (sentReset.current.to === email.trim() && Date.now() - sentReset.current.at < FORGOT_HOLD_MS) return setNote(RESET_SENT);
+    if (sentReset.current.to === email.trim() && Date.now() - sentReset.current.at < FORGOT_HOLD_MS) return setNote(RESET_HELD);   // other words than the first answer: the tap is seen, and heard, to have done something
     setNote("");
     setState("busy");
     setForgetting(true);
@@ -652,7 +654,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
               )}
               {/* the reset link is in their inbox too: the same one tap there as on "Check your email". For the address it was sent to,
                   whether or not it has an account (the note above doesn't say either). */}
-              {note === RESET_SENT && resetInbox && (
+              {(note === RESET_SENT || note === RESET_HELD) && resetInbox && (
                 <a data-testid="open-inbox" href={resetInbox.href} target="_blank" rel="noopener noreferrer" className={`${btn} min-h-11 w-fit`}>
                   {resetInbox.label}
                 </a>
