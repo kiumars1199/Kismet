@@ -45,9 +45,17 @@ test("after the new password is saved, loading the page again still says 'Passwo
   expect((await go.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(440);
 
+  // the way to another link is still here (an older email opened now, or the new password mistyped)
+  const again = card.getByTestId("reset-again-send");
+  await expect(again).toHaveText("Email me a new reset link");
+  expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await again.click();
+  await expect(card.getByTestId("reset-again-sent")).toContainText(email, { timeout: 15_000 });
+
   // the next reset starts clean: the form, not the last one's "Password changed"
-  await page.request.post("/api/auth/signout", { headers: { origin: new URL(page.url()).origin } });
-  await reset();
+  // (the link just asked for, opened while still signed in)
+  await page.goto((await inbox(page, email))!);
+  await expect(page).toHaveURL(/\/reset-password$/);
   await expect(page.getByLabel("New password")).toBeVisible();
   await expect(page.getByTestId("reset-changed")).toHaveCount(0);
 });

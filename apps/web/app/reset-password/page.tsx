@@ -28,6 +28,10 @@ export default async function Page() {
           <h2 className="text-lg font-semibold text-accent-soft">Password changed</h2>
           <p className="text-sm leading-relaxed text-accent-softer">You&apos;re signed in. Next time, log in with the new password.</p>
           <Link href="/" className={`${btnPrimary} w-fit`}>Go to Today</Link>
+          {/* An older reset email opened now, or the new password mistyped: the way to another link stays (review, Jan 1). Log in would
+              only send a signed-in person back to Today. */}
+          <p data-testid="reset-changed-again" className="mt-2 border-t border-accent-border pt-4 text-sm leading-relaxed text-accent-softer">Need to change it again? We can email a new reset link to <span className="break-all font-semibold">{user!.email}</span>.</p>
+          {user!.email && <ResetAgain email={user!.email} quiet />}
         </div>
       ) : (
         <div className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5 text-sm leading-relaxed text-soft">
