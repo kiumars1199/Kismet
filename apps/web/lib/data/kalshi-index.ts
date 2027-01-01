@@ -211,15 +211,34 @@ const listed = (t: Tuple, now: number) => !(t[9] !== null && t[9] <= now) && !(t
 /** How many bets All bets lists with no search and no filter. */
 export const countListed = (ix: KalshiIndex, now = Date.now() / 1000): number => ix.rows.reduce((n, t) => n + (listed(t, now) ? 1 : 0), 0);
 
+/** A search's bets in order, kept for half a minute as Today's are (lib/data/respond.ts pageCache): "Show more" and everybody else with the same search went
+ *  through all 160,000 bets again for each page, 0.6 s for "big payout" (Jan 1). Short, because a game that starts drops out. Prices are added after. */
+const KEPT_S = 30, KEPT_MAX = 16;
+interface Found { at: number; hits: readonly number[]; counts?: TopicCounts }
+const searches = new WeakMap<KalshiIndex, Map<string, Found>>();
+function foundFor(ix: KalshiIndex, query: KalshiQuery, now: number): Found {
+  const key = JSON.stringify(query, (k, v) => (k === "page" || k === "page_size" ? undefined : v));
+  let kept = searches.get(ix);
+  if (!kept) searches.set(ix, (kept = new Map()));
+  const had = kept.get(key);
+  if (had && now >= had.at && now - had.at < KEPT_S) return had;
+  const hits = inOrder(ix, hitsOf(ix, query, now), query.q);
+  const found: Found = { at: now, hits, counts: query.counts ? topicCounts(ix, query.topics?.length || query.categories?.length ? hitsOf(ix, { ...query, topics: undefined, categories: undefined }, now) : hits) : undefined };
+  kept.delete(key);
+  if (kept.size >= KEPT_MAX) kept.delete(kept.keys().next().value!);   // the oldest
+  kept.set(key, found);
+  return found;
+}
+
 /** Rows whose title, label or ticker contain every word of q, in the topics asked for (OR within topics and
  *  categories, AND between them and with q), biggest volume first. `now` (unix s) hides markets that already closed or whose game started. */
 export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now() / 1000): KalshiPage {
-  const hits = inOrder(ix, hitsOf(ix, query, now), query.q);
+  const { hits, counts } = foundFor(ix, query, now);
   const size = Math.min(Math.max(1, query.page_size), KALSHI_PAGE_MAX);
   const pages = Math.max(1, Math.ceil(hits.length / size));
   const page = Math.min(Math.max(1, query.page), pages);
   return { total: hits.length, page, page_size: size, pages, rows: hits.slice((page - 1) * size, page * size).map((i) => rowOf(ix.rows[i]!, feeMultOf(ix, ix.rows[i]!))),
-    ...(query.counts ? { topic_counts: topicCounts(ix, query.topics?.length || query.categories?.length ? hitsOf(ix, { ...query, topics: undefined, categories: undefined }, now) : hits) } : {}) };
+    ...(counts ? { topic_counts: counts } : {}) };
 }
 
 /** "nba biggest payout", "nfl closing soon", "safest bets": the bets found, in the order typed (Dec 30: the most traded stayed first). Bets nobody sells go last. */
