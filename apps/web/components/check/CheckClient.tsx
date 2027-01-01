@@ -234,7 +234,7 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
     // on a row replaced the page's address, so Back left Check a bet altogether and a wrong tap meant finding the page and searching again.
     if (!m && started.current && lastHits.current.length) {
       started.current = ""; asked.current++; setBusy(false);   // left before its answer came: that answer is not for this page any more
-      setFound(null); setHits(lastHits.current); return;
+      toHits.current = false; setFound(null); setHits(lastHits.current); return;
     }
     // The same Back after a refresh of the result (Dec 27): the rows are no longer in memory, so nothing happened. The address said
     // /check?find=nfl while the old result stayed on screen over an empty box. The result goes, and the words in the address are
@@ -417,11 +417,14 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
   // 220 px of the answer would show, the page moves it to the top. A taller phone already shows it, and nothing moves there.
   // Rows found for a search that gave up the focus (the box on a phone, or an example that is gone once there are rows): the first row
   // takes it. Only when focus is nowhere, so someone already typing the next words keeps their place. No keyboard opens for a button.
+  // It is for that search's own rows only (review, Jan 1): a search that found nothing left the mark standing, and rows that came
+  // back later by another way (Back from a result) took the focus unasked. Once the search is over, the mark is spent either way.
   useEffect(() => {
-    if (!toHits.current || hits.length === 0) return;
+    if (!toHits.current || busy) return;
     toHits.current = false;
+    if (hits.length === 0) return;
     if (!document.activeElement || document.activeElement === document.body) document.querySelector<HTMLElement>("[data-check-hit]")?.focus({ preventScroll: true });
-  }, [hits]);
+  }, [hits, busy]);
   const answerFor = found?.kind === "ok" ? `ok:${found.data.market.id}` : found?.kind === "limit" || found?.kind === "missing" ? found.kind : "";
   useEffect(() => {
     if (!answerFor) return;
