@@ -16,7 +16,7 @@ const open = (over: Partial<Profile>) => { history.replaceState(null, "", "/onbo
 const step2 = () => fireEvent.click(screen.getAllByRole("button", { name: "Next" }).at(-1)!);
 const pressed = () => screen.getAllByRole("button", { pressed: true }).map((b) => b.textContent);
 const skip = () => act(async () => { fireEvent.click(screen.getByRole("button", { name: "Skip setup" })); });
-afterEach(cleanup);
+afterEach(() => { cleanup(); localStorage.clear(); });   // "an amount was picked" is kept in the browser: a new browser per test
 
 it("the browser's own default is $10", () => expect(DEFAULT_PROFILE.default_stake_usd).toBe(10));
 it("a first setup shows $10, and skipping saves it", async () => {
@@ -60,4 +60,34 @@ it("$100 chosen, then a zero typed in Other: still $100", async () => {
   rerender(<Onboarding />);
   await skip();
   expect(row.default_stake_usd).toBe(100);
+});
+// Jan 1 (review): "picked" lived only as long as the page. $100 tapped, a reload, and the end of setup wrote $10 over it.
+it("$100 chosen, then the page is loaded again: still shown, and still $100 at the end", async () => {
+  open({}); step2();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "$100" })); });
+  cleanup();
+  const saved = row;
+  history.replaceState(null, "", "/onboarding"); patch.mockClear(); row = saved;
+  render(<Onboarding />); step2();
+  expect(pressed()).toEqual(["$100"]);
+  await skip();
+  expect(row.default_stake_usd).toBe(100);
+});
+// Jan 1 (review): every key typed is saved, so "75" typed and deleted left $7 on the account with the box empty
+it("an amount typed in Other and deleted again goes back to what was there before", async () => {
+  const { rerender } = open({}); step2();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "$50" })); });
+  rerender(<Onboarding />);
+  const box = () => screen.getByLabelText("Other stake in dollars");
+  for (const v of ["7", "75", "7", ""]) { await act(async () => { fireEvent.change(box(), { target: { value: v } }); }); rerender(<Onboarding />); }
+  expect(row.default_stake_usd).toBe(50);
+  expect(pressed()).toEqual(["$50"]);
+});
+it("the same on a first setup with nothing chosen: $10 is shown again and saved at the end, not $7", async () => {
+  const { rerender } = open({}); step2();
+  const box = () => screen.getByLabelText("Other stake in dollars");
+  for (const v of ["7", ""]) { await act(async () => { fireEvent.change(box(), { target: { value: v } }); }); rerender(<Onboarding />); }
+  expect(pressed()).toEqual(["$10"]);
+  await skip();
+  expect(row.default_stake_usd).toBe(10);
 });
