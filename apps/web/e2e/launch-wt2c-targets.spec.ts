@@ -23,7 +23,9 @@ test("the drawer at 390: 'Why two numbers?' and 'Settings' are 44 px targets; 'C
   await expect(check).toHaveText("Check this bet");
   await expect(check).toHaveAttribute("href", "/check?m=6674492&side=0");
   const combo = dlg.getByTestId("add-combo-checker");
-  const [a, b] = [(await check.boundingBox())!, (await combo.boundingBox())!];
+  await expect(combo).toBeVisible();
+  // both at one instant: the panel is still sliding in, and measured one after the other they were 16 px apart on a busy machine (Jan 1)
+  const [a, b] = await dlg.evaluate((d) => ["check-this-bet", "add-combo-checker"].map((t) => d.querySelector(`[data-testid="${t}"]`)!.getBoundingClientRect().toJSON() as { y: number; height: number })) as [{ y: number; height: number }, { y: number; height: number }];
   expect(Math.abs(a.y - b.y), "same row").toBeLessThan(4);
   expect(a.height).toBeGreaterThanOrEqual(44);
   for (const name of ["Why two numbers?", "Settings"]) {
