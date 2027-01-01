@@ -103,3 +103,10 @@ export function signedOutAccess(path: string, search: URLSearchParams = new URLS
   if (under(path, APP_PAGES)) return "signup";
   return "public";   // #33: no such page; Next answers with the 404 page (app/[...missing], app/not-found.tsx)
 }
+
+/** The link to the account page from a page anyone can read (Contact, Refunds, Terms, Privacy). Those pages are the same for everyone,
+ *  so the link cannot know who taps it. Pointed straight at /account, a signed-out visitor who wanted to cancel a plan landed on
+ *  "Create your free account" (Jan 1): only someone with an account has a plan to cancel. Log in passes a signed-in visitor straight
+ *  through to the account page. */
+export const ACCOUNT_VIA_LOGIN = "/login?next=%2Faccount";
+

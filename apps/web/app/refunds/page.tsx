@@ -1,4 +1,5 @@
 // Refund and cancellation policy (docs/14 §3, T-49). The owner picks the policy in config/site.json legal.refund_policy.
+import { ACCOUNT_VIA_LOGIN } from "@/lib/auth/public-paths";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, SupportEmail, type Section } from "@/components/legal/Legal";
@@ -21,7 +22,7 @@ export default function Page() {
     {
       id: "cancel", title: "Cancel any time",
       body: <p>
-        Open your <Link href="/account">account page</Link> and choose <strong>Manage billing or cancel</strong>. Cancelling takes a minute
+        Open your <Link href={ACCOUNT_VIA_LOGIN}>account page</Link> and choose <strong>Manage billing or cancel</strong>. Cancelling takes a minute
         and there&apos;s nothing to call or email. Pro and Premium both start with a 7-day free trial if you haven&apos;t had one before: cancel during it and you aren&apos;t charged.
       </p>,
     },
