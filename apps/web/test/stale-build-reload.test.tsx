@@ -73,6 +73,7 @@ describe("the page after a missing script file", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
     expect(reload).not.toHaveBeenCalled();
     expect(screen.getByRole("heading").textContent).toBe(CUT_TITLE);
+    expect(document.activeElement, "its heading takes the focus the page took with it (Jan 1)").toBe(screen.getByRole("heading"));
     expect(screen.getByText(CUT_TEXT)).toBeTruthy();
     expect(screen.queryByText(UPDATED_TITLE)).toBeNull();
     expect(sessionStorage.getItem("me:reloaded-for-build"), "the once-a-minute reload is not used up").toBeNull();
@@ -122,6 +123,7 @@ describe("the page after a missing script file", () => {
     await show(chunkError());
     expect(reload).not.toHaveBeenCalled();
     expect(screen.getByRole("heading").textContent).toBe(UPDATED_TITLE);
+    expect(document.activeElement, "its heading takes the focus the page took with it (Jan 1)").toBe(screen.getByRole("heading"));
     expect(screen.getByText(UPDATED_TEXT)).toBeTruthy();
     expect(screen.queryByText("Something went wrong on our side")).toBeNull();
     screen.getByRole("button", { name: "Reload" }).click();

@@ -67,6 +67,12 @@ export async function reallyGone(error: unknown): Promise<boolean> {
  *  screen says what happened and its button reloads. */
 function Updated({ error }: { error: unknown }) {
   const [phase, setPhase] = useState<"checking" | "reloading" | "updated" | "cut">("checking");
+  // as the screen below: once this one has something to say, its heading takes the focus the page took with it
+  const said = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const at = document.activeElement;
+    if ((phase === "updated" || phase === "cut") && (!at || at === document.body || !!at.closest("main"))) said.current?.focus({ preventScroll: true });
+  }, [phase]);
   useEffect(() => {
     if (navigator.onLine === false) { setPhase("cut"); return; }
     let here = true, timer: ReturnType<typeof setTimeout> | undefined;
@@ -83,7 +89,7 @@ function Updated({ error }: { error: unknown }) {
   if (phase === "reloading") return <section className="mx-auto max-w-xl py-16 md:py-24"><p role="status" className="text-[15px] text-muted">Getting the latest version…</p></section>;
   return (
     <section className="mx-auto flex max-w-xl flex-col items-start gap-4 py-16 md:py-24">
-      <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{phase === "updated" ? UPDATED_TITLE : CUT_TITLE}</h1>
+      <h1 ref={said} tabIndex={-1} className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] outline-none md:text-[40px]">{phase === "updated" ? UPDATED_TITLE : CUT_TITLE}</h1>
       <p className="text-[15px] leading-relaxed text-muted">{phase === "updated" ? UPDATED_TEXT : CUT_TEXT}</p>
       <button type="button" onClick={() => window.location.reload()} className={`${btnPrimary} mt-2 min-h-12`} data-testid="reload-for-update">Reload</button>
     </section>
@@ -103,6 +109,18 @@ function Screen({ error, reset }: { error: Error & { digest?: string }; reset: (
   const retry = useRef(again);
   retry.current = again;
   const updating = staleBuild(error);   // that screen reloads the page by itself: a "try again" would take its timer away
+  // This screen takes a page's place without a word (Jan 1, accessibility read): whatever had the focus is gone with the page, so a
+  // screen reader said nothing and a keyboard started again from the logo. Its heading takes the focus, which also reads it out.
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Not from someone who is in the header or the bar (review, Jan 1): their place is still there, and is theirs.
+  // They are told instead (the link they pressed in the bar is the usual way to a page that fails).
+  const [told, setTold] = useState(false);
+  useEffect(() => {
+    if (updating) return;
+    const at = document.activeElement;
+    if (!at || at === document.body || !!at.closest("main")) heading.current?.focus({ preventScroll: true });
+    else setTold(true);
+  }, [updating]);
   useEffect(() => {
     if (updating) return;
     const onClick = (e: MouseEvent) => {
@@ -122,8 +140,9 @@ function Screen({ error, reset }: { error: Error & { digest?: string }; reset: (
   if (updating) return <Updated error={error} />;
   return (
     <section className="mx-auto flex max-w-xl flex-col items-start gap-4 py-16 md:py-24">
+      {told && <p role="alert" className="sr-only">Something went wrong on our side</p>}
       <p className="font-heading text-sm font-semibold tabular-nums text-negative">500</p>
-      <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">Something went wrong on our side</h1>
+      <h1 ref={heading} tabIndex={-1} className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] outline-none md:text-[40px]">Something went wrong on our side</h1>
       <p className="text-[15px] leading-relaxed text-muted">
         Try again in a moment. If it keeps happening, the <Link href="/status" className="text-accent-hover underline underline-offset-4">status page</Link> shows
         whether the data is refreshing.
