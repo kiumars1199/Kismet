@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { guard } from "@/lib/abuse";
 import { getUser, sameOrigin, supabaseServer } from "@/lib/auth/server";
-import { ALREADY_PAYING, PRICE_KEYS, alreadyPaying, billingMode, clientRef, paymentLinkUrl, priceId, stripeClient } from "@/lib/billing/stripe";
+import { ALREADY_PAYING, PRICE_KEYS, alreadyPaying, billingMode, clientRef, closeOtherCheckouts, paymentLinkUrl, priceId, stripeClient } from "@/lib/billing/stripe";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/body";
 
 export const runtime = "nodejs";
@@ -58,10 +58,22 @@ export async function POST(req: Request) {
     const create = (key: string) => stripeClient()!.checkout.sessions.create(params, { idempotencyKey: key });
     // Stripe repeats a failed answer (5xx) for a repeated key too, so one bad moment there would keep this plan shut until the hour ends.
     // Once more with a key of its own: whatever the failed try made, nobody was given its address.
-    const session = await create(idempotencyKey).catch((e: unknown) => {
+    let session = await create(idempotencyKey).catch((e: unknown) => {
       if (((e as { statusCode?: number } | null)?.statusCode ?? 0) >= 500) return create(randomUUID());
       throw e;
     });
+    // One payment page per account (Jan 1): the ones opened before this are closed, so only this one can be paid.
+    const mine = { userId: user.id, customer: sub?.stripe_customer_id };
+    let kept = (await closeOtherCheckouts(stripeClient()!, mine, session)).keep;
+    // Stripe answers a repeated key with its first answer, so this can be a page that was closed since (Pro, then Premium, then Pro again
+    // within the hour): it says "open" and is not. It is replaced, under a key made from the closed page, so two tabs asking at once
+    // still get one page between them; that one can have been closed in its turn, hence the few rounds.
+    for (let i = 0; kept === "expired" && i < 4; i++) {
+      session = await create(i < 3 ? `${idempotencyKey}-after-${session.id}` : randomUUID());
+      kept = (await closeOtherCheckouts(stripeClient()!, mine, session)).keep;
+    }
+    // Paid already, and the webhook has not told us yet (a stale tab, the Back button): never a second page to pay on.
+    if (kept === "complete") return Response.json({ error: ALREADY_PAYING, account: "/account" }, { status: 409 });
     return Response.json({ url: session.url });
   } catch (e) {
     console.error("[stripe] checkout failed", e instanceof Error ? e.message : e);

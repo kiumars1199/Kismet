@@ -61,6 +61,48 @@ export function verifyClientRef(ref: string | null | undefined, now = Date.now()
   return timingSafeEqual(want, Buffer.from(m[3]!, "hex")) ? m[1]! : null;
 }
 
+/** What Stripe says of the page to keep: still payable, closed since, or already paid. */
+export type KeptCheckout = "open" | "expired" | "complete";
+/** Short and without retries: this is housekeeping on the way to the payment page, and Stripe being slow must not hold that up. */
+const QUICK = { timeout: 4_000, maxNetworkRetries: 0 };
+
+/** Closes this account's other unpaid payment pages (Jan 1). A page left open stayed payable for a day: Pro opened and left, Premium
+ *  bought in another tab, then the Pro page paid too, and the account held two subscriptions. `keep` is the page just handed out.
+ *  A page is ours to close only if it carries a reference we signed for this user, and only if it is not newer than `keep` (two tabs
+ *  starting at once would otherwise close each other's). With a Stripe customer the list is that customer's; a first purchase has
+ *  none yet, so it is the open pages of the last day (a page lives 24 hours), at most `scan` of them.
+ *  `keep` in the answer: Stripe answers a repeated request with its first answer, so the page handed out can be one that was closed
+ *  or paid since and still reads "open". When it is not on Stripe's list of open pages, Stripe is asked for it by id: "expired" → the
+ *  caller makes a new one; "complete" → it was paid (the webhook may not have landed yet), and a second page must not be offered.
+ *  Best effort and short: any failure or a slow Stripe is logged, closes nothing more, and reads as "open", so the checkout goes on. */
+export async function closeOtherCheckouts(stripe: Stripe, who: { userId: string; customer?: string | null }, keep: { id: string; created?: number | null }, secret = process.env.STRIPE_WEBHOOK_SECRET, scan = 300, patienceMs = 8_000): Promise<{ closed: number; keep: KeptCheckout }> {
+  const out: { closed: number; keep: KeptCheckout } = { closed: 0, keep: "open" };
+  const work = (async () => {
+    const since = Math.floor(Date.now() / 1000) - 86_400;
+    const open = await stripe.checkout.sessions
+      .list({ status: "open", limit: 100, ...(who.customer ? { customer: who.customer } : { created: { gte: since } }) }, QUICK)
+      .autoPagingToArray({ limit: scan });
+    if (!open.some((s) => s.id === keep.id)) {
+      try {
+        const got = await stripe.checkout.sessions.retrieve(keep.id, undefined, QUICK);
+        if (got.status === "expired") out.keep = "expired";
+        else if (got.status === "complete") out.keep = "complete";
+      } catch (e) { console.warn("[stripe] could not read the checkout to keep", keep.id, e instanceof Error ? e.message : e); }
+    }
+    const older = open.filter((s) => s.id !== keep.id && !(typeof keep.created === "number" && s.created > keep.created)
+      && verifyClientRef(s.client_reference_id, Date.now(), secret) === who.userId);
+    const done = await Promise.allSettled(older.map((s) => stripe.checkout.sessions.expire(s.id, undefined, QUICK)));
+    done.forEach((d, i) => {
+      if (d.status === "fulfilled") out.closed++;
+      else console.warn("[stripe] could not close an older checkout", older[i]!.id, d.reason instanceof Error ? d.reason.message : d.reason);   // paid or gone meanwhile
+    });
+  })().catch((e: unknown) => { console.error("[stripe] older checkouts not listed", e instanceof Error ? e.message : e); });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([work, new Promise<void>((r) => { timer = setTimeout(() => { console.error("[stripe] closing older checkouts took too long"); r(); }, patienceMs); })]);
+  clearTimeout(timer);
+  return { ...out };
+}
+
 /** Payment Link with the user attached (signed, RT-05) so the webhook can match them (docs/14 §2). */
 export function paymentLinkUrl(k: PriceKey, user: { id: string; email: string }): string {
   const u = new URL(links()[k]);

@@ -16,7 +16,8 @@ vi.mock("@/lib/billing/stripe", () => ({
   alreadyPaying: (s: { status?: string; stripe_subscription_id?: string } | null) => !!s?.stripe_subscription_id && s.status === "active",
   billingMode: () => mode, clientRef: () => "ref", priceId: () => "price_1",
   paymentLinkUrl: () => { h.links++; return "https://buy.stripe.com/x"; },
-  stripeClient: () => ({ checkout: { sessions: { create: async (p: unknown) => { h.sessions.push(p); return { url: "https://checkout.stripe.com/y" }; } } } }),
+  closeOtherCheckouts: async () => ({ closed: 0, keep: "open" }),
+  stripeClient: () => ({ checkout: { sessions: { create: async (p: unknown) => { h.sessions.push(p); return { id: "cs_1", url: "https://checkout.stripe.com/y" }; } } } }),
 }));
 const { POST } = await import("@/app/api/stripe/checkout/route");
 const start = () => POST(new Request("http://t/api/stripe/checkout", { method: "POST", body: JSON.stringify({ price: "pro_monthly" }), headers: { "content-type": "application/json", origin: "http://t" } }));
