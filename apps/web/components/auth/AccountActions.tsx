@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Dialog, Field, btn, btnDanger, btnPrimary, input } from "@/components/kit";
-import { useProfile, useRepoReady } from "@/lib/repo/hooks";
+import { useProfile, useRepoReady, useStoreState } from "@/lib/repo/hooks";
 import { loadMe, useMe } from "@/lib/me";
 import { track } from "@/lib/telemetry";
 import type { Tier } from "@/lib/entitlements";
@@ -87,6 +87,11 @@ export const CHECKOUT_SETUP_HREF = "/onboarding?next=%2F";
  *  is what it says, with what to do if they did just pay. The mark then leaves the address: a refresh does not start the wait again. */
 export const CHECKOUT_UNSEEN = "No new plan is showing on this account yet. If you just paid, it can take a few minutes: refresh this page shortly.";
 
+/** True the first time it is asked in this tab, false after (and true where the browser keeps nothing: the worst case is the old page). */
+function onceOnly(key: string): boolean {
+  try { if (sessionStorage.getItem(key)) return false; sessionStorage.setItem(key, "1"); return true; } catch { return false; }
+}
+
 export function CheckoutStatus({ ends }: { ends?: string | null }) {
   const me = useMe();
   const [gaveUp, setGaveUp] = useState(false);
@@ -94,6 +99,9 @@ export function CheckoutStatus({ ends }: { ends?: string | null }) {
   const ready = useRepoReady();
   const { onboarded_at, favorite_topics } = useProfile();
   const setup = ready && !onboarded_at && !favorite_topics.length;   // as the nudge on Today decides it (OnboardingNudge)
+  // The plan is known before the profile is: the button would read "See today's bets" for a moment and then change under a thumb.
+  const store = useStoreState();
+  const shown = paid && store !== "loading";
   useEffect(() => { if (paid) track("checkout_completed"); }, [paid]);
   useEffect(() => {
     if (paid) return;
@@ -102,7 +110,10 @@ export function CheckoutStatus({ ends }: { ends?: string | null }) {
       const m = await loadMe(true);
       if ((m && m.tier !== "free") || ++n >= 30) {
         clearInterval(t);
-        if (m && m.tier !== "free") window.location.replace("/account");
+        // The page is loaded again for the plan's own lines (its name, the renewal date). With the mark kept (Jan 1): without it this
+        // notice and its button were gone exactly when Stripe's confirmation came a moment late, the common case. Once only, so a
+        // plan that reads differently on the way back can never turn this into a loop.
+        if (m && m.tier !== "free") window.location.replace(onceOnly("checkout-shown") ? "/account?checkout=success" : "/account");
         else { setGaveUp(true); window.history.replaceState(window.history.state, "", "/account"); }
       }
     }, 2000);
@@ -118,8 +129,8 @@ export function CheckoutStatus({ ends }: { ends?: string | null }) {
       </p>
       {/* The way on (Dec 24: a new customer landed here, on Account, with a line of text and no next step). Its space is held while the
           plan is confirmed, so nothing below moves when it appears. */}
-      <Link href={setup ? CHECKOUT_SETUP_HREF : "/"} data-testid="checkout-next" aria-hidden={!paid} tabIndex={paid ? undefined : -1}
-        className={`${btnPrimary} flex-none justify-center ${paid ? "" : "invisible"}`}>{setup ? CHECKOUT_SETUP : CHECKOUT_NEXT}</Link>
+      <Link href={setup ? CHECKOUT_SETUP_HREF : "/"} data-testid="checkout-next" aria-hidden={!shown} tabIndex={shown ? undefined : -1}
+        className={`${btnPrimary} flex-none justify-center ${shown ? "" : "invisible"}`}>{setup ? CHECKOUT_SETUP : CHECKOUT_NEXT}</Link>
     </div>
   );
 }

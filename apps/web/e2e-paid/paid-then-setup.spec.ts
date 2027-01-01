@@ -37,3 +37,37 @@ test("Pricing → sign up → pay → Pick your sports → setup → Today", asy
   await page.goto("/account?checkout=success");
   await expect(page.getByTestId("checkout-next")).toHaveText("See today's bets", { timeout: 30_000 });
 });
+
+// Stripe's confirmation a moment late (the usual case): the page waits, finds the plan and loads again. It used to load plain /account,
+// which dropped the notice and this button with it.
+test("the plan showing a few seconds late still ends on the notice and its button", async ({ page }) => {
+  test.setTimeout(240_000);
+  const email = `paid-late-${Date.now()}@example.com`;
+  await page.goto("/login?next=/pricing");
+  await expect(async () => {
+    await page.getByRole("tab", { name: "Email link" }).click();
+    await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible({ timeout: 30_000 });
+  const { url } = await (await page.request.get(`/e2e-mock/supabase/_inbox?email=${encodeURIComponent(email)}`)).json();
+  await page.goto(url);
+  await page.goto("/pricing");
+  // until told otherwise, the account reads as Free: the confirmation has not landed
+  let late = true;
+  await page.route("**/api/me*", async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    await route.fulfill({ response: res, json: late && body && typeof body === "object" && "tier" in body ? { ...body, tier: "free", status: null } : body });
+  });
+  await page.getByTestId("checkout-pro").click();
+  await expect(page).toHaveURL(/\/account\?checkout=success/, { timeout: 45_000 });
+  await expect(page.getByTestId("checkout-status")).toHaveText("Confirming with Stripe…", { timeout: 30_000 });
+  late = false;
+  await expect(page.getByTestId("checkout-status")).toContainText("Your free trial has started.", { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/account\?checkout=success$/);
+  await expect(page.getByTestId("checkout-next")).toHaveText("Pick your sports");
+  await expect(page.getByTestId("checkout-next")).toBeVisible();
+});
