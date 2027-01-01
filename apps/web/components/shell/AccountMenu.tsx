@@ -34,7 +34,7 @@ export function AccountMenu({ signOut = true }: { signOut?: boolean }) {
   useEffect(() => {
     if (!open) return;
     const r = button.current?.getBoundingClientRect();
-    if (r && r.bottom > 0) setTop(Math.round(r.bottom + 8))   // 8: with nothing above the header this is the 68 it always was;
+    if (r && r.bottom > 0) setTop(Math.round(r.bottom + 8));   // 8: with nothing above the header this is the 68 it always was
     panel.current?.querySelector<HTMLElement>("a,button")?.focus();
     const away = (e: Event) => !box.current?.contains(e.target as Node) && setOpen(false);
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
