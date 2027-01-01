@@ -60,6 +60,10 @@ async function land(url: URL, params: URLSearchParams) {
   const go = (path: string) => NextResponse.redirect(new URL(path, url.origin), 303);
   const code = params.get("code");
   const tokenHash = params.get("token_hash");
+  // Google sent them back with no code: they pressed Cancel there, or it refused (Jan 1). That read "That link didn't work… tap Email
+  // link to get a new one" to someone who never asked for a link, on the Email link tab, and the page they were headed for was lost.
+  // An expired emailed link (the one that changes an email address) comes back the same way, with error_code=otp_expired: that is a link.
+  if (authEnabled() && !code && !tokenHash && params.get("error") && !params.get("error_code")?.startsWith("otp")) return go(`/login?error=google-back&next=${encodeURIComponent(next)}`);
   if (!authEnabled() || (!code && !tokenHash)) return go("/login?error=link");
 
   const supabase = await supabaseServer();
@@ -97,6 +101,11 @@ async function land(url: URL, params: URLSearchParams) {
   // A password-reset link that failed gets its own message and no `next` (Dec 27): the general one says "tap Email link to get a new
   // one", and with next=/reset-password that sign-in landed on "this page works only right after you open a password-reset link",
   // whose button led back here. Round and round, with no way to a new password.
+  // A reset link opened a second time by someone it already signed in (Jan 1): they tapped it, the mail app's browser was closed before
+  // a password was set, and they tapped it again. Log in forwards anyone signed in, so they landed on Today with no word said and
+  // still no password. The set-password page is theirs to see: it shows the form while this browser's proof lasts, and how to get a
+  // new link after that.
+  if (!user && next === RESET_PATH && (await supabase.auth.getUser().then((r) => !!r.data.user, () => false))) return go(RESET_PATH);
   if (!user) return go(next === RESET_PATH ? "/login?error=reset" : `/login?error=link&next=${encodeURIComponent(next)}`);
 
   // a password-reset link lands on the set-password page; the signed marker proves this browser just opened it

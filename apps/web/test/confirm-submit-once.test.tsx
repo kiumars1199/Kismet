@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // The emailed-link page's button (Jan 1): a double tap sent the one-time code twice, and the second send failed as "That link didn't
 // work" with the link spent. One send per page, and the button says it is working.
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { SIGNING_IN, SubmitOnce } from "@/components/auth/SubmitOnce";
+import { HOLD_MS, SIGNING_IN, SubmitOnce } from "@/components/auth/SubmitOnce";
 
 afterEach(cleanup);
 const page = (tick = false) => {
@@ -37,4 +37,18 @@ it("back on the page from the browser's memory, the button works again", () => {
   expect(button().textContent).toBe("Sign in");
   fireEvent.click(button());
   expect(sent).toHaveBeenCalledTimes(2);
+});
+// Jan 1 (review): a send that never left the page (offline, or Stop pressed) left the button on "Signing in…" for good
+it("a send that went nowhere lets the button go after a while, and it works again", () => {
+  vi.useFakeTimers();
+  const { sent, button } = page();
+  fireEvent.click(button());
+  vi.advanceTimersByTime(HOLD_MS - 100);
+  fireEvent.click(button());
+  expect(sent, "still one send inside the hold: a double tap, however slow").toHaveBeenCalledTimes(1);
+  act(() => { vi.advanceTimersByTime(HOLD_MS); });
+  expect(button().textContent).toBe("Sign in");
+  fireEvent.click(button());
+  expect(sent).toHaveBeenCalledTimes(2);
+  vi.useRealTimers();
 });

@@ -52,7 +52,7 @@ it("Fee: Kalshi's total is rounded up to the next cent, Polymarket's isn't", () 
   expect(screen.getByText("$0.12")).toBeTruthy();   // $0.112
   expect(screen.getByText("$2.12")).toBeTruthy();
   expect(screen.getByText(/Kalshi rounds the total up/)).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Topic"), { target: { value: [...screen.getByLabelText<HTMLSelectElement>("Topic").options].find((o) => o.label.startsWith("Polymarket"))!.value } });
+  fireEvent.change(screen.getByLabelText("Site and its fee"), { target: { value: [...screen.getByLabelText<HTMLSelectElement>("Site and its fee").options].find((o) => o.label.startsWith("Polymarket"))!.value } });
   expect(screen.queryByText(/Kalshi rounds the total up/)).toBeNull();
 });
 
@@ -83,4 +83,10 @@ it("Bet size at $0: names the fee when only the fee lifts the price over the win
   expect(screen.getByText("With the fee, the price is not below your win chance, so the formula gives $0.")).toBeTruthy();
   fireEvent.change(screen.getByLabelText("Win chance (%)"), { target: { value: "40" } });
   expect(screen.getByText("The price is not below your win chance, so the formula gives $0.")).toBeTruthy();
+});
+
+it("Average return: says the result comes from the chance typed in, not from past bets (Jan 1)", () => {
+  open("Average return");
+  expect(screen.getByText(/it won as often as you typed/)).toBeTruthy();
+  expect(screen.queryByText(/past bets/)).toBeNull();
 });

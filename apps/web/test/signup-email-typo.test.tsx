@@ -4,7 +4,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("next/link", () => ({ default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a> }));
-import { LoginForm, TYPO_KEEP } from "@/components/auth/LoginForm";
+import { LoginForm, TYPO_KEEP, TYPO_READ_MS } from "@/components/auth/LoginForm";
+/** Long enough for the question to have been read: a press sooner than that is the tail of a double tap (below). */
+const read = () => new Promise((r) => setTimeout(r, TYPO_READ_MS + 30));
 import { EMAIL_NO_ENDING } from "@/lib/auth/email-typo";
 
 let sent: { url: string; body: { email?: string } }[];
@@ -41,6 +43,7 @@ it("the address really is unusual: pressing the button again sends it as typed, 
   fill("sam@gmial.com");
   press();
   await screen.findByTestId("email-typo");
+  await read();
   press();
   await waitFor(() => expect(sent.length).toBe(1));
   expect(sent[0].url).toBe("/api/auth/password");
@@ -88,7 +91,23 @@ it("the offered .com turned down: still not sent, and the page says why", async 
   fill("sam@gmail");
   press();
   await screen.findByTestId("email-typo-fix");
+  await read();
   press();   // kept as typed
   await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(EMAIL_NO_ENDING));
   expect(sent).toEqual([]);
+});
+
+// Jan 1: the second tap of a double tap counted as "send what I typed", a fifth of a second after the question appeared
+it("a double tap on the button does not send the mistyped address: the question stays, and a later press answers it", async () => {
+  fill("sam@gmial.com");
+  press(); press();
+  await screen.findByTestId("email-typo-fix");
+  press();
+  await new Promise((r) => setTimeout(r, 60));
+  expect(sent).toEqual([]);
+  expect(screen.getByTestId("email-typo")).toBeTruthy();
+  await read();
+  press();
+  await waitFor(() => expect(sent.length).toBe(1));
+  expect(sent[0].body.email).toBe("sam@gmial.com");
 });

@@ -16,6 +16,7 @@ const ERRORS: Record<string, string> = {
   link: "That link didn't work. It may have expired or been used already. Type your email to get a new one, or log in with your password.",
   reset: "That password-reset link didn't work. It may have expired or been used already. Type your email and tap “Forgot password?” to get a new one.",
   google: "Google sign-in didn't start. Try again, or use your email.",
+  "google-back": "Google sign-in wasn't finished. Try again, or use your email.",
   rate: "Too many sign-in tries. Wait a minute and try again.",
   unavailable: "Sign-in isn't available right now. Try again in a minute.",
   closed: "New sign-ups are paused right now. Existing accounts can still log in.",

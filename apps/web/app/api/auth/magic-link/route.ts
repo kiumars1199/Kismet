@@ -11,7 +11,10 @@ import { getSettings } from "@/lib/settings";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const Body = z.object({ email: z.email().max(254), accept: z.literal(true), next: z.string().max(512).optional() }).strict();
+// A page address too long to carry is not a reason to refuse the sign-in (Jan 1): the whole form was turned down, and the person read
+// "Enter a valid email…" about an email that was fine, on every try. They are signed in and land on Today instead.
+const LongNextIsHome = z.string().max(512).optional().catch(undefined);
+const Body = z.object({ email: z.email().max(254), accept: z.literal(true), next: LongNextIsHome }).strict();
 
 export async function POST(req: Request) {
   if (!authEnabled()) return Response.json({ error: "Accounts are not set up yet" }, { status: 503 });
