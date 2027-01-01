@@ -4,6 +4,7 @@
 // Paid mode: Start trial → /api/stripe/checkout (sign in first); "Coming soon" until Stripe is configured.
 // T-291 #12: the server passes what it knows (`ctx`: billing, accounts, signed in, plan), so the first HTML has the
 // right button; /api/me takes over once it answers. Before T-291 the buttons read "Coming soon" until /api/me came back.
+import { rememberPaidReturn } from "@/lib/pricing/paid-return";
 import Link from "next/link";
 // Inside each plan button (Dec 27): on a slow connection "Start trial" showed nothing for 5 s while the next page loaded. With this the
 // next page's shape is up 150 ms after the tap; a page that is already there never shows it.
@@ -116,6 +117,7 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
   const [left, setLeft] = useState<string | null>(null);   // the plan whose checkout was just left (leftParam)
   const [chosen, setChosen] = useState<"pro" | "premium">("pro");   // the plan the sticky button buys; tapping a paid card picks it
   useEffect(() => {   // the page is prerendered (T-295): read the query once in the browser
+    rememberPaidReturn();   // the page Pricing was opened from: after paying, the payment card's button goes back to it
     const st = startParam();
     const gone = st ? null : leftParam();
     if (gone) { setAnnual(gone.annual); keepPeriod(gone.annual); setChosen(gone.id); setLeft(gone.id); }

@@ -1,4 +1,5 @@
 "use client";
+import { forgetPaidReturn, paidReturn } from "@/lib/pricing/paid-return";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Dialog, Field, btn, btnDanger, btnPrimary, input } from "@/components/kit";
@@ -76,6 +77,8 @@ export function checkoutDoneText(trialing: boolean, ends?: string | null): strin
 
 /** The button beside the line once the plan is active: every bet is on Today now. */
 export const CHECKOUT_NEXT = "See today's bets";
+/** …or, when they came to Pricing from a page of ours in this tab, back to it (setup first, when it is not done). */
+export const CHECKOUT_BACK = "Back to where you were";
 /** The same button for someone who has not been through setup (Jan 1). Starting a trial from Pricing signs up and pays without it, so
  *  Today opened on every topic (a Fed decision first, for someone here for the NFL), and setup then turned up unasked at the next
  *  log-in. Setup comes now, and ends on Today. */
@@ -103,6 +106,10 @@ export function CheckoutStatus({ ends }: { ends?: string | null }) {
   const store = useStoreState();
   const shown = paid && store !== "loading";
   useEffect(() => { if (paid) track("checkout_completed"); }, [paid]);
+  // The page they opened Pricing from, in this tab (lib/pricing/paid-return.ts): the bet they were checking when the limit came up.
+  // Read before the button is shown (its space is held until the plan is confirmed), so it never changes under a thumb.
+  const [back, setBack] = useState<string | null>(null);
+  useEffect(() => { setBack(paidReturn()); }, []);
   // The mark stayed in the address after the plan showed (Jan 1). A phone that brings the tab back days later loads that address
   // again, and "Payment confirmed" is on screen with no new payment: it reads as a second charge. Once the line has been shown, the
   // mark goes as soon as the page is put away or closed (another app, the screen locked, the tab left behind). While it is being
@@ -150,8 +157,8 @@ export function CheckoutStatus({ ends }: { ends?: string | null }) {
       </p>
       {/* The way on (Dec 24: a new customer landed here, on Account, with a line of text and no next step). Its space is held while the
           plan is confirmed, so nothing below moves when it appears. */}
-      <Link href={setup ? CHECKOUT_SETUP_HREF : "/"} data-testid="checkout-next" aria-hidden={!shown} tabIndex={shown ? undefined : -1}
-        className={`${btnPrimary} flex-none justify-center ${shown ? "" : "invisible"}`}>{setup ? CHECKOUT_SETUP : CHECKOUT_NEXT}</Link>
+      <Link href={setup ? CHECKOUT_SETUP_HREF : back ?? "/"} onClick={setup ? undefined : forgetPaidReturn /* used once: a later card in this tab starts clean */} data-testid="checkout-next" aria-hidden={!shown} tabIndex={shown ? undefined : -1}
+        className={`${btnPrimary} flex-none justify-center ${shown ? "" : "invisible"}`}>{setup ? CHECKOUT_SETUP : back ? CHECKOUT_BACK : CHECKOUT_NEXT}</Link>
     </div>
   );
 }
