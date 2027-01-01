@@ -110,7 +110,8 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
     // "Rain & snow" is that topic's name: with it, a rain bet was found for "snow" (Dec 26)
     bets.add([
       m.question, m.event,
-      m.sides.map((s) => s.outcome).join(" "),
+      // "Points O/U 24.5" with a Yes and a No has neither word, so "shai over 24.5" found nothing (Jan 1)
+      m.sides.map((s) => s.outcome).join(" ") + (/\bO\/U \d/.test(m.question) && /^yes$/i.test(m.sides[0]!.outcome) ? " Over Under" : ""),
       [...names, ...kalshiNicknames(m.kalshi_ticker), ...leagueWords(m.kalshi_ticker), ...(m.kalshi_ticker ? collegeWords(m.kalshi_ticker, m.question, m.sides[0]?.outcome) : []), ...shortNames(`${m.question} ${m.event}`)].join(" "),
       [...m.tags, m.niche, ...(m.kalshi_ticker ? [] : teamCities(m.niche, `${m.question} ${m.event}`)), ...[...topicsOf(m)].map((id) => (id === "weather.precipitation" ? "Precipitation" : TAXONOMY[id]?.label ?? ""))].join(" "),
     ]);
