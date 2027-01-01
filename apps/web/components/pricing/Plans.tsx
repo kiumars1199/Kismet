@@ -15,7 +15,7 @@ const PlansSticky = dynamic(() => import("./PlansSticky").then((m) => m.PlansSti
 import { useEffect, useRef, useState, type ReactNode, useSyncExternalStore } from "react";
 import type { Tier } from "@/lib/entitlements";
 import { noSubscription, otherPlanAction } from "@/lib/billing/plan-action";
-import { useMe } from "@/lib/me";
+import { useMe, loadMe } from "@/lib/me";
 import { yearlySavings } from "@/lib/billing/plans";
 import { track } from "@/lib/telemetry";
 import { usd } from "@/lib/format";
@@ -393,6 +393,9 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
     setLoginHref(res?.status === 401 ? signInAgainHref(act === "checkout" ? `${id}_${annual ? "yearly" : "monthly"}` : null) : null);
     // "You already have a plan… on your Account page" and "Your payment went through…" name a page and gave no way to it (Jan 1)
     setAccountHref(res?.status === 409 && body?.account === "/account" ? "/account" : null);
+    // The server says this account has a plan and this page still offers a trial: a tab left open while the plan was bought in
+    // another. The account is read again, so the cards say "Your plan" from here on instead of "Start trial" and "New here?".
+    if (res?.status === 409) void loadMe(true);
   }
   return (
     <div className="flex flex-col gap-1.5">
@@ -400,7 +403,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
         {/* a used trial (Dec 23): the button said "Start trial" and checkout charged at once. It names the plan instead. */}
         {busy ? "Opening checkout…" : tier === "free" ? (label ?? (ctx.trialed ? `Get ${name}` : "Start trial")) : act === "checkout" ? `Get ${name}` : `Switch to ${name}`}
       </button>
-      {error && <p role="alert" className="text-xs text-warning">{error}{accountHref && <> <Link href={accountHref} data-testid={tid(`to-account-${id}`)} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Open Account</Link></>}{loginHref && <> <Link href={loginHref} prefetch={false} data-testid={tid(`log-in-again-${id}`)} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Log in</Link></>}</p>}
+      {error && <p role="alert" className="text-xs text-warning">{error}{/* on a line of its own: inside the sentence, its 44 px of tap height pushed the sentence's two lines far apart (walk-through, Jan 1) */}{accountHref && <>{" "}<Link href={accountHref} data-testid={tid(`to-account-${id}`)} className="flex min-h-11 w-fit items-center font-semibold underline underline-offset-4">Open Account</Link></>}{loginHref && <>{" "}<Link href={loginHref} prefetch={false} data-testid={tid(`log-in-again-${id}`)} className="flex min-h-11 w-fit items-center font-semibold underline underline-offset-4">Log in</Link></>}</p>}
       {trialUsed && !error && !busy && <p role="status" data-testid={tid(`trial-used-${id}`)} className="text-xs text-muted">{trialUsedNote(name)}</p>}
       {left && !trialUsed && !error && !busy && <p role="status" data-testid={tid(`left-${id}`)} className="text-xs text-muted">{LEFT_NOTE}</p>}
     </div>
