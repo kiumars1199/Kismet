@@ -39,7 +39,7 @@ import { fetchTwice } from "@/lib/ask";
 import { fetchEnds } from "@/lib/fetchEnds";
 
 const openHref = (h: CheckHit) => `/m/${encodeURIComponent(h.id)}?side=${h.side_index}`;
-type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit"; ask?: CheckAsk } | { kind: "missing" } | { kind: "error"; text: string; again?: CheckAsk; pasted?: boolean; nth?: number } | null;
+type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit"; ask?: CheckAsk } | { kind: "missing" } | { kind: "error"; text: string; anyDay?: string; again?: CheckAsk; pasted?: boolean; nth?: number } | null;
 /** What one lookup asks for. Kept with a lookup that never got an answer, so "Try again" can ask the same thing. */
 type CheckAsk = { m?: string; link?: string; side?: 0 | 1 };
 const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
@@ -74,6 +74,9 @@ export const LIMIT_TRIAL_NOTE = "New here? Your first 7 days are free. Cancel an
 /** Who can still start a trial, as far as the browser knows (Plans' trialOffered; checkout decides again): a visitor or a Free account that has not had one. */
 export const trialOpen = (me: Pick<MeResponse, "user" | "tier" | "trialed" | "demo" | "billing"> | null): boolean =>
   !!me && !me.demo && me.billing && me.tier === "free" && !(me.user && me.trialed);
+/** "nfl tonight" with no game tonight. The same words without the day are one tap away, under it. */
+export const NO_DAY_TEXT = "No open bets for that day.";
+export const anyDayLabel = (words: string) => `Search "${words}" for any day`;
 export const NO_MATCH_TEXT = "No open bets match those words. Try a team or a topic.";
 /** Under a signed-out visitor's result (Dec 24): they have just seen what Kismet does, and the only way on was the small "Sign up" in the
  *  header. The front page's own button and line (components/landing/Landing.tsx CTA_TEXT, NO_RISK; kept equal by test/check-signup-card.test.tsx:
@@ -319,11 +322,11 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
       // 429 here is the shared "too fast" limit (search-as-you-type on a shared mobile address reaches it): it read "Search is unavailable
       // right now", as if the site were down (Jan 1)
       if (!r.ok) { const t = r.status === 429 ? TOO_FAST : refusedText(r.status); if (t) { setHits([]); return setFound({ kind: "error", text: t }); } throw new Error(String(r.status)); }
-      const list = ((await r.json()) as CheckSearchResponse).markets;
+      const { markets: list, any_day } = (await r.json()) as CheckSearchResponse;
       if (mine !== asked.current) return;
       setHits(list);
       if (list.length) remember(q);
-      if (!list.length) setFound({ kind: "error", text: NO_MATCH_TEXT });
+      if (!list.length) setFound(any_day ? { kind: "error", text: NO_DAY_TEXT, anyDay: any_day } : { kind: "error", text: NO_MATCH_TEXT });
     } catch (e) { if (mine === asked.current) { setHits([]); setFound({ kind: "error", text: searchFailedText(e) }); } }   // the rows still listed were the words before these (Jan 1)
     finally { if (mine === asked.current) setBusy(false); }
   }
@@ -577,6 +580,10 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
       {found?.kind === "error" && found.again && (
         <button type="button" data-testid="check-again" disabled={busy} onClick={() => { picked.current = true; /* the answer takes the focus this button gives up */ void run(found.again!, found.pasted); /* a pasted Kismet link still takes its own address when the retry works */ }}
           className="flex min-h-12 w-full items-center justify-center rounded-button border border-accent-border bg-surface px-4 text-[15px] font-bold text-accent hover:border-accent disabled:opacity-60">Try again</button>
+      )}
+      {found?.kind === "error" && found.anyDay && (
+        <button type="button" data-testid="check-any-day" disabled={busy} onClick={() => { const w = found.anyDay!; setText(w); toHits.current = true; void search(w); }}
+          className="flex min-h-12 w-full items-center justify-center rounded-button border border-accent-border bg-surface px-4 text-[15px] font-bold text-accent hover:border-accent disabled:opacity-60">{anyDayLabel(found.anyDay)}</button>
       )}
       {/* Nothing matched (Dec 27): the card said "Try a team or a topic" and the one-tap examples had gone with the first search, so it was
           a dead end. The same examples, under the message. */}
