@@ -19,9 +19,11 @@ import { withTier } from "@/lib/data/respond";
 import { requestZone } from "@/lib/zone-server";
 import { betQuote } from "@/lib/betFigures";
 import { apply } from "@/lib/filters/apply";
+import { nearLines } from "@/lib/filters/nearLines";
 import { sideTyped } from "@/lib/filters/sideTyped";
 import { FilterState } from "@/lib/filters/state";
 import { parse } from "@/lib/search/parse";
+import type { Side, StoreMarket } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,6 +45,10 @@ export async function GET(req: Request): Promise<Response> {
     if (asksNothing(parsed.data.q, store.search.cities)) return Response.json({ markets: [] } satisfies CheckSearchResponse);
     if (parsed.data.q.length > 120) return Response.json({ error: "Type at most 120 characters" }, { status: 400 });
     const tz = (await requestZone()) ?? undefined;   // "tonight" is the phone's, not New York's (Dec 30)
+    // the title names the side ("Singapore vs Brazil: 5 or more goals", as its card says it), the right-hand word the site: as Kalshi's rows
+    const hit = (r: { market: StoreMarket; side: Side }): CheckHit => ({
+      id: r.market.id, question: fullTitle(r.market, r.side), side_index: r.side.side_index, outcome: "Polymarket", pays: betQuote(r.market, r.side).pays,   // after the fee, as Kalshi's beside it and as the bet's own page
+    });
     const find = (q: string): CheckHit[] => {
       const kalshi = ks ? kalshiWordHits(ks, q, { tz }) : [];
       // sideTyped: "ravens -3.5" and "arsenal win or draw" look for that bet among all found; read only on the first four, it was not one of them (Dec 31)
@@ -54,10 +60,7 @@ export async function GET(req: Request): Promise<Response> {
       const lead = phraseFirst(phraseFirst(winnersFirst(found.rows, q, read), read(q).text.join(" ").replace(/ st$/, " state"), title), q, title).slice(0, 4);
       const teams = polyTeamRows(read(q), () => apply(store, { ...FilterState.parse({ q, tz, ...TEAM_BETS }), page_size: TEAM_POOL }, undefined, undefined, { quick: true }).rows);
       const page = { rows: (teams ?? typedSides(lead, q, read)).slice(0, 4) };
-      // the title names the side ("Singapore vs Brazil: 5 or more goals", as its card says it), the right-hand word the site: as Kalshi's rows
-      const poly = page.rows.map((r) => ({
-        id: r.market.id, question: fullTitle(r.market, r.side), side_index: r.side.side_index, outcome: "Polymarket", pays: betQuote(r.market, r.side).pays,   // after the fee, as Kalshi's beside it and as the bet's own page
-      }));
+      const poly = page.rows.map(hit);
       // a Kalshi bet's page needs an account: signed out, the bets that can be checked right here come first, with one place kept for Kalshi (mergeHits)
       return parsed.data.kalshi === "first" ? [...kalshi, ...poly]   // both sites' in full: a parlay's bets are all from one, so neither may push the other out
         : mergeHits(kalshi, poly, me.user || !authEnabled() ? "kalshi" : "poly");
@@ -70,6 +73,8 @@ export async function GET(req: Request): Promise<Response> {
       const plain = withoutOdds(parsed.data.q);
       if (plain && !asksNothing(plain, store.search.cities)) markets = find(plain);
     }
+    // "shai over 30": his nearest lines, on that side (Jan 1)
+    if (!markets.length) markets = nearLines(store, parsed.data.q, tz)?.rows.slice(0, 4).map(hit) ?? [];
     // "ravens and chiefs", "bills or chiefs": no one bet has both, so each one's in turn, who wins first. Kalshi's search did this, Polymarket's found nothing (Dec 31)
     const several = markets.length ? undefined : severalAsked(parsed.data.q);
     const each = several && eachOf(several.parts, (p) => { const wins = find(`${p} ml`); return wins.length || several.teams ? wins : find(p); });

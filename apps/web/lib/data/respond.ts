@@ -28,6 +28,7 @@ import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
 import { delayMin, rowCap } from "@/lib/settings-core";
 import { HONEST_IGNORES, apply, comparator, firstOf, isSports, nowFor, openOnly, sportsFirstOn, withSportsFirst, type Row } from "@/lib/filters/apply";
+import { nearLines } from "@/lib/filters/nearLines";
 import { sideTyped } from "@/lib/filters/sideTyped";
 import { KALSHI_KEYS, kalshiFiltered, kalshiKeeps } from "@/lib/filters/kalshiList";
 import { parse, serialize } from "@/lib/filters/url";
@@ -239,6 +240,11 @@ function marketsPageUncached(store: Store, f: FilterState, listOnly = false): Ma
   const opts = { quick: listOnly, anyOrder: listOnly, sideTyped };
   let page = apply(store, f, undefined, undefined, opts);
   const orig = page.parsed;
+  const near = page.total === 0 && f.q ? nearLines(store, f.q, f.tz) : undefined;
+  if (near) {
+    const lines = apply(store, { ...f, q: near.q }, undefined, undefined, { ...opts, sideTyped: near.sideTyped });
+    if (lines.total) page = { ...lines, search: { chips: orig?.chips ?? [], relaxed: `No bet in this list matches “${f.q!.trim()}” right now. Showing the nearest numbers instead.` } };
+  }
   if (page.total === 0 && orig) {
     let p: ParsedQuery = orig;
     for (const step of RELAX_STEPS) {

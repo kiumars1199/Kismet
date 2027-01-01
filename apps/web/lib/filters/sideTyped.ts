@@ -15,7 +15,7 @@ const UNDER = /\b(?:under|below|fewer|less|at most)\b|\bu ?\d/i, OVER = /\b(?:ov
 const YES_OVER = /^(?!.*\bwins? by\b).*(?:\bover \$?\d|\d\+|\bor (?:above|more)\b|\babove \$?\d)/i, YES_UNDER = /\bor (?:below|less|fewer)\b|\b(?:under|below) \$?\d/i;
 
 /** Polymarket's lines: named sides ("Over" / "Under"), or a Yes to a question ("Will Bitcoin be above $54,000", "3+ times"). "Between" is neither. */
-const ASKS_OVER = /\b(?:above|over|more than|greater than|higher than|at least) \$?\d|\d\+|\bor (?:more|above|higher)\b|\breach \$?\d|\(HIGH\)/i, ASKS_UNDER = /\b(?:below|under|less than|fewer than|lower than|at most|dip to) \$?\d|\bor (?:fewer|less|below|lower)\b|\(LOW\)/i;
+const ASKS_OVER = /\b(?:above|over|more than|greater than|higher than|at least) \$?\d|\d\+|\bor (?:more|above|higher)\b|\breach \$?\d|\(HIGH\)|\bO\/U \d/i, ASKS_UNDER = /\b(?:below|under|less than|fewer than|lower than|at most|dip to) \$?\d|\bor (?:fewer|less|below|lower)\b|\(LOW\)/i;
 function polySide(m: StoreMarket, under: boolean): Side | undefined {
   const named = m.sides.findIndex((s) => (under ? /^under\b/i : /^over\b/i).test(s.outcome));
   if (named >= 0) return m.sides[named];

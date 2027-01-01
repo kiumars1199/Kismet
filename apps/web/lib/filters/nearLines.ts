@@ -1,0 +1,35 @@
+// "shai over 30" when his open lines are 24.5 and 39.5, "lakers over 300": no bet has that number, so every search said nothing was found (Jan 1).
+// The nearest lines there are, on the side typed. Polymarket's bets; Kalshi's have nearSides (lib/check/kalshi-find.ts). Asked only when the search finds nothing.
+import { totalAsked } from "@/lib/check/total";
+import type { Store } from "@/lib/data/store";
+import { parse } from "@/lib/search/parse";
+import { plainLines } from "@/lib/search/typed";
+import type { Side, StoreMarket } from "@/lib/types";
+import { apply } from "./apply";
+import { sideTyped, type SideTyped } from "./sideTyped";
+import { FilterState } from "./state";
+
+const LINE = /^(.*)\bO\/U (\d+(?:\.\d+)?)/, MOST = 400;
+/** A line further off than this share of the number typed is another kind of bet: "over 30" is a player's points, not his 5.5 assists. */
+const FAR = 0.35;
+
+export interface NearLines { rows: { market: StoreMarket; side: Side }[]; /** the search that finds them, and the reader that keeps only them */ q: string; sideTyped: SideTyped }
+
+/** undefined = no number was typed, nobody was named, or no line is near it. */
+export function nearLines(store: Store, typed: string, tz?: string): NearLines | undefined {
+  const ask = totalAsked(plainLines(typed), (s) => parse(s, { cities: store.search.cities, tz }));
+  if (!ask || (!ask.way && ask.n < 9)) return undefined;   // a small number alone is part of a name: "game 7"
+  const q = ask.rest.replace(/\s+/g, " ").trim();
+  const f = { ...FilterState.parse({ q, tz, view: "markets", group_by_event: false, win_prob_min: 0 }), page_size: MOST };
+  // the nearest line below and above the number, for each game's total and each thing a player does
+  const near = new Map<string, { market: StoreMarket; side: Side; off: number }>();
+  for (const { market, side } of apply(store, f, undefined, undefined, { quick: true, sideTyped }).rows) {
+    const line = LINE.exec(market.question);
+    if (!line) continue;
+    const by = Number(line[2]) - ask.n, off = Math.abs(by), key = `${market.event_id} ${line[1]} ${by < 0}`, now = near.get(key);
+    if (off <= ask.n * FAR && !(now && now.off <= off)) near.set(key, { market, side: ask.way ? side : market.sides[0]!, off });
+  }
+  if (!near.size) return undefined;
+  const rows = [...near.values()].sort((a, b) => a.off - b.off), sides = new Map(rows.map((r) => [r.market.id, r.side]));
+  return { rows, q, sideTyped: () => (m) => sides.get(m.id) ?? null };
+}
