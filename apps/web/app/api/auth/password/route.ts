@@ -16,12 +16,15 @@ import { getSettings } from "@/lib/settings";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// A page address too long to carry is not a reason to refuse the sign-in (Jan 1): the whole form was turned down, and the person read
+// "Enter a valid email…" about an email that was fine, on every try. They are signed in and land on Today instead.
+const LongNextIsHome = z.string().max(512).optional().catch(undefined);
 const Body = z.object({
   action: z.enum(["signup", "signin"]),
   email: z.email().max(254),
   password: Password,
   accept: z.boolean().optional(),
-  next: z.string().max(512).optional(),
+  next: LongNextIsHome,
 }).strict();
 
 const WRONG = "Wrong email or password.";

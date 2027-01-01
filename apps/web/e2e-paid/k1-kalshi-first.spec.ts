@@ -96,7 +96,7 @@ test("never a dead end: a sport and a day with no Kalshi bets still show the nex
   // one message, never two (Dec 24): "No open bets right now" showed first and was swapped for the sport's own line a moment later
   await page.addInitScript(() => { new MutationObserver(() => { if (document.querySelector('[data-testid="ice-empty"]')) (window as { sawIceEmpty?: boolean }).sawIceEmpty = true; }).observe(document, { childList: true, subtree: true }); });
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("No open bets in NFL right now", { timeout: 60_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("No NFL bets fit your filters", { timeout: 60_000 });
   expect(await page.evaluate(() => (window as { sawIceEmpty?: boolean }).sawIceEmpty)).toBeUndefined();
   const near = page.getByTestId("kalshi-nearest");
   await expect(near).toBeVisible({ timeout: 30_000 });

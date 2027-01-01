@@ -29,9 +29,18 @@ export async function GET(req: Request) {
 function nextOf(url: URL): string {
   const own = url.searchParams.get("next");
   if (own) return safeNext(own);
+  // Supabase writes that address into the link as it is, not encoded again, so by the time it is read here it has been decoded once
+  // too often: next=%2Fcheck%3Fm%3D1%26side%3D1 arrives as …/auth/callback?next=/check?m=1&side=1, and read as an address "&side=1"
+  // is a parameter of its own. A bet checked before signing up came back on its other side (Jan 1). `next` is the only thing we put
+  // in that address (and it is last), so a tail that already starts with "/" is the page, whole. A link that did encode the address
+  // arrives with next still encoded ("%2F…") and is read the ordinary way.
+  const written = url.searchParams.get("redirect_to") ?? "";
   try {
-    const back = new URL(url.searchParams.get("redirect_to") ?? "");
-    return back.origin === url.origin ? safeNext(back.searchParams.get("next")) : safeNext(null);
+    const back = new URL(written);
+    if (back.origin !== url.origin) return safeNext(null);
+    const at = written.indexOf("?next=");
+    const tail = at < 0 ? "" : written.slice(at + "?next=".length);
+    return safeNext(tail.startsWith("/") ? tail : back.searchParams.get("next"));
   } catch { return safeNext(null); }
 }
 
@@ -51,6 +60,10 @@ async function land(url: URL, params: URLSearchParams) {
   const go = (path: string) => NextResponse.redirect(new URL(path, url.origin), 303);
   const code = params.get("code");
   const tokenHash = params.get("token_hash");
+  // Google sent them back with no code: they pressed Cancel there, or it refused (Jan 1). That read "That link didn't work… tap Email
+  // link to get a new one" to someone who never asked for a link, on the Email link tab, and the page they were headed for was lost.
+  // An expired emailed link (the one that changes an email address) comes back the same way, with error_code=otp_expired: that is a link.
+  if (authEnabled() && !code && !tokenHash && params.get("error") && !params.get("error_code")?.startsWith("otp")) return go(`/login?error=google-back&next=${encodeURIComponent(next)}`);
   if (!authEnabled() || (!code && !tokenHash)) return go("/login?error=link");
 
   const supabase = await supabaseServer();
@@ -88,6 +101,11 @@ async function land(url: URL, params: URLSearchParams) {
   // A password-reset link that failed gets its own message and no `next` (Dec 27): the general one says "tap Email link to get a new
   // one", and with next=/reset-password that sign-in landed on "this page works only right after you open a password-reset link",
   // whose button led back here. Round and round, with no way to a new password.
+  // A reset link opened a second time by someone it already signed in (Jan 1): they tapped it, the mail app's browser was closed before
+  // a password was set, and they tapped it again. Log in forwards anyone signed in, so they landed on Today with no word said and
+  // still no password. The set-password page is theirs to see: it shows the form while this browser's proof lasts, and how to get a
+  // new link after that.
+  if (!user && next === RESET_PATH && (await supabase.auth.getUser().then((r) => !!r.data.user, () => false))) return go(RESET_PATH);
   if (!user) return go(next === RESET_PATH ? "/login?error=reset" : `/login?error=link&next=${encodeURIComponent(next)}`);
 
   // a password-reset link lands on the set-password page; the signed marker proves this browser just opened it

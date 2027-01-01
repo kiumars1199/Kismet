@@ -7,7 +7,7 @@ import { DEFAULT_PROFILE, type Profile } from "@/lib/repo/types";
 let row: Profile;
 const patch = vi.fn(async (p: Partial<Profile>) => (row = { ...row, ...p }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {} }) }));
-vi.mock("@/lib/repo", () => ({ DEMO_MODE: true, repoReady: Promise.resolve(), getRepo: () => ({ profile: { patch }, profileSnapshot: () => row }) }));
+vi.mock("@/lib/repo", () => ({ DEMO_MODE: true, repoReady: Promise.resolve(), isRepoReady: () => true, getRepo: () => ({ profile: { patch }, profileSnapshot: () => row }) }));
 vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => row }));
 vi.mock("@/components/settings/TopicsPicker", () => ({ TopicsPicker: () => null }));
 const { Onboarding } = await import("@/components/onboarding/Onboarding");
@@ -41,4 +41,23 @@ it("an amount saved before, or a setup opened again, is left alone", async () =>
     expect(patch.mock.calls[0]![0]).not.toHaveProperty("default_stake_usd");
     cleanup();
   }
+});
+// Jan 1: "0" or "." in the Other field counted as a choice with nothing saved: the never-chosen $100 lit up and the $10 was not written.
+it("a zero typed in Other is no amount: $10 stays shown and is what gets saved", async () => {
+  const { rerender } = open({}); step2();
+  await act(async () => { fireEvent.change(screen.getByLabelText("Other stake in dollars"), { target: { value: "0" } }); });
+  rerender(<Onboarding />);
+  expect(pressed()).toEqual(["$10"]);
+  expect(patch).not.toHaveBeenCalled();
+  await skip();
+  expect(row.default_stake_usd).toBe(10);
+});
+// Jan 1 (review): that zero must not undo a choice already made. $100 tapped, then "0" typed: the end of setup wrote $10 over it.
+it("$100 chosen, then a zero typed in Other: still $100", async () => {
+  const { rerender } = open({}); step2();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "$100" })); });
+  await act(async () => { fireEvent.change(screen.getByLabelText("Other stake in dollars"), { target: { value: "0" } }); });
+  rerender(<Onboarding />);
+  await skip();
+  expect(row.default_stake_usd).toBe(100);
 });

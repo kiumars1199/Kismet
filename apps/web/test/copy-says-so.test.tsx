@@ -69,3 +69,21 @@ it("sharing a bet: Share and Copy wait for the link with the invite code, and st
     }
   } finally { Reflect.deleteProperty(navigator, "share"); }
 });
+
+it("sharing a bet: the phone's share window refused, the link is copied and it says so; closed, nothing happens (Jan 1)", async () => {
+  oldWay = true;
+  let why = "NotAllowedError";
+  Object.defineProperty(navigator, "share", { configurable: true, value: async () => { throw new DOMException("no", why); } });
+  try {
+    for (why of ["NotAllowedError", "AbortError"]) {
+      render(<ShareSheet marketId="1" />);
+      fireEvent.click(screen.getByTestId("share-bet"));
+      const button = screen.getByRole("button", { name: "Share", hidden: true }) as HTMLButtonElement;
+      await waitFor(() => expect(button.disabled).toBe(false));
+      fireEvent.click(button);
+      if (why === "NotAllowedError") await screen.findByText("Link copied");
+      else { await new Promise((r) => setTimeout(r, 20)); expect(screen.queryByText("Link copied")).toBeNull(); }
+      cleanup();
+    }
+  } finally { Reflect.deleteProperty(navigator, "share"); }
+});

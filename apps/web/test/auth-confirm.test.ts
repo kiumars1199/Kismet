@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
+let signedIn = false;
+const getUser = vi.fn(async () => ({ data: { user: signedIn ? { id: "u1" } : null } }));
 const verifyOtp = vi.fn(async () => ({ data: { user: null }, error: { message: "bad" } }));
 vi.mock("@/lib/auth/server", async (orig) => ({
   ...(await orig<typeof import("@/lib/auth/server")>()),
   authEnabled: () => true,
-  supabaseServer: async () => ({ auth: { verifyOtp, exchangeCodeForSession: vi.fn() } }),
+  supabaseServer: async () => ({ auth: { verifyOtp, exchangeCodeForSession: vi.fn(), getUser } }),
 }));
 const { GET, POST } = await import("@/app/auth/callback/route");
 
@@ -43,6 +45,25 @@ describe("a link from the email templates: where it goes afterwards", () => {
     expect(u.pathname).toBe("/auth/confirm");
     expect(u.searchParams.get("type")).toBe("email");
     expect(u.searchParams.get("next")).toBe("/m/123");
+  });
+  // Jan 1: read as an ordinary parameter the address was decoded once too often, and a page with two parameters lost the second:
+  // a bet checked before signing up (/check?m=…&side=1) came back on its other side.
+  it("keeps the whole page, with every parameter, as Supabase fills it in", async () => {
+    const u = await to("token_hash=abc&type=email&redirect_to=https://kismetodds.com/auth/callback?next=%2Fcheck%3Fm%3D6417673%26side%3D1");
+    expect(u.searchParams.get("next")).toBe("/check?m=6417673&side=1");
+    const v = await to("token_hash=abc&type=email&redirect_to=https://kismetodds.com/auth/callback?next=%2F%3Fview%3Dflags%26t%3Dsports.nfl%26fav%3D1");
+    expect(v.searchParams.get("next")).toBe("/?view=flags&t=sports.nfl&fav=1");
+  });
+  it("and the same page when the whole address arrives percent-encoded", async () => {
+    const u = await to(`token_hash=abc&type=email&redirect_to=${encodeURIComponent("https://kismetodds.com/auth/callback?next=%2Fcheck%3Fm%3D6417673%26side%3D1")}`);
+    expect(u.searchParams.get("next")).toBe("/check?m=6417673&side=1");
+  });
+  it("as written, another site's address is still the default page", async () => {
+    for (const r of ["https://evil.test/auth/callback?next=%2Fbets", "https://kismetodds.com.evil.test/?next=/bets", "javascript:alert(1)", "//evil.test/x?next=/bets"]) {
+      const u = await to(`token_hash=abc&type=email&redirect_to=${r}`);
+      expect(u.origin).toBe("https://kismetodds.com");
+      expect(u.searchParams.get("next"), r).toBe("/");
+    }
   });
   it("also when the whole address arrives percent-encoded", async () => {
     const u = await to(`token_hash=abc&type=email&redirect_to=${encodeURIComponent("https://kismetodds.com/auth/callback?next=%2Fpricing%3Fstart%3Dpro_yearly")}`);
@@ -99,3 +120,28 @@ describe("the account service itself fails while a link is opened", () => {
     expect(await open()).toContain("/login?error=link&next=%2Fbets");
   });
 });
+
+// Jan 1: two endings that said the wrong thing, or nothing
+describe("links that did not sign anyone in", () => {
+  const post = async (fields: Record<string, string>) => (await POST(new Request("https://kismetodds.com/auth/callback", { method: "POST", body: new URLSearchParams(fields), headers: { origin: "https://kismetodds.com", "content-type": "application/x-www-form-urlencoded" } }))).headers.get("location")!;
+  it("a used reset link, opened again by the person it signed in: the set-password page, not Log in (which forwards them to Today unsaid)", async () => {
+    signedIn = true;
+    expect(new URL(await post({ token_hash: "used", type: "recovery", next: "/reset-password" })).pathname).toBe("/reset-password");
+    signedIn = false;
+    expect(await post({ token_hash: "used", type: "recovery", next: "/reset-password" })).toContain("/login?error=reset");
+  });
+  it("a used sign-in link is still 'that link didn't work', signed in or not", async () => {
+    signedIn = true;
+    expect(await post({ token_hash: "used", type: "magiclink", next: "/bets" })).toContain("/login?error=link&next=%2Fbets");
+    signedIn = false;
+  });
+  it("back from Google with no code (Cancel pressed there): its own words, and the page they were headed for is kept", async () => {
+    const to = (await GET(new Request("https://kismetodds.com/auth/callback?next=%2Fpricing&error=access_denied&error_description=x"))).headers.get("location")!;
+    expect(to).toContain("/login?error=google-back&next=%2Fpricing");
+    const old = (await GET(new Request("https://kismetodds.com/auth/callback?error=access_denied&error_code=otp_expired"))).headers.get("location")!;
+    expect(old).toContain("/login?error=link");   // an expired change-of-email link, not Google
+    const bare = (await GET(new Request("https://kismetodds.com/auth/callback"))).headers.get("location")!;
+    expect(bare).toContain("/login?error=link");
+  });
+});
+

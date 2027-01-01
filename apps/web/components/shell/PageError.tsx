@@ -5,7 +5,8 @@
 // by the layout, it comes with the code every page needs anyway. Same place in the tree, same screen. e2e/first-load.spec.ts.
 import { unstable_rethrow, usePathname } from "next/navigation";
 import Link from "next/link";
-import { Component, useEffect, useState, type ReactNode } from "react";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { Component, startTransition, useContext, useEffect, useState, type ReactNode } from "react";
 import "./translateGuard";   // a translated page must not end on this screen: see that file
 import { btnGhost, btnPrimary } from "@/components/kit/classes";   // not the kit: its client code would load on every page
 
@@ -91,6 +92,12 @@ function Updated({ error }: { error: unknown }) {
 
 function Screen({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => { console.error(error); }, [error]);
+  // "Try again" only drew again what the server had already sent (Jan 1): when the page failed on the server, that is the failure
+  // itself, so the same screen came straight back however long the visitor waited, and the only way on was to reload by hand. It asks
+  // the server for the page again first. Together, so the screen stays until the new answer is here. The router is read from its
+  // context, not useRouter(): this screen must never be what throws.
+  const router = useContext(AppRouterContext);
+  const again = () => startTransition(() => { router?.refresh(); reset(); });
   if (staleBuild(error)) return <Updated error={error} />;
   return (
     <section className="mx-auto flex max-w-xl flex-col items-start gap-4 py-16 md:py-24">
@@ -102,8 +109,9 @@ function Screen({ error, reset }: { error: Error & { digest?: string }; reset: (
       </p>
       {error.digest && <p className="text-xs text-muted">Reference: <code className="tabular-nums">{error.digest}</code></p>}
       <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" onClick={reset} className={btnPrimary}>Try again</button>
-        <Link href="/" className={btnGhost}>Go to Today</Link>
+        <button type="button" onClick={again} className={btnPrimary}>Try again</button>
+        {/* on Today already, the link goes nowhere new and the error stayed: there it tries again too */}
+        <Link href="/" onClick={() => { if (window.location.pathname === "/") again(); }} className={btnGhost}>Go to Today</Link>
       </div>
     </section>
   );

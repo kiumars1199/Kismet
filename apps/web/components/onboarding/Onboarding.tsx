@@ -12,7 +12,7 @@ import { FilterState } from "@/lib/filters/state";
 import { money } from "@/lib/format";
 import { useMe } from "@/lib/me";
 import { otherStakeText, otherStakeUsd } from "@/lib/onboarding/other-stake";
-import { DEMO_MODE, getRepo, repoReady } from "@/lib/repo";
+import { DEMO_MODE, getRepo, isRepoReady, repoReady } from "@/lib/repo";
 import { useProfile } from "@/lib/repo/hooks";
 import { DEFAULT_PROFILE } from "@/lib/repo/types";
 import { navigationKind } from "@/lib/auth/email-wait";
@@ -170,6 +170,9 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
     try {
       // Signed in: wait until AuthBoot has switched to the account store, or the flag would land only in this browser.
       if (!DEMO_MODE) await within(repoReady, 8_000).catch(() => {});
+      // Still not loaded (Jan 1): the save below would land only in this browser and read as done. The reminder on Today then never
+      // tried again, and the next sign-in opened setup a second time. Said as a failed save instead, which leaves the reminder on.
+      if (!isRepoReady()) throw new Error("the account had not loaded");
       // Topic taps may still be saving (80-400 ms each, in order). The landing filter is the list on the tiles, never the answer of
       // whichever save happened to come back first: wait for the saves (2 s at most, then send the list once more with keepalive).
       await settleTopicSaves(2_000);
@@ -206,13 +209,22 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   // A choice on step 2 that could not be saved says so (Dec 28, interruption review). The save was fired and forgotten: with no
   // connection the choice was shown, then quietly undone, and setup finished as if it had been kept. Cleared by the next save that works.
   const saveChoice = (p: Parameters<ReturnType<typeof getRepo>["profile"]["patch"]>[0]) => {
+    // Tapped before the account has loaded (a slow connection, a refresh on step 2; Jan 1): the choice went to this browser's own
+    // store, showed as chosen, and was quietly gone when the account arrived. It is shown at once as before, and sent again then.
+    if (!isRepoReady()) void within(repoReady, 8_000).then(() => getRepo().profile.patch(p)).then(
+      () => setError((e) => (e === CHOICE_NOT_SAVED ? null : e)),
+      (e: unknown) => { if (!(e instanceof SignedOut)) setError(CHOICE_NOT_SAVED); },
+    );
     getRepo().profile.patch(p).then(
       () => setError((e) => (e === CHOICE_NOT_SAVED ? null : e)),
       // signed out under the page: the "You're signed out" notice already says what to do, and "check your connection" would be wrong
       (e: unknown) => { if (!(e instanceof SignedOut)) setError(CHOICE_NOT_SAVED); },
     );
   };
-  const setStake = (usd: number) => { setStakePicked(true); if (usd > 0) saveChoice({ default_stake_usd: usd }); };
+  // "0" or "." in the Other field is no amount (Jan 1): it counted as a choice, so the never-chosen $100 lit up and the $10 was not saved at the end.
+  // It is not a choice, and it does not undo one either (Jan 1, review): $100 tapped, then "0" typed in Other, marked nothing as chosen
+  // again, and the end of setup wrote $10 over the $100 they had picked.
+  const setStake = (usd: number) => { if (!(usd > 0)) return; setStakePicked(true); saveChoice({ default_stake_usd: usd }); };
   const choice = (on: boolean) =>
     `flex min-h-12 items-center rounded-button border px-4 py-3 text-left text-sm ${on ? "border-accent bg-accent-bg text-accent" : "border-border bg-input text-soft hover:border-accent-border hover:text-text"}`;
 
