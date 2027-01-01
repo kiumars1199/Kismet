@@ -163,8 +163,6 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
                 {label}
               </button>
             ))}
-            {/* "All" holds Kalshi's bets only with a search; nothing said so (Jan 1) */}
-            {state.venue === "all" && !state.q?.trim() && <p data-testid="venue-note" className="w-full text-[13px] text-muted">These are Polymarket&apos;s bets. To see Kalshi&apos;s, tap Kalshi or search.</p>}
           </div>
         )}
         <FilterPills state={state} mode="markets" facets={kalshiView ? undefined : sc.facets} meta={meta} onChange={set} onReset={reset} kalshiView={kalshiView} kalshiTopics={data?.kalshi?.topic_counts} typedOrder={data?.search?.chips.find((c) => c.kind === "sort")?.label.replace(/ first$/, "")} />

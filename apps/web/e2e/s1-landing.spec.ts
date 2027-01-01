@@ -11,7 +11,6 @@ test("S1 / is Best bets → All markets rows + freshness pill", async ({ page })
   await expect(page.getByTestId("kalshi-row").first()).toBeVisible();
   await page.getByTestId("venue-chips").getByRole("button", { name: "All", exact: true }).click();
   await expect(page).toHaveURL(/\/markets$/);
-  await expect(page.getByTestId("venue-note")).toBeVisible();   // says whose bets these are
   await expect(page.locator("[data-row]").first()).toBeVisible();
   await expect(page.getByTestId("freshness")).toBeVisible();
   await expect(page.getByText(/bets? match/)).toBeVisible();
