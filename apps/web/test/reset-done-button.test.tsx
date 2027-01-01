@@ -26,3 +26,24 @@ it("a failed save keeps the form and says why", async () => {
   await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Check your connection"));
   expect(screen.queryByRole("link", { name: "Go to Today" })).toBeNull();
 });
+
+// Jan 1: the form held a new password and no account, so a phone's password manager saved it with no name, or under another address.
+it("the form names the account for a password manager, out of sight, and sends only the password", async () => {
+  const fetchMock = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(new Response("{}")));
+  vi.stubGlobal("fetch", fetchMock);
+  const { container } = render(<ResetForm email="sam@example.com" />);
+  const who = container.querySelector<HTMLInputElement>('input[autocomplete="username"]')!;
+  expect(who.value).toBe("sam@example.com");
+  expect(who.hidden).toBe(true);
+  expect(who.readOnly).toBe(true);
+  expect(who.compareDocumentPosition(container.querySelector('input[autocomplete="new-password"]')!) & Node.DOCUMENT_POSITION_FOLLOWING, "before the password, as managers read a form").toBeTruthy();
+  expect(screen.queryAllByRole("textbox")).toHaveLength(0);   // nothing new to see or type in (a password box has no textbox role)
+  fireEvent.change(screen.getByLabelText("New password", { selector: "input" }), { target: { value: "a new long password 9" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save new password" })); });
+  expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body))).toEqual({ password: "a new long password 9" });
+});
+
+it("no address known: no empty account field for a manager to fill with a guess", () => {
+  const { container } = render(<ResetForm />);
+  expect(container.querySelector('input[autocomplete="username"]')).toBeNull();
+});
