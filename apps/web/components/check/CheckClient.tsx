@@ -74,6 +74,8 @@ export const LIMIT_TRIAL_NOTE = "New here? Your first 7 days are free. Cancel an
 /** Who can still start a trial, as far as the browser knows (Plans' trialOffered; checkout decides again): a visitor or a Free account that has not had one. */
 export const trialOpen = (me: Pick<MeResponse, "user" | "tier" | "trialed" | "demo" | "billing"> | null): boolean =>
   !!me && !me.demo && me.billing && me.tier === "free" && !(me.user && me.trialed);
+/** Under a Kalshi row, for a visitor who is signed out. */
+export const KALSHI_ROW_SIGNUP = "Opens after a free sign-up";
 export const NO_MATCH_TEXT = "No open bets match those words. Try a team or a topic.";
 /** Under a signed-out visitor's result (Dec 24): they have just seen what Kismet does, and the only way on was the small "Sign up" in the
  *  header. The front page's own button and line (components/landing/Landing.tsx CTA_TEXT, NO_RISK; kept equal by test/check-signup-card.test.tsx:
@@ -556,7 +558,14 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
                 className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border after:size-2 after:flex-none after:rotate-45 after:border-r-2 after:border-t-2 after:border-faint after:content-['']">
                 {/* four lines, not two (Dec 28): zoomed in, or with larger text, "Chiefs to win by 10 or more points (vs…" lost the other team,
                     which is what tells two rows apart. Still capped, for a title that is a paragraph. */}
-                <span data-testid="check-hit-title" className="line-clamp-4 min-w-0 flex-1 break-words">{h.question}</span><span className="flex-none text-muted">{h.outcome}</span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span data-testid="check-hit-title" className="line-clamp-4 break-words">{h.question}</span>
+                  {/* Signed out, a Kalshi bet opens on its own page, which asks for a free account first. The row looked like every
+                      other one, so the tap ended on "Sign up free to see…" under a page that had just said a check is free (walk-through,
+                      Jan 1). It says so before the tap. */}
+                  {signedOutHere && h.id.startsWith(KALSHI_ID_PREFIX) && <span data-testid="check-hit-signup" className="text-xs text-muted">{KALSHI_ROW_SIGNUP}</span>}
+                </span>
+                <span className="flex-none text-muted">{h.outcome}</span>
               </button>
             </li>
           ))}
