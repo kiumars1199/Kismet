@@ -102,6 +102,12 @@ def test_kalshi_category_and_sport_decide_first():
     assert topic_of("KXUCLARATE", "UCLA Admissions Rate in Fall 2027", "Entertainment") == "other"
 
 
+
+def test_rotten_tomatoes_bets_are_movies():   # Jan 1: they were "other", so the topic Movies was empty
+    assert topic_of("KXRT", "The Beekeeper 2 · Rotten Tomatoes score", "Entertainment") == "culture.movies"
+    assert topic_of("KXRT", "Lords of War · Rotten Tomatoes score", "Entertainment") == "culture.movies"   # not world news
+
+
 def test_every_topic_it_can_return_exists():
     from engine.kalshi_topics import KEYWORDS, LEAGUES, SERIES as RULES, SPORT
     ids = {t for _, t in RULES} | {t for _, t in KEYWORDS} | set(SPORT.values()) | {t for v in LEAGUES.values() for t in v}

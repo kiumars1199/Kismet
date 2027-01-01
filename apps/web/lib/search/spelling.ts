@@ -154,7 +154,7 @@ const STATS: Record<string, string[]> = {
 };
 const STAT = /\b(?:assist|steal|block|(?:double|triple)[ -]double|interception|anytime touchdown|shots on goal|home run|strikeout)(?=s?\b)/g;
 const SUM = /\b(points\W+(?:and )?)?rebounds\b(\W+(?:and )?assists\b)?/;   // "Points + Rebounds + Assists"
-const MAYBE = /° or (?:above|below)|\bocasio\b|\brobert f\.? kennedy\b|\bnext presidential election\b|\bu\.s\. presidential election\b|\bprice up\b|\bgdp\b|\bjobs numbers\b|\bunemployment\b|\b(?:steal|block|(?:double|triple)[ -]double|interception|shots on goal|home run|strikeout)s?\b|mrbeast|\dbps\b|\d\+? bps\b|maintains? rate|\bno change\b|\btie$|\breceptions?\b|\brebounds?\b|\bko\b|\bcfp\b|college football playoff|[a-z]&[a-z]|['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
+const MAYBE = /° or (?:above|below)|\babove -?\$?\d{1,3}(?![\d,])|\brotten tomatoes\b|\bocasio\b|\brobert f\.? kennedy\b|\bnext presidential election\b|\bu\.s\. presidential election\b|\bprice up\b|\bgdp\b|\bjobs numbers\b|\bunemployment\b|\b(?:steal|block|(?:double|triple)[ -]double|interception|shots on goal|home run|strikeout)s?\b|mrbeast|\dbps\b|\d\+? bps\b|maintains? rate|\bno change\b|\btie$|\breceptions?\b|\brebounds?\b|\bko\b|\bcfp\b|college football playoff|[a-z]&[a-z]|['’ʼ]|[a-z]\.[a-z]|\bst\b|\bsaint\b|\d,\d{3}|\dk\b|\btouchdowns?\b|\btds?\b|\bbitcoin\b|\d\+|\bover \d|\bthrees\b|pointers?\b|\b3pt\b|\bassists\b|\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\b/i;   // most titles have none of these: one quick look for them
 /** "fed decision january", "cpi december" found nothing (Dec 27): the titles say "in Jan 2027". On its own: many titles have a date, and need nothing else. */
 const MONTH = /\b(?:Jan|Feb|Mar|Apr|Ju[nl]|Aug|Sept?|Oct|Nov|Dec)\b/;
 const MONTHS: Record<string, string[]> = { Jan: ["january"], Feb: ["february"], Mar: ["march"], Apr: ["april"], Jun: ["june"], Jul: ["july"], Aug: ["august"], Sep: ["september"], Sept: ["september"], Oct: ["october"], Nov: ["november"], Dec: ["december"] };
@@ -180,6 +180,9 @@ function typedInstead(title: string): string[] {
   if (lines.length) out.push("over", "under", ...lines);
   else if (TOTAL.test(s)) out.push("under");
   if (/° or above/.test(s)) out.push("over"); else if (/° or below/.test(s)) out.push("under");   // "miami over 80" (Dec 31)
+  // Jan 1: "gas over 3", "inflation over 3" and "beekeeper over 50" found nothing in Check a bet: the titles say "Above". "Under" is that bet's No. A price in thousands is found by its number (lib/check/typed-price.ts)
+  else if (/\babove -?\$?\d{1,3}(?![\d,])/.test(s)) out.push("over", "under", "below");
+  if (/\brotten tomatoes\b/.test(s)) out.push("tomatometer", "rt", "movie", "movies", "film", "films", "critic", "critics", "review", "reviews", "rating", "ratings", "scores");   // Jan 1: none found one
   if (THREES.test(s)) out.push("threes", "three", "3s", "3pt", "3pm", "3", "pointers", "made");
   if (/\bassists\b/.test(s)) out.push("ast");
   for (const w of s.match(STAT) ?? NONE) out.push(...STATS[w.replace("-", " ")]!);
