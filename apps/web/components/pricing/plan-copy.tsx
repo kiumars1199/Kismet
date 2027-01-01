@@ -10,19 +10,23 @@ import { CONNECTOR_NAME, connectorAllowance } from "@/lib/connector-plan";
  *  because Free's All bets list is capped (the Compare plans table has the limits). */
 export const KALSHI_POINT = "Search Kalshi bets by team or topic";
 
+/** What Premium's parlay builder is. It said "with as many bets as you like" (Jan 1): the builder takes up to 6 (lib/combos.ts MAX_LEGS,
+ *  pinned to this line by test/pricing-true-statements.test.ts), and "no limit" is the parlay checker's, which the table says. */
+export const PARLAY_POINT = "Parlays: build your own, up to 6 bets";
+
 export const PLANS = [
   { id: "free", name: "Free", monthly: 0, yearly: 0, line: "See how it works.",
     points: [FREE_BETS_LINE, "Kalshi prices live · Polymarket {delay}", FREE_CHECK_LIMIT_LINE, "1 saved view · 10 bets in My list", "Results and win-chance charts", KALSHI_POINT] },
   { id: "pro", name: "Pro", monthly: SITE.prices.pro_monthly, yearly: SITE.prices.pro_yearly, line: "For people who bet every week.",
     points: ["Every bet in each payout range, no row limit", "Every filter", "Full price check: order book, stake table, how much you can bet", PRO_CHECKER_POINT, "Alerts by email and on your phone, even when Kismet is closed, no limit", `${CONNECTOR_NAME}: ${connectorAllowance("pro")}`, "My bets with profit and closing-price tracking", "25 saved views · 3 dashboards · CSV export", KALSHI_POINT] },
   { id: "premium", name: "Premium", monthly: SITE.prices.premium_monthly, yearly: SITE.prices.premium_yearly, line: "Everything in Pro, plus new features first.",
-    points: ["Everything in Pro", `${CONNECTOR_NAME}: ${connectorAllowance("premium")}`, "Parlays: build your own, with as many bets as you like", "Unlimited saved views and dashboards"] },
+    points: ["Everything in Pro", `${CONNECTOR_NAME}: ${connectorAllowance("premium")}`, PARLAY_POINT, "Unlimited saved views and dashboards"] },
 ] as const;
 
 /** UI v2 (docs/design/ui-v2/Plans): the short list each card shows; the full list is the Compare plans table below the cards. */
 export const SHORT: Record<string, readonly string[]> = {
   pro: ["Every bet in each payout range", PRO_CHECKER_POINT, "Alerts by email and on your phone", KALSHI_POINT],
-  premium: ["Everything in Pro", "Parlays: build your own, with as many bets as you like", "New features first"],
+  premium: ["Everything in Pro", PARLAY_POINT, "New features first"],
   free: [FREE_BETS_LINE, FREE_CHECK_LIMIT_LINE, "Results and win-chance charts", KALSHI_POINT],
 };
 
