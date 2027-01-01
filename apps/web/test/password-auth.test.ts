@@ -11,7 +11,8 @@ const h = vi.hoisted(() => ({
   updated: [] as string[],
   resets: [] as string[],
   jar: new Map<string, string>(),
-  outage: null as null | { status?: number; message: string },   // the account service itself failing: unreachable (no status) or 5xx
+  outage: null as null | { status?: number; code?: string; message: string },
+  updateError: null as null | { status?: number; code?: string; message: string },   // the account service itself failing: unreachable (no status) or 5xx
   confirms: [] as string[],                                          // "confirm your email" emails sent (new addresses only)
   links: [] as { email: string; create: boolean; to: string }[],     // sign-in links sent
   linkFails: false,
@@ -58,7 +59,7 @@ vi.mock("@/lib/auth/server", () => ({
         h.resets.push(email);
         return { error: null };
       },
-      updateUser: async ({ password }: { password: string }): Promise<Sb> => { h.updated.push(password); return { data: {}, error: null }; },
+      updateUser: async ({ password }: { password: string }): Promise<Sb> => { if (h.updateError) return { data: {}, error: h.updateError }; h.updated.push(password); return { data: {}, error: null }; },
       signOut: async () => ({ error: null }),
     },
   }),
@@ -87,7 +88,7 @@ const signup = (email: string, p = "correct horse") => password(post("/api/auth/
 
 beforeEach(() => {
   abuse.setLimiter(abuse.memoryLimiter());
-  h.user = null; h.outage = null; h.autoConfirm = false; h.deleted = []; h.updated = []; h.resets = []; h.jar.clear();
+  h.user = null; h.outage = null; h.updateError = null; h.autoConfirm = false; h.deleted = []; h.updated = []; h.resets = []; h.jar.clear();
   h.confirms = []; h.links = []; h.linkFails = false;
   h.accounts = new Map([["known@x.test", "correct horse"]]);
 });
@@ -264,6 +265,18 @@ describe("set a new password needs the reset marker", () => {
     await pw.markResetProof("u1", Date.now() - 16 * 60_000);
     expect((await set()).status).toBe(401);
   });
+  // Jan 1: the password the account already has (autofill offers it) was answered with "Choose a stronger password."
+  it("the password the account already has: says so, and the reset link stays usable", async () => {
+    await pw.markResetProof("u1");
+    h.updateError = { status: 422, code: "same_password", message: "New password should be different from the old password." };
+    const res = await set();
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("That is the password this account already has. Choose a different one.");
+    h.updateError = { status: 422, code: "weak_password", message: "Password is known to be weak" };
+    expect((await (await set()).json()).error).toBe("Choose a stronger password.");
+    h.updateError = null;
+    expect((await set()).status).toBe(200);
+  });
   it("a fresh marker for this account: saved, then the marker is used up", async () => {
     await pw.markResetProof("u1");
     expect((await set()).status).toBe(200);
@@ -296,6 +309,19 @@ describe("the account service itself fails", () => {
       expect(body.confirm).toBeUndefined();
       expect(body.error).toMatch(/Couldn't create your account just now/);
     }
+  });
+  // Jan 1: an address the service refuses to send to fell through to "Check your email", for an email that was never sent
+  it("sign up with an address that can't receive mail: says so, the same whether or not an account exists, never 'check your email'", async () => {
+    h.outage = { status: 400, code: "email_address_invalid", message: 'Email address "a@dead.test" is invalid' };
+    const answers = [];
+    for (const email of ["known@x.test", "nobody@dead.test"]) {
+      const res = await signup(email);
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.confirm).toBeUndefined();
+      answers.push(body.error);
+    }
+    expect(answers).toEqual(Array(2).fill("That email address can't receive mail. Check it for a typo, or use another one."));
   });
   it("forgot password: says the email wasn't sent", async () => {
     for (const outage of OUTAGES) {

@@ -1,6 +1,7 @@
 // Email magic link (docs/08). The 18+/Terms box must be ticked; the callback stores accepted_terms_at.
 import { z } from "zod";
 import { guard, rateLimit } from "@/lib/abuse";
+import { ADDRESS_REFUSED, addressRefused } from "@/lib/auth/refused";
 import { authEnabled, safeNext, sameOrigin, supabaseServer } from "@/lib/auth/server";
 import { rememberTerms } from "@/lib/auth/terms";
 import { isAdminEmail } from "@/lib/admin/core";
@@ -44,6 +45,7 @@ export async function POST(req: Request) {
   if (error && !open && error.status !== 429) {
     return Response.json({ error: "New sign-ups are paused right now. If you have an account, check the address." }, { status: 403 });
   }
+  if (addressRefused(error)) return Response.json({ error: ADDRESS_REFUSED }, { status: 400 });   // "Try again" could never work for it
   if (error) {
     const limited = error.status === 429;
     return Response.json({ error: limited ? "Too many tries. Wait a minute and try again." : "Couldn't send the link. Try again." }, { status: limited ? 429 : 400 });
