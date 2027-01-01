@@ -125,8 +125,9 @@ export async function liveSubscriptionIds(stripe: Stripe, who: { userId: string;
   for (const cs of paid) {
     const id = typeof cs.subscription === "string" ? cs.subscription : cs.subscription?.id;
     if (!id || ids.has(id) || verifyClientRef(cs.client_reference_id, now, secret) !== who.userId) continue;
-    const sub = typeof cs.subscription === "object" && cs.subscription ? cs.subscription : await stripe.subscriptions.retrieve(id, undefined, BRIEF);
-    if (!ENDED.has(sub.status)) ids.add(id);
+    const sub = typeof cs.subscription === "object" && cs.subscription ? cs.subscription : await stripe.subscriptions.retrieve(id, undefined, BRIEF)
+      .catch((e: unknown) => { if ((e as { code?: string } | null)?.code === "resource_missing") return null; throw e; });   // gone there: this one only, the ones found above still count
+    if (sub && !ENDED.has(sub.status)) ids.add(id);
   }
   return [...ids];
 }

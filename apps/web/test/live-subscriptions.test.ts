@@ -33,6 +33,11 @@ describe("liveSubscriptionIds", () => {
     const stripe = { subscriptions: { list: () => ({ autoPagingToArray: async () => { throw gone; } }) }, checkout: { sessions: { list: () => list([{ id: "cs_1", client_reference_id: ref("u1"), subscription: { id: "sub_x", status: "active" } }]) } } } as never;
     expect(await liveSubscriptionIds(stripe, { userId: "u1", customer: "cus_gone" }, SECRET)).toEqual(["sub_x"]);
   });
+  it("a paid page's subscription that Stripe no longer has leaves the others found", async () => {
+    const gone = Object.assign(new Error("No such subscription"), { code: "resource_missing" });
+    const stripe = { subscriptions: { list: () => list([{ id: "sub_a", status: "active" }]), retrieve: async () => { throw gone; } }, checkout: { sessions: { list: () => list([{ id: "cs_1", client_reference_id: ref("u1"), subscription: "sub_gone" }]) } } } as never;
+    expect(await liveSubscriptionIds(stripe, { userId: "u1", customer: "cus_1" }, SECRET)).toEqual(["sub_a"]);
+  });
   it("Stripe failing is not 'nothing to cancel': it throws", async () => {
     const stripe = { subscriptions: { list: () => ({ autoPagingToArray: async () => { throw new Error("down"); } }) } } as never;
     await expect(liveSubscriptionIds(stripe, { userId: "u1", customer: "cus_1" }, SECRET)).rejects.toThrow("down");

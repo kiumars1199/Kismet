@@ -40,10 +40,14 @@ export function typedSides<R extends Row>(rows: readonly R[], q: string, read: (
 /** Who wins a game. Not a draw, nor "Florentino Perez out as Real Madrid president", which has the same type and led "real madrid" (Jan 1). */
 export const winsGame = ({ market: m }: { market: StoreMarket }): boolean => m.market_type === "moneyline" && !/\bdraw\b/i.test(m.question) && (!!m.starts_at || / (?:vs\.?|at|@) /i.test(m.event ?? ""));
 
+/** A sport or league and nothing else, a day at most: "nfl", "college football", "nba today". */
+export const onlySport = (p: ParsedQuery): boolean => !p.text.length && !!p.topics?.length && p.topics.every((t) => t.startsWith("sports.")) && !p.periods?.length;
+
 /** Who wins the game before its other bets: "man u" began with "to win by 2 or more goals" and had "to beat Brighton" fourth. The rest keep their order. */
 export function winnersFirst<R extends Row>(rows: readonly R[], q: string, read: (s: string) => ParsedQuery): R[] {
   const p = read(q);
-  if (!p.text.length || p.marketTypes?.length || p.side || p.pays || p.chance || p.price) return [...rows];
+  // "nfl" began with a touchdown scorer and "college football" with four 1st-half bets (Jan 1)
+  if (!(p.text.length || onlySport(p)) || p.marketTypes?.length || p.side || p.pays || p.chance || p.price) return [...rows];
   return [...rows.filter(winsGame), ...rows.filter((r) => !winsGame(r))];
 }
 

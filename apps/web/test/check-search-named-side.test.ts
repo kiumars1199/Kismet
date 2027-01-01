@@ -52,5 +52,6 @@ it("who wins the game leads, unless the words ask for another bet", () => {
   const goals = yesNo("g", "Will Manchester United win by 2 or more?"), win = bet("w", ["Yes", "No"]), order = (q: string) => winnersFirst([goals, win], q, (s) => parse(s)).map((r) => r.market.id);
   win.market.event = "Manchester United FC vs. Brighton & Hove Albion FC";
   expect(order("man u")).toEqual(["w", "g"]);
-  for (const q of ["soccer", "man u spread", "man u 1.5x"]) expect(order(q), q).toEqual(["g", "w"]);
+  expect(order("soccer")).toEqual(["w", "g"]);   // Jan 1: a sport alone leads with who wins too
+  for (const q of ["man u spread", "man u 1.5x"]) expect(order(q), q).toEqual(["g", "w"]);
 });
