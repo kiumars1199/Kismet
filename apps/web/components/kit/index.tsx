@@ -138,11 +138,12 @@ function CloseButton({ onClick, label: l = "Close" }: { onClick: () => void; lab
   );
 }
 
-/** How big a stat's number is written: one with no space stays on one line, so a long one is smaller. "−$120,000" broke after its minus on every
- *  iPhone (under it, "$120,000" read as a profit) and "$1,300,000" ran out of its tile (Jan 1). Sized for two tiles across 320 px. */
+/** How big a stat's number is written: one with no space stays on one line, so a long one is smaller where the phone is narrower. "−$120,000" broke
+ *  after its minus (under it, "$120,000" read as a profit) and "$1,300,000" ran out of its tile (Jan 1). Measured for two tiles across: "−$120,000"
+ *  is 136 px at 26 px, and a tile has 160 on a 440 px phone, 135 at 390, 104 at 320. */
 const statSize = (v: ReactNode) => {
   if (typeof v !== "string" || /\s/.test(v) || v.length < 8) return "text-[26px]";
-  return `whitespace-nowrap ${v.length > 10 ? "text-base" : v.length > 8 ? "text-lg" : "text-[22px]"}`;
+  return `whitespace-nowrap ${v.length > 9 ? "text-[22px] max-[409px]:text-lg max-[359px]:text-base" : "text-[26px] max-[409px]:text-[22px] max-[359px]:text-lg"}`;
 };
 
 /** Small stat: label over a big number. `info` (an InfoTip) explains it on a tap. */
