@@ -216,6 +216,12 @@
 body:has([data-combo-pending]) footer { visibility: hidden; animation: combo-footer 0s 1.5s forwards; }
 @keyframes combo-footer { to { visibility: visible; } }
 
+/* Sign-up and Log in before the scripts are here: a tap shows "One moment…" and the form is sent when they arrive. When they never do
+   (blocked, or the request failed) it said "One moment…" for good (Jan 1). After 10 s a second line offers the page afresh. No scripts are
+   there to count, so the stylesheet does: the line takes no room until then. */
+@keyframes late-note { to { visibility: visible; max-height: 8rem; } }
+.late-note { visibility: hidden; max-height: 0; overflow: hidden; animation: late-note 0s linear 10s forwards; }
+
 /* The page arrives in pieces. Under a page shorter than the screen the footer stands at the bottom edge, so with half of it here it was drawn low and
    jumped up 200 px when the rest came (Dec 31, /state). It shows once it is whole; a browser without :has() skips this and shows it as before. */
 footer[data-site-footer]:not(:has(> [data-end])) { visibility: hidden; }

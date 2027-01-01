@@ -1,7 +1,8 @@
 // Email magic link (docs/08). The 18+/Terms box must be ticked; the callback stores accepted_terms_at.
 import { z } from "zod";
 import { guard, rateLimit } from "@/lib/abuse";
-import { ADDRESS_REFUSED, addressRefused } from "@/lib/auth/refused";
+import { ADDRESS_REFUSED, addressRefused, emailRefused } from "@/lib/auth/refused";
+import { EMAIL_WRONG } from "@/lib/auth/email-typo";
 import { authEnabled, safeNext, sameOrigin, supabaseServer } from "@/lib/auth/server";
 import { rememberTerms } from "@/lib/auth/terms";
 import { isAdminEmail } from "@/lib/admin/core";
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
   const raw = await readJson(req, 4_096);   // RT-12: bounded
   if (raw === TOO_LARGE) return tooLarge();
   const parsed = Body.safeParse(raw);
-  if (!parsed.success) return Response.json({ error: "Enter a valid email and tick the box" }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: emailRefused(parsed.error.issues) ? EMAIL_WRONG : "Enter a valid email and tick the box" }, { status: 400 });
   const { email, next } = parsed.data;
   const perEmail = await rateLimit("auth_email", `email:${email.trim().toLowerCase()}`);   // 5 per 15 min per address
   if (perEmail) {

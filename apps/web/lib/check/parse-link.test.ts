@@ -209,4 +209,17 @@ describe("more than one link in a paste (Jan 1)", () => {
     expect(venueLinks(`${a}/ ${a.toUpperCase().replace("HTTPS", "https")}`)).toEqual([`${a}/`]);
     expect(venueLinks(a)).toEqual([a]);
   });
+  it("two of our own links are two, though they differ only after the '?'", async () => {
+    const { kismetBet, kismetParlay, linkIn, venueLinks } = await import("./parse-link");
+    const bet = (m: string, more = "") => `https://kismetodds.com/check?m=kalshi%3A${m}${more}`, legs = (l: string) => `https://kismetodds.com/check/combo?legs=${l}`;
+    for (const two of [[bet("KXNFLGAME-27JAN03NEDEN-DEN"), bet("KXNBAGAME-27JAN02LALBOS-LAL")], [bet("A-1-B", "&side=0"), bet("A-1-B", "&side=1")], [legs("a:0,b:1"), legs("a:0,c:1")]]) {
+      const typed = two.join(" and ");
+      expect(venueLinks(typed)).toEqual(two);
+      expect(linkIn(typed)).toBe(typed);   // not the first one, silently
+      expect(kismetBet(typed) ?? kismetParlay(typed)).toBeNull();
+    }
+    // the same one twice, with a tracking tail or "&side=0", is one
+    expect(venueLinks(`${bet("A-1-B")} ${bet("A-1-B", "&side=0&utm_source=x")}.`)).toEqual([bet("A-1-B")]);
+    expect(kismetBet(`${bet("A-1-B")} ${bet("A-1-B")}`)).toEqual({ m: "kalshi:A-1-B", side: 0 });
+  });
 });

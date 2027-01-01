@@ -127,9 +127,16 @@ function Combobox() {
   useEffect(() => {
     if (!open || !typed || isLink(typed)) return setRes(null);
     const ac = new AbortController();
-    const t = setTimeout(() => fetchSuggest(typed.slice(0, MAX_Q), view, { signal: ac.signal }).then(setRes, () => {}), 80);
+    const t = setTimeout(() => fetchSuggest(typed.slice(0, MAX_Q), view, { signal: ac.signal }).then(setRes, () => { if (!ac.signal.aborted) setRes(null); }), 80);
     return () => (clearTimeout(t), ac.abort());
   }, [typed, open, view]);
+
+  // The last answer stays until the next one is here, while the words only got longer or shorter. Each letter took the whole list away for as
+  // long as the answer needed: on a phone it blinked with every letter, and the "Search for" row jumped up and down under the thumb (Jan 1).
+  const cur = useMemo(() => {
+    const q = typed.slice(0, MAX_Q).toLowerCase(), was = res?.q.toLowerCase();
+    return q && was && (q.startsWith(was) || was.startsWith(q)) ? res : null;
+  }, [typed, res]);
 
   const items = useMemo<Item[]>(() => {
     if (!typed) {
@@ -143,7 +150,7 @@ function Combobox() {
         ...POPULAR.map((t) => ({ kind: "topic" as const, label: t.label, id: t.id, meta: "" })),
       ];
     }
-    const r = res?.q === typed.slice(0, MAX_Q) ? res : null;
+    const r = cur;
     const low = typed.toLowerCase();
     const views = inBarOrder(presets).filter((p) => p.name.toLowerCase().includes(low)).slice(0, 1).flatMap((p) => {
       const v = viewById(p.id, presets);
@@ -159,13 +166,12 @@ function Combobox() {
       ...views,
       { kind: "all" as const, label: typed },
     ].slice(-10);
-  }, [typed, res, recent, presets]);
+  }, [typed, cur, recent, presets]);
 
   // the suggestions came back empty for what's typed: say so above the "search for it" row, so it isn't a silent list
-  const cur = typed && res?.q === typed.slice(0, MAX_Q) ? res : null;
   const noMatch = !!cur && !cur.entities?.length && !cur.topics?.length && !cur.markets?.length;
 
-  useEffect(() => setActive(-1), [typed]);
+  useEffect(() => setActive(-1), [typed, res]);   // new rows: the one picked with the arrow keys may be another bet now
 
   const remember = (q: string) => {
     const next = [q, ...recent.filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 8);
@@ -297,7 +303,7 @@ function Combobox() {
     ? [["Teams & players", ["entity"]], ["Topics", ["topic"]], ["Bets", ["market"]], ["Your saved views", ["view"]], ["", ["all"]]]
     : [["Recent searches", ["recent"]], ["Your saved views", ["view"]], ["Popular topics", ["topic"]]];
   const optId = (i: number) => `${listId}-o${i}`;
-  const line = typed && res?.q === typed.slice(0, MAX_Q) ? res.line : "";
+  const line = cur?.line ?? "";
 
   return (
     <div
