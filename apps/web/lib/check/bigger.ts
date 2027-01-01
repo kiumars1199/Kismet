@@ -30,8 +30,7 @@ export function biggerPayout(store: Store, marketId: string, side: 0 | 1, allowe
   });
   // Same game, then same sport, then the same kind of thing (another sport for a sports bet). Nothing else (Jan 1): under an NFL check the
   // card offered "Paris high exactly 17°C", which a first-time visitor read as a mistake. No related bet → no card.
-  const kind = (n: string | null | undefined) => (n ?? "").split(".")[0];
-  const rank = (r: (typeof rows)[number]) => (r.market.event_id === cur.event_id ? 3 : r.market.niche === cur.niche ? 2 : kind(cur.niche) && kind(r.market.niche) === kind(cur.niche) ? 1 : 0);
+  const rank = (r: (typeof rows)[number]) => (r.market.event_id === cur.event_id ? 3 : r.market.niche === cur.niche ? 2 : r.market.category === cur.category ? 1 : 0);
   const chance = (r: (typeof rows)[number]) => (honest ? chanceOf(r.market, r.side).p : (r.side.win_prob as number));
   rows.sort((a, b) => rank(b) - rank(a) || chance(b) - chance(a));
   const r = rows[0] && rank(rows[0]) > 0 ? rows[0] : undefined;
