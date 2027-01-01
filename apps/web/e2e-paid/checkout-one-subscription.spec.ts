@@ -51,6 +51,8 @@ test("a Free account gets a checkout; once on a plan, a second one is refused an
   await stale.getByTestId("checkout-premium").click();
   await expect(stale.getByText("You already have a plan. To change or cancel it, open Manage billing on your Account page.")).toBeVisible({ timeout: 15_000 });
   await expect(stale).toHaveURL(/\/pricing/);
+  // the message names the Account page: there is a way to it (Jan 1)
+  await expect(stale.getByTestId("to-account-premium")).toHaveAttribute("href", "/account");
   await stale.close();
 
   // the plan is untouched, and the account page still offers the portal
