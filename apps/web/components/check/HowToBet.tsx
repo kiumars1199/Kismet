@@ -58,7 +58,7 @@ export function HowToBet({ links, side }: { links: { venue: VenueId; url: string
               <ol data-testid="howto-steps" className="flex list-decimal flex-col gap-2 pl-5 text-sm text-soft">
                 {g.steps.map((s) => <li key={s.text}>{s.text}</li>)}
               </ol>
-              {side && <p data-testid="howto-side" className="text-sm text-soft">The side you checked here is <strong className="font-semibold text-text">{side}</strong>. Pick that one there.</p>}
+              {side && <p data-testid="howto-side" className="text-sm text-soft">The side you checked here is <strong className="font-semibold text-text">{side}</strong>. Make sure that is the one you pick there.</p>}
               <details data-testid="howto-sources" className="text-[13px] text-muted">
                 <summary className="min-h-11 cursor-pointer py-2">Where these steps come from</summary>
                 <ol className="flex list-decimal flex-col gap-1.5 pl-5 pb-2">
