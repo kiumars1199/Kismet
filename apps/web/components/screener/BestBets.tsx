@@ -124,7 +124,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   const zeroNow = !!data && !error && data.total === 0 && !busy;
   const q = state.q?.trim() || "";   // UI v2 Search: best bets that match first, then the other markets with no edge
   const [firstOther, setFirstOther] = useState<ApiRow | null | undefined>();
-  const { counts: tabCounts, ready: countsReady } = useRangeCounts(state, scanned);
+  const { counts: tabCounts, ready: countsReady } = useRangeCounts(sc.query, scanned);
   const counts = countsReady ? tabCounts : tabCounts.map(() => null);   // what the page says and where it goes: never from another filter's counts
   // the topic has no best bet in ANY range: a range tab picked over a sport with bets elsewhere is the Ice empty state instead (next range)
   // M7: a payout range with no bets is never the view: go to the next range that has some (nearest after it). Once per range, so two

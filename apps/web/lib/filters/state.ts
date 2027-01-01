@@ -16,6 +16,9 @@ export const PeriodEnum = z.enum(["full", "1H", "2H", "1Q", "2Q", "3Q", "4Q"]);
 export const FrequencyEnum = z.enum(["recurring", "15M", "hourly", "daily", "weekly"]);
 export const SideChoice = z.enum(["best", "yes", "no", "favorite", "underdog"]);
 
+/** Saved bets sent in one link: a longer one is refused on the way. */
+export const IDS_MAX = 100;
+
 export const FilterState = z.object({
   v: z._default(z.literal(1), 1),
   q: z.optional(z.string().check(z.maxLength(120))),
@@ -51,6 +54,7 @@ export const FilterState = z.object({
   volume_min: z.optional(z.number().check(z.gte(0))), volume_24h_min: z.optional(z.number().check(z.gte(0))),
   liquidity_min: z.optional(z.number().check(z.gte(0))), spread_max: z.optional(z.number().check(z.gte(0))),
   watchlisted_only: z.optional(z.boolean()), favorites_only: z.optional(z.boolean()),
+  ids: z.optional(z.array(z.string().check(z.maxLength(120))).check(z.maxLength(IDS_MAX))),   // only these bets: what "My list only" asks the server for (lib/filters/user.ts), never in the page's own link
   strict_tier: z.optional(z.boolean()),               // UI v2 home: a payout range keeps tier "best" (tierOf); the old multiplier filter still widens
   group_by_event: z._default(z.boolean(), true),
   ladder: z._default(z.boolean(), false),   // T-cov3, Best bets only: one bet per event + moreInEvent (lib/data/edge.ts ladder); off until the engine counts mirror it

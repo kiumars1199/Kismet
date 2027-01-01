@@ -13,7 +13,8 @@ import { DASH, edge, money, pct, price, ret, sideEdge, formatCount, timeIsStart 
 import { betQuote } from "@/lib/betFigures";
 import type { FilterState } from "@/lib/filters/state";
 import { summarize } from "@/lib/journal";
-import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
+import { resolveUserFilters, savedKeys } from "@/lib/filters/user";
+import { useCollection, usePicked, useProfile, useStoreState } from "@/lib/repo/hooks";
 import type { WatchSnapshot } from "@/components/watch/WatchStar";
 import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { DashboardPanel, WatchlistItem } from "@/lib/repo/types";
@@ -148,12 +149,17 @@ function MarketRows({ rows, pro }: { rows: ApiRow[]; pro: boolean }) {
 }
 
 const BOX_ROWS = 6;
+/** A view saved with "My list only" or "My topics only" on, as the bets and topics they stand for (Jan 1: its box always said nothing matched). */
+function useMine(state: FilterState): FilterState {
+  const saved = usePicked("watchlist", (list) => (state.watchlisted_only ? savedKeys(list) : ""));
+  return resolveUserFilters(state, { favorites: useProfile().favorite_topics, saved });
+}
 /** How many bets a view has, as the All bets page counts them: every list on that page. */
 const foundIn = (d: Awaited<ReturnType<typeof fetchView>>) => d.total + (d.kalshi?.total ?? 0) + (d.unpriced?.total ?? 0);
 
 function PresetTable({ state }: { state: FilterState }) {
   const pro = useProfile().numbers_mode === "pro";
-  const q = { ...state, group_by_event: false, page: 1, page_size: BOX_ROWS };
+  const q = { ...useMine(state), group_by_event: false, page: 1, page_size: BOX_ROWS };
   const r = useLoad(JSON.stringify(q), () => fetchView(q));
   if (r.error) return <Failed />;
   if (!r.data) return <Loading />;
@@ -171,7 +177,7 @@ function PresetTable({ state }: { state: FilterState }) {
 }
 
 function Kpi({ state }: { state: FilterState }) {
-  const base = { ...state, group_by_event: false, page: 1, page_size: 1 };
+  const base = { ...useMine(state), group_by_event: false, page: 1, page_size: 1 };
   const home = state.view === "flags" && !!state.strict_tier;   // Today's list is ranked by chance, and a Kalshi bet has no estimated return
   const best = home ? base : { ...base, sort: { key: "roi" as const, dir: "desc" as const } };
   const soon = { ...base, closes_within_h: Math.min(6, state.closes_within_h ?? 6) };

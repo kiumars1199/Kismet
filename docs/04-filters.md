@@ -64,6 +64,7 @@ export const FilterState = z.object({
   volume_min: z.number().optional(), volume_24h_min: z.number().optional(),
   liquidity_min: z.number().optional(), spread_max: z.number().optional(),
   watchlisted_only: z.boolean().optional(), favorites_only: z.boolean().optional(),
+  ids: z.array(z.string().max(120)).max(100).optional(),   // the browser sends the saved bets here for watchlisted_only
   group_by_event: z.boolean().default(true),
   ladder: z.boolean().default(false),   // URL `ld=1` (T-cov3). Best bets only: one bet per event (top by return, then close, then id),
                                         // row.moreInEvent = the event's other bets; /api/events/[id] lists them all. Off until the
@@ -83,7 +84,7 @@ type SortKey = "edge" | "edge_low" | "realistic_edge" | "roi" | "win_prob" | "pr
 Short keys, omitted when default, arrays comma-joined; parse with the zod schema, ignore unknown keys.
 `/markets?c=sports&t=sports.nfl,sports.cfb&mt=spreads,totals&e=0.03&conf=1&cw=24&s=edge.desc`
 Key map in `lib/filters/url.ts`: `q, view, c, xc, t, mt, per, side, p0, p1, wp, e, conf, roi, val,
-vd, ret, cap, ev, cw, ca, live, fq, vol, v24, liq, sp, wl, fav, g, s, pg, ps`.
+vd, ret, cap, ev, cw, ca, live, fq, vol, v24, liq, sp, wl, ids, fav, g, s, pg, ps`.
 Round-trip test: `parse(serialize(x)) == x` for 200 random states (Vitest property test).
 
 ### Server filtering (pseudocode, `lib/filters/apply.ts`)

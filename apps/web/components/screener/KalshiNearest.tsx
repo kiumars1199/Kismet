@@ -24,8 +24,9 @@ const noSport = { topics: undefined, categories: undefined, favorites_only: unde
 
 /** The requests to try, in order (exported for tests). Steps that would repeat an earlier request are left out. */
 export function nearestPlan(s: FilterState): Step[] {
-  const base: FilterState = { ...s, pays_min: undefined, pays_max: undefined, page: 1, page_size: 5, venue: "kalshi", sort: { key: "closes", dir: "asc" } };
+  const base: FilterState = { ...s, watchlisted_only: undefined, pays_min: undefined, pays_max: undefined, page: 1, page_size: 5, venue: "kalshi", sort: { key: "closes", dir: "asc" } };
   const steps: Step[] = [];
+  if (s.watchlisted_only) return [{ kind: "any", state: { ...base, ...noDate, ...noSport } }];   // no saved bet is open: the first step would call any other bet "Other payouts that fit"
   if (s.pays_min !== undefined || s.pays_max !== undefined) steps.push({ kind: "payout", state: base });
   if (hasDate(s) && hasSport(s)) steps.push({ kind: "later", state: { ...base, ...noDate } });
   if (hasSport(s)) steps.push({ kind: "sports", state: { ...base, ...noSport } });

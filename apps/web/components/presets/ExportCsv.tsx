@@ -7,7 +7,7 @@ import { fetchMarkets } from "@/lib/api";
 import { collectRows, MAX_ROWS, toCsv } from "@/lib/csv";
 import { useEntitlements } from "@/lib/entitlements";
 import type { FilterState } from "@/lib/filters/state";
-import { resolveUserFilters } from "@/lib/filters/user";
+import { resolveUserFilters, savedKeys } from "@/lib/filters/user";
 import { useCollection, useProfile } from "@/lib/repo/hooks";
 import { formatCount, plural } from "@/lib/format";
 
@@ -26,13 +26,13 @@ export function ExportCsv({ state }: { state: FilterState }) {
   async function run() {
     setBusy(true); setMsg(null);
     try {
-      const { state: s, keep } = resolveUserFilters(state, { favorites: favorite_topics, watchlistIds: new Set(watchlist.map((w) => w.market_id)) });
+      const s = resolveUserFilters(state, { favorites: favorite_topics, saved: savedKeys(watchlist) });
       let kalshi = false;   // Kalshi's own matches are listed on the page, but the file holds only the bets we price
-      const rows = (await collectRows(async (page) => {
+      const rows = await collectRows(async (page) => {
         const res = await fetchMarkets({ ...s, group_by_event: false, page_size: 200, page });
         kalshi ||= !!res.kalshi?.total;
         return res;
-      })).filter((r) => keep(r.market.id));
+      });
       // "0 rows exported" and a file with only a header, under "12 bets match" (Dec 28)
       if (!rows.length) return setMsg(kalshi ? "Kalshi bets can't be exported." : "No bets here can be exported.");
       saveFile(new Blob(["﻿" + toCsv(rows)], { type: "text/csv;charset=utf-8" }), `kismet-${fileDay()}.csv`);
