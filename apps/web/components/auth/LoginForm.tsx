@@ -62,7 +62,8 @@ export const HAVE_ACCOUNT_LINK = "log in with your password";
 /** Where a tap on the button goes before this page's scripts have arrived: a mark in the address, nothing else. See `EarlyTap` below. */
 export const EARLY_MARK = "sending";
 /** Said 10 s after a tap that the page could not act on, because its scripts never arrived. */
-export const EARLY_LATE = "This is taking longer than it should. Reload the page and try again.";
+export const EARLY_LATE = "This is taking longer than it should.";
+export const EARLY_AGAIN = "Open this page again";
 /** The same, for the two other things on Log in that need no typing first, so they are the likeliest to be tapped at once (Dec 26):
  *  "Forgot password?" and the "Email link" tab. */
 export const EARLY_FORGOT = "forgot", EARLY_LINK = "email-link";
@@ -349,6 +350,10 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
 
   useSignedInElsewhere(state === "sent" || state === "confirm", next);
 
+  // Shown 10 s after a tap the page could not act on (its scripts never came). A link to this page without the mark the tap left in the
+  // address, not "reload": a reload keeps the mark, so the page would open already saying "One moment…", or send a half-restored form.
+  const lateNote = <>{EARLY_LATE} <a href={`/${mode === "signup" ? "signup" : "login"}${next && next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-semibold text-accent-hover underline underline-offset-4">{EARLY_AGAIN}</a>.</>;
+
   // "Check your email" takes the focus the button had (Dec 28, accessibility review). The form, and the button that was pressed, are
   // gone when it appears, so focus fell to the top of the page, and a card that arrives already filled in is not reliably read out:
   // with a screen reader, pressing "Create account" was followed by silence. Only right after sending, not when the card comes back
@@ -579,7 +584,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
                     Email me a sign-in link
                   </a>
                   <p data-testid="early-send-wait" className="hidden text-sm text-soft peer-target:block peer-target/ls:block">One moment…</p>
-                  <p data-testid="early-send-late" className="late-note hidden text-sm text-text peer-target:block peer-target/ls:block">{EARLY_LATE}</p>
+                  <p data-testid="early-send-late" className="late-note hidden text-sm text-text peer-target:block peer-target/ls:block">{lateNote}</p>
                 </>
               )}
               {/* only where there is a password to forget: on /signup it sat under "Create account" (Dec 23) */}
@@ -594,6 +599,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
                     Forgot password?
                   </a>
                   <p data-testid="early-forgot-wait" className="hidden text-sm text-soft peer-target/forgot:block">One moment…</p>
+                  <p data-testid="early-forgot-late" className="late-note hidden text-sm text-text peer-target/forgot:block">{lateNote}</p>
                 </>
               ))}
               {note && <p role="status" className="text-sm leading-relaxed text-soft">{note}</p>}
@@ -628,6 +634,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
                     Email me a sign-in link
                   </a>
                   <p data-testid="early-send-wait" className="hidden text-sm text-soft peer-target/ls:block">One moment…</p>
+                  <p data-testid="early-send-late" className="late-note hidden text-sm text-text peer-target/ls:block">{lateNote}</p>
                 </>
               )}
               <p className="mt-1.5 text-xs text-muted md:mt-0">We email you a link that signs you in. Nothing to remember.</p>

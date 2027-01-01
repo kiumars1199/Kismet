@@ -217,7 +217,7 @@ body:has([data-combo-pending]) footer { visibility: hidden; animation: combo-foo
 @keyframes combo-footer { to { visibility: visible; } }
 
 /* Sign-up and Log in before the scripts are here: a tap shows "One moment…" and the form is sent when they arrive. When they never do
-   (blocked, or the request failed) it said "One moment…" for good (Jan 1). After 10 s a second line says what to do. No scripts are
+   (blocked, or the request failed) it said "One moment…" for good (Jan 1). After 10 s a second line offers the page afresh. No scripts are
    there to count, so the stylesheet does: the line takes no room until then. */
 @keyframes late-note { to { visibility: visible; max-height: 8rem; } }
 .late-note { visibility: hidden; max-height: 0; overflow: hidden; animation: late-note 0s linear 10s forwards; }
