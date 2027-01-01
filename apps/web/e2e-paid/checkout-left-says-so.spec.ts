@@ -33,7 +33,9 @@ test("back from a Premium monthly checkout: Premium and Monthly are still chosen
   await expect.poll(() => asked.price, { timeout: 15_000 }).toBe("premium_monthly");
   await opened;
 
-  await page.reload();
+  // The tap above is sending the page on to "checkout" (here: /pricing again). A reload that met that move half-way was called off by
+  // the browser ("net::ERR_ABORTED", in CI, Jan 1). Opened afresh, and again if the move cuts in.
+  await expect(async () => { await page.goto("/pricing"); }).toPass({ timeout: 30_000 });
   await expect(page.getByTestId("checkout-premium")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("left-premium")).toHaveCount(0);
 });

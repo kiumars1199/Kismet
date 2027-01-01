@@ -347,6 +347,13 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
 
   useSignedInElsewhere(state === "sent" || state === "confirm", next);
 
+  // A refusal is written at the top of the form. On a phone, with the keyboard up and the page scrolled to the password box, "Wrong
+  // email or password." arrived above the screen: the button went back to "Log in" and nothing else seemed to happen (Jan 1). It is
+  // brought into view. "nearest": a page that already shows it does not move.
+  useEffect(() => {
+    if (error) document.getElementById(ids.err)?.scrollIntoView?.({ block: "nearest" });
+  }, [error, ids.err]);
+
   // "Check your email" takes the focus the button had (Dec 28, accessibility review). The form, and the button that was pressed, are
   // gone when it appears, so focus fell to the top of the page, and a card that arrives already filled in is not reliably read out:
   // with a screen reader, pressing "Create account" was followed by silence. Only right after sending, not when the card comes back
@@ -374,7 +381,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
           ) : (
             inApp ? <>To finish, confirm your email: open the link we sent to <span className="font-medium text-accent-soft">{email}</span>. {IN_APP_LINK}</>
               : <>To finish, confirm your email: open the link we sent to <span className="font-medium text-accent-soft">{email}</span>, on
-              any device, and you&apos;re signed in there.</>
+              any device, and you&apos;re signed in there. It works once and expires in 15 minutes.</>
           )}
         </p>
         {/* one tap to the inbox, for the web mail we can tell from the address. A new tab: this page, and "Send it again", stay here.
