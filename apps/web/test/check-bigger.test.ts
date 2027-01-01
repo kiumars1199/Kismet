@@ -26,6 +26,22 @@ describe("biggerPayout", () => {
     }
     expect(found).toBeGreaterThan(0);
   });
+  it("the suggestion is never from an unrelated topic: a weather bet under an NFL check (Jan 1)", async () => {
+    const store = buildStore(await loadRaw());
+    const kind = (n: string | null | undefined) => (n ?? "").split(".")[0];
+    let found = 0;
+    for (const m of [...store.flagsById.values()].slice(0, 400)) {
+      for (const side of [0, 1] as const) {
+        const b = biggerPayout(store, m.id, side);
+        if (!b) continue;
+        found++;
+        const to = store.byId.get(b.id) ?? store.flagsById.get(b.id)!;
+        expect(to.event_id === m.event_id || kind(to.niche) === kind(m.niche), `${m.niche} → ${to.niche}`).toBe(true);
+        expect(kind(m.niche)).not.toBe("");
+      }
+    }
+    expect(found).toBeGreaterThan(0);
+  });
   it("an unknown market has no suggestion", async () => {
     expect(biggerPayout(buildStore(await loadRaw()), "no-such-market", 0)).toBeNull();
   });
