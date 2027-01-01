@@ -237,7 +237,15 @@ export const pageLoaded = (ms = 4_000): Promise<void> => new Promise((done) => {
 export function PlanButton({ id, annual, ctx, featured, resume = false, bar = false, label, early = false }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean; bar?: boolean; label?: string; /** the page's scripts have not taken over yet */ early?: boolean }) {
   const [busy, setBusy] = useState(false);
   const resumed = useRef(false);
-  const ready = resume && !ctx.demo && ctx.billing && ctx.signedIn && ctx.tier === "free";
+  // Not for an account that has had its trial (Jan 1). Signed out, the button can only say "Start trial"; once they log in we know the
+  // trial is used, and checkout opened by itself would be a payment today, on the strength of a tap that said "trial". They land on
+  // Pricing, where the button now says "Get Pro", and the choice is theirs. The plan in the address is still taken out (below).
+  const back = resume && !ctx.demo && ctx.billing && ctx.signedIn && ctx.tier === "free";
+  const ready = back && !ctx.trialed;
+  useEffect(() => {
+    if (back && !ready) usedStart(annual);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [back, ready]);
   useEffect(() => {   // #32: back from sign-up with this plan chosen: open its checkout once
     if (!ready || resumed.current) return;
     resumed.current = true;
@@ -295,6 +303,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
   /** `resumed`: opened by the page itself on the way back from signing in, not by a tap. */
   async function start(resumed = false) {
     if (opening) return;   // another plan's checkout is already opening
+    const from = window.location.pathname;
     setOpening(true); mine.current = true;
     setBusy(true);
     setError("");
@@ -309,6 +318,9 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
     const body = await res?.json().catch(() => null);
     if (res?.ok && body?.url) {
       if (resumed) await pageLoaded();
+      // They gave up waiting and went to another page (a slow connection; Jan 1): up to 25 seconds later the answer came and threw
+      // them to Stripe from wherever they were. The page the tap was made on is the only one it may leave.
+      if (window.location.pathname !== from) { setOpening(false); mine.current = false; return; }
       return window.location.assign(body.url);
     }
     // The sign-in ended while this page was open (signed out in another tab, or the session ran out). The button answered "Sign in to use
