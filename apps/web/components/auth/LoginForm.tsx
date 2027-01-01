@@ -71,6 +71,9 @@ export const EMAIL_HINT = "Not there after a minute? Look in your spam folder, a
 
 /** `termsAsked`: the server sent this visitor back because the account has never accepted the Terms (?error=terms).
  *  `startTab`: the tab the form opens on. "link" after an emailed link that failed: a new link is what they came for. */
+/** How long the "Did you mean …?" question must have been on screen before a press of the button counts as an answer to it. */
+export const TYPO_READ_MS = 500;
+
 export function LoginForm({ next, error: initialError, mode = "login", termsAsked = false, startTab = "password" }: { next: string; error?: string; mode?: Mode; termsAsked?: boolean; startTab?: Tab }) {
   const [tab, setTab] = useState<Tab>(startTab);
   const [accept, setAccept] = useState(false);
@@ -161,15 +164,20 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
   // suggestion fixes it, pressing the button again sends what they typed.
   const [typo, setTypo] = useState<string | null>(null);
   const askedTypo = useRef("");
+  const askedTypoAt = useRef(0);
   const heldForTypo = () => {
     const typed = email.trim();
     const fix = suggestEmail(typed);
     if (fix && askedTypo.current !== typed) {
       askedTypo.current = typed;
+      askedTypoAt.current = Date.now();
       setTypo(fix);
       setError(""); setNote("");
       return true;
     }
+    // The second tap of a double tap is not "send what I typed" (Jan 1): the question had been on screen for a fifth of a second, and
+    // the email went to gmial.com. A press this soon after the question appeared is held too.
+    if (fix && Date.now() - askedTypoAt.current < TYPO_READ_MS) return true;
     // An address that can't be one ("sam@example", no ending): the server's answer is one line for the email and the password together,
     // which did not say which to fix. Said here, about the email, and nothing is sent.
     const wrong = emailProblem(typed);
