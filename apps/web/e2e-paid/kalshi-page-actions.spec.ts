@@ -38,9 +38,19 @@ test("Kalshi bet page: add to a parlay, set an alert, copy the link", async ({ p
 
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto(at);
-  const share = page.getByTestId("share-link");
+  const share = page.getByRole("button", { name: "Share", exact: true });   // by its name, as a screen reader finds it: it had none until Dec 30
+  // on a phone: the bet's name goes with the link
+  await page.evaluate(() => {
+    const w = window as unknown as { sent?: ShareData }, wide = window.matchMedia.bind(window);
+    window.matchMedia = (q) => (q === "(pointer: coarse)" ? ({ matches: true } as MediaQueryList) : wide(q));
+    Object.defineProperty(navigator, "share", { configurable: true, value: async (d: ShareData) => { w.sent = d; } });
+  });
   await share.click();
-  await expect(share).toHaveText("Link copied");
+  expect(await page.evaluate(() => (window as unknown as { sent?: ShareData }).sent)).toEqual({ title, text: title, url: new URL(at, page.url()).toString() });
+  await page.reload();
+  await share.click();
+  await expect(page.getByTestId("share-link")).toHaveText("Link copied");
+  await expect(page.getByRole("status").filter({ hasText: "Link copied" })).toHaveCount(1);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(at, page.url()).toString());
   for (const t of ["add-combo-checker", "kalshi-alert", "share-link"]) expect((await page.getByTestId(t).boundingBox())!.height, t).toBeGreaterThanOrEqual(44);
 });

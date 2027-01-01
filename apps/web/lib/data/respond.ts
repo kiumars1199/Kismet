@@ -19,17 +19,19 @@ import { categoryRecord, coarseCurve, curve, segmentOf } from "./model";
 import { FREE_PER_RANGE, can, type Tier } from "@/lib/entitlements";
 import { freeUsOn } from "./counts";
 import { honestList } from "./honest";
-import { RANGES, chanceP } from "@/lib/ice-home";
+import { BY_CHANCE, RANGES, chanceP } from "@/lib/ice-home";
 import { gameOf, isKalshiGame } from "@/lib/kalshiGame";
 import { rangePays } from "@/lib/betFigures";
+import { eachOf, severalAsked } from "@/lib/check/several";
 import { withoutNumber } from "@/lib/check/without-number";
 import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
 import { delayMin, rowCap } from "@/lib/settings-core";
 import { HONEST_IGNORES, apply, comparator, firstOf, isSports, nowFor, openOnly, sportsFirstOn, withSportsFirst, type Row } from "@/lib/filters/apply";
+import { sideTyped } from "@/lib/filters/sideTyped";
 import { KALSHI_KEYS, kalshiFiltered, kalshiKeeps } from "@/lib/filters/kalshiList";
 import { parse, serialize } from "@/lib/filters/url";
-import { RELAX_STEPS, relax, relaxedNote, type ParsedQuery } from "@/lib/search/parse";
+import { RELAX_STEPS, parse as readSearch, relax, removeChip, relaxedNote, type ParsedQuery } from "@/lib/search/parse";
 import { BEST_BETS_VERDICTS, CLOSING_SOON, defaultState, tierOf, type FilterState } from "@/lib/filters/state";
 import { DELAYED_PENDING, delayedPendingLine, type EventResponse, type MarketResponse, type MarketsResponse } from "@/lib/api";
 import type { LedgerStats, StoreMarket } from "@/lib/types";
@@ -215,8 +217,26 @@ function cachedPage(store: Store, f: FilterState, listOnly = false): MarketsResp
   return page;
 }
 
+/** "ravens and chiefs", "bills or chiefs": no one bet has both, so who wins each one's games, in the order typed. Kalshi's list did this, Polymarket's found
+ *  nothing (Dec 31). A team has a few games open, so they are one page. A game two of the teams play is listed once. */
+type Applied = ReturnType<typeof apply>;
+function teamsTogether(none: Applied, f: FilterState, find: (q: string) => Applied): Applied | undefined {
+  const several = severalAsked(f.q!);
+  const each = several && eachOf(several.parts, (p) => { const page = find(`${p} ml`); return page.total ? [page] : []; })?.flat();
+  if (!each) return undefined;
+  const seen = new Set<string>(), once = each.map((page) => { const ids = new Set(page.rows.map((x) => x.market.event_id).filter((id) => !seen.has(id))); ids.forEach((id) => seen.add(id)); return ids; });
+  const rows = each.flatMap((page, i) => page.rows.filter((x) => once[i]!.has(x.market.event_id)));
+  const groups = none.groups && each.flatMap((page, i) => (page.groups ?? []).filter((g) => once[i]!.has(g.event_id)));
+  const sum = (a: Record<string, number>, b: Record<string, number>) => { const out = { ...a }; for (const [k, n] of Object.entries(b)) out[k] = (out[k] ?? 0) + n; return out; };
+  const facets = each.slice(1).reduce((all, { facets: x }) => ({
+    categories: sum(all.categories, x.categories), topics: sum(all.topics, x.topics), market_types: sum(all.market_types, x.market_types), periods: sum(all.periods, x.periods),
+    verdicts: sum(all.verdicts, x.verdicts), pays: sum(all.pays, x.pays), chance: sum(all.chance, x.chance), roi: sum(all.roi, x.roi), closes_h: all.closes_h.map((n, i) => n + (x.closes_h[i] ?? 0)),
+  }), each[0]!.facets);
+  return { ...none, total: rows.length, ...(groups ? { groups, total_groups: groups.length } : {}), pages: 1, rows: f.page > 1 ? [] : rows, facets };
+}
+
 function marketsPageUncached(store: Store, f: FilterState, listOnly = false): MarketsResponse {
-  const opts = { quick: listOnly, anyOrder: listOnly };
+  const opts = { quick: listOnly, anyOrder: listOnly, sideTyped };
   let page = apply(store, f, undefined, undefined, opts);
   const orig = page.parsed;
   if (page.total === 0 && orig) {
@@ -232,6 +252,7 @@ function marketsPageUncached(store: Store, f: FilterState, listOnly = false): Ma
       }
     }
   }
+  if (page.total === 0 && f.q) page = teamsTogether(page, f, (q) => apply(store, { ...f, q, page: 1 }, undefined, undefined, opts)) ?? page;
   const { parsed: _parsed, ...rest } = page;
   let start = 0;
   const groups = rest.groups?.map(({ rows, best: _best, ...g }) => {
@@ -482,6 +503,8 @@ async function listBodyOf(store: Store, f: FilterState, tier: Tier, sampleKey: s
  *  past the last one; undefined = no Kalshi data (switch off or nothing crawled): the caller serves the Polymarket list. Callers check
  *  canBeta(me, "kalshi") first. `share: false`: always from this server's own bets (the prerendered front page, rebuilt behind the visitor).
  *  `sample`: Free's places go to different games, among the bets it says yes to (freeTopRows); such a list is never shared. */
+/** What Kalshi's bets can be put in order of. They carry no return and no day they were opened. */
+const KALSHI_ORDERS: ReadonlySet<string> = new Set(["pays", "volume", "closes", "win_prob"]);
 const NEXT_PAGES = 3;   // pages looked at past one that live prices emptied
 export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>), f: FilterState, tier: Tier, sampleKey: string, allow?: () => Promise<boolean>, t?: StepTimer, share = true, sample?: SampleTest): Promise<MarketsResponse | null | undefined> {
   const fallback = !!f.favorites_only && !!f.topics?.length;
@@ -489,6 +512,14 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
   // made ready after each scan (lib/data/warm.ts) don't, so no sport tap or tab count ever found a ready one in the shared cache (Dec 26).
   const q: FilterState = { ...f, ...HONEST_IGNORES, view: "flags", strict_tier: true, us: false, venue: "all", favorites_only: undefined };
   const live = can(tier, "live_data");
+  // A payout typed ("5x", "3x+") is the range asked for, unless one is picked. It was read and then lost to the ranges set below and by Free's list: the
+  // search said "Pays ~5x" over bets that pay 1.5x (Dec 30)
+  const read = q.q ? readSearch(q.q, { tz: q.tz }) : undefined, asked = q.pays_min === undefined && q.pays_max === undefined ? read : undefined;
+  // So was an order typed: "biggest payout", "most popular" and "closing soon" kept the likeliest first, under a pill that said otherwise (Dec 30)
+  const order = read?.sort && KALSHI_ORDERS.has(read.sort.key) ? read.sort : undefined;
+  if (order && q.sort.key === BY_CHANCE.key && q.sort.dir === BY_CHANCE.dir) q.sort = order;
+  const range = (r?: [number, number]) => ({ pays_min: live ? Math.max(RANGES[0].min, r?.[0] ?? 0) : r?.[0], pays_max: r && Number.isFinite(r[1]) ? r[1] : undefined });
+  if (asked?.pays) Object.assign(q, range(asked.pays));
   // A bet paying under 1.1x is never shown here (atLivePrices below), so it is left out before a price ladder is folded to its likeliest bet: "bitcoin"
   // kept only the 99% "$38,000 or above", which was then dropped, and Today said no bet was open (Dec 29). Free asks for each range by itself.
   if (live) q.pays_min = Math.max(RANGES[0].min, q.pays_min ?? 0);
@@ -503,6 +534,15 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
     if (!ks) return null;
     const list = (f: FilterState) => (live ? marketsPage(ks, f) : freeFlagsPage(ks, f, sampleKey, fallback, true, sample));
     let page = list(f);
+    // nothing pays that: what pays near it, else what the rest of the search finds, and it says so
+    if (asked?.pays && !page.total) {
+      const wider = relax(asked, "pays")!, any = { ...asked, pays: undefined, chips: asked.chips.filter((c) => c.kind !== "pays") };
+      const bare = asked.chips.filter((c) => c.kind === "pays").reduce(removeChip, f.q!);
+      for (const p of [wider, any]) {
+        const next = list({ ...f, ...range(p.pays), q: p === any ? bare || undefined : f.q });
+        if (next.total) return { page: { ...next, search: { chips: asked.chips, relaxed: relaxedNote(asked, p) } }, scanned_at: ks.meta.scanned_at };
+      }
+    }
     // "knicks -3.5" before Kalshi opens their spreads said nothing matched, with their next game open (All bets shows it): the search without the number, and it says so.
     // Not when that bet is open and only outside the payout range picked: "tre jones over 14.5" must not turn into the opposite bet (Dec 29)
     const bare = f.q && !page.total ? withoutNumber(f.q, f.tz) : undefined, anyRange = { ...f, page: 1, pays_min: undefined, pays_max: undefined };
@@ -538,7 +578,8 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
     // Audit round 2 (Dec 12): the range test reads the payout the card prints (two decimals), so "pays 1.50x" is never in the 1.1-1.5x
     // tab; the chance filter is checked again (with no sportsbook chance a bet's chance is its ask, which the live price moved); and the
     // page is sorted again, so a live price never leaves 52% above 54% under "most likely".
-    const lo = Math.max(RANGES[0].min, q.pays_min ?? 0), hi = q.pays_max;
+    const given: Pick<FilterState, "pays_min" | "pays_max"> = asked?.pays && page.search?.relaxed ? {} : q;   // nothing pays what was typed: these are other bets
+    const lo = Math.max(RANGES[0].min, given.pays_min ?? 0), hi = given.pays_max;
     const cLo = q.win_prob_min ?? 0, cHi = q.win_prob_max;
     const belongs = (r: Pick<Row, "market" | "side">) => {
       const p = rangePays(r.market, r.side);
@@ -571,7 +612,9 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
     t?.mark("prices");
   }
   if (!live) rows = freeTrim(rows, q, sample);   // always, live prices or not: the page carries spares that Free must not get
-  return { ...page, rows: rows.map(({ next: _next, ...r }) => r), scanned_at: scannedAt, honest: true };
+  // "best nba bets" said "Best return first" and "good bets" "Return 10%+": neither is known of these bets, so no pill says it (Dec 30)
+  const search = page.search && { ...page.search, chips: page.search.chips.filter((c) => c.kind !== "return" && (c.kind !== "sort" || q.sort.key === order?.key)) };
+  return { ...page, ...(search ? { search } : {}), rows: rows.map(({ next: _next, ...r }) => r), scanned_at: scannedAt, honest: true };
 }
 
 const sampleKeyOf = (req: Request, me: Me) => (me.user?.id ? `u:${me.user.id}` : `ip:${clientIp(req)}`);

@@ -67,6 +67,17 @@ describe("New likely bet in my sports", () => {
   });
 });
 
+it("an alert on a search from All bets finds Kalshi's bets too, each once (Dec 30: only the other site's)", async () => {
+  const go = async (query: object, kalshiData = true) => { const asked: string[] = [], other = { ...bet(0.6), id: "123" };
+    const found = await runRules([rule({ kind: "preset_match", market_id: null, side_index: null, threshold: 5, query: query as never })], { repo: new LocalRepo(), timeZone: "America/New_York", memory: new Map(), now: NOW,
+      fetchMarkets: async (q) => { asked.push(q.venue); const m = q.venue === "kalshi" && kalshiData ? bet(0.7) : other; return { total: 1, page: 1, page_size: 50, pages: 1, facets: {} as never, rows: [{ market: m as never, side: m.sides[0] }] }; }, fetchMarket: async () => null, fetchBook: async () => null });
+    return { asked, found: found.map((e) => e.market_id) }; };
+  expect(await go({ q: "lakers" })).toEqual({ asked: ["kalshi", "all"], found: [bet(0.7).id, "123"] });
+  expect((await go({ q: "lakers" }, false)).found).toEqual(["123"]);   // no Kalshi data: the server answers both with the same list
+  expect((await go({ q: "lakers", venue: "polymarket" })).asked).toEqual(["polymarket"]);
+  expect((await go({ topics: ["sports.nba"] })).asked).toEqual(["all"]);   // no search: that page lists the one site too
+});
+
 it("a Kalshi bet opens its own page, any other opens the drawer over the page you're on", () => {
   expect(betHref("kalshi:KX-1", 1, "/watchlist")).toBe("/m/kalshi%3AKX-1?side=1");
   expect(betHref("123", 0, "/watchlist", "?a=1")).toBe("/watchlist?a=1&m=123&side=0");

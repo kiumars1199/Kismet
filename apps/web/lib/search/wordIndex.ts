@@ -43,8 +43,8 @@ export class WordIndex {
   private texts = new Map<string, { words: number[]; unique: number }>();
   private count = 0;
 
-  /** `also`: more words a text is found by, beside its own (lib/search/spelling.ts). */
-  constructor(private readonly boosts: readonly number[], private readonly tokenize: (s: string) => string[], private readonly also: (s: string) => string[] = () => []) {
+  /** `also`: more words a text is found by, beside its own; `whole`: words that are not the beginning of a longer one (lib/search/spelling.ts). */
+  constructor(private readonly boosts: readonly number[], private readonly tokenize: (s: string) => string[], private readonly also: (s: string) => string[] = () => [], private readonly whole: ReadonlySet<string> = new Set()) {
     this.lengths = boosts.map(() => []);
     this.totals = boosts.map(() => 0);
   }
@@ -83,7 +83,7 @@ export class WordIndex {
   private *meant(term: string, fuzzy: number): Generator<[number, number]> {
     const own = this.ids.get(term);
     if (own !== undefined) yield [own, 1];
-    for (let len = term.length + 1; len < this.byLength.length; len++) {
+    for (let len = term.length + 1; len < this.byLength.length && !this.whole.has(term); len++) {
       for (const id of this.byLength[len] ?? []) if (this.words[id]!.startsWith(term)) yield [id, PREFIX * len / (len + 0.3 * (len - term.length))];
     }
     if (!fuzzy) return;
@@ -98,6 +98,13 @@ export class WordIndex {
 
   /** Is there any word this one can stand for? */
   knows(term: string, fuzzy: Fuzzy): boolean { return !this.meant(term, fuzzy(term)).next().done; }
+
+  /** The documents that have `word` itself, not only a longer word that starts with it. */
+  holding(word: string): Set<number> {
+    const id = this.ids.get(word), n = this.boosts.length, out = new Set<number>();
+    if (id !== undefined) for (let f = 0; f < n; f++) for (const doc of this.lists[id * n + f] ?? []) out.add(doc);
+    return out;
+  }
 
   /** The documents that match every word of `q`, best first. */
   search(q: string, fuzzy?: Fuzzy): { doc: number; score: number }[] {

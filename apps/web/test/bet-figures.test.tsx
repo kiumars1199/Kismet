@@ -6,6 +6,7 @@ import { winsPhrase } from "@/lib/format";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { sideHasEdge } from "@/lib/data/edge";
+import { chanceOf, wholePct } from "@/lib/chance-line";
 import { describe, expect, it, vi } from "vitest";
 import type { ApiRow, MarketResponse } from "@/lib/api";
 import type { Side, StoreMarket } from "@/lib/types";
@@ -157,7 +158,9 @@ describe("card, compact card, drawer and MCP print the same figures", async () =
           continue;
         }
         expect(t, `${where} pays`).toContain(`Pays ${f.pays}`);
-        expect(t, `${where} wins`).toContain(winsPhrase(f.wins));
+        // All bets' card (Dec 31): a bet that isn't a pick has the one chance its page and Today give it, not our record's
+        expect(t, `${where} wins`).toContain(where === "compact" && !sideHasEdge(m, s) ? `${wholePct(chanceOf(m, s).p)} chance` : winsPhrase(f.wins));
+        if (where === "compact" && !sideHasEdge(m, s)) expect(t).not.toMatch(/wins (?:about|over|less)/);
         expect(t, `${where} pts`).toContain(`(${f.pts})`);
         expect(t, `${where} return`).toContain(f.ret.text);
         expect(t, `${where} payout`).toMatch(new RegExp(`${f.stakeText.replace("$", "\\$")} → (get )?${f.payoutText.replace("$", "\\$")} back`));

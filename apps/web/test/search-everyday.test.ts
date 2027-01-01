@@ -48,5 +48,5 @@ it("a chance, a payout and a game's number are read as before", () => {
   expect(parse("over 47.5 bengals").text).toEqual(["over", "47.5", "bengals"]);
   for (const end of ["", "?", "!", "."]) expect(parse(`chiefs tonight${end}`), end).toMatchObject({ text: ["chiefs"], closes: {} });
   expect(parse("pays 2.5x").pays).toEqual(parse("pays 2.5x?").pays);
-  expect(parse("colts over 2x").text).toEqual(["colts", "over"]);
+  expect(parse("colts over 2x")).toMatchObject({ text: ["colts"], pays: [2, Infinity] });   // "over" was looked for in the titles until Dec 30
 });

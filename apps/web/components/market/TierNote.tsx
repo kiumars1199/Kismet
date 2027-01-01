@@ -7,14 +7,18 @@ import { Tip } from "./Tip";
 import { formatCount, exactCount } from "@/lib/format";
 import type { Side } from "@/lib/types";
 
-export function useBacktest(): BacktestResponse | null {
+export function useBacktest(): BacktestResponse | null { return useBacktestLoad().bt; }
+/** With whether it failed, and a way to ask again, for a line that says "Loading…" (it said so for good after a dropped connection, Dec 30). */
+export function useBacktestLoad(): { bt: BacktestResponse | null; failed: boolean; again: () => void } {
   const [bt, setBt] = useState<BacktestResponse | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [n, setN] = useState(0);
   useEffect(() => {
     let live = true;
-    backtestOnce().then((b) => live && setBt(b), () => {});
+    backtestOnce().then((b) => live && setBt(b), () => live && setFailed(true));
     return () => void (live = false);
-  }, []);
-  return bt;
+  }, [n]);
+  return { bt, failed: failed && !bt, again: () => { setFailed(false); setN((x) => x + 1); } };
 }
 
 const LOWER_CONFIDENCE_HELP =

@@ -208,8 +208,9 @@ export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[];
           <li key={l.market_id} className="flex items-center gap-3 border-b border-border py-2 last:border-b-0">
             <span className="flex size-6 flex-none items-center justify-center rounded-full bg-muted-bg text-xs tabular-nums text-muted">{i + 1}</span>
             <div className="min-w-0 flex-1">
-              <p className="line-clamp-2 text-sm font-medium">{legName(l)}</p>
-              <p className="text-xs text-muted">Bet {l.outcome} · Pays {legPaysText(l)} after fee · {legChance(l)} chance to win{allOnKalshi([l]) ? "" : " (cautious)"}</p>
+              <p className="line-clamp-3 break-words text-sm font-medium">{legName(l)}</p>
+              {/* a Kalshi title already names the side: "Bet Not Houston wins by over 7.5 points" sat under it in Kalshi's own words (Dec 29) */}
+              <p className="text-xs text-muted">{allOnKalshi([l]) ? "" : `Bet ${l.outcome} · `}Pays {legPaysText(l)} after fee · {legChance(l)} chance to win{allOnKalshi([l]) ? "" : " (cautious)"}</p>
             </div>
             <a href={l.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 flex-none items-center px-2 text-[13px] text-accent-hover hover:text-accent-soft">
               Open<span className="sr-only"> {legName(l)} on {l.kalshi_ticker ? "Kalshi" : "Polymarket"}</span> <ExternalLink size={13} className="inline-block align-[-2px]" />

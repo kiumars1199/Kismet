@@ -173,8 +173,8 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
             <section key={p.id} aria-labelledby={`plan-${p.id}`} data-chosen={paid && chosen === p.id ? "true" : undefined}
               onClick={paid ? () => setChosen(p.id as "pro" | "premium") : undefined}
               className={`relative flex flex-col gap-3 rounded-[20px] bg-surface p-[18px] ${featured ? "border-2 border-accent" : "border border-border"} ${paid && chosen === p.id && !featured ? "border-accent" : ""}`}>
-              {featured && <span className="absolute -top-[11px] right-4 rounded-full bg-accent px-2.5 py-1 text-[11px] font-extrabold tracking-[0.06em] text-on-accent">MOST POPULAR</span>}
-              <div className="flex items-baseline justify-between gap-3">
+              {featured && <span className="absolute right-4 top-0 -translate-y-1/2 rounded-full bg-accent px-2.5 py-1 text-[11px] font-extrabold tracking-[0.06em] text-on-accent">MOST POPULAR</span>}
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <h2 id={`plan-${p.id}`} className="font-heading text-xl font-extrabold">{p.name}</h2>
                 {/* key (here and on the line below): on a page the browser translated, React cannot change these words in place; a key makes
                     it swap the whole element, so Monthly never keeps showing the yearly price (components/shell/translateGuard.ts) */}

@@ -7,6 +7,7 @@ import { feePerShare } from "@/lib/calc";
 import { betFeeRate } from "@/lib/execution";
 import { fetchEnds } from "@/lib/fetchEnds";
 import { cash, edge, money, pays, pct, price } from "@/lib/format";
+import { fullTitle } from "@/lib/card";
 import { kelly, sizePart } from "@/lib/kelly";
 import { getRepo } from "@/lib/repo";
 import { useProfile } from "@/lib/repo/hooks";
@@ -89,7 +90,7 @@ function Sizing({ market, side }: { market: Market; side: 0 | 1 }) {
   return (
     <section aria-labelledby="sizing-h" className={`${inner} flex flex-col gap-3 p-4`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="sizing-h" className="font-semibold">Bet size</h3>
+        <h2 id="sizing-h" className="font-semibold">Bet size</h2>
         <Segmented label="Win chance used for the bet size" value={basis} onChange={setBasis}
           options={[{ value: "low", label: `Cautious ${pct(s.win_prob_low)}` }, { value: "est", label: `Estimate ${pct(s.win_prob)}` }]} />
       </div>
@@ -147,12 +148,12 @@ function LogBet({ market, side }: { market: Market; side: 0 | 1 }) {
   return (
     <section aria-labelledby="log-h" className={`${inner} flex flex-col gap-3 p-4`}>
       <div className="flex items-baseline justify-between gap-2">
-        <h3 id="log-h" className="font-semibold">Log this bet</h3>
+        <h2 id="log-h" className="font-semibold">Log this bet</h2>
         <span className="text-xs text-muted">{s.outcome} · Won before {pct(s.win_prob)}</span>
       </div>
       {saved ? (
         <p className="text-sm text-soft" role="status">
-          Logged {cash(stake)} on {s.outcome} at {price(p)}. <Link href="/bets" className="text-accent-hover hover:underline">See My bets</Link>{" "}
+          Logged {cash(stake)} on {fullTitle(market, s)} at {price(p)}. <Link href="/bets" className="text-accent-hover hover:underline">See My bets</Link>{" "}
           <button type="button" className="text-muted underline-offset-2 hover:text-text hover:underline" onClick={() => setSaved(false)}>Log another</button>
         </p>
       ) : (

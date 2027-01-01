@@ -1,6 +1,7 @@
 // The Best bets card in plain language (docs/OVERHAUL.md §B, docs/overhaul-contract.md § Card, rules R2-1, R2-4).
 // Pure functions, unit-tested in test/card.test.ts: the card component only lays these out.
-import { STRONG_RECORD_NEFF, money, odds } from "@/lib/format";
+import { cap, denied, MORE_VERBS, willDo } from "@/lib/cardStatement";
+import { STRONG_RECORD_NEFF, dayMonth, money, odds } from "@/lib/format";
 import type { Market, Side } from "@/lib/types";
 import { multX } from "@/lib/mult";
 
@@ -14,14 +15,16 @@ type M = Pick<Market, "question" | "event" | "category" | "niche" | "market_type
 type S = Pick<Side, "outcome" | "side_index">;
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-/** "November 17, 2026" → "Nov 17"; "on 2026-11-21" goes (the card shows the closing time). */
+/** "November 17, 2026" → "Nov 17"; "on 2026-11-21" goes (the card shows the closing time). A day more than 300 days off keeps its year,
+ *  as every other date does (format.ts dayMonth): "by December 31, 2027" read "by Dec 31", two days away when it was a year and two days (Dec 30). */
 function dates(t: string): string {
   return t
     .replace(/\s+on \d{4}-\d{2}-\d{2}\b/g, "")
-    .replace(new RegExp(`\\b(${MONTHS.join("|")}) (\\d{1,2})(?:,? \\d{4})?`, "g"), (_, mo: string, d: string) => `${mo.slice(0, 3)} ${d}`)
+    .replace(new RegExp(`\\b(${MONTHS.join("|")}) (\\d{1,2})(?:,? (\\d{4})\\b)?`, "g"), (_, mo: string, d: string, y?: string) =>
+      y ? dayMonth(Date.UTC(+y, MONTHS.indexOf(mo), +d) / 1000, undefined, "UTC") : `${mo.slice(0, 3)} ${d}`)
     .replace(/(\d)-(\d)/g, "$1–$2");
 }
-const tidy = (t: string) => dates(t.replace(/\s+/g, " ").replace(/\?+\s*$/, "").trim());
+const tidy = (t: string) => dates(t.replace(/\s+/g, " ").replace(/\?+\s*$/, "").replace(/(\$\d[\d,]*\.\d\d)00\b/g, "$1").trim());   // gas is asked at "$3.7900"
 /** Club suffixes a fan never says: "Crystal Palace FC" → "Crystal Palace", "FC Barcelona" → "Barcelona". */
 export const team = (n: string) => n.trim().replace(/^(?:FC|AFC|CF)\s+(?=\S)/, "").replace(/\s+(?:FC|AFC|CF)(?:\s+\d{4})?$/, "");
 const isYes = (s: S) => /^yes$/i.test(s.outcome);
@@ -43,6 +46,8 @@ const periodOf = (t: string) => {
 };
 /** What a total or spread counts in this sport. */
 function unitOf(m: M, text: string): string {
+  if (/\bcorners?\b/i.test(text)) return "corners";   // "Real Madrid CF O/U 2.5 Corners" read "Real Madrid to score 3 or more goals" (Dec 31)
+  if (/\bcards?\b/i.test(text) && /soccer/i.test(m.niche)) return "cards";
   if (/\brounds?\b/i.test(text)) return "rounds";
   if (/\bmaps?\b/i.test(text)) return "maps";
   if (/\bsets?\b/i.test(text)) return "sets";
@@ -76,6 +81,16 @@ function margin(line: number, unit: string): string {
 type Rule = (m: M, s: S, q: string) => string | null;
 
 const RULES: Rule[] = [
+  // "OpenAI vs Meta — higher valuation on December 31?" read "OpenAI to win" (Dec 31)
+  (_m, s, q) => {
+    const r = /^(.+?) vs\.? (.+?) [-–—] higher valuation on (.+?)\?*$/i.exec(q), first = s.side_index === 0;
+    return r && !yesNo(s) ? `${first ? r[1] : r[2]} to be worth more than ${first ? r[2] : r[1]} on ${dates(r[3]!)}` : null;
+  },
+  // "Will Ethereum hit $1,000 or $3,000 first?"
+  (_m, s, q) => {
+    const r = /^Will (.+?) hit (\$\S+) or (\$\S+) first\?*$/i.exec(q), i = r ? [r[2], r[3]].indexOf(s.outcome.trim()) : -1;
+    return i < 0 ? null : `${r![1]} to hit ${r![2 + i]} before ${r![3 - i]}`;
+  },
   // "Set Handicap: Harold Mayot (-1.5) vs Hugo Grenier (+1.5)", "Game Spread: A (-4.5) vs B (+4.5)"
   (m, s, q) => {
     const r = /^(.*?)(?:Handicap|Spread):\s*(.+?)\s*\(([+-]?\d+(?:\.\d+)?)\)\s+vs\.?\s+(.+?)\s*\(([+-]?\d+(?:\.\d+)?)\)\s*$/.exec(q);
@@ -87,13 +102,31 @@ const RULES: Rule[] = [
   },
   // "Spread: Texans (-3.5)", "1H Spread: Broncos (-2.5)"
   (m, s, q) => {
-    const r = /^(?:(\S+)\s+)?Spread:\s*(.+?)\s*\(([+-]?\d+(?:\.\d+)?)\)\s*$/.exec(q);
+    const r = /^(?:(\S+|(?:1st|2nd|First|Second) Half)\s+)?Spread:\s*(.+?)\s*\(([+-]?\d+(?:\.\d+)?)\)\s*$/.exec(q);
     if (!r) return null;
     const named = team(r[2]!), h = Number(r[3]);
     const mine = team(s.outcome);
     const line = mine === named ? h : -h;
     const per = r[1] ? periodOf(r[1]) : null;
     return `${mine} to ${margin(line, unitOf(m, q))}${per ? ` in ${per}` : ""}`;
+  },
+  // "Rockets vs. Warriors: Race to 10 Points", "…: Team to Advance", "…: Odd/Even Score" all read "Rockets to win" or worse (Dec 31)
+  (m, s, q) => {
+    const r = /^(.+? vs\.? .+?):\s*(?:Race to (\d+) Points|(Team to Advance)|(Odd\/Even) Score)\?*$/i.exec(q), ts = r && teamsOf(r[1]!);
+    if (!r || !ts) return null;
+    return r[2] ? `${team(s.outcome)} to score ${r[2]} points first` : r[3] ? `${team(s.outcome)} to advance` : `${ts[0]} vs ${ts[1]}: ${/^odd$/i.test(s.outcome) ? "an odd" : "an even"} number of points in total`;
+  },
+  // "Wake Forest Total Touchdowns: O/U 2.5", "Texas vs. Wake Forest: Total Defensive/Special Teams Touchdowns O/U 0.5" counted points (Dec 31)
+  (m, s, q) => {
+    const r = /^(.+?)(:)? Total ((?:[\w/]+ )*Touchdowns|Field Goals|Turnovers|Sacks|Interceptions):? O\/U (\d+(?:\.\d+)?)$/i.exec(q);
+    if (!r || !/^(?:over|under)\b/i.test(s.outcome)) return null;
+    const ts = teamsOf(r[1]!), n = overUnder(/^over/i.test(s.outcome), Number(r[4]), r[3]!.toLowerCase());
+    return `${ts ? `${ts[0]} vs ${ts[1]}` : team(r[1]!)}: ${n}`;
+  },
+  // "Will the Kansas City Chiefs win more than 10.5 games in the 2026 NFL Regular Season?" with O 10.5 / U 10.5 for sides
+  (_m, s, q) => {
+    const r = /^Will (?:the )?(.+?) win more than (\d+(?:\.\d+)?) games in the (.+?)\?*$/i.exec(q), side = /^(?:(O|over|yes)|U|under|no)\b/i.exec(s.outcome);
+    return r && side ? `${r[1]} to win ${overUnder(!!side[1], Number(r[2]), "games")} in the ${r[3]}` : null;
   },
   // Totals: "Dolphins vs. Bills: O/U 52.5", "Steelers Team Total: O/U 20.5", "Wales vs. Portugal: Wales 1st Half O/U 0.5",
   // "O/U 2.5 Rounds"; player props "Jalen Green: Assists O/U 1.5" (Yes = over)
@@ -113,6 +146,7 @@ const RULES: Rule[] = [
     // (Over/Under sides too: "C.J. Stroud: Passing Yards O/U 199.5" read "Passing Yards to score 200 or more points", no player, Dec 22)
     if (head && !teamsOf(head) && midNoPer && !/^(?:total|match|game)\b|team total/i.test(midNoPer)) {
       const stat = midNoPer.toLowerCase();
+      if (/^longest /.test(stat)) return `${head.trim()}: ${stat} of ${overUnder(over, line, "yards")}`;   // it read "25 or more longest reception"
       return `${head.trim()}: ${overUnder(over, line, stat)}${perText}`;
     }
     const teamTotal = /^(.*?)\s*Team Total$/i.exec(head) ?? /^(.*?)\s*(?:\d\w*\s+)?Team Total$/i.exec(midNoPer ? `${head} ${midNoPer}` : head);
@@ -120,7 +154,7 @@ const RULES: Rule[] = [
     const game0 = teams ? `${teams[0]} vs ${teams[1]}` : null;
     if (/^(?:total|match|game)\b/i.test(midNoPer) && game0) return `${game0}: ${overUnder(over, line, unit)}${perText}`;
     if (teamTotal?.[1]) return `${team(teamTotal[1].replace(/\s+(1H|2H|1Q|2Q|3Q|4Q)$/, ""))} to score ${overUnder(over, line, unit)}${perText}`;
-    if (midNoPer && teams) return `${team(midNoPer)} to score ${overUnder(over, line, unit)}${perText}`;
+    if (midNoPer && teams) return `${team(midNoPer)}${unit === "corners" || unit === "cards" ? ":" : " to score"} ${overUnder(over, line, unit)}${perText}`;
     const game = game0 ?? (m.event && m.event !== q ? tidy(m.event) : null);
     const ou = overUnder(over, line, unit);
     return game ? `${game}: ${ou}${perText}` : `${ou[0]!.toUpperCase()}${ou.slice(1)}${perText}`;
@@ -193,7 +227,7 @@ const RULES: Rule[] = [
     if (!r || !yesNo(s)) return null;
     const kind = r[1]!.toLowerCase() === "highest" ? "high" : "low";
     const where = r[2]!, when = dates(r[4]!);
-    let v = r[3]!.replace(/^between\s+/i, "").replace(/(\d)-(\d)/g, "$1–$2");
+    let v = r[3]!.replace(/^between\s+/i, "").replace(/^(-?\d+)°[CF] and (?=-?\d+°[CF]$)/, "$1–").replace(/(\d)-(\d)/g, "$1–$2");
     const up = /\s+or (?:higher|above|more)$/i.test(v), down = /\s+or (?:lower|below|less)$/i.test(v);
     v = v.replace(/\s+or (?:higher|above|more|lower|below|less)$/i, "");
     const yes = isYes(s);
@@ -204,16 +238,16 @@ const RULES: Rule[] = [
   },
   // "Will it rain in Phoenix, AZ on November 17?"
   (_m, s, q) => {
-    const r = /^Will it (rain|snow) in (.+?) (on|by) (.+?)\?*$/i.exec(q);
+    const r = /^Will it (rain|snow) in (.+?) (on|by|the week of) (.+?)\?*$/i.exec(q);
     if (!r || !yesNo(s)) return null;
     const w = r[1]!.toLowerCase();
     return `${isYes(s) ? w[0]!.toUpperCase() + w.slice(1) : `No ${w}`} in ${r[2]} ${r[3]!.toLowerCase()} ${dates(r[4]!)}`;
   },
   // Crypto: "Will the price of Bitcoin be above $64,000 on November 21?", "... be between $62,000 and $64,000 on ..."
   (_m, s, q) => {
-    const r = /^Will the price of (.+?) be (above|below|between) (.+?) on (.+?)\?*$/i.exec(q);
+    const r = /^Will the price of (.+?) be (above|below|between|greater than|less than|higher than|lower than) (.+?) on (.+?)\?*$/i.exec(q);
     if (!r || !yesNo(s)) return null;
-    const coin = r[1]!, rel = r[2]!.toLowerCase(), v = r[3]!, when = dates(r[4]!);
+    const coin = r[1]!, rel = r[2]!.toLowerCase().replace(/^(?:greater|higher) than$/, "above").replace(/^(?:less|lower) than$/, "below"), v = r[3]!, when = dates(r[4]!);
     const yes = isYes(s);
     if (rel === "between") {
       const [a, b] = v.split(/\s+and\s+/);
@@ -231,8 +265,10 @@ const RULES: Rule[] = [
   },
   // Statements with a Yes and a No (Dec 22): the No side read "No S&P 500 (SPY) closes above $775", "No Anthony Gould: Anytime Touchdown"
   (_m, s, q) => {
-    if (!yesNo(s) || /^Will /i.test(q)) return null;
+    if (!yesNo(s) || /^Will (?!.*: .*(?:Touchdowns?|TD \(.+\))\??$)/i.test(q)) return null;   // Will Kacmarek is a tight end
     const yes = isYes(s), to = yes ? "to" : "not to", t = tidy(q);
+    const margin = /^Exact Margin: (?:(Tie)|(.+) by (\d+(?:–\d+|\+)))$/i.exec(t);
+    if (margin) return margin[1] ? `The game ${to} end in a tie` : `${team(margin[2]!)} ${to} win by ${margin[3]!.replace("+", " or more")} points`;
     const td = /^(.+?): (?:(Anytime Touchdown)|Team First TD \((.+)\))$/i.exec(t);
     if (td) return `${td[1]} ${to} score ${td[2] ? "a touchdown" : `the ${td[3]}' first touchdown`}`;
     const tds = /^(.+?): (\d+)\+ Touchdowns$/i.exec(t);
@@ -246,7 +282,7 @@ const RULES: Rule[] = [
     const dist = /^(.+?) to Go the Distance$/i.exec(t);
     if (dist) return `${dist[1]} ${to} go the distance`;
     const verb = /^(.+?) (closes|beats|continues) (.+)$/.exec(t);
-    if (verb) return `${verb[1]} ${to} ${verb[2]!.replace(/s$/, "")} ${verb[3]}`;
+    if (verb) { const does = `${verb[2]!.replace(/s$/, "")} ${verb[3]}`, no = yes ? undefined : turned(does); return `${verb[1]} ${no ? `to ${no}` : `${to} ${does}`}`; }
     const price = /^(\S.*?) (above|below) (\$?[\d.,]+) on (.+)$/i.exec(t);
     if (price) return `${price[1]} ${yes ? price[2]!.toLowerCase() : `at or ${price[2]!.toLowerCase() === "above" ? "below" : "above"}`} ${price[3]} on ${price[4]}`;
     return null;
@@ -257,33 +293,50 @@ const RULES: Rule[] = [
 const VERBS = new Set(("be win lose say post reach dip hit sell score have get make end transit finish close open rise fall " +
   "release announce launch take target top beat pass sign leave join become remain stay go happen visit meet resign drop " +
   "raise cut hold increase decrease approve ban return appear run lead qualify advance play record break land strike " +
-  "achieve publish process hike publicly ipo form invade attack agree file buy acquire merge default trade mention tweet").split(" "));
+  "achieve publish process hike publicly ipo form invade sweep attack agree file buy acquire merge default trade mention tweet officially").split(" "));
+
+/** The No side of a number, said the other way round (Dec 30): "Google not to close above $285" is "to close at or below $285", "not to publish fewer than 4
+ *  notices" is "to publish 4 or more notices". Only where one number decides it: undefined = say it with "not". */
+function turned(pred: string): string | undefined {
+  if (!/^(?:be|close|finish|end|open|post|publish|get|have|score|tweet|make|report)\b/i.test(pred)) return undefined;
+  if (/\b(?:between|by|before|until|ever|any|all|every|during|and|or)\b/i.test(pred)) return undefined;   // "above $100k before July": not once, not "at or below" on a day
+  const found = [...pred.matchAll(/\b(above|below|under|over|(?:greater|higher|more|less|lower|fewer) than) (\$?\d[\d.,]*\d|\$?\d)([KMBT]\b|%|°[CF])?(?=\s|$)/gi)];
+  if (found.length !== 1) return undefined;
+  const m = found[0]!, up = /^(?:above|over|greater|higher|more)/i.test(m[1]!), v = m[2]! + (m[3] ?? ""), rest = pred.slice(m.index + m[0].length);
+  // a count of things ("4 notices") or a level ("$285")
+  const said = /^(?:more|fewer) than$/i.test(m[1]!) && !v.startsWith("$") && /^ [a-z]/i.test(rest) ? `${v} or ${up ? "fewer" : "more"}` : `at or ${up ? "below" : "above"} ${v}`;
+  return pred.slice(0, m.index) + said + rest;
+}
 
 /** Generic "Will X do Y?" → "X to do Y" / "X not to do Y"; anything else → the question as a statement. */
 function generic(m: M, s: S, q: string): string {
   const t = tidy(q);
   const there = /^Will there be\s+(.+)$/i.exec(t);
-  if (there && yesNo(s)) return isYes(s) ? `${there[1]![0]!.toUpperCase()}${there[1]!.slice(1)}` : /^(?:a|an) /i.test(there[1]!) ? there[1]!.replace(/^an? /i, "No ") : /^no /i.test(there[1]!) ? there[1]!.replace(/^no /i, "At least one ") : `Not ${there[1]}`;
+  const count = there && /^(more|fewer) than (\d[\d,]*) (.+)$/i.exec(there[1]!);
+  if (count && !isYes(s) && yesNo(s)) return `${count[2]} or ${/^more$/i.test(count[1]!) ? "fewer" : "more"} ${count[3]}`;
+  if (there && yesNo(s)) return isYes(s) ? `${there[1]![0]!.toUpperCase()}${there[1]!.slice(1)}` : /^(?:a|an) /i.test(there[1]!) ? there[1]!.replace(/^an? /i, "No ") : /^no /i.test(there[1]!) ? there[1]!.replace(/^no /i, "At least one ") : denied(there[1]!);
   const will = /^Will\s+(.+)$/i.exec(t);
   if (will && yesNo(s)) {
     const words = will[1]!.split(" ");
+    // "the close USD/JPY price", "a score of at least 1480": nouns there, not the verb
     // Words inside a quoted title are not the verb: “If I Don't Leave I'm Gonna Stay” … win
     let quoted = false;
-    const i = words.findIndex((w, k) => {
+    const verbIn = (verbs: ReadonlySet<string>) => words.findIndex((w, k) => {
       if (/^[“"]/.test(w)) quoted = true;
-      const hit = !quoted && k > 0 && VERBS.has(w.toLowerCase());
+      const hit = !quoted && k > 0 && !/^(?:to|the|an?)$/i.test(words[k - 1]!) && verbs.has(w.toLowerCase());
       if (/[”"][,.]?$/.test(w)) quoted = false;
       return hit;
     });
-    if (i > 0) {
-      const subj = words.slice(0, i).join(" ").replace(/^(the|a|an) /, (x) => x[0]!.toUpperCase() + x.slice(1)), pred = words.slice(i).join(" ");
-      return isYes(s) ? `${subj} to ${pred}` : `${subj} not to ${pred}`;
-    }
-    return isYes(s) ? will[1]! : `Not: ${will[1]}`;
+    let i = verbIn(VERBS);
+    if (i < 0) { quoted = false; i = verbIn(MORE_VERBS); }
+    if (i > 0) { const pred = words.slice(i).join(" "); return willDo(words.slice(0, i).join(" "), pred, isYes(s), turned(pred)); }
+    const said = cap(will[1]!);
+    return isYes(s) ? said : `Not: ${said}`;
   }
-  if (yesNo(s)) return isYes(s) ? t : `No ${t}`;
+  if (yesNo(s)) return isYes(s) ? t : /^(?:is|are|does|do|did|has|have|can|what|who|which|how|when|where|why)\b|: Will /i.test(t) ? `${t}: No` : denied(t);
   // named outcome on an unknown shape: a team or player in a head-to-head, else the outcome against the question
-  const ts = teamsOf(q) ?? teamsOf(m.event);
+  // Of a question that says more than the two names ("A vs. B: Race to 10 Points"), "A to win" may be a different bet: say the question itself
+  const more = / vs\.? /.test(q) ? /^.+? vs\.? .+?: \S/.test(q) : /:|\bto\b/.test(q), ts = more ? null : teamsOf(q) ?? teamsOf(m.event);
   if (ts?.some((x) => x.toLowerCase() === team(s.outcome).toLowerCase() || x.toLowerCase().startsWith(team(s.outcome).toLowerCase())))
     return `${team(s.outcome)} to win`;
   return `${t}: ${s.outcome}`;
@@ -300,11 +353,13 @@ export function plainTitle(m: M, s: S): string {
   return generic(m, s, q).replace(/\s+/g, " ").trim();
 }
 
-/** The same bet where no card shows the game beside it (an email, an alert, My bets): "Lakers to beat Hornets", "Lakers to win map 1 (vs Hornets)". */
+/** The same bet with its game, wherever the game is not shown beside it (Today, Parlay, an email, an alert, My bets): "Lakers to beat Hornets", "Lakers to win map 1 (vs Hornets)". */
 export function fullTitle(m: M, s: S): string {
   const t = plainTitle(m, s), g = teamsOf(m.event ?? "");
-  if (!g || g.every((x) => t.includes(x))) return t;
-  const mine = g.findIndex((x) => t.startsWith(`${x} `)), other = g[mine === 0 ? 1 : 0];
+  // "RCD Espanyol de Barcelona to win" names one team, not Barcelona too: the longer name is looked for first, and taken out
+  const [long, short] = g && g[0].length < g[1].length ? [g[1], g[0]] : g ?? ["", ""];
+  if (!g || (t.includes(long) && t.replaceAll(long, "").includes(short))) return t;
+  const mine = g.findIndex((x) => t.startsWith(`${x} `) || t.startsWith(`${x}: `)), other = g[mine === 0 ? 1 : 0];
   return mine < 0 ? `${t} (${g[0]} vs ${g[1]})` : t === `${g[mine]} to win` ? `${g[mine]} to beat ${other}` : `${t} (vs ${other})`;
 }
 /** fullTitle from only the question and the side's name, all a logged bet keeps: the game is read from the question itself. */

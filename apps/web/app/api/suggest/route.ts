@@ -3,6 +3,8 @@
 // "Search all" row. Plus `line`, how the query is understood ("Barcelona · Pays ~3x"). Target < 50 ms.
 import { canBeta } from "@/lib/beta";
 import { fullTitle } from "@/lib/card";
+import { typedSides } from "@/lib/check/named-side";
+import { polyTeamRows, TEAM_BETS, TEAM_POOL } from "@/lib/check/odds";
 import { kalshiSoon, kalshiWordHits } from "@/lib/check/kalshi-find";
 import { getKalshiHomeStore } from "@/lib/data/kalshi-home";
 import { z } from "zod";
@@ -10,12 +12,12 @@ import type { SuggestResponse } from "@/lib/api";
 import type { Store } from "@/lib/data/store";
 import { rangeSide } from "@/lib/data/gate";
 import { withTier } from "@/lib/data/respond";
-import { entityOf } from "@/lib/data/suggest";
+import { entityOf, topicsTyped } from "@/lib/data/suggest";
 import { can } from "@/lib/entitlements";
 import { betQuote } from "@/lib/betFigures";
 import { apply } from "@/lib/filters/apply";
+import { sideTyped } from "@/lib/filters/sideTyped";
 import { FilterState } from "@/lib/filters/state";
-import { TOPIC_ALIASES } from "@/lib/search/aliases";
 import { describe, parse } from "@/lib/search/parse";
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
 
@@ -39,7 +41,6 @@ function countsFor(store: Store) {
   }
   return c;
 }
-const KEYS = Object.keys(TOPIC_ALIASES);
 
 export async function GET(req: Request): Promise<Response> {
   const sp = new URL(req.url).searchParams;
@@ -60,25 +61,26 @@ export async function GET(req: Request): Promise<Response> {
     const p = parse(q, { cities: store.search.cities, tz, now: Date.now() });
     const text = p.text.join(" ");
 
-    const entities = (text ? store.search.entities(text, 3) : []).flatMap((e) => {
+    // "bulls" offered the Bills: a name a letter off is a guess, for when no bet has the words as typed (Dec 29)
+    const entities = (text ? store.search.entities(text, 3, !store.search.has(text) && !ks?.search.has(text)) : []).flatMap((e) => {
       const rows = e.ids.flatMap((id) => store.byId.get(id) ?? []);
       if (!rows.length) return [];
       return [{ name: e.name, ...entityOf(rows, exact) }];   // T-cov2: "best" is the best Best bet's return, or none
     });
 
     // Topics: the last typed word as a prefix of a topic name or alias ("we" → Weather), minus topics already parsed.
-    const last = q.toLowerCase().split(/\s+/).at(-1) ?? "";
     const counts = countsFor(store);
-    const ids = last.length < 2 ? [] : [...new Set(KEYS.filter((k) => k.startsWith(last)).map((k) => TOPIC_ALIASES[k]!))];
-    const topics = ids
+    const topics = topicsTyped(q)
       .filter((id) => !p.topics?.includes(id) && (counts[id] ?? 0) > 0)
       .map((id) => ({ id, label: TAXONOMY[id]?.label ?? id, count: counts[id]! }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 2);
 
-    const page = apply(store, FilterState.parse({ q, tz, view, group_by_event: false, page_size: 4, ...(view === "flags" ? { verdicts: ["worth it", "thin"] } : {}) }), undefined, undefined, { quick: true });
+    const page = apply(store, FilterState.parse({ q, tz, view, group_by_event: false, page_size: 4, ...(view === "flags" ? { verdicts: ["worth it", "thin"] } : {}) }), undefined, undefined, { quick: true, sideTyped });
     const kalshi = ks ? kalshiWordHits(ks, q, { tz }).slice(0, 3).map(({ id, question, side_index, outcome, pays }) => ({ id, question, side_index, outcome, pays, roi_pct: null })) : [];
-    const markets: SuggestResponse["markets"] = [...kalshi, ...page.rows.map((r) => {
+    const read = (s: string) => parse(s, { cities: store.search.cities, tz });
+    const teams = view === "flags" ? undefined : polyTeamRows(read(q), () => apply(store, { ...FilterState.parse({ q, tz, ...TEAM_BETS }), page_size: TEAM_POOL }, undefined, undefined, { quick: true }).rows)?.slice(0, 4);
+    const markets: SuggestResponse["markets"] = [...kalshi, ...(view === "flags" ? page.rows : teams ?? typedSides(page.rows, q, read)).map((r) => {   // a team typed is that team's bet; a pick keeps the side it is a pick on
       const s = exact ? r.side : rangeSide(r.side);
       return {
         id: r.market.id, question: fullTitle(r.market, r.side),   // as its card names it, side included

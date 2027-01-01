@@ -34,7 +34,7 @@ const SIMPLE_SORTS: { label: string; sort: FilterState["sort"] }[] = [
   { label: "Biggest payout", sort: { key: "pays", dir: "desc" } },
 ];
 
-/** Dropdown pill: the button names the filter (and its value when set); the panel is a popover on desktop, a bottom sheet on phones. */
+/** Dropdown pill: the button names the filter (and its value when set); the panel is a popover on desktop, a bottom sheet on phones, sideways too. */
 function Pill({ name, value, wide, right, children }: { name: string; value?: string; wide?: boolean; right?: boolean; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -68,14 +68,14 @@ function Pill({ name, value, wide, right, children }: { name: string; value?: st
       </button>
       {open && (
         <>
-          <div className="fixed inset-0 z-40 bg-black/60 md:hidden" aria-hidden="true" onClick={() => setOpen(false)} />
+          <div className="fixed inset-0 z-40 bg-black/60 roomy:hidden" aria-hidden="true" onClick={() => setOpen(false)} />
           <div
             id={id}
             role="dialog"
             aria-label={name}
-            className={`fixed inset-x-0 bottom-0 z-50 flex max-h-[75dvh] flex-col overflow-y-auto rounded-t-2xl border border-border bg-raised p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:absolute md:inset-x-auto md:bottom-auto ${right ? "md:right-0" : "md:left-0"} md:top-full md:mt-2 md:max-h-[420px] md:rounded-card md:pb-2 ${wide ? "md:w-80" : "md:w-64"}`}
+            className={`fixed inset-x-0 bottom-0 z-50 flex max-h-[75dvh] flex-col overflow-y-auto rounded-t-2xl border border-border bg-raised p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] roomy:absolute roomy:inset-x-auto roomy:bottom-auto ${right ? "roomy:right-0" : "roomy:left-0"} roomy:top-full roomy:mt-2 roomy:max-h-[420px] roomy:rounded-card roomy:pb-2 ${wide ? "roomy:w-80" : "roomy:w-64"}`}
           >
-            <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted md:hidden">{name}</p>
+            <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted roomy:hidden">{name}</p>
             {children(close)}
           </div>
         </>
@@ -174,9 +174,9 @@ function TopicPill({ s, facets, onChange }: { s: FilterState; facets?: Pick<Face
   );
 }
 
-export function FilterPills({ state: s, mode, facets, meta, onChange, onReset, children, kalshiView, kalshiTopics }: {
+export function FilterPills({ state: s, mode, facets, meta, onChange, onReset, children, kalshiView, kalshiTopics, typedOrder }: {
   /** F3: the Kalshi list has no model numbers: Topic, Pays, Chance and Closes apply (lib/filters/kalshiList.ts); no Return, More filters, long-shot note or Sort. */
-  kalshiView?: boolean; kalshiTopics?: Pick<Facets, "categories" | "topics">;
+  typedOrder?: string; kalshiView?: boolean; kalshiTopics?: Pick<Facets, "categories" | "topics">;
   children?: ReactNode; state: FilterState; mode: Mode; facets?: Facets; meta?: MetaResponse | null; onChange: Change; onReset: () => void;
 }) {
   // the one clock (components/clock.tsx): the request's time and zone while hydrating, the browser's after, so the
@@ -229,8 +229,10 @@ export function FilterPills({ state: s, mode, facets, meta, onChange, onReset, c
   ];
   const closesValue = closes.find((o) => o.on && o.key !== "any")?.label ?? (closes[0]!.on ? undefined : "Custom");
 
-  const sorts: Opt[] = SIMPLE_SORTS.map((o) => ({ key: o.label, label: o.label, on: s.sort.key === o.sort.key && s.sort.dir === o.sort.dir, patch: { sort: o.sort } }));
-  const sortLabel = sorts.find((o) => o.on)?.label ?? "Custom";
+  // an order typed in the search is the list's while the page's own is left alone (lib/search/parse.ts toFilterState): it said "Best return" over it (Dec 30)
+  const typed = s.sort.key === "roi" && s.sort.dir === "desc" ? typedOrder : undefined;
+  const sorts: Opt[] = SIMPLE_SORTS.map((o) => ({ key: o.label, label: o.label, on: typed ? typed === o.label : s.sort.key === o.sort.key && s.sort.dir === o.sort.dir, patch: { sort: o.sort } }));
+  const sortLabel = typed ?? sorts.find((o) => o.on)?.label ?? "Custom";
   const floorOn = s.win_prob_min === undefined && !liftsFloor(s);
 
   return (

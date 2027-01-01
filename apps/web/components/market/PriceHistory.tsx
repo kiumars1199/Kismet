@@ -3,9 +3,9 @@
 // F14: the market's price over time (this side, % chance), with its basis line. Fixed height in every state, so the
 // drawer never jumps. Data: GET /api/markets/<id>/history (Polymarket prices only).
 import { useEffect, useState } from "react";
-import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 import { Ago } from "@/components/clock";
 import { basisLine, tickPct } from "@/lib/history/points";
+import { PlainChart } from "./PlainChart";
 import { loadHistory, type History as Body } from "@/lib/history/load";
 
 type State = { status: "loading" } | { status: "error" } | { status: "ok"; body: Body };
@@ -15,6 +15,12 @@ const H = "h-[200px]";
 export const HISTORY_CARD_H = "min-h-[360px]";
 const day = (t: number) => new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const when = (t: number) => new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric" });
+
+/** Up to four dates under the line, evenly apart; hours when it is all about a day, and never one date twice. */
+export function timeTicks(from: number, to: number): { x: number; label: string }[] {
+  const say = to - from < 2 * 86400 ? (t: number) => new Date(t * 1000).toLocaleTimeString("en-US", { hour: "numeric" }) : day;
+  return [0, 1, 2, 3].map((i) => from + ((to - from) * i) / 3).map((x) => ({ x, label: say(x) })).filter((t, i, all) => all.findIndex((o) => o.label === t.label) === i);
+}
 
 /** `flip`: the history is the best side's; the other side of a two-way bet is 1 − that. */
 export function PriceHistory({ id, outcome, flip = false }: { id: string; outcome: string; flip?: boolean }) {
@@ -44,17 +50,7 @@ export function PriceHistory({ id, outcome, flip = false }: { id: string; outcom
           <div key="empty" className={`${H} flex items-center text-sm text-muted`} data-testid="history-empty">No price history for this bet yet</div>
         ) : (
           <div key="chart" className={`${H} w-full`} role="img" aria-label={`Chart: the price of ${outcome} from ${tickPct(pts[0]!.p)} on ${day(pts[0]!.t)} to ${tickPct(pts.at(-1)!.p)} on ${day(pts.at(-1)!.t)}.`} data-testid="history-chart">
-            <LineChart responsive style={{ width: "100%", height: "100%" }} data={pts} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
-              <CartesianGrid stroke="var(--border)" vertical={false} />
-              <XAxis dataKey="t" type="number" domain={["dataMin", "dataMax"]} tickFormatter={day} stroke="var(--muted)" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} minTickGap={32} />
-              <YAxis type="number" domain={[0, 1]} ticks={[0, 0.5, 1]} tickFormatter={tickPct} stroke="var(--muted)" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-              <Tooltip
-                contentStyle={{ background: "var(--raised)", border: "1px solid var(--border)", borderRadius: 12, fontSize: 12 }}
-                labelFormatter={(v) => when(Number(v))}
-                formatter={(v) => [tickPct(Number(v)), outcome]}
-              />
-              <Line dataKey="p" stroke="var(--accent)" strokeWidth={2} dot={false} isAnimationActive={false} />
-            </LineChart>
+            <PlainChart lines={[{ pts: pts.map((p) => ({ x: p.t, y: p.p })), stroke: "var(--accent)" }]} from={pts[0]!.t} to={pts.at(-1)!.t} ticks={timeTicks(pts[0]!.t, pts.at(-1)!.t)} yTick={tickPct} tip={(p) => [when(p.x), `${outcome}: ${tickPct(p.y)}`]} />
           </div>
         )}
       </div>

@@ -16,3 +16,14 @@ test("the form says the bet didn't load, and Try again brings its name and price
   await dialog.getByRole("button", { name: "Create alert" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Colts to beat Texans" })).toBeVisible();
 });
+
+// Dec 31: a bet that had closed said "didn't load. Try again", which could never work, with Yes and No of nothing under it.
+test("a bet that has closed says so, and another can be picked", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/alerts?market=nothing-like-this&side=0");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("That bet isn't open any more. Search for another one above.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await expect(dialog.getByRole("radio", { name: "Yes", exact: true })).toHaveCount(0);
+  await expect(dialog.getByText("Pick a bet first.")).toBeVisible();
+});

@@ -1,5 +1,6 @@
 // #53 (Marc, Nov 20): the "Save this view" dialog starts with a name built from the filters that are on, so a view can
 // be saved in one tap. Nothing on (the default view): "My view". Plain words only (lib/banned.ts), at most 60 characters.
+import { closeWindows, inWindow, type CloseWindow } from "@/lib/filters/closes";
 import type { FilterState } from "@/lib/filters/state";
 import { TAXONOMY } from "@/lib/taxonomy";
 
@@ -9,6 +10,16 @@ const CATEGORY: Record<string, string> = {
 };
 const x = (n: number) => `${Number(n.toFixed(2))}x`;
 const hours = (h: number) => (h < 48 ? `${h}h` : `${Math.round(h / 24)} days`);
+
+export const phoneZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch { return undefined; } };
+/** "Tomorrow" is saved as the word, not the date: the view kept that one day and was empty from the day after (Dec 30). */
+export const savedDay = (s: FilterState, now = Date.now()): { closes_day?: "tomorrow" } =>
+  s.closes_from !== undefined && inWindow(s, closeWindows(now, phoneZone()).tomorrow) ? { closes_day: "tomorrow" } : {};
+/** ...and is that day again whenever the view is opened. An alert, read on the server, keeps the zone it was made in (`tz`). */
+export function openedDay(query: unknown, now = Date.now()): CloseWindow | undefined {
+  const q = query as { closes_day?: unknown; tz?: unknown } | null | undefined;
+  return q?.closes_day === "tomorrow" ? closeWindows(now, typeof q.tz === "string" ? q.tz : phoneZone()).tomorrow : undefined;
+}
 
 /** "Closes today" and "this week" (lib/filters/closes.ts: a day's end) are saved as the next 24 hours and 7 days, so the view still finds bets tomorrow. */
 export function rolling(s: FilterState, now = Date.now()): FilterState {
@@ -34,6 +45,7 @@ export function suggestViewName(state: FilterState): string {
   else if (s.pays_max !== undefined) parts.push(`Pays under ${x(s.pays_max)}`);
   if (s.win_prob_min !== undefined && s.win_prob_min > 0) parts.push(`${Math.round(s.win_prob_min * 100)}%+ to win`);
   if (s.live_only) parts.push("Live");
+  if (savedDay(s).closes_day) parts.push("Tomorrow");
   if (s.closes_within_h !== undefined) parts.push(`Closes in ${hours(s.closes_within_h)}`);
   if (s.edge_low_positive) parts.push("Confident");
   if (s.validated_only) parts.push("Tested");

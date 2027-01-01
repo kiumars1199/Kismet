@@ -49,6 +49,8 @@ test("an alert in the bell: the list closes and its bet's shape is up", async ({
 test("the state link on a bet", async ({ page }) => {
   await slow(page);
   await page.goto("/m/6417673");
+  // Dec 30, once in CI: tapped before React had the link, it opened as a plain link (fine for a person, no shape to look for)
+  await expect.poll(() => page.getByTestId("state-link").first().evaluate((n) => Object.keys(n).some((k) => k.startsWith("__reactProps$"))), { timeout: 15_000 }).toBe(true);
   await page.getByTestId("state-link").first().click({ noWaitAfter: true });
   await lands(page, /\/state\?next=/);
 });

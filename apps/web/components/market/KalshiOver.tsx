@@ -7,13 +7,12 @@ import type { OverBet } from "@/lib/data/kalshi-over";
 import type { PolyOver } from "@/lib/data/poly-over";
 
 
-/** `side`: the side the link was for; null when it names none. */
+/** `side`: the side the link was for; null when it names none (the page then names the Yes side). */
 export function overWords(b: OverBet, side: 0 | 1 | null): string {
   if (b.result === "open") return "Kismet doesn't list this bet right now.";
   if (b.result === null) return "This bet has closed. Kalshi hasn't posted the final result yet.";
-  if (b.result === "none") return `This bet ended with no winner.${b.yesPaid === undefined ? "" : ` Kalshi paid Yes ${price(b.yesPaid)} of the full payout and No ${price(1 - b.yesPaid)}.`}`;
-  const how = side === null ? "is over" : (side === 0) === (b.result === "yes") ? "won" : "lost";
-  return `This bet ${how}. The result was ${b.result === "yes" ? "Yes" : "No"}.`;
+  if (b.result === "none") return `This bet ended with no winner.${b.yesPaid === undefined ? "" : ` Kalshi paid ${side === null ? "it" : "this side"} ${price(side === 1 ? 1 - b.yesPaid : b.yesPaid)} of the full payout.`}`;
+  return `This bet ${((side ?? 0) === 0) === (b.result === "yes") ? "won" : "lost"}.`;   // the name above says what the bet was
 }
 
 /** A Polymarket bet, by its outcomes' own names ("Chiefs", "Yes"). */
@@ -25,7 +24,7 @@ export function polyOverWords(b: PolyOver, side: 0 | 1 | null): string {
 }
 
 export const KalshiOver = ({ bet, side }: { bet: OverBet; side: 0 | 1 | null }) =>
-  <Over testid="kalshi-over" id={`kalshi:${bet.ticker}`} title={`${bet.name}${side === 1 ? ": No" : ""}`} words={overWords(bet, side)} from="Kalshi" />;
+  <Over testid="kalshi-over" id={`kalshi:${bet.ticker}`} title={bet.names[side ?? 0]} words={overWords(bet, side)} from="Kalshi" />;
 
 export const PolymarketOver = ({ bet, side }: { bet: PolyOver; side: 0 | 1 | null }) =>
   <Over testid="polymarket-over" id={bet.id} title={`${bet.name}${side === null ? "" : `: ${bet.outcomes[side]}`}`} words={polyOverWords(bet, side)} from="Polymarket" />;

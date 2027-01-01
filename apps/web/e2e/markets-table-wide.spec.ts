@@ -277,3 +277,27 @@ for (const [label, cols, w, scrolls] of [["all columns", PRO, 1440, true], ["def
     }
   });
 }
+
+for (const w of [768, 1024, 1280]) {
+  test(`/markets at ${w}px: every bet's name is whole, and the risk note stays off the topic (Dec 30)`, async ({ page }) => {
+    await open(page, w);
+    const bad = await page.locator("table tbody tr[data-row]").evaluateAll((rows) => rows.flatMap((tr) => {
+      const name = tr.querySelector("td a[title]")!, note = tr.querySelector("[data-testid=row-risk-note]")!, cell = note.closest("td")!;
+      return [...(name.scrollHeight > name.clientHeight + 2 ? [`cut: ${name.textContent}`] : []), ...(note.getBoundingClientRect().left < cell.getBoundingClientRect().left ? ["note over the topic"] : [])];
+    }));
+    expect(bad).toEqual([]);
+  });
+}
+
+for (const w of [1024, 1440]) {
+  test(`/markets at ${w}px with larger text: no heading runs into the next one (Dec 30)`, async ({ page }) => {
+    await open(page, w);
+    await page.evaluate(() => { document.documentElement.style.fontSize = "24px"; });
+    const over = await page.locator("table thead th").evaluateAll((ths) => ths.flatMap((th) => {
+      const r = document.createRange(); r.selectNodeContents(th);
+      return !th.querySelector(".sr-only") && r.getBoundingClientRect().right > th.getBoundingClientRect().right + 1 ? [th.textContent] : [];
+    }));
+    expect(over).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+  });
+}

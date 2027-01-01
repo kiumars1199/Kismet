@@ -13,7 +13,7 @@ import Link from "next/link";
 import { choiceHasBets, reserveHeading } from "./headingReserve";
 import { useSearchParams } from "next/navigation";
 import { cameFromTab, tabTapDone } from "@/lib/tabTap";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNow, useZone } from "@/components/clock";
 import { closeWindows } from "@/lib/filters/closes";
 import type { ApiGroup, ApiRow, MarketsResponse } from "@/lib/api";
@@ -32,7 +32,7 @@ import { Closest } from "./Closest";
 import { KalshiNearest } from "./KalshiNearest";
 import { Parlays } from "./Parlays";
 import { LockedBets } from "./LockedBets";
-import { defaultState } from "@/lib/filters/state";
+import { defaultState, type FilterState } from "@/lib/filters/state";
 import { useProfile } from "@/lib/repo/hooks";
 import { useMeta, useScreener } from "./useScreener";
 import { OtherMarkets, SearchBestCaption, SearchHead, SearchNoBest } from "./IceSearch";
@@ -72,6 +72,7 @@ export function firstCards<S, G extends { slots: S[] }>(groups: G[], n: number):
  *  `bareLanding`: the server left this saved-topics landing without a range (no best bet in the topics in any range today: their own
  *  empty state or Free's whole-sample fallback), so the client shows no range while the URL is still those saved topics. */
 const noChange = () => () => {};
+const noSportOn = (s: FilterState) => !s.topics?.length && !s.categories?.length && !s.favorites_only;
 
 export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, kalshi = false, kalshiDefault = false, pageTiming }: { initial?: { main: MarketsResponse; soon?: MarketsResponse; scanned_at?: number }; homeRange?: { min: number; max?: number }; bareLanding?: boolean; kalshi?: boolean; kalshiDefault?: boolean; pageTiming?: PageTiming }) {
   const noHome = bareLanding;
@@ -79,11 +80,13 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   // K1: `kalshi` = Kalshi data is on and loaded (decided on the server, app/signed-in/best/page.tsx): the home lists Kalshi bets unless the URL says ven=polymarket
   const homeArg = useMemo(() => ({ patch: homeDefaults(homeRange), owns: noHome ? ownsSavedOrHome : ownsHome, always: { strict_tier: true }, ...(kalshiDefault ? { venue: "kalshi" as const } : {}) }), [homeRange.min, homeRange.max, noHome, kalshiDefault]);   // eslint-disable-line react-hooks/exhaustive-deps
   const sc = useScreener("flags", initial?.main, homeArg);
-  const { state, set, reset, error } = sc;
+  const { state, reset, error, set: change } = sc;
+  const tap = useRef(false);   // the question on screen was asked with a tap here, not with Back
+  const set = useCallback((...a: Parameters<typeof change>) => { tap.current = true; change(...a); }, [change]);
   const kal = kalshi && state.venue === "kalshi";   // the list on screen is Kalshi bets
   const meta = useMeta();
     // R2-6: keep the last answer on screen while the next one loads (dimmed, aria-busy), never a skeleton flash.
-  const fresh = sc.data ? { data: sc.data, more: sc.more, moreGroups: sc.moreGroups } : null;
+  const fresh = sc.data ? { data: sc.data, more: sc.more, moreGroups: sc.moreGroups, to: state } : null;   // to: the question this answers
   const last = useRef(fresh);   // the last answer shown; a ref, so keeping it never re-renders
   if (fresh) last.current = fresh;
   const view = fresh ?? (sc.loading ? last.current : null);
@@ -168,6 +171,8 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   const tz = zone ?? "UTC";
   const win = useMemo(() => closeWindows(minute, tz), [minute, tz]);
   const fCount = filterCount(state, win, kalshi);
+  // in a search: is anything on that can hide a bet? The order hides none; a sport is not in the count above
+  const hiding = !noSportOn(state) || state.pays_min !== undefined || state.pays_max !== undefined || filterCount({ ...state, sort: defaultState().sort }, win, kalshi) > 0;
   const explicitRange = sp.has("x0") || sp.has("x1");   // the opening range is not a chosen one: parlays load only for a range the user picked (they land late and would push the list)
   const pay = byPayout(state);
   const isHomeDefault = state.pays_min === homeRange.min && state.pays_max === homeRange.max && state.sort.key === "win_prob" && state.sort.dir === "desc";   // the opening view reads as "nothing on"
@@ -177,7 +182,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   const deciding = zeroNow && !q && !pay && !!rangeOf(state) && (!countsReady || !!jumpTo);
   const flat = slots;   // one row per game (the best bet in it); the rest sit under "+N more in this game"
   // Today: with "All sports" the cards sit under small sport headings (only when 2+ sports are in the list and no sport is picked)
-  const noSport = !state.topics?.length && !state.categories?.length && !state.favorites_only;
+  const noSport = noSportOn(state);
   const grouped = noSport && !q && !pay && new Set(flat.map((sl) => sportLabel(sl.rows[0]!.market))).size > 1;
   // "Show more" pages are grouped on their own and added below: loading more never moves what is already on screen
   const firstN = data ? slotsOf(data.rows, data.groups).length : 0;
@@ -186,6 +191,12 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   const tapped = useSyncExternalStore(noChange, cameFromTab, () => false);
   const [whole, setWhole] = useState(!tapped);
   useEffect(() => { tabTapDone(); const t = setTimeout(() => setWhole(true), 60); return () => clearTimeout(t); }, []);
+  // The same after a tap on a payout or a sport, whose answer is mostly in hand: all fifty new cards were drawn before the tap showed (0.2 to 0.4 s, Dec 31).
+  // Only near the top of the page, and never on Back: a list cut short there would lose the place.
+  const answers = view?.to, drawn = useDeferredValue(answers);
+  const short = drawn !== answers && tap.current && window.scrollY < 400;
+  useEffect(() => { if (answers === state && drawn === answers) tap.current = false; }, [answers, drawn, state]);
+  const all = whole && !short;
   const groupChunks = firstN >= flat.length ? [flat] : [flat.slice(0, firstN), flat.slice(firstN)];
   const groups = groupChunks.flatMap((chunk, ci) => groupBySport(chunk).map((g, gi) => ({ ...g, key: `${ci}:${g.sport}`, same: ci > 0 && gi === 0 && groupBySport(groupChunks[ci - 1]!).at(-1)?.sport === g.sport })));
   const card = (sl: Slot, top: boolean) => (
@@ -260,7 +271,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
         </ul>
       ) : data.total === 0 ? (
         <>
-          {q ? <SearchNoBest q={q} firstOther={firstOther} />
+          {q ? <SearchNoBest q={q} kalshi={kal} firstOther={firstOther} onClear={hiding ? () => set({ ...clearPatch(state, homeRange, kalshi), topics: undefined, categories: undefined, favorites_only: undefined }) : undefined} />
             : !namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} />}
           {q && <OtherMarkets q={q} exclude={new Set()} onFirst={setFirstOther} />}
           {!honest && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}
@@ -273,11 +284,11 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
         {busy && <p role="status" data-testid="bets-updating" className="fixed left-1/2 top-20 z-30 -translate-x-1/2 rounded-full border border-border bg-surface px-4 py-1.5 text-sm font-medium text-text shadow">Updating bets…</p>}
         {/* Free's sample can be short or empty and is replaced by a long one, or the reverse: it keeps a screenful of height, so the filters
             under the list stay below the fold before and after and never jump up into view (CLS) */}
-        <div data-testid="bets-list" aria-busy={busy} inert={busy || undefined} className={`flex flex-col gap-2.5 transition-opacity duration-200 ease-out ${busy ? "pointer-events-none opacity-40" : ""} ${sample ? "min-h-[100svh]" : ""}`}>
+        <div data-testid="bets-list" aria-busy={busy || short} inert={busy || undefined} className={`flex flex-col gap-2.5 transition-opacity duration-200 ease-out ${busy ? "pointer-events-none opacity-40" : ""} ${sample ? "min-h-[100svh]" : ""}`}>
           {error && <ErrorState onRetry={sc.retry} what="bets" error={error} />}
           {!emptySample && (grouped ? (
             <div className="flex flex-col gap-2.5">
-              {(whole ? groups : firstCards(groups, FIRST_CARDS)).map((g) => (
+              {(all ? groups : firstCards(groups, FIRST_CARDS)).map((g) => (
                 <section key={g.key} aria-label={g.sport} data-testid="sport-group" className="flex flex-col gap-2.5">
                   {!g.same && <h2 className="px-1 pt-2 text-[13px] font-semibold uppercase tracking-[0.06em] text-faint">{g.sport}</h2>}
                   <ul aria-label={`${LIST_NAME}: ${g.sport}`} className="flex flex-col gap-2.5">{g.slots.map((sl) => card(sl, false))}</ul>
@@ -285,7 +296,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
               ))}
             </div>
           ) : (
-            <ul aria-label={LIST_NAME} className="flex flex-col gap-2.5">{(whole ? flat : flat.slice(0, FIRST_CARDS)).map((sl, i) => card(sl, i === 0 && !pay))}</ul>
+            <ul aria-label={LIST_NAME} className="flex flex-col gap-2.5">{(all ? flat : flat.slice(0, FIRST_CARDS)).map((sl, i) => card(sl, i === 0 && !pay))}</ul>
           ))}
           {!honest && !hideTail && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}{/* built combos that pay the chosen range (owner, Dec 1), after the single bets so the cards never move; they are built from picks, so not while nothing validates */}
           {q && <OtherMarkets q={q} exclude={new Set(rows.map((r) => r.market.id))} />}

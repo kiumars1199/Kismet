@@ -25,5 +25,6 @@ it("a number Kalshi has is found alone, and one far from any finds nothing", () 
 it("a year or a name alone is no price", () => {
   expect(find("bitcoin")).toHaveLength(5);
   expect(find("s&p 500")).toEqual(["T6900"]);
-  expect(find("president 2028")).toEqual([]);
+  expect(find("president 2032")).toEqual([]);
+  expect(find("president 2028")).toEqual(["JDV"]);   // by its name, since Dec 31 (lib/search/spelling.ts)
 });

@@ -8,7 +8,7 @@ afterEach(cleanup);
 let ent = { known: true, can: (_: string) => false };
 vi.mock("@/lib/entitlements", () => ({ useEntitlements: () => ent }));
 let mine: object[] = [];
-vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => ({ default_stake_usd: 100 }), useCollection: () => mine }));
+vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => ({ default_stake_usd: 100 }), usePicked: (_: string, pick: (rows: unknown[]) => unknown) => pick(mine) }));
 // Dec 22: tapped before the account loaded, the button shows the $100 default; what is logged must be the account's own stake
 let loaded = () => {};
 const insert = vi.fn(async (r: object) => ({ id: "j1", ...r }));
@@ -41,6 +41,18 @@ describe("LogBetButton", () => {
     render(<><LogBetButton target={target} price={0.6} stakeUsd={50} /><LogUpsell /></>);
     expect(screen.getByTestId("log-bet").getAttribute("aria-label")).toContain("$50");
     expect(screen.queryByTestId("log-bet-upgrade")).toBeNull();
+  });
+  // Dec 31: an iPhone reading the screen said "log $10 on Not Tie", the same words on every soccer card
+  it("read aloud, it names the bet as its card does, before and after it is logged", () => {
+    ent = { known: true, can: () => true };
+    const draw = { ...target, id: "kalshi:KXEPLGAME-27JAN02ARSIPS-TIE", question: "Arsenal vs Ipswich Town", niche: "soccer", side_index: 1 as const, outcome: "Not Tie" };
+    render(<LogBetButton target={draw} price={0.89} stakeUsd={10} />);
+    expect(screen.getByRole("button", { name: "I placed this: Arsenal vs Ipswich Town: not a draw, $10 at 89%" })).toBeTruthy();
+    cleanup();
+    mine = [{ market_id: draw.id, side_index: 1, result: null, shares: 10, price: 0.9, fee: 0.1 }];
+    render(<LogBetButton target={draw} price={0.89} stakeUsd={10} />);
+    expect(screen.getByRole("button", { name: "Add another $10 in My bets: Arsenal vs Ipswich Town: not a draw" }).textContent).toBe("Add another");
+    mine = [];
   });
   it("tapped before the account loads: logs the user's own stake once it has", async () => {
     ent = { known: true, can: () => true };
@@ -124,6 +136,6 @@ describe("LogBetButton", () => {
     expect(screen.getByRole("status").textContent).toBe("Logged $25 at 60%.");
     rerender(<LogBetButton market={market} side={side(1, 0.45)} price={0.45} />);
     expect(screen.queryByTestId("log-bet-done")).toBeNull();
-    expect(screen.getByTestId("log-bet").getAttribute("aria-label")).toContain("on No at 45%");
+    expect(screen.getByTestId("log-bet").getAttribute("aria-label")).toContain("I placed this: No Q, $100 at 45%");
   });
 });

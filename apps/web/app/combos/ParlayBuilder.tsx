@@ -34,7 +34,7 @@ function YourParlay({ legs, onRemove, onClear, titleOf }: { legs: Leg[]; onRemov
             {legs.map((l) => (
               <li key={l.market_id} data-testid="parlay-leg" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-border last:border-b-0">
                 <p className="min-w-0 pt-2 text-[15px] leading-snug text-text">
-                  <span className="line-clamp-2 break-words font-semibold">{titleOf(l)}</span>
+                  <span className="line-clamp-5 break-words font-semibold">{titleOf(l)}</span>
                   <span className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted">
                     <span>{legChance(l)} chance</span>
                     <a href={l.url} target="_blank" rel="noopener noreferrer" data-testid="parlay-open" className="inline-flex min-h-11 items-center text-[13px] font-medium text-accent-hover underline underline-offset-2">{/* one text node: a flex link drops the space between separate items ("Openon Polymarket") */}<span>Open<span className="sr-only"> {titleOf(l)}</span> on {l.kalshi_ticker ? "Kalshi" : "Polymarket"}</span></a>
@@ -86,7 +86,7 @@ function BetCard({ b, added, onToggle, reason }: { b: ParlayBet; added: boolean;
   const title = b.title;
   return (
     <article data-testid="parlay-bet" data-market-id={l.market_id} className="grid grid-cols-1 gap-1 rounded-[18px] border border-border bg-surface px-4 pb-1 pt-3.5">
-      <h3 className="line-clamp-2 break-words text-[17px] font-semibold leading-snug text-text">{title}</h3>
+      <h3 className="line-clamp-5 break-words text-[17px] font-semibold leading-snug text-text">{title}</h3>
       {/* Dec 24: the figures beside the button, and the note beside "Why this bet?": each card was five rows, two of them nearly empty */}
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">

@@ -1,5 +1,6 @@
 // The filters of All bets that Kalshi's own rows can be checked against. They used to be left on and ignored: "Pays 3x+" listed bets paying 1.25x (Dec 27).
 import type { KalshiRow } from "@/lib/data/kalshi-index";
+import { gameCode, kalshiGameKey } from "@/lib/kalshiGame";
 import { kalshiPays } from "@/lib/kalshiHome";
 import type { FilterState } from "./state";
 
@@ -20,14 +21,15 @@ export const kalshiFiltered = (f: KalshiFilter): boolean =>
 
 export const NO_KALSHI_FILTERS = Object.fromEntries([...PRICE, ...TIME, "exclude_categories"].map((k) => [k, undefined])) as KalshiFilter;
 
-/** The time a row says, and whether it is a game's start: Kalshi closes a game's bets days after it is played. */
-export function kalshiWhen(r: Pick<KalshiRow, "topic" | "closes_at" | "starts_at">): { at: number | null; start: boolean } {
-  const start = r.starts_at !== null && (r.closes_at === null || r.starts_at < r.closes_at) && r.topic.startsWith("sports");
-  return { at: start ? r.starts_at : r.closes_at, start };
+/** The time a row says, and whether it is a game's start: Kalshi closes a game's bets days after it is played. An award or a title is no game: its
+ *  day is when Kalshi expects to settle it, so it closes then ("MVP: Brock Purdy to win · Starts in 73 days", Dec 30). */
+export function kalshiWhen(r: Pick<KalshiRow, "ticker" | "topic" | "closes_at" | "starts_at">): { at: number | null; start: boolean } {
+  const early = r.starts_at !== null && (r.closes_at === null || r.starts_at < r.closes_at) && r.topic.startsWith("sports");
+  return { at: early ? r.starts_at : r.closes_at, start: early && gameCode(kalshiGameKey({ kalshi_ticker: r.ticker })) !== null };
 }
 
 /** Does a row pass, on the figures it prints: Kalshi's price as the chance, and the payout after the fee to two decimals ("pays 1.50x" is in 1.5x and up)? */
-export function kalshiKeeps(r: Pick<KalshiRow, "topic" | "ask_cents" | "closes_at" | "starts_at" | "fee_mult">, f: KalshiFilter, now: number): boolean {
+export function kalshiKeeps(r: Pick<KalshiRow, "ticker" | "topic" | "ask_cents" | "closes_at" | "starts_at" | "fee_mult">, f: KalshiFilter, now: number): boolean {
   if (f.exclude_categories?.some((c) => r.topic === c || r.topic.startsWith(`${c}.`))) return false;
   if (PRICE.some((k) => f[k] !== undefined && !(k === "win_prob_min" && f[k] === 0))) {
     const ask = r.ask_cents === null ? null : r.ask_cents / 100, raw = kalshiPays(ask, r.fee_mult);

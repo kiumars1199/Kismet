@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* A phone held sideways is as wide as a tablet and about 400 px high (Dec 30). `roomy`: wide and high enough for a list that hangs from its
+   button; else it is the sheet phones get. `sideways`: wide and low. */
+@custom-variant roomy (@media (min-width: 48rem) and (min-height: 37.5rem));
+@custom-variant sideways (@media (min-width: 40rem) and (max-height: 31.25rem));
+
 /* Design tokens: docs/design/ui-v2/README.md § Tokens ("Ice", approved Dec 1 2026). Dark first; light mirrors with a
    darker blue (the Ice accent fails contrast on white). The older names (surface, raised, input…) keep working: every
    page that is not redesigned yet picks up the new values. */
@@ -172,9 +177,10 @@
 /* A card in a long list: the phone works out its layout only when it comes near the screen (Dec 24: All bets lays out 80 cards to show three; half
    the layout work, page loaded about a sixth sooner). The size is a card's usual height, so the scroll bar is right before a card is drawn; "auto"
    then keeps its real one. Dec 28: it was 185px everywhere, right on the widest phones only (on a 390px one a card is 217px). It also cuts off what hangs outside the card, so it is off while the card has the focus ring or the star's note. */
-.card-offscreen { content-visibility: auto; contain-intrinsic-size: auto 217px; }
-@media (max-width: 359px) { .card-offscreen { contain-intrinsic-size: auto 247px; } }
-@media (min-width: 420px) { .card-offscreen { contain-intrinsic-size: auto 185px; } }
+:root { --card-room: 217px; }
+@media (max-width: 359px) { :root { --card-room: 247px; } }
+@media (min-width: 420px) { :root { --card-room: 185px; } }
+.card-offscreen { content-visibility: auto; contain-intrinsic-size: auto var(--card-room); }
 .card-offscreen:focus-within, .card-offscreen:has([role="status"], [role="alert"]) { content-visibility: visible; }
 
 /* Live price pulse (docs/17): the number briefly highlights when a live refresh changes it. */
@@ -209,6 +215,10 @@
    restoring legs that make the page taller shifts nothing visible. Without JS it comes back after 1.5 s. */
 body:has([data-combo-pending]) footer { visibility: hidden; animation: combo-footer 0s 1.5s forwards; }
 @keyframes combo-footer { to { visibility: visible; } }
+
+/* The page arrives in pieces. Under a page shorter than the screen the footer stands at the bottom edge, so with half of it here it was drawn low and
+   jumped up 200 px when the rest came (Dec 31, /state). It shows once it is whole; a browser without :has() skips this and shows it as before. */
+footer[data-site-footer]:not(:has(> [data-end])) { visibility: hidden; }
 
 /* /account shows the help line in its pause card, so the footer copy hides there (one per page; the footer disclaimer stays). */
 body:has([data-account-page]) footer [data-testid="helpline"] { display: none; }

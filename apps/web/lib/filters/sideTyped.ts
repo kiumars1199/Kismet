@@ -1,0 +1,112 @@
+// The side of a bet a typed line or winner asks for, on Today. The list shows each bet's likelier side, so "tre jones over 14.5" gave "Not Tre Jones: 15+"
+// and "lakers -5.5" gave "Not Los Angeles Lakers wins by over 5.5" (Dec 29). Check a bet and All bets have the same rules in lib/check/.
+import { oddsAsked, polySidesBy } from "@/lib/check/odds";
+import { polyCover, polySpread, spreadAsked, spreadOff, wordsOf } from "@/lib/check/spread";
+import { polyWinner, winnerAsked, winnerIs } from "@/lib/check/winner";
+import { kalshiSearchRank } from "@/lib/kalshiGame";
+import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
+import { MONEY_WAY, type ParsedQuery } from "@/lib/search/parse";
+import { isNamedAnswer } from "@/lib/search/favoritesFirst";
+import { plainLines } from "@/lib/search/typed";
+import type { Side, StoreMarket } from "@/lib/types";
+
+const UNDER = /\b(?:under|below|fewer|less|at most)\b|\bu ?\d/i, OVER = /\b(?:over|above|more|at least)\b|\bo ?\d/i;
+/** A bet's Yes, by its label: "Over 229.5 points", "Tre Jones: 15+", "$92,000 or above"; "40° or below". Not a spread's "wins by over 5.5". */
+const YES_OVER = /^(?!.*\bwins? by\b).*(?:\bover \$?\d|\d\+|\bor (?:above|more)\b|\babove \$?\d)/i, YES_UNDER = /\bor (?:below|less|fewer)\b|\b(?:under|below) \$?\d/i;
+
+/** Polymarket's lines: named sides ("Over" / "Under"), or a Yes to a question ("Will Bitcoin be above $54,000", "3+ times"). "Between" is neither. */
+const ASKS_OVER = /\b(?:above|over|more than|greater than|higher than|at least) \$?\d|\d\+|\bor (?:more|above|higher)\b|\breach \$?\d|\(HIGH\)/i, ASKS_UNDER = /\b(?:below|under|less than|fewer than|lower than|at most|dip to) \$?\d|\bor (?:fewer|less|below|lower)\b|\(LOW\)/i;
+function polySide(m: StoreMarket, under: boolean): Side | undefined {
+  const named = m.sides.findIndex((s) => (under ? /^under\b/i : /^over\b/i).test(s.outcome));
+  if (named >= 0) return m.sides[named];
+  if (!/^yes$/i.test(m.sides[0]!.outcome) || /\bbetween\b/i.test(m.question)) return undefined;
+  const more = ASKS_OVER.test(m.question), less = ASKS_UNDER.test(m.question);
+  return more === less ? undefined : m.sides[more === under ? 1 : 0];
+}
+/** "kelce touchdown", "anytime td", "first touchdown scorer": the player scoring it. Most don't in one game, so the list was all "not to score" (Dec 31). */
+const TOUCHDOWN = /\b(?:touchdowns?|tds?|scorers?)\b/i, SCORES_ONE = /\b(?:anytime|first|1st) (?:touchdown|td)\b/i, NOT = /\b(?:not|no|won[’']?t|doesn[’']?t)\b/i;
+
+const BTTS = /\b(?:btts|both teams (?:to )?score)\b/i;
+
+export type SideTyped = typeof sideTyped;
+/** "chiefs not to win super bowl" listed the Chiefs to win it: Kalshi's No is the bet asked for, on any of its bets that no other word decides (Dec 31).
+ *  Not "no", which may be "no change" or "no. 1". */
+const ASKS_NOT = /\b(?:not|will not|won[’']?t|doesn[’']?t|don[’']?t)\b/i;
+/** "49ers win super bowl" listed them not to win it. Only for a prize with many names: a game's winner is read above. */
+const TO_WIN = /\bwin\b/i;
+/** Picks the side for each bet: a side, null = the opposite of the spread or the winner typed, so not listed, undefined = the words don't say.
+ *  `words`: what the parser left as words, so "under 2x" and "over 60%" are not read as lines. `open`: whether a bet can be listed at all. */
+export function sideTyped(typed: string, words: string, found: readonly StoreMarket[], read: (s: string) => ParsedQuery, open: (m: StoreMarket) => boolean): ((m: StoreMarket) => Side | null | undefined) | undefined {
+  // "nba underdogs", "nfl favorites": teams to win, one a game, as Kalshi's list has them. Polymarket's began with "Warriors to win the 1st half" (Jan 1)
+  const asks = read(typed), { odds } = oddsAsked(asks);
+  if (odds) {
+    const teams = polySidesBy(found.filter((m) => !m.id.startsWith(KALSHI_ID_PREFIX) && open(m)), odds);
+    return teams.size === 0 ? undefined : (m) => { const n = teams.get(m.id); return m.id.startsWith(KALSHI_ID_PREFIX) ? undefined : n === undefined ? null : m.sides[n]!; };
+  }
+  if (asks.side === "favorite" || asks.side === "underdog") return undefined;   // of a spread or a total: the list's own side
+  const spread = spreadAsked(plainLines(typed), read);
+  if (spread) {
+    const exact = new Set(found.filter((m) => m.id.startsWith(KALSHI_ID_PREFIX) && open(m) && spreadOff(m, m.sides[0]!.outcome, spread) === 0));
+    // Polymarket's lines are all halves: "ravens -3" is its -2.5 and -3.5. With no such line, the team's side of the ones there are
+    const poly = new Map(found.flatMap((m) => { const x = m.id.startsWith(KALSHI_ID_PREFIX) || !open(m) ? undefined : polySpread(m, spread); return x ? [[m, x] as const] : []; }));
+    const offs = [...poly.values()].flatMap((x) => x.off ?? []), most = offs.some((o) => o <= 0.5) ? 0.5 : offs.length ? Infinity : -1;   // -1: only lines where the team is on the other end
+    if (!exact.size && !poly.size) return undefined;
+    return (m) => {
+      if (exact.has(m)) return m.sides[spread.gives ? 0 : 1];
+      const x = poly.get(m);
+      return x && (exact.size ? x.off === 0 : most < 0 || (x.off !== undefined && x.off <= most)) ? m.sides[x.side] : null;
+    };
+  }
+  // "btts arsenal" listed "at least one team not to score" (Jan 1)
+  if (BTTS.test(typed)) { const n = /\b(?:no|not)\b/i.test(typed) ? 1 : 0; return (m) => (/\bboth teams to score\b/i.test(m.question) && /^yes$/i.test(m.sides[0]!.outcome) ? m.sides[n] : undefined); }
+  const no = ASKS_NOT.test(typed), wins = !no && TO_WIN.test(typed);
+  const other = (m: StoreMarket): Side | undefined => (!m.id.startsWith(KALSHI_ID_PREFIX) ? undefined : no ? m.sides[1] : wins && isNamedAnswer(m.kalshi_ticker ?? "", m.sides[0]!.outcome) ? m.sides[0] : undefined);
+  // "bulls win" led with "Not Chicago", and "bulls lose" had the Bulls to win as well
+  const who = winnerAsked(typed, read);
+  if (who && !who.cover) {
+    const is = new Map(found.filter((m) => m.id.startsWith(KALSHI_ID_PREFIX) && kalshiSearchRank(m) === 2).map((m) => [m, winnerIs(m, m.sides[0]!.outcome, who)]));
+    const all = [...is.values()], kalshi = all.includes(true) && !all.includes("unclear");
+    // Polymarket's: "ravens moneyline" was the Bengals, "lakers lose" the Lakers to win, and "arsenal win" began with nine spreads (Dec 31). There only
+    // the bets on who wins are listed, when there is one
+    const poly = new Map(found.flatMap((m) => { const s = m.id.startsWith(KALSHI_ID_PREFIX) || !open(m) ? undefined : polyWinner(m, who); return s === undefined ? [] : [[m, s] as const]; }));
+    const won = [...poly.values()].some((s) => s !== null);
+    if (kalshi || won) return (m) => {
+      if (!m.id.startsWith(KALSHI_ID_PREFIX)) { const s = poly.get(m); return won ? (s === undefined || s === null ? null : m.sides[s]) : undefined; }
+      if (!kalshi) return other(m);
+      return is.has(m) ? (is.get(m) ? m.sides[who.not ? 1 : 0] : null) : who.not && who.lose ? undefined : who.lose ? m.sides[1] : other(m);
+    };
+  }
+  // "ravens to cover", "ravens spread": the Bengals were on top, the likelier side (Jan 1)
+  if (who?.cover || (asks.marketTypes?.length === 1 && asks.marketTypes[0] === "spreads")) {
+    const named = who?.cover ? who.named : wordsOf(words), part = !!asks.periods;
+    const poly = new Map(found.flatMap((m) => { const s = m.id.startsWith(KALSHI_ID_PREFIX) || !open(m) ? undefined : polyCover(m, named, part); return s === undefined ? [] : [[m, s] as const]; }));
+    if ([...poly.values()].some((s) => s !== null)) return (m) => { const s = poly.get(m); return s === undefined ? (m.id.startsWith(KALSHI_ID_PREFIX) ? other(m) : undefined) : s === null ? null : m.sides[who?.not ? 1 - s : s]!; };
+  }
+  const line = lineSide(typed, words, read);
+  // "arsenal draw" listed "Arsenal or Brentford to win" (Dec 31). "Win or draw" is a team not losing, and "draw no bet" another bet
+  if (/\b(?:draw|tie)s?\b/i.test(typed) && !/\b(?:or|no|not|win|bet)\b/i.test(typed)) return (m) => (isDraw(m) ? (open(m) ? m.sides[0] : null) : line?.(m));   // hardly traded, "the game to end in a tie" cost 75% and came first
+  const scores = TOUCHDOWN.test(typed) ? (NOT.test(typed) ? 1 : 0) : undefined;
+  if (scores === undefined) return no || wins ? (m) => line?.(m) ?? other(m) : line;
+  return (m) => (SCORES_ONE.test(m.question) && !/^(?:over|under)\b|\d\+/i.test(m.sides[0]!.outcome) ? m.sides[scores] : line?.(m));
+}
+
+/** Kalshi's "Tie", or Polymarket's "Will Arsenal vs. Brentford end in a draw?": its Yes is the draw. */
+const isDraw = (m: StoreMarket): boolean => /^(?:tie|draw)$/i.test(m.sides[0]!.outcome) || (/\bend in a draw\b|^exact margin: tie$|\bdraw at halftime\b/i.test(m.question) && /^yes$/i.test(m.sides[0]!.outcome));
+
+/** "over 47.5", "15+": the side of a line. */
+function lineSide(typed: string, words: string, read: (s: string) => ParsedQuery): ((m: StoreMarket) => Side | undefined) | undefined {
+  // the parser drops "over" before an amount, and before an economy number ("inflation over 3.2%" listed "3.2% or below", Dec 30): there it is still in the
+  // words' own piece of the search. "over 60%" is a win chance, so not one of the words
+  const said = read(typed).chips.filter((c) => c.kind === "text").map((c) => c.raw);
+  const way = [words, ...(typed.match(MONEY_WAY) ?? []), ...said].join(" "), under = UNDER.test(way), over = OVER.test(way);
+  if (under && over) return undefined;   // "over under"
+  // "tre jones 15+", "tre jones 15 points": his 15+
+  const numbers = under || over ? null : new Set(words.match(/\b\d{1,3}\b/g));
+  if (numbers && !numbers.size) return undefined;
+  return (m) => {
+    if (!m.id.startsWith(KALSHI_ID_PREFIX)) return numbers ? undefined : polySide(m, under);   // "under 47.5" listed "48 or more points" (Dec 31)
+    const label = m.sides[0]!.outcome;
+    if (numbers) { const n = /: (\d{1,3})\+$/.exec(label); return n && numbers.has(n[1]!) ? m.sides[0] : undefined; }
+    return YES_OVER.test(label) ? m.sides[under ? 1 : 0] : YES_UNDER.test(label) ? m.sides[under ? 0 : 1] : undefined;
+  };
+}

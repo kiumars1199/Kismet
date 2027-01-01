@@ -8,7 +8,7 @@ import type { MarketsResponse } from "@/lib/api";
 let search = new URLSearchParams("");
 vi.mock("next/navigation", () => ({ useSearchParams: () => search, usePathname: () => "/" }));
 vi.mock("@/lib/softNav", () => ({ softNav: vi.fn() }));
-vi.mock("@/lib/repo/hooks", () => ({ useCollection: () => [], useProfile: () => ({ favorite_topics: [] }) }));
+vi.mock("@/lib/repo/hooks", () => ({ usePicked: (_: string, pick: (rows: unknown[]) => unknown) => pick([]), useProfile: () => ({ favorite_topics: [] }) }));
 const pending: { resolve: (d: MarketsResponse) => void; reject: (e: Error) => void }[] = [];
 const inHand = new Map<string, MarketsResponse>();
 vi.mock("@/lib/api", () => ({

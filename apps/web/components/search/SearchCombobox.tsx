@@ -19,7 +19,7 @@ import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { SLUG_URL } from "@/lib/search/parse";
 import { kismetBet, kismetParlay } from "@/lib/check/parse-link";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
-import { viewById, viewHref } from "@/lib/views";
+import { inBarOrder, viewById, viewHref } from "@/lib/views";
 
 const RECENT_KEY = "me:recent-searches";
 const POPULAR = [
@@ -133,7 +133,7 @@ function Combobox() {
 
   const items = useMemo<Item[]>(() => {
     if (!typed) {
-      const views = presets.slice(0, 3).flatMap((p) => {
+      const views = inBarOrder(presets).slice(0, 3).flatMap((p) => {
         const v = viewById(p.id, presets);
         return v ? [{ kind: "view" as const, label: v.name, href: viewHref(v.state) }] : [];
       });
@@ -145,7 +145,7 @@ function Combobox() {
     }
     const r = res?.q === typed.slice(0, MAX_Q) ? res : null;
     const low = typed.toLowerCase();
-    const views = presets.filter((p) => p.name.toLowerCase().includes(low)).slice(0, 1).flatMap((p) => {
+    const views = inBarOrder(presets).filter((p) => p.name.toLowerCase().includes(low)).slice(0, 1).flatMap((p) => {
       const v = viewById(p.id, presets);
       return v ? [{ kind: "view" as const, label: v.name, href: viewHref(v.state) }] : [];
     });
@@ -303,6 +303,7 @@ function Combobox() {
     <div
       ref={box}
       role="search"
+      aria-label="Search Kismet"
       className={open
         ? "fixed inset-0 z-50 flex flex-col gap-3 bg-background p-4 md:relative md:inset-auto md:z-40 md:block md:w-full md:max-w-[340px] md:bg-transparent md:p-0"
         : "relative size-11 flex-none md:h-auto md:w-full md:min-w-0 md:max-w-[340px] md:flex-initial"}

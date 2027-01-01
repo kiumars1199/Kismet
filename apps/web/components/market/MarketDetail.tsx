@@ -312,7 +312,7 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
       )}
 
       <section className={card} aria-labelledby="why">
-        <h3 id="why" className="mb-3 font-sans text-sm font-semibold">{f.verdict.tone === "up" ? "Why it's a good price" : "How the price compares"}</h3>
+        <h2 id="why" className="mb-3 font-sans text-sm font-semibold">{f.verdict.tone === "up" ? "Why it's a good price" : "How the price compares"}</h2>
         <OddsBars big market={s.ask} won={s.win_prob} labels={["Market's odds", "How often similar bets won"]} basis={plainBasis(m, s)} />
         <p className="mt-3 text-[13px] leading-relaxed text-soft">
           Based on <Count n={s.model_events} /> past events in {basisWords(m, s)}, priced {beforeClose(m.horizon_h)} before closing. Bets like this priced at {price(s.ask)} won {pct(s.win_prob)} of the time
@@ -348,13 +348,13 @@ function Detail({ data, side: sideParam, onClose, reserve }: { data: MarketRespo
 
       {data.event_markets.length > 0 && (
         <section aria-labelledby="others">
-          <h3 id="others" className="mb-2 font-sans text-sm font-semibold">Other bets in this event</h3>
+          <h2 id="others" className="mb-2 font-sans text-sm font-semibold">Other bets in this event</h2>
           <ul className="flex flex-col">
             {data.event_markets.slice(0, 8).map((o) => (
               <li key={o.id}>
                 <Link href={onClose ? drawerHref(o.id, undefined, params) : `/m/${o.id}`} replace={!!onClose} scroll={!onClose}
                   className="flex min-h-11 items-center justify-between gap-3 border-t border-border py-2 text-[13px] hover:text-accent-hover">
-                  <span className="line-clamp-2">{plainTitle(o, o.best)}</span>
+                  <span className="line-clamp-3">{plainTitle(o, o.best)}</span>
                   <span className={`flex-none tabular-nums ${returnTone(betQuote(o, o.best).roi)}`}>{betQuote(o, o.best).retText}</span>
                 </Link>
               </li>
@@ -416,7 +416,7 @@ function BetBar({ m, s, page }: { m: StoreMarket; s: Side; page: boolean }) {
 function Actions({ m, s, reserve }: { m: StoreMarket; s: Side; reserve: ActionReserve }) {
   const [copied, setCopied] = useState(false);
   const share = async () => {
-    const url = `${location.origin}/m/${m.id}${s.side_index !== m.best.side_index ? `?side=${s.side_index}` : ""}`;
+    const url = `${location.origin}/m/${m.id}?side=${s.side_index}`;   // always: without it the link's preview can't say which bet it is
     if (!(await copyText(url))) return void window.prompt("Copy this link", url);   // refused: it did nothing (Dec 29)
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -476,7 +476,7 @@ function StakeSection({ x, live, fetchedAt, error, bookState, scanAt, stake, onS
   return (
     <section className={card} aria-labelledby="betnow">
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <h3 id="betnow" className="font-sans text-sm font-semibold">If you bet now</h3>
+        <h2 id="betnow" className="font-sans text-sm font-semibold">If you bet now</h2>
         <span className="text-xs" aria-live="polite">{check}</span>
       </div>
       {x && x.stakes.length > 0 ? (
@@ -527,7 +527,7 @@ function TrackRecord({ data }: { data: MarketResponse }) {
   return (
     <section className={card} aria-labelledby="record">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 id="record" className="font-sans text-sm font-semibold">Track record</h3>
+        <h2 id="record" className="font-sans text-sm font-semibold">Track record</h2>
         {m.validated ? (
           <span className="rounded-full border border-accent-border bg-accent-bg px-2.5 py-0.5 text-xs text-accent-soft">Tested on past data</span>
         ) : (

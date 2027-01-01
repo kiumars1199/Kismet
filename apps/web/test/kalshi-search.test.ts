@@ -131,6 +131,9 @@ describe("/api/markets and /api/meta with Kalshi (fixture)", () => {
     const b = (await (await (await load()).meta()).json()) as MetaResponse;
     expect(b.counts.polymarket).toBeGreaterThanOrEqual(b.counts.markets);
     expect(b.counts.kalshi).toBe(29);
+    // the number All bets says with no filter, so picking a topic doesn't change how many are "open on Kalshi"
+    const all = (await (await (await load()).markets(req("/api/markets?ven=kalshi"))).json()) as MarketsResponse;
+    expect(all.kalshi!.total).toBe(b.counts.kalshi);
     vi.unstubAllEnvs();
     expect(((await (await (await load()).meta()).json()) as MetaResponse).counts.kalshi).toBe(0);
   });

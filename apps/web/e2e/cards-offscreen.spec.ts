@@ -62,3 +62,19 @@ for (const width of [390, 440]) {
     await expect.poll(async () => Math.abs((await links.nth(n).boundingBox())!.y - top)).toBeLessThan(5);
   });
 }
+
+// Dec 31: the page came with all 194 cards, 1.4 MB, and a slow phone was busy half a second before the first could be tapped.
+test("440px: the page comes with the first cards and the room of the rest; the rest fills in and nothing moves", async ({ page, request }) => {
+  const html = await (await request.get("/markets")).text();
+  const sent = (html.match(/data-row="true"[^>]*data-market-id|data-market-id="[^"]*"[^>]*data-row/g) ?? html.match(/ data-row/g) ?? []).length;
+  expect(sent).toBeGreaterThan(3);
+  expect(html).toContain('data-testid="cards-room"');
+  await page.addInitScript(() => {
+    (window as never as { __cls: number }).__cls = 0;
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) (window as never as { __cls: number }).__cls += (e as never as { value: number }).value; }).observe({ type: "layout-shift", buffered: true });
+  });
+  await page.goto("/markets");
+  await expect(page.getByTestId("cards-room")).toHaveCount(0);
+  expect(await page.locator("li:visible > [data-row]").count()).toBeGreaterThan(sent);
+  expect(await page.evaluate(() => (window as never as { __cls: number }).__cls)).toBeLessThan(0.01);
+});

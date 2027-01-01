@@ -9,8 +9,11 @@ for (const [name, size] of [["390", { width: 390, height: 844 }], ["1440", { wid
     await openMoreOnPage(page);   // v2 A-Detail: under "More numbers"
     const chart = page.getByTestId("history-chart");
     await expect(chart).toBeVisible();
-    await expect(chart.locator("svg .recharts-line-curve").first()).toBeVisible();
+    await expect(chart.getByTestId("chart-line")).toBeVisible();
     await expect(page.getByTestId("history-basis")).toContainText("Prices from Polymarket, every 11 hours");
+    const box = (await chart.getByTestId("plot").boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + 40);
+    await expect(chart.getByTestId("chart-tip")).toContainText(/\d+%/);   // the price on that day, under the mouse or finger
     expect(await page.getByTestId("price-history").innerText()).not.toMatch(/¢/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

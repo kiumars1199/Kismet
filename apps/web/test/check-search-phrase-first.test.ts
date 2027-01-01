@@ -40,4 +40,9 @@ describe("GET /api/check/search orders by the phrase", () => {
       expect(has.join(), q).toBe([...has].sort((a, b) => Number(b) - Number(a)).join());
     }
   });
+  it("a short name leads with the team it stands for (Dec 31)", async () => {
+    const lead = async (q: string) => (await get(q))[0]?.question;
+    expect(await lead("ohio st")).toBe(await lead("ohio state"));
+    for (const { question } of (await get("man u")).slice(0, 1)) expect(question).toContain("Manchester United");
+  });
 });

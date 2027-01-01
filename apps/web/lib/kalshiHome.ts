@@ -43,10 +43,18 @@ export function kalshiChancePct(s: Pick<Side, "ask" | "fair">): string {
 const plainBps = (s: string): string => s.replace(/(^|\s)([<>]?) ?(\d{1,3})(\+?) ?bps\b/gi, (_, before: string, way: string, n: string, plus: string) =>
   `${before}${way === ">" ? "more than " : way ? "less than " : ""}${Number(n) / 100}%${plus && " or more"} (${way}${n}${plus} bps)`);
 
+/** "CPI YoY in December" -> "Yearly inflation (CPI) in December": YoY is an economist's shorthand, CPI stays because Kalshi's page says it (Dec 30). */
+const plainCpi = (s: string): string => s.replace(/^CPI YoY\b/i, "Yearly inflation (CPI)")
+  .replace(/^Oscar Winner: ([^:]+)$/i, "$1 Oscar");   // "Oscar Winner: Best Picture: Dune: Part Three" (Dec 31)
+
+/** Kalshi writes bitcoin's price "$50,000" and gold's "$3448": every price of a thousand dollars and up gets its comma (Dec 31). */
+const commas = (s: string): string => s.replace(/\$(\d{4,})(?!\d|,)/g, (_, n: string) => `$${n.replace(/\B(?=(?:\d{3})+$)/g, ",")}`)
+  .replace(/(\d\.99)99\b/g, "$1");   // the S&P's "7,500 to 7,524.9999"
+
 /** The plain title: "Juventus to beat Udinese" when the question is "A vs B" / "A at B" and the side is exactly A or B; else "Question: Outcome" as before
  *  (ties, totals, and sides whose name is not one of the two written in the question, e.g. a city for a team). */
 export function kalshiTitle(question: string, outcome: string): string {
-  const q = plainBps(question.replace(/\s+/g, " ").trim()), o0 = plainBps(outcome.replace(/\s+/g, " ").trim());
+  const q = plainCpi(plainBps(question.replace(/\s+/g, " ").trim())), o0 = commas(plainBps(outcome.replace(/\s+/g, " ").trim()));
   // The No side of a Kalshi market is "Not <Yes label>" (kalshi-home.ts kalshiSide): read it as the opposite of the Yes label.
   const neg = /^not /i.test(o0), o = neg ? o0.slice(4) : o0;
   const again = (q2: string, o2: string) => kalshiTitle(q2, neg ? `Not ${o2}` : o2);
@@ -165,7 +173,7 @@ export function kalshiTitle(question: string, outcome: string): string {
     if (who) return `${o} ${neg ? "not to" : "to"} ${who[1]}${who[2] ? ` (${who[2]})` : ""}`;
     const pope = /^who will (the next [^?:]+) be\?$/i.exec(q);
     if (pope) return `${o} ${neg ? "not to be" : "to be"} ${pope[1]}`;
-    const won = /^(?!who |which |will |what )([^?]+) winner\?(?: \(([^)]+)\))?$/i.exec(q);
+    const won = /^(?!who |which |will |what )([^?×]+) winner(?:\?(?: \(([^)]+)\))?)?$/i.exec(q);   // with or without the "?": "Pro Basketball MVP Winner: not Luka Doncic" (Dec 30)
     if (won) return `${won[1]}${won[2] && !/^party$/i.test(won[2]) ? ` (${won[2]})` : ""}: ${o} ${neg ? "not to win" : "to win"}`;
     // "Will Elon Musk visit Mars in his lifetime?" + "Mars": the answer is yes or no. Not where the question offers a choice ("Ramp or Brex").
     const will = /(?:^|: )will ([^?:]+)\?$/i.exec(q);
@@ -174,16 +182,31 @@ export function kalshiTitle(question: string, outcome: string): string {
   const two = neg && / × /.test(q) ? /^((?:democrat|republican)[a-z]*), (.+)$/i.exec(o) : null;   // No wins unless both happen: "not Democrat, 1.9% or below" read as two answers
   if (two) return `${q}: not both ${two[1]} and ${two[2]}`;
   const end = neg ? opposite(o) : o0;
+  if (namesNumber(q, end)) return `${numberName(q)}: ${end.charAt(0).toUpperCase()}${end.slice(1)}`;
   return q.endsWith("?") ? `${q} ${end.charAt(0).toUpperCase()}${end.slice(1)}` : `${q}: ${end}`;
 }
+
+/** Kalshi ends the name of a number with a question mark ("BTC price on Dec 29, 2026 at 5pm EST?"), so a card read "…at 5pm EST? $47,000 or above" (Dec 29).
+ *  Only where the answer is a number and the words before it ask nothing: "What will gas cost? $3.10" stays a question. */
+const namesNumber = (q: string, end: string): boolean =>
+  /^[^?]+\?$/.test(q) && /^(?:not |above |below |over |under |between |at least |at most |less than |more than |fewer than )*[-$€£]?\d/i.test(end)
+  && !/\b(?:who|which|what|when|where|how|will|is|are|was|does|do|did|can|could|has|have|should)\b/i.test(q);
+const numberName = (q: string): string => q.replace(/\?$/, "").replace(/^BTC (?=price)/, "Bitcoin ").replace(/^ETH (?=price)/, "Ethereum ")
+  .replace(/^Jobs numbers (?=in\b)/, "Jobs added ");   // "Jobs numbers in Dec 2026: Above 100,000" never said a hundred thousand of what (Dec 31)
+/** What a bet is about, without its answer, in the words its title uses: the path above the title on its page. */
+export const kalshiAbout = (question: string, outcome: string): string => (namesNumber(question.trim(), outcome.replace(/^not /i, "")) ? numberName(question.trim()) : plainCpi(question.trim()));
 
 /** One side's own words, for a button beside the title: a team stays as Kalshi names it ("Houston" / "Not Houston"); anything else is the title without
  *  the game ("Wyoming not to win by 8 or more points", never "Not Wyoming wins by over 7.5 points"). */
 export function kalshiSideText(question: string, outcome: string): string {
-  const q = question.replace(/\s+/g, " ").trim(), t = kalshiTitle(question, outcome);
+  const q = plainCpi(question.replace(/\s+/g, " ").trim()), t = kalshiTitle(question, outcome);
   if (/^(yes|no)$/i.test(outcome.trim())) return outcome;
   if (!q.endsWith("?") && t.startsWith(`${q}? `)) return t.slice(q.length + 2);   // the answer said the question again: "Yes" / "No"
-  const rest = q.endsWith("?") ? (t.startsWith(q) ? t.slice(q.length + 1) : outcome) : / advances$|^(?:not )?(?:above|below) \S| or (?:above|below|higher|lower)$|^(?:not )?[\d,]+\+ \D/i.test(outcome) || q.includes(": ") ? t.replace(/^[^:]*: /, "") : outcome;
+  if (q.endsWith("?") && t.startsWith(`${numberName(q)}: `)) return t.slice(numberName(q).length + 2);
+  // the title ends in the plain answer: "29 or more points" and "No cut of 0.25% (25 bps)", never "Over 28.5" and "Not Cut 25 bps" (Dec 29)
+  const end = !q.includes(": ") && t.startsWith(`${q}: `) ? t.slice(q.length + 2) : "";
+  const said = end && !/ to win$/.test(end) ? end : null;
+  const rest = said ?? (q.endsWith("?") ? (t.startsWith(q) ? t.slice(q.length + 1) : outcome) : / advances$|^(?:not )?(?:above|below) \S| or (?:above|below|higher|lower)$|^(?:not )?[\d,]+\+ \D|^(?:not )?(?:over|under) \d/i.test(outcome) || q.includes(": ") ? t.replace(/^[^:]*: /, "") : outcome);
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 

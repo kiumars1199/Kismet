@@ -2,6 +2,7 @@
 // (Dec 24). The nickname comes from the league and the team code in the ticker, and is only added to the searchable text: names shown on the
 // site stay Kalshi's own, but for a city with two teams (plainTeams below). A code that isn't here adds nothing.
 import { SEASON_WORD } from "@/lib/search/spelling";
+import { SMALL_SPORTS } from "@/lib/smallSports";
 
 const TEAMS: Record<string, Record<string, string>> = {
   NBA: {
@@ -73,7 +74,8 @@ const SHORT_NAMES: Record<string, string[]> = {
   raptors: ["raps"], timberwolves: ["wolves", "twolves"], warriors: ["dubs"],
   "49ers": ["niners"], buccaneers: ["bucs"], chargers: ["bolts"], commanders: ["commies"], dolphins: ["phins"], jaguars: ["jags"], patriots: ["pats"], vikings: ["vikes"],
   avalanche: ["avs"], canadiens: ["habs"], canucks: ["nucks"], capitals: ["caps"], "golden knights": ["vgk"], islanders: ["isles"], lightning: ["bolts"],
-  penguins: ["pens"], predators: ["preds"],
+  penguins: ["pens"], predators: ["preds"], "carolina hurricanes": ["canes"], "ottawa senators": ["sens"],
+  gonzaga: ["zags"], "alabama crimson tide": ["bama"],
   diamondbacks: ["dbacks"], yankees: ["yanks"],
 };
 const SHORT_NAME = new RegExp(`\\b(?:${Object.keys(SHORT_NAMES).join("|")})\\b`, "gi");
@@ -81,6 +83,36 @@ const SHORT_NAME = new RegExp(`\\b(?:${Object.keys(SHORT_NAMES).join("|")})\\b`,
 export function shortNames(text: string): string[] {
   const teams = text.match(SHORT_NAME);
   return teams ? [...new Set([...teams.flatMap((t) => SHORT_NAMES[t.toLowerCase()]!), ...spursToo(text)])] : spursToo(text);
+}
+
+/** The city of a team Polymarket names by its nickname alone ("Chiefs vs. Chargers"): "kansas city chiefs", "boston celtics" and "golden state warriors" missed
+ *  their games there (Dec 31). By league: "Panthers" and "Kings" are two teams. Hockey's names are written in full, and
+ *  "golden state warriors" is searched for as "warriors" (lib/search/spelling.ts): with it here, "gold price" listed their games. */
+const CITIES: Record<string, Record<string, string>> = {
+  nba: {
+    hawks: "atlanta", nets: "brooklyn", celtics: "boston", hornets: "charlotte", bulls: "chicago", cavaliers: "cleveland", mavericks: "dallas", nuggets: "denver", pistons: "detroit",
+    rockets: "houston", pacers: "indiana indy", clippers: "los angeles", lakers: "los angeles", grizzlies: "memphis", heat: "miami", bucks: "milwaukee",
+    timberwolves: "minnesota", pelicans: "new orleans", knicks: "new york", thunder: "oklahoma city", magic: "orlando", "76ers": "philadelphia", suns: "phoenix", "trail blazers": "portland",
+    kings: "sacramento", spurs: "san antonio", raptors: "toronto", jazz: "utah", wizards: "washington", warriors: "gsw",
+  },
+  nfl: {
+    cardinals: "arizona", falcons: "atlanta", ravens: "baltimore", bills: "buffalo", panthers: "carolina", bears: "chicago", bengals: "cincinnati", browns: "cleveland", cowboys: "dallas",
+    broncos: "denver", lions: "detroit", packers: "green bay", texans: "houston", colts: "indianapolis indy", jaguars: "jacksonville jax", chiefs: "kansas city", chargers: "los angeles", rams: "los angeles lar",
+    raiders: "las vegas", dolphins: "miami", vikings: "minnesota", patriots: "new england", saints: "new orleans", giants: "new york", jets: "new york", eagles: "philadelphia",
+    steelers: "pittsburgh", seahawks: "seattle", "49ers": "san francisco", buccaneers: "tampa bay", titans: "tennessee", commanders: "washington",
+  },
+  mlb: {
+    diamondbacks: "arizona", braves: "atlanta", orioles: "baltimore", "red sox": "boston", cubs: "chicago", "white sox": "chicago", reds: "cincinnati", guardians: "cleveland", rockies: "colorado",
+    tigers: "detroit", astros: "houston", royals: "kansas city", angels: "los angeles", dodgers: "los angeles", marlins: "miami", brewers: "milwaukee", twins: "minnesota", mets: "new york",
+    yankees: "new york", phillies: "philadelphia", pirates: "pittsburgh", padres: "san diego", mariners: "seattle", giants: "san francisco", cardinals: "st louis", rays: "tampa bay",
+    rangers: "texas", "blue jays": "toronto", nationals: "washington",
+  },
+};
+const CITY_OF = Object.fromEntries(Object.entries(CITIES).map(([league, teams]) => [league, new RegExp(`\\b(?:${Object.keys(teams).join("|")})\\b`, "gi")]));
+/** Those cities, for a Polymarket bet of that league. */
+export function teamCities(niche: string, text: string): string[] {
+  const is = CITY_OF[niche], teams = is && text.match(is);
+  return teams ? [...new Set(teams.map((t) => CITIES[niche]![t.toLowerCase()]!))] : NONE;
 }
 
 /** A city with two teams: Kalshi tells them apart by a letter, "Los Angeles L". */
@@ -99,7 +131,8 @@ const withUnit = (text: string, league: string, ticker: string) =>
 /** "Philadelphia vs Los Angeles L" as people say it: "Philadelphia vs Los Angeles Lakers" (Dec 25: the front page showed the letter). The city stays,
  *  so the bet is still easy to find on Kalshi. Every text of a bet goes through here (kalshi-index.ts), so its title and its sides keep matching. */
 export function plainTeams(text: string, ticker: string): string {
-  const league = LEAGUE.exec(ticker)?.[1];
+  if (ticker.startsWith("KXNFLMVP-") && /^MVP\b/.test(text)) return `NFL ${text}`;   // Kalshi writes "MVP Winner?", and basketball's is open too (Dec 30)
+  const league = LEAGUE.exec(ticker)?.[1] ?? (ticker.startsWith("KXSB-") ? "NFL" : undefined);   // the Super Bowl: "Pro Football Champion: Los Angeles R" (Dec 30)
   if (!league || !text) return text;
   return withUnit(text, league, ticker).replace(/\b(Los Angeles|New York|Chicago) ([A-Z]{1,2})\b/g, (all, city: string) => {
     const team = SHARED[league]![all];
@@ -116,20 +149,19 @@ const TITLES: Record<string, string[]> = { KXSB: ["super", "bowl"], KXNBA: ["fin
   KXNCAAF: ["college", "football", "national", "championship", "playoff", "natty", "cfp"],
 };
 
-/** Small sports whose titles name only the two sides ("Luke Littler vs Cor Dekker"): "darts" offered football draws (Dec 29). The series says the sport. */
-const SPORTS: [RegExp, string[]][] = [
-  [/DARTS/, ["darts"]], [/^KXSERIEA/, ["serie", "a"]],
-  [/RUGBY|SIXNATIONS|UNIONNATIONS|FRA14|EPCR|^KX(?:URC|MLR|NRLCHAMP|SLRCHAMP|PREM(?:MATCH|CHAMP)?$)/, ["rugby"]],
-  [/TABLETENNIS|ITTF|LIGAPRO|^KXW?TT(?:MATCH|STAR|ELITE)/, ["table", "tennis", "ping", "pong"]],
-  [/^KX(?:NCAA[A-Z]*?)?LAX|^KX(?:NLL|PLL|WLL|W?GLG)/, ["lacrosse"]],   // not LAX anywhere: KXHIGHLAX is the weather in Los Angeles
-  [/VOLLEYBALL|NCAAWV|^KX(?:FIVB|LOVB)/, ["volleyball"]],
-];
 const sportSeen = new Map<string, string[]>();   // a few thousand series for 164,000 bets
 const sportOf = (series: string): string[] => {
   let words = sportSeen.get(series);
-  if (!words) sportSeen.set(series, (words = SPORTS.find(([is]) => is.test(series))?.[1] ?? NONE));
+  if (!words) sportSeen.set(series, (words = SMALL_SPORTS.find(([is]) => is.test(series))?.[1] ?? NONE));
   return words;
 };
+
+/** Every team's names, so a search with none of them ("nba", "points") doesn't work out the teams of each of its thousands of bets. */
+const TEAM_WORDS = new Set(Object.entries(TEAMS).flatMap(([league, teams]) => Object.keys(teams).flatMap((code) => namesOf(league, code))));
+/** Is a word of this search the nickname of a team in this NBA, NFL, NHL or MLB bet? "kings" and "thunder" began with cricket (Canterbury Kings, Sydney
+ *  Thunder) and "wild" with college Wildcats, before the team most people here mean (Dec 29). */
+export const nicknamed = (ticker: string | null | undefined, words: readonly string[]): boolean =>
+  !!ticker && words.some((w) => TEAM_WORDS.has(w)) && (LEAGUE.test(ticker) || ticker.startsWith("KXSB-")) && kalshiNicknames(ticker).some((n) => words.includes(n));
 
 /** Search words for the teams of a Kalshi bet: both teams of any bet on a game (the winner, a half, a player's points: "chiefs passing yards" found
  *  none until Dec 26, "kansas city passing yards" did), or the one team a season bet is on. */

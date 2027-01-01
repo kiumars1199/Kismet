@@ -40,6 +40,19 @@ test("Parlay: + Add tapped before the code starts adds the bet, once", async ({ 
   await expect(page.getByText(/Your parlay · 1 bet/).first()).toBeVisible();   // made twice, it would be out again
 });
 
+test("the menu tapped before the code starts opens, stays open, and closes on the next page", async ({ page }) => {
+  const { open } = await drawn(page, "/combos");
+  await page.getByRole("button", { name: "Menu" }).click();
+  open();
+  const menu = page.getByTestId("account-menu");
+  await expect(menu).toBeVisible();
+  await page.waitForTimeout(700);
+  await expect(menu).toBeVisible();
+  await menu.getByRole("link", { name: /^Calculators/ }).click();
+  await page.waitForURL(/\/tools/);
+  await expect(menu).toBeHidden();
+});
+
 test("another tap after it, and the first is not made", async ({ page }) => {
   const { open } = await drawn(page, "/markets");
   await page.getByRole("button", { name: /More filters/ }).first().click();
@@ -48,4 +61,49 @@ test("another tap after it, and the first is not made", async ({ page }) => {
   await expect(page.locator("main button:visible").first()).toBeEnabled();
   await page.waitForTimeout(1_500);
   await expect(page.locator("dialog[open]")).toHaveCount(0);
+});
+
+test("Today: a star tapped after the top of the page is live but before the cards are is saved, once", async ({ page }) => {
+  let open = () => {};
+  const gate = new Promise<void>((ok) => { open = ok; });
+  await page.route(/_next\/static\/chunks\//, async (r) => {
+    const answer = await r.fetch();
+    if ((await answer.text()).includes("Saved to My list")) await gate;   // the cards' code alone is late
+    await r.fulfill({ response: answer }).catch(() => {});
+  });
+  await page.goto("/?ven=kalshi", { waitUntil: "commit" });
+  await page.waitForFunction(() => (window as { __early?: unknown }).__early === undefined && document.querySelector("[data-watch]"));   // the page's own keeper of early taps is done
+  const star = page.locator("[data-watch]:visible").first();
+  expect(await star.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps$")))).toBe(false);
+  await star.click();
+  await page.waitForTimeout(300);
+  open();
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+  await page.waitForTimeout(700);
+  await expect(star).toHaveAttribute("aria-pressed", "true");   // made twice, it would be off again
+});
+
+// Dec 31: "50" stayed in the box over an answer for $10, and a state picked was on the screen but not saved.
+test("Calculators: an amount and a site chosen before the code starts are the ones worked out", async ({ page }) => {
+  const { open } = await drawn(page, "/tools");
+  await page.getByLabel("You bet").fill("50");
+  await page.getByLabel("Site and its fee").selectOption({ label: "No fee" });
+  open();
+  await expect(page.getByText(/ profit on \$50\.00/)).toBeVisible();
+  await expect(page.getByLabel("You bet")).toHaveValue("50");
+  await expect(page.getByLabel("Site and its fee")).toHaveValue("0:none");
+  await expect(page.getByText("$73.53")).toBeVisible();   // 50 / 0.68: no fee taken out
+});
+
+test("Settings: an amount and a state chosen before the code starts are saved", async ({ page }) => {
+  const { open } = await drawn(page, "/settings");
+  await page.getByTestId("state-select").first().selectOption({ label: "Texas" });
+  await page.getByLabel("How much you usually bet").first().fill("25");
+  open();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("me:v1:profile"))).toContain("25");
+  await page.waitForTimeout(500);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.reload();
+  await expect(page.getByTestId("state-select").first()).toHaveValue("TX");
+  await expect(page.getByLabel("How much you usually bet").first()).toHaveValue("25");
 });

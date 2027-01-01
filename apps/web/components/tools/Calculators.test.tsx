@@ -76,3 +76,11 @@ it("what was typed is still there after another calculator, and after leaving th
   expect(screen.getByRole("tab", { name: "Fee" }).getAttribute("aria-selected")).toBe("true");
   expect((screen.getByLabelText("Shares") as HTMLInputElement).value).toBe("10");
 });
+
+it("Bet size at $0: names the fee when only the fee lifts the price over the win chance (Dec 30)", () => {
+  open("Bet size");
+  fireEvent.change(screen.getByLabelText("Win chance (%)"), { target: { value: "51" } });
+  expect(screen.getByText("With the fee, the price is not below your win chance, so the formula gives $0.")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Win chance (%)"), { target: { value: "40" } });
+  expect(screen.getByText("The price is not below your win chance, so the formula gives $0.")).toBeTruthy();
+});

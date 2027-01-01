@@ -8,6 +8,10 @@ describe("an empty All bets page always offers a button that changes something",
     expect(emptyList(s({ q: "lakers" })).way).toBe("show_long_shots");
     expect(emptyList(s({ q: "lakers", win_prob_min: 0 })).way).toBe("clear_search");
   });
+  it("no long shot matches either: it does not send you to a second empty page (Dec 31)", () => {
+    expect(emptyList(s({ q: "zzqx" }), 0)).toMatchObject({ way: "clear_search", label: "Clear search", line: "Nothing open matches “zzqx”. Try fewer words, or a team, a city or a topic." });
+    expect(emptyList(s({ q: "lakers" }), 3).way).toBe("show_long_shots");
+  });
   it("words and a filter: clear the filters", () => {
     expect(emptyList(s({ q: "lakers", topics: ["sports.nba"] })).way).toBe("clear_filters");
     expect(emptyList(s({ q: "lakers", win_prob_min: 0.8 })).way).toBe("clear_filters");

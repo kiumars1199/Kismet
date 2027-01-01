@@ -6,7 +6,7 @@
 import { KalshiBetView } from "@/components/market/KalshiDetail";
 import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Ago, useNow, usePassedHere } from "@/components/clock";
 import { useOpenDrawer } from "@/components/market/drawer";
 import { TapLink } from "./TapLink";
@@ -80,6 +80,9 @@ export function PayoutTabs({ state, counts, set }: { state: FilterState; counts:
 const ALL_SPORTS: Partial<FilterState> = { topics: undefined, categories: undefined, favorites_only: false };
 export function SportChips({ state, facets, set, saved = [] }: { state: FilterState; facets: Parameters<typeof sportChips>[0]; set: Change; saved?: string[] }) {
   const [more, setMore] = useState(false);   // the "More" panel: every other sport and topic (the bar has no Sport or topic dropdown any more)
+  const panel = useRef<HTMLDivElement>(null);
+  // low on the screen, the panel opened behind the tab bar, as if the tap did nothing (a phone held sideways, Dec 30)
+  useEffect(() => { if (more) panel.current?.scrollIntoView?.({ block: "nearest" }); }, [more]);
   const found = sportChips(facets);
   const topic = state.topics?.length === 1 ? state.topics[0] : undefined;
   const cat = !topic && state.categories?.length === 1 ? state.categories[0] : undefined;
@@ -115,7 +118,7 @@ export function SportChips({ state, facets, set, saved = [] }: { state: FilterSt
       <button type="button" data-testid="chip-more" aria-expanded={more} aria-controls="sport-more" className={chip(more)} onClick={() => setMore((v) => !v)}>More</button>
     </div>
     {more && (
-      <div id="sport-more" data-testid="sport-more" role="group" aria-label="Other topics" className="flex flex-col gap-2 rounded-[18px] border border-border bg-surface p-3">
+      <div ref={panel} id="sport-more" data-testid="sport-more" role="group" aria-label="Other topics" className="flex scroll-mt-16 flex-col gap-2 rounded-[18px] border border-border bg-surface p-3">
         {GROUPS.map((g) => (
           <div key={g.id} className="flex flex-col gap-1.5">
             <span className="text-xs font-semibold text-faint">{g.label}</span>
@@ -136,10 +139,11 @@ export function SportChips({ state, facets, set, saved = [] }: { state: FilterSt
 /** The row's day, in the viewer's zone: "Today", a weekday within the week ("Sun"), else the date ("Nov 21"). Hidden until the zone is known. */
 
 /** One ranked row: chance (ours, accent) with the price under it, the bet in the middle, the payout on the right.
- *  By payout, the payout leads and the chance moves right (A-HomeByPayout). */
-export function IceRow(p: { r: ApiRow; top?: boolean; payoutFirst?: boolean; more?: number; plain?: boolean }) {
+ *  By payout, the payout leads and the chance moves right (A-HomeByPayout).
+ *  Drawn again only when its own bet changes: a tap on a tab drew all fifty just to dim them (Dec 31). */
+export const IceRow = memo(function IceRow(p: { r: ApiRow; top?: boolean; payoutFirst?: boolean; more?: number; plain?: boolean }) {
   return isKalshiBet(p.r.market) ? <KalshiRow r={p.r} more={p.more} /> : <PolymarketRow r={p.r} more={p.more} plain={p.plain} />;   // K1: a Kalshi bet has its own row (no drawer, its own button)
-}
+});
 
 /** K1: one Kalshi bet in the screener: the shared row with the live day label and how old the Kalshi quote is. */
 function KalshiRow({ r, more = 0 }: { r: ApiRow; more?: number }) {

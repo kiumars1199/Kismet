@@ -98,11 +98,13 @@ export function Switch({ checked, onChange, label: l }: { checked: boolean; onCh
 /** Native <dialog> with a title and close button. Open while `open` is true. */
 export function Dialog({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const openedAt = useRef(-Infinity);
   useBackCloses(open, onClose);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) {
+      openedAt.current = performance.now();
       d.showModal();
       d.querySelector<HTMLElement>("[data-first]")?.focus();   // the browser starts on the first thing in the window, its Close button: React's autoFocus is over by then (Dec 29)
     }
@@ -111,7 +113,8 @@ export function Dialog({ open, onClose, title, children }: { open: boolean; onCl
   return (
     <dialog
       ref={ref} aria-label={title} onClose={onClose}
-      onClick={(e) => e.target === e.currentTarget && onClose()}
+      // a tap outside closes it, but not the second half of a double tap on the button that opened it: "+ Add a bet" tapped twice opened and shut at once (Dec 31)
+      onClick={(e) => e.target === e.currentTarget && e.timeStamp - openedAt.current > 500 && onClose()}
       className="m-auto max-h-[90dvh] w-[min(560px,calc(100vw-24px))] overflow-y-auto rounded-card border border-border bg-surface p-0 text-text backdrop:bg-black/60"
     >
       {open && (

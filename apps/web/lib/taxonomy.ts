@@ -96,3 +96,23 @@ export function topicsOf(m: Market): Set<string> {
   }
   return ids;
 }
+
+/** Short topic label for a market: the sports league, else the category ("Weather & Climate" → "Weather"). */
+export function topicLabel(m: Pick<Market, "category" | "niche" | "tags" | "market_type">): string {
+  const ids = topicsOf(m as Market);
+  if (m.category === "sports") {
+    // docs/17 fix 14: the league or competition when known ("La Liga"), else the sport ("Soccer")
+    const named = [...ids].filter((id) => !id.endsWith(".other"));
+    const t = named.find((id) => id.split(".").length === 3) ?? named.find((id) => id.split(".").length === 2);
+    if (t) return TAXONOMY[t]!.label;
+  }
+  return (TAXONOMY[m.category]?.label ?? m.category).split(" & ")[0]!;
+}
+
+/** A bet's name in an alert or the weekly email, after its topic as the cards say it: "College football · Texas to win". It was our own code for the topic, in
+ *  capitals: "CFB", "NCAAB", "OTHER · US real GDP growth", "NFL · NFL MVP". No topic where it says nothing or the name begins with it. */
+export function withTopic(m: Pick<Market, "category" | "niche" | "tags" | "market_type">, name: string): string {
+  const label = topicLabel(m), sport = m.niche.replace(/-/g, " ");   // darts, rugby: no topic of their own on the site
+  const topic = label === "Sports" && !/^(sports|other)$/.test(sport) ? sport[0]!.toUpperCase() + sport.slice(1) : label;
+  return topic === "Other" || topic === "Sports" || name.toLowerCase().startsWith(topic.toLowerCase()) ? name : `${topic} · ${name}`;
+}

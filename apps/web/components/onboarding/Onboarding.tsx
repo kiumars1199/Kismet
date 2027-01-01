@@ -14,6 +14,7 @@ import { useMe } from "@/lib/me";
 import { otherStakeText, otherStakeUsd } from "@/lib/onboarding/other-stake";
 import { DEMO_MODE, getRepo, repoReady } from "@/lib/repo";
 import { useProfile } from "@/lib/repo/hooks";
+import { DEFAULT_PROFILE } from "@/lib/repo/types";
 import { navigationKind } from "@/lib/auth/email-wait";
 import { SignedOut } from "@/lib/repo/supabase";
 import { PAYOUT_PREFS } from "@/lib/payout-pref";
@@ -21,6 +22,10 @@ import { TOUR_KEY } from "./Tour";
 import { rememberDone } from "./OnboardingNudge";
 
 const STAKES = [10, 25, 50, 100, 250];
+/** A new account's row says $100, which nobody chose: "I placed this" on a card saying "$10 → $10.99" saved a $100 bet (Dec 31). Until an amount is
+ *  picked here, a first setup shows $10, the amount every card counts with, and saves it at the end. */
+const UNCHOSEN = 100;
+const neverChosen = (p: { onboarded_at: string | null; default_stake_usd: number }) => !p.onboarded_at && p.default_stake_usd === UNCHOSEN;
 
 const STEPS = [
   { title: "What do you bet on?", line: "Your list opens on these." },
@@ -136,6 +141,9 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   // An amount of their own that is already saved is in the field (Dec 28): after a reload it stood there only as grey hint text, with no
   // amount selected, as if it had been lost. Once they type, the field is theirs.
   const [customTyped, setCustomTyped] = useState(false);
+  const [stakePicked, setStakePicked] = useState(false);
+  const unchosen = !stakePicked && neverChosen(profile);
+  const usual = unchosen ? DEFAULT_PROFILE.default_stake_usd : profile.default_stake_usd;
   const [error, setError] = useState<string | null>(null);
 
   async function finish(skipped: boolean) {
@@ -165,7 +173,9 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
       // Topic taps may still be saving (80-400 ms each, in order). The landing filter is the list on the tiles, never the answer of
       // whichever save happened to come back first: wait for the saves (2 s at most, then send the list once more with keepalive).
       await settleTopicSaves(2_000);
-      const p = await within(getRepo().profile.patch({ onboarded_at: new Date().toISOString() }), 8_000);
+      const p = await within(getRepo().profile.patch({ onboarded_at: new Date().toISOString(), 
+        // the account's own row, now that it has loaded: Skip can be tapped before the screen has it
+        ...(!stakePicked && neverChosen(getRepo().profileSnapshot()) ? { default_stake_usd: DEFAULT_PROFILE.default_stake_usd } : {}) }), 8_000);
       rememberDone(true);
       const list = pendingTopics() ?? p.favorite_topics;   // still pending after the cap: the chosen list; else the confirmed one
       if (list.length) topics = list;
@@ -202,7 +212,7 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
       (e: unknown) => { if (!(e instanceof SignedOut)) setError(CHOICE_NOT_SAVED); },
     );
   };
-  const setStake = (usd: number) => { if (usd > 0) saveChoice({ default_stake_usd: usd }); };
+  const setStake = (usd: number) => { setStakePicked(true); if (usd > 0) saveChoice({ default_stake_usd: usd }); };
   const choice = (on: boolean) =>
     `flex min-h-12 items-center rounded-button border px-4 py-3 text-left text-sm ${on ? "border-accent bg-accent-bg text-accent" : "border-border bg-input text-soft hover:border-accent-border hover:text-text"}`;
 
@@ -269,12 +279,12 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
             <legend className="mb-2.5 font-heading text-sm font-semibold text-soft">How much do you usually bet?</legend>
             <div className="flex flex-wrap gap-2">
               {STAKES.map((usd) => {
-                const on = profile.default_stake_usd === usd;
+                const on = usual === usd;
                 return <button key={usd} type="button" aria-pressed={on} onClick={() => { setCustom(""); setCustomTyped(false); setStake(usd); }} className={`${choice(on)} min-w-20 justify-center tabular-nums`}>{money(usd)}</button>;
               })}
               <label className="flex items-center gap-2 rounded-button border border-border bg-input px-4 text-sm text-muted focus-within:border-accent">
                 Other $
-                <input inputMode="decimal" /* with the point: "7.50" typed on the digits-only pad lost it and saved $750 (Dec 27) */ value={customTyped || STAKES.includes(profile.default_stake_usd) ? custom : String(profile.default_stake_usd)} placeholder="—"
+                <input inputMode="decimal" /* with the point: "7.50" typed on the digits-only pad lost it and saved $750 (Dec 27) */ value={customTyped || STAKES.includes(usual) ? custom : String(usual)} placeholder="—"
                   onChange={(e) => { const v = otherStakeText(e.target.value); setCustomTyped(true); setCustom(v); setStake(otherStakeUsd(v)); }}
                   aria-label="Other stake in dollars" className="w-20 bg-transparent py-3 text-base text-text tabular-nums placeholder:text-muted focus:outline-none" />
               </label>

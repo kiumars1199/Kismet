@@ -1,6 +1,7 @@
 "use client";
 // My list (docs/05 F-09): saved markets with today's numbers, "since saved", status, note + target price
 // (target price = a market_price alert rule), bulk remove. Rows open the market drawer.
+import { shortBet } from "@/lib/shortBet";
 import { LinkPending } from "@/components/shell/LinkPending";
 import { ClosesLine } from "@/components/clock";
 import Link from "next/link";
@@ -75,7 +76,7 @@ export const targetRule = (rules: AlertRule[], marketId: string, side: 0 | 1): A
  *  target could never be saved, and the page said to check the connection (Dec 25). */
 export function targetName(question: string, threshold: number): string {
   const end = `: price at ${price(threshold)} or lower`, room = 80 - end.length;
-  return (question.length > room ? `${question.slice(0, room - 1).trimEnd()}…` : question) + end;
+  return shortBet(question, room) + end;
 }
 
 /** What was typed in the alert box, as a percent with at most one decimal. The dot was dropped (Dec 27), so 7.5 was kept as 75 and the alert went
@@ -84,6 +85,9 @@ export function typedPercent(text: string): string {
   const [whole = "", ...rest] = text.replace(/,/g, ".").replace(/[^\d.]/g, "").split(".");
   return whole.slice(0, 2) + (rest.length ? `.${rest.join("").slice(0, 1)}` : "");
 }
+
+/** What an alert can wait for: 1% to 99%, as the alert form keeps it. */
+const outOfRange = (percent: number) => !(percent >= 1 && percent <= 99);
 
 async function setTarget(item: WatchlistItem, percent: number | null, question: string, sideIndex: 0 | 1) {
   const repo = getRepo();
@@ -122,7 +126,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
   const label = s && !kalshi ? sideChance(s) : null;
   // Kalshi's title often ends with the side itself ("Gold price: Above 3000"): not written a second time under it (Dec 26)
   const side = kalshi && plain && outcome ? kalshiSideText(plain, outcome) : null;
-  const twice = side !== null && question.toLowerCase().endsWith(`: ${side.toLowerCase()}`);
+  const twice = side !== null && [": ", "? "].some((gap) => question.toLowerCase().endsWith(gap + side.toLowerCase()));   // "Top US Netflix Show this week? Emily in Paris" (Dec 31)
   const closes = m && !closed ? <ClosesLine at={m.closes_at} start={timeIsStart(m)} /> : null;
   const [draft, setDraft] = useState<string | null>(null);   // null: the box shows the note as it is, also one written on another device since
   const note = draft ?? item.note ?? "";
@@ -137,13 +141,15 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
   const target = typed ?? (rule?.threshold == null ? "" : String(+(rule.threshold * 100).toFixed(1)));
 
   // an alert goes off when the price drops to it: a number at or over today's price does so at once (the alert form says so too)
-  const already = !!s && quoted && Number(target) >= 1 && Number(target) / 100 >= s.ask && (typed !== null || (!!rule?.enabled && !rule.last_fired_at));
+  const already = !!s && quoted && !outOfRange(Number(target)) && Number(target) / 100 >= s.ask && (typed !== null || (!!rule?.enabled && !rule.last_fired_at));
+
+  const refused = typed !== null && typed.trim() !== "" && outOfRange(Number(typed));
 
   const saveTarget = () => {
     if (typed === null) return;
     const done = () => setTyped((t) => (t === typed ? null : t));   // not over a number typed meanwhile
     const n = typed.trim() === "" ? null : Number(typed);
-    if (n !== null && !(n >= 1 && n <= 99)) return done();
+    if (n !== null && outOfRange(n)) return;   // the box says why; what was typed stays in it (Dec 30: it vanished without a word)
     if (n === null ? !rule : rule?.enabled && rule.threshold === n / 100) return done();
     setTarget(item, n, question, sideIndex).finally(done);   // SaveFailed says why
   };
@@ -156,25 +162,26 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
             className="size-5 accent-[var(--accent)]" />
         </label>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-            <div className="min-w-0 flex-1">
-              <Link href={betHref(item.market_id, item.side_index ?? undefined, "", params)} scroll={false} className="font-semibold leading-snug hover:text-accent-hover">
+          {/* the name has the card's width: beside the status it was 100 px wide on an iPhone, four to seven lines of two words (Dec 30) */}
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-start justify-between gap-3">
+              <Link href={betHref(item.market_id, item.side_index ?? undefined, "", params)} scroll={false} className="min-w-0 font-semibold leading-snug hover:text-accent-hover">
                 {question}{kalshi && <LinkPending late />}
               </Link>
-              {(!twice || closes) && <p className="mt-1 text-sm text-muted">
+              <div className="-mr-2.5 -mt-2.5 flex-none"><WatchStar marketId={item.market_id} side={item.side_index ?? undefined} /></div>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <span className={`flex-none rounded-full px-2.5 py-1 text-xs ${st.tone}`}>{st.label}</span>
+              {(!twice || closes) && <p className="text-sm text-muted">
                 {twice ? null : kalshi ? side ?? outcome ?? DASH : closed ? sideLabel(s ?? { outcome: outcome ?? DASH }) : s ? betLine(s) : snap?.outcome ? `Saved: ${snap.outcome}` : DASH}
                 {label && !closed && <> · {label}</>}
                 {closes && <>{!twice && " · "}{closes}</>}
               </p>}
-            </div>
-            <div className="flex items-center gap-3">
-              <span className={`rounded-full px-2.5 py-1 text-xs ${st.tone}`}>{st.label}</span>
               {live === "error" && (
                 <button type="button" onClick={onRetry} className="min-h-11 rounded-input border border-border px-3 text-xs text-soft hover:border-accent-border hover:text-accent-hover">
                   Retry
                 </button>
               )}
-              <WatchStar marketId={item.market_id} side={item.side_index ?? undefined} />
             </div>
           </div>
 
@@ -217,6 +224,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
               or lower
               <span id={`t-${item.id}`} className="sr-only">Target price as a percent, 1% to 99%. We alert you when the price drops to it.</span>
             </label>}
+            {!closed && !locked && refused && <span role="status" data-testid="target-range" className="flex min-h-11 items-center text-xs text-warning">Not saved: enter a number from 1 to 99.</span>}
             {!closed && !locked && already && <span data-testid="target-already" className="flex min-h-11 items-center text-xs text-muted">It&apos;s {kalshi ? kalshiPct(s!.ask) : price(s!.ask)} now, so this alerts you right away.</span>}
             {!closed && !locked && rule && (rule.enabled ? <span className="flex min-h-11 items-center text-xs text-accent-softer" aria-live="polite">Alert on</span>
               : <span className="flex min-h-11 items-center gap-2 text-xs text-muted">Alert off <button type="button" onClick={() => void getRepo().alert_rules.update(rule.id, { enabled: true })} aria-label={`Turn on the alert: ${question}`} className="min-h-11 px-1 text-sm font-semibold text-accent hover:underline">Turn on</button></span>)}
@@ -310,7 +318,7 @@ export function MyList() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight md:text-4xl">My list</h1>
-          <p className="mt-2 text-muted">{items.length ? `${formatCount(items.length)} saved. Numbers update with every scan.` : "Bets you saved, and how they moved since."}</p>
+          <p className="mt-2 text-muted">{items.length ? `${formatCount(items.length)} saved. Kalshi prices update every minute.` : "Bets you saved, and how they moved since."}</p>
         </div>
         {items.length > 0 && (
           <div className="flex items-center gap-3 text-sm">

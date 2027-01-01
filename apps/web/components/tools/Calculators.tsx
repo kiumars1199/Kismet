@@ -103,7 +103,7 @@ function KellyTab() {
       </>}
       result={<>
         <Headline label="Full size, as a share of your betting money" testId="full-kelly" value={k ? pct(Math.max(0, k.f_star)) : DASH}
-          sub={k ? (k.f_star > 0 ? <>Using {sizePart(Number(frac))}: {money(k.stake)} ({k.shares.toFixed(1)} shares)</> : "The price is not below your win chance, so the formula gives $0.") : "Enter a win chance, a price between 1% and 99% and your betting money."} />
+          sub={k ? (k.f_star > 0 ? <>Using {sizePart(Number(frac))}: {money(k.stake)} ({k.shares.toFixed(1)} shares)</> : `${p !== null && q !== null && p < q ? "With the fee, the price" : "The price"} is not below your win chance, so the formula gives $0.`) : "Enter a win chance, a price between 1% and 99% and your betting money."} />
         <Lines rows={[
           ["Formula", "(win chance − price) ÷ (1 − price)"],
           ["Price incl. fee", Number.isFinite(cost) && pp > 0 && pp < 1 ? price(cost) : DASH],

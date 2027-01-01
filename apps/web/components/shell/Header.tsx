@@ -70,7 +70,7 @@ export function Header({ signedOutHint = false, hint = null }: { signedOutHint?:
           })}
         </nav>
         {/* signed in, the room is for the search box; signed out (Log in, Sign up) the group takes only its own width, so the tabs fit */}
-        <div className={`flex min-w-0 items-center justify-end md:gap-2 ${signedOut ? "flex-none" : "md:flex-[0_1_520px]"}`}>
+        <div className={`flex min-w-0 items-center justify-end md:gap-2 ${signedOut ? "flex-none" : "md:flex-[0_1_520px] xl:basis-[610px]"}`}>
           {!signedOut && <SearchCombobox />}
           {!signedOut && <span className="contents max-xl:hidden"><FreshnessPill /></span>}
           {!signedOut && <Bell />}
