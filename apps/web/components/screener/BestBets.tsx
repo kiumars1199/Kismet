@@ -40,7 +40,7 @@ import { SearchChips } from "@/components/search/SearchChips";
 import { HONEST_LINE, honestLine, LIST_NAME } from "@/lib/zeroPicks";
 import { IceEmpty, IceRow, PayoutTabs, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
 import { AdminTiming, type PageTiming } from "./AdminTiming";
-import { TodayControls, clearPatch, filterCount, groupBySport } from "./TodayFilters";
+import { TodayControls, clearPatch, filterCount, groupBySport, hidesBets } from "./TodayFilters";
 import { sportLabel } from "@/lib/ice-home";
 import { ownsHome, RANGES, byPayout, homeDefaults, rangeJumpTarget, rangeOf, rangePatch } from "@/lib/ice-home";
 
@@ -161,7 +161,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   const win = useMemo(() => closeWindows(minute, tz), [minute, tz]);
   const fCount = filterCount(state, win, kalshi);
   // in a search: is anything on that can hide a bet? The order hides none; a sport is not in the count above
-  const filtered = filterCount({ ...state, sort: defaultState().sort }, win, kalshi) > 0;
+  const filtered = hidesBets(state, win, kalshi);
   const hiding = !noSportOn(state) || state.pays_min !== undefined || state.pays_max !== undefined || filtered;
   // Jan 1: NFL with a price filter nothing fits read "No open bets in NFL right now. Widen your topics", with dozens of NFL bets open. With a filter on, it is the filter
   const emptyTitle = filtered ? (topic ? `No ${topic} bets fit your filters` : "No bets in your topics fit your filters") : topic ? `No open bets in ${topic} right now` : "No open bets in your topics right now";
