@@ -31,7 +31,7 @@ export function polySidesBy(ms: readonly StoreMarket[], odds: "favorite" | "unde
   for (const m of ms) {
     const [a, b] = m.sides;
     if (m.market_type !== "moneyline" || !a?.ask || !b?.ask || /\bend in a draw\b/i.test(m.question)) continue;
-    if (/^yes$/i.test(a.outcome)) soccer.set(m.event_id, [...(soccer.get(m.event_id) ?? []), m]);
+    if (/^yes$/i.test(a.outcome)) { if (/\bwin on \d{4}-/i.test(m.question)) soccer.set(m.event_id, [...(soccer.get(m.event_id) ?? []), m]); }   // not "Will Chronicle play for Karmine Corp"
     else if (a.ask !== b.ask) {
       const n = (a.ask > b.ask) === (odds === "favorite") ? 0 : 1;
       // hardly traded, both sides can cost far over half: the cheaper one at 80% is no underdog

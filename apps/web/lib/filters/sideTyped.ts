@@ -1,5 +1,6 @@
 // The side of a bet a typed line or winner asks for, on Today. The list shows each bet's likelier side, so "tre jones over 14.5" gave "Not Tre Jones: 15+"
 // and "lakers -5.5" gave "Not Los Angeles Lakers wins by over 5.5" (Dec 29). Check a bet and All bets have the same rules in lib/check/.
+import { oddsAsked, polySidesBy } from "@/lib/check/odds";
 import { polySpread, spreadAsked, spreadOff } from "@/lib/check/spread";
 import { polyWinner, winnerAsked, winnerIs } from "@/lib/check/winner";
 import { kalshiSearchRank } from "@/lib/kalshiGame";
@@ -34,6 +35,13 @@ const TO_WIN = /\bwin\b/i;
 /** Picks the side for each bet: a side, null = the opposite of the spread or the winner typed, so not listed, undefined = the words don't say.
  *  `words`: what the parser left as words, so "under 2x" and "over 60%" are not read as lines. `open`: whether a bet can be listed at all. */
 export function sideTyped(typed: string, words: string, found: readonly StoreMarket[], read: (s: string) => ParsedQuery, open: (m: StoreMarket) => boolean): ((m: StoreMarket) => Side | null | undefined) | undefined {
+  // "nba underdogs", "nfl favorites": teams to win, one a game, as Kalshi's list has them. Polymarket's began with "Warriors to win the 1st half" (Jan 1)
+  const asks = read(typed), { odds } = oddsAsked(asks);
+  if (odds) {
+    const teams = polySidesBy(found.filter((m) => !m.id.startsWith(KALSHI_ID_PREFIX) && open(m)), odds);
+    return teams.size === 0 ? undefined : (m) => { const n = teams.get(m.id); return m.id.startsWith(KALSHI_ID_PREFIX) ? undefined : n === undefined ? null : m.sides[n]!; };
+  }
+  if (asks.side === "favorite" || asks.side === "underdog") return undefined;   // of a spread or a total: the list's own side
   const spread = spreadAsked(plainLines(typed), read);
   if (spread) {
     const exact = new Set(found.filter((m) => m.id.startsWith(KALSHI_ID_PREFIX) && open(m) && spreadOff(m, m.sides[0]!.outcome, spread) === 0));
