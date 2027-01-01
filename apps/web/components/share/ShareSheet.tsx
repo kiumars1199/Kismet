@@ -41,6 +41,13 @@ export function ShareSheet({ marketId, className }: { marketId: string; classNam
   const img = made?.image ?? "";
   const link = () => `${location.origin}${made?.path ?? `/m/${encodeURIComponent(marketId)}`}`;
 
+  // refused by some apps' own browsers: the link is copied instead, and "Copy link" beside it says so. Closed, or already open: nothing.
+  const share = async () => {
+    try { await navigator.share({ title: "A bet on Kismet", url: link() }); } catch (e) {
+      if (!["AbortError", "InvalidStateError"].includes((e as Error).name)) await copy(link());
+    }
+  };
+
   return (
     <>
       <button type="button" onClick={() => { setImgOk(true); setOpen(true); }} data-testid="share-bet" aria-haspopup="dialog" aria-label="Share this bet"
@@ -65,7 +72,7 @@ export function ShareSheet({ marketId, className }: { marketId: string; classNam
             </div>
             <div className="flex flex-wrap gap-2">
               {canShare && (
-                <button type="button" disabled={waiting} onClick={() => navigator.share({ title: "A bet on Kismet", url: link() }).catch(() => {})}
+                <button type="button" disabled={waiting} onClick={() => void share()}
                   className="min-h-11 rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60">Share</button>
               )}
               <button type="button" disabled={waiting} onClick={() => void copy(link())}
