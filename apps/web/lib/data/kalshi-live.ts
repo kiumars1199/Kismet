@@ -5,6 +5,7 @@
 // on any failure the caller keeps the crawled price and says how old it is. Kalshi quotes are live for every plan (no Free delay): a Kalshi
 // price shown 15 minutes old would not match kalshi.com. Server only; the browser never calls Kalshi.
 import { e2eMockOn } from "@/lib/e2e-mock";
+import type { Market } from "@/lib/types";
 
 /** dollars (0-1), exactly as Kalshi sends them; null = Kalshi answered and nobody is selling that side right now; at = unix s.
  *  A ticker Kalshi did not answer for is absent from liveQuotes' result instead (the caller keeps the crawled price with its age). */
@@ -18,6 +19,9 @@ export const LIVE_TIMEOUT_MS = 3_000;
 export const LIST_WAIT_MS = 700;
 export const LIVE_BATCH_MAX = 100;
 export const LIVE_CHUNK = 20;
+
+/** When Kalshi was last read for any of these bets, unix s: `since` for liveQuotes. 0: no price of Kalshi's in them. */
+export const readAt = (ms: readonly Pick<Market, "sides">[]): number => ms.reduce((a, m) => Math.max(a, ...m.sides.map((s) => s.xvenue?.at ?? 0)), 0);
 
 /** Same host as lib/kalshiCombo.ts. The e2e run points it at its in-app Kalshi stand-in (never on a real deployment: e2eMockOn). */
 export const kalshiBase = () => (e2eMockOn() && process.env.KALSHI_API_BASE) || "https://api.elections.kalshi.com/trade-api/v2";
@@ -54,8 +58,11 @@ function askSizes(m: Record<string, unknown>): Pick<LiveQuote, "yesSize" | "noSi
 
 /** Quotes for `tickers` (deduped, at most LIVE_BATCH_MAX): fresh ones from the 10 s cache, the rest in one request. Tickers Kalshi did not
  *  answer for, and everything on a timeout or error, are simply absent from the result. `allow` runs only before a real Kalshi request (the
- *  caller's rate limit); false skips the request. `waitMs`: answer with what is there by then (Dec 26: a slow Kalshi held a search for 3 s). */
-export async function liveQuotes(tickers: string[], opts: { fetch?: Fetch; now?: () => number; allow?: () => Promise<boolean>; waitMs?: number } = {}): Promise<Map<string, LiveQuote>> {
+ *  caller's rate limit); false skips the request. `waitMs`: answer with what is there by then (Dec 26: a slow Kalshi held a search for 3 s).
+ *  `since`: when the caller's own prices were read, unix s. With no answer in time, a quote this server read after that is nearer Kalshi's price than they
+ *  are, so it is used, with the time it was read (Jan 1: a list at Kalshi's price opened a bet at the crawl's, up to half an hour older). Without
+ *  `since` only fresh quotes come back (Live says "right now"). A side nobody sold then may be sold now: such a quote is not used. */
+export async function liveQuotes(tickers: string[], opts: { fetch?: Fetch; now?: () => number; allow?: () => Promise<boolean>; waitMs?: number; since?: number } = {}): Promise<Map<string, LiveQuote>> {
   const now = opts.now ?? Date.now;
   const f = opts.fetch ?? forced ?? fetch;
   const want = [...new Set(tickers)].slice(0, LIVE_BATCH_MAX);
@@ -98,6 +105,10 @@ export async function liveQuotes(tickers: string[], opts: { fetch?: Fetch; now?:
     }
   }
   const out = new Map<string, LiveQuote>();
-  for (const t of want) { const c = cache.get(t); if (c && c.until > now()) out.set(t, c.q); }
+  const since = opts.since ?? Infinity;
+  for (const t of want) {
+    const c = cache.get(t);
+    if (c && (c.until > now() || (c.q.at > since && c.q.yes !== null && c.q.no !== null))) out.set(t, c.q);
+  }
   return out;
 }

@@ -4,7 +4,7 @@ import { DelayedPending, getKalshiIndex, getPolymarketIndex, getStore, getStoreF
 import { feeMultOf, rowAtAsk, searchKalshi } from "./kalshi-index";
 import { getKalshiHomeStore, kalshiBetMarket, withLiveAsks } from "./kalshi-home";
 import { sharedKalshiPage } from "./shared-page";
-import { LIST_WAIT_MS, liveQuotes, liveQuotesOn } from "./kalshi-live";
+import { LIST_WAIT_MS, liveQuotes, liveQuotesOn, readAt } from "./kalshi-live";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { kalshiHomeDefault, kalshiTickerOf } from "@/lib/kalshiHome";
 import { searchUnpriced } from "./polymarket-index";
@@ -574,7 +574,8 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
   page = stillOpen(page);
   // Kalshi's live BUY prices for the rows on this page (one batched call, 10 s cache); a failure keeps the crawled price (xvenue.at says how old)
   const atLivePrices = async (from: MarketsResponse["rows"]) => {
-    const quotes = await liveQuotes([...from, ...from.flatMap((r) => r.next ?? [])].map((r) => kalshiTickerOf(r.market)), { allow });
+    const all = [...from, ...from.flatMap((r) => r.next ?? [])].map((r) => r.market);
+    const quotes = await liveQuotes(all.map(kalshiTickerOf), { allow, since: readAt(all) });
     const atLive = <R extends { market: StoreMarket; side: Row["side"] }>(r: R): R => {
       const lq = quotes.get(kalshiTickerOf(r.market));
       if (!lq) return r;
@@ -650,7 +651,7 @@ async function kalshiPage(f: FilterState, store: Store, allow: () => Promise<boo
   // which of these rows open on Kismet: the same rule as the bet's page (kalshiBetMarket), asked for this page's rows only
   const scanned = Math.floor(ix.fetchedAt), tuples = new Map<string, (typeof ix.rows)[number]>(), want = new Set(page.rows.map((r) => r.ticker));
   for (const t of ix.rows) if (want.has(t[0])) tuples.set(t[0], t);
-  const quotes = page.rows.length && liveQuotesOn() ? await liveQuotes([...want], { allow, waitMs: LIST_WAIT_MS }) : null;
+  const quotes = page.rows.length && liveQuotesOn() ? await liveQuotes([...want], { allow, waitMs: LIST_WAIT_MS, since: scanned }) : null;
   const rows = page.rows.map((r) => {
     const t = tuples.get(r.ticker)!, q = quotes?.get(r.ticker), row = q ? rowAtAsk(r, t, q.yes, q.at) : r;
     return kalshiBetMarket(t, new Map(), scanned, undefined, false, feeMultOf(ix, t)) ? { ...row, has_page: true as const } : row;

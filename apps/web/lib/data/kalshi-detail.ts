@@ -6,7 +6,7 @@ import { KALSHI_ID_PREFIX, kalshiTickerOf } from "@/lib/kalshiHome";
 import type { Market, Side } from "@/lib/types";
 import { feeMultOf } from "./kalshi-index";
 import { getKalshiBet, kalshiBetMarket, withLiveAsks } from "./kalshi-home";
-import { liveQuotes, liveQuotesOn } from "./kalshi-live";
+import { liveQuotes, liveQuotesOn, readAt } from "./kalshi-live";
 import { getKalshiIndex, type Store } from "./store";
 
 export const isKalshiId = (id: string): boolean => id.startsWith(KALSHI_ID_PREFIX);
@@ -21,7 +21,7 @@ export async function kalshiDetail(store: Store, id: string, allow?: () => Promi
   if (gameStarted(m, Date.now() / 1000)) return m;   // in play: no live quote, no bet (the page says the game has started)
   if (!liveQuotesOn()) return m;
   const t = kalshiTickerOf(m);
-  const lq = (await liveQuotes([t], { allow })).get(t);
+  const lq = (await liveQuotes([t], { allow, since: readAt([m]) })).get(t);
   if (!lq) return m;
   const live = withLiveAsks(m, lq.yes, lq.no, lq.at);
   const sized = (s: Side): Side => {
