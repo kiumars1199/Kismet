@@ -7,7 +7,8 @@ import { guard } from "@/lib/abuse";
 import { isAdminEmail } from "@/lib/admin/core";
 import { finishSignIn } from "@/lib/auth/finish";
 import { BLANK_PASSWORD, Password, blankPassword, perEmail } from "@/lib/auth/password";
-import { ADDRESS_REFUSED, addressRefused } from "@/lib/auth/refused";
+import { ADDRESS_REFUSED, addressRefused, emailRefused } from "@/lib/auth/refused";
+import { EMAIL_WRONG } from "@/lib/auth/email-typo";
 import { authEnabled, safeNext, sameOrigin, supabaseAdmin, supabaseServer } from "@/lib/auth/server";
 import { rememberTerms, takeTerms } from "@/lib/auth/terms";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/body";
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(raw);
   if (!parsed.success) {
     const short = typeof (raw as { password?: unknown })?.password === "string" && ((raw as { password: string }).password.length < 8);
-    return Response.json({ error: short ? "Use at least 8 characters for the password." : "Enter a valid email and password." }, { status: 400 });
+    return Response.json({ error: short ? "Use at least 8 characters for the password." : emailRefused(parsed.error.issues) ? EMAIL_WRONG : "Enter a valid email and password." }, { status: 400 });
   }
   const { action, password, accept } = parsed.data;
   const email = parsed.data.email.trim().toLowerCase();

@@ -241,11 +241,14 @@ export async function verifiedBot(): Promise<boolean> {
 
 /** Vercel BotID (docs/15). Pass-through off Vercel (local, CI, e2e). 403 for a detected bot, else null.
  *  The browser side is initBotId() in instrumentation-client.ts; its protect list must name the same routes. */
+export const BOT_REFUSED = "Your browser didn't pass our automated-traffic check. Reload the page and try again.";
 export async function botCheck(): Promise<Response | null> {
   if (!process.env.VERCEL) return null;
   try {
     const v = await checkBotId();
-    return v.isBot && !v.isVerifiedBot ? Response.json({ error: "Automated access is not allowed." }, { status: 403 }) : null;
+    // A person can be taken for a bot (a privacy browser, a blocked script). "Automated access is not allowed." told them they were one and
+    // gave no way on, at sign-up, log-in and checkout (Jan 1). Said as Check a bet already says it, with the thing to try.
+    return v.isBot && !v.isVerifiedBot ? Response.json({ error: BOT_REFUSED }, { status: 403 }) : null;
   } catch (e) {
     console.error("[abuse] BotID check failed", e instanceof Error ? e.message : e);
     return null;   // BotID outage: rate limits still apply
