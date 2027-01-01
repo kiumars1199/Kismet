@@ -32,11 +32,15 @@ test("asked to slow down is not the daily limit: it says so, and the free check 
   await page.goto(BET);
   await expect(page.getByRole("alert").filter({ hasText: "Too many tries in a short time. Wait a minute, then try again." })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("You've used today's free check")).toHaveCount(0);
+  await expect(page.getByTestId("check-again")).toBeVisible();   // a way on without reloading
   await expect(page.getByText("0 checks left today")).toHaveCount(0);
-  // the real answer, once it is let through: the check was never used
+  // the real answer, once it is let through: the check was never used. While it is looked up again the placeholder holds its room.
   await page.unroute("**/api/check");
-  await page.reload();
+  await page.route("**/api/check", async (route) => { await new Promise((r) => setTimeout(r, 1_200)); await route.continue(); });
+  await page.getByTestId("check-again").click();
+  await expect(page.getByTestId("check-skeleton")).toBeVisible();
   await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("check-skeleton")).toHaveCount(0);
 });
 
 test("a search that fails does not leave the last search's rows under its error", async ({ page }) => {
@@ -66,3 +70,16 @@ test("a price just under our chance that the fee outweighs: the sentence no long
   await expect(page.getByTestId("check-verdict")).toHaveText("FAIR");
   await expect(card).toContainText("Fair. Our chance is 1 point above the price.");
 });
+
+test("a Kismet bet link pasted into the box: the result gets that bet's address, so a refresh keeps it", async ({ page }) => {
+  await fresh(page, "own-link");
+  await page.goto("/check");
+  await page.getByPlaceholder("Team, topic or a link").fill("https://kismetodds.com/m/6417673?side=1");   // as the Share button copies it
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(/\/check\?m=6417673&side=1$/);
+  await page.reload();
+  await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("check-yours")).toContainText("Texans");
+});
+

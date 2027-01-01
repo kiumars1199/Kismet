@@ -143,11 +143,14 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   }, [freeKnown, uid]);
 
   /** Fills the result; gives back the one bet a Kalshi link names, to open. */
-  async function run(body: CheckAsk): Promise<CheckHit | void> {
+  async function run(body: CheckAsk, pasted = false): Promise<CheckHit | void> {
     const mine = ++asked.current;   // a search still on its way must not put its rows over this answer
     // nor may an older bet's answer (Dec 28): on a weak signal, a bet tapped, Back, another tapped, and the first one's numbers landed over the second's
     const old = () => mine !== asked.current;
     setBusy(true); setHits([]);
+    // a bet asked for by its id, from anywhere (the address, "Try again", a row tapped for the bet the address already names):
+    // its answer is owed its room on a bet's address. Set here, not only where the address is read, or those two had no placeholder.
+    if (body.m) setDeepPending(true);
     try {
       const r = await fetchEnds("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, stake: DEFAULT_STAKE }) });
       // An answer whose body is never read stays open in the browser (seen Dec 24: the daily-limit answer held its request for as long as the
@@ -165,7 +168,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         }
         return;
       }
-      if (tooFast(r)) return setFound({ kind: "error", text: TOO_FAST });
+      if (tooFast(r)) return setFound({ kind: "error", text: TOO_FAST, again: body.m ? body : undefined, nth: mine });   // with "Try again", as when the connection fails
       if (r.status === 429) { setLeft(0); if (known.current) keepLeft(0, who.current); else owed.current = { n: 0 }; return setFound({ kind: "limit" }); }
       if (r.status === 404) return setFound({ kind: "missing" });
       if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment." });
@@ -186,7 +189,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       // again is the same bet and side, which is free on every plan (lib/check/limit.ts). Replaced, not pushed: Back leaves as before.
       // Not for a Kalshi link matched to this bet: its answer carries Kalshi's own prices, which the address alone would not bring back.
       // An address that names a bet already always moves on to this one: it kept the bet before, so a refresh showed that one instead.
-      if (body.link && window.location.pathname === "/check" && (!data.kalshi || new URLSearchParams(window.location.search).get("m"))) {
+      // `pasted`: the same for a link to a bet on Kismet, which is asked for by its id (Jan 1): it was shown under the address of the bet
+      // before it, or under plain /check, so a refresh brought back the other bet or an empty page.
+      if ((body.link || pasted) && window.location.pathname === "/check" && (!data.kalshi || new URLSearchParams(window.location.search).get("m"))) {
         started.current = `${data.market.id}|${data.side}`;   // already on screen: its address is not a new check
         window.history.replaceState(null, "", `/check?m=${encodeURIComponent(data.market.id)}&side=${data.side}`);
       }
@@ -250,7 +255,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     if (!q && (found?.kind === "ok" || found?.kind === "limit")) return void document.getElementById("check-q")?.focus();
     if (!q) { setHits([]); return setFound({ kind: "error", text: EMPTY_TEXT }); }   // a tap on Check with nothing typed did nothing at all
     const own = kismetBet(q);   // a link to a bet on Kismet, as the Share button copies it
-    if (own) return own.m.startsWith(KALSHI_ID_PREFIX) ? push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`) : void (await run(own));
+    if (own) return own.m.startsWith(KALSHI_ID_PREFIX) ? push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`) : void (await run(own, true));
     const parlay = kismetParlay(q);   // a shared parlay: the Parlay checker opens it
     if (parlay) return push(`/check/combo?${new URLSearchParams({ legs: parlay })}`);
     if (parseLink(q)) {
