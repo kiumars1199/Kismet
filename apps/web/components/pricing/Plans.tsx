@@ -4,6 +4,7 @@
 // Paid mode: Start trial → /api/stripe/checkout (sign in first); "Coming soon" until Stripe is configured.
 // T-291 #12: the server passes what it knows (`ctx`: billing, accounts, signed in, plan), so the first HTML has the
 // right button; /api/me takes over once it answers. Before T-291 the buttons read "Coming soon" until /api/me came back.
+import { rememberPaidReturn } from "@/lib/pricing/paid-return";
 import Link from "next/link";
 // Inside each plan button (Dec 27): on a slow connection "Start trial" showed nothing for 5 s while the next page loaded. With this the
 // next page's shape is up 150 ms after the tap; a page that is already there never shows it.
@@ -328,6 +329,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
       // They gave up waiting and went to another page (a slow connection; Jan 1): up to 25 seconds later the answer came and threw
       // them to Stripe from wherever they were. The page the tap was made on is the only one it may leave.
       if (window.location.pathname !== from) { setOpening(false); mine.current = false; return; }
+      if (act === "checkout") rememberPaidReturn();   // the page Pricing was opened from: the payment card's button goes back to it
       return window.location.assign(body.url);
     }
     // The sign-in ended while this page was open (signed out in another tab, or the session ran out). The button answered "Sign in to use
