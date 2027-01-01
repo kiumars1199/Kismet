@@ -31,11 +31,17 @@ export function ManageBilling({ onError }: { onError: (s: string) => void }) {
   // "Opening…" stays until Stripe's page is there (Jan 1): the button went back to its name the moment the browser was told to go, a
   // second or two before that page showed, which read as "nothing happened" and took a second tap. Back from Stripe can bring this page
   // back exactly as it was left, so it is put right then.
+  // Also when this page comes back into view without having been left: added to an iPhone's home screen, Stripe opens in a sheet over
+  // the app, and closing it fires no "pageshow". And after 10 s whatever happened (Stop pressed while Stripe loaded).
   useEffect(() => {
+    if (!busy) return;
     const back = (e: PageTransitionEvent) => { if (e.persisted) setBusy(false); };
+    const seen = () => { if (document.visibilityState === "visible") setBusy(false); };
+    const t = setTimeout(() => setBusy(false), 10_000);
     window.addEventListener("pageshow", back);
-    return () => window.removeEventListener("pageshow", back);
-  }, []);
+    document.addEventListener("visibilitychange", seen);
+    return () => { clearTimeout(t); window.removeEventListener("pageshow", back); document.removeEventListener("visibilitychange", seen); };
+  }, [busy]);
   return (
     <button type="button" className={btn} disabled={busy} data-testid="manage-billing"
       onClick={async () => { onError(""); setBusy(true); if (!(await goTo("/api/stripe/portal", onError))) setBusy(false); }}>

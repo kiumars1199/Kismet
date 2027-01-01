@@ -33,6 +33,17 @@ it("Manage billing keeps saying Opening… once the browser is on its way to Str
   expect(button().disabled).toBe(false);
 });
 
+it("Manage billing is ready again when the page comes back into view without having been left (a sheet over a home-screen app)", async () => {
+  answer(200, { url: "https://billing.stripe.com/p/session/test" });
+  render(<ManageBilling onError={() => {}} />);
+  const button = () => screen.getByTestId("manage-billing") as HTMLButtonElement;
+  await act(async () => { fireEvent.click(button()); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+  expect(button().disabled).toBe(true);
+  await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });   // jsdom: visibilityState is "visible"
+  expect(button().disabled).toBe(false);
+});
+
 it("Manage billing: when Stripe's page can't be opened it says so and the button is ready again", async () => {
   answer(500, { error: "Billing is unavailable right now." });
   const onError = vi.fn();

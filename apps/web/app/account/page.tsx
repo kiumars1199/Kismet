@@ -131,7 +131,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         <p className="text-sm text-soft">
           Cancels any subscription right away and permanently deletes your account and everything saved to it. This can&apos;t be undone.
         </p>
-        <DeleteAccount email={me.user.email} subscribed={lines.billed} />
+        {/* billed is "has a Stripe customer": a subscription that has already ended is not cancelled by deleting (lib/auth/delete.ts skips it) */}
+        <DeleteAccount email={me.user.email} subscribed={lines.billed && me.status !== "canceled"} />
       </section>
     </div>
   );
