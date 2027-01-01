@@ -27,6 +27,26 @@ describe("PageError", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(screen.getByText("the page")).toBeTruthy();
   });
+  it("its heading takes the focus the broken page took with it, so it is read out and a keyboard starts there (Jan 1)", () => {
+    boom = () => { throw new Error("broken"); };
+    render(<Boundary path="/a"><Page /></Boundary>);
+    expect(document.activeElement).toBe(screen.getByRole("heading"));
+    expect(screen.getByRole("heading").getAttribute("tabindex")).toBe("-1");   // focusable by the page, not a stop on the way round
+  });
+  it("someone whose focus is outside the page (the header, the bar) keeps their place, and is told instead", () => {
+    const outside = document.createElement("button");
+    document.body.appendChild(outside);
+    outside.focus();
+    boom = () => { throw new Error("broken"); };
+    render(<Boundary path="/a"><Page /></Boundary>);
+    expect(document.activeElement).toBe(outside);
+    expect(screen.getByRole("alert").textContent).toBe("Something went wrong on our side");
+    outside.remove();
+    cleanup();
+    render(<Boundary path="/a"><Page /></Boundary>);   // focus nowhere: the heading takes it, and nothing is said twice
+    expect(document.activeElement).toBe(screen.getByRole("heading"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
   it("Try again asks the server for the page again: what it sent the first time is the failure itself", () => {
     const refresh = vi.fn();
     boom = () => { throw new Error("broken"); };

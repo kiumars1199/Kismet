@@ -215,7 +215,17 @@ export function Tour() {
 
   useEffect(() => {
     if (!live) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") end(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return end();
+      // The page behind is dimmed and takes no taps, but Tab walked into it (Jan 1, accessibility read): a keyboard left the tour for
+      // buttons it could not see. Tab goes round the tour's own buttons.
+      if (e.key !== "Tab") return;
+      const stops = [...(card.current?.querySelectorAll<HTMLElement>("button") ?? [])];
+      if (stops.length === 0) return;
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      e.preventDefault();
+      stops[at < 0 ? (e.shiftKey ? stops.length - 1 : 0) : (at + (e.shiftKey ? stops.length - 1 : 1)) % stops.length]!.focus({ preventScroll: true });
+    };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [live, end]);
@@ -238,9 +248,12 @@ export function Tour() {
       <div ref={card} role="dialog" aria-modal="true" aria-labelledby="tour-h" aria-describedby="tour-b"
         className={`absolute w-[min(360px,calc(100vw-32px))] rounded-card border border-border bg-surface p-4 shadow-[0_12px_32px_rgb(0_0_0/0.45)] md:p-5 ${slides ? "transition-transform duration-300 ease-out motion-reduce:transition-none" : ""}`}
         style={pos ? { top: 0, left: 0, transform: `translate(${pos.left}px, ${pos.top}px)` } : { visibility: "hidden" }}>
-        <p className="text-xs tabular-nums text-muted">{step + 1} of {STEPS.length}</p>
-        <h2 id="tour-h" className="mt-1 font-heading text-lg font-semibold">{s.title}</h2>
-        <p id="tour-b" className="mt-1.5 text-sm leading-relaxed text-soft">{s.body}</p>
+        {/* Next keeps the focus from step to step, so the new step's words were never read out (Jan 1): this part says its changes */}
+        <div aria-live="polite" aria-atomic="true">
+          <p className="text-xs tabular-nums text-muted">{step + 1} of {STEPS.length}</p>
+          <h2 id="tour-h" className="mt-1 font-heading text-lg font-semibold">{s.title}</h2>
+          <p id="tour-b" className="mt-1.5 text-sm leading-relaxed text-soft">{s.body}</p>
+        </div>
         <div className="mt-4 flex items-center justify-between gap-3">
           <button type="button" onClick={end} className="-ml-3 min-h-11 rounded-input px-3 text-sm text-muted hover:text-text">Skip tour</button>
           <div className="flex items-center gap-2">

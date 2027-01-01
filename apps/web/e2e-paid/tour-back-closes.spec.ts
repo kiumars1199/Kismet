@@ -52,3 +52,26 @@ test("finishing the tour, then a tab: Back returns to Today", async ({ page }) =
   await page.goBack();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/");
 });
+
+// Jan 1 (accessibility read): the page behind the tour is dimmed and takes no taps, but Tab walked into it, and each step's words
+// were never read out because "Next" keeps the focus from step to step.
+test("Tab stays on the tour's own buttons, and each step says its words", async ({ page }) => {
+  test.setTimeout(180_000);
+  await newAccountOnToday(page);
+  const tour = page.getByTestId("tour");
+  const dialog = tour.getByRole("dialog");
+  await expect(tour.getByRole("button", { name: "Next" })).toBeFocused({ timeout: 10_000 });
+  for (let i = 0; i < 7; i++) {
+    await page.keyboard.press(i % 3 === 2 ? "Shift+Tab" : "Tab");
+    expect(await page.evaluate(() => !!document.activeElement?.closest("[role=dialog]")), `stop ${i + 1} is in the tour`).toBe(true);
+  }
+  await tour.getByRole("button", { name: "Next" }).focus();
+  await page.keyboard.press("Tab");   // from the last button round to the first
+  await expect(tour.getByRole("button", { name: "Skip tour" })).toBeFocused();
+  const said = dialog.locator("[aria-live=polite]");
+  await expect(said).toContainText(/^1 of/);
+  await tour.getByRole("button", { name: "Next" }).click();
+  await expect(said).toContainText(/^2 of/);
+  await page.keyboard.press("Escape");
+  await expect(tour).toHaveCount(0);
+});

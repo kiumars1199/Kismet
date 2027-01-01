@@ -158,7 +158,9 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
   return (
     <div data-period={annual ? "yearly" : "monthly"} className="flex flex-col gap-3.5">{/* data-period: the Compare plans table's prices follow it (app/pricing/page.tsx) */}
       <div role="radiogroup" aria-label="Billing period"
-        /* arrow keys move between the two, as in any group of radio buttons (Dec 27: they did nothing; with two choices every arrow is "the other one") */
+        /* arrow keys move between the two, as in any group of radio buttons (Dec 27: they did nothing; with two choices every arrow is "the other one").
+           And, as in any such group, Tab stops once, on the chosen one (Jan 1: it stopped on both). Before the scripts are here there are
+           no arrow keys, so both stay reachable. */
         onKeyDown={(e) => {
           if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
           e.preventDefault();
@@ -169,14 +171,14 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
         className="grid max-w-md grid-cols-2 rounded-button border border-border bg-surface p-1 text-sm">
         {!started && <span id={EARLY_MONTHLY} hidden className="peer" />}{/* hidden: nothing to see, read out or scroll to */}
         {[false, true].map((a) => !a ? (
-          <a key={String(a)} role="radio" aria-checked={!annual} href={`#${EARLY_MONTHLY}`} data-testid="period-monthly"
+          <a key={String(a)} role="radio" aria-checked={!annual} tabIndex={started && annual ? -1 : 0} href={`#${EARLY_MONTHLY}`} data-testid="period-monthly"
             onClick={(e) => { e.preventDefault(); pickPeriod(false); }}
             onKeyDown={(e) => { if (e.key === " ") { e.preventDefault(); pickPeriod(false); } }}   // a button answers Space; a link does not by itself
             className={`flex min-h-11 items-center justify-center rounded-[10px] peer-target:cursor-progress peer-target:opacity-60 ${!annual ? "bg-accent font-bold text-on-accent" : "font-semibold text-muted hover:text-text"}`}>
             Monthly
           </a>
         ) : (
-          <button key={String(a)} type="button" role="radio" aria-checked={annual === a} onClick={() => pickPeriod(a)}
+          <button key={String(a)} type="button" role="radio" aria-checked={annual === a} tabIndex={started && annual !== a ? -1 : 0} onClick={() => pickPeriod(a)}
             className={`min-h-11 rounded-[10px] ${annual === a ? "bg-accent font-bold text-on-accent" : "font-semibold text-muted hover:text-text"}`}>
             {a ? <>Yearly{MONTHS_FREE > 0 && <> · {MONTHS_FREE} months free</>}</> : "Monthly"}
           </button>
