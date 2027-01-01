@@ -22,6 +22,7 @@ import { honestList } from "./honest";
 import { BY_CHANCE, RANGES, chanceP } from "@/lib/ice-home";
 import { gameOf, isKalshiGame } from "@/lib/kalshiGame";
 import { rangePays } from "@/lib/betFigures";
+import { eachOf, severalAsked } from "@/lib/check/several";
 import { withoutNumber } from "@/lib/check/without-number";
 import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
@@ -216,6 +217,24 @@ function cachedPage(store: Store, f: FilterState, listOnly = false): MarketsResp
   return page;
 }
 
+/** "ravens and chiefs", "bills or chiefs": no one bet has both, so who wins each one's games, in the order typed. Kalshi's list did this, Polymarket's found
+ *  nothing (Dec 31). A team has a few games open, so they are one page. A game two of the teams play is listed once. */
+type Applied = ReturnType<typeof apply>;
+function teamsTogether(none: Applied, f: FilterState, find: (q: string) => Applied): Applied | undefined {
+  const several = severalAsked(f.q!);
+  const each = several && eachOf(several.parts, (p) => { const page = find(`${p} ml`); return page.total ? [page] : []; })?.flat();
+  if (!each) return undefined;
+  const seen = new Set<string>(), once = each.map((page) => { const ids = new Set(page.rows.map((x) => x.market.event_id).filter((id) => !seen.has(id))); ids.forEach((id) => seen.add(id)); return ids; });
+  const rows = each.flatMap((page, i) => page.rows.filter((x) => once[i]!.has(x.market.event_id)));
+  const groups = none.groups && each.flatMap((page, i) => (page.groups ?? []).filter((g) => once[i]!.has(g.event_id)));
+  const sum = (a: Record<string, number>, b: Record<string, number>) => { const out = { ...a }; for (const [k, n] of Object.entries(b)) out[k] = (out[k] ?? 0) + n; return out; };
+  const facets = each.slice(1).reduce((all, { facets: x }) => ({
+    categories: sum(all.categories, x.categories), topics: sum(all.topics, x.topics), market_types: sum(all.market_types, x.market_types), periods: sum(all.periods, x.periods),
+    verdicts: sum(all.verdicts, x.verdicts), pays: sum(all.pays, x.pays), chance: sum(all.chance, x.chance), roi: sum(all.roi, x.roi), closes_h: all.closes_h.map((n, i) => n + (x.closes_h[i] ?? 0)),
+  }), each[0]!.facets);
+  return { ...none, total: rows.length, ...(groups ? { groups, total_groups: groups.length } : {}), pages: 1, rows: f.page > 1 ? [] : rows, facets };
+}
+
 function marketsPageUncached(store: Store, f: FilterState, listOnly = false): MarketsResponse {
   const opts = { quick: listOnly, anyOrder: listOnly, sideTyped };
   let page = apply(store, f, undefined, undefined, opts);
@@ -233,6 +252,7 @@ function marketsPageUncached(store: Store, f: FilterState, listOnly = false): Ma
       }
     }
   }
+  if (page.total === 0 && f.q) page = teamsTogether(page, f, (q) => apply(store, { ...f, q, page: 1 }, undefined, undefined, opts)) ?? page;
   const { parsed: _parsed, ...rest } = page;
   let start = 0;
   const groups = rest.groups?.map(({ rows, best: _best, ...g }) => {
