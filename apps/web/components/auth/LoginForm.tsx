@@ -6,7 +6,7 @@ import Link from "next/link";
 import { keepResetNext } from "@/lib/auth/reset-next";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { btn, btnPrimary, input } from "@/components/kit";
-import { emailProblem, suggestEmail } from "@/lib/auth/email-typo";
+import { EMAIL_NO_ENDING, EMAIL_WRONG, emailProblem, suggestEmail } from "@/lib/auth/email-typo";
 import { firstFormSincePageLoad, recallEmailWait, rememberEmailWait } from "@/lib/auth/email-wait";
 import { keepDraft, recallDraft } from "@/lib/auth/form-draft";
 import { IN_APP_HOW, IN_APP_LINK, IN_APP_WAY_OUT, inAppBrowser, inAppGoogleLine } from "@/lib/auth/in-app";
@@ -350,6 +350,16 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
 
   useSignedInElsewhere(state === "sent" || state === "confirm", next);
 
+  // A refusal that is about the email address (Jan 1, accessibility read): it was written at the top of the form and the box it is
+  // about knew nothing of it. A screen reader's user heard the words and then had to find the box; now the box is marked wrong, is
+  // described by those words, and takes the focus, which is where the fix is typed.
+  const emailBox = useRef<HTMLInputElement>(null);
+  const emailBad = error === EMAIL_WRONG || error === EMAIL_NO_ENDING;
+  useEffect(() => { if (emailBad) emailBox.current?.focus(); }, [emailBad]);
+  // "Use a different email" is inside the card it takes away: the focus fell to the top of the page with it. It goes to the email box.
+  const toEmail = useRef(false);
+  useEffect(() => { if (state === "idle" && toEmail.current) { toEmail.current = false; emailBox.current?.focus(); } }, [state]);
+
   // Shown 10 s after a tap the page could not act on (its scripts never came). A link to this page without the mark the tap left in the
   // address, not "reload": a reload keeps the mark, so the page would open already saying "One moment…", or send a half-restored form.
   const lateNote = <>{EARLY_LATE} <a href={`/${mode === "signup" ? "signup" : "login"}${next && next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-semibold text-accent-hover underline underline-offset-4">{EARLY_AGAIN}</a>.</>;
@@ -413,7 +423,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
             className="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-accent-hover underline-offset-4 enabled:hover:underline disabled:cursor-not-allowed disabled:opacity-50">
             {resend === "busy" ? "Sending…" : canResend ? RESEND : RESEND_WAIT}
           </button>
-          <button type="button" className="inline-flex min-h-11 w-fit items-center text-sm text-accent-hover underline-offset-4 hover:underline" onClick={() => { rememberEmailWait(null); setState("idle"); setResend("idle"); setResendNote(""); }}>
+          <button type="button" className="inline-flex min-h-11 w-fit items-center text-sm text-accent-hover underline-offset-4 hover:underline" onClick={() => { rememberEmailWait(null); toEmail.current = true; setState("idle"); setResend("idle"); setResendNote(""); }}>
             Use a different email
           </button>
         </div>
@@ -427,7 +437,8 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     <>
       <label htmlFor={ids.email} className="text-xs font-medium text-muted">Email</label>
       <input
-        id={ids.email} type="email" required autoComplete="email" inputMode="email" placeholder="you@example.com"
+        id={ids.email} ref={emailBox} type="email" required autoComplete="email" inputMode="email" placeholder="you@example.com"
+        aria-invalid={emailBad || undefined} aria-describedby={emailBad ? ids.err : undefined}
         value={email} onChange={(e) => { setEmail(e.target.value); setTypo(null); }} className={input}
       />
       {typo && (
