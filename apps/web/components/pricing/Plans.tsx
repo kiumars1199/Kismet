@@ -228,6 +228,8 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
   );
 }
 
+/** How long "Opening checkout…" may stay once the browser has been told to go to Stripe. */
+export const LEAVING_MS = 10_000;
 export const SIGN_IN_ENDED = "Your sign-in ended. Log in again, then choose your plan.";
 /** Where a plan button goes when the sign-in ended under it: Log in, then back to Pricing with the plan chosen (null: just Pricing). */
 export const signInAgainHref = (price: string | null): string => `/login?next=${encodeURIComponent(price ? `/pricing?start=${price}` : "/pricing")}`;
@@ -242,7 +244,8 @@ export const alreadyHas = (ctx: PlanCtx, id: "pro" | "premium") => hasPaidPlan(c
  *  one winning. While one is opening, the others are off too. */
 let opening = false;
 const openingSubs = new Set<() => void>();
-const setOpening = (on: boolean) => { if (opening !== on) { opening = on; openingSubs.forEach((f) => f()); } };
+let openings = 0;   // how many checkouts have been started on this page: a late timer from an earlier one must not free a later one's lock
+const setOpening = (on: boolean) => { if (on) openings++; if (opening !== on) { opening = on; openingSubs.forEach((f) => f()); } };
 /** For tests: as if the page had just loaded. */
 export const forgetOpening = () => setOpening(false);
 const subOpening = (f: () => void) => { openingSubs.add(f); return () => { openingSubs.delete(f); }; };
@@ -262,6 +265,7 @@ export const trialUsedNote = (name: string) => `This account has already had its
 export function PlanButton({ id, annual, ctx, featured, resume = false, left = false, bar = false, label, early = false }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean; /** this plan's checkout was just left: says so under the button */ left?: boolean; bar?: boolean; label?: string; /** the page's scripts have not taken over yet */ early?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [accountHref, setAccountHref] = useState<string | null>(null);
+  const [loginHref, setLoginHref] = useState<string | null>(null);
   const resumed = useRef(false);
   // Not for an account that has had its trial (Jan 1). Signed out, the button can only say "Start trial"; once they log in we know the
   // trial is used, and checkout opened by itself would be a payment today, on the strength of a tap that said "trial". They land on
@@ -337,13 +341,26 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
   if (act === "included") return <Link href="/account" className={cls} data-testid={tid(`included-${id}`)}>Included in your plan<LinkPending late /></Link>;
   const name = id === "pro" ? "Pro" : "Premium";
 
+  /** The browser has been told to go to Stripe. Back from there is handled above ("pageshow"), but not every way back is that one
+   *  (Jan 1): added to a phone's home screen, Stripe opens in a sheet over the app, and closing it brings this page back with no such
+   *  event: "Opening checkout…" stayed, with every plan button off, until a reload. The page coming back into view ends it, and so do
+   *  10 seconds whatever happened (Stop pressed while Stripe loaded), as on Account's "Manage billing". */
+  function leaving() {
+    const nth = openings;
+    const free = () => { stop(); if (openings !== nth) return; setBusy(false); setOpening(false); mine.current = false; };   // another checkout was started since (back from Stripe, another plan tapped): its lock is its own
+    const seen = () => { if (document.visibilityState === "visible") free(); };
+    const t = setTimeout(free, LEAVING_MS);
+    const stop = () => { clearTimeout(t); document.removeEventListener("visibilitychange", seen); };
+    document.addEventListener("visibilitychange", seen);
+  }
+
   /** `resumed`: opened by the page itself on the way back from signing in, not by a tap. */
   async function start(resumed = false) {
     if (opening) return;   // another plan's checkout is already opening
     const from = window.location.pathname;
     setOpening(true); mine.current = true;
     setBusy(true);
-    setError(""); setAccountHref(null);
+    setError(""); setAccountHref(null); setLoginHref(null);
     if (tier === "free") track("checkout_started");
     // Already paying: plan changes go through the Stripe portal, never a second subscription.
     const res = await (act === "checkout"
@@ -358,6 +375,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
       // They gave up waiting and went to another page (a slow connection; Jan 1): up to 25 seconds later the answer came and threw
       // them to Stripe from wherever they were. The page the tap was made on is the only one it may leave.
       if (window.location.pathname !== from) { setOpening(false); mine.current = false; return; }
+      leaving();
       return window.location.assign(body.url);
     }
     // The sign-in ended while this page was open (signed out in another tab, or the session ran out). The button answered "Sign in to use
@@ -369,6 +387,8 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
     if (res?.status === 401 && !resumed) return window.location.assign(signInAgainHref(act === "checkout" ? `${id}_${annual ? "yearly" : "monthly"}` : null));
     setBusy(false); setOpening(false); mine.current = false;
     setError(res?.status === 401 ? SIGN_IN_ENDED : body?.error ?? "Couldn't start checkout. Try again.");
+    // "Log in again" was only words (Jan 1): the way there, and back to this plan, is given with them
+    setLoginHref(res?.status === 401 ? signInAgainHref(act === "checkout" ? `${id}_${annual ? "yearly" : "monthly"}` : null) : null);
     // "You already have a plan… on your Account page" and "Your payment went through…" name a page and gave no way to it (Jan 1)
     setAccountHref(res?.status === 409 && body?.account === "/account" ? "/account" : null);
   }
@@ -378,7 +398,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
         {/* a used trial (Dec 23): the button said "Start trial" and checkout charged at once. It names the plan instead. */}
         {busy ? "Opening checkout…" : tier === "free" ? (label ?? (ctx.trialed ? `Get ${name}` : "Start trial")) : act === "checkout" ? `Get ${name}` : `Switch to ${name}`}
       </button>
-      {error && <p role="alert" className="text-xs text-warning">{error}{accountHref && <> <Link href={accountHref} data-testid={tid(`to-account-${id}`)} className="font-semibold underline underline-offset-4">Open Account</Link></>}</p>}
+      {error && <p role="alert" className="text-xs text-warning">{error}{accountHref && <> <Link href={accountHref} data-testid={tid(`to-account-${id}`)} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Open Account</Link></>}{loginHref && <> <Link href={loginHref} prefetch={false} data-testid={tid(`log-in-again-${id}`)} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Log in</Link></>}</p>}
       {trialUsed && !error && !busy && <p role="status" data-testid={tid(`trial-used-${id}`)} className="text-xs text-muted">{trialUsedNote(name)}</p>}
       {left && !trialUsed && !error && !busy && <p role="status" data-testid={tid(`left-${id}`)} className="text-xs text-muted">{LEFT_NOTE}</p>}
     </div>
