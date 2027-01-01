@@ -158,7 +158,7 @@ const PAGE = z.number().int().min(1).max(1000).optional().describe("Page number,
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 
 const BestBetsInput = z.object({
-  site: z.enum(["kalshi", "polymarket"]).optional().describe('Which site\'s bets. Default "kalshi", as on Kismet\'s Today page: open bets, most likely to win first.'),
+  site: z.enum(["kalshi", "polymarket"]).optional().describe('Which site\'s bets. Default "kalshi", as on Kismet\'s Today page: open bets, who wins each game first, then the rest, most likely first.'),
   categories: z.array(Category).max(9).optional().describe("Only these categories."),
   pays_min: z.number().min(1).max(1000).optional().describe("Minimum payout per $1 (1 ÷ price), e.g. 2 for 2x."),
   pays_max: z.number().min(1).max(1000).optional().describe("Maximum payout per $1 (exclusive)."),
@@ -179,7 +179,7 @@ export async function bestBets(args: z.infer<typeof BestBetsInput>, me: Me, stor
     });
     const body = await kalshiListBody(store, f, me.tier, `u:${me.user!.id}`, mayAskKalshi(me));
     if (body === null) return refuse("That page is past the last page.");
-    if (body) return done([`Open Kalshi bets on Kismet, most likely to win first (the list on ${siteUrl()}/, same for everyone). A likely bet pays little and can still lose.`, "", ...pageLines(body, "bets", nowFor(store) * 1000)]);
+    if (body) return done([`Open Kalshi bets on Kismet, who wins each game first, then the rest, most likely first (the list on ${siteUrl()}/, same for everyone). A likely bet pays little and can still lose.`, "", ...pageLines(body, "bets", nowFor(store) * 1000)]);
   }
   if (args.site === "kalshi") return refuse("Kismet has no Kalshi bets to show right now. Try again in a few minutes.");
   const f = FilterState.parse({
@@ -341,7 +341,7 @@ export function buildServer(): McpServer {
   );
   server.registerTool("best_bets", {
     title: "Best bets",
-    description: "The bets on Kismet's Today page: open Kalshi bets, most likely to win first, each with its payout after the fee and where its chance comes from. site \"polymarket\": Polymarket bets priced below our model's win chance. Filters: category, payout, closing time. At most 25 per page.",
+    description: "The bets on Kismet's Today page: open Kalshi bets, who wins each game first, then the rest, most likely first, each with its payout after the fee and where its chance comes from. site \"polymarket\": Polymarket bets priced below our model's win chance. Filters: category, payout, closing time. At most 25 per page.",
     inputSchema: BestBetsInput, annotations: { title: "Best bets", ...READ_ONLY },
   }, gated(bestBets));
   server.registerTool("search_markets", {

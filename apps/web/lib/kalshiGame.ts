@@ -1,4 +1,4 @@
-import type { Market, Period } from "@/lib/types";
+import type { Market, Period, Side } from "@/lib/types";
 
 /** A Kalshi bet on a real game: its series is a game, spread or total market (KXNBAGAME, KXSERIEAGAME, KXNFLSPREAD...), not fantasy
  *  (KXNFLFFWEEK...), not esports (KXCS2GAME, KXLOLGAME...). Polymarket rows have no kalshi_ticker and are never "games" here. */
@@ -6,6 +6,19 @@ const ESPORTS = /CS2|CSGO|LOL|DOTA|VALORANT|ESPORT/;
 export function isKalshiGame(m: Pick<Market, "kalshi_ticker" | "niche">): boolean {
   const series = (m.kalshi_ticker ?? "").split("-")[0]!.toUpperCase();
   return /^KX[A-Z0-9]+(GAME|SPREAD|TOTAL)$/.test(series) && !ESPORTS.test(series) && !/esport/i.test(m.niche ?? "");
+}
+
+/** A bet on who wins a game, match or fight, the whole of it: "Philadelphia to beat Sacramento". Not esports, not a draw, and not "Cagliari not to
+ *  win" (soccer has three of those a game), unless the other team then wins (`twin`: the same bet as "Atlanta to win"). Kept per series: a list asks it for
+ *  every bet it sorts, and a few thousand series make 164,000 bets. */
+const winnerSeries = new Map<string, boolean>();
+export function isKalshiWinner(m: Pick<Market, "kalshi_ticker" | "niche">, s: Pick<Side, "side_index" | "twin">): boolean {
+  const t = m.kalshi_ticker;
+  if (!t || (s.side_index !== 0 && !s.twin) || t.endsWith("-TIE")) return false;
+  const cut = t.indexOf("-"), series = cut < 0 ? t : t.slice(0, cut);
+  let is = winnerSeries.get(series);
+  if (is === undefined) winnerSeries.set(series, (is = /(?:GAME|MATCH|FIGHT)$/i.test(series) && !ESPORTS.test(series.toUpperCase()) && !isPartOfGame({ kalshi_ticker: t })));
+  return is && m.niche !== "esports";
 }
 
 type Tick = Pick<Market, "kalshi_ticker">;
