@@ -192,7 +192,7 @@ export const STOP: ReadonlySet<string> = new Set(["bet", "bets", "betting", "pre
   "that", "which", "give", "gives",   // "bets that pay over 2x" (Dec 30)
   "playing", "plays", "what", "by", "every", "or",
   "degrees", "degree", "anything", "something", "have",   // "miami over 80 degrees", "anything tonight" (Dec 31)
-  "what's", "what’s", "whats", "when", "when's", "when’s", "whens", "play", "picks", "wager", "wagers",   // "when do the lakers play", "what's on tonight", "best picks today" (Dec 30)
+  "what's", "what’s", "whats", "when", "when's", "when’s", "whens", "who's", "who’s", "whos", "play", "picks", "wager", "wagers",   // "when do the lakers play", "what's on tonight", "best picks today" (Dec 30)
   ]);   // "chase to score", "colts lose" (Dec 26): which side is lib/check/kalshi-find.ts
 
 /** The leagues "the playoffs" are. */
@@ -609,8 +609,8 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
   bothDays();
   if (hours) p.closes = onDay(hours, p.closes, c.now, hours.tz || c.tz);
   else if (p.closes && p.topics?.length && p.topics.every((t) => t.startsWith("weather"))) p.closes = weatherDay(p.closes, c.now, c.tz);
-  // "games tonight", "matches this weekend": sports, and "live games", "games starting soon". The word was only left out, and the list began with Bitcoin (Dec 31)
-  const games = (p.closes || p.sort?.key === "closes") && !p.topics && !p.text.length && !p.marketTypes ? /\b(?:games?|matches)\b/i.exec(raw) : null;
+  // "games tonight", "matches this weekend": sports, and "live games", "games starting soon"; "who is playing tonight" began with rain in Seattle (Jan 1). The word was only left out, and the list began with Bitcoin (Dec 31)
+  const games = (p.closes || p.sort?.key === "closes") && !p.topics && !p.text.length && !p.marketTypes ? /\b(?:games?|matches|playing|plays)\b/i.exec(raw) : null;
   if (games) {
     addTopic(p, "sports");
     p.chips.push({ kind: "topic", label: "Sports", raw: games[0] });

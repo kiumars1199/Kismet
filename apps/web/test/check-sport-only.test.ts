@@ -10,7 +10,7 @@ const rows = [row("td", "props", "Justice Hill: Anytime Touchdown"), row("win", 
 const order = (q: string) => winnersFirst(rows, q, read).map((r) => r.market.id);
 
 describe("a sport and nothing else", () => {
-  it.each(["nfl", "college football", "nba today"])("%s is one, and who wins leads", (q) => {
+  it.each(["nfl", "college football", "nba today", "games tonight"])("%s is one, and who wins leads", (q) => {
     expect(onlySport(read(q))).toBe(true);
     expect(order(q)).toEqual(["win", "td"]);
   });
