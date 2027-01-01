@@ -116,7 +116,8 @@ export const BIGGER_USED = "Today's free check is the one above.";
 /** The verdict's second sentence when our chance and the price round to the same point. */
 export const GAP_NONE = "Our chance and the price are less than a point apart.";
 
-export function CheckClient({ limitedNow = false, limitedOut = false }: { limitedNow?: boolean; limitedOut?: boolean } = {}) {
+export function CheckClient({ limitedNow = false, limitedOut = false, noSession = false }: { limitedNow?: boolean; limitedOut?: boolean;
+  /** the request carried no session cookie and sign-in is on: signed out, known before /api/me answers */ noSession?: boolean } = {}) {
   const sp = useSearchParams();
   const { push, opening } = usePush();
   const [text, setText] = useState("");
@@ -555,17 +556,17 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
                   else if (goingTo.current !== to) { goingTo.current = to; void run({ m: h.id, side: h.side_index }); } } /* in place: useSearchParams sees it, no trip to the server, and the search box keeps its words (the plain /check is another copy of the page). A step in the history, so Back returns to these rows. */ }}
                 /* the chevron says the row opens something (Dec 28). Two borders of an empty box, not a "›" character: styled-in text is still
                    read out by screen readers, after every row. */
-                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border after:size-2 after:flex-none after:rotate-45 after:border-r-2 after:border-t-2 after:border-faint after:content-['']">
+                className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 rounded-card border border-border bg-surface px-3 py-2 text-left text-sm hover:border-accent-border after:col-start-3 after:row-start-1 after:size-2 after:rotate-45 after:border-r-2 after:border-t-2 after:border-faint after:content-['']">
                 {/* four lines, not two (Dec 28): zoomed in, or with larger text, "Chiefs to win by 10 or more points (vs…" lost the other team,
                     which is what tells two rows apart. Still capped, for a title that is a paragraph. */}
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span data-testid="check-hit-title" className="line-clamp-4 break-words">{h.question}</span>
-                  {/* Signed out, a Kalshi bet opens on its own page, which asks for a free account first. The row looked like every
-                      other one, so the tap ended on "Sign up free to see…" under a page that had just said a check is free (walk-through,
-                      Jan 1). It says so before the tap. */}
-                  {signedOutHere && h.id.startsWith(KALSHI_ID_PREFIX) && <span data-testid="check-hit-signup" className="text-xs text-muted">{KALSHI_ROW_SIGNUP}</span>}
-                </span>
-                <span className="flex-none text-muted">{h.outcome}</span>
+                {/* Signed out, a Kalshi bet opens on its own page, which asks for a free account first. The row looked like every other
+                    one, so the tap ended on "Sign up free to see…" under a page that had just said a check is free (walk-through, Jan 1).
+                    It says so before the tap. Known from the request's cookie until /api/me answers, so the line is in the row's first
+                    paint and no row grows under a thumb. Last in the row's order, so it is read after the bet and its side; a second
+                    row of the grid, so it sits under the title. */}
+                <span data-testid="check-hit-title" className="line-clamp-4 min-w-0 break-words">{h.question}</span>
+                <span className="text-muted">{h.outcome}</span>
+                {(me ? signedOutHere : limitedOut || noSession) && h.id.startsWith(KALSHI_ID_PREFIX) && <span data-testid="check-hit-signup" className="col-span-3 -mt-1 text-xs text-muted">{KALSHI_ROW_SIGNUP}</span>}
               </button>
             </li>
           ))}
