@@ -54,6 +54,10 @@ export function ResetForm() {
   }
   return (
     <form method="post" onSubmit={save} className="flex flex-col gap-3">
+      {/* The keyboard's "Go" sends a one-box form by itself. Before this page's scripts arrive that was the browser's own send: the page
+          loaded again and the password just typed was gone (Jan 1). A form whose first send button is switched off is not sent that
+          way; the real button below takes over once the scripts are here. */}
+      {!ready && <button type="submit" disabled hidden />}
       {error && <p role="alert" className="rounded-input border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-text">{error}</p>}
       <label htmlFor={id} className="text-xs font-medium text-muted">New password</label>
       <div className="relative">
