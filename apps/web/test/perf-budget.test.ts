@@ -18,7 +18,7 @@ describe("first-load JS budget", () => {
     const lazy = src("components/shell/LazyHosts.tsx");
     expect(lazy).not.toMatch(/^import (?!dynamic from "next\/dynamic")/m);
     for (const h of HOSTS) {
-      expect(lazy, h).toMatch(new RegExp(`const ${h} = dynamic\\(\\(\\) => import\\([^)]*\\)\\.then\\(\\(m\\) => m\\.${h}\\), \\{ ssr: false \\}\\)`));
+      expect(lazy, h).toMatch(new RegExp(`const ${h} = dynamic\\(\\(\\) => again\\(\\(\\) => import\\([^)]*\\)\\)\\.then\\(\\(m\\) => m\\.${h}\\), \\{ ssr: false \\}\\)`));
       expect(lazy, h).toMatch(new RegExp(`<${h} />`));
     }
   });
@@ -71,5 +71,21 @@ describe("first-load JS budget", () => {
     expect(boot).not.toMatch(/^import .*@sentry\/nextjs/m);
     expect(boot).toMatch(/requestIdleCallback/);
     expect(boot).toMatch(/whenIdle\(\(\) => \{[\s\S]*import\("@sentry\/nextjs"\)[\s\S]*initAnalytics\(\)[\s\S]*\}\);/);
+  });
+});
+
+// Jan 1: a single dropped request for one of the site-wide helpers replaced the whole page with the error screen.
+describe("a helper whose code did not arrive is asked for again", () => {
+  it("twice more, then the failure goes on as before", async () => {
+    const { again } = await import("@/components/shell/LazyHosts");
+    let n = 0;
+    expect(await again(() => (++n < 3 ? Promise.reject(new Error("dropped")) : Promise.resolve("here")), [1, 1])).toBe("here");
+    expect(n).toBe(3);
+    n = 0;
+    expect(await again(() => { n++; return Promise.resolve("first time"); }, [1, 1])).toBe("first time");
+    expect(n).toBe(1);
+    n = 0;
+    await expect(again(() => { n++; return Promise.reject(new Error("gone")); }, [1, 1])).rejects.toThrow("gone");
+    expect(n).toBe(3);
   });
 });

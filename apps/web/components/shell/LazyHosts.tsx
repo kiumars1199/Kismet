@@ -4,14 +4,22 @@
 // TBT/LCP, audit run 2 fail 6). AuthBoot and DisplayEffects only act in effects (after hydration) anyway.
 import dynamic from "next/dynamic";
 
-const DrawerHost = dynamic(() => import("@/components/market/DrawerGate").then((m) => m.DrawerHost), { ssr: false });
-const Shortcuts = dynamic(() => import("@/components/keyboard/Shortcuts").then((m) => m.Shortcuts), { ssr: false });
-const TicketHost = dynamic(() => import("@/components/shell/TicketGate").then((m) => m.TicketHost), { ssr: false });
-const TrayGate = dynamic(() => import("@/components/combo/TrayGate").then((m) => m.TrayGate), { ssr: false });
-const AlertGate = dynamic(() => import("@/components/alerts/AlertGate").then((m) => m.AlertGate), { ssr: false });
-const AuthBoot = dynamic(() => import("@/components/auth/AuthBoot").then((m) => m.AuthBoot), { ssr: false });
-const DisplayEffects = dynamic(() => import("@/components/settings/DisplayEffects").then((m) => m.DisplayEffects), { ssr: false });
-const KeptPages = dynamic(() => import("@/components/shell/KeptPages").then((m) => m.KeptPages), { ssr: false });
+// These sit in the root layout, outside every page's own error screen, and a failed load of any one of them threw there: on a phone that
+// dropped a single one of these eight requests, the whole page (a half-filled sign-up form included) was replaced by "This page didn't
+// finish loading" (Jan 1). Each is asked for again, after 1 s and then 3 s, before that can happen. A load that still fails (the site
+// was updated under an open page) goes on to that screen as before, which knows to reload.
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+export const again = <T,>(load: () => Promise<T>, waits: readonly number[] = [1_000, 3_000]): Promise<T> =>
+  waits.reduce((p, ms) => p.catch(() => wait(ms).then(load)), load());
+
+const DrawerHost = dynamic(() => again(() => import("@/components/market/DrawerGate")).then((m) => m.DrawerHost), { ssr: false });
+const Shortcuts = dynamic(() => again(() => import("@/components/keyboard/Shortcuts")).then((m) => m.Shortcuts), { ssr: false });
+const TicketHost = dynamic(() => again(() => import("@/components/shell/TicketGate")).then((m) => m.TicketHost), { ssr: false });
+const TrayGate = dynamic(() => again(() => import("@/components/combo/TrayGate")).then((m) => m.TrayGate), { ssr: false });
+const AlertGate = dynamic(() => again(() => import("@/components/alerts/AlertGate")).then((m) => m.AlertGate), { ssr: false });
+const AuthBoot = dynamic(() => again(() => import("@/components/auth/AuthBoot")).then((m) => m.AuthBoot), { ssr: false });
+const DisplayEffects = dynamic(() => again(() => import("@/components/settings/DisplayEffects")).then((m) => m.DisplayEffects), { ssr: false });
+const KeptPages = dynamic(() => again(() => import("@/components/shell/KeptPages")).then((m) => m.KeptPages), { ssr: false });
 
 // Signed in, the account's code first, ahead of the other hosts: My bets and My list show nothing until it is there, and on a slow phone it shared the
 // line with a dozen others (Jan 1).
