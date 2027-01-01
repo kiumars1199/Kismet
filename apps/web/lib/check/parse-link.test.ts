@@ -185,3 +185,12 @@ describe("a site's name on its own", () => {
       expect(unreadLinkText(w), w).toBeNull();
   });
 });
+
+describe("Jan 1: links in capitals, and Kalshi's /events/ addresses", () => {
+  it("read as the same bet", () => {
+    expect(parseLink("HTTPS://KALSHI.COM/MARKETS/KXNBAGAME/X/KXNBAGAME-1")).toEqual({ venue: "kalshi", parts: ["KXNBAGAME", "X", "KXNBAGAME-1"] });
+    expect(parseLink("https://kalshi.com/events/KXNBAGAME-1")).toEqual({ venue: "kalshi", parts: ["KXNBAGAME-1"] });
+    expect(id("HTTPS://POLYMARKET.COM/EVENT/NFL-IND-HOU-2026-11-20")).toBe("101");
+    expect(unreadLinkText("https://kalshi.com/events")).toMatch(/doesn't go to a bet/);
+  });
+});

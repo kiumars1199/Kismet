@@ -27,7 +27,7 @@ const LANGUAGE = /^[a-z]{2}(?:-[A-Za-z]{2,4})?$/;
 
 /** Accepts polymarket.com/event/<slug>[/<market-slug>] or /market/<market-slug>, polymarket.us/event/<slug> or /market/<slug>,
  *  a Polymarket game page (polymarket.com/sports/nba/nba-hou-mem-2026-12-18, also …/games/week/3/<game>: the address in the browser
- *  when a game is open, refused as "doesn't go to a bet" until Dec 24), and kalshi.com/markets/<series>[/<title>[/<ticker>]].
+ *  when a game is open, refused as "doesn't go to a bet" until Dec 24), and kalshi.com/markets/<series>[/<title>[/<ticker>]], or the same under /events/.
  *  Anything else (or not a URL) → null. A sports list (/sports/nba/games, /sports/nba/hub) names no game and stays unread. */
 export function parseLink(input: string): ParsedLink | null {
   const raw = linkIn(input);
@@ -41,15 +41,15 @@ export function parseLink(input: string): ParsedLink | null {
   // Polymarket's pages in another language carry it first in the address (polymarket.com/zh/event/<slug>, /es/…, /pt-BR/…): the same bet.
   // Copied from there the link was refused as "doesn't go to a bet" (Dec 27). Only before a kind of page we read, so /us/… or any other
   // two-letter page of theirs is not taken for one.
-  if ((host === "polymarket.com" || host === "polymarket.us") && segs.length > 2 && LANGUAGE.test(segs[0]!) && ["event", "market", "sports"].includes(segs[1]!)) segs = segs.slice(1);
-  const [kind, ...rest] = segs;
+  if ((host === "polymarket.com" || host === "polymarket.us") && segs.length > 2 && LANGUAGE.test(segs[0]!) && ["event", "market", "sports"].includes(segs[1]!.toLowerCase())) segs = segs.slice(1);
+  const [first = "", ...rest] = segs, kind = first.toLowerCase();   // "HTTPS://KALSHI.COM/MARKETS/…", a link in capitals, was refused (Jan 1)
   if (host === "polymarket.com" && kind === "event" && rest.length) return { venue: "polymarket", parts: rest };
   if (host === "polymarket.com" && kind === "market" && rest.length) return { venue: "polymarket", parts: rest };   // one bet's own address; resolveLink matches its market slug
   if (host === "polymarket.us" && (kind === "event" || kind === "market") && rest.length) return { venue: "polymarket-us", parts: rest };
   const game = kind === "sports" && rest.length >= 2 ? rest[rest.length - 1]! : "";   // the game is the event: its slug is the same in /event/<slug>
   if (GAME_SLUG.test(game) && host === "polymarket.com") return { venue: "polymarket", parts: [game] };
   if (GAME_SLUG.test(game) && host === "polymarket.us") return { venue: "polymarket-us", parts: [game] };
-  if (host === "kalshi.com" && kind === "markets" && rest.length) return { venue: "kalshi", parts: rest };
+  if (host === "kalshi.com" && (kind === "markets" || kind === "events") && rest.length) return { venue: "kalshi", parts: rest };
   return null;
 }
 
