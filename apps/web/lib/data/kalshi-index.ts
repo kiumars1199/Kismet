@@ -430,12 +430,44 @@ function wordHits(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
   return theirs.size && theirs.size < named.length ? [...theirs, ...named.filter((i) => !theirs.has(i))] : named;
 }
 
+/** The rows that have a word's letters anywhere, in order: the only ones `wordIn` and a nickname can match. One search looks through the list up to ten
+ *  times with the same words when it finds little, and each letter typed asks again; going through all 160,000 bets each time took 0.7 s (Jan 1).
+ *  Read from the letters before it when those were asked for ("celt" is only where "cel" is). The last 40 words are kept, with the index. */
+const KEPT_WORDS = 40;
+const withLetters = new WeakMap<KalshiIndex, Map<string, readonly number[]>>();
+function rowsWith(ix: KalshiIndex, words: readonly string[]): readonly number[] {
+  let kept = withLetters.get(ix);
+  if (!kept) withLetters.set(ix, (kept = new Map()));
+  let best: { w: string; rows: readonly number[]; whole: boolean } | undefined;
+  for (const w of words) {
+    for (let n = w.length; n > 0; n--) {
+      const rows = kept.get(w.slice(0, n));
+      if (!rows) continue;
+      if (!best || rows.length < best.rows.length) best = { w, rows, whole: n === w.length };
+      break;
+    }
+  }
+  const w = best?.w ?? words.reduce((a, b) => (b.length > a.length ? b : a));   // the longest is likely the rarest
+  let rows = best?.rows;
+  if (!best?.whole) {
+    const out: number[] = [], has = (i: number) => { const { hay, nick } = ix.words(i); if (hay.includes(w) || nick.some((n) => n.startsWith(w))) out.push(i); };
+    if (rows) for (const i of rows) has(i);
+    else for (let i = 0; i < ix.rows.length; i++) has(i);
+    rows = out;
+  }
+  kept.delete(w);
+  if (kept.size >= KEPT_WORDS) kept.delete(kept.keys().next().value!);   // the one asked for longest ago
+  kept.set(w, rows!);
+  return rows!;
+}
+
 function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: number, read?: Read): { hits: number[]; inside: number[] } {
   const topics = query.topics?.length ? query.topics : undefined;
   const cats = query.categories?.length ? query.categories : undefined;
   const hits: number[] = [], inside: number[] = [];   // inside: some word is only in the middle of another
-  for (let i = 0; i < ix.rows.length; i++) {
-    const t = ix.rows[i]!;
+  const some = words.length ? rowsWith(ix, words) : undefined;
+  for (let k = 0, n = (some ?? ix.rows).length; k < n; k++) {
+    const i = some ? some[k]! : k, t = ix.rows[i]!;
     if (!listed(t, now)) continue;
     if (topics && !topics.some((id) => inTopic(t[3], id))) continue;
     if (cats && !cats.some((id) => inTopic(t[3], id))) continue;

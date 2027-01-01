@@ -125,7 +125,7 @@ const anyKind = (p: ParsedQuery): ParsedQuery =>
   p.marketTypes?.join() === "moneyline" ? { ...p, marketTypes: undefined, chips: p.chips.filter((c) => c.kind !== "type") } : p;
 /** Is `m` one of these kinds of bet? Every Kalshi bet's market_type is "yes/no": its series and title say more (lib/kalshiGame.ts). */
 /** Every kind a bet is found under. Kalshi's bets on one game in one series are all the same kind, so it is worked out once for them (`seen`). */
-function typesOf(m: StoreMarket, seen?: Map<string, Market["market_type"][]>): readonly Market["market_type"][] {
+function typesOf(m: StoreMarket, seen?: Map<string, readonly Market["market_type"][]>): readonly Market["market_type"][] {
   if (!m.id.startsWith(KALSHI_ID_PREFIX)) return [m.market_type];
   let t = seen?.get(m.event_id);
   if (!t) { t = kalshiBetTypes(m); seen?.set(m.event_id, t); }
@@ -284,7 +284,7 @@ export function firstOf<T>(rows: T[], n: number, cmp: (a: T, b: T) => number): T
 
 /** What every tap worked out again for each bet of a whole list, kept once made: its topics, its kinds, and the side the honest list shows, with no payout
  *  range picked and in each of the home's three ranges (Dec 26: Free's list goes through all three on every tap). A store's list never changes (as lib/data/honest.ts ladderNumbers), so this goes when the list does. */
-const perBet = new WeakMap<StoreMarket[], { topics: Set<string>[]; types: Map<string, Market["market_type"][]>; side: Map<string, (Side | null)[]> }>();
+const perBet = new WeakMap<StoreMarket[], { topics: Set<string>[]; types: Map<string, readonly Market["market_type"][]>; side: Map<string, (Side | null)[]> }>();
 function keptFor(list: StoreMarket[]) {
   let kept = perBet.get(list);
   if (!kept) perBet.set(list, (kept = { topics: new Array(list.length), types: new Map(), side: new Map() }));
