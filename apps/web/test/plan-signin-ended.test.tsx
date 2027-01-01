@@ -63,3 +63,37 @@ describe("the plan button when the sign-in ended under it", () => {
     expect(assign).toHaveBeenCalledExactlyOnceWith("https://checkout.stripe.com/c/pay/x");
   });
 });
+
+// Jan 1: two more ways checkout opened when it should not have
+describe("checkout that must not open", () => {
+  it("back from signing in on an account that has had its trial: no checkout by itself, the plan leaves the address, the button names the plan", async () => {
+    answer(200, { url: "https://checkout.stripe.com/c/pay/x" });
+    const assign = went();
+    history.replaceState(null, "", "/pricing?start=pro_monthly");
+    await act(async () => { render(<PlanButton id="pro" annual={false} ctx={{ ...free, trialed: true } as PlanCtx} featured resume />); });
+    await act(async () => {});
+    expect(fetch).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+    expect(window.location.search).not.toContain("start=");
+    expect(screen.getByRole("button").textContent).toBe("Get Pro");
+    await tap();   // their own tap still opens it
+    expect(fetch).toHaveBeenCalledTimes(1);
+    history.replaceState(null, "", "/");
+  });
+  it("the answer comes after they left for another page: they are not thrown to the payment page from there", async () => {
+    let done: (v: unknown) => void = () => {};
+    vi.stubGlobal("fetch", vi.fn(() => new Promise((r) => { done = r; })));
+    history.replaceState(null, "", "/pricing");
+    const assign = vi.fn();
+    const loc = { pathname: "/pricing", assign, href: "http://localhost/pricing", search: "", hash: "" };
+    vi.stubGlobal("location", loc);
+    render(<PlanButton id="pro" annual={false} ctx={free} featured />);
+    await tap();
+    loc.pathname = "/";
+    await act(async () => { done({ ok: true, status: 200, json: async () => ({ url: "https://checkout.stripe.com/c/pay/x" }) }); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+    expect(assign).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+    history.replaceState(null, "", "/");
+  });
+});
+

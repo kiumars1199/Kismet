@@ -1,4 +1,5 @@
 // Terms of use (docs/14 §3, T-49). Owner values from config/site.json; empty ones render as [[PLACEHOLDER]].
+import { ACCOUNT_VIA_LOGIN } from "@/lib/auth/public-paths";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, SupportEmail, tradingEnabled, type Section } from "@/components/legal/Legal";
@@ -58,7 +59,7 @@ export default function Page() {
           Payments are handled by Stripe.
         </p>
         <p>
-          You can cancel any time: open your <Link href="/account">account page</Link> and choose <strong>Manage billing or cancel</strong> (Stripe&apos;s billing page). You keep your plan until the end of the period
+          You can cancel any time: open your <Link href={ACCOUNT_VIA_LOGIN}>account page</Link> and choose <strong>Manage billing or cancel</strong> (Stripe&apos;s billing page). You keep your plan until the end of the period
           you paid for; it does not renew after that. Refunds follow our <Link href="/refunds">refund policy</Link>.
         </p>
       </>,

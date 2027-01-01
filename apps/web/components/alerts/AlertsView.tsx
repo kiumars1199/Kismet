@@ -114,7 +114,7 @@ function PresetSwitch({ p, rule }: { p: Preset; rule: AlertRule | undefined }) {
   return <Switch label={p.title} checked={making || !!rule?.enabled} onChange={(on) => { if (rule) void getRepo().alert_rules.update(rule.id, { enabled: on, ...(on && emailNow() ? addPhone(rule) : null) }); else void make(); }} />;
 }
 
-export function AlertsView() {
+export function AlertsView({ iphone = false }: { iphone?: boolean }) {
   const params = useSearchParams();
   const pathname = usePathname();
   const allRules = useCollection("alert_rules");
@@ -205,7 +205,7 @@ export function AlertsView() {
         </p>
       )}
       {(DEMO || can("push") || !known) && (
-        <div className={known ? "contents" : "hidden [[data-tier=pro]_&]:contents [[data-tier=premium]_&]:contents"}><PushToggle onTurnedOn={phoneOn} /></div>
+        <div className={known ? "contents" : "hidden [[data-tier=pro]_&]:contents [[data-tier=premium]_&]:contents"}><PushToggle onTurnedOn={phoneOn} iphone={iphone} /></div>
       )}
       <section aria-label="Alert types" data-testid="alert-presets" className={`${card} divide-y divide-border`}>
         {PRESETS.map((p) => {

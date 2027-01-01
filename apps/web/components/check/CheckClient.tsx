@@ -52,6 +52,12 @@ export const searchFailedText = (e: unknown): string => (e instanceof TypeError 
 
 /** Audit, Dec 12: a refused request said "Something went wrong" / "Search is unavailable". Say what to do instead.
  *  401: the session ended; 403: the bot check or the origin check refused this browser (a reload gets a fresh check). */
+/** 429 has two senders (Jan 1). The day's free check being used says so in its body and carries no wait. The shared rate limit
+ *  (lib/abuse: taps too fast, or many people behind one mobile address) names a wait in Retry-After. That one was read as the daily
+ *  limit too: a Pro member got the "you've used today's free check" card, and a Free visitor was marked as having none left. */
+export const tooFast = (r: { status: number; headers: { get(name: string): string | null } }) => r.status === 429 && r.headers.get("retry-after") !== null;
+export const TOO_FAST = "Too many tries in a short time. Wait a minute, then try again.";
+
 export function refusedText(status: number): string | null {
   if (status === 401) return "Your sign-in ended. Log in again to check this bet.";
   if (status === 403) return "Your browser didn't pass our automated-traffic check. Reload the page and try again.";
@@ -97,6 +103,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const early = useRef<HTMLInputElement>(null);
   useEarlyText(early, setText);
   const [busy, setBusy] = useState(false);
+  const [deepPending, setDeepPending] = useState(true);   // the address's own bet has not answered yet (see `awaited`)
   const [found, setFound] = useState<Found>(limitedNow ? { kind: "limit" } : null);   // T-wt2i: the server page read the day's limit state (no check consumed); /api/check still answers and replaces this if it disagrees
   const [hits, setHits] = useState<CheckSearchResponse["markets"]>([]);
   const [side, setSide] = useState<0 | 1>(0);
@@ -150,7 +157,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         // The person moved on before this answer came (Back while "Looking it up…"), but the check was still used (Dec 28, interruption
         // review): the page went on saying "1 check a day" and the next bet tapped met the limit unannounced. How many are left is about
         // the person, not this answer, so it is still taken. Only ever downwards: an older answer must not raise a newer one's count.
-        const n = r.status === 429 ? 0 : r.ok && r.headers.get("x-checks-left") !== null ? Number(r.headers.get("x-checks-left")) : null;
+        const n = r.status === 429 ? (tooFast(r) ? null : 0) : r.ok && r.headers.get("x-checks-left") !== null ? Number(r.headers.get("x-checks-left")) : null;
         if (n !== null && Number.isFinite(n)) {
           setLeft((now) => (now === null ? n : Math.min(now, n)));
           const kept = known.current ? keptLeft(who.current) : owed.current?.n ?? null;
@@ -158,6 +165,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         }
         return;
       }
+      if (tooFast(r)) return setFound({ kind: "error", text: TOO_FAST });
       if (r.status === 429) { setLeft(0); if (known.current) keepLeft(0, who.current); else owed.current = { n: 0 }; return setFound({ kind: "limit" }); }
       if (r.status === 404) return setFound({ kind: "missing" });
       if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment." });
@@ -186,7 +194,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       // `again`: only for a bet named by its id. A pasted link's answer is finished by whoever asked (a Kalshi link opens its bet's page),
       // and "Check" is still there with the link in the box.
       if (!old()) setFound({ kind: "error", text: NO_CONNECTION, again: body.m ? body : undefined, nth: mine });
-    } finally { if (!old()) setBusy(false); }
+    } finally { if (!old()) { setBusy(false); setDeepPending(false); } }
   }
 
   // /check?m=<id>&side=<0|1> (the "Check" link on a bet card)
@@ -211,6 +219,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     }
     if (!m || started.current === key) return;
     started.current = key;
+    setDeepPending(true);
     void run({ m, side: sp.get("side") === "1" ? 1 : 0 });
   }, [sp]);
 
@@ -263,19 +272,19 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   async function search(q: string) {
     const mine = ++asked.current;
     searched.current = q;
-    setBusy(true); setFound(null);
+    setBusy(true); setFound(null); setDeepPending(false);
     try {
       const r = await fetchEnds(`/api/check/search?${new URLSearchParams({ q, kalshi: "1" })}`);
       if (!r.ok) void r.body?.cancel().catch(() => undefined);   // not read below: let it go (see run())
       if (mine !== asked.current) return;   // newer words were typed, or a bet was opened
       if (r.status === 400) { setHits([]); return setFound({ kind: "error", text: SHORT_WORDS }); }   // the rows of the search before are not this one's
-      if (!r.ok) { const t = refusedText(r.status); if (t) return setFound({ kind: "error", text: t }); throw new Error(String(r.status)); }
+      if (!r.ok) { const t = refusedText(r.status); if (t) { setHits([]); return setFound({ kind: "error", text: t }); } throw new Error(String(r.status)); }
       const list = ((await r.json()) as CheckSearchResponse).markets;
       if (mine !== asked.current) return;
       setHits(list);
       if (list.length) remember(q);
       if (!list.length) setFound({ kind: "error", text: NO_MATCH_TEXT });
-    } catch (e) { if (mine === asked.current) setFound({ kind: "error", text: searchFailedText(e) }); }
+    } catch (e) { if (mine === asked.current) { setHits([]); setFound({ kind: "error", text: searchFailedText(e) }); } }   // the rows still listed were the words before these (Jan 1)
     finally { if (mine === asked.current) setBusy(false); }
   }
 
@@ -394,6 +403,10 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   }, [biggerFor]);
   const deepLink = !!sp.get("m");
   const loading = busy || (deepLink && found === null);
+  // The placeholder stands for the answer to the address's own bet (/check?m=…) until it comes, so nothing jumps. It was drawn
+  // whenever that address had no answer on screen (Jan 1): words searched from a result's page left it pulsing, 1000 px tall, under
+  // the rows for good. It is owed only until that lookup ends or the person starts something else.
+  const awaited = deepLink && deepPending;
   const cur = data?.sides.find((s) => s.index === side) ?? null;
   const { price, fromMarket } = effectivePrice(priceText, filled);
   const stake = typedNumber(stakeText);
@@ -414,6 +427,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     const pl = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
     // under half a point apart it read "Overpriced … Our chance is 0 points below the price" (Dec 27): said as what it is
     const gapLine = gp === null ? "" : gp === 0 ? GAP_NONE : r.gap! >= 0 ? `Our chance is ${pl(gp)} above the price.` : `Our chance is ${pl(gp)} below the price.`;
+    // The label is after the fee, the gap before it (Jan 1): a bet a point under our chance, with a fee of more than a point, read
+    // "OVERPRICED … Our chance is 1 point above the price." Said as what happened.
+    if (!st && gp !== null && gp > 0 && r.gap! > 0) return { label: "OVERPRICED", good: false, line: `Priced above our chance once the fee is counted. Before the fee, our chance is ${pl(gp)} above the price.` };
     if (!st) return { label: "OVERPRICED", good: false, line: `Priced above our chance. ${gapLine}` };
     if (st.n === 1) return { label: "FAIR", good: false, line: `Fair. ${gapLine}` };
     // Plainer words (owner, Jan 1): "PRICED BELOW OUR CHANCE" read as jargon to a first-time visitor. Still a description of the price
@@ -441,7 +457,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       {opening}
       <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="check-q">Bet link or words</label>
-        <input ref={early} id="check-q" name={FIND} /* Check pressed before the code starts: the page itself opens /check?find=… */ value={text} onChange={(e) => { setText(e.target.value); setFound((f) => (f?.kind === "error" || f?.kind === "missing" ? null : f)); /* the note was about the old words */ }} placeholder="Team, topic or a link"
+        <input ref={early} id="check-q" name={FIND} /* Check pressed before the code starts: the page itself opens /check?find=… */ value={text} onChange={(e) => { setText(e.target.value); if (!busy) setDeepPending(false); setFound((f) => (f?.kind === "error" || f?.kind === "missing" ? null : f)); /* the note was about the old words */ }} placeholder="Team, topic or a link"
           /* a phone's keyboard: the big key says Search (as in the header search), and it leaves a team name, a ticker or a pasted link as typed */
           enterKeyHint="search" autoCapitalize="none" autoCorrect="off" spellCheck={false}
           /* and no browser list of things typed here before: it opens over our own results, which show while typing (the Parlay box does the same) */
@@ -523,7 +539,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         </div>
       )}
 
-      {!data && deepLink && loading && found?.kind !== "limit" && <div data-testid="check-skeleton" aria-hidden="true" className="min-h-[var(--check-h)] animate-pulse rounded-card border border-border bg-surface" />}
+      {!data && awaited && loading && found?.kind !== "limit" && <div data-testid="check-skeleton" aria-hidden="true" className="min-h-[var(--check-h)] animate-pulse rounded-card border border-border bg-surface" />}
 
       {data && cur && r && (
         <div aria-label="Check result" role="region" data-check-answer tabIndex={-1} style={{ minHeight: "var(--check-h)" }} className="scroll-mt-3 flex flex-col gap-3">
@@ -537,7 +553,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
               <h2 className="font-heading text-[20px] font-bold leading-tight">{cur.title}</h2>
               {/* Which site (Jan 1): the homepage's card for this game is Kalshi's ("82% chance"), this one was Polymarket's ("99%"), and nothing
                   near the numbers said so: the only mention is the small print at the foot of the card. */}
-              <p data-testid="check-yours" className="text-[15px] text-muted">Your bet: {cur.outcome}, on {data.market.id.startsWith(KALSHI_ID_PREFIX) ? "Kalshi" : "Polymarket"}</p>
+              <p data-testid="check-yours" className="text-[15px] text-muted">Your bet: {cur.outcome}, on {data.market.id.startsWith(KALSHI_ID_PREFIX) ? "Kalshi" : cur.base.venue === "us" || data.market.venue === "polymarket-us" ? "Polymarket US" : "Polymarket"}</p>{/* the same rule as the small print at the foot of the card */}
             </div>
 
             <div role="group" aria-label="Side" className="flex flex-wrap gap-2">

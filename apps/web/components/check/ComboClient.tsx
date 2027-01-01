@@ -2,6 +2,7 @@
 // /check/combo (SPEC F2). Add legs by words or by pasted link (or a card link: ?m=<id>&side=<0|1>). A leg is looked up without
 // any model numbers (/api/check/leg). The set is scored only when the person taps "Check this combo" (/api/check/combo, ONE
 // Free check for that set); the numbers, and the weakest-leg suggestion, are computed here from what it returns.
+import { shareOrCopy } from "@/lib/copyText";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -294,18 +295,9 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
 
   async function copyLink() {
     const url = `${window.location.origin}${comboUrl(legs.map((l) => ({ m: l.marketId, side: l.side })), true)}`;
-    try {
-      if (touch && typeof navigator.share === "function") {
-        await navigator.share({ title: "A parlay on Kismet", url });
-        setCopied("Shared");
-      } else {
-        await navigator.clipboard.writeText(url);
-        setCopied("Link copied");
-      }
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return;   // the share sheet was closed
-      try { await navigator.clipboard.writeText(url); setCopied("Link copied"); } catch { setCopied("Couldn't copy. Copy the address bar instead."); }
-    }
+    const how = await shareOrCopy({ title: "A parlay on Kismet", url }, touch);
+    if (how === "shut") return;
+    setCopied(how === "shared" ? "Shared" : how === "copied" ? "Link copied" : touch ? "Couldn't copy the link" : "Couldn't copy. Copy the address bar instead.");
     setTimeout(() => setCopied(""), 2500);
   }
 

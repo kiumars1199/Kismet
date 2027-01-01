@@ -41,15 +41,19 @@ export function parseLink(input: string): ParsedLink | null {
   // Polymarket's pages in another language carry it first in the address (polymarket.com/zh/event/<slug>, /es/…, /pt-BR/…): the same bet.
   // Copied from there the link was refused as "doesn't go to a bet" (Dec 27). Only before a kind of page we read, so /us/… or any other
   // two-letter page of theirs is not taken for one.
-  if ((host === "polymarket.com" || host === "polymarket.us") && segs.length > 2 && LANGUAGE.test(segs[0]!) && ["event", "market", "sports"].includes(segs[1]!)) segs = segs.slice(1);
-  const [kind, ...rest] = segs;
+  if ((host === "polymarket.com" || host === "polymarket.us") && segs.length > 2 && LANGUAGE.test(segs[0]!) && ["event", "market", "sports"].includes(segs[1]!.toLowerCase())) segs = segs.slice(1);
+  // The kind of page is read whatever its capitals (Jan 1): a link retyped or pasted in capitals (…/EVENT/…) was refused as "doesn't go
+  // to a bet". The bet's own name keeps its letters; whoever looks it up compares without case.
+  const [first, ...rest] = segs;
+  const kind = first?.toLowerCase();
   if (host === "polymarket.com" && kind === "event" && rest.length) return { venue: "polymarket", parts: rest };
   if (host === "polymarket.com" && kind === "market" && rest.length) return { venue: "polymarket", parts: rest };   // one bet's own address; resolveLink matches its market slug
   if (host === "polymarket.us" && (kind === "event" || kind === "market") && rest.length) return { venue: "polymarket-us", parts: rest };
   const game = kind === "sports" && rest.length >= 2 ? rest[rest.length - 1]! : "";   // the game is the event: its slug is the same in /event/<slug>
   if (GAME_SLUG.test(game) && host === "polymarket.com") return { venue: "polymarket", parts: [game] };
   if (GAME_SLUG.test(game) && host === "polymarket.us") return { venue: "polymarket-us", parts: [game] };
-  if (host === "kalshi.com" && kind === "markets" && rest.length) return { venue: "kalshi", parts: rest };
+  // Kalshi's older address for the same pages, still shared and still opening there: kalshi.com/events/<ticker> (Jan 1: refused).
+  if (host === "kalshi.com" && (kind === "markets" || kind === "events") && rest.length) return { venue: "kalshi", parts: rest };
   return null;
 }
 

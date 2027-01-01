@@ -1,6 +1,7 @@
 // Server-side filtering, sorting, grouping and facets (docs/04 § Server filtering).
 // Missing fields (volume_24h, created_at, competitive, ...) count as "no value": a min/max filter on them
 // excludes the row and sorting puts them last in either direction. Values are never invented.
+import { PART_WINNER } from "@/lib/partWinner";
 import { edgeAtShownPrice, ladder, ladderOn } from "@/lib/data/edge";
 import type { Store } from "@/lib/data/store";
 import { parse, toFilterState, type Chip, type ParsedQuery } from "@/lib/search/parse";
@@ -109,13 +110,13 @@ function planSearch(store: Store, f: FilterState, parsed?: ParsedQuery): SearchP
 }
 
 /** Is a bet the words found also of the topic and the kind of bet the search names? */
-function anyAsked(store: Store, hits: Map<string, number>, { topics, marketTypes }: ParsedQuery): boolean {
+function anyAsked(store: Store, hits: Map<string, number>, { topics, marketTypes, periods }: ParsedQuery): boolean {
   if (!topics && !marketTypes) return hits.size > 0;
   for (const id of hits.keys()) {
     const m = store.byId.get(id);
     if (!m) continue;
     const on = topics && topicsOf(m);
-    if ((!on || topics.some((t) => on.has(t))) && ofType(m, marketTypes)) return true;
+    if ((!on || topics.some((t) => on.has(t))) && ofType(m, marketTypes, periods)) return true;
   }
   return false;
 }
@@ -130,8 +131,8 @@ function typesOf(m: StoreMarket, seen?: Map<string, Market["market_type"][]>): r
   if (!t) { t = kalshiBetTypes(m); seen?.set(m.event_id, t); }
   return t;
 }
-const ofType = (m: StoreMarket, types: FilterState["market_types"]): boolean =>
-  m.id.startsWith(KALSHI_ID_PREFIX) && types ? kalshiBetTypes(m).some((k) => types.includes(k)) : inSet(m.market_type, types);
+const ofType = (m: StoreMarket, types: FilterState["market_types"], periods?: FilterState["periods"]): boolean =>
+  m.id.startsWith(KALSHI_ID_PREFIX) && types ? kalshiBetTypes(m).some((k) => types.includes(k)) : inSet(m.market_type, types) || (!!periods && !!types?.includes("moneyline") && PART_WINNER.test(m.question));   // who wins a half is a "prop" there
 
 const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const gte = (x: number | null | undefined, min?: number) => min === undefined || (num(x) && x >= min);
@@ -394,7 +395,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (!inSet(m.category, f.categories)) mask |= CAT;
     const topics = kept ? (kept.topics[i] ??= topicsOf(m)) : topicsOf(m);
     if (f.topics && !f.topics.some((id) => topics.has(id))) mask |= TOPIC;
-    if (!ofType(m, f.market_types)) mask |= MT;
+    if (!ofType(m, f.market_types, f.periods)) mask |= MT;
     if (!inSet(m.derived.period, f.periods)) mask |= PER;
     if (!honest && f.verdicts && !(m.execution && f.verdicts.includes(m.execution.verdict))) mask |= VD;
     // tier best = the one has-an-edge rule's tier and its shown-price check (lib/data/edge.ts edgeAtShownPrice): a US card with no US edge is no Best bet anywhere

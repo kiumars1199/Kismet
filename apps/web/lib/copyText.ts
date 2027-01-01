@@ -22,6 +22,17 @@ export async function copyText(text: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(text); return true; } catch { return copyOldWay(text); }
 }
 
+/** The phone's own share window (`sheet`), else a copied link. Some apps' own browsers have the window and refuse to open it: "Share" on a bet then did
+ *  nothing and said nothing (Jan 1), so the link is copied there. "shut": closed without sending, or already open: nothing to say. */
+export async function shareOrCopy(data: { title: string; text?: string; url: string }, sheet: boolean): Promise<"shared" | "shut" | "copied" | "refused"> {
+  if (sheet && typeof navigator.share === "function") {
+    try { await navigator.share(data); return "shared"; } catch (e) {
+      if (["AbortError", "InvalidStateError"].includes((e as Error).name)) return "shut";
+    }
+  }
+  return (await copyText(data.url)) ? "copied" : "refused";
+}
+
 /** A copy button's own state: "copied" for two seconds; "refused" stays until the next try, with the link to hold and copy by hand. */
 export function useCopy(): { state: "" | "copied" | "refused"; copy: (text: string) => Promise<void> } {
   const [state, setState] = useState<"" | "copied" | "refused">("");

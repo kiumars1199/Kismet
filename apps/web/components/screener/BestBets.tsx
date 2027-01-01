@@ -40,7 +40,7 @@ import { SearchChips } from "@/components/search/SearchChips";
 import { HONEST_LINE, honestLine, LIST_NAME } from "@/lib/zeroPicks";
 import { IceEmpty, IceRow, PayoutTabs, SportChips, UpdatedLine, useRangeCounts } from "./IceHome";
 import { AdminTiming, type PageTiming } from "./AdminTiming";
-import { TodayControls, clearPatch, filterCount, groupBySport } from "./TodayFilters";
+import { TodayControls, clearPatch, filterCount, groupBySport, hidesBets } from "./TodayFilters";
 import { sportLabel } from "@/lib/ice-home";
 import { ownsHome, RANGES, byPayout, homeDefaults, rangeJumpTarget, rangeOf, rangePatch } from "@/lib/ice-home";
 
@@ -142,17 +142,6 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   }, [jumpTo, set]);
   const honest = !!data?.honest;   // M2b: the scan flagged no pick, so the rows are the ranked open bets (the server says so in the response)
   const namedEmpty = !q && (!!topic || yoursOnly) && (!rangeOf(state) || counts.every((c) => c === 0));
-  const emptyTitle = topic ? `No open bets in ${topic} right now` : "No open bets in your topics right now";
-  const emptyNode = zeroNow && namedEmpty ? (
-    <EmptyState
-      tourTarget compact
-      title={emptyTitle}
-      line="Nothing is open with these filters right now. Widen your topics, or see every sport. The closest games are below."
-      onReset={reset}
-      resetLabel="See every sport"
-      link={{ href: "/settings#s-topics", label: "Choose more topics" }}
-    />
-  ) : undefined;
 
   const save = async (name: string, emoji: string | null) => {
     try {
@@ -172,8 +161,21 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
   const win = useMemo(() => closeWindows(minute, tz), [minute, tz]);
   const fCount = filterCount(state, win, kalshi);
   // in a search: is anything on that can hide a bet? The order hides none; a sport is not in the count above
-  const filtered = filterCount({ ...state, sort: defaultState().sort }, win, kalshi) > 0;
+  const filtered = hidesBets(state, win, kalshi);
   const hiding = !noSportOn(state) || state.pays_min !== undefined || state.pays_max !== undefined || filtered;
+  // Jan 1: NFL with a price filter nothing fits read "No open bets in NFL right now. Widen your topics", with dozens of NFL bets open. With a filter on, it is the filter
+  const emptyTitle = filtered ? (topic ? `No ${topic} bets fit your filters` : "No bets in your topics fit your filters") : topic ? `No open bets in ${topic} right now` : "No open bets in your topics right now";
+  const clearFilters = () => set(clearPatch(state, homeRange, kalshi));
+  const emptyNode = zeroNow && namedEmpty ? (
+    <EmptyState
+      tourTarget compact
+      title={emptyTitle}
+      line={filtered ? "Clear the filters to see what is open, or pick another sport." : "Nothing is open with these filters right now. Widen your topics, or see every sport. The closest games are below."}
+      onReset={filtered ? clearFilters : reset}
+      resetLabel={filtered ? "Clear filters" : "See every sport"}
+      link={{ href: "/settings#s-topics", label: "Choose more topics" }}
+    />
+  ) : undefined;
   const explicitRange = sp.has("x0") || sp.has("x1");   // the opening range is not a chosen one: parlays load only for a range the user picked (they land late and would push the list)
   const pay = byPayout(state);
   const isHomeDefault = state.pays_min === homeRange.min && state.pays_max === homeRange.max && state.sort.key === "win_prob" && state.sort.dir === "desc";   // the opening view reads as "nothing on"
@@ -273,7 +275,7 @@ export function BestBets({ initial, homeRange = RANGES[0], bareLanding = false, 
       ) : data.total === 0 ? (
         <>
           {q ? <SearchNoBest q={q} kalshi={kal} firstOther={firstOther} onClear={hiding ? () => set({ ...clearPatch(state, homeRange, kalshi), topics: undefined, categories: undefined, favorites_only: undefined }) : undefined} />
-            : !namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} onClear={filtered ? () => set(clearPatch(state, homeRange, kalshi)) : undefined} />}
+            : !namedEmpty && <IceEmpty state={state} counts={counts} set={set} allEmpty={allEmpty} onClear={filtered ? clearFilters : undefined} />}
           {q && <OtherMarkets q={q} exclude={new Set()} onFirst={setFirstOther} />}
           {!honest && <Parlays state={explicitRange ? state : { ...state, pays_min: undefined, pays_max: undefined }} />}
           {!q && !kal && <div className="min-h-[64px]"><Closest state={state} /></div>}{/* it lands late: hold the one-line "nothing fits" height so the controls under it stay put (CLS) */}
