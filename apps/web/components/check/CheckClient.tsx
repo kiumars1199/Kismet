@@ -535,7 +535,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
             </div>
             <div>
               <h2 className="font-heading text-[20px] font-bold leading-tight">{cur.title}</h2>
-              <p className="text-[15px] text-muted">Your bet: {cur.outcome}</p>
+              {/* Which site (Jan 1): the homepage's card for this game is Kalshi's ("82% chance"), this one was Polymarket's ("99%"), and nothing
+                  near the numbers said so: the only mention is the small print at the foot of the card. */}
+              <p data-testid="check-yours" className="text-[15px] text-muted">Your bet: {cur.outcome}, on {data.market.id.startsWith(KALSHI_ID_PREFIX) ? "Kalshi" : "Polymarket"}</p>
             </div>
 
             <div role="group" aria-label="Side" className="flex flex-wrap gap-2">
