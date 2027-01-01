@@ -194,3 +194,16 @@ describe("a site's name on its own", () => {
       expect(unreadLinkText(w), w).toBeNull();
   });
 });
+
+describe("more than one link in a paste (Jan 1)", () => {
+  it("a share text that repeats its own link is one link; two different bets are two", async () => {
+    const { linkIn, venueLinks } = await import("./parse-link");
+    const a = "https://kalshi.com/markets/kxnflgame/kxnflgame-26dec06indhou", b = "https://polymarket.com/event/nba-hou-mem-2026-12-18";
+    expect(venueLinks(`Look: ${a}. Again: ${a}`)).toEqual([a]);
+    expect(linkIn(`Look: ${a}. Again: ${a}`)).toBe(a);
+    expect(venueLinks(`${a} ${b}`)).toEqual([a, b]);
+    expect(venueLinks(`${a}\n${b})`)).toEqual([a, b]);
+    expect(venueLinks("colts texans")).toEqual([]);
+    expect(venueLinks(a)).toEqual([a]);
+  });
+});

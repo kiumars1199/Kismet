@@ -15,9 +15,17 @@ const VENUE_LINK = /(?:https?:\/\/)?(?:(?:www|app|trade)\.)?(?:polymarket\.(?:co
 export function linkIn(input: string): string {
   const raw = input.trim();
   if (!/\s/.test(raw)) return ADDRESS.test(raw) ? raw.replace(AROUND.before, "").replace(AROUND.after, "") : raw;
-  const found = raw.match(VENUE_LINK);
-  return found?.length === 1 ? found[0]!.replace(AROUND.after, "") : raw;
+  const found = venueLinks(raw);
+  return found.length === 1 ? found[0]! : raw;
 }
+/** The different Kalshi, Polymarket and Kismet links in a paste. A share text that repeats its own link holds one (Jan 1). */
+export function venueLinks(input: string): string[] {
+  return [...new Set((input.match(VENUE_LINK) ?? []).map((l) => l.replace(AROUND.after, "")))];
+}
+/** Said for a paste of two or more different bets' links: it was searched as words, and answered "That's too long to search. Type a
+ *  team or a topic." or "No open bets match those words." (Jan 1). Never the first one silently: that could spend the day's free check
+ *  on a bet the person did not mean. */
+export const MANY_LINKS = "That's more than one link. Paste one at a time.";
 
 /** A Polymarket game page's address ends in the game's own slug: league, the two teams, the date ("nba-hou-mem-2026-12-18"). */
 const GAME_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+){2,}-\d{4}-\d{2}-\d{2}$/i;
