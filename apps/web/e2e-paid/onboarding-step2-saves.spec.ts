@@ -22,7 +22,7 @@ test("a choice that can't be saved says so, and saving again clears it; a saved 
   await expect(page.getByRole("button", { name: /^NFL/ })).toContainText("open", { timeout: 60_000 });
   await page.getByTestId("onboarding-bar").getByRole("button", { name: "Next" }).click();
   await expect(page).toHaveURL(/#step-2$/);
-  const said = page.getByRole("alert").filter({ hasText: "Couldn't save that. Check your connection, then tap it again." });
+  const said = page.getByRole("alert").filter({ hasText: "Couldn't save that. Check your connection, then try again." });
 
   // the connection drops for saves
   await page.route("**/api/data/profile", (r) => (r.request().method() === "GET" ? r.continue() : r.abort("internetdisconnected")));
