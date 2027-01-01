@@ -64,7 +64,7 @@ test("the plan showing a few seconds late still ends on the notice and its butto
   });
   await page.getByTestId("checkout-pro").click();
   await expect(page).toHaveURL(/\/account\?checkout=success/, { timeout: 45_000 });
-  await expect(page.getByTestId("checkout-status")).toHaveText("Confirming with Stripe…", { timeout: 30_000 });
+  await expect(page.getByTestId("checkout-status")).toHaveText("Confirming your plan…", { timeout: 30_000 });
   late = false;
   await expect(page.getByTestId("checkout-status")).toContainText("Your free trial has started.", { timeout: 30_000 });
   await expect(page).toHaveURL(/\/account\?checkout=success$/);
