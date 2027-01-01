@@ -338,8 +338,11 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (!n) byKey.set(k, (n = byKey.size + 1));
     return n;
   };
-  const asked = sideTyped && (honest || f.view === "markets") && f0.q && f.side === "best"
-    ? sideTyped(f0.q, plan?.parsed?.text.join(" ") ?? "", list, (s) => parse(s, { cities: store.search.cities, tz: f0.tz ?? US_EAST }), (m) => honestBetOk(m, nowFor(store))) : undefined;
+  // "nba underdogs" has set the list's side itself, and asks for teams as well; a side picked in Filters is left alone.
+  // Only the teams the search finds: with none ("bitcoin favorites") it lists as it did
+  const odds = f0.side === "best" && (f.side === "favorite" || f.side === "underdog");
+  const asked = sideTyped && (honest || f.view === "markets") && f0.q && (f.side === "best" || odds)
+    ? sideTyped(f0.q, plan?.parsed?.text.join(" ") ?? "", odds ? list.filter((m) => m.market_type === "moneyline" && (!hits || hits.has(m.id)) && (!f.topics || f.topics.some((id) => topicsOf(m).has(id)))) : list, (s) => parse(s, { cities: store.search.cities, tz: f0.tz ?? US_EAST }), (m) => honestBetOk(m, nowFor(store))) : undefined;
   const marks = (numbers ? numbers.count : list.length) + 1;
   let ladder1 = 0;
   type Seen = Map<string | number, Uint8Array>;
