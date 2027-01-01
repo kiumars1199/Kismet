@@ -327,6 +327,8 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
     // this." and stayed where it was: a dead end on the one button that takes payment (Dec 25). Now it goes to Log in and comes back to this
     // plan, the way a signed-out visitor's button does. Not when the page opened checkout by itself on the way back from signing in:
     // sending that back to Log in could go round in a circle, so it says what to do instead.
+    // the same for "your sign-in ended" (Jan 1, review): it sent them to Log in from the page they had gone to
+    if (res?.status === 401 && !resumed && window.location.pathname !== from) { setOpening(false); mine.current = false; return; }
     if (res?.status === 401 && !resumed) return window.location.assign(signInAgainHref(act === "checkout" ? `${id}_${annual ? "yearly" : "monthly"}` : null));
     setBusy(false); setOpening(false); mine.current = false;
     setError(res?.status === 401 ? SIGN_IN_ENDED : body?.error ?? "Couldn't start checkout. Try again.");
