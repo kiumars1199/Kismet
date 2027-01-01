@@ -133,6 +133,9 @@ const PAYING = new Set(["trialing", "active", "past_due"]);
 export const alreadyPaying = (sub: { status?: string | null; stripe_subscription_id?: string | null } | null | undefined): boolean =>
   !!sub?.stripe_subscription_id && PAYING.has(sub.status ?? "");
 /** What checkout answers to an account that already has one (409). */
+/** Paid a moment ago, and Stripe's confirmation has not landed (the Back button, a stale tab). ALREADY_PAYING sent them to "Manage
+ *  billing", a button the Account page does not have until that confirmation is in (Jan 1). */
+export const JUST_PAID = "Your payment went through. Your plan will show on your Account page in a minute.";
 export const ALREADY_PAYING = "You already have a plan. To change or cancel it, open Manage billing on your Account page.";
 
 type PriceLike = { id: string; recurring?: { interval?: string; interval_count?: number } | null } | null | undefined;
