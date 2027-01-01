@@ -81,7 +81,7 @@ export function useScreener(mode: Mode, serverPage?: MarketsResponse, defaults?:
   const key = useMemo(() => {
     const p = new URLSearchParams(params);
     p.delete("m");
-    p.delete("side");
+    if (/^[01]$/.test(p.get("side") ?? "")) p.delete("side");   // side=no in an older link is the "Which side" filter
     return p.toString();
   }, [params]);
   const [initial] = useState(() => {
