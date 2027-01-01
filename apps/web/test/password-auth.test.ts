@@ -362,3 +362,26 @@ describe("a return address too long to carry", () => {
   });
 });
 
+
+// Jan 1: the form's own check lets a few addresses through that the server's does not. The server then blamed the whole form.
+describe("an address the server turns down is said to be the address", () => {
+  const WRONG = "That email address doesn't look right. Check it and try again.";
+  for (const email of ["sam..lee@gmail.com", "sam.@gmail.com"]) {
+    it(`${email}: the emailed link, with the box ticked, does not ask for the tick`, async () => {
+      const { POST: link } = await import("@/app/api/auth/magic-link/route");
+      const res = await link(post("/api/auth/magic-link", { email, accept: true, next: "/" }));
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe(WRONG);
+    });
+    it(`${email}: a sign-up with a fine password does not blame the password`, async () => {
+      const res = await password(post("/api/auth/password", { action: "signup", email, password: "correct horse 9", accept: true, next: "/" }));
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe(WRONG);
+    });
+  }
+  it("a fine address with no tick still asks for the tick; a short password is still said to be short", async () => {
+    const { POST: link } = await import("@/app/api/auth/magic-link/route");
+    expect((await (await link(post("/api/auth/magic-link", { email: "ok@x.test", next: "/" }))).json()).error).toBe("Enter a valid email and tick the box");
+    expect((await (await password(post("/api/auth/password", { action: "signin", email: "sam..lee@gmail.com", password: "short", accept: true, next: "/" }))).json()).error).toBe("Use at least 8 characters for the password.");
+  });
+});
