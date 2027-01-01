@@ -27,7 +27,13 @@ export function LiveBoard({ initial }: { initial?: LiveBody }) {
       const res = await fetchEnds("/api/live", { cache: "no-store", headers: { accept: "application/json" } }, ANSWER_MS);
       // 401: the sign-in ended with the page open. It read "Live bets are on Pro. See plans", to people who pay for Pro (Dec 29)
       if (res.status === 401 || res.status === 403) return setLocked(res.status === 401 ? "signin" : "plan");
-      if (res.ok) { setLocked(null); setBody((await res.json()) as LiveBody); lastOk.current = Date.now(); }
+      if (!res.ok) return;
+      const next = (await res.json()) as LiveBody;
+      setLocked(null);
+      // our server answered but Kalshi didn't: the same as no answer. One such poll took every game off the page for 10 seconds and the reader lost their place (Jan 1)
+      if (next.unavailable) return setBody((was) => (was?.games.length ? was : next));
+      setBody(next);
+      lastOk.current = Date.now();
     } catch { /* keep the last prices; the next poll tries again */ } finally { busy.current = false; setLate(Date.now() - lastOk.current > STALE_MS); }
   }, []);
 
