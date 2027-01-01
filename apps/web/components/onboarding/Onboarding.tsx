@@ -4,6 +4,7 @@
 // Finishing or skipping sets profile.onboarded_at; a failed or slow save shows an error and still navigates.
 import { neverChosen, rememberStakePicked, stakeAtDone, stakeWasPicked } from "@/lib/onboarding/stake";
 import { fetchTwice } from "@/lib/ask";
+import { useMe } from "@/lib/me";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { TopicsPicker } from "@/components/settings/TopicsPicker";
@@ -11,7 +12,6 @@ import { pendingTopics, settleTopicSaves } from "@/lib/topics/active";
 import { toQuery } from "@/lib/filters/url";
 import { FilterState } from "@/lib/filters/state";
 import { money } from "@/lib/format";
-import { useMe } from "@/lib/me";
 import { otherStakeText, otherStakeUsd } from "@/lib/onboarding/other-stake";
 import { DEMO_MODE, getRepo, isRepoReady, repoReady } from "@/lib/repo";
 import { useProfile } from "@/lib/repo/hooks";
@@ -138,7 +138,9 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   // amount selected, as if it had been lost. Once they type, the field is theirs.
   const [customTyped, setCustomTyped] = useState(false);
   const [stakePicked, setStakePicked] = useState(false);
-  useEffect(() => { if (stakeWasPicked()) setStakePicked(true); }, []);   // picked on an earlier visit to this page (lib/onboarding/stake)
+  const me = useMe();
+  // picked on an earlier visit to this page (lib/onboarding/stake); picked before the account was known: kept under its name now
+  useEffect(() => { if (stakePicked) rememberStakePicked(true); else if (stakeWasPicked()) setStakePicked(true); }, [me]);   // eslint-disable-line react-hooks/exhaustive-deps
   // the amount held before they began typing one of their own, to go back to if the box is emptied again
   const beforeTyping = useRef<{ usd: number; picked: boolean } | null>(null);
   const unchosen = !stakePicked && neverChosen(profile);
