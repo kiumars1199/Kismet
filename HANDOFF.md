@@ -143,8 +143,8 @@ so a cloud session can continue. Work on `final`; every push to `final` deploys 
   placeholder shapes (no data), proof from backtest.json (+ the live ledger once bets are graded), plans, FAQ,
   disclaimer. Signed out, `/` with any query is the landing; only `/?m=<id>` (a market deep link) goes to sign-up.
   The 3 real cards are the Free daily sample (key "landing"), the CTA says "Sign up free to see 10 of all N bets".
-- `/m/<id>` and `/event/<id>` signed out: title, category, closing time and "Kismet has a verdict on this market.
-  Sign up free to see it" (`lib/teaser.ts`, `components/market/Teaser.tsx`); the share image is the teaser too.
+- `/m/<id>` and `/event/<id>` signed out: title, category, closing time and "Kismet shows the chance to win and what it pays.
+  Sign up free to see both" (`lib/teaser.ts`, `components/market/Teaser.tsx`); the share image is the teaser too.
 - Header signed out: How it works, Results, Pricing, Log in, Sign up (no search, alerts or app tabs). Until
   `/api/me` answers, the header briefly shows the app tabs (client-side, as before).
 - e2e only: the Stripe mock rewrite `/v1/*` (next.config, dev + E2E_MOCK) passes the wall.

@@ -212,7 +212,7 @@ export async function searchMarkets(args: z.infer<typeof SearchInput>, me: Me, s
   ]);
   const now = nowFor(store) * 1000;
   if (kalshi?.rows.length)
-    return done([`Kalshi bets matching "${args.query}", most likely to win first:`, "", ...pageLines(kalshi, "Kalshi bets", now), ...(body?.rows.length ? [`Polymarket markets matching "${args.query}":`, "", ...pageLines(body, "markets", now)] : [])]);
+    return done([`Kalshi bets matching "${args.query}", in the order Kismet's search lists them:`, "", ...pageLines(kalshi, "Kalshi bets", now), ...(body?.rows.length ? [`Polymarket markets matching "${args.query}":`, "", ...pageLines(body, "markets", now)] : [])]);
   if (!body) return refuse("That page is past the last page.");
   return done([`Markets matching "${args.query}":`, "", ...pageLines(body, "markets", now)]);
 }

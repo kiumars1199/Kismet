@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { Tier } from "@/lib/entitlements";
 import type { Gated } from "@/lib/beta-list";
 import { fetchTwice } from "@/lib/ask";
+import { takeEarly } from "@/lib/earlyAccount";
 
 export interface MeResponse {
   user: { id: string; email: string } | null;
@@ -41,7 +42,7 @@ export function loadMe(force = false, attempt = 0): Promise<MeResponse | null> {
   if (!force && (me || inflight)) return inflight ?? Promise.resolve(me);
   if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
   // a request lost on the way left the plan unknown for the whole visit: no retry came, since nothing had failed (Dec 24)
-  inflight = fetchTwice("/api/me", { cache: "no-store" })
+  inflight = (force ? Promise.resolve(null) : takeEarly("/api/me")).then((r) => r ?? fetchTwice("/api/me", { cache: "no-store" }))
     .then((r) => (r.ok ? (r.json() as Promise<MeResponse>) : null))
     .catch(() => null)
     .then((v) => {

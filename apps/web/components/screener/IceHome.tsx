@@ -6,7 +6,7 @@
 import { KalshiBetView } from "@/components/market/KalshiDetail";
 import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Ago, useNow, usePassedHere } from "@/components/clock";
 import { useOpenDrawer } from "@/components/market/drawer";
 import { TapLink } from "./TapLink";
@@ -139,10 +139,11 @@ export function SportChips({ state, facets, set, saved = [] }: { state: FilterSt
 /** The row's day, in the viewer's zone: "Today", a weekday within the week ("Sun"), else the date ("Nov 21"). Hidden until the zone is known. */
 
 /** One ranked row: chance (ours, accent) with the price under it, the bet in the middle, the payout on the right.
- *  By payout, the payout leads and the chance moves right (A-HomeByPayout). */
-export function IceRow(p: { r: ApiRow; top?: boolean; payoutFirst?: boolean; more?: number; plain?: boolean }) {
+ *  By payout, the payout leads and the chance moves right (A-HomeByPayout).
+ *  Drawn again only when its own bet changes: a tap on a tab drew all fifty just to dim them (Dec 31). */
+export const IceRow = memo(function IceRow(p: { r: ApiRow; top?: boolean; payoutFirst?: boolean; more?: number; plain?: boolean }) {
   return isKalshiBet(p.r.market) ? <KalshiRow r={p.r} more={p.more} /> : <PolymarketRow r={p.r} more={p.more} plain={p.plain} />;   // K1: a Kalshi bet has its own row (no drawer, its own button)
-}
+});
 
 /** K1: one Kalshi bet in the screener: the shared row with the live day label and how old the Kalshi quote is. */
 function KalshiRow({ r, more = 0 }: { r: ApiRow; more?: number }) {

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import type { CheckHit } from "@/lib/check/kalshi-find";
+import { moreHits } from "@/lib/check/moreHits";
 import { fetchEnds } from "@/lib/fetchEnds";
 
 /** null: nothing searched yet. */
@@ -10,6 +11,9 @@ export type Found = CheckHit[] | "failed" | null;
 export const foundLine = (found: Found): string | null =>
   found === "failed" ? "Search is unavailable right now. Try again in a moment."
   : found?.length === 0 ? "No open bets match those words. Try fewer or different words." : null;
+
+/** Under the rows, when the list is full. */
+export const cutLine = (found: Found): string | null => (Array.isArray(found) ? moreHits(found.length) : null);
 
 export function useBetSearch(q: string, kalshi: boolean): Found {
   const [found, setFound] = useState<Found>(null);

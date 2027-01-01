@@ -11,7 +11,7 @@ import { oddsAsked, teamsBy } from "@/lib/check/odds";
 import { priceAsked, priceOff } from "@/lib/check/typed-price";
 import { SEASON_WINS_SERIES } from "@/lib/kalshiTeams";
 import { finished } from "@/lib/search/finish";
-import { seasonWins } from "@/lib/search/spelling";
+import { leagueTitle, seasonWins } from "@/lib/search/spelling";
 import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
 import { LINE, spreadAsked, spreadOff } from "@/lib/check/spread";
 import { winnerAsked, winnerIs } from "@/lib/check/winner";
@@ -66,7 +66,7 @@ export const kalshiSoon = async (load: Promise<Store | undefined>, ms = 600): Pr
  *  "taylor over 80 yards" gave "79 or fewer", and "Utah" gave "Utah not to win", the favourite's bet a second time in worse words (Dec 24, Dec 26).
  *  Kalshi's Yes is the thing happening, which is what people type; "under", "not" and the like ask for No. A game's total has no such side: without
  *  "over" or "under" it stays the likelier one. A search for a payout, a chance or a side keeps the side that has it. */
-const ASKS_NO = /\b(?:under|below|not|no(?!\.? ?\d|(?: rate)? (?:change|move))|fewer|less|lose|loses|won[’']?t|doesn[’']?t)\b|\bu ?\d/i, ASKS_YES = /\b(?:over|above|more|at least)\b|\bo ?\d|\d\+/i;
+const ASKS_NO = /\b(?:unders?|below|not|no(?!\.? ?\d|(?: rate)? (?:change|move))|fewer|less|lose|loses|won[’']?t|do(?:es)?n[’']?t)\b|\bu ?\d|\b(?:btc|bitcoin|eth|ethereum|sol|solana|xrp|doge|crypto)(?: go(?:es|ing)?)? down\b/i, ASKS_YES = /\b(?:overs?|above|more|at least)\b|\bo ?\d|\d\+/i;
 /** 1 = No, 0 = Yes, undefined = the words don't say. */
 export const askedIndex = (q: string): 0 | 1 | undefined => (ASKS_NO.test(q) ? 1 : ASKS_YES.test(q) ? 0 : undefined);
 const sideAsked = (m: Market, s: Side, q: string, p: ParsedQuery): Side => {
@@ -164,7 +164,7 @@ export const withoutLine = (q: string): string => q.replace(LINE, " ").trim() ||
 /** The Kalshi bets these words find, on the side they ask for. Words that name no bet ("nfl today", "tonights games") list who wins each game first,
  *  the most traded ones: they came in ticker order, so first-touchdown bets on players nobody typed filled the list (Dec 26). */
 export function kalshiWordHits(ks: Store, typed: string, { tz }: { tz?: string } = {}): CheckHit[] {
-  typed = seasonWins(plainLines(typed));
+  typed = seasonWins(leagueTitle(plainLines(typed)));
   const spread = unique((spreadSides(ks, typed, tz) ?? []).map((x) => hit(x.market, x.side)));
   if (spread.length) return spread;
   const q = withoutLine(typed);

@@ -18,6 +18,7 @@ const ks = buildKalshiHomeStore({ fetchedAt: SCAN, rows: [
   row("KXUCLGAME-26DEC08ARSBAY-BAY", "Arsenal vs Bayern", "Bayern", "sports.soccer", 22, 24, SCAN + 5 * 3600),
   row("KXNBAGAME-26DEC10LALBOS-BOS", "Los Angeles L at Boston", "Boston", "sports.nba", 60, 62, SCAN + 3 * 86_400),
   row("KXNBAGAME-26DEC09SACDEN-DEN", "Sacramento at Denver", "Denver", "sports.nba", 70, 72, null),
+  row("KXNEXTTEAMNBA-26SMITH-DEN", "Next team for Joe Smith", "Denver", "sports.nba", 40, 42, null).with(9, SCAN + 86_400) as Tuple,   // over before the game is
 ] } as never, base, undefined);
 const titles = (q: string) => searchParlayBets(base, q, ks).map((b) => b.title);
 
@@ -34,6 +35,11 @@ describe("parlay search", () => {
   it("looks on the parlay's own site first, and on the other one only when that has nothing", () => {
     expect(searchParlayBets(base, "arsenal", ks, "polymarket").every((b) => b.kalshi)).toBe(true);   // Polymarket is empty here
     expect(searchParlayBets(base, "arsenal", undefined)).toEqual([]);
+  });
+  it("a team's game comes before a signing that is over sooner (Dec 31)", () => {
+    const t = titles("denver");
+    expect(t[0]).toMatch(/Denver to beat|Denver to win/);
+    expect(t.some((x) => /Smith/.test(x))).toBe(true);
   });
   it("nothing found is an empty list", () => expect(titles("zzzz")).toEqual([]));
 });

@@ -20,11 +20,19 @@ export const TEXT_ALIASES: Record<string, string> = {
   // Dec 26: how fans write a team; each found nothing. "ny" and "kc" alone are left as typed (a state, KC Concepcion).
   ...Object.fromEntries(["giants", "jets", "knicks", "rangers", "islanders", "mets", "yankees"].map((t) => [`ny ${t}`, `new york ${t}`])),
   "kc chiefs": "kansas city chiefs", "kc royals": "kansas city royals",
+  // Dec 31: these found nothing on either site. "indy", "canes" and others Kalshi's bets are found by already are in lib/kalshiTeams.ts. Kept whole: Aaron Nola
+  nola: "new orleans", "aaron nola": "aaron nola", bmore: "baltimore", cincy: "cincinnati", minny: "minnesota", zona: "arizona",
+  gmen: "new york giants", "g men": "new york giants", "g-men": "new york giants", "da bears": "chicago bears",
   philly: "philadelphia", okc: "oklahoma city", superbowl: "super bowl",
+  // Jan 1, as scoreboards write them: each found nothing of Polymarket's. Not one that two teams share ("lac") or that starts other names ("sas", "lak")
+  nyk: "new york knicks", lal: "los angeles lakers", bkn: "brooklyn nets", phx: "phoenix suns", nop: "new orleans pelicans", nyg: "new york giants", nyj: "new york jets",
+  nyr: "new york rangers", nyi: "new york islanders", njd: "new jersey devils", cgy: "calgary", cbj: "columbus blue jackets", mtl: "montreal", nsh: "nashville", sjs: "san jose sharks",
+  tbl: "tampa bay lightning", wpg: "winnipeg", wsh: "washington",
   "super bowl": "super bowl", "pro bowl": "pro bowl",   // kept whole: "bowl game" is college football below, "super bowl game" isn't
   goalscorer: "goal", goalscorers: "goal",   // Kalshi: "Edmonton at Dallas: Goals"
   // Dec 27: each found nothing. The titles say the index, the company, and "GTA 6".
-  spy: "s&p 500", spx: "s&p 500", qqq: "nasdaq", ndx: "nasdaq", tsla: "tesla", nvda: "nvidia", aapl: "apple", "gta vi": "gta 6",
+  spy: "s&p 500", spx: "s&p 500", qqq: "nasdaq", ndx: "nasdaq", tsla: "tesla", nvda: "nvidia", aapl: "apple", "gta vi": "gta 6", "grand theft auto": "gta", "grand theft auto 6": "gta 6", "grand theft auto vi": "gta 6", "release date": "release", "release dates": "release",
+  scotus: "supreme court", gop: "republican", dems: "democrat",   // Dec 31
   // Dec 28: "academy awards", "gold price" and "crude oil" found none of the bets that say Oscars, "Gold Up or Down" and "WTI Oil"
   "academy awards": "oscar", "academy award": "oscar",   // "oscar" also finds Kalshi's KXOSCAR tickers
   ...Object.fromEntries(["gold", "silver", "oil"].flatMap((w) => [[`${w} price`, w], [`${w} prices`, w]])),
@@ -60,7 +68,7 @@ export const TOPIC_ALIASES: Record<string, string> = {
   lol: "sports.esports.league-of-legends", league: "sports.esports.league-of-legends",
   dota: "sports.esports.dota-2", dota2: "sports.esports.dota-2",
   fed: "finance.fed", fomc: "finance.fed", "federal reserve": "finance.fed",   // Dec 30: only "fed" was known, the other two found no bet
-  stocks: "finance.stocks", stock: "finance.stocks",
+  stocks: "finance.stocks", stock: "finance.stocks", "stock price": "finance.stocks", "stock prices": "finance.stocks", "share price": "finance.stocks", "share prices": "finance.stocks",
 };
 
 /** The college game goes by the same word: "football tonight" found nothing on a Tuesday with three bowl games (Dec 29). "nfl" and "nba" stay the pros. */

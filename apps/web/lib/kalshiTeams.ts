@@ -74,7 +74,8 @@ const SHORT_NAMES: Record<string, string[]> = {
   raptors: ["raps"], timberwolves: ["wolves", "twolves"], warriors: ["dubs"],
   "49ers": ["niners"], buccaneers: ["bucs"], chargers: ["bolts"], commanders: ["commies"], dolphins: ["phins"], jaguars: ["jags"], patriots: ["pats"], vikings: ["vikes"],
   avalanche: ["avs"], canadiens: ["habs"], canucks: ["nucks"], capitals: ["caps"], "golden knights": ["vgk"], islanders: ["isles"], lightning: ["bolts"],
-  penguins: ["pens"], predators: ["preds"],
+  penguins: ["pens"], predators: ["preds"], "carolina hurricanes": ["canes"], "ottawa senators": ["sens"],
+  gonzaga: ["zags"], "alabama crimson tide": ["bama"],
   diamondbacks: ["dbacks"], yankees: ["yanks"],
 };
 const SHORT_NAME = new RegExp(`\\b(?:${Object.keys(SHORT_NAMES).join("|")})\\b`, "gi");
@@ -82,6 +83,36 @@ const SHORT_NAME = new RegExp(`\\b(?:${Object.keys(SHORT_NAMES).join("|")})\\b`,
 export function shortNames(text: string): string[] {
   const teams = text.match(SHORT_NAME);
   return teams ? [...new Set([...teams.flatMap((t) => SHORT_NAMES[t.toLowerCase()]!), ...spursToo(text)])] : spursToo(text);
+}
+
+/** The city of a team Polymarket names by its nickname alone ("Chiefs vs. Chargers"): "kansas city chiefs", "boston celtics" and "golden state warriors" missed
+ *  their games there (Dec 31). By league: "Panthers" and "Kings" are two teams. Hockey's names are written in full, and
+ *  "golden state warriors" is searched for as "warriors" (lib/search/spelling.ts): with it here, "gold price" listed their games. */
+const CITIES: Record<string, Record<string, string>> = {
+  nba: {
+    hawks: "atlanta", nets: "brooklyn", celtics: "boston", hornets: "charlotte", bulls: "chicago", cavaliers: "cleveland", mavericks: "dallas", nuggets: "denver", pistons: "detroit",
+    rockets: "houston", pacers: "indiana indy", clippers: "los angeles", lakers: "los angeles", grizzlies: "memphis", heat: "miami", bucks: "milwaukee",
+    timberwolves: "minnesota", pelicans: "new orleans", knicks: "new york", thunder: "oklahoma city", magic: "orlando", "76ers": "philadelphia", suns: "phoenix", "trail blazers": "portland",
+    kings: "sacramento", spurs: "san antonio", raptors: "toronto", jazz: "utah", wizards: "washington", warriors: "gsw",
+  },
+  nfl: {
+    cardinals: "arizona", falcons: "atlanta", ravens: "baltimore", bills: "buffalo", panthers: "carolina", bears: "chicago", bengals: "cincinnati", browns: "cleveland", cowboys: "dallas",
+    broncos: "denver", lions: "detroit", packers: "green bay", texans: "houston", colts: "indianapolis indy", jaguars: "jacksonville jax", chiefs: "kansas city", chargers: "los angeles", rams: "los angeles lar",
+    raiders: "las vegas", dolphins: "miami", vikings: "minnesota", patriots: "new england", saints: "new orleans", giants: "new york", jets: "new york", eagles: "philadelphia",
+    steelers: "pittsburgh", seahawks: "seattle", "49ers": "san francisco", buccaneers: "tampa bay", titans: "tennessee", commanders: "washington",
+  },
+  mlb: {
+    diamondbacks: "arizona", braves: "atlanta", orioles: "baltimore", "red sox": "boston", cubs: "chicago", "white sox": "chicago", reds: "cincinnati", guardians: "cleveland", rockies: "colorado",
+    tigers: "detroit", astros: "houston", royals: "kansas city", angels: "los angeles", dodgers: "los angeles", marlins: "miami", brewers: "milwaukee", twins: "minnesota", mets: "new york",
+    yankees: "new york", phillies: "philadelphia", pirates: "pittsburgh", padres: "san diego", mariners: "seattle", giants: "san francisco", cardinals: "st louis", rays: "tampa bay",
+    rangers: "texas", "blue jays": "toronto", nationals: "washington",
+  },
+};
+const CITY_OF = Object.fromEntries(Object.entries(CITIES).map(([league, teams]) => [league, new RegExp(`\\b(?:${Object.keys(teams).join("|")})\\b`, "gi")]));
+/** Those cities, for a Polymarket bet of that league. */
+export function teamCities(niche: string, text: string): string[] {
+  const is = CITY_OF[niche], teams = is && text.match(is);
+  return teams ? [...new Set(teams.map((t) => CITIES[niche]![t.toLowerCase()]!))] : NONE;
 }
 
 /** A city with two teams: Kalshi tells them apart by a letter, "Los Angeles L". */

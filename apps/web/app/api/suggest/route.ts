@@ -3,6 +3,8 @@
 // "Search all" row. Plus `line`, how the query is understood ("Barcelona · Pays ~3x"). Target < 50 ms.
 import { canBeta } from "@/lib/beta";
 import { fullTitle } from "@/lib/card";
+import { typedSides } from "@/lib/check/named-side";
+import { polyTeamRows, TEAM_BETS, TEAM_POOL } from "@/lib/check/odds";
 import { kalshiSoon, kalshiWordHits } from "@/lib/check/kalshi-find";
 import { getKalshiHomeStore } from "@/lib/data/kalshi-home";
 import { z } from "zod";
@@ -14,6 +16,7 @@ import { entityOf, topicsTyped } from "@/lib/data/suggest";
 import { can } from "@/lib/entitlements";
 import { betQuote } from "@/lib/betFigures";
 import { apply } from "@/lib/filters/apply";
+import { sideTyped } from "@/lib/filters/sideTyped";
 import { FilterState } from "@/lib/filters/state";
 import { describe, parse } from "@/lib/search/parse";
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
@@ -73,9 +76,11 @@ export async function GET(req: Request): Promise<Response> {
       .sort((a, b) => b.count - a.count)
       .slice(0, 2);
 
-    const page = apply(store, FilterState.parse({ q, tz, view, group_by_event: false, page_size: 4, ...(view === "flags" ? { verdicts: ["worth it", "thin"] } : {}) }), undefined, undefined, { quick: true });
+    const page = apply(store, FilterState.parse({ q, tz, view, group_by_event: false, page_size: 4, ...(view === "flags" ? { verdicts: ["worth it", "thin"] } : {}) }), undefined, undefined, { quick: true, sideTyped });
     const kalshi = ks ? kalshiWordHits(ks, q, { tz }).slice(0, 3).map(({ id, question, side_index, outcome, pays }) => ({ id, question, side_index, outcome, pays, roi_pct: null })) : [];
-    const markets: SuggestResponse["markets"] = [...kalshi, ...page.rows.map((r) => {
+    const read = (s: string) => parse(s, { cities: store.search.cities, tz });
+    const teams = view === "flags" ? undefined : polyTeamRows(read(q), () => apply(store, { ...FilterState.parse({ q, tz, ...TEAM_BETS }), page_size: TEAM_POOL }, undefined, undefined, { quick: true }).rows)?.slice(0, 4);
+    const markets: SuggestResponse["markets"] = [...kalshi, ...(view === "flags" ? page.rows : teams ?? typedSides(page.rows, q, read)).map((r) => {   // a team typed is that team's bet; a pick keeps the side it is a pick on
       const s = exact ? r.side : rangeSide(r.side);
       return {
         id: r.market.id, question: fullTitle(r.market, r.side),   // as its card names it, side included

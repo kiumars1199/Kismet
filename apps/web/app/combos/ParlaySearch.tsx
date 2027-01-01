@@ -70,7 +70,7 @@ function Game({ bets, alone, isAdded, onToggle, notice }: { bets: ParlayBet[]; a
       <p className="mb-2 text-xs text-muted">{first.sport}{day && <> · {day}</>} · {first.kalshi ? "Kalshi" : "Polymarket"}</p>
       <ul>
         {bets.map((b) => (
-          <Row key={b.leg.market_id + b.leg.side_index} b={b} title={b.title.startsWith(`${name}: `) ? b.title.slice(name.length + 2).replace(/^./, (c) => c.toUpperCase()) : b.title} added={isAdded(b)} onToggle={() => onToggle(b)}
+          <Row key={b.leg.market_id + b.leg.side_index} b={b} title={(b.title.startsWith(`${name}: `) ? b.title.slice(name.length + 2).replace(/^./, (c) => c.toUpperCase()) : b.title).replace(/ \((?:.+ )?vs .+\)$/, "")} added={isAdded(b)} onToggle={() => onToggle(b)}
             reason={notice?.id === b.leg.market_id && notice.side === b.leg.side_index ? notice.text : null} />
         ))}
       </ul>
@@ -96,7 +96,7 @@ export function ParlaySearch({ search, isAdded, onToggle, notice }: Props) {
   const fresh = res?.q === q, why = res && "bets" in res ? res.why : undefined;
   return (
     <div className="grid grid-cols-1 gap-3">
-      <form role="search" onSubmit={(e) => { e.preventDefault(); input.current?.blur(); }} className="relative">
+      <form role="search" aria-label="Search bets to add" onSubmit={(e) => { e.preventDefault(); input.current?.blur(); }} className="relative">
         <svg className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.8-3.8" /></svg>
         <input ref={input} type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={80} value={text} onChange={(e) => setText(e.target.value)}
           aria-label="Search a team or game to add" placeholder="Search a team or game"

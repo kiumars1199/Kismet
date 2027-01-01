@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Dec 22: one failed /api/me or /api/data left a signed-in user with an empty My list for the whole visit.
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { _resetMe } from "@/lib/me";
 import { loadAccount } from "./boot";
 
@@ -75,4 +75,34 @@ it("a slow failure, then an answer: still loads", async () => {
   const p = loadAccount(() => true);
   await vi.advanceTimersByTimeAsync(120_000);
   expect((await p)?.repo?.snapshot("watchlist")).toHaveLength(1);
+});
+
+// Dec 31: /api/data was asked for only once /api/me had answered, so My bets and My list waited for both, one after the other.
+describe("a page made for someone with a session", () => {
+  beforeEach(() => { document.body.dataset.session = "in"; });
+  afterEach(() => { delete document.body.dataset.session; });
+  it("asks who it is and for their rows at the same time, once each", async () => {
+    const calls: string[] = [], began = Date.now();
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => { calls.push(u); await new Promise((r) => setTimeout(r, 400)); return ok(u === "/api/me" ? me : rows); }));
+    let done = 0;
+    const p = loadAccount(() => true).then((v) => { done = Date.now() - began; return v; });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect((await p)?.repo?.snapshot("watchlist")).toHaveLength(1);
+    expect(calls.sort()).toEqual(["/api/data", "/api/me"]);
+    expect(done).toBe(400);
+  });
+  it("the session had ended: a guest, whatever the rows said", async () => {
+    serve({ "/api/me": [() => ok({ ...me, user: null })], "/api/data": [() => ok(rows)] });
+    expect(await run()).toMatchObject({ repo: null });
+  });
+  it("rows that failed the first time are asked for again, no more often than before", async () => {
+    const calls = serve({ "/api/me": [() => ok(me)], "/api/data": [down, () => ok(rows)] });
+    expect((await run())?.repo?.snapshot("watchlist")).toHaveLength(1);
+    expect(calls.filter((c) => c === "/api/data")).toHaveLength(2);
+  });
+  it("no answer to who it is: the rows are asked for afresh with the next try", async () => {
+    const calls = serve({ "/api/me": [down, () => ok(me)], "/api/data": [() => ok({ ...rows, watchlist: [] }), () => ok(rows)] });
+    expect((await run())?.repo?.snapshot("watchlist")).toHaveLength(1);
+    expect(calls.filter((c) => c === "/api/data")).toHaveLength(2);
+  });
 });

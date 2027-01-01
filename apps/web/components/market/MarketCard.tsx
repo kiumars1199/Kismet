@@ -5,10 +5,13 @@
 // The question link covers the card (opens the drawer); star and alert sit above it.
 import { fullTitle, plainTitle } from "@/lib/card";
 import Link from "next/link";
+import { memo } from "react";
 import type { ApiRow } from "@/lib/api";
 import { useWhen } from "./When";
 import { winsPhrase, pct, priceAsOf, sideEdge } from "@/lib/format";
 import { betFigures, NOT_A_PICK, RETURN_HELP_ONE } from "@/lib/betFigures";
+import { chanceLineText, chanceOf, wholePct } from "@/lib/chance-line";
+import { sideHasEdge } from "@/lib/data/edge";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
 import { WatchStar } from "@/components/watch/WatchStar";
 import { VenueIconLink } from "@/components/trade/TradeButton";
@@ -18,7 +21,8 @@ import { AlertLink, Notes } from "./bits";
 import { PTS_HELP, VERDICT_TONE, plainBasis, returnTone, rowNotes, topicLabel } from "./labels";
 import { LowerConfidence, TierNote } from "./TierNote";
 
-export function MarketCard({ r, pro = false, notes = true, inEvent = false }: { r: ApiRow; pro?: boolean; notes?: boolean; inEvent?: boolean }) {
+/** Drawn again only when its own bet changes: All bets has a hundred of them, and opening a group or a filter drew them all (Dec 31). */
+export const MarketCard = memo(function MarketCard({ r, pro = false, notes = true, inEvent = false }: { r: ApiRow; pro?: boolean; notes?: boolean; inEvent?: boolean }) {
   const { open } = useOpenDrawer();
   const { market: m, side: s } = r;
   // the bet itself, as Today names it: "Spread: FC Barcelona (-1.5)" headed a bet on Mallorca (Dec 24). inEvent: the page's heading names the game already
@@ -49,8 +53,11 @@ export function MarketCard({ r, pro = false, notes = true, inEvent = false }: { 
         </a>
         {/* no "·" separators: on a 390 px card they wrapped to the start or end of a line */}
         <p data-testid="one-bet" className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-sm" title={plainBasis(m, s)}>
-          <span className="whitespace-nowrap" title={f.feeHelp}><span className="font-heading font-bold">Pays {f.pays}</span> <span className="text-soft">after the fee</span></span>
-          <span className="whitespace-nowrap text-soft" title={`Won ${f.winPct} of the time in similar past bets`}>{winsPhrase(f.wins)}</span>
+          <span className="whitespace-nowrap" title={f.feeHelp}><span className="font-heading font-bold">Pays {f.pays}</span> <span className="text-soft">after the fee,</span></span>
+          {/* Dec 31: a bet we don't rate said "wins about 3 in 10" from our old record, and 90% on its own page. It has one chance everywhere: chanceOf */}
+          {sideHasEdge(m, s)
+            ? <span className="whitespace-nowrap text-soft" title={`Won ${f.winPct} of the time in similar past bets`}>{winsPhrase(f.wins)}</span>
+            : <span data-testid="card-chance" className="whitespace-nowrap text-soft" title={chanceLineText(chanceOf(m, s))}>{wholePct(chanceOf(m, s).p)} chance</span>}
         </p>
         <div className="mt-0.5 text-xs text-muted">
           Bet {s.outcome} at {pct(f.ask)}
@@ -93,4 +100,4 @@ export function MarketCard({ r, pro = false, notes = true, inEvent = false }: { 
       </div>
     </div>
   );
-}
+});

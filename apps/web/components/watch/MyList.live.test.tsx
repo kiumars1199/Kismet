@@ -9,7 +9,7 @@ let answer: (id: string) => Promise<Market>;
 const T = 1_798_250_000, id = "kalshi:KXNBAGAME-26DEC27SACDEN-DEN";
 const items = [{ id: "w1", market_id: id, side_index: 0, note: null, target_price: null, created_at: "2026-12-26T00:00:00Z", snapshot: { question: "Sacramento at Denver", outcome: "Denver", ask: 0.6, roi_pct: 0, saved_side: 0, closes_at: T + 86_400 } }];
 vi.mock("next/navigation", () => ({ usePathname: () => "/watchlist", useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push() {}, refresh() {} }) }));
-vi.mock("@/lib/repo/hooks", () => ({ useCollection: (c: string) => (c === "watchlist" ? items : []), useProfile: () => ({ favorite_topics: [], default_stake_usd: 10 }), useStoreState: () => ({ ready: true, status: "ready" }) }));
+vi.mock("@/lib/repo/hooks", () => ({ useCollection: (c: string) => (c === "watchlist" ? items : []), usePicked: (c: string, pick: (rows: unknown[]) => unknown) => pick(c === "watchlist" ? items : []), useProfile: () => ({ favorite_topics: [], default_stake_usd: 10 }), useStoreState: () => ({ ready: true, status: "ready" }) }));
 vi.mock("@/lib/entitlements", () => ({ useEntitlements: () => ({ can: () => true, canBeta: () => true, quota: () => 1000, known: true, tier: "pro" }) }));
 vi.mock("@/lib/api", async (real) => ({ ...(await real<object>()), fetchRow: (x: string) => { asked.push(x); return answer(x); } }));
 const { MyList, LIST_LOOK_MS } = await import("./MyList");

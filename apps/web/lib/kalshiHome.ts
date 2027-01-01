@@ -44,12 +44,17 @@ const plainBps = (s: string): string => s.replace(/(^|\s)([<>]?) ?(\d{1,3})(\+?)
   `${before}${way === ">" ? "more than " : way ? "less than " : ""}${Number(n) / 100}%${plus && " or more"} (${way}${n}${plus} bps)`);
 
 /** "CPI YoY in December" -> "Yearly inflation (CPI) in December": YoY is an economist's shorthand, CPI stays because Kalshi's page says it (Dec 30). */
-const plainCpi = (s: string): string => s.replace(/^CPI YoY\b/i, "Yearly inflation (CPI)");
+const plainCpi = (s: string): string => s.replace(/^CPI YoY\b/i, "Yearly inflation (CPI)")
+  .replace(/^Oscar Winner: ([^:]+)$/i, "$1 Oscar");   // "Oscar Winner: Best Picture: Dune: Part Three" (Dec 31)
+
+/** Kalshi writes bitcoin's price "$50,000" and gold's "$3448": every price of a thousand dollars and up gets its comma (Dec 31). */
+const commas = (s: string): string => s.replace(/\$(\d{4,})(?!\d|,)/g, (_, n: string) => `$${n.replace(/\B(?=(?:\d{3})+$)/g, ",")}`)
+  .replace(/(\d\.99)99\b/g, "$1");   // the S&P's "7,500 to 7,524.9999"
 
 /** The plain title: "Juventus to beat Udinese" when the question is "A vs B" / "A at B" and the side is exactly A or B; else "Question: Outcome" as before
  *  (ties, totals, and sides whose name is not one of the two written in the question, e.g. a city for a team). */
 export function kalshiTitle(question: string, outcome: string): string {
-  const q = plainCpi(plainBps(question.replace(/\s+/g, " ").trim())), o0 = plainBps(outcome.replace(/\s+/g, " ").trim());
+  const q = plainCpi(plainBps(question.replace(/\s+/g, " ").trim())), o0 = commas(plainBps(outcome.replace(/\s+/g, " ").trim()));
   // The No side of a Kalshi market is "Not <Yes label>" (kalshi-home.ts kalshiSide): read it as the opposite of the Yes label.
   const neg = /^not /i.test(o0), o = neg ? o0.slice(4) : o0;
   const again = (q2: string, o2: string) => kalshiTitle(q2, neg ? `Not ${o2}` : o2);
@@ -186,7 +191,8 @@ export function kalshiTitle(question: string, outcome: string): string {
 const namesNumber = (q: string, end: string): boolean =>
   /^[^?]+\?$/.test(q) && /^(?:not |above |below |over |under |between |at least |at most |less than |more than |fewer than )*[-$€£]?\d/i.test(end)
   && !/\b(?:who|which|what|when|where|how|will|is|are|was|does|do|did|can|could|has|have|should)\b/i.test(q);
-const numberName = (q: string): string => q.replace(/\?$/, "").replace(/^BTC (?=price)/, "Bitcoin ").replace(/^ETH (?=price)/, "Ethereum ");
+const numberName = (q: string): string => q.replace(/\?$/, "").replace(/^BTC (?=price)/, "Bitcoin ").replace(/^ETH (?=price)/, "Ethereum ")
+  .replace(/^Jobs numbers (?=in\b)/, "Jobs added ");   // "Jobs numbers in Dec 2026: Above 100,000" never said a hundred thousand of what (Dec 31)
 /** What a bet is about, without its answer, in the words its title uses: the path above the title on its page. */
 export const kalshiAbout = (question: string, outcome: string): string => (namesNumber(question.trim(), outcome.replace(/^not /i, "")) ? numberName(question.trim()) : plainCpi(question.trim()));
 

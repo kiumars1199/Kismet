@@ -8,16 +8,35 @@ import { collegeWords } from "@/lib/collegeTeams";
 import { leagueWords } from "@/lib/kalshiLeagues";
 import { gameCode, kalshiGameKey, kalshiSearchRank } from "@/lib/kalshiGame";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
-import { kalshiNicknames, nicknamed, shortNames } from "@/lib/kalshiTeams";
+import { kalshiNicknames, nicknamed, shortNames, teamCities } from "@/lib/kalshiTeams";
 import type { StoreMarket } from "@/lib/types";
 import { isNamedAnswer, likeliestFirst, questionOf } from "./favoritesFirst";
 import { SLUG_URL } from "./parse";
-import { alsoTyped, asSearched, fold } from "./spelling";
+import { WHOLE, alsoTyped, asSearched, fold } from "./spelling";
 import { WordIndex, type Fuzzy } from "./wordIndex";
 
 export const tokenize = (s: string) => fold(s).split(/[^a-z0-9.]+/).map((t) => t.replace(/^\.+|\.+$/g, "")).filter(Boolean);
 
-export const typo: Fuzzy = (term) => (/\d/.test(term) ? 0 : term.length >= 9 ? 2 : term.length >= 5 ? 1 : 0);
+/** Names people type that are spelled right, a letter or two from somebody else's. With no bet on them the search guessed: "salah" listed Sarah Huckabee Sanders,
+ *  "ohtani" Al Thani, "canelo" Díaz-Canel, "hurts" Ted Hurst (Dec 31, the real list). Nothing found is the true answer. */
+const SPELLED = new Set(("draymond salah haaland mbappe messi ronaldo neymar bellingham palmer foden rodri yamal griezmann saliba isak wirtz lebron curry durant jokic tatum booker edwards morant harden embiid maxey flagg " +
+  "ingram butler mahomes kelce allen burrow hurts barkley jefferson chase henry purdy stroud daniels maye jacobs goff gibbs parsons garrett rodgers bowers crosby ovechkin mcdavid matthews makar pastrnak bedard celebrini hughes " +
+  "judge ohtani betts trout harper skubal skenes sinner alcaraz djokovic medvedev swiatek gauff osaka serena scheffler mcilroy tiger woods spieth hamilton norris leclerc mcgregor pereira adesanya usyk joshua canelo crawford " +
+  "drake kendrick beyonce rihanna adele weeknd eminem oscars grammys emmys spiderman batman moana shrek biden harris obama newsom starmer macron").split(" "));
+/** Everyday words the same happened to: "wheat" listed 1,221 Oklahoma City Thunder bets (heat), "trial" the Trail Blazers, "recession" longest receptions, "valentine"
+ *  Palestine. A plural whose singular is a bet's word ("goals", "robots") is not here: that guess is right. */
+const WORDS = new Set(("recession wheat sugar cattle bonds trial independent flood chess poker interception interceptions birdie ballon singer concert streaming premiere iphone border alive loser losers police valentine " +
+  "bread burger water solar trucks crash marines bombs shooter terror swing bettor words phrase leaks winger pitcher catcher batter running punter coaches managers owner owners pitch mascot batting streak trick walks " +
+  "comedy drama anime manga marvel franchise watches sculpture novel nobel hiking hunting kitten fence media hackers server april loans debit nurse diving luger padel ashes serie squid " +
+  "joker bridgerton andor zelda matrix letterman colbert rogan ellen parton willie daytona cotton layoffs mcdonalds paramount slack settlement execution").split(" "));
+/** Manchester City against Leeds United holds both words of "manchester united" (Dec 31). */
+const otherManchester = (m: StoreMarket): boolean => { const t = `${m.question} ${m.event}`; return /manchester city/i.test(t) && !/man(?:chester)? u/i.test(t); };
+/** The awards, not a man: "oscars" listed Oscar Delp's touchdown (Dec 31). */
+const AWARDS = /\b(?:oscars|emmys|grammys)\b/i;
+/** "golden state" is only ever "Warriors" in these bets, so it listed the Georgia State Panthers (Dec 31). Kalshi's own list writes the city. */
+const asWritten = (typed: string): string => asSearched(typed.toLowerCase()).replace(/\bgolden state\b(?! valk)/g, "warriors");
+
+export const typo: Fuzzy = (term) => (/\d/.test(term) || SPELLED.has(term) || WORDS.has(term) ? 0 : term.length >= 9 ? 2 : term.length >= 5 ? 1 : 0);
 /** `w` with two neighbouring letters the other way round: "cheifs", "eagels" (Dec 26). Two letters off for `typo`, one slip on a phone. */
 export const swaps = (w: string): string[] => (w.length < 5 || /\d/.test(w) ? [] : [...w.slice(1)].flatMap((c, k) => (c === w[k] ? [] : [w.slice(0, k) + c + w[k] + w.slice(k + 2)])));
 /** `q` with each word that finds nothing by itself put right, or null when one can't be. Word by word, so a long search of common words costs a few
@@ -25,7 +44,7 @@ export const swaps = (w: string): string[] => (w.length < 5 || /\d/.test(w) ? []
 function unswapped(q: string, finds: (word: string) => boolean): string | null {
   const words: string[] = [];
   for (const w of tokenize(q)) {
-    const right = finds(w) ? w : swaps(w).find(finds);
+    const right = finds(w) ? w : SPELLED.has(w) || WORDS.has(w) ? undefined : swaps(w).find(finds);
     if (!right) return null;
     words.push(right);
   }
@@ -72,7 +91,7 @@ const SEARCH_SLICE = 4000;
 /** buildSearch, stopping every SEARCH_SLICE bets so a caller can let other requests run (lib/data/store.ts prepareSearch). */
 export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string, StoreMarket[]>): Generator<void, SearchIndex> {
   const ents = new Map<string, Entity>();
-  const bets = new WordIndex(BOOSTS, tokenize, alsoTyped);
+  const bets = new WordIndex(BOOSTS, tokenize, alsoTyped, WHOLE);
   // the game each Kalshi bet is on (0 = none) and its place among that game's bets
   const games = new Map<string, number>(), game: number[] = [], rank: number[] = [];
   for (const [i, m] of markets.entries()) {
@@ -93,7 +112,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       m.question, m.event,
       m.sides.map((s) => s.outcome).join(" "),
       [...names, ...kalshiNicknames(m.kalshi_ticker), ...leagueWords(m.kalshi_ticker), ...(m.kalshi_ticker ? collegeWords(m.kalshi_ticker, m.question, m.sides[0]?.outcome) : []), ...shortNames(`${m.question} ${m.event}`)].join(" "),
-      [...m.tags, m.niche, ...[...topicsOf(m)].map((id) => (id === "weather.precipitation" ? "Precipitation" : TAXONOMY[id]?.label ?? ""))].join(" "),
+      [...m.tags, m.niche, ...(m.kalshi_ticker ? [] : teamCities(m.niche, `${m.question} ${m.event}`)), ...[...topicsOf(m)].map((id) => (id === "weather.precipitation" ? "Precipitation" : TAXONOMY[id]?.label ?? ""))].join(" "),
     ]);
   }
   bets.done();
@@ -120,7 +139,7 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
     slug,
     cities,
     find(typed) {
-      const q = asSearched(typed.toLowerCase());
+      const q = asWritten(typed);
       if (!q.trim()) return null;
       const direct = slug(typed);
       if (direct) return direct;
@@ -130,6 +149,8 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       if (!res.length) res = bets.search(q, typo);
       const put = res.length ? null : unswapped(q, (w) => bets.knows(w, typo));
       if (put) res = bets.search(put, typo);
+      if (AWARDS.test(typed)) res = res.filter(({ doc }) => markets[doc]!.category !== "sports");
+      if (/\bmanchester united\b/.test(q)) res = res.filter(({ doc }) => !otherManchester(markets[doc]!));
       // "colts" listed 36 first-touchdown bets before the game itself (Dec 26: short titles score higher). Of one game's bets who wins comes first,
       // then the spread and the total; the game as a whole keeps the place its best match earned.
       // A game has up to 33 spreads and 29 totals: the ones nearest to even lead ("blazers wizards" began with over 195.5 at 95%), the named team's
@@ -162,11 +183,11 @@ export function* searchSteps(markets: StoreMarket[], bySlugOf: () => Map<string,
       return new Map(placed);
     },
     has(typed) {
-      const q = asSearched(typed.toLowerCase());
+      const q = asWritten(typed);
       return tokenize(q).length > 0 && bets.search(q).length > 0;
     },
     entities(typed, limit, guess = true) {
-      const q = asSearched(typed.toLowerCase());
+      const q = asWritten(typed);
       if (!tokenize(q).length) return [];
       let res = named.search(q);
       if (!res.length && guess) res = named.search(q, typo);

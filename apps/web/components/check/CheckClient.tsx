@@ -9,6 +9,7 @@ import { useSearchParams } from "next/navigation";
 import { usePush } from "@/components/shell/LinkPending";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useEarlyText } from "@/lib/earlyText";
+import { moreHits } from "@/lib/check/moreHits";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import type { CheckExamplesResponse } from "@/app/api/check/examples/route";
 import { compute, ERROR_TEXT } from "@/lib/check/compute";
@@ -485,6 +486,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
           ))}
         </ul>
       )}
+      {!showing && !parseLink(text) && moreHits(hits.length) && <p data-testid="check-more" className="text-sm text-muted">{moreHits(hits.length)}</p>}
       {!busy && hits.length === 0 && text && found === null && null}
 
       {found?.kind === "missing" && (

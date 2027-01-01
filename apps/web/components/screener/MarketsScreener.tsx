@@ -3,7 +3,7 @@
 // /markets "All markets" (F-01): grouped rows on desktop, compact cards on mobile, URL-driven.
 import { cleanEventLine } from "@/lib/format";
 import { Ago } from "@/components/clock";
-import { useEffect, useMemo, useState } from "react";
+import { startTransition, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { fetchEventListed, groupRows, type ApiGroup, type ApiRow, type MarketsResponse } from "@/lib/api";
 import { emptyList } from "@/lib/filters/empty";
 import { NO_KALSHI_FILTERS, kalshiFiltered, kalshiPill } from "@/lib/filters/kalshiList";
@@ -34,6 +34,15 @@ import { VenueAvailabilityBar } from "@/components/venues/VenueAvailability";
 const VENUES = [["all", "All"], ["kalshi", "Kalshi"], ["polymarket", "Polymarket"]] as const;
 
 type Expanded = Record<string, { rows?: ApiRow[]; loading?: boolean; failed?: boolean }>;
+
+/** What a phone's page comes with: about three screens. */
+const FIRST_ITEMS = 16;
+const noChange = () => () => {};
+/** The room of the items not drawn yet: a card as tall as .card-offscreen guesses it (app/globals.css, by the phone's width), a heading, a "more" button, and the gaps. */
+export function roomFor(items: { kind: Item["kind"] }[]): string {
+  const cards = items.filter((it) => it.kind === "row").length;
+  return `calc(${cards} * var(--card-room) + ${items.reduce((a, it) => a + 10 + (it.kind === "group" ? 32 : it.kind === "more" ? 44 : 0), -10)}px)`;
+}
 
 /** initial: the server's /api/markets page 1 for this URL (no first fetch). */
 export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: MarketsResponse; scannedAt?: number; kalshiOn?: boolean } = {}) {
@@ -86,16 +95,23 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
 
   // every list on the page counts: a search whose only bets are on Kalshi, or not priced yet, read "0 bets match" above them (Dec 24)
   const found = (data?.total ?? 0) + (data?.kalshi?.total ?? 0) + (data?.unpriced?.total ?? 0);
-  const empty = emptyList(state);
+  const empty = emptyList(state, data?.facets?.chance?.long);
 
   // QA-A #46: the scan the rows on screen come from; the header pill names the same one
   const scanned = data?.scanned_at ?? scannedAt ?? meta?.meta.scanned_at;
   usePublishScan(scanned);
   const cardList = useBackToCard<HTMLUListElement>();
   const table = <MarketTable items={items} sort={state.sort} onSort={(sort) => set({ sort })} onToggleGroup={toggle} pro={pro} loading={loading} />;
+  // Reload on a phone: 194 cards were in the page and started before the first could be tapped (0.5 s busy, 1.1 s to see it, on a slow one; Dec 31).
+  // The page comes with the first screens of cards and the room of the rest, so its height and the place on it are the same; the rest is drawn right
+  // after, giving way to taps. Only for a page as it loads: coming here or going back inside the site, the whole list is there at once.
+  const starting = useSyncExternalStore(noChange, () => false, () => true);
+  const [whole, setWhole] = useState(!starting);
+  useEffect(() => startTransition(() => setWhole(true)), []);
+  const later = whole ? [] : items.slice(FIRST_ITEMS);
   const cards = (
               <ul ref={cardList} className={`flex flex-col gap-2.5 ${loading ? "opacity-60" : ""}`}>
-                {items.map((it) =>
+                {(whole ? items : items.slice(0, FIRST_ITEMS)).map((it) =>
                   it.kind === "group" ? (
                     <li key={`g${it.g.event_id}`} className="px-1 pt-3 font-heading text-sm font-semibold text-soft">{cleanEventLine(it.g.event)}</li>
                   ) : it.kind === "row" ? (
@@ -108,6 +124,7 @@ export function MarketsScreener({ initial, scannedAt, kalshiOn }: { initial?: Ma
                     </li>
                   ),
                 )}
+                {later.length > 0 && <li aria-hidden="true" data-testid="cards-room" style={{ height: roomFor(later) }} />}
               </ul>
   );
 

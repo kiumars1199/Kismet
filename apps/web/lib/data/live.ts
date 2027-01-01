@@ -3,7 +3,7 @@
 // so any number of people polling every 10 s cost Kalshi about one small request per instance per 10 s. Same answer for everyone (no personal pick).
 import { canBeta } from "@/lib/beta";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
-import { groupLive, liveAsk, liveCandidates, LIVE_MAX_GAMES, LIVE_REFRESH_MS, type LiveBody } from "@/lib/live";
+import { groupLive, liveAsk, liveCandidates, LIVE_MAX_GAMES, LIVE_REFRESH_MS, nextGames, type LiveBody } from "@/lib/live";
 import { liveQuotes, liveQuotesOn } from "./kalshi-live";
 import { getKalshiIndex } from "./store";
 
@@ -14,11 +14,13 @@ export const _resetLive = () => { held = undefined; inflight = undefined; };
 async function build(nowS: number): Promise<LiveBody> {
   const ix = await getKalshiIndex();
   const all = ix ? liveCandidates(ix.rows, nowS, ix.feeMult) : [], cands = liveAsk(all, nowS);
-  if (!cands.length) return { games: [], at: nowS };
+  const none = (): LiveBody => ({ games: [], at: nowS, next: ix ? nextGames(ix.rows, nowS) : [] });
+  if (!cands.length) return none();
   if (!liveQuotesOn()) return { games: [], at: nowS, unavailable: true };
   const q = await liveQuotes(cands.map((c) => c.ticker));
   if (!q.size) return { games: [], at: nowS, unavailable: true };   // Kalshi did not answer: say so, never an empty "no games"
   const body = groupLive(cands, new Map([...q].map(([t, v]) => [t, v.yes])), nowS);
+  if (!body.games.length) return none();   // started, but nothing on them is sold any more
   return new Set(all.map((c) => c.key)).size > LIVE_MAX_GAMES ? { ...body, more: true } : body;
 }
 

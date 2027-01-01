@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { input } from "@/components/kit";
-import { foundLine, useBetSearch } from "@/components/search/useBetSearch";
+import { cutLine, foundLine, useBetSearch } from "@/components/search/useBetSearch";
 import { hitPays } from "@/lib/mult";
 import { useCollection } from "@/lib/repo/hooks";
 import { useEntitlements } from "@/lib/entitlements";
@@ -42,6 +42,7 @@ export function AddToList() {
           ))}
         </ul>
       )}
+      {cutLine(found) && <p className="text-sm text-muted">{cutLine(found)}</p>}
     </div>
   );
 }

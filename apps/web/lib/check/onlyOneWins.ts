@@ -9,6 +9,32 @@ type Leg = { marketId: string; side: 0 | 1; event: string };
 /** The question: the bet's ticker without its answer. Not the leg's eventId, which for a game is shared with its spread and total. */
 const questionOf = (marketId: string) => marketId.replace(/-[^-]*$/, "");
 
+/** A game's winner, or a team to win it by so many points: the league, the game, the team ("KXNFLSPREAD-26DEC27COLHOU-HOU3" is Houston). Whole games only: a
+ *  team can win the first half and lose, and a tennis player can win more games and lose the match (KXATPMATCH, so not here). */
+const WINS = /^kalshi:KX([A-Z0-9]*?)(GAME|SPREAD)-([^-]+)-([A-Z]+)[\d.]*$/i, PART = /(?:\d[HQP]|F5|TEAM)$/i;
+
+/** The event of a game these legs ask two teams to win: "Dallas to win" with "New York to win by more than 5", the same with Dallas not to win and
+ *  Dallas by more than 5, or both teams by so many. */
+function twoSides(legs: readonly Leg[]): string | null {
+  const wins = new Map<string, string>(), byPoints = new Set<string>(), not = new Set<string>();
+  for (const l of legs) {
+    const [, league, kind, game, team] = WINS.exec(l.marketId) ?? [];
+    if (!team || PART.test(league!) || team.toUpperCase() === "TIE") continue;
+    const g = `${league}-${game}`.toUpperCase(), t = `${g}-${team}`.toUpperCase(), spread = kind!.toUpperCase() === "SPREAD";
+    if (l.side === 0) {
+      if (not.has(t) && spread) return l.event;
+      const other = wins.get(g);
+      if (other !== undefined && other !== t) return l.event;
+      wins.set(g, t);
+      if (spread) byPoints.add(t);
+    } else if (!spread) {
+      if (byPoints.has(t)) return l.event;
+      not.add(t);
+    }
+  }
+  return null;
+}
+
 /** The event two of these legs say has two different winners, else null. "Pro Football Champion: San Francisco" with "...: Buffalo" was shown at a 6%
  *  chance and "$10 pays $155" (Dec 30), and it could only lose. */
 export function twoWinners(legs: readonly Leg[]): string | null {
@@ -19,5 +45,5 @@ export function twoWinners(legs: readonly Leg[]): string | null {
     if (other !== undefined && other !== l.marketId) return l.event;
     yes.set(q, l.marketId);
   }
-  return null;
+  return twoSides(legs);
 }

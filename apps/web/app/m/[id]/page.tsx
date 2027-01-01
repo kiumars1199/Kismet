@@ -11,7 +11,7 @@ import { SlowDownState } from "@/components/screener/SlowDownState";
 import { cleanEventLine } from "@/lib/format";
 import { betQuote } from "@/lib/betFigures";
 import { chanceOf, wholePct } from "@/lib/ice-home";
-import type { Market, StoreMarket } from "@/lib/types";
+import type { Market, Side, StoreMarket } from "@/lib/types";
 import { MarketDetailPage } from "@/components/market/MarketDetailPage";
 import { actionReserve } from "@/lib/trade/reserve";
 import { InviteRef } from "@/components/share/InviteRef";
@@ -20,7 +20,7 @@ import { requestZone } from "@/lib/zone-server";
 import { Breadcrumbs } from "@/components/shell/Breadcrumbs";
 import { topicCrumb } from "@/components/market/labels";
 import { authEnabled, getMe, getUser } from "@/lib/auth/server";
-import { TEASER_DESCRIPTION, marketTeaser } from "@/lib/teaser";
+import { TEASER_DESCRIPTION, marketTeaser, onSide } from "@/lib/teaser";
 import { shareableFacts } from "@/lib/share/card-data";
 import { canBeta } from "@/lib/beta";
 import { kalshiDetail, isKalshiId } from "@/lib/data/kalshi-detail";
@@ -30,7 +30,7 @@ import { getKalshiHomeStore, preloadKalshi } from "@/lib/data/kalshi-home";
 import { nowFor } from "@/lib/filters/apply";
 import { freeView } from "@/lib/data/gate";
 import { can } from "@/lib/entitlements";
-import { plainTitle } from "@/lib/card";
+import { fullTitle, plainTitle } from "@/lib/card";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { KalshiBetLive } from "@/components/market/KalshiBetLive";
@@ -38,9 +38,9 @@ import { KalshiOver, PolymarketOver } from "@/components/market/KalshiOver";
 import { clientKey, rateLimit } from "@/lib/abuse";
 
 /** M7: the share description in chance language: "70% chance to win, pays 1.47x". No return claim. */
-const chanceToWin = (m: StoreMarket): string => {
-  const pays = betQuote(m, m.best).paysText;
-  return `${wholePct(chanceOf(m, m.best).p)} chance to win${pays ? `, pays ${pays}` : ""}`;
+const chanceToWin = (m: StoreMarket, s: Side): string => {
+  const pays = betQuote(m, s).paysText;
+  return `${wholePct(chanceOf(m, s).p)} chance to win${pays ? `, pays ${pays}` : ""}`;
 };
 
 export const dynamic = "force-dynamic";
@@ -63,7 +63,7 @@ const teaser = cache(async () => authEnabled() && !(await getUser()));
 /** F13: the link preview is the public share image. A link a signed-in person shared carries `s` (side) and `sig`; the
  *  image shows the Free-banded numbers only for a valid signature, so the description says the same: the numbers line
  *  for a valid signature, the sign-up line otherwise. */
-const preview = async (id: string, title: string, fallback: string, sp: { s?: string; sig?: string }): Promise<Metadata> => {
+const preview = async (id: string, title: string, fallback: string, sp: { side?: string; s?: string; sig?: string }): Promise<Metadata> => {
   const side = Number(sp.s);
   // the same rule as the image: a valid signature on a flagged bet
   const facts = typeof sp.sig === "string" && Number.isInteger(side) ? await shareableFacts(id, side, sp.sig) : null;
@@ -71,7 +71,8 @@ const preview = async (id: string, title: string, fallback: string, sp: { s?: st
   const description = facts && (facts.mult || facts.chance)
     ? `${[facts.mult && `Pays ${facts.mult}`, facts.chance].filter(Boolean).join(" · ")}. Market analytics, not financial advice.`
     : fallback;
-  const url = `/api/og/bet/${encodeURIComponent(id)}${signed ? `?s=${side}&sig=${encodeURIComponent(sp.sig!)}` : ""}`;
+  const on = linkSide(sp);
+  const url = `/api/og/bet/${encodeURIComponent(id)}${signed ? `?s=${side}&sig=${encodeURIComponent(sp.sig!)}` : on === null ? "" : `?side=${on}`}`;
   const images = [{ url, width: 1200, height: 630, alt: title }];
   return { title, description, openGraph: { title, description, type: "website", images }, twitter: { card: "summary_large_image", title, description, images: [url] } };
 };
@@ -104,6 +105,8 @@ const loadPolyOver = cache(async (id: string) => polyOver(id, async () => {
   const [me, h] = await Promise.all([getMe(), headers()]);
   return !(await rateLimit("book", clientKey(new Request("http://page/", { headers: h }), me.user?.id)));
 }).catch(() => null));
+/** The side a link is about: ?side= (a bet opened or copied), or ?s= (Share). */
+function linkSide(sp: { side?: string; s?: string; sig?: string }): 0 | 1 | null { return sp.sig ? sideOf(sp.s) : sideOf(sp.side) ?? sideOf(sp.s); }
 const sideOf = (s?: string): 0 | 1 | null => (s === "0" ? 0 : s === "1" ? 1 : null);
 const overMeta = async (id: string): Promise<Metadata> => ({ title: (await loadPolyOver(id))?.name ?? "Market", robots: { index: false } });
 
@@ -117,13 +120,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     // signed out, the page below only sends them to sign up: a fresh server loaded all the bet data (4.7 s, Dec 23) for a title nobody sees
     if (await teaser()) return { title: "Kalshi bet", robots: { index: false } };
     const m = (await loadKalshi(kid).catch(() => null))?.m;   // cached: the page below reads the same one
-    return { title: m ? kalshiTitle(m.question, m.sides[kalshiSide(m, sp.side)]!.outcome) : "Kalshi bet", robots: { index: false } };
+    return { title: m ? kalshiTitle(m.question, m.sides[kalshiSide(m, sp.side)]!.outcome) : (await loadOver(kid).catch(() => null))?.names[sideOf(sp.side) ?? 0] ?? "Kalshi bet", robots: { index: false } };
   }
   if (await teaser()) {
     const id = (await params).id;
     const t = await marketTeaser(id).catch(() => undefined);   // undefined: no data yet, which is not a bet that is gone
     if (t === undefined) return { title: "Market" };
-    return t ? preview(id, t.title, TEASER_DESCRIPTION, sp) : overMeta(id);
+    return t ? preview(id, onSide(t, linkSide(sp)).title, TEASER_DESCRIPTION, sp) : overMeta(id);
   }
   let data: MarketResponse | null;
   try {
@@ -133,7 +136,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   }
   if (!data) return overMeta((await params).id);
   const m = data.market;
-  return preview(m.id, m.question, `${chanceToWin(m)}, based on past results. Market analytics, not financial advice.`, sp);
+  const s = m.sides[linkSide(sp) ?? m.best.side_index] ?? m.best;   // the bet the page shows, not only its game
+  return preview(m.id, fullTitle(m, s), `${chanceToWin(m, s)}, based on past results. Market analytics, not financial advice.`, sp);
 }
 
 export default async function Page({ params, searchParams }: Props) {
@@ -168,7 +172,8 @@ export default async function Page({ params, searchParams }: Props) {
       if (!over) notFound();
       return <PolymarketOver bet={over} side={sideOf(side)} />;
     }
-    return <><InviteRef /><TeaserView t={t} path={`/m/${encodeURIComponent(id)}`} zone={await requestZone()} /></>;   // F13: ?ref=<code> remembers the sharer
+    const on = linkSide(await searchParams);
+    return <><InviteRef /><TeaserView t={onSide(t, on)} path={`/m/${encodeURIComponent(id)}${on === null ? "" : `?side=${on}`}`} zone={await requestZone()} /></>;   // F13: ?ref=<code> remembers the sharer
   }
   let data: MarketResponse | null;
   try {

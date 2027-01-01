@@ -55,15 +55,15 @@ export function IceHero({ m, s, nonPick = false }: { m: Market; s: Side; nonPick
   const price = q.ask;
   return (
     <section aria-label="Chance and payout" data-testid="ice-hero" className="flex flex-col gap-4 rounded-[22px] border border-border bg-surface p-5">
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[13px] text-muted">Chance to win</p>
-          <p data-testid="hero-chance" className={`${tight} text-[48px] font-extrabold leading-none tracking-[-0.02em] text-accent`}>{wholePct(chance)}</p>
+          <p data-testid="hero-chance" className={`${tight} text-[clamp(30px,12.3vw,48px)] font-extrabold leading-none tracking-[-0.02em] text-accent`}>{wholePct(chance)}</p>
           {c && <p data-testid="chance-line" className="mt-1 text-[13px] font-semibold text-text">{chanceLineText(c)}</p>}
         </div>
-        <div className="text-right">
+        <div className="ml-auto text-right">
           <p className="text-[13px] text-muted">Payout</p>
-          <p data-testid="hero-pays" className={`${tight} text-[48px] font-extrabold leading-none tracking-[-0.02em] text-text`}>{q.paysText ?? "—"}</p>
+          <p data-testid="hero-pays" className={`${tight} text-[clamp(30px,12.3vw,48px)] font-extrabold leading-none tracking-[-0.02em] text-text`}>{q.paysText ?? "—"}</p>
         </div>
       </div>
       <div className="flex flex-col gap-2">
@@ -73,7 +73,7 @@ export function IceHero({ m, s, nonPick = false }: { m: Market; s: Side; nonPick
         </div>
         <div className="flex justify-between text-[13px]">
           <span className="font-semibold text-accent">{c ? "Chance" : "Kismet"} {wholePct(chance)}</span>
-          <span className="text-muted">Price {wholePct(price)}</span>
+          <span className="text-muted">Price {wholePct(price)}{c?.basis === "market" && wholePct(price) !== wholePct(chance) ? " before fees" : ""}</span>
         </div>
       </div>
       <p data-testid="gap-sentence" className="text-[15px] leading-snug text-text">{c ? nonPickSentence(c, price) : gapSentence(s, price)}</p>
@@ -110,7 +110,7 @@ export function PriceToday({ m, s, nonPick = false }: { m: Market; s: Side; nonP
   return (
     <section aria-labelledby="today-h" data-testid="price-today" className="flex min-h-[140px] flex-col gap-2">
       <div className="flex items-baseline justify-between">
-        <h3 id="today-h" className={`${tight} text-lg font-bold`}>Price today</h3>
+        <h2 id="today-h" className={`${tight} text-lg font-bold`}>Price today</h2>
         {has && <span data-testid="price-today-move" className="text-[13px] text-muted">{wholePct(a)} → {wholePct(b)}</span>}
       </div>
       {failed   // it said "No price history for this bet yet": nobody knew (Dec 25)
@@ -167,7 +167,7 @@ export function HowToPlace({ m, s, nonPick = false }: { m: Market; s: Side; nonP
   ];
   return (
     <section aria-labelledby="how-h" data-testid="how-to-place" className="flex flex-col gap-3">
-      <h3 id="how-h" className={`${tight} text-lg font-bold`}>How to place it</h3>
+      <h2 id="how-h" className={`${tight} text-lg font-bold`}>How to place it</h2>
       <ol className="flex flex-col gap-3">
         {steps.map((t, i) => (
           <li key={i} className="flex items-start gap-3 text-[15px] text-text">
@@ -191,7 +191,7 @@ export function BestPriceBlock({ m, s }: { m: Market; s: Side }) {
   const kalshiPaysMore = bp.best?.venue === "kalshi" && !!bp.kalshi.url;
   return (
     <section aria-labelledby="bestprice-h" data-testid="best-price" className="flex flex-col gap-2 rounded-[18px] border border-border bg-surface p-4">
-      <h3 id="bestprice-h" className={`${tight} text-lg font-bold`}>Payout on each site</h3>
+      <h2 id="bestprice-h" className={`${tight} text-lg font-bold`}>Payout on each site</h2>
       {bp.line && <p data-testid="best-price-line" className="text-[15px] font-semibold text-accent-soft">{bp.line}</p>}
       <ul className="flex flex-col">
         {bp.venues.map((v) => (

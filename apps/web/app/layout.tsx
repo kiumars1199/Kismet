@@ -5,6 +5,7 @@ import localFont from "next/font/local";
 import { Header } from "@/components/shell/Header";
 import { Footer } from "@/components/shell/Footer";
 import { MobileNav } from "@/components/shell/MobileNav";
+import { EARLY_ACCOUNT } from "@/lib/earlyAccount";
 import { EARLY_TAPS } from "@/lib/earlyTaps";
 import { EarlyTaps } from "@/components/shell/EarlyTaps";
 import { OpenAtTop } from "@/components/shell/OpenAtTop";
@@ -72,6 +73,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body data-tier={signedOut ? "free" : hint?.tier} data-session={signedOut ? "out" : "in"} className="flex min-h-dvh flex-col bg-background text-text">
         {/* keeps a tap made before the page's code is here (components/shell/EarlyTaps.tsx); a browser hides the nonce from the code, hence the suppress */}
         <script nonce={nonce} suppressHydrationWarning>{EARLY_TAPS}</script>
+        {authEnabled() && session && !paused && <script nonce={nonce} suppressHydrationWarning>{EARLY_ACCOUNT}</script>}
         <ClockProvider zone={clock.zone} saved={clock.saved} now={now}>
         <AvailabilityProvider value={avail}>
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-input focus:bg-accent focus:px-3 focus:py-2 focus:text-on-accent">

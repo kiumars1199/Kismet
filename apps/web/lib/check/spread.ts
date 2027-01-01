@@ -2,7 +2,7 @@
 // (lib/check/kalshi-find.ts) and All bets (lib/data/kalshi-index.ts), so the three read one the same way. No data loading here.
 import { collegeWords } from "@/lib/collegeTeams";
 import { kalshiBetTypes, kalshiSearchRank } from "@/lib/kalshiGame";
-import { kalshiNicknames } from "@/lib/kalshiTeams";
+import { kalshiNicknames, shortNames, teamCities } from "@/lib/kalshiTeams";
 import type { ParsedQuery } from "@/lib/search/parse";
 import { fold } from "@/lib/search/spelling";
 import type { Market } from "@/lib/types";
@@ -40,7 +40,8 @@ export interface SpreadAsk { gives: boolean; n: number; rest: string; near?: str
 /** undefined = no spread was typed, or not clear by whom. */
 export function spreadAsked(q: string, read: (s: string) => ParsedQuery): SpreadAsk | undefined {
   // "colts to cover +7.5": the word adds nothing to the line, and offered the Colts to win by 4 (Dec 28). "won't cover" is the other side: lib/check/winner.ts
-  if (LINE.test(q) && !/(?:\bnot|n[’']?t)\s+(?:to\s+)?cover/i.test(q)) q = q.replace(/\s(?:to\s+)?cover(?:s|ing)?(?:\s+the(?:\s+spread)?)?(?=\s)/i, "");
+  if (/(?:\bnot|n[’']?t)\s+(?:to\s+)?cover/i.test(q)) return undefined;
+  if (LINE.test(q)) q = q.replace(/\s(?:to\s+)?cover(?:s|ing)?(?:\s+the(?:\s+spread)?)?(?=\s)/i, "");
   const line = lineOf(q);
   if (!line) return undefined;
   const { gives, n } = line, typedBefore = q.slice(0, line.at), after = q.slice(line.end), beats = gives ? BEATS.exec(typedBefore) : null;
@@ -61,4 +62,28 @@ export function spreadOff(m: KalshiBet, label: string, { gives, n, near, part }:
   if (typed && game.filter((w) => w === near).length > 1) return "either";
   // the other team's words are the game's that aren't this one's
   return (gives ? typed : !typed && all.has(near)) ? Math.abs(Number(by[2]) - n) : undefined;
+}
+
+/** The words that mean a team as Polymarket writes it: "Ravens", "ravens", "baltimore". */
+export const polyTeam = (niche: string, team: string): Set<string> => new Set(wordsOf([team, ...shortNames(team), ...teamCities(niche, team)].join(" ")));
+
+/** The same for Polymarket's "Spread: Ravens (-3.5)", whose sides are the two teams: how far its line is from the one asked for on the side of the team typed.
+ *  `off` undefined = that team is on the other end of this line ("ravens +3" and a bet where the Ravens give the points). undefined = not such a bet,
+ *  or not clear which team ("ravens -3.5" listed "Bengals to win, or lose by 3", Dec 31). */
+export function polySpread(m: Pick<Market, "question" | "niche" | "sides">, { gives, n, near, part }: SpreadAsk): { side: 0 | 1; off?: number } | undefined {
+  const line = /^(.*?)\bSpread: .+ \(-(\d+(?:\.\d+)?)\)$/.exec(m.question);
+  if (!line || near === undefined || (!part && line[1])) return undefined;
+  const [a, b] = m.sides.map((s) => polyTeam(m.niche, s.outcome).has(near));
+  if (a === b) return undefined;
+  const side = a ? 0 : 1;
+  return (side === 0) === gives ? { side, off: Math.abs(Number(line[2]) - n) } : { side };
+}
+
+/** "ravens cover", "ravens spread": the Ravens' side of their game's spreads, whatever the line. `named`: the words typed for the team. null = another kind of bet,
+ *  a half's or a quarter's unless one was named, or another team's; undefined = the words name both teams. */
+export function polyCover(m: Pick<Market, "question" | "niche" | "sides">, named: readonly string[], part: boolean): 0 | 1 | null | undefined {
+  const line = /^(.*?)\bSpread: .+ \(-\d+(?:\.\d+)?\)$/.exec(m.question);
+  if (!line || (!part && line[1])) return null;
+  const [a, b] = m.sides.map((s) => polyTeam(m.niche, s.outcome)) as [Set<string>, Set<string>], first = named.some((w) => a.has(w) && !b.has(w)), second = named.some((w) => b.has(w) && !a.has(w));
+  return first && second ? undefined : first ? 0 : second ? 1 : null;
 }

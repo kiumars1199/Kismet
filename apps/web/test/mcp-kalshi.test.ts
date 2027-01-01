@@ -56,6 +56,7 @@ it("search_markets finds Kalshi's bets, and get_market opens one by its link or 
   const s = await getStore();
   const found = text(await searchMarkets({ query: "BBB" }, me, s));
   expect(found).toContain('Kalshi bets matching "BBB"');
+  expect(found).not.toContain("most likely to win first");   // a search has its own order: 69%, 84%, 9% for "nba mvp" (Dec 30)
   expect(ids(found)[0]).toBe(`kalshi:${T("BBB")}`);
   expect(text(await searchMarkets({ query: "BBB", only_flagged: true }, me, s))).not.toContain("Kalshi bets matching");
   for (const id of [`kalshi:${T("BBB")}`, `https://kismetodds.com/m/${encodeURIComponent(`kalshi:${T("BBB")}`)}?side=0`]) {

@@ -4,7 +4,7 @@ import { kalshiPays } from "@/lib/kalshiHome";
 import { feeMultIn } from "@/lib/kalshiId";
 import { SEASON_WINS_SERIES, kalshiNicknames, nicknamed, plainTeams, spursToo } from "@/lib/kalshiTeams";
 import { TEXT_ALIASES } from "@/lib/search/aliases";
-import { alsoTyped, asSearched, fold, seasonWins } from "@/lib/search/spelling";
+import { WHOLE, alsoTyped, asSearched, fold, leagueTitle, seasonWins } from "@/lib/search/spelling";
 import { isNamedAnswer, likeliestFirst, questionOf } from "@/lib/search/favoritesFirst";
 import { MONEY_WAY, STOP, parse } from "@/lib/search/parse";
 import { plainLines } from "@/lib/search/typed";
@@ -53,8 +53,6 @@ const hayOf = (t: Tuple) => {
   const ticker = t[0].toLowerCase(), code = t[3].startsWith("sports") ? ticker : "";
   return `${fold(`${t[1]} ${t[2]}`)}\n${code}\n${[...alsoTyped(`${t[1]} ${t[2]}`), ...(code ? [] : [ticker, ticker.replace(/^kx/, "")])].join(" ")}`;
 };
-/** Names of two letters, meant whole: "uk election" listed Ukraine's (Dec 26). */
-const WHOLE = new Set(["uk", "us", "eu", "un", "ai"]);
 const LETTER = /[a-z0-9]/;
 /** How well `hay` has the word `w`: 2 = a word of it starts with `w`, 1 = `w` is only in the middle of one ("nato" in "gubernatorial"; not counted
  *  for up to three letters: "ai" listed every bet on Spain, Dec 26), 0 = not at all. A game's ticker (between the line breaks above) runs its
@@ -132,7 +130,12 @@ export const inTopic = (topic: string, id: string) => topic === id || topic.star
 export interface KalshiQuery { q?: string; topics?: string[]; categories?: string[]; page: number; page_size: number; tz?: string; filter?: KalshiFilter; counts?: boolean }
 
 /** The words of a search. A decimal is one word: split at its point, "fed funds above 3.25%" led with "Above 1.25%" (Dec 27). "3.50" is written 3.5. */
-export const tokens = (q: string) => asSearched(fold(q)).replace(/\b(\d+\.\d*[1-9])0+(?!\d)/g, "$1").split(/(?:[^a-z0-9.]|(?<!\d)\.|\.(?!\d))+/).filter(Boolean);
+export const tokens = (q: string) => {
+  const all = asSearched(fold(q)).replace(/\b(\d+\.\d*[1-9])0+(?!\d)/g, "$1").split(/(?:[^a-z0-9.]|(?<!\d)\.|\.(?!\d))+/).filter(Boolean), names = all.filter((w) => !BETWEEN.test(w));
+  return names.length > 1 ? names : all;
+};
+/** Between two teams it says nothing: a game's winner is "Lakers vs Warriors" and its points "Lakers at Warriors", so either word hid the other bets (Dec 31). */
+const BETWEEN = /^(?:v|vs|versus|at)$/;
 /** "over 224.5", "-7.5": the search without its line, for when Kalshi has no bet at that number. */
 const LINES = /(?:\b(?:over|under|above|below)\s+)?(?:[+\-−]\s?\d+(?:\.\d+)?|\b\d+\.\d+)(?=\s|$)|\b(?:over|under|above|below)\s+\d+(?=\s|$)/gi;
 /** A row that has the word typed goes before one that only begins with it, and a row that has the number typed ("inflation over 3%": Above 3.0%) goes before one with only its first digits ("Above 3.5%", "2036"). */
@@ -203,6 +206,11 @@ function byOdds(rows: readonly Tuple[], hits: number[], odds: "favorite" | "unde
   return teams.filter((i) => (rows[i]![6] === top.get(game(rows[i]!))) === (odds === "favorite"));
 }
 
+/** Is a bet still on the list: not closed, and its game not started (Kismet lists bets before the game only). `now`: unix s. */
+const listed = (t: Tuple, now: number) => !(t[9] !== null && t[9] <= now) && !(t[10] != null && t[10] <= now);
+/** How many bets All bets lists with no search and no filter. */
+export const countListed = (ix: KalshiIndex, now = Date.now() / 1000): number => ix.rows.reduce((n, t) => n + (listed(t, now) ? 1 : 0), 0);
+
 /** Rows whose title, label or ticker contain every word of q, in the topics asked for (OR within topics and
  *  categories, AND between them and with q), biggest volume first. `now` (unix s) hides markets that already closed or whose game started. */
 export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now() / 1000): KalshiPage {
@@ -240,7 +248,7 @@ function topicCounts(ix: KalshiIndex, hits: readonly number[]): TopicCounts {
 /** The rows a search finds, in the order they are shown. A spread typed ("jets -6.5", "jets by 7") starts with the bets it means, the nearest line
  *  first: the most traded came first, so it led with New England's, and "jets -7" with who wins (Dec 27). */
 function hitsOf(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
-  if (query.q) query = { ...query, q: plainLines(query.q) };
+  if (query.q) query = { ...query, q: plainLines(leagueTitle(query.q)) };
   const hits = wordHits(ix, query, now);
   let lead = query.q ? spreadHits(ix, query, query.q, now) : [];
   if (!lead.length && query.q) lead = totalHits(ix, query, query.q, hits, now);
@@ -428,8 +436,7 @@ function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: numb
   const hits: number[] = [], inside: number[] = [];   // inside: some word is only in the middle of another
   for (let i = 0; i < ix.rows.length; i++) {
     const t = ix.rows[i]!;
-    if (t[9] !== null && t[9] <= now) continue;
-    if (t[10] != null && t[10] <= now) continue;   // the game has started: Kismet lists bets before the game only
+    if (!listed(t, now)) continue;
     if (topics && !topics.some((id) => inTopic(t[3], id))) continue;
     if (cats && !cats.some((id) => inTopic(t[3], id))) continue;
     if (read && !fits(t, read, feeMultOf(ix, t))) continue;

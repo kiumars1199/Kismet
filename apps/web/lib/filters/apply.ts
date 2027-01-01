@@ -68,6 +68,7 @@ export const openOnly = <T extends { closes_at: number }>(list: T[], now: number
 /** "tonight" and "sunday" for a search that sends no time zone (Check a bet): US games run past midnight UTC, so a UTC day missed Sunday night's. */
 const US_EAST = "America/New_York";
 
+const OR_DRAW = /\bor (?:to )?(?:draws?|ties?)\b|\bdouble chance\b|\bnot (?:to )?(?:win|lose|beat)\b|^not (?!to\b|a\b)/i, OR_DRAW_WORDS = /^(?:draws?|ties?|double|chance|not)$/i;
 interface SearchPlan { f: FilterState; hits: Map<string, number> | null; parsed: ParsedQuery | null; relevance: boolean }
 
 /**
@@ -81,9 +82,13 @@ function planSearch(store: Store, f: FilterState, parsed?: ParsedQuery): SearchP
   if (direct) return { f, hits: direct, parsed: null, relevance: false };
   const ctx = { cities: store.search.cities, tz: f.tz ?? US_EAST, now: Date.now() };
   let p = parsed ?? parse(q, ctx);
+  // "arsenal win or draw", "arsenal not to win": the other team's win is that bet, and its title has no such word. The words found only
+  // "Will Arsenal vs. Brentford end in a draw? No", which a Brentford win pays as well (Dec 31). Which side: lib/check/winner.ts
+  if (OR_DRAW.test(q)) { const team = p.text.filter((w) => !OR_DRAW_WORDS.test(w)); if (team.length) p = { ...p, text: team }; }
   let hits = p.text.length ? store.search.find(p.text.join(" ")) : null;
   // "temperature dec 27": a bet with the date in its title is about that day, whenever it closes. "chiefs jan 4": no title says it, so it is the day.
-  if (!parsed && p.closes && (p.text.length || p.topics)) {
+  // "jan 1 games", "new years eve games", "week 18" are games: the words alone found the weather, snow and "$1,800" (Dec 31)
+  if (!parsed && p.closes && (p.text.length || p.topics) && !p.chips.some((x) => /^(?:games?|matches|(?:week|wk)\s*\d+)$/i.test(x.raw.trim()))) {
     const w = parse(q, { ...ctx, asWords: true }), found = w.text.length > p.text.length ? store.search.find(w.text.join(" ")) : null;
     if (found?.size && anyAsked(store, found, w)) [p, hits] = [w, found];
   }
@@ -295,7 +300,7 @@ function sidesFor(kept: ReturnType<typeof keptFor>, min: number | undefined, max
 
 /** `quick`: for an ungrouped list whose counts nobody reads (as someone types, Check a bet, each payout range of Free's list). The same rows and total, with every facet count left at 0.
  *  `anyOrder`: the caller takes every row and puts them in its own order, so they aren't sorted first.
- *  `sideTyped`: reads which side a search asks for (lib/filters/sideTyped.ts), for the honest list. */
+ *  `sideTyped`: reads which side a search asks for (lib/filters/sideTyped.ts), for the honest list and All bets ("clippers cavs under" listed 230 or more, Dec 31). */
 export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: ParsedQuery, { quick = false, anyOrder = false, sideTyped }: { quick?: boolean; anyOrder?: boolean; sideTyped?: SideTyped } = {}): Page {
   const plan = f0.q ? planSearch(store, f0, parsed) : null;
   const fq = plan?.f ?? f0;
@@ -343,8 +348,11 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (!n) byKey.set(k, (n = byKey.size + 1));
     return n;
   };
-  const asked = sideTyped && honest && f0.q && f.side === "best"
-    ? sideTyped(f0.q, plan?.parsed?.text.join(" ") ?? "", list, (s) => parse(s, { cities: store.search.cities, tz: f0.tz ?? US_EAST }), (m) => honestBetOk(m, nowFor(store))) : undefined;
+  // "nba underdogs" has set the list's side itself, and asks for teams as well; a side picked in Filters is left alone.
+  // Only the teams the search finds: with none ("bitcoin favorites") it lists as it did
+  const odds = f0.side === "best" && (f.side === "favorite" || f.side === "underdog");
+  const asked = sideTyped && (honest || f.view === "markets") && f0.q && (f.side === "best" || odds)
+    ? sideTyped(f0.q, plan?.parsed?.text.join(" ") ?? "", odds ? list.filter((m) => m.market_type === "moneyline" && (!hits || hits.has(m.id)) && (!f.topics || f.topics.some((id) => topicsOf(m).has(id)))) : list, (s) => parse(s, { cities: store.search.cities, tz: f0.tz ?? US_EAST }), (m) => honestBetOk(m, nowFor(store))) : undefined;
   const marks = (numbers ? numbers.count : list.length) + 1;
   let ladder1 = 0;
   type Seen = Map<string | number, Uint8Array>;
@@ -387,7 +395,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     // UI v2 home (strict_tier): the payout ranges bucket the payout the row shows, so a 1.34x row never sits in the 1.5–3x tab
     const pays = f.strict_tier ? rangePays(m, s) : paysOf(s);
     if (!gte(pays, f.pays_min) || !below(pays, f.pays_max)) mask |= PAYS;
-    if (!gte(wp, floor) || !lte(wp, f.win_prob_max)) mask |= CHANCE;
+    if (!gte(wp, typed ? (f.win_prob_min ?? 0) : floor) || !lte(wp, f.win_prob_max)) mask |= CHANCE;   // a side asked for is listed at any chance: "arsenal draw" is 22%
     if (!gte(s.roi_pct, f.roi_min)) mask |= ROI;
     if (!gte(m.hours_to_close, f.closes_after_h) || !lte(m.hours_to_close, f.closes_within_h) ||
         !gte(m.closes_at, f.closes_from) || !lte(m.closes_at, f.closes_to)) mask |= CLOSES;
@@ -432,6 +440,12 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
   }
 
   let cmp = honest ? homeOrder(f, us) : withSportsFirst(comparator(f.sort, us, false), sportsFirstOn(f));
+  // A topic typed on Today ("golf") has no order chosen, and no bet there has an estimated return: they came soonest first, then by the ticker's letters, so the
+  // Masters began with Akshay Bhatia at 0.9% and had its favorite in 47th place (Dec 31). Of the bets that close together the likeliest comes first.
+  if (honest && f.view === "flags" && f.sort.key === "roi") {
+    const chance = comparator({ key: "win_prob", dir: "desc" }, us, true), by = cmp;
+    cmp = (a, b) => (a.side.roi_pct === b.side.roi_pct && a.market.closes_at === b.market.closes_at ? chance(a, b) : by(a, b));
+  }
   if (plan?.relevance && hits) {
     // text score × (1 + 0.5 × estimated return, 0–50% scaled to 0–1) + 10% if it closes within 24 h
     const score = new Map(rows.map((r) => {

@@ -18,7 +18,7 @@ afterEach(cleanup);
 
 const side = (side_index: 0 | 1, outcome: string) => ({ side_index, outcome, ask: 0.5, mid: 0.5, fee: 0, roi_pct: 0 });
 it.each([
-  ["kalshi:KXGOLDD-26DEC3117-T3518", "Gold price on Dec 31, 2026 at 5:00 PM EST?", "Above $3518", ["Above $3518", "$3518 or below"]],
+  ["kalshi:KXGOLDD-26DEC3117-T3518", "Gold price on Dec 31, 2026 at 5:00 PM EST?", "Above $3518", ["Above $3,518", "$3,518 or below"]],
   ["kalshi:KXLALIGAGAME-27JAN02RVCATM-TIE", "Vallecano vs Atletico", "Tie", ["A draw", "Not a draw"]],
   ["6417673", "Colts vs Texans", "Colts", ["Colts", "Not Colts"]],   // Polymarket's own names stay
 ])("%s: the two sides in plain words", async (market, question, outcome, said) => {

@@ -7,7 +7,10 @@ import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
 import { authEnabled } from "@/lib/auth/server";
 import { parseLink } from "@/lib/check/parse-link";
 import { asksNothing } from "@/lib/check/asks-nothing";
-import { PHRASE_POOL, phraseFirst } from "@/lib/check/phrase-first";
+import { typedSides, winnersFirst } from "@/lib/check/named-side";
+import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
+import { polyTeamRows, TEAM_BETS, TEAM_POOL } from "@/lib/check/odds";
+import { fullTeams, PHRASE_POOL, phraseFirst } from "@/lib/check/phrase-first";
 import { searchable } from "@/lib/check/words";
 import { withoutOdds } from "@/lib/check/typed-odds";
 import { withoutDay } from "@/lib/check/without-day";
@@ -16,7 +19,9 @@ import { withTier } from "@/lib/data/respond";
 import { requestZone } from "@/lib/zone-server";
 import { betQuote } from "@/lib/betFigures";
 import { apply } from "@/lib/filters/apply";
+import { sideTyped } from "@/lib/filters/sideTyped";
 import { FilterState } from "@/lib/filters/state";
+import { parse } from "@/lib/search/parse";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,9 +45,15 @@ export async function GET(req: Request): Promise<Response> {
     const tz = (await requestZone()) ?? undefined;   // "tonight" is the phone's, not New York's (Dec 30)
     const find = (q: string): CheckHit[] => {
       const kalshi = ks ? kalshiWordHits(ks, q, { tz }) : [];
+      // sideTyped: "ravens -3.5" and "arsenal win or draw" look for that bet among all found; read only on the first four, it was not one of them (Dec 31)
       // more than the 4 shown, so a title holding the words as typed ("ohio state") can lead the ones that only hold each word somewhere
-      const found = apply(store, FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: PHRASE_POOL }), undefined, undefined, { quick: true });
-      const page = { rows: phraseFirst(found.rows, q, (r) => `${r.market.question} | ${r.market.event ?? ""} | ${fullTitle(r.market, r.side)}`).slice(0, 4) };
+      const found = apply(store, FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: PHRASE_POOL }), undefined, undefined, { quick: true, sideTyped });
+      const read = (s: string) => parse(s, { cities: store.search.cities, tz });
+      const title = (r: (typeof found.rows)[number]) => [r.market.question, r.market.event ?? "", fullTitle(r.market, r.side), fullTeams(r.market)].join(" | ");
+      // as typed, and as read: "man u" is "manchester united", and Manchester City against Leeds United holds both words; "ohio st" is Ohio State, not Ohio against North Dakota State
+      const lead = phraseFirst(phraseFirst(winnersFirst(found.rows, q, read), read(q).text.join(" ").replace(/ st$/, " state"), title), q, title).slice(0, 4);
+      const teams = polyTeamRows(read(q), () => apply(store, { ...FilterState.parse({ q, tz, ...TEAM_BETS }), page_size: TEAM_POOL }, undefined, undefined, { quick: true }).rows);
+      const page = { rows: (teams ?? typedSides(lead, q, read)).slice(0, 4) };
       // the title names the side ("Singapore vs Brazil: 5 or more goals", as its card says it), the right-hand word the site: as Kalshi's rows
       const poly = page.rows.map((r) => ({
         id: r.market.id, question: fullTitle(r.market, r.side), side_index: r.side.side_index, outcome: "Polymarket", pays: betQuote(r.market, r.side).pays,   // after the fee, as Kalshi's beside it and as the bet's own page
@@ -59,6 +70,10 @@ export async function GET(req: Request): Promise<Response> {
       const plain = withoutOdds(parsed.data.q);
       if (plain && !asksNothing(plain, store.search.cities)) markets = find(plain);
     }
+    // "ravens and chiefs", "bills or chiefs": no one bet has both, so each one's in turn, who wins first. Kalshi's search did this, Polymarket's found nothing (Dec 31)
+    const several = markets.length ? undefined : severalAsked(parsed.data.q);
+    const each = several && eachOf(several.parts, (p) => { const wins = find(`${p} ml`); return wins.length || several.teams ? wins : find(p); });
+    if (each) markets = inTurns(each).filter((h, i, all) => all.findIndex((x) => x.id === h.id && x.side_index === h.side_index) === i).slice(0, 4);
     const named = markets.length ? undefined : withoutDay(parsed.data.q, store.search.cities, tz);
     if (named) markets = find(named);
     return Response.json({ markets } satisfies CheckSearchResponse, { headers: { "Cache-Control": "private, max-age=30" } });

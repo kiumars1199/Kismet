@@ -30,9 +30,9 @@ export const GET = (req: Request) =>
     let ref = "";
     try { if (adminEnabled()) ref = `ref=${await getOrCreateCode(supabaseAdmin(), userId)}&`; } catch { /* invites unavailable: the link still works */ }
     const enc = encodeURIComponent(parts.id);
-    const tail = sig ? `s=${side}&sig=${sig}` : "";
+    const tail = sig ? `s=${side}&sig=${sig}` : `side=${side}`;   // unsigned, the side still names the bet in the link's preview
     return Response.json(
-      { path: `/m/${enc}?${ref}${tail}`.replace(/[?&]$/, ""), image: `/api/og/bet/${enc}${sig ? `?${tail}` : ""}` },
+      { path: `/m/${enc}?${ref}${tail}`.replace(/[?&]$/, ""), image: `/api/og/bet/${enc}?${tail}` },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   });

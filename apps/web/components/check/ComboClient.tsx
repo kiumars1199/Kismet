@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useEarlyText } from "@/lib/earlyText";
+import { moreHits } from "@/lib/check/moreHits";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import { twoWinners } from "@/lib/check/onlyOneWins";
 import { checkCombo, comboLegsFor, legLimitText, legLine, MAX_COMBO_LEGS, MIN_COMBO_LEGS, sameEvents, sameEventAdvice, type ComboLeg } from "@/lib/check/combo";
@@ -42,6 +43,9 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   const [busy, setBusy] = useState(false);
   const [scoring, setScoring] = useState(false);
   const [note, setNote] = useState("");
+  // What a shared link left out. Kept apart from `note`, which every check clears: on Pro the check starts by itself, so "Some bets in that link
+  // aren't open any more" was gone before anyone read it, over the payout of a smaller parlay (Dec 31). Goes when a bet is added or looked up.
+  const [linkNote, setLinkNote] = useState("");
   const [lost, setLost] = useState<Ref[]>([]);   // bets of a link whose lookup got no answer: kept in the address, and asked for again on a tap
   const [limit, setLimit] = useState(false);
   const [scored, setScored] = useState<Scored | null>(null);
@@ -83,7 +87,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
         const got = await Promise.all(refs.map((r) => lookup({ m: r.m, side: r.side })));
         initial = got.filter((x): x is Listed => !!x && x !== "lost");
         setLost(refs.filter((_, i) => got[i] === "lost"));
-        if (got.includes(null)) setNote("Some bets in that link aren't open any more.");
+        if (got.includes(null)) setLinkNote(got.every((x) => !x) ? "None of the bets in that link are open any more." : "Some bets in that link aren't open any more.");
         setBusy(false);
       } else initial = readStored();
       legsRef.current = initial; setLegs(initial);
@@ -149,7 +153,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
       if (!link) { setHits([]); return setNote(LONG_LINK); }
       body = { ...body, link };
     }
-    setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setHits([]);
+    setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setLinkNote(""); setHits([]);
     try {
       const r = await fetchEnds("/api/check/leg", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (r.status === 404) return setNote("We couldn't find an open bet at that link.");
@@ -173,10 +177,13 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     finally { setBusy(false); }   // a refusal (404, network, duplicate, full) keeps the room it held: giving it back would move the page
   }
 
+  /** One bet out. "A parlay holds at most 10 bets." is no longer the news once there is room. */
+  const removeLeg = (at: number) => { setLinkNote(""); setLegs(legs.filter((_, j) => j !== at)); };
+
   /** A shared parlay's link, pasted: its bets join the ones already here. */
   async function addParlay(link: string, all: Ref[]) {
     asked.current++;
-    setEngaged(true); setIncoming(true); setBusy(true); setNote(""); setHits([]);
+    setEngaged(true); setIncoming(true); setBusy(true); setNote(""); if (link) setLinkNote(""); setHits([]);   // "Try again" on a bet that didn't load has no link: what the link left out still holds
     const have = new Set(legsRef.current.map((l) => l.marketId)), fresh = all.filter((r) => !have.has(r.m));
     try {
       const got = await Promise.all(fresh.map((r) => lookup(r)));
@@ -193,9 +200,9 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
       setLost(fresh.filter((_, i) => got[i] === "lost"));
       if (!all.length) setNote("We couldn't read any bets in that link.");
       else if (!fresh.length) setNote("Those bets are already in your parlay.");
-      else if (full) setNote(t && t !== "premium" ? legLimitText(t) : `A parlay holds at most ${most} bets.`);
+      else if (full) setLinkNote(t && t !== "premium" ? legLimitText(t) : `A parlay holds at most ${most} bets.`);
       else if (got.every((l) => !l)) setNote("We couldn't find open bets at that link.");
-      else if (got.some((l) => !l)) setNote("Some bets in that link aren't open any more.");
+      else if (got.some((l) => !l)) setLinkNote("Some bets in that link aren't open any more.");
     } finally { setBusy(false); }
   }
 
@@ -270,7 +277,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
     if (parseLink(q)) return void add({ link: q });
     const unread = unreadLinkText(q);
     if (unread) { setHits([]); return setNote(unread); }
-    setBusy(true); setNote("");
+    setBusy(true); setNote(""); setLinkNote("");
     if (typing.current) clearTimeout(typing.current);   // Add asks now: the search queued by the typing would only ask the same thing again
     try { await search(q); } finally { setBusy(false); }
   }
@@ -325,12 +332,13 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
               </button>
             </li>
           ))}
+          {!parseLink(text) && moreHits(hits.length) && <li className="px-3 py-2 text-[13px] text-muted">{moreHits(hits.length)}</li>}
         </ul>
       )}
       </div>
       <div className="-my-2.5 min-h-10 text-[13px] text-muted sm:min-h-6" role="status" aria-live="polite" data-testid="combo-note">{busy ? "Looking it up…" : scoring ? "Working out your parlay…" : (
         <>
-          {note}{note && missing.length > 0 && " "}
+          {[linkNote, note].filter(Boolean).join(" ")}{(linkNote || note) && missing.length > 0 && " "}
           {missing.length > 0 && <>{missing.length === 1 ? "1 bet in that link didn't load." : `${missing.length} bets in that link didn't load.`} <button type="button" onClick={() => void addParlay("", missing)} className="-my-3 py-3 font-semibold text-accent-hover underline">Try again</button></>}
         </>)}</div>
 
@@ -348,11 +356,11 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
           return (
             <li key={l.key} data-testid="combo-leg" className="flex min-h-[104px] items-center sm:min-h-[70px] gap-3 rounded-card border border-border bg-surface p-3">
               <div className="min-w-0 flex-1">
-                <p className="line-clamp-3 break-words text-[15px] font-semibold leading-5">{l.question}</p>
+                <p className="line-clamp-5 break-words text-[15px] font-semibold leading-5">{l.question}</p>
                 {/* a Kalshi bet's line stays on one line once scored; a Polymarket one can wrap to two, whose room is held */}
                 <p className={`mt-0.5 text-[12px] text-muted ${l.marketId.startsWith(KALSHI_ID_PREFIX) ? "" : "min-h-9 sm:min-h-4"}`}>{legLine(l, b)}</p>
               </div>
-              <button type="button" aria-label={`Remove ${l.question}`} onClick={() => setLegs(legs.filter((_, j) => j !== i))} className="min-h-11 min-w-11 rounded-input border border-border text-soft">✕</button>
+              <button type="button" aria-label={`Remove ${l.question}`} onClick={() => removeLeg(i)} className="min-h-11 min-w-11 rounded-input border border-border text-soft">✕</button>
             </li>
           );
         })}
@@ -423,7 +431,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
             {c.drop && dropLeg && c.drop.numbers.score !== null && n.score !== null && c.drop.numbers.score > n.score && (
               <div data-testid="combo-drop" className="flex flex-col gap-2 rounded-input border border-accent-border bg-bg p-3">
                 <p className="text-[13px] text-soft">Weakest bet: &ldquo;{dropLeg.question}&rdquo;. Without it: {chancePct(c.drop.numbers.chance)} chance, pays {parlayX(c.drop.numbers.multiplier)}, score {c.drop.numbers.score}.</p>
-                <button type="button" onClick={() => setLegs(legs.filter((_, j) => j !== c.drop!.index))} className="min-h-11 self-start rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Drop that bet</button>
+                <button type="button" onClick={() => removeLeg(c.drop!.index)} className="min-h-11 self-start rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Drop that bet</button>
               </div>
             )}
             <details data-testid="combo-why" className="text-[13px] text-muted">
