@@ -28,8 +28,10 @@ test("back from a Premium monthly checkout: Premium and Monthly are still chosen
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(440);
 
   // the button under it buys what they had been buying
+  const opened = page.waitForEvent("load", { timeout: 30_000 });   // the tap opens the page it was given: reloading before that is there, the two collided (Jan 1)
   await page.getByTestId("checkout-premium").click();
   await expect.poll(() => asked.price, { timeout: 15_000 }).toBe("premium_monthly");
+  await opened;
 
   await page.reload();
   await expect(page.getByTestId("checkout-premium")).toBeVisible({ timeout: 30_000 });
