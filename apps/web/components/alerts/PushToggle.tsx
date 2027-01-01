@@ -42,8 +42,12 @@ const TURN_ON = "Turn on alerts here";
 
 export const STILL_ON = "Couldn't turn alerts off, so they're still on for this device. Check your connection and try again.";
 
-/** `onTurnedOn`: this device was just added. */
-export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
+// While checking on an iPhone in Safari, the Home Screen steps (the usual answer there) hold their space; opened from the Home Screen icon, the button does.
+// Jan 1: the steps came a second later and pushed every alert switch down 60 px, under a finger already on its way.
+const inSafari = "[@media(display-mode:standalone)]:hidden", fromIcon = "[@media_not_all_and_(display-mode:standalone)]:hidden";
+
+/** `onTurnedOn`: this device was just added. `iphone`: the server saw an iPhone or iPad. */
+export function PushToggle({ onTurnedOn, iphone = false }: { onTurnedOn?: () => void; iphone?: boolean }) {
   const [state, setState] = useState<State>("checking");
   const [stuck, setStuck] = useState(false);   // "Turn off" that didn't go through: it is still on
   const [hello, setHello] = useState<boolean | null>(null);   // the first alert after turning on: sent, not sent; null = not just turned on
@@ -133,10 +137,11 @@ export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
                 : "On for this device. Alerts with Notification turned on reach you here, even when Kismet is closed.")
               : note[state] ?? DEFAULT_COPY}
           </span>
+          {state === "checking" && iphone && <span aria-hidden="true" className={`invisible [grid-area:1/1] ${inSafari}`}>{IOS_INTRO}</span>}
           {(state === "checking" || state === "off-server") && <span aria-hidden="true" className="invisible [grid-area:1/1]">{DEFAULT_COPY}</span>}
         </p>
-        {state === "ios-install" && (
-          <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm text-muted">
+        {(state === "ios-install" || (state === "checking" && iphone)) && (
+          <ol aria-hidden={state === "checking" || undefined} className={`${state === "checking" ? `invisible ${inSafari} ` : ""}mt-1 list-decimal space-y-1 pl-5 text-sm text-muted`}>
             {IOS_STEPS.map((s) => <li key={s}>{s}</li>)}
           </ol>
         )}
@@ -144,7 +149,7 @@ export function PushToggle({ onTurnedOn }: { onTurnedOn?: () => void }) {
       {/* Checking, and the states with nothing to press (blocked, unsupported): the button's space stays reserved
           (invisible), so the card keeps the height it painted with and the presets below don't jump up (Gate 2: CLS 0.022 at 390).
           The iPhone steps fill that space themselves. */}
-      {(state === "checking" || state === "blocked" || state === "unsupported") && <span aria-hidden="true" className={`${btnPrimary} invisible`}>{TURN_ON}</span>}
+      {(state === "checking" || state === "blocked" || state === "unsupported") && <span aria-hidden="true" className={`${btnPrimary} ${state === "checking" && iphone ? fromIcon : ""} invisible`}>{TURN_ON}</span>}
       {(state === "off" || state === "error" || state === "busy" || state === "off-server") && (
         <button type="button" className={btnPrimary} disabled={state === "busy" || state === "off-server"} onClick={turnOn}>
           {state === "busy" ? "Working…" : TURN_ON}
