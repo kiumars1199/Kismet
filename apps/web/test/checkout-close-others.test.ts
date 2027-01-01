@@ -95,7 +95,7 @@ describe("the checkout route", () => {
   const src = readFileSync(path.resolve(__dirname, "../app/api/stripe/checkout/route.ts"), "utf8");
   it("closes the others only after the new page exists, replaces a closed page and refuses a paid one", () => {
     const made = src.indexOf("await create(idempotencyKey)"), closed = src.indexOf("await closeOtherCheckouts("), sent = src.indexOf("Response.json({ url: session.url })");
-    const paid = src.indexOf('if (kept === "complete") return Response.json({ error: ALREADY_PAYING');
+    const paid = src.indexOf('if (kept === "complete") return Response.json({ error: JUST_PAID');
     expect(made).toBeGreaterThan(-1);
     expect(closed).toBeGreaterThan(made);
     expect(paid).toBeGreaterThan(closed);

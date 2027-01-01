@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { guard } from "@/lib/abuse";
 import { getUser, sameOrigin, supabaseServer } from "@/lib/auth/server";
-import { ALREADY_PAYING, PRICE_KEYS, alreadyPaying, billingMode, clientRef, closeOtherCheckouts, paymentLinkUrl, priceId, stripeClient } from "@/lib/billing/stripe";
+import { ALREADY_PAYING, JUST_PAID, PRICE_KEYS, alreadyPaying, billingMode, clientRef, closeOtherCheckouts, paymentLinkUrl, priceId, stripeClient } from "@/lib/billing/stripe";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/body";
 
 export const runtime = "nodejs";
@@ -73,7 +73,7 @@ export async function POST(req: Request) {
       kept = (await closeOtherCheckouts(stripeClient()!, mine, session)).keep;
     }
     // Paid already, and the webhook has not told us yet (a stale tab, the Back button): never a second page to pay on.
-    if (kept === "complete") return Response.json({ error: ALREADY_PAYING, account: "/account" }, { status: 409 });
+    if (kept === "complete") return Response.json({ error: JUST_PAID, account: "/account" }, { status: 409 });
     return Response.json({ url: session.url });
   } catch (e) {
     console.error("[stripe] checkout failed", e instanceof Error ? e.message : e);

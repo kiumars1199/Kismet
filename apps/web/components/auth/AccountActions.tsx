@@ -103,6 +103,22 @@ export function CheckoutStatus({ ends }: { ends?: string | null }) {
   const store = useStoreState();
   const shown = paid && store !== "loading";
   useEffect(() => { if (paid) track("checkout_completed"); }, [paid]);
+  // The mark stayed in the address after the plan showed (Jan 1). A phone that brings the tab back days later loads that address
+  // again, and "Payment confirmed" is on screen with no new payment: it reads as a second charge. Once the line has been shown, the
+  // mark goes as soon as the page is put away or closed (another app, the screen locked, the tab left behind). While it is being
+  // looked at nothing changes, so the line and its button stay.
+  useEffect(() => {
+    if (!paid) return;
+    const forget = () => {
+      if (document.visibilityState !== "hidden" && !leaving) return;
+      if (window.location.pathname === "/account" && window.location.search.includes("checkout=")) window.history.replaceState(window.history.state, "", "/account");
+    };
+    let leaving = false;
+    const onHide = () => { leaving = true; forget(); leaving = false; };
+    document.addEventListener("visibilitychange", forget);
+    window.addEventListener("pagehide", onHide);
+    return () => { document.removeEventListener("visibilitychange", forget); window.removeEventListener("pagehide", onHide); };
+  }, [paid]);
   useEffect(() => {
     if (paid) return;
     let n = 0;
