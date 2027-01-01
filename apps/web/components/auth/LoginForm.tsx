@@ -105,7 +105,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     if (e) setEmail((v) => v || e);
     if (p) setPassword((v) => v || p);
     if (box(ids.terms)?.checked) setAccept(true);
-    setInApp(inAppBrowser(navigator.userAgent));
+    setInApp(inAppBrowser(navigator.userAgent, (navigator as Navigator & { standalone?: boolean }).standalone === true));
     setNoCookies(navigator.cookieEnabled === false);
     // The button was tapped before these scripts arrived (see the button, below): the tap is in the address. It is taken out of it, and the
     // form is sent once the button is a real one. Only with an email in the box: never a "fill this in" on a page opened with the mark.

@@ -28,7 +28,13 @@ const UA = {
   chromeAndroid: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36",
   samsung: "Mozilla/5.0 (Linux; Android 14; SAMSUNG SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Mobile Safari/537.36",
   firefoxAndroid: "Mozilla/5.0 (Android 14; Mobile; rv:127.0) Gecko/127.0 Firefox/127.0",
-  homeScreenIos: `${IOS} Mobile/15E148`,   // Kismet added to the home screen: no "Safari" in it, and not an app's browser
+  homeScreenIos: `${IOS} Mobile/15E148`,   // Kismet added to the home screen: no "Safari" in it, and not an app's browser (told apart by navigator.standalone)
+  xIos: `${IOS} Mobile/15E148 Twitter for iPhone/10.40`,
+  plainWebViewIos: `${IOS} Mobile/15E148`,
+  ipadWebView: "Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 SomeApp/3.1",
+  edgeIos: `${IOS} Version/17.0 EdgiOS/126.0.2592.56 Mobile/15E148 Safari/605.1.15`,
+  duckIos: `${IOS} Version/17.5 Mobile/15E148 DuckDuckGo/7 Safari/605.1.15`,
+  googleAppIos: `${IOS} GSA/323.0.647062479 Mobile/15E148 Safari/604.1`,
   desktop: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
   facebookPreview: "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
   googlebot: "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
@@ -39,9 +45,14 @@ describe("inAppBrowser", () => {
     ["tiktokIos", "TikTok"], ["tiktokAndroid", "TikTok"], ["instagramIos", "Instagram"], ["instagramAndroid", "Instagram"],
     ["facebookIos", "Facebook"], ["facebookAndroid", "Facebook"], ["threadsIos", "Threads"], ["snapchatIos", "Snapchat"],
     ["linkedinIos", "LinkedIn"], ["otherAndroidApp", "this app"],
+    ["xIos", "this app"], ["plainWebViewIos", "this app"], ["ipadWebView", "this app"],   // Jan 1: an iPhone app we cannot name
   ] as const)("%s → %s", (key, app) => expect(inAppBrowser(UA[key])).toBe(app));
-  it.each(["safari", "chromeIos", "firefoxIos", "chromeAndroid", "samsung", "firefoxAndroid", "homeScreenIos", "desktop", "facebookPreview", "googlebot"] as const)(
+  it.each(["safari", "chromeIos", "firefoxIos", "edgeIos", "duckIos", "googleAppIos", "chromeAndroid", "samsung", "firefoxAndroid", "desktop", "facebookPreview", "googlebot"] as const)(
     "%s is a real browser", (key) => expect(inAppBrowser(UA[key])).toBeNull());
+  it("Kismet on the home screen is not an app's browser, though it names itself the same way", () => {
+    expect(inAppBrowser(UA.homeScreenIos, true)).toBeNull();
+    expect(inAppBrowser(UA.tiktokIos, true), "a named app is still named").toBe("TikTok");
+  });
   it("nothing to read is a real browser", () => { expect(inAppBrowser("")).toBeNull(); expect(inAppBrowser(null)).toBeNull(); expect(inAppBrowser(undefined)).toBeNull(); });
 });
 
@@ -86,9 +97,19 @@ describe("the form, with Google on", () => {
 
   it.each(["safari", "chromeIos", "chromeAndroid", "homeScreenIos", "desktop"] as const)("%s: the Google button, no note", async (key) => {
     as(UA[key]);
+    // a page on the home screen says so itself (navigator.standalone), which is how it is told from an app's browser
+    Object.defineProperty(window.navigator, "standalone", { value: key === "homeScreenIos", configurable: true });
     await act(async () => { render(<LoginForm mode="signup" next="/" />); });
     expect(google()).toBeTruthy();
     expect(screen.queryByTestId("in-app-note")).toBeNull();
+    Object.defineProperty(window.navigator, "standalone", { value: undefined, configurable: true });
+  });
+  it("an iPhone app we cannot name: the note instead of the Google button (Jan 1)", async () => {
+    as(UA.xIos);
+    await act(async () => { render(<LoginForm mode="signup" next="/" />); });
+    expect(screen.getByTestId("in-app-note").textContent).toContain("Google sign-in doesn't work inside this app.");
+    expect(google()).toBeNull();
+    expect(screen.getByLabelText("Email")).toBeTruthy();
   });
 
   // "Check your email": inside the app the link opens in the phone's real browser, not back in the app; it signs them in there (Dec 26)
