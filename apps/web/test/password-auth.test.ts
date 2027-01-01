@@ -313,3 +313,26 @@ describe("the account service itself fails", () => {
     expect(await (await reset(post("/api/auth/reset", { email: "nobody@x.test" }))).json()).toEqual({ ok: true });   // 404 from the service: still "sent"
   });
 });
+
+// Jan 1: a page address over 512 characters turned the whole form down as "Enter a valid email and password." on every try
+describe("a return address too long to carry", () => {
+  const long = `/?view=flags&t=${"sports.nfl,".repeat(60)}`;
+  it("does not refuse the log-in: they get in, and land on Today", async () => {
+    expect(long.length).toBeGreaterThan(512);
+    const res = await password(post("/api/auth/password", { action: "signin", email: "known@x.test", password: "correct horse", accept: true, next: long }));
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(await res.json())).not.toContain("sports.nfl");
+  });
+  it("nor the emailed link", async () => {
+    const { POST: link } = await import("@/app/api/auth/magic-link/route");
+    const res = await link(post("/api/auth/magic-link", { email: "known@x.test", accept: true, next: long }));
+    expect(res.status).toBe(200);
+    expect(h.links.at(-1)!.to).not.toContain("sports.nfl");
+  });
+  it("a short one is still carried", async () => {
+    const { POST: link } = await import("@/app/api/auth/magic-link/route");
+    await link(post("/api/auth/magic-link", { email: "known@x.test", accept: true, next: "/pricing" }));
+    expect(h.links.at(-1)!.to).toContain("pricing");
+  });
+});
+

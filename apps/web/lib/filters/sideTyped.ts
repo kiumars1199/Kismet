@@ -2,7 +2,7 @@
 // and "lakers -5.5" gave "Not Los Angeles Lakers wins by over 5.5" (Dec 29). Check a bet and All bets have the same rules in lib/check/.
 import { oddsAsked, polySidesBy } from "@/lib/check/odds";
 import { polyCover, polySpread, spreadAsked, spreadOff, wordsOf } from "@/lib/check/spread";
-import { polyWinner, winnerAsked, winnerIs } from "@/lib/check/winner";
+import { partWinner, polyWinner, winnerAsked, winnerIs } from "@/lib/check/winner";
 import { kalshiSearchRank } from "@/lib/kalshiGame";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { MONEY_WAY, type ParsedQuery } from "@/lib/search/parse";
@@ -50,7 +50,8 @@ export function sideTyped(typed: string, words: string, found: readonly StoreMar
     // Polymarket's lines are all halves: "ravens -3" is its -2.5 and -3.5. With no such line, the team's side of the ones there are
     const poly = new Map(found.flatMap((m) => { const x = m.id.startsWith(KALSHI_ID_PREFIX) || !open(m) ? undefined : polySpread(m, spread); return x ? [[m, x] as const] : []; }));
     const offs = [...poly.values()].flatMap((x) => x.off ?? []), most = offs.some((o) => o <= 0.5) ? 0.5 : offs.length ? Infinity : -1;   // -1: only lines where the team is on the other end
-    if (!exact.size && !poly.size) return undefined;
+    // "chiefs -12.5" with no such spread open listed the Chiefs to score 13 or more: another bet with the same number in it. The nearest spreads then (nearLines)
+    if (!exact.size && !poly.size) return (m) => (!m.id.startsWith(KALSHI_ID_PREFIX) && /\bO\/U \d/.test(m.question) ? null : undefined);
     return (m) => {
       if (exact.has(m)) return m.sides[spread.gives ? 0 : 1];
       const x = poly.get(m);
@@ -59,6 +60,11 @@ export function sideTyped(typed: string, words: string, found: readonly StoreMar
   }
   // "btts arsenal" listed "at least one team not to score" (Jan 1)
   if (BTTS.test(typed)) { const n = /\b(?:no|not)\b/i.test(typed) ? 1 : 0; return (m) => (/\bboth teams to score\b/i.test(m.question) && /^yes$/i.test(m.sides[0]!.outcome) ? m.sides[n] : undefined); }
+  const part = partWinner(typed, asks);
+  if (part && found.some((m) => !m.id.startsWith(KALSHI_ID_PREFIX) && open(m) && part(m) !== null)) return (m) => {
+    const n = m.id.startsWith(KALSHI_ID_PREFIX) ? "best" : part(m);
+    return n === null ? null : n === "best" ? undefined : m.sides[n];
+  };
   const no = ASKS_NOT.test(typed), wins = !no && TO_WIN.test(typed);
   const other = (m: StoreMarket): Side | undefined => (!m.id.startsWith(KALSHI_ID_PREFIX) ? undefined : no ? m.sides[1] : wins && isNamedAnswer(m.kalshi_ticker ?? "", m.sides[0]!.outcome) ? m.sides[0] : undefined);
   // "bulls win" led with "Not Chicago", and "bulls lose" had the Bulls to win as well

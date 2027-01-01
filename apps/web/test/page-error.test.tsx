@@ -2,6 +2,7 @@
 // The 500 screen is part of the layout's code since Dec 24 (components/shell/PageError.tsx), not app/error.tsx: it must still do what Next's did.
 import { existsSync } from "node:fs";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { notFound, redirect } from "next/navigation";
 import { Component, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,6 +25,15 @@ describe("PageError", () => {
     expect(screen.getByRole("heading").textContent).toBe("Something went wrong on our side");
     boom = null;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByText("the page")).toBeTruthy();
+  });
+  it("Try again asks the server for the page again: what it sent the first time is the failure itself", () => {
+    const refresh = vi.fn();
+    boom = () => { throw new Error("broken"); };
+    render(<AppRouterContext.Provider value={{ refresh } as never}><Boundary path="/a"><Page /></Boundary></AppRouterContext.Provider>);
+    boom = null;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refresh).toHaveBeenCalledTimes(1);
     expect(screen.getByText("the page")).toBeTruthy();
   });
   it("going to another page leaves the error behind", () => {

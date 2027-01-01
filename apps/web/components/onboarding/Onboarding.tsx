@@ -222,7 +222,9 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
     );
   };
   // "0" or "." in the Other field is no amount (Jan 1): it counted as a choice, so the never-chosen $100 lit up and the $10 was not saved at the end.
-  const setStake = (usd: number) => { if (!(usd > 0)) return setStakePicked(false); setStakePicked(true); saveChoice({ default_stake_usd: usd }); };
+  // It is not a choice, and it does not undo one either (Jan 1, review): $100 tapped, then "0" typed in Other, marked nothing as chosen
+  // again, and the end of setup wrote $10 over the $100 they had picked.
+  const setStake = (usd: number) => { if (!(usd > 0)) return; setStakePicked(true); saveChoice({ default_stake_usd: usd }); };
   const choice = (on: boolean) =>
     `flex min-h-12 items-center rounded-button border px-4 py-3 text-left text-sm ${on ? "border-accent bg-accent-bg text-accent" : "border-border bg-input text-soft hover:border-accent-border hover:text-text"}`;
 

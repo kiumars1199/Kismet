@@ -19,5 +19,5 @@ export function formatOdds(p: number | null | undefined, fmt: OddsFormat): strin
   if (fmt === "percent") return `${+(p * 100).toFixed(p < 0.1 ? 1 : 0)}%`;
   if (fmt === "decimal") return `${(1 / p).toFixed(2)}x`;
   const a = Math.round(toAmerican(p)!);
-  return a > 0 ? `+${a}` : `−${Math.abs(a)}`;
+  return a > 0 || a === -100 ? `+${Math.abs(a)}` : `−${Math.abs(a)}`;   // even money is +100 at every sportsbook, never −100
 }

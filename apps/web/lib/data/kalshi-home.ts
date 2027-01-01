@@ -108,6 +108,10 @@ function topicParts(topic: string) {
 
 const horizonOf = (h: number): Market["horizon_h"] => (h <= 1 ? 1 : h <= 6 ? 6 : h <= 24 ? 24 : h <= 72 ? 72 : 168);
 
+/** The gap between Kalshi's buy and sell price, in dollars. Nobody offering on one side is a price of 0 or 100 there, not a gap of nothing: one seller
+ *  asked 54 cents for each of a dozen S&P ranges that last sold for 1 cent, with no buyer, and Today listed them all at a 54% chance (Jan 1). */
+const quoteGap = (yesBid: number | null, yesAsk: number | null): number => Math.max(0, ((yesAsk || 100) - (yesBid ?? 0)) / 100);
+
 /** One Kalshi market as a two-sided Market row, or null when neither side has a live ask in 1 to 99 cents that pays at least 1.1x or the
  *  market is closed or its game has started (at `scanned`, unix s; `keepStarted` is for the detail page, which says so). Side 0 = Yes (bought at Kalshi's Yes ask), side 1 = No (bought at 1 - Kalshi's Yes bid). */
 export function kalshiBetMarket(t: Tuple, fairs: Map<string, FairHit[]>, scanned: number, direct?: KalshiFairFile, keepStarted = false, feeMult?: number): Market | null {
@@ -138,7 +142,7 @@ export function kalshiBetMarket(t: Tuple, fairs: Map<string, FairHit[]>, scanned
     id: `${KALSHI_ID_PREFIX}${ticker}`, question: title, event: title, event_id: `${KALSHI_ID_PREFIX}${eventTicker}`, slug: ticker.toLowerCase(), url,
     tokens: ["", ""], category, niche, market_type: "yes/no", tags,
     hours_to_close: hours, closes_at: when, horizon_h: horizonOf(hours),
-    volume, liquidity: 0, spread: yesBid !== null && yesAsk !== null ? Math.max(0, (yesAsk - yesBid) / 100) : 0,
+    volume, liquidity: 0, spread: quoteGap(yesBid, yesAsk),
     validated: false, backtest: null, sides, best, kalshi_ticker: ticker,
     ...(start !== null ? { starts_at: start } : {}),
     ...(feeMult === undefined ? {} : { fee_mult: feeMult }),

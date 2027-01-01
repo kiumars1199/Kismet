@@ -1,5 +1,6 @@
 // Contact (docs/14 §3, T-49): support email, response time, mailing address if provided. One button and the three things people write about most
 // (Dec 24: it was laid out like the terms, with a "last updated" date and numbered headings around one small link).
+import { ACCOUNT_VIA_LOGIN } from "@/lib/auth/public-paths";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight } from "@/components/kit/icons";
@@ -12,7 +13,7 @@ export const revalidate = 300;
 export const metadata: Metadata = { title: "Contact", description: `How to reach the people behind ${SITE.name}.`, alternates: { canonical: "/contact" } };
 
 const QUICK = [
-  { href: "/account", title: "Change or cancel your plan", line: "On your account page, in a few taps" },
+  { href: ACCOUNT_VIA_LOGIN, title: "Change or cancel your plan", line: "On your account page, in a few taps" },
   { href: "/refunds", title: "Ask for a refund", line: "When you can get one, and how" },
   { href: "/status", title: "A price looks old", line: "When Kismet last read the prices" },
 ];

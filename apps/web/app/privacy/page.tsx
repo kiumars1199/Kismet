@@ -1,4 +1,5 @@
 // Privacy policy (docs/14 §3, T-49). Owner values from config/site.json; empty ones render as [[PLACEHOLDER]].
+import { ACCOUNT_VIA_LOGIN } from "@/lib/auth/public-paths";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, SupportEmail, type Section } from "@/components/legal/Legal";
@@ -67,7 +68,7 @@ export default function Page() {
     {
       id: "rights", title: "Your rights",
       body: <>
-        <p>From your <Link href="/account">account page</Link> you can:</p>
+        <p>From your <Link href={ACCOUNT_VIA_LOGIN}>account page</Link> you can:</p>
         <ul>
           <li><strong>Access and export</strong> everything we store about you as a JSON file;</li>
           <li><strong>Delete</strong> your account and its data;</li>
