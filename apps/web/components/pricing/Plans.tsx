@@ -305,6 +305,9 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
     const el = leftNote.current;
     if (!el || leftSeen.current) return;
     leftSeen.current = true;
+    // On a slow phone the page is readable seconds before its scripts arrive. Someone already scrolling it is left where they are
+    // (review, Jan 1).
+    if (window.scrollY > 0) return;
     const r = el.getBoundingClientRect();
     const BARS = 170;   // the phone's tab bar and the Pricing bar lie over the bottom of the page
     if (r.top < 80 || r.bottom > window.innerHeight - BARS) el.scrollIntoView?.({ block: "center" });   // (optional call: not every test browser has it)
