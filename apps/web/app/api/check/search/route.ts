@@ -7,7 +7,7 @@ import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
 import { authEnabled } from "@/lib/auth/server";
 import { parseLink } from "@/lib/check/parse-link";
 import { asksNothing } from "@/lib/check/asks-nothing";
-import { typedSides, winnersFirst, winsGame } from "@/lib/check/named-side";
+import { onlySport, typedSides, winnersFirst, winsGame } from "@/lib/check/named-side";
 import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
 import { polyTeamRows, TEAM_BETS, TEAM_POOL } from "@/lib/check/odds";
 import { otherSchoolsLast } from "@/lib/collegeTeams";
@@ -60,7 +60,8 @@ export async function GET(req: Request): Promise<Response> {
       const asRead = read(q).text.join(" ").replace(/ st$/, " state");
       // "georgia" had West Georgia's game among them, and not Georgia's own
       const own = (rows: typeof found.rows) => otherSchoolsLast(rows, asRead);
-      if (found.total > found.rows.length && !found.rows.some((r) => winsGame(r) && own([r, ...found.rows])[0] === r)) {
+      const few = onlySport(read(q)) ? found.rows.filter(winsGame).length < 4 : !found.rows.some((r) => winsGame(r) && own([r, ...found.rows])[0] === r);
+      if (found.total > found.rows.length && few) {
         const wins = apply(store, { ...FilterState.parse({ q, tz, ...TEAM_BETS }), page_size: PHRASE_POOL }, undefined, undefined, { quick: true }).rows.filter(winsGame);
         found.rows = [...wins, ...found.rows.filter((r) => !wins.some((w) => w.market === r.market))];
       }
