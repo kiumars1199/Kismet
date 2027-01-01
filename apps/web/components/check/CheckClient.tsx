@@ -12,8 +12,8 @@ import { useEarlyText } from "@/lib/earlyText";
 import { moreHits } from "@/lib/check/moreHits";
 import type { CheckSearchResponse } from "@/app/api/check/search/route";
 import type { CheckExamplesResponse } from "@/app/api/check/examples/route";
-import { compute, ERROR_TEXT } from "@/lib/check/compute";
-import { kismetBet, kismetParlay, linkToSend, LONG_LINK, parseLink, unreadLinkText } from "@/lib/check/parse-link";
+import { compute, ERROR_TEXT, MIN_STAKE } from "@/lib/check/compute";
+import { kismetBet, kismetParlay, linkToSend, LONG_LINK, MANY_LINKS, parseLink, unreadLinkText, venueLinks } from "@/lib/check/parse-link";
 import { LONG_WORDS, MAX_WORDS, searchable } from "@/lib/check/words";
 import { nextCheckText } from "@/lib/check/next-check";
 import type { CheckHit } from "@/lib/check/kalshi-find";
@@ -268,10 +268,14 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    await check(text.trim());
+    // On a phone the keyboard's own Search key left the keyboard up, over the answer (Jan 1): the page can't tell, since the screen's
+    // height does not change for it. The keyboard goes, as it does after a search on Today. A mouse or a real keyboard keeps its place.
+    await check(text.trim(), true);
   }
   /** What a press on Check does with these words. */
-  async function check(q: string) {
+  async function check(q: string, typed = false) {
+    // Only when the answer is being fetched: a note about the words themselves (one letter, two links) is fixed with the keyboard.
+    const keyboardAway = () => { if (typed && window.matchMedia?.("(pointer: coarse)").matches) (document.activeElement as HTMLElement | null)?.blur?.(); };
     // With a result on screen and the box emptied, Check took the result away for "Type a team or topic…", and only a refresh brought it
     // back (Dec 27). The result stays; the box takes the cursor, which is the answer to "nothing typed".
     if (!q && (found?.kind === "ok" || found?.kind === "limit")) return void document.getElementById("check-q")?.focus();
@@ -280,10 +284,12 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
     if (own) return own.m.startsWith(KALSHI_ID_PREFIX) ? push(`/m/${encodeURIComponent(own.m)}?side=${own.side}`) : void (await run(own, true));
     const parlay = kismetParlay(q);   // a shared parlay: the Parlay checker opens it
     if (parlay) return push(`/check/combo?${new URLSearchParams({ legs: parlay })}`);
+    if (venueLinks(q).length > 1) { asked.current++; setHits([]); return setFound({ kind: "error", text: MANY_LINKS }); }
     if (parseLink(q)) {
       const link = linkToSend(q);   // without a long tail of tracking; null: the address itself is longer than the route takes
       if (!link) { setHits([]); return setFound({ kind: "error", text: LONG_LINK }); }
       const from = window.location.pathname;
+      keyboardAway();
       const one = await run({ link });
       if (one && window.location.pathname === from) push(openHref(one));   // not once another page was opened: it pulled the person back here seconds later (Dec 28)
       return;
@@ -293,6 +299,7 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
     // nothing to look for, or more than the search takes: say so here (the route would refuse both, and its refusal read "at least 2 letters")
     const cant = q.length > MAX_WORDS ? LONG_WORDS : searchable(q) ? null : SHORT_WORDS;
     if (cant) { setHits([]); return setFound({ kind: "error", text: cant }); }
+    keyboardAway();
     await search(q);
   }
 
@@ -305,7 +312,9 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
       if (!r.ok) void r.body?.cancel().catch(() => undefined);   // not read below: let it go (see run())
       if (mine !== asked.current) return;   // newer words were typed, or a bet was opened
       if (r.status === 400) { setHits([]); return setFound({ kind: "error", text: SHORT_WORDS }); }   // the rows of the search before are not this one's
-      if (!r.ok) { const t = refusedText(r.status); if (t) { setHits([]); return setFound({ kind: "error", text: t }); } throw new Error(String(r.status)); }
+      // 429 here is the shared "too fast" limit (search-as-you-type on a shared mobile address reaches it): it read "Search is unavailable
+      // right now", as if the site were down (Jan 1)
+      if (!r.ok) { const t = r.status === 429 ? TOO_FAST : refusedText(r.status); if (t) { setHits([]); return setFound({ kind: "error", text: t }); } throw new Error(String(r.status)); }
       const list = ((await r.json()) as CheckSearchResponse).markets;
       if (mine !== asked.current) return;
       setHits(list);
@@ -358,7 +367,7 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
     if (showing || busy || words === searched.current) return;
     // a link that names no bet ("kalshi.com", finished a letter at a time): the rows found on the way ("kalshi.co") were for other words
     if (unreadLinkText(words) && searched.current) { searched.current = ""; asked.current++; setHits([]); remember(""); }
-    if (words.length > MAX_WORDS || parseLink(words) || kismetBet(words) || kismetParlay(words) || unreadLinkText(words)) return;   // Check's to answer
+    if (words.length > MAX_WORDS || parseLink(words) || kismetBet(words) || kismetParlay(words) || unreadLinkText(words) || venueLinks(words).length > 1) return;   // Check's to answer
     // cleared, or down to one letter: the rows were for other words, so they go
     if (!searchable(words)) { if (searched.current) { searched.current = ""; asked.current++; setHits([]); remember(""); } return; }
     const t = setTimeout(() => {
@@ -437,7 +446,16 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
   const cur = data?.sides.find((s) => s.index === side) ?? null;
   const { price, fromMarket } = effectivePrice(priceText, filled);
   const stake = typedNumber(stakeText);
-  const r = useMemo(() => (cur ? compute(cur.base, Number.isNaN(price) ? 0 : price, Number.isNaN(stake) ? 0 : stake, fromMarket) : null), [cur, price, stake, fromMarket]);
+  // A stake that can't be used (the box emptied on the way to another amount, 0, more than the limit) blanked the whole card (Jan 1):
+  // the price and payout tiles went to "—" and the verdict left, so the card shrank and the boxes moved under the thumb. None of those
+  // depend on the stake. They stay; only the "brings back" line waits for an amount, and the line under the boxes says why.
+  const { r, stakeBad } = useMemo(() => {
+    if (!cur) return { r: null, stakeBad: false };
+    const p = Number.isNaN(price) ? 0 : price;
+    const full = compute(cur.base, p, Number.isNaN(stake) ? 0 : stake, fromMarket);
+    if (full.error !== "stake_range") return { r: full, stakeBad: false };
+    return { r: { ...compute(cur.base, p, MIN_STAKE, fromMarket), stake: full.stake, payout: null, profit: null }, stakeBad: true };
+  }, [cur, price, stake, fromMarket]);
 
   // Verdict from the same value rating the cards use (lib/card.ts stars): no value after fees = Overpriced.
   // Gate 2: rated only at the price the card shows (the US quote on a US card) and only for a bet on today's Best bets there.
@@ -643,7 +661,7 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
                 <button type="button" className="min-h-11 text-accent underline" onClick={() => fill(data.kalshi!.prices[side]!)}>Use it</button>
               </p>
             )}
-            <div data-testid="check-error" className="min-h-[1.5rem] text-[13px] text-negative" role="alert">{r.error && r.error !== "no_model" ? ERROR_TEXT[r.error] : ""}</div>
+            <div data-testid="check-error" className="min-h-[1.5rem] text-[13px] text-negative" role="alert">{r.error && r.error !== "no_model" ? ERROR_TEXT[r.error] : stakeBad ? ERROR_TEXT.stake_range : ""}</div>
 
             {r.error !== "no_model" && (
               <>
