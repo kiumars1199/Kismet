@@ -69,9 +69,13 @@ export function KalshiDetail({ m, sideIndex, nowS, openS, zone }: { m: Market; s
       {/* with no sportsbook chance the line would only repeat the "Kalshi price" figure above it (iPhone walkthrough, Dec 12) */}
       {s.fair && f.priced && <p data-slot="chance-line" className="text-[15px] font-semibold text-text">{f.chance}</p>}
       {f.fee && <p data-testid="kalshi-fee-line" className="text-sm text-muted">{f.fee}</p>}
-      {!over && f.age && <p data-testid="kalshi-age" className="text-sm text-muted">{f.age}</p>}
       <details data-testid="kalshi-basis" className="text-[13px] text-muted">
-        <summary className="inline-flex min-h-11 cursor-pointer items-center text-soft">Why this bet?</summary>
+        {/* The price's age stands in this row, which is always there. On a line of its own it pushed "Bet on Kalshi" down when someone came back to the
+            page, and up again a second later when the new price was in: a tap in between hit something else (Jan 1) */}
+        <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-x-3">
+          <span className="text-soft">Why this bet?</span>
+          {!over && f.age && <span data-testid="kalshi-age">{f.age}</span>}
+        </summary>
         <ul className="mt-1 flex flex-col gap-1">
           {f.priced ? <>
           <li data-testid="kalshi-payout-basis">Price: Kalshi&apos;s own buy price for this side, read from Kalshi{s.xvenue?.at ? ` at ${gameTime(s.xvenue.at, nowS * 1000, zone, true)}` : ""}. {m.fee_mult === 0 ? <>Payout: that price, with no fee from Kalshi.</> : <>Payout: after Kalshi&apos;s fee, the way Kalshi shows it (price {kalshiPct(s.ask)} plus the fee).</>}</li>
