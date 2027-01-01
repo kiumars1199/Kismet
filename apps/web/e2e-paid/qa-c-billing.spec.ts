@@ -49,7 +49,9 @@ test("#32 → #18: Start trial (Premium, yearly) signed out → sign-up → chec
 test("#48: Terms and Refunds send cancellation to /account's Manage billing or cancel", async ({ request }) => {
   for (const path of ["/terms", "/refunds"]) {
     const html = await (await request.get(path)).text();
-    expect(html, path).toContain('href="/account"');
+    // through Log in (Jan 1): these pages are the same for everyone, and a signed-out tap on a plain /account link landed on "Create
+    // your free account". Log in passes a signed-in visitor straight on to the account page.
+    expect(html, path).toContain('href="/login?next=%2Faccount"');
     expect(html, path).toContain("Manage billing or cancel");
   }
 });
