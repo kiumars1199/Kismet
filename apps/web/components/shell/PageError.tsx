@@ -102,18 +102,24 @@ function Screen({ error, reset }: { error: Error & { digest?: string }; reset: (
   // the address does not change, so the error stayed and the tap did nothing (Jan 1). It is a "try again" too.
   const retry = useRef(again);
   retry.current = again;
+  const updating = staleBuild(error);   // that screen reloads the page by itself: a "try again" would take its timer away
   useEffect(() => {
+    if (updating) return;
     const onClick = (e: MouseEvent) => {
       // no "was it handled already?" check: the site's own links handle their taps themselves, and those are the ones meant
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (!a || a.target === "_blank" || a.hasAttribute("download") || a.origin !== window.location.origin) return;
-      if (a.pathname === window.location.pathname && a.search === window.location.search && !a.hash) retry.current();
+      if (a.pathname !== window.location.pathname || a.search !== window.location.search || a.hash) return;
+      // The link's own navigation is called off: it would go to where we are, and the router drops a refresh that a navigation
+      // follows, then draws the failed page from its memory again (review, Jan 1). This is the only thing the tap does.
+      e.preventDefault();
+      retry.current();
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
-  }, []);
-  if (staleBuild(error)) return <Updated error={error} />;
+  }, [updating]);
+  if (updating) return <Updated error={error} />;
   return (
     <section className="mx-auto flex max-w-xl flex-col items-start gap-4 py-16 md:py-24">
       <p className="font-heading text-sm font-semibold tabular-nums text-negative">500</p>
