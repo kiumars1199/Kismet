@@ -31,10 +31,14 @@ export function AccountMenu({ signOut = true }: { signOut?: boolean }) {
   // above it. With the site banner showing the header starts lower, and the open panel lay over its own button (Jan 1): nothing left to
   // tap to close it. It opens just under the button, wherever that is.
   const [top, setTop] = useState<number | null>(null);
+  // Measured in the tap itself, so the panel's first frame is already in place (an effect measured after it had been drawn at the old spot).
+  const toggle = () => {
+    const r = button.current?.getBoundingClientRect();
+    if (!open && r && r.bottom > 0) setTop(Math.round(r.bottom + 8));   // 8: with nothing above the header this is the 68 it always was
+    setOpen((o) => !o);
+  };
   useEffect(() => {
     if (!open) return;
-    const r = button.current?.getBoundingClientRect();
-    if (r && r.bottom > 0) setTop(Math.round(r.bottom + 8))   // 8: with nothing above the header this is the 68 it always was;
     panel.current?.querySelector<HTMLElement>("a,button")?.focus();
     const away = (e: Event) => !box.current?.contains(e.target as Node) && setOpen(false);
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
@@ -49,7 +53,7 @@ export function AccountMenu({ signOut = true }: { signOut?: boolean }) {
   const here = "aria-[current=page]:bg-raised aria-[current=page]:text-accent";
   return (
     <div ref={box} className="relative flex-none" onBlur={(e) => { if (open && !box.current?.contains(e.relatedTarget as Node | null) && e.relatedTarget) setOpen(false); }}>
-      <button ref={button} type="button" aria-label="Menu" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}
+      <button ref={button} type="button" aria-label="Menu" aria-expanded={open} aria-controls={id} onClick={toggle}
         className={`flex size-11 items-center justify-center rounded-button hover:bg-surface ${open ? "text-accent" : "text-text"}`}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
           <path d="M4 7h16M4 12h16M4 17h16" />
