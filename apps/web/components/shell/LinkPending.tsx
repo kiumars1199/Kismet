@@ -34,7 +34,10 @@ export function LinkPending(props: { late?: boolean; preview?: () => ReactNode }
 export function usePush(): { push: (href: string, opts?: { scroll?: boolean }) => void; opening: ReactNode } {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const push = useCallback((href: string, opts?: { scroll?: boolean }) => start(() => (opts ? router.push(href, opts) : router.push(href))), [router]);
+  const push = useCallback((href: string, opts?: { scroll?: boolean }) => {
+    lastPath = href.replace(/[?#].*$/, "");   // this page, not the last link tapped: Enter in the search box is no tap, and showed a form's shape for a bet after a visit to Log in
+    start(() => (opts ? router.push(href, opts) : router.push(href)));
+  }, [router]);
   return { push, opening: <Opening pending={pending} late /> };
 }
 
