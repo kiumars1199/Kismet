@@ -41,6 +41,8 @@ const within = <T,>(p: Promise<T>, ms: number) =>
 
 /** The last button while setup saves and Today loads (1 to 2 s on a slow phone, and the button only dimmed: Dec 24). */
 export const OPENING = "Opening your list…";
+/** How long Next takes no tap after a step opens: longer than a double tap, shorter than reading anything. */
+export const SETTLE_MS = 350;
 /** Finishing or skipping with no connection: nothing can be saved or opened, so setup stays on screen. */
 /** A payout or stake choice on step 2 that did not reach the account. */
 /** "try again", not "tap it again": an amount typed in Other has nothing to tap. */
@@ -133,6 +135,18 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
     }
     shownStep.current = step;
   }, [step]);
+  // A fast double tap on Next (Jan 1): the second tap landed on the same spot, which by then was the next step's Next, or "Show my list".
+  // It jumped over the stake step, or finished setup without ever showing "How Kismet works". The button takes no tap for a moment after
+  // a step opens (it does not dim: nothing is loading).
+  const [settling, setSettling] = useState(false);
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (settle.current) clearTimeout(settle.current); }, []);
+  function nextStep() {
+    goTo(step + 1);
+    setSettling(true);
+    if (settle.current) clearTimeout(settle.current);
+    settle.current = setTimeout(() => setSettling(false), SETTLE_MS);
+  }
   const [digest, setDigest] = useState(false);   // F12: morning email, explicit opt-in, off unless ticked
   const [custom, setCustom] = useState("");
   // An amount of their own that is already saved is in the field (Dec 28): after a reload it stood there only as grey hint text, with no
@@ -357,9 +371,10 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
           ? <button type="button" onClick={() => goTo(step - 1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-button px-4 text-sm text-muted hover:text-text">Back</button>
           : <span />}
         {/* not ready until hydration, like the topic tiles and "Skip setup" (a tap on the server HTML is dropped): dimmed and cursor-wait */}
-        <button type="button" onClick={() => (step < 2 ? goTo(step + 1) : finish(false))} disabled={!ready || busy}
-          className="rounded-button bg-accent px-5 py-3 text-sm font-semibold text-on-accent enabled:hover:bg-accent-hover disabled:cursor-wait disabled:opacity-60">
-          {step < 2 ? "Next" : busy ? OPENING : "Show my list"}
+        <button type="button" onClick={() => (step < 2 ? nextStep() : finish(false))} disabled={!ready || busy || settling}
+          className={`rounded-button bg-accent px-5 py-3 text-sm font-semibold text-on-accent enabled:hover:bg-accent-hover ${!ready || busy ? "cursor-wait opacity-60" : ""}`}>
+          {/* busy on any step: "Skip setup" saves and opens the list too, and this button said "Next" the whole time (Jan 1) */}
+          {busy ? OPENING : step < 2 ? "Next" : "Show my list"}
         </button>
       </div>
     </section>
