@@ -43,7 +43,7 @@ export async function POST(req: Request) {
     let market = id ? (store.byId.get(id) ?? store.flagsById.get(id)) : undefined;
     if (link) {
       const p = parseLink(link);
-      market = p ? (resolveLink(p, store) ?? undefined) : undefined;
+      market = p ? (resolveLink(p, store, (m) => isOpenIn(m, store)) ?? undefined) : undefined;   // an event's link: its first bet still open
       if (p?.venue === "kalshi") kalshiParts = p.parts.map((x) => x.toLowerCase());
     }
     if (kalshiParts && (!market || !isOpenIn(market, store)) && await kalshiHomeOn(me)) {
