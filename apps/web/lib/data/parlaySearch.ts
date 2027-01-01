@@ -11,6 +11,7 @@ import { FilterState } from "@/lib/filters/state";
 import { namedSides } from "@/lib/check/named-side";
 import { askedIndex, nearSides, spreadSides, totalSides, winSides, withoutLine } from "@/lib/check/kalshi-find";
 import { oddsAsked, polySidesBy, teamsBy } from "@/lib/check/odds";
+import { fullTeams, phraseFirst } from "@/lib/check/phrase-first";
 import { wordsOf } from "@/lib/check/spread";
 import { polyWinner, winnerAsked } from "@/lib/check/winner";
 import { finished } from "@/lib/search/finish";
@@ -127,6 +128,8 @@ function find(store: Store, typed: string, kalshi: boolean, tz?: string): Parlay
   // Polymarket's bets (Dec 31): "ravens -3.5" listed "Bengals to win, or lose by 3 or less" and "lakers lose" the Lakers to win. The side typed, as on All bets;
   // with only a team typed, that team's side of each bet before the other
   const read = (x: string) => parse(x, { cities: store.search.cities, tz });
+  // "ohio state" began with Ohio's game against North Dakota State: the words together before the words apart (Jan 1)
+  const asTyped = <T extends { market: StoreMarket }>(rows: readonly T[]) => (kalshi ? rows : phraseFirst(rows, p.text.join(" ").replace(/ st$/, " state"), ({ market: m }) => `${m.question} | ${m.event} | ${fullTeams(m)}`));
   const typedSide = kalshi ? undefined : sideTyped(q, p.text.join(" "), page.rows.map((x) => x.market), read, (m) => honestBetOk(m, now));
   const bySide = kalshi || !asks.odds ? undefined : polySidesBy(page.rows.map((x) => x.market), asks.odds);
   // soccer has a bet for each team: "arsenal" began with "Ipswich Town to win or draw"
@@ -141,7 +144,7 @@ function find(store: Store, typed: string, kalshi: boolean, tz?: string): Parlay
   // a chance or a payout was typed: the likeliest first, as before
   const byLine = kalshi && !spread && !totals && !chance && !p.pays && !odds;
   const seen = new Set<string>();
-  for (const { market: m, side } of spread ?? [...(who?.bets ?? totals ?? []), ...(who?.only ? [] : wholeFirst(gamesFirst(page.rows), p.text).map((x) => ({ market: x.market, side: undefined })))]) {
+  for (const { market: m, side } of spread ?? [...(who?.bets ?? totals ?? []), ...(who?.only ? [] : asTyped(wholeFirst(gamesFirst(page.rows), p.text)).map((x) => ({ market: x.market, side: undefined })))]) {
     if (seen.has(m.id) || (teams && !teams.has(m.id)) || !(kalshi ? m.category === "sports" : isGameMarket(m)) || !honestBetOk(m, now)) continue;
     seen.add(m.id);
     if ((m.starts_at ?? Infinity) <= now || pastDated(`${m.question} ${m.event}`, now, m.closes_at)) continue;

@@ -31,7 +31,7 @@ export function typedSides<R extends Row>(rows: readonly R[], q: string, read: (
   if (p.side || p.pays || p.chance || p.price) return [...rows];
   const words = p.text.join(" "), line = sideTyped(q, words, rows.map((r) => r.market), read, () => true);
   const yes = !words || EITHER.test(q) ? undefined : ASKS_NO.test(q) ? 1 : 0;
-  return namedSides(rows, q).map((r) => {
+  return namedSides(rows, q, words).map((r) => {
     const { sides } = r.market, asked = line?.(r.market) ?? (yes !== undefined && /^yes$/i.test(sides[0]!.outcome) ? sides[yes] : undefined);
     return asked && asked.ask !== null ? { ...r, side: asked } : r;
   }).filter((r, i, all) => all.findIndex((x) => x.market === r.market && x.side === r.side) === i);   // a game's two sides, both put on the one typed: "ravens moneyline" said it twice
@@ -45,10 +45,10 @@ export function winnersFirst<R extends Row>(rows: readonly R[], q: string, read:
   return [...rows.filter(wins), ...rows.filter((r) => !wins(r))];
 }
 
-/** `rows` with each bet between two names on the side that `q` names. The one game found also offers its other side, after it. */
-export function namedSides<R extends Row>(rows: readonly R[], q: string): R[] {
+/** `rows` with each bet between two names on the side that `q` names. `read`: its words as the search reads them ("lal" is the Los Angeles Lakers). The one game found also offers its other side, after it. */
+export function namedSides<R extends Row>(rows: readonly R[], q: string, read = q): R[] {
   if (ELSEWISE.test(q)) return [...rows];
-  const typed = words(q), main = rows.filter((r) => r.market.market_type === "moneyline");
+  const typed = words(read || q), main = rows.filter((r) => r.market.market_type === "moneyline");
   return rows.flatMap((r) => {
     const { sides } = r.market;
     if (sides.length !== 2 || sides.some((s) => NOT_A_NAME.test(s.outcome) || s.ask === null)) return [r];
