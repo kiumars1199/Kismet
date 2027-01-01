@@ -113,3 +113,28 @@ test("on Check your email, tap Pricing and come Back, then Log in and Back: stil
   await expect(page.getByRole("button", { name: /^Create (free )?account$/ })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Check your email" })).toHaveCount(0);
 });
+
+// Jan 1: the page opened after a link that failed keeps "?error=link" in its address. A new link asked for from there, then a reload
+// (a look at the mail app and back), and the page opened on the old message and an empty form again.
+test("after a link that didn't work: a new one is sent, the tab reloads, and it is still Check your email", async ({ page }) => {
+  test.setTimeout(120_000);
+  const email = `after-fail-${Date.now()}@example.com`;
+  await page.goto("/login?error=link&next=%2Fpricing");
+  await expect(page.getByRole("alert").first()).toBeVisible({ timeout: 30_000 });   // "That link didn't work…"
+  await expect(async () => {
+    await page.getByLabel("Email", { exact: true }).fill(email);
+    await page.getByRole("checkbox").first().check();
+    await page.getByRole("button", { name: "Email me a sign-in link" }).click({ timeout: 2_000 });
+    await expect(waitingFor(page, email)).toBeVisible({ timeout: 8_000 });
+  }).toPass({ timeout: 60_000 });
+  // the old message has left the address, where they are headed has not
+  expect(new URL(page.url()).searchParams.get("error")).toBeNull();
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/pricing");
+  await page.reload();
+  await expect(waitingFor(page, email)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toHaveCount(0);
+  // and the link in the email still leads where they were going
+  const { url } = await (await page.request.get(`/e2e-mock/supabase/_inbox?email=${encodeURIComponent(email)}`)).json();
+  await page.goto(url);
+  await expect(page).toHaveURL(/\/(pricing|onboarding)/, { timeout: 45_000 });
+});
