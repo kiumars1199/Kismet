@@ -28,3 +28,20 @@ for (const how of ["opened directly", "reached by a tap"] as const) {
     await expect(page.getByRole("heading", { name: ERROR })).toHaveCount(0);
   });
 }
+
+// A tap on a link to the page that failed (its own tab in the bar) changes no address, so the error stayed and the tap did nothing.
+test("a tap on a link to the failed page itself tries again", async ({ page, context, baseURL }) => {
+  await page.goto("/e2e-mock/page-fails");
+  await expect(page.getByRole("heading", { name: ERROR })).toBeVisible({ timeout: 30_000 });
+  // as the site's own links are: they handle the tap themselves, and no page load follows
+  await page.evaluate(() => {
+    const a = Object.assign(document.createElement("a"), { href: "/e2e-mock/page-fails", textContent: "This page" });
+    a.addEventListener("click", (e) => e.preventDefault());
+    a.style.cssText = "position:fixed;top:0;left:0;z-index:9999;padding:12px";   // clear of the bar at the bottom
+    document.body.append(a);
+  });
+  await context.addCookies([{ name: "page-ok", value: "1", url: baseURL! }]);
+  await page.getByRole("link", { name: "This page" }).click();
+  await expect(page.getByTestId("page-fine")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: ERROR })).toHaveCount(0);
+});
