@@ -98,6 +98,10 @@ export function usedStart(annual: boolean) {
 /** Under a paid card's "Start trial": the length, and that leaving is free. "New here?": the trial is once per account (checkout gives
  *  none to an account that had one), so the line promises it to nobody who already used theirs. */
 export const TRIAL_NOTE = "New here? Your first 7 days are free. Cancel anytime.";
+/** The same line under a plan's own button, where the price is known: it also says what comes after the 7 days. "Start trial" stood
+ *  over "Your first 7 days are free. Cancel anytime." and nothing beside it said what the card is charged then; the amount was only at
+ *  the top of the card, as a price, not as what happens on day 8 (walk-through, Jan 1). The bar at the bottom already said "Then …". */
+export const trialNoteThen = (then: string) => TRIAL_NOTE.replace(" are free. ", ` are free, then ${then}. `);
 /** The paid buttons read "Start trial": billing is on, and the visitor is signed out or on Free. */
 export const trialOffered = (ctx: PlanCtx) => !ctx.demo && ctx.billing && (!ctx.signedIn || ctx.tier === "free") && !(ctx.signedIn && ctx.trialed);
 
@@ -218,7 +222,7 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
               </div>
               {/* Yearly is the view the page opens on, and it never said how long the trial is: "Start trial" with no length (Dec 23).
                   Under the button on both periods, only where the button starts a trial (not demo, Coming soon, or a paying user's Switch). */}
-              {paid && trialOffered(ctx) && <p data-testid={`trial-note-${p.id}`} className="-mt-1 text-center text-xs leading-normal text-faint">{TRIAL_NOTE}</p>}
+              {paid && trialOffered(ctx) && <p data-testid={`trial-note-${p.id}`} className="-mt-1 text-center text-xs leading-normal text-faint">{trialNoteThen(annual ? `${usd(p.yearly)} a year` : `${usd(p.monthly)} a month`)}</p>}
             </section>
           );
         })}
