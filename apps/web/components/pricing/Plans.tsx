@@ -56,6 +56,23 @@ function startParam(): { id: string; annual: boolean } | null {
   return m ? { id: m[1]!, annual: m[2] === "yearly" } : null;
 }
 
+/** Back from Stripe's payment page by its own "Back" link (the checkout's cancel address, /pricing?left=<plan>_<period>): the plan that
+ *  was being bought, read once and taken out of the address, so a refresh or a shared link says nothing of it. */
+export function leftParam(): { id: "pro" | "premium"; annual: boolean } | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const u = new URL(window.location.href);
+    const raw = u.searchParams.get("left");
+    if (raw === null) return null;
+    u.searchParams.delete("left");
+    window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+    const m = START.exec(raw);
+    return m ? { id: m[1] as "pro" | "premium", annual: m[2] === "yearly" } : null;
+  } catch { return null; }
+}
+/** Under the plan whose checkout was left. Nothing is charged until Stripe's page is completed. */
+export const LEFT_NOTE = "Checkout wasn't finished, so nothing was charged.";
+
 /** The period the visitor picked, for this tab (Dec 24): choose Monthly, open sign-up or Stripe, come back, and the page had gone back to
  *  Yearly, so the price in front of them changed. sessionStorage: it ends with the tab, and a fresh visit still opens on Yearly. */
 const PERIOD_KEY = "kismet:pricing-period";
@@ -96,10 +113,13 @@ export const money2 = (x: number) => usd(Math.round(x * 100) / 100);
 export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; sticky?: boolean; bodies: Record<string, ReactNode> }) {
   const [annual, setAnnual] = useState(true);   // UI v2 (docs/design/ui-v2/Plans): yearly is pre-selected
   const [resume, setResume] = useState<string | null>(null);
+  const [left, setLeft] = useState<string | null>(null);   // the plan whose checkout was just left (leftParam)
   const [chosen, setChosen] = useState<"pro" | "premium">("pro");   // the plan the sticky button buys; tapping a paid card picks it
   useEffect(() => {   // the page is prerendered (T-295): read the query once in the browser
     const st = startParam();
-    if (st) { setAnnual(st.annual); setResume(st.id); if (st.id === "pro" || st.id === "premium") setChosen(st.id); }
+    const gone = st ? null : leftParam();
+    if (gone) { setAnnual(gone.annual); keepPeriod(gone.annual); setChosen(gone.id); setLeft(gone.id); }
+    else if (st) { setAnnual(st.annual); setResume(st.id); if (st.id === "pro" || st.id === "premium") setChosen(st.id); }
     else { const kept = keptPeriod(); if (kept !== null) setAnnual(kept); }
     // "Monthly" tapped before these scripts arrived (see the switch, below): the tap is in the address. It is taken out of it and done.
     // Also whenever the mark appears later: a tap can land in the instant after this has run and before the switch answers taps itself.
@@ -190,7 +210,7 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
               </p>
               {bodies[p.id]}
               <div data-plan-button={p.id} onClick={(e) => e.stopPropagation()}>
-                <PlanButton resume={resume === p.id} id={p.id} annual={annual} ctx={ctx} featured={featured} early={!started} />
+                <PlanButton resume={resume === p.id} left={left === p.id} id={p.id} annual={annual} ctx={ctx} featured={featured} early={!started} />
               </div>
               {/* Yearly is the view the page opens on, and it never said how long the trial is: "Start trial" with no length (Dec 23).
                   Under the button on both periods, only where the button starts a trial (not demo, Coming soon, or a paying user's Switch). */}
@@ -237,7 +257,7 @@ export const pageLoaded = (ms = 4_000): Promise<void> => new Promise((done) => {
 /** Under the plan someone chose with "Start trial" before logging in to an account that has had its trial. */
 export const trialUsedNote = (name: string) => `This account has already had its free trial, so checkout didn't open by itself. ${name} starts as a paid plan today.`;
 
-export function PlanButton({ id, annual, ctx, featured, resume = false, bar = false, label, early = false }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean; bar?: boolean; label?: string; /** the page's scripts have not taken over yet */ early?: boolean }) {
+export function PlanButton({ id, annual, ctx, featured, resume = false, left = false, bar = false, label, early = false }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean; /** this plan's checkout was just left: says so under the button */ left?: boolean; bar?: boolean; label?: string; /** the page's scripts have not taken over yet */ early?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [accountHref, setAccountHref] = useState<string | null>(null);
   const resumed = useRef(false);
@@ -350,6 +370,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
       </button>
       {error && <p role="alert" className="text-xs text-warning">{error}{accountHref && <> <Link href={accountHref} data-testid={tid(`to-account-${id}`)} className="font-semibold underline underline-offset-4">Open Account</Link></>}</p>}
       {trialUsed && !error && !busy && <p role="status" data-testid={tid(`trial-used-${id}`)} className="text-xs text-muted">{trialUsedNote(name)}</p>}
+      {left && !trialUsed && !error && !busy && <p role="status" data-testid={tid(`left-${id}`)} className="text-xs text-muted">{LEFT_NOTE}</p>}
     </div>
   );
 }
