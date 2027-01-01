@@ -22,3 +22,15 @@ export function phraseFirst<T>(rows: readonly T[], q: string, text: (row: T) => 
 
 /** A game's teams with their cities. Its title says "Giants vs. Cowboys", so "new york giants" began with "to make the playoffs" (Jan 1). */
 export const fullTeams = (m: StoreMarket): string => (m.market_type === "moneyline" ? m.sides.flatMap((s) => teamCities(m.niche, s.outcome).map((c) => `${c} ${s.outcome}`)) : []).join(" | ");
+
+/** "gold" began with the Golden Eagles and "oil" with the Oilers, with gold's and oil's own prices below or not shown (Jan 1): a typed word also matches
+ *  the start of a longer one. Titles that hold every typed word itself go first. "chief" still means the Chiefs: a plural is the same word. None that
+ *  does, or all: nothing changes. */
+export function ownWordsFirst<T>(rows: readonly T[], q: string, text: (row: T) => string): T[] {
+  const words = norm(q).split(" ").filter(Boolean);
+  if (!words.length) return [...rows];
+  const has = (row: T) => { const t = ` ${norm(text(row))} `; return words.every((w) => t.includes(` ${w} `) || t.includes(` ${w}s `)); };
+  const first: T[] = [], rest: T[] = [];
+  for (const r of rows) (has(r) ? first : rest).push(r);
+  return [...first, ...rest];
+}
