@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
+let signedIn = false;
+const getUser = vi.fn(async () => ({ data: { user: signedIn ? { id: "u1" } : null } }));
 const verifyOtp = vi.fn(async () => ({ data: { user: null }, error: { message: "bad" } }));
 vi.mock("@/lib/auth/server", async (orig) => ({
   ...(await orig<typeof import("@/lib/auth/server")>()),
   authEnabled: () => true,
-  supabaseServer: async () => ({ auth: { verifyOtp, exchangeCodeForSession: vi.fn() } }),
+  supabaseServer: async () => ({ auth: { verifyOtp, exchangeCodeForSession: vi.fn(), getUser } }),
 }));
 const { GET, POST } = await import("@/app/auth/callback/route");
 
@@ -118,3 +120,26 @@ describe("the account service itself fails while a link is opened", () => {
     expect(await open()).toContain("/login?error=link&next=%2Fbets");
   });
 });
+
+// Jan 1: two endings that said the wrong thing, or nothing
+describe("links that did not sign anyone in", () => {
+  const post = async (fields: Record<string, string>) => (await POST(new Request("https://kismetodds.com/auth/callback", { method: "POST", body: new URLSearchParams(fields), headers: { origin: "https://kismetodds.com", "content-type": "application/x-www-form-urlencoded" } }))).headers.get("location")!;
+  it("a used reset link, opened again by the person it signed in: the set-password page, not Log in (which forwards them to Today unsaid)", async () => {
+    signedIn = true;
+    expect(new URL(await post({ token_hash: "used", type: "recovery", next: "/reset-password" })).pathname).toBe("/reset-password");
+    signedIn = false;
+    expect(await post({ token_hash: "used", type: "recovery", next: "/reset-password" })).toContain("/login?error=reset");
+  });
+  it("a used sign-in link is still 'that link didn't work', signed in or not", async () => {
+    signedIn = true;
+    expect(await post({ token_hash: "used", type: "magiclink", next: "/bets" })).toContain("/login?error=link&next=%2Fbets");
+    signedIn = false;
+  });
+  it("back from Google with no code (Cancel pressed there): its own words, and the page they were headed for is kept", async () => {
+    const to = (await GET(new Request("https://kismetodds.com/auth/callback?next=%2Fpricing&error=access_denied&error_description=x"))).headers.get("location")!;
+    expect(to).toContain("/login?error=google-back&next=%2Fpricing");
+    const bare = (await GET(new Request("https://kismetodds.com/auth/callback"))).headers.get("location")!;
+    expect(bare).toContain("/login?error=link");
+  });
+});
+
