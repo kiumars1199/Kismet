@@ -25,6 +25,8 @@ export function nearLines(store: Store, typed: string, tz?: string): NearLines |
   const read = (s: string) => parse(s, { cities: store.search.cities, tz });
   const spread = spreadAsked(plainLines(typed), read);
   if (spread) return nearSpreads(store, spread, tz);
+  const league = leagueTotals(store, plainLines(typed), read, tz);
+  if (league) return league;
   const ask = totalAsked(plainLines(typed), read);
   if (!ask || (!ask.way && ask.n < 9 && !STAT.test(ask.rest))) return undefined;   // a small number alone is part of a name: "game 7"
   const q = ask.rest.replace(/\s+/g, " ").trim();
@@ -40,6 +42,31 @@ export function nearLines(store: Store, typed: string, tz?: string): NearLines |
   if (!near.size) return undefined;
   const all = [...near.values()].sort((a, b) => a.off - b.off), exact = !all[0]!.off, rows = exact ? all.filter((r) => !r.off) : all, sides = new Map(rows.map((r) => [r.market.id, r.side]));
   return { rows, exact, q, sideTyped: () => (m) => sides.get(m.id) ?? null };
+}
+
+const NUMBER = /(?:^|\s)([ou])?(\d{1,3}(?:\.\d)?)(?=\s|$)/gi, TOTAL_WORD = /\b(?:over\s*\/\s*under|o\/u|over|under|total|totals|points?|pts|goals?|scored)\b/gi;
+/** A game's own total: not one team's, one half's, a player's or its corners. */
+const GAME_LINE = /\bvs\.? .+: O\/U (\d+(?:\.\d+)?)$/;
+/** "nfl over 45.5" (Jan 1: nothing was found, with totals at 44.5 and 46.5 in every game): a league and a number, and nobody named. Each game's nearest totals, close to the number. */
+function leagueTotals(store: Store, typed: string, read: (s: string) => ReturnType<typeof parse>, tz?: string): NearLines | undefined {
+  const found = [...typed.matchAll(NUMBER)], m = found[0];
+  if (!m || found.length > 1) return undefined;
+  const q = typed.replace(m[0], " ").replace(TOTAL_WORD, " ").replace(/\s+/g, " ").trim();
+  if (!q || (q === typed.replace(m[0], " ").replace(/\s+/g, " ").trim() && !m[1])) return undefined;   // "nfl 45": no over, under or total
+  const p = read(q);
+  if (p.text.length || !p.topics?.length || !p.topics.every((t) => t.startsWith("sports.")) || p.marketTypes || p.periods) return undefined;
+  const under = m[1]?.toLowerCase() === "u" || /\bunder\b/i.test(typed.replace(/\bover\s*\/\s*under\b/gi, " ")), x = Number(m[2]), n = Number.isInteger(x) ? x + (under ? -0.5 : 0.5) : x;
+  const f = { ...FilterState.parse({ q, tz, view: "markets", group_by_event: false, win_prob_min: 0, market_types: ["totals"] }), page_size: 2_000 };
+  const near = new Map<string, { market: StoreMarket; side: Side; off: number }>();
+  for (const { market } of apply(store, f, undefined, undefined, { quick: true }).rows) {
+    const line = GAME_LINE.exec(market.question), side = market.sides.find((s) => s.outcome === (under ? "Under" : "Over"));
+    if (!line || !side) continue;
+    const by = Number(line[1]) - n, off = Math.abs(by), key = `${market.event_id} ${by < 0}`, now = near.get(key);
+    if (off <= Math.max(1, n * 0.05) && !(now && now.off <= off)) near.set(key, { market, side, off });
+  }
+  if (!near.size) return undefined;
+  const all = [...near.values()].sort((a, b) => a.off - b.off || a.market.closes_at - b.market.closes_at), exact = !all[0]!.off, rows = exact ? all.filter((r) => !r.off) : all, sides = new Map(rows.map((r) => [r.market.id, r.side]));
+  return { rows, exact, q, sideTyped: () => (k) => sides.get(k.id) ?? null };
 }
 
 /** "chiefs -12.5" with lines at 10.5 and 13.5 open: the nearest below and above, on the side of the team typed, one game's each. */

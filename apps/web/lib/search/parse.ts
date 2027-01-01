@@ -638,6 +638,8 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
     p.text.push("goals");
     p.chips[goals] = { kind: "text", label: "Goals", raw: p.chips[goals]!.raw };
   }
+  // "premier league over 2.5 goals" began with Monaco against Nice (Jan 1): "goals" is all of soccer, and topics add up. The one inside another is what was meant
+  if (p.topics && p.topics.length > 1) p.topics = p.topics.filter((t) => !p.topics!.some((x) => x.startsWith(`${t}.`)));
   // "epl champion": a soccer league's is its "Winner" at Kalshi, which spelling.ts finds by "title" (Dec 30: it found nothing)
   if (p.topics?.some((t) => /^sports\.soccer\.(?!ucl)/.test(t))) p.text = p.text.map((w) => (/^champion(?:s|ship)?$/.test(w) ? "title" : w));
   // "spurs": San Antonio when the query is about the NBA, else both teams that go by it.
