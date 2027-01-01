@@ -124,6 +124,8 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
   const [deepPending, setDeepPending] = useState(true);   // the address's own bet has not answered yet (see `awaited`)
   const [found, setFound] = useState<Found>(limitedNow ? { kind: "limit" } : null);   // T-wt2i: the server page read the day's limit state (no check consumed); /api/check still answers and replaces this if it disagrees
   const [hits, setHits] = useState<CheckSearchResponse["markets"]>([]);
+  const picked = useRef(false);   // a search row was just chosen: its answer takes the focus the row had
+  const toHits = useRef(false);   // a search just gave up the focus: the first row found takes it
   const [side, setSide] = useState<0 | 1>(0);
   const [priceText, setPriceText] = useState("");
   const [filled, setFilled] = useState<number | null>(null);   // the exact market price the field was filled with (T-wt3i): the numbers use it while the text is unchanged
@@ -275,7 +277,9 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
   /** What a press on Check does with these words. */
   async function check(q: string, typed = false) {
     // Only when the answer is being fetched: a note about the words themselves (one letter, two links) is fixed with the keyboard.
-    const keyboardAway = () => { if (typed && window.matchMedia?.("(pointer: coarse)").matches) (document.activeElement as HTMLElement | null)?.blur?.(); };
+    // The focus given up here is handed on (Jan 1, accessibility read): a phone with a keyboard attached, or a screen reader, was left
+    // at the top of the page with the rows found somewhere below. The first row takes it (the effect further down).
+    const keyboardAway = () => { if (typed && window.matchMedia?.("(pointer: coarse)").matches) { (document.activeElement as HTMLElement | null)?.blur?.(); toHits.current = true; } };
     // With a result on screen and the box emptied, Check took the result away for "Type a team or topic…", and only a refresh brought it
     // back (Dec 27). The result stays; the box takes the cursor, which is the answer to "nothing typed".
     if (!q && (found?.kind === "ok" || found?.kind === "limit")) return void document.getElementById("check-q")?.focus();
@@ -398,7 +402,7 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
   const exampleChips = examples.length > 0 && <>
     <span className="text-[13px] text-muted">{EXAMPLES_LABEL}</span>
     {examples.map((w) => (
-      <button key={w} type="button" disabled={busy} onClick={() => { setText(w); void search(w); }}
+      <button key={w} type="button" disabled={busy} onClick={() => { setText(w); toHits.current = true; /* this button is gone once there are rows */ void search(w); }}
         className="min-h-11 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-text hover:border-accent-border disabled:opacity-60">{w}</button>
     ))}
   </>;
@@ -411,7 +415,13 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
   // The answer comes into view (Dec 27). On a small phone (320 to 375 px wide) the result, the daily-limit card and "we couldn't find it"
   // all start below the screen's bottom edge or under the tab bar: a row was tapped and nothing seemed to happen. When less than
   // 220 px of the answer would show, the page moves it to the top. A taller phone already shows it, and nothing moves there.
-  const picked = useRef(false);   // a search row was just chosen: its answer takes the focus the row had
+  // Rows found for a search that gave up the focus (the box on a phone, or an example that is gone once there are rows): the first row
+  // takes it. Only when focus is nowhere, so someone already typing the next words keeps their place. No keyboard opens for a button.
+  useEffect(() => {
+    if (!toHits.current || hits.length === 0) return;
+    toHits.current = false;
+    if (!document.activeElement || document.activeElement === document.body) document.querySelector<HTMLElement>("[data-check-hit]")?.focus({ preventScroll: true });
+  }, [hits]);
   const answerFor = found?.kind === "ok" ? `ok:${found.data.market.id}` : found?.kind === "limit" || found?.kind === "missing" ? found.kind : "";
   useEffect(() => {
     if (!answerFor) return;
@@ -533,7 +543,7 @@ export function CheckClient({ limitedNow = false, limitedOut = false }: { limite
         <ul data-testid="check-hits" className="flex flex-col gap-2">
           {hits.map((h) => (
             <li key={`${h.id}-${h.side_index}`}>
-              <button type="button" onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) push(openHref(h)); else { picked.current = true; lastHits.current = hits; const to = `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`; if (window.location.pathname + window.location.search !== to) { goingTo.current = to; window.history.pushState(null, "", to); } /* a double tap added the address twice, and the first Back then did nothing (Dec 27) */
+              <button type="button" data-check-hit onClick={() => { if (h.id.startsWith(KALSHI_ID_PREFIX)) push(openHref(h)); else { picked.current = true; lastHits.current = hits; const to = `/check?m=${encodeURIComponent(h.id)}&side=${h.side_index}`; if (window.location.pathname + window.location.search !== to) { goingTo.current = to; window.history.pushState(null, "", to); } /* a double tap added the address twice, and the first Back then did nothing (Dec 27) */
                   /* The address already names this bet (Dec 28): its result was on screen, or its lookup had failed, then new words were typed and its
                      row tapped. Nothing changed in the address, so nothing happened at all. It is looked up again (the same bet and side is free on
                      every plan). Not for the second tap of a double tap, whose first tap is still on its way. */
