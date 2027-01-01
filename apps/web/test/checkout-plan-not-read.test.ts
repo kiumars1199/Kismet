@@ -16,7 +16,7 @@ vi.mock("@/lib/billing/stripe", () => ({
   alreadyPaying: (s: { status?: string; stripe_subscription_id?: string } | null) => !!s?.stripe_subscription_id && s.status === "active",
   billingMode: () => mode, clientRef: () => "ref", priceId: () => "price_1",
   paymentLinkUrl: () => { h.links++; return "https://buy.stripe.com/x"; },
-  closeOtherCheckouts: async () => ({ closed: 0, keepOpen: true }),
+  closeOtherCheckouts: async () => ({ closed: 0, keep: "open" }),
   stripeClient: () => ({ checkout: { sessions: { create: async (p: unknown) => { h.sessions.push(p); return { id: "cs_1", url: "https://checkout.stripe.com/y" }; } } } }),
 }));
 const { POST } = await import("@/app/api/stripe/checkout/route");

@@ -458,6 +458,10 @@ async function stripe(req: Request, path: string[]) {
       && (!q.get("created[gte]") || Number(x.created) >= Number(q.get("created[gte]"))));
     return json({ object: "list", has_more: false, url: "/v1/checkout/sessions", data });
   }
+  if (path[0] === "v1" && path[1] === "checkout" && path[2] === "sessions" && path[3] && !path[4] && req.method === "GET") {   // sessions.retrieve(id)
+    const cs = s.sessions.get(path[3]);
+    return cs ? json(cs) : json({ error: { type: "invalid_request_error", code: "resource_missing", message: "No such checkout.session" } }, 404);
+  }
   if (path[0] === "v1" && path[1] === "checkout" && path[2] === "sessions" && path[3] && path[4] === "expire" && req.method === "POST") {
     const cs = s.sessions.get(path[3]);
     if (!cs) return json({ error: { type: "invalid_request_error", code: "resource_missing", message: "No such checkout.session" } }, 404);
