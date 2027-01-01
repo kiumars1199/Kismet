@@ -15,7 +15,8 @@ import { askedIndex, nearSides, spreadSides, totalSides, winSides, withoutLine }
 import { oddsAsked, polySidesBy, teamsBy } from "@/lib/check/odds";
 import { fullTeams, phraseFirst } from "@/lib/check/phrase-first";
 import { wordsOf } from "@/lib/check/spread";
-import { PART_WINNER, polyWinner, winnerAsked } from "@/lib/check/winner";
+import { polyWinner, winnerAsked } from "@/lib/check/winner";
+import { PART_WINNER } from "@/lib/partWinner";
 import { finished } from "@/lib/search/finish";
 import { leagueTitle, seasonWins } from "@/lib/search/spelling";
 import { eachOf, inTurns, severalAsked } from "@/lib/check/several";

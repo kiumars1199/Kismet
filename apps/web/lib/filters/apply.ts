@@ -1,7 +1,7 @@
 // Server-side filtering, sorting, grouping and facets (docs/04 § Server filtering).
 // Missing fields (volume_24h, created_at, competitive, ...) count as "no value": a min/max filter on them
 // excludes the row and sorting puts them last in either direction. Values are never invented.
-import { PART_WINNER } from "@/lib/check/winner";
+import { PART_WINNER } from "@/lib/partWinner";
 import { edgeAtShownPrice, ladder, ladderOn } from "@/lib/data/edge";
 import type { Store } from "@/lib/data/store";
 import { parse, toFilterState, type Chip, type ParsedQuery } from "@/lib/search/parse";

@@ -138,6 +138,8 @@ describe("links that did not sign anyone in", () => {
   it("back from Google with no code (Cancel pressed there): its own words, and the page they were headed for is kept", async () => {
     const to = (await GET(new Request("https://kismetodds.com/auth/callback?next=%2Fpricing&error=access_denied&error_description=x"))).headers.get("location")!;
     expect(to).toContain("/login?error=google-back&next=%2Fpricing");
+    const old = (await GET(new Request("https://kismetodds.com/auth/callback?error=access_denied&error_code=otp_expired"))).headers.get("location")!;
+    expect(old).toContain("/login?error=link");   // an expired change-of-email link, not Google
     const bare = (await GET(new Request("https://kismetodds.com/auth/callback"))).headers.get("location")!;
     expect(bare).toContain("/login?error=link");
   });

@@ -1,6 +1,7 @@
 // A team to win as people type it ("lakers over celtics", "will the colts win"), and whose bet it is. Shared by Check a bet and the Parlay search
 // (lib/check/kalshi-find.ts) and All bets (lib/data/kalshi-index.ts). No data loading here.
 import { kalshiSearchRank } from "@/lib/kalshiGame";
+import { PART_WINNER } from "@/lib/partWinner";
 import type { ParsedQuery } from "@/lib/search/parse";
 import type { Market } from "@/lib/types";
 import { polyTeam, teamWords, wordsOf } from "./spread";
@@ -17,8 +18,6 @@ const plainSide = (q: string): string => {
   return no ? `${no[1] ?? no[2] ?? no[3] ?? no[4]} won't win` : yes ? `${yes[1] ?? yes[2]} win` : q;
 };
 
-/** Polymarket's bet on who wins a half or a quarter: "Chiefs vs. Chargers: 1Q Moneyline". */
-export const PART_WINNER = /: [1-4][QH] Moneyline$/;
 const PART_WORDS = /\b(?:wins?|winning|winner|ml|m\/l|money\s?line|leads?|leading|ahead)\b/i, PART_LOSES = /\b(?:los(?:e|es|ing)|trail(?:s|ing)?|behind|not|won[’']?t)\b/i;
 /** "chiefs win first quarter" listed them to win it by 7 or more, and "chiefs 1st half winner" said there was no such bet, with that bet open (Jan 1).
  *  The side of the team named; "best" = no team of this bet is named, or both are. null = another kind of bet; undefined = not such a search. */
