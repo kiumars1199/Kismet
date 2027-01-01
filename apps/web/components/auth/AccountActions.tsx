@@ -10,12 +10,14 @@ import type { Tier } from "@/lib/entitlements";
 import { fetchEnds } from "@/lib/fetchEnds";
 import { wentToLogin } from "@/lib/signedOut";
 
-async function goTo(path: string, setError: (s: string) => void) {
+/** true: the browser is on its way to another page. */
+async function goTo(path: string, setError: (s: string) => void): Promise<boolean> {
   const res = await fetchEnds(path, { method: "POST" }).catch(() => null);
-  if (wentToLogin(res)) return;
+  if (wentToLogin(res)) return true;
   const body = await res?.json().catch(() => null);
-  if (res?.ok && body?.url) window.location.assign(body.url);
-  else setError(body?.error ?? "Something went wrong. Try again.");
+  if (res?.ok && body?.url) { window.location.assign(body.url); return true; }
+  setError(body?.error ?? "Something went wrong. Try again.");
+  return false;
 }
 
 /** The line for a plan nobody is billed for. With an end date it says so (Dec 25: a one-month reward never said it ends). */
@@ -26,9 +28,17 @@ export const giftNote = (ends?: string | null): string => ends
 /** Opens Stripe's billing page. Also on the pause screen: a break must not keep anyone from cancelling a plan that renews (Dec 25). */
 export function ManageBilling({ onError }: { onError: (s: string) => void }) {
   const [busy, setBusy] = useState(false);
+  // "Opening…" stays until Stripe's page is there (Jan 1): the button went back to its name the moment the browser was told to go, a
+  // second or two before that page showed, which read as "nothing happened" and took a second tap. Back from Stripe can bring this page
+  // back exactly as it was left, so it is put right then.
+  useEffect(() => {
+    const back = (e: PageTransitionEvent) => { if (e.persisted) setBusy(false); };
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
   return (
     <button type="button" className={btn} disabled={busy} data-testid="manage-billing"
-      onClick={async () => { onError(""); setBusy(true); await goTo("/api/stripe/portal", onError); setBusy(false); }}>
+      onClick={async () => { onError(""); setBusy(true); if (!(await goTo("/api/stripe/portal", onError))) setBusy(false); }}>
       {busy ? "Opening…" : "Manage billing or cancel"}
     </button>
   );
@@ -163,7 +173,9 @@ export function CheckoutStatus({ ends }: { ends?: string | null }) {
   );
 }
 
-export function DeleteAccount({ email }: { email: string }) {
+/** `subscribed`: a subscription that bills. Without one the dialog does not speak of cancelling it (Jan 1: a Free account was told
+ *  "This cancels your subscription now (no further charges)"). */
+export function DeleteAccount({ email, subscribed = true }: { email: string; subscribed?: boolean }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -186,10 +198,10 @@ export function DeleteAccount({ email }: { email: string }) {
       <button type="button" className={`${btnDanger} w-fit`} onClick={() => setOpen(true)}>Delete account…</button>
       <Dialog open={open} onClose={() => { setOpen(false); setTyped(""); setError(""); }} title="Delete your account?">
         <p className="text-sm leading-relaxed text-soft">
-          This cancels your subscription now (no further charges) and permanently deletes your saved views, My list, My bets,
+          {subscribed ? "This cancels your subscription now (no further charges) and permanently deletes" : "This permanently deletes your account:"} your saved views, My list, My bets,
           alerts and settings. Download your data first if you want a copy.
         </p>
-        <Field label={`Type ${email} to confirm`}>
+        <Field label={`Type ${email} to confirm`} className="[overflow-wrap:anywhere]">
           {(id) => <input id={id} type="email" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} className={input} />}
         </Field>
         {error && <p role="alert" className="text-sm text-warning">{error}</p>}

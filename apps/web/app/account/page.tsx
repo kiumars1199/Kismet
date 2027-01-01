@@ -81,7 +81,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
           )}
         </span>
       </section>
-      {me.tier === "free" ? (
+      {/* Just back from paying, before Stripe's confirmation has reached us (Jan 1): "Upgrade to Pro" stood right under "Confirming with
+          Stripe…", for someone who had upgraded a moment ago. The page reloads itself once the plan is on. */}
+      {me.tier === "free" ? checkout === "success" ? null : (
         <Link href="/pricing" data-testid="account-upgrade" className="flex min-h-16 items-center justify-between gap-3 rounded-card border border-accent bg-surface p-4 hover:bg-surface-2">
           <span className="flex flex-col"><span className="text-[17px] font-bold">Upgrade to Pro</span><span className="text-sm text-muted">Every bet, unlimited checks, alerts</span></span>
           <span aria-hidden="true" className="text-xl text-accent">›</span><LinkPending late />
@@ -119,7 +121,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
       </details>
 
       <section aria-label="Sign out" className="flex flex-col gap-2">
-        <p data-testid="signin-method" className="text-sm text-soft">Signed in as <span className="font-medium text-text">{me.user.email}</span>{signInClause(me.user.method)}.</p>
+        <p data-testid="signin-method" className="text-sm text-soft [overflow-wrap:anywhere]">Signed in as <span className="font-medium text-text">{me.user.email}</span>{signInClause(me.user.method)}.</p>
         <AccountActions kind="signout" tier={me.tier} billing={billing} hasCustomer={lines.billed} />
         <p className="text-xs text-faint">An account can be signed in on up to 3 devices. Signing in on a 4th signs out the oldest.</p>
       </section>
@@ -129,7 +131,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         <p className="text-sm text-soft">
           Cancels any subscription right away and permanently deletes your account and everything saved to it. This can&apos;t be undone.
         </p>
-        <DeleteAccount email={me.user.email} />
+        <DeleteAccount email={me.user.email} subscribed={lines.billed} />
       </section>
     </div>
   );
