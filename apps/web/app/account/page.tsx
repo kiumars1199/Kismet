@@ -17,6 +17,7 @@ import { siteUrl } from "@/lib/site";
 import { isAdminEmail } from "@/lib/admin/core";
 import { accountsOffNote, authEnabled, getMe } from "@/lib/auth/server";
 import { DEMO_MODE } from "@/lib/config";
+import { planLines } from "@/lib/billing/plan-lines";
 import { billingMode } from "@/lib/billing/stripe";
 import { requestZone } from "@/lib/zone-server";
 
@@ -24,10 +25,6 @@ export const metadata = { title: "Account", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 const PLAN = { free: "Free", pro: "Pro", premium: "Premium" } as const;
-const STATUS: Record<string, string> = {
-  trialing: "Free trial", active: "Active", past_due: "Payment failed: update your card", canceled: "Canceled",
-  unpaid: "Unpaid", incomplete: "Waiting for payment",
-};
 // in the viewer's zone (tz cookie / Vercel header), not the server's UTC: a renewal at 02:00 UTC is the evening before in the US
 const date = (iso: string | null, timeZone?: string) => {
   if (!iso) return null;
@@ -50,6 +47,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const zone = (await requestZone()) ?? undefined;
   const renew = date(me.current_period_end, zone);
   const billing = billingMode() !== null;
+  const lines = planLines({ ...me, gift: me.beta });   // the status word, the date line and "Manage billing", right for each state of the plan
   const admin = isAdminEmail(me.user, process.env.ADMIN_EMAILS, DEMO_MODE);
 
   return (
@@ -69,10 +67,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
         <span className="flex min-w-0 flex-col">
           <span data-testid="account-email" className="truncate text-[17px] font-bold">{me.user.email}</span>
           {/* M7: the old Plan card lives here now: the plan, its status and when it renews */}
-          <span className="text-sm text-muted"><span data-testid="plan-name">{PLAN[me.tier]}</span> plan{me.status && <> · <span className={me.status === "past_due" ? "text-warning" : undefined}>{STATUS[me.status] ?? me.status}</span></>}</span>
-          {renew && (
-            <span className="text-sm text-muted">
-              {me.cancel_at_period_end || me.status === "canceled" ? `Access ends ${renew}` : me.status === "trialing" ? `Trial ends ${renew}` : `Renews ${renew}`}
+          <span className="text-sm text-muted"><span data-testid="plan-name">{PLAN[me.tier]}</span> plan{lines.status && <> · <span className={me.status === "past_due" ? "text-warning" : undefined}>{lines.status}</span></>}</span>
+          {renew && lines.date && (
+            <span data-testid="plan-date" className="text-sm text-muted">
+              {lines.date === "ends" ? `Access ends ${renew}` : lines.date === "trial" ? `Trial ends ${renew}` : `Renews ${renew}`}
             </span>
           )}
           {/* Monthly or yearly (Dec 28): after checkout this page named the plan and not the period, so someone who meant monthly and
@@ -89,7 +87,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
           <span aria-hidden="true" className="text-xl text-accent">›</span><LinkPending late />
         </Link>
       ) : (
-        <AccountActions kind="billing" tier={me.tier} billing={billing} hasCustomer={!!me.status} giftEnds={date(me.gift_ends ?? null, zone)} />
+        <AccountActions kind="billing" tier={me.tier} billing={billing} hasCustomer={lines.billed} giftEnds={date(me.gift_ends ?? null, zone)} />
       )}
       <InviteCard />
       <AccountRows admin={admin} supportEmail={SITE.supportEmail} />
@@ -122,7 +120,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
 
       <section aria-label="Sign out" className="flex flex-col gap-2">
         <p data-testid="signin-method" className="text-sm text-soft">Signed in as <span className="font-medium text-text">{me.user.email}</span>{signInClause(me.user.method)}.</p>
-        <AccountActions kind="signout" tier={me.tier} billing={billing} hasCustomer={!!me.status} />
+        <AccountActions kind="signout" tier={me.tier} billing={billing} hasCustomer={lines.billed} />
         <p className="text-xs text-faint">An account can be signed in on up to 3 devices. Signing in on a 4th signs out the oldest.</p>
       </section>
 
