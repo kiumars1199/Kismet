@@ -93,6 +93,14 @@ export function sideTyped(typed: string, words: string, found: readonly StoreMar
 /** Kalshi's "Tie", or Polymarket's "Will Arsenal vs. Brentford end in a draw?": its Yes is the draw. */
 const isDraw = (m: StoreMarket): boolean => /^(?:tie|draw)$/i.test(m.sides[0]!.outcome) || (/\bend in a draw\b|^exact margin: tie$|\bdraw at halftime\b/i.test(m.question) && /^yes$/i.test(m.sides[0]!.outcome));
 
+/** "btc 60k", "bitcoin $60,000", "bitcoin 60000". */
+const AMOUNT = /(?:^|\s)\$?(\d{1,3}(?:,\d{3})+|\d{4,}|\d+(?:\.\d+)?k\b)/gi, PRICES = /\$(\d[\d,]*(?:\.\d+)?k?)/gi;
+const amountsIn = (text: string, form: RegExp): number[] => [...text.matchAll(form)].map((x) => Number(x[1]!.replace(/[,k]/gi, "")) * (/k$/i.test(x[1]!) ? 1000 : 1));
+/** An amount with no "over" or "under" is the bet on getting there. Its No at 99% pays too little to list and its Yes is under the list's usual 40%, so
+ *  "btc 60k" found nothing with seven such bets open (Jan 1). */
+const reaches = (m: StoreMarket, amounts: readonly number[]): Side | undefined =>
+  /^yes$/i.test(m.sides[0]!.outcome) && !/\bbetween\b/i.test(m.question) && amountsIn(m.question, PRICES).some((n) => amounts.includes(n)) ? m.sides[0] : undefined;
+
 /** "over 47.5", "15+": the side of a line. */
 function lineSide(typed: string, words: string, read: (s: string) => ParsedQuery): ((m: StoreMarket) => Side | undefined) | undefined {
   // the parser drops "over" before an amount, and before an economy number ("inflation over 3.2%" listed "3.2% or below", Dec 30): there it is still in the
@@ -102,9 +110,10 @@ function lineSide(typed: string, words: string, read: (s: string) => ParsedQuery
   if (under && over) return undefined;   // "over under"
   // "tre jones 15+", "tre jones 15 points": his 15+
   const numbers = under || over ? null : new Set(words.match(/\b\d{1,3}\b/g));
-  if (numbers && !numbers.size) return undefined;
+  const amounts = numbers ? amountsIn(typed, AMOUNT) : [];
+  if (numbers && !numbers.size && !amounts.length) return undefined;
   return (m) => {
-    if (!m.id.startsWith(KALSHI_ID_PREFIX)) return numbers ? undefined : polySide(m, under);   // "under 47.5" listed "48 or more points" (Dec 31)
+    if (!m.id.startsWith(KALSHI_ID_PREFIX)) return numbers ? (amounts.length ? reaches(m, amounts) : undefined) : polySide(m, under);   // "under 47.5" listed "48 or more points" (Dec 31)
     const label = m.sides[0]!.outcome;
     if (numbers) { const n = /: (\d{1,3})\+$/.exec(label); return n && numbers.has(n[1]!) ? m.sides[0] : undefined; }
     return YES_OVER.test(label) ? m.sides[under ? 1 : 0] : YES_UNDER.test(label) ? m.sides[under ? 0 : 1] : undefined;

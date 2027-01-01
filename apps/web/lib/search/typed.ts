@@ -2,6 +2,7 @@
 // sportsbook), "over 45,5" (a decimal comma) and "colts o45.5" each found nothing in at least one search. Text without a number is returned as it is.
 const HALF = /(\d\s?)?½/g;
 const COMMA_HALF = /(^|[^\d,.])(\d{1,3}),5(?![\d,])/g;   // "45,5"; not "1,500" or "chiefs 3,56"
+const HALF_K = /\b(\d{1,3}\.\d{1,2})k\b/gi;              // "62.5k" is $62,500 in a title (Jan 1)
 const LONG_DASH = /(^|\s)[–—‒](?=\s?\d)/g;               // not the one inside "2026–27"
 const O_U = /(^|\s)([ou])\s?(?=\d{1,3}\.5(?:\s|$))/gi;    // only with a half: "u20" is a soccer age group
 
@@ -12,7 +13,7 @@ const THAN = /(^|\s)(by )?(less|fewer|more) than (?=\d{1,3}(?:\.\d)?(?:\s*$|\s+(
 
 export function plainLines(q: string): string {
   if (!/[\d½]/.test(q)) return q;
-  const out = q.replace(HALF, (_, n?: string) => `${n?.trim() ?? "0"}.5`).replace(COMMA_HALF, "$1$2.5").replace(LONG_DASH, "$1-")
+  const out = q.replace(HALF, (_, n?: string) => `${n?.trim() ?? "0"}.5`).replace(COMMA_HALF, "$1$2.5").replace(LONG_DASH, "$1-").replace(HALF_K, (_, n: string) => String(Math.round(Number(n) * 1000)))
     .replace(O_U, (_, before: string, w: string) => `${before}${w.toLowerCase() === "o" ? "over" : "under"} `)
     .replace(PLUS_MINUS, (_, gap: string, w: string) => `${gap}${w.toLowerCase() === "plus" ? "+" : "-"}`)
     .replace(THAN, (all, gap: string, by: string | undefined, w: string) => (by ? all : `${gap}${w.toLowerCase() === "more" ? "over " : "under "}`));
