@@ -108,8 +108,10 @@ const thisBowl = (w: string, n: string): string => {
   const roman = `lx${["", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix"][no - 60]}`;   // to 2035
   return n === `${year}` || n === `${no}` || n === roman ? "super bowl" : w;
 };
+/** "gold futures", "s&p futures": the price of it, not a season (SEASON_LONG). */
+const PRICE_FUTURES = /\b(gold|silver|copper|oil|crude|wti|brent|(?:natural )?gas|corn|wheat|bitcoin|btc|ethereum|eth|crypto|stocks?|stock market|s ?(?:&|and) ?p(?: ?500)?|spx|nasdaq(?:[ -]?100)?|dow(?: jones)?) futures?\b/g;
 /** A search as titles write it: "gas prices" as "gas price", which finds both (it found only titles that say "prices", Dec 27), and "eggs" as "egg"; initials joined, "s&p" as one word, and a bet slip's "o47.5", "u 47.5" as "over 47.5", "under 47.5" ("England U21" is a team). Lower case in and out. */
-export const asSearched = (q: string): string => europe(joinInitials(seasonWins(leagueTitle(q.replace(COMMAS, "$1"))))).replace(MISSPELT, (w) => MISSPELLED[w]!).replace(SUPER_BOWL, thisBowl).replace(WAR, "$1").replace(HOW_MANY, "").replace(/\bprices\b/g, "price").replace(/\b(egg|tariff|earthquake|temperature|oscar|grammy|emmy)s\b/g, "$1").replace(CONFERENCE, "$1 champion").replace(PART_OF_LEAGUE, "$1 winner").replace(LEAGUE_CHAMPION, "$1 title").replace(NC_STATE, "nc wolfpack").replace(FOREST, "nottingham forest").replace(AFC, "").replace(CLUB, "$1").replace(/\butd\b/g, "united").replace(/\btrial blazers?\b/g, "trail blazers").replace(/\bgolden state warriors\b/g, "warriors").replace(NICKNAME, byName).replace(DARTS, "darts").replace(COLLEGE, "$1").replace(ONE_BOWL, "college football").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p" : "texas a&m")).replace(SP500, "s&p").replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
+export const asSearched = (q: string): string => europe(joinInitials(seasonWins(leagueTitle(q.replace(COMMAS, "$1").replace(PRICE_FUTURES, "$1"))))).replace(MISSPELT, (w) => MISSPELLED[w]!).replace(SUPER_BOWL, thisBowl).replace(WAR, "$1").replace(HOW_MANY, "").replace(/\bprices\b/g, "price").replace(/\b(egg|tariff|earthquake|temperature|oscar|grammy|emmy)s\b/g, "$1").replace(CONFERENCE, "$1 champion").replace(PART_OF_LEAGUE, "$1 winner").replace(LEAGUE_CHAMPION, "$1 title").replace(NC_STATE, "nc wolfpack").replace(FOREST, "nottingham forest").replace(AFC, "").replace(CLUB, "$1").replace(/\butd\b/g, "united").replace(/\btrial blazers?\b/g, "trail blazers").replace(/\bgolden state warriors\b/g, "warriors").replace(NICKNAME, byName).replace(DARTS, "darts").replace(COLLEGE, "$1").replace(ONE_BOWL, "college football").replace(BOWLS, "college football").replace(PLAIN_PAIR, (w) => (w[0] === "s" ? "s&p" : "texas a&m")).replace(SP500, "s&p").replace(PAIR, (_, a: string, b: string, n: string) => `${pairWord(a, b)} ${n}`).replace(SLIP, (_, gap: string, over?: string) => `${gap}${over ? "over" : "under"} `);
 
 const SAINTS = "louis|john|joseph|mary|peter|paul|francis|thomas|bonaventure|cloud|kitts|lucia|gallen|pauli|etienne|patrick|gilloise|helens";
 const ST = new RegExp(`\\bst\\.? (?=(?:${SAINTS})\\b)`), SAINT = new RegExp(`\\bsaint[ -](?=(?:${SAINTS})\\b)`);
@@ -158,8 +160,16 @@ const MAYBE = /° or (?:above|below)|\babove -?\$?\d{1,3}(?![\d,])|\brotten toma
 /** "fed decision january", "cpi december" found nothing (Dec 27): the titles say "in Jan 2027". On its own: many titles have a date, and need nothing else. */
 const MONTH = /\b(?:Jan|Feb|Mar|Apr|Ju[nl]|Aug|Sept?|Oct|Nov|Dec)\b/;
 const MONTHS: Record<string, string[]> = { Jan: ["january"], Feb: ["february"], Mar: ["march"], Apr: ["april"], Jun: ["june"], Jul: ["july"], Aug: ["august"], Sep: ["september"], Sept: ["september"], Oct: ["october"], Nov: ["november"], Dec: ["december"] };
+/** A bet on a whole season, not on a game: every betting app calls these "futures", and no title does. "nfl futures" listed the week's games on Today, and nothing anywhere else (Jan 1). */
+const SEASON_LONG = /\bchampion(?:ship)?\b|\bMVP\b|\b(?:player|coach|rookie|manager) of the year\b|\bplayoff qualifiers\b|\bwin totals?\b|\bdivision winner\b|\bconference winner\b|\bwin the (?:20\d\d )?(?:super bowl|nba finals|stanley cup|world series)\b/i, ONE_GAME = / vs\.? | at /i;
+/** "AFC Championship Winner": "bills conference" and "conference champion" found nothing (Jan 1). */
+const AFC_NFC = /\b[AN]FC Championship\b/;
 /** The words of a title as people may type them instead, for the index to hold beside the title's own. */
 export function alsoTyped(title: string): string[] {
+  const typed = asTyped(title), season = (SEASON_LONG.test(title) || LEAGUE_WINNER.test(title)) && !ONE_GAME.test(title);
+  return season ? [...typed, "future", "futures", "outright", "outrights", ...(AFC_NFC.test(title) ? ["conference"] : NONE)] : typed;
+}
+function asTyped(title: string): string[] {
   if (LEAGUE_WINNER.test(title) && !/ vs\.? | at /i.test(title)) return ["title", ...typedInstead(title)];   // not "champion(ship)", which begins with "champions": "champions league" would list every league
   return typedInstead(title);
 }
