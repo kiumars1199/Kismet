@@ -67,6 +67,20 @@ describe("New likely bet in my sports", () => {
   });
 });
 
+it("an alert made from a view with \"My list only\" on asks for the saved bets still open, on the side saved (Jan 1: it matched nothing, ever)", async () => {
+  const asked: FilterState[] = [], s = NOW.getTime() / 1000;
+  const go = async (saved: [string, 0 | 1, number][]) => {
+    const repo = new LocalRepo();
+    for (const w of await repo.watchlist.list()) await repo.watchlist.remove(w.id);
+    for (const [market_id, side_index, closes_at] of saved) await repo.watchlist.insert({ market_id, side_index, note: null, target_price: null, snapshot: { closes_at } as never });
+    await runRules([rule({ kind: "preset_match", market_id: null, side_index: null, threshold: 5, query: { view: "flags", strict_tier: true, watchlisted_only: true } as never })], { repo, timeZone: "America/New_York", memory: new Map(), now: NOW,
+      fetchMarkets: async (q) => { asked.push(q); return { total: 0, page: 1, page_size: 50, pages: 1, facets: {} as never, rows: [] }; }, fetchMarket: async () => null, fetchBook: async () => null });
+  };
+  await go([["kalshi:A", 1, s + 3600], ["kalshi:OVER", 0, s - 9 * 86_400]]);
+  await go([]);
+  expect(asked.map((q) => [q.venue, q.ids, q.watchlisted_only])).toEqual([["kalshi", ["kalshi:A~1"], undefined], ["kalshi", ["none"], undefined]]);
+});
+
 it("an alert on a search from All bets finds Kalshi's bets too, each once (Dec 30: only the other site's)", async () => {
   const go = async (query: object, kalshiData = true) => { const asked: string[] = [], other = { ...bet(0.6), id: "123" };
     const found = await runRules([rule({ kind: "preset_match", market_id: null, side_index: null, threshold: 5, query: query as never })], { repo: new LocalRepo(), timeZone: "America/New_York", memory: new Map(), now: NOW,
