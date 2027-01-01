@@ -89,7 +89,7 @@ export async function parlayAtLivePrices(bets: ParlayBet[], { allow, sorted = fa
   const ticker = (b: ParlayBet) => b.leg.market_id.replace(/^kalshi:/, "");
   const ask = bets.filter((b) => b.leg.market_id.startsWith("kalshi:"));
   if (!ask.length || !liveQuotesOn()) return bets;
-  const quotes = await liveQuotes(ask.map(ticker), { allow, waitMs: LIST_WAIT_MS });
+  const quotes = await liveQuotes(ask.map(ticker), { allow, waitMs: LIST_WAIT_MS, since: Math.max(0, ...ask.map((b) => b.leg.at ?? 0)) });
   if (!quotes.size) return bets;
   const out = bets.flatMap((b) => {
     const q = quotes.get(ticker(b)), l = b.leg;
