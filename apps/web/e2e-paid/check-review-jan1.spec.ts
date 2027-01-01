@@ -70,3 +70,16 @@ test("a price just under our chance that the fee outweighs: the sentence no long
   await expect(page.getByTestId("check-verdict")).toHaveText("FAIR");
   await expect(card).toContainText("Fair. Our chance is 1 point above the price.");
 });
+
+test("a Kismet bet link pasted into the box: the result gets that bet's address, so a refresh keeps it", async ({ page }) => {
+  await fresh(page, "own-link");
+  await page.goto("/check");
+  await page.getByPlaceholder("Team, topic or a link").fill("https://kismetodds.com/m/6417673?side=1");   // as the Share button copies it
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(/\/check\?m=6417673&side=1$/);
+  await page.reload();
+  await expect(page.getByTestId("chk-mult")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("check-yours")).toContainText("Texans");
+});
+
