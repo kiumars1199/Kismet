@@ -76,8 +76,25 @@ describe("checkout that must not open", () => {
     expect(assign).not.toHaveBeenCalled();
     expect(window.location.search).not.toContain("start=");
     expect(screen.getByRole("button").textContent).toBe("Get Pro");
+    // and it says why nothing opened (the sign-up page had promised that checkout opens next)
+    expect(screen.getByRole("status").textContent).toBe("This account has already had its free trial, so checkout didn't open by itself. Pro starts as a paid plan today.");
     await tap();   // their own tap still opens it
     expect(fetch).toHaveBeenCalledTimes(1);
+    history.replaceState(null, "", "/");
+  });
+  it("an ordinary visit to Pricing by someone who has had their trial says nothing extra", async () => {
+    history.replaceState(null, "", "/pricing");
+    await act(async () => { render(<PlanButton id="pro" annual={false} ctx={{ ...free, trialed: true } as PlanCtx} featured />); });
+    expect(screen.queryByRole("status")).toBeNull();
+    history.replaceState(null, "", "/");
+  });
+  it("a new account coming back to its chosen plan gets checkout, and no such line", async () => {
+    answer(200, { url: "https://checkout.stripe.com/c/pay/x" });
+    went();
+    history.replaceState(null, "", "/pricing?start=pro_monthly");
+    await act(async () => { render(<PlanButton id="pro" annual={false} ctx={free} featured resume />); });
+    await act(async () => {});
+    expect(screen.queryByRole("status")).toBeNull();
     history.replaceState(null, "", "/");
   });
   it("the answer comes after they left for another page: they are not thrown to the payment page from there", async () => {

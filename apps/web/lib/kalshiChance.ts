@@ -23,6 +23,14 @@ export function kalshiDetailFigures(m: Pick<Market, "us" | "best" | "fee_mult">,
   };
 }
 
+/** Under a parlay's numbers, for its bets whose price only sellers stand behind (`gap`: the line above). Their price is multiplied in as if it were their
+ *  chance: "Chance all win 23%" had a Fed bet nobody was buying in it as 40%, without a word (Jan 1). null: none. */
+export function parlayGapLine(legs: { title: string; gap?: string | null }[]): string | null {
+  const wide = legs.filter((l) => l.gap);
+  if (!wide.length) return null;
+  return `${wide.map((l) => `“${l.title}”: ${l.gap}`).join(" ")} That makes the parlay's real chance lower too.`;
+}
+
 /** How far apart buyers and sellers can be before the sellers' price stops being a chance: the same 10 points Today leaves bets out at
  *  (HONEST_MAX_SPREAD in lib/data/honest.ts, which the browser does not load). */
 export const WIDE_GAP = 0.1;

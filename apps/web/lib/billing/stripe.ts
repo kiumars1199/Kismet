@@ -103,6 +103,35 @@ export async function closeOtherCheckouts(stripe: Stripe, who: { userId: string;
   return { ...out };
 }
 
+/** Every subscription of this account that Stripe would still bill: trial, paid, payment failing, or waiting for its first payment.
+ *  Asked of Stripe itself, not of our own row (Jan 1). The row names one subscription, and only once the webhook has landed, so
+ *  "Delete account" right after paying (no row yet), or on an account that holds two, left a subscription billing a card for an
+ *  account that no longer existed, with no way back in to cancel it.
+ *  Two places are looked in, always both: the account's Stripe customer, if it has one, and the payment pages of the last day that
+ *  carry a reference we signed for this user (a first purchase the webhook has not reported; a payment link paid under a second
+ *  customer). Never anyone else's: a page counts only with that signed reference.
+ *  A customer Stripe no longer has is "none there". Any other failure throws: the caller must not take it for "nothing to cancel".
+ *  Bounded (`BRIEF`): someone is waiting on "Delete permanently", and a slow Stripe must end in "try again", not a hung page. */
+const ENDED = new Set(["canceled", "incomplete_expired"]);
+const BRIEF = { timeout: 8_000, maxNetworkRetries: 1 };
+export async function liveSubscriptionIds(stripe: Stripe, who: { userId: string; customer?: string | null }, secret = process.env.STRIPE_WEBHOOK_SECRET, now = Date.now(), scan = 300): Promise<string[]> {
+  const ids = new Set<string>();
+  if (who.customer) {
+    const subs = await stripe.subscriptions.list({ customer: who.customer, status: "all", limit: 100 }, BRIEF).autoPagingToArray({ limit: 100 })
+      .catch((e: unknown) => { if ((e as { code?: string } | null)?.code === "resource_missing") return []; throw e; });
+    for (const x of subs) if (!ENDED.has(x.status)) ids.add(x.id);
+  }
+  const paid = await stripe.checkout.sessions.list({ status: "complete", limit: 100, created: { gte: Math.floor(now / 1000) - 86_400 } }, BRIEF).autoPagingToArray({ limit: scan });
+  for (const cs of paid) {
+    const id = typeof cs.subscription === "string" ? cs.subscription : cs.subscription?.id;
+    if (!id || ids.has(id) || verifyClientRef(cs.client_reference_id, now, secret) !== who.userId) continue;
+    const sub = typeof cs.subscription === "object" && cs.subscription ? cs.subscription : await stripe.subscriptions.retrieve(id, undefined, BRIEF)
+      .catch((e: unknown) => { if ((e as { code?: string } | null)?.code === "resource_missing") return null; throw e; });   // gone there: this one only, the ones found above still count
+    if (sub && !ENDED.has(sub.status)) ids.add(id);
+  }
+  return [...ids];
+}
+
 /** Payment Link with the user attached (signed, RT-05) so the webhook can match them (docs/14 §2). */
 export function paymentLinkUrl(k: PriceKey, user: { id: string; email: string }): string {
   const u = new URL(links()[k]);

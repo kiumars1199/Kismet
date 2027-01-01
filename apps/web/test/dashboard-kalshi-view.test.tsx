@@ -29,7 +29,7 @@ const panel = async (kind: string) => {
 it("lists the Kalshi bets with their price and payout, and how many match", async () => {
   render(<PanelBody panel={await panel("preset_table")} />);
   const [open, plain] = await screen.findAllByRole("link");
-  expect(open!.textContent).toMatch(/^Lakers at Celtics: Boston to win72% chance · pays 1\.36x/);
+  expect(open!.textContent).toMatch(/^Lakers at Celtics: Boston to winPrice 72% · pays 1\.36x/);
   expect(open!.getAttribute("href")).toContain(encodeURIComponent("kalshi:KXNBAGAME-A"));
   expect(plain!.textContent).toContain("No price yet");
   expect(plain!.getAttribute("href")).toBe("https://kalshi.com/markets/KXNBAGAME-B");

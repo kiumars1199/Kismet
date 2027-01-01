@@ -234,6 +234,9 @@ export const pageLoaded = (ms = 4_000): Promise<void> => new Promise((done) => {
   window.addEventListener("load", go);
 });
 
+/** Under the plan someone chose with "Start trial" before logging in to an account that has had its trial. */
+export const trialUsedNote = (name: string) => `This account has already had its free trial, so checkout didn't open by itself. ${name} starts as a paid plan today.`;
+
 export function PlanButton({ id, annual, ctx, featured, resume = false, bar = false, label, early = false }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean; bar?: boolean; label?: string; /** the page's scripts have not taken over yet */ early?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [accountHref, setAccountHref] = useState<string | null>(null);
@@ -243,8 +246,11 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
   // Pricing, where the button now says "Get Pro", and the choice is theirs. The plan in the address is still taken out (below).
   const back = resume && !ctx.demo && ctx.billing && ctx.signedIn && ctx.tier === "free";
   const ready = back && !ctx.trialed;
+  // …and it says so (Jan 1). The sign-up page had just promised "Checkout for your Pro trial opens next"; after logging in, Pricing
+  // sat there with nothing opening and not a word, which looks broken. One line under the plan they chose.
+  const [trialUsed, setTrialUsed] = useState(false);
   useEffect(() => {
-    if (back && !ready) usedStart(annual);
+    if (back && !ready) { usedStart(annual); setTrialUsed(true); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [back, ready]);
   useEffect(() => {   // #32: back from sign-up with this plan chosen: open its checkout once
@@ -343,6 +349,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
         {busy ? "Opening checkout…" : tier === "free" ? (label ?? (ctx.trialed ? `Get ${name}` : "Start trial")) : act === "checkout" ? `Get ${name}` : `Switch to ${name}`}
       </button>
       {error && <p role="alert" className="text-xs text-warning">{error}{accountHref && <> <Link href={accountHref} data-testid={tid(`to-account-${id}`)} className="font-semibold underline underline-offset-4">Open Account</Link></>}</p>}
+      {trialUsed && !error && !busy && <p role="status" data-testid={tid(`trial-used-${id}`)} className="text-xs text-muted">{trialUsedNote(name)}</p>}
     </div>
   );
 }

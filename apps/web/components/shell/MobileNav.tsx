@@ -1,6 +1,7 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
+import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { pagePath } from "@/lib/pagePath";
 import { SALES_TABS, TABS, isActive } from "./nav";
@@ -21,6 +22,14 @@ function TabFace({ t }: { t: (typeof TABS)[number] }) {
   );
 }
 
+/** The signed-out bar's tabs answer a tap as the signed-in ones do (Jan 1): on a slow connection a tap on Pricing, How it works or
+ *  Sign up showed nothing at all until the page was there, the one place in the shell that did. The label lights at once, and the
+ *  page's shape shows if it is not there in a moment. */
+function SalesFace({ children }: { children: ReactNode }) {
+  const { pending } = useLinkStatus();
+  return <span data-pending={pending || undefined} className="data-pending:text-accent">{children}<LinkPending late /></span>;
+}
+
 // Phones and tablets (<1024 px): the UI v2 bottom tab bar (docs/design/ui-v2 Main): Today · Parlay · My bets, icon over
 // label, current tab in Ice. Everything else is in the header's Menu (AccountMenu) and the footer (nav.ts MORE_LINKS). Signed out: How it works · Pricing · Sign up.
 export function MobileNav({ signedOutHint = false, hint = null }: { signedOutHint?: boolean; hint?: HeaderHint | null }) {
@@ -36,11 +45,11 @@ export function MobileNav({ signedOutHint = false, hint = null }: { signedOutHin
           const on = pathname === t.href;
           return (
             <Link key={t.href} href={t.href} aria-current={on ? "page" : undefined} className={`${tab} ${on ? "font-semibold text-accent" : "font-medium text-faint"}`}>
-              {t.label}
+              <SalesFace>{t.label}</SalesFace>
             </Link>
           );
         })}
-        <Link href="/signup" prefetch={true} aria-current={pathname === "/signup" ? "page" : undefined} className={`${tab} font-bold text-accent`}>Sign up</Link>
+        <Link href="/signup" prefetch={true} aria-current={pathname === "/signup" ? "page" : undefined} className={`${tab} font-bold text-accent`}><SalesFace>Sign up</SalesFace></Link>
       </nav>
     );
   }

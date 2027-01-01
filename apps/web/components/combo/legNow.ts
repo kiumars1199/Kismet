@@ -5,7 +5,7 @@ import { requoteLeg, type Leg } from "@/lib/combos";
 
 /** Between two looks while someone is there. */
 export const LEGS_LOOK_MS = 60_000;
-const CHANGES = ["ask", "fee", "q", "q_low", "at", "v"] as const;
+const CHANGES = ["ask", "fee", "q", "q_low", "at", "v", "gap"] as const;
 const sellable = (l: Leg) => l.ask > 0 && l.ask < 1 && [l.fee, l.q, l.q_low].every(Number.isFinite);
 
 /** `l` at its price now, or null: nothing changed, it can't be had, nobody sells it right now, or the answer is older than what `l` has. */

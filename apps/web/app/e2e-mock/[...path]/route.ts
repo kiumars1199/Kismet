@@ -493,6 +493,7 @@ async function stripe(req: Request, path: string[]) {
       items: { object: "list", data: [{ id: "si_test", object: "subscription_item", current_period_end: now() + 7 * 86400, price: { id: cs.price, object: "price", unit_amount: null, metadata: {} } }] },
     };
     s.subs.set(sub.id, sub);
+    cs.subscription = sub.id;   // as Stripe: a paid page names the subscription it started
     for (const [type, object] of [["checkout.session.completed", { ...cs, subscription: sub.id }], ["customer.subscription.created", sub]] as const) {
       const payload = JSON.stringify({ id: `evt_${randomUUID().slice(0, 8)}`, object: "event", type, created: now(), data: { object } });
       const header = Stripe.webhooks.generateTestHeaderString({ payload, secret: process.env.STRIPE_WEBHOOK_SECRET ?? "" });

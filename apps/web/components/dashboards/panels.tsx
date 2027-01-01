@@ -105,9 +105,10 @@ function KalshiRows({ rows }: { rows: KalshiPage["rows"] }) {
     <ul className="divide-y divide-border">
       {rows.map((r) => {
         const { at, start } = kalshiWhen(r);
+        // "Price", not "chance": the list holds bets nobody is buying at that price too, and All bets itself never calls it a chance (Jan 1)
         const line = <>
           <span className={rowName}>{kalshiRowTitle(r)}</span>
-          <span className="text-xs text-muted">{r.ask_cents === null ? "No price yet" : `${kalshiPct(r.ask_cents / 100)} chance · pays ${kalshiPaysText(r.ask_cents / 100, r.fee_mult)}`}{at !== null && <> · <ClosesLine at={at} start={start} /></>}</span>
+          <span className="text-xs text-muted">{r.ask_cents === null ? "No price yet" : `Price ${kalshiPct(r.ask_cents / 100)} · pays ${kalshiPaysText(r.ask_cents / 100, r.fee_mult)}`}{at !== null && <> · <ClosesLine at={at} start={start} /></>}</span>
         </>;
         return (
           <li key={r.ticker}>
