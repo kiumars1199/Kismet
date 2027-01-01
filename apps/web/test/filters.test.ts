@@ -56,6 +56,13 @@ describe("url round-trip", () => {
     expect(parse("ven=bogus").venue).toBe("all");
   });
 
+  it("Jan 1: the side asked for has its own key; an opened bet's side=0 is no filter, and an older link's side=no still is", () => {
+    expect(serialize(st({ side: "no" })).toString()).toBe("sd=no");
+    expect(parse("side=no").side).toBe("no");
+    expect(parse("m=123&side=0").side).toBe("best");
+    expect(parse("m=123&side=1&sd=underdog").side).toBe("underdog");
+  });
+
   it("omits defaults and ignores unknown keys / bad values", () => {
     expect(serialize(defaultState()).toString()).toBe("");
     expect(parse("zzz=1&c=sports,nope&e=abc&s=roi.sideways&ps=999").categories).toBeUndefined();

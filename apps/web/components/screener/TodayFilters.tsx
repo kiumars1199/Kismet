@@ -36,6 +36,10 @@ export function filterCount(s: FilterState, win: TodayWin, kalshi: boolean): num
   return (kalshi && s.venue === "polymarket" ? 1 : 0) + (v.mult ? 1 : 0) + (v.date ? 1 : 0) + (usual(s) ? 0 : 1) + (s.us ? 1 : 0) + choices(advancedOn(s));
 }
 
+/** Is a filter on that can hide a bet? The order hides none, whichever it is, and neither does "show long shots" (a least chance of 0). */
+export const hidesBets = (s: FilterState, win: TodayWin, kalshi: boolean): boolean =>
+  filterCount({ ...s, sort: BY_CHANCE, win_prob_min: s.win_prob_min || undefined }, win, kalshi) > 0;
+
 /** "Clear": everything in the sheet back to the opening view. The payout range tab and the sport the user picked stay. */
 export function clearPatch(s: FilterState, homeRange: { min: number; max?: number }, kalshi: boolean): Partial<FilterState> {
   const patch: Record<string, unknown> = {};

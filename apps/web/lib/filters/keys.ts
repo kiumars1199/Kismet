@@ -4,9 +4,10 @@
 import type { FilterState } from "./state";
 
 export type Kind = "str" | "num" | "bool" | "list";
+// `sd`, not `side`: an opened bet is ?m=<id>&side=<0|1>, and the lists leave that one out, so "Which side" changed the address and nothing else (Jan 1).
 export const KEYS = {
   q: ["q", "str"], view: ["view", "str"], tier: ["tier", "str"], c: ["categories", "list"], xc: ["exclude_categories", "list"],
-  t: ["topics", "list"], mt: ["market_types", "list"], per: ["periods", "list"], side: ["side", "str"], ven: ["venue", "str"],
+  t: ["topics", "list"], mt: ["market_types", "list"], per: ["periods", "list"], sd: ["side", "str"], ven: ["venue", "str"],
   p0: ["price_min", "num"], p1: ["price_max", "num"], x0: ["pays_min", "num"], x1: ["pays_max", "num"],
   wp: ["win_prob_min", "num"], wp1: ["win_prob_max", "num"], e: ["edge_min", "num"],
   conf: ["edge_low_positive", "bool"], roi: ["roi_min", "num"], val: ["validated_only", "bool"],
