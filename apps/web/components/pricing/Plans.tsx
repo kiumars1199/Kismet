@@ -99,6 +99,7 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
   const [resume, setResume] = useState<string | null>(null);
   const [chosen, setChosen] = useState<"pro" | "premium">("pro");   // the plan the sticky button buys; tapping a paid card picks it
   useEffect(() => {   // the page is prerendered (T-295): read the query once in the browser
+    rememberPaidReturn();   // the page Pricing was opened from: after paying, the payment card's button goes back to it
     const st = startParam();
     if (st) { setAnnual(st.annual); setResume(st.id); if (st.id === "pro" || st.id === "premium") setChosen(st.id); }
     else { const kept = keptPeriod(); if (kept !== null) setAnnual(kept); }
@@ -329,7 +330,6 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
       // They gave up waiting and went to another page (a slow connection; Jan 1): up to 25 seconds later the answer came and threw
       // them to Stripe from wherever they were. The page the tap was made on is the only one it may leave.
       if (window.location.pathname !== from) { setOpening(false); mine.current = false; return; }
-      if (act === "checkout") rememberPaidReturn();   // the page Pricing was opened from: the payment card's button goes back to it
       return window.location.assign(body.url);
     }
     // The sign-in ended while this page was open (signed out in another tab, or the session ran out). The button answered "Sign in to use

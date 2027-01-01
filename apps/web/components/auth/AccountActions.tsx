@@ -1,5 +1,5 @@
 "use client";
-import { paidReturn } from "@/lib/pricing/paid-return";
+import { forgetPaidReturn, paidReturn } from "@/lib/pricing/paid-return";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Dialog, Field, btn, btnDanger, btnPrimary, input } from "@/components/kit";
@@ -157,7 +157,7 @@ export function CheckoutStatus({ ends }: { ends?: string | null }) {
       </p>
       {/* The way on (Dec 24: a new customer landed here, on Account, with a line of text and no next step). Its space is held while the
           plan is confirmed, so nothing below moves when it appears. */}
-      <Link href={setup ? CHECKOUT_SETUP_HREF : back ?? "/"} data-testid="checkout-next" aria-hidden={!shown} tabIndex={shown ? undefined : -1}
+      <Link href={setup ? CHECKOUT_SETUP_HREF : back ?? "/"} onClick={setup ? undefined : forgetPaidReturn /* used once: a later card in this tab starts clean */} data-testid="checkout-next" aria-hidden={!shown} tabIndex={shown ? undefined : -1}
         className={`${btnPrimary} flex-none justify-center ${shown ? "" : "invisible"}`}>{setup ? CHECKOUT_SETUP : back ? CHECKOUT_BACK : CHECKOUT_NEXT}</Link>
     </div>
   );
