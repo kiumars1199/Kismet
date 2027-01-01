@@ -21,7 +21,9 @@ export function linkIn(input: string): string {
 /** The different Kalshi, Polymarket and Kismet links in a paste. A share text that repeats its own link holds one (Jan 1). */
 export function venueLinks(input: string): string[] {
   // One bet written two ways (with and without "https://www.", a tracking tail, a closing slash) is one link: the first way it was written.
-  const same = (l: string) => l.replace(/[?#].*$/, "").replace(/^https?:\/\//i, "").replace(/^(www|app|trade)\./i, "").replace(/\/+$/, "").toLowerCase();
+  // Our own links name the bet or the parlay after the "?" (/check?m=…, /check/combo?legs=…): two of them counted as one, and the first opened.
+  const ours = (l: string) => (/^(?:https?:\/\/)?(?:www\.)?kismetodds\.com\//i.test(l) ? (l.replace(/#.*$/, "").split("?")[1] ?? "").split("&").filter((x) => /^(?:m|legs)=|^side=1$/.test(x)).sort().join("&") : "");
+  const same = (l: string) => l.replace(/[?#].*$/, "").replace(/^https?:\/\//i, "").replace(/^(www|app|trade)\./i, "").replace(/\/+$/, "").toLowerCase() + ours(l).toLowerCase();
   const seen = new Map<string, string>();
   for (const l of input.match(VENUE_LINK) ?? []) { const clean = l.replace(AROUND.after, ""); if (!seen.has(same(clean))) seen.set(same(clean), clean); }
   return [...seen.values()];
