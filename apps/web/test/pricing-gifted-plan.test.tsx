@@ -24,6 +24,17 @@ describe("noSubscription", () => {
     expect(noSubscription({ user: null, tier: "premium", status: null })).toBe(false);
     expect(noSubscription({ user: { id: "u" }, tier: "premium", status: null, demo: true })).toBe(false);
   });
+  // Jan 1: cancelled long ago, then given Pro by Kismet. "canceled" read as billed, and "Switch to Premium" opened an empty portal.
+  it("a subscription that is over is no subscription; one Stripe still holds is", () => {
+    expect(noSubscription({ user: { id: "u" }, tier: "pro", status: "canceled" })).toBe(true);
+    expect(noSubscription({ user: { id: "u" }, tier: "pro", status: "incomplete_expired" })).toBe(true);
+    for (const status of ["past_due", "unpaid", "paused", "incomplete"]) expect(noSubscription({ user: { id: "u" }, tier: "pro", status }), status).toBe(false);
+    expect(noSubscription({ user: { id: "u" }, tier: "free", status: "canceled" }), "a free ex-subscriber is not on a gifted plan").toBe(false);
+  });
+  it("so a gifted Pro with an old cancelled subscription buys Premium at checkout, not through the portal", () => {
+    const noSub = noSubscription({ user: { id: "u" }, tier: "pro", status: "canceled" });
+    expect(otherPlanAction("premium", "pro", noSub)).toBe("checkout");
+  });
 });
 
 describe("otherPlanAction", () => {
