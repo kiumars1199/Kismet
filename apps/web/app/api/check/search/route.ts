@@ -14,7 +14,7 @@ import { otherSchoolsLast } from "@/lib/collegeTeams";
 import { fullTeams, ownWordsFirst, PHRASE_POOL, phraseFirst } from "@/lib/check/phrase-first";
 import { searchable } from "@/lib/check/words";
 import { withoutOdds } from "@/lib/check/typed-odds";
-import { withoutDay } from "@/lib/check/without-day";
+import { anyDay, withoutDay } from "@/lib/check/without-day";
 import { fullTitle } from "@/lib/card";
 import { withTier } from "@/lib/data/respond";
 import { requestZone } from "@/lib/zone-server";
@@ -29,7 +29,8 @@ import type { Side, StoreMarket } from "@/lib/types";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export interface CheckSearchResponse { markets: CheckHit[] }
+/** `any_day`: nothing is open for the day typed ("nfl tonight"); these words without the day do find bets. Only with no markets. */
+export interface CheckSearchResponse { markets: CheckHit[]; any_day?: string }
 
 /** kalshi=1: the caller can open a Kalshi bet's own page. "first": the parlay checker, which takes a Kalshi bet as a leg (no page needed): Kalshi leads for everyone. */
 // Two letters or digits, not two characters: an emoji or only signs is nothing to look for (lib/check/words.ts). A link always has them.
@@ -93,6 +94,7 @@ export async function GET(req: Request): Promise<Response> {
     if (each) markets = inTurns(each).filter((h, i, all) => all.findIndex((x) => x.id === h.id && x.side_index === h.side_index) === i).slice(0, 4);
     const named = markets.length ? undefined : withoutDay(parsed.data.q, store.search.cities, tz);
     if (named) markets = find(named);
-    return Response.json({ markets } satisfies CheckSearchResponse, { headers: { "Cache-Control": "private, max-age=30" } });
+    const other = markets.length ? undefined : anyDay(parsed.data.q, store.search.cities, tz);
+    return Response.json({ markets, ...(other && find(other).length ? { any_day: other } : {}) } satisfies CheckSearchResponse, { headers: { "Cache-Control": "private, max-age=30" } });
   });
 }

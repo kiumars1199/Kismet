@@ -128,10 +128,10 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
       const r = await fetchEnds(`/api/check/search?${new URLSearchParams({ q, kalshi: "first" })}`, { signal });
       if (r.status === 400) return mine === asked.current ? setNote(SHORT_WORDS) : undefined;
       if (!r.ok) throw new Error(String(r.status));
-      const list = ((await r.json()) as CheckSearchResponse).markets;
+      const { markets: list, any_day } = (await r.json()) as CheckSearchResponse;
       if (mine !== asked.current) return;   // a bet was picked, or newer words were typed: a late answer would wipe the note and reopen the list
       setHits(list);
-      setNote(list.length ? "" : "No open bets match those words.");
+      setNote(list.length ? "" : any_day ? `No open bets for that day. Try "${any_day}".` : "No open bets match those words.");
     } catch { if (mine === asked.current && !signal?.aborted) setNote("Search is unavailable right now."); }
   }
 
