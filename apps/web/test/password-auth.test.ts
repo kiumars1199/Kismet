@@ -283,6 +283,25 @@ describe("set a new password needs the reset marker", () => {
     expect(h.updated).toEqual(["new password 1"]);
     expect((await set()).status).toBe(401);
   });
+  // Jan 1: a reload of the page right after saving read "The link may have expired". A second marker lets the page say what happened.
+  it("saving leaves a 'changed' marker for this account only, which is not a reset proof and ends with the next reset", async () => {
+    expect(await pw.hasResetDone("u1")).toBe(false);
+    await pw.markResetProof("u1");
+    expect((await set()).status).toBe(200);
+    expect(await pw.hasResetDone("u1")).toBe(true);
+    expect(await pw.hasResetDone("u2")).toBe(false);
+    const done = h.jar.get(pw.RESET_COOKIE)!;
+    expect(done.startsWith("done.u1.")).toBe(true);
+    expect(pw.validResetDone(done, "u1", Date.now() + 16 * 60_000), "over 15 minutes old").toBe(false);
+    // it opens nothing: as it is, or with its label cut off to look like a proof
+    expect((await set()).status).toBe(401);
+    h.jar.set(pw.RESET_COOKIE, done.slice(5));
+    expect((await set()).status).toBe(401);
+    // and a proof does not read as "changed"
+    await pw.markResetProof("u1");
+    expect(await pw.hasResetDone("u1"), "a new reset has begun").toBe(false);
+    expect(pw.validResetDone(`done.${h.jar.get(pw.RESET_COOKIE)}`, "u1"), "a proof with the label put on").toBe(false);
+  });
 });
 
 // Dec 26: with the account service down, Log in said "Wrong email or password." (people reset a password that was right), and Sign up and
