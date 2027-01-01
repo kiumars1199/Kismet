@@ -47,7 +47,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const zone = (await requestZone()) ?? undefined;
   const renew = date(me.current_period_end, zone);
   const billing = billingMode() !== null;
-  const lines = planLines(me);   // the status word, the date line and "Manage billing", right for each state of the plan
+  const lines = planLines({ ...me, gift: me.beta });   // the status word, the date line and "Manage billing", right for each state of the plan
   const admin = isAdminEmail(me.user, process.env.ADMIN_EMAILS, DEMO_MODE);
 
   return (
