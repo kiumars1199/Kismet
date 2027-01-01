@@ -7,7 +7,7 @@ import { ChevronRight } from "@/components/kit/icons";
 import { SupportEmail } from "@/components/legal/Legal";
 import { SITE } from "@/lib/site";
 
-export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts)
+export const dynamic = "force-static";   // T-295: prerendered + revalidated (lib/static-routes.ts); signed in: app/signed-in/contact
 export const revalidate = 300;
 
 export const metadata: Metadata = { title: "Contact", description: `How to reach the people behind ${SITE.name}.`, alternates: { canonical: "/contact" } };

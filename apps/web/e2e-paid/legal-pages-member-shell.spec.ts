@@ -29,6 +29,12 @@ test("signed in, the legal pages and Contact arrive with the member's own header
   await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(440);
 
+  // a tap from another page lands on it too, inside the same shell
+  await page.goto("/account");
+  await page.locator("footer").getByRole("link", { name: "Terms", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Terms of use" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
+
   const out = await (await browser.newContext()).newPage();
   const res = await out.request.get("/refunds");
   const html = await res.text();

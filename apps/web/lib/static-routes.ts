@@ -12,7 +12,7 @@ export const STATIC_PAGES: readonly string[] = [
   "/terms", "/privacy", "/refunds", "/disclaimer", "/contact",
 ];
 
-/** Static pages with per-user content: signed-in requests go to `${SIGNED_IN_PREFIX}${path}` (app/signed-in/*). */
+/** Static pages a member gets inside their own header, tabs and footer (and, for the first four, with their own content): signed-in requests go to `${SIGNED_IN_PREFIX}${path}` (app/signed-in/*). */
 export const TWINNED: readonly string[] = [
   "/pricing", "/about", "/results", "/results/all",
   // The words are the same for everyone, but the page around them is not (Jan 1): a member who opened Refunds or Contact directly (from

@@ -77,6 +77,18 @@ describe("page files", () => {
   });
 });
 
+describe("legal pages and Contact, signed in", () => {
+  it("each has its own loading screen: a column of text under the page's real title, not the list of cards", () => {
+    for (const p of ["/terms", "/privacy", "/refunds", "/disclaimer", "/contact"]) {
+      const loading = readFileSync(path.resolve(import.meta.dirname, "../app/signed-in", `.${p}`, "loading.tsx"), "utf8");
+      const title = /<LegalSkeleton title="([^"]+)"/.exec(loading)?.[1];
+      expect(title, p).toBeTruthy();
+      const page = readFileSync(path.resolve(import.meta.dirname, "../app", `.${p}`, "page.tsx"), "utf8");
+      expect(page.includes(`title="${title}"`) || new RegExp(`<h1[^>]*>${title}`).test(page), `${p}: "${title}" is the page's own heading`).toBe(true);
+    }
+  });
+});
+
 describe("ready-made /signup, /login and /check", () => {
   it("are force-static twins that never read the address", () => {
     for (const p of SIGNED_OUT_TWINS) {
@@ -128,7 +140,7 @@ describe("middleware.ts", () => {
   });
 
   it("signed in: / → Best bets (/signed-in/best) and /pricing → its twin, both with a nonce", async () => {
-    for (const [from, to] of [["/", "/signed-in/best"], ["/pricing", "/signed-in/pricing"], ["/results", "/signed-in/results"], ["/results/all", "/signed-in/results/all"]]) {
+    for (const [from, to] of [["/", "/signed-in/best"], ["/pricing", "/signed-in/pricing"], ["/results", "/signed-in/results"], ["/results/all", "/signed-in/results/all"], ["/refunds", "/signed-in/refunds"], ["/contact", "/signed-in/contact"]]) {
       vi.resetModules();
       const r = await mw(`http://t${from}`, { user: USER });
       expect(rewrite(r), from).toBe(to);
