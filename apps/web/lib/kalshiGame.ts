@@ -72,11 +72,26 @@ export const kalshiPeriod = (m: Pick<Market, "kalshi_ticker">): Period | undefin
 /** A ticker tail with a day and teams: "26DEC26CININD", "26DEC261630CININD". "26DEC26" alone is a day, not a game. */
 const GAME_TAIL = /^\d{2}[A-Z]{3}\d{2}(?:\d{4})?[A-Z][A-Z0-9]{3,}$/;
 const WIN_TITLE = /\b(?:wins?|winner|champions?)\b(?!\s+by\b)/i;
-export function kalshiBetTypes(m: Pick<Market, "kalshi_ticker" | "question">): Market["market_type"][] {
-  const series = seriesOf(m);
-  if (/SPREAD$/.test(series)) return ["yes/no", "spreads"];
-  if (/TOTAL$/.test(series)) return ["yes/no", "totals"];
-  if (/(?:GAME|MATCH|FIGHT)$/.test(series) || (/(?:[1-4]Q|[12]H)$/.test(series) && kalshiPeriod(m)) || /^KX(?:SB|NBA|NHL|MLB)$/.test(series) || WIN_TITLE.test(m.question)) return ["yes/no", "moneyline"];
+const SPREADS: Market["market_type"][] = ["yes/no", "spreads"], TOTALS: Market["market_type"][] = ["yes/no", "totals"], WINNER: Market["market_type"][] = ["yes/no", "moneyline"],
+  PROPS: Market["market_type"][] = ["yes/no", "props"], YES_NO: Market["market_type"][] = ["yes/no"];
+/** What the series alone says, kept per series (null: the title says it). A search for a kind of bet asks it of all 160,000 Kalshi bets, up to five times
+ *  when it finds little, and working it out from the ticker each time was half of its time (Jan 1). */
+const seriesTypes = new Map<string, Market["market_type"][] | null>();
+function typesOfSeries(t: string): Market["market_type"][] | null {
+  const cut = t.indexOf("-"), typed = cut < 0 ? t : t.slice(0, cut);
+  let types = seriesTypes.get(typed);
+  if (types === undefined) {
+    const series = typed.toUpperCase();
+    types = /SPREAD$/.test(series) ? SPREADS : /TOTAL$/.test(series) ? TOTALS
+      : /(?:GAME|MATCH|FIGHT)$/.test(series) || (/(?:[1-4]Q|[12]H)$/.test(series) && kalshiPeriod({ kalshi_ticker: t })) || /^KX(?:SB|NBA|NHL|MLB)$/.test(series) ? WINNER : null;
+    seriesTypes.set(typed, types);
+  }
+  return types;
+}
+export function kalshiBetTypes(m: Pick<Market, "kalshi_ticker" | "question">): readonly Market["market_type"][] {
+  const types = typesOfSeries(m.kalshi_ticker ?? "");
+  if (types) return types;
+  if (WIN_TITLE.test(m.question)) return WINNER;
   // Dec 26: everything else counted as a prop, so "player props" listed "Will the Onion Futures Act be repealed?" first. A prop is a bet on a game.
-  return GAME_TAIL.test(kalshiGameKey(m) ?? "") ? ["yes/no", "props"] : ["yes/no"];
+  return GAME_TAIL.test(kalshiGameKey(m) ?? "") ? PROPS : YES_NO;
 }
