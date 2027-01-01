@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { btnPrimary } from "@/components/kit/classes";
+import { SubmitOnce } from "@/components/auth/SubmitOnce";
 import { getMe, safeNext } from "@/lib/auth/server";
 import { TERMS_COOKIE, termsTime } from "@/lib/auth/terms";
 
@@ -56,7 +57,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               </div>
             )}
             {/* full width, as on Sign up and Log in: it was a small button at the left edge, on the one page whose only job is this tap (Dec 27) */}
-            <button type="submit" className={email ? "min-h-12 w-full rounded-input border border-border px-4 text-[15px] font-semibold text-soft hover:border-accent-border" : `${btnPrimary} min-h-12 w-full text-[15px]`} data-testid="confirm-sign-in">{reset ? "Set a new password" : email ? "Sign in with this link instead" : "Sign in"}</button>
+            <SubmitOnce className={email ? "min-h-12 w-full rounded-input border border-border px-4 text-[15px] font-semibold text-soft hover:border-accent-border" : `${btnPrimary} min-h-12 w-full text-[15px]`} testId="confirm-sign-in">{reset ? "Set a new password" : email ? "Sign in with this link instead" : "Sign in"}</SubmitOnce>
           </form>
         </>
       ) : (
