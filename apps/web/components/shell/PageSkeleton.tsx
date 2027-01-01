@@ -17,3 +17,20 @@ export function PageSkeleton({ rows = 4, title }: { rows?: number; title?: strin
     </div>
   );
 }
+
+/** The same for Sign up and Log in (Jan 1): a tap on "Start trial" or "Sign up" showed the list of wide cards above, which then
+ *  collapsed into a 420 px form. This is that form's shape: its title, the terms box, a button, two fields, a button. */
+export function FormSkeleton() {
+  return (
+    <div data-skeleton="form" role="status" aria-live="polite" className="mx-auto flex min-h-[100svh] w-full max-w-[420px] flex-col gap-2.5 py-0.5 md:gap-6 md:py-6">
+      <span className="sr-only">Loading</span>
+      <div aria-hidden="true" className="h-7 w-56 animate-pulse rounded-input bg-muted-bg md:h-10" />
+      <div aria-hidden="true" className="h-14 w-full animate-pulse rounded-input bg-muted-bg" />
+      <div aria-hidden="true" className="h-12 w-full animate-pulse rounded-input bg-muted-bg" />
+      <div aria-hidden="true" className="h-10 w-40 animate-pulse rounded-input bg-muted-bg" />
+      <div aria-hidden="true" className="h-12 w-full animate-pulse rounded-input bg-muted-bg" />
+      <div aria-hidden="true" className="h-12 w-full animate-pulse rounded-input bg-muted-bg" />
+      <div aria-hidden="true" className="h-12 w-full animate-pulse rounded-input bg-muted-bg" />
+    </div>
+  );
+}
