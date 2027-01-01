@@ -229,3 +229,7 @@ export function withLiveHitRate<T extends { a: unknown }>(items: T[], live: stri
  *  sees ranges, fewer bets and a delay. Every "is this advice?" answer uses this. */
 export const SAME_FOR_EVERYONE =
   "The bets are picked the same way for everyone, never from your own bets. Free shows fewer of them, a little later.";
+/** The same answer on a page that also says what Free's prices are (Pricing, Jan 1). "A little later" stood beside "Kalshi live" in the
+ *  table on the same page, and stayed when the Free delay was set to none. Only Polymarket's prices come later on Free, and only then. */
+export const sameForEveryone = (freeDelayMin: number): string =>
+  `The bets are picked the same way for everyone, never from your own bets. Free shows fewer of them${freeDelayMin > 0 ? ", with Polymarket prices a little later" : ""}.`;
