@@ -21,7 +21,7 @@ import { withTier } from "@/lib/data/respond";
 import { requestZone } from "@/lib/zone-server";
 import { betQuote } from "@/lib/betFigures";
 import { apply } from "@/lib/filters/apply";
-import { nearLines } from "@/lib/filters/nearLines";
+import { lineTyped, nearLines } from "@/lib/filters/nearLines";
 import { sideTyped } from "@/lib/filters/sideTyped";
 import { FilterState } from "@/lib/filters/state";
 import { parse } from "@/lib/search/parse";
@@ -78,6 +78,8 @@ export async function GET(req: Request): Promise<Response> {
         : mergeHits(kalshi, poly, me.user || !authEnabled() ? "kalshi" : "poly");
     };
     let markets = find(parsed.data.q);
+    const near = () => nearLines(store, parsed.data.q, tz)?.rows.slice(0, 4).map(hit) ?? [];
+    if (!markets.length && lineTyped(parsed.data.q)) markets = near();
     // "lakers 60", "spurs +150": odds typed after the name found nothing, each read as a word the title must hold (lib/check/typed-odds.ts).
     // Only when the search as typed finds nothing, and never down to filler words alone. Not for the parlay checker ("first"): its search
     // is its own (lib/data/parlaySearch.ts reads a number as a line).
@@ -86,7 +88,7 @@ export async function GET(req: Request): Promise<Response> {
       if (plain && !asksNothing(plain, store.search.cities)) markets = find(plain);
     }
     // "shai over 30": his nearest lines, on that side (Jan 1)
-    if (!markets.length) markets = nearLines(store, parsed.data.q, tz)?.rows.slice(0, 4).map(hit) ?? [];
+    if (!markets.length) markets = near();
     const team = markets.length ? undefined : withoutPlayoffs(parsed.data.q);   // "bills playoffs": their games
     if (team && !asksNothing(team, store.search.cities)) markets = find(team);
     // "ravens and chiefs", "bills or chiefs": no one bet has both, so each one's in turn, who wins first. Kalshi's search did this, Polymarket's found nothing (Dec 31)

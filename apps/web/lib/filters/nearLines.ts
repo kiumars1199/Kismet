@@ -18,6 +18,9 @@ const SPREAD = /^(.*?)\bSpread: .+ \(-(\d+(?:\.\d+)?)\)$/;
 /** What a player does: "burrow 2 passing tds" is a line, however small its number. */
 const STAT = /\b(?:touchdowns?|tds?|threes|3-pointers|points|pts|rebounds|assists|steals|blocks|receptions|catches|goals|corners)\b/i;
 
+/** The number is a line, not the odds: "over 30 points", "threes under 3" (Jan 1: Check a bet took the 30 for a price, dropped it and began with "10 or more points"). */
+export const lineTyped = (q: string): boolean => /\b(?:over|under|o\/u)\b/i.test(q) || STAT.test(q) || /\b(?:yards|yds)\b/i.test(q);
+
 export interface NearLines { rows: { market: StoreMarket; side: Side }[]; /** there is a line at the number typed: "burrow 2 passing tds" */ exact: boolean; /** the search that finds them, and the reader that keeps only them */ q: string; sideTyped: SideTyped }
 
 /** undefined = no number was typed, nobody was named, or no line is near it. */
