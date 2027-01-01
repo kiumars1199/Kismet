@@ -10,6 +10,7 @@ import { buildKalshiHomeStore, fairByTicker, kalshiBetMarket, withLiveAsks } fro
 import { LIVE_TTL_MS, _setKalshiFetch, askDollars, liveQuotes } from "@/lib/data/kalshi-live";
 import { isKalshiBet, kalshiAgeNote, kalshiFee, kalshiFeeLine, kalshiPays, kalshiPaysText, kalshiPct, kalshiStakePays } from "@/lib/kalshiHome";
 import { betQuote } from "@/lib/betFigures";
+import { isKalshiWinner } from "@/lib/kalshiGame";
 import type { KalshiFile, Market } from "@/lib/types";
 import { kalshiChanceLine } from "@/lib/kalshiChance";
 import fixture from "./fixtures/kalshi.json";
@@ -275,7 +276,10 @@ describe("the Kalshi bets list", () => {
     // sports first (owner, Dec 5; test/sports-first.test.ts), highest chance first inside the sports and inside the rest
     const sports = body.rows.filter((r) => r.market.category === "sports");
     expect(body.rows.slice(0, sports.length)).toEqual(sports);
-    for (const block of [sports, body.rows.slice(sports.length)]) {
+    // who wins a game before its spreads, totals and players (Dec 29; test/today-winners-first.test.ts)
+    const wins = sports.filter((r) => isKalshiWinner(r.market, r.side));
+    expect(sports.slice(0, wins.length)).toEqual(wins);
+    for (const block of [wins, sports.slice(wins.length), body.rows.slice(sports.length)]) {
       const chances = block.map((r) => r.side.fair?.prob ?? r.side.ask);
       expect(chances).toEqual([...chances].sort((a, b) => b - a));
     }
@@ -384,7 +388,10 @@ describe("the Kalshi bets list", () => {
     const tickers = body.rows.map((r) => r.market.kalshi_ticker);
     expect(tickers).not.toContain(first);
     const sports = body.rows.filter((r) => r.market.category === "sports");
-    for (const block of [sports, body.rows.slice(sports.length)]) {
+    // who wins a game before its spreads, totals and players (Dec 29; test/today-winners-first.test.ts)
+    const wins = sports.filter((r) => isKalshiWinner(r.market, r.side));
+    expect(sports.slice(0, wins.length)).toEqual(wins);
+    for (const block of [wins, sports.slice(wins.length), body.rows.slice(sports.length)]) {
       const chances = block.map((r) => r.side.fair?.prob ?? r.side.ask);
       expect(chances).toEqual([...chances].sort((a, b) => b - a));
     }

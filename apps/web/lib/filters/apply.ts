@@ -4,7 +4,7 @@
 import { edgeAtShownPrice, ladder, ladderOn } from "@/lib/data/edge";
 import type { Store } from "@/lib/data/store";
 import { parse, toFilterState, type Chip, type ParsedQuery } from "@/lib/search/parse";
-import { kalshiBetTypes } from "@/lib/kalshiGame";
+import { isKalshiWinner, kalshiBetTypes } from "@/lib/kalshiGame";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { TAXONOMY, topicsOf } from "@/lib/taxonomy";
 import type { Execution, Market, Side, StoreMarket } from "@/lib/types";
@@ -223,6 +223,16 @@ export function sportsFirstOn(f: Pick<FilterState, "view" | "strict_tier" | "q" 
 export const isSports = (r: Row): boolean => r.market.category === "sports";
 export function withSportsFirst(cmp: (a: Row, b: Row) => number, on: boolean): (a: Row, b: Row) => number {
   return on ? (a, b) => Number(isSports(b)) - Number(isSports(a)) || cmp(a, b) : cmp;
+}
+
+/** Today's order while it lists real open bets: sports first (above), then in each payout range who wins a game before its spreads, totals and players,
+ *  highest chance first inside each. A game has dozens of those, and each has a line right at the range's edge, so the first 24 cards on Dec 29 were
+ *  all "Indiana not to win by 25 or more points" at 90%. Not in a search or another sort: those follow what was asked for. */
+export const winnersFirstOn = (f: Pick<FilterState, "view" | "strict_tier" | "q" | "sort">): boolean =>
+  f.view === "flags" && !!f.strict_tier && !f.q?.trim() && f.sort.key === "win_prob" && f.sort.dir === "desc";
+export function homeOrder(f: FilterState, us = f.us): (a: Row, b: Row) => number {
+  const chance = comparator(f.sort, us, true);
+  return withSportsFirst(winnersFirstOn(f) ? (a, b) => Number(isKalshiWinner(b.market, b.side)) - Number(isKalshiWinner(a.market, a.side)) || chance(a, b) : chance, sportsFirstOn(f));
 }
 
 function groupByEvent(rows: Row[], flagIds?: Map<string, unknown>): Group[] {
@@ -447,7 +457,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (!(mask & ~CLOSES)) { const h = Math.min(169, Math.max(0, Math.ceil(m.hours_to_close))); if (once(seen.closes, h)) facets.closes_h[h]!++; }
   }
 
-  let cmp = withSportsFirst(comparator(f.sort, us, honest), sportsFirstOn(f));
+  let cmp = honest ? homeOrder(f, us) : withSportsFirst(comparator(f.sort, us, false), sportsFirstOn(f));
   // A topic typed on Today ("golf") has no order chosen, and no bet there has an estimated return: they came soonest first, then by the ticker's letters, so the
   // Masters began with Akshay Bhatia at 0.9% and had its favorite in 47th place (Dec 31). Of the bets that close together the likeliest comes first.
   if (honest && f.view === "flags" && f.sort.key === "roi") {

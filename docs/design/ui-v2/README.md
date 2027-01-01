@@ -28,7 +28,7 @@ chips/pills 999px. Tap targets ≥44px. Icons: 1.8px stroke, 22px.
 - The win % (ours) is the biggest number on every bet row, in accent, on the left, with "price N%" under it.
   The bet is in the middle, the payout ("1.42x", "payout") on the right. Top pick in a list gets an accent outline and a "TOP PICK" pill.
 - Home is organized by **payout range tabs** (1.1–1.5x · 1.5–3x · 3x+, each with its count), and inside a range
-  sorted by **highest chance to win first**. A sort control allows "Highest payout". Sport chips under the tabs.
+  sorted by **highest chance to win first**; since Dec 29, 2026 the bets on who wins a game come before its spreads, totals and player bets. A sort control allows "Highest payout". Sport chips under the tabs.
 - Bottom tabs (3, Dec 8): Today, Parlay, My bets. Top bar: logo, Search, Alerts, one Menu button (Results, Alerts, My list, All bets, Tools, Dashboards, Settings, How it works, Plan, Account, Log out). Check a bet / a combo are linked from the Parlay page and the footer. Signed out: How it works, Pricing, Sign up. Remove the old 9-item nav
   and the Kalshi page.
 - Users never see cents. Payouts as multipliers. Chances as %.

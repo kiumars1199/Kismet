@@ -7,6 +7,7 @@ import { isKalshiBet } from "@/lib/kalshiHome";
 import { chanceOf } from "@/lib/ice-home";
 import { defaultState } from "@/lib/filters/state";
 import { sportsFirstOn } from "@/lib/filters/apply";
+import { isKalshiWinner } from "@/lib/kalshiGame";
 
 vi.mock("@/lib/auth/server", () => ({ getMe: async () => ({ user: { id: "u1", email: "u@x.test" }, tier: "premium", beta: false }) }));
 
@@ -37,11 +38,13 @@ async function allPages(GET: (r: Request) => Promise<Response>, qs: string, ps: 
 }
 const isSport = (r: MarketsResponse["rows"][number]) => r.market.category === "sports";
 
-/** Every sports row first, then the others; each block highest chance first. */
+/** Every sports row first (on Kalshi who wins a game, then its other bets: Dec 29), then the others; each block highest chance first. */
 function expectSportsFirst(rows: MarketsResponse["rows"], chance: (r: MarketsResponse["rows"][number]) => number) {
   const firstOther = rows.findIndex((r) => !isSport(r));
   if (firstOther >= 0) expect(rows.slice(firstOther).some(isSport), "a sports bet after a non-sports one").toBe(false);
-  for (const block of [rows.filter(isSport), rows.filter((r) => !isSport(r))]) {
+  const sports = rows.filter(isSport), wins = sports.filter((r) => isKalshiWinner(r.market, r.side));
+  expect(sports.slice(0, wins.length).map(key), "a winner after another sports bet").toEqual(wins.map(key));
+  for (const block of [wins, sports.slice(wins.length), rows.filter((r) => !isSport(r))]) {
     const cs = block.map(chance);
     expect(cs).toEqual([...cs].sort((a, b) => b - a));
   }

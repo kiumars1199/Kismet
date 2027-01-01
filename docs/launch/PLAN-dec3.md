@@ -82,7 +82,7 @@ Done when: production runs UI v2 and the check passes.
 
 Today the main screens of the new UI show an empty zero-picks state. Replace that with useful, honest lists while no segment validates.
 
-1. Home keeps the payout-range tabs (1.1–1.5x, 1.5–3x, 3x+) and the sport chips. Inside a range, rank bets by chance to win, highest first.
+1. Home keeps the payout-range tabs (1.1–1.5x, 1.5–3x, 3x+) and the sport chips. Inside a range, who wins each game comes first, then the other bets, highest chance first in both (Marc, Jan 1 2027; it was highest chance first for all).
    - The chance is the sharp-book fair chance where the bet is matched (`engine/match`, `engine/fair`).
    - Otherwise it's the market's own chance after fees.
    - Each row says which, in one plain line: "Sharp sportsbooks: 72%" or "Market price: 72%".
