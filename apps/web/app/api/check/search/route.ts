@@ -7,7 +7,7 @@ import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
 import { authEnabled } from "@/lib/auth/server";
 import { parseLink } from "@/lib/check/parse-link";
 import { asksNothing } from "@/lib/check/asks-nothing";
-import { onlySport, typedSides, winnersFirst, winsGame } from "@/lib/check/named-side";
+import { onlySport, teamPlays, typedSides, winnersAsked, winnersFirst, winsGame } from "@/lib/check/named-side";
 import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
 import { polyTeamRows, TEAM_BETS, TEAM_POOL } from "@/lib/check/odds";
 import { otherSchoolsLast } from "@/lib/collegeTeams";
@@ -61,7 +61,7 @@ export async function GET(req: Request): Promise<Response> {
       // "georgia" had West Georgia's game among them, and not Georgia's own
       const own = (rows: typeof found.rows) => otherSchoolsLast(rows, asRead);
       const few = onlySport(read(q)) ? found.rows.filter(winsGame).length < 4 : !found.rows.some((r) => winsGame(r) && own([r, ...found.rows])[0] === r);
-      if (found.total > found.rows.length && few) {
+      if (found.total > found.rows.length && few && winnersAsked(read(q))) {   // "big payout" began with a 1.07x favorite (Jan 1)
         const wins = apply(store, { ...FilterState.parse({ q, tz, ...TEAM_BETS }), page_size: PHRASE_POOL }, undefined, undefined, { quick: true }).rows.filter(winsGame);
         found.rows = [...wins, ...found.rows.filter((r) => !wins.some((w) => w.market === r.market))];
       }
@@ -87,7 +87,9 @@ export async function GET(req: Request): Promise<Response> {
     if (!markets.length) markets = nearLines(store, parsed.data.q, tz)?.rows.slice(0, 4).map(hit) ?? [];
     // "ravens and chiefs", "bills or chiefs": no one bet has both, so each one's in turn, who wins first. Kalshi's search did this, Polymarket's found nothing (Dec 31)
     const several = markets.length ? undefined : severalAsked(parsed.data.q);
-    const each = several && eachOf(several.parts, (p) => { const wins = find(`${p} ml`); return wins.length || several.teams ? wins : find(p); });
+    const each = several && eachOf(several.parts, (p) => { const wins = find(`${p} ml`), rows = wins.flatMap((h) => { const m = store.byId.get(h.id); return m ? [{ market: m, side: m.best }] : []; });
+      if (several.teams && rows.length === wins.length && !teamPlays(rows, parse(p, { cities: store.search.cities, tz }))) return [];   // a Kalshi bet has its own check
+      return wins.length || several.teams ? wins : find(p); });
     if (each) markets = inTurns(each).filter((h, i, all) => all.findIndex((x) => x.id === h.id && x.side_index === h.side_index) === i).slice(0, 4);
     const named = markets.length ? undefined : withoutDay(parsed.data.q, store.search.cities, tz);
     if (named) markets = find(named);

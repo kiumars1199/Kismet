@@ -2,6 +2,7 @@
 // /check/combo (SPEC F2). Add legs by words or by pasted link (or a card link: ?m=<id>&side=<0|1>). A leg is looked up without
 // any model numbers (/api/check/leg). The set is scored only when the person taps "Check this combo" (/api/check/combo, ONE
 // Free check for that set); the numbers, and the weakest-leg suggestion, are computed here from what it returns.
+import { parlayGapLine } from "@/lib/kalshiChance";
 import { shareOrCopy } from "@/lib/copyText";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -263,6 +264,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
   const dropLeg = c.drop ? legs[c.drop.index] : null;
   const sameNow = legs.length >= MIN_COMBO_LEGS ? sameEvents(legs) : [];
   const plain = ready && combos.some((l) => l.base.n === null);   // a Kalshi price: no past bets of ours behind it, so a chance and a payout but no gap or score
+  const gap = ready ? parlayGapLine(combos.map((l) => ({ title: l.question, gap: l.base.gap }))) : null;
   const sites = new Set(legs.map((l) => l.marketId.startsWith(KALSHI_ID_PREFIX))).size;
   const over = !!tier && legs.length > maxLegs;   // e.g. a Premium link opened on Free: shown, not scored, until legs are removed or the plan allows them
 
@@ -403,6 +405,7 @@ export function ComboClient({ reserve = 0, path, below }: { reserve?: number; pa
         {sites > 1 && <p data-testid="combo-sites" className="rounded-input border border-border bg-bg p-3 text-[13px] text-soft">Some of these bets are on Kalshi and some on Polymarket. A parlay is placed on one site, so pick them all from the same one.</p>}
         {n && plain && (
           <>
+            {gap && <p data-testid="combo-gap" className="text-[13px] leading-relaxed text-text">{gap}</p>}
             <p data-testid="combo-plain" className="text-[13px] leading-relaxed text-muted">Each bet&apos;s chance multiplied together. A Kalshi bet&apos;s chance is its price there, or the sportsbooks&apos; where we have it. No score: that needs our own past results for every bet. Kalshi sets its own price for a parlay, so check the payout there before you bet.</p>
             <details data-testid="combo-why" className="text-[13px] text-muted">
               <summary className="min-h-11 cursor-pointer py-2">Why these numbers?</summary>

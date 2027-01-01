@@ -10,6 +10,7 @@ import { kalshiGameKey } from "@/lib/data/parlayBets";
 import type { Store } from "@/lib/data/store";
 import { can, type Tier } from "@/lib/entitlements";
 import { nowFor } from "@/lib/filters/apply";
+import { kalshiGapLine } from "@/lib/kalshiChance";
 import { kalshiTitle } from "@/lib/kalshiHome";
 import type { Market } from "@/lib/types";
 import { baseOf, type CheckBase } from "./compute";
@@ -29,11 +30,11 @@ export interface KalshiLeg { lookup: LegLookup; base: CheckBase; basis: string }
 export function kalshiLegOf(m: Market, side: 0 | 1): KalshiLeg | null {
   const s = m.sides[side];
   if (!s?.xvenue) return null;
-  const base = baseOf(m, s);
+  const base = baseOf(m, s), gap = kalshiGapLine(m, s);
   return {
     // one game is many Kalshi events (winner, spread, total): the game is what two bets share
     lookup: { market: { id: m.id, question: kalshiTitle(m.question, s.outcome), event: m.question, event_id: kalshiGameKey(m) }, side, outcome: s.outcome, price: s.ask, venue: base.venue },
-    base: { ...base, n: null },
+    base: { ...base, n: null, ...(gap ? { gap } : {}) },
     basis: s.fair ? "from the sportsbooks' odds" : "Kalshi's own price",
   };
 }

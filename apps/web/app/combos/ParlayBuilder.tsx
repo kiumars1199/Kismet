@@ -11,7 +11,8 @@ import { useDay } from "@/components/screener/KalshiDay";
 import { LEGS_LOOK_MS, legNow } from "@/components/combo/legNow";
 import { useCombo } from "@/components/combo/useCombo";
 import { RISK_NOTE } from "@/components/trade/RiskNote";
-import { allOnKalshi, KALSHI_CHANCES, legChance, legChanceFrom, multiplyLine, type Leg } from "@/lib/combos";
+import { parlayGapLine } from "@/lib/kalshiChance";
+import { allOnKalshi, KALSHI_CHANCES, legChance, legChanceFrom, legChanceWords, multiplyLine, type Leg } from "@/lib/combos";
 import type { ParlayBet } from "@/lib/data/parlayBets";
 import { noLiveRecord } from "@/lib/proof";
 import { legName } from "@/lib/legName";
@@ -23,6 +24,7 @@ const legPays = legPaysText;
 
 function YourParlay({ legs, onRemove, onClear, titleOf }: { legs: Leg[]; onRemove: (id: string) => void; onClear: () => void; titleOf: (l: Leg) => string }) {
   const t = parlayTotals(legs);
+  const gap = parlayGapLine(legs.map((l) => ({ title: titleOf(l), gap: l.gap })));
   return (
     <section aria-label="Your parlay" data-testid="parlay-box" className="flex flex-col gap-2 rounded-[18px] border border-accent-border bg-surface px-4 py-3.5">
       <h2 className="text-xs font-semibold text-muted">Your parlay{legs.length > 0 ? ` · ${legs.length} ${legs.length === 1 ? "bet" : "bets"}` : ""}</h2>
@@ -36,7 +38,7 @@ function YourParlay({ legs, onRemove, onClear, titleOf }: { legs: Leg[]; onRemov
                 <p className="min-w-0 pt-2 text-[15px] leading-snug text-text">
                   <span className="line-clamp-5 break-words font-semibold">{titleOf(l)}</span>
                   <span className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted">
-                    <span>{legChance(l)} chance</span>
+                    <span>{legChanceWords(l)}</span>
                     <a href={l.url} target="_blank" rel="noopener noreferrer" data-testid="parlay-open" className="inline-flex min-h-11 items-center text-[13px] font-medium text-accent-hover underline underline-offset-2">{/* one text node: a flex link drops the space between separate items ("Openon Polymarket") */}<span>Open<span className="sr-only"> {titleOf(l)}</span> on {l.kalshi_ticker ? "Kalshi" : "Polymarket"}</span></a>
                   </span>
                 </p>
@@ -51,6 +53,7 @@ function YourParlay({ legs, onRemove, onClear, titleOf }: { legs: Leg[]; onRemov
             <div className="flex flex-col gap-0.5 pt-1">
               <p data-testid="parlay-totals" className={`${tight} text-[22px] font-extrabold leading-tight text-text`}>{t.chance} chance all win · <span className="whitespace-nowrap">pays <span data-testid="parlay-pays" className="text-accent">{t.pays}</span></span></p>
               <p data-testid="parlay-stake" className="text-[17px] font-semibold tabular-nums text-text">${PARLAY_STAKE} → {t.stake}</p>
+              {gap && <p data-testid="parlay-gap" className="text-[13px] text-text">{gap}</p>}
               {t.sameEvent.length > 0 && (
                 <p role="alert" data-testid="same-event" className="text-[13px] text-warning">Two bets are from the same game ({t.sameEvent.join(", ")}). Their results move together, so these numbers are off. Remove one.</p>
               )}

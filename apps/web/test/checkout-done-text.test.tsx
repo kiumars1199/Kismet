@@ -92,3 +92,41 @@ it("an answer that comes after the page was left changes nothing", async () => {
   asking = null; vi.useRealTimers(); vi.unstubAllGlobals(); wrote.mockRestore();
 });
 
+// Jan 1: the mark stayed in the address, so a tab brought back days later said "Payment confirmed" again, with no new payment.
+describe("the mark leaves the address once the line has been seen and the page is put away", () => {
+  const hide = (state: "hidden" | "visible") => { Object.defineProperty(document, "visibilityState", { value: state, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); };
+  afterEach(() => { hide("visible"); window.history.replaceState(null, "", "/"); });
+  it("stays while the page is looked at, goes when the phone is locked or another app opened", () => {
+    window.history.replaceState(null, "", "/account?checkout=success");
+    me = { tier: "pro", status: "trialing" };
+    render(<CheckoutStatus ends="January 8, 2027" />);
+    expect(window.location.search).toBe("?checkout=success");
+    hide("visible");
+    expect(window.location.search).toBe("?checkout=success");
+    hide("hidden");
+    expect(window.location.pathname + window.location.search).toBe("/account");
+    expect(screen.getByTestId("checkout-status").textContent).toMatch(/free trial has started/);   // what is on screen is not touched
+  });
+  it("goes when the page is left", () => {
+    window.history.replaceState(null, "", "/account?checkout=success");
+    me = { tier: "premium", status: "active" };
+    render(<CheckoutStatus />);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(window.location.pathname + window.location.search).toBe("/account");
+  });
+  it("not while the plan is still being confirmed: the wait must survive a glance at another app", () => {
+    window.history.replaceState(null, "", "/account?checkout=success");
+    me = { tier: "free", status: null };
+    render(<CheckoutStatus />);
+    hide("hidden");
+    expect(window.location.search).toBe("?checkout=success");
+  });
+  it("never rewrites another page's address", () => {
+    window.history.replaceState(null, "", "/pricing?checkout=success");
+    me = { tier: "pro", status: "active" };
+    render(<CheckoutStatus />);
+    hide("hidden");
+    expect(window.location.pathname).toBe("/pricing");
+  });
+});
+

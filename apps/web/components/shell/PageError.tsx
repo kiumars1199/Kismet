@@ -6,7 +6,7 @@
 import { unstable_rethrow, usePathname } from "next/navigation";
 import Link from "next/link";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { Component, startTransition, useContext, useEffect, useState, type ReactNode } from "react";
+import { Component, startTransition, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import "./translateGuard";   // a translated page must not end on this screen: see that file
 import { btnGhost, btnPrimary } from "@/components/kit/classes";   // not the kit: its client code would load on every page
 
@@ -98,6 +98,21 @@ function Screen({ error, reset }: { error: Error & { digest?: string }; reset: (
   // context, not useRouter(): this screen must never be what throws.
   const router = useContext(AppRouterContext);
   const again = () => startTransition(() => { router?.refresh(); reset(); });
+  // A tap on a link to the page that failed (its own tab in the bar, its row in the menu) is a navigation to where we already are:
+  // the address does not change, so the error stayed and the tap did nothing (Jan 1). It is a "try again" too.
+  const retry = useRef(again);
+  retry.current = again;
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      // no "was it handled already?" check: the site's own links handle their taps themselves, and those are the ones meant
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank" || a.hasAttribute("download") || a.origin !== window.location.origin) return;
+      if (a.pathname === window.location.pathname && a.search === window.location.search && !a.hash) retry.current();
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, []);
   if (staleBuild(error)) return <Updated error={error} />;
   return (
     <section className="mx-auto flex max-w-xl flex-col items-start gap-4 py-16 md:py-24">
@@ -110,8 +125,8 @@ function Screen({ error, reset }: { error: Error & { digest?: string }; reset: (
       {error.digest && <p className="text-xs text-muted">Reference: <code className="tabular-nums">{error.digest}</code></p>}
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" onClick={again} className={btnPrimary}>Try again</button>
-        {/* on Today already, the link goes nowhere new and the error stayed: there it tries again too */}
-        <Link href="/" onClick={() => { if (window.location.pathname === "/") again(); }} className={btnGhost}>Go to Today</Link>
+        {/* on Today already this goes nowhere new: the listener above makes it try again */}
+        <Link href="/" className={btnGhost}>Go to Today</Link>
       </div>
     </section>
   );

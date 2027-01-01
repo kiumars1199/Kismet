@@ -23,6 +23,7 @@ import { BY_CHANCE, RANGES, chanceP } from "@/lib/ice-home";
 import { gameOf, isKalshiGame, isKalshiWinner } from "@/lib/kalshiGame";
 import { rangePays } from "@/lib/betFigures";
 import { eachOf, severalAsked } from "@/lib/check/several";
+import { teamPlays } from "@/lib/check/named-side";
 import { withoutNumber } from "@/lib/check/without-number";
 import { byRank, hasEdge } from "./edge";
 export { freeUsOn };
@@ -223,7 +224,7 @@ function cachedPage(store: Store, f: FilterState, listOnly = false): MarketsResp
 type Applied = ReturnType<typeof apply>;
 function teamsTogether(none: Applied, f: FilterState, find: (q: string) => Applied): Applied | undefined {
   const several = severalAsked(f.q!);
-  const each = several && eachOf(several.parts, (p) => { const page = find(`${p} ml`); return page.total ? [page] : []; })?.flat();
+  const each = several && eachOf(several.parts, (p) => { const page = find(`${p} ml`); return page.total && (!several.teams || teamPlays(page.rows, readSearch(p))) ? [page] : []; })?.flat();
   if (!each) return undefined;
   const seen = new Set<string>(), once = each.map((page) => { const ids = new Set(page.rows.map((x) => x.market.event_id).filter((id) => !seen.has(id))); ids.forEach((id) => seen.add(id)); return ids; });
   const rows = each.flatMap((page, i) => page.rows.filter((x) => once[i]!.has(x.market.event_id)));

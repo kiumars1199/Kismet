@@ -133,6 +133,7 @@ export function legLine(l: { outcome: string; price: number; marketId?: string }
   if (l.marketId?.startsWith(KALSHI_ID_PREFIX)) {   // its title names the side; the chance is that price, unless sportsbooks gave one
     const at = `Kalshi price ${kalshiPct(l.price)}`;
     if (!b) return at;
+    if (b.gap) return `${at} · pays ${kalshiMultText(1 / (b.ask + b.fee))}`;
     return `${b.winProb === null || b.winProb === b.ask ? `${kalshiPct(b.ask)} chance` : `${at} · ${chancePct(b.winProb)} chance`} · pays ${kalshiMultText(1 / (b.ask + b.fee))}`;
   }
   const head = `Bet ${l.outcome} at ${pricePct(l.price)}`;

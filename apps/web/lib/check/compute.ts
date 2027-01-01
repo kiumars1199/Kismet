@@ -24,6 +24,8 @@ export interface CheckBase {
   buyable?: boolean;
   /** M2b: the plain chance line the bet is listed with (lib/ice-home chanceOf): sharp sportsbooks' fair chance, else the market's own. */
   shown?: { p: number; basis: "sharp" | "market" };
+  /** A Kalshi price nobody buys at: why it isn't called a chance (kalshiGapLine). */
+  gap?: string;
 }
 
 export function baseOf(m: Pick<Market, "us" | "best" | "category">, s: Side): CheckBase {

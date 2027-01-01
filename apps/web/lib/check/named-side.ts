@@ -40,14 +40,30 @@ export function typedSides<R extends Row>(rows: readonly R[], q: string, read: (
 /** Who wins a game. Not a draw, nor "Florentino Perez out as Real Madrid president", which has the same type and led "real madrid" (Jan 1). */
 export const winsGame = ({ market: m }: { market: StoreMarket }): boolean => m.market_type === "moneyline" && !/\bdraw\b/i.test(m.question) && (!!m.starts_at || / (?:vs\.?|at|@) /i.test(m.event ?? ""));
 
+/** Among these bets, a game of the team `word` names. "snow boston", "super bowl" and "afc champion" are not two teams typed together: each word found some
+ *  bet, so they listed Milwaukee's snow, an esports team called AG Super Play, and AFC Bournemouth (Jan 1). `read`: the word as the search reads it. */
+export function teamPlays(rows: readonly Row[], read: ParsedQuery): boolean {
+  const typed = words(read.text.join(" ")).filter((w) => !CLUB.test(w));
+  return !!typed.length && rows.some((r) => {
+    if (!winsGame(r)) return false;
+    const m = r.market, names = words([m.event, ...m.sides.map((s) => s.outcome), ...shortNames(`${m.question} ${m.event}`), ...teamCities(m.niche, `${m.question} ${m.event}`)].join(" "));
+    return typed.every((w) => names.some((n) => n.startsWith(w)));
+  });
+}
+/** In many clubs' names, and never one team. */
+const CLUB = /^(?:afc|nfc|super)$/;
+
+/** Who wins may be put first: a team or a sport was typed, and no other kind of bet, side, payout, chance or order. */
+export const winnersAsked = (p: ParsedQuery): boolean => (!!p.text.length || onlySport(p)) && !p.marketTypes?.length && !p.side && !p.pays && !p.chance && !p.price && !p.sort;
+
 /** A sport or league and nothing else, a day at most: "nfl", "college football", "nba today". */
-export const onlySport = (p: ParsedQuery): boolean => !p.text.length && !!p.topics?.length && p.topics.every((t) => t.startsWith("sports.")) && !p.periods?.length;
+export const onlySport = (p: ParsedQuery): boolean => !p.text.length && !!p.topics?.length && p.topics.every((t) => t === "sports" || t.startsWith("sports.")) && !p.periods?.length;
 
 /** Who wins the game before its other bets: "man u" began with "to win by 2 or more goals" and had "to beat Brighton" fourth. The rest keep their order. */
 export function winnersFirst<R extends Row>(rows: readonly R[], q: string, read: (s: string) => ParsedQuery): R[] {
   const p = read(q);
   // "nfl" began with a touchdown scorer and "college football" with four 1st-half bets (Jan 1)
-  if (!(p.text.length || onlySport(p)) || p.marketTypes?.length || p.side || p.pays || p.chance || p.price) return [...rows];
+  if (!winnersAsked(p)) return [...rows];
   return [...rows.filter(winsGame), ...rows.filter((r) => !winsGame(r))];
 }
 
