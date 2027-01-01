@@ -15,7 +15,8 @@ import { FREE_BETS_PHRASE } from "@/lib/entitlements";
 export interface Teaser { kind: "market" | "event"; id: string; title: string; event?: string; category: string; closes_at: number | null; markets?: number;
   /** Walk-through 1: the market's own price (side 0 mid, 0..1) and that side's name. Public, not model output; markets only. */
   price?: number | null; price_outcome?: string;
-  /** the event as the site writes it, for naming a side (onSide) */ game?: string }
+  /** the event as the site writes it, for naming a side (onSide) */ game?: string;
+  /** the side this teaser is named and priced for, once onSide has named one (absent: the first side, as the file keeps it) */ on_side?: 0 | 1 }
 
 const label = (c: string) => TAXONOMY[c]?.label ?? (c ? c[0]!.toUpperCase() + c.slice(1) : "Other");
 
@@ -37,7 +38,7 @@ export function onSide(t: Teaser, side: 0 | 1 | null): Teaser {
   const outcome = side === null || !t.price_outcome ? undefined : side === 0 ? t.price_outcome : otherOutcome(t.title, t.game ?? "", t.price_outcome);
   if (!outcome || side === null) return t;
   return { ...t, title: fullTitle({ question: t.title, event: t.game ?? "", category: "", niche: "", market_type: "" } as unknown as Market, { outcome, side_index: side } as Side),
-    price: side === 1 && typeof t.price === "number" ? 1 - t.price : t.price, price_outcome: outcome };
+    price: side === 1 && typeof t.price === "number" ? 1 - t.price : t.price, price_outcome: outcome, on_side: side };
 }
 
 /** Only these keys ever leave this module. The compact teasers.json (lib/data/teasers.ts) answers first: a cold instance then
