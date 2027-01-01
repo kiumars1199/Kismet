@@ -9,7 +9,8 @@ import { fetchEnds } from "@/lib/fetchEnds";
 export const RESET_AGAIN_SENT = "We sent a reset link to";
 export const RESET_AGAIN_FAILED = "Couldn't send the reset link. Check your connection and try again.";
 
-export function ResetAgain({ email }: { email: string }) {
+export function ResetAgain({ email, quiet = false }: { email: string;
+  /** beside a message that is good news ("Password changed"): the button is an extra, not the way on */ quiet?: boolean }) {
   const [state, setState] = useState<"idle" | "busy" | "sent">("idle");
   const [error, setError] = useState("");
   async function send() {
@@ -25,7 +26,7 @@ export function ResetAgain({ email }: { email: string }) {
   }
   return (
     <>
-      <button type="button" data-testid="reset-again-send" onClick={send} aria-busy={state === "busy"} className={`${btnPrimary} w-fit ${state === "busy" ? "opacity-70" : ""}`}>
+      <button type="button" data-testid="reset-again-send" onClick={send} aria-busy={state === "busy"} className={`${quiet ? "inline-flex min-h-11 items-center text-left text-sm font-medium text-accent-soft underline underline-offset-4" : btnPrimary} w-fit ${state === "busy" ? "opacity-70" : ""}`}>
         {state === "busy" ? "Sending…" : "Email me a new reset link"}
       </button>
       <p role="alert" className="min-h-5 text-[13px] text-negative">{error}</p>
