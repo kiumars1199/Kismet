@@ -5,6 +5,10 @@
 import { useEffect, useState } from "react";
 
 const DISCLAIMER = "Market analytics, not financial advice. Based on past results. 18+.";
+// The help line every other page's footer carries (components/shell/HelpLine.tsx). This page had the disclaimer and not the number
+// (wording read, Jan 1). Written out, like the disclaimer: no import from the app. test/global-error-help-line.test.tsx keeps it in
+// step with config/helpline.json.
+const HELP_LABEL = "1-800-GAMBLER", HELP_TEL = "tel:+18004262537";
 
 // A page's script file that is no longer on the server: every deploy replaces them, and a tab opened before it asks for the old one
 // the first time it goes to a page it has not shown yet (Dec 25). The page's own file missing ends here, above every page; a part of a
@@ -78,7 +82,13 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
           </div>
           </>}
         </main>
-        <footer style={{ borderTop: "1px solid #2A313B", padding: "16px", textAlign: "center", fontSize: 13, color: "#9AA4B2" }}>{DISCLAIMER}</footer>
+        <footer style={{ borderTop: "1px solid #2A313B", padding: "16px", textAlign: "center", fontSize: 13, color: "#9AA4B2" }}>
+          {DISCLAIMER}
+          <p data-testid="crash-helpline" style={{ margin: "4px 0 0" }}>
+            Gambling problem? Free, confidential help:{" "}
+            <a href={HELP_TEL} style={{ display: "inline-flex", minHeight: 44, alignItems: "center", color: "#F2F4F7", fontWeight: 600 }}>Call or text {HELP_LABEL}</a>
+          </p>
+        </footer>
       </body>
     </html>
   );
