@@ -274,7 +274,7 @@ function severalHits(ix: KalshiIndex, query: KalshiQuery, q: string, now: number
   const each = several && eachOf(several.parts, (p) => {
     const team = winnerHits(ix, query, `${p} ml`, wordHits(ix, { ...query, q: `${p} ml` }, now), now);
     return several.teams && !team.length ? [] : [...new Set([...team, ...hitsOf(ix, { ...query, q: p }, now)])];
-  });
+  }, several.any);
   return each ? [...new Set(inTurns(each))] : [];
 }
 

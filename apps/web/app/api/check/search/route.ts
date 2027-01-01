@@ -89,7 +89,7 @@ export async function GET(req: Request): Promise<Response> {
     const several = markets.length ? undefined : severalAsked(parsed.data.q);
     const each = several && eachOf(several.parts, (p) => { const wins = find(`${p} ml`), rows = wins.flatMap((h) => { const m = store.byId.get(h.id); return m ? [{ market: m, side: m.best }] : []; });
       if (several.teams && rows.length === wins.length && !teamPlays(rows, parse(p, { cities: store.search.cities, tz }))) return [];   // a Kalshi bet has its own check
-      return wins.length || several.teams ? wins : find(p); });
+      return wins.length || several.teams ? wins : find(p); }, several.any);
     if (each) markets = inTurns(each).filter((h, i, all) => all.findIndex((x) => x.id === h.id && x.side_index === h.side_index) === i).slice(0, 4);
     const named = markets.length ? undefined : withoutDay(parsed.data.q, store.search.cities, tz);
     if (named) markets = find(named);

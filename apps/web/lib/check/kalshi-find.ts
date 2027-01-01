@@ -188,7 +188,7 @@ export function kalshiWordHits(ks: Store, typed: string, { tz }: { tz?: string }
   const near = nearSides(ks, q, tz), close = unique((near.length ? near : priceSides(ks, q, tz)).map((x) => hit(x.market, x.side)));
   if (close.length) return close;
   const several = severalAsked(typed);
-  const each = several && eachOf(several.parts, (p) => { const team = teamHits(ks, p, tz); return team.length || several.teams ? team : kalshiWordHits(ks, p, { tz }); });
+  const each = several && eachOf(several.parts, (p) => { const team = teamHits(ks, p, tz); return team.length || several.teams ? team : kalshiWordHits(ks, p, { tz }); }, several.any);
   const both = each ? unique(inTurns(each)) : [];
   const whole = both.length ? undefined : finished(typed);
   return whole ? kalshiWordHits(ks, whole, { tz }) : both;

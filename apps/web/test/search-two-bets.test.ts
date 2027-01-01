@@ -47,8 +47,13 @@ it("reads at most three searches in one", () => {
   expect(severalAsked("a team, b team, c team, d team")).toBeUndefined();
   for (const q of ["chiefs", "chiefs, over", "points, rebounds", "chiefs points"]) expect(severalAsked(q), q).toBeUndefined();
   expect(severalAsked("chiefs o/u")).toBeUndefined();
-  expect(severalAsked("chiefs and lakers win")).toEqual({ parts: ["chiefs", "lakers win"], teams: false });
+  expect(severalAsked("chiefs and lakers win")).toEqual({ parts: ["chiefs", "lakers win"], teams: false, any: false });
   expect(inTurns([[1, 2, 3], [4]])).toEqual([1, 4, 2, 3]);
   expect(eachOf(["ab", "c"], (p) => [p])).toEqual([["ab"], ["c"]]);
   expect(eachOf(["ab", "c"], (p) => (p === "c" ? [] : [p]))).toBeUndefined();
+  // Jan 1: "celtics or knicks" on a day the Knicks have no game
+  for (const q of ["celtics or knicks", "celtics, knicks", "celtics/knicks"]) expect(severalAsked(q)?.any, q).toBe(true);
+  for (const q of ["celtics and knicks", "celtics vs knicks", "celtics knicks"]) expect(severalAsked(q)?.any, q).toBe(false);
+  expect(eachOf(["ab", "c"], (p) => (p === "c" ? [] : [p]), true)).toEqual([["ab"]]);
+  expect(eachOf(["ab", "c"], () => [], true)).toBeUndefined();
 });

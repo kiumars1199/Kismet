@@ -19,6 +19,13 @@ describe("teamPlays", () => {
   it.each(["chiefs", "bruins", "bournemouth"])("%s is a team with a game", (w) => expect(teamPlays(rows, read(w))).toBe(true));
   it.each(["super", "bowl", "snow", "afc", "champion"])("%s is not", (w) => expect(teamPlays(rows, read(w))).toBe(false));
 });
+it("a Kalshi game names cities: its teams' nicknames count too (\"celtics bucks\" found nothing on Today)", () => {
+  const k = row("nba", "Boston vs Utah", "Boston vs Utah", ["Boston", "Utah"], 1);
+  k.market.market_type = "yes/no" as never;   // as lib/data/kalshi-home.ts makes them
+  k.market.kalshi_ticker = "KXNBAGAME-27JAN01BOSUTA-BOS";
+  expect(teamPlays([k], read("celtics"))).toBe(true);
+  expect(teamPlays([k], read("knicks"))).toBe(false);
+});
 it("who wins is put first for a team or a sport, not for a payout, a side or an order", () => {
   for (const q of ["chiefs", "nfl", "georgia"]) expect(winnersAsked(read(q)), q).toBe(true);
   for (const q of ["big payout", "cheap nfl bets", "long shots", "favorites", "nfl props"]) expect(winnersAsked(read(q)), q).toBe(false);

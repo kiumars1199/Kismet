@@ -68,7 +68,7 @@ export function searchParlayBets(base: Store, q: string, ks?: Store, site: "kals
   const eachOn = (store: Store | undefined, kalshi: boolean) => several && store && eachOf(several.parts, (p) => {
     const wins = !kalshi || winSides(store, `${p} ml`, tz)?.bets.length ? find(store, `${p} ml`, kalshi, tz) : [];
     return wins.length || several.teams ? wins : find(store, p, kalshi, tz);
-  });
+  }, several.any);
   const each = site === "kalshi" ? eachOn(ks, true) ?? eachOn(base, false) : eachOn(base, false) ?? eachOn(ks, true);
   if (!ks && !each) return found;
   const whole = each?.some((x) => x.length) ? undefined : finished(q);

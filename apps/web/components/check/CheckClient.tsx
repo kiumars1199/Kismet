@@ -90,8 +90,16 @@ export const FIND = "find";
  *  an empty page with the link gone. A pasted link goes back into the box (/check?find=…), which looks it up on arrival. */
 export const limitNext = (ask: { m?: string; link?: string; side?: 0 | 1 } | undefined, search: string): string =>
   ask?.m ? `/check?m=${encodeURIComponent(ask.m)}&side=${ask.side ?? 0}`
-  : ask?.link ? `/check?${new URLSearchParams({ find: ask.link })}`
+  : ask?.link ? linkNext(ask.link)
   : `/check${search ? `?${search}` : ""}`;
+/** Sign-up by email keeps a `next` of up to 512 characters and drops a longer one without a word (the account then opens on Today, the
+ *  bet gone). A shared link's tail ("?tid=…") can be most of its length and names nothing: only the address is carried. */
+const NEXT_ROOM = 512;
+function linkNext(link: string): string {
+  const bare = link.replace(/[?#].*$/, "");
+  const to = `/check?${new URLSearchParams({ find: parseLink(bare) ? bare : link })}`;
+  return to.length <= NEXT_ROOM ? to : "/check";
+}
 /** What a screen reader hears when rows arrive. */
 /** Above the rows a search found. On screen too (Dec 28, five-second review): it was read out only, and a first-time visitor saw a list
  *  under a big "Check" button with nothing saying the rows are what to tap. It stands in the status row, which keeps its height. */

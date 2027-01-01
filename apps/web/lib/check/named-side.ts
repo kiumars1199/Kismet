@@ -2,7 +2,8 @@
 // "ravens" and even "ravens to beat bengals" gave "Bengals to beat Ravens", so the bet asked for could not be checked or logged.
 // Kalshi's bets already lead with the team typed (kalshi-find.ts). Pure.
 import { sideTyped } from "@/lib/filters/sideTyped";
-import { shortNames, teamCities } from "@/lib/kalshiTeams";
+import { kalshiGameRank } from "@/lib/kalshiGame";
+import { kalshiNicknames, shortNames, teamCities } from "@/lib/kalshiTeams";
 import { fold } from "@/lib/search/spelling";
 import type { ParsedQuery } from "@/lib/search/parse";
 import type { Side, StoreMarket } from "@/lib/types";
@@ -45,8 +46,8 @@ export const winsGame = ({ market: m }: { market: StoreMarket }): boolean => m.m
 export function teamPlays(rows: readonly Row[], read: ParsedQuery): boolean {
   const typed = words(read.text.join(" ")).filter((w) => !CLUB.test(w));
   return !!typed.length && rows.some((r) => {
-    if (!winsGame(r)) return false;
-    const m = r.market, names = words([m.event, ...m.sides.map((s) => s.outcome), ...shortNames(`${m.question} ${m.event}`), ...teamCities(m.niche, `${m.question} ${m.event}`)].join(" "));
+    if (!winsGame(r) && kalshiGameRank(r.market) !== 0) return false;   // a Kalshi bet's type is "yes/no"
+    const m = r.market, names = words([m.event, ...m.sides.map((s) => s.outcome), ...shortNames(`${m.question} ${m.event}`), ...teamCities(m.niche, `${m.question} ${m.event}`), ...kalshiNicknames(m.kalshi_ticker)].join(" "));   // Kalshi writes "Boston vs Utah": "celtics bucks" found nothing on Today (Jan 1)
     return typed.every((w) => names.some((n) => n.startsWith(w)));
   });
 }
