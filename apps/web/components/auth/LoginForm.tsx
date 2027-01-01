@@ -150,6 +150,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     if (!ready || !early) return;
     if (early.kind === "send") pwForm.current?.requestSubmit();   // the same checks and the same handler as a tap
     else if (early.kind === "forgot") void forgot();   // with no email typed yet it asks for one, as a tap does
+    else if (early.kind === "link-send" && tab === "link") linkForm.current?.requestSubmit();   // already on that tab (a failed link opens Log in on it)
     else { sendLinkNext.current = early.kind === "link-send"; pick("link"); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, early]);
@@ -593,9 +594,25 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
               {!GOOGLE && terms}
               {/* `gap-1.5` on a phone, as the Password form (Dec 28): at gap-3 the Email box sat 6px lower here, and jumped when the tab changed.
                   The button and the line under it keep the 12px they had (`mt-1.5`). */}
-              <button type="submit" className={`${btnPrimary} mt-1.5 min-h-12 text-[15px] md:mt-0`} disabled={busy}>{/* this tab opens only once the scripts run */}
-                {busy ? "Sending…" : "Email me a sign-in link"}
-              </button>
+              {/* This tab used to open only once the scripts ran. Since a failed link opens Log in on it (/login?error=link), its button
+                  can be tapped before them too (Jan 1): the browser sent the form itself, the page loaded again with the email gone, and
+                  no link was sent. The same as the Password form's button now: until the scripts arrive it is a link to a mark in the
+                  address, which shows "One moment…"; when they arrive the form is sent once, as if tapped then. The hidden, switched-off
+                  button keeps the keyboard's "Go" from sending the form by itself in that gap. */}
+              {ready ? (
+                <button type="submit" className={`${btnPrimary} mt-1.5 min-h-12 text-[15px] md:mt-0`} disabled={busy}>
+                  {busy ? "Sending…" : "Email me a sign-in link"}
+                </button>
+              ) : (
+                <>
+                  <button type="submit" disabled hidden />
+                  <span id={EARLY_LINK_SEND} hidden className="peer/ls" />
+                  <a role="button" href={`#${EARLY_LINK_SEND}`} data-testid="early-send-link" className={`${btnPrimary} mt-1.5 min-h-12 text-[15px] peer-target/ls:opacity-70 md:mt-0`}>
+                    Email me a sign-in link
+                  </a>
+                  <p data-testid="early-send-wait" className="hidden text-sm text-soft peer-target/ls:block">One moment…</p>
+                </>
+              )}
               <p className="mt-1.5 text-xs text-muted md:mt-0">We email you a link that signs you in. Nothing to remember.</p>
             </form>
           )}

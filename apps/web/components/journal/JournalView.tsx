@@ -107,11 +107,10 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
     setMsg(`Imported ${formatCount(add.length)} bet${add.length === 1 ? "" : "s"}${already ? `, ${formatCount(already)} already here` : ""}${skipped ? `, skipped ${formatCount(skipped)} row${skipped === 1 ? "" : "s"} missing market, side, price or shares` : ""}.`);
   };
   const runImport = useOnce(importCsv);
-  const status = msg ?? (settle === "checking" ? "Checking your results…" : settle === "error" ? "Couldn't check results just now. They'll update next visit." : "");
 
   return (
     <div className="grid grid-cols-1 gap-5">
-      <p className="min-h-5 text-sm text-muted empty:hidden" role="status" aria-live="polite">{status}</p>
+      <p className="min-h-5 text-sm text-muted empty:hidden" role="status" aria-live="polite">{msg}</p>
 
       {known && can("journal") && store === "ready" && (
         <button type="button" data-testid="add-bet" onClick={() => setAdding(true)} className={`${rows.length ? btn : btnPrimary} min-h-14 w-full justify-center rounded-[18px] text-base`}>+ Add a bet</button>
@@ -125,11 +124,17 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
       ) : (
         <>
           <section aria-labelledby="mybets-open-h" data-testid="mybets-open" className="grid grid-cols-1 gap-3">
-            <h2 id="mybets-open-h" className="text-lg font-semibold">Open bets{open.length ? ` · ${formatCount(open.length)}` : ""}</h2>
+            {/* "Checking your results…" stands beside the heading. On a line of its own at the top it pushed every bet down 40 px and back up a second
+                later, each time My bets was opened or looked at again: a tap in between hit the wrong button (Jan 1) */}
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <h2 id="mybets-open-h" className="text-lg font-semibold">Open bets{open.length ? ` · ${formatCount(open.length)}` : ""}</h2>
+              <span role="status" data-testid="mybets-checking" className="text-[13px] text-muted">{settle === "checking" ? "Checking your results…" : ""}</span>
+            </div>
             {open.length === 0 && <p className="text-sm text-muted">No open bets. Bets you log stay here until they settle.</p>}
             {open.length > 0 && <p data-testid="open-summary" className="text-[15px] text-soft">You bet <span className="font-semibold tabular-nums text-text">{toCent(riding.staked)}</span>{open.length > 1 ? <> · <span className="tabular-nums">{toCent(riding.back)}</span> back if they all win</> : null}</p>}
             <BetList rows={all.open ? open : open.slice(0, SHOWN)} tz={profile.timezone} onEdit={setEditing} />
             {open.length > SHOWN && !all.open && <button type="button" className={`${btn} min-h-11`} onClick={() => setAll((a) => ({ ...a, open: true }))}>Show all {formatCount(open.length)}</button>}
+            <p role="status" className="text-sm text-muted empty:hidden">{settle === "error" ? "Couldn't check results just now. They'll update next visit." : ""}</p>
           </section>
 
           {settled.length > 0 && (

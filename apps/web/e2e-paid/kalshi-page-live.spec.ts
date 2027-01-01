@@ -37,6 +37,7 @@ test("Kalshi bet page: back after 3 minutes shows Kalshi's price now, and nothin
     asked++;
     const res = await r.fetch(), body = await res.json();
     const s = body.market.sides[0], at = s.xvenue.at + 180;
+    await new Promise((f) => setTimeout(f, 600));   // a phone network: meanwhile the old price stands there with its age
     Object.assign(s, { ask: 0.75, fee: 0.07 * 0.75 * 0.25, xvenue: { ...s.xvenue, ask: 0.75, at } });
     await r.fulfill({ response: res, json: body });
   });
@@ -47,8 +48,20 @@ test("Kalshi bet page: back after 3 minutes shows Kalshi's price now, and nothin
   expect(asked).toBe(0);
   await d.getByText("Why this bet?").click();
   const before = await page.getByTestId("venue-button").boundingBox();
+  // where the button was after every change of the page, also in between (Jan 1: the line with the price's age pushed it down and back up)
+  await page.evaluate(() => {
+    const w = window as unknown as { tops: number[]; ages: number };
+    w.tops = []; w.ages = 0;
+    new MutationObserver(() => {
+      w.tops.push(document.querySelector('[data-testid="venue-button"]')!.getBoundingClientRect().top);
+      if (document.querySelector('[data-testid="kalshi-age"]')) w.ages++;
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
   await away(page, 3);
   await expect(price).toHaveText("75%");
+  const seen = await page.evaluate(() => { const w = window as unknown as { tops: number[]; ages: number }; return { tops: [...new Set(w.tops)], ages: w.ages }; });
+  expect(seen.ages).toBeGreaterThan(0);   // the age was said while the new price was on its way
+  expect(seen.tops).toEqual([before!.y]);
   await expect(d.locator('[data-slot="pays"]')).toHaveText("1.31x");
   await expect(d.locator('[data-slot="stake"]')).toHaveText("$10 → $13.10");
   await expect(d.getByTestId("kalshi-payout-basis")).toBeVisible();   // what they had open stays open
