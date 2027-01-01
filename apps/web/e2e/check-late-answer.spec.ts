@@ -25,13 +25,13 @@ test("a bet left before its answer came does not land on the list", async ({ pag
   await expect(page.getByText("Looking it up…")).toHaveCount(0);
   await late();
   await expect(rows(page).nth(2)).toBeVisible();
-  await expect(page.getByText("WE SAY")).toHaveCount(0);
+  await expect(page.getByText("OUR CHANCE")).toHaveCount(0);
 });
 
 test("nor over the bet opened after it", async ({ page }) => {
   const late = await openSlowThenBack(page);
   await rows(page).nth(2).click();
-  await expect(page.locator("main")).toContainText(/we say/i);
+  await expect(page.locator("main")).toContainText(/our chance/i);
   const before = await page.locator("main").innerText();
   await late();
   expect(await page.locator("main").innerText()).toBe(before);

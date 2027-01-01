@@ -416,7 +416,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     const gapLine = gp === null ? "" : gp === 0 ? GAP_NONE : r.gap! >= 0 ? `Our chance is ${pl(gp)} above the price.` : `Our chance is ${pl(gp)} below the price.`;
     if (!st) return { label: "OVERPRICED", good: false, line: `Priced above our chance. ${gapLine}` };
     if (st.n === 1) return { label: "FAIR", good: false, line: `Fair. ${gapLine}` };
-    return { label: "PRICED BELOW OUR CHANCE", good: true, line: `Priced below our chance. ${gapLine}` };
+    // Plainer words (owner, Jan 1): "PRICED BELOW OUR CHANCE" read as jargon to a first-time visitor. Still a description of the price
+    // against our chance, never advice to bet.
+    return { label: "COSTS LESS THAN ITS CHANCE", good: true, line: `Costs less than its chance. ${gapLine}` };
   }, [r, cur, buyable, rated, data?.honest]);
   // The other side, said aloud (Dec 28, accessibility review): tapping "Colts" swapped the whole answer (the verdict, the chance, the
   // payout) and a screen reader heard only the button. Said once the new side's numbers are worked out; cleared by a new answer.
@@ -553,8 +555,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
                 <dl className="grid grid-cols-3 gap-2">
                   {plain
                     ? <Stat id="chance" label="Chance" value={chancePct(plain.p)} accent />
-                    : <Stat id="chance" label="We say" value={chancePct(r.chance)} accent />}
-                  <Stat id="market" label="Price" value={r.error || (!buyable && fromMarket) ? "—" : (data.market.id.startsWith(KALSHI_ID_PREFIX) ? kalshiPct : pricePct)(r.marketPct)} /* as its own card prints it */ />
+                    : <Stat id="chance" label="Our chance" value={chancePct(r.chance)} accent /> /* was "We say" (Jan 1): the line under the tiles calls it "our chance" */}
+                  <Stat id="market" label="Price" /* "Kalshi price" was tried (Jan 1): two lines in a tile this wide */ value={r.error || (!buyable && fromMarket) ? "—" : (data.market.id.startsWith(KALSHI_ID_PREFIX) ? kalshiPct : pricePct)(r.marketPct)} /* as its own card prints it */ />
                   <Stat id="mult" label="Pays" value={r.multiplier === null ? "—" : paysAfterFee(r.multiplier, data.market.id)} />
                 </dl>
                 {plain && <p data-testid="check-chance-line" className="text-[15px] font-semibold text-text">{chanceLineText(plain)}</p>}
@@ -662,7 +664,7 @@ function Stat({ id, label, value, accent = false }: { id: string; label: string;
     // The number fits its tile (Dec 28). Three tiles share the row, and at a fixed 24 px "1.16x" was wider than its tile on a narrow
     // screen (a phone zoomed to 150%) and with the phone's text set larger: it ran over the tile's edge. The size now follows the
     // screen's width between those limits, and the tile gives up a little padding when narrow.
-    <div className="min-w-0 rounded-[12px] bg-surface-2 px-[10px] py-2.5 max-[359px]:px-[6px]">
+    <div className="flex min-w-0 flex-col justify-between rounded-[12px] bg-surface-2 px-[10px] py-2.5 max-[359px]:px-[6px]">{/* a label on two lines (320 px) keeps the numbers level */}
       <dt className="text-xs font-bold uppercase tracking-[0.08em] text-faint">{label}</dt>
       <dd data-testid={`chk-${id}`} className={`font-heading text-[clamp(1rem,6.4vw,1.5rem)] font-extrabold leading-tight ${accent ? "text-accent" : ""}`}>{value}</dd>
     </div>
