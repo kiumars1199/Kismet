@@ -91,3 +91,46 @@ it("the same on a first setup with nothing chosen: $10 is shown again and saved 
   await skip();
   expect(row.default_stake_usd).toBe(10);
 });
+// Jan 1 (review): an amount whose save failed was still marked as chosen, so the never-chosen $100 lit up and was kept at the end.
+it("an amount whose save fails is not a choice: $10 is shown again, and saved at the end", async () => {
+  const { rerender } = open({}); step2();
+  patch.mockImplementationOnce(async () => { throw new Error("offline"); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "$25" })); });
+  rerender(<Onboarding />);
+  expect(screen.getByRole("alert").textContent).toBe("Couldn't save that. Check your connection, then try again.");
+  expect(pressed()).toEqual(["$10"]);
+  await skip();
+  expect(row.default_stake_usd).toBe(10);
+});
+it("a failed save does not undo an amount really chosen before it", async () => {
+  const { rerender } = open({}); step2();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "$100" })); });
+  patch.mockImplementationOnce(async () => { throw new Error("offline"); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "$25" })); });
+  rerender(<Onboarding />);
+  expect(pressed()).toEqual(["$100"]);
+  await skip();
+  expect(row.default_stake_usd).toBe(100);
+});
+it("a failed save that is followed by one that works leaves the second as the choice", async () => {
+  const { rerender } = open({}); step2();
+  let fail: (e: Error) => void = () => {};
+  patch.mockImplementationOnce(() => new Promise((_, no) => { fail = no; }));
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "$25" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "$100" })); });
+  await act(async () => { fail(new Error("offline")); });
+  rerender(<Onboarding />);
+  expect(pressed()).toEqual(["$100"]);
+  await skip();
+  expect(row.default_stake_usd).toBe(100);
+});
+it("two saves in a row that both fail leave nothing chosen", async () => {
+  const { rerender } = open({}); step2();
+  patch.mockImplementationOnce(async () => { throw new Error("offline"); }).mockImplementationOnce(async () => { throw new Error("offline"); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "$25" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "$50" })); });
+  rerender(<Onboarding />);
+  expect(pressed()).toEqual(["$10"]);
+  await skip();
+  expect(row.default_stake_usd).toBe(10);
+});

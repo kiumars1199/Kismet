@@ -43,7 +43,8 @@ const within = <T,>(p: Promise<T>, ms: number) =>
 export const OPENING = "Opening your list…";
 /** Finishing or skipping with no connection: nothing can be saved or opened, so setup stays on screen. */
 /** A payout or stake choice on step 2 that did not reach the account. */
-export const CHOICE_NOT_SAVED = "Couldn't save that. Check your connection, then tap it again.";
+/** "try again", not "tap it again": an amount typed in Other has nothing to tap. */
+export const CHOICE_NOT_SAVED = "Couldn't save that. Check your connection, then try again.";
 export const OFFLINE_TEXT = "You're offline. Check your connection, then tap again.";
 /** The step the address names: #step-2 → 1, #step-3 → 2, anything else the first. */
 export function stepInUrl(): number {
@@ -212,23 +213,36 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
 
   // A choice on step 2 that could not be saved says so (Dec 28, interruption review). The save was fired and forgotten: with no
   // connection the choice was shown, then quietly undone, and setup finished as if it had been kept. Cleared by the next save that works.
-  const saveChoice = (p: Parameters<ReturnType<typeof getRepo>["profile"]["patch"]>[0]) => {
+  const saveChoice = (p: Parameters<ReturnType<typeof getRepo>["profile"]["patch"]>[0], failed?: () => void, saved?: () => void) => {
     // Tapped before the account has loaded (a slow connection, a refresh on step 2; Jan 1): the choice went to this browser's own
     // store, showed as chosen, and was quietly gone when the account arrived. It is shown at once as before, and sent again then.
     if (!isRepoReady()) void within(repoReady, 8_000).then(() => getRepo().profile.patch(p)).then(
-      () => setError((e) => (e === CHOICE_NOT_SAVED ? null : e)),
-      (e: unknown) => { if (!(e instanceof SignedOut)) setError(CHOICE_NOT_SAVED); },
+      () => { saved?.(); setError((e) => (e === CHOICE_NOT_SAVED ? null : e)); },
+      (e: unknown) => { failed?.(); if (!(e instanceof SignedOut)) setError(CHOICE_NOT_SAVED); },
     );
     getRepo().profile.patch(p).then(
-      () => setError((e) => (e === CHOICE_NOT_SAVED ? null : e)),
+      () => { saved?.(); setError((e) => (e === CHOICE_NOT_SAVED ? null : e)); },
       // signed out under the page: the "You're signed out" notice already says what to do, and "check your connection" would be wrong
-      (e: unknown) => { if (!(e instanceof SignedOut)) setError(CHOICE_NOT_SAVED); },
+      (e: unknown) => { if (isRepoReady()) failed?.(); if (!(e instanceof SignedOut)) setError(CHOICE_NOT_SAVED); },
     );
   };
   // "0" or "." in the Other field is no amount (Jan 1): it counted as a choice, so the never-chosen $100 lit up and the $10 was not saved at the end.
   // It is not a choice, and it does not undo one either (Jan 1, review): $100 tapped, then "0" typed in Other, marked nothing as chosen
   // again, and the end of setup wrote $10 over the $100 they had picked.
-  const setStake = (usd: number) => { if (!(usd > 0)) return; setStakePicked(true); rememberStakePicked(true); saveChoice({ default_stake_usd: usd }); };
+  // An amount whose save fails was still marked as chosen (Jan 1, review): the account's amount went back to the $100 nobody picked,
+  // which now showed lit, and the end of setup kept it. A failed save leaves "chosen" as it was before the tap, unless a later tap
+  // has succeeded since (`stakeTry`: only the newest try may undo).
+  const stakeTry = useRef(0);
+  const stakeSaved = useRef(false);   // some amount of theirs did reach the account
+  const setStake = (usd: number) => {
+    if (!(usd > 0)) return;
+    if (stakeTry.current === 0) stakeSaved.current = stakePicked || stakeWasPicked();   // chosen before this visit's first tap
+    const mine = ++stakeTry.current;
+    setStakePicked(true); rememberStakePicked(true);
+    saveChoice({ default_stake_usd: usd },
+      () => { if (mine === stakeTry.current && !stakeSaved.current) { setStakePicked(false); rememberStakePicked(false); } },
+      () => { stakeSaved.current = true; });
+  };
   // Every key typed in "Other $" is saved, so "75" typed and then deleted left $7 on the account, with the box empty and no amount lit
   // (Jan 1). An emptied box goes back to what was there before the typing began.
   const typeStake = (text: string) => {
