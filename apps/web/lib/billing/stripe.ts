@@ -107,21 +107,25 @@ export async function closeOtherCheckouts(stripe: Stripe, who: { userId: string;
  *  Asked of Stripe itself, not of our own row (Jan 1). The row names one subscription, and only once the webhook has landed, so
  *  "Delete account" right after paying (no row yet), or on an account that holds two, left a subscription billing a card for an
  *  account that no longer existed, with no way back in to cancel it.
- *  With a Stripe customer: that customer's subscriptions. Without one (a first purchase the webhook has not reported): the payment
- *  pages of the last day that carry a reference we signed for this user, and the subscription each one started.
- *  Throws when Stripe cannot be asked: the caller must not take that for "nothing to cancel". */
+ *  Two places are looked in, always both: the account's Stripe customer, if it has one, and the payment pages of the last day that
+ *  carry a reference we signed for this user (a first purchase the webhook has not reported; a payment link paid under a second
+ *  customer). Never anyone else's: a page counts only with that signed reference.
+ *  A customer Stripe no longer has is "none there". Any other failure throws: the caller must not take it for "nothing to cancel".
+ *  Bounded (`BRIEF`): someone is waiting on "Delete permanently", and a slow Stripe must end in "try again", not a hung page. */
 const ENDED = new Set(["canceled", "incomplete_expired"]);
+const BRIEF = { timeout: 8_000, maxNetworkRetries: 1 };
 export async function liveSubscriptionIds(stripe: Stripe, who: { userId: string; customer?: string | null }, secret = process.env.STRIPE_WEBHOOK_SECRET, now = Date.now(), scan = 300): Promise<string[]> {
-  if (who.customer) {
-    const subs = await stripe.subscriptions.list({ customer: who.customer, status: "all", limit: 100 }).autoPagingToArray({ limit: 100 });
-    return subs.filter((x) => !ENDED.has(x.status)).map((x) => x.id);
-  }
-  const paid = await stripe.checkout.sessions.list({ status: "complete", limit: 100, created: { gte: Math.floor(now / 1000) - 86_400 } }).autoPagingToArray({ limit: scan });
   const ids = new Set<string>();
+  if (who.customer) {
+    const subs = await stripe.subscriptions.list({ customer: who.customer, status: "all", limit: 100 }, BRIEF).autoPagingToArray({ limit: 100 })
+      .catch((e: unknown) => { if ((e as { code?: string } | null)?.code === "resource_missing") return []; throw e; });
+    for (const x of subs) if (!ENDED.has(x.status)) ids.add(x.id);
+  }
+  const paid = await stripe.checkout.sessions.list({ status: "complete", limit: 100, created: { gte: Math.floor(now / 1000) - 86_400 } }, BRIEF).autoPagingToArray({ limit: scan });
   for (const cs of paid) {
     const id = typeof cs.subscription === "string" ? cs.subscription : cs.subscription?.id;
-    if (!id || verifyClientRef(cs.client_reference_id, now, secret) !== who.userId) continue;
-    const sub = typeof cs.subscription === "object" && cs.subscription ? cs.subscription : await stripe.subscriptions.retrieve(id);
+    if (!id || ids.has(id) || verifyClientRef(cs.client_reference_id, now, secret) !== who.userId) continue;
+    const sub = typeof cs.subscription === "object" && cs.subscription ? cs.subscription : await stripe.subscriptions.retrieve(id, undefined, BRIEF);
     if (!ENDED.has(sub.status)) ids.add(id);
   }
   return [...ids];
