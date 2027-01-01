@@ -40,6 +40,11 @@ export function HowToBet({ links }: { links: { venue: VenueId; url: string | nul
                 </button>
               ))}
             </div>
+            {/* Two sites and no state (Jan 1): both read "Check … for your state", and a first-time visitor could not tell which to pick.
+                The state picker answers it (each site then says available or not), so the way to it sits right under the choice. */}
+            {!stateName && links.length > 1 && (
+              <p data-testid="howto-which" className="text-[13px] text-soft">Not sure which? <StateLink>Pick your state</StateLink> and each one says if you can bet there.</p>
+            )}
           </div>
           {/* Not available in the chosen state (Dec 28): the steps ("Sign up… Add money…") and the bright "Open on Polymarket" button
               stood right under "Polymarket: not available in Nevada". Now it says so once, with the way to change the state if it
