@@ -637,6 +637,10 @@ function otherFilters(f: FilterState, known: readonly string[]): boolean {
   return extra.size > 0;
 }
 
+/** Kalshi's bets are loaded. Allowed but not there (the file didn't load): ?ven=kalshi answered an empty list, which is where the menu's All bets
+ *  leads (Jan 1); then it is the normal list, as with Kalshi off. */
+const haveKalshi = async () => ((await getKalshiIndex())?.rows.length ?? 0) > 0;
+
 /** The Kalshi part of a list response. DATA_CLOCK=scan pins "now" to the scan, like the Polymarket closed-market filter.
  *  Beside Polymarket rows (venue=all) it is the top 5 matches; alone (venue=kalshi) it is a full page. Prices are Kalshi's live ones, asked for
  *  in one go like the home list's; `allow` is the visitor's own limit on that. No answer keeps the crawled price. */
@@ -684,7 +688,7 @@ export const listRoute = (req: Request, view?: "flags") =>
     // F3: Kalshi rows (no model chance: never flags) come from their own index, behind the same permission as /api/kalshi.
     const kalshiHome = view === "flags" && f.venue === "kalshi" && canBeta(me, "kalshi");   // K1 (read before the line below resets ven=kalshi on the Best bets view)
     const kalshiOk = !view && canBeta(me, "kalshi");
-    if (f.venue === "kalshi" && !kalshiOk) f.venue = "all";   // an old ?ven=kalshi link with Kalshi off: the normal list, not an error
+    if (f.venue === "kalshi" && (!kalshiOk || (!view && !(await haveKalshi())))) f.venue = "all";   // an old ?ven=kalshi link with Kalshi off: the normal list, not an error
     const allow = async () => !(await rateLimit("book", clientKey(req, me.user?.id)));   // a real Kalshi request counts like the home list's
     if (f.venue === "kalshi" && !view) {
       const refused = await rateLimit(live ? "pages" : "list_free", clientKey(req, me.user?.id));   // no Polymarket page below to count it
@@ -756,7 +760,7 @@ export async function firstPage(params: URLSearchParams, view: "flags" | "market
     const kalshiOk = view === "markets" && canBeta(ctx.me, "kalshi");
     const f = parse(params);   // fav=1 is only the pill (and the Free first-screen fallback marker); t=<ids> is the filter
     const kalshiHome = view === "flags" && canBeta(ctx.me, "kalshi") && (f.venue === "kalshi" || (!params.has("ven") && kalshiHomeDefault()));   // K1: read before the next line resets ven=kalshi on the Best bets view
-    if (f.venue === "kalshi" && !kalshiOk) f.venue = "all";   // Kalshi off: ignore the param, like /api/markets
+    if (f.venue === "kalshi" && (!kalshiOk || !(await haveKalshi()))) f.venue = "all";   // Kalshi off: ignore the param, like /api/markets
     const key = sampleKeyOf(ctx.req, ctx.me);
     const allow = async () => !(await rateLimit("book", clientKey(ctx.req, ctx.me.user?.id)));
     // K1: with Kalshi on, a bare home (no ven in the URL) and ven=kalshi are Kalshi bets, like the client's default (components/screener/BestBets).
