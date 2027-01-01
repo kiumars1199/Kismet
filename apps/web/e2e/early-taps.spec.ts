@@ -82,3 +82,28 @@ test("Today: a star tapped after the top of the page is live but before the card
   await page.waitForTimeout(700);
   await expect(star).toHaveAttribute("aria-pressed", "true");   // made twice, it would be off again
 });
+
+// Dec 31: "50" stayed in the box over an answer for $10, and a state picked was on the screen but not saved.
+test("Calculators: an amount and a site chosen before the code starts are the ones worked out", async ({ page }) => {
+  const { open } = await drawn(page, "/tools");
+  await page.getByLabel("You bet").fill("50");
+  await page.getByLabel("Site and its fee").selectOption({ label: "No fee" });
+  open();
+  await expect(page.getByText(/ profit on \$50\.00/)).toBeVisible();
+  await expect(page.getByLabel("You bet")).toHaveValue("50");
+  await expect(page.getByLabel("Site and its fee")).toHaveValue("0:none");
+  await expect(page.getByText("$73.53")).toBeVisible();   // 50 / 0.68: no fee taken out
+});
+
+test("Settings: an amount and a state chosen before the code starts are saved", async ({ page }) => {
+  const { open } = await drawn(page, "/settings");
+  await page.getByTestId("state-select").first().selectOption({ label: "Texas" });
+  await page.getByLabel("How much you usually bet").first().fill("25");
+  open();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("me:v1:profile"))).toContain("25");
+  await page.waitForTimeout(500);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.reload();
+  await expect(page.getByTestId("state-select").first()).toHaveValue("TX");
+  await expect(page.getByLabel("How much you usually bet").first()).toHaveValue("25");
+});
