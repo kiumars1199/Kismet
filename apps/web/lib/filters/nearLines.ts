@@ -13,12 +13,15 @@ const LINE = /^(.*)\bO\/U (\d+(?:\.\d+)?)/, MOST = 400;
 /** A line further off than this share of the number typed is another kind of bet: "over 30" is a player's points, not his 5.5 assists. */
 const FAR = 0.35;
 
-export interface NearLines { rows: { market: StoreMarket; side: Side }[]; /** the search that finds them, and the reader that keeps only them */ q: string; sideTyped: SideTyped }
+/** What a player does: "burrow 2 passing tds" is a line, however small its number. */
+const STAT = /\b(?:touchdowns?|tds?|threes|3-pointers|points|pts|rebounds|assists|steals|blocks|receptions|catches|goals|corners)\b/i;
+
+export interface NearLines { rows: { market: StoreMarket; side: Side }[]; /** there is a line at the number typed: "burrow 2 passing tds" */ exact: boolean; /** the search that finds them, and the reader that keeps only them */ q: string; sideTyped: SideTyped }
 
 /** undefined = no number was typed, nobody was named, or no line is near it. */
 export function nearLines(store: Store, typed: string, tz?: string): NearLines | undefined {
   const ask = totalAsked(plainLines(typed), (s) => parse(s, { cities: store.search.cities, tz }));
-  if (!ask || (!ask.way && ask.n < 9)) return undefined;   // a small number alone is part of a name: "game 7"
+  if (!ask || (!ask.way && ask.n < 9 && !STAT.test(ask.rest))) return undefined;   // a small number alone is part of a name: "game 7"
   const q = ask.rest.replace(/\s+/g, " ").trim();
   const f = { ...FilterState.parse({ q, tz, view: "markets", group_by_event: false, win_prob_min: 0 }), page_size: MOST };
   // the nearest line below and above the number, for each game's total and each thing a player does
@@ -27,9 +30,9 @@ export function nearLines(store: Store, typed: string, tz?: string): NearLines |
     const line = LINE.exec(market.question);
     if (!line) continue;
     const by = Number(line[2]) - ask.n, off = Math.abs(by), key = `${market.event_id} ${line[1]} ${by < 0}`, now = near.get(key);
-    if (off <= ask.n * FAR && !(now && now.off <= off)) near.set(key, { market, side: ask.way ? side : market.sides[0]!, off });
+    if (off <= Math.max(1, ask.n * FAR) && !(now && now.off <= off)) near.set(key, { market, side: ask.way ? side : market.sides[0]!, off });
   }
   if (!near.size) return undefined;
-  const rows = [...near.values()].sort((a, b) => a.off - b.off), sides = new Map(rows.map((r) => [r.market.id, r.side]));
-  return { rows, q, sideTyped: () => (m) => sides.get(m.id) ?? null };
+  const all = [...near.values()].sort((a, b) => a.off - b.off), exact = !all[0]!.off, rows = exact ? all.filter((r) => !r.off) : all, sides = new Map(rows.map((r) => [r.market.id, r.side]));
+  return { rows, exact, q, sideTyped: () => (m) => sides.get(m.id) ?? null };
 }

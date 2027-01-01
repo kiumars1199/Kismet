@@ -16,7 +16,7 @@ const bet = (id: string, question: string, sides: [string, string], type: string
   return { ...m, best: m.sides[1] };
 };
 const shai = (what: string, n: number) => bet(`${what}${n}`, `Shai Gilgeous-Alexander: ${what} O/U ${n}`, ["Yes", "No"], "props");
-const list = [shai("Points", 24.5), shai("Points", 19.5), shai("Points", 39.5), shai("Assists", 5.5), ...[220.5, 232.5].map((n) => bet(`t${n}`, `Heat vs. Thunder: O/U ${n}`, ["Over", "Under"], "totals"))];
+const list = [shai("Points", 24.5), shai("Points", 19.5), shai("Points", 39.5), shai("Assists", 5.5), shai("Rebounds", 1.5), shai("Rebounds", 2.5), ...[220.5, 232.5].map((n) => bet(`t${n}`, `Heat vs. Thunder: O/U ${n}`, ["Over", "Under"], "totals"))];
 vi.useFakeTimers({ now: file.meta.scanned_at * 1000, toFake: ["Date"] });
 const store = buildStore({ markets: { ...file, markets: list }, flags: { meta: file.meta, flags: [] }, model: read("model"), backtest: read("backtest") } as never);
 const near = (q: string) => nearLines(store, q)?.rows.map((r) => `${r.market.id} ${r.side.outcome}`);
@@ -36,4 +36,10 @@ it("no such line: the nearest below and above, and it says so", () => {
 });
 it("nothing near, or nobody named: nothing", () => {
   expect([near("shai over 200"), near("over 30"), near("shai"), near("shai 3")]).toEqual([undefined, undefined, undefined, undefined]);
+});
+it("a small number with what he does: that line, and no note when it is there", () => {
+  expect(near("shai 3 rebounds")).toEqual(["Rebounds2.5 Yes"]);
+  expect(near("shai 4 rebounds")).toEqual(["Rebounds2.5 Yes"]);
+  expect(all("shai 3 rebounds").search?.relaxed).toBeFalsy();
+  expect(all("shai 4 rebounds").search?.relaxed).toMatch(/nearest numbers/);
 });

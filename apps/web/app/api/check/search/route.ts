@@ -7,7 +7,7 @@ import { getKalshiHomeStore, kalshiHomeOn } from "@/lib/data/kalshi-home";
 import { authEnabled } from "@/lib/auth/server";
 import { parseLink } from "@/lib/check/parse-link";
 import { asksNothing } from "@/lib/check/asks-nothing";
-import { typedSides, winnersFirst } from "@/lib/check/named-side";
+import { typedSides, winnersFirst, winsGame } from "@/lib/check/named-side";
 import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
 import { polyTeamRows, TEAM_BETS, TEAM_POOL } from "@/lib/check/odds";
 import { fullTeams, PHRASE_POOL, phraseFirst } from "@/lib/check/phrase-first";
@@ -55,6 +55,11 @@ export async function GET(req: Request): Promise<Response> {
       // more than the 4 shown, so a title holding the words as typed ("ohio state") can lead the ones that only hold each word somewhere
       const found = apply(store, FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: PHRASE_POOL }), undefined, undefined, { quick: true, sideTyped });
       const read = (s: string) => parse(s, { cities: store.search.cities, tz });
+      // a soccer game has 67 bets, and who wins it was not among the first 24: "real madrid getafe" began with its corners (Jan 1)
+      if (found.total > found.rows.length && !found.rows.some(winsGame)) {
+        const wins = apply(store, { ...FilterState.parse({ q, tz, ...TEAM_BETS }), page_size: PHRASE_POOL }, undefined, undefined, { quick: true }).rows.filter(winsGame);
+        found.rows = [...wins, ...found.rows.filter((r) => !wins.some((w) => w.market === r.market))];
+      }
       const title = (r: (typeof found.rows)[number]) => [r.market.question, r.market.event ?? "", fullTitle(r.market, r.side), fullTeams(r.market)].join(" | ");
       // as typed, and as read: "man u" is "manchester united", and Manchester City against Leeds United holds both words; "ohio st" is Ohio State, not Ohio against North Dakota State
       const lead = phraseFirst(phraseFirst(winnersFirst(found.rows, q, read), read(q).text.join(" ").replace(/ st$/, " state"), title), q, title).slice(0, 4);

@@ -243,7 +243,7 @@ function marketsPageUncached(store: Store, f: FilterState, listOnly = false): Ma
   const near = page.total === 0 && f.q ? nearLines(store, f.q, f.tz) : undefined;
   if (near) {
     const lines = apply(store, { ...f, q: near.q }, undefined, undefined, { ...opts, sideTyped: near.sideTyped });
-    if (lines.total) page = { ...lines, search: { chips: orig?.chips ?? [], relaxed: `No bet in this list matches “${f.q!.trim()}” right now. Showing the nearest numbers instead.` } };
+    if (lines.total) page = { ...lines, search: { chips: orig?.chips ?? [], ...(near.exact ? {} : { relaxed: `No bet in this list matches “${f.q!.trim()}” right now. Showing the nearest numbers instead.` }) } };
   }
   if (page.total === 0 && orig) {
     let p: ParsedQuery = orig;
