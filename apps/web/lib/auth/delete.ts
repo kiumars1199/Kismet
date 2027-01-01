@@ -23,8 +23,12 @@ export async function deleteAccount(userId: string, self = true): Promise<Delete
   let live: string[] = [];
   if (stripe) {
     try { live = await liveSubscriptionIds(stripe, { userId, customer: sub?.stripe_customer_id }); } catch (e) {
-      console.error("[account] subscriptions not listed before delete", e instanceof Error ? e.message : e);
-      return { ok: false, status: 502, error: `Couldn't check ${self ? "your" : "the"} plan with Stripe. Nothing was deleted. Try again.` };
+      // A customer Stripe no longer has (removed there by hand) has no subscriptions: that is an answer, and the account can go.
+      // Anything else is no answer.
+      if ((e as { code?: string }).code === "resource_missing") live = []; else {
+        console.error("[account] subscriptions not listed before delete", e instanceof Error ? e.message : e);
+        return { ok: false, status: 502, error: `Couldn't check ${self ? "your" : "the"} plan with Stripe. Nothing was deleted. Try again.` };
+      }
     }
   }
   const toCancel = [...new Set([...onFile, ...live])];
