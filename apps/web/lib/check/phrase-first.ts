@@ -2,6 +2,9 @@
 // and the list is in the screener's order, which knows nothing about the words. Titles that hold the typed words together, as typed, go
 // first; the rest keep their order. One word, or no title with the phrase: nothing changes. Pure.
 
+import { teamCities } from "@/lib/kalshiTeams";
+import type { StoreMarket } from "@/lib/types";
+
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /** How many of the screener's rows the route looks through before it keeps 4: enough for a phrase to be found past the first few. */
@@ -16,3 +19,6 @@ export function phraseFirst<T>(rows: readonly T[], q: string, text: (row: T) => 
   for (const r of rows) (has(r) ? first : rest).push(r);
   return first.length ? [...first, ...rest] : [...rows];
 }
+
+/** A game's teams with their cities. Its title says "Giants vs. Cowboys", so "new york giants" began with "to make the playoffs" (Jan 1). */
+export const fullTeams = (m: StoreMarket): string => (m.market_type === "moneyline" ? m.sides.flatMap((s) => teamCities(m.niche, s.outcome).map((c) => `${c} ${s.outcome}`)) : []).join(" | ");

@@ -24,6 +24,10 @@ export const TEXT_ALIASES: Record<string, string> = {
   nola: "new orleans", "aaron nola": "aaron nola", bmore: "baltimore", cincy: "cincinnati", minny: "minnesota", zona: "arizona",
   gmen: "new york giants", "g men": "new york giants", "g-men": "new york giants", "da bears": "chicago bears",
   philly: "philadelphia", okc: "oklahoma city", superbowl: "super bowl",
+  // Jan 1, as scoreboards write them: each found nothing of Polymarket's. Not one that two teams share ("lac") or that starts other names ("sas", "lak")
+  nyk: "new york knicks", lal: "los angeles lakers", bkn: "brooklyn nets", phx: "phoenix suns", nop: "new orleans pelicans", nyg: "new york giants", nyj: "new york jets",
+  nyr: "new york rangers", nyi: "new york islanders", njd: "new jersey devils", cgy: "calgary", cbj: "columbus blue jackets", mtl: "montreal", nsh: "nashville", sjs: "san jose sharks",
+  tbl: "tampa bay lightning", wpg: "winnipeg", wsh: "washington",
   "super bowl": "super bowl", "pro bowl": "pro bowl",   // kept whole: "bowl game" is college football below, "super bowl game" isn't
   goalscorer: "goal", goalscorers: "goal",   // Kalshi: "Edmonton at Dallas: Goals"
   // Dec 27: each found nothing. The titles say the index, the company, and "GTA 6".

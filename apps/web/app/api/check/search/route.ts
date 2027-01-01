@@ -10,7 +10,7 @@ import { asksNothing } from "@/lib/check/asks-nothing";
 import { typedSides, winnersFirst } from "@/lib/check/named-side";
 import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
 import { polyTeamRows, TEAM_BETS, TEAM_POOL } from "@/lib/check/odds";
-import { PHRASE_POOL, phraseFirst } from "@/lib/check/phrase-first";
+import { fullTeams, PHRASE_POOL, phraseFirst } from "@/lib/check/phrase-first";
 import { searchable } from "@/lib/check/words";
 import { withoutOdds } from "@/lib/check/typed-odds";
 import { withoutDay } from "@/lib/check/without-day";
@@ -49,7 +49,7 @@ export async function GET(req: Request): Promise<Response> {
       // more than the 4 shown, so a title holding the words as typed ("ohio state") can lead the ones that only hold each word somewhere
       const found = apply(store, FilterState.parse({ q, tz, view: "markets", group_by_event: false, page_size: PHRASE_POOL }), undefined, undefined, { quick: true, sideTyped });
       const read = (s: string) => parse(s, { cities: store.search.cities, tz });
-      const title = (r: (typeof found.rows)[number]) => `${r.market.question} | ${r.market.event ?? ""} | ${fullTitle(r.market, r.side)}`;
+      const title = (r: (typeof found.rows)[number]) => [r.market.question, r.market.event ?? "", fullTitle(r.market, r.side), fullTeams(r.market)].join(" | ");
       // as typed, and as read: "man u" is "manchester united", and Manchester City against Leeds United holds both words; "ohio st" is Ohio State, not Ohio against North Dakota State
       const lead = phraseFirst(phraseFirst(winnersFirst(found.rows, q, read), read(q).text.join(" ").replace(/ st$/, " state"), title), q, title).slice(0, 4);
       const teams = polyTeamRows(read(q), () => apply(store, { ...FilterState.parse({ q, tz, ...TEAM_BETS }), page_size: TEAM_POOL }, undefined, undefined, { quick: true }).rows);
