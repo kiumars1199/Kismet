@@ -43,6 +43,13 @@ it("follows the price every minute and at once on coming back; an older or faile
   expect(text()).toContain("70%");
   expect(screen.queryByText("Couldn't load")).toBeNull();
 
+  // one seller at 70%, buyers at 20%: no chance, and it says why, as the bet's own page does (Jan 1)
+  answer = async () => { const m = market(0.7, T + 300); m.sides[1]!.ask = 0.8; return m; };
+  await pass(LIST_LOOK_MS);
+  expect(text()).not.toContain("Chance to win");
+  expect(text()).toContain("Buyers offer 20% and sellers ask 70%");
+  expect(text()).toContain("Kalshi price70%");
+
   const n = asked.length, seen = vi.spyOn(document, "visibilityState", "get");
   seen.mockReturnValue("hidden"); document.dispatchEvent(new Event("visibilitychange"));
   await pass(30_000);

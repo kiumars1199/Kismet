@@ -16,6 +16,7 @@ import { DEMO_MODE } from "@/lib/config";
 import { getRepo, type AlertRule, type WatchlistItem } from "@/lib/repo";
 import { together } from "@/lib/together";
 import { useWhileWatched } from "@/lib/online";
+import { kalshiGapLine } from "@/lib/kalshiChance";
 import { KALSHI_ID_PREFIX, kalshiChancePct, kalshiPaysText, kalshiPct, kalshiSideText, kalshiTitle } from "@/lib/kalshiHome";
 import { useCollection, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
@@ -124,6 +125,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
   const st = status(live, snap);
   const closed = isClosed(live, snap);   // over: no live numbers, and no alert that could never go off (Dec 23)
   const label = s && !kalshi ? sideChance(s) : null;
+  const gap = kalshi && m && s && quoted ? kalshiGapLine(m, s) : null;   // a price nobody buys at is not a chance: the bet's own page says so, and here it read "Chance to win 40%" (Jan 1)
   // Kalshi's title often ends with the side itself ("Gold price: Above 3000"): not written a second time under it (Dec 26)
   const side = kalshi && plain && outcome ? kalshiSideText(plain, outcome) : null;
   const twice = side !== null && [": ", "? "].some((gap) => question.toLowerCase().endsWith(gap + side.toLowerCase()));   // "Top US Netflix Show this week? Emily in Paris" (Dec 31)
@@ -189,10 +191,10 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
             <p data-testid="closed-row" className="text-sm text-soft">This bet has closed, or its game has started.{snap && <> The price was {kalshi ? kalshiPct(snap.ask) : price(snap.ask)} when you saved it.</>}</p>
           ) : (
           <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
-            <div>
+            {!gap && <div>
               <div className="text-xs text-muted">Chance to win</div>
               <div className="font-heading text-2xl font-bold tabular-nums text-accent">{live === undefined ? "…" : !quoted ? DASH : kalshi ? kalshiChancePct(s!) : pct(s?.win_prob)}</div>
-            </div>
+            </div>}
             <dl className="flex gap-6 text-sm tabular-nums">
               {kalshi ? <>
                 <div><dt className="text-xs text-muted">Kalshi price</dt><dd>{quoted ? kalshiPct(s!.ask) : DASH}</dd></div>
@@ -202,6 +204,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
               </>}
             </dl>
             {snap && s && quoted && <p className="text-sm text-soft">{since(snap, s.ask, s.roi_pct, kalshi)}</p>}
+            {gap && <p data-testid="list-gap" className="basis-full text-sm text-text">{gap}</p>}
           </div>
           )}
 
