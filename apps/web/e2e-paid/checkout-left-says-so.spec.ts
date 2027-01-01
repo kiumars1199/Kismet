@@ -23,6 +23,24 @@ test("back from a Premium monthly checkout: Premium and Monthly are still chosen
   await expect(note).toHaveText("Checkout wasn't finished, so nothing was charged.", { timeout: 30_000 });
   await expect(page.getByTestId("left-pro")).toHaveCount(0);
   await expect(page.getByRole("radio", { name: /Monthly/ })).toBeChecked();
+  // It is on screen, with the button it is under: Premium's is a screen and a half down, and the page used to open at its top looking
+  // as if nothing had been said (walk-through, Jan 1). Clear of the bars at the bottom.
+  await expect.poll(async () => (await note.boundingBox())!.y, { timeout: 10_000 }).toBeLessThan(956 - 170);
+  expect((await note.boundingBox())!.y).toBeGreaterThan(80);
+  await expect(page.getByTestId("checkout-premium")).toBeInViewport();
+  // ... but a page the person has already scrolled is not moved under them: scrolled to its end before its scripts arrive, it stays there
+  const late = await page.context().newPage();
+  let letGo = () => {};
+  const held = new Promise<void>((r) => { letGo = r; });
+  await late.route("**/_next/static/chunks/**", async (r) => { await held; await r.continue(); });
+  await late.goto("/pricing?left=premium_monthly", { waitUntil: "commit" });
+  await late.locator("footer").first().waitFor();
+  await late.evaluate(() => window.scrollTo(0, 40));
+  letGo();
+  await expect(late.getByTestId("left-premium")).toBeVisible({ timeout: 30_000 });
+  await late.waitForTimeout(400);
+  expect(await late.evaluate(() => window.scrollY)).toBe(40);
+  await late.close();
   await expect(page.locator('section[data-chosen="true"]')).toHaveAttribute("aria-labelledby", "plan-premium");
   await expect(page).toHaveURL(/\/pricing$/);   // taken out of the address: a refresh says nothing of it
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(440);
