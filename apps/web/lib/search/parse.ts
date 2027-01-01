@@ -250,7 +250,7 @@ const PHRASES: Record<string, (p: ParsedQuery) => Omit<Chip, "raw">> = {
   ...Object.fromEntries(([
     [["moneyline", "moneylines", "money line", "ml", "m/l", "to win", "winner", "winners"], "moneyline", "Moneyline"],
     [["spread", "spreads", "handicap", "covers", "to cover", "cover the spread", "to cover the spread"], "spreads", "Spreads"],
-    [["total", "totals", "o/u", "over/under"], "totals", "Totals"],
+    [["total", "totals", "o/u", "over/under", "over/unders", "over under", "over unders", "over-under", "over-unders", "over and under", "over or under"], "totals", "Totals"],
     [["prop", "props", "player props", "player stats"], "props", "Props"],
   ] as [string[], MarketType, string][]).flatMap(([ws, t, label]) => ws.map((w) => [w, (p: ParsedQuery) => ((p.marketTypes = [...new Set([...(p.marketTypes ?? []), t])]), { kind: "type" as const, label })]))),
   ...Object.fromEntries(([
