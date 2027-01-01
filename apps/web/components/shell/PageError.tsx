@@ -67,6 +67,12 @@ export async function reallyGone(error: unknown): Promise<boolean> {
  *  screen says what happened and its button reloads. */
 function Updated({ error }: { error: unknown }) {
   const [phase, setPhase] = useState<"checking" | "reloading" | "updated" | "cut">("checking");
+  // as the screen below: once this one has something to say, its heading takes the focus the page took with it
+  const said = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const at = document.activeElement;
+    if ((phase === "updated" || phase === "cut") && (!at || at === document.body || !!at.closest("main"))) said.current?.focus({ preventScroll: true });
+  }, [phase]);
   useEffect(() => {
     if (navigator.onLine === false) { setPhase("cut"); return; }
     let here = true, timer: ReturnType<typeof setTimeout> | undefined;
@@ -83,7 +89,7 @@ function Updated({ error }: { error: unknown }) {
   if (phase === "reloading") return <section className="mx-auto max-w-xl py-16 md:py-24"><p role="status" className="text-[15px] text-muted">Getting the latest version…</p></section>;
   return (
     <section className="mx-auto flex max-w-xl flex-col items-start gap-4 py-16 md:py-24">
-      <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">{phase === "updated" ? UPDATED_TITLE : CUT_TITLE}</h1>
+      <h1 ref={said} tabIndex={-1} className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] outline-none md:text-[40px]">{phase === "updated" ? UPDATED_TITLE : CUT_TITLE}</h1>
       <p className="text-[15px] leading-relaxed text-muted">{phase === "updated" ? UPDATED_TEXT : CUT_TEXT}</p>
       <button type="button" onClick={() => window.location.reload()} className={`${btnPrimary} mt-2 min-h-12`} data-testid="reload-for-update">Reload</button>
     </section>
