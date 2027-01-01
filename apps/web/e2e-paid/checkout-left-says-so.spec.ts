@@ -23,6 +23,11 @@ test("back from a Premium monthly checkout: Premium and Monthly are still chosen
   await expect(note).toHaveText("Checkout wasn't finished, so nothing was charged.", { timeout: 30_000 });
   await expect(page.getByTestId("left-pro")).toHaveCount(0);
   await expect(page.getByRole("radio", { name: /Monthly/ })).toBeChecked();
+  // It is on screen, with the button it is under: Premium's is a screen and a half down, and the page used to open at its top looking
+  // as if nothing had been said (walk-through, Jan 1). Clear of the bars at the bottom.
+  await expect.poll(async () => (await note.boundingBox())!.y, { timeout: 10_000 }).toBeLessThan(956 - 170);
+  expect((await note.boundingBox())!.y).toBeGreaterThan(80);
+  await expect(page.getByTestId("checkout-premium")).toBeInViewport();
   await expect(page.locator('section[data-chosen="true"]')).toHaveAttribute("aria-labelledby", "plan-premium");
   await expect(page).toHaveURL(/\/pricing$/);   // taken out of the address: a refresh says nothing of it
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(440);

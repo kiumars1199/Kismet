@@ -296,6 +296,19 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
     void start(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
+  // Back from a checkout that was left: the line that says nothing was charged is under that plan's button. For Premium that is a
+  // screen and a half down, so the page opened at its top looking as if nothing had been said (walk-through, Jan 1). The plan's button
+  // and the line come into view, once; a line already on screen moves nothing.
+  const leftNote = useRef<HTMLParagraphElement>(null);
+  const leftSeen = useRef(false);
+  useEffect(() => {   // after every render: the line is there only once the plan, the period and the account are known
+    const el = leftNote.current;
+    if (!el || leftSeen.current) return;
+    leftSeen.current = true;
+    const r = el.getBoundingClientRect();
+    const BARS = 170;   // the phone's tab bar and the Pricing bar lie over the bottom of the page
+    if (r.top < 80 || r.bottom > window.innerHeight - BARS) el.scrollIntoView?.({ block: "center" });   // (optional call: not every test browser has it)
+  });
   // Back from Stripe: a phone brings this page back as it was left, with the button still off (Dec 24)
   useEffect(() => {
     const back = (e: PageTransitionEvent) => { if (e.persisted) { setBusy(false); setOpening(false); mine.current = false; } };
@@ -402,7 +415,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
       </button>
       {error && <p role="alert" className="text-xs text-warning">{error}{accountHref && <> <Link href={accountHref} data-testid={tid(`to-account-${id}`)} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Open Account</Link></>}{loginHref && <> <Link href={loginHref} prefetch={false} data-testid={tid(`log-in-again-${id}`)} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">Log in</Link></>}</p>}
       {trialUsed && !error && !busy && <p role="status" data-testid={tid(`trial-used-${id}`)} className="text-xs text-muted">{trialUsedNote(name)}</p>}
-      {left && !trialUsed && !error && !busy && <p role="status" data-testid={tid(`left-${id}`)} className="text-xs text-muted">{LEFT_NOTE}</p>}
+      {left && !trialUsed && !error && !busy && <p ref={leftNote} role="status" data-testid={tid(`left-${id}`)} className="text-xs text-muted">{LEFT_NOTE}</p>}
     </div>
   );
 }
