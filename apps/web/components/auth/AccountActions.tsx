@@ -106,9 +106,14 @@ export function CheckoutStatus({ ends }: { ends?: string | null }) {
   useEffect(() => {
     if (paid) return;
     let n = 0;
+    // `gone`: they left this page while an answer was on its way (Jan 1). It still arrived, and loaded Account over the page they had
+    // gone to (or wrote /account into that page's address). `ended`: a slow answer overlapping the next one ran the end twice.
+    let gone = false, ended = false;
     const t = setInterval(async () => {
       const m = await loadMe(true);
+      if (gone || ended) return;
       if ((m && m.tier !== "free") || ++n >= 30) {
+        ended = true;
         clearInterval(t);
         // The page is loaded again for the plan's own lines (its name, the renewal date). With the mark kept (Jan 1): without it this
         // notice and its button were gone exactly when Stripe's confirmation came a moment late, the common case. Once only, so a
@@ -117,7 +122,7 @@ export function CheckoutStatus({ ends }: { ends?: string | null }) {
         else { setGaveUp(true); window.history.replaceState(window.history.state, "", "/account"); }
       }
     }, 2000);
-    return () => clearInterval(t);
+    return () => { gone = true; clearInterval(t); };
   }, [paid]);
   return (
     <div className="flex flex-col gap-3 rounded-card border border-accent-border bg-accent-bg px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
