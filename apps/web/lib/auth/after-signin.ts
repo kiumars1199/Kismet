@@ -7,5 +7,10 @@ const TRIAL_START = /^\/pricing\?start=(?:pro|premium)_(?:monthly|yearly)$/;
 /** `next`: the safe same-origin path sign-in carried. `onboarded`: profile.onboarded_at is set. */
 export function afterSignIn(next: string, onboarded: boolean): string {
   if (onboarded || TRIAL_START.test(next)) return next;
-  return `/onboarding?next=${encodeURIComponent(next)}`;
+  // Setup itself as the place to go back to (a signed-out visit to /onboarding is walled to sign-up with it; Jan 1): setup ended by
+  // opening setup, stuck on "Opening your list…" and then at step 1 again. After setup it is the list.
+  return `/onboarding?next=${encodeURIComponent(toSetup(next) ? "/" : next)}`;
 }
+
+/** `next` is setup itself (with or without a query or step). */
+export const toSetup = (next: string) => /^\/onboarding(?:[/?#]|$)/.test(next);
