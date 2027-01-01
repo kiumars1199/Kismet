@@ -3,10 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { GROUPS, SORTS, barPatch, barValues, dayEnd, dayOf, dayStart, sortPatch } from "@/components/screener/FilterBar";
 import { parse } from "@/lib/filters/url";
 import { closeWindows, withinHours } from "@/lib/filters/closes";
-import { filterCount, hoursText } from "@/components/screener/TodayFilters";
+import { filterCount, hidesBets, hoursText } from "@/components/screener/TodayFilters";
 import { rolling, suggestViewName } from "@/lib/presets-name";
 import { toQuery } from "@/lib/filters/url";
-import { defaultState } from "@/lib/filters/state";
+import { FilterState, defaultState } from "@/lib/filters/state";
 
 const NOW = Date.UTC(2026, 11, 26, 15, 0), win = closeWindows(NOW, "America/New_York");   // Saturday, 10 AM in New York
 const none = { from: "", to: "" };
@@ -121,4 +121,17 @@ describe("Closes today stays on, and stays visible (Dec 26: gone from the page 1
   it("tomorrow is the next calendar day", () => {
     expect(win.tomorrow).toEqual({ closes_from: Date.UTC(2026, 11, 27, 5) / 1000, closes_to: Date.UTC(2026, 11, 28, 5) / 1000 - 1 });
   });
+});
+
+it("an empty Today blames the filters only when one that hides bets is on: never the order, a sport or a payout tab (Jan 1)", () => {
+  const win = closeWindows(Date.UTC(2027, 0, 1, 12), "UTC");
+  const hides = (over: Record<string, unknown>) => hidesBets(FilterState.parse({ venue: "kalshi", ...over }), win, true);
+  const byChance = { key: "win_prob", dir: "desc" };
+  expect(hides({})).toBe(false);
+  expect(hides({ sort: byChance, pays_min: 1.1, pays_max: 1.5, topics: ["sports.nfl"] })).toBe(false);
+  expect(hides({ sort: { key: "closes", dir: "asc" } })).toBe(false);
+  expect(hides({ sort: { key: "pays", dir: "desc" }, win_prob_min: 0 })).toBe(false);
+  expect(hides({ sort: byChance, price_min: 0.7 })).toBe(true);
+  expect(hides({ closes_within_h: 1 })).toBe(true);
+  expect(hides({ watchlisted_only: true })).toBe(true);
 });
