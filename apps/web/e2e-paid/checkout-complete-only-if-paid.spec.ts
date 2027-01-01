@@ -22,7 +22,7 @@ test("a Free account at /account?checkout=success is never told its checkout is 
 
   await page.goto("/account?checkout=success");
   const line = page.getByTestId("checkout-status");
-  await expect(line).toHaveText("Confirming with Stripe…");
+  await expect(line).toHaveText("Confirming your plan…");
   await expect(line).toHaveText("No new plan is showing on this account yet. If you just paid, it can take a few minutes: refresh this page shortly.", { timeout: 90_000 });
   await expect(page.getByText(/Checkout complete|Payment confirmed|trial has started/)).toHaveCount(0);
   await expect(page.getByTestId("plan-name")).toHaveText("Free");

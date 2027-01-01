@@ -1,4 +1,4 @@
-// Account (independent read, Jan 1): back from paying, "Upgrade to Pro" stood under "Confirming with Stripe…" until the confirmation landed;
+// Account (independent read, Jan 1): back from paying, "Upgrade to Pro" stood under "Confirming your plan…" (then "Confirming with Stripe…") until the confirmation landed;
 // a Free account's delete dialog spoke of cancelling a subscription.
 import { expect, test } from "./fixtures";
 
