@@ -443,14 +443,20 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
         aria-invalid={emailBad || undefined} aria-describedby={emailBad ? ids.err : undefined}
         value={email} onChange={(e) => { setEmail(e.target.value); setTypo(null); }} className={input}
       />
-      {typo && (
-        <p data-testid="email-typo" role="status" className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-snug text-soft">
-          {TYPO_ASK}
-          <button type="button" data-testid="email-typo-fix" onClick={() => { setEmail(typo); setTypo(null); }}
-            className="inline-flex min-h-11 items-center break-all text-left font-semibold text-accent-hover underline underline-offset-4">{typo}</button>
-          <span className="basis-full text-xs text-muted">{TYPO_KEEP}</span>
-        </p>
-      )}
+      {/* The question used to arrive as a new part of the page that already held its words, which a screen reader does not reliably
+          read out: "Create account" was pressed, nothing was sent, and nothing was said (Jan 1, accessibility read). The part that
+          speaks is always here, and the words come into it. Empty, it takes no room: the margin takes back the form's own gap. */}
+      <div aria-live="polite" className={typo ? undefined : "-mt-1.5 md:-mt-3"}>
+        {typo && (
+          <p data-testid="email-typo" className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-snug text-soft">
+            {TYPO_ASK}
+            {/* the button goes with the question it answers: the focus it had goes to the box it corrected */}
+            <button type="button" data-testid="email-typo-fix" onClick={() => { setEmail(typo); setTypo(null); emailBox.current?.focus(); }}
+              className="inline-flex min-h-11 items-center break-all text-left font-semibold text-accent-hover underline underline-offset-4">{typo}</button>
+            <span className="basis-full text-xs text-muted">{TYPO_KEEP}</span>
+          </p>
+        )}
+      </div>
     </>
   );
   const terms = (
