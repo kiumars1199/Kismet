@@ -30,7 +30,9 @@ export function TeaserView({ t, path, zone = null }: { t: Teaser; path: string; 
   const next = encodeURIComponent(path);
   // The side this page is named and priced for (its link's own: /m/<id>?side=1 is "Bengals to beat Ravens"). "Check this bet" always
   // checked the first side: under the Bengals' name it opened the Ravens' check, and signed out that is the day's one free check (Jan 1).
-  const side = /[?&]side=1(?:&|$)/.test(path) ? 1 : 0;
+  // …and only when the page really is named for it: a bet whose other side has no name we can work out keeps the first side's
+  // name and price whatever the link says (lib/teaser.ts onSide), and the check must be the one for what is on the page (review, Jan 1).
+  const side = /[?&]side=1(?:&|$)/.test(path) && t.on_side === 1 ? 1 : 0;
   return (
     <article className="mx-auto flex w-full max-w-[720px] flex-col gap-4 py-2 md:gap-6 md:py-10" data-testid="teaser">
       <header className="flex flex-col gap-2 md:gap-3">
