@@ -10,3 +10,14 @@ test("Today: when the filters hide every bet it says so, and Clear filters bring
   await expect(page.locator("[data-row]").first()).toBeVisible({ timeout: 30_000 });
   await expect(page).not.toHaveURL(/p0=/);
 });
+
+test("Today: a sport whose bets the filters hide blames the filters, and Clear filters keeps the sport", async ({ page }) => {
+  await page.goto("/?ven=kalshi&t=sports.nfl&p0=0.7&p1=0.6");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("No NFL bets fit your filters", { timeout: 30_000 });
+  const empty = page.getByTestId("empty-state");
+  await expect(empty).not.toContainText("Nothing is open");
+  await empty.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.locator("[data-row]").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(/t=sports\.nfl/);
+  await expect(page).not.toHaveURL(/p0=/);
+});
