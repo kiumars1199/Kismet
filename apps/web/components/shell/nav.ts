@@ -52,6 +52,10 @@ export const MORE_LINKS = [
   { href: "/status", label: "Status" },
 ] as const;
 
+/** Where a link of the menu or the footer goes. All bets opens on Kalshi, the main site, as Today does: its plain address lists Polymarket's bets, and
+ *  Kalshi's came only with a search, so the menu led to "All bets" without one Kalshi bet on it (Jan 1). With Kalshi off the server ignores it. */
+export const linkTo = (href: string) => (href === "/markets" ? "/markets?ven=kalshi" : href);
+
 /** The current page's item: an exact match, or a sub-page of it. /check is exact only (/check/combo is its own page). */
 export const isActive = (pathname: string, href: string) => {
   return pathname === href || (href !== "/check" && href !== "/" && pathname.startsWith(href + "/"));

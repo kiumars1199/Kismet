@@ -30,6 +30,17 @@ for (const how of ["opened directly", "reached by a tap"] as const) {
 }
 
 // A tap on a link to the page that failed (its own tab in the bar) changes no address, so the error stayed and the tap did nothing.
+test("the error screen's heading has the focus, and the page did not scroll for it", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 956 });
+  await page.goto("/e2e-mock/page-fails");
+  const h = page.getByRole("heading", { level: 1, name: "Something went wrong on our side" });
+  await expect(h).toBeVisible({ timeout: 30_000 });
+  await expect(h).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.keyboard.press("Tab");   // the next stop is on this screen, not back at the logo
+  expect(await page.evaluate(() => !!document.activeElement?.closest("main"))).toBe(true);
+});
+
 test("a tap on a link to the failed page itself tries again", async ({ page, context, baseURL }) => {
   await page.goto("/e2e-mock/page-fails");
   await expect(page.getByRole("heading", { name: ERROR })).toBeVisible({ timeout: 30_000 });

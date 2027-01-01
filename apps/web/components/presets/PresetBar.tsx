@@ -82,13 +82,15 @@ export function PresetBar({ state, onChange }: { state: FilterState; onChange: (
       if (e instanceof KeyboardEvent ? e.key === "Escape" : !menuRef.current?.contains(e.target as Node)) { setMenuPos(null); setConfirmDelete(false); }
     };
     const hide = () => setMenuPos(null);
+    // Only when the page has moved since the menu opened: a tap while it was still settling opened the menu, and the last scroll's own event, a few ms later, closed it (Jan 1)
+    const from = window.scrollY, moved = () => { if (Math.abs(window.scrollY - from) > 4) hide(); };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", close);
-    window.addEventListener("scroll", hide);
+    window.addEventListener("scroll", moved);
     window.addEventListener("resize", hide);
     return () => {
       document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close);
-      window.removeEventListener("scroll", hide); window.removeEventListener("resize", hide);
+      window.removeEventListener("scroll", moved); window.removeEventListener("resize", hide);
     };
   }, [menu]);
 
