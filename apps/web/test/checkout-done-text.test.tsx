@@ -2,10 +2,11 @@
 // After Stripe Checkout (Dec 24): a 7-day free trial charges nothing, and the account page said "Payment confirmed. Your plan is active."
 // A new customer reads that as a charge. A trial now says no charge today and when the first payment is; a real payment says what it did.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 
 let me: { tier: string; status: string | null } | null = null;
-vi.mock("@/lib/me", () => ({ useMe: () => me, loadMe: async () => me }));
+let asking: ((m: typeof me) => void) | null = null;   // when set by a test, loadMe waits for it
+vi.mock("@/lib/me", () => ({ useMe: () => me, loadMe: () => (asking === null ? Promise.resolve(me) : new Promise((r) => { asking = r; })) }));
 vi.mock("@/lib/telemetry", () => ({ track: () => {} }));
 let profile = { onboarded_at: "2026-12-01T00:00:00Z" as string | null, favorite_topics: [] as string[] }, repoReady = true;
 vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => profile, useRepoReady: () => repoReady, useStoreState: () => (repoReady ? "ready" : "loading") }));
@@ -72,3 +73,22 @@ describe("the line after checkout", () => {
     expect(next.getAttribute("tabindex")).toBe("-1");
   });
 });
+
+// Jan 1: an answer still on its way when they left Account loaded Account over the page they had gone to
+it("an answer that comes after the page was left changes nothing", async () => {
+  vi.useFakeTimers();
+  const replace = vi.fn();
+  vi.stubGlobal("location", { ...window.location, replace });
+  const wrote = vi.spyOn(window.history, "replaceState");
+  me = { tier: "free", status: null };
+  asking = () => {};
+  const { unmount } = render(<CheckoutStatus />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(2_100); });   // the first ask is out
+  const answer = asking as (m: typeof me) => void;
+  unmount();   // they tapped Today
+  await act(async () => { answer({ tier: "pro", status: "trialing" }); await Promise.resolve(); await Promise.resolve(); });
+  expect(replace).not.toHaveBeenCalled();
+  expect(wrote).not.toHaveBeenCalled();
+  asking = null; vi.useRealTimers(); vi.unstubAllGlobals(); wrote.mockRestore();
+});
+
