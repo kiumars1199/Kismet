@@ -21,7 +21,7 @@ it("'is this advice?' on Pricing: only Polymarket's prices come later on Free, a
 it("the page reads Free's row limit from the site setting and sends 'cancel' through Log in", () => {
   const page = readFileSync("app/pricing/page.tsx", "utf8");
   expect(page).not.toContain("Top 10 rows");
-  expect(page).toContain("`Top ${freeRows} rows`");
+  expect(page).toContain("`Top ${freeRows} ${freeRows === 1 ? \"row\" : \"rows\"}`");
   expect(page).not.toContain('href="/account"');
   expect(page).toContain("ACCOUNT_VIA_LOGIN");
 });
