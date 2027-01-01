@@ -18,6 +18,10 @@ test("an email that cannot be one: the box is marked, described by the refusal, 
   expect(await email.getAttribute("aria-describedby")).toBe(await alert.getAttribute("id"));
   await expect(email).toBeFocused();
   await expect(alert).toBeInViewport();
+  // the same address again, from the password box: the refusal is already up, and the focus still goes back to the email box
+  await page.locator('input[type="password"]').focus();
+  await page.keyboard.press("Enter");
+  await expect(email).toBeFocused();
   // put right: the mark goes with the refusal
   await email.fill("sam@example.com");
   await page.getByRole("button", { name: "Log in" }).click();
