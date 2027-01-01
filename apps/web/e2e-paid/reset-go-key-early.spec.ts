@@ -1,0 +1,54 @@
+// The set-new-password page, before its scripts arrive (a slow phone): the keyboard's "Go" sent the one-box form by the browser itself,
+// the page loaded again and the password just typed was gone (Jan 1).
+import { expect, test, type Page } from "./fixtures";
+
+const inbox = async (page: Page, email: string) =>
+  ((await (await page.request.get(`/e2e-mock/supabase/_inbox?email=${encodeURIComponent(email)}`)).json()) as { url: string | null }).url;
+const me = async (page: Page) => (await (await page.request.get("/api/me")).json()) as { user: { email: string } | null };
+
+test.use({ viewport: { width: 440, height: 956 } });
+
+test("Go pressed before the scripts: nothing reloads and the password stays; once they arrive it can be saved", async ({ page }) => {
+  test.setTimeout(240_000);
+  const email = `reset-go-${Date.now()}@example.com`;
+  await page.goto("/signup");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.locator("input").and(page.getByLabel("Password", { exact: true })).fill("first password 1");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible({ timeout: 30_000 });
+  await page.goto((await inbox(page, email))!);
+  await expect(page).toHaveURL(/\/onboarding/);
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect.poll(async () => (await me(page)).user).toBeNull();
+  await page.goto("/login");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await Promise.all([page.waitForResponse("**/api/auth/reset"), page.getByRole("button", { name: "Forgot password?" }).click()]);
+  await page.goto((await inbox(page, email))!);
+  await expect(page).toHaveURL(/\/reset-password$/);
+
+  // the same page again, with its scripts held back
+  let release: () => void = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  await page.route("**/_next/static/chunks/**", async (route) => { await held; await route.continue(); });
+  await page.goto("/reset-password", { waitUntil: "commit" });
+  const box = page.getByLabel("New password", { exact: true });
+  await box.fill("second password 2");
+  let loads = 0;
+  page.on("load", () => { loads++; });
+  const posts: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST" && new URL(r.url()).pathname === "/reset-password") posts.push(r.url()); });
+  await box.press("Enter");
+  await page.waitForTimeout(1_000);
+  expect(posts).toEqual([]);
+  await expect(box).toHaveValue("second password 2");
+  release();
+  await expect(page.getByRole("button", { name: "Save new password" })).toHaveAttribute("type", "submit", { timeout: 45_000 });
+  await expect(box).toHaveValue("second password 2");
+  await box.press("Enter");
+  await expect(page.getByRole("heading", { name: "Password changed" })).toBeVisible({ timeout: 30_000 });
+  expect(loads).toBeLessThanOrEqual(1);   // the held page's own load, nothing more
+});
