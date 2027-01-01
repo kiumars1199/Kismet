@@ -27,7 +27,7 @@ import { kalshiDataEnabled } from "@/lib/kalshiCombo";
 import { isKalshiBet, kalshiAgeNote } from "@/lib/kalshiHome";
 import { behindWords, timeIsStart } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
-import { FREE_BEST_BETS_A_DAY, FREE_BETS_PHRASE } from "@/lib/entitlements";
+import { FREE_BEST_BETS_A_DAY, FREE_BETS_EXPLAINED, FREE_BETS_PHRASE } from "@/lib/entitlements";
 import { honestList } from "@/lib/data/honest";
 import { BY_CHANCE, sportLabel } from "@/lib/ice-home";
 import type { ApiRow } from "@/lib/api";
@@ -218,7 +218,7 @@ export async function Landing() {
       {/* 4. Price: one line and a link; the plan cards are on /pricing */}
       <section aria-labelledby="price-h" data-testid="landing-price" className="flex flex-col gap-1 rounded-card border border-border bg-surface px-4 py-3.5">
         <h2 id="price-h" className="sr-only">Price</h2>
-        <p className="text-[16px] leading-snug text-soft"><strong className="font-semibold text-text">Free:</strong> {FREE_BETS_PHRASE}. <strong className="font-semibold text-text">Pro:</strong> {proLine(kalshiOn)}</p>
+        <p className="text-[16px] leading-snug text-soft"><strong className="font-semibold text-text">Free:</strong> {FREE_BETS_EXPLAINED}. <strong className="font-semibold text-text">Pro:</strong> {proLine(kalshiOn)}</p>
         <Link href="/pricing" className={`${LINK} w-fit`}>See plans<LinkPending late /></Link>
       </section>
 
