@@ -26,6 +26,7 @@ describe("odds", () => {
     expect(formatOdds(0.68, "decimal")).toBe("1.47x");
     expect(formatOdds(0.68, "american")).toBe("−213");
     expect(formatOdds(0.25, "american")).toBe("+300");
+    expect(formatOdds(0.5, "american")).toBe("+100");   // even money; it said −100, so +100 typed in the calculator came back as −100 (Jan 1)
     expect(formatOdds(null, "decimal")).toBe("—");
     expect(formatOdds(Number.NaN, "cents")).toBe("—");
   });
