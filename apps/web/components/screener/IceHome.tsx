@@ -187,10 +187,10 @@ export function IceEmpty({ state, counts, set, allEmpty, actionsOnly = false }: 
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
       </span>
       <h2 id="ice-empty-h" className={`${tight} text-[22px] font-extrabold leading-tight`}>
-        {allEmpty ? "No open bets right now" : `No ${on ? `${on.label} ` : ""}bets right now`}
+        {allEmpty ? state.watchlisted_only ? "No open bets from My list" : "No open bets right now" : `No ${on ? `${on.label} ` : ""}bets right now`}
       </h2>
       <p className="max-w-[34ch] text-[15px] text-muted">
-        {allEmpty ? "Nothing is open to bet on at the moment. We check every 2 minutes." : "Nothing is open in this range right now. We check every 2 minutes."}
+        {allEmpty ? state.watchlisted_only ? "None of the bets you saved fits here right now. Tap the star on a bet to save it." : "Nothing is open to bet on at the moment. We check every 2 minutes." : "Nothing is open in this range right now. We check every 2 minutes."}
       </p>
       <Link href="/alerts" className={`${btn} mt-1 gap-2 bg-accent text-on-accent hover:bg-accent-hover`}>{bell}Alert me when one shows up<LinkPending late /></Link>
       {next && !allEmpty && (

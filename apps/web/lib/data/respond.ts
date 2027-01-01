@@ -557,7 +557,7 @@ export async function kalshiListBody(storeOrLoad: Store | (() => Promise<Store>)
     if (near?.total) page = { ...near, search: { chips: page.search?.chips ?? [], relaxed: `No bet in this list matches “${f.q!.trim()}” right now. Showing “${bare}” instead.` } };
     return { page, scanned_at: ks.meta.scanned_at };
   };
-  const shared = share && !sample ? await sharedKalshiPage(q, () => work(), live ? "" : fallback ? "free-spares-topics" : "free-spares") : await work();
+  const shared = share && !sample && !q.ids ? await sharedKalshiPage(q, () => work(), live ? "" : fallback ? "free-spares-topics" : "free-spares") : await work();
   t?.mark("kalshi");   // Kalshi's numbers are the same for every plan: no Free banding, no Free delay (docs/03 Kalshi bets)
   if (!shared) return undefined;
   let { page } = shared;

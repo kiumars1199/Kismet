@@ -298,6 +298,21 @@ function sidesFor(kept: ReturnType<typeof keptFor>, min: number | undefined, max
   return side;
 }
 
+/** FilterState.ids: each bet's id, with the side saved after a "~" (lib/filters/user.ts savedKeys). */
+function savedSides(ids: readonly string[]): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  for (const key of ids) {
+    const [id, side] = key.split("~") as [string, string?];
+    out.set(id, [...(out.get(id) ?? []), ...(side === undefined ? [] : [+side])]);
+  }
+  return out;
+}
+/** The side saved; with both sides saved, the one in the payout range asked for. */
+function savedSide<S extends { side_index: number }>(m: { sides: readonly S[] }, sides: readonly number[] | undefined, inRange: (s: S) => boolean): S | undefined {
+  const mine = sides?.length ? m.sides.filter((s) => sides.includes(s.side_index)) : [];
+  return mine.find(inRange) ?? mine[0];
+}
+
 /** `quick`: for an ungrouped list whose counts nobody reads (as someone types, Check a bet, each payout range of Free's list). The same rows and total, with every facet count left at 0.
  *  `anyOrder`: the caller takes every row and puts them in its own order, so they aren't sorted first.
  *  `sideTyped`: reads which side a search asks for (lib/filters/sideTyped.ts), for the honest list and All bets ("clippers cavs under" listed 230 or more, Dec 31). */
@@ -314,6 +329,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
   // Tier is a facet bit, not a source filter: Pays band counts include both tiers, because picking a band
   // searches both (tierOf). Markets view ignores tier.
   const tier = f.view === "flags" && !honest ? tierOf(f) : "all";
+  const only = f.ids ? savedSides(f.ids) : null;
   const fav = f.favorites_only ? (user?.favoriteTopics ?? []) : null;
   const fNoVerdicts = { ...f, verdicts: undefined }; // verdicts are a facet (VD bit)
   const us = usActive(store.meta, f);                // "On Polymarket US": a plain filter, not a facet
@@ -385,7 +401,8 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
     if (tier !== "all" && ((m.tier ?? "best") !== tier || (tier === "best" && !edgeAtShownPrice(m)))) mask |= TIER;
     if (quick && mask) continue;   // not listed, and nothing is counted
 
-    const typed = asked?.(m);
+    const said = asked?.(m);
+    const typed = said !== undefined ? said : savedSide(m, only?.get(m.id), (s) => { const p = rangePays(m, s); return p !== null && gte(p, f.pays_min) && below(p, f.pays_max); });   // a saved bet is listed by the side saved: the other one pays another range
     if (typed === null || (typed && rangePays(m, typed) === null)) continue;   // the opposite of the spread or winner typed, or nobody sells the side asked for
     const s = typed ?? (keptSide ? (keptSide[i] === undefined ? (keptSide[i] = honestSide(m, { min: f.pays_min, max: f.pays_max }) ?? null) : keptSide[i])
       : honest && f.side === "best" ? honestSide(m, { min: f.pays_min, max: f.pays_max }, f.sort.key === "pays") : pickSide(m, f.side));
@@ -409,6 +426,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
       !gte(m.liquidity, f.liquidity_min) || !lte(m.spread, f.spread_max) ||
       (f.validated_only && !m.validated) ||
       (f.watchlisted_only && !user?.watchlist.has(m.id)) ||
+      (only && !only.has(m.id)) ||
       (fav && !fav.some((id) => topics.has(id))) ||
       (hits && !hits.has(m.id)) ||
       (us && !(honest ? m.us?.ask != null : onUs(m, minEdge))) ||   // honest: listed on Polymarket US with a live price (no edge test)
@@ -461,7 +479,7 @@ export function apply(store: Store, f0: FilterState, user?: UserCtx, parsed?: Pa
   const oneAnEvent = !honest && f.view === "flags" && f.ladder && ladderOn();
   if (honest || (!f.group_by_event && !oneAnEvent)) {
     // M2b, honest list: a strike ladder is one bet, the rung with the highest chance (lib/data/honest.ts)
-    const listed: Row[] = honest ? collapseNumbered(rows, nos, cmp, f.pays_min) : rows;
+    const listed: Row[] = honest && !only ? collapseNumbered(rows, nos, cmp, f.pays_min) : rows;
     const start = (f.page - 1) * f.page_size;
     return {
       total: listed.length, page: f.page, page_size: f.page_size, facets, pages: Math.max(1, Math.ceil(listed.length / f.page_size)),

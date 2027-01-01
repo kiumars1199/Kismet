@@ -15,6 +15,6 @@ export const KEYS = {
   cf: ["closes_from", "num"], ct: ["closes_to", "num"],
   live: ["live_only", "bool"], fq: ["frequency", "list"], vol: ["volume_min", "num"],
   v24: ["volume_24h_min", "num"], liq: ["liquidity_min", "num"], sp: ["spread_max", "num"],
-  wl: ["watchlisted_only", "bool"], fav: ["favorites_only", "bool"], g: ["group_by_event", "bool"], ld: ["ladder", "bool"],
+  wl: ["watchlisted_only", "bool"], ids: ["ids", "list"], fav: ["favorites_only", "bool"], g: ["group_by_event", "bool"], ld: ["ladder", "bool"],
   s: ["sort", "str"], bt: ["strict_tier", "bool"], tz: ["tz", "str"], pg: ["page", "num"], ps: ["page_size", "num"],
 } as const satisfies Record<string, readonly [keyof FilterState, Kind]>;
