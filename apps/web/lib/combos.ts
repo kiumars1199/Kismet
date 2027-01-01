@@ -8,6 +8,7 @@ import { winsPhrase } from "@/lib/format";
 import { chancePct } from "@/lib/chance";
 import { betQuote } from "@/lib/betFigures";
 import { KALSHI_ID_PREFIX, kalshiFee, kalshiPct } from "@/lib/kalshiHome";
+import { kalshiGapLine } from "@/lib/kalshiChance";
 import type { Side, StoreMarket } from "@/lib/types";
 
 export interface Leg {
@@ -23,6 +24,7 @@ export interface Leg {
   basis?: "sharp" | "market";   // where `p` comes from (lib/ice-home chanceOf)
   v?: number;           // price version: LEG_V = priced through betQuote (T-wt3c); older saved legs keep the international ask and fee until re-quoted
   at?: number;          // when Kalshi was read for this price, unix s
+  gap?: string;         // a Kalshi price nobody buys at: why it isn't called a chance (kalshiGapLine)
 }
 /** Legs written by legOf carry this. */
 export const LEG_V = 2;
@@ -34,14 +36,16 @@ export const MAX_LEGS = 6;
 
 /** A leg is priced where its card prices it (betQuote: the US price and fee on a US card, else the international one): the same ask and
  *  fee the combo checker uses (lib/check/compute.ts baseOf), so the tray and the checker pay the same (T-wt3c). */
-export const legOf = (m: Pick<StoreMarket, "id" | "question" | "event_id" | "event" | "url" | "kalshi_ticker"> & Partial<Pick<StoreMarket, "closes_at" | "us" | "best" | "niche">>, s: Side): Leg => {
+export const legOf = (m: Pick<StoreMarket, "id" | "question" | "event_id" | "event" | "url" | "kalshi_ticker"> & Partial<Pick<StoreMarket, "closes_at" | "us" | "best" | "niche" | "sides">>, s: Side): Leg => {
   const q = betQuote(m.best ? { us: m.us, best: m.best } : null, s);
+  const gap = m.sides && m.id.startsWith(KALSHI_ID_PREFIX) ? kalshiGapLine({ sides: m.sides }, s) : null;
   return {
     market_id: m.id, side_index: s.side_index, question: m.question, outcome: s.outcome, event_id: m.event_id, event: m.event,
     url: m.url, kalshi_ticker: m.kalshi_ticker ?? null, ask: q.ask ?? s.ask, fee: q.fee ?? s.fee, q: s.win_prob, q_low: s.win_prob_low,
     ...(m.closes_at ? { closes_at: m.closes_at } : {}),
     ...(m.niche ? { niche: m.niche } : {}),
     ...(s.xvenue && m.id.startsWith(KALSHI_ID_PREFIX) ? { at: s.xvenue.at } : {}),
+    ...(gap ? { gap } : {}),
     v: LEG_V,
   };
 };
@@ -49,7 +53,8 @@ export const legOf = (m: Pick<StoreMarket, "id" | "question" | "event_id" | "eve
 /** A saved leg priced again where its card prices it (betQuote), with the chances of now. Closing time, event and the rest stay as saved. */
 export const requoteLeg = (old: Leg, m: Parameters<typeof legOf>[0], s: Side): Leg => {
   const fresh = legOf(m, s);
-  return { ...old, ask: fresh.ask, fee: fresh.fee, q: fresh.q, q_low: fresh.q_low, ...(fresh.at === undefined ? {} : { at: fresh.at }), v: LEG_V };
+  const { gap: _was, ...rest } = old;    
+  return { ...rest, ...(fresh.gap ? { gap: fresh.gap } : {}), ask: fresh.ask, fee: fresh.fee, q: fresh.q, q_low: fresh.q_low, ...(fresh.at === undefined ? {} : { at: fresh.at }), v: LEG_V };
 };
 
 /** The note after saved legs that closed (or whose date passed) left the tray. */
@@ -102,6 +107,8 @@ const onKalshi = (l: Chanced) => !!l.market_id?.startsWith(KALSHI_ID_PREFIX);
 /** A leg's chance as its own card says it. A Kalshi bet with no sportsbook line behind it has Kalshi's price, to the tenth: 96.5% on its card read
  *  "97% chance" in a parlay (Dec 27). */
 export const legChance = (l: Chanced): string => (onKalshi(l) && l.ask !== undefined && l.q_low === l.ask ? kalshiPct(l.ask) : chancePct(l.q_low));
+/** "66% chance", or "Kalshi price 40%" where that price isn't one. */
+export const legChanceWords = (l: Chanced & Pick<Leg, "ask" | "gap">): string => (l.gap ? `Kalshi price ${kalshiPct(l.ask)}` : `${legChance(l)} chance`);
 /** Where that chance comes from. The parlay said "our cautious estimate, a little under its single-bet card" of every bet, and a Kalshi bet's is the
  *  very chance on its card (Dec 27). */
 export const legChanceFrom = (l: Chanced): string =>
