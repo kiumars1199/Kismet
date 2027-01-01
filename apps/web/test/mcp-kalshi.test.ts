@@ -66,3 +66,16 @@ it("search_markets finds Kalshi's bets, and get_market opens one by its link or 
   }
   expect((await getMarket({ market_id: "kalshi:KXNONE-1" }, me, s)).isError).toBe(true);
 });
+
+it("a price nobody buys at isn't passed on as a chance", async () => {
+  const lone = [...game("DDD", 40)] as unknown[];
+  lone[5] = null;   // one seller at 40%, no buyer
+  state.rows = [lone, game("BBB", 88)];
+  const s = await getStore(), open = async (id: string) => text(await getMarket({ market_id: `kalshi:${T(id)}` }, me, s));
+  const t = await open("DDD");
+  expect(t).toContain("Kalshi price: 40%");
+  expect(t).toContain("Basis: Kalshi's own price, which is not a chance here. Not a Kismet estimate. Nobody is offering to buy this right now. 40% is only what sellers ask, so the real chance may be much lower.");
+  expect(t).toContain("Basis: no price, so no chance.");   // the other side, which nobody sells
+  expect(t).not.toContain("the chance is Kalshi's own price");
+  expect(await open("BBB")).toContain("the chance is Kalshi's own price");
+});

@@ -4,7 +4,7 @@
 // No personalized picks (CLAUDE.md rule 4): every verdict is the public one; my_list is the user's own saved order.
 import { getKalshiHomeStore } from "@/lib/data/kalshi-home";
 import { isKalshiId, kalshiDetail } from "@/lib/data/kalshi-detail";
-import { kalshiDetailFigures } from "@/lib/kalshiChance";
+import { kalshiDetailFigures, kalshiGapLine } from "@/lib/kalshiChance";
 import { isKalshiBet, kalshiHomeDefault, kalshiStakePays, kalshiTitle } from "@/lib/kalshiHome";
 import { BY_CHANCE } from "@/lib/ice-home";
 import { STAKE } from "@/lib/card";
@@ -128,12 +128,13 @@ export function sideLines(m: StoreMarket, s: Side, now: number, n?: number): str
 /** One side of a Kalshi bet, as its card and page say it: where the chance comes from, the payout after the fee, no value or return claim. */
 function kalshiLines(m: Market, s: Side, now: number, n?: number): string[] {
   const f = kalshiDetailFigures(m, s, now / 1000);
+  const gap = kalshiGapLine(m, s);   // a price nobody buys at is no chance: an assistant would pass it on as one (Jan 1)
   const over = (m.starts_at != null && m.starts_at * 1000 <= now) || m.closes_at * 1000 <= now;
   return [
     `${n ? `${n}. ` : ""}${kalshiTitle(m.question, s.outcome)}`,
     `   ${f.chance}${f.priced ? ` · pays ${f.pays} after the fee ($${STAKE} → ${kalshiStakePays(s.ask, STAKE, m.fee_mult)})` : ""} · ${closesLine(m.closes_at, now, false, timeIsStart(m))} · ${m.category}`,
     ...(over ? ["   It can't be bet on any more here: Kismet lists bets before they start or close only."] : []),
-    `   Basis: ${s.fair ? `the chance is what sharp sportsbooks give the same bet (${s.fair.books} ${s.fair.books === 1 ? "book" : "books"}), after taking out their margin` : "the chance is Kalshi's own price; no sportsbook line was matched"}. Not a Kismet estimate.${f.age ? ` ${f.age}.` : ""}`,
+    `   Basis: ${s.fair ? `the chance is what sharp sportsbooks give the same bet (${s.fair.books} ${s.fair.books === 1 ? "book" : "books"}), after taking out their margin` : !f.priced ? "no price, so no chance" : gap ? "Kalshi's own price, which is not a chance here" : "the chance is Kalshi's own price; no sportsbook line was matched"}. Not a Kismet estimate.${gap ? ` ${gap}` : ""}${f.age ? ` ${f.age}.` : ""}`,
     `   ${siteUrl()}/m/${encodeURIComponent(m.id)}?side=${s.side_index}`,
   ];
 }
