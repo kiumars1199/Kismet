@@ -29,9 +29,18 @@ export async function GET(req: Request) {
 function nextOf(url: URL): string {
   const own = url.searchParams.get("next");
   if (own) return safeNext(own);
+  // Supabase writes that address into the link as it is, not encoded again, so by the time it is read here it has been decoded once
+  // too often: next=%2Fcheck%3Fm%3D1%26side%3D1 arrives as …/auth/callback?next=/check?m=1&side=1, and read as an address "&side=1"
+  // is a parameter of its own. A bet checked before signing up came back on its other side (Jan 1). `next` is the only thing we put
+  // in that address (and it is last), so a tail that already starts with "/" is the page, whole. A link that did encode the address
+  // arrives with next still encoded ("%2F…") and is read the ordinary way.
+  const written = url.searchParams.get("redirect_to") ?? "";
   try {
-    const back = new URL(url.searchParams.get("redirect_to") ?? "");
-    return back.origin === url.origin ? safeNext(back.searchParams.get("next")) : safeNext(null);
+    const back = new URL(written);
+    if (back.origin !== url.origin) return safeNext(null);
+    const at = written.indexOf("?next=");
+    const tail = at < 0 ? "" : written.slice(at + "?next=".length);
+    return safeNext(tail.startsWith("/") ? tail : back.searchParams.get("next"));
   } catch { return safeNext(null); }
 }
 

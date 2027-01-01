@@ -44,6 +44,25 @@ describe("a link from the email templates: where it goes afterwards", () => {
     expect(u.searchParams.get("type")).toBe("email");
     expect(u.searchParams.get("next")).toBe("/m/123");
   });
+  // Jan 1: read as an ordinary parameter the address was decoded once too often, and a page with two parameters lost the second:
+  // a bet checked before signing up (/check?m=…&side=1) came back on its other side.
+  it("keeps the whole page, with every parameter, as Supabase fills it in", async () => {
+    const u = await to("token_hash=abc&type=email&redirect_to=https://kismetodds.com/auth/callback?next=%2Fcheck%3Fm%3D6417673%26side%3D1");
+    expect(u.searchParams.get("next")).toBe("/check?m=6417673&side=1");
+    const v = await to("token_hash=abc&type=email&redirect_to=https://kismetodds.com/auth/callback?next=%2F%3Fview%3Dflags%26t%3Dsports.nfl%26fav%3D1");
+    expect(v.searchParams.get("next")).toBe("/?view=flags&t=sports.nfl&fav=1");
+  });
+  it("and the same page when the whole address arrives percent-encoded", async () => {
+    const u = await to(`token_hash=abc&type=email&redirect_to=${encodeURIComponent("https://kismetodds.com/auth/callback?next=%2Fcheck%3Fm%3D6417673%26side%3D1")}`);
+    expect(u.searchParams.get("next")).toBe("/check?m=6417673&side=1");
+  });
+  it("as written, another site's address is still the default page", async () => {
+    for (const r of ["https://evil.test/auth/callback?next=%2Fbets", "https://kismetodds.com.evil.test/?next=/bets", "javascript:alert(1)", "//evil.test/x?next=/bets"]) {
+      const u = await to(`token_hash=abc&type=email&redirect_to=${r}`);
+      expect(u.origin).toBe("https://kismetodds.com");
+      expect(u.searchParams.get("next"), r).toBe("/");
+    }
+  });
   it("also when the whole address arrives percent-encoded", async () => {
     const u = await to(`token_hash=abc&type=email&redirect_to=${encodeURIComponent("https://kismetodds.com/auth/callback?next=%2Fpricing%3Fstart%3Dpro_yearly")}`);
     expect(u.searchParams.get("next")).toBe("/pricing?start=pro_yearly");
