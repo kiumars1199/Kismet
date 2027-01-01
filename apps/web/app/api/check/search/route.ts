@@ -11,7 +11,7 @@ import { typedSides, winnersFirst, winsGame } from "@/lib/check/named-side";
 import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
 import { polyTeamRows, TEAM_BETS, TEAM_POOL } from "@/lib/check/odds";
 import { otherSchoolsLast } from "@/lib/collegeTeams";
-import { fullTeams, PHRASE_POOL, phraseFirst } from "@/lib/check/phrase-first";
+import { fullTeams, ownWordsFirst, PHRASE_POOL, phraseFirst } from "@/lib/check/phrase-first";
 import { searchable } from "@/lib/check/words";
 import { withoutOdds } from "@/lib/check/typed-odds";
 import { withoutDay } from "@/lib/check/without-day";
@@ -66,7 +66,7 @@ export async function GET(req: Request): Promise<Response> {
       }
       const title = (r: (typeof found.rows)[number]) => [r.market.question, r.market.event ?? "", fullTitle(r.market, r.side), fullTeams(r.market)].join(" | ");
       // as typed, and as read: "man u" is "manchester united", and Manchester City against Leeds United holds both words; "ohio st" is Ohio State, not Ohio against North Dakota State
-      const lead = own(phraseFirst(phraseFirst(winnersFirst(found.rows, q, read), asRead, title), q, title)).slice(0, 4);
+      const lead = own(phraseFirst(phraseFirst(ownWordsFirst(winnersFirst(found.rows, q, read), asRead, title), asRead, title), q, title)).slice(0, 4);
       const teams = polyTeamRows(read(q), () => apply(store, { ...FilterState.parse({ q, tz, ...TEAM_BETS }), page_size: TEAM_POOL }, undefined, undefined, { quick: true }).rows);
       const page = { rows: (teams ?? typedSides(lead, q, read)).slice(0, 4) };
       const poly = page.rows.map(hit);
