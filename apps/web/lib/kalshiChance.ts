@@ -22,3 +22,18 @@ export function kalshiDetailFigures(m: Pick<Market, "us" | "best" | "fee_mult">,
     age: kalshiAgeNote(s, nowS), sharp: !!(s.fair && Number.isFinite(s.fair.prob)),
   };
 }
+
+/** How far apart buyers and sellers can be before the sellers' price stops being a chance: the same 10 points Today leaves bets out at
+ *  (HONEST_MAX_SPREAD in lib/data/honest.ts, which the browser does not load). */
+export const WIDE_GAP = 0.1;
+/** The line for a price only sellers stand behind, or null. Buying the other side costs 1 less what buyers offer for this one, so the two prices give the
+ *  gap. Jan 1: a Fed bet with one seller at 40%, no buyer and a last sale at 4% read "40% chance". A sportsbook chance has its own line and needs none. */
+export function kalshiGapLine(m: Pick<Market, "sides">, s: Side): string | null {
+  if (s.fair || kalshiPays(s.ask) === null) return null;
+  const other = m.sides.find((x) => x.side_index !== s.side_index);
+  const buyers = other?.xvenue ? Math.max(0, 1 - other.ask) : 0;
+  if (!(s.ask - buyers > WIDE_GAP + 1e-9)) return null;
+  return buyers > 0
+    ? `Buyers offer ${kalshiPct(buyers)} and sellers ask ${kalshiPct(s.ask)}, so the real chance is likely somewhere in between.`
+    : `Nobody is offering to buy this right now. ${kalshiPct(s.ask)} is only what sellers ask, so the real chance may be much lower.`;
+}
