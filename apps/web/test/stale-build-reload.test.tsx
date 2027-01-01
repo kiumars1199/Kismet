@@ -203,6 +203,13 @@ describe("the top-level error page does the same", () => {
     expect(reload).not.toHaveBeenCalled();
     expect(host.textContent).toContain("Something went wrong on our side");
     expect(host.querySelector("button")!.textContent).toBe("Try again");
+    // Jan 1: "Try again" only drew the same failed page again. It loads the page afresh; not without a connection (the browser's own page)
+    host.querySelector("button")!.click();
+    expect(reload).toHaveBeenCalledTimes(1);
+    reload.mockClear(); online(false);
+    host.querySelector("button")!.click();
+    expect(reload).not.toHaveBeenCalled();
+    online(true);
   });
   it("the same errors count in both places", async () => {
     const own = document.createElement("script"); own.src = "https://kismetodds.com/_next/static/chunks/main-app-1a2b.js"; document.head.appendChild(own);   // every real page has one

@@ -41,7 +41,7 @@ async function reallyGone(error: unknown): Promise<boolean> {
   } catch { return false; } finally { clearTimeout(timer); }
 }
 
-export default function GlobalError({ error }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => { console.error(error); }, [error]);
   // "Try again" could not help with a missing file: the failure is remembered. Reloading gets the new files, so it is done for the
   // visitor, once, when the server confirms the file is gone; not without a connection (the reload would swap this page for the browser's own).
@@ -71,7 +71,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
           <p style={{ color: "#9AA4B2", margin: 0 }}>{updated ? "This page was open while we updated the site. Reload to get the new version." : cut ? "The connection dropped while it was loading. Reload to try again." : "Try again in a moment."}</p>
           {error.digest && <p style={{ color: "#9AA4B2", fontSize: 12, margin: 0 }}>Reference: <code>{error.digest}</code></p>}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" data-testid={stale ? "reload-for-update" : undefined} onClick={() => window.location.reload() /* "Try again" too (Jan 1): reset() only drew the same failed layout again; a fresh load is the retry */} style={{ minHeight: 44, padding: "0 20px", borderRadius: 12, border: 0, background: "#8CCBFF", color: "#0B0D10", fontWeight: 600, fontSize: 15 }}>{stale ? "Reload" : "Try again"}</button>
+            <button type="button" data-testid={stale ? "reload-for-update" : undefined} onClick={() => (!stale && navigator.onLine === false ? reset() : window.location.reload()) /* "Try again" too (Jan 1): reset() only drew the same failed layout again, a fresh load is the retry. Not without a connection: that would swap this page for the browser's own */} style={{ minHeight: 44, padding: "0 20px", borderRadius: 12, border: 0, background: "#8CCBFF", color: "#0B0D10", fontWeight: 600, fontSize: 15 }}>{stale ? "Reload" : "Try again"}</button>
             {/* a full reload on purpose: the client router is what may have failed */}
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a href="/" style={{ minHeight: 44, display: "inline-flex", alignItems: "center", padding: "0 20px", borderRadius: 12, border: "1px solid #2A313B", color: "#F2F4F7", textDecoration: "none", fontSize: 15 }}>Go to Today</a>
