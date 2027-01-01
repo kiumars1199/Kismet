@@ -39,7 +39,7 @@ import { fetchTwice } from "@/lib/ask";
 import { fetchEnds } from "@/lib/fetchEnds";
 
 const openHref = (h: CheckHit) => `/m/${encodeURIComponent(h.id)}?side=${h.side_index}`;
-type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit" } | { kind: "missing" } | { kind: "error"; text: string; again?: CheckAsk; nth?: number } | null;
+type Found = { kind: "ok"; data: CheckResponse } | { kind: "limit"; ask?: CheckAsk } | { kind: "missing" } | { kind: "error"; text: string; again?: CheckAsk; pasted?: boolean; nth?: number } | null;
 /** What one lookup asks for. Kept with a lookup that never got an answer, so "Try again" can ask the same thing. */
 type CheckAsk = { m?: string; link?: string; side?: 0 | 1 };
 const pts = (e: number) => { const v = Math.round(e * 100); return `${v < 0 ? "−" : v > 0 ? "+" : ""}${Math.abs(v)} ${Math.abs(v) === 1 ? "point" : "points"}`; };
@@ -85,6 +85,13 @@ export const EXAMPLES_LABEL = "Try:";
 export const EMPTY_TEXT = "Type a team or topic, or paste a Kalshi or Polymarket link.";
 /** The address parameter that holds the searched words: /check?find=lakers. */
 export const FIND = "find";
+/** Where "Sign up free" on the limit card comes back to: the bet that was asked for. Not the address: a pasted link that meets the limit
+ *  leaves the address as it was, so the new account came back to the bet it had already seen (and spent its own check on it), or to
+ *  an empty page with the link gone. A pasted link goes back into the box (/check?find=…), which looks it up on arrival. */
+export const limitNext = (ask: { m?: string; link?: string; side?: 0 | 1 } | undefined, search: string): string =>
+  ask?.m ? `/check?m=${encodeURIComponent(ask.m)}&side=${ask.side ?? 0}`
+  : ask?.link ? `/check?${new URLSearchParams({ find: ask.link })}`
+  : `/check${search ? `?${search}` : ""}`;
 /** What a screen reader hears when rows arrive. */
 /** Above the rows a search found. On screen too (Dec 28, five-second review): it was read out only, and a first-time visitor saw a list
  *  under a big "Check" button with nothing saying the rows are what to tap. It stands in the status row, which keeps its height. */
@@ -99,7 +106,7 @@ export const BIGGER_USED = "Today's free check is the one above.";
 /** The verdict's second sentence when our chance and the price round to the same point. */
 export const GAP_NONE = "Our chance and the price are less than a point apart.";
 
-export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {}) {
+export function CheckClient({ limitedNow = false, limitedOut = false }: { limitedNow?: boolean; limitedOut?: boolean } = {}) {
   const sp = useSearchParams();
   const { push, opening } = usePush();
   const [text, setText] = useState("");
@@ -121,7 +128,8 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const asked = useRef(0);       // the newest search or check: an answer to an older one is dropped
   const searched = useRef("");   // the words the rows on screen (or on their way) are for
   const me = useMe();
-  const signedOutHere = !!me && !!me.auth && !me.user && !me.demo;   // known signed out (not "not known yet": the card must not change its button under a thumb twice)
+  // Until the browser knows who is asking, the server's word for it (`limitedOut`, sent with a limit card that is in the first HTML).
+  const signedOutHere = me ? !!me.auth && !me.user && !me.demo : limitedOut;   // known signed out (not "not known yet": the card must not change its button under a thumb twice)
   const [left, setLeft] = useState<number | null>(null);   // Free checks left today, from the last answer (X-Checks-Left)
   const [bigger, setBigger] = useState<BiggerResponse["bigger"]>(null);
   const freeKnown = !!me && me.tier === "free";
@@ -172,12 +180,12 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
         }
         return;
       }
-      if (tooFast(r)) return setFound({ kind: "error", text: TOO_FAST, again: body.m ? body : undefined, nth: mine });   // with "Try again", as when the connection fails
-      if (r.status === 429) { setLeft(0); if (known.current) keepLeft(0, who.current); else owed.current = { n: 0 }; return setFound({ kind: "limit" }); }
+      if (tooFast(r)) return setFound({ kind: "error", text: TOO_FAST, again: body.m ? body : undefined, pasted, nth: mine });   // with "Try again", as when the connection fails
+      if (r.status === 429) { setLeft(0); if (known.current) keepLeft(0, who.current); else owed.current = { n: 0 }; return setFound({ kind: "limit", ask: body }); }
       if (r.status === 404) return setFound({ kind: "missing" });
       // with "Try again" for a bet opened by its address (Jan 1): the message said to try again and there was nothing to tap, the
       // rows it was picked from were gone, and Check with the empty box only asked for a team
-      if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment.", ...(r.status >= 500 && body.m ? { again: body, nth: mine } : {}) });
+      if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment.", ...(r.status >= 500 && body.m ? { again: body, pasted, nth: mine } : {}) });
       const data = (await r.json()) as CheckResponse | { hits: CheckHit[] };
       if (old()) return;
       if ("hits" in data) {   // a Kalshi link: its bet's own page, or the event's bets to pick from
@@ -204,7 +212,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
     } catch {
       // `again`: only for a bet named by its id. A pasted link's answer is finished by whoever asked (a Kalshi link opens its bet's page),
       // and "Check" is still there with the link in the box.
-      if (!old()) setFound({ kind: "error", text: NO_CONNECTION, again: body.m ? body : undefined, nth: mine });
+      if (!old()) setFound({ kind: "error", text: NO_CONNECTION, again: body.m ? body : undefined, pasted, nth: mine });
     } finally { if (!old()) { setBusy(false); setDeepPending(false); } }
   }
 
@@ -528,7 +536,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
           on a weak signal left an empty page (the rows had gone), and a result's own address opened with no signal left only the browser's
           reload. The same lookup, one tap away. A search or a pasted link that failed needs none: "Check" is still there with the words in the box. */}
       {found?.kind === "error" && found.again && (
-        <button type="button" data-testid="check-again" disabled={busy} onClick={() => { picked.current = true; /* the answer takes the focus this button gives up */ void run(found.again!); }}
+        <button type="button" data-testid="check-again" disabled={busy} onClick={() => { picked.current = true; /* the answer takes the focus this button gives up */ void run(found.again!, found.pasted); /* a pasted Kismet link still takes its own address when the retry works */ }}
           className="flex min-h-12 w-full items-center justify-center rounded-button border border-accent-border bg-surface px-4 text-[15px] font-bold text-accent hover:border-accent disabled:opacity-60">Try again</button>
       )}
       {/* Nothing matched (Dec 27): the card said "Try a team or a topic" and the one-tap examples had gone with the first search, so it was
@@ -547,7 +555,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
           <p data-testid="check-next" className="-mt-1 min-h-5 text-[13px] text-muted">{nextCheck}</p>
           {signedOutHere ? (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <Link href={`/signup?next=${encodeURIComponent(`/check${sp.toString() ? `?${sp.toString()}` : ""}`)}`} data-testid="check-limit-signup" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Sign up free<LinkPending late /></Link>
+              <Link href={`/signup?next=${encodeURIComponent(limitNext(found.ask, sp.toString()))}`} data-testid="check-limit-signup" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Sign up free<LinkPending late /></Link>
               <Link href="/pricing" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-hover underline-offset-4 hover:underline">See plans<LinkPending late /></Link>
             </div>
           ) : (

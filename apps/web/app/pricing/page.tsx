@@ -8,8 +8,11 @@ import { planBodies } from "@/components/pricing/plan-copy";
 import { Faq } from "@/components/pricing/Faq";
 import { ProofLine } from "@/components/results/ProofLine";
 import { getResults } from "@/lib/data/top";
-import { HIT_RATE_VS_PROFIT, SAME_FOR_EVERYONE, hitRateLive, proofSummary, siteProof, withLiveHitRate } from "@/lib/proof";
+import { HIT_RATE_VS_PROFIT, sameForEveryone, hitRateLive, proofSummary, siteProof, withLiveHitRate } from "@/lib/proof";
 import { planCtx } from "@/lib/billing/planCtx";
+import { ACCOUNT_VIA_LOGIN } from "@/lib/auth/public-paths";
+import { authEnabled } from "@/lib/auth/server";
+import { MAX_LEGS } from "@/lib/combos";
 import { getSettings } from "@/lib/settings";
 import { tradingEnv } from "@/lib/trade/server";
 import { behindWords, usd } from "@/lib/format";
@@ -23,14 +26,14 @@ export const revalidate = 300;
 export const metadata = { title: "Pricing", description: "Free, Pro and Premium plans for Kismet. Start free; paid plans include a 7-day trial and cancel any time.", alternates: { canonical: "/pricing" } };
 
 const up = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
-const rows = (delay: number): [string, string, string, string][] => [
+const rows = (delay: number, freeRows: number): [string, string, string, string][] => [
   ["Bets in each payout range", FREE_BETS_LINE, "Every bet", "Every bet"],
   // audit, Dec 12: Kalshi prices are read live on every plan (lib/data/kalshi-live.ts); the Polymarket scan runs about every 15 minutes
   ["Prices", `Kalshi live · Polymarket ${behindWords(delay)}`, "Kalshi live · Polymarket every ~15 min", "Kalshi live · Polymarket every ~15 min"],
-  ["All open bets", "Top 10 rows", "Unlimited", "Unlimited"],
+  ["All open bets", `Top ${freeRows} rows`, "Unlimited", "Unlimited"],   // the site setting (free_rows), as the list itself cuts: "10" was typed in here
   ["Bet and parlay checker", `${quota("free", "checks_day")} check a day`, "Unlimited", "Unlimited"],
-  ["Bets per parlay", `Up to ${quota("free", "combo_legs")}`, `Up to ${quota("pro", "combo_legs")}`, "Unlimited"],
-  ["Parlay builder", "—", "—", "Yes"],
+  ["Bets per parlay you check", `Up to ${quota("free", "combo_legs")}`, `Up to ${quota("pro", "combo_legs")}`, "Unlimited"],
+  ["Parlay builder", "—", "—", `Up to ${MAX_LEGS} bets`],   // the builder's own limit: "Unlimited" above is the checker's
   ["Search Kalshi bets, and Kalshi links in the bet checker", "Yes", "Yes", "Yes"],
   ["Filters", "Topic, sport, price", "All", "All"],
   ["Saved views", "1", "25", "Unlimited"],
@@ -45,13 +48,15 @@ const rows = (delay: number): [string, string, string, string][] => [
 ];
 
 const TRIAL_ANSWER = "New to Pro or Premium? Your first 7 days are free, once per account. Cancel before the trial ends and you pay nothing. After that the plan renews monthly or yearly until you cancel.";
-const PRICING_FAQ: { q: string; a: React.ReactNode }[] = [
+const pricingFaq = (delay: number): { q: string; a: React.ReactNode }[] => [
   // Dec 24: it said "Pro and Premium start with 7 days free" to everyone. The trial is once per account (Terms: "if you haven't had one
   // before"; the plan cards: "New here?"), so the answer now says so. "Before day 7" → "before it ends": the last day counts.
   { q: "What happens after the free trial?", a: TRIAL_ANSWER },
-  { q: "Can I cancel any time?", a: <>Yes. Open your <Link href="/account" className="text-accent-hover underline underline-offset-4">account page</Link> and choose <strong>Manage billing or cancel</strong>. You keep your plan until the end of the period you paid for.</> },
+  // Through Log in (Jan 1), as the legal pages do: this page is the same for everyone, and pointed straight at /account a visitor who
+  // was not signed in landed on "Create your free account". Log in passes anyone signed in straight on.
+  { q: "Can I cancel any time?", a: <>Yes. Open your <Link href={authEnabled() ? ACCOUNT_VIA_LOGIN : "/account"} className="text-accent-hover underline underline-offset-4">account page</Link> and choose <strong>Manage billing or cancel</strong>. You keep your plan until the end of the period you paid for.</> },
   { q: "Do these bets usually win?", a: HIT_RATE_VS_PROFIT },
-  { q: "Is this betting advice?", a: `No. Kismet is market analytics, based on how past markets settled. ${SAME_FOR_EVERYONE} Any single bet can lose.` },
+  { q: "Is this betting advice?", a: `No. Kismet is market analytics, based on how past markets settled. ${sameForEveryone(delay)} Any single bet can lose.` },
   { q: "Do you place bets for me?", a: tradingEnv()
     ? "No. Each bet links to Polymarket or Kalshi, where you decide and bet yourself. Paper trading on Kalshi's demo exchange (fake money) sends an order only after you confirm it, every time."
     : venueCopy(kalshiDataEnabled()).pricingPlace },
@@ -69,12 +74,12 @@ function PeriodPrice({ yearly, monthly }: { yearly: number; monthly: number }) {
 }
 
 export default async function Page() {
-  const [delay, ctx] = await Promise.all([getSettings().then((s) => s.free_delay_min), planCtx()]);   // Free delay from site settings, the one place it is set
+  const [{ free_delay_min: delay, free_rows: freeRows }, ctx] = await Promise.all([getSettings(), planCtx()]);   // Free delay from site settings, the one place it is set
   const member = !ctx.demo && ctx.signedIn && ctx.tier !== "free";   // the same rule as hasPaidPlan in Plans.tsx (a client file: not callable here)
   // T-290: the test result never stands alone; no engine output yet → no line (the page still sells the plans)
   const res = await getResults().catch(() => null);
   const proof = res ? siteProof({ backtest: res.backtest, ledger: res.ledgerSummary, since: res.ledgerSince }) : null;
-  const faq = withLiveHitRate(PRICING_FAQ, hitRateLive(res?.ledgerSummary));
+  const faq = withLiveHitRate(pricingFaq(delay), hitRateLive(res?.ledgerSummary));
   // nothing settled yet: the live line itself ("starts with the first logged bet"), never the backtest
   const summary = proofSummary({ ledger: res?.ledgerSummary }) ?? proof?.live ?? null;
   const none = noPicks(res?.meta);
@@ -129,7 +134,7 @@ export default async function Page() {
               </tr>
             </thead>
             <tbody>
-              {rows(delay).map(([f, ...v]) => (
+              {rows(delay, freeRows).map(([f, ...v]) => (
                 <tr key={f} className="border-t border-border">
                   <th scope="row" className="sticky left-0 bg-surface px-4 py-2.5 text-left font-normal text-soft">{f}</th>
                   {v.map((x, i) => <td key={i} className={`px-4 py-2.5 ${x === "—" ? "text-muted" : ""}`} title={x === "—" ? "not included" : undefined}>

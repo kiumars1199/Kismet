@@ -75,6 +75,15 @@ describe("resolveLink: the market id the card uses", () => {
     expect(id("https://polymarket.com/event/nfl-ind-hou-2026-11-20/nfl-ind-hou-2026-11-20-spread")).toBe("102");
     expect(id("https://polymarket.com/event/nfl-ind-hou-2026-11-20")).toBe("101");
   });
+  // Jan 1: the first bet of an event had closed and its link answered "couldn't find an open bet", with the others open
+  it("event slug alone, told which bets are open → the first open one; the first of all when none is, or when not told", () => {
+    const p = parseLink("https://polymarket.com/event/nfl-ind-hou-2026-11-20")!;
+    expect(resolveLink(p, store, (m) => m.id !== "101")?.id).toBe("102");
+    expect(resolveLink(p, store, () => true)?.id).toBe("101");
+    expect(resolveLink(p, store, () => false)?.id).toBe("101");   // the caller says it is closed, as before
+    // a link that names one bet is that bet, open or not: the person asked about it
+    expect(resolveLink(parseLink("https://polymarket.com/event/nfl-ind-hou-2026-11-20/nfl-ind-hou-2026-11-20-moneyline")!, store, (m) => m.id !== "101")?.id).toBe("101");
+  });
   it("polymarket.us twin slug → the international market's id; a US-only market → its us- id", () => {
     expect(id("https://polymarket.us/event/aec-nfl-101")).toBe("101");
     expect(id("https://polymarket.us/event/aec-nba-7")).toBe("us-7");

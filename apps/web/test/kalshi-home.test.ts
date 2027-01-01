@@ -232,6 +232,19 @@ describe("live quotes: one batched call, 10 s cache, 3 s timeout, fall back to t
     expect((await liveQuotes(["F-1"], { fetch: f as unknown as typeof fetch, allow: async () => false })).size).toBe(0);
     expect(f).not.toHaveBeenCalled();
   });
+  it("no answer: the price this server read last is used when it is newer than the caller's own, with the time it was read (Jan 1)", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let t = 1_000_000_000;
+    const now = () => t, no = (async () => new Response("no", { status: 429 })) as unknown as typeof fetch;
+    const ok = (async () => body({ ...m1, ticker: "G-1" }, { ...m1, ticker: "H-1", no_ask_dollars: undefined, no_ask: 0 })) as unknown as typeof fetch;
+    await liveQuotes(["G-1", "H-1"], { fetch: ok, now });
+    t += 60_000;
+    const q = await liveQuotes(["G-1", "H-1"], { fetch: no, now, since: 999_000 });
+    expect([...q.keys()]).toEqual(["G-1"]);   // H-1 had no seller on one side then; it may have one now
+    expect(q.get("G-1")).toMatchObject({ at: 1_000_000 });
+    expect((await liveQuotes(["G-1"], { fetch: no, now, since: 1_000_030 })).size).toBe(0);   // the caller's own price is newer
+    expect((await liveQuotes(["G-1"], { fetch: no, now })).size).toBe(0);   // Live: right now or not at all
+  });
 });
 
 describe("the Kalshi bets list", () => {

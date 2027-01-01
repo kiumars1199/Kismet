@@ -76,3 +76,15 @@ describe("the limit card", () => {
     expect(line.textContent).toBe("On Pro or Premium, your first 7 days are free. Cancel anytime.");
   });
 });
+
+// Review, Jan 1: "Sign up free" carried the address, which a pasted link that meets the limit does not change.
+describe("where Sign up free comes back to", () => {
+  it("the bet that was asked for, not the one in the address", async () => {
+    const { limitNext } = await import("@/components/check/CheckClient");
+    expect(limitNext({ m: "B", side: 1 }, "m=A&side=0")).toBe("/check?m=B&side=1");
+    expect(limitNext({ m: "kalshi:X Y" }, "")).toBe("/check?m=kalshi%3AX%20Y&side=0");
+    expect(limitNext({ link: "https://polymarket.com/event/a-b?tid=1" }, "m=A&side=0")).toBe("/check?find=https%3A%2F%2Fpolymarket.com%2Fevent%2Fa-b%3Ftid%3D1");
+    expect(limitNext(undefined, "m=A&side=0"), "a card the server drew: the address is the bet").toBe("/check?m=A&side=0");
+    expect(limitNext(undefined, "")).toBe("/check");
+  });
+});

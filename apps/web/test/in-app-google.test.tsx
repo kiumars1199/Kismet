@@ -32,6 +32,7 @@ const UA = {
   xIos: `${IOS} Mobile/15E148 Twitter for iPhone/10.40`,
   plainWebViewIos: `${IOS} Mobile/15E148`,
   ipadWebView: "Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 SomeApp/3.1",
+  ipodWebView: "Mozilla/5.0 (iPod touch; CPU iPhone OS 15_8 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
   edgeIos: `${IOS} Version/17.0 EdgiOS/126.0.2592.56 Mobile/15E148 Safari/605.1.15`,
   duckIos: `${IOS} Version/17.5 Mobile/15E148 DuckDuckGo/7 Safari/605.1.15`,
   googleAppIos: `${IOS} GSA/323.0.647062479 Mobile/15E148 Safari/604.1`,
@@ -45,7 +46,7 @@ describe("inAppBrowser", () => {
     ["tiktokIos", "TikTok"], ["tiktokAndroid", "TikTok"], ["instagramIos", "Instagram"], ["instagramAndroid", "Instagram"],
     ["facebookIos", "Facebook"], ["facebookAndroid", "Facebook"], ["threadsIos", "Threads"], ["snapchatIos", "Snapchat"],
     ["linkedinIos", "LinkedIn"], ["otherAndroidApp", "this app"],
-    ["xIos", "this app"], ["plainWebViewIos", "this app"], ["ipadWebView", "this app"],   // Jan 1: an iPhone app we cannot name
+    ["xIos", "this app"], ["plainWebViewIos", "this app"], ["ipadWebView", "this app"], ["ipodWebView", "this app"],   // Jan 1: an iPhone app we cannot name
   ] as const)("%s → %s", (key, app) => expect(inAppBrowser(UA[key])).toBe(app));
   it.each(["safari", "chromeIos", "firefoxIos", "edgeIos", "duckIos", "googleAppIos", "chromeAndroid", "samsung", "firefoxAndroid", "desktop", "facebookPreview", "googlebot"] as const)(
     "%s is a real browser", (key) => expect(inAppBrowser(UA[key])).toBeNull());

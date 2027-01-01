@@ -116,14 +116,19 @@ export function unreadLinkText(input: string): string | null {
 
 type Idx = { markets: StoreMarket[]; bySlug: Map<string, StoreMarket[]> };
 
-/** The market the cards use for this link, or null. Prefers the most specific segment (market slug / ticker). */
-export function resolveLink(p: ParsedLink, store: Idx): StoreMarket | null {
+/** The market the cards use for this link, or null. Prefers the most specific segment (market slug / ticker).
+ *  `open`: which bets can still be placed. A link to a whole event (a game, "what will the high be") names none of its bets, and the
+ *  first one we hold stood for it. Once that one had closed (the noon line of a day's weather, the first-half bet of a game still on),
+ *  the answer was "We couldn't find an open bet at that link" with the event's other bets open (Jan 1). The first open one stands for it. */
+export function resolveLink(p: ParsedLink, store: Idx, open?: (m: StoreMarket) => boolean): StoreMarket | null {
   const low = p.parts.map((s) => s.toLowerCase());
   const has = (v: string | null | undefined) => !!v && low.includes(v.toLowerCase());
   if (p.venue === "kalshi") return store.markets.find((m) => has(m.kalshi_matched_ticker ?? m.kalshi_ticker)) ?? null;
   if (p.venue === "polymarket") {
     const specific = store.markets.find((m) => m.venue !== "us" && has(m.market_slug));
-    return specific ?? (store.bySlug.get(low[0]!) ?? []).find((m) => m.venue !== "us") ?? null;
+    if (specific) return specific;
+    const event = (store.bySlug.get(low[0]!) ?? []).filter((m) => m.venue !== "us");
+    return (open && event.find(open)) ?? event[0] ?? null;
   }
   // Polymarket US: a US-only market (id "us-…", slug = US event slug) or an international market with a US twin
   return store.markets.find((m) => has(m.us?.slug)) ?? store.markets.find((m) => m.venue === "us" && (has(m.market_slug) || has(m.slug))) ?? null;

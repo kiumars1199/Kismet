@@ -75,6 +75,22 @@ describe("Kalshi bet detail", () => {
     expect(kalshiDetailFigures(m, s, s.xvenue!.at + 12 * 60).age).toBe("Kalshi price 12 min old");
   });
 
+  it("quote failure after a good look: the price read then stays, not the older crawled one (Jan 1)", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { store, kd, live } = await setup();
+    const id = `kalshi:${TICKER}`;
+    live._setKalshiFetch(quote("0.5250", "0.4800"));
+    const real = Date.now();
+    const first = (await kd.kalshiDetail(store, id))!.sides[0]!;
+    vi.spyOn(Date, "now").mockImplementation(() => real + 60_000);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status: 429 })));
+    const then = (await kd.kalshiDetail(store, id, async () => false))!.sides[0]!;
+    expect(first.ask).toBe(0.525);
+    expect([then.ask, then.xvenue!.at]).toEqual([0.525, first.xvenue!.at]);
+    vi.unstubAllGlobals();
+    vi.mocked(Date.now).mockRestore();
+  });
+
   it("a matched bet reads 'Sharp sportsbooks: N%'", async () => {
     const { store, kd, live } = await setup();
     live._setKalshiFetch(quote("0.8200", "0.1900"));

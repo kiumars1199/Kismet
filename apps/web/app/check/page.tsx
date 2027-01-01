@@ -7,13 +7,16 @@ import { CheckSwitch } from "@/components/check/CheckSwitch";
 import { getMe } from "@/lib/auth/server";
 import { checkWouldLimit } from "@/lib/check/limit";
 import { isOpenIn } from "@/lib/check/open";
+import { authEnabled } from "@/lib/auth/server";
 import { getStoreFor } from "@/lib/data/store";
 
 export const metadata = { title: "Check a bet", description: "Paste a Kalshi or Polymarket link, or type a team, and see the bet's chance, its price and what it pays.", alternates: { canonical: "/check" } };
 
 type Search = Record<string, string | string[] | undefined>;
 
-async function limitedNow(m: string, side: 0 | 1): Promise<boolean> {
+/** false, or who met the limit: "out" for a signed-out visitor (their card offers a free account, and says so from its first paint:
+ *  it was drawn with "See plans" alone and changed under the thumb when the browser learned who was asking), "in" for an account. */
+async function limitedNow(m: string, side: 0 | 1): Promise<false | "in" | "out"> {
   try {
     const me = await getMe();
     // The counter first: it is one small read, and for nearly everyone it says "not used". Only a used-up check needs the store (a fresh server
@@ -24,7 +27,8 @@ async function limitedNow(m: string, side: 0 | 1): Promise<boolean> {
     }
     const store = await getStoreFor(me.tier);
     const market = store.byId.get(m) ?? store.flagsById.get(m);
-    return !!market && isOpenIn(market, store) && market.sides.some((x) => x.side_index === side);   // otherwise the API answers with a note, not the limit
+    if (!market || !isOpenIn(market, store) || !market.sides.some((x) => x.side_index === side)) return false;   // the API answers with a note, not the limit
+    return authEnabled() && !me.user ? "out" : "in";   // as the browser reads /api/me: sign-in is on (never in the demo) and nobody is signed in
   } catch {
     return false;
   }
@@ -46,7 +50,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         <CheckSwitch on="bet" />
       </div>
       {/* no <Suspense>: everything is loaded already, and React would send its placeholder first and this in a late <template>: the page jumped (Dec 24) */}
-      <CheckClient limitedNow={limited} />
+      <CheckClient limitedNow={!!limited} limitedOut={limited === "out"} />
     </div>
   );
 }
