@@ -57,7 +57,10 @@ export function TopicsPicker({ inSettings = false }: { inSettings?: boolean } = 
     isReady: isRepoReady,
     ready: () => Promise.race([repoReady, new Promise((r) => setTimeout(r, 8_000))]),
     current: () => getRepo().profileSnapshot().favorite_topics,
-    save: (next) => getRepo().profile.patch(getRepo().profileSnapshot().topics_off ? { favorite_topics: next, topics_off: false } : { favorite_topics: next }),   // choosing topics turns "Your topics" back on; topics_off is only written when set, so a save never depends on the migration
+    // The wait above gives up after 8 s, and on a slow phone the account can take longer (Jan 1). The save then went to this browser's
+    // own store and "worked": the tiles stayed picked until the account arrived, and un-picked themselves with nothing said. Said as
+    // a failed save instead: the tile falls back at once, with the line under it, and the next tap tries again.
+    save: (next) => !isRepoReady() ? Promise.reject(new Error("the account had not loaded")) : getRepo().profile.patch(getRepo().profileSnapshot().topics_off ? { favorite_topics: next, topics_off: false } : { favorite_topics: next }),   // choosing topics turns "Your topics" back on; topics_off is only written when set, so a save never depends on the migration
     flush: (list) => {
       const repo = getRepo();
       (repo as unknown as { flushProfile?: (p: object) => void }).flushProfile?.(repo.profileSnapshot().topics_off ? { favorite_topics: list, topics_off: false } : { favorite_topics: list });
