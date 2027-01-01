@@ -15,7 +15,7 @@ import { askedIndex, nearSides, spreadSides, totalSides, winSides, withoutLine }
 import { oddsAsked, polySidesBy, teamsBy } from "@/lib/check/odds";
 import { fullTeams, phraseFirst } from "@/lib/check/phrase-first";
 import { wordsOf } from "@/lib/check/spread";
-import { polyWinner, winnerAsked } from "@/lib/check/winner";
+import { PART_WINNER, polyWinner, winnerAsked } from "@/lib/check/winner";
 import { finished } from "@/lib/search/finish";
 import { leagueTitle, seasonWins } from "@/lib/search/spelling";
 import { eachOf, inTurns, severalAsked } from "@/lib/check/several";
@@ -148,7 +148,7 @@ function find(store: Store, typed: string, kalshi: boolean, tz?: string): Parlay
   const byLine = kalshi && !spread && !totals && !chance && !p.pays && !odds;
   const seen = new Set<string>();
   for (const { market: m, side } of spread ?? [...(who?.bets ?? totals ?? []), ...(who?.only ? [] : asTyped(wholeFirst(gamesFirst(page.rows), p.text)).map((x) => ({ market: x.market, side: undefined })))]) {
-    if (seen.has(m.id) || (teams && !teams.has(m.id)) || !(kalshi ? m.category === "sports" : isGameMarket(m)) || !honestBetOk(m, now)) continue;
+    if (seen.has(m.id) || (teams && !teams.has(m.id)) || !(kalshi ? m.category === "sports" : isGameMarket(m) || (m.category === "sports" && PART_WINNER.test(m.question))) || !honestBetOk(m, now)) continue;
     seen.add(m.id);
     if ((m.starts_at ?? Infinity) <= now || pastDated(`${m.question} ${m.event}`, now, m.closes_at)) continue;
     const game = kalshi ? kalshiGameKey(m) : gameId(m).key;

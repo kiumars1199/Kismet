@@ -17,6 +17,22 @@ const plainSide = (q: string): string => {
   return no ? `${no[1] ?? no[2] ?? no[3] ?? no[4]} won't win` : yes ? `${yes[1] ?? yes[2]} win` : q;
 };
 
+/** Polymarket's bet on who wins a half or a quarter: "Chiefs vs. Chargers: 1Q Moneyline". */
+export const PART_WINNER = /: [1-4][QH] Moneyline$/;
+const PART_WORDS = /\b(?:wins?|winning|winner|ml|m\/l|money\s?line|leads?|leading|ahead)\b/i, PART_LOSES = /\b(?:los(?:e|es|ing)|trail(?:s|ing)?|behind|not|won[’']?t)\b/i;
+/** "chiefs win first quarter" listed them to win it by 7 or more, and "chiefs 1st half winner" said there was no such bet, with that bet open (Jan 1).
+ *  The side of the team named; "best" = no team of this bet is named, or both are. null = another kind of bet; undefined = not such a search. */
+export function partWinner(q: string, p: ParsedQuery): ((m: Pick<Market, "question" | "niche" | "sides">) => 0 | 1 | "best" | null) | undefined {
+  const lose = PART_LOSES.test(q);
+  if (!p.periods || /\d\s*(?:points?|pts)|[+-]\d|\b(?:by|over|under|cover)\b/i.test(q) || !(lose || PART_WORDS.test(q))) return undefined;
+  const named = wordsOf(p.text.join(" "));
+  return (m) => {
+    if (!PART_WINNER.test(m.question)) return null;
+    const [a, b] = m.sides.map((s) => named.some((w) => polyTeam(m.niche, s.outcome).has(w))) as [boolean, boolean];
+    return a === b ? "best" : a !== lose ? 0 : 1;
+  };
+}
+
 /** What such a search asks for. `named`: the words before the verb; `near`: the last of them; `rest`: the search without the verb. */
 export interface WinnerAsk { named: string[]; near: string; not: boolean; lose: boolean; cover: boolean; rest: string }
 /** undefined = no such words, or something else after them ("colts win super bowl").

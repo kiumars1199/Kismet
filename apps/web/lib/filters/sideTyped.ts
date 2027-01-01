@@ -2,7 +2,7 @@
 // and "lakers -5.5" gave "Not Los Angeles Lakers wins by over 5.5" (Dec 29). Check a bet and All bets have the same rules in lib/check/.
 import { oddsAsked, polySidesBy } from "@/lib/check/odds";
 import { polyCover, polySpread, spreadAsked, spreadOff, wordsOf } from "@/lib/check/spread";
-import { polyWinner, winnerAsked, winnerIs } from "@/lib/check/winner";
+import { partWinner, polyWinner, winnerAsked, winnerIs } from "@/lib/check/winner";
 import { kalshiSearchRank } from "@/lib/kalshiGame";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
 import { MONEY_WAY, type ParsedQuery } from "@/lib/search/parse";
@@ -60,6 +60,11 @@ export function sideTyped(typed: string, words: string, found: readonly StoreMar
   }
   // "btts arsenal" listed "at least one team not to score" (Jan 1)
   if (BTTS.test(typed)) { const n = /\b(?:no|not)\b/i.test(typed) ? 1 : 0; return (m) => (/\bboth teams to score\b/i.test(m.question) && /^yes$/i.test(m.sides[0]!.outcome) ? m.sides[n] : undefined); }
+  const part = partWinner(typed, asks);
+  if (part && found.some((m) => !m.id.startsWith(KALSHI_ID_PREFIX) && open(m) && part(m) !== null)) return (m) => {
+    const n = m.id.startsWith(KALSHI_ID_PREFIX) ? "best" : part(m);
+    return n === null ? null : n === "best" ? undefined : m.sides[n];
+  };
   const no = ASKS_NOT.test(typed), wins = !no && TO_WIN.test(typed);
   const other = (m: StoreMarket): Side | undefined => (!m.id.startsWith(KALSHI_ID_PREFIX) ? undefined : no ? m.sides[1] : wins && isNamedAnswer(m.kalshi_ticker ?? "", m.sides[0]!.outcome) ? m.sides[0] : undefined);
   // "bulls win" led with "Not Chicago", and "bulls lose" had the Bulls to win as well
