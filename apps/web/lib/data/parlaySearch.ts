@@ -6,6 +6,7 @@ import { fullTitle } from "@/lib/card";
 import { betQuote } from "@/lib/betFigures";
 import { legOf, pastDated } from "@/lib/combos";
 import { apply, nowFor } from "@/lib/filters/apply";
+import { nearLines } from "@/lib/filters/nearLines";
 import { sideTyped } from "@/lib/filters/sideTyped";
 import { FilterState } from "@/lib/filters/state";
 import { namedSides } from "@/lib/check/named-side";
@@ -123,7 +124,7 @@ function find(store: Store, typed: string, kalshi: boolean, tz?: string): Parlay
   // "will the colts win", "colts lose": that team's bet first (it was the likelier team's); "taylor over 80": the over first (Dec 26)
   const who = kalshi && !line ? winSides(store, q, tz) : undefined, totals = kalshi && !line && !who ? totalSides(store, q, tz) : undefined, named = new Set((who?.bets ?? totals)?.map((b) => b.market.id)), way = kalshi ? askedIndex(q) : undefined;
   // "blazers wizards over 224.5": no such bet, so the nearest totals
-  const spread = line ?? (kalshi && !who && !page.rows.length ? nearSides(store, q, tz) : undefined);
+  const spread = line ?? (who || page.rows.length ? undefined : kalshi ? nearSides(store, q, tz) : nearLines(store, q, tz)?.rows);
   const teams = odds && teamsBy(page.rows.map((x) => x.market), odds);
   // Polymarket's bets (Dec 31): "ravens -3.5" listed "Bengals to win, or lose by 3 or less" and "lakers lose" the Lakers to win. The side typed, as on All bets;
   // with only a team typed, that team's side of each bet before the other
