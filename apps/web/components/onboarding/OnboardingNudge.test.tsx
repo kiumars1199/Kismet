@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const patch = vi.fn(async () => ({}));
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({}) }));
 vi.mock("./Tour", () => ({ Tour: () => null }));
-vi.mock("@/lib/repo", () => ({ getRepo: () => ({ profile: { patch } }) }));
+vi.mock("@/lib/repo", () => ({ getRepo: () => ({ profile: { patch }, profileSnapshot: () => ({ onboarded_at: null, default_stake_usd: 100 }) }) }));
 vi.mock("@/lib/repo/hooks", () => ({ useProfile: () => ({ onboarded_at: null, favorite_topics: [] }), useRepoReady: () => true }));
 const { NUDGE_KEY, OnboardingNudge } = await import("./OnboardingNudge");
 
@@ -35,3 +35,11 @@ it("someone who dismissed nothing still sees the line, and nothing is saved for 
   expect(line()).not.toBeNull();
   expect(patch).not.toHaveBeenCalled();
 });
+// Jan 1 (review): dismissing the reminder marks setup as done, and skipped the $10 a finished setup saves. The account kept the $100
+// nobody chose, and "I placed this" on a card counting with $10 logged a $100 bet.
+it("dismissing it saves the $10 usual bet too, when none was ever chosen", async () => {
+  await visit();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Dismiss" })); });
+  expect(patch).toHaveBeenLastCalledWith(expect.objectContaining({ default_stake_usd: 10 }));
+});
+

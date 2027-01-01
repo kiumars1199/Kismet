@@ -1,5 +1,6 @@
 "use client";
 // One-time "Choose your topics" prompt for people who haven't onboarded. Mount at the top of / (Best bets).
+import { stakeAtDone } from "@/lib/onboarding/stake";
 import { LinkPending } from "@/components/shell/LinkPending";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -34,7 +35,8 @@ export function OnboardingNudge({ initial = null }: { initial?: boolean | null }
   useEffect(() => {
     if (!pending || !ready) return;
     setPending(false);
-    getRepo().profile.patch({ onboarded_at: new Date().toISOString() }).then(() => rememberDone(true), (e) => console.error("[nudge] could not save:", e));
+    // with the $10 usual bet a finished setup saves, when none was ever chosen (lib/onboarding/stake): dismissing this skipped that too
+    getRepo().profile.patch({ onboarded_at: new Date().toISOString(), ...stakeAtDone(getRepo().profileSnapshot(), false) }).then(() => rememberDone(true), (e) => console.error("[nudge] could not save:", e));
   }, [pending, ready]);
   const dismiss = () => {
     setHidden(true);

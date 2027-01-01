@@ -2,6 +2,7 @@
 // Onboarding (docs/05 F-19): 3 skippable steps. Topics → favorites; how you bet → default stake; a short tour.
 // Ends on the safe `next` page when sign-in brought one, else Best bets filtered to the chosen topics.
 // Finishing or skipping sets profile.onboarded_at; a failed or slow save shows an error and still navigates.
+import { neverChosen, rememberStakePicked, stakeAtDone, stakeWasPicked } from "@/lib/onboarding/stake";
 import { fetchTwice } from "@/lib/ask";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -22,11 +23,6 @@ import { TOUR_KEY } from "./Tour";
 import { rememberDone } from "./OnboardingNudge";
 
 const STAKES = [10, 25, 50, 100, 250];
-/** A new account's row says $100, which nobody chose: "I placed this" on a card saying "$10 → $10.99" saved a $100 bet (Dec 31). Until an amount is
- *  picked here, a first setup shows $10, the amount every card counts with, and saves it at the end. */
-const UNCHOSEN = 100;
-const neverChosen = (p: { onboarded_at: string | null; default_stake_usd: number }) => !p.onboarded_at && p.default_stake_usd === UNCHOSEN;
-
 const STEPS = [
   { title: "What do you bet on?", line: "Your list opens on these." },
   { title: "How do you bet?", line: "Two quick answers. You can change both anytime in Settings." },
@@ -142,6 +138,9 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   // amount selected, as if it had been lost. Once they type, the field is theirs.
   const [customTyped, setCustomTyped] = useState(false);
   const [stakePicked, setStakePicked] = useState(false);
+  useEffect(() => { if (stakeWasPicked()) setStakePicked(true); }, []);   // picked on an earlier visit to this page (lib/onboarding/stake)
+  // the amount held before they began typing one of their own, to go back to if the box is emptied again
+  const beforeTyping = useRef<{ usd: number; picked: boolean } | null>(null);
   const unchosen = !stakePicked && neverChosen(profile);
   const usual = unchosen ? DEFAULT_PROFILE.default_stake_usd : profile.default_stake_usd;
   const [error, setError] = useState<string | null>(null);
@@ -178,12 +177,15 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
       await settleTopicSaves(2_000);
       const p = await within(getRepo().profile.patch({ onboarded_at: new Date().toISOString(), 
         // the account's own row, now that it has loaded: Skip can be tapped before the screen has it
-        ...(!stakePicked && neverChosen(getRepo().profileSnapshot()) ? { default_stake_usd: DEFAULT_PROFILE.default_stake_usd } : {}) }), 8_000);
+        ...stakeAtDone(getRepo().profileSnapshot(), stakePicked) }), 8_000);
       rememberDone(true);
       const list = pendingTopics() ?? p.favorite_topics;   // still pending after the cap: the chosen list; else the confirmed one
       if (list.length) topics = list;
     } catch (e) {
       console.error("[onboarding] could not save:", e);
+      // The sports they picked still decide the list they land on (Jan 1): with none named here it opened on every sport, and the
+      // "view" in that address also keeps the saved ones from being applied on the way.
+      try { const list = pendingTopics() ?? getRepo().profileSnapshot().favorite_topics; if (list.length) topics = list; } catch { /* no list: every sport */ }
       if (typeof navigator !== "undefined" && navigator.onLine === false) {   // the connection went while saving: same as above
         started.current = false;
         setBusy(false);
@@ -224,7 +226,19 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
   // "0" or "." in the Other field is no amount (Jan 1): it counted as a choice, so the never-chosen $100 lit up and the $10 was not saved at the end.
   // It is not a choice, and it does not undo one either (Jan 1, review): $100 tapped, then "0" typed in Other, marked nothing as chosen
   // again, and the end of setup wrote $10 over the $100 they had picked.
-  const setStake = (usd: number) => { if (!(usd > 0)) return; setStakePicked(true); saveChoice({ default_stake_usd: usd }); };
+  const setStake = (usd: number) => { if (!(usd > 0)) return; setStakePicked(true); rememberStakePicked(true); saveChoice({ default_stake_usd: usd }); };
+  // Every key typed in "Other $" is saved, so "75" typed and then deleted left $7 on the account, with the box empty and no amount lit
+  // (Jan 1). An emptied box goes back to what was there before the typing began.
+  const typeStake = (text: string) => {
+    if (!customTyped) beforeTyping.current = { usd: profile.default_stake_usd, picked: stakePicked };
+    setCustomTyped(true); setCustom(text);
+    const usd = otherStakeUsd(text);
+    if (usd > 0) return setStake(usd);
+    const was = beforeTyping.current;
+    if (!was || profile.default_stake_usd === was.usd) return;
+    setStakePicked(was.picked); rememberStakePicked(was.picked);
+    saveChoice({ default_stake_usd: was.usd });
+  };
   const choice = (on: boolean) =>
     `flex min-h-12 items-center rounded-button border px-4 py-3 text-left text-sm ${on ? "border-accent bg-accent-bg text-accent" : "border-border bg-input text-soft hover:border-accent-border hover:text-text"}`;
 
@@ -297,7 +311,7 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
               <label className="flex items-center gap-2 rounded-button border border-border bg-input px-4 text-sm text-muted focus-within:border-accent">
                 Other $
                 <input inputMode="decimal" /* with the point: "7.50" typed on the digits-only pad lost it and saved $750 (Dec 27) */ value={customTyped || STAKES.includes(usual) ? custom : String(usual)} placeholder="—"
-                  onChange={(e) => { const v = otherStakeText(e.target.value); setCustomTyped(true); setCustom(v); setStake(otherStakeUsd(v)); }}
+                  onChange={(e) => typeStake(otherStakeText(e.target.value))}
                   aria-label="Other stake in dollars" className="w-20 bg-transparent py-3 text-base text-text tabular-nums placeholder:text-muted focus:outline-none" />
               </label>
             </div>
