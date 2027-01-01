@@ -3,6 +3,7 @@ import { getMe } from "@/lib/auth/server";
 import { canBeta } from "@/lib/beta";
 import { getKalshiIndex, getPolymarketIndex, getStoreFor, keepAlive } from "@/lib/data/store";
 import { firstLoadHeader, step } from "@/lib/data/firstLoad";
+import { countListed } from "@/lib/data/kalshi-index";
 import { countUnpriced } from "@/lib/data/polymarket-index";
 import { withStore } from "@/lib/data/respond";
 import { settledCount } from "@/lib/data/counts";
@@ -27,8 +28,9 @@ export async function GET() {
   // it (no page shows it): past a moment the answer goes out with the priced ones, and the file finishes loading for the first search (Dec 25).
   // Only after the two above (Dec 26): started with them, unpacking it held up the very bets the visitor waits for (one processor does it all).
   const pmIx = await soon(getPolymarketIndex());
-  const kalshi = kIx?.rows.length ?? 0;
   return withStore((store) => {
+    // The bets All bets lists, not every one read: "1,404 bets open on Kalshi" became "2,766 open on Kalshi" once a topic was picked (Jan 1)
+    const kalshi = kIx ? countListed(kIx, process.env.DATA_CLOCK === "scan" ? store.meta.scanned_at : undefined) : 0;
     const topics: Record<string, number> = {};
     for (const m of store.markets) for (const id of topicsOf(m)) topics[id] = (topics[id] ?? 0) + 1;
     const body: MetaResponse = {
