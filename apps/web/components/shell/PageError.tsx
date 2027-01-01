@@ -103,6 +103,10 @@ function Screen({ error, reset }: { error: Error & { digest?: string }; reset: (
   const retry = useRef(again);
   retry.current = again;
   const updating = staleBuild(error);   // that screen reloads the page by itself: a "try again" would take its timer away
+  // This screen takes a page's place without a word (Jan 1, accessibility read): whatever had the focus is gone with the page, so a
+  // screen reader said nothing and a keyboard started again from the logo. Its heading takes the focus, which also reads it out.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (!updating) heading.current?.focus({ preventScroll: true }); }, [updating]);
   useEffect(() => {
     if (updating) return;
     const onClick = (e: MouseEvent) => {
@@ -123,7 +127,7 @@ function Screen({ error, reset }: { error: Error & { digest?: string }; reset: (
   return (
     <section className="mx-auto flex max-w-xl flex-col items-start gap-4 py-16 md:py-24">
       <p className="font-heading text-sm font-semibold tabular-nums text-negative">500</p>
-      <h1 className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[40px]">Something went wrong on our side</h1>
+      <h1 ref={heading} tabIndex={-1} className="text-[32px] font-bold leading-[1.05] tracking-[-0.02em] outline-none md:text-[40px]">Something went wrong on our side</h1>
       <p className="text-[15px] leading-relaxed text-muted">
         Try again in a moment. If it keeps happening, the <Link href="/status" className="text-accent-hover underline underline-offset-4">status page</Link> shows
         whether the data is refreshing.

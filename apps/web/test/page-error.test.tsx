@@ -27,6 +27,12 @@ describe("PageError", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(screen.getByText("the page")).toBeTruthy();
   });
+  it("its heading takes the focus the broken page took with it, so it is read out and a keyboard starts there (Jan 1)", () => {
+    boom = () => { throw new Error("broken"); };
+    render(<Boundary path="/a"><Page /></Boundary>);
+    expect(document.activeElement).toBe(screen.getByRole("heading"));
+    expect(screen.getByRole("heading").getAttribute("tabindex")).toBe("-1");   // focusable by the page, not a stop on the way round
+  });
   it("Try again asks the server for the page again: what it sent the first time is the failure itself", () => {
     const refresh = vi.fn();
     boom = () => { throw new Error("broken"); };
