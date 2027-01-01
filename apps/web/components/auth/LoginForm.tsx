@@ -628,7 +628,14 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
                   <p data-testid="early-forgot-late" className="late-note hidden text-sm text-text peer-target/forgot:block">{lateNote}</p>
                 </>
               ))}
-              {note && <p role="status" className="text-sm leading-relaxed text-soft">{note}</p>}
+              {/* What "Forgot password?" answers with. The part of the page that speaks is here before the words are (Jan 1): a message that
+                  arrived together with its own status box was not reliably read out, so the button seemed to do nothing. Empty, it takes
+                  no room (the margin takes back the form's gap). Log in only: it is the only place that has the button. */}
+              {mode === "login" && (
+                <div role="status" className={note ? undefined : "-mt-1.5 md:-mt-3"}>
+                  {note && <p data-testid="forgot-note" className="text-sm leading-relaxed text-soft">{note}</p>}
+                </div>
+              )}
               {/* the reset link is in their inbox too: the same one tap there as on "Check your email". For the address it was sent to,
                   whether or not it has an account (the note above doesn't say either). */}
               {note === RESET_SENT && resetInbox && (
