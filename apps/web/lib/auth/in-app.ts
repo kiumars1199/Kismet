@@ -24,7 +24,7 @@ export function inAppBrowser(userAgent: string | null | undefined, standalone = 
   // iPhone and iPad (Jan 1): an app we could not name kept the Google button, and it ended on Google's error page all the same. Every
   // real browser there (Safari, Chrome, Firefox, Edge, the search apps) ends its name with "Safari/…"; an app's own built-in browser
   // does not, and that is the very thing Google refuses. A page on the home screen has no "Safari/" either, and is not an app's browser.
-  if (!standalone && /\((?:iPhone|iPad|iPod)[;)]/.test(ua) && /AppleWebKit\//.test(ua) && !/Safari\//.test(ua)) return "this app";
+  if (!standalone && /\((?:iPhone|iPad|iPod(?: touch)?)[;)]/.test(ua) && /AppleWebKit\//.test(ua) && !/Safari\//.test(ua)) return "this app";
   return null;
 }
 
