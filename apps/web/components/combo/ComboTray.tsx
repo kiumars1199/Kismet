@@ -9,7 +9,8 @@ import { ExternalLink } from "@/components/kit/icons";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { btn, btnGhost, btnPrimary } from "@/components/kit";
-import { allOnKalshi, combo, droppedNote, KALSHI_CHANCES, kalshiComboEdge, legChance, MIN_LEGS, multiplyLine, type Leg } from "@/lib/combos";
+import { parlayGapLine } from "@/lib/kalshiChance";
+import { allOnKalshi, combo, droppedNote, KALSHI_CHANCES, kalshiComboEdge, legChanceWords, MIN_LEGS, multiplyLine, type Leg } from "@/lib/combos";
 import { kalshiPaysText } from "@/lib/kalshiHome";
 import { winsPhrase, LONG_SHOT_LINE, winsAbout } from "@/lib/format";
 import { legName } from "@/lib/legName";
@@ -154,6 +155,7 @@ export function ComboTray() {
 
 export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[]; onRemove: (id: string) => void; onClear: () => void }) {
   const c = combo(legs);
+  const gap = parlayGapLine(legs.map((l) => ({ title: legName(l), gap: l.gap })));
   const ready = legs.length >= MIN_LEGS;
   const kalshiOn = useKalshiCheck();
   const trade = useTradeConfig();
@@ -210,7 +212,7 @@ export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[];
             <div className="min-w-0 flex-1">
               <p className="line-clamp-3 break-words text-sm font-medium">{legName(l)}</p>
               {/* a Kalshi title already names the side: "Bet Not Houston wins by over 7.5 points" sat under it in Kalshi's own words (Dec 29) */}
-              <p className="text-xs text-muted">{allOnKalshi([l]) ? "" : `Bet ${l.outcome} · `}Pays {legPaysText(l)} after fee · {legChance(l)} chance to win{allOnKalshi([l]) ? "" : " (cautious)"}</p>
+              <p className="text-xs text-muted">{allOnKalshi([l]) ? "" : `Bet ${l.outcome} · `}Pays {legPaysText(l)} after fee · {legChanceWords(l)}{l.gap ? "" : " to win"}{allOnKalshi([l]) ? "" : " (cautious)"}</p>
             </div>
             <a href={l.url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 flex-none items-center px-2 text-[13px] text-accent-hover hover:text-accent-soft">
               Open<span className="sr-only"> {legName(l)} on {l.kalshi_ticker ? "Kalshi" : "Polymarket"}</span> <ExternalLink size={13} className="inline-block align-[-2px]" />
@@ -232,6 +234,7 @@ export function Body({ id, legs, onRemove, onClear }: { id: string; legs: Leg[];
               <dd className={`font-semibold ${c.has_edge ? "text-accent-softer" : "text-warning"}`}>{c.has_edge ? "Beats it" : "Doesn't beat it"}</dd>
             </div>
           </dl>
+          {gap && <p data-testid="parlay-gap" className="text-[13px] text-text">{gap}</p>}
           <p className="text-xs leading-relaxed text-muted">
             {multiplyLine(legs)} {allOnKalshi(legs) ? KALSHI_CHANCES : `Chances are our cautious ones (our central estimate is ${chancePct(c.q)}).`} Payouts include each
             bet&apos;s fee: every bet bought and the winnings rolled into the next. Prices are looked up again every minute while you&apos;re here.
