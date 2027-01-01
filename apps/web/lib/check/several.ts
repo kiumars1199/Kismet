@@ -5,22 +5,26 @@ const BETWEEN = /\s*,\s*|\s+(?:and|plus|with|w\/|or|vs?\.?|&|\+|\/)\s+|(?<=[a-z]
 /** Kinds of bet, not a bet by themselves: "chiefs, over" is not two searches, and a list of every "points" bet is slow to make. */
 const KIND = /^(?:over|under|totals?|points?|pts|rebounds?|assists?|yards|yds|goals?|runs?|spreads?|ml|win(?:s|ner)?|yes|no|to|the|vs?|game|games|today|tonight|tomorrow)$/i;
 
-/** The searches typed in one. `teams`: nothing stands between the words, so each must be a team by itself. undefined = just one search, or too many. */
-export function severalAsked(q: string): { parts: string[]; teams: boolean } | undefined {
+/** Between two searches that are both asked for: "chiefs and lakers". An "or", a comma or a slash leaves each one on its own. */
+const BOTH = /\s(?:and|plus|with|w\/|vs?\.?|&|\+)\s/i;
+
+/** The searches typed in one. `teams`: nothing stands between the words, so each must be a team by itself. `any`: "celtics or knicks", where one may have no
+ *  bets today (Jan 1: the Celtics' game was hidden because the Knicks had none). undefined = just one search, or too many. */
+export function severalAsked(q: string): { parts: string[]; teams: boolean; any: boolean } | undefined {
   const clean = q.replace(PARLAY, " ").replace(/[?!.]+$/, "").replace(/\s+/g, " ").trim(), said = clean.split(BETWEEN).filter(Boolean), teams = said.length < 2;
   const parts = [...new Set(teams ? clean.split(/\s+/) : said)];
-  return parts.length > 1 && parts.length <= MOST && !parts.some((p) => KIND.test(p)) && parts.every((p) => (teams ? /^\d*[a-z]{2,}$/i.test(p) : p.length > 1)) ? { parts, teams } : undefined;
+  return parts.length > 1 && parts.length <= MOST && !parts.some((p) => KIND.test(p)) && parts.every((p) => (teams ? /^\d*[a-z]{2,}$/i.test(p) : p.length > 1)) ? { parts, teams, any: !teams && !BOTH.test(clean) } : undefined;
 }
 
-/** Each search's results, in the order typed. undefined when one finds nothing; the longest is tried first, as the likeliest to be unknown, so that ends soon. */
-export function eachOf<T>(parts: readonly string[], find: (part: string) => T[]): T[][] | undefined {
+/** Each search's results, in the order typed. undefined when one finds nothing (with `any`: when all do); the longest is tried first, as the likeliest to be unknown, so that ends soon. */
+export function eachOf<T>(parts: readonly string[], find: (part: string) => T[], any = false): T[][] | undefined {
   const found = new Map<string, T[]>();
   for (const p of [...parts].sort((a, b) => b.length - a.length)) {
     const list = find(p);
-    if (!list.length) return undefined;
-    found.set(p, list);
+    if (list.length) found.set(p, list);
+    else if (!any) return undefined;
   }
-  return parts.map((p) => found.get(p)!);
+  return found.size ? parts.flatMap((p) => (found.has(p) ? [found.get(p)!] : [])) : undefined;
 }
 
 /** In turns: every one's first, then every one's second. */
