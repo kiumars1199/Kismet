@@ -9,6 +9,7 @@ import { checkWouldLimit } from "@/lib/check/limit";
 import { isOpenIn } from "@/lib/check/open";
 import { authEnabled } from "@/lib/auth/server";
 import { getStoreFor } from "@/lib/data/store";
+import { hasSessionCookie } from "@/lib/zone-server";
 
 export const metadata = { title: "Check a bet", description: "Paste a Kalshi or Polymarket link, or type a team, and see the bet's chance, its price and what it pays.", alternates: { canonical: "/check" } };
 
@@ -42,6 +43,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   // and no reserved screenful that would collapse later. Anything unknown (a paid plan, no ?m=, an unknown market, a store that can't
   // say) keeps the reservation until the API answers: the height is never released on a guess.
   const limited = m ? await limitedNow(m, sp.side === "1" ? 1 : 0) : false;
+  // No session cookie and sign-in on: nobody is signed in, known before the browser has asked (the header's own rule, app/layout.tsx).
+  // Kalshi rows say "Opens after a free sign-up" from their first paint, instead of growing a line once /api/me has answered.
+  const noSession = authEnabled() && !(await hasSessionCookie());
   return (
     <div className="mx-auto flex w-full max-w-[760px] flex-col gap-5">
       <div>
@@ -50,7 +54,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         <CheckSwitch on="bet" />
       </div>
       {/* no <Suspense>: everything is loaded already, and React would send its placeholder first and this in a late <template>: the page jumped (Dec 24) */}
-      <CheckClient limitedNow={!!limited} limitedOut={limited === "out"} />
+      <CheckClient limitedNow={!!limited} limitedOut={limited === "out"} noSession={noSession} />
     </div>
   );
 }
