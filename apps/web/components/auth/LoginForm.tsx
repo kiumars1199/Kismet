@@ -83,6 +83,9 @@ export const RESENT = "Sent again. Open the newest email.";
 /** Under the email field, once, when the address looks like a slip (lib/auth/email-typo.ts). */
 export const TYPO_ASK = "Did you mean:";
 export const TYPO_KEEP = "Tap it to fix. If yours is right, press the button again.";
+/** "Forgot password?" while its email is being asked for, and how long a second tap for the same address is answered without sending again. */
+export const FORGOT_SENDING = "Sending…";
+export const FORGOT_HOLD_MS = 30_000;
 /** Under "Check your email": what to do when it doesn't show up. */
 export const EMAIL_HINT = "Not there after a minute? Look in your spam folder, and check the address above for a typo.";
 
@@ -317,6 +320,10 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
 
   const [resetTo, setResetTo] = useState("");   // the address the reset link went to (the box can be edited afterwards)
   const resetInbox = inboxLink(resetTo);
+  // While the reset email is being asked for, the button that was pressed says so (Jan 1). It used to look untouched while the big
+  // button above it read "One moment…", as if a log-in were under way.
+  const [forgetting, setForgetting] = useState(false);
+  const sentReset = useRef({ to: "", at: 0 });
   async function forgot() {
     const el = document.getElementById(ids.email) as HTMLInputElement | null;
     setError("");
@@ -326,15 +333,22 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
       return;
     }
     if (heldForTypo()) return;   // "sam@gmial.com": it said a link was on its way, to an address that isn't theirs (Dec 29)
+    // Tapped again for the address a link just went to (Jan 1): each tap sent another email and used one of the five an address gets
+    // in 15 minutes, so a few impatient taps ended on "Too many reset emails". Within half a minute the answer is the one already
+    // given; nothing more is sent.
+    if (sentReset.current.to === email.trim() && Date.now() - sentReset.current.at < FORGOT_HOLD_MS) return setNote(RESET_SENT);
     setNote("");
     setState("busy");
+    setForgetting(true);
     const res = await post("/api/auth/reset", { email: email.trim() });
+    setForgetting(false);
     setState("idle");
     // Same answer whether or not the address has an account; only a rate limit or a bad address says otherwise. And only when the
     // server answered: with no connection (or the server down) this said "we sent a reset link" and the person waited for an email
     // that was never asked for (Dec 25).
     if (!res?.ok) return setError(await errorOf(res, RESET_NOT_SENT));
     setResetTo(email.trim());
+    sentReset.current = { to: email.trim(), at: Date.now() };
     setNote(RESET_SENT);
     keepResetNext(next);   // where they were headed: the new-password page offers it instead of only Today
   }
@@ -592,7 +606,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
               {!GOOGLE && terms}
               {ready ? (
                 <button type="submit" className={`${btnPrimary} min-h-12 text-[15px]`} disabled={busy}>
-                  {busy ? "One moment…" : mode === "signup" ? "Create account" : "Log in"}
+                  {busy && !forgetting ? "One moment…" : mode === "signup" ? "Create account" : "Log in"}
                 </button>
               ) : (
                 <>
@@ -615,8 +629,8 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
               )}
               {/* only where there is a password to forget: on /signup it sat under "Create account" (Dec 23) */}
               {mode === "login" && (ready ? (
-                <button type="button" onClick={forgot} disabled={busy} className="min-h-11 w-fit text-sm text-accent-hover underline-offset-4 hover:underline">
-                  Forgot password?
+                <button type="button" onClick={forgot} disabled={busy} className="min-h-11 w-fit text-sm text-accent-hover underline-offset-4 hover:underline disabled:cursor-progress disabled:opacity-60">
+                  {forgetting ? FORGOT_SENDING : "Forgot password?"}
                 </button>
               ) : (
                 <>
