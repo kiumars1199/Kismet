@@ -28,6 +28,11 @@ export function eventDuplicatesTitle(title: string, event: string): boolean {
 export function TeaserView({ t, path, zone = null }: { t: Teaser; path: string; zone?: string | null }) {
   const closes = t.closes_at ? new Date(t.closes_at * 1000) : null;
   const next = encodeURIComponent(path);
+  // The side this page is named and priced for (its link's own: /m/<id>?side=1 is "Bengals to beat Ravens"). "Check this bet" always
+  // checked the first side: under the Bengals' name it opened the Ravens' check, and signed out that is the day's one free check (Jan 1).
+  // …and only when the page really is named for it: a bet whose other side has no name we can work out keeps the first side's
+  // name and price whatever the link says (lib/teaser.ts onSide), and the check must be the one for what is on the page (review, Jan 1).
+  const side = /[?&]side=1(?:&|$)/.test(path) && t.on_side === 1 ? 1 : 0;
   return (
     <article className="mx-auto flex w-full max-w-[720px] flex-col gap-4 py-2 md:gap-6 md:py-10" data-testid="teaser">
       <header className="flex flex-col gap-2 md:gap-3">
@@ -67,7 +72,7 @@ export function TeaserView({ t, path, zone = null }: { t: Teaser; path: string; 
         {/* T-wt2d: "Check this bet" beside "Add to parlay checker", one row of two 44 px links under Sign up free (quiet: the sign-up is the main action) */}
         {t.kind === "market" ? (
           <div data-testid="teaser-checks" className="flex flex-wrap items-center gap-x-5">
-            <Link href={`/check?m=${encodeURIComponent(t.id)}&side=0`} className="inline-flex min-h-11 items-center text-sm font-medium text-muted underline underline-offset-4 hover:text-text">Check this bet</Link>
+            <Link href={`/check?m=${encodeURIComponent(t.id)}&side=${side}`} className="inline-flex min-h-11 items-center text-sm font-medium text-muted underline underline-offset-4 hover:text-text">Check this bet</Link>
             <Link href={`/check/combo?m=${encodeURIComponent(t.id)}`} className="inline-flex min-h-11 items-center text-sm text-muted underline underline-offset-4 hover:text-text">Add to parlay checker</Link>
           </div>
         ) : null}

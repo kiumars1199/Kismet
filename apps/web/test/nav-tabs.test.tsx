@@ -39,6 +39,13 @@ describe("navigation", () => {
     expect(screen.getByRole("link", { name: /Check a bet/ }).getAttribute("href")).toBe("/check");
     expect(TABS.map((t) => t.label)).toEqual(["Today", "Parlay", "My bets"]);   // the three tabs are untouched
   });
+  // Jan 1: the menu led to "All bets" without one Kalshi bet on it
+  it("All bets opens on Kalshi; every other link goes to its page", () => {
+    render(<AccountMenu />);
+    fireEvent.click(screen.getByRole("button", { name: "Menu" }));
+    expect(screen.getByRole("link", { name: "All bets" }).getAttribute("href")).toBe("/markets?ven=kalshi");
+    expect(screen.getByRole("link", { name: /Results/ }).getAttribute("href")).toBe("/results");
+  });
   it("the menu button toggles aria-expanded, lists the links and Log out, and Esc closes it and returns focus", () => {
     render(<AccountMenu />);
     const btn = screen.getByRole("button", { name: "Menu" });

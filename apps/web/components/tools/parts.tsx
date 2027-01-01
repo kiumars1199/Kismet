@@ -32,18 +32,22 @@ export function Headline({ label, value, sub, testId }: { label: string; value: 
   return (
     <div className="rounded-inner border border-accent-border bg-accent-bg p-5">
       <div className="text-[13px] text-accent-softer">{label}</div>
-      <div data-testid={testId} className="mt-1 font-heading text-[42px] font-bold leading-[1.05] tracking-[-0.02em] text-accent-soft tabular-nums wrap-anywhere">{value}</div>
+      <div data-testid={testId} className={`mt-1 font-heading ${value.length > 13 ? "text-[28px]" : value.length > 10 ? "text-[42px] max-[359px]:text-[30px]" : "text-[42px]"} font-bold leading-[1.05] tracking-[-0.02em] text-accent-soft tabular-nums wrap-anywhere`}>{value}</div>
       {sub && <div className="mt-1 text-[13px] text-accent-soft wrap-anywhere">{sub}</div>}
     </div>
   );
 }
+
+/** A number is never cut in two: its label wraps instead. On a 320 px phone "−213" read "−21" over "3" and "69.5%" lost its "%" (Jan 1).
+ *  Anything longer, a formula or an absurd amount, may still wrap. */
+const whole = (v: ReactNode) => typeof v === "string" && v.length <= 14;
 
 export function Lines({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className={`${card} divide-y divide-border px-5`}>
       {rows.map(([k, v]) => (
         <div key={k} className="flex items-center justify-between gap-4 py-3 text-sm">
-          <dt className="text-muted">{k}</dt><dd className="min-w-0 text-right font-medium tabular-nums wrap-anywhere">{v}</dd>
+          <dt className="text-muted">{k}</dt><dd className={`text-right font-medium tabular-nums ${whole(v) ? "shrink-0 whitespace-nowrap" : "min-w-0 wrap-anywhere"}`}>{v}</dd>
         </div>
       ))}
     </dl>

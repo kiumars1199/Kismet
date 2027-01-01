@@ -7,3 +7,10 @@ export function withoutDay(q: string, cities: string[] = [], tz?: string): strin
   const p = parse(q, { cities, tz }), when = p.chips.filter((c) => c.kind === "time");
   return when.length && p.text.length ? when.reduce(removeChip, q) : undefined;
 }
+
+/** "nfl tonight" with no game tonight: "nfl", to be offered under the answer, never listed as if it were tonight's (Jan 1: the answer was "No open bets match
+ *  those words. Try a team or a topic.", and NFL is a topic). undefined = no day was typed, or nothing but the day. */
+export function anyDay(q: string, cities: string[] = [], tz?: string): string | undefined {
+  const p = parse(q, { cities, tz }), when = p.chips.filter((c) => c.kind === "time");
+  return when.length && p.topics?.length ? when.reduce(removeChip, q).trim() || undefined : undefined;
+}
