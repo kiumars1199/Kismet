@@ -62,7 +62,8 @@ async function land(url: URL, params: URLSearchParams) {
   const tokenHash = params.get("token_hash");
   // Google sent them back with no code: they pressed Cancel there, or it refused (Jan 1). That read "That link didn't work… tap Email
   // link to get a new one" to someone who never asked for a link, on the Email link tab, and the page they were headed for was lost.
-  if (authEnabled() && !code && !tokenHash && params.get("error")) return go(`/login?error=google-back&next=${encodeURIComponent(next)}`);
+  // An expired emailed link (the one that changes an email address) comes back the same way, with error_code=otp_expired: that is a link.
+  if (authEnabled() && !code && !tokenHash && params.get("error") && !params.get("error_code")?.startsWith("otp")) return go(`/login?error=google-back&next=${encodeURIComponent(next)}`);
   if (!authEnabled() || (!code && !tokenHash)) return go("/login?error=link");
 
   const supabase = await supabaseServer();
