@@ -400,6 +400,9 @@ const SAID: Rule[] = [
   // "nfl upsets", "upset picks": the underdogs (Dec 30: All bets found none, Today listed every bet). "Bills upset Chiefs" is who wins
   [re("upsets|upset (?:picks?|bets?|alerts?|specials?|watch)"), (_, p) => ((p.side = "underdog"), { kind: "side" as const, label: "Underdogs" })],
   // Dec 31: "nba overs", "player points", "lakers win it all" and "will btc go up" found nothing
+  // "ravens cover", "ravens won't cover": "to cover" was read and this taken for a misspelt "over" (Jan 1). A magazine's or an album's is the word
+  [/^covers?(?:\s+the\s+spread)?[?!.]*$/i, (_, p) => (!p.text.length || /^(?:magazine|album|song|time|vogue|sports illustrated|game)$/.test(p.text.at(-1)!) ? said(p, "cover")
+    : (addType(p, "spreads"), { kind: "type" as const, label: "Spreads" }))],
   [re("(overs|unders)"), (m, p) => (addType(p, "totals"), said(p, m[1]!.toLowerCase().slice(0, -1)))],
   [/^players?(?=\s+(?:points|pts|rebounds|assists|threes|3s|yards|touchdowns|tds|goals|shots|strikeouts|hits|home runs|receptions)(?:\s|$|[,;?!.]))/i, (_, p) => (addType(p, "props"), { kind: "type" as const, label: "Props" })],
   [re("(?:number (?:1|one)|#1|no\\.? ?1) songs?"), (_, p) => said(p, "top song")],   // Dec 31
