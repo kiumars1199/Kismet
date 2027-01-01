@@ -83,7 +83,11 @@ describe("where Sign up free comes back to", () => {
     const { limitNext } = await import("@/components/check/CheckClient");
     expect(limitNext({ m: "B", side: 1 }, "m=A&side=0")).toBe("/check?m=B&side=1");
     expect(limitNext({ m: "kalshi:X Y" }, "")).toBe("/check?m=kalshi%3AX%20Y&side=0");
-    expect(limitNext({ link: "https://polymarket.com/event/a-b?tid=1" }, "m=A&side=0")).toBe("/check?find=https%3A%2F%2Fpolymarket.com%2Fevent%2Fa-b%3Ftid%3D1");
+    // only the address: a share's tail names nothing, and can push `next` past what email sign-up keeps (512)
+    expect(limitNext({ link: "https://polymarket.com/event/a-b?tid=1" }, "m=A&side=0")).toBe("/check?find=https%3A%2F%2Fpolymarket.com%2Fevent%2Fa-b");
+    const long = limitNext({ link: `https://polymarket.com/event/a-b?tid=${"x".repeat(470)}` }, "");
+    expect(long).toBe("/check?find=https%3A%2F%2Fpolymarket.com%2Fevent%2Fa-b");
+    expect(limitNext({ link: `https://polymarket.com/event/${"a-".repeat(240)}b` }, "").length, "an address too long to carry: the plain page, not a next that is dropped").toBeLessThanOrEqual(512);
     expect(limitNext(undefined, "m=A&side=0"), "a card the server drew: the address is the bet").toBe("/check?m=A&side=0");
     expect(limitNext(undefined, "")).toBe("/check");
   });
