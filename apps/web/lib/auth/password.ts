@@ -51,6 +51,31 @@ export async function clearResetProof() {
   (await cookies()).delete(RESET_COOKIE);
 }
 
+// "Password changed" was said by the form alone. The proof above is spent the moment the password is saved, so a reload of that page
+// (a phone does it by itself when the tab comes back), or Back to it, read "The link may have expired or been opened somewhere else"
+// seconds after it had worked (Jan 1). This marker only lets the page go on saying what happened: it opens nothing, and it is signed
+// and bound to the account like the proof, under its own label, so neither can stand in for the other.
+// Kept in the proof's own cookie (no second cookie), as `done.<user id>.<ms>.<mac>`: read as a proof, its first part is not a user id.
+export async function markResetDone(userId: string, now = Date.now()) {
+  const key = proofKey();
+  if (!key) return;
+  const body = `${userId}.${now}`;
+  (await cookies()).set(RESET_COOKIE, `done.${body}.${sign(key, `done.${body}`)}`, { ...COOKIE_OPTIONS, maxAge: RESET_TTL_S });
+}
+/** This user saved a new password in this browser within the last 15 minutes. */
+export async function hasResetDone(userId: string, now = Date.now()): Promise<boolean> {
+  return validResetDone((await cookies()).get(RESET_COOKIE)?.value, userId, now);
+}
+export function validResetDone(value: string | undefined, userId: string, now = Date.now()): boolean {
+  const key = proofKey();
+  const [done, uid, at, mac] = value?.split(".") ?? [];
+  if (!key || done !== "done" || !uid || !at || !mac || uid !== userId) return false;
+  const want = Buffer.from(sign(key, `done.${uid}.${at}`)), got = Buffer.from(mac);
+  if (got.length !== want.length || !timingSafeEqual(got, want)) return false;
+  const t = Number(at);
+  return Number.isFinite(t) && t <= now && now - t < RESET_TTL_S * 1000;
+}
+
 /** Per-address limit with the magic-link wording: null when allowed, else a 429 saying how long to wait. */
 export async function perEmail(rule: Extract<Rule, "auth_email" | "auth_password">, email: string, what: string): Promise<Response | null> {
   const r = await rateLimit(rule, `email:${email.trim().toLowerCase()}`);
