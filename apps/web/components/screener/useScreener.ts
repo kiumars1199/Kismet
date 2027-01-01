@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { softNav } from "@/lib/softNav";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchFlags, fetchMarkets, fetchMeta, flagsInHand, type MarketsResponse, type MetaResponse } from "@/lib/api";
-import { resolveUserFilters } from "@/lib/filters/user";
+import { resolveUserFilters, savedKeys } from "@/lib/filters/user";
 import type { FilterState } from "@/lib/filters/state";
 import { parse, serialize } from "@/lib/filters/url";
 import { usePicked, useProfile } from "@/lib/repo/hooks";
@@ -92,12 +92,12 @@ export function useScreener(mode: Mode, serverPage?: MarketsResponse, defaults?:
   const state = useMemo(() => stateFrom(new URLSearchParams(key), mode, defaults), [key, mode, defaults]);
 
   const profile = useProfile();
-  // "Mine" filters resolve in the browser (lib/filters/user.ts): favorites → topics, watchlist → keep().
+  // "Mine" filters resolve in the browser (lib/filters/user.ts): favorites → topics, watchlist → ids.
   // Read only when that filter is on: every star tapped drew all the cards again (Dec 31).
-  const watchKey = usePicked("watchlist", (list) => (state.watchlisted_only ? list.map((w) => w.market_id).join(",") : ""));
+  const watchKey = usePicked("watchlist", (list) => (state.watchlisted_only ? savedKeys(list) : ""));
   const favKey = state.favorites_only && !state.topics?.length ? profile.favorite_topics.join(",") : "";   // F5: /bets?fav=1&t=… already carries the topics
-  const { state: query, keep } = useMemo(
-    () => resolveUserFilters(state, { favorites: favKey ? favKey.split(",") : [], watchlistIds: new Set(watchKey.split(",")) }),
+  const query = useMemo(
+    () => resolveUserFilters(state, { favorites: favKey ? favKey.split(",") : [], saved: watchKey }),
     [state, favKey, watchKey],
   );
   // The server already resolved "Your topics" for the URL the page loaded with (firstPage), so the profile landing later is not a new
@@ -109,8 +109,8 @@ export function useScreener(mode: Mode, serverPage?: MarketsResponse, defaults?:
   const fetchKey = `${mode}?${key}#${watchKey}#${initialKey.current === key ? "" : favKey}#${opensOn}`;
   const load = useCallback(
     (s: typeof query, init?: RequestInit) =>
-      (mode === "flags" ? fetchFlags : fetchMarkets)(s, init).then((d) => (state.watchlisted_only ? { ...d, groups: undefined, rows: d.rows.filter((r) => keep(r.market.id)) } : d)), // groups dropped: they would point past filtered rows
-    [mode, keep, state.watchlisted_only],
+      (mode === "flags" ? fetchFlags : fetchMarkets)(s, init),
+    [mode],
   );
 
   const [held, setRes] = useState<Result>(() => (initial ? { key: fetchKey, data: initial } : (serverPage && shownBefore(mode, fetchKey)) || { key: "" }));
@@ -118,10 +118,10 @@ export function useScreener(mode: Mode, serverPage?: MarketsResponse, defaults?:
   // The list for this URL may be here already (the payout tabs' lists come with their counts): then it is drawn in the tap's own frame, with no
   // dimmed "Updating bets…" step before it. The effect below then holds the same answer.
   const inHand = useMemo(() => {
-    if (held.key === fetchKey || retry || mode !== "flags" || query.q || state.watchlisted_only) return undefined;
+    if (held.key === fetchKey || retry || mode !== "flags" || query.q) return undefined;
     const s = serialize(query).toString();
     return flagsInHand(s ? `?${s}` : "");
-  }, [held.key, fetchKey, retry, mode, query, state.watchlisted_only]);
+  }, [held.key, fetchKey, retry, mode, query]);
   const res = useMemo<Result>(() => (inHand ? { key: fetchKey, data: inHand } : held), [inHand, fetchKey, held]);
   useEffect(() => { if (res.data && !res.error) lastShown[mode] = { at: Date.now(), res }; }, [mode, res]);
   const first = useRef(held.key === fetchKey);
@@ -190,6 +190,8 @@ export function useScreener(mode: Mode, serverPage?: MarketsResponse, defaults?:
   const live = useLiveKalshi(data?.rows, more);
   return {
     state, set, reset, mode,
+    /** what the server was asked: `state` with "My list only" and "My topics only" as the bets and topics they stand for */
+    query,
     // T-291 #11: only this URL's own answer. While a filter change loads (or after it failed) the list shows its
     // skeleton or error, never the previous filter's rows. The facet counts keep the last answer so the pills don't jump.
     data: useMemo(() => (data && live.rows !== data.rows ? { ...data, rows: live.rows! } : data), [data, live.rows]),
