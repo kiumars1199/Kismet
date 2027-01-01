@@ -95,5 +95,18 @@ describe("checkout that must not open", () => {
     vi.unstubAllGlobals();
     history.replaceState(null, "", "/");
   });
+  it("nor to Log in, when that late answer is 'your sign-in ended'", async () => {
+    let done: (v: unknown) => void = () => {};
+    vi.stubGlobal("fetch", vi.fn(() => new Promise((r) => { done = r; })));
+    const assign = vi.fn();
+    const loc = { pathname: "/pricing", assign, href: "http://localhost/pricing", search: "", hash: "" };
+    vi.stubGlobal("location", loc);
+    render(<PlanButton id="pro" annual={false} ctx={free} featured />);
+    await tap();
+    loc.pathname = "/";
+    await act(async () => { done({ ok: false, status: 401, json: async () => ({ error: "Sign in to use this." }) }); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+    expect(assign).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
 });
 
