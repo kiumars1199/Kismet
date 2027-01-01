@@ -61,6 +61,8 @@ export const HAVE_ACCOUNT = "Already have an account with this email? The link w
 export const HAVE_ACCOUNT_LINK = "log in with your password";
 /** Where a tap on the button goes before this page's scripts have arrived: a mark in the address, nothing else. See `EarlyTap` below. */
 export const EARLY_MARK = "sending";
+/** Said 10 s after a tap that the page could not act on, because its scripts never arrived. */
+export const EARLY_LATE = "This is taking longer than it should. Reload the page and try again.";
 /** The same, for the two other things on Log in that need no typing first, so they are the likeliest to be tapped at once (Dec 26):
  *  "Forgot password?" and the "Email link" tab. */
 export const EARLY_FORGOT = "forgot", EARLY_LINK = "email-link";
@@ -577,6 +579,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
                     Email me a sign-in link
                   </a>
                   <p data-testid="early-send-wait" className="hidden text-sm text-soft peer-target:block peer-target/ls:block">One moment…</p>
+                  <p data-testid="early-send-late" className="late-note hidden text-sm text-text peer-target:block peer-target/ls:block">{EARLY_LATE}</p>
                 </>
               )}
               {/* only where there is a password to forget: on /signup it sat under "Create account" (Dec 23) */}
