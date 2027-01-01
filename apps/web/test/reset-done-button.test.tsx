@@ -47,3 +47,12 @@ it("no address known: no empty account field for a manager to fill with a guess"
   const { container } = render(<ResetForm />);
   expect(container.querySelector('input[autocomplete="username"]')).toBeNull();
 });
+
+// Jan 1: the card replaced the form and the pressed button, and nothing took the focus, so a screen reader said nothing after "Save".
+it("after saving: \"Password changed\" takes the focus the button had", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("{}"))));
+  render(<ResetForm />);
+  fireEvent.change(screen.getByLabelText("New password", { selector: "input" }), { target: { value: "a new long password 9" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save new password" })); });
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Password changed" })));
+});

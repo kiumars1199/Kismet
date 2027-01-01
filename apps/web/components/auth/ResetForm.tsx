@@ -1,7 +1,7 @@
 "use client";
 // /reset-password form: POST /api/auth/password/update (needs the session and reset marker the email link set).
 import Link from "next/link";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { btnPrimary, input } from "@/components/kit";
 import { fetchEnds } from "@/lib/fetchEnds";
 import { takeResetNext } from "@/lib/auth/reset-next";
@@ -37,10 +37,15 @@ export function ResetForm({ email }: { email?: string | null } = {}) {
     setError(((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn't save it. Check your connection and try again.");
   }
 
+  // "Password changed" takes the focus the button had (Jan 1; the same as "Check your email", Dec 28): the form and the pressed button
+  // are gone when it appears, and a card that arrives already filled in is not reliably read out by a screen reader.
+  const doneHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (state === "done") doneHeading.current?.focus({ preventScroll: true }); }, [state]);
+
   if (state === "done") {
     return (
       <div role="status" className="flex flex-col gap-3 rounded-card border border-accent-border bg-accent-bg p-5">
-        <h2 className="text-lg font-semibold text-accent-soft">Password changed</h2>
+        <h2 ref={doneHeading} tabIndex={-1} className="text-lg font-semibold text-accent-soft outline-none">Password changed</h2>
         <p className="text-sm leading-relaxed text-accent-softer">You&apos;re signed in. Next time, log in with the new password.</p>
         {/* the only way on from here: a button a thumb can hit (it was a 20 px tall text link, Dec 24) */}
         {next ? (
