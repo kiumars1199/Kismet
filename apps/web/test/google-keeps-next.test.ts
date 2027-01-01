@@ -35,3 +35,19 @@ describe("Continue with Google, sent back to Log in", () => {
     expect(await go({ next: "//evil.test/x" })).toBe("https://kismetodds.com/login?error=terms");
   });
 });
+
+// Jan 1: started from "Create your free account", every refusal landed on Log in, whose password form answers a new address with
+// "Wrong email or password."
+describe("Continue with Google, started from Sign up", () => {
+  it("goes back to Sign up, with the page kept", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_AUTH", "1");
+    expect(await go({ from: "signup", next: "/pricing" })).toBe("https://kismetodds.com/signup?error=terms&next=%2Fpricing");
+    expect(await go({ from: "signup", accept: "on" })).toBe("https://kismetodds.com/signup?error=google");
+    limited.on = true;
+    expect(await go({ from: "signup", next: "/check", accept: "on" })).toBe("https://kismetodds.com/signup?error=rate&next=%2Fcheck");
+  });
+  it("only our two pages: anything else in `from` is Log in", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_AUTH", "1");
+    for (const from of ["login", "", "//evil.test", "admin", "signup/../admin"]) expect(await go({ from, accept: "on" }), from).toBe("https://kismetodds.com/login?error=google");
+  });
+});

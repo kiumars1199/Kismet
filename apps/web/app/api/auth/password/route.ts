@@ -7,6 +7,7 @@ import { guard } from "@/lib/abuse";
 import { isAdminEmail } from "@/lib/admin/core";
 import { finishSignIn } from "@/lib/auth/finish";
 import { BLANK_PASSWORD, Password, blankPassword, perEmail } from "@/lib/auth/password";
+import { ADDRESS_REFUSED, addressRefused } from "@/lib/auth/refused";
 import { authEnabled, safeNext, sameOrigin, supabaseAdmin, supabaseServer } from "@/lib/auth/server";
 import { rememberTerms, takeTerms } from "@/lib/auth/terms";
 import { readJson, TOO_LARGE, tooLarge } from "@/lib/body";
@@ -75,6 +76,9 @@ export async function POST(req: Request) {
       return Response.json({ error: "Sign-up with a password isn't available right now. Use the email link." }, { status: 503 });
     }
     if (error && error.status === 429) return Response.json({ error: "Too many tries. Wait a minute and try again." }, { status: 429 });
+    // The address itself was refused (a domain that takes no mail; Jan 1). It fell through to "Check your email", and they waited for
+    // an email that was never sent. It says nothing about whether an account exists: the address is judged before that is looked at.
+    if (addressRefused(error)) return Response.json({ error: ADDRESS_REFUSED }, { status: 400 });
     if (error && /password/i.test(error.message)) return Response.json({ error: "Choose a stronger password (at least 8 characters, not a common one)." }, { status: 400 });
     if (error) console.error("[auth/password] sign-up", error.status, error.message);
     if (serviceFailed(error)) return Response.json({ error: DOWN_SIGNUP }, { status: 503 });

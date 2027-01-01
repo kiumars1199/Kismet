@@ -239,6 +239,7 @@ export const trialUsedNote = (name: string) => `This account has already had its
 
 export function PlanButton({ id, annual, ctx, featured, resume = false, bar = false, label, early = false }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean; bar?: boolean; label?: string; /** the page's scripts have not taken over yet */ early?: boolean }) {
   const [busy, setBusy] = useState(false);
+  const [accountHref, setAccountHref] = useState<string | null>(null);
   const resumed = useRef(false);
   // Not for an account that has had its trial (Jan 1). Signed out, the button can only say "Start trial"; once they log in we know the
   // trial is used, and checkout opened by itself would be a payment today, on the strength of a tap that said "trial". They land on
@@ -312,7 +313,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
     const from = window.location.pathname;
     setOpening(true); mine.current = true;
     setBusy(true);
-    setError("");
+    setError(""); setAccountHref(null);
     if (tier === "free") track("checkout_started");
     // Already paying: plan changes go through the Stripe portal, never a second subscription.
     const res = await (act === "checkout"
@@ -338,6 +339,8 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
     if (res?.status === 401 && !resumed) return window.location.assign(signInAgainHref(act === "checkout" ? `${id}_${annual ? "yearly" : "monthly"}` : null));
     setBusy(false); setOpening(false); mine.current = false;
     setError(res?.status === 401 ? SIGN_IN_ENDED : body?.error ?? "Couldn't start checkout. Try again.");
+    // "You already have a plan… on your Account page" and "Your payment went through…" name a page and gave no way to it (Jan 1)
+    setAccountHref(res?.status === 409 && body?.account === "/account" ? "/account" : null);
   }
   return (
     <div className="flex flex-col gap-1.5">
@@ -345,7 +348,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, bar = fa
         {/* a used trial (Dec 23): the button said "Start trial" and checkout charged at once. It names the plan instead. */}
         {busy ? "Opening checkout…" : tier === "free" ? (label ?? (ctx.trialed ? `Get ${name}` : "Start trial")) : act === "checkout" ? `Get ${name}` : `Switch to ${name}`}
       </button>
-      {error && <p role="alert" className="text-xs text-warning">{error}</p>}
+      {error && <p role="alert" className="text-xs text-warning">{error}{accountHref && <> <Link href={accountHref} data-testid={tid(`to-account-${id}`)} className="font-semibold underline underline-offset-4">Open Account</Link></>}</p>}
       {trialUsed && !error && !busy && <p role="status" data-testid={tid(`trial-used-${id}`)} className="text-xs text-muted">{trialUsedNote(name)}</p>}
     </div>
   );

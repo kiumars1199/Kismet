@@ -14,7 +14,7 @@ test("signed out at 440 px: the limit card says the first 7 days are free, and n
   await page.goto("/check?m=7077573&side=0");                       // a second one: the limit
   const card = page.getByTestId("check-upgrade");
   await expect(card).toBeVisible({ timeout: 30_000 });
-  await expect(card.getByTestId("check-trial")).toHaveText("New here? Your first 7 days are free. Cancel anytime.");
+  await expect(card.getByTestId("check-trial")).toHaveText("On Pro or Premium, your first 7 days are free. Cancel anytime.");   // signed out, "Sign up free" is beside it (Jan 1)
   await expect(card.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/pricing");
   await page.waitForTimeout(800);
   expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls), "layout shift").toBeLessThan(0.01);

@@ -40,12 +40,22 @@ describe("who the trial line is for", () => {
 const limit = () => vi.stubGlobal("fetch", vi.fn((url: string) => Promise.resolve(url === "/api/check/examples" ? new Response(JSON.stringify({ words: [] })) : new Response(JSON.stringify({ error: "limit" }), { status: 429 }))));
 
 describe("the limit card", () => {
-  it("a visitor sees the trial line under See plans", async () => {
+  it("a visitor: signing up free is the way on, and the trial line names the paid plans", async () => {
     me = base; limit();
     await act(async () => { render(<CheckClient />); });
     await waitFor(() => expect(screen.getByTestId("check-upgrade")).toBeTruthy());
-    expect(screen.getByTestId("check-trial").textContent).toBe(TRIAL_NOTE);
+    expect(screen.getByTestId("check-upgrade").textContent).toContain("Today's free check on this connection has been used. Sign up free to get your own check every day.");
+    expect(screen.getByRole("link", { name: "Sign up free" }).getAttribute("href")).toMatch(/^\/signup\?next=%2Fcheck/);
+    expect(screen.getByTestId("check-trial").textContent).toBe("On Pro or Premium, your first 7 days are free. Cancel anytime.");
     expect(screen.getByRole("link", { name: "See plans" }).getAttribute("href")).toBe("/pricing");
+  });
+  it("a Free account that can still have the trial: the plans, and the line as before", async () => {
+    me = { ...base, user: account }; limit();
+    await act(async () => { render(<CheckClient />); });
+    await waitFor(() => expect(screen.getByTestId("check-upgrade")).toBeTruthy());
+    expect(screen.getByTestId("check-upgrade").textContent).toContain("Free includes 1 bet check a day, and you've used it.");
+    expect(screen.queryByRole("link", { name: "Sign up free" })).toBeNull();
+    expect(screen.getByTestId("check-trial").textContent).toBe(TRIAL_NOTE);
   });
   it("an account that had its trial: the line's room is there, empty", async () => {
     me = { ...base, user: account, trialed: true }; limit();
@@ -63,6 +73,6 @@ describe("the limit card", () => {
     me = base;
     await act(async () => { view.rerender(<CheckClient />); });
     expect(screen.getByTestId("check-trial")).toBe(line);
-    expect(line.textContent).toBe(TRIAL_NOTE);
+    expect(line.textContent).toBe("On Pro or Premium, your first 7 days are free. Cancel anytime.");
   });
 });

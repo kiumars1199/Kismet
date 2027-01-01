@@ -67,6 +67,9 @@ export function refusedText(status: number): string | null {
 /** Check tapped with an empty box. */
 /** Words that found nothing. "Bets", like the rest of the page ("markets" is our word, not a bettor's: Dec 24), and what to type instead. */
 /** Under the limit card's "See plans": the same words as under a plan card's "Start trial" (components/pricing/Plans TRIAL_NOTE; a test holds them equal). */
+/** The limit card for a signed-out visitor: what happened, and the free way on. */
+export const LIMIT_SIGNED_OUT = "Today's free check on this connection has been used. Sign up free to get your own check every day.";
+export const LIMIT_TRIAL_NOTE_OUT = "On Pro or Premium, your first 7 days are free. Cancel anytime.";
 export const LIMIT_TRIAL_NOTE = "New here? Your first 7 days are free. Cancel anytime.";
 /** Who can still start a trial, as far as the browser knows (Plans' trialOffered; checkout decides again): a visitor or a Free account that has not had one. */
 export const trialOpen = (me: Pick<MeResponse, "user" | "tier" | "trialed" | "demo" | "billing"> | null): boolean =>
@@ -118,6 +121,7 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
   const asked = useRef(0);       // the newest search or check: an answer to an older one is dropped
   const searched = useRef("");   // the words the rows on screen (or on their way) are for
   const me = useMe();
+  const signedOutHere = !!me && !!me.auth && !me.user && !me.demo;   // known signed out (not "not known yet": the card must not change its button under a thumb twice)
   const [left, setLeft] = useState<number | null>(null);   // Free checks left today, from the last answer (X-Checks-Left)
   const [bigger, setBigger] = useState<BiggerResponse["bigger"]>(null);
   const freeKnown = !!me && me.tier === "free";
@@ -171,7 +175,9 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       if (tooFast(r)) return setFound({ kind: "error", text: TOO_FAST, again: body.m ? body : undefined, nth: mine });   // with "Try again", as when the connection fails
       if (r.status === 429) { setLeft(0); if (known.current) keepLeft(0, who.current); else owed.current = { n: 0 }; return setFound({ kind: "limit" }); }
       if (r.status === 404) return setFound({ kind: "missing" });
-      if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment." });
+      // with "Try again" for a bet opened by its address (Jan 1): the message said to try again and there was nothing to tap, the
+      // rows it was picked from were gone, and Check with the empty box only asked for a team
+      if (!r.ok) return setFound({ kind: "error", text: refusedText(r.status) ?? "Something went wrong. Try again in a moment.", ...(r.status >= 500 && body.m ? { again: body, nth: mine } : {}) });
       const data = (await r.json()) as CheckResponse | { hits: CheckHit[] };
       if (old()) return;
       if ("hits" in data) {   // a Kalshi link: its bet's own page, or the event's bets to pick from
@@ -534,13 +540,22 @@ export function CheckClient({ limitedNow = false }: { limitedNow?: boolean } = {
       )}
       {found?.kind === "limit" && (
         <div data-testid="check-upgrade" data-check-answer tabIndex={-1} className="scroll-mt-3 flex flex-col items-start gap-3 rounded-card border border-accent-border bg-surface p-5">
-          <p className="text-sm text-soft">Free includes 1 bet check a day, and you&apos;ve used it. Pro and Premium check as many bets as you like.</p>
+          {/* Signed out (Jan 1): the count is per connection, so a first-time visitor on a shared one (a phone network, an office) can
+              meet this card before checking anything, and its only way on was "See plans". A free account has a count of its own. */}
+          <p className="text-sm text-soft">{signedOutHere ? LIMIT_SIGNED_OUT : "Free includes 1 bet check a day, and you've used it. Pro and Premium check as many bets as you like."}</p>
           {/* when the next one comes: worked out in the browser (the card can be in the server's HTML), in a line that is always there, so it moves nothing */}
           <p data-testid="check-next" className="-mt-1 min-h-5 text-[13px] text-muted">{nextCheck}</p>
-          <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See plans<LinkPending late /></Link>
+          {signedOutHere ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Link href={`/signup?next=${encodeURIComponent(`/check${sp.toString() ? `?${sp.toString()}` : ""}`)}`} data-testid="check-limit-signup" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">Sign up free<LinkPending late /></Link>
+              <Link href="/pricing" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-hover underline-offset-4 hover:underline">See plans<LinkPending late /></Link>
+            </div>
+          ) : (
+            <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-input bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-hover">See plans<LinkPending late /></Link>
+          )}
           {/* Dec 24: the card never said the paid plans start free. The plan cards' own line, for those who can still have the trial.
               The line's room is always there (who is asking is known a moment after the card), so nothing moves when it fills in. */}
-          <p data-testid="check-trial" className="-mt-1 min-h-4 text-xs text-muted">{trialOpen(me) ? LIMIT_TRIAL_NOTE : ""}</p>
+          <p data-testid="check-trial" className="-mt-1 min-h-4 text-xs text-muted">{/* beside "Sign up free" it names the paid plans: the short line read as if the free account lasted 7 days */}{!trialOpen(me) ? "" : signedOutHere ? LIMIT_TRIAL_NOTE_OUT : LIMIT_TRIAL_NOTE}</p>
         </div>
       )}
 

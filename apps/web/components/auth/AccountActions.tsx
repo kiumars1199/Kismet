@@ -111,7 +111,7 @@ export function CheckoutStatus({ ends }: { ends?: string | null }) {
     if (!paid) return;
     const forget = () => {
       if (document.visibilityState !== "hidden" && !leaving) return;
-      if (window.location.pathname === "/account" && window.location.search.includes("checkout=")) window.history.replaceState(window.history.state, "", "/account");
+      if (window.location.pathname === "/account" && window.location.search.includes("checkout=")) window.history.replaceState(null, "", "/account");   // null: the router takes the new address as its own, and a later refresh of this page does not write the mark back
     };
     let leaving = false;
     const onHide = () => { leaving = true; forget(); leaving = false; };

@@ -31,6 +31,19 @@ export const SIGNUP_FAILED = "Couldn't create your account. Check your connectio
 export const COOKIES_OFF = "Your browser is blocking cookies, so Kismet can't keep you signed in. Turn cookies on for this site, then reload this page.";
 export const RESET_SENT = "If that email has an account, we sent a reset link. Open it within 15 minutes, on any device.";
 
+/** The page was opened with a message ("That link didn't work", the Terms), and the email they then asked for is on its way (Jan 1).
+ *  The message stayed in the address, so when the phone loaded the tab again (a look at the mail app and back is enough) the page
+ *  opened on that old message and an empty form, and "Check your email" was gone: the very people whose first link had failed were
+ *  the ones left wondering whether the second was sent. The message has done its work; it leaves the address. */
+function dropErrorMark() {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("error")) return;
+    url.searchParams.delete("error");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  } catch { /* the address stays as it was */ }
+}
+
 const post = (url: string, body: unknown) =>
   fetchEnds(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
 const errorOf = async (res: Response | null, fallback: string) =>
@@ -105,7 +118,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     if (e) setEmail((v) => v || e);
     if (p) setPassword((v) => v || p);
     if (box(ids.terms)?.checked) setAccept(true);
-    setInApp(inAppBrowser(navigator.userAgent));
+    setInApp(inAppBrowser(navigator.userAgent, (navigator as Navigator & { standalone?: boolean }).standalone === true));
     setNoCookies(navigator.cookieEnabled === false);
     // The button was tapped before these scripts arrived (see the button, below): the tap is in the address. It is taken out of it, and the
     // form is sent once the button is a real one. Only with an email in the box: never a "fill this in" on a page opened with the mark.
@@ -246,7 +259,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     setState("busy");
     setError("");
     const res = await post("/api/auth/magic-link", { email: email.trim(), accept: true, next });
-    if (res?.ok) { setCanResend(false); rememberEmailWait({ state: "sent", email: email.trim(), mode }); justSent.current = true; return setState("sent"); }
+    if (res?.ok) { setCanResend(false); rememberEmailWait({ state: "sent", email: email.trim(), mode }); dropErrorMark(); justSent.current = true; return setState("sent"); }
     setState("idle");
     setError(await errorOf(res, "Couldn't send the link. Check your connection and try again."));
   }
@@ -261,7 +274,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     const action = mode === "signup" ? "signup" : "signin";
     // `accept` is what the box says: never "ticked" for someone who logged in without ticking it
     const res = await post("/api/auth/password", { action, email: email.trim(), password, accept: tickOptional ? accept : true, next });
-    if (res?.ok && action === "signup") { setPassword(""); setCanResend(false); rememberEmailWait({ state: "confirm", email: email.trim(), mode }); justSent.current = true; return setState("confirm"); }
+    if (res?.ok && action === "signup") { setPassword(""); setCanResend(false); rememberEmailWait({ state: "confirm", email: email.trim(), mode }); dropErrorMark(); justSent.current = true; return setState("confirm"); }
     const body = res?.ok ? ((await res.json().catch(() => null)) as { to?: string } | null) : null;
     if (body?.to) { left.current = true; return window.location.assign(body.to); }   // full load: the server renders with the new session
     setState("idle");
@@ -472,6 +485,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
       ) : (
       <form id={`${ids.terms}-google`} method="post" action="/api/auth/google" onSubmit={needTerms} noValidate>{/* noValidate: our own "Tick this box" line, as before */}
         <input type="hidden" name="next" value={next} />
+        <input type="hidden" name="from" value={mode} />
         <button type="submit" className={`${btn} w-full min-h-11 text-[15px] md:min-h-12`}>
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.4-1.7 4.1-5.5 4.1-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.5 12 2.5 6.8 2.5 2.6 6.7 2.6 12s4.2 9.5 9.4 9.5c5.4 0 9-3.8 9-9.2 0-.6-.1-1.1-.2-1.6H12z" />

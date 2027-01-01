@@ -47,3 +47,16 @@ test("back from Google without finishing: says so, on the Password tab, and keep
   await expect(main.getByRole("alert").filter({ hasText: "Google" })).toContainText("Google sign-in wasn't finished. Try again, or use your email.");
   await expect(main).not.toContainText("That link didn't work");
 });
+
+// Jan 1: Google started from "Create your free account" and cancelled there landed on Log in.
+test("back from Google without finishing, started from Sign up: back on Sign up, with the message and the page kept", async ({ page }) => {
+  await page.goto("/auth/callback?next=%2Fpricing&from=signup&error=access_denied&error_description=The+user+denied+access");
+  await expect(page).toHaveURL(/\/signup\?error=google-back&next=%2Fpricing$/);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("alert").filter({ hasText: "Google" })).toContainText("Google sign-in wasn't finished. Try again, or use your email.");
+  await expect(main.getByRole("heading", { level: 1 })).toContainText(/Create/);
+  // the Google button there says where it was started, so the next refusal comes back here too
+  await expect(main.locator('form[action="/api/auth/google"] input[name="from"]')).toHaveValue("signup");
+  await page.goto("/auth/callback?next=%2Fpricing&from=%2F%2Fevil.test&error=access_denied");
+  await expect(page).toHaveURL(/\/login\?error=google-back&next=%2Fpricing$/);
+});

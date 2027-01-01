@@ -34,6 +34,28 @@ it("no answers for a while: it says the prices may be old, until new ones come",
   expect(screen.queryByTestId("live-late")).toBeNull();
   expect(screen.getByText("Kalshi price 60%")).toBeTruthy();
 });
+it("Kalshi doesn't answer our server: the games stay, and are called old only after a while", async () => {
+  let down = true;
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json(down ? { games: [], at: 0, unavailable: true } : at(0.6))));
+  render(<LiveBoard initial={at(0.4)} />);
+  await pass(11_000);
+  expect(screen.getByText("Kalshi price 40%")).toBeTruthy();
+  expect(screen.queryByTestId("live-down")).toBeNull();
+  expect(screen.queryByTestId("live-late")).toBeNull();
+  await pass(30_000);
+  expect(screen.getByText("Kalshi price 40%")).toBeTruthy();
+  expect(screen.getByTestId("live-late")).toBeTruthy();
+  down = false;
+  await pass(11_000);
+  expect(screen.getByText("Kalshi price 60%")).toBeTruthy();
+  expect(screen.queryByTestId("live-late")).toBeNull();
+});
+it("Kalshi doesn't answer and there was nothing on the page: it says so", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ games: [], at: 0, unavailable: true })));
+  render(<LiveBoard />);
+  await pass(10);
+  expect(screen.getByTestId("live-down")).toBeTruthy();
+});
 it("no games, then no answers for a while: it no longer says there are none", async () => {
   let dead = true;
   vi.stubGlobal("fetch", vi.fn((u: string, i?: RequestInit) => (dead ? lost(u, i) : Promise.resolve(Response.json({ games: [] })))));
