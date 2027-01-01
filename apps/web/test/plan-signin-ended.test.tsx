@@ -127,3 +127,22 @@ describe("checkout that must not open", () => {
   });
 });
 
+// Jan 1: a paying member who logged in through "Start trial" kept ?start= in the address; if the plan later ended, a reload opened checkout unasked.
+describe("the plan in the address, for a member who already has a plan", () => {
+  it("is taken out, and nothing opens", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ url: "https://stripe.test/pay" }) }));
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState(null, "", "/pricing?start=premium_yearly&x=1");
+    await act(async () => { render(<PlanButton id="premium" annual ctx={{ ...free, tier: "pro" } as PlanCtx} featured={false} resume />); });
+    expect(window.location.pathname + window.location.search).toBe("/pricing?x=1");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByRole("button").textContent).toBe("Switch to Premium");
+    window.history.replaceState(null, "", "/");
+  });
+  it("signed out, it stays for the sign-up that follows", async () => {
+    window.history.replaceState(null, "", "/pricing?start=premium_yearly");
+    await act(async () => { render(<PlanButton id="premium" annual ctx={{ ...free, signedIn: false } as PlanCtx} featured={false} resume />); });
+    expect(window.location.search).toBe("?start=premium_yearly");
+    window.history.replaceState(null, "", "/");
+  });
+});

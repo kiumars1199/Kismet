@@ -275,6 +275,14 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
     if (back && !ready) { usedStart(annual); setTrialUsed(true); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [back, ready]);
+  // A member with a plan who logged in on the way (Jan 1): nothing opens, rightly (the button is theirs to press: "Switch to…"), but
+  // the plan stayed in the address. Months later, the plan ended, a reload or a restored tab on that address was "back from sign-up
+  // with this plan chosen": checkout opened with nobody having asked. The mark is used up here too.
+  const member = resume && !ctx.demo && ctx.billing && ctx.signedIn && ctx.tier !== "free";
+  useEffect(() => {
+    if (member) usedStart(annual);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [member]);
   useEffect(() => {   // #32: back from sign-up with this plan chosen: open its checkout once
     if (!ready || resumed.current) return;
     resumed.current = true;

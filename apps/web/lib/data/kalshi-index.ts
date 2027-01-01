@@ -211,15 +211,34 @@ const listed = (t: Tuple, now: number) => !(t[9] !== null && t[9] <= now) && !(t
 /** How many bets All bets lists with no search and no filter. */
 export const countListed = (ix: KalshiIndex, now = Date.now() / 1000): number => ix.rows.reduce((n, t) => n + (listed(t, now) ? 1 : 0), 0);
 
+/** A search's bets in order, kept for half a minute as Today's are (lib/data/respond.ts pageCache): "Show more" and everybody else with the same search went
+ *  through all 160,000 bets again for each page, 0.6 s for "big payout" (Jan 1). Short, because a game that starts drops out. Prices are added after. */
+const KEPT_S = 30, KEPT_MAX = 16;
+interface Found { at: number; hits: readonly number[]; counts?: TopicCounts }
+const searches = new WeakMap<KalshiIndex, Map<string, Found>>();
+function foundFor(ix: KalshiIndex, query: KalshiQuery, now: number): Found {
+  const key = JSON.stringify(query, (k, v) => (k === "page" || k === "page_size" ? undefined : v));
+  let kept = searches.get(ix);
+  if (!kept) searches.set(ix, (kept = new Map()));
+  const had = kept.get(key);
+  if (had && now >= had.at && now - had.at < KEPT_S) return had;
+  const hits = inOrder(ix, hitsOf(ix, query, now), query.q);
+  const found: Found = { at: now, hits, counts: query.counts ? topicCounts(ix, query.topics?.length || query.categories?.length ? hitsOf(ix, { ...query, topics: undefined, categories: undefined }, now) : hits) : undefined };
+  kept.delete(key);
+  if (kept.size >= KEPT_MAX) kept.delete(kept.keys().next().value!);   // the oldest
+  kept.set(key, found);
+  return found;
+}
+
 /** Rows whose title, label or ticker contain every word of q, in the topics asked for (OR within topics and
  *  categories, AND between them and with q), biggest volume first. `now` (unix s) hides markets that already closed or whose game started. */
 export function searchKalshi(ix: KalshiIndex, query: KalshiQuery, now = Date.now() / 1000): KalshiPage {
-  const hits = inOrder(ix, hitsOf(ix, query, now), query.q);
+  const { hits, counts } = foundFor(ix, query, now);
   const size = Math.min(Math.max(1, query.page_size), KALSHI_PAGE_MAX);
   const pages = Math.max(1, Math.ceil(hits.length / size));
   const page = Math.min(Math.max(1, query.page), pages);
   return { total: hits.length, page, page_size: size, pages, rows: hits.slice((page - 1) * size, page * size).map((i) => rowOf(ix.rows[i]!, feeMultOf(ix, ix.rows[i]!))),
-    ...(query.counts ? { topic_counts: topicCounts(ix, query.topics?.length || query.categories?.length ? hitsOf(ix, { ...query, topics: undefined, categories: undefined }, now) : hits) } : {}) };
+    ...(counts ? { topic_counts: counts } : {}) };
 }
 
 /** "nba biggest payout", "nfl closing soon", "safest bets": the bets found, in the order typed (Dec 30: the most traded stayed first). Bets nobody sells go last. */
@@ -430,12 +449,44 @@ function wordHits(ix: KalshiIndex, query: KalshiQuery, now: number): number[] {
   return theirs.size && theirs.size < named.length ? [...theirs, ...named.filter((i) => !theirs.has(i))] : named;
 }
 
+/** The rows that have a word's letters anywhere, in order: the only ones `wordIn` and a nickname can match. One search looks through the list up to ten
+ *  times with the same words when it finds little, and each letter typed asks again; going through all 160,000 bets each time took 0.7 s (Jan 1).
+ *  Read from the letters before it when those were asked for ("celt" is only where "cel" is). The last 40 words are kept, with the index. */
+const KEPT_WORDS = 40;
+const withLetters = new WeakMap<KalshiIndex, Map<string, readonly number[]>>();
+function rowsWith(ix: KalshiIndex, words: readonly string[]): readonly number[] {
+  let kept = withLetters.get(ix);
+  if (!kept) withLetters.set(ix, (kept = new Map()));
+  let best: { w: string; rows: readonly number[]; whole: boolean } | undefined;
+  for (const w of words) {
+    for (let n = w.length; n > 0; n--) {
+      const rows = kept.get(w.slice(0, n));
+      if (!rows) continue;
+      if (!best || rows.length < best.rows.length) best = { w, rows, whole: n === w.length };
+      break;
+    }
+  }
+  const w = best?.w ?? words.reduce((a, b) => (b.length > a.length ? b : a));   // the longest is likely the rarest
+  let rows = best?.rows;
+  if (!best?.whole) {
+    const out: number[] = [], has = (i: number) => { const { hay, nick } = ix.words(i); if (hay.includes(w) || nick.some((n) => n.startsWith(w))) out.push(i); };
+    if (rows) for (const i of rows) has(i);
+    else for (let i = 0; i < ix.rows.length; i++) has(i);
+    rows = out;
+  }
+  kept.delete(w);
+  if (kept.size >= KEPT_WORDS) kept.delete(kept.keys().next().value!);   // the one asked for longest ago
+  kept.set(w, rows!);
+  return rows!;
+}
+
 function matches(ix: KalshiIndex, query: KalshiQuery, words: string[], now: number, read?: Read): { hits: number[]; inside: number[] } {
   const topics = query.topics?.length ? query.topics : undefined;
   const cats = query.categories?.length ? query.categories : undefined;
   const hits: number[] = [], inside: number[] = [];   // inside: some word is only in the middle of another
-  for (let i = 0; i < ix.rows.length; i++) {
-    const t = ix.rows[i]!;
+  const some = words.length ? rowsWith(ix, words) : undefined;
+  for (let k = 0, n = (some ?? ix.rows).length; k < n; k++) {
+    const i = some ? some[k]! : k, t = ix.rows[i]!;
     if (!listed(t, now)) continue;
     if (topics && !topics.some((id) => inTopic(t[3], id))) continue;
     if (cats && !cats.some((id) => inTopic(t[3], id))) continue;

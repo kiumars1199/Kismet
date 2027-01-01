@@ -252,8 +252,10 @@ for (const delay of [80, 300]) {
       if (how === "skip") await page.getByRole("button", { name: "Skip setup" }).click();
       else await page.evaluate(async () => {
         const click = (re: RegExp) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => re.test(b.textContent ?? ""))!.click();
-        const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
-        click(/^Next$/); await frame(); click(/^Next$/); await frame(); click(/^Show my list$/);
+        // As fast as the page allows (Jan 1): Next takes no tap for a moment after a step opens, so a double tap can't jump a step.
+        // Each tap here lands the frame the button is ready again. "Skip setup" above is still the at-once case.
+        const ready = async (re: RegExp) => { for (;;) { await new Promise((r) => requestAnimationFrame(() => r(null))); const b = [...document.querySelectorAll<HTMLButtonElement>("button")].find((x) => re.test(x.textContent ?? "")); if (b && !b.disabled) return; } };
+        click(/^Next$/); await ready(/^Next$/); click(/^Next$/); await ready(/^Show my list$/); click(/^Show my list$/);
       });
       await page.waitForURL(/fav=1/, { timeout: 60_000 });
       const want = ["sports.nba", "sports.nfl", "sports.soccer"];

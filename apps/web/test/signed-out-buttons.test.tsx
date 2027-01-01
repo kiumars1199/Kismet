@@ -20,10 +20,14 @@ it("Manage billing: Log in and back when the sign-in ended; every other answer a
   await act(async () => { fireEvent.click(screen.getByRole("button")); });
   expect(assign).toHaveBeenCalledExactlyOnceWith("/login?next=%2Faccount&ended=1");
   expect(said).not.toHaveBeenCalledWith("Sign in to use this.");
+  // on its way to Log in, the button stays "Opening…" (Jan 1), so each answer gets the page afresh
+  expect((screen.getByRole("button") as HTMLButtonElement).disabled).toBe(true);
+  cleanup(); render(<ManageBilling onError={said} />);
   assign = setup(502, { error: "Stripe didn't answer." });
   await act(async () => { fireEvent.click(screen.getByRole("button")); });
   expect(assign).not.toHaveBeenCalled();
   expect(said).toHaveBeenLastCalledWith("Stripe didn't answer.");
+  expect((screen.getByRole("button") as HTMLButtonElement).disabled).toBe(false);   // nowhere to go: ready for another try
   assign = setup(200, { url: "https://billing.stripe.com/x" });
   await act(async () => { fireEvent.click(screen.getByRole("button")); });
   expect(assign).toHaveBeenCalledExactlyOnceWith("https://billing.stripe.com/x");
