@@ -40,7 +40,8 @@ export interface SpreadAsk { gives: boolean; n: number; rest: string; near?: str
 /** undefined = no spread was typed, or not clear by whom. */
 export function spreadAsked(q: string, read: (s: string) => ParsedQuery): SpreadAsk | undefined {
   // "colts to cover +7.5": the word adds nothing to the line, and offered the Colts to win by 4 (Dec 28). "won't cover" is the other side: lib/check/winner.ts
-  if (LINE.test(q) && !/(?:\bnot|n[’']?t)\s+(?:to\s+)?cover/i.test(q)) q = q.replace(/\s(?:to\s+)?cover(?:s|ing)?(?:\s+the(?:\s+spread)?)?(?=\s)/i, "");
+  if (/(?:\bnot|n[’']?t)\s+(?:to\s+)?cover/i.test(q)) return undefined;
+  if (LINE.test(q)) q = q.replace(/\s(?:to\s+)?cover(?:s|ing)?(?:\s+the(?:\s+spread)?)?(?=\s)/i, "");
   const line = lineOf(q);
   if (!line) return undefined;
   const { gives, n } = line, typedBefore = q.slice(0, line.at), after = q.slice(line.end), beats = gives ? BEATS.exec(typedBefore) : null;
@@ -76,4 +77,13 @@ export function polySpread(m: Pick<Market, "question" | "niche" | "sides">, { gi
   if (a === b) return undefined;
   const side = a ? 0 : 1;
   return (side === 0) === gives ? { side, off: Math.abs(Number(line[2]) - n) } : { side };
+}
+
+/** "ravens cover", "ravens spread": the Ravens' side of their game's spreads, whatever the line. `named`: the words typed for the team. null = another kind of bet,
+ *  a half's or a quarter's unless one was named, or another team's; undefined = the words name both teams. */
+export function polyCover(m: Pick<Market, "question" | "niche" | "sides">, named: readonly string[], part: boolean): 0 | 1 | null | undefined {
+  const line = /^(.*?)\bSpread: .+ \(-\d+(?:\.\d+)?\)$/.exec(m.question);
+  if (!line || (!part && line[1])) return null;
+  const [a, b] = m.sides.map((s) => polyTeam(m.niche, s.outcome)) as [Set<string>, Set<string>], first = named.some((w) => a.has(w) && !b.has(w)), second = named.some((w) => b.has(w) && !a.has(w));
+  return first && second ? undefined : first ? 0 : second ? 1 : null;
 }

@@ -1,7 +1,7 @@
 // The side of a bet a typed line or winner asks for, on Today. The list shows each bet's likelier side, so "tre jones over 14.5" gave "Not Tre Jones: 15+"
 // and "lakers -5.5" gave "Not Los Angeles Lakers wins by over 5.5" (Dec 29). Check a bet and All bets have the same rules in lib/check/.
 import { oddsAsked, polySidesBy } from "@/lib/check/odds";
-import { polySpread, spreadAsked, spreadOff } from "@/lib/check/spread";
+import { polyCover, polySpread, spreadAsked, spreadOff, wordsOf } from "@/lib/check/spread";
 import { polyWinner, winnerAsked, winnerIs } from "@/lib/check/winner";
 import { kalshiSearchRank } from "@/lib/kalshiGame";
 import { KALSHI_ID_PREFIX } from "@/lib/kalshiId";
@@ -25,6 +25,8 @@ function polySide(m: StoreMarket, under: boolean): Side | undefined {
 }
 /** "kelce touchdown", "anytime td", "first touchdown scorer": the player scoring it. Most don't in one game, so the list was all "not to score" (Dec 31). */
 const TOUCHDOWN = /\b(?:touchdowns?|tds?|scorers?)\b/i, SCORES_ONE = /\b(?:anytime|first|1st) (?:touchdown|td)\b/i, NOT = /\b(?:not|no|won[’']?t|doesn[’']?t)\b/i;
+
+const BTTS = /\b(?:btts|both teams (?:to )?score)\b/i;
 
 export type SideTyped = typeof sideTyped;
 /** "chiefs not to win super bowl" listed the Chiefs to win it: Kalshi's No is the bet asked for, on any of its bets that no other word decides (Dec 31).
@@ -55,6 +57,8 @@ export function sideTyped(typed: string, words: string, found: readonly StoreMar
       return x && (exact.size ? x.off === 0 : most < 0 || (x.off !== undefined && x.off <= most)) ? m.sides[x.side] : null;
     };
   }
+  // "btts arsenal" listed "at least one team not to score" (Jan 1)
+  if (BTTS.test(typed)) { const n = /\b(?:no|not)\b/i.test(typed) ? 1 : 0; return (m) => (/\bboth teams to score\b/i.test(m.question) && /^yes$/i.test(m.sides[0]!.outcome) ? m.sides[n] : undefined); }
   const no = ASKS_NOT.test(typed), wins = !no && TO_WIN.test(typed);
   const other = (m: StoreMarket): Side | undefined => (!m.id.startsWith(KALSHI_ID_PREFIX) ? undefined : no ? m.sides[1] : wins && isNamedAnswer(m.kalshi_ticker ?? "", m.sides[0]!.outcome) ? m.sides[0] : undefined);
   // "bulls win" led with "Not Chicago", and "bulls lose" had the Bulls to win as well
@@ -72,16 +76,22 @@ export function sideTyped(typed: string, words: string, found: readonly StoreMar
       return is.has(m) ? (is.get(m) ? m.sides[who.not ? 1 : 0] : null) : who.not && who.lose ? undefined : who.lose ? m.sides[1] : other(m);
     };
   }
+  // "ravens to cover", "ravens spread": the Bengals were on top, the likelier side (Jan 1)
+  if (who?.cover || (asks.marketTypes?.length === 1 && asks.marketTypes[0] === "spreads")) {
+    const named = who?.cover ? who.named : wordsOf(words), part = !!asks.periods;
+    const poly = new Map(found.flatMap((m) => { const s = m.id.startsWith(KALSHI_ID_PREFIX) || !open(m) ? undefined : polyCover(m, named, part); return s === undefined ? [] : [[m, s] as const]; }));
+    if ([...poly.values()].some((s) => s !== null)) return (m) => { const s = poly.get(m); return s === undefined ? (m.id.startsWith(KALSHI_ID_PREFIX) ? other(m) : undefined) : s === null ? null : m.sides[who?.not ? 1 - s : s]!; };
+  }
   const line = lineSide(typed, words, read);
   // "arsenal draw" listed "Arsenal or Brentford to win" (Dec 31). "Win or draw" is a team not losing, and "draw no bet" another bet
-  if (/\b(?:draw|tie)s?\b/i.test(typed) && !/\b(?:or|no|not|win|bet)\b/i.test(typed)) return (m) => (isDraw(m) ? m.sides[0] : line?.(m));
+  if (/\b(?:draw|tie)s?\b/i.test(typed) && !/\b(?:or|no|not|win|bet)\b/i.test(typed)) return (m) => (isDraw(m) ? (open(m) ? m.sides[0] : null) : line?.(m));   // hardly traded, "the game to end in a tie" cost 75% and came first
   const scores = TOUCHDOWN.test(typed) ? (NOT.test(typed) ? 1 : 0) : undefined;
   if (scores === undefined) return no || wins ? (m) => line?.(m) ?? other(m) : line;
   return (m) => (SCORES_ONE.test(m.question) && !/^(?:over|under)\b|\d\+/i.test(m.sides[0]!.outcome) ? m.sides[scores] : line?.(m));
 }
 
 /** Kalshi's "Tie", or Polymarket's "Will Arsenal vs. Brentford end in a draw?": its Yes is the draw. */
-const isDraw = (m: StoreMarket): boolean => /^(?:tie|draw)$/i.test(m.sides[0]!.outcome) || (/\bend in a draw\b/i.test(m.question) && /^yes$/i.test(m.sides[0]!.outcome));
+const isDraw = (m: StoreMarket): boolean => /^(?:tie|draw)$/i.test(m.sides[0]!.outcome) || (/\bend in a draw\b|^exact margin: tie$|\bdraw at halftime\b/i.test(m.question) && /^yes$/i.test(m.sides[0]!.outcome));
 
 /** "over 47.5", "15+": the side of a line. */
 function lineSide(typed: string, words: string, read: (s: string) => ParsedQuery): ((m: StoreMarket) => Side | undefined) | undefined {
