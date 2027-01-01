@@ -52,3 +52,12 @@ it("a zero typed in Other is no amount: $10 stays shown and is what gets saved",
   await skip();
   expect(row.default_stake_usd).toBe(10);
 });
+// Jan 1 (review): that zero must not undo a choice already made. $100 tapped, then "0" typed: the end of setup wrote $10 over it.
+it("$100 chosen, then a zero typed in Other: still $100", async () => {
+  const { rerender } = open({}); step2();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "$100" })); });
+  await act(async () => { fireEvent.change(screen.getByLabelText("Other stake in dollars"), { target: { value: "0" } }); });
+  rerender(<Onboarding />);
+  await skip();
+  expect(row.default_stake_usd).toBe(100);
+});
