@@ -19,11 +19,13 @@ import { getRepo, storeReady } from "@/lib/repo";
 import { together } from "@/lib/together";
 import { useOnce } from "@/lib/useOnce";
 import { warmed } from "@/lib/warmed";
+import { wentBack } from "@/lib/wentBack";
 import { useCameBack } from "@/lib/online";
 import { useCollection, useProfile, useStoreState } from "@/lib/repo/hooks";
 import { StoreNotice } from "@/components/auth/StoreNotice";
 import type { JournalEntry } from "@/lib/repo/types";
 import { numberText } from "@/lib/intl";
+import { mostBack } from "@/lib/mostBack";
 
 const [AddBet, useAddBetWarm] = warmed(dynamic(() => import("./AddBet").then((m) => m.AddBet), { ssr: false }), () => import("./AddBet").then((m) => m.AddBet));   // after the page, before the tap
 const JournalCharts = dynamic(() => import("./JournalCharts").then((m) => m.JournalCharts), { ssr: false, loading: () => <div aria-hidden="true" className="h-[312px] animate-pulse rounded-card bg-muted-bg" /> });
@@ -61,6 +63,9 @@ const net = (n: number) => `${n < 0 ? "−" : n > 0 ? "+" : ""}$${numberText(Mat
 /** "$1,230.77": what a bet brings back, always to the cent. A payout from $1,000 was in whole dollars and a stake from $100 too, so a card read
  *  "$151 → $1,254 +$1,103.67" (Dec 28). The stake beside it is cash(). */
 const toCent = (n: number) => `$${numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const NONE_ALL = { open: false, settled: false };
+/** What "Show all" opened, for Back: a bet opened far down the list, then Back, and the list was 20 bets again and the place gone (Jan 2). */
+let shownAll: typeof NONE_ALL | null = null;
 const SHOWN = 20;   // cards shown per list before "Show all"
 
 export function JournalView({ more, foot }: { more?: ReactNode; /** the page's last line: with More, it waits for the bets */ foot?: ReactNode }) {
@@ -75,8 +80,10 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
   const s = useMemo(() => summarize(rows), [rows]);
   const { open, settled } = useMemo(() => splitBets(rows), [rows]);
   const line = useMemo(() => settledLine(rows), [rows]);
-  const riding = useMemo(() => ({ staked: open.reduce((a, b) => a + stake(b), 0), back: open.reduce((a, b) => a + b.shares, 0) }), [open]);   // money on bets not settled yet
-  const [all, setAll] = useState({ open: false, settled: false });
+  const riding = useMemo(() => ({ staked: open.reduce((a, b) => a + stake(b), 0), ...mostBack(open) }), [open]);   // money on bets not settled yet
+  const [all, show] = useState(() => (wentBack() !== null && shownAll) || NONE_ALL);
+  const setAll = (next: (a: typeof NONE_ALL) => typeof NONE_ALL) => { shownAll = next(all); show(shownAll); };
+  useEffect(() => { if (wentBack() === null) shownAll = null; }, []);   // opened by a tab or a link: short again, also for the next Back
   const [editing, setEditing] = useState<JournalEntry | null>(null);
   const [adding, setAdding] = useState(false);
   useAddBetWarm();
@@ -131,7 +138,10 @@ export function JournalView({ more, foot }: { more?: ReactNode; /** the page's l
               <span role="status" data-testid="mybets-checking" className="text-[13px] text-muted">{settle === "checking" ? "Checking your results…" : ""}</span>
             </div>
             {open.length === 0 && <p className="text-sm text-muted">No open bets. Bets you log stay here until they settle.</p>}
-            {open.length > 0 && <p data-testid="open-summary" className="text-[15px] text-soft">You bet <span className="font-semibold tabular-nums text-text">{toCent(riding.staked)}</span>{open.length > 1 ? <> · <span className="tabular-nums">{toCent(riding.back)}</span> back if they all win</> : null}</p>}
+            {open.length > 0 && <p data-testid="open-summary" className="text-[15px] text-soft">You bet <span className="font-semibold tabular-nums text-text">{toCent(riding.staked)}</span>{open.length < 2 ? null
+              : riding.all ? <> · <span className="tabular-nums">{toCent(riding.back!)}</span> back if they all win</>
+              : riding.back === null ? <>. They can&apos;t all win.</>
+              : <> · up to <span className="tabular-nums">{toCent(riding.back)}</span> back. They can&apos;t all win.</>}</p>}
             <BetList rows={all.open ? open : open.slice(0, SHOWN)} tz={profile.timezone} onEdit={setEditing} />
             {open.length > SHOWN && !all.open && <button type="button" className={`${btn} min-h-11`} onClick={() => setAll((a) => ({ ...a, open: true }))}>Show all {formatCount(open.length)}</button>}
             <p role="status" className="text-sm text-muted empty:hidden">{settle === "error" ? "Couldn't check results just now. They'll update next visit." : ""}</p>

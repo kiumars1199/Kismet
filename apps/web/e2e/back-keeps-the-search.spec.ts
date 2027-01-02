@@ -40,3 +40,18 @@ test("Today: the payout range picked is still the one listed after Back", async 
   await awayAndBack(page);
   expect(await shown(page)).toEqual(before);
 });
+
+test("Today: after Show more, Back has the added bets and the same place (Jan 2)", async ({ page }) => {
+  await page.goto("/?us=0&g=0&ps=25");
+  const cards = page.getByTestId("bets-list").locator("[data-row]");
+  await expect(cards).toHaveCount(25);
+  await page.getByTestId("bets-list").getByRole("button", { name: /^Show more/ }).click();
+  await expect.poll(() => cards.count()).toBeGreaterThan(25);
+  const n = await cards.count();
+  await cards.nth(n - 2).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  const y = await page.evaluate(() => scrollY);
+  await awayAndBack(page);
+  await expect(cards).toHaveCount(n);
+  expect(Math.abs(await page.evaluate(() => scrollY) - y)).toBeLessThan(200);   // heights of cards far off the screen are estimates until drawn
+});

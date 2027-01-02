@@ -53,7 +53,7 @@ const errorOf = async (res: Response | null, fallback: string) =>
 /** Under "Wrong email or password.": for an account made with an email link or with Google, which has no password to get right. */
 export const NO_PASSWORD_YET = "Signed up with an email link or Google? Then there's no password to type.";
 /** "Forgot password?" with something typed that is not a whole email address. */
-export const FORGOT_BAD_EMAIL = "Check your email address, then choose “Forgot password?” again.";
+export const FORGOT_BAD_EMAIL = "That email address looks incomplete. Fix it, then choose “Forgot password?” again.";
 /** "Forgot password?" when the request never got an answer. */
 export const RESET_NOT_SENT = "Couldn't send the reset link. Check your connection and try again.";
 /** After "Create account", for someone who already has one (Dec 24): the server answers the same for every address, so nobody can test which
@@ -335,7 +335,7 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
     const el = document.getElementById(ids.email) as HTMLInputElement | null;
     setError("");
     if (!email.trim() || !el?.checkValidity()) {
-      // An address was typed, but not a whole one ("sam@gmail", "not-an-email"): it was told to "enter your email", which it had (Jan 2).
+      // An address was typed, but not a whole one ("sam@", "not-an-email"): it was told to "enter your email", which it had (Jan 2).
       setNote(email.trim() ? FORGOT_BAD_EMAIL : "Enter your email above, then choose “Forgot password?” again.");
       el?.focus();
       return;

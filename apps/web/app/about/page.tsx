@@ -23,7 +23,7 @@ export default function Page() {
   const items: [string, string][] = [
     ["Where the chance comes from", "For sports we look up what sharp sportsbooks, the ones pros watch, give the same bet, and take their margin out. That is the chance we show. When we can't match a bet, it is the market's own price. Either way it is a guide, not a promise. Tap “Why this bet?” on any bet to see which one it is."],
     ["What the payout means", `“Pays 1.48x” means $10 comes back as $14.80 if the bet wins, after ${venue}'s fee. The fee is already in that number. Prices move, so the payout you see on ${venue} can differ a little.`],
-    ["Kismet never places bets", `You tap through and bet yourself on ${venue}, or you don't. Kismet never places a bet, holds money or moves it for you. The list is the same for everyone: it's market analytics, not advice.`],
+    ["Kismet never places bets", `You tap through and bet yourself on ${venue}, with your own ${venue} account, or you don't. Kismet never places a bet, holds money or moves it for you. The list is the same for everyone: it's market analytics, not advice.`],
     ["Who can use it", copy.whoAnswer(SITE.minAge, SITE.countries)],
   ];
   return (

@@ -71,6 +71,9 @@ const depthHere = (): number => {
   } catch { return 0; }
 };
 
+/** What the "x" on the payout choices means, in one line, for someone who has never seen a payout written that way. */
+export const PAYOUT_X_MEANS = "“2x” means $10 comes back as $20 if it wins.";
+
 /** `next`: a same-origin path already checked by the page (safeNext); "/" counts as none. */
 export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: "Kalshi" | "Polymarket" }) {
   const router = useRouter();
@@ -340,7 +343,9 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
                   className={`${choice(profile.payout_pref === o.id)} min-w-24 justify-center font-semibold`}>{o.label}</button>
               ))}
             </div>
-            <p className="text-sm text-muted">Safer bets win more often and pay less. Your list opens on the one you pick.</p>
+            {/* Jan 2: the choices say "~1.3x" and "~2x", and what an "x" is was only explained a step later. Said here, where it is first met,
+                in the same words the next step uses (“Pays 1.20x” means $10 comes back as $12 if it wins). */}
+            <p data-testid="payout-pref-help" className="text-sm text-muted">{PAYOUT_X_MEANS} Safer bets win more often and pay less. Your list opens on the one you pick.</p>
           </fieldset>
           <fieldset className="flex flex-col gap-2.5">
             <legend className="mb-2.5 font-heading text-sm font-semibold text-soft">How much do you usually bet?</legend>
