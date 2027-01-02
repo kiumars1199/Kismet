@@ -31,7 +31,7 @@ export function nearLines(store: Store, typed: string, tz?: string): NearLines |
   const league = leagueTotals(store, plainLines(typed), read, tz);
   if (league) return league;
   const ask = totalAsked(plainLines(typed), read);
-  if (!ask || (!ask.way && ask.n < 9 && !STAT.test(ask.rest))) return undefined;   // a small number alone is part of a name: "game 7"
+  if (!ask || ask.league || (!ask.way && ask.n < 9 && !STAT.test(ask.rest))) return undefined;   // a small number alone is part of a name: "game 7"
   const q = ask.rest.replace(/\s+/g, " ").trim();
   const f = { ...FilterState.parse({ q, tz, view: "markets", group_by_event: false, win_prob_min: 0 }), page_size: MOST };
   // the nearest line below and above the number, for each game's total and each thing a player does
