@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { INVITED_LINE, SIGNUP_GETS, trialLede, trialPlan, trialWall, wallLine } from "@/components/auth/AuthPage";
+import { INVITED_LINE, SIGNUP_GETS, trialLede, trialPlan, trialThen, trialWall, wallLine } from "@/components/auth/AuthPage";
 
 describe("sign-up wall line follows ?next= (audit, Dec 12)", () => {
   it("names the page the visitor tapped", () => {
@@ -27,6 +27,14 @@ describe("sign-up after Start trial names the plan (Dec 23)", () => {
     expect(trialLede("Premium")).toContain("Premium trial");
     expect(trialLede("Pro")).toContain("7 days");
     expect(trialLede("Pro")).not.toMatch(/no card/i);
+  });
+  it("and the price and period picked on Pricing, so monthly and yearly don't read the same (Jan 2)", () => {
+    expect(trialThen("/pricing?start=pro_monthly")).toMatch(/^\$[\d.,]+ a month$/);
+    expect(trialThen("/pricing?start=premium_yearly")).toMatch(/^\$[\d.,]+ a year$/);
+    expect(trialThen("/pricing?start=pro_monthly")).not.toBe(trialThen("/pricing?start=pro_yearly"));
+    for (const next of ["/pricing", "/pricing?start=free_yearly", "/pricing?start=pro_weekly"]) expect(trialThen(next)).toBeNull();
+    expect(trialLede("Pro", "$11.99 a month")).toBe("Your account is free. Checkout for your Pro trial opens next: the first 7 days are free, then $11.99 a month, and you can cancel anytime.");
+    expect(trialLede("Pro")).toBe("Your account is free. Checkout for your Pro trial opens next: the first 7 days are free, and you can cancel anytime.");
   });
 });
 
