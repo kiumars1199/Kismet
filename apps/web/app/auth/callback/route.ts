@@ -100,7 +100,10 @@ async function land(url: URL, params: URLSearchParams) {
     const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash!, type: otpType });
     if (!error) { user = data.user; recovery = otpType === "recovery"; } else failed(error);
   }
-  if (!user && held) return go(next === RESET_PATH ? "/login?error=held" : fromSignup(`/login?error=held&next=${encodeURIComponent(next)}`, params));
+  // A code, not an emailed token, is Google's way back (or a link in the browser that asked for it): there is no "link in your email"
+  // to speak of then, so it gets the plain "too many tries, wait a minute".
+  const heldAs = tokenHash ? "held" : "rate";
+  if (!user && held) return go(next === RESET_PATH ? `/login?error=${heldAs}` : fromSignup(`/login?error=${heldAs}&next=${encodeURIComponent(next)}`, params));
   if (!user && down) return go(fromSignup(`/login?error=unavailable&next=${encodeURIComponent(next)}`, params));
   // A sign-up confirmation opened in another browser still confirms the address (Supabase does that before it
   // redirects here); only this browser's session is missing. The "link" message says to log in with the password.
