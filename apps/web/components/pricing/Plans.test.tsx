@@ -333,3 +333,22 @@ describe("the chosen period is on the wrapper, for the Compare plans table", () 
     expect(page).not.toMatch(/Pro · \{usd\(SITE\.prices\.pro_monthly\)\}\/mo/);
   });
 });
+
+describe("the button on the member's own plan (Jan 2)", () => {
+  it("says 'Your plan' on the period they pay by, and how it is billed on the other", async () => {
+    const { yourPlanText } = await import("./Plans");
+    expect(yourPlanText("month", false)).toBe("Your plan");
+    expect(yourPlanText("month", true)).toBe("Your plan · billed monthly");
+    expect(yourPlanText("year", true)).toBe("Your plan");
+    expect(yourPlanText("year", false)).toBe("Your plan · billed yearly");
+    for (const annual of [true, false]) { expect(yourPlanText(null, annual)).toBe("Your plan"); expect(yourPlanText(undefined, annual)).toBe("Your plan"); }   // a gifted plan: no period known
+  });
+  it("a member who pays monthly gets the page on Monthly; everyone else on Yearly", () => {
+    const member = { ...ctx, signedIn: true, tier: "pro" as const };
+    expect(html({ ...member, interval: "month" })).toContain('data-period="monthly"');
+    expect(html({ ...member, interval: "year" })).toContain('data-period="yearly"');
+    expect(html({ ...member, interval: null })).toContain('data-period="yearly"');
+    expect(html({ ...ctx, signedIn: true, interval: "month" })).toContain('data-period="yearly"');   // on Free: nothing of theirs to open on
+    expect(html()).toContain('data-period="yearly"');
+  });
+});
