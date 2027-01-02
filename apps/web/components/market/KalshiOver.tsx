@@ -29,6 +29,20 @@ export const KalshiOver = ({ bet, side }: { bet: OverBet; side: 0 | 1 | null }) 
 export const PolymarketOver = ({ bet, side }: { bet: PolyOver; side: 0 | 1 | null }) =>
   <Over testid="polymarket-over" id={bet.id} title={`${bet.name}${side === null ? "" : `: ${bet.outcomes[side]}`}`} words={polyOverWords(bet, side)} from="Polymarket" />;
 
+/** The bet isn't on our list and the site it is sold on didn't answer: not "this page doesn't exist". `href`: this page again. */
+export function OverNoAnswer({ from, href }: { from: "Kalshi" | "Polymarket"; href: string }) {
+  return (
+    <section data-testid="over-no-answer" className="mx-auto flex w-full max-w-[720px] flex-col items-start gap-4 rounded-[18px] border border-border bg-surface p-5">
+      <h1 className="text-xl font-bold leading-tight text-text">We can&apos;t check this bet right now</h1>
+      <p className="text-[15px] text-soft">It&apos;s not on Kismet&apos;s list, so it may be over. {from} didn&apos;t answer when we asked. Try again in a minute.</p>
+      <div className="flex flex-wrap gap-2">
+        <a href={href} className={btnPrimary}>Try again</a>
+        <Link href="/" className={btnGhost}>Go to Today<LinkPending late /></Link>
+      </div>
+    </section>
+  );
+}
+
 function Over({ testid, id, title, words, from }: { testid: string; id: string; title: string; words: string; from: string }) {
   return (
     <section data-testid={testid} data-market-id={id} className="mx-auto flex w-full max-w-[720px] flex-col items-start gap-4 rounded-[18px] border border-border bg-surface p-5">
