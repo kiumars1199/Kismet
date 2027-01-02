@@ -71,10 +71,10 @@ const depthHere = (): number => {
   } catch { return 0; }
 };
 
-/** `next`: a same-origin path already checked by the page (safeNext); "/" counts as none. */
 /** What the "x" on the payout choices means, in one line, for someone who has never seen a payout written that way. */
 export const PAYOUT_X_MEANS = "“2x” means $10 comes back as $20 if it wins.";
 
+/** `next`: a same-origin path already checked by the page (safeNext); "/" counts as none. */
 export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: "Kalshi" | "Polymarket" }) {
   const router = useRouter();
   const profile = useProfile();
