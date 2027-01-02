@@ -2,6 +2,8 @@
 // the team's nickname, and "chiefs over 10.5 wins" found nothing or the next game.
 import { expect, it, vi } from "vitest";
 import { kalshiWordHits } from "@/lib/check/kalshi-find";
+import { apply } from "@/lib/filters/apply";
+import { FilterState } from "@/lib/filters/state";
 import { buildKalshiHomeStore } from "@/lib/data/kalshi-home";
 import { indexFromFile, searchKalshi } from "@/lib/data/kalshi-index";
 import { searchParlayBets } from "@/lib/data/parlaySearch";
@@ -31,6 +33,16 @@ it("finds a team's wins in the season", () => {
   for (const q of ["chiefs win total", "chiefs season wins", "chiefs wins this season", "chiefs total wins"]) {
     for (const found of [check(q), parlay(q), all(q)]) { expect(found.length, q).toBeGreaterThan(2); expect(found.every((id) => id.startsWith("27KC-")), q).toBe(true); }
   }
+});
+
+it("finds them on Today too, for a team and for the league", () => {
+  const today = (q: string) => apply(ks, FilterState.parse({ q })).rows.map((r) => short(r.market.id));
+  for (const q of ["chiefs win total", "chiefs win totals", "chiefs total wins", "chiefs season wins", "chiefs wins this season", "how many wins will the chiefs have"]) {
+    expect(today(q).length, q).toBeGreaterThan(1);
+    expect(today(q).every((id) => id.startsWith("27KC-")), q).toBe(true);
+  }
+  for (const q of ["nfl win totals", "win totals", "total wins"]) expect(new Set(today(q).map((id) => id.split("-")[0])), q).toEqual(new Set(["27KC", "27DEN"]));
+  expect(today("chiefs total")).toEqual(["26DEC27DENKC-47"]);   // a game's points, as before
 });
 
 it("finds the number of wins typed, on the side typed", () => {

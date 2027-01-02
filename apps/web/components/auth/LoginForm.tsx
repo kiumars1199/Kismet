@@ -47,8 +47,13 @@ function dropErrorMark() {
 
 const post = (url: string, body: unknown) =>
   fetchEnds(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+/** When our server answered with a fault and no words of its own (a 500 or 502 page): the person's connection is fine, so they are not
+ *  sent to check it (Jan 2: every such fault said "Check your connection and try again."). */
+export const OUR_SIDE = "Something went wrong on our side. Try again in a moment.";
 const errorOf = async (res: Response | null, fallback: string) =>
-  ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? fallback;
+  ((await res?.json().catch(() => null)) as { error?: string } | null)?.error
+  // only a 5xx: no answer at all, an answer cut off half-way, or some other page in the way (403, 429) keeps the words it had
+  ?? (res && res.status >= 500 ? fallback.replace("Check your connection and try again.", OUR_SIDE) : fallback);
 
 /** Under "Wrong email or password.": for an account made with an email link or with Google, which has no password to get right. */
 export const NO_PASSWORD_YET = "Signed up with an email link or Google? Then there's no password to type.";
@@ -439,7 +444,11 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
         {state === "confirm" && (
           <p data-testid="have-account" className="text-sm leading-relaxed text-accent-softer">
             {HAVE_ACCOUNT}{" "}
-            <Link href={next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`} className="py-3.5 font-semibold text-accent-hover underline underline-offset-4">{HAVE_ACCOUNT_LINK}</Link>{/* a link in a sentence: its 44px to tap comes from padding, which (unlike a box 44px tall) leaves the line where it was. The box pushed this paragraph's second line down, away from its first (Dec 26). */}
+            <Link href={next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`}
+              // The address goes with them (Jan 2), as it does from the link under the form: this screen had dropped it, so Log in
+              // opened empty and it was typed a second time, on a phone.
+              onClick={() => keepDraft({ email, tab: "password", mode })}
+              className="py-3.5 font-semibold text-accent-hover underline underline-offset-4">{HAVE_ACCOUNT_LINK}</Link>{/* a link in a sentence: its 44px to tap comes from padding, which (unlike a box 44px tall) leaves the line where it was. The box pushed this paragraph's second line down, away from its first (Dec 26). */}
           </p>
         )}
         {/* Dec 24: the only way to get another email was "Use a different email" and typing the same address again. Sending is held for a
@@ -604,6 +613,9 @@ export function LoginForm({ next, error: initialError, mode = "login", termsAske
                 {!ready && <span id={EARLY_SHOW} hidden className="peer/show" />}
                 <a
                   role="button" aria-pressed={show} aria-label="Show password" href={`#${EARLY_SHOW}`}
+                  // A tap leaves the focus where it was (Jan 2): it moved here, so the next letter typed into the password went nowhere, and
+                  // a phone's keyboard closed mid-password. The keyboard's own Tab still reaches this control.
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={(e) => { e.preventDefault(); setShow((v) => !v); }}
                   onKeyDown={(e) => { if (e.key === " ") { e.preventDefault(); setShow((v) => !v); } }}   // a button answers Space; a link does not by itself
                   className="absolute inset-y-0 right-0 flex min-w-16 items-center justify-center px-3 text-xs font-medium text-accent-hover peer-target/show:cursor-progress peer-target/show:opacity-60"
