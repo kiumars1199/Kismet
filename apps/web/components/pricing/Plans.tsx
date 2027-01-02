@@ -40,11 +40,15 @@ export interface PlanCtx { demo: boolean; auth: boolean; billing: boolean; signe
   trialed?: boolean;
   /** on a paid plan with no Stripe subscription behind it: a gifted plan (the invite reward, a comp) or an admin account. There is no
    *  billing account for "Switch to …" to open (Dec 25: it answered "No billing account yet"). Same sign the Account page goes by. */
-  noSub?: boolean }
+  noSub?: boolean;
+  /** how the member's own plan is billed, where the server knows (a Stripe subscription; not a gifted plan). Jan 2: a member who pays
+   *  monthly opened Pricing on Yearly and read "Your plan" under $119.99/yr, and again under $11.99/mo: both periods claimed to be theirs. */
+  interval?: "month" | "year" | null }
 
 function useCtx(initial: PlanCtx): PlanCtx {
   const me = useMe();
-  return me ? { demo: me.demo, auth: me.auth, billing: me.billing, signedIn: !!me.user, tier: me.tier, trialed: !!me.trialed, noSub: noSubscription(me) } : initial;
+  return me ? { demo: me.demo, auth: me.auth, billing: me.billing, signedIn: !!me.user, tier: me.tier, trialed: !!me.trialed, noSub: noSubscription(me),
+    interval: me.user && me.tier === initial.tier ? initial.interval : null /* /api/me does not carry it: the server's answer stands while the plan is the same */ } : initial;
 }
 
 /** `delay`: the Free plan delay in minutes, from site settings (free_delay_min). `ctx`: lib/billing/planCtx.ts. */
@@ -125,7 +129,8 @@ export const money2 = (x: number) => usd(Math.round(x * 100) / 100);
 
 /** `bodies`: each card's list, rendered on the server (planBodies in ./plan-copy.tsx). */
 export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; sticky?: boolean; bodies: Record<string, ReactNode> }) {
-  const [annual, setAnnual] = useState(true);   // UI v2 (docs/design/ui-v2/Plans): yearly is pre-selected
+  // UI v2 (docs/design/ui-v2/Plans): yearly is pre-selected. Not for a member who pays monthly: the page opens on their own plan.
+  const [annual, setAnnual] = useState(() => !(hasPaidPlan(initial) && initial.interval === "month"));
   const [resume, setResume] = useState<string | null>(null);
   const [left, setLeft] = useState<string | null>(null);   // the plan whose checkout was just left (leftParam)
   const [chosen, setChosen] = useState<"pro" | "premium">("pro");   // the plan the sticky button buys; tapping a paid card picks it
@@ -284,6 +289,9 @@ export const signInAgainHref = (price: string | null): string => `/login?next=${
 
 /** Signed in on Pro or Premium (never in demo mode, where every button opens the list). */
 export const hasPaidPlan = (ctx: PlanCtx) => !ctx.demo && ctx.signedIn && ctx.tier !== "free";
+/** The button on the member's own plan: "Your plan" on the period they pay by (or when that is not known), and how it is billed on the other. */
+export const yourPlanText = (interval: PlanCtx["interval"], annual: boolean) =>
+  !interval || (interval === "year") === annual ? "Your plan" : `Your plan · billed ${interval === "year" ? "yearly" : "monthly"}`;
 /** The member already has this plan, or a bigger one: its button buys nothing ("Your plan", "Included in your plan"). */
 export const alreadyHas = (ctx: PlanCtx, id: "pro" | "premium") => hasPaidPlan(ctx) && (ctx.tier === id || ctx.tier === "premium");
 
@@ -431,7 +439,8 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
       </>
     );
   }
-  if (ctx.tier === id) return <Link href="/account" className={cls}>Your plan<LinkPending late /></Link>;
+  // On the other period's price the button says how theirs is billed, so "$119.99/yr · Your plan" is never read by someone paying monthly.
+  if (ctx.tier === id) return <Link href="/account" className={cls} data-testid={tid(`your-plan-${id}`)}>{yourPlanText(ctx.interval, annual)}<LinkPending late /></Link>;
   const tier = ctx.tier;
   const act = tier === "free" ? "checkout" : otherPlanAction(id, tier, !!ctx.noSub);
   if (act === "included") return <Link href="/account" className={cls} data-testid={tid(`included-${id}`)}>Included in your plan<LinkPending late /></Link>;
