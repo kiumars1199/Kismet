@@ -40,6 +40,23 @@ export function collegeWords(ticker: string, title: string, label = ""): string[
 const ANOTHER = /^(?:state|st|tech|southern|northern|eastern|western|central|a&m|am|valley|college|christian|baptist|commonwealth|martin|chicago|atlantic|international|gulf|pine|lafayette|monroe|corpus|arlington|rio|san|santa|riverside|davis|irvine|upstate|asheville|greensboro|wilmington|charlotte|omaha|kansas|little|fort|ohio|oh)$/;
 /** The college leagues, as a bet's `niche`. */
 export const COLLEGE = new Set(["cfb", "ncaab", "cbb", "ncaaw"]);
+/** Not added to Polymarket's games: they are most of all another word ("uk", "app", "mean green"), or part of another school's name ("texas christian"). */
+const PLAIN = new Set(["uk", "app", "mean", "orange", "fighting", "scarlet", "green", "wave", "west", "point", "brigham", "young", "central", "southern", "methodist", "christian", "rebels", "volunteers",
+  ...Object.keys(SCHOOLS).flatMap((k) => k.split(" "))]);
+/** The same words for Polymarket's college games, which write "Georgia Bulldogs vs. Ohio State Buckeyes" or "BYU vs. Georgia": "uga", "vols", "osu", "uva", "nova"
+ *  and "jmu" found nothing there (Jan 2). */
+export function polySchoolWords(m: { niche: string; event: string | null }): string[] {
+  if (!COLLEGE.has(m.niche) || !m.event) return NONE;
+  const out = m.event.split(/:| - /)[0]!.split(/ vs\.? /).flatMap((name) => {
+    const words = norm(name).split(/\s+/);
+    for (let n = Math.min(words.length, 4); n > 0; n--) {
+      const known = SCHOOLS[words.slice(0, n).join(" ")];
+      if (known !== undefined) return words[n] && ANOTHER.test(words[n]!) ? NONE : known.split(" ").filter((w) => w && !PLAIN.has(w));
+    }
+    return NONE;
+  });
+  return out.length ? [...new Set(out)] : NONE;
+}
 /** "georgia" began with West Georgia's game while Georgia had a bowl to play (Jan 1). `rows` with the college games of other schools that only share the word last;
  *  everything else keeps its order, so "washington" still has the Commanders. Typed text that is no school's name changes nothing. */
 export function otherSchoolsLast<R extends { market: { niche: string; event: string | null } }>(rows: readonly R[], typed: string): R[] {
@@ -51,7 +68,7 @@ export function otherSchoolsLast<R extends { market: { niche: string; event: str
 /** Is this college game only another school's? undefined: the text typed is no school's name. */
 export function otherSchool(typed: string): ((m: { niche: string; event: string | null }) => boolean) | undefined {
   const school = norm(typed);
-  if (school === "unc") return (m) => COLLEGE.has(m.niche) && !!m.event && /\bunc /i.test(m.event) && !/\bnorth carolina\b(?! (?:st|a&t|central)\b)/i.test(m.event);   // began with UNC Asheville (Jan 2)
+  if (school === "unc") return (m) => COLLEGE.has(m.niche) && !!m.event && /\bunc[a-z]? /i.test(m.event) && !/\bnorth carolina\b(?! (?:st|a&t|central)\b)/i.test(m.event);   // began with UNC Asheville, and on Polymarket with UNCG (Jan 2)
   if (!(school in SCHOOLS)) return undefined;
   return (m) => {
     if (!COLLEGE.has(m.niche) || !m.event) return false;
