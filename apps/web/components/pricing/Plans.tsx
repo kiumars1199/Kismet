@@ -130,13 +130,20 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
   const [left, setLeft] = useState<string | null>(null);   // the plan whose checkout was just left (leftParam)
   const [chosen, setChosen] = useState<"pro" | "premium">("pro");   // the plan the sticky button buys; tapping a paid card picks it
   useEffect(() => {   // the page is prerendered (T-295): read the query once in the browser
-    periodNow = null;   // a fresh page: nothing chosen on an earlier visit in this tab is carried in (what was kept for the tab is read below)
+    // A checkout can already be opening when this runs (Jan 2, review): the kept tap on "Start trial" is made again as soon as the button
+    // works, which can be an instant before this. What it is buying stands: wiping it here left the page on Yearly, "Opening checkout…"
+    // under the yearly price, while the monthly checkout opened.
+    const buying = opening ? periodNow : null;
     rememberPaidReturn();   // the page Pricing was opened from: after paying, the payment card's button goes back to it
-    const st = startParam();
-    const gone = st ? null : leftParam();
-    if (gone) { periodNow = gone.annual; setAnnual(gone.annual); keepPeriod(gone.annual); setChosen(gone.id); setLeft(gone.id); }
-    else if (st) { periodNow = st.annual; setAnnual(st.annual); setResume(st.id); if (st.id === "pro" || st.id === "premium") setChosen(st.id); }
-    else { const kept = keptPeriod(); if (kept !== null) { periodNow = kept; setAnnual(kept); } }
+    if (buying !== null) { setAnnual(buying); keepPeriod(buying); }
+    else {
+      periodNow = null;   // a fresh page: nothing chosen on an earlier visit in this tab is carried in (what was kept for the tab is read below)
+      const st = startParam();
+      const gone = st ? null : leftParam();
+      if (gone) { periodNow = gone.annual; setAnnual(gone.annual); keepPeriod(gone.annual); setChosen(gone.id); setLeft(gone.id); }
+      else if (st) { periodNow = st.annual; setAnnual(st.annual); setResume(st.id); if (st.id === "pro" || st.id === "premium") setChosen(st.id); }
+      else { const kept = keptPeriod(); if (kept !== null) { periodNow = kept; setAnnual(kept); } }
+    }
     // "Monthly" tapped before these scripts arrived (see the switch, below): the tap is in the address. It is taken out of it and done.
     // Also whenever the mark appears later: a tap can land in the instant after this has run and before the switch answers taps itself.
     const take = () => {
@@ -440,11 +447,11 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
     // sending that back to Log in could go round in a circle, so it says what to do instead.
     // the same for "your sign-in ended" (Jan 1, review): it sent them to Log in from the page they had gone to
     if (res?.status === 401 && !resumed && window.location.pathname !== from) { setOpening(false); mine.current = false; return; }
-    if (res?.status === 401 && !resumed) return window.location.assign(signInAgainHref(act === "checkout" ? `${id}_${annual ? "yearly" : "monthly"}` : null));
+    if (res?.status === 401 && !resumed) return window.location.assign(signInAgainHref(act === "checkout" ? `${id}_${yearly ? "yearly" : "monthly"}` : null));
     setBusy(false); setOpening(false); mine.current = false;
     setError(res?.status === 401 ? SIGN_IN_ENDED : body?.error ?? "Couldn't start checkout. Try again.");
     // "Log in again" was only words (Jan 1): the way there, and back to this plan, is given with them
-    setLoginHref(res?.status === 401 ? signInAgainHref(act === "checkout" ? `${id}_${annual ? "yearly" : "monthly"}` : null) : null);
+    setLoginHref(res?.status === 401 ? signInAgainHref(act === "checkout" ? `${id}_${yearly ? "yearly" : "monthly"}` : null) : null);
     // "You already have a plan… on your Account page" and "Your payment went through…" name a page and gave no way to it (Jan 1)
     setAccountHref(res?.status === 409 && body?.account === "/account" ? "/account" : null);
   }
