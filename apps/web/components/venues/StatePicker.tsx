@@ -33,7 +33,7 @@ export function StatePicker({ next = null, as: Heading = "h2" }: { next?: string
   return (
     <section id="state" aria-labelledby="state-h" data-testid="state-picker" className={`${card} flex flex-col gap-3 p-5 md:p-6`}>
       <Heading id="state-h" className="text-lg font-semibold">Your state</Heading>
-      <p className="text-sm text-soft">Pick the US state you bet from. {STATE_PROMISE} Saved in this browser.</p>
+      <p className="text-sm text-soft">Pick the US state you bet from. Saved in this browser.</p>
       <label className="flex flex-col gap-1 text-sm">
         <span className="flex items-baseline justify-between gap-3 max-w-xs">
           <span className="text-muted">State</span>
@@ -45,6 +45,9 @@ export function StatePicker({ next = null, as: Heading = "h2" }: { next?: string
           {Object.entries(US_STATES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
         </select>
       </label>
+      {/* under the box, not above it: while the page's font is still arriving a sentence this long can wrap onto one line more or
+          fewer, and above the box that moved the box (the footer-in-pieces test caught it). Here it moves nothing one can tap. */}
+      <p data-testid="state-promise" className="text-[13px] leading-5 text-muted">{STATE_PROMISE}</p>
       {error && <p role="alert" className="text-sm text-warning">{error}</p>}
     </section>
   );
