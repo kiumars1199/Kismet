@@ -174,6 +174,9 @@ export function Onboarding({ next, venue = "Kalshi" }: { next?: string; venue?: 
     // five more pop-ups stood between a new user and the first bet (Dec 23). Everyone can replay it from Account.
     try {
       if (skipped && (!next || next === "/")) localStorage.setItem(TOUR_KEY, "1");
+      // Finished, not skipped: a tour left armed by an earlier "Skip setup" that could not go through (no connection, so they stayed
+      // and did the steps) is called off. It ran over the list of someone who had just finished setup (Jan 2).
+      else if (!skipped) localStorage.removeItem(TOUR_KEY);
     } catch { /* storage off */ }
     rememberDone(false);   // P9: setup done in this browser, so no "Choose your topics" banner after it
     setError(null);

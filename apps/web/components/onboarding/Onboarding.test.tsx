@@ -73,4 +73,25 @@ describe("Onboarding last step", () => {
     await act(async () => { fireEvent.click(main()); });
     expect(patch).toHaveBeenCalledTimes(1);
   });
+
+  // Jan 2: "Skip setup" with no connection stays on the page, but had already armed the tour. The steps were then done properly, and
+  // the tour ran over the list of someone who had just finished setup.
+  it("a finished setup calls off a tour left armed by a skip that could not go through; a skip arms it", async () => {
+    history.replaceState(null, "", "/onboarding");
+    localStorage.setItem("me:v1:tour", "1");
+    patch.mockClear();
+    patch.mockImplementationOnce(() => new Promise(() => {}));
+    render(<Onboarding />);
+    const main = () => screen.getAllByRole("button").at(-1) as HTMLButtonElement;
+    const step = async () => { fireEvent.click(main()); await act(async () => { await new Promise((r) => setTimeout(r, SETTLE_MS + 30)); }); };
+    await step(); await step();
+    await act(async () => { fireEvent.click(main()); });
+    expect(localStorage.getItem("me:v1:tour")).toBeNull();
+    cleanup();
+    patch.mockImplementationOnce(() => new Promise(() => {}));
+    render(<Onboarding />);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Skip setup" })); });
+    expect(localStorage.getItem("me:v1:tour")).toBe("1");
+    localStorage.removeItem("me:v1:tour");
+  });
 });
