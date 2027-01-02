@@ -38,8 +38,10 @@ test("the period cannot be switched while a checkout is opening", async ({ page 
   await expect(page.getByTestId("checkout-pro")).toHaveText("Opening checkout…");
   const group = page.getByRole("radiogroup", { name: "Billing period" });
   await expect(group).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByTestId("period-monthly")).toHaveAttribute("aria-disabled", "true");
   await page.getByTestId("period-monthly").click({ force: true });
   await group.press("ArrowLeft");
+  await page.evaluate(() => { window.location.hash = "monthly"; });   // the mark an early tap leaves in the address
   await expect(plans).toHaveAttribute("data-period", "yearly");            // what is being bought is what the card shows
   expect(sent).toEqual([JSON.stringify({ price: "pro_yearly" })]);
 

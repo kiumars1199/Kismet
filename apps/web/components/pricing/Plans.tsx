@@ -132,6 +132,7 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
     const take = () => {
       if (window.location.hash !== `#${EARLY_MONTHLY}`) return;
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      if (opening) return;   // a checkout is opening: the period stays as it is being bought (the switch is locked too)
       setAnnual(false); keepPeriod(false);
     };
     take();
@@ -180,14 +181,14 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
         className={`grid max-w-md grid-cols-2 rounded-button border border-border bg-surface p-1 text-sm ${periodLocked ? "cursor-progress opacity-60" : ""}`}>
         {!started && <span id={EARLY_MONTHLY} hidden className="peer" />}{/* hidden: nothing to see, read out or scroll to */}
         {[false, true].map((a) => !a ? (
-          <a key={String(a)} role="radio" aria-checked={!annual} tabIndex={started && annual ? -1 : 0} href={`#${EARLY_MONTHLY}`} data-testid="period-monthly"
+          <a key={String(a)} role="radio" aria-checked={!annual} aria-disabled={periodLocked || undefined} tabIndex={started && annual ? -1 : 0} href={`#${EARLY_MONTHLY}`} data-testid="period-monthly"
             onClick={(e) => { e.preventDefault(); pickPeriod(false); }}
             onKeyDown={(e) => { if (e.key === " ") { e.preventDefault(); pickPeriod(false); } }}   // a button answers Space; a link does not by itself
             className={`flex min-h-11 items-center justify-center rounded-[10px] peer-target:cursor-progress peer-target:opacity-60 ${!annual ? "bg-accent font-bold text-on-accent" : "font-semibold text-muted hover:text-text"}`}>
             Monthly
           </a>
         ) : (
-          <button key={String(a)} type="button" role="radio" aria-checked={annual === a} tabIndex={started && annual !== a ? -1 : 0} onClick={() => pickPeriod(a)}
+          <button key={String(a)} type="button" role="radio" aria-checked={annual === a} aria-disabled={periodLocked || undefined} tabIndex={started && annual !== a ? -1 : 0} onClick={() => pickPeriod(a)}
             className={`min-h-11 rounded-[10px] ${annual === a ? "bg-accent font-bold text-on-accent" : "font-semibold text-muted hover:text-text"}`}>
             {a ? <>Yearly{MONTHS_FREE > 0 && <> · {MONTHS_FREE} months free</>}</> : "Monthly"}
           </button>
@@ -307,9 +308,10 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
     // page sat at its top, Pro's button dimmed and not a word: "Opening checkout…", and "Couldn't start checkout" if it failed, were on
     // Premium's card a screen and a half down. The same rule as the "nothing was charged" line below: once, and never under a finger.
     const el = box.current;
-    if (el && !bar && window.scrollY === 0) {
+    if (el && window.scrollY === 0) {
       const r = el.getBoundingClientRect();
-      if (r.top < 80 || r.bottom > window.innerHeight - 170) el.scrollIntoView?.({ block: "center" });
+      const bars = window.innerWidth < 768 ? 170 : 0;   // the phone's tab bar and the Pricing bar lie over the bottom of the page; a wide screen has neither
+      if (r.top < 80 || r.bottom > window.innerHeight - bars) el.scrollIntoView?.({ block: "center" });
     }
     void start(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
