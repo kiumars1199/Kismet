@@ -7,7 +7,7 @@ import { ClosesLine } from "@/components/clock";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { betHref } from "@/components/market/drawer";
+import { betHref, opensPage } from "@/components/market/drawer";
 import { fetchRow, type StoreMarket } from "@/lib/api";
 import { DASH, betLine, formatCount, pct, price, ret, timeIsStart } from "@/lib/format";
 import { newTarget, startChannels } from "@/lib/alerts-presets";
@@ -167,7 +167,7 @@ function Row({ item, live, selected, onSelect, onRetry }: { item: WatchlistItem;
           {/* the name has the card's width: beside the status it was 100 px wide on an iPhone, four to seven lines of two words (Dec 30) */}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-start justify-between gap-3">
-              <Link href={betHref(item.market_id, item.side_index ?? undefined, "", params)} scroll={false} className="min-w-0 font-semibold leading-snug hover:text-accent-hover">
+              <Link href={betHref(item.market_id, item.side_index ?? undefined, "", params)} scroll={opensPage(betHref(item.market_id, undefined, ""))} className="min-w-0 font-semibold leading-snug hover:text-accent-hover">
                 {question}{kalshi && <LinkPending late />}
               </Link>
               <div className="-mr-2.5 -mt-2.5 flex-none"><WatchStar marketId={item.market_id} side={item.side_index ?? undefined} /></div>
