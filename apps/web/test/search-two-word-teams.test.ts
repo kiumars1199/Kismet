@@ -37,4 +37,7 @@ it("the prices nearest the one typed, when no bet has it", () => {
   const got = (q: string) => nearestPrices(rows, priceAsked(q)!, (r) => r).map((r) => rows.indexOf(r));
   expect(got("bitcoin 100k")).toEqual([2, 1, 0]);
   expect(got("bitcoin above 100k")).toEqual([2, 0]);   // a range is not "above"
+  const dips = [{ question: "Will Bitcoin dip to $99,000 in January?", closes_at: 0 }, { question: "Will Bitcoin reach $75,000 in January?", closes_at: 1 }];
+  expect(nearestPrices(dips, priceAsked("bitcoin above 100k")!, (r) => r, true)).toEqual([dips[1]]);   // nor is a dip (Jan 2)
+  expect(nearestPrices(dips, priceAsked("bitcoin 100k")!, (r) => r)).toEqual(dips);
 });

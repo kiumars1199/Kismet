@@ -14,6 +14,7 @@ import type { KalshiFairFile, Market, Side, SideFair, ScanMeta, StoreMarket } fr
 import { kalshiPageUrl } from "@/lib/trade/urls";
 import { READY_AFTER_MS, buildStore, buildStoreAsync, getKalshiFair, getKalshiIndex, keepAlive, type Store } from "./store";
 import { feeMultOf, type KalshiIndex } from "./kalshi-index";
+import { gameCode, kalshiGameKey } from "@/lib/kalshiGame";
 
 type Tuple = KalshiIndex["rows"][number];
 const CATEGORIES = new Set(["sports", "crypto", "politics", "finance", "culture", "weather", "tech", "geopolitics"]);
@@ -135,7 +136,9 @@ export function kalshiBetMarket(t: Tuple, fairs: Map<string, FairHit[]>, scanned
   const { category, niche, tags } = topicParts(topic);
   // A game's market stays open on Kalshi for days after it is played (its close_time is a settlement deadline), so "closes today" and the
   // day on the card read the game's start when the crawl knows it (Marc, Dec 8: soccer + Today showed nothing on a Champions League night).
-  const when = start !== null && start > scanned && start < closeEpoch ? start : closeEpoch;   // a started game (detail page only) keeps the real close
+  // A game under way (its own page and My list only) keeps its start too: with Kalshi's deadline, two days on, My list called it "Open" and its page
+  // "Closed Thu 7:00 PM" on the Tuesday it was played (Jan 2). A tournament under way is no game: its real close.
+  const when = start !== null && start < closeEpoch && (start > scanned || gameCode(kalshiGameKey({ kalshi_ticker: ticker })) !== null) ? start : closeEpoch;
   const hours = (when - scanned) / 3600;
   const eventTicker = ticker.includes("-") ? ticker.slice(0, ticker.lastIndexOf("-")) : ticker;
   return {

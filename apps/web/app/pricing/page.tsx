@@ -72,8 +72,9 @@ const pricingFaq = (delay: number): { q: string; a: React.ReactNode }[] => [
 function PeriodPrice({ yearly, monthly }: { yearly: number; monthly: number }) {
   return (
     <>
-      <span data-price="yearly" className="group-has-[[data-period=monthly]]/pricing:hidden">{usd(yearly)}/yr</span>
-      <span data-price="monthly" className="hidden group-has-[[data-period=monthly]]/pricing:inline">{usd(monthly)}/mo</span>
+      {/* …and so does "Monthly" tapped before the code is running, which is only a mark in the address until then (Jan 2) */}
+      <span data-price="yearly" className="group-has-[[data-period=monthly]]/pricing:hidden [html:has(#monthly:target)_&]:hidden">{usd(yearly)}/yr</span>
+      <span data-price="monthly" className="hidden group-has-[[data-period=monthly]]/pricing:inline [html:has(#monthly:target)_&]:inline">{usd(monthly)}/mo</span>
     </>
   );
 }

@@ -17,4 +17,9 @@ describe("the line over the bets found", () => {
   it("short enough for one line on the narrowest phone", () => {
     expect(foundText(25, true).length).toBeLessThanOrEqual(46);
   });
+  it("every row locked behind a sign-up: the line says so instead of 'Tap it to check it'", () => {
+    expect(foundText(1, false, true)).toBe("1 bet found. It opens after a free sign-up.");
+    expect(foundText(3, true, true)).toBe("3 bets found. They open after a free sign-up.");
+    expect(foundText(1)).toBe("1 bet found. Tap it to check it.");
+  });
 });

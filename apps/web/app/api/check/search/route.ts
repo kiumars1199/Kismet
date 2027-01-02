@@ -28,6 +28,7 @@ import { lineTyped, nearLines } from "@/lib/filters/nearLines";
 import { sideTyped } from "@/lib/filters/sideTyped";
 import { FilterState } from "@/lib/filters/state";
 import { parse } from "@/lib/search/parse";
+import { clubWins } from "@/lib/search/leads";
 import type { Side, StoreMarket } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -64,6 +65,8 @@ export async function GET(req: Request): Promise<Response> {
       // a soccer game has 67 bets, and who wins it was not among the first 24: "real madrid getafe" began with its corners (Jan 1)
       const asRead = read(q).text.join(" ").replace(/ st$/, " state");
       // "georgia" had West Georgia's game among them, and not Georgia's own
+      // "barca" began with Espanyol de Barcelona (Jan 2)
+      const clubFirst = (rows: typeof found.rows) => (winnersAsked(read(q)) ? [...rows].sort((a, b) => clubWins(b.market, asRead) - clubWins(a.market, asRead)) : rows);
       const own = (rows: typeof found.rows) => otherSchoolsLast(rows, asRead);
       const few = onlySport(read(q)) ? found.rows.filter(winsGame).length < 4 : !found.rows.some((r) => winsGame(r) && own([r, ...found.rows])[0] === r);
       if (found.total > found.rows.length && few && winnersAsked(read(q))) {   // "big payout" began with a 1.07x favorite (Jan 1)
@@ -73,7 +76,7 @@ export async function GET(req: Request): Promise<Response> {
       const games = anyGame(read(q)) ? apply(store, { ...FilterState.parse({ q, tz, ...TEAM_BETS }), page_size: TEAM_POOL }, undefined, undefined, { quick: true }).rows.filter(winsGame) : [];
       const title = (r: (typeof found.rows)[number]) => [r.market.question, r.market.event ?? "", fullTitle(r.market, r.side), fullTeams(r.market), ...shortNames(r.market.event ?? "")].join(" | ");   // "sixers" is the 76ers too, not only cricket's Sydney Sixers
       // as typed, and as read: "man u" is "manchester united", and Manchester City against Leeds United holds both words; "ohio st" is Ohio State, not Ohio against North Dakota State
-      const lead = own(phraseFirst(phraseFirst(ownWordsFirst(winnersFirst(found.rows, q, read), asRead, title), asRead, title), q, title)).slice(0, 4);
+      const lead = own(phraseFirst(phraseFirst(ownWordsFirst(clubFirst(winnersFirst(found.rows, q, read)), asRead, title), asRead, title), q, title)).slice(0, 4);
       const teams = polyTeamRows(read(q), () => apply(store, { ...FilterState.parse({ q, tz, ...TEAM_BETS }), page_size: TEAM_POOL }, undefined, undefined, { quick: true }).rows);
       const page = { rows: (games.length ? favorites(mostTraded(games, (m) => m.event_id)) : teams ?? typedSides(lead, q, read)).slice(0, 4) };
       const poly = page.rows.map(hit);
@@ -93,12 +96,13 @@ export async function GET(req: Request): Promise<Response> {
     }
     // "shai over 30": his nearest lines, on that side (Jan 1)
     if (!markets.length) markets = near();
-    // "bitcoin 100k" with no bet at that price: the nearest ones
+    // "bitcoin 100k" with no bet at that price: the nearest ones. Every bet, both sides: of the first 200 rows, each bet on its likelier side, "bitcoin
+    // above 100k" offered $54,000 with $75,000 open (Jan 2)
     const at = markets.length ? undefined : priceAsked(parsed.data.q);
     if (at && !asksNothing(at.rest, store.search.cities)) {
-      const { rows } = apply(store, { ...FilterState.parse({ q: at.rest, tz }), page_size: 200 }, undefined, undefined, { quick: true });
+      const { rows } = apply(store, { ...FilterState.parse({ q: at.rest, tz, view: "markets", group_by_event: false, win_prob_min: 0 }), page_size: 1_000 }, undefined, undefined, { quick: true });
       const below = /\b(?:under|below)\b/i.test(parsed.data.q), once = [...new Map(rows.map((r) => [r.market.id, r])).values()];
-      markets = nearestPrices(once, at, (r) => r.market).slice(0, 4).map((r) => hit({ ...r, side: r.market.sides.find((s) => s.side_index === (below && /\b(?:above|reach|hit)\b/i.test(r.market.question) && !/\(LOW\)/.test(r.market.question) ? 1 : 0)) ?? r.side }));
+      markets = nearestPrices(once, at, (r) => r.market, /\b(?:over|above|reach(?:es)?|hits?)\b/i.test(parsed.data.q)).slice(0, 4).map((r) => hit({ ...r, side: r.market.sides.find((s) => s.side_index === (below && /\b(?:above|reach|hit)\b/i.test(r.market.question) && !/\(LOW\)/.test(r.market.question) ? 1 : 0)) ?? r.side }));
     }
     const team = markets.length ? undefined : withoutPlayoffs(parsed.data.q);   // "bills playoffs": their games
     if (team && !asksNothing(team, store.search.cities)) markets = find(team);

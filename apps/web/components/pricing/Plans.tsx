@@ -203,12 +203,14 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
           <a key={String(a)} role="radio" aria-checked={!annual} aria-disabled={periodLocked || undefined} tabIndex={started && annual ? -1 : 0} href={`#${EARLY_MONTHLY}`} data-testid="period-monthly"
             onClick={(e) => { e.preventDefault(); pickPeriod(false); }}
             onKeyDown={(e) => { if (e.key === " ") { e.preventDefault(); pickPeriod(false); } }}   // a button answers Space; a link does not by itself
-            className={`flex min-h-11 items-center justify-center rounded-[10px] peer-target:cursor-progress peer-target:opacity-60 ${!annual ? "bg-accent font-bold text-on-accent" : "font-semibold text-muted hover:text-text"}`}>
+            /* Chosen at once, by the same rule as the prices (review): a browser too old for that rule changes no price before the code,
+               and there the switch keeps the dimmed "on its way" look it had, never "Monthly chosen" over yearly prices. */
+            className={`flex min-h-11 items-center justify-center rounded-[10px] peer-target:cursor-progress peer-target:opacity-60 [html:has(#monthly:target)_&]:cursor-pointer [html:has(#monthly:target)_&]:bg-accent [html:has(#monthly:target)_&]:font-bold [html:has(#monthly:target)_&]:text-on-accent [html:has(#monthly:target)_&]:opacity-100 ${!annual ? "bg-accent font-bold text-on-accent" : "font-semibold text-muted hover:text-text"}`}>
             Monthly
           </a>
         ) : (
           <button key={String(a)} type="button" role="radio" aria-checked={annual === a} aria-disabled={periodLocked || undefined} tabIndex={started && annual !== a ? -1 : 0} onClick={() => pickPeriod(a)}
-            className={`min-h-11 rounded-[10px] ${annual === a ? "bg-accent font-bold text-on-accent" : "font-semibold text-muted hover:text-text"}`}>
+            className={`min-h-11 rounded-[10px] [html:has(#monthly:target)_&]:bg-transparent [html:has(#monthly:target)_&]:font-semibold [html:has(#monthly:target)_&]:text-muted ${annual === a ? "bg-accent font-bold text-on-accent" : "font-semibold text-muted hover:text-text"}`}>
             {a ? <>Yearly{MONTHS_FREE > 0 && <> · {MONTHS_FREE} months free</>}</> : "Monthly"}
           </button>
         ))}
@@ -222,6 +224,7 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
           const featured = p.id === "pro";
           const paid = p.id !== "free";
           const perMonth = annual ? p.yearly / 12 : p.monthly;
+          const twin = !started && annual;   // the server's page and the first moments: yearly drawn, monthly beside it for the early tap
           return (
             <section key={p.id} aria-labelledby={`plan-${p.id}`} data-chosen={paid && chosen === p.id ? "true" : undefined}
               onClick={paid ? () => setChosen(p.id as "pro" | "premium") : undefined}
@@ -231,12 +234,20 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
                 <h2 id={`plan-${p.id}`} className="font-heading text-xl font-extrabold">{p.name}</h2>
                 {/* key (here and on the line below): on a page the browser translated, React cannot change these words in place; a key makes
                     it swap the whole element, so Monthly never keeps showing the yearly price (components/shell/translateGuard.ts) */}
-                <span key={annual ? "yearly" : "monthly"}>
+                {/* "Monthly" tapped before the code is running (Jan 2): the switch only dimmed, and the prices stayed yearly until the code
+                    arrived, three seconds on a slow phone. Until then both prices are in the page and the mark in the address picks one
+                    (as the button and the line under it already do), so the tap is answered at once. "#monthly" is EARLY_MONTHLY. */}
+                <span key={annual ? "yearly" : "monthly"} className={twin && paid ? "[html:has(#monthly:target)_&]:hidden" : undefined}>{/* paid only (review): Free has no monthly twin, and its "$0" vanished */}
                   <span className="font-heading text-2xl font-extrabold" data-testid={`price-period-${p.id}`}>{paid ? usd(annual ? p.yearly : p.monthly) : usd(0)}</span>
                   <span className="text-[13px] text-muted">{paid ? (annual ? "/yr" : "/mo") : ""}</span>
                 </span>
+                {twin && paid && <span data-testid={`price-period-${p.id}-early-monthly`} className="hidden [html:has(#monthly:target)_&]:inline">
+                  <span className="font-heading text-2xl font-extrabold">{usd(p.monthly)}</span>
+                  <span className="text-[13px] text-muted">/mo</span>
+                </span>}
               </div>
-              <p key={annual ? "yearly" : "monthly"} className="-mt-2 text-[13px] text-muted">
+              {twin && paid && <p className="-mt-2 hidden text-[13px] text-muted [html:has(#monthly:target)_&]:block">{money2(p.monthly)} a month</p>}
+              <p key={annual ? "yearly" : "monthly"} className={`-mt-2 text-[13px] text-muted ${twin && paid ? "[html:has(#monthly:target)_&]:hidden" : ""}`}>
                 {!paid ? <>Free forever · <span data-testid="price-free">{usd(0)}</span> a month</>
                   : annual ? <>{usd(p.yearly)} billed yearly · that&apos;s <span data-testid={`price-${p.id}`}>{money2(perMonth)}</span>/mo{savePct(p.id) > 0 && <span data-testid={`save-${p.id}`}> · save {savePct(p.id)}%</span>}</>
                   : <><span data-testid={`price-${p.id}`}>{money2(perMonth)}</span> a month</>}
@@ -299,8 +310,13 @@ export const pageLoaded = (ms = 4_000): Promise<void> => new Promise((done) => {
 /** Under the plan someone chose with "Start trial" before logging in to an account that has had its trial. */
 export const trialUsedNote = (name: string) => `This account has already had its free trial, so checkout didn't open by itself. ${name} starts as a paid plan today.`;
 
-/** Under a plan button tapped with no connection. Nothing was sent, so nothing was charged: it only says what to do. */
+/** Under a plan button tapped with no connection. Nothing opened, so nothing was charged: it only says what to do. */
 export const CHECKOUT_OFFLINE = "You're offline, so checkout didn't open. Check your connection, then tap again.";
+/** The same for a member changing plan: that button opens the billing page, not a checkout (review). */
+export const BILLING_OFFLINE = "You're offline, so that didn't open. Check your connection, then tap again.";
+/** …and once the connection is back (review): the line used to vanish at the very moment it could be acted on, leaving no trace of the
+ *  failed try (worst after sign-up, which had promised "checkout opens next"). It says the one thing left to do. */
+export const BACK_ONLINE = "You're back online. Tap again.";
 
 export function PlanButton({ id, annual, ctx, featured, resume = false, left = false, bar = false, label, early = false }: { id: string; annual: boolean; ctx: PlanCtx; featured: boolean; resume?: boolean; /** this plan's checkout was just left: says so under the button */ left?: boolean; bar?: boolean; label?: string; /** the page's scripts have not taken over yet */ early?: boolean }) {
   const [busy, setBusy] = useState(false);
@@ -372,7 +388,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
   const [triedOn, setTriedOn] = useState(annual);
   if (triedOn !== annual) { setTriedOn(annual); setError(""); setAccountHref(null); setLoginHref(null); }
   useEffect(() => {
-    const online = () => setError((e) => (e === CHECKOUT_OFFLINE ? "" : e));
+    const online = () => setError((e) => (e === CHECKOUT_OFFLINE || e === BILLING_OFFLINE ? BACK_ONLINE : e));
     window.addEventListener("online", online);
     return () => window.removeEventListener("online", online);
   }, []);
@@ -470,7 +486,7 @@ export function PlanButton({ id, annual, ctx, featured, resume = false, left = f
     setBusy(false); setOpening(false); mine.current = false;
     // No answer at all and the phone says it is offline (Jan 2): "Couldn't start checkout. Try again." sounded like our fault, and a
     // second try on the same dead connection got the same words. It names the cause; the line goes when the connection is back.
-    setError(res?.status === 401 ? SIGN_IN_ENDED : body?.error ?? (!res && navigator.onLine === false ? CHECKOUT_OFFLINE : "Couldn't start checkout. Try again."));
+    setError(res?.status === 401 ? SIGN_IN_ENDED : body?.error ?? (!res && navigator.onLine === false ? (act === "checkout" ? CHECKOUT_OFFLINE : BILLING_OFFLINE) : "Couldn't start checkout. Try again."));
     // "Log in again" was only words (Jan 1): the way there, and back to this plan, is given with them
     setLoginHref(res?.status === 401 ? signInAgainHref(act === "checkout" ? `${id}_${yearly ? "yearly" : "monthly"}` : null) : null);
     // "You already have a plan… on your Account page" and "Your payment went through…" name a page and gave no way to it (Jan 1)

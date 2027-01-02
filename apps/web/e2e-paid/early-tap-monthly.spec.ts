@@ -1,9 +1,10 @@
 // Dec 26: on a weak signal Pricing is on screen about five seconds before its scripts, and the Monthly/Yearly switch is the first thing on
-// it. "Monthly" tapped in that gap did nothing, then or later: the prices stayed yearly and nothing said the tap was lost. It dims at once
-// now (no scripts needed), and the prices switch when the scripts arrive.
+// it. "Monthly" tapped in that gap did nothing, then or later: the prices stayed yearly and nothing said the tap was lost. First it dimmed
+// at once and the prices switched when the scripts arrived. Jan 2: the tap is answered in full at once, with no scripts: the switch shows
+// Monthly chosen and every price on the page is the monthly one (both are in the page; the mark in the address picks).
 import { expect, test } from "./fixtures";
 
-test("Pricing, 'Monthly' tapped before the scripts: it dims at once, nothing reloads or jumps, and the prices are monthly when they arrive", async ({ page }) => {
+test("Pricing, 'Monthly' tapped before the scripts: the switch and the prices are monthly at once, nothing reloads or jumps, and they stay monthly when the scripts arrive", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 440, height: 956 });
   const pages: string[] = [];
@@ -15,15 +16,30 @@ test("Pricing, 'Monthly' tapped before the scripts: it dims at once, nothing rel
   expect(box.height).toBeGreaterThanOrEqual(44);
   await expect(page.getByTestId("price-period-pro")).toHaveText("$119.99");   // the page opens on Yearly
   const y = await page.evaluate(() => window.scrollY);
+  const yearly = page.getByRole("radio", { name: /Yearly/ });
+  const chosenLook = await yearly.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const restLook = await early.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(chosenLook).not.toBe(restLook);
   await early.click();
-  await expect(early).toHaveCSS("opacity", "0.6", { timeout: 1_000 });   // at once, with no scripts on the page yet
+  // at once, with no scripts on the page yet: the switch, both cards, the line under each button, and the table's header
+  await expect(early).toHaveCSS("background-color", chosenLook, { timeout: 1_000 });
+  await expect(yearly).toHaveCSS("background-color", restLook);
+  await expect(early).toHaveCSS("opacity", "1");
+  await expect(page.getByTestId("price-period-pro")).toBeHidden();
+  await expect(page.getByTestId("price-period-free")).toBeVisible();   // Free's "$0" has no monthly twin and stays (review)
+  await expect(page.getByTestId("price-period-pro-early-monthly")).toHaveText("$11.99/mo");
+  await expect(page.getByTestId("price-period-premium-early-monthly")).toHaveText(/^\$\d+\.\d\d\/mo$/);
+  await expect(page.getByText("billed yearly")).toHaveCount(2);   // still in the page, for Yearly…
+  for (const line of await page.getByText("billed yearly").all()) await expect(line).toBeHidden();   // …and not shown
+  await expect(page.locator('[data-price="monthly"]').first()).toBeVisible();
+  await expect(page.locator('[data-price="yearly"]').first()).toBeHidden();
+  await expect(page.getByTestId("trial-note-pro")).toContainText("a month");
   expect(await page.evaluate(() => window.scrollY)).toBe(y);
-  await expect(page.getByTestId("price-period-pro")).toHaveText("$119.99");   // nothing claims to have changed yet
 
   const monthly = page.getByRole("radio", { name: "Monthly" });
   await expect(monthly).toHaveAttribute("aria-checked", "true", { timeout: 30_000 });
-  await expect(page.getByTestId("price-period-pro")).not.toHaveText("$119.99");
-  await expect(page.getByTestId("price-period-pro")).toHaveText(/^\$\d+(\.\d\d)?$/);
+  await expect(page.getByTestId("price-period-pro")).toHaveText("$11.99");   // the same price the tap was answered with
+  await expect(page.getByTestId("price-period-pro-early-monthly")).toHaveCount(0);   // one price in the page again
   const after = (await monthly.boundingBox())!;
   expect(Math.abs(after.x - box.x) + Math.abs(after.y - box.y) + Math.abs(after.width - box.width) + Math.abs(after.height - box.height)).toBeLessThanOrEqual(2);   // the switch did not move
   await expect(page).toHaveURL(/\/pricing$/);

@@ -1,5 +1,6 @@
 // Smart search parser (docs/13 § Grammar). Pure: runs on the server (apply) and in the browser (chips).
 // Tokens are pulled out left to right; whatever is left is free text, matched fuzzily by the index.
+import { TEAM_CITY } from "./leads";
 import type { FilterState, SortKey } from "@/lib/filters/state";
 import { TAXONOMY } from "@/lib/taxonomy";
 import type { MarketType } from "@/lib/types";
@@ -693,8 +694,8 @@ export function parse(q: string, ctx: ParseCtx = {}): ParsedQuery {
     p.text.splice(i, 1, ...to.split(" "));
     for (const ch of p.chips) if (ch.kind === "text") ch.label = ch.label.replace(new RegExp(`\\b${w}\\b`, "i"), title(to));
   }
-  // A city on its own ("london", "nyc weather") means weather; "new york giants" does not.
-  if (city && (!p.topics || p.topics.every((id) => id.startsWith("weather"))) && p.text.join(" ") === city) {
+  // A city on its own ("london", "nyc weather") means weather; "new york giants" does not, nor does a city with teams of its own ("chicago", Jan 2).
+  if (city && (p.topics?.length || !TEAM_CITY.test(city)) && (!p.topics || p.topics.every((id) => id.startsWith("weather"))) && p.text.join(" ") === city) {
     if (!p.topics?.length) addTopic(p, "weather");
     for (const ch of p.chips) if (ch.kind === "text") ch.label = `City: ${title(city)}`;
   }
