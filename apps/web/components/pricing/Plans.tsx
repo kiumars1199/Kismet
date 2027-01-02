@@ -240,7 +240,13 @@ export function Plans({ ctx: initial, sticky = false, bodies }: { ctx: PlanCtx; 
               </div>
               {/* Yearly is the view the page opens on, and it never said how long the trial is: "Start trial" with no length (Dec 23).
                   Under the button on both periods, only where the button starts a trial (not demo, Coming soon, or a paying user's Switch). */}
-              {paid && trialOffered(ctx) && <p data-testid={`trial-note-${p.id}`} className="-mt-1 text-center text-xs leading-normal text-faint">{trialNoteThen(annual ? `${usd(p.yearly)} a year` : `${usd(p.monthly)} a month`)}</p>}
+              {paid && trialOffered(ctx) && <p data-testid={`trial-note-${p.id}`} className="-mt-1 text-center text-xs leading-normal text-faint">{
+                // "Monthly" tapped before the code starts is only a mark in the address; the button beside this line already follows it
+                // (its monthly twin, below), and this line went on saying "then $119.99 a year" over a button that starts the monthly
+                // plan (Jan 2). Until the code is here both lines are in the page and the mark picks one. "#monthly" is EARLY_MONTHLY.
+                !started && annual
+                  ? <><span className="[html:has(#monthly:target)_&]:hidden">{trialNoteThen(`${usd(p.yearly)} a year`)}</span><span data-testid={`trial-note-${p.id}-early-monthly`} className="hidden [html:has(#monthly:target)_&]:inline">{trialNoteThen(`${usd(p.monthly)} a month`)}</span></>
+                  : trialNoteThen(annual ? `${usd(p.yearly)} a year` : `${usd(p.monthly)} a month`)}</p>}
             </section>
           );
         })}
